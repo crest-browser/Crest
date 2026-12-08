@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
+#MISE description="CI: follow an iPhone and iPad build through TestFlight"
+#MISE hide=true
+#MISE raw_args=true
 """Follow an iPhone and iPad build through TestFlight.
 
-    testflight.py state --version V --build B
+    mise run release:testflight state --version V --build B
         prints the build's processing state in App Store Connect, or
         `missing` while App Store Connect doesn't list it
-    testflight.py notes --version V [--since COMMIT]
+    mise run release:testflight notes --version V [--since COMMIT]
         prints the build's What to Test: the public release-note entries for
         iPhone and iPad that HEAD has and COMMIT, the previous TestFlight
         build, lacked; without COMMIT, the entries of version V
-    testflight.py distribute --version V --build B [--group NAME ...] [--what-to-test FILE]
+    mise run release:testflight distribute --version V --build B [--group NAME ...] [--what-to-test FILE]
         waits until App Store Connect has processed the build, sets its What to
         Test to FILE's text, adds it to each named group, and submits it for
         Beta App Review when a group is external
-    testflight.py record FILE --commit SHA --version V --build B
+    mise run release:testflight record FILE --commit SHA --version V --build B
         writes the TestFlight record the release preflight reads, unless FILE
         already records a newer build; prints `changed` or `unchanged`
 
@@ -39,7 +42,7 @@ import urllib.parse
 import urllib.request
 from typing import Optional
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
 from crest_version import Version, VersionError  # noqa: E402
 from release_note_catalog import CatalogValidationError, ReleaseNoteEntry, read_catalog_at  # noqa: E402
 

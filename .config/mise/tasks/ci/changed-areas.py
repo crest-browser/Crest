@@ -1,4 +1,7 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="CI: say which app builds a change can affect"
+#MISE hide=true
+#MISE raw_args=true
 """Map changed paths to app builds and to the products that ship them."""
 
 from __future__ import annotations
@@ -42,33 +45,43 @@ METADATA = ("Crest.xcodeproj/", "Documentation/ReleaseNotes/", "Config/Version.x
 # validates its affected builds but does not by itself ship an update.
 CI_ONLY = (
     (DESKTOP, (".github/workflows/windows-",)),
-    (DESKTOP, ("Scripts/windows_update_feed.py",)),
+    (DESKTOP, (".config/mise/lib/windows_update_feed.py", ".config/mise/tasks/release/windows-feed.py")),
     (MAC, (".github/workflows/chromium", ".github/workflows/macos-15-smoke.yml",
            ".github/workflows/experimental-release.yml")),
     (PLATFORMS, (".github/workflows/ci.yml", ".github/workflows/release",
-                 ".github/workflows/content-filter.yml", "Scripts/ci-changed-areas.py")),
+                 ".github/workflows/content-filter.yml", ".config/mise/tasks/ci/changed-areas.py")),
 )
 
 # More specific paths precede their parent directories.
 PRODUCTS = (
     (DESKTOP, ("CrestDesktop/", "CrestEngines/Chromium/Layers/", "CrestEngines/Chromium/Hosts/",
-               ".github/actions/package-windows/", "Scripts/package-windows.py",
-               "Scripts/smoke-windows.mjs")),
+               ".github/actions/package-windows/", ".config/mise/tasks/package/windows.py")),
     (MAC, ("CrestMac/", "CrestEngines/Chromium/Apple/", "CrestEngines/Chromium/Composition/",
            "CrestDockTilePlugin/", "CrestAgents/", "CrestAgentHelper/",
            "CrestNative/Apple/Composition/MacCloudReview.entitlements",
-           "Config/DeveloperIDExportOptions.plist", "Scripts/control-plane/mac_core.py")),
-    (IOS, ("CrestMobile/", "CrestShareExtension/", "ci_scripts/",
+           "Config/DeveloperIDExportOptions.plist", ".config/mise/lib/mac_core.py",
+           ".config/mise/tasks/package/mac-core.py")),
+    (IOS, ("CrestMobile/", "CrestShareExtension/",
            "CrestNative/Apple/Composition/MobileCloudReview.entitlements",
            "Config/AppStoreSigning.xcconfig", "Config/AppStoreExportOptions.plist")),
-    (CHROMIUM, ("CrestEngines/", "Scripts/control-plane/prepare-chromium.py",
-                "Scripts/control-plane/apply-chromium-host.py", "Scripts/control-plane/configure-chromium.py",
-                "Scripts/control-plane/build-chromium-baseline.py", "Scripts/control-plane/chromium_engine.py",
-                "Scripts/control-plane/chromium_host.py", "Scripts/control-plane/chromium_artifact.py",
-                "Scripts/control-plane/publish-chromium-engine.py")),
-    (APPLE, ("CrestShared/", "CrestNative/", "project.yml", "Scripts/bootstrap.sh",
-             "Scripts/control-plane/build-apple-core.py", "Scripts/control-plane/package-apple-core.py",
+    (CHROMIUM, ("CrestEngines/", ".config/mise/tasks/engine/prepare.py", ".config/mise/tasks/engine/apply.py",
+                ".config/mise/tasks/engine/configure.py", ".config/mise/tasks/engine/build.py",
+                ".config/mise/tasks/engine/key.py", ".config/mise/tasks/engine/status.py",
+                ".config/mise/lib/chromium_engine.py", ".config/mise/lib/chromium_host.py",
+                ".config/mise/lib/input_key.py", ".config/mise/tasks/publish/engine.py")),
+    (APPLE, ("CrestShared/", "CrestNative/", "project.yml", ".config/mise/tasks/bootstrap/",
+             ".config/mise/tasks/build/apple-core.py", ".config/mise/tasks/package/apple-core.py",
              ".github/actions/prepare-apple-build/")),
+)
+
+# The tooling the builds run; the rest of .config/mise/ is checks and release
+# bookkeeping, which no build ships.
+CONTROL_PLANE = (
+    ".config/mise/config", ".config/mise/lib/affected_prebuilts.py", ".config/mise/lib/chromium_",
+    ".config/mise/lib/content_filter", ".config/mise/tasks/build/", ".config/mise/tasks/engine/",
+    ".config/mise/tasks/filter/", ".config/mise/tasks/generate/", ".config/mise/tasks/package/",
+    ".config/mise/tasks/publish/", ".config/mise/tasks/catalog/ublock-resources.py",
+    ".config/mise/tasks/lint/dotnet.sh",
 )
 
 TESTS = (
@@ -76,8 +89,7 @@ TESTS = (
     (IOS, ("CrestMobileTests/",)),
     (DESKTOP, ("CrestDesktop/comparison/", "CrestDesktop/devhost/", "CrestDesktop/ui/app/tests/")),
     (PLATFORMS, ("CrestCore/tests/", "CrestContracts/tests/")),
-    (APPLE, (".github/actions/check-sources/", ".swift-format", "Scripts/check-swift-format.sh",
-             "Scripts/check-version.sh")),
+    (APPLE, (".github/actions/check-sources/", ".swift-format", ".config/mise/tasks/lint/swift.py")),
 )
 
 
@@ -108,7 +120,7 @@ def affected_platforms(paths: list[str] | None, *, release: bool = False) -> fro
         if desktop_resource(path):
             affected.update(PLATFORMS)
             continue
-        if path == "THIRD_PARTY_NOTICES.md":  # Installed by Scripts/package-windows.py.
+        if path == "THIRD_PARTY_NOTICES.md":  # Installed by the package:windows task.
             affected.update(DESKTOP)
             continue
         if path.startswith(METADATA) or path.startswith(("Documentation/", "HelpCenter/", ".agents/", ".claude/")):
@@ -128,7 +140,7 @@ def affected_platforms(paths: list[str] | None, *, release: bool = False) -> fro
                     affected.update(platforms)
                     break
             else:
-                if path.startswith((".github/", "Scripts/")) and not path.startswith("Scripts/control-plane/"):
+                if path.startswith((".github/", ".config/mise/")) and not path.startswith(CONTROL_PLANE):
                     continue
                 if path not in (".gitignore", "Config/ArchitectureGuardrails.json", "Config/ThirdPartyDependencies.json"):
                     affected.update(PLATFORMS)

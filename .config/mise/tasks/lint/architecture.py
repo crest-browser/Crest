@@ -1,4 +1,7 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Check the architecture boundaries and the Xcode 27 source guardrails"
+#MISE tags=["check"]
+#MISE raw_args=true
 """Validate Crest's high-confidence source ownership and SwiftUI contracts."""
 
 from __future__ import annotations
@@ -478,7 +481,7 @@ def scan_repository(
 
 
 def main() -> int:
-    repository_root = Path(__file__).resolve().parents[1]
+    repository_root = Path(__file__).resolve().parents[4]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--repository-root",

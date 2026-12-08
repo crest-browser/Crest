@@ -1,40 +1,14 @@
-#!/usr/bin/env python3
-"""Compute Crest's version from git.
-
-`Config/Version.xcconfig` holds the anchor version of the release line: the
-version of the last commit on main's first-parent history that changed
-MARKETING_VERSION. Every later commit on that history is one patch further on:
-
-    version(C) = X.Y.(Z + git rev-list --first-parent --count anchor..C)
-
-Pull requests never change the file; only opening a release line does, with
-`Scripts/set-version.sh --release`. A commit that isn't on main's
-first-parent history, such as a branch, takes the version of its merge base
-with main. Main is `origin/main` when the checkout has it, then `main`, then
-the commit's own history.
-
-    crest_version.py                  the version of HEAD
-    crest_version.py --at REF         the version of REF
-    crest_version.py next             the version the next commit on main gets
-    crest_version.py --on-main        fail unless the commit is on main's history
-
-Every published build takes its version from here, so it needs the full
-history; a shallow clone is refused rather than counted short.
-"""
+# ADR 0006: version = anchor + first-parent commits; stdlib only
 
 from __future__ import annotations
 
-import argparse
 from dataclasses import dataclass
 import pathlib
 import re
 import subprocess
-import sys
-from typing import Optional
 
 
 VERSION_FILE_PATH = "Config/Version.xcconfig"
-MAIN_REFS = ("refs/remotes/origin/main", "refs/heads/main")
 VERSION = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 MARKETING_VERSION = re.compile(r"^\s*MARKETING_VERSION\s*=\s*(\S+)\s*$", re.MULTILINE)
 
@@ -55,14 +29,14 @@ class Version:
     patch: int
 
     @classmethod
-    def parse(cls, text: str) -> "Version":
+    def parse(cls, text: str) -> Version:
         match = VERSION.fullmatch(text)
         if match is None:
             raise VersionError(f"'{text}' is not a strict X.Y.Z version")
         return cls(*(int(part) for part in match.groups()))
 
     @classmethod
-    def from_version_file(cls, contents: str, source: str) -> "Version":
+    def from_version_file(cls, contents: str, source: str) -> Version:
         match = MARKETING_VERSION.search(contents)
         if match is None:
             raise VersionError(f"{source} does not define MARKETING_VERSION")
@@ -72,7 +46,7 @@ class Version:
     def line(self) -> str:
         return f"{self.major}.{self.minor}"
 
-    def advanced(self, count: int) -> "Version":
+    def advanced(self, count: int) -> Version:
         """The version `count` patches further along the same line."""
         return Version(self.major, self.minor, self.patch + count)
 
@@ -98,7 +72,7 @@ class VersionHistory:
         self.by_sha = {commit.sha: commit for commit in commits}
 
     @classmethod
-    def read(cls, repository_root: pathlib.Path, tip: str) -> "VersionHistory":
+    def read(cls, repository_root: pathlib.Path, tip: str) -> VersionHistory:
         if git(repository_root, "rev-parse", "--is-shallow-repository") == "true":
             raise VersionError(
                 "Crest's version is counted over the full history; "
@@ -112,7 +86,7 @@ class VersionHistory:
         values = dict(zip(touching, version_file_values(repository_root, touching)))
 
         commits = []
-        anchor: Optional[Version] = None
+        anchor: Version | None = None
         offset = 0
         for sha, date in chain:
             value = values.get(sha)
@@ -146,68 +120,72 @@ class Placement:
 # MARK: - Git
 
 
-def git(repository_root: pathlib.Path, *arguments: str) -> str:
-    result = subprocess.run(
+def run_git(repository_root: pathlib.Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
         ["git", "-C", str(repository_root), *arguments],
         check=False,
         capture_output=True,
         text=True,
     )
+
+
+def git(repository_root: pathlib.Path, *arguments: str) -> str:
+    result = run_git(repository_root, *arguments)
     if result.returncode != 0:
         raise VersionError(f"git {' '.join(arguments)} failed: {result.stderr.strip()}")
     return result.stdout.strip()
 
 
 def has_ref(repository_root: pathlib.Path, ref: str) -> bool:
-    result = subprocess.run(
-        ["git", "-C", str(repository_root), "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
-        check=False,
-        capture_output=True,
-    )
-    return result.returncode == 0
+    return run_git(repository_root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").returncode == 0
 
 
-def version_file_values(repository_root: pathlib.Path, commits: list[str]) -> list[Optional[Version]]:
-    """MARKETING_VERSION in each commit, read in one batch; None where the file is absent or invalid."""
-    if not commits:
+def read_blobs(repository_root: pathlib.Path, objects: list[str]) -> list[str | None]:
+    if not objects:
         return []
     output = subprocess.run(
         ["git", "-C", str(repository_root), "cat-file", "--batch"],
         check=True,
         capture_output=True,
-        input="".join(f"{commit}:{VERSION_FILE_PATH}\n" for commit in commits).encode(),
+        input="".join(f"{name}\n" for name in objects).encode(),
     ).stdout
-    values: list[Optional[Version]] = []
+    contents: list[str | None] = []
     offset = 0
-    for _ in commits:
+    for _ in objects:
         header_end = output.index(b"\n", offset)
         header = output[offset:header_end].split()
+        offset = header_end + 1
         if header[-1] == b"missing":
-            values.append(None)
-            offset = header_end + 1
+            contents.append(None)
             continue
         size = int(header[2])
-        start = header_end + 1
+        contents.append(output[offset : offset + size].decode())
+        offset += size + 1
+    return contents
+
+
+def version_file_values(repository_root: pathlib.Path, commits: list[str]) -> list[Version | None]:
+    values: list[Version | None] = []
+    for contents in read_blobs(repository_root, [f"{commit}:{VERSION_FILE_PATH}" for commit in commits]):
         try:
-            values.append(Version.from_version_file(output[start : start + size].decode(), VERSION_FILE_PATH))
+            values.append(None if contents is None else Version.from_version_file(contents, VERSION_FILE_PATH))
         except VersionError:
             values.append(None)
-        offset = start + size + 1
     return values
 
 
-def main_ref(repository_root: pathlib.Path, requested: Optional[str]) -> Optional[str]:
+def main_ref(repository_root: pathlib.Path, requested: str | None) -> str | None:
     if requested is not None:
         if not has_ref(repository_root, requested):
             raise VersionError(f"main ref {requested} does not exist")
         return requested
-    return next((ref for ref in MAIN_REFS if has_ref(repository_root, ref)), None)
+    return next((ref for ref in ("refs/remotes/origin/main", "refs/heads/main") if has_ref(repository_root, ref)), None)
 
 
 # MARK: - Placement
 
 
-def place(repository_root: pathlib.Path, ref: str = "HEAD", main: Optional[str] = None) -> Placement:
+def place(repository_root: pathlib.Path, ref: str = "HEAD", main: str | None = None) -> Placement:
     """The main commit whose version `ref` carries."""
     sha = git(repository_root, "rev-parse", f"{ref}^{{commit}}")
     tip = main_ref(repository_root, main) or sha
@@ -216,40 +194,10 @@ def place(repository_root: pathlib.Path, ref: str = "HEAD", main: Optional[str] 
         return Placement(history, history.by_sha[sha], True)
 
     base = git(repository_root, "merge-base", tip, sha)
-    if base and base not in history.by_sha:
+    if base not in history.by_sha:
         # The base came in through a merge; take the main commit that merged it.
         merged_by = git(repository_root, "rev-list", "--first-parent", "--ancestry-path", "--reverse", f"{base}..{tip}")
         base = merged_by.split("\n", 1)[0]
     if base not in history.by_sha:
         raise VersionError(f"{ref} has no version: no commit before it on main sets MARKETING_VERSION")
     return Placement(history, history.by_sha[base], False)
-
-
-# MARK: - Command line
-
-
-def parse_arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", nargs="?", choices=("next",))
-    parser.add_argument("--repository-root", type=pathlib.Path, default=pathlib.Path.cwd())
-    parser.add_argument("--at", default="HEAD", metavar="REF")
-    parser.add_argument("--main", metavar="REF", help="main's ref; defaults to origin/main, then main")
-    parser.add_argument("--on-main", action="store_true", help="fail unless REF is on main's first-parent history")
-    return parser.parse_args()
-
-
-def main() -> int:
-    arguments = parse_arguments()
-    try:
-        placement = place(arguments.repository_root, arguments.at, arguments.main)
-        if arguments.on_main and not placement.on_main:
-            raise VersionError(f"{arguments.at} is not on main's first-parent history")
-        print(placement.next if arguments.command == "next" else placement.version)
-        return 0
-    except VersionError as error:
-        print(f"error: {error}", file=sys.stderr)
-        return 1
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

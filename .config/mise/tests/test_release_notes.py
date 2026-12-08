@@ -6,12 +6,13 @@ from __future__ import annotations
 import json
 import pathlib
 import subprocess
+import sys
 import tempfile
 import unittest
 
 
-REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
-RELEASE_NOTES_SCRIPT = REPOSITORY_ROOT / "Scripts" / "generate-release-notes.py"
+REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[3]
+RELEASE_NOTES_SCRIPT = REPOSITORY_ROOT / ".config/mise/tasks/release/notes.py"
 
 
 class ReleaseNotesTests(unittest.TestCase):
@@ -67,7 +68,7 @@ class ReleaseNotesTests(unittest.TestCase):
         release_tag: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
         arguments = [
-            "python3",
+            sys.executable,
             str(RELEASE_NOTES_SCRIPT),
             "--repository-root",
             str(self.repository),

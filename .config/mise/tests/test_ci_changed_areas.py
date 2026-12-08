@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "ci-changed-areas.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "tasks/ci/changed-areas.py"
 spec = importlib.util.spec_from_file_location("ci_changed_areas", SCRIPT)
 areas = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(areas)

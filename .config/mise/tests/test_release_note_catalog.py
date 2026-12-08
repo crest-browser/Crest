@@ -7,12 +7,13 @@ import json
 import pathlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
 
-REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
-CATALOG_SCRIPT = REPOSITORY_ROOT / "Scripts" / "release_note_catalog.py"
+REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[3]
+CATALOG_SCRIPT = REPOSITORY_ROOT / ".config/mise/tasks/notes/_default.py"
 
 
 class ReleaseNoteCatalogTests(unittest.TestCase):
@@ -73,7 +74,7 @@ class ReleaseNoteCatalogTests(unittest.TestCase):
 
     def run_catalog_check(self, *arguments: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            ["python3", str(CATALOG_SCRIPT), "--repository-root", str(self.repository), *arguments],
+            [sys.executable, str(CATALOG_SCRIPT), "--repository-root", str(self.repository), *arguments],
             cwd=self.repository,
             check=False,
             capture_output=True,
@@ -159,6 +160,13 @@ class ReleaseNoteCatalogTests(unittest.TestCase):
         (self.repository / "README.md").write_text("Crest\n")
         documentation = self.check_pull_request()
         self.assertEqual(documentation.returncode, 0, documentation.stderr)
+
+        # ADR 0006: engine inputs under .config/mise still ship in the app
+        self.start_pull_request()
+        engine_input = self.repository / ".config/mise/lib/chromium_host.py"
+        engine_input.parent.mkdir(parents=True)
+        engine_input.write_text("# engine input\n")
+        self.assertIn("add a fragment", self.check_pull_request().stderr)
 
     def test_a_pull_request_keeps_the_version_unless_it_opens_a_line(self) -> None:
         self.start_pull_request()

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+#MISE description="Package a published NativeAOT iOS core as an embeddable framework"
+#MISE hide=true
+#MISE raw_args=true
 """Package an already published NativeAOT iOS library as an embeddable framework."""
 
 import argparse
@@ -6,6 +9,7 @@ from pathlib import Path
 import plistlib
 import shutil
 import subprocess
+import sys
 
 
 def main():
@@ -33,4 +37,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.platform != "darwin":
+        raise SystemExit("package:apple-core needs macOS and Xcode.")
     main()

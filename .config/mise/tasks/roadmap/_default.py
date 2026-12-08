@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Render the managed section of Documentation/ROADMAP.md from the roadmap GitHub issues (needs gh)"
+#USAGE flag "--write" help="Update the roadmap in place"
+#USAGE flag "--check" help="Fail when the roadmap is stale"
+#USAGE flag "--input <path>" help="Read a saved JSON snapshot instead of GitHub"
 """Render the managed section of Documentation/ROADMAP.md from GitHub issues."""
 
 from __future__ import annotations
@@ -9,13 +13,11 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-from typing import Any, Optional
+from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / "control-plane"))
-from repository import REPOSITORY  # noqa: E402
+REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
+REPOSITORY = "crest-browser/Crest"
 
-
-REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_ROADMAP = REPOSITORY_ROOT / "Documentation" / "ROADMAP.md"
 START_MARKER = "<!-- crest-roadmap-sync:start -->"
 END_MARKER = "<!-- crest-roadmap-sync:end -->"
@@ -51,7 +53,7 @@ def run_json(arguments: list[str]) -> Any:
 
 
 def load_snapshot(
-    path: Optional[Path], repository: str
+    path: Path | None, repository: str
 ) -> dict[str, list[dict[str, Any]]]:
     if path is not None:
         with path.open(encoding="utf-8") as stream:

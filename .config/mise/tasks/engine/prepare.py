@@ -1,4 +1,7 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Prepare the engine's Chromium source in the workspace, or verify a prepared one"
+#MISE raw_args=true
+#MISE lock="crest-chromium-workspace"
 """Verify the pinned Chromium source archive and prepare a new source directory."""
 
 import argparse
@@ -16,37 +19,16 @@ import time
 import urllib.request
 import zipfile
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import chromium_host  # noqa: E402
+from chromium_host import fetch, sha256  # noqa: E402
 
 REPO = chromium_host.REPO
-ENGINE = chromium_host.ENGINE
+ENGINE = REPO / "CrestEngines/Chromium"
 
 
 def run(args, cwd, environment=None):
     subprocess.run([str(arg) for arg in args], cwd=cwd, check=True, env=environment)
-
-
-def digest(path):
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-def fetch(url, destination, sha256):
-    """Download `url` once into the shared cache and verify it against its pin."""
-    if destination.is_file() and digest(destination) == sha256:
-        return destination
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    partial = destination.with_name(destination.name + ".partial")
-    try:
-        with urllib.request.urlopen(url, timeout=300) as response, partial.open("wb") as output:
-            shutil.copyfileobj(response, output)
-        if digest(partial) != sha256:
-            raise SystemExit(f"Downloaded file does not match its pinned digest: {url}")
-        partial.replace(destination)
-    finally:
-        partial.unlink(missing_ok=True)
-    return destination
 
 
 def copy_links(links, root):
@@ -214,6 +196,9 @@ def fetch_git(repository, revision, destination):
 
 
 def main():
+    if not any(argument == "--source" or argument.startswith("--source=") for argument in sys.argv[1:]):
+        import chromium_workspace
+        raise SystemExit(chromium_workspace.run("prepare", sys.argv[1:]))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path, help="New directory for the expanded source")
     parser.add_argument("--downloads", type=Path, help="Shared download cache; required to prepare")
@@ -225,7 +210,7 @@ def main():
         parser.error("The Chromium source must be outside Crest")
     lock = json.loads((ENGINE / "source.lock.json").read_text(encoding="utf-8"))
     for relative, expected in lock["crestPatches"].items():
-        if digest(ENGINE / relative) != expected:
+        if sha256(ENGINE / relative) != expected:
             parser.error(f"Crest patch changed: {relative}")
     if args.verify_only:
         version = source / "chrome/VERSION"
@@ -338,8 +323,11 @@ def main():
     environment = chromium_host.build_environment(host, source)
     run([gn, "gen", "out/CrestBaseline", "--fail-on-unused-args", *chromium_host.gn_arguments(host)], source,
         environment)
-    print("Source prepared. Run build-chromium-baseline.py against it.")
+    print("Source prepared. Run engine:build against it.")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except ValueError as error:
+        raise SystemExit(str(error)) from None

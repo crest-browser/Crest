@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
+#MISE description="CI: open an upstream Chromium release as a draft pull request"
+#MISE hide=true
+#MISE raw_args=true
 """Open an upstream Chromium release as a draft for review.
 
 - A built update (the default) commits the new pins and host hashes with a
   release-note fragment; it takes its version from git when it merges. Its
-  engine is not published here: a maintainer tests the build, publishes it
-  from the build Mac with `publish-chromium-engine.py`, and only then merges,
-  so nothing an update builds reaches people without that decision.
+  engine waits unpublished in a draft candidate: a maintainer tests the build
+  and merges, and the merge publishes the candidate, so nothing an update
+  builds reaches people without that decision.
 - `--rebase` opens a full stable release whose plan stopped on Crest's patches.
   It commits the patches as the plan carried them over, keeping the pinned
   release, and lists what a session must resolve before the engine can be
@@ -27,10 +30,9 @@ import shutil
 import subprocess
 import sys
 
-from chromium_fork import ENGINE, REPO, read_json, run
-import chromium_engine
-
-sys.path.insert(0, str(REPO / "Scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+from chromium_fork import ENGINE, REPO, read_json, run  # noqa: E402
+import chromium_engine  # noqa: E402
 import release_note_catalog  # noqa: E402
 
 UPDATE_BRANCH = "codex/chromium-upstream-"
@@ -76,12 +78,12 @@ def carry_plan(report, early=False):
             # Upstream has every section of this patch, so it leaves the series.
             (patches / patch.name).unlink(missing_ok=True)
             retired.add(patch.name)
-        paths.add(str(ENGINE / "Patches" / patch.name))
+        paths.add(f"{ENGINE}/Patches/{patch.name}")
     if retired:
         series = patches / "series"
         series.write_text("".join(line for line in series.read_text().splitlines(keepends=True)
                                   if line.split("#", 1)[0].strip() not in retired))
-        paths.add(str(ENGINE / "Patches/series"))
+        paths.add(f"{ENGINE}/Patches/series")
     return plan, paths
 
 
@@ -115,7 +117,7 @@ def main():
                                engine_key=chromium_engine.engine_key(REPO))
         except ValueError as error:
             parser.error(str(error))
-        paths = {str(ENGINE / "source.lock.json"), str(ENGINE / "host-inputs.json")}
+        paths = {f"{ENGINE}/source.lock.json", f"{ENGINE}/host-inputs.json"}
         branch, receipt = f"{UPDATE_BRANCH}{version}-{args.base_sha[:12]}", read_json(args.receipt)
     else:
         if run("git", "status", "--porcelain", capture=True).strip():
@@ -152,7 +154,7 @@ def main():
     run("git", "commit", "-s", "--allow-empty", "-m", subject)
     if args.receipt:
         # The checks the pull request will face.
-        run(sys.executable, REPO / "Scripts/release_note_catalog.py", "--repository-root", REPO,
+        run(sys.executable, REPO / ".config/mise/tasks/notes/_default.py", "--repository-root", REPO,
             "--pull-request", args.base_sha)
     # The branch is named for the release and its base. An earlier run that
     # pushed it but didn't open its PR left it there, so reuse it as it is.
@@ -260,8 +262,12 @@ def review_body(version, plan, receipt, tag, candidate=None):
     if candidate:
         waiting = (f"Engine `{tag}` is built and **not published**. It waits in the draft release `{candidate}`, "
                    "which release packaging never reads.")
+        steps = ("2. Merge. The merge publishes the candidate as the engine "
+                 "(`publish:engine --promote`), then the release publishes it to Development.\n")
     else:
         waiting = f"Engine `{tag}` is built on the build Mac and **not published**."
+        steps = ("2. A maintainer publishes the engine with `publish:engine`.\n"
+                 "3. Merging then publishes it to Development.\n")
     return (f"Updates Chromium from {plan['current']} to {version}"
             f"{', a new milestone' if plan['milestone'] else ''}.\n\n{security_summary(plan.get('releaseNotes', {}))}\n\n"
             f"The build {'advanced the pinned source in place' if plan['path'] == 'advance' else 'prepared a new source'}"
@@ -269,10 +275,9 @@ def review_body(version, plan, receipt, tag, candidate=None):
             f"Every Crest patch applied without fuzz, and the engine passed its headless smoke check. "
             f"Minutes per step: {json.dumps(minutes)}.\n\n{requests(plan)}"
             f"{waiting} Before this leaves draft:\n\n"
-            "1. Package Crest with `package-chromium-host.py --product --distribution` from the built engine and "
+            "1. Package Crest with `package/chromium-host.py --product --distribution` from the built engine and "
             "load real pages, extensions and sign-ins in an isolated copy.\n"
-            "2. A maintainer publishes the engine with `publish-chromium-engine.py`.\n"
-            "3. Merging then publishes it to Development.\n")
+            f"{steps}")
 
 
 def blocked_body(version, plan, early):
@@ -300,9 +305,9 @@ def blocked_body(version, plan, early):
             "These stop the build:\n\n" + patches + build + helpers + "\n" +
             ("Upstream headers the overlay includes that change their interface:\n\n" + interfaces + "\n"
              if interfaces else "") + requests(plan) +
-            f"To finish it in a session, from this branch: run `chromium-fork.py plan {major}--version {version}`, "
+            f"To finish it in a session, from this branch: run `engine/fork.py plan {major}--version {version}`, "
             "resolve each conflict in the report's `conflicts`, and commit the patches. Plan again until nothing "
-            f"stops it, then run `chromium-fork.py update {major}--version {version} --sdk <macOS SDK>` from the "
+            f"stops it, then run `engine/fork.py update {major}--version {version} --sdk <macOS SDK>` from the "
             "clean checkout: it "
             "pins the release, refreshes the host hashes and builds the engine. Add a release-note fragment under "
             "`Documentation/ReleaseNotes/changes/` before review; the version comes from git.\n")

@@ -1,4 +1,9 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Turn an older branch's version bump and per-version release notes into one release-note fragment"
+#MISE hide=true
+#USAGE flag "--base <ref>" default="origin/main" help="The branch the pull request merges into"
+#USAGE flag "--slug <slug>" help="The fragment's name (default the branch's first entry ID)"
+#USAGE flag "--repository-root <path>" help="The branch's checkout (default the current directory)"
 """Turn a branch's version bump and per-version entries into one release-note fragment.
 
 Branches made before versions came from git bump `Config/Version.xcconfig` and
@@ -12,7 +17,7 @@ working tree, so review it, then:
     git add -A Config Documentation
     git commit -s -m "Move the release notes to a fragment"
     git merge origin/main        # or squash the branch and rebase it
-    python3 Scripts/release_note_catalog.py --pull-request origin/main
+    mise run notes:check
 
 The branch is compared with its merge base with `--base` (origin/main by
 default). The fragment is named for `--slug`, or for the branch's first entry.
@@ -26,7 +31,7 @@ import pathlib
 import subprocess
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
 from crest_version import VERSION_FILE_PATH  # noqa: E402
 from release_note_catalog import (  # noqa: E402
     CATALOG_DIRECTORY,
@@ -165,7 +170,7 @@ def main() -> int:
     for path in changed:
         print(f"  {path}")
     print("Review, commit with the new fragment, merge the base, then run "
-          "`python3 Scripts/release_note_catalog.py --pull-request origin/main`.")
+          "`mise run notes:check`.")
     return 0
 
 

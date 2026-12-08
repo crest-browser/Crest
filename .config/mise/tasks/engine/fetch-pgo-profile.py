@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+#MISE description="CI: fetch Chromium's pinned PGO profile for a non-Mac engine build"
+#MISE hide=true
+#MISE raw_args=true
 """Fetch Chromium's pinned PGO profile for a non-Mac host build.
 
 Reads the profile name pinned in the verified Chromium source tree

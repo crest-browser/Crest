@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+#MISE description="Assemble a signed Chromium host from built products"
+#MISE hide=true
+#MISE raw_args=true
 """Assemble a separate, signed Chromium host from built products: an isolated experiment by default, or Crest's own product identity."""
 import argparse
 import json
@@ -10,13 +13,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 from chromium_engine import ENGINE_HELPER_KINDS, ENGINE_HELPER_NAME, unknown_engine_helpers  # noqa: E402
 import chromium_engine  # noqa: E402
 import chromium_fork  # noqa: E402
-from repository import REPOSITORY  # noqa: E402
 
 
 # Chromium's browser-process device access (chrome/app/app-entitlements.plist);
@@ -126,7 +128,7 @@ def require_package_opens_previous_profiles(output, identity, repo):
     """Require the signed package's engine to open, unchanged, a profile the
     newest stable release's engine made in Crest's folder: still signed in to
     a local site, with no tracked setting reset."""
-    repository = os.environ.get("GITHUB_REPOSITORY") or REPOSITORY
+    repository = os.environ.get("GITHUB_REPOSITORY") or chromium_fork.REPOSITORY
     key = chromium_fork.stable_engine_key(repo, repository)
     if key == chromium_engine.engine_key(repo):
         print("This is the stable release's engine; there is no earlier profile to open.")
@@ -286,7 +288,7 @@ def main():
     args = parser.parse_args()
     if args.signing_identity.strip() in ("", "-"):
         parser.error("Use a stable signing identity so keychain access survives rebuilds")
-    repo = Path(__file__).resolve().parents[2]
+    repo = Path(__file__).resolve().parents[4]
     output = args.output
     if not output.is_absolute() or output.exists() or output.suffix != ".app":
         parser.error("The output must be a new absolute .app path")
@@ -364,7 +366,7 @@ def main():
             granted_environment = "Development" in environments and push == "development"
             cloud_environment = "Development"
         if (not team or application_id != expected_id or not expiration
-                or expiration.replace(tzinfo=timezone.utc) <= datetime.now(timezone.utc)
+                or expiration.replace(tzinfo=UTC) <= datetime.now(UTC)
                 or container not in granted.get("com.apple.developer.icloud-container-identifiers", [])
                 or not granted_environment):
             parser.error(f"The profile must grant {identity} CloudKit and push access")
@@ -529,4 +531,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.platform != "darwin":
+        raise SystemExit("package:chromium-host needs macOS and Xcode.")
     main()

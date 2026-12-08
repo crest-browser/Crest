@@ -1,9 +1,5 @@
-#!/usr/bin/env python3
-"""Check Mac appcast freshness and preserve unrelated Sparkle items."""
-
 from __future__ import annotations
 
-import argparse
 from collections import Counter
 from dataclasses import dataclass
 import json
@@ -165,35 +161,3 @@ def validate_generation(
     preserved = Counter(item_content(item.element) for item in generated if item.build != build)
     if required - preserved:
         raise ValueError("Generation did not preserve all required existing items")
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--updates-ref", required=True)
-    parser.add_argument("--channel", choices=MAC_FEEDS, required=True)
-    parser.add_argument("--build", required=True, type=int)
-    parser.add_argument("--url", required=True)
-    parser.add_argument("--version", required=True, type=Version.parse)
-    parser.add_argument("--source-sha", required=True)
-    parser.add_argument("--generated", type=pathlib.Path)
-    args = parser.parse_args()
-    try:
-        tag = pathlib.PurePosixPath(urlsplit(args.url).path).parent.name
-        reserved_for = reservations_at(args.updates_ref).get(args.build)
-        if args.build < 1 or (reserved_for is not None and reserved_for != tag):
-            raise ValueError(f"Sparkle build {args.build} is incompatible with the reservation for {tag}")
-        feeds = appcasts(args.updates_ref)
-        if args.generated is not None:
-            if args.generated.name not in MAC_FEEDS[args.channel]:
-                raise ValueError(f"Unexpected generated appcast {args.generated.name}")
-            validate_generation(feeds[args.generated.name], read_items(args.generated.read_bytes()),
-                                args.channel, args.build, args.url, args.version)
-        else:
-            for filename in plan_publication(feeds, args.channel, args.build, args.url, args.version, args.source_sha):
-                print(filename)
-    except (ValueError, ET.ParseError) as error:
-        parser.exit(1, f"error: {error}\n")
-
-
-if __name__ == "__main__":
-    main()

@@ -1,9 +1,12 @@
-#!/bin/bash
+#!/usr/bin/env bash
+#MISE description="macOS: build the core and check the native contracts against it"
+#USAGE arg "<app>" help="The absolute path of a new CrestNativeCore.app to build"
 set -euo pipefail
+[[ $OSTYPE == darwin* ]] || { echo "build:experiment needs macOS and Xcode." >&2; exit 1; }
 
-repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
+repo_root="$(cd "$(dirname "$0")/../../../.." && pwd)"
 if [[ $# -ne 1 || "$1" != /* || "$1" != *.app || -e "$1" ]]; then
-    echo "Usage: $0 /absolute/new/path/CrestNativeCore.app" >&2
+    echo "Usage: mise run build:experiment /absolute/new/path/CrestNativeCore.app" >&2
     exit 2
 fi
 output_app="$1"
@@ -12,6 +15,8 @@ cleanup() { if [[ -d "$build_root" ]]; then /usr/bin/trash "$build_root"; fi; }
 trap cleanup EXIT INT TERM HUP
 
 cd "$repo_root/CrestCore"
+CrestPython="$(python -c 'import sys; print(sys.executable)')"
+export CrestPython
 dotnet test tests/CrestCore.Tests --nologo
 dotnet publish src/CrestCore.Native -c Release -r osx-arm64 -o "$build_root/core" --nologo
 cd "$repo_root"

@@ -17,7 +17,7 @@ import textwrap
 import unittest
 
 
-REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
+REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[3]
 TRIGGERS = REPOSITORY_ROOT / ".github/workflows/release.yml"
 WORKFLOW = REPOSITORY_ROOT / ".github/workflows/release-publish.yml"
 WINDOWS_WORKFLOW = REPOSITORY_ROOT / ".github/workflows/windows-release.yml"
@@ -50,7 +50,9 @@ class ReleasePreflightTests(unittest.TestCase):
         notes.write_text(
             '{"entries": [{"id": "release-history", "category": "fixed", "message": "Keep release history"}]}\n'
         )
-        (self.repository / "Scripts").symlink_to(REPOSITORY_ROOT / "Scripts")
+        (self.repository / ".config/mise").mkdir(parents=True)
+        for folder in ("lib", "tasks"):
+            (self.repository / ".config/mise" / folder).symlink_to(REPOSITORY_ROOT / ".config/mise" / folder)
         self.git("add", "Config", "Documentation")
         self.git("commit", "-m", "Previous build")
         self.previous_commit = self.git("rev-parse", "HEAD")
@@ -483,7 +485,7 @@ class ReleasePreflightTests(unittest.TestCase):
                                  build=1070, version="0.5.26", platform=platform)
             for build, expected in ((1069, "false"), (1070, "false"), (1071, "true")):
                 result = subprocess.check_output(
-                    [sys.executable, "Scripts/resolve-published-release.py", "--updates-ref", "updates",
+                    [sys.executable, ".config/mise/tasks/release/resolve-published.py", "--updates-ref", "updates",
                      "--channel", "development", "--platform", platform, "--require-newer", "0.5.26",
                      "--source-sha", self.current_commit, "--build-number", str(build)],
                     cwd=self.repository, text=True,
@@ -491,14 +493,17 @@ class ReleasePreflightTests(unittest.TestCase):
                 self.assertEqual(result.strip(), expected)
 
     def test_experimental_failed_job_skips_a_newer_webkit_feed_and_repairs_a_matching_peer(self):
-        scripts = self.repository / "Scripts"
-        scripts.unlink()
-        scripts.mkdir()
-        for name in ("crest_version.py", "release_appcasts.py", "recover-macos-installer.py", "release_attestation.py"):
-            shutil.copyfile(REPOSITORY_ROOT / "Scripts" / name, scripts / name)
+        # The workflow archives its policy from its own commit, so commit it.
+        mise = self.repository / ".config/mise"
+        for folder in ("lib", "tasks"):
+            (mise / folder).unlink()
+        for name in ("lib/crest_version.py", "lib/release_appcasts.py", "lib/release_attestation.py",
+                     "tasks/release/appcasts.py", "tasks/release/recover-macos-installer.py"):
+            (mise / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(REPOSITORY_ROOT / ".config/mise" / name, mise / name)
         export_options = "Config/DeveloperIDExportOptions.plist"
         shutil.copyfile(REPOSITORY_ROOT / export_options, self.repository / export_options)
-        self.git("add", "Scripts", export_options)
+        self.git("add", ".config", export_options)
         self.git("commit", "-m", "Release workflow policy")
         workflow_sha = self.git("rev-parse", "HEAD")
         tag = "experimental-0.5.26-preview-2026-09-03-1081-r81.1"

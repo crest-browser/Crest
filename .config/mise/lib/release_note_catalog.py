@@ -1,58 +1,19 @@
-#!/usr/bin/env python3
-"""Validate Crest's release notes under Documentation/ReleaseNotes.
-
-A pull request that changes Crest adds one fragment, `changes/<slug>.json`,
-and never touches the version:
-
-    {
-      "entries": [
-        { "id": "kebab-case-id", "category": "fixed", "message": "...", "platforms": ["mac"] }
-      ]
-    }
-
-A fragment's entries belong to the version of the commit that adds it to main,
-which `crest_version.py` computes from git, so pull requests merge in any order.
-A pull request with several fixes lists one entry for each in its fragment.
-
-`<major>.<minor>/<version>.json` files are history: the entries of the versions
-from before versions came from git, and `release`, the curated write-up of a
-version published as Stable:
-
-    { "release": { "summary": "...", "added": ["..."], "fixed": ["..."] }, "entries": [...] }
-
-A Stable release from now on adds its write-up as a version file holding only
-`release`, named for the version of the commit that adds it
-(`crest_version.py next`).
-
-An entry's ID, category, message and platforms never change once it is on main,
-and it never moves or goes away. Write-ups may be written and edited at any
-time. Leaving out `platforms` means the change reaches every platform, the
-desktop shell for Windows and Linux included; a change only the Apple apps
-receive lists `mac`, `ios` or both.
-
-    release_note_catalog.py                       check the notes in the working tree
-    release_note_catalog.py --pull-request BASE   check what HEAD changes since its merge base with BASE
-"""
-
 from __future__ import annotations
 
-import argparse
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 import json
 import pathlib
 import re
-import subprocess
-import sys
-from typing import Iterable, Mapping, Optional
+from collections.abc import Iterable, Mapping
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from crest_version import (  # noqa: E402
-    VERSION_FILE_PATH,
+from crest_version import (
     MainCommit,
     Version,
     VersionError,
     place,
+    read_blobs,
 )
+from crest_version import run_git as git
 
 
 CATALOG_DIRECTORY = "Documentation/ReleaseNotes"
@@ -62,18 +23,9 @@ FRAGMENT_DIRECTORY = "changes"
 # commit against a parent that still has it.
 LEGACY_CATALOG_PATH = "Documentation/ReleaseNotes.json"
 SUPPORTED_CATEGORIES = ("new", "improved", "fixed", "internal")
-PUBLIC_CATEGORIES = ("new", "improved", "fixed")
 PLATFORMS = ("mac", "ios", "windows", "linux")
 RELEASE_SECTIONS = ("added", "changed", "fixed", "security", "removed", "upgrading")
-PUBLICATION_CHANNELS = ("stable", "development", "nightly")
 ENTRY_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-# What a pull request may change without a release note: documentation,
-# Markdown anywhere, the repository's own tooling, and the version file, which
-# has its own rule. Everything else reaches the apps.
-NOTE_FREE_FOLDERS = ("Documentation/", "HelpCenter/", ".github/", ".agents/", ".claude/", "ci_scripts/", "Scripts/")
-# Engine and packaging scripts shape what ships.
-NOTED_FOLDERS = ("Scripts/control-plane/",)
-NOTE_FREE_FILES = (VERSION_FILE_PATH, "LICENSE", "NOTICE")
 
 
 class CatalogValidationError(ValueError):
@@ -89,20 +41,13 @@ class ReleaseNoteEntry:
     category: str
     message: str
     platforms: tuple[str, ...]
-    # Set when the catalog is assembled; a fragment's comes from git.
-    version: Optional[Version] = None
 
     @property
     def is_public(self) -> bool:
-        return self.category in PUBLIC_CATEGORIES
+        return self.category in ("new", "improved", "fixed")
 
     def reaches(self, platform: str) -> bool:
         return not self.platforms or platform in self.platforms
-
-    @property
-    def content(self) -> tuple[str, str, tuple[str, ...]]:
-        """What may never change once the entry is on main."""
-        return (self.category, self.message, self.platforms)
 
 
 @dataclass(frozen=True)
@@ -110,22 +55,19 @@ class WriteUpItem:
     text: str
     platforms: tuple[str, ...]
 
-    def reaches(self, platform: str) -> bool:
-        return not self.platforms or platform in self.platforms
-
 
 @dataclass(frozen=True)
 class ReleaseWriteUp:
     """The curated notes of a version published as Stable."""
 
-    summary: Optional[str]
+    summary: str | None
     sections: tuple[tuple[str, tuple[WriteUpItem, ...]], ...]
 
     def sections_for(self, platform: str) -> list[tuple[str, list[str]]]:
         """Each section's items that reach `platform`, in section order, without empty ones."""
         visible = []
         for section, items in self.sections:
-            texts = [item.text for item in items if item.reaches(platform)]
+            texts = [item.text for item in items if not item.platforms or platform in item.platforms]
             if texts:
                 visible.append((section, texts))
         return visible
@@ -133,14 +75,11 @@ class ReleaseWriteUp:
 
 @dataclass(frozen=True)
 class NotesFile:
-    """One file of the catalog: a version's file or a fragment."""
-
     # Relative to the catalog directory.
     path: str
-    # The version a version file is named for; None for a fragment.
-    named_version: Optional[Version]
+    named_version: Version | None
     entries: tuple[ReleaseNoteEntry, ...]
-    write_up: Optional[ReleaseWriteUp]
+    write_up: ReleaseWriteUp | None
 
     @property
     def is_fragment(self) -> bool:
@@ -151,10 +90,10 @@ class NotesFile:
 class VersionNotes:
     version: Version
     entries: tuple[ReleaseNoteEntry, ...]
-    write_up: Optional[ReleaseWriteUp]
+    write_up: ReleaseWriteUp | None
     # The day the commit that gave this version its fragments reached main;
     # None for a version file's version.
-    landed: Optional[str] = None
+    landed: str | None
 
     def public_entries(self, platform: str) -> list[ReleaseNoteEntry]:
         return [entry for entry in self.entries if entry.is_public and entry.reaches(platform)]
@@ -173,11 +112,7 @@ class ReleaseNoteCatalog:
             for entry in notes.entries
         }
 
-    @property
-    def newest(self) -> Optional[VersionNotes]:
-        return self.versions[-1] if self.versions else None
-
-    def notes(self, version: Version) -> Optional[VersionNotes]:
+    def notes(self, version: Version) -> VersionNotes | None:
         return next((notes for notes in self.versions if notes.version == version), None)
 
 
@@ -220,12 +155,8 @@ def platform_list(value: object, source: str) -> tuple[str, ...]:
 
 
 def parse_entry(raw: object, source: str) -> ReleaseNoteEntry:
-    if not isinstance(raw, dict) or not {"id", "category", "message"} <= set(raw) or not set(raw) <= {
-        "id",
-        "category",
-        "message",
-        "platforms",
-    }:
+    required = {"id", "category", "message"}
+    if not isinstance(raw, dict) or not required <= raw.keys() <= required | {"platforms"}:
         raise CatalogValidationError(
             f"{source}: an entry has id, category, message and optional platforms"
         )
@@ -279,7 +210,7 @@ def parse_write_up(raw: object, source: str) -> ReleaseWriteUp:
     return ReleaseWriteUp(summary, tuple(sections))
 
 
-def named_version(relative_path: str) -> Optional[Version]:
+def named_version(relative_path: str) -> Version | None:
     """The version a version file is named for, or None for a fragment, checking where each lives."""
     source = f"{CATALOG_DIRECTORY}/{relative_path}"
     parts = relative_path.split("/")
@@ -350,7 +281,7 @@ class FragmentVersions:
 
 def assemble(
     documents: Iterable[tuple[str, str]],
-    fragment_versions: Optional[FragmentVersions] = None,
+    fragment_versions: FragmentVersions | None = None,
 ) -> ReleaseNoteCatalog:
     """A catalog from (path relative to the catalog directory, contents) pairs.
 
@@ -375,11 +306,7 @@ def assemble(
     for version in sorted(grouped):
         version_files = grouped[version]
         write_ups = [file.write_up for file in version_files if file.write_up is not None]
-        entries = tuple(
-            replace(entry, version=version)
-            for file in version_files
-            for entry in file.entries
-        )
+        entries = tuple(entry for file in version_files for entry in file.entries)
         versions.append(VersionNotes(version, entries, write_ups[0] if write_ups else None, landed.get(version)))
     return ReleaseNoteCatalog(tuple(versions))
 
@@ -389,37 +316,6 @@ def has_fragments(documents: list[tuple[str, str]]) -> bool:
 
 
 # MARK: - Git
-
-
-def git(repository_root: pathlib.Path, *arguments: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", "-C", str(repository_root), *arguments],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-
-
-def read_blobs(repository_root: pathlib.Path, objects: list[str]) -> list[str]:
-    """The contents of each git object, read in one batch."""
-    if not objects:
-        return []
-    result = subprocess.run(
-        ["git", "-C", str(repository_root), "cat-file", "--batch"],
-        check=True,
-        capture_output=True,
-        input="\n".join(objects).encode() + b"\n",
-    )
-    output = result.stdout
-    contents = []
-    offset = 0
-    for _ in objects:
-        header_end = output.index(b"\n", offset)
-        size = int(output[offset:header_end].split()[2])
-        start = header_end + 1
-        contents.append(output[start : start + size].decode())
-        offset = start + size + 1
-    return contents
 
 
 def documents_in(directory: pathlib.Path) -> list[tuple[str, str]]:
@@ -466,7 +362,7 @@ def fragment_versions(repository_root: pathlib.Path, ref: str) -> FragmentVersio
         raise CatalogValidationError(f"cannot read the fragments' history: {log.stderr.strip()}")
     added_by: dict[str, MainCommit] = {}
     prefix = f"{CATALOG_DIRECTORY}/"
-    commit: Optional[MainCommit] = None
+    commit: MainCommit | None = None
     for line in log.stdout.splitlines():
         if line.startswith("\0"):
             commit = placement.history.by_sha.get(line[1:])
@@ -476,7 +372,7 @@ def fragment_versions(repository_root: pathlib.Path, ref: str) -> FragmentVersio
     return FragmentVersions(added_by, placement.next)
 
 
-def read_catalog_at(repository_root: pathlib.Path, treeish: str) -> Optional[ReleaseNoteCatalog]:
+def read_catalog_at(repository_root: pathlib.Path, treeish: str) -> ReleaseNoteCatalog | None:
     """The catalog in a commit; None when it has none."""
     documents = documents_at(repository_root, treeish)
     if not documents:
@@ -492,123 +388,9 @@ def read_working_catalog(repository_root: pathlib.Path) -> ReleaseNoteCatalog:
     return assemble(documents, versions)
 
 
-def legacy_entries_at(repository_root: pathlib.Path, treeish: str) -> Optional[dict[str, tuple[str, str]]]:
-    """Category and message of each entry in a commit that still has the single catalog file."""
-    result = git(repository_root, "show", f"{treeish}:{LEGACY_CATALOG_PATH}")
-    if result.returncode != 0:
-        return None
-    entries = json.loads(result.stdout)["entries"]
-    return {identifier: (entry["category"], entry["message"]) for identifier, entry in entries.items()}
-
-
-def file_at(repository_root: pathlib.Path, object_name: str) -> Optional[str]:
+def file_at(repository_root: pathlib.Path, object_name: str) -> str | None:
     result = git(repository_root, "show", object_name)
     return result.stdout if result.returncode == 0 else None
-
-
-# MARK: - Validation
-
-
-def validate_working_tree(repository_root: pathlib.Path) -> list[NotesFile]:
-    """The notes in the working tree, checked without git."""
-    files = notes_files(documents_in(repository_root / CATALOG_DIRECTORY))
-    version_file = repository_root / VERSION_FILE_PATH
-    if version_file.is_file():
-        anchor = Version.from_version_file(version_file.read_text(), VERSION_FILE_PATH)
-        for file in files:
-            if file.entries and file.named_version is not None and file.named_version > anchor:
-                raise CatalogValidationError(
-                    f"{CATALOG_DIRECTORY}/{file.path} adds entries to a version past {anchor}; "
-                    f"new entries go in {CATALOG_DIRECTORY}/{FRAGMENT_DIRECTORY}/<slug>.json"
-                )
-    return files
-
-
-def needs_note(path: str) -> bool:
-    """Whether a change to `path` reaches the apps, so its pull request needs a release note."""
-    if path in NOTE_FREE_FILES or path.endswith(".md"):
-        return False
-    if path.startswith(NOTED_FOLDERS):
-        return True
-    if path.startswith(NOTE_FREE_FOLDERS):
-        return False
-    return "/" in path or not path.startswith(".")
-
-
-def validate_pull_request(repository_root: pathlib.Path, base: str, head: str = "HEAD") -> tuple[str, ...]:
-    """The entries a pull request adds, after checking it follows the fragment rules.
-
-    The pull request is what `head` changes since its merge base with `base`.
-    """
-    merge_base = git(repository_root, "merge-base", base, head)
-    if merge_base.returncode != 0:
-        raise CatalogValidationError(f"{head} shares no history with {base}")
-    merge_base_sha = merge_base.stdout.strip()
-    diff = git(repository_root, "diff", "--no-renames", "--name-only", merge_base_sha, head)
-    if diff.returncode != 0:
-        raise CatalogValidationError(f"cannot compare {head} with {base}: {diff.stderr.strip()}")
-    changed = diff.stdout.splitlines()
-
-    if VERSION_FILE_PATH in changed:
-        before = file_at(repository_root, f"{merge_base_sha}:{VERSION_FILE_PATH}")
-        after = file_at(repository_root, f"{head}:{VERSION_FILE_PATH}")
-        if before is None or after is None:
-            raise CatalogValidationError(f"pull requests keep {VERSION_FILE_PATH}")
-        try:
-            previous = Version.from_version_file(before, f"{base}:{VERSION_FILE_PATH}")
-            proposed = Version.from_version_file(after, f"{head}:{VERSION_FILE_PATH}")
-        except VersionError as error:
-            raise CatalogValidationError(str(error)) from error
-        if (proposed.major, proposed.minor) <= (previous.major, previous.minor):
-            raise CatalogValidationError(
-                f"{VERSION_FILE_PATH} changes only to open a new release line "
-                f"(Scripts/set-version.sh --release); versions come from git, so leave it at {previous}"
-            )
-
-    before_files = {file.path: file for file in notes_files(documents_at(repository_root, merge_base_sha))}
-    after_files = {file.path: file for file in notes_files(documents_at(repository_root, head))}
-
-    changed_entries: dict[str, None] = {}
-    for path, file in before_files.items():
-        later_entries = after_files[path].entries if path in after_files else ()
-        later = {entry.identifier: entry for entry in later_entries}
-        changed_entries.update(
-            (entry.identifier, None)
-            for entry in file.entries
-            if entry.identifier not in later or later[entry.identifier].content != entry.content
-        )
-        # Release order is as written, and the channels' cursors depend on it.
-        existing = {entry.identifier for entry in file.entries}
-        kept = [entry.identifier for entry in file.entries if entry.identifier in later]
-        reordered = [entry.identifier for entry in later_entries if entry.identifier in existing]
-        changed_entries.update((now, None) for now, then in zip(reordered, kept) if now != then)
-    if changed_entries:
-        raise CatalogValidationError(
-            f"release-note entries on main never change, move or go away: {', '.join(changed_entries)}"
-        )
-
-    added: list[str] = []
-    misplaced: list[str] = []
-    for path, file in after_files.items():
-        earlier = {entry.identifier for entry in before_files[path].entries} if path in before_files else set()
-        new = [entry.identifier for entry in file.entries if entry.identifier not in earlier]
-        if file.is_fragment and path not in before_files:
-            added.extend(new)
-        else:
-            misplaced.extend(new)
-    if misplaced:
-        raise CatalogValidationError(
-            f"new entries go in a new fragment, {CATALOG_DIRECTORY}/{FRAGMENT_DIRECTORY}/<slug>.json, "
-            f"not in a version file or an existing fragment: {', '.join(misplaced)}"
-        )
-    noted = [path for path in changed if needs_note(path)]
-    if noted and not added:
-        raise CatalogValidationError(
-            f"this pull request changes the apps ({noted[0]}"
-            + (f" and {len(noted) - 1} more" if len(noted) > 1 else "")
-            + f"); add a fragment, {CATALOG_DIRECTORY}/{FRAGMENT_DIRECTORY}/<slug>.json, with its entries"
-        )
-    return tuple(added)
 
 
 # MARK: - Writing
@@ -646,42 +428,3 @@ def write_fragment(repository_root: pathlib.Path, slug: str, entries: list[dict[
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
     return path
-
-
-# MARK: - Command line
-
-
-def parse_arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--repository-root", type=pathlib.Path, default=pathlib.Path.cwd())
-    parser.add_argument("--pull-request", metavar="BASE", help="check what HEAD changes since its merge base with BASE")
-    parser.add_argument("--head", default="HEAD", help="the pull request's commit (default HEAD)")
-    return parser.parse_args()
-
-
-def main() -> int:
-    arguments = parse_arguments()
-    try:
-        if arguments.pull_request:
-            added = validate_pull_request(arguments.repository_root, arguments.pull_request, arguments.head)
-            if added:
-                print(f"Validated the pull request's release notes: {', '.join(added)}")
-            else:
-                print("Validated the pull request: it changes neither the apps nor their release notes.")
-            return 0
-
-        files = validate_working_tree(arguments.repository_root)
-        fragments = [file for file in files if file.is_fragment]
-        entries = sum(len(file.entries) for file in files)
-        print(
-            f"Validated {entries} release-note entries "
-            f"in {len(files) - len(fragments)} version files and {len(fragments)} fragments."
-        )
-        return 0
-    except (CatalogValidationError, VersionError, OSError) as error:
-        print(f"error: {error}", file=sys.stderr)
-        return 1
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

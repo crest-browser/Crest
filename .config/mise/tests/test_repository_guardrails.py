@@ -7,20 +7,20 @@ import importlib.util
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-ARCHITECTURE_SCRIPT = REPOSITORY_ROOT / "Scripts" / "check-architecture.py"
-FORMAT_SCRIPT = REPOSITORY_ROOT / "Scripts" / "check-swift-format.sh"
-CACHE_HYGIENE_SCRIPT = REPOSITORY_ROOT / "Scripts" / "validate-cache-hygiene.sh"
+REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+ARCHITECTURE_SCRIPT = REPOSITORY_ROOT / ".config/mise/tasks/lint/architecture.py"
+REPOSITORY_CHECK = REPOSITORY_ROOT / ".config/mise/tasks/lint/repository.py"
 
 def load_architecture_module():
     spec = importlib.util.spec_from_file_location(
         "crest_architecture_guard", ARCHITECTURE_SCRIPT
     )
     if spec is None or spec.loader is None:
-        raise RuntimeError("Unable to load Scripts/check-architecture.py")
+        raise RuntimeError("Unable to load .config/mise/tasks/lint/architecture.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -183,7 +183,7 @@ class CacheHygieneTests(unittest.TestCase):
     def setUp(self) -> None:
         temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(temporary_directory.cleanup)
-        # The script resolves its root, and macOS links /var to /private/var.
+        # The check resolves its root, and macOS links /var to /private/var.
         self.root = Path(temporary_directory.name).resolve() / "Crest [copy] one"
         self.root.mkdir()
 
@@ -194,7 +194,7 @@ class CacheHygieneTests(unittest.TestCase):
     def rejected(self, root: str | None = None, cwd: Path | None = None) -> set[str]:
         """The paths, relative to the root, that the check reports."""
         result = subprocess.run(
-            ["zsh", str(CACHE_HYGIENE_SCRIPT), root or str(self.root)],
+            [sys.executable, str(REPOSITORY_CHECK), "cache-hygiene", root or str(self.root)],
             cwd=cwd, capture_output=True, text=True,
         )
         reported = {

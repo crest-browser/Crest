@@ -10,9 +10,9 @@ import tempfile
 import unittest
 
 
-SCRIPTS = pathlib.Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
-from release_appcasts import MAC_FEEDS, Version, plan_publication, read_items, validate_generation
+BUILD_NUMBER = pathlib.Path(__file__).resolve().parents[1] / "tasks/release/build-number.py"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
+from release_appcasts import MAC_FEEDS, Version, plan_publication, read_items, validate_generation  # noqa: E402
 
 
 def entry(channel: str, build: int, version: str, tag: str, *, url: str | None = None) -> str:
@@ -34,7 +34,7 @@ def feed(*entries: str) -> bytes:
 
 class ReleaseBuildOrderingTests(unittest.TestCase):
     def test_development_outranks_final_experimental_and_both_products(self) -> None:
-        script = pathlib.Path(__file__).resolve().parents[1] / "next-release-build-number.py"
+        script = BUILD_NUMBER
         with tempfile.TemporaryDirectory() as directory:
             repository = pathlib.Path(directory)
             subprocess.run(["git", "init", "--quiet", directory], check=True)
@@ -46,10 +46,10 @@ class ReleaseBuildOrderingTests(unittest.TestCase):
             subprocess.run(["git", "-C", directory, "add", "."], check=True)
             subprocess.run(["git", "-C", directory, "-c", "user.name=Crest Test",
                             "-c", "user.email=test@example.invalid", "commit", "--quiet", "-m", "Feeds"], check=True)
-            result = subprocess.run(["python3", str(script), "--git-ref", "HEAD", "--minimum", "1090"],
+            result = subprocess.run([sys.executable, str(script), "--git-ref", "HEAD", "--minimum", "1090"],
                                     cwd=directory, check=True, capture_output=True, text=True)
             self.assertEqual(result.stdout.strip(), "1102")
-            result = subprocess.run(["python3", str(script), "--git-ref", "HEAD", "--minimum", "1200"],
+            result = subprocess.run([sys.executable, str(script), "--git-ref", "HEAD", "--minimum", "1200"],
                                     cwd=directory, check=True, capture_output=True, text=True)
             self.assertEqual(result.stdout.strip(), "1200")
 
@@ -84,7 +84,7 @@ class ReleaseBuildOrderingTests(unittest.TestCase):
 
             def reserve(tag: str, *args: str, revision: str = "FETCH_HEAD") -> subprocess.CompletedProcess[str]:
                 git("fetch", "origin", "updates")
-                return subprocess.run([sys.executable, str(SCRIPTS / "next-release-build-number.py"),
+                return subprocess.run([sys.executable, str(BUILD_NUMBER),
                                        "--git-ref", revision, "--minimum", "1", "--reserve-for", tag,
                                        "--releases", str(releases), *args],
                                       cwd=checkout, text=True, capture_output=True)

@@ -12,8 +12,8 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ElementTree
 
-REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPOSITORY_ROOT / "Scripts"))
+REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPOSITORY_ROOT / ".config/mise/lib"))
 
 import windows_update_feed as feed  # noqa: E402
 
@@ -41,6 +41,10 @@ class InstallerSignatureTests(unittest.TestCase):
         self.assertEqual(key.sign(MESSAGE), SIGNATURE)
         with self.assertRaises(feed.FeedError):
             feed.SigningKey.from_sparkle(base64.b64encode(bytes(expanded) + bytes(32)).decode())
+
+    def test_rejects_x_zero_with_the_sign_bit_set(self) -> None:
+        # ADR 0007: RFC 8032 5.1.3: y = p - 1 gives x = 0, so a set sign bit is invalid
+        self.assertIsNone(feed._decompress(int.to_bytes((feed._P - 1) | (1 << 255), 32, "little")))
 
     def test_a_changed_installer_fails(self) -> None:
         key = feed.SigningKey.from_seed(SEED)

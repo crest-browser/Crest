@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+#MISE description="CI: recover a public Mac installer or finish uploading its private release draft"
+#MISE hide=true
+#MISE raw_args=true
 """Recover a public Mac installer or finish uploading its private release draft."""
 
 import argparse
@@ -10,13 +13,15 @@ import plistlib
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
-from release_attestation import verify_installer
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
+from release_attestation import verify_installer  # noqa: E402
 
 
 def installer_build(installer: pathlib.Path, version: str, channel: str) -> str:
-    export_options = pathlib.Path(__file__).resolve().parents[1] / "Config/DeveloperIDExportOptions.plist"
+    export_options = pathlib.Path(__file__).resolve().parents[4] / "Config/DeveloperIDExportOptions.plist"
     with export_options.open("rb") as stream:
         team = plistlib.load(stream)["teamID"]
     if not re.fullmatch(r"[A-Z0-9]{10}", team):

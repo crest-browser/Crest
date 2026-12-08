@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+#MISE description="CI: decide what a Chromium maintenance run does on the build Mac"
+#MISE hide=true
+#MISE raw_args=true
 """Decide what a run of the Chromium maintenance workflow does on the build Mac.
 
 Reads the integration branch's pinned release, chromiumdash's stable releases
@@ -19,7 +22,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 from chromium_fork import (ENGINE, REPO, read_json, release_feed, release_notes, release_version,  # noqa: E402
                            select_update, stable_milestone, upstream_releases)
 

@@ -1,4 +1,7 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="CI: publish a verified asset set to an existing GitHub Release"
+#MISE hide=true
+#MISE raw_args=true
 """Idempotently publish a verified asset set to an existing GitHub Release."""
 
 from __future__ import annotations
