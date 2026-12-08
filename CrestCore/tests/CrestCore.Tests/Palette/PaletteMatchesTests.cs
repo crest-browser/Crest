@@ -342,6 +342,35 @@ public sealed partial class BrowserContractsTests {
         Assert.Single(binding.Commands, command => command is LoadPage);
     }
 
+    /// A new tab in a second window opens a Start Page of its own rather than the one another window shows, so what is
+    /// typed in its field opens there instead of being refused, and the other window keeps its Start Page and page.
+    [Fact]
+    public void NewTabInAnotherWindowOpensItsOwnStartPage() {
+        var shown = Guid.NewGuid();
+        var (session, space) = PaletteSession([OpenTab(shown, "Home", "https://home.example/")]);
+        using var device = new TestDevice(session);
+        var binding = new RecordingEngine();
+        device.Register(binding);
+        var first = device.Open(space, (space, shown));
+        var start = Guid.NewGuid();
+        device.Send(new ShowStartPage(device.Workspace, first, space, start, OutsideSplits: false, PlacesAsNewTab: true));
+        var behind = device.ShowPage(first, space, start, PageSnapshot.Blank);
+        var second = device.Open(space, (space, shown));
+        var own = Guid.NewGuid();
+
+        device.Send(new ShowStartPage(device.Workspace, second, space, own, OutsideSplits: false, PlacesAsNewTab: true));
+        var origin = new PaletteOrigin(second, space, device.Tab(second, space), null, PaletteSurface.Embedded);
+        var row = Ranked(device.Query(Matching(origin, "destination.example")))[0];
+        device.Send(Assert.IsType<PaletteCommitMove>(row.Primary.Move).Commit);
+
+        Assert.Equal(start, device.Tab(first, space));
+        Assert.Equal(own, device.Tab(second, space));
+        var tabs = device.Authority.Current.ViewedSpace(space)!.Tabs;
+        Assert.True(tabs.Single(tab => tab.Id == start).IsStartPage);
+        Assert.Equal("https://destination.example", tabs.Single(tab => tab.Id == own).Url);
+        Assert.DoesNotContain(binding.Commands, command => command is LoadPage load && load.PageId == behind);
+    }
+
     /// A history address longer than typing allows still opens from a Start Page with a page behind it: the tab takes
     /// the chosen address as it is, as its page loads it.
     [Fact]

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "new-tab-typing-and-return",
+      "category": "fixed",
+      "message": "Keys typed right after opening a new tab on iPhone and iPad are no longer selected and replaced, and Return or a tapped result opens what you typed or says why it can’t.",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "new-tab-own-start-page-per-window",
+      "category": "fixed",
+      "message": "A new tab in a second window opens a Start Page of its own, so what you type there opens in that window and the other window keeps its Start Page.",
+      "platforms": ["mac", "ios", "windows"]
+    }
+  ]
+}

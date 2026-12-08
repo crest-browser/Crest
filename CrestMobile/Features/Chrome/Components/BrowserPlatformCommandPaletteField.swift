@@ -73,10 +73,13 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
         field.refreshSuffix()
         if focused, !context.coordinator.didRequestFocus {
             context.coordinator.didRequestFocus = true
-            DispatchQueue.main.async { [weak field] in
+            DispatchQueue.main.async { [weak field, model] in
                 guard let field else { return }
-                field.becomeFirstResponder()
-                field.selectAll(nil)
+                // SwiftUI may have given the field the keyboard already, and
+                // what was typed since is the person's: only what the palette
+                // opened with is selected, so the first key replaces it.
+                if !field.isFirstResponder { field.becomeFirstResponder() }
+                if !model.openedWith.isEmpty, field.text == model.openedWith { field.selectAll(nil) }
             }
         }
     }
