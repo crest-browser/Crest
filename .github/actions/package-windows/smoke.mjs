@@ -259,7 +259,7 @@ async function verifyPageZoom(frame, page) {
   const guest = await center("embed.page-frame");
   // Windows supplies a wheel tick that Chromium uses to distinguish native
   // site zoom from a wheel event synthesized through the debugging protocol.
-  const input = fileURLToPath(new URL("./Tests/windows_zoom_input.py", import.meta.url));
+  const input = fileURLToPath(new URL("./windows_zoom_input.py", import.meta.url));
   const native = (...args) => promisify(execFile)("python", [input, String(browser.pid), ...args], { windowsHide: true });
   await native("wheel", String(guest.x), String(guest.y));
   await expectPageZoom("Ctrl+wheel", true);

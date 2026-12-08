@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+//MISE description="Capture DOM and pixel snapshots of the desktop interface on the real core in headless Chrome, or compare two captures"
+//USAGE arg "<command>" help="capture OUTPUT_DIR [--no-build] [--browser PATH] [--only SCENE ...], or compare DIR_A DIR_B"
+//USAGE arg "<arguments>" var=#true help="The output folder and options for capture, or the two folders for compare"
 /**
  * Captures and compares deterministic DOM and pixel snapshots of Crest's desktop interface
  * running against the real native core over its development bridge in headless Chrome.
@@ -12868,7 +12871,7 @@ class Cli {
     constructor(args) {
         this.args = args;
         const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-        const root = resolve(scriptDirectory, "..");
+        const root = resolve(scriptDirectory, "../../../..");
         this.commands = [new CaptureCommand(root), new CompareCommand()];
     }
 
@@ -12882,8 +12885,8 @@ class Cli {
         if (!command) {
             throw new Error(
                 "Usage:\n" +
-                    "  node Scripts/desktop-snapshots.mjs capture <output-dir> [--no-build] [--browser <path>] [--only <scene>...]\n" +
-                    "  node Scripts/desktop-snapshots.mjs compare <dir-a> <dir-b>",
+                    "  mise run desktop:snapshots capture <output-dir> [--no-build] [--browser <path>] [--only <scene>...]\n" +
+                    "  mise run desktop:snapshots compare <dir-a> <dir-b>",
             );
         }
         return command.run(rest);

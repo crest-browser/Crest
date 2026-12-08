@@ -1,4 +1,7 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="CI: allocate a Sparkle build across published feeds and in-flight releases"
+#MISE hide=true
+#MISE raw_args=true
 """Allocate a Sparkle build across published feeds and in-flight releases."""
 
 from __future__ import annotations
@@ -14,7 +17,8 @@ import sys
 import tempfile
 from urllib.parse import urlsplit
 
-from release_appcasts import MAC_FEEDS, RESERVATIONS, appcasts, git, read_blob, read_items, reservations_at
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+from release_appcasts import MAC_FEEDS, RESERVATIONS, appcasts, git, read_blob, read_items, reservations_at  # noqa: E402
 
 
 ROLLING_TAG = re.compile(r"(?:windows-)?(?:development|nightly|experimental)-.+-(\d+)-r\d+\.\d+")

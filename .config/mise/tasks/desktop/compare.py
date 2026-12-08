@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+#MISE description="macOS: run the Svelte Windows interface and native Crest side by side"
+#MISE raw_args=true
 """Run the Svelte Windows interface and native Crest together on macOS."""
 
 import argparse
@@ -17,7 +19,7 @@ import tempfile
 import time
 import urllib.request
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[4]
 UI = ROOT / "CrestDesktop/ui"
 OUTPUT = (Path.home() / "Library/Caches/Crest/DesktopComparison" /
           hashlib.sha256(os.fsencode(ROOT)).hexdigest()[:12])
@@ -32,7 +34,7 @@ def executable(bundle):
 def build(build_native, optimized, chromium_engine):
     arch = {"arm64": "arm64", "x86_64": "x64"}[platform.machine()]
     subprocess.run(["dotnet", "publish", "src/CrestCore.Native", "-c", "Release", "-r", f"osx-{arch}",
-                    "--artifacts-path", OUTPUT / "dotnet", "-o", OUTPUT / "core"], cwd=ROOT / "CrestCore", check=True)
+                    "--artifacts-path", OUTPUT / "dotnet", "-o", OUTPUT / "core", f"-p:CrestPython={sys.executable}"], cwd=ROOT / "CrestCore", check=True)
     subprocess.run(["dotnet", "build", ROOT / "CrestDesktop/devhost", "-c", "Release", "-o", OUTPUT / "bridge"],
                    cwd=ROOT / "CrestCore", check=True)
     subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=UI, check=True)
@@ -131,7 +133,7 @@ def main():
         native_app = args.native_app or products / "Crest.app"
         if args.chromium_engine:
             native_app = Path(temporary) / "Crest Comparison.app"
-            subprocess.run([sys.executable, ROOT / "Scripts/control-plane/package-chromium-host.py",
+            subprocess.run([sys.executable, ROOT / ".config/mise/tasks/package/chromium-host.py",
                             "--browser", args.chromium_engine, "--ui", products / "CrestChromiumUI.framework",
                             "--core", OUTPUT / "core/CrestCore.Native.dylib", "--output", native_app,
                             "--signing-identity", args.signing_identity], check=True)
@@ -172,7 +174,7 @@ def main():
         if args.guest_engine:
             ready(desktop, f"http://127.0.0.1:{bridge_port}/session")
         # Without Accessibility access the windows can still be arranged by hand.
-        subprocess.run(["swift", ROOT / "Scripts/desktop-parity.swift", "arrange",
+        subprocess.run(["swift", ROOT / ".config/mise/tasks/desktop/parity.swift", "arrange",
                         str(reference.pid), str(desktop.pid)], check=False)
         print(f"Native PID {reference.pid}, Svelte PID {desktop.pid}. Ctrl-C ends this comparison.", flush=True)
         processes.extend([reference, desktop])

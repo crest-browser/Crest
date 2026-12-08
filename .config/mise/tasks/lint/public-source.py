@@ -1,4 +1,7 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Reject private assistant state, machine state and signing material in the Git index"
+#MISE tags=["check"]
+#MISE raw_args=true
 """Reject private assistant state, machine state, and signing material from Git."""
 
 from __future__ import annotations
@@ -12,7 +15,7 @@ import sys
 REPOSITORY_ROOT = Path(
     os.environ.get(
         "CREST_PUBLIC_SOURCE_REPOSITORY_ROOT",
-        Path(__file__).resolve().parent.parent,
+        Path(__file__).resolve().parents[4],
     )
 )
 

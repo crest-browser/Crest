@@ -1,24 +1,27 @@
-#!/bin/zsh
+#!/usr/bin/env bash
+#MISE description="macOS: build, sign and install a local Release copy of Crest"
+#MISE confirm="Replace /Applications/Crest.app with a local Release build?"
 set -euo pipefail
 
-# Builds Crest's dual-engine Mac app the way the release workflow does, signs
-# it with this Mac's Developer ID identity, and installs it in /Applications.
-# The Chromium engine is the published one matching this checkout's engine
-# inputs; set CREST_CHROMIUM_APP to a locally built Chromium.app to use that
-# instead.
+# ADR 0001: stays compatible with the bash 3.2 macOS ships
 
-repository_root="${0:A:h:h}"
+[[ $OSTYPE == darwin* ]] || { echo "install:local-release needs macOS and Xcode." >&2; exit 1; }
+
+repository_root="$(cd "$(dirname "$0")/../../../.." && pwd)"
 application_path="/Applications/Crest.app"
-repository="$(/usr/bin/python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from repository import REPOSITORY; print(REPOSITORY)' "$repository_root/Scripts/control-plane")"
+repository="crest-browser/Crest"
 # Crest signs as the team project.yml builds with.
 team_id="$(sed -n 's/^    DEVELOPMENT_TEAM: //p' "$repository_root/project.yml")"
-[[ -n "$team_id" ]] || { print -u2 "project.yml names no DEVELOPMENT_TEAM."; exit 1; }
+[[ -n "$team_id" ]] || { echo "project.yml names no DEVELOPMENT_TEAM." >&2; exit 1; }
 signing_identity="Developer ID Application"
 provisioning_profile="Crest Developer ID"
 development_appcast_url="https://updates.crestbrowser.com/appcast-development.xml"
 derived_data_path="${CREST_LOCAL_RELEASE_DERIVED_DATA:-$HOME/Library/Developer/Xcode/DerivedData/Crest-LocalRelease}"
 engine_cache_root="${CREST_ENGINE_CACHE:-$HOME/Library/Caches/Crest-local-release}"
 lsregister="/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister"
+# ADR 0001: bash matches a quoted =~ pattern literally
+whole_number='^[0-9]+$'
+build_number_pattern='^[0-9]+([.][0-9]+)*$'
 
 cd "$repository_root"
 
@@ -27,7 +30,7 @@ signing_identity_hash="$(
     | awk "/${signing_identity}: .*\\(${team_id}\\)/ { print \$2; exit }"
 )"
 if [[ -z "$signing_identity_hash" ]]; then
-  print -u2 "Crest's Developer ID Application identity is not installed."
+  echo "Crest's Developer ID Application identity is not installed." >&2
   exit 1
 fi
 
@@ -47,23 +50,11 @@ if [[ -d "$profile_directory" ]]; then
   done
 fi
 if [[ "$profile_found" != true ]]; then
-  print -u2 "The $provisioning_profile provisioning profile is not installed."
+  echo "The $provisioning_profile provisioning profile is not installed." >&2
   exit 1
 fi
 
-# The same lookup as the Xcode build's core phase (build-apple-core.py).
-dotnet=""
-for candidate in "${CREST_DOTNET:-}" "$(command -v dotnet || true)" \
-  "$HOME/.dotnet/dotnet" /usr/local/share/dotnet/dotnet; do
-  if [[ -n "$candidate" && -x "$candidate" ]]; then
-    dotnet="$candidate"
-    break
-  fi
-done
-if [[ -z "$dotnet" ]]; then
-  print -u2 "Install the SDK in CrestCore/global.json, or run Scripts/control-plane/install-dotnet.sh."
-  exit 1
-fi
+command -v dotnet >/dev/null || { echo "Install the SDK global.json pins: run \`mise install\`." >&2; exit 1; }
 
 build_number="${CREST_LOCAL_BUILD_NUMBER:-}"
 if [[ -z "$build_number" && -d "$application_path" ]]; then
@@ -72,7 +63,7 @@ if [[ -z "$build_number" && -d "$application_path" ]]; then
   } 2>/dev/null || true)"
 fi
 build_number="${build_number:-1}"
-if [[ -z "${CREST_LOCAL_BUILD_NUMBER:-}" && "$build_number" =~ '^[0-9]+$' ]]; then
+if [[ -z "${CREST_LOCAL_BUILD_NUMBER:-}" && "$build_number" =~ $whole_number ]]; then
   published_build_number="$({
     curl --fail --silent --show-error --location \
       --connect-timeout 3 \
@@ -82,20 +73,20 @@ if [[ -z "${CREST_LOCAL_BUILD_NUMBER:-}" && "$build_number" =~ '^[0-9]+$' ]]; th
         's|.*<sparkle:version>\([0-9][0-9]*\)</sparkle:version>.*|\1|p' \
       | sed -n '1p'
   } || true)"
-  if [[ "$published_build_number" =~ '^[0-9]+$' ]] \
+  if [[ "$published_build_number" =~ $whole_number ]] \
     && (( published_build_number > build_number )); then
     build_number="$published_build_number"
   fi
 fi
-if [[ ! "$build_number" =~ '^[0-9]+([.][0-9]+)*$' ]]; then
-  print -u2 "Invalid local build number: $build_number"
+if [[ ! "$build_number" =~ $build_number_pattern ]]; then
+  echo "Invalid local build number: $build_number" >&2
   exit 1
 fi
 
 release_root="$(mktemp -d "${TMPDIR%/}/crest-local-release.XXXXXX")"
 built_application_path="$release_root/product/Crest.app"
 previous_application_path="$release_root/Crest.previous.app"
-installation_staging_path="/Applications/.Crest-local-install-${$}.app"
+installation_staging_path="/Applications/.Crest-local-install-$$.app"
 installation_complete=false
 
 cleanup() {
@@ -110,28 +101,31 @@ cleanup() {
   # Unregister the intermediate apps so LaunchServices only resolves Crest to
   # the installed app.
   for intermediate in "$built_application_path" "$previous_application_path"; do
-    [[ -e "$intermediate" ]] && "$lsregister" -u "$intermediate" >/dev/null 2>&1 || true
+    if [[ -e "$intermediate" ]]; then
+      "$lsregister" -u "$intermediate" >/dev/null 2>&1 || true
+    fi
   done
   find "$release_root" -depth -delete 2>/dev/null || true
 }
-trap cleanup EXIT INT TERM HUP
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
 
 # --- Chromium engine: resolved first, so a missing engine stops the install
 # before the builds. The published engine is cached by its tag. ---
 if [[ -n "${CREST_CHROMIUM_APP:-}" ]]; then
-  engine_path="${CREST_CHROMIUM_APP:A}"
+  engine_path="$(cd "$CREST_CHROMIUM_APP" 2>/dev/null && pwd -P || echo "$CREST_CHROMIUM_APP")"
   engine_label="local engine at $engine_path"
 else
-  engine_tag="$(python3 Scripts/control-plane/chromium_engine.py tag)"
-  engine_asset="$(python3 Scripts/control-plane/chromium_engine.py asset)"
+  engine_tag="$(mise run --quiet engine:key tag)"
+  engine_asset="$(mise run --quiet engine:key asset)"
   engine_path="$engine_cache_root/$engine_tag/Chromium.app"
   engine_label="$engine_tag"
   if [[ ! -d "$engine_path" ]]; then
     if ! command -v gh >/dev/null; then
-      print -u2 "Install the GitHub CLI to download $engine_tag, or set CREST_CHROMIUM_APP."
+      echo "Install the GitHub CLI to download $engine_tag, or set CREST_CHROMIUM_APP." >&2
       exit 1
     fi
-    print "Downloading Chromium engine $engine_tag..."
+    echo "Downloading Chromium engine $engine_tag..."
     download_path="$release_root/engine-download"
     mkdir -p "$download_path"
     if ! gh release download "$engine_tag" \
@@ -139,8 +133,8 @@ else
       --pattern "$engine_asset" \
       --pattern "${engine_asset}.sha256" \
       --dir "$download_path"; then
-      print -u2 "No Chromium engine is published for this checkout's engine inputs ($engine_tag)."
-      print -u2 "Build and publish it as described in CrestEngines/Chromium/README.md, or set CREST_CHROMIUM_APP."
+      echo "No Chromium engine is published for this checkout's engine inputs ($engine_tag)." >&2
+      echo "Build and publish it as described in CrestEngines/Chromium/README.md, or set CREST_CHROMIUM_APP." >&2
       exit 1
     fi
     (cd "$download_path" && shasum -a 256 -c "${engine_asset}.sha256")
@@ -154,11 +148,11 @@ else
   fi
 fi
 if [[ ! -f "$engine_path/Contents/Info.plist" ]]; then
-  print -u2 "No Chromium.app at $engine_path."
+  echo "No Chromium.app at $engine_path." >&2
   exit 1
 fi
 
-print "Building Crest Release ($build_number) with production services and $engine_label..."
+echo "Building Crest Release ($build_number) with production services and $engine_label..."
 
 # --- Entitlements: Crest's own target's entitlements, resolved as Xcode
 # resolves them for a Developer ID export, against the profile and
@@ -171,7 +165,7 @@ xcodebuild -showBuildSettings \
   -configuration Release \
   -json > "$build_settings"
 product_entitlements="$release_root/product-entitlements.plist"
-python3 Scripts/resolve-release-entitlements.py \
+mise run --quiet release:resolve-release-entitlements \
   --build-settings "$build_settings" \
   --provisioning-profile "$profile_path" \
   --signing-identity "$signing_identity_hash" \
@@ -183,14 +177,14 @@ entitlement() { /usr/libexec/PlistBuddy -c "Print :$1" "$product_entitlements"; 
 [[ "$(entitlement com.apple.developer.icloud-container-identifiers:0)" == "iCloud.com.pauldavis.crest" ]]
 [[ "$(entitlement keychain-access-groups:0)" == "$team_id.com.pauldavis.crest" ]]
 if entitlement com.apple.security.app-sandbox >/dev/null 2>&1; then
-  print -u2 "The product entitlements must not enable the app sandbox; it would strand installed data."
+  echo "The product entitlements must not enable the app sandbox; it would strand installed data." >&2
   exit 1
 fi
 
 # --- Crest: the native core and interface framework, packaged with the
 # engine. The framework links against the core that ships beside it instead
 # of building its own. ---
-CREST_DOTNET="$dotnet" python3 Scripts/control-plane/mac_core.py >/dev/null
+mise run --quiet package:mac-core >/dev/null
 core_library="$PWD/CrestCore/artifacts/mac-core/CrestCore.Native.dylib"
 for arch in arm64 x86_64; do lipo "$core_library" -verify_arch "$arch"; done
 
@@ -202,7 +196,7 @@ xcodebuild build \
   -destination 'generic/platform=macOS' \
   -derivedDataPath "$derived_data_path" \
   CURRENT_PROJECT_VERSION="$build_number" \
-  CREST_CORE_LIBRARY_DIR="${core_library:h}" \
+  CREST_CORE_LIBRARY_DIR="$(dirname "$core_library")" \
   CODE_SIGNING_ALLOWED=NO
 ui_framework="$derived_data_path/Build/Products/Release/CrestChromiumUIProduct.framework"
 [[ -d "$ui_framework" ]]
@@ -210,13 +204,13 @@ ui_framework="$derived_data_path/Build/Products/Release/CrestChromiumUIProduct.f
 # them from the export table builds cleanly and then cannot start.
 for entry in crest_chromium_ui_start crest_native_host_run; do
   if ! nm -gU "$ui_framework/CrestChromiumUIProduct" | grep -q "_${entry}\$"; then
-    print -u2 "CrestChromiumUIProduct does not export $entry."
+    echo "CrestChromiumUIProduct does not export $entry." >&2
     exit 1
   fi
 done
 
-mkdir -p "${built_application_path:h}"
-CREST_DEFAULT_UPDATE_CHANNEL=development python3 Scripts/control-plane/package-chromium-host.py \
+mkdir -p "$(dirname "$built_application_path")"
+CREST_DEFAULT_UPDATE_CHANNEL=development mise run package:chromium-host \
   --browser "$engine_path" \
   --product \
   --distribution \
@@ -244,7 +238,7 @@ if pgrep -f "$installed_crest_pattern" >/dev/null 2>&1; then
   done
 fi
 if pgrep -f "$installed_crest_pattern" >/dev/null 2>&1; then
-  print -u2 "Crest did not quit; the existing application was not replaced."
+  echo "Crest did not quit; the existing application was not replaced." >&2
   exit 1
 fi
 
@@ -259,4 +253,4 @@ installation_complete=true
 codesign --verify --deep --strict --verbose=2 "$application_path"
 "$lsregister" -f "$application_path" >/dev/null 2>&1 || true
 open "$application_path"
-print "Installed and launched local Crest Release ($build_number) with $engine_label."
+echo "Installed and launched local Crest Release ($build_number) with $engine_label."

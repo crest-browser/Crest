@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
+#MISE description="CI: resolve the entitlements the Mac app is signed with for Developer ID distribution"
+#MISE hide=true
+#MISE raw_args=true
 """Resolve the entitlements Crest's Mac app is signed with for Developer ID
 distribution, as Xcode's archive and export resolve them: the entitlements
 file of Crest's own target with its build settings expanded, the identity
 the provisioning profile names, and nothing the profile does not grant.
 
-    python3 Scripts/resolve-release-entitlements.py \\
+    python3 .config/mise/tasks/release/resolve-release-entitlements.py \\
         --build-settings <xcodebuild -showBuildSettings -json of the Crest target> \\
         --provisioning-profile <profile> --signing-identity <certificate SHA-1> \\
         --output <entitlements.plist>
@@ -20,7 +23,7 @@ import plistlib
 import re
 import subprocess
 
-REPOSITORY = Path(__file__).resolve().parents[1]
+REPOSITORY = Path(__file__).resolve().parents[4]
 BUILD_SETTING = re.compile(r"\$\((\w+)\)|\$\{(\w+)\}")
 # Hardened-runtime, device and privacy entitlements need no profile.
 UNPROVISIONED_PREFIX = "com.apple.security."

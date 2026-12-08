@@ -1,6 +1,3 @@
-"""Verify a recovered installer's build provenance before signing its update feed."""
-
-import argparse
 import os
 import pathlib
 import subprocess
@@ -26,12 +23,3 @@ def verify_installer(path: pathlib.Path, repository: str, source_digest: str, wo
     if not any(uri.startswith(prefix) and uri[len(prefix):].isdecimal() for uri in attempts):
         raise ValueError("The installer was not attested by this release run")
 
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("installer", type=pathlib.Path)
-    parser.add_argument("--repository", required=True)
-    parser.add_argument("--source-digest", required=True)
-    parser.add_argument("--workflow", required=True)
-    args = parser.parse_args()
-    verify_installer(args.installer, args.repository, args.source_digest, args.workflow)

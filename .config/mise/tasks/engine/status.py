@@ -1,42 +1,30 @@
-"""Require a complete published engine matching the full input key."""
+#!/usr/bin/env python
+#MISE description="Say whether a host's engine for this checkout is published (needs gh); `--require` fails when it is not"
+#MISE raw_args=true
+"""Require a complete published engine matching the full input key.
+
+Says whether the engine this checkout's key names is published, for a person
+or a workflow, which also reads `ready` and `engine_tag` from $GITHUB_OUTPUT."""
+
 import argparse
-import json
 import os
 from pathlib import Path
-import subprocess
+import sys
 
-import chromium_engine
-from repository import REPOSITORY
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+import chromium_engine  # noqa: E402
+from chromium_engine import published_release, release_ready  # noqa: E402
 
-
-def release_ready(release, key, host=chromium_engine.MAC):
-    if release is None or release.get("draft"):
-        return False
-    asset = chromium_engine.asset_name(key, host)
-    names = {item["name"] for item in release.get("assets", [])
-             if item.get("state") == "uploaded" and item.get("size", 0) > 0}
-    if key not in (release.get("body") or "") or not {asset, f"{asset}.sha256"} <= names:
-        raise ValueError("Published engine is incomplete or has a different full input key; refusing to replace it")
-    return True
-
-
-def published_release(repository, key, host=chromium_engine.MAC):
-    result = subprocess.run(["gh", "api", f"repos/{repository}/releases/tags/{chromium_engine.release_tag(key, host)}"],
-                            capture_output=True, text=True)
-    if result.returncode:
-        if "(HTTP 404)" in result.stderr:
-            return None
-        raise RuntimeError(f"Cannot inspect the engine release: {result.stderr.strip()}")
-    return json.loads(result.stdout)
+REPOSITORY = "crest-browser/Crest"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY", REPOSITORY))
-    parser.add_argument("--require", action="store_true")
+    parser.add_argument("--require", action="store_true", help="Fail when it is not published")
     parser.add_argument("--host", choices=sorted(chromium_engine.HOST_INPUTS), default=chromium_engine.MAC)
     args = parser.parse_args()
-    key = chromium_engine.engine_key(Path(__file__).resolve().parents[2], args.host)
+    key = chromium_engine.engine_key(chromium_engine.REPO, args.host)
     ready = release_ready(published_release(args.repository, key, args.host), key, args.host)
     tag = chromium_engine.release_tag(key, args.host)
     print(f"{tag}: {'published' if ready else 'build required'}")

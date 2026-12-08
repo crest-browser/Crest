@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Read publication history and advance Crest's per-channel release-note cursors.
+#MISE description="CI: print or advance a channel's release-note publication cursor"
+#MISE hide=true
+#MISE raw_args=true
+"""Print a channel's release-note publication cursor, or advance it to the
+newest entry and write the state.
 
 A cursor names the last entry a channel published. Entries keep release order,
 by version and then as written, so the entries after a cursor are the ones the
@@ -10,95 +14,27 @@ history, which gives each fragment its version.
 from __future__ import annotations
 
 import argparse
-from email.utils import parsedate_to_datetime
 import json
 import os
 import pathlib
 import sys
 import tempfile
 from typing import NamedTuple
-from xml.etree import ElementTree
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
 from crest_version import VersionError  # noqa: E402
 from release_note_catalog import (  # noqa: E402
     ENTRY_ID,
-    PUBLICATION_CHANNELS,
     CatalogValidationError,
     ReleaseNoteCatalog,
-    Version,
-    git,
-    read_blobs,
     read_working_catalog,
     unique_json_object,
 )
-from windows_update_feed import SPARKLE  # noqa: E402
 
 
+PUBLICATION_CHANNELS = ("stable", "development", "nightly")
 PUBLICATION_STATE_FILENAME = "release-note-publication.json"
 PUBLICATION_STATE_SCHEMA_VERSION = 1
-
-
-def published_windows_versions(
-    repository_root: pathlib.Path, channel: str, feed: str
-) -> dict[Version, str]:
-    """Read each published release from the Windows feed's updates-branch history.
-
-    A Development tag alone identifies a Mac release. The signed Windows
-    enclosure in the feed is written only after Setup is published, and the
-    branch keeps earlier releases even after they rotate out of the feed.
-    """
-    updates = "refs/remotes/origin/updates"
-    if git(repository_root, "show-ref", "--verify", "--quiet", updates).returncode:
-        return {}
-    history = git(
-        repository_root, "log", "--first-parent", "--diff-merges=first-parent",
-        "--diff-filter=AM", "--no-renames", "--no-patch", "--format=%H", updates, "--", feed,
-    )
-    if history.returncode:
-        raise CatalogValidationError(f"cannot read {feed}'s publication history: {history.stderr.strip()}")
-    snapshots = read_blobs(repository_root, [f"{commit}:{feed}" for commit in history.stdout.splitlines()])
-    versions: dict[Version, str] = {}
-    sparkle = f"{{{SPARKLE}}}"
-    for snapshot in snapshots:
-        for item in ElementTree.fromstring(snapshot).findall("./channel/item"):
-            enclosure = item.find("enclosure")
-            if (
-                item.findtext(f"{sparkle}channel") != channel
-                or enclosure is None
-                or enclosure.get(f"{sparkle}os") != "windows"
-                or not enclosure.get(f"{sparkle}edSignature")
-            ):
-                continue
-            version = Version.parse(item.findtext(f"{sparkle}shortVersionString", ""))
-            date = parsedate_to_datetime(item.findtext("pubDate", "")).date().isoformat()
-            versions[version] = min(date, versions.get(version, date))
-    return versions
-
-
-def published_testflight_versions(repository_root: pathlib.Path, record: str) -> dict[Version, str]:
-    """Read each TestFlight upload from the record's updates-branch history.
-
-    The release workflows record every upload of main's iPhone and iPad app
-    on the branch and keep only the newest, so the record's history lists
-    each upload, dated to the day it was recorded.
-    """
-    updates = "refs/remotes/origin/updates"
-    if git(repository_root, "show-ref", "--verify", "--quiet", updates).returncode:
-        return {}
-    history = git(
-        repository_root, "log", "--first-parent", "--diff-merges=first-parent",
-        "--diff-filter=AM", "--no-renames", "--no-patch", "--format=%H %cs", updates, "--", record,
-    )
-    if history.returncode:
-        raise CatalogValidationError(f"cannot read {record}'s publication history: {history.stderr.strip()}")
-    commits = [line.split(" ", 1) for line in history.stdout.splitlines()]
-    snapshots = read_blobs(repository_root, [f"{commit}:{record}" for commit, _ in commits])
-    versions: dict[Version, str] = {}
-    for (_, date), snapshot in zip(commits, snapshots):
-        version = Version.parse(json.loads(snapshot)["version"])
-        versions[version] = min(date, versions.get(version, date))
-    return versions
 
 
 class PublicationState(NamedTuple):

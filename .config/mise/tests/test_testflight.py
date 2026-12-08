@@ -14,11 +14,11 @@ import unittest
 from unittest import mock
 
 
-REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
+REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 
 def load_testflight():
-    path = REPOSITORY_ROOT / "Scripts/testflight.py"
+    path = REPOSITORY_ROOT / ".config/mise/tasks/release/testflight.py"
     specification = importlib.util.spec_from_file_location("testflight", path)
     if specification is None or specification.loader is None:
         raise RuntimeError(f"Unable to load {path}")

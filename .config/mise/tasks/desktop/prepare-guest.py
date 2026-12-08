@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+#MISE description="macOS: install the comparison WebUI in a Crest-overlaid Chromium checkout"
+#MISE raw_args=true
 """Install the Mac comparison WebUI in a dedicated, Crest-overlaid Chromium source checkout."""
 
 import argparse
@@ -6,7 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[4]
 FIXTURE = ROOT / "CrestDesktop/comparison/chromium"
 
 
