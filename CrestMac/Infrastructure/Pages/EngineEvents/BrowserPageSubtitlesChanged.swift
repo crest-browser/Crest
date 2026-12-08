@@ -25,15 +25,10 @@ struct BrowserPageSubtitlesChanged: BrowserPageEngineEvent {
 
     // MARK: - Initializers
 
-    /// Reads the bridge's message, which is the lines as runs, or the lines
-    /// as one plain string in no style. A colour other than `rgb()` or
-    /// `rgba()` leaves its run in the person's caption colour; any other body
-    /// is not a report.
+    /// Reads the bridge's message, which is the lines as runs. A colour other
+    /// than `rgb()` or `rgba()` leaves its run in the person's caption colour;
+    /// any other body is not a report.
     init?(body: Any) {
-        if let lines = body as? String {
-            text = BrowserPageSubtitleText(plain: lines)
-            return
-        }
         guard JSONSerialization.isValidJSONObject(body),
             let data = try? JSONSerialization.data(withJSONObject: body),
             let payload = try? JSONDecoder().decode(WirePayload.self, from: data)

@@ -32,7 +32,7 @@ struct BrowserPageSubtitleText: Equatable, Sendable {
 
         // MARK: - Initializers
 
-        init(red: Int, green: Int, blue: Int, alpha: Double = 1) {
+        init(red: Int, green: Int, blue: Int, alpha: Double) {
             self.red = red
             self.green = green
             self.blue = blue
@@ -97,14 +97,6 @@ struct BrowserPageSubtitleText: Equatable, Sendable {
         let italic: Bool
         let bold: Bool
         let underline: Bool
-
-        init(text: String, color: Color? = nil, italic: Bool = false, bold: Bool = false, underline: Bool = false) {
-            self.text = text
-            self.color = color
-            self.italic = italic
-            self.bold = bold
-            self.underline = underline
-        }
     }
 
     // MARK: - Variables
@@ -112,11 +104,6 @@ struct BrowserPageSubtitleText: Equatable, Sendable {
     let lines: [[Run]]
 
     var isEmpty: Bool { lines.isEmpty }
-
-    /// The lines as plain text, one per line break.
-    var plainText: String {
-        lines.map { $0.map(\.text).joined() }.joined(separator: "\n")
-    }
 
     // MARK: - Initializers
 
@@ -142,11 +129,6 @@ struct BrowserPageSubtitleText: Equatable, Sendable {
             guard room > 0, count > 0 else { break lines }
         }
         self.lines = kept
-    }
-
-    /// Plain lines, one per line break, each one run in no style of its own.
-    init(plain text: String) {
-        self.init(lines: text.split(separator: "\n").map { [Run(text: String($0))] })
     }
 
     // MARK: - Actions - Caps

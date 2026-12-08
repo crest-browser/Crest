@@ -6,9 +6,9 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x25, 0x76, 0x03, 0x33, 0xc2, 0x06, 0xd5, 0xc4, 0x38, 0x60, 0x6f, 0x6c, 0x00, 0xd8, 0x65, 0x42, 0xa3, 0x76, 0x4d, 0xeb, 0x5f, 0x70, 0xfe, 0x90, 0xca, 0xcc, 0xdf, 0x2b, 0x90, 0x47, 0x7f, 0xae);
+export const fingerprint = Uint8Array.of(0x6e, 0x68, 0x04, 0x05, 0x0f, 0x27, 0x37, 0x2f, 0x50, 0xdb, 0x94, 0xa3, 0x4c, 0x65, 0x7b, 0x19, 0xc6, 0x40, 0x62, 0xcb, 0xe4, 0x72, 0xc8, 0xcb, 0x2b, 0x0b, 0xfe, 0x1e, 0xb9, 0x04, 0xf9, 0x04);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
-export const engineFingerprint = Uint8Array.of(0x8c, 0xcd, 0x31, 0xd4, 0x0a, 0x55, 0xb4, 0xc0, 0x24, 0x10, 0xca, 0xa4, 0x92, 0x40, 0xc9, 0x48, 0xa5, 0xda, 0xf4, 0x23, 0x09, 0x5c, 0xb0, 0x81, 0x8b, 0x55, 0x34, 0x7b, 0x09, 0xa3, 0xaf, 0x1c);
+export const engineFingerprint = Uint8Array.of(0xea, 0x3e, 0xd0, 0xd9, 0x77, 0x59, 0x8d, 0x98, 0x86, 0x78, 0x71, 0xe1, 0x27, 0xfc, 0x1f, 0x9a, 0x36, 0x48, 0x11, 0xa2, 0x8c, 0xc9, 0x69, 0x8d, 0xd1, 0xa8, 0x6f, 0xea, 0x11, 0x94, 0xc9, 0xba);
 
 // Enums
 
@@ -20171,6 +20171,7 @@ export interface PageOffered {
     readonly spaceId: string | null;
     readonly url: string;
     readonly foreground: boolean;
+    readonly placesAsNewTab: boolean;
 }
 export function PageOffered(fields: Omit<PageOffered, "$kind">): PageOffered {
     return { $kind: "PageOffered", ...fields };
@@ -31059,8 +31060,8 @@ const menuLabelTextCountPlurals: Readonly<Partial<Record<number, PluralForms>>> 
     58: Object.freeze({ one: "Unpin Tab", other: "Unpin %lld Tabs" }),
     59: Object.freeze({ one: "Save Tab", other: "Save %lld Tabs" }),
     60: Object.freeze({ one: "Unsave Tab", other: "Unsave %lld Tabs" }),
-    68: Object.freeze({ other: "Duplicate %lld Tabs" }),
-    69: Object.freeze({ other: "Unload %lld Pages" }),
+    68: Object.freeze({ one: "Duplicate Tab", other: "Duplicate %lld Tabs" }),
+    69: Object.freeze({ one: "Unload Page", other: "Unload %lld Pages" }),
     71: Object.freeze({ one: "Delete %lld Tab", other: "Delete %lld Tabs" }),
 });
 
@@ -48495,7 +48496,8 @@ export function readPageOffered(reader: WireReader): PageOffered {
     const spaceId = (reader.readPresence() ? reader.readGuid() : null);
     const url = reader.readString();
     const foreground = reader.readBool();
-    return { $kind: "PageOffered", offerId, profileId, sourcePageId, windowId, spaceId, url, foreground };
+    const placesAsNewTab = reader.readBool();
+    return { $kind: "PageOffered", offerId, profileId, sourcePageId, windowId, spaceId, url, foreground, placesAsNewTab };
 }
 export function writePageOffered(writer: WireWriter, value: PageOffered): void {
     writer.writeGuid(value.offerId);
@@ -48520,6 +48522,7 @@ export function writePageOffered(writer: WireWriter, value: PageOffered): void {
     }
     writer.writeString(value.url);
     writer.writeBool(value.foreground);
+    writer.writeBool(value.placesAsNewTab);
 }
 
 export function readPageOpened(reader: WireReader): PageOpened {

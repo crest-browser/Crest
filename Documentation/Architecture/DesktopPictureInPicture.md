@@ -116,15 +116,16 @@ joined. The message is `{"lines": [[{"text", "color", "italic", "bold",
 "underline"}, …], …]}`, with no lines for no subtitles, and carries at most
 500 UTF-16 units of text in at most 64 runs, the last run cut short. The bridge
 posts only when the lines change, and posts none when the video leaves Picture
-in Picture or the page hides. The player mirrors the page: subtitles show only
-while the site shows them, so turning them off in the page clears them from
-the player.
+in Picture or the page hides. On WebKit the presentation mode can change before
+the player opens, so when the same video then enters Picture in Picture the
+bridge posts its current lines again, even unchanged. The player mirrors the
+page: subtitles show only while the site shows them, so turning them off in the
+page clears them from the player.
 
 The lines go from the bridge to the page and on to the presenter, never
 through the core. The presenter shows only the lines of the page whose video
 it presents, and clears them when the player closes. Crest applies the same
-caps when it decodes the message, and also accepts the lines as one plain
-string, which it shows as unstyled runs. It reads a colour only in the `rgb()`
+caps when it decodes the message. It reads a colour only in the `rgb()`
 and `rgba()` forms a browser gives an inline colour in; a run in any other
 colour takes the caption style's. The player draws the lines between the video
 and its controls in the caption style from Accessibility settings: its window
@@ -327,13 +328,11 @@ and is not subject to the automatic classifier.
 
 ## Validation
 
-Retained tests cover the player's resize geometry, the decoding of Page
-Subtitles messages, the rule for whether a run's text colour and opacity come
-from the page or the caption style, the bridge hiding a floated video's text
-tracks only while it finds a caption container and showing them again when the
-container goes, and the bridge posting a caption segment's inline style change.
-The core's tests cover ending PiP when a page comes back on screen, and the
-return control's routing to the owning window, Space and tab.
+Retained tests cover the player's resize geometry, and the bridge hiding a
+floated video's text tracks only while it finds a caption container, showing
+them again when the container goes, and posting a caption segment's inline
+style change. The core's tests cover ending PiP when a page comes back on
+screen, and the return control's routing to the owning window, Space and tab.
 
 Exercise the actual macOS PiP controls in an isolated app with a disposable video
 fixture on both engines. Check each automatic trigger independently, including

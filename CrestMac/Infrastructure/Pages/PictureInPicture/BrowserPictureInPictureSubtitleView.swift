@@ -27,7 +27,7 @@ final class BrowserPictureInPictureSubtitleView: NSView {
     /// a page's own colour and opacity win over each, as WebKit decides it:
     /// the style wins only where it says to use its value and the person
     /// customized it.
-    struct Foreground {
+    private struct Foreground {
         // MARK: - Variables
 
         /// The style's text colour, if it gives one, and its opacity.
@@ -66,7 +66,7 @@ final class BrowserPictureInPictureSubtitleView: NSView {
 
         /// Whether a page's value wins over a style property that behaves as
         /// `behavior`.
-        static func contentWins(_ behavior: MACaptionAppearanceBehavior, isCustomized: Bool) -> Bool {
+        private static func contentWins(_ behavior: MACaptionAppearanceBehavior, isCustomized: Bool) -> Bool {
             !(behavior == .useValue && isCustomized)
         }
 
