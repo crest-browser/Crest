@@ -46,9 +46,7 @@ internal sealed class AppearanceRules {
     /// gives them. The core's own rule, which no platform reads.
     internal bool StylesAddressField { get; }
 
-    /// Whether the address field can offer a button that copies its address,
-    /// which the Mac alone draws (BrowserAddressAppearanceGroup.swift:69-75,
-    /// `#if os(macOS)`). The core's own rule, which no platform reads.
+    /// Whether the desktop address field can offer a button that copies its address.
     internal bool OffersCopyUrlButton { get; }
 
     /// Whether the person chooses how folders and groups read: icon-only

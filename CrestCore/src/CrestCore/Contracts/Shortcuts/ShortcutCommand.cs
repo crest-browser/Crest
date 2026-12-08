@@ -98,7 +98,8 @@ public sealed partial class ShortcutCommand {
         CopyPageTitle,
         ShowPageQRCode,
         OpenPageInPrivateWindow,
-        ReturnToSavedAddress
+        ReturnToSavedAddress,
+        ShowSpaces
     }
 
     #endregion
@@ -208,7 +209,7 @@ public sealed partial class ShortcutCommand {
     /// Whether a window (and optional live page facts) can run the command now.
     private readonly Func<WindowCommandFacts, CommandPageFacts?, bool> availableWhen;
 
-    private readonly Func<DevicePlatform, CommandPageFacts?, CommandPageToggle?>? pageToggle;
+    private readonly Func<DevicePlatform, CommandPageFacts?, Page?, CommandPageToggle?>? pageToggle;
 
     /// Performs the command in one turn.
     private readonly Action<CommandExecution> perform;
@@ -232,7 +233,7 @@ public sealed partial class ShortcutCommand {
             SeparateSplitTabs, MoveSplitCardLeft, MoveSplitCardRight, ToggleDeveloperToolbar, ToggleTranslationToolbar, OpenFile,
             FindNext, FindPrevious, CapturePage, MostRecentTabBackward, ClearSiteCookies, ClearSiteCache, ToggleSelectedTabSaved,
             OpenNextExtension, ClearAllTabs, CollapseAllFolders, CopyPageTitle, ShowPageQRCode, OpenPageInPrivateWindow,
-            ReturnToSavedAddress
+            ReturnToSavedAddress, ShowSpaces
         ];
     }
 
@@ -246,7 +247,7 @@ public sealed partial class ShortcutCommand {
         bool reservedFromPages = false, ShortcutPreference? whenPageUsesKeys = null, bool optionAlternate = false,
         bool actsOnPage = false, bool managesPalette = false, bool waitsInPaletteUntilAvailable = false,
         AdjacentDirection? recentTabDirection = null, bool runsWithoutWindow = false,
-        Func<DevicePlatform, CommandPageFacts?, CommandPageToggle?>? pageToggle = null,
+        Func<DevicePlatform, CommandPageFacts?, Page?, CommandPageToggle?>? pageToggle = null,
         AdjacentDirection? spaceDirection = null) {
         Kind = kind;
         Name = name;
@@ -323,7 +324,8 @@ public sealed partial class ShortcutCommand {
     }
 
     /// The command's live toggle presentation, when the platform uses it.
-    internal CommandPageToggle? PageToggle(DevicePlatform platform, CommandPageFacts? page) => pageToggle?.Invoke(platform, page);
+    internal CommandPageToggle? PageToggle(DevicePlatform platform, CommandPageFacts? facts, Page? page) =>
+        pageToggle?.Invoke(platform, facts, page);
 
     /// Runs the command within `execution`.
     internal void Perform(CommandExecution execution) => perform(execution);

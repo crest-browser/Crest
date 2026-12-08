@@ -33,6 +33,10 @@ public sealed record ShownCards(Guid SpaceId, IReadOnlyList<Guid> TabIds, Guid? 
     [Resolved]
     public IReadOnlyList<double> ColumnShares => SettledShares;
 
+    /// Cards whose pages the person unloaded without changing the selection.
+    [Resolved]
+    public IReadOnlyList<Guid> HeldUnloadedTabIds => HeldUnloaded;
+
     /// The value `CanClearOthers` publishes, set by the window that shows
     /// the cards.
     internal bool ClearsOthers { get; init; }
@@ -50,6 +54,8 @@ public sealed record ShownCards(Guid SpaceId, IReadOnlyList<Guid> TabIds, Guid? 
         get;
         init => field = [.. value];
     } = [];
+
+    internal IReadOnlyList<Guid> HeldUnloaded { get; init; } = [];
 
     #endregion
 
@@ -78,7 +84,7 @@ public sealed record ShownCards(Guid SpaceId, IReadOnlyList<Guid> TabIds, Guid? 
     public bool Equals(ShownCards? other) => other is not null && SpaceId == other.SpaceId
         && TabIds.SequenceEqual(other.TabIds) && SplitGroupId == other.SplitGroupId
         && ClearsOthers == other.ClearsOthers && Deck.SequenceEqual(other.Deck)
-        && SettledShares.SequenceEqual(other.SettledShares);
+        && SettledShares.SequenceEqual(other.SettledShares) && HeldUnloaded.SequenceEqual(other.HeldUnloaded);
 
     public override int GetHashCode() => HashCode.Combine(SpaceId, TabIds.Count, SplitGroupId, ClearsOthers, SettledShares.Count);
 

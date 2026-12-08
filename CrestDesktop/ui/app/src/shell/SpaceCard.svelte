@@ -4,9 +4,11 @@
 
 <script lang="ts">
     import type { PageState, SpaceState } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
     import GettingStartedView from "../guide/GettingStartedView.svelte";
     import SettingsView from "../settings/SettingsView.svelte";
+    import SymbolIcon from "../SymbolIcon.svelte";
     import ElementPickerBar from "./ElementBlocking/ElementPickerBar.svelte";
     import FindBar from "./FindBar.svelte";
     import InfoBarStack from "./InfoBars/InfoBarStack.svelte";
@@ -62,7 +64,14 @@
 
 {#snippet nativeContent()}
     {#if model.drawsSettings}
-        <SettingsView session={host.session} menus={host.menus} {tabId} spaces={host.spaces} shownSpace={space} />
+        <SettingsView
+            session={host.session}
+            menus={host.menus}
+            {tabId}
+            spaces={host.spaces}
+            shownSpace={space}
+            acceptsPasswordActions={!passive && card.focused}
+        />
     {/if}
     {#if model.showsGettingStarted}
         {#if passive}
@@ -96,31 +105,108 @@
     {/if}
 {/snippet}
 
+{#snippet mirrored()}
+    <button
+        type="button"
+        class="mirrored-page"
+        {...{ "aria-description": model.mirroredHint }}
+        onclick={() => model.claimPage()}
+    >
+        {#if model.mirroredPicture}
+            <img src={model.mirroredPicture} alt="" draggable={false} />
+        {/if}
+        <span class="mirrored-label">
+            <SymbolIcon name="rectangle.on.rectangle" size={glyphs.toolbar.size} />
+            {model.mirroredLabel}
+        </span>
+    </button>
+{/snippet}
+
 <PageCard
     session={host.session}
     pageId={model.pageId}
+    menus={host.menus}
+    commands={host.commands.context}
+    showsFailure={!!model.failure}
+    developerFailure={model.developerFailure}
     {passive}
     focused={card.focused}
     transition={card.transition}
-    startPage={model.showsNative
-        ? nativeContent
-        : model.showsStartPage
-          ? startPage
-          : model.failureReplacesPage
-            ? failure
-            : null}
+    fixedViewport={card.fixedViewport}
+    startPage={model.isMirrored
+        ? mirrored
+        : model.showsNative
+          ? nativeContent
+          : model.showsStartPage
+            ? startPage
+            : model.failureReplacesPage && !model.developerFailure
+              ? failure
+              : null}
 >
-    {#if !model.failureReplacesPage}
-        {@render failure()}
-    {/if}
-    {#if model.infoBarPageId}
-        <InfoBarStack bars={host.infoBars} pageId={model.infoBarPageId} />
-    {/if}
-    {#if model.findSession}
-        <FindBar session={model.findSession} />
-    {/if}
-    <LinkHoverPreview hover={model.linkHover} />
-    {#if model.elementPicker}
-        <ElementPickerBar picker={model.elementPicker} />
+    {#if !model.isMirrored}
+        {#if !model.failureReplacesPage && !model.developerFailure}
+            {@render failure()}
+        {/if}
+        {#if model.infoBarPageId}
+            <InfoBarStack bars={host.infoBars} pageId={model.infoBarPageId} />
+        {/if}
+        {#if model.findSession}
+            <FindBar session={model.findSession} />
+        {/if}
+        <LinkHoverPreview hover={model.linkHover} />
+        {#if model.elementPicker}
+            <ElementPickerBar picker={model.elementPicker} />
+        {/if}
     {/if}
 </PageCard>
+
+<style>
+    .mirrored-page {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        width: 100%;
+        overflow: hidden;
+        border: 0;
+        background: light-dark(rgb(var(--crest-canvas-light)), rgb(var(--crest-canvas-dark)));
+        color: var(--crest-display-ink);
+        cursor: pointer;
+    }
+
+    .mirrored-page img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        filter: blur(12px);
+    }
+
+    .mirrored-page::after {
+        position: absolute;
+        inset: 0;
+        background: light-dark(var(--crest-material-ultra-thin-light), var(--crest-material-ultra-thin-dark));
+        content: "";
+    }
+
+    .mirrored-label {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: var(--crest-space-small);
+        padding: var(--crest-space-large);
+        border-radius: var(--crest-radius-control);
+        background: var(--crest-flyout);
+        font: var(--crest-type-control-title);
+    }
+
+    .mirrored-page:hover .mirrored-label {
+        background: color-mix(in srgb, var(--crest-flyout), currentColor calc(var(--crest-opacity-hover) * 100%));
+    }
+
+    .mirrored-page:active .mirrored-label {
+        background: color-mix(in srgb, var(--crest-flyout), currentColor calc(var(--crest-opacity-selection) * 100%));
+    }
+</style>

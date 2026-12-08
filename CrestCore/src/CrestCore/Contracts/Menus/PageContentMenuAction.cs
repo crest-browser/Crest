@@ -47,7 +47,20 @@ public sealed class PageContentMenuAction {
         title: _ => MenuLabel.BlockElement.Plain(), offers: subject => subject.HasTab && subject.CanBlockElement,
         perform: (subject, turn) => turn.Request(new StartElementBlocking(subject.Page.Id, FromContextMenu: true)));
 
-    public static IReadOnlyList<PageContentMenuAction> All { get; } = [Peek, SplitView, QuickWindow, SearchSelection, BlockElement];
+    /// Switches the device's continuous spelling preference for the next launch.
+    public static readonly PageContentMenuAction CheckSpelling = new(name: "checkSpelling", symbol: "textformat.abc",
+        isTrailing: true, title: _ => MenuLabel.CheckSpellingWhileTyping.Plain(),
+        offers: subject => subject.SpellingPreferenceOwner is not null,
+        perform: (subject, turn) => {
+            if (subject.SpellingPreferenceOwner is not { } owner) return;
+            turn.TryCommit(new SetAppPreferenceSwitch(owner.WorkspaceId, AppPreferenceSwitch.ChecksSpelling,
+                !owner.Preferences(owner.Current).ChecksSpelling), announces: true);
+        },
+        isChecked: subject => subject.SpellingPreferenceOwner is { } owner && owner.Preferences(owner.Current).ChecksSpelling);
+
+    public static IReadOnlyList<PageContentMenuAction> All { get; } = [
+        Peek, SplitView, QuickWindow, SearchSelection, BlockElement, CheckSpelling
+    ];
 
     #endregion
 
@@ -69,6 +82,9 @@ public sealed class PageContentMenuAction {
     /// Whether the menu holds the row.
     private readonly Func<PageContentMenuSubject, bool> offers;
 
+    /// The checked state for actions that show an on-or-off choice.
+    private readonly Func<PageContentMenuSubject, bool>? isChecked;
+
     /// What choosing the row does, in the turn it was chosen in.
     private readonly Action<PageContentMenuSubject, MenuTurn> perform;
 
@@ -77,12 +93,14 @@ public sealed class PageContentMenuAction {
     #region Constructors
 
     private PageContentMenuAction(string name, string symbol, bool isTrailing, Func<PageContentMenuSubject, MenuTitle> title,
-        Func<PageContentMenuSubject, bool> offers, Action<PageContentMenuSubject, MenuTurn> perform) {
+        Func<PageContentMenuSubject, bool> offers, Action<PageContentMenuSubject, MenuTurn> perform,
+        Func<PageContentMenuSubject, bool>? isChecked = null) {
         Name = name;
         Symbol = symbol;
         IsTrailing = isTrailing;
         this.title = title;
         this.offers = offers;
+        this.isChecked = isChecked;
         this.perform = perform;
     }
 
@@ -97,10 +115,13 @@ public sealed class PageContentMenuAction {
     #region Actions - Menus
 
     /// The row for `subject`, or null when its menu does not hold it.
-    internal MenuRow? Row(PageContentMenuSubject subject) => offers(subject)
-        ? new MenuActionRow(title(subject), new SymbolMenuIcon(Symbol),
-            new PageContentMenuChoice(subject.Page.Id, subject.Link, subject.Selection, this))
-        : null;
+    internal MenuRow? Row(PageContentMenuSubject subject) {
+        if (!offers(subject)) return null;
+        var name = title(subject);
+        var icon = new SymbolMenuIcon(Symbol);
+        var choice = new PageContentMenuChoice(subject.Page.Id, subject.Link, subject.Selection, this);
+        return isChecked is null ? new MenuActionRow(name, icon, choice) : new MenuToggleRow(name, icon, choice, isChecked(subject));
+    }
 
     /// Does what choosing the row asks, while the page still offers it for
     /// the same link and selection.

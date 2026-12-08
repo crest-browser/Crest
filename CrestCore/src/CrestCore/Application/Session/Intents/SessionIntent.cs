@@ -13,6 +13,9 @@ public abstract record SessionIntent(Guid WorkspaceId) : Intent {
     /// against the one it edits, as an import that brings Spaces whole is.
     internal virtual bool ValidatesWholeSession => false;
 
+    /// What a menu asks of its window once a dismissal actually commits.
+    internal PlatformAction? AfterDismissal { get; init; }
+
     #endregion
 
     #region Abstract Methods
@@ -47,11 +50,13 @@ public abstract record SessionIntent(Guid WorkspaceId) : Intent {
         Func<NativeSessionAuthority, IEnumerable<Guid>> targets, PlatformAction? afterDismissal = null) {
         if (!app.Device.Platform.Tabs.PreparesTabDismissal) {
             CommitToWorkspace(app);
+            if (AfterDismissal is { } action) changes.Publish(new PlatformActionRequested(windowId, action));
             return;
         }
-        app.ClosePreparations.DismissTabs(app, this, windowId, targets, changes, answer => {
+        app.ClosePreparations.DismissTabs(app, this, windowId, targets, changes, (answer, tabs) => {
             CommitToWorkspace(app);
-            if (afterDismissal is not null) answer.Publish(new PlatformActionRequested(windowId, afterDismissal));
+            app.Pages.ReleaseDismissedTabs(WorkspaceId, tabs, new PageTurn(answer, app.Issue, app.ClosePreparations));
+            if ((afterDismissal ?? AfterDismissal) is { } action) answer.Publish(new PlatformActionRequested(windowId, action));
         });
     }
 

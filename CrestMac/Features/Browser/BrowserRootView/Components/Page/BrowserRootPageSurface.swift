@@ -33,8 +33,11 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
             && lhs.shortcuts === rhs.shortcuts && lhs.layoutDirection == rhs.layoutDirection
     }
 
+    /// Whether this Space's pages take input and focus: in the Space the
+    /// window shows, once the pager settles there, while no Space manager
+    /// covers them.
     private var isInteractive: Bool {
-        isSelectedSpace && contentPresentation == .interactive
+        isSelectedSpace && contentPresentation == .interactive && !model.browser.showsSpaceManager
     }
 
     /// How the window shows this Space's pages: as the person's, as the
@@ -72,7 +75,7 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
             cards: model.browser.cards(in: space),
             hasEnteredSplitContent:
                 isSelectedSpace && model.sidebarInteraction.sidebarReorderState.hasEnteredSplitContent,
-            resolvedTarget: isSelectedSpace ? model.sidebarInteraction.sidebarReorderState.resolvedTarget : nil,
+            resolvedTarget: isSelectedSpace ? model.sidebarInteraction.sidebarReorderState.splitInsertionTarget : nil,
             presentsTrailingPanel: isSelectedSpace && model.extensionSidePanel.panel != nil,
             // A lone page is a row of one card, so a card joining or leaving
             // it, or the address bar moving into the cards, only resizes and

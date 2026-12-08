@@ -16,7 +16,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var downloadFeedback = BrowserMacDownloadFeedbackState()
-    @State private var spacePagerPresentation = SpacePagerPresentation()
+    @State private var windowControlsAnchor = BrowserWindowControlsAnchor()
     private var revealsSidebarInFullscreen: Bool { BrowserDeviceAppearanceStore.shared.revealsSidebarInFullScreen }
 
     /// The shell places the sidebar; the page frames under it read the rest.
@@ -80,11 +80,11 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             // style while AppKit is carrying it into fullscreen.
             // With the address bar on top the buttons stay at the window's top
             // left in every sidebar state, over the window's address bar or the
-            // leading card's when the sidebar does not hold them. They cross
-            // the window on the sidebar's own curve when it changes sides.
+            // leading card's when the sidebar does not hold them. Otherwise
+            // the sidebar's card carries them wherever it goes, across the
+            // window too when it changes sides.
             if stylesWindow {
-                BrowserNativeWindowControlsHost(model: model, sidebarOnRight: sidebarOnRight)
-                    .animation(chromeAnimation(CrestMotion.collection), value: sidebarOnRight)
+                BrowserNativeWindowControlsHost(model: model, anchor: windowControlsAnchor)
             }
 
             // A held Most Recent Tab shortcut shows the recent tabs over the
@@ -121,7 +121,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         // per tab through the tree between them.
         .environment(downloadFeedback)
         .environment(model.extensionTileLift)
-        .environment(\.spacePagerPresentation, spacePagerPresentation)
+        .environment(\.spacePagerPresentation, model.chrome.spacePagerPresentation)
         .onChange(
             of: model.chrome.utilityPresentation.isSidebarInteractionActive
         ) { _, isActive in
@@ -138,9 +138,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         }
         .ignoresSafeArea(.container, edges: .top)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-        .onChange(of: revealsSidebarOverFullscreenPage, initial: true) { _, reveals in
-            model.fullscreenSidebarRevealChanged(reveals)
-        }
+        .modifier(BrowserRootFullscreenSidebarObserver(model: model, revealsInFullscreen: revealsSidebarInFullscreen))
         .onChange(of: model.chrome.spaceShortcutSidebarRequest) {
             model.revealSidebarForSpaceShortcut(reduceMotion: reduceMotion)
         }
@@ -154,10 +152,13 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
 
     private var standardContent: some View {
         ZStack(alignment: .leading) {
+            BrowserSpaceManagerBackdrop(state: model.spaceManager)
+
             BrowserRootBackdrop(
                 space: model.browser.shownSpace,
                 spaces: model.browser.availableSpaces
             )
+            .modifier(BrowserSpaceManagerRecede(state: model.spaceManager))
 
             BrowserSidebarPageLayout(
                 presentation: model.sidebarPresentation,
@@ -184,9 +185,11 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                     commandSurfaceNamespace: commandSurfaceNamespace)
             }
             .modifier(BrowserCommandPaletteBackgroundGuard(chrome: model.chrome))
+            .modifier(BrowserSpaceManagerRecede(state: model.spaceManager))
 
-            BrowserRootUtilityFanLayer(model: model, sidebarOnRight: sidebarOnRight)
-                .zIndex(BrowserRootMetrics.utilityFanZIndex)
+            // Over the whole window, the sidebar and the page with its bars.
+            BrowserSpaceManager(model: model)
+                .modifier(BrowserCommandPaletteBackgroundGuard(chrome: model.chrome))
 
             BrowserMacDownloadFeedbackLayer(model: model, feedback: downloadFeedback)
                 .zIndex(BrowserRootMetrics.utilityFanZIndex + 1)
@@ -196,10 +199,6 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                 reduceMotion: reduceMotion
             )
         }
-    }
-
-    private var revealsSidebarOverFullscreenPage: Bool {
-        revealsSidebarInFullscreen && model.pages.activePage?.isContentFullscreen == true
     }
 
     private var sidebarSurface: some View {
@@ -212,6 +211,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             spaces: model.browser.availableSpaces,
             isRevealedByPointer: model.isFloatingSidebarRevealedByPointer,
             isResizing: model.sidebarWidthTransaction.isResizing,
+            isMorphing: model.isSidebarMorphing,
             hoverChanged: {
                 model.sidebarSurfaceHoverChanged(
                     $0,
@@ -221,10 +221,17 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         ) {
             BrowserRootSidebarContent(
                 model: model,
-                spaceSettingsPresentation: spaceSettingsPresentation,
                 commandSurfaceNamespace: commandSurfaceNamespace,
                 tabPromotionNamespace: tabPromotionNamespace
             )
+            // The window's buttons ride on the card along its top edge.
+            .overlay(alignment: .top) {
+                BrowserWindowControlsAnchorMarker(anchor: windowControlsAnchor)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
         .background {
             BrowserSidebarPointerNavigationHost(model: model)
@@ -337,16 +344,22 @@ private struct BrowserSidebarPointerNavigationHost: View {
 }
 
 /// Reads `showsPageCardBars` in a leaf view so swapping address bar placement
-/// never invalidates `BrowserRootShell.body`.
+/// never invalidates `BrowserRootShell.body`. The Space manager's bar holds
+/// the window's buttons at its leading end while it stands over the window.
 private struct BrowserNativeWindowControlsHost: View {
     let model: BrowserRootModel
-    let sidebarOnRight: Bool
+    let anchor: BrowserWindowControlsAnchor
 
     var body: some View {
+        let managesSpaces = model.spaceManager.isPresented
+        let presentation = model.sidebarPresentation
+        // The sidebar carries the buttons while it holds the window's strip;
+        // with the address bar on top, or over the Space manager, they keep
+        // AppKit's place.
+        let isCarried = !model.showsPageCardBars && !managesSpaces
         BrowserNativeWindowControlsBridge(
-            isVisible: model.sidebarPresentation.showsWindowControls || model.showsPageCardBars,
-            sidebarOnRight: sidebarOnRight && !model.showsPageCardBars,
-            sidebarWidth: model.sidebarWidth
+            isVisible: presentation.showsWindowControls || !isCarried,
+            anchor: isCarried ? anchor : nil
         )
         .frame(maxWidth: .infinity)
         .frame(height: 0)
@@ -376,6 +389,23 @@ private struct BrowserRootNoticeOverlayHost: View {
             insets.top += BrowserPageBarMetrics.topSectionHeight
         }
         return insets
+    }
+}
+
+/// Observes `activePage?.isContentFullscreen` in a leaf modifier so switching
+/// pages or toggling fullscreen never invalidates `BrowserRootShell.body`.
+private struct BrowserRootFullscreenSidebarObserver: ViewModifier {
+    let model: BrowserRootModel
+    let revealsInFullscreen: Bool
+
+    private var revealsOverFullscreenPage: Bool {
+        revealsInFullscreen && model.pages.activePage?.isContentFullscreen == true
+    }
+
+    func body(content: Content) -> some View {
+        content.onChange(of: revealsOverFullscreenPage, initial: true) { _, reveals in
+            model.fullscreenSidebarRevealChanged(reveals)
+        }
     }
 }
 

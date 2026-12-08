@@ -6,6 +6,7 @@ import {
     EnginePresentationResponder,
     type FindFinished,
     type PageNavigationCommitted,
+    type PageNavigationStarted,
     type PageState,
 } from "@crest/contracts";
 
@@ -76,7 +77,11 @@ export class WindowFindPages extends EnginePresentationResponder {
 
     private hosted(pageId: string): PageState | undefined {
         const page = this.session.core.state.pages.get(pageId);
-        return page?.workspaceId === this.session.workspaceId && page.phase.holdsEnginePage ? page : undefined;
+        return page?.workspaceId === this.session.workspaceId &&
+            page.windowId === this.session.windowId &&
+            page.phase.holdsEnginePage
+            ? page
+            : undefined;
     }
 
     // #endregion
@@ -88,9 +93,22 @@ export class WindowFindPages extends EnginePresentationResponder {
         this.respond(report);
     }
 
-    /** Clears stale matches when the page commits a new document. */
+    /** Stops the outgoing document's search as navigation starts. */
+    public override pageNavigationStarted(report: PageNavigationStarted): void {
+        this.navigating(report.pageId);
+    }
+
+    /** Stops any search started while the outgoing document was still shown. */
     public override pageNavigationCommitted(report: PageNavigationCommitted): void {
-        this.pages.get(report.pageId)?.reset();
+        this.navigating(report.pageId);
+    }
+
+    private navigating(pageId: string): void {
+        const find = this.pages.get(pageId);
+        if (!find) return;
+        // Other windows also hear the report, including the one that handed off a page.
+        if (this.hosted(pageId)) find.dismiss();
+        else find.reset();
     }
 
     /** Delivers the native completion to the page that issued the search. */
@@ -100,14 +118,16 @@ export class WindowFindPages extends EnginePresentationResponder {
 
     /** Delivers a completion to the page which issued the search. */
     public finished(report: FindFinished): void {
-        this.pages.get(report.pageId)?.finished(report);
+        if (this.hosted(report.pageId)) this.pages.get(report.pageId)?.finished(report);
     }
 
     private reconcile(): void {
         for (const [id, find] of this.pages) {
             const page = this.hosted(id);
             if (page) {
-                find.observe(page.live);
+                // Native presentations arrive in document order. The development
+                // engine only publishes snapshots of the live document.
+                if (!this.session.shell) find.observe(page.live);
                 continue;
             }
             find.reset();

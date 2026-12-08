@@ -7,14 +7,15 @@ namespace CrestCore.Contracts;
 /// page's tab, how a page without one presents, `Gesture` and this device's
 /// link preferences decide it, as they decide a `LinkNavigation`. A page the
 /// core does not host loads the link itself.
-public sealed record LinkActivation(Guid PageId, string Url, LinkGesture Gesture) : EngineQuestion<LinkNavigationAnswer> {
+public sealed record LinkActivation(Guid PageId, string Url, LinkGesture Gesture, bool VerifiedLinkClick = false)
+    : EngineQuestion<LinkNavigationAnswer> {
     #region Actions - Answering
 
     /// A question about a page the core does not host on that engine leaves
     /// the page to the engine: its link loads in the page.
     internal override LinkNavigationAnswer Answer(CrestApp app, Engine engine) =>
         ReferenceEquals(app.Pages.Hosted(PageId)?.Engine, engine)
-            ? app.Device.Answer(new LinkNavigation(PageId, Url, Gesture), app.Pages)
+            ? app.Device.Answer(new LinkNavigation(PageId, Url, Gesture, VerifiedLinkClick), app.Pages)
             : new LinkNavigationAnswer(LinkNavigationDecision.Navigate);
 
     #endregion

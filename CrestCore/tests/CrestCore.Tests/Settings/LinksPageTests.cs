@@ -58,8 +58,8 @@ public sealed partial class BrowserContractsTests {
             (SettingsSection.ExternalLinks, [SettingsItem.ExternalLinkDestination, SettingsItem.ExternalLinkSpace]),
             (SettingsSection.QuickWindow, [SettingsItem.QuickWindowArchivePolicy, SettingsItem.RemembersSpaceBySite]),
             (SettingsSection.Peek, [
-                SettingsItem.OpensPeekAutomatically, SettingsItem.PeekModifier, SettingsItem.DimsPageBehindPeek,
-                SettingsItem.PeekSize, SettingsItem.PeekOpenLength, SettingsItem.TestPeek
+                SettingsItem.OpensPeekAutomatically, SettingsItem.PeekModifier, SettingsItem.DragsLinksToPeek,
+                SettingsItem.DimsPageBehindPeek, SettingsItem.PeekSize, SettingsItem.PeekOpenLength, SettingsItem.TestPeek
             ]),
             (SettingsSection.Routing, [SettingsItem.LinkRoutes])
         ], links);

@@ -20,8 +20,8 @@ extension WindowState {
             cards: tabs.map {
                 ShownCards(
                     spaceID: $0.key, tabIDs: [$0.value], splitGroupID: nil, canClearOthers: false, focusedDeck: [],
-                    columnShares: [])
+                    columnShares: [], heldUnloadedTabIDs: [])
             },
-            unavailableCommands: [])
+            unavailableCommands: [], showsSpaceManager: false)
     }
 }

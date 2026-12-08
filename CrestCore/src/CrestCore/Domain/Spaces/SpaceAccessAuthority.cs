@@ -11,17 +11,36 @@ public sealed class SpaceAccessAuthority {
     #region Variables
 
     private readonly HashSet<SpaceAccessAssignment> unlocked = [];
-    private (Guid Request, IReadOnlyList<SpaceAccessAssignment> Assignments)? pending;
+    private readonly HashSet<SpaceAccessAssignment> nativelyUnlocked = [];
+    private (Guid Request, IReadOnlyList<SpaceAccessAssignment> Assignments, bool VerifiedNatively)? pending;
+    private bool requiresNativeVerification;
 
     #endregion
 
     #region Actions - Space access
+
+    internal void RequireNativeVerification() {
+        requiresNativeVerification = true;
+        unlocked.IntersectWith(nativelyUnlocked);
+    }
 
     public bool IsLocked(SpaceAccessAssignment assignment, bool requiresAuthentication) =>
         requiresAuthentication && !unlocked.Contains(assignment);
 
     /// Whether this process holds the grant for `assignment`.
     public bool IsUnlocked(SpaceAccessAssignment assignment) => unlocked.Contains(assignment);
+
+    /// Whether the native host attested this grant before the renderer completed the request.
+    internal bool IsNativelyUnlocked(SpaceAccessAssignment assignment) => nativelyUnlocked.Contains(assignment);
+
+    internal bool AwaitsNativeVerification(SpaceAccessAssignment assignment, Guid request) =>
+        pending is { VerifiedNatively: false } current && current.Request == request && current.Assignments.Contains(assignment);
+
+    internal bool AttestNativeVerification(SpaceAccessAssignment assignment, Guid request) {
+        if (!AwaitsNativeVerification(assignment, request) || pending is not { } current) return false;
+        pending = (request, current.Assignments, true);
+        return true;
+    }
 
     /// Whether a request to unlock `assignment` is waiting.
     public bool IsAuthenticating(SpaceAccessAssignment assignment) => pending?.Assignments.Contains(assignment) == true;
@@ -34,7 +53,7 @@ public sealed class SpaceAccessAuthority {
         Guid request) {
         if (!assignments.Any(assignment => IsLocked(assignment, requiresAuthentication))) return [];
         if (pending is not null) throw new Rejected(new AuthenticationBusy());
-        pending = (request, [.. assignments]);
+        pending = (request, [.. assignments], false);
         return [.. assignments];
     }
 
@@ -46,21 +65,28 @@ public sealed class SpaceAccessAuthority {
         if (pending is not { } current || current.Request != request || current.Assignments.All(assignment => assignment.Space != space))
             throw new Rejected(new StaleUnlockRequest(request));
         pending = null;
-        if (authenticated) unlocked.UnionWith(current.Assignments);
+        if (authenticated && (!requiresNativeVerification || current.VerifiedNatively)) {
+            unlocked.UnionWith(current.Assignments);
+            if (current.VerifiedNatively) nativelyUnlocked.UnionWith(current.Assignments);
+        }
         return current.Assignments;
     }
 
     /// Grants `joining` while this process holds the grant for `member`, a
     /// Space of the group it joins, so a Space added to or joining an unlocked
     /// group opens with it. Answers the assignment it granted.
-    public IReadOnlyList<SpaceAccessAssignment> Extend(SpaceAccessAssignment member, SpaceAccessAssignment joining) =>
-        unlocked.Contains(member) && unlocked.Add(joining) ? [joining] : [];
+    public IReadOnlyList<SpaceAccessAssignment> Extend(SpaceAccessAssignment member, SpaceAccessAssignment joining) {
+        if (!unlocked.Contains(member) || !unlocked.Add(joining)) return [];
+        if (nativelyUnlocked.Contains(member)) nativelyUnlocked.Add(joining);
+        return [joining];
+    }
 
     /// Explicit locking always revokes: every grant for `spaces`, the Spaces
     /// of one group, and a request waiting for any of them.
     public IReadOnlyList<SpaceAccessAssignment> Lock(IReadOnlySet<Guid> spaces) {
         var revoked = unlocked.Where(assignment => spaces.Contains(assignment.Space)).ToList();
         unlocked.ExceptWith(revoked);
+        nativelyUnlocked.ExceptWith(revoked);
         if (pending?.Assignments is { } waiting && waiting.Any(assignment => spaces.Contains(assignment.Space))) {
             pending = null;
             revoked.AddRange(waiting.Where(assignment => !revoked.Contains(assignment)));
@@ -77,6 +103,7 @@ public sealed class SpaceAccessAuthority {
         if (pending?.Assignments is { } waiting) revoked.AddRange(waiting.Where(assignment => !revoked.Contains(assignment)));
         pending = null;
         unlocked.Clear();
+        nativelyUnlocked.Clear();
         return revoked;
     }
 

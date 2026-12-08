@@ -124,6 +124,25 @@ public sealed partial class BrowserContractsTests {
         Assert.True((guarded.Settings with { AccessPolicy = (SpaceAccessPolicy)99 }).RequiresAuthentication);
     }
 
+    [Fact]
+    public void PreviewAccessRequiresTheGrantUntilTheSpaceRelocks() {
+        using var device = new TestDevice(GuardedSession(withOpenSecondSpace: true));
+        var (guarded, open) = (device.Authority.Current.Spaces[0], device.Authority.Current.Spaces[1]);
+        var preview = new CanPreviewSpace(device.Workspace, guarded.Id);
+
+        Assert.True(device.Query(new CanPreviewSpace(device.Workspace, open.Id)));
+        Assert.False(device.Query(preview));
+
+        var request = Guid.NewGuid();
+        device.Send(new BeginUnlockingSpace(device.Workspace, guarded.Id, request));
+        Assert.False(device.Query(preview));
+        device.Send(new FinishUnlockingSpace(guarded.Id, request, Authenticated: true));
+        Assert.True(device.Query(preview));
+
+        device.Send(new LockSpace(guarded.Id));
+        Assert.False(device.Query(preview));
+    }
+
     /// A Space as the stored format writes it, byte for byte.
     private static string Stored(SpaceState space) => StoredSessionCodec.Encode(space).ToJsonString();
 

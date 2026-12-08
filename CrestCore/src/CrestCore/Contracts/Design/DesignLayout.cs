@@ -16,6 +16,9 @@ public sealed class DesignLayout {
     public const int SidebarLiftCardWidth = 240;
     public const int SidebarLiftCardHeight = 160;
 
+    /// Height of the determinate progress line across a page waiting for paint.
+    public const int PageLoadingProgressHeight = 2;
+
     /// Standard one-point divider or hairline stroke width.
     public static readonly DesignLayout Hairline = new(name: "hairline", points: 1);
 
@@ -32,7 +35,7 @@ public sealed class DesignLayout {
     public static readonly DesignLayout TabPreviewWidth = new(name: "tabPreviewWidth", points: 280);
 
     /// Width of the desktop Site Controls popover before it meets the window edges.
-    public static readonly DesignLayout SiteControlsWidth = new(name: "siteControlsWidth", points: 320);
+    public static readonly DesignLayout SiteControlsWidth = new(name: "siteControlsWidth", points: 352);
 
     /// The height of an actionable row in the desktop menu presenter.
     public static readonly DesignLayout MenuRowHeight = new(name: "menuRowHeight", points: 28);
@@ -238,14 +241,15 @@ public sealed class DesignLayout {
     /// The rounding of the floating Peek page.
     public static readonly DesignLayout PeekCardRadius = new(name: "peekCardRadius", points: 15);
 
-    /// Height of the Mac's compact Site Controls action tile.
-    public static readonly DesignLayout SiteControlsActionHeight = new(name: "siteControlsActionHeight", points: 46);
+    /// Height of a tile in the Mac's Site Controls popover: an action on top
+    /// or an extension.
+    public static readonly DesignLayout SiteControlsActionHeight = new(name: "siteControlsActionHeight", points: 44);
 
     /// Height of a row in the Mac's Site Controls popover.
-    public static readonly DesignLayout SiteControlsRowHeight = new(name: "siteControlsRowHeight", points: 32);
+    public static readonly DesignLayout SiteControlsRowHeight = new(name: "siteControlsRowHeight", points: 34);
 
     /// Height of the Mac's Site Controls Space chip.
-    public static readonly DesignLayout SiteControlsChipHeight = new(name: "siteControlsChipHeight", points: 24);
+    public static readonly DesignLayout SiteControlsChipHeight = new(name: "siteControlsChipHeight", points: 26);
 
     /// Size of Now Playing artwork on desktop.
     public static readonly DesignLayout SidebarWidgetArtwork = new(name: "sidebarWidgetArtwork", points: 50);
@@ -271,6 +275,28 @@ public sealed class DesignLayout {
     /// Distance a drag must travel to flip the card.
     public static readonly DesignLayout SidebarWidgetDragThreshold = new(name: "sidebarWidgetDragThreshold", points: 40);
 
+    /// Initial width of an extension side panel, as BrowserSplitPanelLayoutMetrics uses.
+    public static readonly DesignLayout SidePanelWidth = new(name: "sidePanelWidth", points: 360);
+
+    /// Lower width bound for resizing an extension side panel.
+    public static readonly DesignLayout SidePanelMinimum = new(name: "sidePanelMinimum", points: 280);
+
+    /// Upper width bound for resizing an extension side panel.
+    public static readonly DesignLayout SidePanelMaximum = new(name: "sidePanelMaximum", points: 600);
+
+    /// Height of the header in BrowserExtensionSidePanelCard.
+    public static readonly DesignLayout SidePanelHeader = new(name: "sidePanelHeader", points: 32);
+
+    /// Height of a toggle tile in the Mac's Site Controls popover, such as
+    /// Reader or Ads and trackers.
+    public static readonly DesignLayout SiteControlsToggleHeight = new(name: "siteControlsToggleHeight", points: 48);
+
+    /// Diameter of the circle behind a Site Controls toggle tile's symbol.
+    public static readonly DesignLayout SiteControlsToggleSymbol = new(name: "siteControlsToggleSymbol", points: 28);
+
+    /// Size of the card behind the page's icon in the Site Controls header.
+    public static readonly DesignLayout SiteControlsIcon = new(name: "siteControlsIcon", points: 36);
+
     /// Every layout token, in wire tag order.
     public static IReadOnlyList<DesignLayout> All { get; } = [
         Hairline, FocusRing, PinnedAccentBorderWidth, SidebarRowHeight, TabPreviewWidth, SiteControlsWidth, MenuRowHeight,
@@ -288,7 +314,9 @@ public sealed class DesignLayout {
         UtilityFanSpace, UtilityFanOffset, DownloadControlStroke, FindBarGap,
         PeekControlHeight, PeekDestinationWidth, PeekControlGap, PeekCardRadius, SiteControlsActionHeight,
         SiteControlsRowHeight, SiteControlsChipHeight, SidebarWidgetArtwork, SidebarWidgetBadge, SidebarWidgetFavicon,
-        SidebarWidgetPlayback, SidebarWidgetControl, SidebarWidgetPeek, SidebarWidgetDot, SidebarWidgetDragThreshold
+        SidebarWidgetPlayback, SidebarWidgetControl, SidebarWidgetPeek, SidebarWidgetDot, SidebarWidgetDragThreshold,
+        SidePanelWidth, SidePanelMinimum, SidePanelMaximum, SidePanelHeader, SiteControlsToggleHeight,
+        SiteControlsToggleSymbol, SiteControlsIcon
     ];
 
     #endregion

@@ -182,7 +182,7 @@ public sealed partial class BrowserContractsTests {
         ("finished file", fixture => new DownloadFileMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished)),
         .. UtilitySurface.All.Select(surface => ($"{surface.Name} filters", (Func<MenuFixture, Query<MenuAnswer>>)(fixture =>
             new UtilityFilterMenu(fixture.Workspace, fixture.Window, fixture.Space, surface, surface.Filters[^1])))),
-        ("common lists", fixture => new UtilitySurfaceMenu(fixture.Workspace, fixture.Window, fixture.Space, UtilitySurface.History))
+        ("library", fixture => new LibraryMenu(fixture.Workspace, fixture.Window, fixture.Space))
     ];
 
     #endregion
@@ -192,6 +192,43 @@ public sealed partial class BrowserContractsTests {
     /// Every row of every menu the core marks enabled runs in the state it
     /// was answered for without a refusal, and every row it dims changes
     /// nothing when chosen anyway, or only says why the core refuses it.
+    [Fact]
+    public void SidebarDismissalKeepsSavedTabsUntilAnUnloadedTabIsExplicitlyDeleted() {
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows);
+        var device = fixture.Device;
+        var workspace = fixture.Workspace;
+        var space = fixture.Space;
+        var window = fixture.Window;
+        var query = new SidebarTabControls(workspace, window, space, []);
+        SidebarTabControl? Control(Guid tabId) => device.Query(query).SingleOrDefault(control => control.TabId == tabId);
+        SidebarTabActionChoice Choice(Guid tabId, SidebarTabAction action, bool middleClick = false) =>
+            new(workspace, space, tabId, action, middleClick, IsNativeResident: false);
+
+        Assert.Null(Control(fixture.Saved));
+        var page = device.ShowPage(window, space, fixture.Saved, PageSnapshot.Blank with { Url = "https://saved.example/" });
+        var pinnedPage = device.ShowPage(window, space, fixture.Pinned, PageSnapshot.Blank with { Url = "https://pinned.example/" });
+        Assert.Same(SidebarTabAction.Unload, Control(fixture.Saved)?.Button);
+        Assert.Null(Control(fixture.Pinned)?.Button);
+        Assert.Same(SidebarTabAction.Unload, Control(fixture.Pinned)?.MiddleClick);
+        Assert.Same(SidebarTabAction.Close, Control(fixture.Second)?.Button);
+
+        device.Send(new SetAppPreferences(workspace, AppPreferences.Default with { UnloadedSavedTabsStay = false }));
+        Assert.Empty(fixture.Choose(Choice(fixture.Saved, SidebarTabAction.Delete)));
+        Assert.Contains(new PageRemoved(page), fixture.Choose(Choice(fixture.Saved, SidebarTabAction.Unload)));
+        Assert.Contains(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Saved);
+        Assert.Same(SidebarTabAction.Delete, Control(fixture.Saved)?.Button);
+        Assert.Empty(fixture.Choose(Choice(fixture.Saved, SidebarTabAction.Delete, middleClick: true)));
+        fixture.Choose(Choice(fixture.Saved, SidebarTabAction.Delete));
+        Assert.DoesNotContain(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Saved);
+
+        Assert.Contains(new PageRemoved(pinnedPage), fixture.Choose(Choice(fixture.Pinned, SidebarTabAction.Unload, middleClick: true)));
+        Assert.Contains(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Pinned);
+        Assert.Null(Control(fixture.Pinned));
+        fixture.Choose(Choice(fixture.Second, SidebarTabAction.Close));
+        Assert.DoesNotContain(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Second);
+        Assert.Contains(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Third);
+    }
+
     [Fact]
     public void WindowsLockChoiceAsksToVerifyBeforeProtectingTheSpace() {
         using var windows = MenuFixture.Build(DevicePlatform.Windows);
@@ -259,7 +296,7 @@ public sealed partial class BrowserContractsTests {
             new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished),
             new DownloadFileMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished),
             new UtilityFilterMenu(fixture.Workspace, fixture.Window, fixture.Space, UtilitySurface.History, UtilityFilter.Everything),
-            new UtilitySurfaceMenu(fixture.Workspace, fixture.Window, fixture.Space, UtilitySurface.Archive)
+            new LibraryMenu(fixture.Workspace, fixture.Window, fixture.Space)
         ];
         // A command's row runs as the command does, by the command's own rules, so
         // only the menus' own rows are the Space's to refuse.
@@ -309,22 +346,6 @@ public sealed partial class BrowserContractsTests {
             new DownloadDestinationChoice(privateWorkspace, privateSpace, fixture.Finished, DownloadDestination.Open)
         ];
         foreach (var choice in forbidden) Assert.Empty(fixture.Device.Send(new ChooseMenuEntry(choice, context)));
-    }
-
-    /// Choosing a list from a Space's Common Lists menu asks the window to make
-    /// it the list that Space's button opens, naming the Space, since each
-    /// Space keeps its own and the window may show another by the time it acts.
-    [Fact]
-    public void ChoosingACommonListNamesTheSpaceItWasChosenFor() {
-        using var fixture = MenuFixture.Build();
-        foreach (var spaceId in new[] { fixture.Space, fixture.OtherSpace }) {
-            var history = Choosable(fixture.Answer(new UtilitySurfaceMenu(fixture.Workspace, fixture.Window, spaceId,
-                UtilitySurface.Archive)).Rows).Single(row => row.Choice is UtilitySurfaceMenuChoice { Surface: var surface }
-                && surface == UtilitySurface.History);
-            var requested = Assert.IsType<PlatformActionRequested>(Assert.Single(fixture.Choose(history.Choice)));
-            Assert.Equal(new ChooseUtilitySurface(spaceId, UtilitySurface.History), requested.Action);
-            Assert.Equal(fixture.Window, requested.WindowId);
-        }
     }
 
     /// Choosing a dimmed row of a selection's menu says why the core refuses
@@ -472,9 +493,13 @@ public sealed partial class BrowserContractsTests {
             Assert.Contains(TabMenuAction.StopSharing, tab);
             Assert.Contains(TabMenuAction.SplitWithCurrentTab, tab);
             Assert.Contains(SelectionMenuAction.CombineInSplitView, SelectionActions(windows));
-            Assert.DoesNotContain(ExtensionMenuAction.OpenSidePanel, ExtensionActions(windows));
-            Assert.Empty(windows.Choose(new ExtensionMenuChoice(windows.Space, EngineKind.Chromium, "reader",
-                ExtensionMenuAction.OpenSidePanel)));
+            Assert.Contains(ExtensionMenuAction.OpenSidePanel, ExtensionActions(windows));
+            Assert.Equal(new OpenExtensionSidePanel(windows.Space, "reader"),
+                Assert.Single(PlatformActionsIn(windows.Choose(new ExtensionMenuChoice(windows.Space, EngineKind.Chromium,
+                    "reader", ExtensionMenuAction.OpenSidePanel)))));
+            Assert.DoesNotContain(ExtensionMenuAction.OpenSidePanel,
+                Actions<ExtensionMenuChoice, ExtensionMenuAction>(windows.Answer(new ExtensionActionMenu(windows.Window,
+                    windows.Space, EngineKind.Chromium, "reader")), choice => choice.Action));
             Assert.Contains(FolderMenuAction.AddToSelection, FolderActions(windows));
             Assert.Contains(FolderMenuAction.SelectAllItems, FolderActions(windows));
             Assert.Empty(windows.Answer(new MainMenuBar(windows.Window, windows.Page)).Rows);
@@ -635,6 +660,26 @@ public sealed partial class BrowserContractsTests {
     /// ending View and named for the window's state, and Getting Started
     /// last. Its standard rows ask the window to do what they say; the Mac,
     /// whose menu bar holds them, gets none and ignores one sent anyway.
+    [Fact]
+    public void EditablePageSpellingMenuSharesTheDevicePreference() {
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows, new RecordingEngine());
+        fixture.Device.Send(new ShowTab(fixture.Window, fixture.Space, fixture.Shown));
+        var query = new PageContentMenu(fixture.Window, fixture.Page, LinkUrl: null, SelectionText: null,
+            IsMainFrame: true, CanCheckSpelling: true);
+
+        MenuToggleRow Spelling() => Assert.IsType<MenuToggleRow>(
+            Assert.Single(Assert.Single(fixture.Device.Query(query).Trailing.OfType<MenuSubmenuRow>()).Items));
+
+        var off = Spelling();
+        Assert.False(off.IsChecked);
+        fixture.Choose(off.Choice);
+
+        Assert.True(fixture.Device.Query(new AppPreferencesOf(fixture.Workspace)).ChecksSpelling);
+        Assert.True(Spelling().IsChecked);
+        Assert.DoesNotContain(fixture.Device.Query(query with { CanCheckSpelling = false }).Trailing,
+            row => row is MenuSubmenuRow);
+    }
+
     [Fact]
     public void AppMenuFoldsTheMenuBarIntoOneMenuOnAPlatformWithoutOne() {
         using (var windows = MenuFixture.Build(DevicePlatform.Windows)) {

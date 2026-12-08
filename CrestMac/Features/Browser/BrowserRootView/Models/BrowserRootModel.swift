@@ -22,6 +22,12 @@ final class BrowserRootModel {
     var windowID: UUID { windowState?.id ?? pages.windowID }
     let layoutPersistence: BrowserWindowLayoutPersistence
     let startupBehavior: StartupBehavior
+    /// What the Space manager over the window carries, from its cards or
+    /// out of the Library in the sidebar, or nil while it shows none. The
+    /// Space manager keeps its own and lends it here while it shows.
+    var spaceBoardDrag: BrowserSpaceBoardDrag?
+    /// Whose settings the Space manager over the window shows beside a card.
+    let spaceManager = BrowserSpaceManagerState()
 
     var address = ""
     var isAddressEditing = false
@@ -145,7 +151,9 @@ final class BrowserRootModel {
     }
 
     private func registerForNotices() {
-        BrowserNoticeCenter.shared.register(chrome.notices) { [weak self] in self?.isWindowFocused == true }
+        BrowserNoticeCenter.shared.register(chrome.notices, windowID: browser.windowID) { [weak self] in
+            self?.isWindowFocused == true
+        }
     }
 }
 
@@ -267,21 +275,24 @@ extension BrowserRootModel {
         guard isPrepared else { return }
         isAddressEditing = false
         // A split card already on screen may hold the focus of the click
-        // that selected it.
-        AddressFocusAction.resign(
-            keepingFocusIn: browser.shownTabAssignment.flatMap(pages.presentedPage(matching:))?.nativeView)
+        // that selected it. The Space manager keeps the keys where it put
+        // them, such as in the name of a Space it just added.
+        if !browser.showsSpaceManager {
+            AddressFocusAction.resign(
+                keepingFocusIn: browser.shownTabAssignment.flatMap(pages.presentedPage(matching:))?.nativeView)
+        }
         synchronizeSelection()
     }
 
     func synchronizeAfterSpaceChange() {
         guard isPrepared else { return }
         isAddressEditing = false
-        AddressFocusAction.resign()
+        if !browser.showsSpaceManager { AddressFocusAction.resign() }
         if selectedSpaceIsLocked || !pages.isPresentingSelection() {
             if selectedSpaceIsLocked {
                 pages.deactivatePagePresentation()
             } else {
-                pages.selectSpace(in: browser)
+                pages.selectSpace(accessController: spaceAccess)
             }
             showAddressAtOnce(selectedSpaceIsLocked ? "" : browser.shownTab?.url ?? "")
             return
@@ -322,8 +333,10 @@ extension BrowserRootModel {
     func handleAuxiliaryMouseAction(
         _ action: BrowserSidebarMouseButtonAction
     ) {
-        guard browser.selectAdjacentSpace(action.spaceDirection) != nil else { return }
-        pages.selectSpace(in: browser)
+        guard !chrome.spacePagerPresentation.chooseAdjacent(action.spaceDirection),
+            browser.selectAdjacentSpace(action.spaceDirection) != nil
+        else { return }
+        pages.selectSpace(accessController: spaceAccess)
     }
 }
 

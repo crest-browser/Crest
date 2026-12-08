@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
+
 using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
@@ -17,6 +20,11 @@ public sealed record SessionState(
 
     /// The most Spaces a session holds.
     internal const int MaximumSpaces = 64;
+
+    /// Caches merged group histories per immutable session snapshot so repeated
+    /// command palette queries over a grouped Space reuse the same list and its
+    /// `AddressIndex` cache.
+    private static readonly ConditionalWeakTable<SessionState, ConcurrentDictionary<Guid, IReadOnlyList<HistoryEntryState>>> MergedGroupHistories = new();
 
     #endregion
 
@@ -50,6 +58,10 @@ public sealed record SessionState(
     /// The deletion under way of the Space `spaceId` names, or null while it stays.
     internal SpaceDeletionState? PendingDeletion(Guid spaceId) =>
         SpaceDeletions.FirstOrDefault(deletion => deletion.SpaceId == spaceId);
+
+    /// Spaces whose predecessors must finish handing over their records before they can be erased.
+    internal HashSet<Guid> PendingHandoverDestinations() =>
+        SpaceDeletions.Select(deletion => deletion.SuccessorId).OfType<Guid>().ToHashSet();
 
     /// The deletion of `space` under `operationId`: it erases the Space's own
     /// profile and the one it browses with, but none that a Space staying
@@ -175,6 +187,22 @@ public sealed record SessionState(
     /// when the session holds none.
     internal SpaceState? ViewedSpace(Guid id) => Space(id) is { } space ? Viewed(space) : null;
 
+    /// The shared-pin view the read model shows, with local records still
+    /// owned by their original Space.
+    internal SharedPinSidebar? SharedPinsOf(SpaceState space) {
+        var view = Viewed(space);
+        return view.ViewsPinsOf is null ? null : new(view.Tabs, view.Sidebar);
+    }
+
+    /// A Space's stored records and, when it shares pins, its sidebar view.
+    internal SpaceState Presenting(SpaceState space) =>
+        SharedPinsOf(space) is { } pins ? space with { PublishedSharedPins = pins } : space;
+
+    /// The workspace snapshot a reader opens, with each shared sidebar ready
+    /// to display.
+    internal SessionState Presented() => Spaces.Any(space => space.PinOwnerId is not null)
+        ? this with { Spaces = [.. Spaces.Select(Presenting)] } : this;
+
     /// The Space that keeps what `space` records, such as the visits its pages
     /// make: the primary of its group, which owns the group's records, or the
     /// Space itself.
@@ -186,13 +214,19 @@ public sealed record SessionState(
     /// joined. A Space on its own holds its own.
     internal IReadOnlyList<HistoryEntryState> GroupHistory(SpaceState space) {
         if (GroupOf(space.Id) is not { SubSpaces.Count: > 0 } group) return space.History;
-        return [.. group.Members.Where(member => PendingDeletion(member.Id) is null).SelectMany(member => member.History)
-            .OrderByDescending(entry => entry.LastVisitedAt)];
+        var cache = MergedGroupHistories.GetOrCreateValue(this);
+        return cache.GetOrAdd(group.Primary.Id, _ => SpaceState.Adopt(
+            [.. group.Members.Where(member => PendingDeletion(member.Id) is null).SelectMany(member => member.History)
+                .OrderByDescending(entry => entry.LastVisitedAt)]));
     }
 
     /// `space` as a search over it reads it: as its sidebar shows it, with the
     /// history of its whole group. Never stored.
-    internal SpaceState Searched(SpaceState space) => Viewed(space) with { History = GroupHistory(space) };
+    internal SpaceState Searched(SpaceState space) {
+        var viewed = Viewed(space);
+        var history = GroupHistory(space);
+        return ReferenceEquals(viewed.History, history) ? viewed : viewed with { History = history };
+    }
 
     /// The Spaces an import may join: none over a first launch's disposable
     /// Spaces, and never one going away.

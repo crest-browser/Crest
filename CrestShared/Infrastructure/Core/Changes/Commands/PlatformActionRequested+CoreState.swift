@@ -20,13 +20,21 @@ extension PlatformActionRequested {
 
     // MARK: - Actions - Applying
 
-    /// The Apple apps perform only `OpenSettingsLink` so far; every other
-    /// action waits until they adopt core-run commands. The link opens on the
-    /// next main-queue turn, so whoever opens it may send intents of its own
-    /// once this batch is applied.
+    /// The Apple apps perform only `OpenSettingsLink` and a deferred link
+    /// route's retry notice so far; every other action waits until they adopt
+    /// core-run commands. A settings link opens on the next main-queue turn,
+    /// so whoever opens it may send intents of its own once this batch is
+    /// applied.
     @MainActor func apply(to state: CoreState) {
-        guard case .openSettingsLink(let value) = action else { return }
-        let request = (value.link, windowID)
-        Task { @MainActor in Self.settingsLinkFollowers.send([request]) }
+        if case .openSettingsLink(let value) = action {
+            let request = (value.link, windowID)
+            Task { @MainActor in Self.settingsLinkFollowers.send([request]) }
+            return
+        }
+        guard case .showRejectionNotice(let notice) = action,
+            case .linkRouteUnavailable = notice.rejection,
+            let message = notice.rejection.message
+        else { return }
+        BrowserNoticeCenter.shared.post(.failure(String(localized: message)))
     }
 }

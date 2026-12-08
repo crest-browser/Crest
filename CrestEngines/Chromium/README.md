@@ -678,6 +678,7 @@ needs both. Publish it from the Windows build machine, from a performance build
 of `out/CrestBaseline`:
 
 ```
+py -3 Scripts/control-plane/fetch-pgo-profile.py --source <chromium src> --downloads <downloads dir> --target win64
 py -3 Scripts/control-plane/configure-chromium.py --source <chromium src> --configuration performance
 py -3 Scripts/control-plane/build-chromium-baseline.py --source <chromium src>
 py -3 Scripts/control-plane/publish-chromium-engine.py --source <chromium src> --ninja <chromium src>/third_party/ninja/ninja.exe
@@ -696,11 +697,11 @@ core and `CrestChromiumUIProduct`, and packages the product with
 `package-chromium-host.py --product --distribution`: every executable, library
 and bundle is signed innermost first with the hardened runtime and a secure
 timestamp, the renderer and GPU helpers keep Chromium's JIT entitlement, and
-the app receives Crest's resolved entitlements, taken from the WebKit
-Developer ID export built in the same run, over Chromium's device entitlements.
-The workflows then notarize the app and its disk image. The dual-engine
-Chromium build is the only desktop download; the WebKit export is not
-published. Each composition follows its own feed regardless of the engine
+the app receives Crest's entitlements, resolved from the `Crest` target
+against the Developer ID profile by `Scripts/resolve-release-entitlements.py`,
+over Chromium's device entitlements. The workflows then notarize the app and
+its disk image. The dual-engine Chromium build is the only desktop download.
+Each composition follows its own feed regardless of the engine
 chosen for pages, and every `-webkit` feed offers the dual-engine installer so
 an installed WebKit-only build updates into it.
 

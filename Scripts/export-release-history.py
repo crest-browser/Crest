@@ -42,8 +42,10 @@ history or fragment commit gives one.
 Mac and App Store releases come from tags: `v<version>` for Mac Stable,
 `nightly-<version>-<date>-…` and `development-<version>-<date>-…` for the Mac
 prerelease channels, and `ios-v<version>` for the App Store. TestFlight lists
-every version with changes for iPhone and iPad. Windows Development reads
-the history of its signed feed from the origin/updates branch.
+each upload the release workflows recorded in `testflight.json`, and before
+the first recorded upload, every version with changes for iPhone and iPad.
+Windows Development and TestFlight read that history from the origin/updates
+branch.
 """
 
 from __future__ import annotations
@@ -66,7 +68,7 @@ from release_note_catalog import (  # noqa: E402
     VersionNotes,
     read_working_catalog,
 )
-from release_note_publication import published_windows_versions  # noqa: E402
+from release_note_publication import published_testflight_versions, published_windows_versions  # noqa: E402
 
 
 SCHEMA = 1
@@ -80,11 +82,14 @@ class Channel:
     platform: str
     slug: str
     # A pattern for the channel's release tags, with `version` and an optional
-    # `date` group. Without tags or a feed, list each version that reaches the platform.
+    # `date` group. Without tags, a feed or a record, list each version that
+    # reaches the platform.
     tag: Optional[re.Pattern[str]]
     # Whether a release carries its version's curated write-up.
     curated: bool
     feed: Optional[str] = None
+    # The updates-branch file that records the channel's newest upload.
+    record: Optional[str] = None
 
 
 @dataclass
@@ -121,7 +126,7 @@ CHANNELS = (
     Channel("mac", "nightly", re.compile(rf"^nightly-{VERSION_GROUP}-{DATE_GROUP}-"), False),
     Channel("mac", "development", re.compile(rf"^development-{VERSION_GROUP}-{DATE_GROUP}-"), False),
     Channel("ios", "app-store", re.compile(rf"^ios-v{VERSION_GROUP}$"), True),
-    Channel("ios", "testflight", None, False),
+    Channel("ios", "testflight", None, False, record="testflight.json"),
     Channel("windows", "development", None, False, feed="appcast-development-windows.xml"),
 )
 
@@ -198,9 +203,14 @@ def channel_releases(
             if version not in published or (date and date < (published[version] or date)):
                 published[version] = date
     else:
+        uploads = published_testflight_versions(repository_root, channel.record) if channel.record else {}
+        # Uploads made before the record began are unknown, so until the
+        # first recorded one, each version that reaches the platform stands in.
+        first = min(uploads, default=None)
         for notes in catalog.versions:
-            if notes.public_entries(channel.platform):
+            if notes.public_entries(channel.platform) and (first is None or notes.version < first):
                 published[notes.version] = dates.get(notes.version)
+        published.update(uploads)
 
     if not catalog.versions and channel.feed is None:
         return []

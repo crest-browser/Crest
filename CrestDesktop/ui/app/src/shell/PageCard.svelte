@@ -4,8 +4,14 @@
     import type { Timing } from "../animation/MotionTypes";
     import type { Session } from "../Session";
     import type { PageStill } from "../spaces/PageStills";
+    import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
+    import DeveloperPage from "./DeveloperTools/DeveloperPage.svelte";
     import EmbeddedPage from "./EmbeddedPage.svelte";
     import { PageCardModel } from "./PageCardModel.svelte";
+    import type { PageFailureSubject } from "./PageFailure/PageFailureSubject";
+    import LoginPrompt from "./prompts/LoginPrompt.svelte";
+    import { WindowPrompts } from "./prompts/WindowPrompts.svelte";
+    import type { WindowCommandContext } from "./WindowCommandContext";
 
     /**
      * The page card, clipped to Crest's corners. Inside Crest's Chromium it holds
@@ -22,6 +28,11 @@
         passive = false,
         focused = true,
         transition,
+        fixedViewport = false,
+        menus,
+        commands,
+        showsFailure = false,
+        developerFailure = null,
         children,
     }: {
         session: Session;
@@ -35,6 +46,12 @@
         focused?: boolean;
         /** How the card moves into a new place: the row's choice, or the window chrome's. */
         transition?: Timing;
+        /** Sizes the guest from its layout box even while the card moves. */
+        fixedViewport?: boolean;
+        menus?: CoreMenuPresenter;
+        commands?: WindowCommandContext;
+        showsFailure?: boolean;
+        developerFailure?: { readonly pageId: string; readonly subject: PageFailureSubject } | null;
         children?: Snippet;
     } = $props();
 
@@ -58,6 +75,9 @@
             },
         },
     );
+    const login = WindowPrompts.of(untrack(() => session))?.login;
+    const developerPageId = $derived(developerFailure?.pageId ?? pageId);
+    const loginPrompt = $derived(focused && !passive && !model.held ? login?.forPage(pageId) : null);
 </script>
 
 <!-- A page's still, at its card's size in CSS pixels, so each of its pixels lands on one of the screen's. -->
@@ -92,6 +112,18 @@
     {/each}
 {/snippet}
 
+{#snippet embedded(previewViewport = false)}
+    {#if pageId || !developerFailure}
+        <EmbeddedPage
+            {session}
+            {pageId}
+            passive={passive || !focused}
+            asleep={!!model.still}
+            fixedViewport={fixedViewport || previewViewport}
+        />
+    {/if}
+{/snippet}
+
 <main
     bind:this={model.card}
     tabindex="-1"
@@ -99,7 +131,22 @@
 >
     {#if model.usesEmbeddedSurface}
         {#if !model.waiting}
-            <EmbeddedPage {session} {pageId} passive={passive || !focused} asleep={!!model.still} />
+            {#if developerPageId && !startPage && menus && commands}
+                {#key developerPageId}
+                    <DeveloperPage
+                        {session}
+                        pageId={developerPageId}
+                        failure={developerFailure?.subject}
+                        active={!passive}
+                        {showsFailure}
+                        {menus}
+                        {commands}
+                        surface={embedded}
+                    />
+                {/key}
+            {:else}
+                {@render embedded()}
+            {/if}
         {/if}
     {:else}
         {#if !passive}
@@ -114,6 +161,9 @@
     {/if}
     {@render startPage?.()}
     {@render children?.()}
+    {#if login && loginPrompt}
+        <LoginPrompt prompts={login} current={loginPrompt} />
+    {/if}
     {#if model.held}
         <div class="page-cover"></div>
     {/if}

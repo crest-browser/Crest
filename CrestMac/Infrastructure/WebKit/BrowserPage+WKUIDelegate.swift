@@ -6,6 +6,13 @@ import UniformTypeIdentifiers
 import WebKit
 
 extension BrowserPage: WKUIDelegate {
+    /// Only a wheel gesture WebKit leaves unused can take Crest's Back action.
+    @objc(_webView:didNotHandleWheelEvent:)
+    func webView(_ webView: WKWebView, didNotHandleWheelEvent event: NSEvent?) {
+        guard let event, webView === self.webKitView else { return }
+        (webView as? BrowserDesktopWebView)?.trackBackSwipe(event)
+    }
+
     /// The PDF HUD supplies its live document bytes through this desktop
     /// callback, rather than creating a WKDownload. Keep the supplied data:
     /// fetching the URL again can lose edits or an authenticated response.

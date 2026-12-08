@@ -1073,18 +1073,32 @@
    TRACE_EVENT1("navigation", "BrowserWebContentsDelegate::OpenURLFromTab",
                 "source", source);
  #if DCHECK_IS_ON()
-@@ -580,6 +586,10 @@
+@@ -580,6 +586,11 @@
      return window->OpenURLFromTab(source, params,
                                    std::move(navigation_handle_callback));
    }
 +
 +#if BUILDFLAG(IS_MAC)
-+  if (crest::RouteModifiedLink(source, params)) return nullptr;
++  bool opens_link_tab = false;
++  if (crest::RouteModifiedLink(source, params, opens_link_tab)) return nullptr;
 +#endif
  
    // If the source is already split, navigate the other pane instead of
    // creating a new tab. Return |source| so that WebContentsImpl::OpenURL()
-@@ -820,6 +830,16 @@
+@@ -636,6 +647,12 @@
+ 
+   content::WebContents* navigated_or_inserted_contents =
+       popup_delegate->nav_params()->navigated_or_inserted_contents;
++#if BUILDFLAG(IS_MAC)
++  if (opens_link_tab && navigated_or_inserted_contents &&
++      navigated_or_inserted_contents != source) {
++    crest::MarkModifiedLinkTab(navigated_or_inserted_contents);
++  }
++#endif
+   if (is_popup && navigated_or_inserted_contents) {
+     auto* tracker = blocked_content::PopupTracker::CreateForWebContents(
+         navigated_or_inserted_contents, source, params.disposition);
+@@ -820,6 +837,16 @@
    unload_controller_->CloseContents(source);
  }
  
@@ -1101,7 +1115,7 @@
  void BrowserWebContentsDelegate::SetContentsBounds(content::WebContents* source,
                                                     const gfx::Rect& bounds) {
    if ((browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL)) {
-@@ -843,6 +863,14 @@
+@@ -843,6 +870,14 @@
  
  void BrowserWebContentsDelegate::UpdateTargetURL(content::WebContents* source,
                                                   const GURL& url) {
@@ -1116,7 +1130,7 @@
    std::vector<StatusBubble*> status_bubbles =
        browser_ui_controller_->GetStatusBubbles();
    for (StatusBubble* status_bubble : status_bubbles) {
-@@ -1160,6 +1188,9 @@
+@@ -1160,6 +1195,9 @@
  content::JavaScriptDialogManager*
  BrowserWebContentsDelegate::GetJavaScriptDialogManager(
      content::WebContents* source) {
@@ -1321,7 +1335,7 @@
  #include "third_party/blink/renderer/core/navigation_api/navigation_api.h"
  #include "third_party/blink/renderer/core/origin_trials/origin_trial_context.h"
  #include "third_party/blink/renderer/core/page/chrome_client.h"
-@@ -2566,6 +2569,39 @@
+@@ -2566,6 +2569,40 @@
      has_user_gesture = true;
    }
    frame_request.GetResourceRequest().SetHasUserGesture(has_user_gesture);
@@ -1353,7 +1367,8 @@
 +        frame_request.SetNavigationPolicy(policy);
 +        frame_request.SetTriggeringEventInfo(
 +            mojom::blink::TriggeringEventInfo::kFromTrustedEvent);
-+        frame_request.SetCrestLinkModifiers(crest_link_modifiers);
++        // Distinguish this script-opened window from a trusted link click.
++        frame_request.SetCrestLinkModifiers(crest_link_modifiers | 16);
 +      }
 +    }
 +  }
@@ -1443,6 +1458,18 @@
    params->triggering_event_info = info->triggering_event_info;
    params->blob_url_token = CloneBlobURLToken(info->blob_url_token);
    params->should_replace_current_entry =
+@@ -6461,8 +6472,10 @@
+        info->navigation_type == blink::kWebNavigationTypeFormResubmittedReload);
+ 
+   bool was_initiated_by_link_click =
+-      info->navigation_type == blink::kWebNavigationTypeLinkClicked;
++      info->navigation_type == blink::kWebNavigationTypeLinkClicked &&
++      (!base::CommandLine::ForCurrentProcess()->HasSwitch("crest-control-plane") ||
++       info->triggering_event_info == blink::mojom::TriggeringEventInfo::kFromTrustedEvent);
+ 
+   GURL searchable_form_url;
+   std::string searchable_form_encoding;
+   if (!info->form.IsNull()) {
 --- a/content/public/browser/page_navigator.h
 +++ b/content/public/browser/page_navigator.h
 @@ -14,6 +14,7 @@

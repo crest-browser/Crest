@@ -86,12 +86,20 @@ final class WindowStateModel: ObservedModel, Identifiable {
     /// The commands the window cannot run now, each observed on its own, so a
     /// menu item redraws only when its own command changes.
     let unavailableCommands: ObservedSet<ShortcutCommand>
+    /// Whether the window lays every Space out over its pages, as the Space
+    /// manager does.
+    private(set) var showsSpaceManager: Bool {
+        get { observed(\.showsSpaceManagerStorage, as: \.showsSpaceManager) }
+        set { publish(newValue, into: \.showsSpaceManagerStorage, as: \.showsSpaceManager) }
+    }
+    @ObservationIgnored private var showsSpaceManagerStorage: Bool
 
     var value: WindowState {
         WindowState(
             id: id, workspaceID: workspaceID, shownSpaceID: shownSpaceID, shownTabs: shownTabs,
             splitColumnShares: splitColumnShares, cards: cards,
-            unavailableCommands: ShortcutCommand.all.filter(unavailableCommands.members.contains))
+            unavailableCommands: ShortcutCommand.all.filter(unavailableCommands.members.contains),
+            showsSpaceManager: showsSpaceManager)
     }
 
     // MARK: - Initializers
@@ -105,6 +113,7 @@ final class WindowStateModel: ObservedModel, Identifiable {
         cardsStorage = value.cards
         shownTabIDs = ObservedSet(Set(value.shownTabs.compactMap(\.tabID)))
         unavailableCommands = ObservedSet(Set(value.unavailableCommands))
+        showsSpaceManagerStorage = value.showsSpaceManager
     }
 
     // MARK: - Actions - Reading
@@ -152,6 +161,7 @@ final class WindowStateModel: ObservedModel, Identifiable {
         cards = value.cards
         shownTabIDs.replace(with: Set(value.shownTabs.compactMap(\.tabID)))
         unavailableCommands.replace(with: Set(value.unavailableCommands))
+        showsSpaceManager = value.showsSpaceManager
         // Store the whole record before announcing any scoped presentation.
         // A reader notified of one Space can already read the others' values.
         for (spaceID, presentation) in spacePresentations {

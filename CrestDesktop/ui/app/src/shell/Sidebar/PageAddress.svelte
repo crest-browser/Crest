@@ -14,6 +14,7 @@
         session,
         menus,
         space,
+        worn,
         page,
         tab,
         focused = true,
@@ -24,6 +25,8 @@
         menus: CoreMenuPresenter;
         browsing: Browsing;
         space: SpaceState;
+        /** The Space the field's chrome wears over a slide, whose lock hides the address as it sets off. */
+        worn?: SpaceState;
         page: PageState | null;
         tab: TabState | undefined;
         focused?: boolean;
@@ -35,6 +38,9 @@
         {
             get space() {
                 return space;
+            },
+            get worn() {
+                return worn;
             },
             get page() {
                 return page;
@@ -61,6 +67,9 @@
     address={model.address}
     site={model.addressSite}
     reader={model.reader}
+    savePassword={model.savePassword?.label ?? null}
+    reofferPassword={() => model.reofferPassword()}
+    copyUrl={model.offersCopyUrl ? () => void model.copyUrl().catch(() => undefined) : undefined}
     secure={model.secure}
     resident={!!page}
     loading={model.loading}

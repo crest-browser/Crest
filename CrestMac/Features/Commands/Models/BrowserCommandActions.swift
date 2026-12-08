@@ -687,6 +687,12 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
 
     // MARK: - Spaces
 
+    /// Lays every Space out over the window as the Space manager, or closes
+    /// it while it shows.
+    func showSpaceManager() {
+        browser.presentSpaceManager(!browser.showsSpaceManager)
+    }
+
     func selectPreviousSpace() {
         selectAdjacentSpace(.previous)
     }
@@ -695,14 +701,22 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         selectAdjacentSpace(.next)
     }
 
+    /// The sidebar's pager slides first where it shows, and selects the Space
+    /// once the slide lands, so the slide doesn't wait for the window to lay
+    /// the Space out.
     func selectAdjacentSpace(_ direction: AdjacentDirection) {
-        guard browser.selectAdjacentSpace(direction) != nil else { return }
-        pages.selectSpace(in: browser)
+        if !chrome.spacePagerPresentation.chooseAdjacent(direction) {
+            guard browser.selectAdjacentSpace(direction) != nil else { return }
+            pages.selectSpace(accessController: spaceAccess)
+        }
         chrome.requestSpaceShortcutSidebar()
     }
 
     func selectSpace(_ spaceID: UUID) {
+        guard !chrome.spacePagerPresentation.choose(spaceID) else { return }
+        let previousSpaceID = browser.selectedSpaceID
         browser.selectSpace(spaceID)
-        pages.selectSpace(in: browser)
+        guard browser.selectedSpaceID != previousSpaceID else { return }
+        pages.selectSpace(accessController: spaceAccess)
     }
 }

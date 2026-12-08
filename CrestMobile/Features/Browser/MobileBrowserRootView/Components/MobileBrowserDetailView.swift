@@ -29,6 +29,9 @@ struct MobileBrowserDetailView: View {
     /// Opens History from the compact toolbar's history menus; a detail without
     /// that toolbar never calls it.
     var showHistory: () -> Void = {}
+    /// Opens the Library on Downloads from the compact toolbar's downloads
+    /// button; a detail without that toolbar never calls it.
+    var showDownloads: () -> Void = {}
     /// The command palette that rises from the compact address bar, which a
     /// compact window shows there instead of over its page; nil where the bar
     /// edits in place.
@@ -44,7 +47,6 @@ struct MobileBrowserDetailView: View {
     /// every page the area draws, the shown tab and the tabs the address
     /// bar's swipe slides in beside it, so each lays its page out alike.
     @State private var resolvedSafeAreaInsets = EdgeInsets()
-    @State private var downloadsAssignment: BrowserSpaceRuntimeAssignment?
     /// The address bar's swipe through the shown Space's tabs, which moves
     /// the page area and the bar together.
     @State private var tabSwipe = MobileTabSwipe()
@@ -80,6 +82,12 @@ struct MobileBrowserDetailView: View {
             // them in live.
             for tabID in neighbors { pages.prepareResidentPage(for: tabID) }
         }
+        // A Quick Window has the screen, so the page under it gives up the
+        // keyboard, as a new tab's Start Page would hold it otherwise.
+        .transformEnvironment(\.spaceContentIsInteractive) {
+            [covered = transientBrowsing?.quickWindowRequest != nil] isInteractive in
+            if covered { isInteractive = false }
+        }
         .overlay {
             if isCompact, let transientBrowsing {
                 MobileTransientBrowsingOverlay(
@@ -109,6 +117,15 @@ struct MobileBrowserDetailView: View {
                     if !controlPlacement.movesControlsToToolbar {
                         MobileCompactStartPageToolbar(showTabViewer: showTabViewer)
                             .safeAreaPadding(.bottom, 0)
+                            // The Start Page's field has the keyboard and its
+                            // rows run down to it, so the button slides down
+                            // out of their way as the page's bar does.
+                            .offset(
+                                y: keyboardHidesStartPageToolbar ? MobileBrowserPageViewport.compactToolbarHeight : 0
+                            )
+                            .opacity(keyboardHidesStartPageToolbar ? 0 : 1)
+                            .allowsHitTesting(!keyboardHidesStartPageToolbar)
+                            .accessibilityHidden(keyboardHidesStartPageToolbar)
                             .zIndex(1)
                     }
                 } else {
@@ -139,7 +156,6 @@ struct MobileBrowserDetailView: View {
                     MobileCompactCommandPaletteLayer(
                         mode: paletteMode,
                         browser: browser,
-                        pageID: pages.activePage?.corePage.id,
                         didCommit: { pages.select() },
                         commands: commands,
                         isSourceAvailable: isPaletteSourceAvailable,
@@ -227,19 +243,15 @@ struct MobileBrowserDetailView: View {
             CrestMotion.toolbar.unlessReducingMotion(reduceMotion),
             value: keyboardHidesToolbar
         )
+        .animation(
+            CrestMotion.toolbar.unlessReducingMotion(reduceMotion),
+            value: keyboardHidesStartPageToolbar
+        )
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             keyboardIsShown = true
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             keyboardIsShown = false
-        }
-        .sheet(item: $downloadsAssignment) { assignment in
-            MobileDownloadsView(
-                browser: browser,
-                pages: pages,
-                assignment: assignment,
-                spaceAccess: spaceAccess
-            )
         }
     }
 
@@ -376,10 +388,7 @@ struct MobileBrowserDetailView: View {
     }
 
     private func presentCompactDownloads() {
-        guard let space = browser.shownSpace, !spaceAccess.isLocked(space) else { return }
-        let assignment = BrowserSpaceRuntimeAssignment(space: space)
-        _ = pages.downloadCenter.acknowledgeItems(for: space.profileID)
-        downloadsAssignment = assignment
+        showDownloads()
     }
 
     /// The four questions the find bar asks, bound to the page it is over.
@@ -598,6 +607,14 @@ struct MobileBrowserDetailView: View {
         guard isCompact, keyboardIsShown, !isAddressEditing, !isCompactPaletteShown else { return false }
         guard let page = pages.activePage, !page.isFindPresented, !page.elementPicker.isActive else { return false }
         return browser.shownTab.map { $0.surface != .startPage } ?? false
+    }
+
+    /// Whether the Start Page's Tabs button is out of the way of the keyboard.
+    /// On the Start Page the keyboard belongs to the page's own field, whose
+    /// rows run down to it.
+    private var keyboardHidesStartPageToolbar: Bool {
+        guard isCompact, keyboardIsShown else { return false }
+        return browser.shownTab.map { $0.surface == .startPage } ?? true
     }
 
     private var selectedSpaceIsLocked: Bool {

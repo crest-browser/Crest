@@ -14,14 +14,17 @@ import {
     TabPlacement,
     TransientPresentation,
 } from "@crest/contracts";
+import type { ShellLinkBounds, ShellLinkPull } from "@crest/core-client";
 
 import type { Session } from "../Session";
 import { SpaceAccess } from "../spaces/SpaceAccess";
+import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
 import { sampleAddress } from "./peek-sample";
 import type { PeekLayerModel } from "./PeekLayerModel.svelte";
 import { ShownPage } from "./ShownPage";
 import { SpaceCards } from "./SpaceCards";
 import type { WindowContents } from "./WindowContents.svelte";
+import { WindowLinkPull } from "./WindowLinkPull.svelte";
 
 // #region Types
 
@@ -34,7 +37,8 @@ export interface Peek {
     /** The Space the link was followed in, which Open In keeps the page in. */
     readonly spaceId: string;
     readonly url: string;
-    readonly source: DOMPointReadOnly | null;
+    readonly source: DOMRectReadOnly | null;
+    readonly pull?: WindowLinkPull;
 }
 
 /** The presentation lifecycle shared by the window and each mounted Peek. */
@@ -64,6 +68,8 @@ export class WindowPeek implements PeekExit {
     private readonly openings = new Map<string, string>();
     private promoting = $state.raw<Peek | null>(null);
     private interruption: AbortController | null = null;
+    private linkPull: WindowLinkPull | null = null;
+    private linkPullPreference: boolean | undefined;
 
     private get shown(): Peek | null {
         const tabId = this.contents.tabId;
@@ -106,6 +112,20 @@ export class WindowPeek implements PeekExit {
         this.session = session;
         this.contents = contents;
         $effect(() => this.closeWhenGone());
+        $effect(() => {
+            const enabled = session.state.links?.dragsLinksToPeek;
+            if (enabled === undefined || enabled === this.linkPullPreference) return;
+            this.linkPullPreference = enabled;
+            void session.shell?.setLinkPullPreference(enabled).catch(() => undefined);
+        });
+        $effect(() => {
+            const shell = session.shell;
+            if (!shell) return;
+            shell.onLinkPull = (report) => this.followLinkPull(report);
+            return () => {
+                shell.onLinkPull = undefined;
+            };
+        });
     }
 
     // #endregion
@@ -113,11 +133,62 @@ export class WindowPeek implements PeekExit {
     // #region Actions - Presenting
 
     /** A page asked to open a link in a Peek, which shows while the page's card is one the window shows. */
-    public requested(request: PeekRequested): void {
+    public requested(request: PeekRequested, bounds: ShellLinkBounds | null): void {
         const source = this.session.core.state.pages.get(request.pageId);
         if (source?.tabId && this.liveCardPages().has(source.id)) {
-            void this.present(source.spaceId, source.tabId, source.id, request.url, request.stagedLinkId);
+            void this.present(
+                source.spaceId,
+                source.tabId,
+                source.id,
+                request.url,
+                request.stagedLinkId,
+                this.sourceBounds(source.id, bounds),
+            );
         }
+    }
+
+    private followLinkPull(report: ShellLinkPull): void {
+        const source = this.session.core.state.pages.get(report.pageId);
+        const current = this.linkPull;
+        if (report.cancelled || !source?.tabId || !this.liveCardPages().has(source.id)) {
+            if (current?.follows(report)) this.endPull(current, false);
+            return;
+        }
+        if (!report.began && current?.follows(report)) {
+            current.sample(report);
+            if (report.released) void this.releasePull(current);
+            return;
+        }
+        if (!report.began || report.released) return;
+        if (current) this.endPull(current, false);
+        const pull = new WindowLinkPull(report);
+        this.linkPull = pull;
+        void this.present(source.spaceId, source.tabId, source.id, report.url, null, pull.source, pull);
+    }
+
+    private async releasePull(pull: WindowLinkPull): Promise<void> {
+        const accepted = await pull.accepts(this.session).catch(() => false);
+        if (this.linkPull === pull) this.endPull(pull, accepted);
+    }
+
+    private endPull(pull: WindowLinkPull, accepted: boolean): void {
+        this.linkPull = null;
+        if (accepted) {
+            pull.dragging = false;
+            return;
+        }
+        pull.cancelled = true;
+        const presented = [...this.peeks.values()].find((peek) => peek.pull === pull);
+        if (!presented) return;
+        if (presented === this.shown) this.close();
+        else this.remove(presented);
+    }
+
+    private sourceBounds(pageId: string, link: ShellLinkBounds | null): DOMRectReadOnly | null {
+        const content = this.session.guests?.surfaces.get(pageId) ?? EmbeddedPageSurfaces.shared.known(pageId);
+        if (!link || !content) return null;
+        const page = document.querySelector(`embed[data-content-id="${CSS.escape(content)}"]`)?.getBoundingClientRect();
+        return page ? new DOMRectReadOnly(page.left + link.x, page.top + link.y, link.width, link.height) : null;
     }
 
     /**
@@ -164,7 +235,7 @@ export class WindowPeek implements PeekExit {
             const action = document.activeElement;
             const bounds = action instanceof HTMLButtonElement ? action.getBoundingClientRect() : null;
             const source = bounds
-                ? new DOMPointReadOnly(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+                ? new DOMRectReadOnly(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
                 : null;
             void this.present(space.id, tab.id, null, sampleAddress, null, source);
         }
@@ -176,7 +247,8 @@ export class WindowPeek implements PeekExit {
         sourcePageId: string | null,
         url: string,
         stagedLinkId: string | null,
-        source: DOMPointReadOnly | null = null,
+        source: DOMRectReadOnly | null = null,
+        pull?: WindowLinkPull,
     ): Promise<void> {
         const { core, workspaceId, windowId } = this.session;
         const pageId = crypto.randomUUID();
@@ -210,13 +282,13 @@ export class WindowPeek implements PeekExit {
                 return;
             }
         }
-        if (!this.endOpening(key, pageId) || !this.sourceAvailable(spaceId, sourceTabId)) {
+        if (!this.endOpening(key, pageId) || pull?.cancelled || !this.sourceAvailable(spaceId, sourceTabId)) {
             this.release(pageId);
             return;
         }
         const previous = this.peeks.get(key);
         if (previous) this.remove(previous);
-        this.peeks.set(key, { pageId, sourcePageId, sourceTabId, spaceId, url, source });
+        this.peeks.set(key, { pageId, sourcePageId, sourceTabId, spaceId, url, source, pull });
         void core.send(LoadAddress({ pageId, url })).catch(() => undefined);
     }
 

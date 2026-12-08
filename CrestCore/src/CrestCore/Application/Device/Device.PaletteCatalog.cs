@@ -41,14 +41,14 @@ internal sealed partial class Device {
 
     /// Applies the command catalog's window availability rules to the current question.
     internal IReadOnlyList<PaletteCommand> PaletteCommands(Window window, NativeSessionAuthority workspace, PaletteCatalog catalog,
-        CommandPageFacts? pageFacts = null) {
+        CommandPageFacts? pageFacts, Page? page) {
         var session = workspace.Current;
         WindowCommandFacts facts;
         lock (gate) facts = window.CommandFacts(session, workspace.IsPrivateBrowsing);
         var commands = new List<PaletteCommand>();
         foreach (var entry in catalog.Commands) {
             if (entry.Command.WaitsInPaletteUntilAvailable && !entry.Command.IsAvailable(facts)) continue;
-            var toggle = entry.Command.PageToggle(Platform, pageFacts);
+            var toggle = entry.Command.PageToggle(Platform, pageFacts, page);
             if (toggle?.CanRun == false) continue;
             commands.Add(toggle is null ? entry : entry with { Title = toggle.ActionTitle });
         }

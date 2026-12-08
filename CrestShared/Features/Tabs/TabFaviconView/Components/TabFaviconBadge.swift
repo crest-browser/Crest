@@ -43,13 +43,14 @@ struct TabFaviconBadge: View {
     /// The favicon's scale against a default-density row's, which the badge
     /// follows so it keeps its proportion to the icon.
     var scale: CGFloat = 1
+    @Environment(\.browserSpaceContentIsLocked) private var isLocked
 
     var body: some View {
         mark.artwork
             .modifier(TabFaviconBadgeDisc(scale: scale))
             .offset(x: Self.overhang * scale, y: Self.overhang * scale)
             .accessibilityHidden(true)
-            .help(title)
+            .help(isLocked ? Text(verbatim: "") : title)
     }
 }
 

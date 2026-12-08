@@ -114,7 +114,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         prompts = new(device, pages);
         extensions = new(device, engines, prompts);
         engineDownloads = new(downloads, device, pages, ids);
-        closePreparations = new(device, pages, prompts, downloads, dataDeletions, ids);
+        closePreparations = new(device, pages, prompts, downloads, engineDownloads, dataDeletions, ids);
         access = new(device, grants);
         cloudTransport = new(storage, device);
         cloudSync = new(cloudTransport, clock, StoredSessionIsDisposableSeed, StoredJournalPendingUploads);
@@ -142,6 +142,16 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         ArgumentNullException.ThrowIfNull(intent);
         return intent.Route(this);
     }
+
+    /// Checks where the live page can move without changing its placement.
+    internal void CheckShownPageHandoff(Guid pageId, Guid sourceWindowId, Guid destinationWindowId) {
+        lock (gate) pages.ShownPageHandoff(pageId, sourceWindowId, destinationWindowId).Destination(pages);
+    }
+
+    /// Publishes the page's placement once the desktop host has moved it.
+    internal IReadOnlyList<Change> CommitShownPageHandoff(Guid pageId, Guid sourceWindowId, Guid destinationWindowId) =>
+        Turn(changes => pages.ShownPageHandoff(pageId, sourceWindowId, destinationWindowId)
+            .Apply(pages, new PageTurn(changes, Issue, closePreparations)));
 
     /// Runs `apply` in one turn under the core's lock, with the feed it
     /// publishes to, and answers the changes still pending and then those it
@@ -203,6 +213,13 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         ArgumentNullException.ThrowIfNull(query);
         if (!query.AnsweredUnderLock) return query.Answer(this);
         lock (gate) return query.Answer(this);
+    }
+
+    /// The file the download `downloadId` finished in, for a desktop host
+    /// that reads a download's file only where the core recorded it. Null
+    /// while it has none.
+    internal string? FinishedDownloadFile(Guid downloadId) {
+        lock (gate) return downloads.FinishedFile(downloadId);
     }
 
     #endregion

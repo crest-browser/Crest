@@ -27,8 +27,8 @@ export class QuickWindowRequest {
     /** The workspace whose Space the window browses, as the core names it. */
     public readonly workspaceId: string;
 
-    /** The browser window the Quick Window opens beside, whose pages it opens its own as. */
-    public readonly windowId: string;
+    /** The browser window beside this Quick Window, if it opened beside one. */
+    public readonly windowId: string | null;
 
     public readonly spaceId: string;
 
@@ -59,7 +59,7 @@ export class QuickWindowRequest {
 
     public constructor(fields: {
         readonly workspaceId: string;
-        readonly windowId: string;
+        readonly windowId: string | null;
         readonly spaceId: string;
         readonly isPrivate: boolean;
         readonly pageId: string | null;
@@ -89,7 +89,8 @@ export class QuickWindowRequest {
         if (parsed === null || typeof parsed !== "object") return null;
         const payload = parsed as QuickWindowRequestPayload;
         const { workspaceId, windowId, spaceId } = payload;
-        if (typeof workspaceId !== "string" || typeof windowId !== "string" || typeof spaceId !== "string") return null;
+        if (typeof workspaceId !== "string" || typeof spaceId !== "string") return null;
+        if (windowId !== null && typeof windowId !== "string") return null;
         return new QuickWindowRequest({
             workspaceId,
             windowId,

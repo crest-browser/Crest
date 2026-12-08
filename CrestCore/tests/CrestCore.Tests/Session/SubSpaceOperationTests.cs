@@ -93,9 +93,19 @@ public sealed partial class BrowserContractsTests {
         IReadOnlyList<Guid> Pinned(Guid space) =>
             [.. device.Authority.Current.Space(space)!.Tabs.Where(tab => tab.Placement == TabPlacement.Pinned).Select(tab => tab.Id)];
 
-        device.Send(new TogglePin(device.Workspace, subSpace, first));
+        var opened = new WorkspaceOpened(device.Workspace, WorkspaceKind.Persistent, device.Authority.Current);
+        Assert.Equal(pins, opened.Session.Space(subSpace)!.SharedPins!.Tabs.Where(tab => tab.IsPinned).Select(tab => tab.Id));
+
+        var promoted = device.Send(new TogglePin(device.Workspace, subSpace, first));
         Assert.Equal([.. pins, first], Pinned(primary));
         Assert.Equal([hidden], Pinned(subSpace));
+        var shared = Assert.Single(promoted.OfType<SharedPinsChanged>(), change => change.SpaceId == subSpace);
+        Assert.Equal([.. pins, first], shared.SharedPins!.Tabs.Where(tab => tab.IsPinned).Select(tab => tab.Id));
+        Assert.Equal([.. pins, first], shared.SharedPins.Sidebar.Lists.Single(list =>
+            list.FolderId is null && list.Section == TabPlacement.Pinned).Rows.Select(row => row.Id));
+        var renamed = device.Send(new RenameTab(device.Workspace, primary, pins[0], "Shared title"));
+        Assert.Contains(Assert.Single(renamed.OfType<SharedPinsChanged>()).SharedPins!.Tabs,
+            tab => tab.Id == pins[0] && tab.DisplayTitle == "Shared title");
         Assert.DoesNotContain(device.Authority.Current.Space(subSpace)!.Tabs, tab => tab.Id == first);
         Assert.Equal(first, device.Tab(window, subSpace));
         Assert.IsType<PinnedTabsFull>(Assert.Throws<Rejected>(() =>
@@ -109,7 +119,10 @@ public sealed partial class BrowserContractsTests {
         Assert.Contains(device.Authority.Current.Space(primary)!.History, entry => entry.Url == "https://example.com/visited");
         Assert.Empty(device.Authority.Current.Space(subSpace)!.History);
 
-        device.Send(new SetSeparatePinnedTabs(device.Workspace, subSpace, Separates: true));
+        var separated = device.Send(new SetSeparatePinnedTabs(device.Workspace, subSpace, Separates: true));
+        var independent = Assert.Single(separated.OfType<SpacesChanged>().SelectMany(change => change.Added),
+            space => space.Id == subSpace);
+        Assert.Null(independent.SharedPins);
         Assert.True(device.Authority.Current.Space(primary)!.Settings.SeparatesPinnedTabs);
         Assert.NotEqual(pins[0], device.Tab(window, subSpace));
         device.Send(new TogglePin(device.Workspace, subSpace, second));

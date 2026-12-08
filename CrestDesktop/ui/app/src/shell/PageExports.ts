@@ -51,7 +51,7 @@ export class PageExports extends EnginePresentationResponder {
     // #region Actions - Exporting
 
     /** The document of the page `pageId` names, in `format`, once its engine has made it. */
-    public export(core: CrestCore, pageId: string, format: ExportPage["format"]): Promise<Uint8Array> {
+    public export(core: CrestCore, pageId: string, format: ExportPage["format"], width = 0): Promise<Uint8Array> {
         const exportId = crypto.randomUUID();
         return new Promise<Uint8Array>((resolve, reject) => {
             const timer = setTimeout(
@@ -59,7 +59,7 @@ export class PageExports extends EnginePresentationResponder {
                 PageExports.waitLimit,
             );
             this.waiting.set(exportId, { resolve, reject, timer });
-            void core.request(ExportPage({ pageId, exportId, format, width: 0 })).then(
+            void core.request(ExportPage({ pageId, exportId, format, width })).then(
                 (started) => {
                     if (!started) this.settle(exportId, new PageExportError(PageExportError.pageUnavailable));
                 },

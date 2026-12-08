@@ -7,6 +7,8 @@
 #include <type_traits>
 
 #include "base/functional/bind.h"
+#include "base/strings/string_util.h"
+#include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/ui/autofill/autofill_bubble_handler.h"
@@ -16,7 +18,10 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/crest/crest_browser_window.h"
 #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
+#include "chrome/browser/ui/crest/crest_desktop_frame.h"
 #include "chrome/browser/ui/crest/crest_desktop_host.h"
+#include "chrome/browser/ui/crest/crest_engine_binding.h"
+#include "chrome/browser/ui/crest/crest_engine_page.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_bubble.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_bubble_type.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
@@ -27,10 +32,13 @@
 #include "components/input/native_web_keyboard_event.h"
 #include "components/web_modal/modal_dialog_host.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
+#include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/emoji/emoji_panel_helper.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/color/color_provider_manager.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/range/range.h"
 #include "ui/native_theme/native_theme.h"
 #include "ui/views/widget/widget.h"
@@ -44,6 +52,11 @@ using crest::UnavailableFeature;
 
 views::Widget* WidgetFor(const Browser* browser) {
   return crest::DesktopHost::Get().WidgetForBrowser(browser);
+}
+
+views::Widget* FullscreenWidgetFor(const Browser* browser) {
+  if (auto* frame = crest::DesktopHost::Get().FrameForPageFullscreen(browser)) return frame->widget();
+  return WidgetFor(browser);
 }
 
 void Unavailable(UnavailableFeature feature, content::WebContents* contents = nullptr) {
@@ -303,6 +316,7 @@ CrestExclusiveAccessContext::CrestExclusiveAccessContext(Browser* browser) : bro
 
 CrestExclusiveAccessContext::~CrestExclusiveAccessContext() {
   HideFullscreenDisclosure(ExclusiveAccessBubbleHideReason::kInterrupted);
+  EndContentFullscreen();
 }
 
 Profile* CrestExclusiveAccessContext::GetProfile() {
@@ -310,36 +324,31 @@ Profile* CrestExclusiveAccessContext::GetProfile() {
 }
 
 bool CrestExclusiveAccessContext::IsFullscreen() const {
-  views::Widget* widget = WidgetFor(browser_);
+  views::Widget* widget = FullscreenWidgetFor(browser_);
   return widget && widget->IsFullscreen();
 }
 
 void CrestExclusiveAccessContext::EnterFullscreen(const url::Origin& origin,
                                                   ExclusiveAccessBubbleType bubble_type,
                                                   FullscreenTabParams fullscreen_tab_params) {
-  // Only a page's own request shows the page alone; the browser's keeps
-  // Crest's chrome around the page.
-  content::WebContents* contents = GetWebContentsForExclusiveAccess();
-  if (contents && !exclusive_access_bubble::IsExclusiveAccessModeBrowserFullscreen(bubble_type)) {
-    content_fullscreen_ = contents->GetWeakPtr();
-    crest::ReportContentFullscreen(contents, true);
-  }
-  views::Widget* widget = WidgetFor(browser_);
+  auto* controller = ExclusiveAccessManager::From(browser_)->fullscreen_controller();
+  auto* frame = crest::DesktopHost::Get().FrameForPageFullscreen(browser_);
+  // A tab may only enter fullscreen in the frame presenting that tab.
+  if (controller->exclusive_access_tab() && !frame) return;
+  views::Widget* widget = frame ? frame->widget() : WidgetFor(browser_);
   if (widget && !widget->IsFullscreen()) {
-    widget->SetFullscreen(true);
+    widget->SetFullscreen(true, fullscreen_tab_params.display_id);
     WindowFullscreenChanged(true);
   }
-  UpdateExclusiveAccessBubble({.origin = origin, .type = bubble_type}, {});
 }
 
 void CrestExclusiveAccessContext::ExitFullscreen() {
-  EndContentFullscreen();
-  HideFullscreenDisclosure(ExclusiveAccessBubbleHideReason::kInterrupted);
-  views::Widget* widget = WidgetFor(browser_);
-  if (widget && widget->IsFullscreen()) {
+  if (views::Widget* widget = FullscreenWidgetFor(browser_); widget && widget->IsFullscreen()) {
     widget->SetFullscreen(false);
     WindowFullscreenChanged(false);
   }
+  HideFullscreenDisclosure(ExclusiveAccessBubbleHideReason::kInterrupted);
+  EndContentFullscreen();
 }
 
 void CrestExclusiveAccessContext::WindowFullscreenChanged(bool entered) {
@@ -348,11 +357,34 @@ void CrestExclusiveAccessContext::WindowFullscreenChanged(bool entered) {
 }
 
 void CrestExclusiveAccessContext::UpdateUIForTabFullscreen() {
-  content::WebContents* contents = GetWebContentsForExclusiveAccess();
   FullscreenController* controller = ExclusiveAccessManager::From(browser_)->fullscreen_controller();
-  if (contents && controller->exclusive_access_tab() == contents) {
-    content_fullscreen_ = contents->GetWeakPtr();
-    crest::ReportContentFullscreen(contents, true);
+  if (content::WebContents* contents = controller->exclusive_access_tab()) {
+    auto& host = crest::DesktopHost::Get();
+    auto* frame = host.FrameShowing(contents);
+    auto* page = crest::EngineBinding::Get().PageFor(contents);
+    if (frame && page) {
+      content_fullscreen_ = contents->GetWeakPtr();
+      frame->BeginPageFullscreen(browser_, contents, base::ToLowerASCII(page->key()));
+      crest::ReportContentFullscreen(contents, true);
+    } else {
+      // The connector can disappear after the entry check. Wait for the
+      // controller to record the previous window state before cancelling.
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce([](base::WeakPtr<FullscreenController> controller,
+                            base::WeakPtr<content::WebContents> contents) {
+            if (!controller || !contents || controller->exclusive_access_tab() != contents.get()) return;
+            if (controller->IsFullscreenForBrowser()) {
+              controller->ExitFullscreenModeForTab(contents.get());
+              return;
+            }
+            controller->WindowFullscreenStateChanged();
+            // No widget was resized to tell the renderer about the exit.
+            if (auto* view = contents ? contents->GetRenderWidgetHostView() : nullptr) {
+              view->GetRenderWidgetHost()->SynchronizeVisualProperties();
+            }
+          }, controller->GetWeakPtr(), contents->GetWeakPtr()));
+    }
     return;
   }
   if (content_fullscreen_) page_left_fullscreen_window_ = base::TimeTicks::Now();
@@ -362,6 +394,7 @@ void CrestExclusiveAccessContext::UpdateUIForTabFullscreen() {
 void CrestExclusiveAccessContext::EndContentFullscreen() {
   content::WebContents* contents = content_fullscreen_.get();
   content_fullscreen_.reset();
+  if (auto* frame = crest::DesktopHost::Get().FrameForPageFullscreen(browser_)) frame->EndPageFullscreen();
   if (contents) crest::ReportContentFullscreen(contents, false);
 }
 
@@ -384,7 +417,18 @@ bool CrestExclusiveAccessContext::IsExclusiveAccessBubbleDisplayed() const {
 void CrestExclusiveAccessContext::OnExclusiveAccessUserInput() {}
 
 content::WebContents* CrestExclusiveAccessContext::GetWebContentsForExclusiveAccess() {
-  return browser_->tab_strip_model()->GetActiveWebContents();
+  auto& host = crest::DesktopHost::Get();
+  if (auto* frame = host.FrameForPageFullscreen(browser_)) return frame->fullscreen_contents();
+
+  // In Split View and Peek, the focused embed can differ from the Browser's active tab.
+  auto* tabs = browser_->tab_strip_model();
+  for (int index = 0; index < tabs->count(); ++index) {
+    auto* contents = tabs->GetWebContentsAt(index);
+    if (!contents->ContainsOrIsFocusedWebContents()) continue;
+    auto* frame = host.FrameShowing(contents);
+    if (frame && !frame->fullscreen_browser() && crest::EngineBinding::Get().PageFor(contents)) return contents;
+  }
+  return nullptr;
 }
 
 bool CrestExclusiveAccessContext::CanUserEnterFullscreen() const {
@@ -397,13 +441,18 @@ bool CrestExclusiveAccessContext::CanUserExitFullscreen() const {
   return base::TimeTicks::Now() - page_left_fullscreen_window_ > base::Milliseconds(2000);
 }
 
-// TODO(crest): the interface shows the page's origin and how to leave, as the
-// Mac's disclosure panel does. Until then the disclosure is only its timing.
+// The interface draws the Mac's disclosure panel in the embedding frame.
 void CrestExclusiveAccessContext::ShowFullscreenDisclosure(const url::Origin& origin,
                                                            ExclusiveAccessBubbleHideCallback first_hide_callback) {
+  auto* frame = crest::DesktopHost::Get().FrameForPageFullscreen(browser_);
+  if (!frame) {
+    if (first_hide_callback) std::move(first_hide_callback).Run(ExclusiveAccessBubbleHideReason::kNotShown);
+    return;
+  }
   HideFullscreenDisclosure(ExclusiveAccessBubbleHideReason::kInterrupted);
   fullscreen_disclosure_hide_callback_ = std::move(first_hide_callback);
   exclusive_access_bubble_visible_ = true;
+  frame->SetFullscreenDisclosure(origin.opaque() ? "Crest Browser" : origin.Serialize());
   fullscreen_disclosure_timer_.Start(
       FROM_HERE, ExclusiveAccessBubble::kShowTime,
       base::BindOnce(&CrestExclusiveAccessContext::HideFullscreenDisclosure, base::Unretained(this),
@@ -412,6 +461,11 @@ void CrestExclusiveAccessContext::ShowFullscreenDisclosure(const url::Origin& or
 
 void CrestExclusiveAccessContext::HideFullscreenDisclosure(ExclusiveAccessBubbleHideReason reason) {
   fullscreen_disclosure_timer_.Stop();
+  if (exclusive_access_bubble_visible_) {
+    if (auto* frame = crest::DesktopHost::Get().FrameForPageFullscreen(browser_)) {
+      frame->SetFullscreenDisclosure(std::nullopt);
+    }
+  }
   exclusive_access_bubble_visible_ = false;
   if (fullscreen_disclosure_hide_callback_) std::move(fullscreen_disclosure_hide_callback_).Run(reason);
 }
@@ -461,7 +515,13 @@ CrestBrowserWindow::~CrestBrowserWindow() {
 
 bool CrestBrowserWindow::IsActive() const {
   views::Widget* widget = WidgetFor(browser_);
-  return widget && widget->IsActive();
+  if (!widget || !widget->IsActive()) return false;
+  if (crest::OwnsWindow(browser_)) return true;
+  // A popup shown as a tab shares the widget with its opener. Its own page
+  // must have focus for the extension to see its window as active.
+  auto* contents = browser_->tab_strip_model()->GetActiveWebContents();
+  auto* view = contents ? contents->GetRenderWidgetHostView() : nullptr;
+  return view && view->HasFocus();
 }
 
 bool CrestBrowserWindow::IsMaximized() const {
@@ -514,7 +574,7 @@ bool CrestBrowserWindow::IsVisible() const {
 
 void CrestBrowserWindow::ShowInactive() {
   crest::OnEngineWindowShown(browser_, false);
-  if (views::Widget* widget = WidgetFor(browser_)) widget->ShowInactive();
+  if (views::Widget* widget = WidgetFor(browser_); widget && crest::OwnsWindow(browser_)) widget->ShowInactive();
 }
 
 void CrestBrowserWindow::Close() {
@@ -630,8 +690,9 @@ PinnedToolbarActions* CrestBrowserWindow::GetPinnedToolbarActions() {
   return nullptr;
 }
 
-// TODO(crest): the interface focuses its address field.
-void CrestBrowserWindow::SetFocusToLocationBar(bool is_user_initiated) {}
+void CrestBrowserWindow::SetFocusToLocationBar(bool is_user_initiated) {
+  crest::DesktopHost::Get().FocusLocation(browser_);
+}
 
 void CrestBrowserWindow::UpdateReloadStopState(bool is_loading, bool force) {}
 void CrestBrowserWindow::UpdateToolbar(content::WebContents* contents) {}
@@ -712,7 +773,16 @@ content::KeyboardEventProcessingResult CrestBrowserWindow::PreHandleKeyboardEven
 // The page let the key go, so the command it is bound to runs, as the Mac's
 // menu bar runs it then.
 bool CrestBrowserWindow::HandleKeyboardEvent(const input::NativeWebKeyboardEvent& event) {
-  return crest::DesktopHost::Get().OfferKey(browser_, event, crest::KeyStage::kLetGo);
+  if (crest::DesktopHost::Get().OfferKey(browser_, event, crest::KeyStage::kLetGo)) return true;
+  // F7 belongs to the engine when the document has focus. Crest's interface
+  // has its own keyboard delegate and does not offer the notice.
+  if (event.GetType() != input::NativeWebKeyboardEvent::Type::kRawKeyDown ||
+      event.windows_key_code != ui::VKEY_F7 ||
+      (event.GetModifiers() & (blink::WebInputEvent::kKeyModifiers | blink::WebInputEvent::kIsAutoRepeat)) != 0) {
+    return false;
+  }
+  ShowCaretBrowsingDialog();
+  return true;
 }
 
 std::unique_ptr<FindBar> CrestBrowserWindow::CreateFindBar() {

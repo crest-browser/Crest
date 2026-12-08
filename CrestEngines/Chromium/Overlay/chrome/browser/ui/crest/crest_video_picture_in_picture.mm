@@ -7,6 +7,7 @@
 #include <dlfcn.h>
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <optional>
 
 #include "base/apple/scoped_cftyperef.h"
@@ -65,6 +66,7 @@ using CrestPictureInPictureBehavior = PictureInPictureWindowManager::UiBehavior;
 
 @interface CrestPictureInPictureVideoView : NSView
 @property(nonatomic, copy) void (^didResize)(void);
+@property(nonatomic, copy) void (^crestPictureInPictureReveal)(void);
 @property(nonatomic, weak) NSView* inlineSuperview;
 @property(nonatomic, weak) NSView* crestPictureInPicturePageView;
 @end
@@ -214,17 +216,9 @@ class SystemVideoPictureInPictureWindow final
  public:
   explicit SystemVideoPictureInPictureWindow(
       content::VideoPictureInPictureWindowController* controller)
-      : controller_(controller), compositor_(content::GetContextFactory()) {
-    video_.SetFallbackBackgroundColor(SkColors::kBlack);
-    compositor_.compositor()->SetRootLayer(&video_);
-    compositor_.widget()->SetNSView(this);
-  }
+      : controller_(controller) {}
 
-  ~SystemVideoPictureInPictureWindow() override {
-    Hide();
-    compositor_.widget()->ResetNSView();
-    compositor_.compositor()->SetRootLayer(nullptr);
-  }
+  ~SystemVideoPictureInPictureWindow() override { Hide(); }
 
   bool IsActive() const override { return view_.window.isKeyWindow; }
   bool IsVisible() const override { return presenter_ != nil; }
@@ -233,10 +227,20 @@ class SystemVideoPictureInPictureWindow final
   void ShowInactive() override {
     if (IsVisible())
       return;
+    // The controller survives redocking, but the remote layer tree does not.
+    // A fresh compositor sends its own layer parameters even when the new
+    // panel has the same size and scale as the previous one.
+    composition_ = std::make_unique<Composition>(this);
+    if (surface_.is_valid()) {
+      composition_->root_compositor.compositor()->AddChildFrameSink(
+          surface_.frame_sink_id());
+    }
+
     auto weak = weak_.GetWeakPtr();
     const gfx::Size size = InitialSize();
     view_ = [[CrestPictureInPictureVideoView alloc]
         initWithFrame:NSMakeRect(0, 0, size.width(), size.height())];
+    view_.hidden = YES;
     view_.wantsLayer = YES;
     view_.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 
@@ -289,9 +293,17 @@ class SystemVideoPictureInPictureWindow final
     [presenter_ setPlaying:is_playing_];
     ReportPlaybackState();
     AttachAtSourceVideo();
-    Resize();
-    compositor_.Unsuspend();
     [presenter_ presentViewControllerAsPictureInPicture:source_];
+    if (view_.crestPictureInPictureReveal) {
+      // A stalled renderer should still leave a panel the person can close.
+      first_frame_timeout_.Start(
+          FROM_HERE, base::Milliseconds(250),
+          base::BindOnce(&SystemVideoPictureInPictureWindow::Reveal, weak));
+    } else {
+      view_.hidden = NO;
+    }
+    Resize();
+    composition_->root_compositor.Unsuspend();
     caption_timer_.Start(
         FROM_HERE, base::Milliseconds(200),
         base::BindRepeating(&SystemVideoPictureInPictureWindow::ReadCaptions,
@@ -302,8 +314,10 @@ class SystemVideoPictureInPictureWindow final
     if (!IsVisible())
       return;
     caption_timer_.Stop();
+    first_frame_timeout_.Stop();
     weak_.InvalidateWeakPtrs();
     view_.didResize = nil;
+    view_.crestPictureInPictureReveal = nil;
     [presenter_ setDelegate:nil];
     if (!system_closing_)
       [presenter_ dismissViewController:source_];
@@ -314,10 +328,9 @@ class SystemVideoPictureInPictureWindow final
     delegate_ = nil;
     captions_ = nil;
     view_ = nil;
+    first_frame_commit_pending_ = false;
     layers_.reset();
-    compositor_.Suspend();
-    if (surface_.is_valid())
-      compositor_.compositor()->RemoveChildFrameSink(surface_.frame_sink_id());
+    composition_.reset();
     surface_ = viz::SurfaceId();
     caption_request_pending_ = false;
     system_closing_ = false;
@@ -355,10 +368,13 @@ class SystemVideoPictureInPictureWindow final
 
   void SetSurfaceId(const viz::SurfaceId& surface) override {
     if (surface_ != surface) {
-      if (surface_.is_valid())
-        compositor_.compositor()->RemoveChildFrameSink(surface_.frame_sink_id());
-      if (surface.is_valid())
-        compositor_.compositor()->AddChildFrameSink(surface.frame_sink_id());
+      if (composition_) {
+        ui::Compositor* compositor = composition_->root_compositor.compositor();
+        if (surface_.is_valid())
+          compositor->RemoveChildFrameSink(surface_.frame_sink_id());
+        if (surface.is_valid())
+          compositor->AddChildFrameSink(surface.frame_sink_id());
+      }
       caption_request_pending_ = false;
       ++caption_generation_;
       SetCaptions(@"");
@@ -394,6 +410,23 @@ class SystemVideoPictureInPictureWindow final
       const content::ImmersiveOptions& options) override {}
 
  private:
+  struct Composition {
+    explicit Composition(ui::AcceleratedWidgetMacNSView* client)
+        : root_compositor(content::GetContextFactory()) {
+      video.SetFallbackBackgroundColor(SkColors::kBlack);
+      root_compositor.compositor()->SetRootLayer(&video);
+      root_compositor.widget()->SetNSView(client);
+    }
+
+    ~Composition() {
+      root_compositor.widget()->ResetNSView();
+      root_compositor.compositor()->SetRootLayer(nullptr);
+    }
+
+    ui::LayerSurface video;
+    ui::RecyclableCompositorMac root_compositor;
+  };
+
   gfx::Size InitialSize() const {
     constexpr float kLongestSide = 360;
     const int longest = std::max(natural_size_.width(), natural_size_.height());
@@ -433,16 +466,21 @@ class SystemVideoPictureInPictureWindow final
       return;
     auto display = display::Screen::Get()->GetDisplayMatching(GetBounds());
     float scale = display.device_scale_factor();
-    compositor_.UpdateSurface(gfx::ScaleToRoundedSize(size, scale), scale,
-                              display.GetColorSpaces(), display.id(),
-                              display.display_frequency());
-    video_.SetBounds(gfx::Rect(size));
-    video_.SetShowSurface(surface_, size,
-                          cc::DeadlinePolicy::UseDefaultDeadline(),
-                          /*stretch_content_to_fill_bounds=*/true);
+    composition_->root_compositor.UpdateSurface(
+        gfx::ScaleToRoundedSize(size, scale), scale, display.GetColorSpaces(),
+        display.id(), display.display_frequency());
+    composition_->video.SetBounds(gfx::Rect(size));
+    // The first frame must include the video surface. The normal deadline
+    // allows Viz to draw the black fallback before that surface activates.
+    const auto deadline = view_.crestPictureInPictureReveal
+                              ? cc::DeadlinePolicy::UseInfiniteDeadline()
+                              : cc::DeadlinePolicy::UseDefaultDeadline();
+    composition_->video.SetShowSurface(
+        surface_, size, deadline,
+        /*stretch_content_to_fill_bounds=*/true);
     // The floated view can move between windows without changing geometry.
     // Same-size surface updates leave Viz clean unless we request a frame.
-    compositor_.compositor()->ScheduleFullRedraw();
+    composition_->root_compositor.compositor()->ScheduleFullRedraw();
     controller_->UpdateLayerBounds();
   }
 
@@ -528,8 +566,35 @@ class SystemVideoPictureInPictureWindow final
 
   void AcceleratedWidgetCALayerParamsUpdated(
       gfx::CALayerParams params) override {
-    if (layers_)
+    if (!layers_)
+      return;
+    if (!view_.crestPictureInPictureReveal || first_frame_commit_pending_ ||
+        params.IsEmpty() || !surface_.is_valid()) {
       layers_->UpdateCALayerTree(std::move(params));
+      return;
+    }
+
+    // Install the remote layer before ordering its panel onto the screen.
+    first_frame_commit_pending_ = true;
+    auto weak = weak_.GetWeakPtr();
+    [CATransaction begin];
+    [CATransaction setCompletionBlock:^{
+      if (weak)
+        weak->Reveal();
+    }];
+    layers_->UpdateCALayerTree(std::move(params));
+    [CATransaction commit];
+  }
+
+  void Reveal() {
+    auto reveal = view_.crestPictureInPictureReveal;
+    if (!reveal)
+      return;
+    first_frame_timeout_.Stop();
+    view_.crestPictureInPictureReveal = nil;
+    view_.hidden = NO;
+    Resize();
+    reveal();
   }
 
   // The presenter shows where the video is and how long it runs. A stream
@@ -597,8 +662,7 @@ class SystemVideoPictureInPictureWindow final
   }
 
   raw_ptr<content::VideoPictureInPictureWindowController> controller_;
-  ui::LayerSurface video_;
-  ui::RecyclableCompositorMac compositor_;
+  std::unique_ptr<Composition> composition_;
   viz::SurfaceId surface_;
   gfx::Size natural_size_{320, 180};
   std::optional<media_session::MediaPosition> position_;
@@ -611,8 +675,10 @@ class SystemVideoPictureInPictureWindow final
   bool system_closing_ = false;
   bool exit_requested_ = false;
   bool caption_request_pending_ = false;
+  bool first_frame_commit_pending_ = false;
   unsigned int caption_generation_ = 0;
   base::RepeatingTimer caption_timer_;
+  base::OneShotTimer first_frame_timeout_;
   CrestPictureInPictureVideoView* __strong view_ = nil;
   NSViewController* __strong source_ = nil;
   CrestPictureInPictureDelegate* __strong delegate_ = nil;

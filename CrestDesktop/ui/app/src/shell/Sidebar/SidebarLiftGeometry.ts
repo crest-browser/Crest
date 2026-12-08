@@ -14,6 +14,7 @@ import { SplitDropZone } from "../SplitDropZone";
 import { SidebarElements } from "./SidebarElements";
 import type { LiftItem } from "./SidebarLift.svelte";
 import { SidebarLiftAim } from "./SidebarLiftAim";
+import { SidebarLiftReach } from "./SidebarLiftReach";
 
 // #region Types
 
@@ -21,6 +22,10 @@ import { SidebarLiftAim } from "./SidebarLiftAim";
 export interface SidebarLiftScope {
     readonly sidebar: HTMLElement | null;
     readonly practice: HTMLElement | null;
+    /** Where the lift reaches: the window's sidebar, or the Space manager's board of every presented Space. */
+    readonly reach: SidebarLiftReach;
+    /** The Space the lift was pressed in, whose own lists need no Space named. */
+    readonly spaceId: string | null;
 }
 
 // #endregion
@@ -63,6 +68,26 @@ export class SidebarLiftGeometry {
         for (const element of SidebarLiftGeometry.layoutOf(page).keys())
             drawn.set(element, element.getBoundingClientRect());
         return drawn;
+    }
+
+    /** Measures a folder or Space button before the core can change which Space is shown. */
+    public static joinFrame(aim: SidebarLiftAim, scope: SidebarLiftScope): DOMRect | null {
+        if (aim.spaceId)
+            return scope.sidebar?.querySelector(`[data-space="${aim.spaceId}"]`)?.getBoundingClientRect() ?? null;
+        if (aim.folderId && scope.sidebar) {
+            const page = scope.reach.spansSpaces
+                ? scope.sidebar
+                : (scope.sidebar.querySelector(".space-page:not([aria-hidden])") ?? scope.sidebar);
+            const folder = SidebarLiftGeometry.landedRow(page, aim.folderId);
+            if (folder) return SidebarLiftGeometry.resting(folder);
+        }
+        return null;
+    }
+
+    /** The drawn row, including a pinned tile or an unwrapped member of a split. */
+    public static landedRow(page: Element | null, rowId: string): HTMLElement | null {
+        const row = page?.querySelector<HTMLElement>(`[data-motion-tab="${rowId}"], [data-folder="${rowId}"]`);
+        return row?.offsetParent ? row : null;
     }
 
     /** How far `element` is drawn from its layout now by its translate, eased as far as it has. */
@@ -160,7 +185,7 @@ export class SidebarLiftGeometry {
     ): SidebarLiftAim | null {
         // Over the page area, the lift joins the shown cards as a split, at the
         // slot the pointer has passed, where the core offers it.
-        const slot = SplitDropZone.insertionIndex(x, y, scope.practice);
+        const slot = scope.reach.joinsCards ? SplitDropZone.insertionIndex(x, y, scope.practice) : null;
         if (slot !== null) {
             const targetTabId = targets ? targets.split?.tabId : shownTabId;
             if (!targetTabId) return null;
@@ -195,6 +220,13 @@ export class SidebarLiftGeometry {
             item.carried ? item.carried.folderIds.includes(id) : item.kind.opensList && item.id === id;
         const carriesTab = (id: string): boolean =>
             item.carried ? item.carried.tabIds.includes(id) : !item.kind.opensList && item.id === id;
+        // A list on another Space's card of the Space manager names its Space, as BrowserSpaceBoardDrag's rows do.
+        const otherSpace = (element: Element): string | null => {
+            const id = SidebarLiftReach.spaceOf(element);
+            return id !== null && id !== scope.spaceId ? id : null;
+        };
+        const presents = (spaceId: string | null): boolean =>
+            spaceId === null || !targets || targets.lists.some((target) => target.spaceId === spaceId);
 
         const space = find("[data-space]");
         const spaceId = space?.dataset.space;
@@ -204,15 +236,22 @@ export class SidebarLiftGeometry {
         const folder = restingAt("[data-folder]");
         const folderId = folder?.dataset.folder;
         const folderSection = TabPlacement.named(folder?.dataset.location);
+        const folderSpace = folder ? otherSpace(folder) : null;
         if (
             folder &&
             folderId &&
             folderSection &&
             folder.matches('[data-collapsed="true"]') &&
             middle(folder) &&
-            !carriesFolder(folderId)
+            !carriesFolder(folderId) &&
+            presents(folderSpace)
         ) {
-            const destination = SidebarListGap({ section: folderSection, folderId, beforeRowId: null });
+            const destination = SidebarListGap({
+                section: folderSection,
+                folderId,
+                beforeRowId: null,
+                spaceId: folderSpace,
+            });
             return new SidebarLiftAim(destination, null, folderId, null, null, null);
         }
 
@@ -221,6 +260,7 @@ export class SidebarLiftGeometry {
         if (
             tab &&
             tabId &&
+            !otherSpace(tab) &&
             middle(tab) &&
             (!targets || targets.folderAroundTabIds.includes(tabId)) &&
             !carriesTab(tabId)
@@ -246,8 +286,17 @@ export class SidebarLiftGeometry {
         if (!list) return null;
         const section = TabPlacement.named(list.dataset.listSection);
         const listFolderId = list.dataset.listFolder || null;
+        const listSpace = otherSpace(list);
         if (!section) return null;
-        if (targets && !targets.lists.some((target) => target.section === section && target.folderId === listFolderId))
+        if (
+            targets &&
+            !targets.lists.some(
+                (target) =>
+                    target.section === section &&
+                    target.folderId === listFolderId &&
+                    target.spaceId === (listSpace ?? scope.spaceId ?? target.spaceId),
+            )
+        )
             return null;
 
         const rows = SidebarLiftGeometry.rowsOf(list);
@@ -259,7 +308,12 @@ export class SidebarLiftGeometry {
                 // The grid reads by lines: an earlier line, or this line left of the tile's middle.
                 return y < bounds.top || (y <= bounds.bottom && x < bounds.left + bounds.width / 2);
             }) ?? null;
-        const gap = SidebarListGap({ section, folderId: listFolderId, beforeRowId: before?.dataset.row ?? null });
+        const gap = SidebarListGap({
+            section,
+            folderId: listFolderId,
+            beforeRowId: before?.dataset.row ?? null,
+            spaceId: listSpace,
+        });
         return new SidebarLiftAim(gap, gap, null, null, null, null);
     }
 

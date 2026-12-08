@@ -26,6 +26,7 @@ import {
     type OfferedWindowAdopted,
     type PageChanged,
     type PageOpened,
+    type PagePreferencesChanged,
     type PageRemoved,
     performChange,
     type PermissionAsked,
@@ -37,11 +38,14 @@ import {
     type SetupDraftChanged,
     type SetupFinished,
     type SetupFlowChanged,
+    type SharedPinsChanged,
     type ShortcutsChanged,
     type SidebarChanged,
     type SidebarList,
     type SiteContentBlockingChanged,
+    type SiteControlExtensionOrderChanged,
     type SitePermissionsChanged,
+    type SiteZoomChanged,
     type SpaceLockChanged,
     type SpacesChanged,
     type SpaceSettingsChanged,
@@ -189,6 +193,14 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         }));
     }
 
+    /** Takes the sidebar view the core composed for a Space that shares pins. */
+    public sharedPinsChanged(change: SharedPinsChanged): void {
+        this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
+            ...space,
+            sharedPins: change.sharedPins,
+        }));
+    }
+
     /** Reconciles a Space's tabs against updated, removed, and reordered entries. */
     public tabsChanged(change: TabsChanged): void {
         this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
@@ -282,6 +294,14 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     /** Records a newly opened page. */
     public pageOpened(change: PageOpened): void {
         this.state.pages.set(change.page.id, change.page);
+    }
+
+    public pagePreferencesChanged(change: PagePreferencesChanged): void {
+        this.state.pagePreferences = change.preferences;
+    }
+
+    public siteZoomChanged(_change: SiteZoomChanged): void {
+        this.state.siteZoomRevision++;
     }
 
     /** Replaces a page's state snapshot. */
@@ -462,6 +482,11 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.blockingSites = change.sites;
     }
 
+    /** Replaces the order of extensions among Site Controls' tiles. */
+    public siteControlExtensionOrderChanged(change: SiteControlExtensionOrderChanged): void {
+        this.state.siteControlExtensionOrder = change.order;
+    }
+
     // #endregion
 
     // #region Actions - Setup
@@ -503,8 +528,6 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public enginePreferencesChanged(): void {}
     public navigationRecorded(): void {}
     public offeredPageAdopted(): void {}
-    /** The device's page zoom preferences, not yet offered in the desktop window. */
-    public pagePreferencesChanged(): void {}
     public pageRehosted(): void {}
     public pageUnloaded(): void {}
     /** The window hears this through `CoreState.subscribe` and posts a notice for its shown page. */
@@ -516,8 +539,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public sessionAdopted(): void {}
     /** The Windows interface does not offer Site Control top actions yet. */
     public siteControlTopActionsChanged(): void {}
-    /** Per-site zoom changes hold no read-model state on Windows yet. */
-    public siteZoomChanged(): void {}
+    public spaceDeletionBegan(): void {}
     public storageFailed(): void {}
     public syncJournalChanged(): void {}
     public syncRecordsSkipped(): void {}

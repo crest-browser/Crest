@@ -86,9 +86,9 @@ public sealed partial class FolderMenuAction {
     /// menu doesn't list it, as on the Mac.
     public static readonly FolderMenuAction UnloadAllTabs = new(name: "unloadAllTabs", MenuLabel.UnloadAllTabs, symbol: "minus",
         offers: subject => !subject.IsOpen,
-        allows: subject => subject.LoadedTabIds is { Count: > 0 } loaded && subject.Scope.Allows(Unloading(subject, loaded)),
+        allows: subject => subject.TabsToPutAway is { Count: > 0 } loaded && subject.Scope.Allows(Unloading(subject, loaded)),
         perform: (subject, turn) => {
-            if (subject.LoadedTabIds is { Count: > 0 } loaded) turn.TryCommit(Unloading(subject, loaded), announces: false);
+            if (subject.TabsToPutAway is { Count: > 0 } loaded) turn.TryCommit(Unloading(subject, loaded), announces: false);
         });
 
     /// Asks the person to confirm deleting a folder with what it holds.

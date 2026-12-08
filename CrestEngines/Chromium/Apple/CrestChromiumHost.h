@@ -80,6 +80,10 @@ NS_SWIFT_UI_ACTOR
 // Opens the reserved window just before its first tab is offered.
 - (void)presentEngineWindow:(NSUUID *)windowID space:(NSUUID *)spaceID focused:(BOOL)focused
     NS_SWIFT_NAME(presentEngineWindow(_:space:focused:));
+// The window `chrome.windows.create` asked for in `windowID` closed: the window
+// opened for it closes too. One that was already open, as the private window,
+// stays.
+- (void)closeEngineWindow:(NSUUID *)windowID NS_SWIFT_NAME(closeEngineWindow(_:));
 // A quit the application asked for; true while Crest finishes it itself.
 - (BOOL)deferQuit;
 // A Dock click or `Open` with no Crest window.
@@ -115,6 +119,10 @@ NS_SWIFT_UI_ACTOR
 // Answers whether Crest's own drag took it; otherwise the engine's goes on.
 - (BOOL)beginLinkDrag:(NSURL *)url title:(NSString *)title page:(NSUUID *)pageID
     NS_SWIFT_NAME(beginLinkDrag(_:title:page:));
+// A native back swipe reached the first history entry. Ask Crest whether
+// Back is available there, then return to Crest when the swipe completes.
+- (BOOL)canUseBackSwipeFallbackForPage:(NSUUID *)pageID NS_SWIFT_NAME(canUseBackSwipeFallback(page:));
+- (void)completeBackSwipeFallbackForPage:(NSUUID *)pageID NS_SWIFT_NAME(completeBackSwipeFallback(page:));
 // Where the popup that `extensionID` opened itself, with
 // `chrome.action.openPopup()`, shows over the page `pageID`: the control a
 // click on the extension's own button would have opened it from. Nil when the
@@ -175,6 +183,10 @@ NS_SWIFT_UI_ACTOR
 - (void)disposePages;
 - (void)disposePages:(NSArray<NSUUID *> *)pageIDs windows:(NSArray<NSUUID *> *)windowIDs
     releaseProfiles:(NSArray<NSUUID *> *)profileIDs;
+// The person closed the Crest window opened for a window `chrome.windows.create`
+// asked for: that window closes too, while its tab shows there. The person's
+// pages it showed stay.
+- (void)extensionWindowClosed:(NSUUID *)windowID NS_SWIFT_NAME(extensionWindowClosed(_:));
 - (void)completeQuit;
 // Declines a system sign-in the core could not place, so the requesting app
 // learns at once rather than waiting on a window that will never open.

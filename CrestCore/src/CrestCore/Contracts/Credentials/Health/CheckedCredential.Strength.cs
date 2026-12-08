@@ -1,5 +1,7 @@
 using System.Collections.Frozen;
 using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace CrestCore.Contracts;
@@ -65,40 +67,56 @@ public sealed partial record CheckedCredential {
     /// to four repeated, or a sequence along the alphabet, the digits or a
     /// keyboard row; or it holds the username, the part of an email address
     /// before its `@`, or the site's name, ignoring case.
-    internal bool HasWeakPassword {
-        get {
-            string lowered = Password.ToLowerInvariant();
-            Rune[] runes = [.. lowered.EnumerateRunes()];
-            return runes.Length < MinimumLength || runes.Length < MinimumSingleKindLength && IsOneKind(Password)
-                || IsCommon(lowered) || IsMostlyRuns(runes) || HoldsName(lowered);
-        }
-    }
+    internal bool HasWeakPassword => IsWeakPassword(Password, Origin, Username);
 
     #endregion
 
     #region Actions - Strength
 
+    internal static bool IsWeakPassword(ReadOnlySpan<char> password, CredentialOrigin origin, string username) {
+        if (password.Length < MinimumLength) return true;
+        char[] lowerBuffer = new char[password.Length];
+        Rune[] runeBuffer = new Rune[password.Length];
+        try {
+            var lowered = lowerBuffer.AsSpan(0, password.ToLowerInvariant(lowerBuffer));
+            int count = 0;
+            foreach (var rune in lowered.EnumerateRunes()) runeBuffer[count++] = rune;
+            return count < MinimumLength || count < MinimumSingleKindLength && IsOneKind(password)
+                || IsCommon(lowered) || IsMostlyRuns(runeBuffer.AsSpan(0, count)) || HoldsName(lowered, origin, username);
+        } finally {
+            CryptographicOperations.ZeroMemory(MemoryMarshal.AsBytes(lowerBuffer.AsSpan()));
+            CryptographicOperations.ZeroMemory(MemoryMarshal.AsBytes(runeBuffer.AsSpan()));
+        }
+    }
+
     /// Whether every character of `password` is of one kind: lowercase
     /// letters, uppercase letters, digits or the rest.
-    private static bool IsOneKind(string password) => password.EnumerateRunes()
-        .Select(rune => Rune.IsLower(rune) ? UnicodeCategory.LowercaseLetter
-            : Rune.IsUpper(rune) ? UnicodeCategory.UppercaseLetter
-            : Rune.IsDigit(rune) ? UnicodeCategory.DecimalDigitNumber
-            : UnicodeCategory.OtherSymbol)
-        .Distinct().Count() <= 1;
+    private static bool IsOneKind(ReadOnlySpan<char> password) {
+        UnicodeCategory? first = null;
+        foreach (var rune in password.EnumerateRunes()) {
+            var kind = Rune.IsLower(rune) ? UnicodeCategory.LowercaseLetter
+                : Rune.IsUpper(rune) ? UnicodeCategory.UppercaseLetter
+                : Rune.IsDigit(rune) ? UnicodeCategory.DecimalDigitNumber
+                : UnicodeCategory.OtherSymbol;
+            first ??= kind;
+            if (first != kind) return false;
+        }
+        return true;
+    }
 
     /// Whether `lowered`, a password in lowercase, is a common one: as it is,
     /// without the symbols around it, or without the digits and symbols
     /// around the letters at its heart.
-    private static bool IsCommon(string lowered) {
-        string word = Trimmed(lowered, char.IsLetterOrDigit);
-        string core = Trimmed(lowered, char.IsLetter);
-        return CommonPasswords.Contains(lowered) || CommonPasswords.Contains(word)
-            || core.Length >= MinimumCommonCore && CommonPasswords.Contains(core);
+    private static bool IsCommon(ReadOnlySpan<char> lowered) {
+        var common = CommonPasswords.GetAlternateLookup<ReadOnlySpan<char>>();
+        var word = Trimmed(lowered, char.IsLetterOrDigit);
+        var core = Trimmed(lowered, char.IsLetter);
+        return common.Contains(lowered) || common.Contains(word)
+            || core.Length >= MinimumCommonCore && common.Contains(core);
     }
 
     /// `text` from its first to its last character that `keeps`.
-    private static string Trimmed(string text, Func<char, bool> keeps) {
+    private static ReadOnlySpan<char> Trimmed(ReadOnlySpan<char> text, Func<char, bool> keeps) {
         int start = 0, end = text.Length;
         while (start < end && !keeps(text[start])) start++;
         while (end > start && !keeps(text[end - 1])) end--;
@@ -109,25 +127,25 @@ public sealed partial record CheckedCredential {
     /// character, a chunk of two to four characters given twice or more, or
     /// three or more letters or digits in order either way, or keys in a row
     /// either way.
-    private static bool IsMostlyRuns(Rune[] runes) {
+    private static bool IsMostlyRuns(ReadOnlySpan<Rune> runes) {
         var covered = new bool[runes.Length];
-        Cover(covered, reach: 1, minimum: 2, continues: index => runes[index] == runes[index - 1]);
-        Cover(covered, reach: 1, minimum: 2, continues: index => Follows(runes[index - 1], runes[index], step: 1));
-        Cover(covered, reach: 1, minimum: 2, continues: index => Follows(runes[index - 1], runes[index], step: -1));
-        Cover(covered, reach: 1, minimum: 2, continues: index => IsNextKey(runes[index - 1], runes[index], step: 1));
-        Cover(covered, reach: 1, minimum: 2, continues: index => IsNextKey(runes[index - 1], runes[index], step: -1));
+        Cover(runes, covered, reach: 1, minimum: 2, continues: (previous, next) => previous == next);
+        Cover(runes, covered, reach: 1, minimum: 2, continues: (previous, next) => Follows(previous, next, step: 1));
+        Cover(runes, covered, reach: 1, minimum: 2, continues: (previous, next) => Follows(previous, next, step: -1));
+        Cover(runes, covered, reach: 1, minimum: 2, continues: (previous, next) => IsNextKey(previous, next, step: 1));
+        Cover(runes, covered, reach: 1, minimum: 2, continues: (previous, next) => IsNextKey(previous, next, step: -1));
         for (int chunk = 2; chunk <= LongestRepeatedChunk; chunk++)
-            Cover(covered, reach: chunk, minimum: chunk, continues: index => runes[index] == runes[index - chunk]);
+            Cover(runes, covered, reach: chunk, minimum: chunk, continues: (previous, next) => previous == next);
         return covered.Count(isCovered => isCovered) * 2 > runes.Length;
     }
 
     /// Marks in `covered` each stretch where at least `minimum` characters in
     /// a row `continue` the pattern from the character `reach` before them,
     /// together with the characters they continue it from.
-    private static void Cover(bool[] covered, int reach, int minimum, Func<int, bool> continues) {
+    private static void Cover(ReadOnlySpan<Rune> runes, bool[] covered, int reach, int minimum, Func<Rune, Rune, bool> continues) {
         int length = 0;
         for (int index = reach; index <= covered.Length; index++) {
-            if (index < covered.Length && continues(index)) {
+            if (index < covered.Length && continues(runes[index - reach], runes[index])) {
                 length++;
                 continue;
             }
@@ -148,11 +166,14 @@ public sealed partial record CheckedCredential {
 
     /// Whether `lowered`, the password in lowercase, holds the username, the
     /// part of an email address before its `@`, or the site's name.
-    private bool HoldsName(string lowered) {
-        int at = Username.IndexOf('@', StringComparison.Ordinal);
-        string?[] names = [Username, at > 0 ? Username[..at] : null, Origin.SiteName];
-        return names.OfType<string>().Select(name => name.ToLowerInvariant())
-            .Any(name => name.EnumerateRunes().Count() >= MinimumNameLength && lowered.Contains(name, StringComparison.Ordinal));
+    private static bool HoldsName(ReadOnlySpan<char> lowered, CredentialOrigin origin, string username) {
+        int at = username.IndexOf('@', StringComparison.Ordinal);
+        string?[] names = [username, at > 0 ? username[..at] : null, origin.SiteName];
+        foreach (string name in names.OfType<string>()) {
+            if (name.EnumerateRunes().Count() >= MinimumNameLength && lowered.Contains(name.ToLowerInvariant(), StringComparison.Ordinal))
+                return true;
+        }
+        return false;
     }
 
     #endregion

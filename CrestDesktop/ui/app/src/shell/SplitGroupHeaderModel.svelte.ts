@@ -248,7 +248,12 @@ export class SplitGroupHeaderModel {
     /** Opens the Split View actions menu from the trailing ellipsis button. */
     public openActions(event: MouseEvent & { currentTarget: HTMLButtonElement }): void {
         event.stopPropagation();
-        this.menus.splitGroupActions(event.currentTarget, this.source.space.id, this.source.groupId);
+        this.menus.splitGroupActions(
+            event.currentTarget,
+            this.source.space.id,
+            this.source.groupId,
+            this.source.members[0]?.id ?? "",
+        );
     }
 
     /** Commits or cancels the inline rename. */

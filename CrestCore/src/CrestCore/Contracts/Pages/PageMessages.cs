@@ -9,6 +9,9 @@ public sealed record SavedAddressReturn(bool ChangesPage);
 /// What a page surface shows.
 public sealed record PagePresented(PagePresentation Presentation);
 
+/// Whether the page surface waits for a paint or has a painted document to reveal.
+public sealed record PageLoadingPresented(bool WaitsForPaint, bool RevealsDocument);
+
 /// The entries a page can go back and forward to, nearest first.
 public sealed record PageHistoryList(IReadOnlyList<PageHistoryEntry> Back, IReadOnlyList<PageHistoryEntry> Forward);
 

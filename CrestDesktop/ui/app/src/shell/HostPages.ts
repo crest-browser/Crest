@@ -1,7 +1,17 @@
-import { type InspectorPanel, OpenInspector, RefreshPageIcon, ReleasePage } from "@crest/contracts";
+import {
+    type Change,
+    ChangeResponder,
+    type InspectorPanel,
+    RefreshPageIcon,
+    ReleasePage,
+    type TabPagePutAway,
+} from "@crest/contracts";
 
 import { Browsing } from "../core/Browsing";
+import { GettingStartedGuide } from "../guide/GettingStartedGuide.svelte";
 import type { Session } from "../Session";
+import { SettingsTabMemory } from "../settings/SettingsTabMemory";
+import { DeveloperTools } from "./DeveloperTools/DeveloperTools";
 import { PageTabSharing } from "./TabStatus/PageTabSharing.svelte";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
 
@@ -11,7 +21,7 @@ import type { WindowFindPages } from "./WindowFindPages.svelte";
  * web link in a tab, and putting pages away, as the Mac's `BrowserPage` does
  * on its own page.
  */
-export class HostPages {
+export class HostPages extends ChangeResponder {
     // #region Variables
 
     private readonly session: Session;
@@ -23,9 +33,35 @@ export class HostPages {
     // #region Constructors
 
     public constructor(session: Session, finds: WindowFindPages) {
+        super();
         this.session = session;
         this.finds = finds;
         this.browsing = new Browsing(session);
+    }
+
+    // #endregion
+
+    // #region Actions - Residency
+
+    /** Follows the core's changes for views the shell hosts itself. */
+    public observe(batch: readonly Change[]): void {
+        for (const change of batch) this.respond(change);
+    }
+
+    public override tabPagePutAway(change: TabPagePutAway): void {
+        const { windowId, workspaceId, state } = this.session;
+        if (change.windowId !== windowId || change.workspaceId !== workspaceId) return;
+        const shownElsewhere = [...state.windows.values()].some(
+            (window) =>
+                window.id !== windowId &&
+                window.workspaceId === workspaceId &&
+                window.cards.some(
+                    (cards) => cards.spaceId === window.shownSpaceId && cards.tabIds.includes(change.tabId),
+                ),
+        );
+        if (shownElsewhere) return;
+        SettingsTabMemory.shared.release(change.tabId);
+        GettingStartedGuide.release(change.tabId);
     }
 
     // #endregion
@@ -79,7 +115,7 @@ export class HostPages {
 
     /** Shows the web inspector for the page, on `panel` or on whichever panel was open last. */
     public inspect(pageId: string, panel: InspectorPanel | null): void {
-        void this.session.core.request(OpenInspector({ pageId, panel })).catch(() => undefined);
+        DeveloperTools.of(this.session).inspect(pageId, panel);
     }
 
     // #endregion

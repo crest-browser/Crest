@@ -33,6 +33,13 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
         return interaction
     }
 
+    /// A state no window's sidebar uses, for a sidebar drawn somewhere else
+    /// over the window's own store, as the Space manager's cards are: what
+    /// they register never reaches the window's sidebar.
+    static func detached() -> BrowserSidebarInteractionState {
+        BrowserSidebarInteractionState()
+    }
+
     private init() {}
 
     // MARK: - Actions - Paging

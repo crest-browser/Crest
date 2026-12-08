@@ -80,14 +80,36 @@ public sealed partial class BrowserContractsTests {
             Permission: SitePermission.ScreenSharing, Detail: null)).Decision.Grants);
     }
 
-    /// Windows lists screen sharing and omits automatic Picture in Picture, which has no Windows surface.
+    /// Only a departing, allowed page can use the automatic player.
     [Fact]
-    public void WindowsListsScreenSharingAndNotAutomaticPictureInPicture() {
-        using var host = new SiteControlsHost();
-        var listed = host.Read().Permissions.Select(row => row.Permission).ToArray();
+    public void WindowsFloatsDepartingTabsOnlyWithSiteAndAppPermission() {
+        using var host = new SiteControlsHost(hostsTab: true);
+        var panel = host.Read();
+        var permission = Assert.Single(panel.Permissions, row => row.Permission == SitePermission.AutomaticPictureInPicture);
+        var choices = host.App.Query(permission.Menu).Rows.OfType<MenuActionRow>().Select(row => row.Choice)
+            .OfType<SiteControlPermissionChoice>().ToArray();
+        Assert.DoesNotContain(choices, row => row.Choice.Action == SitePermissionMenuAction.Allow);
+        var block = choices.Single(row => row.Choice.Action == SitePermissionMenuAction.Block);
+        var departure = new PictureInPictureOnTabDeparture(host.Window, [host.Page]);
+        var tab = host.App.Pages.Hosted(host.Page)!.TabId;
 
-        Assert.Contains(SitePermission.ScreenSharing, listed);
-        Assert.DoesNotContain(SitePermission.AutomaticPictureInPicture, listed);
+        Assert.Contains(panel.Permissions, row => row.Permission == SitePermission.ScreenSharing);
+        Assert.Empty(host.App.Query(departure).PageIds);
+
+        host.App.Send(new ShowTab(host.Window, host.Space, null));
+        Assert.Equal(host.Page, Assert.Single(host.App.Query(departure).PageIds));
+        Assert.False(host.App.Query(departure).IncludesMuted);
+
+        host.App.Send(new SetAppPreferences(host.Workspace, AppPreferences.Default with { FloatsMutedVideo = true }));
+        Assert.True(host.App.Query(departure).IncludesMuted);
+        host.App.Send(new SetAppPreferences(host.Workspace, AppPreferences.Default with { AutomaticallyEntersPictureInPicture = false }));
+        Assert.Empty(host.App.Query(departure).PageIds);
+
+        host.App.Send(new SetAppPreferences(host.Workspace, AppPreferences.Default));
+        host.App.Send(new ShowTab(host.Window, host.Space, tab));
+        host.App.Send(new ChooseMenuEntry(Choice: block, Context: host.Context));
+        host.App.Send(new ShowTab(host.Window, host.Space, null));
+        Assert.Empty(host.App.Query(departure).PageIds);
     }
 
     /// Shares the cleaned address of the page identified by the panel in its owning window.

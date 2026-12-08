@@ -40,6 +40,7 @@ export class PeekMotion {
     private static readonly fadeFactor = 0.92;
     private static readonly rest = [0, 0, 1, 1, 1];
     private static readonly presented = new WeakSet<Peek>();
+    private static readonly settledPulls = new WeakSet<Peek>();
     private static readonly scrim: Spring = {
         type: "spring",
         visualDuration: DesignMotion.peekScrim.durationMilliseconds / 1000,
@@ -53,6 +54,8 @@ export class PeekMotion {
     private readonly appearance: WindowAppearance;
     private flight: PeekFlight | undefined;
     private scrimFlight: ScrimFlight | undefined;
+    private pullSample: PeekSample | undefined;
+    private didArrive = false;
     private readonly peek: Peek;
     private readonly canReturn: () => boolean;
     private readonly arrived: () => void;
@@ -94,18 +97,43 @@ export class PeekMotion {
     // #region Actions - Moving
 
     private open(node: Element): TransitionConfig {
-        if (node.parentElement) node.parentElement.inert = false;
+        if (node.parentElement && !this.peek.pull?.dragging) node.parentElement.inert = false;
         if (PeekMotion.presented.has(this.peek) || this.snaps) {
             PeekMotion.presented.add(this.peek);
-            this.arrived();
+            this.completeArrival();
             return { duration: 0 };
         }
         PeekMotion.presented.add(this.peek);
+        if (this.peek.pull) return { duration: 0 };
         this.dim(node, true, PeekMotion.scrim);
         const origin = this.sourcePose(node, PeekMotion.initialScale, 1);
         const duration = this.length * PeekMotion.settlingFactor;
         this.fly(node, PeekMotion.rest, this.travel, duration, origin);
         return { duration };
+    }
+
+    /** Places the floating card beneath the pointer until it is let go. */
+    public followPull(node: HTMLElement): void {
+        const pull = this.peek.pull;
+        if (!pull || PeekMotion.settledPulls.has(this.peek)) return;
+        if (!pull.dragging) PeekMotion.settledPulls.add(this.peek);
+        if (this.snaps) {
+            node.style.transform = "";
+            this.pullSample = undefined;
+            if (!pull.dragging) this.completeArrival();
+            return;
+        }
+        const [left, top, width, height] = this.restingBox(node);
+        const pose = [pull.x - left - width / 2, pull.y - top - height / 2, pull.scale, pull.scale, 1];
+        this.pullSample = { pose, velocity: pull.velocity };
+        if (pull.dragging) {
+            node.style.transform = this.keyframe(pose).transform?.toString() ?? "";
+            return;
+        }
+        this.dim(node, true, PeekMotion.scrim);
+        this.fly(node, PeekMotion.rest, this.travel, this.length * PeekMotion.settlingFactor, pose);
+        node.style.transform = "";
+        this.pullSample = undefined;
     }
 
     private close(node: Element): TransitionConfig {
@@ -116,6 +144,8 @@ export class PeekMotion {
         const target = this.sourcePose(node, PeekMotion.returnScale, 0);
         this.dim(node, false, motion.peekDismissal);
         this.fly(node, target, this.travel, duration, PeekMotion.rest, this.length * PeekMotion.fadeFactor);
+        (node as HTMLElement).style.transform = "";
+        this.pullSample = undefined;
         return { duration };
     }
 
@@ -166,9 +196,11 @@ export class PeekMotion {
         const [left, top, width, height] = this.restingBox(node);
         const bounds = node.parentElement?.getBoundingClientRect();
         const source = this.peek.source;
-        const x = source?.x ?? (bounds ? bounds.left + bounds.width / 2 : left + width / 2);
-        const y = source?.y ?? (bounds ? bounds.top + bounds.height / 2 : top + height / 2);
-        return [x - left - width / 2, y - top - height / 2, scale, scale, opacity];
+        const x = source ? source.x + source.width / 2 : bounds ? bounds.left + bounds.width / 2 : left + width / 2;
+        const y = source ? source.y + source.height / 2 : bounds ? bounds.top + bounds.height / 2 : top + height / 2;
+        const sx = source?.width && width ? source.width / width : scale;
+        const sy = source?.height && height ? source.height / height : scale;
+        return [x - left - width / 2, y - top - height / 2, sx, sy, opacity];
     }
 
     private restingBox(node: Element): readonly number[] {
@@ -185,7 +217,7 @@ export class PeekMotion {
 
     private current(): PeekSample | undefined {
         const flight = this.flight;
-        if (!flight) return;
+        if (!flight) return this.pullSample;
         const { animation, frames, curves, interval } = flight;
         const time = Number(animation.currentTime ?? 0);
         const last = frames.length - 1;
@@ -234,9 +266,15 @@ export class PeekMotion {
                 if (this.flight?.animation !== animation) return;
                 this.flight = undefined;
                 animation.cancel();
-                this.arrived();
+                this.completeArrival();
             };
         return animation;
+    }
+
+    private completeArrival(): void {
+        if (this.didArrive) return;
+        this.didArrive = true;
+        this.arrived();
     }
 
     private keyframe([x, y, sx, sy, opacity]: readonly number[]): Keyframe {

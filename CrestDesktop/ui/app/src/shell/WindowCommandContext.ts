@@ -2,7 +2,9 @@ import { type CommandContext, type CommandPageFacts, InterfaceLayoutDirection } 
 
 import type { Session } from "../Session";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
-import type { PageZoom } from "./PageZoom";
+import { DeveloperTools } from "./DeveloperTools/DeveloperTools";
+import type { WindowExtensionPopups } from "./ExtensionActions/WindowExtensionPopups.svelte";
+import type { PageZoom } from "./PageZoom.svelte";
 import type { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import type { WindowContents } from "./WindowContents.svelte";
@@ -28,6 +30,7 @@ export class WindowCommandContext {
     private readonly finds: WindowFindPages;
     private readonly zoom: PageZoom;
     private readonly reader: WindowReaderMode;
+    private readonly extensionPopups: WindowExtensionPopups;
 
     /** Which way the window reads, as its document's direction says. */
     private get layoutDirection(): InterfaceLayoutDirection {
@@ -49,6 +52,7 @@ export class WindowCommandContext {
         finds: WindowFindPages,
         zoom: PageZoom,
         reader: WindowReaderMode,
+        extensionPopups: WindowExtensionPopups,
     ) {
         this.session = session;
         this.contents = contents;
@@ -58,6 +62,7 @@ export class WindowCommandContext {
         this.finds = finds;
         this.zoom = zoom;
         this.reader = reader;
+        this.extensionPopups = extensionPopups;
     }
 
     // #endregion
@@ -74,6 +79,11 @@ export class WindowCommandContext {
     /** The context for a control bound to a specific page. */
     public forPage(pageId: string): CommandContext {
         return this.contextFor(pageId, pageId);
+    }
+
+    /** Zooms the page under the pointer, including an unfocused split card. */
+    public stepPageZoom(pageId: string, zoomIn: boolean): void {
+        this.zoom.step(pageId, zoomIn, () => this.forPage(pageId));
     }
 
     private contextFor(pageId: string | null, readerPageId: string | null): CommandContext {
@@ -96,12 +106,7 @@ export class WindowCommandContext {
         this.sidebar.revealForSpaceShortcut();
     }
 
-    /**
-     * What only the window knows of the page `pageId` and of itself. Windows
-     * has no developer toolbar, Home Screen or collapsing toolbar, so
-     * those facts are always false; the page's engine can capture it, so the
-     * core may ask, and the window says it has not built capture yet.
-     */
+    /** What only the window knows of the page `pageId` and of itself. */
     private facts(pageId: string | null, readerPageId: string | null): CommandPageFacts {
         const page = pageId ? this.session.core.state.pages.get(pageId) : undefined;
         const hasDocument = !!page && page.live.url !== null;
@@ -113,19 +118,11 @@ export class WindowCommandContext {
             isReaderModeActive: reader.isActive,
             canFindAgain: pageId !== null && this.finds.canFindAgain(pageId),
             canSearchUtility: this.utilities.hasSearch,
-            hasDeveloperViewport: false,
-            isDeveloperModeEnabled: false,
-            canCapture: hasDocument,
-            canOpenNextExtension: this.hasExtensions(),
+            ...DeveloperTools.of(this.session).facts(pageId),
+            canOpenNextExtension: this.extensionPopups.canOpen(pageId),
             canAddToHomeScreen: false,
             canHideToolbar: false,
         };
-    }
-
-    /** Whether the shown Space's profile has extensions whose popups the next-extension command steps through. */
-    private hasExtensions(): boolean {
-        const profileId = this.contents.space?.profileId;
-        return !!profileId && (this.session.core.state.installedExtensions.get(profileId)?.length ?? 0) > 0;
     }
 
     // #endregion

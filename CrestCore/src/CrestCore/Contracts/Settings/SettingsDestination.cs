@@ -143,7 +143,8 @@ public sealed class SettingsDestination {
         symbol: "key.fill",
         color: Butter,
         placement: SettingsSidebarPlacement.Leading,
-        supportedOn: platform => platform.SupportsAutofill);
+        supportedOn: platform => platform.SupportsAutofill,
+        supportsNativeLoginDevelopment: true);
 
     public static readonly SettingsDestination Extensions = new(
         name: "extensions",
@@ -264,6 +265,7 @@ public sealed class SettingsDestination {
     public EngineCapability? RequiredCapability { get; }
 
     private readonly Func<DevicePlatform, bool> supportedOn;
+    private readonly bool supportsNativeLoginDevelopment;
 
     /// The page the core describes for the destination, or null where the
     /// platform still draws the page itself.
@@ -276,7 +278,8 @@ public sealed class SettingsDestination {
     private SettingsDestination(string name, string title, string subtitle, string searchTerms, string symbol,
         BrandColor color, SettingsSidebarPlacement placement, string? navigationTitle = null,
         SettingsDestination? parent = null, EngineCapability? requiredCapability = null,
-        Func<DevicePlatform, bool>? supportedOn = null, SettingsPageDescription? page = null) {
+        Func<DevicePlatform, bool>? supportedOn = null, SettingsPageDescription? page = null,
+        bool supportsNativeLoginDevelopment = false) {
         Name = name;
         Title = title;
         NavigationTitle = navigationTitle ?? title;
@@ -288,6 +291,7 @@ public sealed class SettingsDestination {
         Parent = parent;
         RequiredCapability = requiredCapability;
         this.supportedOn = supportedOn ?? (_ => true);
+        this.supportsNativeLoginDevelopment = supportsNativeLoginDevelopment;
         this.page = page;
     }
 
@@ -316,6 +320,10 @@ public sealed class SettingsDestination {
         ArgumentNullException.ThrowIfNull(platform);
         return supportedOn(platform) && IsOffered(supports);
     }
+
+    /// Includes the isolated native password manager while Windows Autofill stays disabled.
+    internal bool IsOffered(DevicePlatform platform, Func<EngineCapability, bool> supports, bool nativeLoginDevelopment) =>
+        (supportedOn(platform) || (supportsNativeLoginDevelopment && nativeLoginDevelopment)) && IsOffered(supports);
 
     #endregion
 

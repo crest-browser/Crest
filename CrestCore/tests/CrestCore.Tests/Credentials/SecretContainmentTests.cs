@@ -48,7 +48,8 @@ public sealed class SecretContainmentTests {
         var schema = ContractSchema.Load(Core);
         var nativeTypes = new HashSet<Type> {
             typeof(LoginVault), typeof(LoginVaultDescriptor), typeof(LoginVaultEntry), typeof(LoginVaultInventory),
-            typeof(LoginPageSession), typeof(SubmittedLoginValue), typeof(LoginFillSink)
+            typeof(LoginPageSession), typeof(SubmittedLoginValue), typeof(LoginFillSink),
+            typeof(LoginImportChange), typeof(LoginImportReview)
         };
         Assert.DoesNotContain(schema.Records, record => nativeTypes.Contains(record.Type));
         Assert.All(nativeTypes, type => Assert.False(type.IsVisible));
@@ -102,7 +103,11 @@ public sealed class SecretContainmentTests {
             CardNumber.Read(CardDigits)!,
             new AutofillFilling(section, [], address, card),
             new AutofillDraft(section),
-            new LoginVaultDescriptor(origin, Secret, Secret, 0, 0, null, null)
+            new LoginVaultDescriptor(origin, Secret, Secret, 0, 0, null, null, Notes: Secret, OneTimeCodeLink: Secret),
+            new LoginEditorDetails(Secret, "example.test"),
+            new LoginImportChange(origin, null, candidate),
+            new LoginImportReview(new(Guid.NewGuid(), Guid.NewGuid(), "Work", "passwords.csv"),
+                new(CredentialFileFormat.Browser, [group], [], []), [])
         ];
         Assert.Equal(SecretTypes.ToHashSet(), records.Select(record => record.GetType()).ToHashSet());
         foreach (var record in records) {

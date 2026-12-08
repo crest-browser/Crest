@@ -47,6 +47,12 @@ protocol BrowserPageEngineAdapter: EngineHostedPage {
 
     /// Lets the engine view take part in restoring the page's editing focus.
     func install(_ focusRestoration: BrowserWebFocusRestorationController)
+    /// Shows the page again in the engine before the Peek over it is removed,
+    /// so an engine that keeps its own active page never hands it to a hidden
+    /// tab as the Peek's page leaves. The page takes the keyboard only when
+    /// the Peek held it. Returns true when the engine showed the page and has
+    /// already placed focus, so the caller leaves focus alone.
+    func restorePresentation(replacing peek: any BrowserPageEngineAdapter) -> Bool
     /// Starts reporting the person's input in the page as `.userActivity`.
     func monitorUserActivity(for page: BrowserPage)
     func styleVisitedLinks(history: [HistoryEntryState]) async
@@ -54,6 +60,11 @@ protocol BrowserPageEngineAdapter: EngineHostedPage {
     /// engine, so bridges the adapter runs inside the page follow it.
     func sitePermissionDidChange(_ permission: SitePermission, on page: BrowserPage)
     func setPrivateBrowsing(_ isPrivate: Bool)
+}
+
+extension BrowserPageEngineAdapter {
+    /// An engine without an active page of its own has nothing to restore.
+    func restorePresentation(replacing peek: any BrowserPageEngineAdapter) -> Bool { false }
 }
 
 /// The page's PiP lifecycle follows tab presentation, regardless of which
@@ -65,7 +76,10 @@ protocol BrowserPageEngineAdapter: EngineHostedPage {
 protocol BrowserPagePictureInPictureController: AnyObject {
     var canRestoreSource: Bool { get }
     var protectsPageResidency: Bool { get }
-    func requestAutomaticEntry(for trigger: BrowserAutomaticPictureInPictureCoordinator.Trigger)
+    func requestAutomaticEntry(
+        for trigger: BrowserAutomaticPictureInPictureCoordinator.Trigger,
+        authorize: @escaping @MainActor () -> Bool
+    )
     func returnToTab(reconcileLateEntry: @escaping @MainActor () -> Void)
     func navigationDidCommit()
     func nativePresentationDidChange(isActive: Bool)

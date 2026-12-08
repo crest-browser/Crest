@@ -29,6 +29,10 @@ internal sealed class TabMenuSubject {
     /// or null while the tab's page is not loaded.
     internal Page? Page => Scope.App.Pages.PageShowing(WorkspaceId, WindowId, Tab.Id);
 
+    internal bool IsNativeResident { get; }
+
+    internal bool IsLoaded => Page is not null || SidebarTabControls.IsNativeResident(Tab, IsNativeResident);
+
     /// The folder or group that holds the tab, or null at the top level.
     internal FolderState? Folder =>
         Tab.FolderId is { } folderId ? Scope.Space.Folders.FirstOrDefault(folder => folder.Id == folderId) : null;
@@ -45,11 +49,13 @@ internal sealed class TabMenuSubject {
 
     #region Constructors
 
-    private TabMenuSubject(MenuSpace scope, TabState tab, Guid windowId, InterfaceLayoutDirection layoutDirection) {
+    private TabMenuSubject(MenuSpace scope, TabState tab, Guid windowId, InterfaceLayoutDirection layoutDirection,
+        bool isNativeResident) {
         Scope = scope;
         Tab = tab;
         WindowId = windowId;
         LayoutDirection = layoutDirection;
+        IsNativeResident = isNativeResident;
     }
 
     #endregion
@@ -60,10 +66,10 @@ internal sealed class TabMenuSubject {
     /// `windowId` shows it, or null when the window, Space or tab is gone or
     /// the Space is locked.
     internal static TabMenuSubject? Of(CrestApp app, Guid workspaceId, Guid? windowId, Guid spaceId, Guid tabId,
-        InterfaceLayoutDirection layoutDirection) {
+        InterfaceLayoutDirection layoutDirection, bool isNativeResident = false) {
         if (windowId is not { } window || MenuSpace.Unlocked(app, workspaceId, window, spaceId) is not { } scope) return null;
         return scope.Space.Tabs.FirstOrDefault(tab => tab.Id == tabId) is { } found
-            ? new(scope, found, window, layoutDirection)
+            ? new(scope, found, window, layoutDirection, isNativeResident)
             : null;
     }
 

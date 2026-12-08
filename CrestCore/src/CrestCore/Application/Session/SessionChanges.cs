@@ -50,16 +50,22 @@ internal static class SessionChanges {
         var before = previous.Spaces.ToDictionary(space => space.Id);
         var resent = new HashSet<Guid>();
         foreach (var space in next.Spaces) {
-            if (!before.TryGetValue(space.Id, out var old) || ReferenceEquals(old, space)) continue;
-            // A Space whose profile, group or pinned tabs' owner changed, or
-            // whose changed records cannot be told apart by identity, arrives
-            // again whole.
-            if (old.OwnProfileId == space.OwnProfileId && old.Membership == space.Membership && old.PinOwnerId == space.PinOwnerId
-                && SpaceChanged(workspaceId, old, space) is { } changed) spaceChanges.AddRange(changed);
-            else resent.Add(space.Id);
+            if (!before.TryGetValue(space.Id, out var old)) continue;
+            if (!ReferenceEquals(old, space)) {
+                // A Space whose profile, group or pinned tabs' owner changed,
+                // or whose records cannot be told apart by identity, arrives
+                // again whole.
+                if (old.OwnProfileId != space.OwnProfileId || old.Membership != space.Membership || old.PinOwnerId != space.PinOwnerId
+                    || SpaceChanged(workspaceId, old, space) is not { } changed) {
+                    resent.Add(space.Id);
+                    continue;
+                }
+                spaceChanges.AddRange(changed);
+            }
+            if (ChangedSharedPins(workspaceId, previous, next, old, space) is { } shared) spaceChanges.Add(shared);
         }
         var retained = next.Spaces.Select(space => space.Id).Where(id => before.ContainsKey(id) && !resent.Contains(id)).ToHashSet();
-        IReadOnlyList<SpaceState> added = [.. next.Spaces.Where(space => !retained.Contains(space.Id))];
+        IReadOnlyList<SpaceState> added = [.. next.Spaces.Where(space => !retained.Contains(space.Id)).Select(next.Presenting)];
         IReadOnlyList<Guid> removed = [.. previous.Spaces.Select(space => space.Id).Where(id => !retained.Contains(id))];
         IReadOnlyList<Guid> order = [.. next.Spaces.Select(space => space.Id)];
         var placed = previous.Spaces.Select(space => space.Id).Where(retained.Contains).Concat(added.Select(space => space.Id));
@@ -96,6 +102,23 @@ internal static class SessionChanges {
         if (!TryChange(old.History, space.History, entry => entry.Id, recordedFirst: true, out var history)) return null;
         if (history is not null) changes.Add(new HistoryChanged(workspaceId, space.Id, history.Updated, history.Removed, history.Order));
         return changes;
+    }
+
+    /// A shared sidebar changes when its local records or its primary's pins
+    /// change, even if the Sub-Space itself kept the same records.
+    private static SharedPinsChanged? ChangedSharedPins(Guid workspaceId, SessionState previous, SessionState next,
+        SpaceState old, SpaceState space) {
+        if (space.PinOwnerId is not { } ownerId) return null;
+        var oldOwner = previous.Space(ownerId);
+        var owner = next.Space(ownerId);
+        if (ReferenceEquals(old.Tabs, space.Tabs) && ReferenceEquals(old.Folders, space.Folders)
+            && (ReferenceEquals(oldOwner, owner) || oldOwner is not null && owner is not null
+                && oldOwner.Tabs.Where(tab => tab.IsPinned).SequenceEqual(owner.Tabs.Where(tab => tab.IsPinned)))) return null;
+        var before = previous.SharedPinsOf(old);
+        var after = next.SharedPinsOf(space);
+        if (before is not null && after is not null && before.Tabs.SequenceEqual(after.Tabs) && before.Sidebar == after.Sidebar)
+            return null;
+        return before is null && after is null ? null : new(workspaceId, space.Id, after);
     }
 
     /// The lists of a retained Space's sidebar that its edit changed, or null when it

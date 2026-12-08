@@ -60,14 +60,15 @@ struct BrowserSidebarLiftPlan: Equatable, Sendable {
         return BrowserSidebarDropVerdict(.some(refusals.refusal(onSpace: destinationID, selection: selection)))
     }
 
-    /// Whether the core offers a drop on the zone for this lift at all, refused
-    /// or not. A lift the core refuses outright is offered everywhere, so the
-    /// preview can say why wherever it goes. The cards on show are the one
-    /// exception: a refused join opens no placeholder among them, since the
-    /// columns would make room for a card that never arrives.
-    func offers(_ zone: BrowserSidebarReorderZone.Target) -> Bool {
+    /// Whether the core offers a drop on `zone` for this lift, made in the
+    /// Space `liftSpaceID`, at all, refused or not. A lift the core refuses
+    /// outright is offered everywhere, so the preview can say why wherever it
+    /// goes. The cards on show are the one exception: a refused join opens no
+    /// placeholder among them, since the columns would make room for a card
+    /// that never arrives.
+    func offers(_ zone: BrowserSidebarReorderZone, liftedIn liftSpaceID: UUID) -> Bool {
         guard let targets, targets.refusal == nil else { return true }
-        return zone.isOffered(by: targets)
+        return zone.target.isOffered(by: targets, in: zone.space?.spaceID ?? liftSpaceID)
     }
 
     // MARK: - Actions - Equality
@@ -84,7 +85,7 @@ final class BrowserSidebarDropRefusals {
     // MARK: - Types
 
     private enum Target: Hashable {
-        case list(TabPlacement, UUID?)
+        case list(TabPlacement, UUID?, UUID)
         case space(UUID)
     }
 
@@ -106,12 +107,14 @@ final class BrowserSidebarDropRefusals {
     // MARK: - Actions - Asking
 
     func refusal(onList list: ListDropTarget, selection: TabSelection) -> Rejection? {
-        answer(.list(list.section, list.folderID)) { browser in
+        answer(.list(list.section, list.folderID, list.spaceID)) { [spaceID] browser in
             PlaceSidebarLift(
                 workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: spaceID,
                 selection: selection,
                 destination: .sidebarListGap(
-                    SidebarListGap(section: list.section, folderID: list.folderID, beforeRowID: nil)))
+                    SidebarListGap(
+                        section: list.section, folderID: list.folderID, beforeRowID: nil,
+                        spaceID: list.spaceID == spaceID ? nil : list.spaceID)))
         }
     }
 

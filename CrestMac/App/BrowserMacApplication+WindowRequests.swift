@@ -33,6 +33,7 @@ extension BrowserMacApplication {
         guard let host = hostWindow(window), let target = host.browser.spaceModel(matching: space),
             !spaceAccess.isLocked(target)
         else { return false }
+        uncover(host)
         host.browser.selectSpace(target.id)
         guard host.browser.openNewTab(url: url, matching: space) != nil else { return false }
         host.pages.select()
@@ -44,6 +45,7 @@ extension BrowserMacApplication {
     func openExternalLink(_ url: URL, in space: BrowserSpaceRuntimeAssignment, window: UUID) -> Bool {
         guard let host = hostWindow(window), host.browser.openNewTab(url: url, matching: space) != nil
         else { return false }
+        uncover(host)
         host.pages.select()
         host.pages.load(url)
         host.chrome.dismissCommandPalette()
@@ -52,6 +54,7 @@ extension BrowserMacApplication {
 
     func openSettings(in window: UUID) {
         guard let host = hostWindow(window) else { return }
+        uncover(host)
         host.browser.openSettings()
         host.pages.select()
     }
@@ -67,8 +70,16 @@ extension BrowserMacApplication {
     ) {
         guard let host = hostWindow(window) else { return }
         host.settings.present(destination, assignment: space)
+        uncover(host)
         host.browser.openSettings()
         host.pages.select()
+    }
+
+    /// Closes the Space manager over the window, which would cover the page a
+    /// request shows.
+    private func uncover(_ host: HostWindow) {
+        guard host.browser.showsSpaceManager else { return }
+        host.browser.presentSpaceManager(false)
     }
 
     func openPictureInPictureSettings(from source: BrowserPage?, in sourceWindow: NSWindow?) {

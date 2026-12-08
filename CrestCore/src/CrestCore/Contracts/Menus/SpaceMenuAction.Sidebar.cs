@@ -32,7 +32,8 @@ public sealed partial class SpaceMenuAction {
 
     public static readonly SpaceMenuAction ShowPasswords = Requesting(name: "showPasswords", MenuLabel.Passwords,
         symbol: "key.fill", scope => new ShowPasswords(scope.Space.Id),
-        offers: scope => Shows(scope) && scope.Platform.SupportsCompactHeaderActions && !scope.IsPrivate);
+        offers: scope => Shows(scope) && !scope.IsPrivate && (scope.Platform.SupportsCompactHeaderActions
+            || (scope.App.HasNativeLoginTestSession && scope.Workspace.Kind.KeepsFile)));
 
     /// Closes every private tab, offered while private browsing is on.
     public static readonly SpaceMenuAction ClosePrivateTabs = Requesting(name: "closePrivateTabs", MenuLabel.ClosePrivateTabs,

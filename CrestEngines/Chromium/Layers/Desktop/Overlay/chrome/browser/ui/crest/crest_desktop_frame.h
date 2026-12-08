@@ -16,12 +16,14 @@
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "ui/base/accelerators/accelerator.h"
+#include "ui/events/event_handler.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
 #include "ui/views/widget/widget_observer.h"
 
+class Browser;
 class Profile;
 
 namespace views {
@@ -32,7 +34,11 @@ class Widget;
 namespace crest {
 
 class DesktopClientView;
+class EnginePage;
 enum class WindowKind;
+
+// The backdrop the window asks the system to draw under the interface.
+enum class WindowMaterial { kMica, kAcrylic };
 
 // One Crest window on the platforms whose interface Chromium draws: a widget
 // whose whole client area is Crest's interface, which embeds the window's
@@ -61,6 +67,7 @@ enum class WindowKind;
 class DesktopFrame : public views::WidgetDelegate,
                      public views::WidgetObserver,
                      public ui::AcceleratorTarget,
+                     public ui::EventHandler,
                      public content::WebContentsDelegate,
                      public content::WebContentsObserver {
  public:
@@ -80,10 +87,15 @@ class DesktopFrame : public views::WidgetDelegate,
   // The size a window of `kind` opens at, and the smallest it may be.
   static gfx::Size SizeFor(WindowKind kind);
   static gfx::Size MinimumSizeFor(WindowKind kind);
+  // Removes obsolete Crest entries once the core has loaded its saved windows.
+  static void PruneBrowserPlacements(Profile* profile,
+                                     const std::vector<std::string>& windows);
 
   const std::string& window() const { return window_; }
   WindowKind kind() const { return kind_; }
   bool launches() const { return launches_; }
+  bool defers_browser() const { return defers_browser_; }
+  void set_defers_browser(bool defers) { defers_browser_ = defers; }
   // What a Quick Window shows, as its interface asked for it; empty for any
   // other window.
   const std::string& quick_request() const { return quick_request_; }
@@ -95,6 +107,10 @@ class DesktopFrame : public views::WidgetDelegate,
   }
   const std::string& borrowed_space() const { return borrowed_space_; }
   const std::string& borrowed_profile() const { return borrowed_profile_; }
+
+  // A source can discard its new tear-off frame if core placement fails.
+  void set_tab_drop_source(std::string source) { tab_drop_source_ = std::move(source); }
+  const std::string& tab_drop_source() const { return tab_drop_source_; }
 
   // Addresses the window opens in new tabs, which wait for its interface to
   // take them as it says hello.
@@ -116,6 +132,8 @@ class DesktopFrame : public views::WidgetDelegate,
   const std::vector<std::string>& released_profiles() const { return released_profiles_; }
   // Becomes the saved window `window`, which a launch reopens.
   void Adopt(std::string window);
+  // Begins keeping placement once the core has opened this ordinary window.
+  void RestoreBrowserPlacement();
   views::Widget* widget() const { return widget_.get(); }
   // The view the interface draws in, which its coordinates are relative to.
   views::WebView* web_view() const { return web_view_; }
@@ -124,11 +142,25 @@ class DesktopFrame : public views::WidgetDelegate,
   // What the interface draws the window's buttons from: whether the window
   // is maximized, full screen, and the one in use.
   base::DictValue State() const;
+  // The page whose exclusive access fills this frame, and the Browser that owns it.
+  const Browser* fullscreen_browser() const { return fullscreen_browser_; }
+  content::WebContents* fullscreen_contents() const { return fullscreen_contents_.get(); }
+  void BeginPageFullscreen(const Browser* browser, content::WebContents* contents, std::string page);
+  void EndPageFullscreen();
+  void SetFullscreenDisclosure(std::optional<std::string> origin);
+  bool ExitPageFullscreen();
   // When the window was last the one in use; later is greater.
   uint64_t activation() const { return activation_; }
 
   // Shows the window, in front of the others when `activates`.
   void Show(bool activates);
+
+  // The maximize button in interface coordinates, empty when hidden.
+  void SetMaximizeButtonBounds(gfx::Rect bounds);
+  // Presents a system backdrop where the OS and its settings allow it.
+  void SetWindowMaterial(WindowMaterial material, bool dark);
+  // The aggregate of all active downloads, with no percentage when unknown.
+  void SetDownloadProgress(bool transferring, std::optional<int> progress);
   // Closes the window now that the interface has told the core.
   void Finish();
   // The interface asks the person before it answers the request to close:
@@ -147,6 +179,15 @@ class DesktopFrame : public views::WidgetDelegate,
   void OnWidgetClosing(views::Widget* widget) override;
   void OnWidgetActivationChanged(views::Widget* widget, bool active) override;
   void OnWidgetBoundsChanged(views::Widget* widget, const gfx::Rect& new_bounds) override;
+  void OnWidgetShowStateChanged(views::Widget* widget) override;
+
+  // A link pull is claimed only for a native press in a page this frame shows.
+  void SetLinkPullPreference(bool enabled) { pulls_links_ = enabled; }
+  bool BeginLinkPull(EnginePage& page, const GURL& url, const gfx::Point& screen_point);
+
+  // ui::EventHandler:
+  void OnMouseEvent(ui::MouseEvent* event) override;
+  void OnKeyEvent(ui::KeyEvent* event) override;
 
   // ui::AcceleratorTarget:
   bool AcceleratorPressed(const ui::Accelerator& accelerator) override;
@@ -165,10 +206,34 @@ class DesktopFrame : public views::WidgetDelegate,
   void PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) override;
 
  private:
+  class FullscreenPageObserver;
+
+  struct LinkPress {
+    gfx::Point origin;
+    int flags;
+  };
+
+  struct LinkPull {
+    base::WeakPtr<content::WebContents> contents;
+    std::string page;
+    std::string url;
+    gfx::Point origin;
+    base::TimeTicks started;
+    uint64_t navigation;
+  };
+
+  void ReportLinkPull(const gfx::Point& point, bool released, bool cancelled, bool began = false);
+  void CancelLinkPull();
+
+  std::optional<bool> pulls_links_;
+  std::optional<LinkPress> link_press_;
+  std::optional<LinkPull> link_pull_;
+
   // Asked to close: the interface decides, and the window closes on its own
   // after kCloseTimeout if the interface never answers.
   void CloseRequested(views::Widget::ClosedReason reason);
   void InterceptClose();
+  void SaveBrowserPlacement();
   // Tells the interface when what State() answers changed.
   void ReportState();
   // Loads the interface again, for the window this frame is now, when its
@@ -178,9 +243,13 @@ class DesktopFrame : public views::WidgetDelegate,
   std::string window_;
   const WindowKind kind_;
   bool launches_;
+  bool defers_browser_ = false;
+  bool keeps_placement_ = false;
+  bool was_maximized_ = false;
   const std::string quick_request_;
   std::string borrowed_space_;
   std::string borrowed_profile_;
+  std::string tab_drop_source_;
   std::vector<std::string> opens_;
   gfx::AcceleratedWidget return_window_ = gfx::kNullAcceleratedWidget;
   std::vector<std::string> released_profiles_;
@@ -188,6 +257,11 @@ class DesktopFrame : public views::WidgetDelegate,
   raw_ptr<DesktopClientView> client_view_ = nullptr;
   raw_ptr<views::WebView> web_view_ = nullptr;
   std::string reported_state_;
+  raw_ptr<const Browser> fullscreen_browser_ = nullptr;
+  base::WeakPtr<content::WebContents> fullscreen_contents_;
+  std::string fullscreen_page_;
+  std::optional<std::string> fullscreen_origin_;
+  std::unique_ptr<FullscreenPageObserver> fullscreen_observer_;
   // Whether the window is the one in use, as its widget last said.
   bool active_ = false;
   uint64_t activation_ = 0;

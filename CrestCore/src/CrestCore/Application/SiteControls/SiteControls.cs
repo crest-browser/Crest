@@ -66,7 +66,8 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
     /// Composes the accessible name from the localized permission and current decision.
     private static PanelPermissionReading Permission(CrestApp app, SiteControlTarget target, SiteOrigin origin, SitePermission permission) {
         var decision = app.Device.Answer(new SiteDecision(SpaceId: target.SpaceId, Origin: origin, Permission: permission, Detail: null)).Decision;
-        SettingsText selected = decision.Asks ? new SiteControlPermissionAsk(Permission: permission)
+        SettingsText selected = decision.Asks || permission.FollowsAppSettings && decision.Grants
+            ? new SiteControlPermissionAsk(Permission: permission)
             : new SiteControlDecisionTitle(Decision: decision);
         return new(
             Permission: permission,

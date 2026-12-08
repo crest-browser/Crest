@@ -424,36 +424,117 @@ final class BrowserCredentialTests: XCTestCase {
 
     /// A group keeps its passwords in its primary: one saved in a Sub-Space
     /// is kept there and fills in every Space of the group. Deleting the
-    /// primary hands them to the Sub-Space that takes the group over, even
-    /// when the deletion stops after it began and resumes later.
+    /// primary hands them to the Sub-Space that takes the group over, each
+    /// with its notes and code, even when the deletion stops after it began
+    /// and resumes later, and when an earlier build copied a login without
+    /// them before it stopped. Resuming never gives back notes and a code
+    /// cleared from a copy since.
     func testAGroupKeepsItsPasswordsInItsPrimaryAndHandsThemToItsSuccessor() async throws {
-        var seed = SessionState.Seed.preview
-        let primary = seed.spaces[0]
-        seed.spaces[1].membership = SpaceMembership(
-            primaryID: primary.id, sharedProfileID: primary.ownProfileID, modifiedAt: Date(timeIntervalSince1970: 1_000)
-        )
-        let subSpace = seed.spaces[1]
-        let vault = InMemoryCredentialVault()
-        let store = BrowserStore(seed: seed, credentialVault: vault)
+        let vaults: [any CredentialVault] = [
+            InMemoryCredentialVault(),
+            KeychainCredentialVault(store: InMemoryCredentialKeychainStore(), servicePrefix: "test.crest"),
+        ]
+        for vault in vaults {
+            let kind = "\(type(of: vault))"
+            var seed = SessionState.Seed.preview
+            let primary = seed.spaces[0]
+            seed.spaces[1].membership = SpaceMembership(
+                primaryID: primary.id, sharedProfileID: primary.ownProfileID,
+                modifiedAt: Date(timeIntervalSince1970: 1_000)
+            )
+            let subSpace = seed.spaces[1]
+            let store = BrowserStore(seed: seed, credentialVault: vault)
+            let url = try XCTUnwrap(URL(string: "https://accounts.crest.test/login"))
+
+            let saved = try await store.saveCredential(
+                username: "member", password: "secret", for: url, in: subSpace.id)
+            XCTAssertEqual(saved.spaceID, primary.id, kind)
+            let suggested = try await store.credentialSuggestions(for: url, in: subSpace.id)
+            XCTAssertEqual(suggested.map(\.id), [saved.id], kind)
+            let earlier = try await store.saveCredential(
+                username: "earlier", password: "secret", for: url, in: primary.id)
+            let extras = BrowserCredentialExtras(
+                notes: "In the safe.", codeLink: "otpauth://totp/Example?secret=JBSWY3DPEHPK3PXP")
+            for login in [saved, earlier] {
+                try await vault.saveExtras(extras, for: login, in: primary.id)
+            }
+            // An earlier build copied `earlier` alone before it stopped.
+            let earlierLogin = try await vault.credential(id: earlier.id, in: primary.id)
+            try await vault.save(try XCTUnwrap(earlierLogin).moved(to: subSpace.id), in: subSpace.id)
+
+            let interrupted = GroupDeletionDeleter(core: store.core, failures: 1)
+            do {
+                try await store.deleteSpace(primary.id, newPrimaryID: subSpace.id, dataDeleter: interrupted)
+                XCTFail("The first attempt stops before it erases anything: \(kind)")
+            } catch {}
+            let copiedExtras = try await vault.extras(id: saved.id, in: subSpace.id)
+            XCTAssertEqual(copiedExtras, extras, kind)
+            let copy = try await vault.credential(id: saved.id, in: subSpace.id)
+            try await vault.saveExtras(.empty, for: try XCTUnwrap(copy).descriptor, in: subSpace.id)
+            await store.resumePendingSpaceDeletions(dataDeleter: interrupted)
+
+            let handedOver = try await vault.inventory(in: subSpace.id)
+            XCTAssertEqual(handedOver.descriptors.map(\.id), [earlier.id, saved.id], kind)
+            XCTAssertEqual(handedOver.extras[earlier.id], extras.summary, kind)
+            let earlierExtras = try await vault.extras(id: earlier.id, in: subSpace.id)
+            XCTAssertEqual(earlierExtras, extras, kind)
+            let savedExtras = try await vault.extras(id: saved.id, in: subSpace.id)
+            XCTAssertNil(savedExtras, kind)
+            let left = try await vault.inventory(in: primary.id)
+            XCTAssertTrue(left.descriptors.isEmpty, kind)
+            let leftExtras = try await vault.extras(id: saved.id, in: primary.id)
+            XCTAssertNil(leftExtras, kind)
+            XCTAssertNil(store.spaceModel(primary.id), kind)
+        }
+    }
+
+    /// A page fills the logins its popup offers: in a Sub-Space, those its
+    /// group's primary keeps, and one saved for another website that the
+    /// person added this site to. A login kept outside the page's group, or
+    /// saved for another site alone, never fills, and each says why.
+    func testAPageFillsWhatItsSpaceGroupOffersAndNothingElse() async throws {
+        let seed = SessionState.Seed.subSpaces
+        let (work, clientA, personal) = (seed.spaces[0], seed.spaces[1], seed.spaces[3])
+        let store = BrowserStore(seed: seed, credentialVault: InMemoryCredentialVault())
         let url = try XCTUnwrap(URL(string: "https://accounts.crest.test/login"))
+        let origin = try XCTUnwrap(CredentialOrigin(url: url))
+        let saved = try await store.saveCredential(username: "member", password: "secret", for: url, in: clientA.id)
+        XCTAssertEqual(saved.spaceID, work.id)
 
-        let saved = try await store.saveCredential(username: "member", password: "secret", for: url, in: subSpace.id)
-        XCTAssertEqual(saved.spaceID, primary.id)
-        let suggested = try await store.credentialSuggestions(for: url, in: subSpace.id)
-        XCTAssertEqual(suggested.map(\.id), [saved.id])
+        let page = BrowserCredentialPageState<Int>(spaceID: clientA.id, core: store.core)
+        let fields: [[String: Any]] = [
+            [
+                "index": 0, "type": "text", "autocomplete": "username", "name": "user", "id": "", "label": "",
+                "placeholder": "", "visible": true, "hasValue": false, "entered": false,
+            ],
+            [
+                "index": 1, "type": "password", "autocomplete": "current-password", "name": "pass", "id": "",
+                "label": "", "placeholder": "", "visible": true, "hasValue": false, "entered": false,
+            ],
+        ]
+        let focus: [String: Any] = [
+            "version": 2, "event": "focus", "trusted": true, "formID": "form-1", "readingID": 1, "fields": fields,
+            "focusedField": 0, "values": [String: String](),
+        ]
+        page.receive(
+            try XCTUnwrap(BrowserCredentialFormMessage(body: focus)), frameOrigin: origin, topLevelOrigin: origin,
+            isMainFrame: true, fillTarget: 1)
+        let request = try XCTUnwrap(page.fillRequest)
 
-        let interrupted = GroupDeletionDeleter(core: store.core, failures: 1)
-        do {
-            try await store.deleteSpace(primary.id, newPrimaryID: subSpace.id, dataDeleter: interrupted)
-            XCTFail("The first attempt stops before it erases anything.")
-        } catch {}
-        await store.resumePendingSpaceDeletions(dataDeleter: interrupted)
-
-        let handedOver = try await vault.descriptors(in: subSpace.id)
-        XCTAssertEqual(handedOver.map(\.id), [saved.id])
-        let left = try await vault.descriptors(in: primary.id)
-        XCTAssertTrue(left.isEmpty)
-        XCTAssertNil(store.spaceModel(primary.id))
+        let member = try await store.credentialToFill(id: saved.id, in: clientA.id)
+        XCTAssertNoThrow(try page.fillContext(for: request.id, credential: member))
+        let other = try XCTUnwrap(CredentialOrigin(url: try XCTUnwrap(URL(string: "https://sso.crest.test"))))
+        let added = makeCredential(
+            spaceID: work.id, origin: other, username: "added", password: "secret", sites: [origin])
+        XCTAssertNoThrow(try page.fillContext(for: request.id, credential: added))
+        let elsewhere = makeCredential(spaceID: work.id, origin: other, username: "elsewhere", password: "secret")
+        XCTAssertThrowsError(try page.fillContext(for: request.id, credential: elsewhere)) {
+            XCTAssertEqual($0 as? BrowserCredentialFillError, .otherSite)
+        }
+        let outside = makeCredential(spaceID: personal.id, origin: origin, username: "personal", password: "secret")
+        XCTAssertThrowsError(try page.fillContext(for: request.id, credential: outside)) {
+            XCTAssertEqual($0 as? BrowserCredentialFillError, .otherSpace)
+        }
     }
 
     private func makeCredential(
@@ -461,7 +542,8 @@ final class BrowserCredentialTests: XCTestCase {
         origin: CredentialOrigin,
         username: String,
         password: String,
-        isSynchronizable: Bool = false
+        isSynchronizable: Bool = false,
+        sites: [CredentialOrigin] = []
     ) -> BrowserCredential {
         BrowserCredential(
             descriptor: CredentialDescriptor(
@@ -469,7 +551,8 @@ final class BrowserCredentialTests: XCTestCase {
                 origin: origin,
                 username: username,
                 createdAt: Date(timeIntervalSince1970: 1_000),
-                isSynchronizable: isSynchronizable
+                isSynchronizable: isSynchronizable,
+                sites: sites
             ),
             password: password
         )

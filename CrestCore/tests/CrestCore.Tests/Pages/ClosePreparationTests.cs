@@ -127,6 +127,79 @@ public sealed partial class BrowserContractsTests {
         Assert.Contains(new CloseReady(request, Allowed: false), answered);
     }
 
+    /// A quit the person agrees to stops the downloads in progress on their
+    /// engine, and goes only once the engine reports them stopped: an engine
+    /// handed the quit while a download still runs asks about it on its own.
+    [Fact]
+    public void QuittingWithDownloadsStopsThemOnTheirEngineBeforeTheQuitGoes() {
+        var (app, engine, binding, page, workspace, _, space, _) = LivePage();
+        using var disposal = app;
+        var profile = ProfileOf(app, workspace, space);
+        var running = Transfer(profile, page, EngineDownloadState.Downloading, received: 40);
+        app.Report(engine, new EngineDownloadChanged(running));
+        app.Drain();
+
+        var request = Guid.NewGuid();
+        app.Send(new PrepareToQuit(request));
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        var asked = Assert.Single(app.Drain().OfType<QuitWithDownloadsAsked>());
+
+        var answered = app.Send(new AnswerQuitWithDownloads(asked.PromptId, Quits: true));
+        Assert.Contains(new PromptSettled(asked.PromptId), answered);
+        Assert.DoesNotContain(answered, change => change is CloseReady);
+        Assert.Equal(new CancelEngineDownload(profile, running.DownloadId), binding.Commands[^1]);
+
+        app.Report(engine, new EngineDownloadChanged(running with { State = EngineDownloadState.Canceled }));
+        Assert.Contains(new CloseReady(request, Allowed: true), app.Drain());
+    }
+
+    /// A download the person cancels while asked whether to quit leaves the
+    /// question nothing to ask, but the quit still waits for its engine to
+    /// report it stopped.
+    [Fact]
+    public void ADownloadCanceledWhileAskedHoldsTheQuitUntilItsEngineStopsIt() {
+        var (app, engine, binding, page, workspace, _, space, _) = LivePage();
+        using var disposal = app;
+        var profile = ProfileOf(app, workspace, space);
+        var running = Transfer(profile, page, EngineDownloadState.Downloading, received: 40);
+        app.Report(engine, new EngineDownloadChanged(running));
+        app.Drain();
+
+        var request = Guid.NewGuid();
+        app.Send(new PrepareToQuit(request));
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        Assert.Single(app.Drain().OfType<QuitWithDownloadsAsked>());
+
+        var canceled = app.Send(new CancelDownload(app.Downloads.Ledger.Items[0].Id, "Canceled."));
+        Assert.DoesNotContain(canceled, change => change is CloseReady);
+        Assert.Equal(new CancelEngineDownload(profile, running.DownloadId), binding.Commands[^1]);
+
+        app.Report(engine, new EngineDownloadChanged(running with { State = EngineDownloadState.Canceled }));
+        Assert.Contains(new CloseReady(request, Allowed: true), app.Drain());
+    }
+
+    /// An engine that never reports the downloads a quit stopped holds it
+    /// only briefly: the quit goes after the limit without a word from it, as
+    /// nothing else would end it.
+    [Fact]
+    public void AQuitWaitsOnlyBrieflyForEnginesToReportTheDownloadsItStopped() {
+        var clock = new TestClock(DateTimeOffset.UtcNow);
+        var (app, engine, _, page, workspace, _, space, _) = LivePage(clock);
+        using var disposal = app;
+        var profile = ProfileOf(app, workspace, space);
+        app.Report(engine, new EngineDownloadChanged(Transfer(profile, page, EngineDownloadState.Downloading, received: 40)));
+        app.Drain();
+        var request = Guid.NewGuid();
+        app.Send(new PrepareToQuit(request));
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        var asked = Assert.Single(app.Drain().OfType<QuitWithDownloadsAsked>());
+        Assert.DoesNotContain(app.Send(new AnswerQuitWithDownloads(asked.PromptId, Quits: true)), change => change is CloseReady);
+        clock.Advance(ClosePreparations.DownloadStopLimit - TimeSpan.FromMilliseconds(1));
+        Assert.DoesNotContain(app.Drain(), change => change is CloseReady);
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.Contains(new CloseReady(request, Allowed: true), app.Drain());
+    }
+
     [Fact]
     public void TabCloseAndClearWaitForPermissionAndOfferUndoOnlyAfterClearing() {
         var fixture = SavedSession();
@@ -142,6 +215,15 @@ public sealed partial class BrowserContractsTests {
             TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
         app.Send(new OpenPage(page, workspace, fixture.Space, tab, window));
         app.Report(engine, new PageCreated(page));
+        foreach (var url in new[] { "https://example.test/", "https://example.test/next" }) {
+            app.Report(engine, new NavigationStarted(page, url, SameDocument: false));
+            app.Report(engine, new NavigationCommitted(page, url, SameDocument: false));
+            app.Report(engine, new NavigationFinished(page, url, ""));
+        }
+        app.Report(engine, new PageHistoryReported(page, [
+            new PageHistoryEntry(Guid.NewGuid(), "https://example.test/", ""),
+            new PageHistoryEntry(Guid.NewGuid(), "https://example.test/next", "")
+        ], 1));
         app.Drain();
 
         app.Send(new CloseTab(workspace, window, fixture.Space, tab));
@@ -150,18 +232,70 @@ public sealed partial class BrowserContractsTests {
         app.Drain();
         Assert.Contains(app.Workspace(workspace).Current.KnownSpace(fixture.Space).Tabs, item => item.Id == tab);
 
-        app.Send(new CloseTabs(workspace, window, fixture.Space, new TabSelection([tab], [], [tab])));
+        var selection = new TabSelection([tab], [], [tab]);
+        var context = new CommandContext(window, page, InterfaceLayoutDirection.LeftToRight, SelectionRevision: 7);
+        var archive = new ChooseMenuEntry(new SelectionMenuChoice(workspace, fixture.Space, selection, SelectionMenuAction.Archive),
+            context);
+        Assert.Empty(PlatformActionsIn(app.Send(archive)));
         Assert.Equal(new CheckBeforeUnload(page), binding.Commands[^1]);
         app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: false));
-        app.Drain();
+        Assert.Empty(PlatformActionsIn(app.Drain()));
         Assert.Contains(app.Workspace(workspace).Current.KnownSpace(fixture.Space).Tabs, item => item.Id == tab);
 
         var clear = Guid.NewGuid();
         Assert.Empty(PlatformActionsIn(app.Send(new ClearCurrentTabs(workspace, window, fixture.Space, clear))));
         Assert.Equal(new CheckBeforeUnload(page), binding.Commands[^1]);
         app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
-        Assert.Contains(new OfferClearUndo(fixture.Space, clear), PlatformActionsIn(app.Drain()));
+        var cleared = app.Drain();
+        Assert.Contains(new OfferClearUndo(fixture.Space, clear), PlatformActionsIn(cleared));
+        Assert.Contains(new PageRemoved(page), cleared);
+        Assert.Equal(new ClosePage(page, KeepsState: true), binding.Commands[^1]);
         Assert.DoesNotContain(app.Workspace(workspace).Current.KnownSpace(fixture.Space).Tabs, item => item.Id == tab);
+
+        var engineState = new PageRestoreState("https://example.test/next", [1, 2, 3]);
+        app.Report(engine, new PageClosed(page, engineState));
+        app.Send(new RestoreClearedTabs(workspace, window, fixture.Space, clear));
+        var restored = Guid.NewGuid();
+        var opened = Assert.Single(app.Send(new RestoreTabPage(restored, workspace, fixture.Space, tab, window))
+            .OfType<PageOpened>());
+        Assert.Equal(engineState, Assert.IsType<CreatePage>(binding.Commands[^1]).RestoreState);
+        Assert.True(opened.Page.Live.CanGoBack);
+
+        app.Report(engine, new PageCreated(restored));
+        app.Drain();
+        var delete = new ChooseMenuEntry(new SelectionMenuChoice(workspace, fixture.Space, selection, SelectionMenuAction.Delete),
+            context with { PageId = restored });
+        Assert.Empty(PlatformActionsIn(app.Send(delete)));
+        app.Report(engine, new BeforeUnloadAnswered(restored, Proceeds: true));
+        Assert.Contains(new ClearSidebarSelection(fixture.Space, 7), PlatformActionsIn(app.Drain()));
+    }
+
+    [Fact]
+    public void UnloadingTheShownTabHoldsItsCardUntilReselected() {
+        var fixture = SavedSession();
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        var binding = new RecordingEngine();
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.All, IsDefault: true), binding.Run);
+        var workspace = TestWorkspaces.Open(app, fixture.Document["session"]!);
+        var window = Guid.NewGuid();
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        var tab = Guid.NewGuid();
+        var page = Guid.NewGuid();
+        app.Send(new OpenTab(workspace, window, fixture.Space, tab, new TabContent("https://example.test/", null, null),
+            TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+        app.Send(new OpenPage(page, workspace, fixture.Space, tab, window));
+        app.Report(engine, new PageCreated(page));
+        app.Drain();
+
+        var context = new CommandContext(window, page, InterfaceLayoutDirection.LeftToRight);
+        var unloaded = app.Send(new ChooseMenuEntry(new TabMenuChoice(workspace, fixture.Space, tab, TabMenuAction.Unload), context));
+        Assert.Contains(new PageRemoved(page), unloaded);
+        var held = Assert.Single(unloaded.OfType<WindowChanged>()).Window.Cards.Single(cards => cards.SpaceId == fixture.Space);
+        Assert.Equal([tab], held.TabIds);
+        Assert.Equal([tab], held.HeldUnloadedTabIds);
+
+        var selected = Assert.Single(app.Send(new ShowTab(window, fixture.Space, tab)).OfType<WindowChanged>());
+        Assert.Empty(selected.Window.Cards.Single(cards => cards.SpaceId == fixture.Space).HeldUnloadedTabIds);
     }
 
     [Fact]

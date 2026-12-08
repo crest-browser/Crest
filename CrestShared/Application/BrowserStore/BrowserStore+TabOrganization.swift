@@ -324,7 +324,8 @@ extension BrowserStore {
         guard spaceModel(matching: assignment) != nil, selectedSpaceID == assignment.spaceID else { return false }
         return family.send(
             MoveSplitMember(
-                workspaceID: family.workspaceID, spaceID: assignment.spaceID, tabID: tabID, index: memberIndex),
+                workspaceID: family.workspaceID, spaceID: assignment.spaceID, tabID: tabID,
+                index: memberIndex, expectedGroupID: nil, expectedMembers: nil),
             from: self)
     }
 

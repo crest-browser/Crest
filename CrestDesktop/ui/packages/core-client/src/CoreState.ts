@@ -14,6 +14,8 @@ import {
     type InstalledExtension,
     type LinkPreferences,
     type OfferedWindowAdopted,
+    type PagePreferences,
+    PagePreferencesStatics,
     type PageState,
     type PermissionAsked,
     type ScriptDialogAsked,
@@ -24,6 +26,8 @@ import {
     type SetupFlowState,
     type ShortcutsChanged,
     type SiteContentBlocking,
+    type SiteControlExtensionOrder,
+    SiteControlExtensionOrderStatics,
     type SitePermissionRecordState,
     type SpaceDeletionState,
     type SpaceDownloadPreferences,
@@ -72,6 +76,10 @@ export class CoreState {
     public workspaces = new Map<string, WorkspaceModel>();
     public windows = new Map<string, WindowState>();
     public pages = new Map<string, PageState>();
+    /** The device's page preferences, as last published by the core. */
+    public pagePreferences: PagePreferences = PagePreferencesStatics.default;
+    /** Advances when the core changes a site's saved zoom. */
+    public siteZoomRevision = 0;
     /**
      * Each Space's access as the core last published it, by Space: whether
      * this process holds the grant that shows it, and whether a request to
@@ -98,6 +106,8 @@ export class CoreState {
     public links: LinkPreferences | null = null;
     /** How Crest looks on this device, as the core last published it, or null before it has. */
     public appearance: DeviceAppearance | null = null;
+    /** The order the person keeps extensions in among Site Controls' tiles on this device. */
+    public siteControlExtensionOrder: SiteControlExtensionOrder = SiteControlExtensionOrderStatics.empty;
     /** Advances with every change to any Space's site permission choices, which the core answers by question. */
     public sitePermissionRevision = 0;
     /** The extensions each profile's engine lists, by profile, as the core last published them. */

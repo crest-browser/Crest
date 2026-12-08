@@ -57,6 +57,10 @@
             shell?.presentEngineWindow(windowID, space: spaceID, focused: focused)
         }
 
+        func closeEngineWindow(_ windowID: UUID) {
+            shell?.closeEngineWindow(windowID)
+        }
+
         // MARK: - Actions - Application
 
         func deferQuit() -> Bool { ChromiumComposition.deferQuit() }
@@ -112,6 +116,14 @@
 
         func beginLinkDrag(_ url: URL, title: String, page pageID: UUID) -> Bool {
             ChromiumComposition.chromiumEngine?.page(pageID)?.beginLinkDrag(url, title: title) == true
+        }
+
+        func canUseBackSwipeFallback(page pageID: UUID) -> Bool {
+            ChromiumComposition.chromiumEngine?.page(pageID)?.menuHost?.canUseBackSwipeFallback == true
+        }
+
+        func completeBackSwipeFallback(page pageID: UUID) {
+            ChromiumComposition.chromiumEngine?.page(pageID)?.menuHost?.completeBackSwipeFallback()
         }
 
         // MARK: - Actions - Extensions

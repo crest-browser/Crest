@@ -33,6 +33,48 @@ public sealed partial class BrowserContractsTests {
         changes.OfType<WindowChanged>().Last(change => change.Window.Id == window).Window.ShownTabs
             .SingleOrDefault(shown => shown.SpaceId == space)?.TabId;
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void ModifiedLinkOffersFollowTheNewTabPositionAndKeepTheirOpener(bool bottom, bool foreground) {
+        var (space, profile, otherSpace) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (head, sourceTab, tail) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var session = SessionOf(
+            SpaceOf(space, profile, "Work", tabs: [TabOf(head), TabOf(sourceTab), TabOf(tail)]),
+            SpaceOf(otherSpace, Guid.NewGuid(), "Personal"));
+        var (app, engine, binding, workspace, window) = PageHost(session, engineKind: EngineKind.Chromium);
+        using var disposal = app;
+        app.Send(new SetAppPreferences(workspace, AppPreferences.Default with {
+            NewTabPosition = bottom ? NewTabPosition.Bottom : NewTabPosition.Top
+        }));
+        app.Send(new ShowTab(window, space, sourceTab));
+        var source = Guid.NewGuid();
+        app.Send(new OpenPage(source, workspace, space, sourceTab, window));
+        app.Report(engine, new PageCreated(source));
+        app.Drain();
+        var otherTabs = CurrentTabs(app, workspace, otherSpace);
+
+        var offer = Guid.NewGuid();
+        app.Report(engine, new PageOffered(offer, profile, source, window, SpaceId: null,
+            "https://link.example/", foreground, PlacesAsNewTab: true));
+        var adopted = Assert.Single(app.Drain().OfType<OfferedPageAdopted>());
+        Assert.Equal((window, space), (adopted.WindowId, adopted.SpaceId));
+        Assert.Equal(new AdoptOfferedPage(adopted.PageId, offer, profile, IsPrivate: false, window), binding.Commands[^1]);
+        Assert.Equal(sourceTab, app.Pages.Hosted(adopted.PageId)?.OpenerTabId);
+        Assert.Equal(foreground ? adopted.TabId : sourceTab, app.Device.Snapshot(workspace, window)?.Tab(space));
+        Assert.Equal(space, app.Device.Snapshot(workspace, window)?.ShownSpaceId);
+        Guid[] expected = bottom ? [head, sourceTab, tail, adopted.TabId] : [adopted.TabId, head, sourceTab, tail];
+        Assert.Equal(expected, CurrentTabs(app, workspace, space).Select(tab => tab.Id));
+        Assert.Equal(otherTabs, CurrentTabs(app, workspace, otherSpace));
+
+        app.Report(engine, new PageOffered(Guid.NewGuid(), profile, source, window, SpaceId: null,
+            "https://page-offer.example/", Foreground: false));
+        var pageOffer = Assert.Single(app.Drain().OfType<OfferedPageAdopted>());
+        var explicitPlacement = expected.ToList();
+        explicitPlacement.Insert(explicitPlacement.IndexOf(sourceTab) + 1, pageOffer.TabId);
+        Assert.Equal(explicitPlacement, CurrentTabs(app, workspace, space).Select(tab => tab.Id));
+    }
+
     /// A pinned tab a group shares keeps one page, which the Space its window
     /// shows uses: what the page opens goes to that Space while it shows the
     /// page, and to the page's own Space once the window shows another.
@@ -71,6 +113,71 @@ public sealed partial class BrowserContractsTests {
             "https://background.example/", Foreground: false));
         var background = Assert.Single(app.Drain().OfType<OfferedPageAdopted>());
         Assert.Equal((window, work), (background.WindowId, background.SpaceId));
+    }
+
+    [Fact]
+    public void RestoringAnUnloadedTabLoadsItsAddressAndLeavesAnAdoptedPagesNavigationAlone() {
+        var session = SavedSession().Document["session"]!;
+        var spaceState = session["spaces"]![0]!;
+        var space = SpaceId(spaceState);
+        var (app, engine, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var (_, source) = LiveTab(app, engine, workspace, window, space);
+        var offerId = Guid.NewGuid();
+        app.Report(engine, new PageOffered(offerId, ProfileId(spaceState), source, window, SpaceId: null,
+            AddressResolution.AboutBlank, Foreground: true));
+        var adopted = Assert.Single(app.Drain().OfType<OfferedPageAdopted>());
+        app.Report(engine, new PageCreated(adopted.PageId));
+        var before = binding.Commands.Count;
+
+        app.Send(new RestoreTabPage(Guid.NewGuid(), workspace, space, adopted.TabId, window));
+        Assert.Equal(before, binding.Commands.Count);
+
+        const string address = "https://restored.example/";
+        var (tab, page) = (Guid.NewGuid(), Guid.NewGuid());
+        app.Send(new OpenTab(workspace, window, space, tab, new TabContent(address, View: null, Title: null),
+            TabPlacement.Current, AfterTabId: null, Shows: true));
+        app.Send(new RestoreTabPage(page, workspace, space, tab, window));
+
+        Assert.Equal(page, Assert.IsType<CreatePage>(binding.Commands[^2]).PageId);
+        Assert.Equal(new LoadPage(page, address), binding.Commands[^1]);
+    }
+
+    [Fact]
+    public void RestoringASharedPinLoadsItsAddressInTheViewingSpace() {
+        const string address = "https://shared-pin.example/";
+        var (work, client, profile, pin, page) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var session = SessionOf(
+            SpaceOf(work, profile, "Work", tabs: [TabOf(pin, url: address, placement: "pinned")]),
+            Joined(SpaceOf(client, Guid.NewGuid(), "Client"), work, profile, at: 100));
+        var (app, _, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        app.Send(new ShowSpace(window, client));
+        app.Send(new ShowTab(window, client, pin));
+
+        app.Send(new RestoreTabPage(page, workspace, client, pin, window));
+
+        Assert.Equal(new LoadPage(page, address), binding.Commands[^1]);
+    }
+
+    [Fact]
+    public void WindowsDiscardsAnOfferedExternalApplicationTargetWithoutOpeningATab() {
+        var session = SavedSession().Document["session"]!;
+        var spaceState = session["spaces"]![0]!;
+        var space = SpaceId(spaceState);
+        var (app, engine, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var (tab, source) = LiveTab(app, engine, workspace, window, space);
+        var tabs = CurrentTabs(app, workspace, space).Select(held => held.Id).ToArray();
+        var offer = Guid.NewGuid();
+
+        app.Report(engine, new PageOffered(offer, ProfileId(spaceState), source, WindowId: null,
+            SpaceId: null, "mailto:person@example.com?subject=Example", Foreground: true));
+
+        Assert.Empty(app.Drain().OfType<OfferedPageAdopted>());
+        Assert.Equal(new RejectOfferedPage(offer), binding.Commands[^1]);
+        Assert.Equal(tabs, CurrentTabs(app, workspace, space).Select(held => held.Id));
+        Assert.Contains(tab, tabs);
     }
 
     /// A reloaded interface sees who still has to present each popup.
@@ -181,6 +288,36 @@ public sealed partial class BrowserContractsTests {
         app.Report(engine, new PageClosed(frame, RestoreState: null));
         Assert.Contains(new PageRemoved(frame), app.Drain());
         Assert.Null(app.Pages.Hosted(frame));
+    }
+
+    [Fact]
+    public void AStandaloneQuickWindowDoesNotNeedAnOpenBrowserWindow() {
+        var session = SavedSession().Document["session"]!;
+        var (app, engine, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        app.Send(new CloseWindow(window));
+        var frame = Guid.NewGuid();
+        var space = Assert.IsType<Guid>(app.Query(new StandaloneQuickWindowSpace()).SpaceId);
+
+        var opened = app.Send(new OpenQuickWindowPage(frame, workspace, space, WindowId: null));
+
+        Assert.Equal(frame, Assert.Single(opened.OfType<PageOpened>()).Page.WindowId);
+        Assert.Equal(frame, Assert.Single(binding.Commands.OfType<CreatePage>()).WindowId);
+        Assert.True(app.Query(new WindowToReopen([frame])).OpensWindow);
+
+        app.Report(engine, new PageCreated(frame));
+        const string address = "https://standalone.example/";
+        var origin = new PaletteOrigin(frame, space, TabId: null, PageId: frame, PaletteSurface.Detached);
+        var rows = Ranked(app.Query(Matching(origin, address)));
+        var move = Assert.Single(rows.Select(row => row.Primary.Move).OfType<PaletteNativeOpenMove>(),
+            move => move.Address == address);
+        Assert.Equal(origin, move.Origin);
+        var otherFrame = origin with { WindowId = Guid.NewGuid() };
+        Assert.IsType<WindowNotOpen>(Assert.Throws<Rejected>(() =>
+            app.Query(Matching(otherFrame, address))).Rejection);
+
+        app.Send(new ReleaseQuickWindowPage(frame, frame));
+        Assert.Equal(new ClosePage(frame, KeepsState: false), binding.Commands[^1]);
     }
 
     [Fact]

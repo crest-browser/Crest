@@ -49,6 +49,13 @@ public sealed partial class NativeSessionAuthority {
         }
     }
 
+    /// A window torn off from a borrowed Space borrows directly from its owner.
+    internal NativeSessionAuthority BorrowForWindow(Guid spaceId, Guid profileId) {
+        if (borrowedSource is not { } owner) return Borrow(spaceId, profileId);
+        if (borrowedSpace != spaceId || borrowedProfile != profileId) throw new Rejected(new UnknownSpace(spaceId));
+        return owner.Borrow(spaceId, profileId);
+    }
+
     /// Whether this session borrows its Space from `owner`.
     internal bool Borrows(NativeSessionAuthority owner) => ReferenceEquals(borrowedSource, owner);
 

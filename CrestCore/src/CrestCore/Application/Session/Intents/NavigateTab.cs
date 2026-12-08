@@ -20,6 +20,10 @@ public sealed record NavigateTab(Guid WorkspaceId, Guid SpaceId, Guid TabId, str
     /// A palette can replace an unhosted tab's address before its page opens.
     internal bool ReplacesUnhostedPage { get; init; }
 
+    /// A palette names the concrete address its pick chose, which the tab takes as it is, as a page loads a held
+    /// address, rather than by the rules for typed text, which refuse an address longer than typing allows.
+    internal bool HoldsAddress { get; init; }
+
     #endregion
 
     #region Actions - Routing
@@ -45,8 +49,10 @@ public sealed record NavigateTab(Guid WorkspaceId, Guid SpaceId, Guid TabId, str
         if (SettingsLink.Read(Input) is not null) return null;
         var space = workspace.Editable(turn.Basis, SpaceId);
         var stored = space.Tabs.FirstOrDefault(tab => tab.Id == TabId) ?? throw new Rejected(new UnknownTab(TabId));
-        var url = AddressResolution.Loading(Input, workspace.SearchCatalog.For(space.Settings.BrowsingPreferences, workspace.Kind.IsPrivate),
-            turn.Pages?.OpensInternalPages ?? false);
+        bool allowsInternalPages = turn.Pages?.OpensInternalPages ?? false;
+        var url = (HoldsAddress ? AddressResolution.Held(Input, allowsInternalPages) : null)
+            ?? AddressResolution.Loading(Input, workspace.SearchCatalog.For(space.Settings.BrowsingPreferences, workspace.Kind.IsPrivate),
+                allowsInternalPages);
         var tab = BrowserTab.Restore(stored);
         if (tab.Content.IsWebPage && !ReplacesUnhostedPage) return new(turn.Basis, SyncStaging.PageReport);
         var address = new Uri(url);

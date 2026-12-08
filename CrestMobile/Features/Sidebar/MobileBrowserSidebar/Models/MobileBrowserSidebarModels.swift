@@ -47,14 +47,15 @@ struct MobileBrowserSidebarPresentationConfiguration {
     let selectedSpaceAssignment: BrowserSpaceRuntimeAssignment?
     let selectTab: (UUID) -> Void
     let openURL: (URL) -> Void
+    let openSettings: () -> Void
 }
 
 struct MobileSpaceActionsConfiguration {
     let showSettings: () -> Void
-    let showArchive: () -> Void
-    let showDownloads: () -> Void
-    let commonListsAreExpanded: Bool
-    let toggleCommonLists: () -> Void
-    let recordCommonListsTriggerFrame: (CGRect) -> Void
+    let libraryIsOpen: Bool
+    let toggleLibrary: () -> Void
+    /// Opens the Library on one of its lists.
+    let openLibraryList: (BrowserUtilitySurface) -> Void
+    let recordLibraryButtonFrame: (CGRect) -> Void
     let togglePrivateBrowsing: () -> Void
 }

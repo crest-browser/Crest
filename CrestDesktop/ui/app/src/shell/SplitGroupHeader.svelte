@@ -158,7 +158,6 @@
         data-roving-action
         aria-haspopup="menu"
         aria-label={model.actionsLabel}
-        title={model.actionsLabel}
         onclick={(event) => model.openActions(event)}
     >
         <SymbolIcon name="ellipsis" size={14} />

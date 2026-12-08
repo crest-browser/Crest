@@ -1,9 +1,19 @@
 import type { CoreReply } from "./CoreTransport";
 import { ShellCloseReason } from "./ShellCloseReason";
 import type { ShellNoticeKind } from "./ShellEngineNoticeKind";
-import type { ShellCallbacks, ShellFrame, ShellWheel } from "./ShellModels";
+import type {
+    ShellCallbacks,
+    ShellExternalApplication,
+    ShellFrame,
+    ShellHistorySwipe,
+    ShellLinkBounds,
+    ShellLinkPull,
+    ShellLoginOffer,
+    ShellWheel,
+} from "./ShellModels";
 import { ShellPageMenu } from "./ShellPageMenu";
 import type { ShellRequest } from "./ShellRequest";
+import { ShellRequestNotSent } from "./ShellRequestNotSent";
 
 // #region Types
 
@@ -17,7 +27,15 @@ export type ShellWindow = Window & ShellCallbacks & { chrome?: ChromeWebUiBridge
 /** The receiver to which `ShellChannel` forwards shell-initiated callbacks. */
 export interface ShellHostReceiver {
     deliverChanges(reply: CoreReply): void;
-    deliverPresentation(bytes: Uint8Array): void;
+    deliverPresentation(bytes: Uint8Array, linkBounds: ShellLinkBounds | null): void;
+    deliverPageZoom(pageId: string, factor: number): void;
+    deliverPageZoomStep(pageId: string, zoomIn: boolean): void;
+    deliverSidePanelsChanged(): void;
+    deliverLinkPull(report: ShellLinkPull): void;
+    deliverHistorySwipe(report: ShellHistorySwipe): void;
+    deliverLoginOffer(page: string, zoom: number, offer: ShellLoginOffer | null): void;
+    deliverReplaceEngineAutofillPage(page: string, empty: boolean): void;
+    deliverLoginKey(action: string): void;
     deliverUnavailable(feature: number): void;
     deliverWindowState(state: ShellFrame): void;
     deliverShortcut(command: string): void;
@@ -30,6 +48,7 @@ export interface ShellHostReceiver {
     ): void;
     deliverNotice(message: string, kind: ShellNoticeKind): void;
     deliverWheel(wheel: ShellWheel): void;
+    deliverExternalApplication(offer: ShellExternalApplication): void;
     deliverOpenExternal(urls: readonly string[], stack: readonly string[]): void;
     deliverOpenAddresses(urls: readonly string[]): void;
     deliverUpdateProgress(received: number, total: number): void;
@@ -90,7 +109,20 @@ export class ShellChannel {
         };
         this.host.crestCoreChanges = (status, bytes) =>
             receiver.deliverChanges({ status, bytes: this.decodeBytes(bytes) });
-        this.host.crestEnginePresentation = (bytes) => receiver.deliverPresentation(this.decodeBytes(bytes));
+        this.host.crestEnginePresentation = (bytes, bounds) =>
+            receiver.deliverPresentation(this.decodeBytes(bytes), bounds);
+        this.host.crestSidePanelsChanged = () => receiver.deliverSidePanelsChanged();
+        this.host.crestPageZoomChanged = (pageId, factor) => receiver.deliverPageZoom(pageId, factor);
+        this.host.crestPageZoomStep = (pageId, zoomIn) => receiver.deliverPageZoomStep(pageId.toLowerCase(), zoomIn);
+        this.host.crestLinkPull = (report) =>
+            receiver.deliverLinkPull({ ...report, pageId: report.pageId.toLowerCase() });
+        this.host.crestHistorySwipe = (pageId, progress, complete) =>
+            receiver.deliverHistorySwipe({ pageId: pageId.toLowerCase(), progress, complete });
+        this.host.crestLoginOffer = (page, zoom, offer) =>
+            receiver.deliverLoginOffer(page, zoom, JSON.parse(offer) as ShellLoginOffer | null);
+        this.host.crestLoginKey = (action) => receiver.deliverLoginKey(action);
+        this.host.crestReplaceEngineAutofillPage = (page, empty) =>
+            receiver.deliverReplaceEngineAutofillPage(page.toLowerCase(), empty);
         this.host.crestUnavailable = (feature) => receiver.deliverUnavailable(feature);
         this.host.crestWindowState = (state) => receiver.deliverWindowState(state);
         this.host.crestShortcut = (command) => receiver.deliverShortcut(command);
@@ -100,6 +132,8 @@ export class ShellChannel {
         this.host.crestEngineNotice = (message, kind) => receiver.deliverNotice(message, kind);
         this.host.crestWheel = (phase, momentumPhase, deltaX, deltaY, x, y, time) =>
             receiver.deliverWheel({ phase, momentumPhase, deltaX, deltaY, x, y, time });
+        this.host.crestExternalApplication = (request, pageId, destination, origin) =>
+            receiver.deliverExternalApplication({ request, pageId: pageId.toLowerCase(), destination, origin });
         this.host.crestOpenExternal = (urls, stack) => receiver.deliverOpenExternal(urls, stack);
         this.host.crestOpenAddresses = (urls) => receiver.deliverOpenAddresses(urls);
         this.host.crestUpdateProgress = (received, total) => receiver.deliverUpdateProgress(received, total);
@@ -117,8 +151,8 @@ export class ShellChannel {
         return this.dispatchMessage(id, [id, request.name], request);
     }
 
-    /** Sends a shell `request` with one string argument and awaits its reply. */
-    public callOne(request: ShellRequest, first: string, signal?: AbortSignal): Promise<CoreReply> {
+    /** Sends a shell `request` with one argument and awaits its reply. */
+    public callOne(request: ShellRequest, first: string | boolean, signal?: AbortSignal): Promise<CoreReply> {
         const id = this.nextId++;
         return this.dispatchMessage(id, [id, request.name, first], request, signal);
     }
@@ -130,9 +164,9 @@ export class ShellChannel {
     }
 
     /** Sends a shell `request` with `args` and awaits its reply. */
-    public callMany(request: ShellRequest, args: readonly string[]): Promise<CoreReply> {
+    public callMany(request: ShellRequest, args: readonly string[], signal?: AbortSignal): Promise<CoreReply> {
         const id = this.nextId++;
-        return this.dispatchMessage(id, [id, request.name, ...args], request);
+        return this.dispatchMessage(id, [id, request.name, ...args], request, signal);
     }
 
     private dispatchMessage(
@@ -144,7 +178,7 @@ export class ShellChannel {
         const chrome = this.host.chrome;
         const send = chrome?.send;
         if (!chrome || typeof send !== "function") {
-            return Promise.reject(new Error(`Crest's Chromium shell bridge is unavailable for ${request.name}.`));
+            return Promise.reject(new ShellRequestNotSent(request));
         }
         return new Promise<CoreReply>((resolve, reject) => {
             signal?.throwIfAborted();
@@ -162,7 +196,7 @@ export class ShellChannel {
             } catch (error) {
                 this.pending.delete(id);
                 signal?.removeEventListener("abort", abort);
-                reject(error);
+                reject(new ShellRequestNotSent(request, error));
             }
         });
     }

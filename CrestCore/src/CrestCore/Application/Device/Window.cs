@@ -22,6 +22,7 @@ internal sealed class Window {
     /// The tab shown in each Space; null when the window shows none there.
     private readonly Dictionary<Guid, Guid?> tabs;
     private readonly Dictionary<Guid, IReadOnlyList<double>> shares;
+    private readonly HashSet<Guid> heldUnloaded = [];
     /// Each Space's shown tabs, most recent last. Kept in memory only.
     private readonly Dictionary<Guid, List<Guid>> recent;
     /// The tabs in `recent`, by Space, that no person saw on screen.
@@ -40,6 +41,9 @@ internal sealed class Window {
     /// Whether the window keeps its record in the device store.
     public bool Saved { get; }
     public Guid ShownSpaceId { get; private set; }
+    /// Whether the window lays every Space it can show out over its pages, as
+    /// the Space manager does. Kept in memory only.
+    public bool ShowsSpaceManager { get; private set; }
 
     /// The tab the window shows in each Space it has shown.
     public IEnumerable<ShownTab> ShownTabs => tabs.Select(entry => new ShownTab(entry.Key, entry.Value));
@@ -108,7 +112,7 @@ internal sealed class Window {
         return new(Id, WorkspaceId, ShownSpaceId,
             [.. tabs.OrderBy(entry => entry.Key).Select(entry => new ShownTab(entry.Key, entry.Value))],
             [.. shares.OrderBy(entry => entry.Key).Select(entry => new SplitColumnShares(entry.Key, entry.Value))],
-            cards, [.. ShortcutCommand.All.Where(command => !command.IsAvailable(facts))]);
+            cards, [.. ShortcutCommand.All.Where(command => !command.IsAvailable(facts))], ShowsSpaceManager);
     }
 
     /// What the window shows over `session`, as commands judge availability.
@@ -157,6 +161,7 @@ internal sealed class Window {
         var cards = Cards(space, shown);
         return cards with {
             ClearsOthers = ClearCurrentTabs.ClearsOthers(space, shown),
+            HeldUnloaded = space.Id == ShownSpaceId ? [.. cards.TabIds.Where(heldUnloaded.Contains)] : [],
             Deck = cards.SplitGroupId is null ? [] : ShownCards.Decked(cards.TabIds, shown),
             SettledShares = cards.SplitGroupId is { } groupId
                 ? SplitColumnShares.Seeded(shares.GetValueOrDefault(groupId), cards.TabIds.Count)
@@ -167,7 +172,7 @@ internal sealed class Window {
     /// A copy a command reads while the device keeps editing the window.
     public Window Snapshot() => new(Id, WorkspaceId, Saved, ShownSpaceId, new(tabs), new(shares),
         recent.ToDictionary(entry => entry.Key, entry => new List<Guid>(entry.Value)), [.. unseen], [.. departed],
-        new(openers), [.. unvisited]);
+        new(openers), [.. unvisited]) { ShowsSpaceManager = ShowsSpaceManager };
 
     #endregion
 
@@ -175,6 +180,19 @@ internal sealed class Window {
 
     /// The tab the window shows in a Space, or null when it shows none there.
     public Guid? Tab(Guid spaceId) => tabs.GetValueOrDefault(spaceId);
+
+    /// Whether the window lays out `spaceId`'s sidebar for a person to work
+    /// in over `session`: the Space it shows, or, while it shows the Space
+    /// manager, every Space it can show, side by side.
+    public bool Presents(SessionState session, Guid spaceId) {
+        ArgumentNullException.ThrowIfNull(session);
+        if (spaceId == ShownSpaceId) return true;
+        return ShowsSpaceManager && Showable(session).Any(space => space.Id == spaceId);
+    }
+
+    /// Lays every Space the window can show out over its pages, or takes them
+    /// away, leaving what the window shows as it is.
+    public void PresentSpaceManager(bool shows) => ShowsSpaceManager = shows;
 
     /// The tabs the window showed in `space`, as the items a person switches
     /// between, the shown one first and then the rest most recent first, up to
@@ -259,6 +277,7 @@ internal sealed class Window {
     /// one is chosen, and keeps no split columns or history.
     public void ForgetTabs() {
         tabs.Clear();
+        heldUnloaded.Clear();
         shares.Clear();
         recent.Clear();
         unseen.Clear();
@@ -270,10 +289,27 @@ internal sealed class Window {
     /// Shows `tabId` in its Space, moving the window there when `moves`, or
     /// shows nothing in `spaceId` and leaves the window where it is.
     public void ShowTab(Guid spaceId, Guid? tabId, bool moves) {
-        if (moves && tabId is not null) ShownSpaceId = spaceId;
+        if (moves && tabId is { } activated) {
+            ShownSpaceId = spaceId;
+            heldUnloaded.Remove(activated);
+        }
         tabs[spaceId] = tabId;
         if (tabId is { } shown) departed.Remove((spaceId, shown));
         Remember(spaceId);
+    }
+
+    /// Holds explicitly unloaded cards until the person reselects them or
+    /// leaves the displayed tab or split.
+    internal void HoldUnloaded(SpaceState space, IReadOnlySet<Guid> tabIds) {
+        if (space.Id != ShownSpaceId || Tab(space.Id) is not { } shown) return;
+        heldUnloaded.UnionWith(Cards(space, shown).TabIds.Where(tabIds.Contains));
+    }
+
+    internal void RetainHeldCards(SessionState session) {
+        if (heldUnloaded.Count == 0) return;
+        if (session.ViewedSpace(ShownSpaceId) is { } space && Tab(space.Id) is { } shown && Contains(space, shown))
+            heldUnloaded.IntersectWith(Cards(space, shown).TabIds);
+        else heldUnloaded.Clear();
     }
 
     /// Shows `tabId` in `spaceId` for a window that is opening, as `ShowTab`

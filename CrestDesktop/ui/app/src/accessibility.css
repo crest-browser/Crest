@@ -55,8 +55,8 @@
     outline: none !important;
 }
 
-/* A page shows focus inside itself. The surface that hosts it draws no ring. */
-embed:focus-visible {
+/* Focus on these containers gives the chrome or guest the keyboard. Draw rings on the controls inside them. */
+:is(.sidebar, .quick-window, embed):focus-visible {
     outline: none !important;
 }
 
@@ -130,14 +130,7 @@ embed:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    :is(
-        .pinned-tile.shaken,
-        .space-access-spinner,
-        .extension-spinner,
-        .setup-spinner,
-        .settings-spinner,
-        .peek-spinner
-    ) {
+    :is(.pinned-tile.shaken, .space-access-spinner, .extension-spinner, .setup-spinner, .settings-spinner) {
         animation: none;
     }
 }
@@ -229,6 +222,7 @@ embed:focus-visible {
     :is(
         .sheet-button,
         .setup-button,
+        .crest-capsule-button,
         .permission-button,
         .site-control-action,
         .site-permission-answer,
@@ -277,6 +271,7 @@ embed:focus-visible {
         .recent-tabs-card[aria-current="true"],
         .page-column.focused .page-card,
         .sheet-button.primary,
+        .crest-capsule-button.primary,
         .setup-button.primary
     ) {
         outline: 2px solid Highlight;
@@ -315,21 +310,18 @@ embed:focus-visible {
         color: LinkText;
     }
 
-    :is(
-        .outline,
-        .settings-divider,
-        .current-tabs-divider,
-        .context-menu-separator,
-        .site-control-divider,
-        .palette-divider
-    ) {
+    :is(.outline, .settings-divider, .current-tabs-divider, .context-menu-separator, .palette-divider) {
         border-color: CanvasText;
     }
 
     .context-menu-separator,
-    .site-control-divider,
     .palette-divider {
         border-top: 1px solid CanvasText;
+    }
+
+    .site-control-card {
+        outline: 1px solid CanvasText;
+        outline-offset: -1px;
     }
 
     [role="switch"] {

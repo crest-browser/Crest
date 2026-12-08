@@ -26,7 +26,8 @@ internal sealed partial class FilterLibrary {
     /// list says a copy stays current; how many attempts in a row failed; and,
     /// for a list, what it calls itself.
     private sealed record Copy(string? Digest, string? EntityTag, string? LastModified, DateTimeOffset? UpdatedAt,
-        DateTimeOffset DueAt, TimeSpan Refresh, int Failures, string? Title = null, bool TooLarge = false) {
+        DateTimeOffset DueAt, TimeSpan Refresh, int Failures, string? Title = null, bool TooLarge = false,
+        bool Native = false) {
         #region Types
 
         /// How the library's state file spells a copy's members.
@@ -40,6 +41,7 @@ internal sealed partial class FilterLibrary {
             public const string Failures = "failures";
             public const string Title = "title";
             public const string TooLarge = "tooLarge";
+            public const string Native = "native";
         }
 
         #endregion
@@ -56,7 +58,8 @@ internal sealed partial class FilterLibrary {
             [Key.Refresh] = (long)Refresh.TotalSeconds,
             [Key.Failures] = Failures,
             [Key.Title] = Title,
-            [Key.TooLarge] = TooLarge
+            [Key.TooLarge] = TooLarge,
+            [Key.Native] = Native
         };
 
         /// The copy the state file kept in `state`; a member it lacks takes
@@ -68,7 +71,7 @@ internal sealed partial class FilterLibrary {
                 DateTimeOffset.FromUnixTimeSeconds(state[Key.DueAt]?.GetValue<long>() ?? 0),
                 TimeSpan.FromSeconds(state[Key.Refresh]?.GetValue<long>() ?? (long)usualRefresh.TotalSeconds),
                 state[Key.Failures]?.GetValue<int>() ?? 0, state[Key.Title]?.GetValue<string>(),
-                state[Key.TooLarge]?.GetValue<bool>() ?? false);
+                state[Key.TooLarge]?.GetValue<bool>() ?? false, state[Key.Native]?.GetValue<bool>() ?? false);
         }
 
         /// The digest a kept state names, read before the rest so a copy
@@ -204,6 +207,9 @@ internal sealed partial class FilterLibrary {
     private (string Digest, ParameterFilterList Filters)? linkTracking;
     private ContentRuleListSet published = new([]);
     private string? publishedKey;
+    /// Whether a WebKit engine has asked for compiled content rules; platforms
+    /// running Chromium alone skip converting 100k+ WebKit JSON rules until needed.
+    private bool rulesRequested;
     /// The set in force before the published one, whose rules the device
     /// keeps for a switch back.
     private (string Key, ContentRuleListSet Set)? previous;
@@ -316,7 +322,10 @@ internal sealed partial class FilterLibrary {
     /// The downloads due now: each one in force whose copy is missing or due,
     /// unless one was handed out moments ago. Handing them out keeps them
     /// from being handed out again for a while.
-    public IReadOnlyList<FilterDownload> Due() {
+    public IReadOnlyList<FilterDownload> Due() => Due(native: false);
+
+    private IReadOnlyList<FilterDownload> Due(bool native) {
+        if (nativeDownloads != native) return [];
         var chosen = preferences();
         var now = clock.Now;
         lock (gate) {
@@ -327,10 +336,12 @@ internal sealed partial class FilterLibrary {
                 // pinned, are replaced at once.
                 bool stale = source == resourcesDownload && copy?.Digest is { } held && held != resourcesDigest
                     && copy.Failures == 0;
-                if (copy is not null && copy.DueAt > now && !stale) continue;
+                // Do not send validators for a catalog copy the interface could have written.
+                bool needsNative = native && IsCatalog(source) && copy is { Native: false, Digest: not null };
+                if (copy is not null && copy.DueAt > now && !stale && !(needsNative && copy.Failures == 0)) continue;
                 if (leases.TryGetValue(source.Name, out var leased) && now - leased < FetchLease) continue;
                 leases[source.Name] = now;
-                bool holdsText = copy?.Digest is not null && !stale;
+                bool holdsText = copy?.Digest is not null && !stale && !needsNative;
                 due.Add(new(source.Id, source.Url, holdsText ? copy!.EntityTag : null, holdsText ? copy!.LastModified : null));
             }
             return due;
@@ -358,15 +369,23 @@ internal sealed partial class FilterLibrary {
 
     /// What `id` names among the downloads in force, or null for one the
     /// person turned off or removed since it was handed out.
-    private Download? DownloadOf(Guid id) => Downloads(preferences()).FirstOrDefault(source => source.Id == id);
+    private Download? DownloadOf(Guid id, string? nativeAddress) {
+        if (nativeDownloads != (nativeAddress is not null)) return null;
+        // A custom list ID can coincide with a catalog ID. Only the address
+        // the updater actually used can credit the catalog copy.
+        return Downloads(preferences()).FirstOrDefault(source => source.Id == id
+            && (nativeAddress is null || source.Url == nativeAddress));
+    }
+
+    private static bool IsCatalog(Download source) => FilterList.Named(source.Name) is not null;
 
     /// Keeps the copy a download of `id` brought, due again when the list says
     /// it expires, and converts the lists again if its rules changed. Answers
     /// whether `id` names a download the core asked for. The caller holds no
     /// core lock: the text is hashed, counted and written here.
-    public bool Fetched(Guid id, string text, string? entityTag, string? lastModified) {
+    public bool Fetched(Guid id, string text, string? entityTag, string? lastModified, string? nativeAddress = null) {
         ArgumentNullException.ThrowIfNull(text);
-        if (DownloadOf(id) is not { } source) return false;
+        if (DownloadOf(id, nativeAddress) is not { } source) return false;
         var bytes = Encoding.UTF8.GetBytes(text);
         string digest = Convert.ToHexStringLower(SHA256.HashData(bytes));
         // Resources run in pages, so only the pinned bytes are kept.
@@ -383,9 +402,12 @@ internal sealed partial class FilterLibrary {
         var now = clock.Now;
         bool changed;
         lock (gate) {
-            changed = !copies.TryGetValue(source.Name, out var previous) || previous.Digest != digest;
+            bool fromNative = nativeAddress is not null && IsCatalog(source);
+            changed = !copies.TryGetValue(source.Name, out var previous) || previous.Digest != digest
+                || previous.Native != fromNative;
             if (changed) WriteText(source.Name, bytes, text);
-            copies[source.Name] = new(digest, entityTag, lastModified, now, Next(now, refresh), refresh, 0, listText.Title());
+            copies[source.Name] = new(digest, entityTag, lastModified, now, Next(now, refresh), refresh, 0, listText.Title(),
+                Native: fromNative);
             leases.Remove(source.Name);
             SaveState();
         }
@@ -396,11 +418,12 @@ internal sealed partial class FilterLibrary {
 
     /// The copy `id` names is still current, as its server said. Answers
     /// whether the device holds that copy.
-    public bool NotModified(Guid id) {
-        if (DownloadOf(id) is not { } source) return false;
+    public bool NotModified(Guid id, string? nativeAddress = null) {
+        if (DownloadOf(id, nativeAddress) is not { } source) return false;
         var now = clock.Now;
         lock (gate) {
-            if (!copies.TryGetValue(source.Name, out var copy) || copy.Digest is null) return false;
+            if (!copies.TryGetValue(source.Name, out var copy) || copy.Digest is null
+                || (nativeAddress is not null && IsCatalog(source) && !copy.Native)) return false;
             copies[source.Name] = copy with { UpdatedAt = now, DueAt = Next(now, copy.Refresh), Failures = 0 };
             leases.Remove(source.Name);
             SaveState();
@@ -412,8 +435,8 @@ internal sealed partial class FilterLibrary {
     /// A download of `id` failed: the copy the device holds stays in use, and
     /// it is tried again later, each time a little later than the last.
     /// Answers whether `id` names a download the core asked for.
-    public bool Failed(Guid id) {
-        if (DownloadOf(id) is not { } source) return false;
+    public bool Failed(Guid id, string? nativeAddress = null) {
+        if (DownloadOf(id, nativeAddress) is not { } source) return false;
         Fail(source, tooLarge: false);
         return true;
     }
@@ -421,8 +444,8 @@ internal sealed partial class FilterLibrary {
     /// A download of `id` grew past the most the core keeps, and the platform
     /// stopped it: the copy the device holds stays in use, and the list shows
     /// it is too large. Answers whether `id` names a download the core asked for.
-    public bool TooLarge(Guid id) {
-        if (DownloadOf(id) is not { } source) return false;
+    public bool TooLarge(Guid id, string? nativeAddress = null) {
+        if (DownloadOf(id, nativeAddress) is not { } source) return false;
         Fail(source, tooLarge: true);
         return true;
     }

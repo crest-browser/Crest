@@ -26,10 +26,12 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
     /// relaunch expects the platform to restore that engine's history.
     internal override void Apply(Pages pages, PageTurn turn) => Create(pages, turn, quickWindowFrameId: null);
 
-    internal void Create(Pages pages, PageTurn turn, Guid? quickWindowFrameId) {
+    internal void Create(Pages pages, PageTurn turn, Guid? quickWindowFrameId, bool standalone = false) {
         if (pages.IsOpen(PageId)) throw new Rejected(new DuplicatePage(PageId));
         var workspace = pages.Device.Workspace(WorkspaceId);
-        pages.Device.Opened(WindowId);
+        if (!standalone) pages.Device.Opened(WindowId);
+        if (standalone && pages.Device.Persistent()?.WorkspaceId != WorkspaceId)
+            throw new Rejected(new WindowNotOpen(WindowId));
         var space = pages.Hosting(workspace, SpaceId);
         pages.RequireUnowned(WorkspaceId, WindowId, TabId, moving: null);
         var tab = space.Tabs.FirstOrDefault(held => held.Id == TabId);

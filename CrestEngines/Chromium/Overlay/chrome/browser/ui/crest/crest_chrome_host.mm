@@ -697,6 +697,10 @@ ExtensionPopup* PopupShownIn(NSWindow* window) {
 // Browsers themselves.
 class MacShell final : public crest::EngineBinding::Shell {
  public:
+  bool CanHostBrowser(const std::string& profile) override {
+    return ReserveWindow(profile, /*own_window=*/false).has_value();
+  }
+
   std::optional<crest::EngineBinding::WindowPlacement> ReserveWindow(const std::string& profile,
                                                                       bool own_window) override {
     NSUUID* identifier = UUIDFor(profile);
@@ -706,10 +710,15 @@ class MacShell final : public crest::EngineBinding::Shell {
     return crest::EngineBinding::WindowPlacement{.window = KeyFor(placement.window), .space = KeyFor(placement.space)};
   }
 
-  void PresentWindow(const crest::EngineBinding::WindowPlacement& placement, bool focused) override {
+  bool PresentWindow(const crest::EngineBinding::WindowPlacement& placement, bool focused) override {
     NSUUID* window = UUIDFor(placement.window);
     NSUUID* space = UUIDFor(placement.space);
     if (window && space) [UI() presentEngineWindow:window space:space focused:focused ? YES : NO];
+    return true;
+  }
+
+  void CloseWindow(const std::string& window) override {
+    if (NSUUID* identifier = UUIDFor(window)) [UI() closeEngineWindow:identifier];
   }
 
   void ReleasePage(const std::string& page) override { State().views.erase(page); }
@@ -968,6 +977,11 @@ using CrestChromiumUIStart = void (*)(id<CrestMacShell> shell, const crest_engin
   }
   for (NSUUID* identifier in profileIDs) binding.ReleaseProfile(KeyFor(identifier));
 }
+- (void)extensionWindowClosed:(NSUUID*)windowID {
+  CHECK(NSThread.isMainThread);
+  if (State().disposing) return;
+  crest::EngineBinding::Get().Browsers().CloseExtensionWindow(KeyFor(windowID));
+}
 - (void)disposePages {
   CHECK(NSThread.isMainThread);
   auto& state = State();
@@ -1039,6 +1053,23 @@ void AddNavigationThrottle(content::NavigationThrottleRegistry& registry) {
   if (!IsEnabled()) return;
   registry.AddThrottle(crest::EngineBinding::LinkThrottle(registry));
   registry.AddThrottle(std::make_unique<AuthenticationSessionThrottle>(registry));
+}
+
+bool CanSwipeBackFromFirstPage(content::WebContents* contents) {
+  if (!IsEnabled() || State().disposing) return false;
+  auto* page = EngineBinding::Get().PageFor(contents);
+  return page && [UI() canUseBackSwipeFallbackForPage:UUIDFor(page->key())];
+}
+
+void CompleteBackSwipeFromFirstPage(content::WebContents* contents) {
+  if (!IsEnabled() || State().disposing) return;
+  auto* page = EngineBinding::Get().PageFor(contents);
+  if (!page) return;
+  NSUUID* page_id = UUIDFor(page->key());
+  // Back can destroy the page, including the swiper that is still finishing.
+  dispatch_async(dispatch_get_main_queue(), ^{
+    if (!State().disposing) [UI() completeBackSwipeFallbackForPage:page_id];
+  });
 }
 
 bool BeginLinkDrag(content::WebContents* contents, const content::DropData& data) {

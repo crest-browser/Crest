@@ -69,7 +69,9 @@ constexpr uint32_t kLinkCommand = 1;
 constexpr uint32_t kLinkOption = 2;
 constexpr uint32_t kLinkShift = 4;
 constexpr uint32_t kLinkMiddleButton = 8;
+constexpr uint32_t kLinkScriptWindow = 16;
 constexpr uint32_t kLinkModifiers = kLinkCommand | kLinkOption | kLinkShift | kLinkMiddleButton;
+constexpr char kModifiedLinkTabKey[] = "crest.modified_link_tab";
 
 // How a person followed a link: a trusted top-level click, with the keys and
 // button Blink recorded.
@@ -92,6 +94,11 @@ engine::LinkGesture Clicked(uint32_t modifiers) {
 bool OpensPeek(engine::LinkNavigationDecision decision) {
   return decision == engine::LinkNavigationDecision::kPeekModifier ||
          decision == engine::LinkNavigationDecision::kPeekSavedSite;
+}
+
+bool RoutesToSpace(engine::LinkNavigationDecision decision) {
+  return decision == engine::LinkNavigationDecision::kRouteToSpace ||
+         decision == engine::LinkNavigationDecision::kRouteToBackgroundSpace;
 }
 
 // The request Chromium made for a link a person followed, which `navigation`
@@ -130,13 +137,12 @@ void DisableEnginePasswordManager(content::WebContents* contents) {
   }
 }
 
-// Stops a person's plain click on a link in one of Crest's pages from loading
-// when the core opens it in Peek instead, whether the link loads in its page
-// or in a window of its own. Only an actual link can: forms, scripts,
-// browser commands, subframes and redirects keep the engine's own handling.
-class PeekLinkThrottle final : public content::NavigationThrottle {
+// Stops a person's plain click when the core opens it in Peek or a routed
+// Space. Forms, scripts, browser commands, subframes and redirects keep the
+// engine's own handling.
+class LinkNavigationThrottle final : public content::NavigationThrottle {
  public:
-  explicit PeekLinkThrottle(content::NavigationThrottleRegistry& registry) : NavigationThrottle(registry) {}
+  explicit LinkNavigationThrottle(content::NavigationThrottleRegistry& registry) : NavigationThrottle(registry) {}
   const char* GetNameForLogging() override { return "CrestLinkNavigationThrottle"; }
   ThrottleCheckResult WillStartRequest() override {
     auto* navigation = navigation_handle();
@@ -146,20 +152,20 @@ class PeekLinkThrottle final : public content::NavigationThrottle {
       return PROCEED;
     }
     EngineBinding& binding = EngineBinding::Get();
-    if (navigation->WasInitiatedByLinkClick() && binding.KeepsLinkForPeek(*navigation)) {
+    if (navigation->WasInitiatedByLinkClick() && binding.InterceptsLink(*navigation)) {
       return CANCEL_AND_IGNORE;
     }
-    if (binding.KeepsWindowLinkForPeek(*navigation)) {
+    if (binding.InterceptsWindowLink(*navigation)) {
       return CANCEL_AND_IGNORE;
     }
     return binding.HoldsWindowLink(*navigation,
-                                   base::BindOnce(&PeekLinkThrottle::Resume, weak_factory_.GetWeakPtr()))
+                                   base::BindOnce(&LinkNavigationThrottle::Resume, weak_factory_.GetWeakPtr()))
                ? DEFER
                : PROCEED;
   }
 
  private:
-  base::WeakPtrFactory<PeekLinkThrottle> weak_factory_{this};
+  base::WeakPtrFactory<LinkNavigationThrottle> weak_factory_{this};
 };
 
 }  // namespace
@@ -628,6 +634,7 @@ void EngineBinding::Adopt(const engine::AdoptOfferedPage& adoption) {
                                                                       .window_id = adoption.window_id,
                                                                       .restore_state = std::nullopt}))
                           .first->second;
+  page.AwaitPlatform();
   Live(page, contents);
   // A held window's link goes ahead in the page the core adopted.
   ReleaseHeldWindow(contents->GetWeakPtr());
@@ -776,26 +783,33 @@ void EngineBinding::Offer(content::WebContents* contents,
   const engine::Guid offer = RandomGuid();
   offers_.emplace(GuidText(offer), OfferedPage{.contents = contents->GetWeakPtr(), .profile = profile});
   const GURL url = contents->GetVisibleURL();
+  const bool places_as_new_tab = !!contents->TakeUserData(kModifiedLinkTabKey);
   Report(engine::PageOffered{.offer_id = offer,
                              .profile_id = *profile_id,
                              .source_page_id = source,
                              .window_id = ParseGuid(window),
                              .space_id = space.empty() ? std::nullopt : ParseGuid(space),
                              .url = url.is_empty() ? std::string("about:blank") : PresentedURL(url),
-                             .foreground = foreground});
+                             .foreground = foreground,
+                             .places_as_new_tab = places_as_new_tab});
 }
 
-bool EngineBinding::FollowModifiedLink(content::WebContents* contents, content::OpenURLParams& params) {
+bool EngineBinding::FollowModifiedLink(content::WebContents* contents,
+                                       content::OpenURLParams& params,
+                                       bool& opens_link_tab) {
   EnginePage* page = PageFor(contents);
-  if (!page || params.crest_link_modifiers > kLinkModifiers ||
+  if (!page || params.crest_link_modifiers > (kLinkModifiers | kLinkScriptWindow) ||
       !(params.crest_link_modifiers & kLinkModifiers) || !params.is_renderer_initiated || !params.user_gesture ||
       params.triggering_event_info != blink::mojom::TriggeringEventInfo::kFromTrustedEvent ||
       params.started_from_context_menu || params.post_data || !params.url.SchemeIsHTTPOrHTTPS() ||
       params.url.spec().size() > kLinkBytes) {
     return false;
   }
-  const auto answer = Ask(engine::LinkActivation{
-      .page_id = page->id(), .url = PresentedURL(params.url), .gesture = Clicked(params.crest_link_modifiers)});
+  const bool verified_link_click = !(params.crest_link_modifiers & kLinkScriptWindow);
+  const auto answer = Ask(engine::LinkActivation{.page_id = page->id(),
+                                                 .url = PresentedURL(params.url),
+                                                 .gesture = Clicked(params.crest_link_modifiers),
+                                                 .verified_link_click = verified_link_click});
   if (!answer) {
     return false;
   }
@@ -807,6 +821,7 @@ bool EngineBinding::FollowModifiedLink(content::WebContents* contents, content::
       params.disposition = answer->decision == engine::LinkNavigationDecision::kForegroundTab
                                ? WindowOpenDisposition::kNewForegroundTab
                                : WindowOpenDisposition::kNewBackgroundTab;
+      opens_link_tab = verified_link_click;
       params.crest_download_fallback = nullptr;
       if (routed_tabs_.empty()) {
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
@@ -816,6 +831,14 @@ bool EngineBinding::FollowModifiedLink(content::WebContents* contents, content::
       return false;
     case engine::LinkNavigationDecision::kPeekModifier:
       return StageForPeek(*page, params);
+    case engine::LinkNavigationDecision::kRouteToSpace:
+    case engine::LinkNavigationDecision::kRouteToBackgroundSpace:
+      if (!answer->route) {
+        return false;
+      }
+      ReportRoutedLinkSoon(*page, PresentedURL(params.url), *answer);
+      params.crest_download_fallback = nullptr;
+      return true;
     case engine::LinkNavigationDecision::kNavigate:
     case engine::LinkNavigationDecision::kPeekSavedSite:
       return false;
@@ -849,17 +872,24 @@ std::optional<engine::Guid> EngineBinding::StageLink(std::unique_ptr<StagedLink>
   return id;
 }
 
-// The Peek loads the link's own request, as a site's redirect for the links
-// that leave it can require.
-bool EngineBinding::KeepsLinkForPeek(content::NavigationHandle& navigation) {
+bool EngineBinding::InterceptsLink(content::NavigationHandle& navigation) {
   EnginePage* page = PageFor(navigation.GetWebContents());
   if (!page) {
     return false;
   }
   const std::string url = PlatformURL(navigation.GetURL());
-  const auto answer = Ask(engine::LinkActivation{
-      .page_id = page->id(), .url = url, .gesture = {.user_activated = true, .top_level = true}});
-  if (!answer || !OpensPeek(answer->decision)) {
+  const auto answer = Ask(engine::LinkActivation{.page_id = page->id(),
+                                                 .url = url,
+                                                 .gesture = {.user_activated = true, .top_level = true},
+                                                 .verified_link_click = true});
+  if (!answer) {
+    return false;
+  }
+  if (RoutesToSpace(answer->decision) && answer->route) {
+    ReportRoutedLinkSoon(*page, url, *answer);
+    return true;
+  }
+  if (!OpensPeek(answer->decision)) {
     return false;
   }
   const auto link = StageLink(StagedLink::In(*page, LinkRequest(navigation)));
@@ -902,7 +932,7 @@ bool EngineBinding::HoldsWindowLink(content::NavigationHandle& navigation, base:
 // opener, or for a window opened without one, the navigation's initiator. A
 // window that keeps its opener counts only for a link click, so a script's
 // window.open keeps its window, as it does on WebKit.
-bool EngineBinding::KeepsWindowLinkForPeek(content::NavigationHandle& navigation) {
+bool EngineBinding::InterceptsWindowLink(content::NavigationHandle& navigation) {
   content::WebContents* contents = navigation.GetWebContents();
   if (!contents || disposing_ || PageFor(contents) || !contents->GetController().IsInitialNavigation() ||
       !ui::PageTransitionCoreTypeIs(navigation.GetPageTransition(), ui::PAGE_TRANSITION_LINK) ||
@@ -938,15 +968,25 @@ bool EngineBinding::KeepsWindowLinkForPeek(content::NavigationHandle& navigation
     return false;
   }
   const std::string url = PlatformURL(navigation.GetURL());
-  const auto answer = Ask(engine::LinkActivation{
-      .page_id = source->id(), .url = url, .gesture = {.user_activated = true, .top_level = true}});
-  if (!answer || !OpensPeek(answer->decision)) {
+  const auto answer = Ask(engine::LinkActivation{.page_id = source->id(),
+                                                 .url = url,
+                                                 .gesture = {.user_activated = true, .top_level = true},
+                                                 .verified_link_click = navigation.WasInitiatedByLinkClick()});
+  if (!answer) {
+    return false;
+  }
+  const bool routes = RoutesToSpace(answer->decision) && answer->route.has_value();
+  if (!OpensPeek(answer->decision) && !routes) {
     return false;
   }
   // The window closes once Chromium's navigation stack has unwound.
   withheld_.push_back(contents->GetWeakPtr());
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(&EngineBinding::CloseWithheld, weak_factory_.GetWeakPtr(), contents->GetWeakPtr()));
+  if (routes) {
+    ReportRoutedLinkSoon(*source, url, *answer);
+    return true;
+  }
   const auto link = StageLink(StagedLink::In(*source, LinkRequest(navigation)));
   PresentPeekSoon(*source, engine::PeekRequested{.page_id = source->id(),
                                                  .url = url,
@@ -969,6 +1009,30 @@ void EngineBinding::CloseWithheld(base::WeakPtr<content::WebContents> contents) 
 
 void EngineBinding::ForgetRoutedTabs() {
   routed_tabs_.clear();
+}
+
+void EngineBinding::ReportRoutedLinkSoon(const EnginePage& page,
+                                        std::string url,
+                                        const engine::LinkNavigationAnswer& answer) {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&EngineBinding::ReportRoutedLink, weak_factory_.GetWeakPtr(), page.key(),
+                     page.navigation_revision(), page.navigation_generation(),
+                     engine::InternalLinkFollowed{.page_id = page.id(),
+                                                 .url = std::move(url),
+                                                 .foreground = answer.decision == engine::LinkNavigationDecision::kRouteToSpace,
+                                                 .placement = *answer.route}));
+}
+
+void EngineBinding::ReportRoutedLink(const std::string& key,
+                                    uint64_t revision,
+                                    uint64_t generation,
+                                    engine::InternalLinkFollowed event) {
+  EnginePage* page = Find(key);
+  if (!disposing_ && page && page->web_contents()) {
+    event.source_is_current = page->navigation_revision() == revision && page->navigation_generation() == generation;
+    Report(std::move(event));
+  }
 }
 
 void EngineBinding::PresentPeekSoon(const EnginePage& page, engine::PeekRequested request) {
@@ -1046,7 +1110,7 @@ void EngineBinding::DropStagedLinksFrom(const std::string& key) {
 // static
 std::unique_ptr<content::NavigationThrottle> EngineBinding::LinkThrottle(
     content::NavigationThrottleRegistry& registry) {
-  return std::make_unique<PeekLinkThrottle>(registry);
+  return std::make_unique<LinkNavigationThrottle>(registry);
 }
 
 // The platform's side.
@@ -1720,11 +1784,12 @@ bool KeepsPageLoaded(content::WebContents* contents) {
 // Crest does not show or one the core leaves to the engine, keeps Chromium's
 // own path, including an Option-click's original renderer download with
 // Chromium's download validation and restrictions.
-bool RouteModifiedLink(content::WebContents* source, content::OpenURLParams& params) {
+bool RouteModifiedLink(content::WebContents* source, content::OpenURLParams& params, bool& opens_link_tab) {
+  opens_link_tab = false;
   if (!IsEnabled() || !params.crest_link_modifiers) {
     return false;
   }
-  if (EngineBinding::Get().FollowModifiedLink(source, params)) {
+  if (EngineBinding::Get().FollowModifiedLink(source, params, opens_link_tab)) {
     return true;
   }
   if (params.disposition == WindowOpenDisposition::kSaveToDisk && params.crest_download_fallback &&
@@ -1733,6 +1798,10 @@ bool RouteModifiedLink(content::WebContents* source, content::OpenURLParams& par
     return true;
   }
   return false;
+}
+
+void MarkModifiedLinkTab(content::WebContents* contents) {
+  contents->SetUserData(kModifiedLinkTabKey, std::make_unique<base::SupportsUserData::Data>());
 }
 
 }  // namespace crest

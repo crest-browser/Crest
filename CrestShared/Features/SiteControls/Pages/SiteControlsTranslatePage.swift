@@ -10,7 +10,7 @@ struct SiteControlsTranslatePage: View {
     var body: some View {
         let translation = model.page.translation
         let pickers = BrowserTranslationLanguagePickers(translation: translation)
-        VStack(alignment: .leading, spacing: CrestSpacing.medium) {
+        VStack(alignment: .leading, spacing: CrestSpacing.large) {
             SiteControlsPageSection {
                 SiteControlsRowLabel(title: Text("From"), symbol: "text.magnifyingglass") {
                     pickers.sourcePicker.labelsHidden().pickerStyle(.menu).frame(width: 160)

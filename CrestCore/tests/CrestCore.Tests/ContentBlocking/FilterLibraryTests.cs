@@ -385,6 +385,47 @@ public sealed partial class FilterLibraryTests {
         Assert.DoesNotContain("fromOwn", library.Filters.Scriptlets("https://own.example/"));
     }
 
+    [Fact]
+    public void ProtectedPagesUseOnlyCatalogCopiesFetchedByTheNativeHost() {
+        const string resources = """
+            [{"name":"set-constant.js","aliases":["set.js"],"kind":{"mime":"application/javascript"},
+              "content":"ZnVuY3Rpb24gc2V0Q29uc3RhbnQoYSwgYikgeyB3aW5kb3dbYV0gPSBiOyB9"}]
+            """;
+        const string page = "https://news.example/";
+        const string catalogText = "news.example##+js(set, fromCatalog, true)";
+        var library = new Library(resourcesDigest: DigestOf(resources));
+        var filters = library.Filters;
+        foreach (var list in FilterList.All) library.Choices[list] = list == FilterList.EasyList;
+        var catalogId = FilterLibrary.IdOf(FilterList.EasyList);
+        var custom = new CustomFilterList(catalogId, "https://lists.example/unreviewed.txt", IsOn: true);
+        library.CustomLists.Add(custom);
+        library.CustomFilters = "news.example##+js(set, fromOwn, true)";
+        filters.Fetched(catalogId, catalogText, "\"legacy\"", null);
+        filters.Fetched(FilterLibrary.ResourcesId, resources, null, null);
+
+        filters.EnableNativeDownloads(protectsScriptlets: true);
+        Assert.Empty(filters.Due());
+        var catalog = Assert.Single(filters.DueNative(), item => item.Url == FilterList.EasyList.Source);
+        Assert.Null(catalog.EntityTag);
+        Assert.False(filters.NotModified(catalog.Id, catalog.Url));
+        Assert.False(filters.Fetched(catalog.Id, "news.example##+js(set, fromInterface, true)", null, null));
+        Assert.Empty(filters.Scriptlets(page, protectedPage: true));
+
+        Assert.True(filters.Fetched(custom.Id, "news.example##+js(set, fromCustom, true)", null, null, custom.Url));
+        Assert.True(filters.Fetched(catalog.Id, catalogText, "\"native\"", null, catalog.Url));
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        string script;
+        while ((script = filters.Scriptlets(page, protectedPage: true)).Length == 0) {
+            Assert.True(DateTime.UtcNow < deadline, "The host-fetched catalog scriptlet never became available.");
+            Thread.Sleep(20);
+        }
+        Assert.Contains("fromCatalog", script);
+        Assert.DoesNotContain("fromInterface", script);
+        Assert.DoesNotContain("fromCustom", script);
+        Assert.DoesNotContain("fromOwn", script);
+        filters.Stop();
+    }
+
     private static string DigestOf(string text) =>
         Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
 

@@ -14,6 +14,7 @@ internal sealed class SettingsPageContext {
 
     /// The device class the page is shown on.
     internal DevicePlatform Platform { get; }
+    internal bool HasNativeLoginDevelopment { get; }
 
     /// The workspace the page is shown for.
     internal Guid WorkspaceId { get; }
@@ -93,8 +94,9 @@ internal sealed class SettingsPageContext {
         IReadOnlyCollection<EngineCapability> capabilities, IReadOnlyCollection<OperatingSystemFeature> systemFeatures,
         SearchCatalog search, FilterLists filterLists, PagePreferences pages, EngineKind? defaultEngine,
         IReadOnlyList<SpaceDownloadPreferences> downloads, SpaceState? space, IReadOnlyList<SitePermissionRecordState> spacePermissions,
-        Guid? selectedSpaceId) {
+        Guid? selectedSpaceId, bool hasNativeLoginDevelopment) {
         Platform = platform;
+        HasNativeLoginDevelopment = hasNativeLoginDevelopment;
         WorkspaceId = workspaceId;
         Session = session;
         WorkspaceKind = workspaceKind;
@@ -141,7 +143,7 @@ internal sealed class SettingsPageContext {
         var shown = window?.WorkspaceId == workspaceId ? window.ShownSpaceId : (Guid?)null;
         return new(device.Platform, workspaceId, session, workspace.Kind, workspace.Preferences(session), owner, device.Links,
             device.Appearance, engines.Offered, [.. systemFeatures], device.SearchCatalog, app.Filters.States(), device.Pages,
-            defaultEngine, device.Downloads, space, permissions, shown);
+            defaultEngine, device.Downloads, space, permissions, shown, app.HasNativeLoginTestSession && workspace.Kind.KeepsFile);
     }
 
     #endregion

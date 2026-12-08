@@ -21,11 +21,6 @@ export class ElementPickerCommand {
     /** The bridge's name for the command. */
     public readonly name: string;
 
-    /** The script that gives the picker running in a document this command. */
-    public get script(): string {
-        return `globalThis.__crestCosmetics?.command(${JSON.stringify(this.name)}); return true;`;
-    }
-
     // #endregion
 
     // #region Constructors

@@ -101,11 +101,14 @@ export class PaletteMorph {
                 const margin = spacing.small;
                 const wanted = Math.max(box.width, PaletteListView.metrics.minimumInlineWidth);
                 const rtl = field.matches(":dir(rtl)");
+                const caption = field.closest(".quick-bar")?.querySelector(".window-controls")?.getBoundingClientRect();
+                // The Quick Window shares this line with Windows caption buttons.
+                const trailing = caption ? (rtl ? innerWidth - caption.right : caption.left) : innerWidth - margin;
                 const leading =
                     wanted >= innerWidth - margin * 2
                         ? margin
                         : Math.max(margin, rtl ? innerWidth - box.right : box.left);
-                const width = Math.max(0, Math.min(wanted, innerWidth - leading - margin));
+                const width = Math.max(0, Math.min(wanted, trailing - leading));
                 this.drop = {
                     left: (rtl ? innerWidth - leading - width : leading) - areaBox.left,
                     top: box.top - areaBox.top,
@@ -192,20 +195,20 @@ export class PaletteMorph {
             : null;
     }
 
-    /** Finds the shown split or top address field. */
+    /** Finds the shown split, top or Quick Window address field. */
     private pageAddressField(): HTMLElement | null {
         return (
             this.visibleField(
                 ".space-content-page:not([inert]) .page-column.focused .split-address-toolbar .address-field",
-            ) ?? this.visibleField(".page-address-toolbar:not(.split-address-toolbar):not([inert]) .address-field")
+            ) ??
+            this.visibleField(".page-address-toolbar:not(.split-address-toolbar):not([inert]) .address-field") ??
+            this.visibleField(".quick-address .address-field")
         );
     }
 
     private addressField(): HTMLElement | null {
         return (
-            this.pageAddressField() ??
-            this.visibleField(".sidebar-slot:not(.collapsed):not([inert]) .address-field") ??
-            this.visibleField(".quick-address .address-field")
+            this.pageAddressField() ?? this.visibleField(".sidebar-slot:not(.collapsed):not([inert]) .address-field")
         );
     }
 

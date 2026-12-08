@@ -2,21 +2,19 @@ import { untrack } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 
 import {
-    AddContentScript,
     BlockElement,
     ContentBridge,
-    ContentBridgeSource,
     type ContentMessagePosted,
     type CosmeticFilters,
     DocumentCosmetics,
     EnginePresentationResponder,
-    EvaluateContentScript,
     type PageNavigationCommitted,
     type PageRendererGone,
     type PageResource,
     PageResourceKind,
     type PageViewClosed,
 } from "@crest/contracts";
+import type { ShellTransport } from "@crest/core-client";
 import { brandTheme } from "@crest/design";
 
 import type { Session } from "../../Session";
@@ -55,8 +53,8 @@ interface CosmeticMessage {
  * (`DocumentCosmetics`), and the answer goes back to the document that
  * asked. It runs the element picker in a page's top document for the
  * picker's bar, and keeps what the person blocks with it as a rule of their
- * own filters (`BlockElement`). A page's documents run the bridge from the
- * first that starts once the window shows it.
+ * own filters (`BlockElement`). The engine installs the bridge in the page's
+ * documents when the window first shows it and in the documents it loads later.
  */
 export class PageCosmetics extends EnginePresentationResponder {
     // #region Static Variables
@@ -70,19 +68,11 @@ export class PageCosmetics extends EnginePresentationResponder {
     /** The scheme a page's site has where filters apply. */
     private static readonly webAddress = /^https?:/i;
 
-    /** Applies an answer, `answer`, in the document that asked. */
-    private static readonly applyScript = "globalThis.__crestCosmetics?.apply(answer); return true;";
-
-    /** Starts the picker in the top document with `options`, answering whether it started. */
-    private static readonly pickScript = "return globalThis.__crestCosmetics?.pick(options) ?? false;";
-
     // #endregion
 
     // #region Variables
 
     private readonly session: Session;
-    /** The bridge's script, once the core has given it. */
-    private script: Promise<string | null> | null = null;
     /** A registration attempt, successful or pending, for each retained engine page. */
     private readonly attached = new Map<string, AbortController>();
     private shown: ReadonlySet<string> = new Set();
@@ -153,12 +143,9 @@ export class PageCosmetics extends EnginePresentationResponder {
     }
 
     private async attach(pageId: string, signal: AbortSignal, delay: number): Promise<void> {
-        const { core } = this.session;
-        const source = await this.source();
-        if (signal.aborted) return;
-        const added = source
-            ? await core.request(AddContentScript({ pageId, source, mainFrameOnly: false }), signal).catch(() => false)
-            : false;
+        const shell = this.session.shell;
+        if (!shell || signal.aborted) return;
+        const added = await shell.installPageBridge(pageId, ContentBridge.cosmeticFilter).catch(() => false);
         if (added || signal.aborted) return;
         const stop = (): void => clearTimeout(timer);
         const timer = setTimeout(() => {
@@ -179,23 +166,6 @@ export class PageCosmetics extends EnginePresentationResponder {
         this.forget(report.pageId);
     }
 
-    private source(): Promise<string | null> {
-        return (this.script ??= this.loadSource());
-    }
-
-    private async loadSource(): Promise<string | null> {
-        const source = await this.requestSource();
-        if (!source) this.script = null;
-        return source;
-    }
-
-    private async requestSource(): Promise<string | null> {
-        const script = await this.session.core
-            .query(ContentBridgeSource({ bridge: ContentBridge.cosmeticFilter, includeTestingHooks: false }))
-            .catch(() => null);
-        return script?.source || null;
-    }
-
     // #endregion
 
     // #region Actions - Picker
@@ -205,14 +175,14 @@ export class PageCosmetics extends EnginePresentationResponder {
      * names, outlining what the person points at in Crest's accent, as the
      * Mac's `pickElementToBlock` does, starting on the element the person
      * last right-clicked there when `fromContextMenu`. It can't start before
-     * that document's bridge first reported.
+     * the document's bridge is installed.
      */
     public pick(pageId: string, fromContextMenu: boolean): void {
-        const frameId = this.mainFrames.get(pageId);
-        if (!frameId || !this.shown.has(pageId)) return;
-        const [red, green, blue] = brandTheme.accent.light;
-        const options = { accent: `rgb(${red} ${green} ${blue})`, fromContextMenu };
-        void this.evaluate(pageId, frameId, `const options = ${JSON.stringify(options)};\n${PageCosmetics.pickScript}`);
+        if (!this.shown.has(pageId)) return;
+        // A new interface can take over a page whose bridge is already running.
+        const frameId = this.mainFrames.get(pageId) ?? "main";
+        const accent = `#${brandTheme.accent.light.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
+        void this.session.shell?.beginElementPicker(pageId, frameId, accent, fromContextMenu).catch(() => undefined);
     }
 
     /** A new top document has no picker running. */
@@ -239,9 +209,10 @@ export class PageCosmetics extends EnginePresentationResponder {
         if (!page || !site || !PageCosmetics.webAddress.test(site) || typeof message?.url !== "string") return;
         const first = message.first === true;
         const { frame } = presentation;
-        if (frame.isMainFrame) {
+        const shell = this.session.shell;
+        if (frame.isMainFrame && shell) {
             this.mainFrames.set(page.id, frame.id);
-            const picker = this.pickerOf(page.id, frame.id);
+            const picker = this.pickerOf(shell, page.id, frame.id);
             if (first) picker.end();
             if (message.picker) {
                 picker.apply(message.picker, frame.id);
@@ -275,18 +246,7 @@ export class PageCosmetics extends EnginePresentationResponder {
         if (!this.attached.has(pageId)) return;
         const empty = answer.style.length === 0 && answer.procedural.length === 0 && answer.collapse.length === 0;
         if (answer.blocks && empty && !first) return;
-        const reply = {
-            blocks: answer.blocks,
-            style: answer.style,
-            procedural: answer.procedural,
-            collapse: answer.collapse,
-        };
-        void this.evaluate(pageId, frameId, `const answer = ${JSON.stringify(reply)};\n${PageCosmetics.applyScript}`);
-    }
-
-    private evaluate(pageId: string, frameId: string, source: string): Promise<boolean> {
-        const evaluation = EvaluateContentScript({ pageId, evaluationId: crypto.randomUUID(), source, frameId });
-        return this.session.core.request(evaluation).catch(() => false);
+        void this.session.shell?.applyPageCosmetics(pageId, frameId, answer).catch(() => undefined);
     }
 
     // #endregion
@@ -316,10 +276,10 @@ export class PageCosmetics extends EnginePresentationResponder {
     }
 
     /** The picker of the page `pageId` names, made for its top document `frameId` when it has none yet. */
-    private pickerOf(pageId: string, frameId: string): ElementPicker {
+    private pickerOf(shell: ShellTransport, pageId: string, frameId: string): ElementPicker {
         const known = this.pickers.get(pageId);
         if (known) return known;
-        const picker = new ElementPicker(this.session.core, pageId, frameId);
+        const picker = new ElementPicker(shell, pageId, frameId);
         this.pickers.set(pageId, picker);
         return picker;
     }

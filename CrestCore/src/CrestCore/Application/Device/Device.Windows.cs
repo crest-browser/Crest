@@ -13,6 +13,14 @@ internal sealed partial class Device {
         foreach (var change in published) changes.Publish(change);
     }
 
+    /// Keeps the affected cards selected while their explicitly unloaded pages go.
+    internal void HoldUnloaded(Guid workspaceId, SpaceState space, IReadOnlySet<Guid> tabIds, ChangeFeed changes) {
+        var session = Workspace(workspaceId).Current;
+        lock (gate)
+            Publish(Changing(open.Values.Where(window => window.WorkspaceId == workspaceId),
+                window => window.HoldUnloaded(space, tabIds), session), changes);
+    }
+
     #endregion
 
     #region Actions - Queries
@@ -55,7 +63,7 @@ internal sealed partial class Device {
         try {
             lock (NativeSessionAuthority.Gate) {
                 basis = authority.IntentBasis();
-                if (authority.IssuingWindow(request.WindowId)?.ShownSpaceId != request.SpaceId)
+                if (authority.IssuingWindow(request.WindowId)?.Presents(basis, request.SpaceId) != true)
                     throw new Rejected(new SelectionChanged());
                 space = authority.Editable(basis, request.SpaceId);
             }

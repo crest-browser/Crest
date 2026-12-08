@@ -24,6 +24,26 @@ struct BrowserTransientPageCard<WebContent: View>: View {
     @State private var isWebContentVisible = false
 
     var body: some View {
+        Group {
+            if pageStatus.webContentOwnsReveal {
+                pageContent
+            } else {
+                revealsAfterCommit
+            }
+        }
+        .background {
+            if pageStatus.webContentOwnsReveal {
+                CrestBrandTheme.canvas
+            } else if reduceTransparency {
+                Rectangle().fill(.background)
+            } else {
+                CrestSurfaceLayer(shape: Rectangle())
+            }
+        }
+        .modifier(BrowserTransientPageCardStyle(arrangement: arrangement))
+    }
+
+    private var revealsAfterCommit: some View {
         ZStack {
             pageContent
                 // Keep the native page mounted and loading, but hide its
@@ -47,23 +67,15 @@ struct BrowserTransientPageCard<WebContent: View>: View {
             guard !Task.isCancelled else { return }
             isWebContentVisible = true
         }
-        .background {
-            if reduceTransparency {
-                Rectangle().fill(.background)
-            } else {
-                CrestSurfaceLayer(shape: Rectangle())
-            }
-        }
-        .modifier(
-            BrowserTransientPageCardStyle(arrangement: arrangement)
-        )
     }
 
     @ViewBuilder
     private var pageContent: some View {
         if pageStatus.hasPage {
             webContent()
-                .background(.background)
+                .background {
+                    if !pageStatus.webContentOwnsReveal { Rectangle().fill(.background) }
+                }
         } else if pageStatus.wasReleasedForMemoryPressure {
             BrowserTransientReleasedPageView(
                 vocabulary: vocabulary,

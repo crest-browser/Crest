@@ -65,6 +65,11 @@ export class NavigationHistoryControl {
 
     // #region Actions - Navigation
 
+    /** The direction carried by the engine's signed history swipe progress. */
+    public static forSwipe(progress: number): NavigationHistoryControl {
+        return progress < 0 ? NavigationHistoryControl.back : NavigationHistoryControl.forward;
+    }
+
     /** Whether `page` has an entry in this direction to step to. */
     public isAvailable(page: PageState | null): boolean {
         return page !== null && this.steps(page);

@@ -24,6 +24,7 @@ struct MobileBrowserWindowScene: View {
         permissionCenter: BrowserSitePermissionCenter,
         pageStoreRegistry: MobileBrowserPageStoreRegistry,
         spaceAccess: BrowserSpaceAccessController,
+        cloudSyncLifecycle: MobileCloudSyncLifecycle,
         tabStateArchive: (any BrowserTabStateArchiving)?,
         windowLayouts: BrowserWindowLayouts,
         startupBehavior: StartupBehavior,
@@ -49,6 +50,7 @@ struct MobileBrowserWindowScene: View {
                 permissionCenter: permissionCenter,
                 pageStoreRegistry: pageStoreRegistry,
                 spaceAccess: spaceAccess,
+                cloudSyncLifecycle: cloudSyncLifecycle,
                 tabStateArchive: tabStateArchive,
                 windowLayouts: windowLayouts,
                 startupBehavior: startupBehavior,
@@ -140,6 +142,7 @@ struct MobileBrowserWindowScene: View {
 
     private func activateWindow() {
         model.activateWindow()
+        BrowserCommandPaletteTypeahead.watchForKeyboards()
         sidebarWidgets.activateHost(
             id: model.windowState.id,
             capabilities: [.mediaSessions]

@@ -25,6 +25,7 @@ public sealed class DevicePlatform {
         supportsBlankWindows: true,
         supportsQuickWindows: true,
         supportsSystemShare: true,
+        supportsTaskbarIntegration: false,
         supportsTabSharing: true,
         supportsTabTidying: true,
         supportsMultipleWindows: true,
@@ -49,6 +50,7 @@ public sealed class DevicePlatform {
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
+        supportsSpaceManager: true,
         supportsShortcutCustomization: true,
         supportsCloudSync: true,
         supportsAutofill: true,
@@ -78,7 +80,8 @@ public sealed class DevicePlatform {
             answersOnlyThroughWindows: false,
             describesPermissionDismissal: false,
             showsFullPermissionOrigins: false,
-            honorsOneTimeDenials: false),
+            honorsOneTimeDenials: false,
+            handlesExternalApplications: false),
         downloads: new DownloadRules(
             byteSizeStyle: ByteSizeStyle.Decimal,
             marking: PromptLabel.MacQuarantine,
@@ -95,6 +98,7 @@ public sealed class DevicePlatform {
         updates: new UpdateRules(
             supportsSoftwareUpdates: true,
             supportsReleaseNotes: true,
+            opensReleaseNotesAfterUpdate: true,
             resetsChannelWhenRepackaged: false,
             refusesOlderDisplayedVersion: true,
             releasePagePlatform: "mac",
@@ -123,7 +127,8 @@ public sealed class DevicePlatform {
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
             keepsSplitProportions: true,
-            preparesTabDismissal: false),
+            preparesTabDismissal: false,
+            managesTabPageResidency: false),
         peek: new PeekRules(
             supportsDraggingLinks: true,
             supportsBackgroundDimming: true,
@@ -136,13 +141,16 @@ public sealed class DevicePlatform {
         pages: new PageRules(
             supportsTranslation: true,
             supportsSpellChecking: true,
-            supportsPictureInPictureWindow: true,
+            supportsAutomaticPictureInPicture: true,
+            usesCustomPictureInPictureWindow: true,
             supportsPerformanceSettings: true,
             startsAtDefaultZoom: true,
             requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false,
-            renewsCrashBudgetOnLoadFinish: true,
-            requiresMainFrameForElementPicker: false));
+            requiresMainFrameForElementPicker: false,
+            opensInspectorNetworkPanel: true,
+            supportsFullPageCapture: true,
+            supportsFailureCapture: true));
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -163,6 +171,7 @@ public sealed class DevicePlatform {
         supportsBlankWindows: false,
         supportsQuickWindows: true,
         supportsSystemShare: true,
+        supportsTaskbarIntegration: false,
         supportsTabSharing: false,
         supportsTabTidying: true,
         supportsMultipleWindows: true,
@@ -187,6 +196,7 @@ public sealed class DevicePlatform {
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
+        supportsSpaceManager: false,
         supportsShortcutCustomization: false,
         supportsCloudSync: true,
         supportsAutofill: true,
@@ -216,7 +226,8 @@ public sealed class DevicePlatform {
             answersOnlyThroughWindows: false,
             describesPermissionDismissal: false,
             showsFullPermissionOrigins: false,
-            honorsOneTimeDenials: false),
+            honorsOneTimeDenials: false,
+            handlesExternalApplications: false),
         downloads: new DownloadRules(
             byteSizeStyle: ByteSizeStyle.Decimal,
             marking: null,
@@ -233,6 +244,7 @@ public sealed class DevicePlatform {
         updates: new UpdateRules(
             supportsSoftwareUpdates: false,
             supportsReleaseNotes: true,
+            opensReleaseNotesAfterUpdate: false,
             resetsChannelWhenRepackaged: false,
             refusesOlderDisplayedVersion: false,
             releasePagePlatform: "ios",
@@ -261,7 +273,8 @@ public sealed class DevicePlatform {
             supportsSplitFocusFollowingPointer: false,
             supportsRecentTabSwitcher: false,
             keepsSplitProportions: true,
-            preparesTabDismissal: false),
+            preparesTabDismissal: false,
+            managesTabPageResidency: false),
         peek: new PeekRules(
             supportsDraggingLinks: false,
             supportsBackgroundDimming: false,
@@ -274,13 +287,16 @@ public sealed class DevicePlatform {
         pages: new PageRules(
             supportsTranslation: true,
             supportsSpellChecking: false,
-            supportsPictureInPictureWindow: false,
+            supportsAutomaticPictureInPicture: false,
+            usesCustomPictureInPictureWindow: false,
             supportsPerformanceSettings: false,
             startsAtDefaultZoom: true,
             requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false,
-            renewsCrashBudgetOnLoadFinish: true,
-            requiresMainFrameForElementPicker: false));
+            requiresMainFrameForElementPicker: false,
+            opensInspectorNetworkPanel: false,
+            supportsFullPageCapture: false,
+            supportsFailureCapture: false));
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -299,6 +315,7 @@ public sealed class DevicePlatform {
         supportsBlankWindows: true,
         supportsQuickWindows: true,
         supportsSystemShare: true,
+        supportsTaskbarIntegration: true,
         supportsTabSharing: true,
         supportsTabTidying: false,
         supportsMultipleWindows: true,
@@ -308,8 +325,8 @@ public sealed class DevicePlatform {
         supportsMenuSelectionActions: true,
         supportsCompactHeaderActions: false,
         supportsDeveloperTools: true,
-        supportsDeveloperToolbar: false,
-        supportsPageCapture: false,
+        supportsDeveloperToolbar: true,
+        supportsPageCapture: true,
         supportsHardReload: true,
         supportsMultipleEngines: false,
         supportsHomeScreenShortcuts: false,
@@ -321,8 +338,9 @@ public sealed class DevicePlatform {
         supportsWebArchiveExport: true,
         supportsPrinting: true,
         supportsPageQrCode: true,
-        supportsExtensionPopupCycling: false,
-        supportsExtensionSidePanels: false,
+        supportsExtensionPopupCycling: true,
+        supportsExtensionSidePanels: true,
+        supportsSpaceManager: true,
         supportsShortcutCustomization: true,
         supportsCloudSync: false,
         supportsAutofill: false,
@@ -352,7 +370,8 @@ public sealed class DevicePlatform {
             answersOnlyThroughWindows: true,
             describesPermissionDismissal: true,
             showsFullPermissionOrigins: true,
-            honorsOneTimeDenials: true),
+            honorsOneTimeDenials: true,
+            handlesExternalApplications: true),
         downloads: new DownloadRules(
             byteSizeStyle: ByteSizeStyle.Binary,
             marking: PromptLabel.WindowsMarking,
@@ -369,6 +388,7 @@ public sealed class DevicePlatform {
         updates: new UpdateRules(
             supportsSoftwareUpdates: true,
             supportsReleaseNotes: true,
+            opensReleaseNotesAfterUpdate: true,
             resetsChannelWhenRepackaged: true,
             refusesOlderDisplayedVersion: true,
             releasePagePlatform: "windows",
@@ -380,7 +400,7 @@ public sealed class DevicePlatform {
             drawsTabColorTreatments: true,
             drawsTabStatusStyles: true,
             stylesAddressField: true,
-            offersCopyUrlButton: false,
+            offersCopyUrlButton: true,
             stylesFoldersAndGroups: true,
             changesAppIcon: false),
         sidebar: new SidebarRules(
@@ -388,7 +408,7 @@ public sealed class DevicePlatform {
             supportsWidgets: true,
             usesCoreWidgetPreferences: true,
             revealsOnSpaceShortcut: true,
-            drawsSurfaceMaterial: false,
+            drawsSurfaceMaterial: true,
             shapesCorners: false,
             holdsToPreviewTabs: false),
         tabs: new TabRules(
@@ -397,9 +417,10 @@ public sealed class DevicePlatform {
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
             keepsSplitProportions: true,
-            preparesTabDismissal: true),
+            preparesTabDismissal: true,
+            managesTabPageResidency: true),
         peek: new PeekRules(
-            supportsDraggingLinks: false,
+            supportsDraggingLinks: true,
             supportsBackgroundDimming: true,
             supportsSizing: true,
             supportsSample: true),
@@ -411,14 +432,17 @@ public sealed class DevicePlatform {
             offersExpandedAppearanceSettings: true),
         pages: new PageRules(
             supportsTranslation: false,
-            supportsSpellChecking: false,
-            supportsPictureInPictureWindow: false,
+            supportsSpellChecking: true,
+            supportsAutomaticPictureInPicture: true,
+            usesCustomPictureInPictureWindow: false,
             supportsPerformanceSettings: false,
-            startsAtDefaultZoom: false,
+            startsAtDefaultZoom: true,
             requiresReaderFacts: true,
             tracksOfferedWindowHandoffs: true,
-            renewsCrashBudgetOnLoadFinish: false,
-            requiresMainFrameForElementPicker: true),
+            requiresMainFrameForElementPicker: true,
+            opensInspectorNetworkPanel: true,
+            supportsFullPageCapture: true,
+            supportsFailureCapture: true),
         verifiesSpaceProtection: true);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
@@ -474,6 +498,9 @@ public sealed class DevicePlatform {
 
     /// Whether the platform offers the system share sheet for pages.
     public bool SupportsSystemShare { get; }
+
+    /// Whether the shell integrates with the Windows taskbar and caption.
+    public bool SupportsTaskbarIntegration { get; }
 
     /// Whether the platform offers live tab sharing.
     public bool SupportsTabSharing { get; }
@@ -547,6 +574,10 @@ public sealed class DevicePlatform {
 
     /// Whether the platform hosts extension side panels in a window.
     public bool SupportsExtensionSidePanels { get; }
+
+    /// Whether the platform draws the Space manager, the full-window board of
+    /// every Space that `PresentSpaceManager` lays over a window.
+    public bool SupportsSpaceManager { get; }
 
     /// Whether a person can rebind keyboard shortcuts on the platform, in Settings.
     public bool SupportsShortcutCustomization { get; }
@@ -702,13 +733,15 @@ public sealed class DevicePlatform {
         Func<LaunchEnvironment, bool> forcesSetup, bool offersAgents,
         IReadOnlyList<string> filterConditions, IReadOnlyList<string> engineConditions,
         IReadOnlyList<DownloadDestination> downloadDestinations, DownloadDestination primaryDownloadDestination,
-        bool supportsBlankWindows, bool supportsQuickWindows, bool supportsSystemShare, bool supportsTabSharing,
+        bool supportsBlankWindows, bool supportsQuickWindows, bool supportsSystemShare, bool supportsTaskbarIntegration,
+        bool supportsTabSharing,
         bool supportsTabTidying, bool supportsMultipleWindows, bool supportsSplitView, bool offersSplitInSiteControls,
         bool supportsMenuBar, bool supportsMenuSelectionActions, bool supportsCompactHeaderActions, bool supportsDeveloperTools,
         bool supportsDeveloperToolbar, bool supportsPageCapture, bool supportsHardReload, bool supportsMultipleEngines,
         bool supportsHomeScreenShortcuts, bool supportsCollapsibleToolbar, bool supportsPrivateWindows, bool supportsLocalFiles,
         bool supportsElementBlocking, bool supportsPdfExport, bool supportsWebArchiveExport, bool supportsPrinting,
         bool supportsPageQrCode, bool supportsExtensionPopupCycling, bool supportsExtensionSidePanels,
+        bool supportsSpaceManager,
         bool supportsShortcutCustomization, bool supportsCloudSync, bool supportsAutofill, bool supportsFeatureFlags,
         bool listsSpacesInSettings, bool supportsStartingOnNewTab,
         bool supportsQuitConfirmation,
@@ -744,6 +777,7 @@ public sealed class DevicePlatform {
         SupportsBlankWindows = supportsBlankWindows;
         SupportsQuickWindows = supportsQuickWindows;
         SupportsSystemShare = supportsSystemShare;
+        SupportsTaskbarIntegration = supportsTaskbarIntegration;
         SupportsTabSharing = supportsTabSharing;
         SupportsTabTidying = supportsTabTidying;
         SupportsMultipleWindows = supportsMultipleWindows;
@@ -768,6 +802,7 @@ public sealed class DevicePlatform {
         SupportsPageQrCode = supportsPageQrCode;
         SupportsExtensionPopupCycling = supportsExtensionPopupCycling;
         SupportsExtensionSidePanels = supportsExtensionSidePanels;
+        SupportsSpaceManager = supportsSpaceManager;
         SupportsShortcutCustomization = supportsShortcutCustomization;
         SupportsCloudSync = supportsCloudSync;
         SupportsAutofill = supportsAutofill;

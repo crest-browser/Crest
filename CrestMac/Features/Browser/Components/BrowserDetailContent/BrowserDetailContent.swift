@@ -62,6 +62,7 @@ struct BrowserDetailContent: View {
                 pages: pages,
                 spaceAccess: spaceAccess
             )
+            .environment(\.spaceChromeAccent, space?.settings.look.primaryColor.color)
         case .unloaded, .automaticRestore:
             BrowserUnloadedPageSurface()
         default:

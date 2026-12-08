@@ -1,5 +1,5 @@
 import { ExternalWebLink, OpenTab, RouteExternalLink, RouteLocalDocument, TabPlacement } from "@crest/contracts";
-import type { ShellTransport } from "@crest/core-client";
+import type { CrestCore, ShellTransport } from "@crest/core-client";
 
 import { LocalDocuments } from "./LocalDocuments";
 import { QuickWindowRequest } from "./quick-window/QuickWindowRequest";
@@ -93,6 +93,12 @@ export class ExternalOpening {
 
     // #region Actions - Opening
 
+    /** Whether the core accepts this as a web link handed to Crest from another app. */
+    public static async acceptsLink(core: CrestCore, url: URL): Promise<boolean> {
+        const scheme = url.protocol.replace(/:$/, "");
+        return (await core.query(ExternalWebLink({ scheme, host: url.hostname || null }))).accepted;
+    }
+
     /** Opens `urls`: the documents together, then each link in turn. */
     private async open(urls: readonly string[], frontFirst: readonly string[]): Promise<void> {
         const { session } = this;
@@ -108,9 +114,7 @@ export class ExternalOpening {
             if (url.protocol === ExternalOpening.fileScheme) {
                 if (await LocalDocuments.accepts(core, url)) documents.push(url.href);
             } else {
-                const scheme = url.protocol.replace(/:$/, "");
-                if ((await core.query(ExternalWebLink({ scheme, host: url.hostname || null }))).accepted)
-                    links.push(url.href);
+                if (await ExternalOpening.acceptsLink(core, url)) links.push(url.href);
             }
         }
         if (documents.length) await this.openDocuments(documents, stack);

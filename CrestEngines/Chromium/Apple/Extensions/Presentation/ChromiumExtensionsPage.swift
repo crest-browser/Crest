@@ -13,8 +13,8 @@ struct ChromiumExtensionsPage: View {
     @Environment(BrowserExtensionSidePanelHost.self) private var sidePanel: BrowserExtensionSidePanelHost?
 
     var body: some View {
-        let actions = store.actions(for: page)
-        VStack(alignment: .leading, spacing: CrestSpacing.medium) {
+        let actions = store.siteControlActions(for: page)
+        VStack(alignment: .leading, spacing: CrestSpacing.large) {
             if !actions.isEmpty {
                 SiteControlsPageSection(title: "On this page") {
                     ForEach(actions) { action in

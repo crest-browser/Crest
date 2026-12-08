@@ -10,19 +10,29 @@
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/task/cancelable_task_tracker.h"
 #include "base/values.h"
 #include "chrome/browser/ui/crest/crest_core_library.h"
 #include "chrome/browser/ui/crest/crest_desktop_host.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_observer.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/browser/web_ui_message_handler.h"
 #include "content/public/browser/webui_config.h"
 #include "content/public/common/url_constants.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/views/view_tracker.h"
+
+class SkBitmap;
+
+namespace gfx {
+class Vector2dF;
+}
 
 namespace net {
 struct RedirectInfo;
@@ -35,7 +45,16 @@ class URLResponseHead;
 }
 }  // namespace network
 
+class Browser;
 class GURL;
+
+namespace extensions {
+class Extension;
+}
+
+namespace url {
+class Origin;
+}
 
 namespace crest {
 
@@ -79,9 +98,8 @@ class CrestDesktopUI : public content::WebUIController {
 // as crestEngineNotice(message, kind) and crestUnavailable(feature). The
 // interface's context menus run as Windows' own (the op "menu"), a page's
 // certificate shows in the system's certificate dialog (the op "certificate"),
-// and the filter lists the core asks for, and the search engine's
-// suggestions, download as the Mac app downloads them (the op "fetchText",
-// whose last argument says which: "filterList" or "searchSuggestions"). A
+// and the search engine's suggestions download as on the Mac ("fetchText").
+// Filter list checks ("checkFilterLists") carry no addresses or bodies. A
 // precision touchpad's scroll over the interface arrives with the phases the
 // system gave it, which the page's wheel events leave out, as
 // crestWheel(phase, momentumPhase, deltaX, deltaY, x, y, seconds): the
@@ -105,6 +123,8 @@ class CrestDesktopUI : public content::WebUIController {
 // keyboard. The window op "fullscreen" toggles the window's full screen,
 // answering {"fullscreen"}, and "bringAllToFront" brings every Crest window
 // forward, this one on top.
+// The op "pageZoom" reads the page's zoom factor and subsequent changes are
+// heard as crestPageZoomChanged(page, factor).
 //
 // Links and documents other apps hand Crest arrive at the browser window in
 // use as crestOpenExternal(urls, stack) once its interface has taken the ones
@@ -145,10 +165,16 @@ class CrestDesktopUI : public content::WebUIController {
 // whose core could not open its session reads its recovery checkpoint
 // ("sessionRecovery"), restores it ("restoreSession", with the fingerprint
 // and the encoded AppConfiguration, as crest_app_restore takes them) and
-// shows the session's folder ("showSavedFiles").
+// shows the session's folder ("showSavedFiles"). A finished download's row
+// or tile pictures its file as the system draws it ("downloadPicture"), and
+// a drag carries the file itself out of the window, copied wherever it is
+// put down ("dragDownloadFile"). The Library button piles up only files still
+// where they finished ("downloadFilesPresent"). Each names downloads by
+// identity, which the shell resolves to their files through the core.
 class DesktopBridge : public content::WebUIMessageHandler,
                       public content::RenderWidgetHost::InputEventObserver,
-                      public content::RenderWidgetHostObserver {
+                      public content::RenderWidgetHostObserver,
+                      public content::WebContentsObserver {
  public:
   DesktopBridge();
   DesktopBridge(const DesktopBridge&) = delete;
@@ -160,17 +186,30 @@ class DesktopBridge : public content::WebUIMessageHandler,
   std::string Window();
   // The keys this window's interface binds to its commands now.
   const std::vector<Shortcut>& shortcuts() const { return shortcuts_; }
+  bool OwnsExtensionPopup(const content::WebContents* contents) const { return popup_contents_.get() == contents; }
   bool receives_addresses() const { return receives_addresses_; }
+  bool receives_taskbar_commands() const { return receives_taskbar_commands_; }
   // The Space of this window that holds the profile `profile`, as its
   // interface last said, or nothing.
   std::optional<std::string> SpaceFor(const std::string& profile) const;
 
   void Changes(const CoreReply& batch);
-  void Presentation(const std::vector<uint8_t>& presentation);
+  void Presentation(const std::vector<uint8_t>& presentation,
+                    std::optional<gfx::RectF> link_bounds = std::nullopt);
+  void PageZoomChanged(const std::string& page, double factor);
+  void SidePanelsChanged();
+  void LinkPull(base::DictValue report);
+  void LoginOffer(const std::string& page,
+                  double zoom,
+                  const std::string& redacted_json);
+  void LoginKey(const std::string& action);
   void Unavailable(int feature);
   void Notice(const std::string& message, const std::string& kind);
   void WindowState(const base::DictValue& state);
   void RunCommand(const std::string& command);
+  void RunPageZoomStep(const std::string& page, bool zoom_in);
+  void ReplaceEngineAutofillPage(const std::string& page, bool empty);
+  void HistorySwipe(const std::string& page, float progress, bool complete);
   void PageKept(const std::string& command);
   // The window was asked to close, for `reason` (CloseReasonName); `stack`
   // is the windows' identities, front first, and `pages` the pages it shows.
@@ -182,6 +221,8 @@ class DesktopBridge : public content::WebUIMessageHandler,
   // where the core places them; `stack` is the windows' identities, front
   // first.
   void OpenExternal(base::ListValue urls, base::ListValue stack);
+  void OfferExternalApplication(const std::string& request, const std::string& page,
+                                const GURL& url, const url::Origin& origin);
   // Addresses this window opens in new tabs, as the private window opens
   // Open Page in Private Window's.
   void OpenAddresses(base::ListValue urls);
@@ -195,6 +236,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   void RegisterMessages() override;
   void OnJavascriptAllowed() override;
   void OnJavascriptDisallowed() override;
+  void PrimaryPageWillBeDeactivated(content::Page&) override;
 
   // content::RenderWidgetHost::InputEventObserver:
   void OnInputEvent(const content::RenderWidgetHost& host,
@@ -226,6 +268,17 @@ class DesktopBridge : public content::WebUIMessageHandler,
   // `description` names, then writes them there whole. Answered later as
   // {"saved", "path"}: the path written, or with nothing saved, null when the
   // person cancelled and the chosen path when the write failed.
+  void BeginPasswordFile(base::Value id, const std::string& space, std::string selection, bool importing);
+  CoreLibrary* CurrentPasswordFile(const engine::Guid& space,
+                                   const engine::Guid& profile,
+                                   bool importing,
+                                   uint64_t* session);
+  void ChoosePasswordFile(const engine::Guid& space, const engine::Guid& profile,
+                          std::string name, std::string selection, bool importing);
+  void CommitPasswordImport(base::Value id, const std::string& review, std::string rows);
+  void ComparePasswordImport(base::Value id, const std::string& review, const std::string& account);
+  void CancelPasswordFile(bool document_closing = false);
+  void EndPasswordFile(const CoreReply& reply);
   void SaveFile(base::Value id,
                 const std::string& suggested,
                 const std::string& description,
@@ -237,6 +290,42 @@ class DesktopBridge : public content::WebUIMessageHandler,
   void ChooseFolder(base::Value id, const std::string& title, const std::string& start);
   // Answers {"text"}: the clipboard's text, empty when it holds none.
   void ReadClipboardText(base::Value id);
+  // Answers {"png", "showsContents"}: a picture of the file the download
+  // `download` finished in, fitting `width` by `height` points at `scale`
+  // pixels to the point, base64 PNG, and whether it shows the file's
+  // contents or only its icon (see DrawFilePicture). Answers CREST_EMPTY
+  // when there is no picture: the core holds no finished, saved download of
+  // that identity, its file is gone, or the system draws none.
+  void DrawDownloadPicture(base::Value id,
+                           const std::string& download,
+                           const std::string& width,
+                           const std::string& height,
+                           const std::string& scale);
+  // Carries the file the download named in `arguments` finished in out with
+  // the pointer (CarryFile), copied wherever it is put down. Its picture is
+  // the file's as DrawFilePicture draws it, at the size of its place in the
+  // interface, under the pointer where the press caught it: `arguments` are
+  // [id, op, download, x, y, width, height, pointerX, pointerY], the place
+  // and the press in the interface's CSS pixels. Answers {"handedOn", "x",
+  // "y"} once the file is put down: whether a drop target took it, and where
+  // the pointer let it go, in the interface's CSS pixels. Answers CREST_EMPTY
+  // when it carries nothing: the core holds no finished, saved download of
+  // that identity, its file is gone, the system draws no picture of it, as
+  // on Linux, the press that lifted it is over, or a file is already on its
+  // way.
+  void DragDownloadFile(base::Value id, const base::ListValue& arguments);
+  // Begins the drag DragDownloadFile asked for once `picture` is drawn, at
+  // `scale` pixels to the point, held `grip` DIPs from its top left.
+  void CarryDownloadFile(base::Value id,
+                         base::FilePath file,
+                         gfx::Vector2dF grip,
+                         float scale,
+                         SkBitmap picture);
+  // Answers {"present"}: those of the downloads `arguments` names after the
+  // op whose files are still where the core recorded they finished, as the
+  // Mac's DownloadState.finishedFileURL looks, so the Library button piles up
+  // only files still there.
+  void DownloadFilesPresent(base::Value id, const base::ListValue& arguments);
   // Answers how the last install went (DesktopUpdates::InstallReport), as
   // {"result": "none" | "installed" | "failed"}, a failure with
   // {"fromVersion", "log"}.
@@ -253,7 +342,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   // `reason`, answered later as {"result"}: "verified", "canceled" (the person
   // dismissed it or ran out of tries), "busy" (another verification is up),
   // or "unavailable" (no Windows Hello, or it is not set up or allowed).
-  void VerifyOwner(base::Value id, const std::string& reason);
+  void VerifyOwner(base::Value id, std::string reason, std::string space, std::string request);
   void AnswerOwner(base::Value id, std::string_view result);
   // Answers {"state"}: whether Windows opens links in Crest (see
   // DefaultBrowserState).
@@ -273,20 +362,8 @@ class DesktopBridge : public content::WebUIMessageHandler,
   void InstallUpdate(base::Value id, const std::string& url, const std::string& length,
                      const std::string& signature);
   void UpdateProgress(int64_t received, int64_t total);
-  // Fetches `address`, an https address, as text: without cookies or stored
-  // credentials, through no cache, following redirects only to other https
-  // addresses, sending the validators of a copy the interface already holds,
-  // and giving up past the longest list the core keeps. `purpose` names what
-  // it is for, a filter list or the search engine's suggestions for what the
-  // person typed, which the network's request policy tells apart. It is
-  // answered later as {"status", "text", "entityTag", "lastModified",
-  // "tooLarge"}: status 0 when no response arrived, and text null unless a
-  // 2xx response brought UTF-8.
-  void FetchText(base::Value id,
-                 const std::string& address,
-                 const std::string& entity_tag,
-                 const std::string& last_modified,
-                 const std::string& purpose);
+  // Fetches search suggestions over HTTPS, without credentials or cache.
+  void FetchText(base::Value id, const std::string& address);
   void FetchRedirected(int fetch,
                        const GURL& url_before_redirect,
                        const net::RedirectInfo& redirect,
@@ -299,7 +376,17 @@ class DesktopBridge : public content::WebUIMessageHandler,
   // beside `anchor`, the button's place in the interface in CSS pixels.
   // Answers {"ran", "popup", "panel"}: whether the action ran, and whether it
   // opened its popup or asked for its side panel.
-  CoreReply RunExtension(const std::string& extension_id, const std::string& page_id, const gfx::Rect& anchor);
+  CoreReply RunExtension(const std::string& extension_id,
+                         const std::string& page_id,
+                         const std::string& profile_id,
+                         const gfx::Rect& anchor);
+  bool ShowExtensionPopup(Browser* browser, const extensions::Extension& extension,
+                          const GURL& url, const gfx::Rect& anchor);
+  void CloseExtensionPopup();
+  class WebToast;
+  void ShowWebToast(base::Value id, const base::ListValue& arguments);
+  void FinishWebToast(const std::string& token, bool clicked);
+  std::map<std::string, std::unique_ptr<WebToast>> web_toasts_;
   // An invisible view at `rect` in the interface, which an extension's popup
   // points at.
   views::View* PopupAnchor(const gfx::Rect& rect);
@@ -316,6 +403,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
 
   std::vector<Shortcut> shortcuts_;
   bool receives_addresses_ = false;
+  bool receives_taskbar_commands_ = false;
   // The Space holding each profile, by profile, in the binding's capitals.
   std::map<std::string, std::string> spaces_by_profile_;
   // The menu running now, or null.
@@ -326,11 +414,33 @@ class DesktopBridge : public content::WebUIMessageHandler,
 
   // Where the last extension popup points, in the interface's view.
   views::ViewTracker popup_anchor_;
+  base::WeakPtr<content::WebContents> popup_contents_;
+  std::string popup_extension_;
   // The interface's widget whose input this bridge hears, or null.
   raw_ptr<content::RenderWidgetHost> observed_widget_ = nullptr;
   // The fetches under way, by the number each was given.
   std::map<int, Fetch> fetches_;
   int next_fetch_ = 0;
+  bool password_action_pending_ = false;
+  // Whether a download's file is on its way out with the pointer, from the
+  // call that lifts it until it is put down.
+  bool carries_file_ = false;
+  // The native password panel can finish after its interface has reloaded.
+  base::WeakPtrFactory<DesktopBridge> lifetime_factory_{this};
+  // Invalidated when the current interface document can no longer receive replies.
+  enum class PasswordFilePhase { kIdle, kWorking, kPicking, kCancellingPicker, kWritingExport };
+  PasswordFilePhase password_file_phase_ = PasswordFilePhase::kIdle;
+  std::optional<base::Value> password_file_request_;
+  std::vector<base::Value> password_file_cancellations_;
+  struct PasswordImport {
+    engine::Guid space;
+    engine::Guid review;
+  };
+  std::optional<PasswordImport> password_import_;
+  base::ScopedClosureRunner password_import_panel_;
+  base::ScopedClosureRunner password_file_verification_;
+  base::CancelableTaskTracker password_file_tasks_;
+  base::WeakPtrFactory<DesktopBridge> password_file_factory_{this};
   base::WeakPtrFactory<DesktopBridge> weak_factory_{this};
 };
 

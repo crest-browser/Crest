@@ -1,9 +1,10 @@
 import { untrack } from "svelte";
 
-import { type ShortcutBinding, ShortcutCommand } from "@crest/contracts";
+import { type ShortcutBinding, ShortcutCommand, TaskbarCommands } from "@crest/contracts";
 import type { ShellShortcut } from "@crest/core-client";
 
 import { KeyCapture } from "../core/KeyCapture.svelte";
+import { PunctuationKey } from "../core/PunctuationKey";
 import { ShortcutKeys } from "../core/ShortcutKeys";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
@@ -29,6 +30,22 @@ export class WindowShortcuts {
 
     /** The notice that says how to run a command whose keys a page kept. */
     private static readonly pressAgainKey = "press-again";
+
+    /**
+     * Extra chords for the default page zoom keys. Chromium reports
+     * distinct virtual-key codes for keypad Add, Subtract and 0.
+     */
+    private static readonly zoomAlternates = [
+        {
+            command: ShortcutCommand.zoomIn,
+            source: PunctuationKey.equal.code,
+            key: PunctuationKey.equal.code,
+            shift: true,
+        },
+        { command: ShortcutCommand.zoomIn, source: PunctuationKey.equal.code, key: 0x6b, shift: false },
+        { command: ShortcutCommand.zoomOut, source: PunctuationKey.minus.code, key: 0x6d, shift: false },
+        { command: ShortcutCommand.actualSize, source: 0x30, key: 0x60, shift: false },
+    ] as const;
 
     /** The input types that take no typing. */
     private static readonly untypedInputs: ReadonlySet<string> = new Set([
@@ -98,7 +115,7 @@ export class WindowShortcuts {
     /** Binds the keys the window answers now, telling the shell when they changed. */
     private bind(): void {
         const bindings = this.bindings;
-        const unavailable = new Set(this.unavailable);
+        const unavailable = this.unavailable;
         const holdsKeys = this.recentTabs.held !== null || KeyCapture.shared.isActive;
         const holdsEscape = this.peek.isShown && !this.palette.isOpen && !this.menuLayer.isOpen;
         untrack(() => {
@@ -109,9 +126,7 @@ export class WindowShortcuts {
                       ...InterfaceShortcut.openSettings.bindings,
                       ...InterfaceShortcut.focusNextRegion.bindings,
                       ...InterfaceShortcut.focusPreviousRegion.bindings,
-                      ...bindings.flatMap((binding) =>
-                          unavailable.has(binding.command) ? [] : WindowShortcuts.bound(binding),
-                      ),
+                      ...WindowShortcuts.commandBindings(bindings, unavailable),
                   ];
             const shell = this.session.shell;
             if (!shell) return;
@@ -123,13 +138,37 @@ export class WindowShortcuts {
     }
 
     /**
+     * Resolves the commands' effective bindings for the shell. Shift+= and
+     * the keypad zoom keys follow their default chords and preferences.
+     * Check for conflicts before filtering out the currently unavailable
+     * commands so the meaning of a person's shortcut stays consistent.
+     */
+    public static commandBindings(
+        bindings: readonly ShortcutBinding[],
+        unavailable: readonly ShortcutCommand[] = [],
+    ): ShellShortcut[] {
+        const table = bindings.flatMap((binding) => WindowShortcuts.boundKey(binding));
+        const controlKeys = table.filter((shortcut) => shortcut.control && !shortcut.alt);
+        for (const { command, source, key, shift } of WindowShortcuts.zoomAlternates) {
+            const binding = controlKeys.find(
+                (shortcut) => shortcut.command === command.name && shortcut.key === source && !shortcut.shift,
+            );
+            if (binding && !controlKeys.some((shortcut) => shortcut.key === key && shortcut.shift === shift)) {
+                table.push({ ...binding, key, shift });
+            }
+        }
+        const unavailableNames = new Set(unavailable.map((command) => command.name));
+        return table.filter((shortcut) => !unavailableNames.has(shortcut.command));
+    }
+
+    /**
      * The shell's binding of `binding`'s keys, or none for keys Windows has no
      * code for or that hold the Windows key, which are the system's. The keys
      * that step through recent tabs reach the interface, or a page, before the
      * shell takes them: Chromium drops the key-ups that follow a key-down the
      * browser takes from a document, and the switcher needs the release.
      */
-    public static bound(binding: ShortcutBinding): ShellShortcut[] {
+    private static boundKey(binding: ShortcutBinding): ShellShortcut[] {
         const keys = binding.keys ? new ShortcutKeys(binding.keys) : null;
         if (!keys || keys.code === null || keys.belongToSystem) return [];
         return [
@@ -160,9 +199,24 @@ export class WindowShortcuts {
             };
             window.addEventListener("keydown", regionKey);
             shell.onShortcut = (name): void => this.ran(name);
+            shell.onPageZoomStep = (pageId, zoomIn): void => this.commands.context.stepPageZoom(pageId, zoomIn);
             shell.onPageKept = (name): void => this.pageKept(name);
+            if (this.session.platform.supportsTaskbarIntegration && this.session.role.savesWindow) {
+                void this.session.core
+                    .query(TaskbarCommands())
+                    .then((choices) =>
+                        shell.taskbarCommands(
+                            choices.map((choice) => ({
+                                command: choice.command.name,
+                                title: choice.title,
+                            })),
+                        ),
+                    )
+                    .catch(() => undefined);
+            }
             return (): void => {
                 shell.onShortcut = undefined;
+                shell.onPageZoomStep = undefined;
                 shell.onPageKept = undefined;
                 window.removeEventListener("keydown", regionKey);
                 WindowNotices.shared.dismiss(WindowShortcuts.pressAgainKey);

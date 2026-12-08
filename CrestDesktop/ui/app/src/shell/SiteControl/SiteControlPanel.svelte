@@ -1,14 +1,14 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { ShortcutCommand, SiteControlLabel, type SiteControlPageLink } from "@crest/contracts";
+    import { ShortcutCommand, SiteControlLabel } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
     import { Presence } from "../../animation/Presence";
     import { Button } from "../../settings/controls";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import MenuIconView from "../ContextMenu/MenuIconView.svelte";
-    import { SiteExtensionsSection } from "../ExtensionActions";
+    import { SiteExtensionsList, SiteExtensionsSection } from "../ExtensionActions";
     import TabIcon from "../Sidebar/TabIcon.svelte";
     import { SurfaceFocus } from "../SurfaceFocus";
     import Permissions from "./Permissions.svelte";
@@ -18,6 +18,7 @@
     import { SiteControlPanelModel, type SiteControlPanelSource } from "./SiteControlPanelModel.svelte";
     import SiteControlQrPage from "./SiteControlQrPage.svelte";
     import SiteControlRow from "./SiteControlRow.svelte";
+    import SiteControlToggleTile from "./SiteControlToggleTile.svelte";
     import SitePermissionRequest from "./SitePermissionRequest.svelte";
 
     let source: SiteControlPanelSource = $props();
@@ -43,7 +44,12 @@
         style:--site-control-left={model.leftOffset}
         style:--site-control-top={model.topOffset}
         style:--site-control-width="{model.preferredWidth}px"
+        style:--site-control-max-height={model.maxHeight}
         style:transform-origin={arrow?.origin}
+        style:border-top-left-radius={arrow?.corners.topLeft}
+        style:border-top-right-radius={arrow?.corners.topRight}
+        style:border-bottom-left-radius={arrow?.corners.bottomLeft}
+        style:border-bottom-right-radius={arrow?.corners.bottomRight}
         transition:Presence.surface|global={model.presence}
     >
         {#if arrow}
@@ -84,7 +90,7 @@
                     siteData,
                     downloads,
                 })}
-                <div class="site-control-content" transition:Presence.surface={model.subpagePresence}>
+                <div class="site-control-content page" transition:Presence.surface={model.subpagePresence}>
                     <div class="page-header">
                         <button
                             type="button"
@@ -123,21 +129,20 @@
                     transition:Presence.surface={model.rootPresence}
                 >
                     <div class="identity">
-                        <span class="identity-icon">
+                        <span class="identity-icon site-control-card">
                             {#if source.tab}
                                 <TabIcon
                                     session={source.session}
                                     pageId={content.target.pageId}
                                     tab={source.tab}
-                                    size={glyphs.row.size}
+                                    size={glyphs.paletteFavicon.size}
                                 />
                             {:else}
-                                <SymbolIcon name="globe" role={glyphs.row} />
+                                <SymbolIcon name="globe" role={glyphs.paletteResult} />
                             {/if}
                         </span>
                         <div class="site-control-header">
-                            <span class="site-control-title">{content.heading}</span>
-                            {#if nav.connection}
+                            {#if content.host && nav.connection}
                                 {@const link = nav.connection}
                                 <button
                                     type="button"
@@ -146,10 +151,33 @@
                                     data-site-page={link.title.name}
                                     onclick={() => model.open(link)}
                                 >
-                                    <SymbolIcon name={content.connection.addressSymbol} role={glyphs.badge} />
-                                    <span class="site-control-host">{content.host ?? content.connection.title}</span>
+                                    <SymbolIcon
+                                        name={content.connection.addressSymbol}
+                                        role={glyphs.addressSecurity}
+                                        class={content.connection.tone?.name}
+                                    />
+                                    <span class="site-control-title">{content.host}</span>
                                     <SymbolIcon name="chevron.right" role={glyphs.badge} />
                                 </button>
+                                {#if content.heading !== content.host}
+                                    <span class="site-control-host">{content.heading}</span>
+                                {/if}
+                            {:else}
+                                <span class="site-control-title">{content.heading}</span>
+                                {#if nav.connection}
+                                    {@const link = nav.connection}
+                                    <button
+                                        type="button"
+                                        class="connection-link quiet"
+                                        aria-label={model.connectionName}
+                                        data-site-page={link.title.name}
+                                        onclick={() => model.open(link)}
+                                    >
+                                        <SymbolIcon name={content.connection.addressSymbol} role={glyphs.badge} />
+                                        <span class="site-control-host">{content.connection.title}</span>
+                                        <SymbolIcon name="chevron.right" role={glyphs.badge} />
+                                    </button>
+                                {/if}
                             {/if}
                         </div>
                         {#if nav.space}
@@ -177,18 +205,6 @@
                     </div>
                     <div class="site-control-scroll">
                         {#if content.actions.length}
-                            <div class="section-heading">
-                                <span>{SiteControlLabel.actions.text}</span>
-                                <button
-                                    type="button"
-                                    class="quiet-button edit"
-                                    aria-label={SiteControlLabel.editTopActions.text}
-                                    data-site-page={SiteControlLabel.editActions.name}
-                                    onclick={() => model.editActions()}
-                                >
-                                    {SiteControlLabel.edit.text}
-                                </button>
-                            </div>
                             <SiteControlActionTiles {model} target={content.target} />
                         {/if}
                         {#if waiting}
@@ -218,73 +234,87 @@
                             </div>
                         {/if}
                         {#if model.showsExtensions}
-                            {@render extensions(false)}
+                            <SiteExtensionsSection
+                                session={source.session}
+                                menus={source.menus}
+                                space={source.space}
+                                pageId={content.target.pageId}
+                                pageKey={model.extensionPageKey}
+                                prepared={source.popover.preparedExtensions}
+                                install={model.extensionInstall}
+                                onRun={(run) => model.actions.runExtension(run)}
+                            />
                         {/if}
-                        {#if content.blocking && nav.blocking}
-                            {@render blocking(nav.blocking.link)}
-                            <div class="badges">
-                                {#each nav.blocking.badges as badge (badge.symbol)}
-                                    <span class:active={badge.isActive}>
-                                        <SymbolIcon name={badge.symbol} role={glyphs.badge} />
-                                        {badge.title}
-                                    </span>
-                                {/each}
+                        {#if nav.blocking}
+                            {@const blocking = nav.blocking}
+                            <SiteControlToggleTile
+                                title={blocking.link.title.text}
+                                symbol={blocking.link.symbol}
+                                isOn={content.blocking?.switch.isOn ?? false}
+                                state={blocking.state}
+                                enabled={!!content.blocking}
+                                wide
+                                more={{
+                                    label: SiteControlLabel.options.text.replace("%@", blocking.link.title.text),
+                                    page: blocking.link.title.name,
+                                    open: () => model.open(blocking.link),
+                                }}
+                                onToggle={() => model.toggleBlocking()}
+                            />
+                        {/if}
+                        {#if reader}
+                            <div class="toggles">
+                                <SiteControlToggleTile
+                                    title={reader.siteControlsTitle}
+                                    symbol={reader.symbol}
+                                    isOn={reader.isActive}
+                                    state={reader.siteControlsStatus}
+                                    enabled={reader.canToggle}
+                                    onToggle={() => source.reader?.toggle()}
+                                />
                             </div>
                         {/if}
-                        {#if reader?.canToggle}
-                            <div class="site-control-actions">
-                                <button
-                                    type="button"
-                                    class="site-control-action labelled"
-                                    aria-pressed={reader.isActive}
-                                    onclick={() => source.reader?.toggle()}
-                                >
-                                    <SymbolIcon name={reader.symbol} role={glyphs.row} />
-                                    <span>{reader.siteControlsTitle}</span>
-                                    <span class="site-reader-status">{reader.siteControlsStatus}</span>
-                                </button>
-                            </div>
-                        {/if}
-                        {#if nav.zoom}
-                            <SiteControlRow title={SiteControlLabel.zoom.text} symbol="textformat.size">
-                                {#snippet trailing()}
-                                    <div class="zoom" role="group" aria-label={SiteControlLabel.pageZoom.text}>
-                                        <button
-                                            type="button"
-                                            class="quiet-button"
-                                            disabled={!nav.zoom?.canZoomOut}
-                                            aria-label={ShortcutCommand.zoomOut.title}
-                                            onclick={() =>
-                                                model.actions.command(ShortcutCommand.zoomOut, content.target)}
-                                        >
-                                            <SymbolIcon name="minus" role={glyphs.compactControl} />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            class="quiet-button zoom-value"
-                                            disabled={!nav.zoom?.canReset}
-                                            title={ShortcutCommand.actualSize.title}
-                                            onclick={() =>
-                                                model.actions.command(ShortcutCommand.actualSize, content.target)}
-                                        >
-                                            {nav.zoom?.percentage}%
-                                        </button>
-                                        <button
-                                            type="button"
-                                            class="quiet-button"
-                                            disabled={!nav.zoom?.canZoomIn}
-                                            aria-label={ShortcutCommand.zoomIn.title}
-                                            onclick={() =>
-                                                model.actions.command(ShortcutCommand.zoomIn, content.target)}
-                                        >
-                                            <SymbolIcon name="plus" role={glyphs.compactControl} />
-                                        </button>
-                                    </div>
-                                {/snippet}
-                            </SiteControlRow>
-                        {/if}
-                        <div class="site-control-divider"></div>
-                        <div>
+                        <div class="site-control-card rows">
+                            {#if nav.zoom}
+                                <SiteControlRow title={SiteControlLabel.zoom.text} symbol="textformat.size">
+                                    {#snippet trailing()}
+                                        <div class="zoom" role="group" aria-label={SiteControlLabel.pageZoom.text}>
+                                            <button
+                                                type="button"
+                                                class="quiet-button"
+                                                disabled={!nav.zoom?.canZoomOut}
+                                                aria-label={ShortcutCommand.zoomOut.title}
+                                                onclick={() =>
+                                                    model.actions.command(ShortcutCommand.zoomOut, content.target)}
+                                            >
+                                                <SymbolIcon name="minus" role={glyphs.compactControl} />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="quiet-button zoom-value"
+                                                disabled={!nav.zoom?.canReset}
+                                                title={ShortcutCommand.actualSize.title}
+                                                aria-label={ShortcutCommand.actualSize.title}
+                                                {...{ "aria-description": `${nav.zoom?.percentage}%` }}
+                                                onclick={() =>
+                                                    model.actions.command(ShortcutCommand.actualSize, content.target)}
+                                            >
+                                                {nav.zoom?.percentage}%
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="quiet-button"
+                                                disabled={!nav.zoom?.canZoomIn}
+                                                aria-label={ShortcutCommand.zoomIn.title}
+                                                onclick={() =>
+                                                    model.actions.command(ShortcutCommand.zoomIn, content.target)}
+                                            >
+                                                <SymbolIcon name="plus" role={glyphs.compactControl} />
+                                            </button>
+                                        </div>
+                                    {/snippet}
+                                </SiteControlRow>
+                            {/if}
                             {#each nav.rootPages as link (link.title)}
                                 <SiteControlRow
                                     title={link.title.text}
@@ -307,7 +337,7 @@
 
     {#snippet connection()}
         {@const connection = content.connection}
-        <div class="site-security">
+        <div class="site-control-card site-security">
             <span class={["site-security-label", connection.tone?.name ?? "quiet"]}>
                 <SymbolIcon name={connection.symbol} role={glyphs.row} />
                 {connection.title}
@@ -329,29 +359,49 @@
     {/snippet}
 
     {#snippet extensionsPage()}
-        {@render extensions(true)}
+        <SiteExtensionsList
+            session={source.session}
+            menus={source.menus}
+            space={source.space}
+            pageId={content.target.pageId}
+            pageKey={model.extensionPageKey}
+            prepared={source.popover.preparedExtensions}
+            install={model.extensionInstall}
+            onRun={(run) => model.actions.runExtension(run)}
+            onManage={() => model.actions.manage()}
+        />
     {/snippet}
 
     {#snippet blockingPage()}
         {#if nav.blocking}
-            {@render blocking()}
-            {#each nav.blocking.actions as action (action.action)}
+            {@const blocking = nav.blocking}
+            {#if content.blocking}
+                {@const reading = content.blocking}
+                <section class="site-control-section">
+                    <div class="site-control-card rows">
+                        <SiteBlocking detail={blocking.detail} {reading} onToggle={() => model.toggleBlocking()} />
+                    </div>
+                    {#if nav.space}<p class="site-control-footnote">
+                            {SiteControlLabel.blockingInSpace.text.replace("%@", nav.space.name)}
+                        </p>{/if}
+                </section>
+            {/if}
+            <div class="site-control-card rows">
+                {#each blocking.actions as action (action.action)}
+                    <SiteControlRow
+                        title={action.title}
+                        symbol={action.symbol}
+                        inactive={!action.isAvailable}
+                        onClick={() => model.actions.press(action, content.target)}
+                    />
+                {/each}
                 <SiteControlRow
-                    title={action.title}
-                    symbol={action.symbol}
-                    inactive={!action.isAvailable}
-                    onClick={() => model.actions.press(action, content.target)}
+                    title={SiteControlLabel.blockingLevel.text}
+                    symbol="shield"
+                    value={blocking.level}
+                    onClick={() => model.actions.blockingSettings()}
                 />
-            {/each}
-            <SiteControlRow
-                title={SiteControlLabel.blockingLevel.text}
-                symbol="shield"
-                value={nav.blocking.level}
-                onClick={() => model.actions.blockingSettings()}
-            />
-            {#if nav.space}<p class="detail">
-                    {SiteControlLabel.blockingInSpace.text.replace("%@", nav.space.name)}
-                </p>{/if}
+            </div>
         {/if}
     {/snippet}
 
@@ -360,74 +410,47 @@
     {/snippet}
 
     {#snippet siteData()}
-        {#each content.dataActions as row (row.request.category.name)}
-            <SiteControlRow
-                title={row.title}
-                symbol={row.symbol ?? "externaldrive"}
-                subtitle={row.subtitle?.text}
-                onClick={() => void model.actions.clear(row)}
-            />
-        {/each}
+        <div class="site-control-card rows">
+            {#each content.dataActions as row (row.request.category.name)}
+                <SiteControlRow
+                    title={row.title}
+                    symbol={row.symbol ?? "externaldrive"}
+                    subtitle={row.subtitle?.text}
+                    onClick={() => void model.actions.clear(row)}
+                />
+            {/each}
+        </div>
     {/snippet}
 
     {#snippet downloads()}
         {#if nav.downloads.recent.length}
-            <h3 class="section-name">
-                {SiteControlLabel.inSpace.text.replace("%@", nav.downloads.spaceName)}
-            </h3>
+            {@const title = SiteControlLabel.inSpace.text.replace("%@", nav.downloads.spaceName)}
+            <section class="site-control-section" aria-label={title}>
+                <h3 class="site-control-caps">{title}</h3>
+                <div class="site-control-card rows">
+                    {#each nav.downloads.recent as download (download.id)}
+                        <SiteControlRow
+                            title={download.filename}
+                            symbol={download.phase.symbol ?? "doc"}
+                            subtitle={download.phase.title}
+                            value={download.percentage === null ? null : `${download.percentage}%`}
+                        />
+                    {/each}
+                </div>
+            </section>
         {/if}
-        {#each nav.downloads.recent as download (download.id)}
+        <div class="site-control-card rows">
             <SiteControlRow
-                title={download.filename}
-                symbol={download.phase.symbol ?? "doc"}
-                subtitle={download.phase.title}
-                value={download.percentage === null ? null : `${download.percentage}%`}
+                title={SiteControlLabel.showAllDownloads.text}
+                symbol="arrow.down.circle"
+                onClick={() => model.actions.command(ShortcutCommand.showDownloads, content.target, true)}
             />
-        {/each}
-        <SiteControlRow
-            title={SiteControlLabel.showAllDownloads.text}
-            symbol="arrow.down.circle"
-            onClick={() => model.actions.command(ShortcutCommand.showDownloads, content.target, true)}
-        />
-    {/snippet}
-
-    {#snippet extensions(expanded: boolean)}
-        <SiteExtensionsSection
-            session={source.session}
-            menus={source.menus}
-            space={source.space}
-            pageId={content.target.pageId}
-            pageKey={model.extensionPageKey}
-            prepared={source.popover.preparedExtensions}
-            hasInstall={!!content.install}
-            {expanded}
-            onRun={(run) => model.actions.runExtension(run)}
-            onManage={() => model.manageExtensions(expanded)}
-        />
-        {#if content.install}
-            {@const offer = content.install}
-            <SiteControlRow title={offer.title} symbol="plus.app" onClick={() => model.actions.install(offer)} />
-        {/if}
-    {/snippet}
-
-    {#snippet blocking(link?: SiteControlPageLink)}
-        {#if content.blocking}
-            {@const reading = content.blocking}
-            <SiteBlocking
-                detail={nav.blocking?.detail}
-                {reading}
-                {link}
-                panel={model}
-                onToggle={() => void model.actions.block(reading, content.target)}
-            />
-        {/if}
+        </div>
     {/snippet}
 {/if}
 
 <style>
-    .identity,
     .page-header,
-    .section-heading,
     .connection-link,
     .space-chip,
     .zoom {
@@ -436,13 +459,32 @@
         gap: var(--crest-space-extraSmall);
     }
 
-    .identity-icon,
+    /* SiteControlsHeader: the page's icon on a card, its site leading in the
+       display face, and the Space chip; as far from the cards as the cards
+       stand from the edge. */
+    .identity {
+        display: flex;
+        align-items: center;
+        gap: var(--crest-space-medium);
+        min-height: var(--crest-layout-site-controls-icon);
+        margin-block-end: calc(var(--crest-space-large) - var(--site-control-gap));
+    }
+
+    .identity-icon {
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: var(--crest-layout-site-controls-icon);
+        height: var(--crest-layout-site-controls-icon);
+        color: var(--prompt-ink-secondary);
+    }
+
     .quiet-button {
         display: grid;
         place-items: center;
         min-width: var(--crest-layout-site-controls-chip-height);
         min-height: var(--crest-layout-site-controls-chip-height);
-        border-radius: var(--crest-radius-compact);
+        border-radius: var(--site-control-row-radius);
         background: var(--site-tile);
     }
 
@@ -450,77 +492,60 @@
     .page-title {
         display: grid;
         flex: 1;
+        gap: var(--crest-space-extraExtraSmall);
         min-width: 0;
     }
 
     .page-title h2 {
         margin: 0;
         text-align: center;
-        font: var(--crest-type-label);
+        font: var(--crest-type-display-section);
     }
 
     .page-title .site-control-host {
         text-align: center;
     }
 
-    .section-heading {
-        justify-content: space-between;
-    }
-
-    .section-heading span,
-    .section-name,
-    .detail {
-        margin: 0;
-        color: var(--prompt-ink-secondary);
-        font: var(--crest-type-metadata);
-    }
-
-    .section-heading span {
-        text-transform: uppercase;
-    }
-
     .connection-link {
         min-width: 0;
         align-self: flex-start;
         max-width: 100%;
+        color: var(--prompt-ink-secondary);
         border-radius: var(--crest-radius-compact);
     }
 
+    .connection-link .site-control-title {
+        color: var(--prompt-ink);
+    }
+
+    .connection-link :global(.danger) {
+        color: var(--site-danger);
+    }
+
+    /* SiteControlsSpaceChip: a capsule on the card fill. */
     .space-chip {
         flex-shrink: 0;
         max-width: 42%;
         min-height: var(--crest-layout-site-controls-chip-height);
-        padding-inline: var(--crest-space-extraSmall);
-        border-radius: var(--crest-radius-compact);
+        padding-inline: calc(var(--crest-space-small) - var(--crest-space-extraExtraSmall))
+            calc(var(--crest-space-small) + 1px);
+        border-radius: calc(var(--crest-layout-site-controls-chip-height) / 2);
         background: var(--site-tile);
-        font: var(--crest-type-metadata);
-    }
-
-    .badges {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--crest-space-extraSmall);
-    }
-
-    .badges > span {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--crest-space-extraExtraSmall);
-        padding: var(--crest-space-extraExtraSmall) var(--crest-space-extraSmall);
-        border-radius: var(--crest-radius-compact);
-        background: var(--site-tile);
-        color: var(--prompt-ink-secondary);
-        font: var(--crest-type-metadata);
-    }
-
-    .badges .active {
-        color: var(--site-accent);
+        font: var(--crest-type-note);
+        font-weight: 600;
     }
 
     .space-chip > span {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    /* SiteControlsPageToggles: two to a row, the same gap apart as every card. */
+    .toggles {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--site-control-gap);
     }
 
     .edit,
@@ -530,7 +555,10 @@
     }
 
     button.quiet-button:hover:enabled,
-    button.space-chip:hover,
+    button.space-chip:hover {
+        background: linear-gradient(var(--site-tile-hover), var(--site-tile-hover)), var(--site-tile);
+    }
+
     .connection-link:hover {
         background: var(--site-tile-hover);
     }

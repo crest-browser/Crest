@@ -12,8 +12,8 @@ on:
         description: Exact source revision to validate before publication
         required: true
         type: string
-      skip_apple_builds:
-        description: Run only the checks; the release's signing job builds the Mac product itself
+      validate_desktop:
+        description: Include Windows and desktop interface checks for a Windows publication
         required: false
         type: boolean
         default: false
@@ -81,6 +81,7 @@ jobs:
 
   core:
     name: .NET core contracts and lint
+    needs: changes
     runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
@@ -93,7 +94,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends zsh
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: CrestCore/global.json
 
@@ -102,6 +103,7 @@ jobs:
         run: dotnet test tests/CrestCore.Tests/CrestCore.Tests.csproj --nologo
 
       - name: Build the desktop development bridge
+        if: needs.changes.outputs.desktop == 'true'
         working-directory: CrestCore
         run: dotnet build ../CrestDesktop/devhost -c Release --nologo
 
@@ -128,7 +130,7 @@ jobs:
           ref: ${{ inputs.source_sha || github.sha }}
           allow-unsafe-pr-checkout: ${{ github.event.pull_request.merged == true }}
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: CrestCore/global.json
 
@@ -182,8 +184,8 @@ jobs:
         run: npm run build
 
   # Pull requests and pushes to main build only the apps their files can
-  # affect, the Apple apps and the desktop shell alike; release validation
-  # and manual runs build every one.
+  # affect. Manual CI builds every app. Publication validates the desktop
+  # only when Windows ships, and builds the Mac product in its own job.
   changes:
     name: Changed areas
     runs-on: blacksmith-4vcpu-ubuntu-2604
@@ -194,7 +196,7 @@ jobs:
     outputs:
       mac: ${{ steps.apple.outputs.build == 'true' && steps.areas.outputs.mac || 'false' }}
       ios: ${{ steps.apple.outputs.build == 'true' && steps.areas.outputs.ios || 'false' }}
-      desktop: ${{ steps.areas.outputs.desktop }}
+      desktop: ${{ inputs.source_sha != '' && (inputs.validate_desktop && 'true' || 'false') || steps.areas.outputs.desktop }}
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
@@ -205,7 +207,6 @@ jobs:
         id: areas
         env:
           EVENT_NAME: ${{ github.event_name }}
-          SOURCE_SHA: ${{ inputs.source_sha }}
           BEFORE_SHA: ${{ github.event.before }}
         run: python3 Scripts/ci-changed-areas.py >> "$GITHUB_OUTPUT"
 
@@ -213,18 +214,18 @@ jobs:
       # A draft pull request waits until it is ready for review. A push to main
       # from a merged pull request was built on its branch, and the release
       # builds the merge commit again. The release's own validation skips them
-      # because its signing job builds the Mac product. A direct push to main
-      # has no other check, so it builds.
+      # because the release builds the Mac product in its own job. A direct
+      # push to main has no other check, so it builds.
       - name: Decide whether this run builds the Apple apps
         id: apple
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           DRAFT: ${{ github.event.pull_request.draft }}
-          SKIP: ${{ inputs.skip_apple_builds }}
+          RELEASE_SOURCE: ${{ inputs.source_sha }}
         run: |
           build=true
-          if [[ "$SKIP" == true || ( "$EVENT_NAME" == pull_request && "$DRAFT" == true ) ]]; then
+          if [[ -n "$RELEASE_SOURCE" || ( "$EVENT_NAME" == pull_request && "$DRAFT" == true ) ]]; then
             build=false
           elif [[ "$EVENT_NAME" == push ]]; then
             merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
@@ -366,3 +367,14 @@ jobs:
         run: |
           npm ci
           npm run build
+
+  checks:
+    name: Build and validation checks
+    needs: [source, release-notes, script-tests, core, changes, windows-core, desktop-ui, chromium-host, mac-app, ios-app, help-center]
+    if: always()
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    steps:
+      - name: Require all selected checks to pass
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: test "$FAILED" = false

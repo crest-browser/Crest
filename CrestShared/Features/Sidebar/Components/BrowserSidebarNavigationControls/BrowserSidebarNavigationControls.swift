@@ -5,25 +5,33 @@ import SwiftUI
 /// Everything the strip needs from the page layer arrives through
 /// `BrowserSidebarNavigationPort`, and everything about how it is drawn comes
 /// from `BrowserInteractionCapabilities` — so the two shells share this strip
-/// rather than a resemblance. What is left is one slot at the trailing end for
-/// a shell that keeps its page menu there.
-struct BrowserSidebarNavigationControls<TrailingAccessory: View>: View {
+/// rather than a resemblance. What is left is a slot at either end: the
+/// leading one beside the window's own buttons, as the sidebar toggle stands,
+/// and the trailing one after reload, for a page menu or the Library.
+struct BrowserSidebarNavigationControls<LeadingAccessory: View, TrailingAccessory: View>: View {
     private let port: BrowserSidebarNavigationPort
     private let capabilities: BrowserInteractionCapabilities
     /// Whether the strip shares its width with the window's own buttons, or
     /// nil for the sidebar's rule: beside them unless the sidebar is on the
     /// right. Along the top of a page the strip stands clear of them.
     private let besideWindowControls: Bool?
+    /// Which accessories the strip makes room for as it fits.
+    private let accessories: BrowserSidebarNavigationStripAccessories
+    private let leadingAccessory: LeadingAccessory
     private let trailingAccessory: TrailingAccessory
 
     /// Back and forward both stay in the strip at every width, disabled
     /// while there is nowhere to go, so each keeps the place the reader
-    /// learned. A narrow sidebar draws the strip narrower before it gives up
-    /// anything after them.
+    /// learned. A narrow sidebar gives up the leading accessory first, then
+    /// draws the strip narrower before it gives up anything after them.
+    /// `accessories` says which of the two slots the strip makes room for;
+    /// one it does not is drawn without taking part in the fitting.
     init(
         port: BrowserSidebarNavigationPort,
         capabilities: BrowserInteractionCapabilities,
         besideWindowControls: Bool? = nil,
+        accessories: BrowserSidebarNavigationStripAccessories = .none,
+        @ViewBuilder leadingAccessory: () -> LeadingAccessory = { EmptyView() },
         @ViewBuilder trailingAccessory: () -> TrailingAccessory = {
             EmptyView()
         }
@@ -31,6 +39,8 @@ struct BrowserSidebarNavigationControls<TrailingAccessory: View>: View {
         self.port = port
         self.capabilities = capabilities
         self.besideWindowControls = besideWindowControls
+        self.accessories = accessories
+        self.leadingAccessory = leadingAccessory()
         self.trailingAccessory = trailingAccessory()
     }
 
@@ -59,11 +69,24 @@ struct BrowserSidebarNavigationControls<TrailingAccessory: View>: View {
                     growsWithContent: metrics.growsWithContent
                 )
             )
+            // With accessories to fit, the strip measures the width it is
+            // given rather than its own, which overflows until it has fitted.
+            .frame(
+                minWidth: accessories == .none ? nil : 0,
+                maxWidth: accessories == .none ? nil : .infinity,
+                alignment: .trailing
+            )
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
     }
 
     private var strip: some View {
         HStack(spacing: metrics.controlSpacing) {
+            if fit.showsLeadingAccessory {
+                leadingAccessory
+                    .padding(.leading, leadingAccessoryPadding)
+                    .transition(.opacity)
+            }
+
             Spacer(minLength: metrics.leadingSpacerMinimum)
 
             BrowserSidebarNavigationHistoryControl(
@@ -102,7 +125,16 @@ struct BrowserSidebarNavigationControls<TrailingAccessory: View>: View {
     private var fit: BrowserSidebarNavigationStripFit {
         capabilities.navigationControlMetrics.fitting(
             width: width, includesDeveloperMenu: isDeveloperMode,
-            besideWindowControls: besideWindowControls ?? !BrowserDeviceAppearanceStore.shared.sidebarOnRight)
+            besideWindowControls: isBesideWindowControls, accessories: accessories)
+    }
+
+    /// How far the leading accessory stands in from the strip's own inset.
+    private var leadingAccessoryPadding: CGFloat {
+        metrics.leadingAccessoryStart(besideWindowControls: isBesideWindowControls) - metrics.leadingInset
+    }
+
+    private var isBesideWindowControls: Bool {
+        besideWindowControls ?? !BrowserDeviceAppearanceStore.shared.sidebarOnRight
     }
 
     private var isDeveloperMode: Bool {
@@ -112,7 +144,7 @@ struct BrowserSidebarNavigationControls<TrailingAccessory: View>: View {
     /// Which controls are enabled: where history goes, and whether there is
     /// a page to reload.
     private var state: [Bool] {
-        [port.canGoBack(), port.canGoForward(), port.hasActivePage()]
+        [port.canGoBack(), port.canGoForward(), port.hasActivePage(), fit.showsLeadingAccessory]
     }
 
     private var verticalPadding: CGFloat {

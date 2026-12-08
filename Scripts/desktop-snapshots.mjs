@@ -217,6 +217,7 @@ class KeySpec {
     static enter = new KeySpec("Enter", "Enter", 0x0d, 0);
     static ctrlT = new KeySpec("t", "KeyT", 0x54, 2);
     static ctrlComma = new KeySpec(",", "Comma", 0xbc, 2);
+    static ctrlAltS = new KeySpec("s", "KeyS", 0x53, 3);
     static ctrlF = new KeySpec("f", "KeyF", 0x46, 2);
     static ctrlY = new KeySpec("y", "KeyY", 0x59, 2);
     static ctrlD = new KeySpec("d", "KeyD", 0x44, 2);
@@ -1669,6 +1670,32 @@ class Scene {
 /** Starts from its own session and can run without the preceding scenes. */
 class IsolatedScene extends Scene {}
 
+/** A scene whose running animation is held at one moment for its capture, as the Library's shimmer mid-pass. */
+class FrozenScene extends Scene {
+    // #region Variables
+
+    freeze;
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor(name, colorScheme, arrange, freeze, restore = async () => {}) {
+        super(name, colorScheme, arrange, restore);
+        this.freeze = freeze;
+    }
+
+    // #endregion
+
+    // #region Actions - Capture
+
+    async settleForCapture(page) {
+        await this.freeze(page);
+    }
+
+    // #endregion
+}
+
 /** A palette editing scene, whose overlay and shell share raster tiles with the preceding scene. */
 class PaletteScene extends Scene {
     // #region Actions - Capture
@@ -1688,7 +1715,18 @@ class PaletteScene extends Scene {
 class SceneCatalog {
     // #region Static Variables
 
-    // Settings pages offered by SettingsView in development mode (catalog.ts + the Practice Space row).
+    /** The Space manager over the window. */
+    static spaceBoardShown = `Boolean(document.querySelector(".space-board.presented.takes-pointer"))`;
+
+    /** A Space's settings beside its card in the Space manager. */
+    static spaceSettings = '.space-board [data-testid="space-board-settings"]';
+
+    /** Settings in the shown Space, or a Space's settings beside its card while the Space manager is over the window. */
+    static settingsOrSpaceSettings =
+        ':is(.space-board.presented [data-testid="space-board-settings"], .browser-window:not(.space-board-presented) .space-content-page.live [data-testid="settings"])';
+
+    // Settings pages offered by SettingsView in development mode (catalog.ts), and the Practice Space's
+    // page, which opens beside its card in the Space manager.
     static settingsPages = [
         { scene: "settings-general", navTitle: "General" },
         { scene: "settings-tabs", navTitle: "Tabs" },
@@ -1698,7 +1736,7 @@ class SceneCatalog {
         { scene: "settings-shortcuts", navTitle: "Shortcuts" },
         { scene: "settings-privacy", navTitle: "Privacy" },
         { scene: "settings-ad-blocking", navTitle: "Ad Blocking" },
-        { scene: "settings-space", navTitle: "Practice" },
+        { scene: "settings-space", navTitle: "Practice", spaceBoard: true },
         { scene: "settings-advanced", navTitle: "Advanced" },
         { scene: "settings-about", navTitle: "About" },
     ];
@@ -1724,6 +1762,7 @@ class SceneCatalog {
     buildScenes() {
         const list = [
             ...this.sidebarFactScenes(),
+            ...this.spaceBoardScenes(),
             new Scene("browser-initial", ColorScheme.light, async (page) => {
                 await this.restartInterface(page, []);
                 await page.waitForSelector('button[aria-label="Space Actions"]');
@@ -1797,7 +1836,10 @@ class SceneCatalog {
                         await page.press(KeySpec.ctrlComma);
                         await page.waitForSelector('[data-testid="settings"]');
                     }
-                    await this.selectSettingsNav(page, entry.navTitle);
+                    if (entry.spaceBoard) await this.openSpaceSettings(page, entry.navTitle);
+                    else await this.selectSettingsNav(page, entry.navTitle);
+                }, async (page) => {
+                    if (entry.spaceBoard) await this.closeSpaceBoard(page);
                 }),
             );
         }
@@ -1955,12 +1997,24 @@ class SceneCatalog {
 
                 new Scene("settings-general-default-space", ColorScheme.light, async (page) => {
                     await this.dismissPalette(page);
-                    await page.clickSelector(`${live} button[aria-label="Add Space"]`);
+                    // A second Space, shown with Settings open in it, as Settings' Add Space made one
+                    // before Settings left the Spaces to the Space manager.
+                    const second = "d5f0c2a4-1b3e-4c6d-8e9f-0a1b2c3d4e5f";
+                    await page.callSnapshot(`async (snapshot) => {
+                        const { workspaceId, windowId } = snapshot;
+                        await snapshot.send({ $kind: "CreateSpace", workspaceId, windowId, spaceId: "${second}" });
+                        await snapshot.send({ $kind: "ShowSpace", workspaceId, windowId, spaceId: "${second}" });
+                        return true;
+                    }`);
                     await page.waitForCondition(
-                        `document.querySelectorAll(".space-page").length === 2 && Boolean(document.querySelector(${JSON.stringify(`${live} .settings-page-header.space`)}))`,
+                        `Boolean(document.querySelector('[data-space-content="${second}"].live')) && !${shown}`,
                         10_000,
                         "second Space made",
                     );
+                    await page.waitUntilIdle();
+                    await page.focusWindow();
+                    await page.press(KeySpec.ctrlComma);
+                    await page.waitForCondition(`Boolean(${shown})`, 10_000, "the second Space's Settings");
                     await page.waitUntilIdle();
                     await settingsPage.show(page, "General");
                     const chosen = await settingsPage.chooseOther(page, "Default Space");
@@ -2117,35 +2171,35 @@ class SceneCatalog {
 
             new Scene("utility-history", ColorScheme.light, async (page) => {
                 await this.dismissFindBar(page);
-                await page.clickSelector('button[title="Archive, History, and Downloads"]');
-                await page.waitForSelector('button[aria-label="History"][aria-pressed]');
-                await page.clickSelector('button[aria-label="History"][aria-pressed]');
+                await page.clickSelector('[data-testid="library-button"]');
+                await page.waitForSelector('.space-page:not([aria-hidden], .space-board *) [data-testid="library-view-history"]');
+                await page.clickSelector('.space-page:not([aria-hidden], .space-board *) [data-testid="library-view-history"]');
                 await page.waitForCondition(
-                    `document.querySelectorAll('section[aria-label="History"] .utility-row').length >= 3`,
+                    `document.querySelectorAll('.space-page:not([aria-hidden], .space-board *) section[aria-label="History"] .utility-row').length >= 3`,
                     5000,
                     "populated history list",
                 );
             }),
 
             new Scene("utility-history-search", ColorScheme.light, async (page) => {
-                await page.clickSelector('section[aria-label="History"] .utility-search-input');
+                await page.clickSelector('.library-search-input');
                 await page.type("beta");
                 await page.waitForCondition(
-                    `document.querySelectorAll('section[aria-label="History"] .utility-row').length === 1`,
+                    `document.querySelectorAll('.space-page:not([aria-hidden], .space-board *) section[aria-label="History"] .utility-row').length === 1`,
                     5000,
                     "filtered history search result",
                 );
             }),
 
             new Scene("utility-history-filter-menu", ColorScheme.light, async (page) => {
-                await page.clickSelector('section[aria-label="History"] .utility-search-clear');
+                await page.clickSelector('.library-search-clear');
                 await page.waitForCondition(
-                    `document.querySelectorAll('section[aria-label="History"] .utility-row').length >= 3`,
+                    `document.querySelectorAll('.space-page:not([aria-hidden], .space-board *) section[aria-label="History"] .utility-row').length >= 3`,
                     5000,
                     "restored history list",
                 );
                 await page.waitUntilIdle();
-                await page.clickSelector('section[aria-label="History"] button[aria-label="Filter History"]');
+                await page.clickSelector('.library-filter[aria-label="Filter History"]');
                 await page.waitForMenu(1);
             }),
 
@@ -2153,8 +2207,8 @@ class SceneCatalog {
                 await page.clickMenuItem("Today");
                 await page.waitForCondition(`!document.querySelector('[role="menu"]')`, 5000, "filter menu close");
                 await page.waitForCondition(
-                    `document.querySelector('section[aria-label="History"] button[aria-label="Filter History"]')?.getAttribute("aria-description") === "Today"` +
-                        ` && document.querySelectorAll('section[aria-label="History"] .utility-row').length >= 3`,
+                    `document.querySelector('.library-filter[aria-label="Filter History"]')?.getAttribute("aria-description") === "Today"` +
+                        ` && document.querySelectorAll('.space-page:not([aria-hidden], .space-board *) section[aria-label="History"] .utility-row').length >= 3`,
                     5000,
                     "history filtered to Today",
                 );
@@ -2162,16 +2216,16 @@ class SceneCatalog {
             }),
 
             new Scene("utility-archive", ColorScheme.light, async (page) => {
-                await page.clickSelector('button[aria-label="Archive"][aria-pressed]');
+                await page.clickSelector('.space-page:not([aria-hidden], .space-board *) [data-testid="library-view-archive"]');
                 await page.waitForCondition(
-                    `document.querySelectorAll('section[aria-label="Archive"] .utility-row').length >= 1`,
+                    `document.querySelectorAll('.space-page:not([aria-hidden], .space-board *) section[aria-label="Archive"] .utility-row').length >= 1`,
                     5000,
                     "populated archive list",
                 );
             }),
 
             new Scene("utility-archive-filtered", ColorScheme.light, async (page) => {
-                await page.clickSelector('section[aria-label="Archive"] button[aria-label="Filter Archive"]');
+                await page.clickSelector('.library-filter[aria-label="Filter Archive"]');
                 await page.waitForMenu(1);
                 await page.clickMenuItem("Automatically Cleaned");
                 await page.waitForCondition(
@@ -2180,21 +2234,21 @@ class SceneCatalog {
                     "archive filter menu close",
                 );
                 await page.waitForCondition(
-                    `Boolean(document.querySelector('section[aria-label="Archive"] .utility-empty'))`,
+                    `Boolean(document.querySelector('.space-page:not([aria-hidden], .space-board *) section[aria-label="Archive"] .library-empty'))`,
                     5000,
                     "archive filtered empty state",
                 );
             }),
 
             new Scene("utility-downloads", ColorScheme.light, async (page) => {
-                await page.clickSelector('button[aria-label="Downloads"][aria-pressed]');
-                await page.waitForSelector('section[aria-label="Downloads"]');
+                await page.clickSelector('.space-page:not([aria-hidden], .space-board *) [data-testid="library-view-downloads"]');
+                await page.waitForSelector('.space-page:not([aria-hidden], .space-board *) section[aria-label="Downloads"]');
             }),
 
             new Scene("dark-browser-tabs", ColorScheme.dark, async (page) => {
-                await page.clickSelector('button[title="Archive, History, and Downloads"]');
+                await page.clickSelector('[data-testid="library-button"]');
                 await page.waitForCondition(
-                    `!document.querySelector('section[aria-label="Downloads"]')`,
+                    `!document.querySelector('.space-page:not([aria-hidden], .space-board *) section[aria-label="Downloads"]')`,
                     5000,
                     "utility close",
                 );
@@ -2255,6 +2309,7 @@ class SceneCatalog {
         list.push(...this.rightSiteControlScenes());
         list.push(this.paletteBlurScene());
         list.push(...this.sidebarLiftEndingScenes());
+        list.push(...this.libraryScenes());
         return list;
     }
 
@@ -2312,13 +2367,14 @@ class SceneCatalog {
                 );
                 await page.waitUntilIdle();
                 const restored = await page.evaluate(`${fixture}.read()`);
-                if (restored.byIntent.OpenPage !== 1 || restored.byIntent.Navigate !== 1) {
+                // The core opens the tab's saved page in one step; the fixture's own OpenTab showed the tab.
+                if (restored.byIntent.RestoreTabPage !== 1 || restored.byIntent.OpenPage || restored.byIntent.Navigate) {
                     throw new Error(`Restoring one tab required ${JSON.stringify(restored.byIntent)}.`);
                 }
 
-                await page.clickSelector('button[title="Archive, History, and Downloads"]');
-                await page.clickSelector('button[aria-label="Downloads"][aria-pressed]');
-                await page.waitForSelector('section[aria-label="Downloads"]');
+                await page.clickSelector('[data-testid="library-button"]');
+                await page.clickSelector('.space-page:not([aria-hidden], .space-board *) [data-testid="library-view-downloads"]');
+                await page.waitForSelector('.space-page:not([aria-hidden], .space-board *) section[aria-label="Downloads"]');
                 await page.evaluate(`${fixture}.begin(); ${fixture}.startDownload(${JSON.stringify(tabId)})`);
                 await page.waitForCondition(
                     `${fixture}.read().byIntent.AcknowledgeDownloads === 1`, 5000, "download acknowledged",
@@ -2330,7 +2386,7 @@ class SceneCatalog {
                     throw new Error(`Download progress retriggered acknowledgement: ${JSON.stringify(transfer.byIntent)}.`);
                 }
 
-                await page.clickSelector('button[title="Archive, History, and Downloads"]');
+                await page.clickSelector('[data-testid="library-button"]');
                 const next = OfflineFixtures.pages[1];
                 await page.evaluate(`window.crestPeekSnapshotFixture.openLink(${JSON.stringify(tabId)}, ${JSON.stringify(next.url)})`);
                 await page.waitForSelector(".peek-layer");
@@ -2477,7 +2533,7 @@ class SceneCatalog {
                 await page.waitUntilIdle();
                 await prepare(page);
                 const source = await page.centerOf(
-                    `document.querySelector('.space-page:not([aria-hidden]) [data-row="${ids.source}"]')`,
+                    `document.querySelector('.space-page:not([aria-hidden], .space-board *) [data-row="${ids.source}"]')`,
                     "lift source",
                 );
                 const point = await page.centerOf(`document.querySelector(${JSON.stringify(row)})`, "page row");
@@ -2553,7 +2609,7 @@ class SceneCatalog {
         const preview = ".tab-preview";
         const color = ".crest-popover .color-picker";
         const emoji = ".crest-popover .emoji-picker";
-        const live = ".space-page:not([aria-hidden])";
+        const live = ".space-page:not([aria-hidden], .space-board *)";
         const ids = Array.from({ length: 16 }, (_, index) => `c0010000-0000-4000-8000-${String(index).padStart(12, "0")}`);
         const [spaceId, folderId, ...tabs] = ids;
         const row = (id) => `document.querySelector('${live} .tab-row[data-row="${id}"]')`;
@@ -2797,7 +2853,8 @@ class SceneCatalog {
             new Scene("picker-sweep-color-keyboard", light, async (page) => {
                 const first = `${color} .color-swatch:first-child`;
                 await page.evaluate(`document.querySelector("${first}").focus()`);
-                await page.press(KeySpec.tab);
+                // The swatches are one radio group: the arrows move between them, Tab leaves it.
+                await page.press(KeySpec.arrowRight);
                 await active(page, `${color} .color-swatch:nth-child(2)`);
             }),
             new Scene("picker-sweep-color-chosen", light, async (page) => {
@@ -2833,7 +2890,7 @@ class SceneCatalog {
     commandScenes() {
         const gamma = OfflineFixtures.pages[2];
         const beta = OfflineFixtures.pages[1];
-        const pinnedTiles = `document.querySelectorAll('.space-page:not([aria-hidden]) .pinned-tile').length`;
+        const pinnedTiles = `document.querySelectorAll('.space-page:not([aria-hidden], .space-board *) .pinned-tile').length`;
         return [
             new Scene("keyboard-pin-tab", ColorScheme.light, async (page) => {
                 await this.selectSidebarTab(page, gamma.host);
@@ -2958,16 +3015,16 @@ class SceneCatalog {
                 await page.waitForCondition(`Boolean(${row})`, 5000, "Show History command row");
                 await page.clickElement(row, "Show History command row");
                 await page.waitForCondition(
-                    `!document.querySelector('[role="dialog"][aria-label="Command Palette"]') && Boolean(document.querySelector('section[aria-label="History"]'))`,
+                    `!document.querySelector('[role="dialog"][aria-label="Command Palette"]') && Boolean(document.querySelector('.space-page:not([aria-hidden], .space-board *) section[aria-label="History"]'))`,
                     5000,
                     "history list from the palette",
                 );
             }),
 
             new Scene("keyboard-select-space-2", ColorScheme.light, async (page) => {
-                await page.clickSelector('button[title="Archive, History, and Downloads"]');
+                await page.clickSelector('[data-testid="library-button"]');
                 await page.waitForCondition(
-                    `!document.querySelector('section[aria-label="History"]')`,
+                    `!document.querySelector('.space-page:not([aria-hidden], .space-board *) section[aria-label="History"]')`,
                     5000,
                     "history list closed",
                 );
@@ -2975,12 +3032,14 @@ class SceneCatalog {
                 await this.rightClickSidebarBackground(page);
                 await page.waitForMenu(1);
                 await page.clickMenuItem("New Space…");
+                // The new Space's settings open beside its card in the Space manager, which Done puts away.
                 await page.waitForCondition(
-                    `document.querySelectorAll('.space-page').length >= 2 && Boolean(document.querySelector('[data-testid="settings"]'))`,
+                    `${SceneCatalog.spaceBoardShown} && Boolean(document.querySelector('${SceneCatalog.spaceSettings} .settings-space-name'))`,
                     10_000,
                     "second Space made",
                 );
                 await page.waitUntilIdle();
+                await this.closeSpaceBoard(page);
                 await page.focusWindow();
                 await page.press(KeySpec.altOne);
                 await page.waitForCondition(
@@ -2989,10 +3048,11 @@ class SceneCatalog {
                     "first Space shown",
                 );
                 await page.waitUntilIdle();
+                const secondSpace = await page.callSnapshot(`(snapshot) => snapshot.spaceOrder()[1]`);
                 await page.focusWindow();
                 await page.press(KeySpec.altTwo);
                 await page.waitForCondition(
-                    `!(${this.sidebarTabLocator(beta.host)}) && Boolean(document.querySelector('[data-testid="settings"]'))`,
+                    `!(${this.sidebarTabLocator(beta.host)}) && Boolean(document.querySelector('[data-space-content="${secondSpace}"].live'))`,
                     5000,
                     "second Space shown",
                 );
@@ -3009,9 +3069,9 @@ class SceneCatalog {
     menuScenes() {
         const gamma = OfflineFixtures.pages[2];
         const beta = OfflineFixtures.pages[1];
-        const folder = `document.querySelector('.space-page:not([aria-hidden]) [data-folder]')`;
+        const folder = `document.querySelector('.space-page:not([aria-hidden], .space-board *) [data-folder]')`;
         const menuGone = `!document.querySelector('[role="menu"]')`;
-        const selectedRows = `document.querySelectorAll('.space-page:not([aria-hidden]) .tab-row.unit-selected').length`;
+        const selectedRows = `document.querySelectorAll('.space-page:not([aria-hidden], .space-board *) .tab-row.unit-selected').length`;
         return [
             new Scene("folder-context-menu", ColorScheme.light, async (page) => {
                 await page.waitUntilIdle();
@@ -3067,7 +3127,7 @@ class SceneCatalog {
                 await this.rightClickSidebarTab(page, beta.host);
                 await page.waitForMenu(1);
                 await page.clickMenuItem("Split with Current Tab");
-                const header = `document.querySelector('.space-page:not([aria-hidden]) .split-header')`;
+                const header = `document.querySelector('.space-page:not([aria-hidden], .space-board *) .split-header')`;
                 await page.waitForCondition(`Boolean(${header})`, 5000, "split made");
                 await page.waitUntilIdle();
                 await page.rightClickElement(header, "split header");
@@ -3099,7 +3159,7 @@ class SceneCatalog {
 
             new Scene("menu-keyboard-choose", ColorScheme.light, async (page) => {
                 const highlighted = `document.querySelector('[role="menu"] .context-menu-item.highlighted .context-menu-title')`;
-                const gammaRows = `[...document.querySelectorAll('.space-page:not([aria-hidden]) .tab-row')].filter((el) => el.textContent?.includes(${JSON.stringify(gamma.host)})).length`;
+                const gammaRows = `[...document.querySelectorAll('.space-page:not([aria-hidden], .space-board *) .tab-row')].filter((el) => el.textContent?.includes(${JSON.stringify(gamma.host)})).length`;
                 await page.press(KeySpec.letterD);
                 await page.waitForCondition(
                     `${highlighted}?.textContent?.trim() === "Duplicate Tab"`,
@@ -3177,7 +3237,7 @@ class SceneCatalog {
     }
 
     /**
-     * Scenes of the window's other menus, each from what the scene before left: the Common Lists
+     * Scenes of the window's other menus, each from what the scene before left: the Library
      * button's, the History list changing beneath its search as the shown tab navigates, a command's
      * row in Settings, a Space's page and crest there with the questions their rows ask, a site's
      * permission in Site Controls and the choice it saved in Settings, Peek's destinations, and a
@@ -3187,37 +3247,37 @@ class SceneCatalog {
     windowMenuScenes() {
         const alpha = OfflineFixtures.pages[0];
         const menuGone = `!document.querySelector('[role="menu"]')`;
-        const commonLists = `document.querySelector('button[title="Archive, History, and Downloads"]')`;
-        const historyRows = `[...document.querySelectorAll('section[aria-label="History"] .utility-row')]`;
+        const libraryButton = `document.querySelector('[data-testid="library-button"]')`;
+        const historyRows = `[...document.querySelectorAll('.space-page:not([aria-hidden], .space-board *) section[aria-label="History"] .utility-row')]`;
         const sheet = `document.querySelector('.sheet-backdrop [role="dialog"], .sheet-backdrop [role="alertdialog"]')`;
         const sheetGone = `!document.querySelector('.sheet-backdrop')`;
         // A question has shown once its backdrop has faded all the way in.
         const sheetShown = `Boolean(${sheet}) && getComputedStyle(document.querySelector('.sheet-backdrop')).opacity === "1"`;
         const spaceMenuButton = `document.querySelector('[data-testid="space-settings-menu"]')`;
         return [
-            new Scene("common-lists-menu", ColorScheme.light, async (page) => {
+            new Scene("library-button-menu", ColorScheme.light, async (page) => {
                 // The colour scenes before these leave the window on another Space; these lists are Practice's.
                 await page.clickElement(
                     `document.querySelectorAll('.space-strip .space-segment')[0]`,
                     "first Space in switcher",
                 );
                 await page.waitForCondition(
-                    `document.querySelector('.space-page:not([aria-hidden]) .space-name')?.textContent?.trim() === "Practice"`,
+                    `document.querySelector('.space-page:not([aria-hidden], .space-board *) .space-name')?.textContent?.trim() === "Practice"`,
                     10_000,
                     "returned to Practice Space",
                 );
                 await page.waitForCondition(menuGone, 5000, "menu dismissal");
                 await page.waitUntilIdle();
-                await page.rightClickElement(commonLists, "Common Lists button");
+                await page.rightClickElement(libraryButton, "Library button");
                 await page.waitForMenu(1);
             }),
 
             new Scene("history-list-changes", ColorScheme.light, async (page) => {
                 await page.press(KeySpec.escape);
                 await page.waitForCondition(menuGone, 5000, "menu dismissal");
-                await page.clickElement(commonLists, "Common Lists button");
-                await page.waitForSelector('button[aria-label="History"][aria-pressed]');
-                await page.clickSelector('button[aria-label="History"][aria-pressed]');
+                await page.clickElement(libraryButton, "Library button");
+                await page.waitForSelector('.space-page:not([aria-hidden], .space-board *) [data-testid="library-view-history"]');
+                await page.clickSelector('.space-page:not([aria-hidden], .space-board *) [data-testid="library-view-history"]');
                 await page.waitForCondition(`${historyRows}.length >= 3`, 5000, "populated history list");
                 await page.waitUntilIdle();
                 // A tab navigates to a fixture page while the list shows, so the list's answer changes beneath
@@ -3243,9 +3303,9 @@ class SceneCatalog {
             }),
 
             new Scene("settings-shortcut-menu", ColorScheme.light, async (page) => {
-                await page.clickElement(commonLists, "Common Lists button");
+                await page.clickElement(libraryButton, "Library button");
                 await page.waitForCondition(
-                    `!document.querySelector('section[aria-label="History"]')`,
+                    `!document.querySelector('.space-page:not([aria-hidden], .space-board *) section[aria-label="History"]')`,
                     5000,
                     "history list closed",
                 );
@@ -3263,8 +3323,7 @@ class SceneCatalog {
             new Scene("settings-space-menu", ColorScheme.light, async (page) => {
                 await page.press(KeySpec.escape);
                 await page.waitForCondition(menuGone, 5000, "menu dismissal");
-                await this.selectSettingsNav(page, "Practice");
-                await page.waitUntilIdle();
+                await this.openSpaceSettings(page, "Practice");
                 await page.clickElement(spaceMenuButton, "Space actions");
                 await page.waitForMenu(1);
             }),
@@ -3313,16 +3372,18 @@ class SceneCatalog {
                 const cancel = `[...document.querySelectorAll('.sheet-backdrop button')].find((el) => el.textContent?.trim() === "Cancel")`;
                 await page.clickElement(cancel, "Cancel");
                 await page.waitForCondition(sheetGone, 5000, "join question closed");
+                await this.closeSpaceBoard(page);
                 await this.selectSidebarTab(page, alpha.host);
                 await page.waitForSelector(".site-control-trigger");
                 await page.waitUntilIdle();
                 await page.clickSelector(".site-control-trigger");
-                await page.waitForSelector(".site-control-panel .site-permissions-toggle");
-                const toggle = `document.querySelector('.site-control-panel .site-permissions-toggle')`;
-                if ((await page.evaluate(`${toggle}.getAttribute("aria-expanded")`)) !== "true") {
-                    await page.clickElement(toggle, "Permissions");
-                }
+                await page.waitForSelector(".site-control-panel");
+                // The site's permissions are a page of the panel, which its Permissions row opens.
                 const notifications = `document.querySelector('.site-control-panel .site-permission-choice[aria-label^="Notifications:"]')`;
+                if (!(await page.evaluate(`Boolean(${notifications})`))) {
+                    const row = `[...document.querySelectorAll('.site-control-panel button.site-control-row')].find((candidate) => candidate.textContent.trim().startsWith("Permissions"))`;
+                    await page.clickElement(row, "Permissions");
+                }
                 await page.waitForCondition(`Boolean(${notifications})`, 5000, "the Notifications permission");
                 await page.waitUntilIdle();
                 await page.clickElement(notifications, "the Notifications permission");
@@ -3439,11 +3500,13 @@ class SceneCatalog {
                 5000,
                 `completion suffix "${text}"`,
             );
+        // A provider narrowed with nothing typed offers only its own home page.
         const narrowedAnswer = (page) => page.waitForCondition(
             `document.querySelector('${input}')?.placeholder === "Search YouTube…"
-                && document.querySelectorAll('${palette} [role="option"]').length === 0`,
+                && [...document.querySelectorAll('${palette} [role="option"]')].every((option) => option.textContent.includes("https://www.youtube.com/"))
+                && document.querySelectorAll('${palette} [role="option"]').length === 1`,
             5000,
-            "empty narrowed provider answer",
+            "narrowed provider answer offering its home page",
         );
         const createStartPage = async (page) => {
             await page.callSnapshot(`(snapshot) => snapshot.send({
@@ -3454,7 +3517,7 @@ class SceneCatalog {
         const options = `${palette} [role="option"]`;
         const secondOption = `document.querySelectorAll('${options}')[1]`;
         const selectedIndex = `(document.querySelector('${selected}')?.dataset.index ?? null)`;
-        const betaTabs = `[...document.querySelectorAll('.space-page:not([aria-hidden]) .tab-row')]
+        const betaTabs = `[...document.querySelectorAll('.space-page:not([aria-hidden], .space-board *) .tab-row')]
             .filter((row) => row.textContent?.includes(${JSON.stringify(beta.host)})).length`;
         const renderedRows = `[...document.querySelectorAll('${options}')].map((row) => row.getAttribute("aria-label"))`;
         const height = `document.querySelector('${palette}').getBoundingClientRect().height`;
@@ -3839,7 +3902,7 @@ class SceneCatalog {
      * selection from the other scenes cannot affect the results.
      */
     sidebarFactScenes() {
-        const live = ".space-page:not([aria-hidden])";
+        const live = ".space-page:not([aria-hidden], .space-board *)";
         const current = `${live} .current-tabs`;
         const row = (title) =>
             `[...document.querySelectorAll('${live} .tab-row')].find((row) => row.querySelector(".row-title")?.textContent === ${JSON.stringify(title)})`;
@@ -4244,7 +4307,7 @@ class SceneCatalog {
                     await settled(
                         page,
                         `Boolean(document.querySelector('${live} [data-row="${tabId}"].selected')) &&
-                            document.querySelector('.address-summary')?.getAttribute("aria-label") === ${JSON.stringify(`Address, ${address}`)}`,
+                            document.querySelector('.address-summary')?.getAttribute("aria-description") === ${JSON.stringify(address)}`,
                         `row and address for ${name}`,
                     );
                 }),
@@ -4302,6 +4365,434 @@ class SceneCatalog {
                         Boolean(document.querySelector(".space-strip .space-picker-outline"))`,
                     "group of three Spaces and one outside it",
                 );
+            }),
+        ];
+    }
+
+    /**
+     * The Space manager over the window in a fresh bridge session: opened by its shortcut once its
+     * cards are dealt, a card carried past its neighbour and let go, a tab carried from one card
+     * onto another and let go, a Space's settings beside its card, Done closing it, and the
+     * Settings row that opens it, which Escape closes.
+     */
+    spaceBoardScenes() {
+        const ids = Array.from({ length: 6 }, (_, index) => `5b0a4d1e-7c21-4f3e-9d0a-${String(index).padStart(12, "0")}`);
+        const [work, reading, workTab, workOther, readingTab] = ids;
+        const showSpaces = new KeySpec("s", "KeyS", 0x53, 3);
+        const card = (spaceId) => `document.querySelector('.space-board .space-board-card[data-space-id="${spaceId}"]')`;
+        const cardRow = (spaceId, tabId) => `(${card(spaceId)})?.querySelector('.tab-row[data-row="${tabId}"]')`;
+        const grabber = (spaceId) => `(${card(spaceId)})?.querySelector('[data-testid="space-board-grabber"]')`;
+        const gear = (spaceId) => `(${card(spaceId)})?.querySelector(".space-board-gear")`;
+        const presented = `Boolean(document.querySelector(".space-board.presented.takes-pointer")) &&
+            document.querySelectorAll(".space-board-card").length === globalThis.crestSessionSnapshotFixture.spaceOrder().length`;
+        const closed = `!document.querySelector(".space-board.presented") &&
+            !document.querySelector(".browser-window.space-board-presented")`;
+        const settingsRow = `document.querySelector('.space-content-page.live [data-testid="settings-spaces"]')`;
+        const after = (moved, neighbour) =>
+            `globalThis.crestSessionSnapshotFixture.spaceOrder().indexOf("${moved}") >
+                globalThis.crestSessionSnapshotFixture.spaceOrder().indexOf("${neighbour}")`;
+        const send = (page, intents) =>
+            page.callSnapshot(`async (snapshot) => {
+                const { workspaceId, windowId } = snapshot;
+                for (const intent of ${JSON.stringify(intents)}) await snapshot.send({ workspaceId, windowId, ...intent });
+                return true;
+            }`);
+        const tab = (spaceId, tabId, host) => ({
+            $kind: "OpenTab",
+            spaceId,
+            tabId,
+            content: { address: `https://${host}.crest.test/`, view: null, title: host },
+            placement: { tag: 2 },
+            afterTabId: null,
+            shows: false,
+            placesAsNewTab: false,
+            savesInSavedFolder: false,
+        });
+        const named = (page, spaceId, name) =>
+            page.callSnapshot(`async (snapshot) => {
+                const space = snapshot.space("${spaceId}");
+                await snapshot.send({ $kind: "SetSpaceIdentity", workspaceId: snapshot.workspaceId, spaceId: space.id,
+                    name: ${JSON.stringify(name)}, symbol: space.settings.symbol, accent: space.settings.accent });
+                return true;
+            }`);
+        const settled = async (page, expression, label) => {
+            await page.waitForCondition(expression, 10_000, label);
+            await page.waitUntilIdle();
+        };
+        let heldPoint;
+
+        return [
+            new IsolatedScene("space-board-open", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, []);
+                await page.waitForSelector('button[aria-label="Space Actions"]');
+                await send(page, [{ $kind: "CreateSpace", spaceId: work }, { $kind: "CreateSpace", spaceId: reading }]);
+                await named(page, work, "Work");
+                await named(page, reading, "Reading");
+                await send(page, [
+                    tab(work, workTab, "planning"),
+                    tab(work, workOther, "calendar"),
+                    tab(reading, readingTab, "articles"),
+                    { $kind: "ShowSpace", spaceId: work },
+                ]);
+                await settled(page, `Boolean(document.querySelector('[data-space-content="${work}"].live'))`, "Work shown");
+                await page.focusWindow();
+                await page.press(showSpaces);
+                await settled(page, presented, "every Space's card dealt over the window");
+            }),
+            new Scene("space-board-card-held", ColorScheme.light, async (page) => {
+                const from = await page.centerOf(grabber(work), "Work's grabber");
+                const start = await page.boundsOf(card(work), "Work's card");
+                const to = await page.boundsOf(card(reading), "Reading's card");
+                heldPoint = { x: to.left + to.width * 0.75, y: from.y };
+                await page.holdDragPoints(from.x, from.y, heldPoint.x, heldPoint.y);
+                await settled(
+                    page,
+                    `(${card(work)}).getBoundingClientRect().left > ${start.left + start.width / 2}`,
+                    "Work carried over Reading's place",
+                );
+            }),
+            new Scene("space-board-card-dropped", ColorScheme.light, async (page) => {
+                await page.releasePoint(heldPoint.x, heldPoint.y);
+                await settled(page, after(work, reading), "Work ordered after Reading");
+            }),
+            new Scene("space-board-row-held", ColorScheme.light, async (page) => {
+                const from = await page.centerOf(cardRow(work, workTab), "planning in Work's card");
+                const to = await page.boundsOf(cardRow(reading, readingTab), "articles in Reading's card");
+                heldPoint = { x: to.left + to.width / 4, y: to.top + 3 };
+                await page.holdDragPoints(from.x, from.y, heldPoint.x, heldPoint.y);
+                await settled(page, `Boolean(document.querySelector(".lift-preview"))`, "planning lifted over Reading's card");
+            }),
+            new Scene("space-board-row-dropped", ColorScheme.light, async (page) => {
+                await page.releasePoint(heldPoint.x, heldPoint.y);
+                await settled(
+                    page,
+                    `Boolean(${cardRow(reading, workTab)}) && !(${cardRow(work, workTab)}) && !document.querySelector(".lift-preview")`,
+                    "planning moved to Reading",
+                );
+            }),
+            new Scene("space-board-settings", ColorScheme.light, async (page) => {
+                await page.clickElement(gear(reading), "Reading's gear");
+                await settled(
+                    page,
+                    `Boolean(document.querySelector('.space-board [data-testid="space-board-settings"] [role="radiogroup"]'))`,
+                    "Reading's settings beside its card",
+                );
+            }),
+            new Scene("space-board-done", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="space-manager-done"]');
+                await settled(page, closed, "the window back from the Space manager");
+            }),
+            new Scene("settings-spaces-row", ColorScheme.light, async (page) => {
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await settled(page, `Boolean(${settingsRow})`, "Settings' Spaces row");
+            }),
+            new Scene("space-board-from-settings", ColorScheme.light, async (page) => {
+                await page.clickElement(settingsRow, "Settings' Spaces row");
+                await settled(page, presented, "the Space manager over Settings");
+            }),
+            new Scene("space-board-escape", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await settled(page, `${closed} && Boolean(${settingsRow})`, "Settings back from the Space manager");
+            }),
+        ];
+    }
+
+    /**
+     * The Library in the sidebar, as the Mac draws it: its rows and its tiles in light and dark, why it
+     * is empty, the shimmer while a Space's rows are prepared, the strip halfway between the tabs and the
+     * Library, and a narrow sidebar. Each from what the scene before left; the first from a fresh
+     * interface, with three pages visited and two of them closed into the archive.
+     */
+    libraryScenes() {
+        const live = ".space-page:not([aria-hidden], .space-board *)";
+        const pane = `${live} [data-testid="library-pane"]`;
+        const listed = `document.querySelectorAll('${pane} .utility-row, ${pane} .library-tile').length`;
+        const still = `document.querySelectorAll('${live} .library-slide-lane').length === 1`;
+        const appearance = (scheme) => `document.documentElement.dataset.appearance === "${scheme.value}"`;
+        const track = `document.querySelector('${live} .library-slide-track')`;
+        const loadingSpace = "4c1b9a0e-2d7f-4e8a-9b3c-0000000000a1";
+        const settled = async (page, expression, label) => {
+            await page.waitForCondition(expression, 10_000, label);
+            await page.waitUntilIdle();
+        };
+        const send = (page, intents) =>
+            page.callSnapshot(`async (snapshot) => {
+                const { workspaceId, windowId } = snapshot;
+                for (const intent of ${JSON.stringify(intents)}) await snapshot.send({ workspaceId, windowId, ...intent });
+                return true;
+            }`);
+        // The Library button pressed with the strip caught on its first frame and held halfway, which the
+        // idle wait leaves alone because it is paused; the scene's restore lets it finish.
+        const slideHalfway = async (page) => {
+            await page.evaluate(`(() => {
+                globalThis.crestLibrarySlideHeld = new Promise((resolve) => {
+                    const deadline = performance.now() + 5000;
+                    const look = () => {
+                        const slide = (${track})?.getAnimations()[0];
+                        if (slide) {
+                            // Where the strip has gone halfway, which its easing reaches well before half its time.
+                            slide.pause();
+                            let [early, late] = [0, slide.effect.getComputedTiming().duration];
+                            for (let step = 0; step < 24; step++) {
+                                slide.currentTime = (early + late) / 2;
+                                if ((slide.effect.getComputedTiming().progress ?? 0) < 0.5) early = slide.currentTime;
+                                else late = slide.currentTime;
+                            }
+                            resolve(true);
+                        } else if (performance.now() > deadline) resolve(false);
+                        else requestAnimationFrame(look);
+                    };
+                    requestAnimationFrame(look);
+                });
+                return true;
+            })()`);
+            await page.clickSelector('[data-testid="library-button"]');
+            if (!(await page.evaluate("globalThis.crestLibrarySlideHeld")))
+                throw new Error("The Library's strip never slid");
+        };
+        const finishSlide = async (page) => {
+            await page.evaluate(`(() => {
+                for (const slide of (${track})?.getAnimations() ?? []) slide.finish();
+                return true;
+            })()`);
+            await page.waitForCondition(still, 5000, "the strip at rest");
+        };
+        // The harness asks for less motion, which leaves the Library's strip and shimmer still; these
+        // scenes ask for it back, until the next scene's colour scheme asks for less again.
+        const moving = async (page, scheme) => {
+            await page.client.send("Emulation.setEmulatedMedia", {
+                features: [
+                    { name: "prefers-reduced-motion", value: "no-preference" },
+                    { name: "prefers-color-scheme", value: scheme.value },
+                ],
+            });
+            await page.waitForCondition(`!matchMedia("(prefers-reduced-motion: reduce)").matches`, 5000, "motion on");
+        };
+        const piled = `document.querySelectorAll(".library-pile-file").length`;
+        const listedInFlyout = `document.querySelectorAll(".library-flyout [data-library-flyout-row]").length`;
+        const pileFiles = [
+            { id: "5a1e0000-0000-4000-8000-000000000801", name: "field-notes.txt" },
+            { id: "5a1e0000-0000-4000-8000-000000000802", name: "harbour.jpg" },
+            { id: "5a1e0000-0000-4000-8000-000000000803", name: "quarterly-report.pdf" },
+        ];
+        const closeLibrary = async (page) => {
+            await page.clickSelector('[data-testid="library-button"]');
+            await settled(page, `!document.querySelector('${pane}') && ${still}`, "the tabs back from the Library");
+        };
+
+        return [
+            new IsolatedScene("library-list", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, []);
+                await page.waitForSelector('button[aria-label="Space Actions"]');
+                await page.focusWindow();
+                await page.press(KeySpec.altOne);
+                await page.waitUntilIdle();
+                await this.clearPracticeTabs(page);
+                for (const fixture of OfflineFixtures.pages) {
+                    await this.openFixtureTab(page, fixture.url, fixture.host);
+                }
+                for (const fixture of OfflineFixtures.pages.slice(0, 2)) {
+                    await this.rightClickSidebarTab(page, fixture.host);
+                    await page.waitForMenu(1);
+                    await page.clickMenuItem("Close Tab");
+                    await page.waitForCondition(`!document.querySelector('[role="menu"]')`, 5000, "tab menu close");
+                }
+                await page.waitUntilIdle();
+                await page.clickSelector('[data-testid="library-button"]');
+                await settled(page, `${listed} >= 3 && ${still}`, "the Library listing every visit and closed page");
+            }),
+
+            new Scene("library-grid", ColorScheme.light, async (page) => {
+                await page.clickSelector(".library-layout-switch");
+                await settled(page, `Boolean(document.querySelector('${pane} .library-tile-grid'))`, "the Library in tiles");
+            }),
+
+            new Scene("library-grid-dark", ColorScheme.dark, async (page) => {
+                await settled(page, appearance(ColorScheme.dark), "dark colour scheme");
+            }),
+
+            new Scene("library-list-dark", ColorScheme.dark, async (page) => {
+                await page.clickSelector(".library-layout-switch");
+                await settled(page, `Boolean(document.querySelector('${pane} .library-rows'))`, "the Library in rows");
+            }),
+
+            new Scene("library-empty-dark", ColorScheme.dark, async (page) => {
+                await page.clickSelector(".library-search-input");
+                await page.type("nothing like this");
+                await settled(page, `Boolean(document.querySelector('${pane} .library-empty'))`, "the Library matching nothing");
+            }),
+
+            new Scene("library-empty", ColorScheme.light, async (page) => {
+                await settled(page, appearance(ColorScheme.light), "light colour scheme");
+            }),
+
+            new FrozenScene(
+                "library-loading",
+                ColorScheme.light,
+                async (page) => {
+                    await page.clickSelector(".library-search-clear");
+                    await settled(page, `${listed} >= 3`, "the Library listing again");
+                    await moving(page, ColorScheme.light);
+                    // A Space made while the core holds its Library's answer shows what waits on it.
+                    await page.callSnapshot(`(snapshot) => { snapshot.holdQuestions("UtilityList"); return true; }`);
+                    await send(page, [
+                        { $kind: "CreateSpace", spaceId: loadingSpace },
+                        { $kind: "ShowSpace", spaceId: loadingSpace },
+                    ]);
+                    await page.waitForCondition(
+                        `Boolean(document.querySelector('${live} [data-testid="library-loading"] .library-shimmer'))`,
+                        10_000,
+                        "the new Space's Library shimmering while it waits",
+                    );
+                },
+                // Mid-pass rather than where the idle wait paused it, above the list.
+                (page) =>
+                    page.evaluate(`(() => {
+                        for (const pass of document.querySelector('${live} .library-shimmer')?.getAnimations() ?? [])
+                            pass.currentTime = pass.effect.getComputedTiming().duration * 0.45;
+                        return true;
+                    })()`),
+                (page) => page.callSnapshot(`(snapshot) => { snapshot.releaseQuestions(); return true; }`),
+            ),
+
+            new Scene(
+                "library-slide-midpoint",
+                ColorScheme.light,
+                async (page) => {
+                    await page.waitForCondition(
+                        `!document.querySelector('${live} [data-testid="library-loading"]')`,
+                        10_000,
+                        "the new Space's Library answered",
+                    );
+                    await moving(page, ColorScheme.light);
+                    await page.focusWindow();
+                    await page.press(KeySpec.altOne);
+                    await settled(page, `${listed} >= 3 && ${still}`, "back on the first Space's Library");
+                    await closeLibrary(page);
+                    await slideHalfway(page);
+                },
+                finishSlide,
+            ),
+
+            new Scene(
+                "library-slide-midpoint-dark",
+                ColorScheme.dark,
+                async (page) => {
+                    await moving(page, ColorScheme.dark);
+                    await closeLibrary(page);
+                    await slideHalfway(page);
+                },
+                finishSlide,
+            ),
+
+            // New files pile up on the Library button in place of its symbol, newest on top.
+            new Scene("library-pile", ColorScheme.light, async (page) => {
+                await closeLibrary(page);
+                // The pointer off the button onto the sidebar's empty stretch, rather than the page, whose
+                // frame would keep the move from the sidebar; on the button it would raise the top file.
+                await page.client.send("Input.dispatchMouseEvent", {
+                    type: "mouseMoved",
+                    x: 140,
+                    y: 520,
+                    button: "none",
+                    buttons: 0,
+                });
+                await page.evaluate(`(async () => {
+                    const session = globalThis.crestSessionSnapshotFixture;
+                    const space = session.space(session.window().shownSpaceId);
+                    const files = ${JSON.stringify(pileFiles)};
+                    for (const [index, file] of files.entries()) {
+                        await session.send({
+                            $kind: "BeginDownload",
+                            downloadId: file.id,
+                            profileId: space.profileId,
+                            filename: file.name,
+                            createdAt: new Date(Date.now() - (files.length - index) * 60_000),
+                            isAcknowledged: false,
+                        });
+                        await session.send({
+                            $kind: "SetDownloadDestination",
+                            downloadId: file.id,
+                            destination: "/Downloads/" + file.name,
+                            filename: file.name,
+                        });
+                        await session.send({ $kind: "FinishDownload", downloadId: file.id, finalByteCount: 48_000n });
+                    }
+                    return true;
+                })()`);
+                await settled(page, `${piled} === 3`, "three new files piled on the Library button");
+            }),
+
+            // Resting the pointer on the button lists the newest downloads up from it, the piled files
+            // in their rows under an Open Library row.
+            new Scene("library-pile-list", ColorScheme.light, async (page) => {
+                await page.pointAt(`document.querySelector('[data-testid="library-button"]')`, "Library button");
+                await settled(page, `${listedInFlyout} === 3`, "the button's list of the piled files");
+            }),
+
+            new Scene("library-pile-list-dark", ColorScheme.dark, async (page) => {
+                await settled(page, `${appearance(ColorScheme.dark)} && ${listedInFlyout} === 3`, "dark list");
+            }),
+
+            // A drag lifts the top file's own picture from the pile under the pointer, its place empty;
+            // with no shell to hand the file to, let go it slides back, and the pile keeps it.
+            new Scene(
+                "library-pile-carried",
+                ColorScheme.light,
+                async (page) => {
+                    await page.client.send("Input.dispatchMouseEvent", {
+                        type: "mouseMoved",
+                        x: 140,
+                        y: 520,
+                        button: "none",
+                        buttons: 0,
+                    });
+                    await settled(page, `!document.querySelector(".library-flyout")`, "the button's list gone");
+                    const button = await page.centerOf(
+                        `document.querySelector('[data-testid="library-button"]')`,
+                        "Library button",
+                    );
+                    await page.holdDragPoints(button.x, button.y, button.x + 90, button.y - 160);
+                    await page.waitForCondition(
+                        `Boolean(document.querySelector(".download-carrier")) &&
+                            getComputedStyle(document.querySelector(".library-pile-file")).opacity === "0"`,
+                        5000,
+                        "the top file lifted from the pile",
+                    );
+                },
+                async (page) => {
+                    const button = await page.centerOf(
+                        `document.querySelector('[data-testid="library-button"]')`,
+                        "Library button",
+                    );
+                    await page.releasePoint(button.x + 90, button.y - 160);
+                    await page.waitForCondition(
+                        `!document.querySelector(".download-carrier") && ${piled} === 3 &&
+                            [...document.querySelectorAll(".library-pile-file")].every((file) => getComputedStyle(file).opacity === "1")`,
+                        5000,
+                        "the file back on the pile",
+                    );
+                },
+            ),
+
+            // Open Library opens the Library, which clears the pile.
+            new Scene("library-pile-cleared", ColorScheme.light, async (page) => {
+                await page.pointAt(`document.querySelector('[data-testid="library-button"]')`, "Library button");
+                await settled(page, `${listedInFlyout} === 3`, "the button's list again");
+                await page.clickSelector('[data-testid="library-flyout-open-library"]');
+                await settled(
+                    page,
+                    `Boolean(document.querySelector('${pane}')) && ${piled} === 0 && !document.querySelector(".library-flyout")`,
+                    "the Library open and the pile cleared",
+                );
+            }),
+
+            new Scene("library-narrow", ColorScheme.light, async (page) => {
+                await settled(page, `Boolean(document.querySelector('${pane}'))`, "the Library open");
+                const handle = await page.centerOf(`document.querySelector(".sidebar-resize-handle")`, "sidebar resize handle");
+                await page.dragPoints(handle.x, handle.y, handle.x - 400, handle.y);
+                await settled(page, `!document.querySelector(".sidebar-resize-handle.active")`, "the sidebar at its narrowest");
             }),
         ];
     }
@@ -4490,7 +4981,7 @@ class SceneCatalog {
         );
         const segment = ".space-strip .space-segment";
         const resting = '!document.querySelector(".space-pages.moving, .space-content.moving, .sidebar-slot.morphing")';
-        const livePage = '.space-page:not([aria-hidden])';
+        const livePage = '.space-page:not([aria-hidden], .space-board *)';
         const send = (page, intents) =>
             page.callSnapshot(`async (snapshot) => {
                 const { workspaceId, windowId } = snapshot;
@@ -4640,7 +5131,9 @@ class SceneCatalog {
     /** Exercises the color gestures and the icon, emblem and link route editors through Settings. */
     settingsEditorControlScenes() {
         const settings = '.space-content-page.live [data-testid="settings"]';
-        const stage = `${settings} [data-testid="space-forge-stage"]`;
+        // The Space's own page, beside its card in the Space manager.
+        const space = SceneCatalog.spaceSettings;
+        const stage = `${space} [data-testid="space-forge-stage"]`;
         const background = `${stage} button[aria-label="Background"]`;
         const dialog = '[role="dialog"][aria-label="Background"]';
         const wheel = `${dialog} canvas`;
@@ -4672,17 +5165,19 @@ class SceneCatalog {
             await page.waitForSelector(settings, 10_000);
         };
         const openAppearance = async (page) => {
-            await openSettings(page);
+            await this.restartInterface(page, []);
+            await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
+            await page.waitUntilIdle();
             const name = await page.evaluate(
-                `document.querySelector('.space-page:not([aria-hidden]) .space-name')?.textContent?.trim()`,
+                `document.querySelector('.space-page:not([aria-hidden], .space-board *) .space-name')?.textContent?.trim()`,
             );
-            await this.selectLiveSettingsNav(page, settings, name);
-            await this.selectSpaceSettingsTab(page, settings, "Appearance");
+            await this.openSpaceSettings(page, name);
+            await this.selectSpaceSettingsTab(page, space, "Appearance");
             await page.waitForSelector(background, 10_000);
         };
         const startColors = async (page) => {
             await openAppearance(page);
-            await this.choosePaletteTile(page, settings, "citrus");
+            await this.choosePaletteTile(page, space, "citrus");
             await page.clickSelector(background);
             await this.waitForColourPopover(page, "Background");
             await this.addPopoverColoursTo(page, dialog, 2);
@@ -4711,9 +5206,9 @@ class SceneCatalog {
             const center = [0.5, 0.5];
             const rim = [0.5, 0];
             const held = [0.71, 0.36];
-            const iconTabs = `${settings} [data-testid="space-icon-kind"]`;
+            const iconTabs = `${space} [data-testid="space-icon-kind"]`;
             const symbolField = '[role="dialog"][aria-label="SF Symbols"] input[aria-label="Search symbols"]';
-            const emblem = `${settings} .crest-emblem`;
+            const emblem = `${space} .crest-emblem`;
             const source = `${emblem} select`;
             const sources = ["heraldic", "system", "emoji", "monogram", "none"];
             const selectSource = async (page, value) => {
@@ -4781,15 +5276,15 @@ class SceneCatalog {
                     await this.dismissColourPopoverByClick(page, stage, "Background");
                     await scroll(page, iconTabs);
                     await page.clickElement(button(`${iconTabs} [role="radio"]`, "Crest"), "Crest icon type");
-                    await page.waitForSelector(`${settings} [data-testid="space-starter-crests"]`);
+                    await page.waitForSelector(`${space} [data-testid="space-starter-crests"]`);
                 }),
                 scene("icon-symbol-keyboard", async (page) => {
                     await focus(page, `${iconTabs} [aria-checked="true"]`);
                     await page.press(KeySpec.arrowRight);
-                    await page.waitForSelector(`${settings} [aria-label="Choose SF Symbol"]`);
+                    await page.waitForSelector(`${space} [aria-label="Choose SF Symbol"]`);
                 }),
                 scene("icon-symbol-results", async (page) => {
-                    await page.clickSelector(`${settings} [aria-label="Choose SF Symbol"]`);
+                    await page.clickSelector(`${space} [aria-label="Choose SF Symbol"]`);
                     await page.waitForSelector(symbolField);
                     await page.type("sparkles");
                     await page.waitForSelector('[role="dialog"][aria-label="SF Symbols"] .symbol-choice[aria-label="sparkles"]');
@@ -4818,13 +5313,13 @@ class SceneCatalog {
                         await openAppearance(page);
                         await scroll(page, iconTabs);
                         await page.clickElement(button(`${iconTabs} [role="radio"]`, "Crest"), "Crest icon type");
-                        await page.waitForSelector(`${settings} [data-testid="space-starter-crests"]`);
-                        await scroll(page, `${settings} [data-testid="more-customization"]`);
-                        await this.expandMoreCustomization(page, settings);
-                        await page.waitForSelector(`${settings} [data-testid="space-forge-steps"]`);
-                        await scroll(page, `${settings} [data-testid="space-forge-steps"]`);
+                        await page.waitForSelector(`${space} [data-testid="space-starter-crests"]`);
+                        await scroll(page, `${space} [data-testid="more-customization"]`);
+                        await this.expandMoreCustomization(page, space);
+                        await page.waitForSelector(`${space} [data-testid="space-forge-steps"]`);
+                        await scroll(page, `${space} [data-testid="space-forge-steps"]`);
                         await page.clickElement(
-                            button(`${settings} [data-testid="space-forge-steps"] [role="radio"]`, "Emblem"),
+                            button(`${space} [data-testid="space-forge-steps"] [role="radio"]`, "Emblem"),
                             "Emblem studio step",
                         );
                         await page.waitForSelector(emblem);
@@ -4932,14 +5427,21 @@ class SceneCatalog {
             page.waitForCondition(`!document.querySelector(${JSON.stringify(selector)})`, 5000, `${selector} closed`);
         const settled = (page, selector) => this.waitForPromptSurface(page, selector);
         const fixtureCall = (call) => `globalThis.crestPromptSnapshotFixture.${call}`;
-        const raise = (page, method, ...args) =>
-            page.callSnapshot(`(snapshot) => {
+        const raise = async (page, method, ...args) => {
+            // The frame can show the page a moment before the core's record of it has the address.
+            await page.waitForCondition(
+                `globalThis.crestSessionSnapshotFixture.pages().some((page) => page.live.url === ${JSON.stringify(url)})`,
+                10_000,
+                "the prompt's page in the core",
+            );
+            return page.callSnapshot(`(snapshot) => {
                 const fixture = globalThis.crestPromptSnapshotFixture;
                 const page = snapshot.pages().find((page) =>
                     page.live.url === ${JSON.stringify(url)});
                 if (!page) throw new Error("The prompt's page is missing.");
                 return fixture.${method}(page.id, ...${JSON.stringify(args)});
             }`);
+        };
         let confirmId;
         let authenticationId;
         let permissionId;
@@ -4973,10 +5475,11 @@ class SceneCatalog {
                     const panel = document.querySelector(".site-control-panel");
                     const scroll = panel.querySelector(".site-control-scroll");
                     scroll.scrollTop = scroll.scrollHeight;
+                    // The site's data lies on a page of its own, which its row opens.
                     const controls = [...panel.querySelectorAll("button")].filter((button) =>
-                        ["Clear Cookies", "Clear Cache"].includes(button.textContent.trim()));
+                        button.textContent.trim().startsWith("Site Data"));
                     return panel.getBoundingClientRect().bottom <= innerHeight &&
-                        controls.length === 2 && controls.every((control) => {
+                        controls.length === 1 && controls.every((control) => {
                             const box = control.getBoundingClientRect();
                             return control.contains(document.elementFromPoint(
                                 box.x + box.width / 2, box.y + box.height / 2));
@@ -5003,7 +5506,8 @@ class SceneCatalog {
             new Scene("prompt-permission-camera-keys", ColorScheme.light, async (page) => {
                 // Return does not answer; Escape puts the panel away and sends a single unremembered denial.
                 await page.waitForSelector(permission);
-                if (await page.evaluate(`document.activeElement?.closest(".site-control-panel") !== null`))
+                // The panel holds the keyboard itself, as every surface does, but none of its controls takes it.
+                if (await page.evaluate(`document.activeElement?.closest(".site-control-panel :is(button, input, [tabindex]:not([tabindex='-1']))") != null`))
                     throw new Error("The panel took the keyboard for a request.");
                 await page.evaluate(`(document.activeElement?.blur(), true)`);
                 await page.press(KeySpec.enter, "\r");
@@ -5137,14 +5641,9 @@ class SceneCatalog {
             }),
             new Scene("prompt-permission-fresh-pointer-only", ColorScheme.light, async (page) => {
                 const allow = `${permission} button[aria-label^="Allow"]`;
+                // A focused button answers to the keyboard and assistive tools, so only the pointer's press is checked here.
                 const first = await raise(page, "camera", host, host);
                 await settled(page, permission);
-                await page.evaluate(`(document.querySelector(${JSON.stringify(allow)}).focus(), true)`);
-                await page.press(KeySpec.enter, "\r");
-                await page.pressSpaceKey();
-                await page.waitUntilIdle();
-                if ((await page.evaluate(fixtureCall(`permissionReplies(${JSON.stringify(first)})`))) !== 0)
-                    throw new Error("The focused permission button answered to a key.");
                 const second = await raise(page, "camera", host, OfflineFixtures.pages[1].host);
                 const point = await page.centerOf(`document.querySelector(${JSON.stringify(allow)})`, "Allow");
                 await page.holdDragPoints(point.x, point.y, point.x, point.y);
@@ -5816,7 +6315,7 @@ class SceneCatalog {
     siteControlsAndNoticeScenes() {
         const host = OfflineFixtures.pages[0].host;
         const panel = ".site-control-panel";
-        const toggle = `${panel} .site-blocking-switch`;
+        const toggle = `${panel} .toggle-tile button[aria-label="Ads and trackers"]`;
         const notice = ".notices .notice";
         const settings = '.space-content-page.live [data-testid="settings"]';
         const text = (selector, expected) =>
@@ -5842,10 +6341,26 @@ class SceneCatalog {
             await this.waitForPromptSurface(page, notice);
         };
         const textContentOfNotice = text(notice, "URL Copied");
+        // The panel's own pages: the connection its address opens, and those its rows open.
+        const back = `${panel} button[aria-label="Back"]`;
+        const toRoot = async (page) => {
+            while (await page.evaluate(`Boolean(document.querySelector('${back}'))`)) {
+                await page.clickSelector(back);
+                await page.waitUntilIdle();
+            }
+        };
+        const openRow = async (page, title) => {
+            await toRoot(page);
+            const row = `[...document.querySelectorAll('${panel} button.site-control-row')].find((candidate) => candidate.textContent.trim().startsWith(${JSON.stringify(title)}))`;
+            await page.clickElement(row, title);
+            await page.waitForSelector(back);
+            await page.waitUntilIdle();
+        };
 
         return [
             ...this.promptScenePair("site-controls-certificate-unavailable", panel, async (page) => {
                 await openPanel(page);
+                await page.clickSelector(`${panel} .site-control-header .connection-link`);
                 await page.waitForCondition(
                     `document.querySelector("${panel}")?.textContent.includes("Connection Details Unavailable")`,
                     5000,
@@ -5853,6 +6368,7 @@ class SceneCatalog {
                 );
             }),
             ...this.promptScenePair("site-controls-saved-permissions", panel, async (page) => {
+                await openRow(page, "Permissions");
                 for (const [permission, choice] of [["Camera", "Allow"], ["Microphone", "Block"]]) {
                     await page.clickSelector(`${panel} button[aria-label="${permission}: Ask"]`);
                     await page.waitForMenu();
@@ -5866,11 +6382,12 @@ class SceneCatalog {
                 );
             }),
             ...this.promptScenePair("site-controls-blocking-on", panel, async (page) => {
-                await page.waitForSelector(`${toggle}[aria-checked="true"]`);
+                await toRoot(page);
+                await page.waitForSelector(`${toggle}[aria-pressed="true"]`);
             }),
             ...this.promptScenePair("site-controls-blocking-off", panel, async (page) => {
                 await page.clickSelector(toggle);
-                await page.waitForSelector(`${toggle}[aria-checked="false"]`);
+                await page.waitForSelector(`${toggle}[aria-pressed="false"]`);
             }),
             ...this.promptScenePair("notice-default-browser-unavailable", settings, async (page) => {
                 await closePanel(page);
@@ -5929,12 +6446,32 @@ class SceneCatalog {
         insecure.protocol = "http:";
         const panel = ".site-control-panel";
         const trigger = ".site-control-trigger";
-        const toggle = `${panel} .site-blocking-switch`;
+        const toggle = `${panel} .toggle-tile button[aria-label="Ads and trackers"]`;
         const camera = `${panel} .site-permission-choice[aria-label^="Camera:"]`;
         const popup = `${panel} .site-popup-notice`;
         const open = async (page) => {
             await page.clickSelector(trigger);
             await this.waitForPromptSurface(page, panel);
+        };
+        // The panel's own pages: the connection its address opens, and the permissions their row opens.
+        const back = `${panel} button[aria-label="Back"]`;
+        const toRoot = async (page) => {
+            while (await page.evaluate(`Boolean(document.querySelector('${back}'))`)) {
+                await page.clickSelector(back);
+                await page.waitUntilIdle();
+            }
+        };
+        const openPermissions = async (page) => {
+            await toRoot(page);
+            await page.clickSelector(`${panel} button.site-control-row[data-site-page="permissions"]`);
+            await page.waitForSelector(camera);
+            await page.waitUntilIdle();
+        };
+        const openConnection = async (page) => {
+            await toRoot(page);
+            await page.clickSelector(`${panel} .site-control-header .connection-link`);
+            await page.waitForSelector(`${panel} .site-security`);
+            await page.waitUntilIdle();
         };
         const close = async (page) => {
             await page.clickSelector(trigger);
@@ -5948,7 +6485,7 @@ class SceneCatalog {
             }`);
         const changedBlocking = async (page, blocks, reloads) => {
             await page.clickSelector(toggle);
-            await page.waitForSelector(`${toggle}[aria-checked="${blocks}"]`);
+            await page.waitForSelector(`${toggle}[aria-pressed="${blocks}"]`);
             if ((await reloadCount(page)) !== reloads) {
                 throw new Error(`Expected ${reloads} reloads after changing blocking.`);
             }
@@ -5959,8 +6496,10 @@ class SceneCatalog {
                 await this.restartInterface(page, ["siteControlsSnapshotFixture"]);
                 await this.openFixtureTab(page, url, host);
                 await open(page);
+                // The quick actions lead the panel's first page; the unsaved permissions have a page of their own.
+                await page.waitForSelector(`${panel} .action-strip .site-control-action`);
+                await openPermissions(page);
                 await page.waitForSelector(`${camera}[aria-label="Camera: Ask"]`);
-                await page.waitForSelector(`${panel} .site-control-actions button[aria-label="Reload"]`);
             }),
             ...this.promptScenePair("site-controls-camera-menu", '[role="menu"]', async (page) => {
                 await page.clickSelector(camera);
@@ -5971,10 +6510,12 @@ class SceneCatalog {
                 await page.waitForSelector(`${camera}[aria-label="Camera: Allow"]`);
                 await close(page);
                 await open(page);
+                await openPermissions(page);
                 await page.waitForSelector(`${camera}[aria-label="Camera: Allow"]`);
             }),
             ...this.promptScenePair("site-controls-blocking-reloaded-off", panel, async (page) => {
-                await page.waitForSelector(`${toggle}[aria-checked="true"]`);
+                await toRoot(page);
+                await page.waitForSelector(`${toggle}[aria-pressed="true"]`);
                 await changedBlocking(page, false, 1);
             }),
             ...this.promptScenePair("site-controls-blocking-reloaded-on", panel, async (page) => {
@@ -5998,12 +6539,14 @@ class SceneCatalog {
                 await this.openFixtureTab(page, certified.url, certified.host);
                 await page.waitForSelector(".address-security:not([disabled])");
                 await open(page);
-                await page.waitForSelector(`${panel} .site-security-review`);
+                await openConnection(page);
+                await page.waitForSelector(`${panel} .site-security button.site-control-row`);
             }),
             ...this.promptScenePair("site-controls-insecure", panel, async (page) => {
                 await close(page);
                 await this.openFixtureTab(page, insecure.href, host);
                 await open(page);
+                await openConnection(page);
                 await page.waitForCondition(
                     `document.querySelector("${panel} .site-security-label")?.textContent.trim() === "Not Secure"`,
                     5000,
@@ -6019,8 +6562,9 @@ class SceneCatalog {
                 }`);
                 await page.waitForSelector('.page-frame[src="about:blank"]');
                 await open(page);
+                await toRoot(page);
                 await page.waitForCondition(
-                    `!document.querySelector("${panel} .site-security")`,
+                    `!document.querySelector("${panel} .site-security") && !document.querySelector("${panel} .site-control-header .connection-link")`,
                     5000,
                     "internal page has no web origin",
                 );
@@ -6054,6 +6598,9 @@ class SceneCatalog {
                 await page.waitForSelector(".browser-window");
                 await this.openFixtureTab(page, url, host);
                 await page.clickSelector(trigger);
+                // The site's permissions are a page of the panel, which its Permissions row opens.
+                await page.waitForSelector(`${panel} button.site-control-row[data-site-page="permissions"]`);
+                await page.clickSelector(`${panel} button.site-control-row[data-site-page="permissions"]`);
                 await page.waitForSelector(`${panel} [aria-label="Camera: Ask"]`);
                 await page.clickSelector(`${panel} [aria-label="Camera: Ask"]`);
                 await page.waitForMenu();
@@ -6074,12 +6621,11 @@ class SceneCatalog {
                         total++;
                         const panel = document.querySelector(${JSON.stringify(panel)});
                         if (panel?.getClientRects().length) {
-                            if (document.querySelector(${JSON.stringify(camera)}) &&
-                                panel.querySelector('.site-security-label') &&
-                                panel.querySelector('.site-control-header') &&
-                                panel.querySelector('.site-blocking-switch') &&
-                                panel.querySelector('.site-control-actions button') &&
-                                panel.querySelector('.site-control-actions button.labelled')) {
+                            // The panel's first page: its address, quick actions, the blocking tile and the permissions' row with their summary.
+                            if (panel.querySelector('.site-control-header .connection-link') &&
+                                panel.querySelector('.toggle-tile button[aria-label="Ads and trackers"]') &&
+                                panel.querySelector('.action-strip .site-control-action') &&
+                                panel.querySelector('button.site-control-row[data-site-page="permissions"] .value')) {
                                 complete++;
                                 if (getComputedStyle(panel).opacity === "1") settled++;
                             } else incomplete++;
@@ -6170,16 +6716,30 @@ class SceneCatalog {
             await viewport(page, 900);
             await this.restartInterface(page, []);
         };
-        const active = (page, action) => page.callSnapshot(`(snapshot) => {
-            const current = snapshot.pages().find((candidate) => candidate.live.url === ${JSON.stringify(url)});
-            if (!current) throw new Error("Expected the fixture page.");
-            return (${action})(snapshot, current.id, current.spaceId, current.tabId);
-        }`);
+        // The tab shows before the core records its page's address, so the page is awaited first.
+        const active = async (page, action) => {
+            await page.waitForCondition(
+                `globalThis.crestSessionSnapshotFixture.pages().some((candidate) => candidate.live.url === ${JSON.stringify(url)})`,
+                10_000,
+                "the fixture page in the core",
+            );
+            return page.callSnapshot(`(snapshot) => {
+                const current = snapshot.pages().find((candidate) => candidate.live.url === ${JSON.stringify(url)});
+                if (!current) throw new Error("Expected the fixture page.");
+                return (${action})(snapshot, current.id, current.spaceId, current.tabId);
+            }`);
+        };
         const scrollTo = (page, selector) => page.evaluate(
             `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: "nearest" })`,
         );
         const row = (title) => `${panel} .site-permission-choice[aria-label^="${title}:"]`;
         const openMenu = async (page, title) => {
+            // The site's permissions are a page of the panel, which its Permissions row opens.
+            if (!(await page.evaluate(`Boolean(document.querySelector('${row(title)}'))`))) {
+                await page.clickSelector(`${panel} button.site-control-row[data-site-page="permissions"]`);
+                await page.waitForSelector(row(title));
+                await page.waitUntilIdle();
+            }
             await scrollTo(page, row(title));
             await page.clickSelector(row(title));
             await page.waitForMenu();
@@ -6212,8 +6772,9 @@ class SceneCatalog {
                 const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
                 return element.contains(at);
             };
+            // The site's data lies on a page of its own, which its row opens.
             const clears = [...scroll.querySelectorAll("button")].filter((button) =>
-                ["Clear Cookies", "Clear Cache"].includes(button.textContent.trim()));
+                button.textContent.trim().startsWith("Site Data"));
             return {
                 header: header.getBoundingClientRect().top,
                 waiting: waiting.getBoundingClientRect().top,
@@ -6221,7 +6782,7 @@ class SceneCatalog {
                 panelBottom: panel.getBoundingClientRect().bottom,
                 scrollTop: scroll.scrollTop,
                 max: scroll.scrollHeight - scroll.clientHeight,
-                reachesDataActions: clears.length === 2 && clears.every(hit),
+                reachesDataActions: clears.length === 1 && clears.every(hit),
                 x: rect.x + rect.width / 2,
                 y: rect.y + rect.height / 2,
             };
@@ -6314,6 +6875,8 @@ class SceneCatalog {
                     globalThis.crestEnginePageSnapshotFixture.timedOut(tabId, ${JSON.stringify(url)})`);
                 await page.waitUntilIdle();
                 await open(page);
+                // The connection is a page of the panel, which its address opens.
+                await page.clickSelector(`${panel} .site-control-header .connection-link`);
                 await page.waitForSelector(`${panel} .site-security-label`);
             }, restore),
             new Scene("site-controls-locked-space", ColorScheme.light, async (page) => {
@@ -6382,7 +6945,7 @@ class SceneCatalog {
 
     /** Captures the registry, disclosure, copy flow and both removal scopes in each appearance. */
     extensionSettingsScenes() {
-        const settings = '.space-content-page.live [data-testid="settings"]';
+        const settings = SceneCatalog.spaceSettings;
         const sheet = ".sheet-backdrop .sheet, dialog.extension-copy[open]";
         const button = (title) =>
             `[...document.querySelectorAll('${settings} button')].find((el) => el.textContent.trim() === ${JSON.stringify(title)})`;
@@ -6462,7 +7025,7 @@ class SceneCatalog {
 
     /** Pins the refusal from listing extensions in a real private workspace. */
     privateExtensionScenes() {
-        const settings = '.space-content-page.live [data-testid="settings"]';
+        const settings = SceneCatalog.spaceSettings;
         return this.promptScenePair("prompt-extension-private-refusal", settings, async (page) => {
             await this.restartInterface(page, ["promptSnapshotFixture", "promptSnapshotPrivate"]);
             await this.openSpaceExtensions(page, "Private");
@@ -6474,16 +7037,10 @@ class SceneCatalog {
         });
     }
 
-    /** Opens the per-Space pane, rather than the similarly named Settings destination. */
+    /** Opens the Space's own Extensions, beside its card in the Space manager, rather than the similarly named Settings destination. */
     async openSpaceExtensions(page, name) {
-        const settings = '.space-content-page.live [data-testid="settings"]';
-        await page.focusWindow();
-        if (!(await page.evaluate(`Boolean(document.querySelector('${settings}'))`))) {
-            await page.press(KeySpec.ctrlComma);
-            await page.waitForSelector(settings);
-        }
-        await this.selectSettingsNav(page, name);
-        await this.selectSpaceSettingsTab(page, settings, "Extensions");
+        await this.openSpaceSettings(page, name);
+        await this.selectSpaceSettingsTab(page, SceneCatalog.spaceSettings, "Extensions");
     }
 
     /**
@@ -7061,7 +7618,7 @@ class SceneCatalog {
     }
 
     sidebarTabLocator(title) {
-        return `[...document.querySelectorAll('.space-page:not([aria-hidden]) .tab-row')].find((el) => el.textContent?.includes(${JSON.stringify(title)}))`;
+        return `[...document.querySelectorAll('.space-page:not([aria-hidden], .space-board *) .tab-row')].find((el) => el.textContent?.includes(${JSON.stringify(title)}))`;
     }
 
     async selectSidebarTab(page, title) {
@@ -7080,6 +7637,47 @@ class SceneCatalog {
             5000,
             `settings page "${title}" selected`,
         );
+    }
+
+    /**
+     * Opens the Space called `name`'s settings beside its card in the Space manager, where a Space's
+     * settings open now that Settings lists no Spaces: over the window, as ⌃⌥S presents it, unless it
+     * is there already.
+     */
+    async openSpaceSettings(page, name) {
+        if (!(await page.evaluate(SceneCatalog.spaceBoardShown))) {
+            await page.focusWindow();
+            await page.press(KeySpec.ctrlAltS);
+            await page.waitForCondition(SceneCatalog.spaceBoardShown, 10_000, "the Space manager");
+            await page.waitUntilIdle();
+        }
+        const named = `document.querySelector('${SceneCatalog.spaceSettings} .settings-space-name')?.value === ${JSON.stringify(name)}`;
+        if (await page.evaluate(named)) return;
+        // Another Space's settings stand where the cards lay, which drop away below them: they close first.
+        if (await page.evaluate(`Boolean(document.querySelector('${SceneCatalog.spaceSettings}'))`)) {
+            await page.clickSelector(`${SceneCatalog.spaceSettings} .settings-space-close`);
+            await page.waitForCondition(`!document.querySelector('${SceneCatalog.spaceSettings}')`, 10_000, "the Space's settings closed");
+            await page.waitUntilIdle();
+        }
+        const gear = `[...document.querySelectorAll(".space-board .space-board-card")].find((card) => card.getAttribute("aria-label") === ${JSON.stringify(name)})?.querySelector(".space-board-gear")`;
+        await page.clickElement(gear, `${name}'s gear`);
+        await page.waitForCondition(
+            `document.querySelector('${SceneCatalog.spaceSettings} .settings-space-name')?.value === ${JSON.stringify(name)}`,
+            10_000,
+            `${name}'s settings beside its card`,
+        );
+        await page.waitUntilIdle();
+    }
+
+    /** Puts the Space manager away with its Done button, leaving the window as it was under it. */
+    async closeSpaceBoard(page) {
+        await page.clickSelector('[data-testid="space-manager-done"]');
+        await page.waitForCondition(
+            `!document.querySelector(".space-board.presented") && !document.querySelector(".browser-window.space-board-presented")`,
+            10_000,
+            "the window back from the Space manager",
+        );
+        await page.waitUntilIdle();
     }
 
     async openAppearanceSettings(page) {
@@ -7164,7 +7762,7 @@ class SceneCatalog {
 
     async rightClickSidebarBackground(page) {
         const point = await page.evaluate(`(() => {
-            const list = document.querySelector('.space-page:not([aria-hidden]) .tab-list');
+            const list = document.querySelector('.space-page:not([aria-hidden], .space-board *) .tab-list');
             if (!list) return null;
             const rect = list.getBoundingClientRect();
             const x = rect.left + rect.width / 2;
@@ -7178,14 +7776,14 @@ class SceneCatalog {
     }
 
     async removeFolderAndSettingsTab(page) {
-        const betaAtRoot = `[...document.querySelectorAll('.space-page:not([aria-hidden]) [data-list-folder=""] .tab-row')].some((el) => el.textContent?.includes(${JSON.stringify(OfflineFixtures.pages[1].host)}))`;
+        const betaAtRoot = `[...document.querySelectorAll('.space-page:not([aria-hidden], .space-board *) [data-list-folder=""] .tab-row')].some((el) => el.textContent?.includes(${JSON.stringify(OfflineFixtures.pages[1].host)}))`;
         await this.rightClickSidebarTab(page, OfflineFixtures.pages[1].host);
         await page.waitForMenu(1);
         await page.clickMenuItem("Remove from Folder");
         await page.waitForCondition(betaAtRoot, 5000, "tab removed from folder");
         await page.waitUntilIdle();
 
-        const folderLocator = `document.querySelector('.space-page:not([aria-hidden]) [data-folder]')`;
+        const folderLocator = `document.querySelector('.space-page:not([aria-hidden], .space-board *) [data-folder]')`;
         const hasFolder = await page.evaluate(`Boolean(${folderLocator})`);
         if (hasFolder) {
             await page.rightClickElement(folderLocator, "New Folder");
@@ -7220,19 +7818,21 @@ class SceneCatalog {
     colourScenes() {
         const gamma = OfflineFixtures.pages[2];
         const liveSettings = '.space-content-page.live [data-testid="settings"]';
-        const stage = `${liveSettings} [data-testid="space-forge-stage"]`;
+        // A Space's own pages open beside its card in the Space manager; Settings keeps the window's.
+        const spaceSettings = SceneCatalog.spaceSettings;
+        const stage = `${spaceSettings} [data-testid="space-forge-stage"]`;
         const backgroundPopover = '[role="dialog"][aria-label="Background"]';
         return [
             new Scene("space-appearance-editor", ColorScheme.light, async (page) => {
                 await this.resetAppearanceDefaults(page, liveSettings);
-                await this.selectLiveSettingsNav(page, liveSettings, "Practice");
-                await this.selectSpaceSettingsTab(page, liveSettings, "Appearance");
+                await this.openSpaceSettings(page, "Practice");
+                await this.selectSpaceSettingsTab(page, spaceSettings, "Appearance");
                 await page.waitForSelector(stage, 10_000);
-                await page.waitForSelector(`${liveSettings} [data-testid="space-palettes"]`, 10_000);
+                await page.waitForSelector(`${spaceSettings} [data-testid="space-palettes"]`, 10_000);
             }),
 
             new Scene("space-appearance-palette-lilac", ColorScheme.light, async (page) => {
-                await this.choosePaletteTile(page, liveSettings, "lilac");
+                await this.choosePaletteTile(page, spaceSettings, "lilac");
                 await page.waitForCondition(
                     `Boolean(document.querySelector('.browser-window.reads-dark'))`,
                     10_000,
@@ -7241,7 +7841,7 @@ class SceneCatalog {
             }),
 
             new Scene("space-appearance-palette-ember", ColorScheme.light, async (page) => {
-                await this.choosePaletteTile(page, liveSettings, "ember");
+                await this.choosePaletteTile(page, spaceSettings, "ember");
                 await page.waitForCondition(
                     `Boolean(document.querySelector('.browser-window.reads-light'))`,
                     10_000,
@@ -7296,10 +7896,10 @@ class SceneCatalog {
 
             new Scene("crest-studio-layers", ColorScheme.light, async (page) => {
                 await this.dismissColourPopoverByClick(page, stage, "Background");
-                await this.expandMoreCustomization(page, liveSettings);
-                await this.chooseCrestStudioChoice(page, liveSettings, "Field", "Quartered");
-                await this.chooseCrestStudioChoice(page, liveSettings, "Border", "Line");
-                await this.chooseCrestStudioChoice(page, liveSettings, "Band", "Chevron");
+                await this.expandMoreCustomization(page, spaceSettings);
+                await this.chooseCrestStudioChoice(page, spaceSettings, "Field", "Quartered");
+                await this.chooseCrestStudioChoice(page, spaceSettings, "Border", "Line");
+                await this.chooseCrestStudioChoice(page, spaceSettings, "Band", "Chevron");
 
                 const bandSwatch = `document.querySelector('${stage} button[aria-label="Band"]')`;
                 await page.clickElement(bandSwatch, 'crest "Band" swatch');
@@ -7314,50 +7914,51 @@ class SceneCatalog {
                 await delay(150);
                 await this.dismissColourPopoverByClick(page, stage, "Band");
                 await page.waitForCondition(
-                    `[...document.querySelectorAll('${liveSettings} button')].some((el) => el.textContent?.trim() === "Use Space Colors")`,
+                    `[...document.querySelectorAll('${spaceSettings} button')].some((el) => el.textContent?.trim() === "Use Space Colors")`,
                     10_000,
                     "crest forked onto its own colours",
                 );
                 await page.evaluate(`(() => {
-                    const scroll = document.querySelector('${liveSettings} .settings-scroll');
+                    const scroll = document.querySelector('${spaceSettings} .settings-scroll');
                     if (scroll) scroll.scrollTop = Math.floor(scroll.scrollHeight - scroll.clientHeight);
                 })()`);
                 await delay(150);
             }),
 
             new Scene("space-banner-gradients", ColorScheme.light, async (page) => {
-                const diagonalTile = `document.querySelector('${liveSettings} [data-testid="space-sidebar-patterns"] button[aria-label="Diagonal"]')`;
+                const diagonalTile = `document.querySelector('${spaceSettings} [data-testid="space-sidebar-patterns"] button[aria-label="Diagonal"]')`;
                 await page.clickElement(diagonalTile, 'sidebar pattern "Diagonal"');
                 await page.waitForCondition(
-                    `document.querySelector('${liveSettings} [data-testid="space-sidebar-patterns"] button[aria-label="Diagonal"]')?.getAttribute("aria-pressed") === "true"`,
+                    `document.querySelector('${spaceSettings} [data-testid="space-sidebar-patterns"] button[aria-label="Diagonal"]')?.getAttribute("aria-pressed") === "true"`,
                     10_000,
                     "Diagonal sidebar pattern selected",
                 );
+                await this.closeSpaceBoard(page);
                 await this.closeSettingsToTab(page, gamma.host);
             }),
 
             new Scene("space-switcher-three-spaces", ColorScheme.light, async (page) => {
-                await page.focusWindow();
-                await page.press(KeySpec.ctrlComma);
-                await page.waitForSelector(liveSettings, 10_000);
-                await this.selectLiveSettingsNav(page, liveSettings, "Space 2");
-                await this.selectSpaceSettingsTab(page, liveSettings, "Appearance");
-                await this.chooseStarterHouse(page, liveSettings, "Winter");
+                await this.openSpaceSettings(page, "Space 2");
+                await this.selectSpaceSettingsTab(page, spaceSettings, "Appearance");
+                await this.chooseStarterHouse(page, spaceSettings, "Winter");
 
-                const addSpaceButton = `document.querySelector('${liveSettings} button[aria-label="Add Space"]')`;
-                await page.clickElement(addSpaceButton, "Add Space");
+                // The Space manager's New Space opens the new Space's settings beside its card.
+                await page.clickSelector('[data-testid="space-manager-new-space"]');
                 await page.waitForCondition(
-                    `document.querySelectorAll('.space-strip .space-segment').length >= 3`,
+                    `document.querySelectorAll('.space-strip .space-segment').length >= 3 &&
+                        document.querySelector('${spaceSettings} .settings-space-name')?.value !== "Space 2"`,
                     10_000,
                     "third Space created",
                 );
                 await page.waitUntilIdle();
-                await this.chooseStarterHouse(page, liveSettings, "Summit");
+                await this.selectSpaceSettingsTab(page, spaceSettings, "Appearance");
+                await this.chooseStarterHouse(page, spaceSettings, "Summit");
+                await this.closeSpaceBoard(page);
 
                 const firstSpaceButton = `document.querySelectorAll('.space-strip .space-segment')[0]`;
                 await page.clickElement(firstSpaceButton, "first Space in switcher");
                 await page.waitForCondition(
-                    `document.querySelector('.space-page:not([aria-hidden]) .space-name')?.textContent?.trim() === "Practice"`,
+                    `document.querySelector('.space-page:not([aria-hidden], .space-board *) .space-name')?.textContent?.trim() === "Practice"`,
                     10_000,
                     "returned to Practice Space",
                 );
@@ -7365,13 +7966,14 @@ class SceneCatalog {
             }),
 
             new Scene("folder-and-split-colors", ColorScheme.light, async (page) => {
-                const unsplitGamma = `[...document.querySelectorAll('.space-page:not([aria-hidden]) [data-list-folder=""] > .tab-row')].find((el) => el.textContent?.includes(${JSON.stringify(gamma.host)}))`;
+                // The current tabs lie on one outline, the split's members after the tab outside it.
+                const unsplitGamma = `[...document.querySelectorAll('.space-page:not([aria-hidden], .space-board *) [data-list-folder=""] .sidebar-outline > .tab-row')].find((el) => el.textContent?.includes(${JSON.stringify(gamma.host)}))`;
                 await page.rightClickElement(unsplitGamma, `unsplit tab "${gamma.host}"`);
                 await page.waitForMenu(1, 10_000);
                 await page.clickMenuItem("Add to Current Tabs Folder");
                 await page.waitForMenu(2, 10_000);
                 await page.clickMenuItem("New Folder");
-                const folder = `document.querySelector('.space-page:not([aria-hidden]) [data-folder]')`;
+                const folder = `document.querySelector('.space-page:not([aria-hidden], .space-board *) [data-folder]')`;
                 await page.waitForCondition(`Boolean(${folder})`, 10_000, "folder created");
                 await page.focusWindow();
                 await page.waitForCondition(`!${folder}?.querySelector("input")`, 10_000, "folder rename committed");
@@ -7382,7 +7984,7 @@ class SceneCatalog {
                 await page.clickMenuItem("Folder Color…");
                 await this.pickSidebarColorSwatch(page, "Folder Color", "Gold");
 
-                const splitHeader = `document.querySelector('.space-page:not([aria-hidden]) .split-header')`;
+                const splitHeader = `document.querySelector('.space-page:not([aria-hidden], .space-board *) .split-header')`;
                 await page.rightClickElement(splitHeader, "split header");
                 await page.waitForMenu(1, 10_000);
                 await page.clickMenuItem("Change Color…");
@@ -7396,24 +7998,22 @@ class SceneCatalog {
                     "dark appearance active",
                 );
                 await page.waitUntilIdle();
-                await page.focusWindow();
-                await page.press(KeySpec.ctrlComma);
-                await page.waitForSelector(liveSettings, 10_000);
-                await this.selectLiveSettingsNav(page, liveSettings, "Practice");
-                await this.selectSpaceSettingsTab(page, liveSettings, "Appearance");
+                await this.openSpaceSettings(page, "Practice");
+                await this.selectSpaceSettingsTab(page, spaceSettings, "Appearance");
                 await page.waitForSelector(stage, 10_000);
                 await page.evaluate(`(() => {
-                    const scroll = document.querySelector('${liveSettings} .settings-scroll');
+                    const scroll = document.querySelector('${spaceSettings} .settings-scroll');
                     if (scroll) scroll.scrollTop = 0;
                 })()`);
                 await delay(150);
             }),
 
             new Scene("dark-dimmed-browser", ColorScheme.dark, async (page) => {
+                await this.closeSpaceBoard(page);
                 const thirdSpaceButton = `document.querySelectorAll('.space-strip .space-segment')[2]`;
                 await page.clickElement(thirdSpaceButton, "third Space (Summit) in switcher");
                 await page.waitForCondition(
-                    `document.querySelectorAll('.space-strip .space-segment')[2]?.getAttribute("aria-current") === "true"`,
+                    `document.querySelectorAll('.space-strip .space-segment')[2]?.getAttribute("aria-selected") === "true"`,
                     10_000,
                     "third Space active",
                 );
@@ -7595,17 +8195,27 @@ class SceneCatalog {
         await delay(150);
     }
 
+    /** Opens Appearance's More Customization, a page of its own that leads back with a button to Appearance. */
     async expandMoreCustomization(page, liveSettings) {
         const button = `document.querySelector('${liveSettings} [data-testid="more-customization"]')`;
-        const expanded = await page.evaluate(`(${button})?.getAttribute("aria-expanded") === "true"`);
-        if (!expanded) {
-            await page.clickElement(button, "More Customization");
-            await page.waitForCondition(
-                `(${button})?.getAttribute("aria-expanded") === "true"`,
-                10_000,
-                "More Customization expanded",
-            );
-        }
+        const shown = `Boolean(document.querySelector('${liveSettings} .forge-back'))`;
+        if (await page.evaluate(shown)) return;
+        await page.clickElement(button, "More Customization");
+        await page.waitForCondition(shown, 10_000, "More Customization shown");
+        await page.waitUntilIdle();
+    }
+
+    /** Goes back from More Customization's page to Appearance's own, unless it is there already. */
+    async collapseMoreCustomization(page, liveSettings) {
+        const back = `${liveSettings} .forge-back`;
+        if (!(await page.evaluate(`Boolean(document.querySelector('${back}'))`))) return;
+        await page.clickSelector(back);
+        await page.waitForCondition(
+            `!document.querySelector('${back}') && Boolean(document.querySelector('${liveSettings} [data-testid="more-customization"]'))`,
+            10_000,
+            "Appearance's own page shown",
+        );
+        await page.waitUntilIdle();
     }
 
     async chooseCrestStudioChoice(page, liveSettings, stepLabel, choiceTitle) {
@@ -7644,7 +8254,7 @@ class SceneCatalog {
             `${popoverLabel} "${swatchTitle}" checked`,
         );
         const dismissPoint = await page.evaluate(`(() => {
-            const list = document.querySelector('.space-page:not([aria-hidden]) .tab-list');
+            const list = document.querySelector('.space-page:not([aria-hidden], .space-board *) .tab-list');
             if (!list) return { x: 150, y: 780 };
             const rect = list.getBoundingClientRect();
             const x = rect.left + rect.width / 2;
@@ -7678,12 +8288,7 @@ class SceneCatalog {
                 await page.clickMenuItem("Space 2");
                 await page.waitForCondition(menuGone, 5000, "locked space switcher closed");
                 await page.waitUntilIdle();
-                await page.focusWindow();
-                await page.press(KeySpec.ctrlComma);
-                await page.waitForSelector('[data-testid="settings"]');
-                await page.waitUntilIdle();
-                await this.selectSettingsNav(page, "Space 3");
-                await page.waitUntilIdle();
+                await this.openSpaceSettings(page, "Space 3");
                 await page.clickElement(spaceMenuButton, "Space actions");
                 await page.waitForMenu(1);
                 await page.clickMenuItem("Make Sub-Space of");
@@ -7716,8 +8321,7 @@ class SceneCatalog {
                 await page.clickElement(cancel, "Cancel");
                 await page.waitForCondition(sheetGone, 5000, "separation question closed");
                 await page.waitUntilIdle();
-                await this.selectSettingsNav(page, "Space 2");
-                await page.waitUntilIdle();
+                await this.openSpaceSettings(page, "Space 2");
                 await page.clickElement(spaceMenuButton, "Space actions");
                 await page.waitForMenu(1);
                 await page.clickMenuItem("Delete “Space 2”…");
@@ -7799,7 +8403,7 @@ class SceneCatalog {
                 // from the core once it opens afresh.
                 await this.openFixtureTab(page, alpha.url, alpha.host);
                 await page.waitForCondition(
-                    `[...document.querySelectorAll('.space-page:not([aria-hidden]) .tab-row')].at(-1)?.textContent?.includes(${JSON.stringify(alpha.host)})`,
+                    `[...document.querySelectorAll('.space-page:not([aria-hidden], .space-board *) .tab-row')].at(-1)?.textContent?.includes(${JSON.stringify(alpha.host)})`,
                     10_000,
                     "the new tab at the bottom",
                 );
@@ -7861,42 +8465,33 @@ class SceneCatalog {
             }),
 
             new Scene("bridge-space-extensions", ColorScheme.light, async (page) => {
-                await page.focusWindow();
-                await page.press(KeySpec.ctrlComma);
-                await page.waitForSelector(liveSettings, 10_000);
-                await this.selectSettingsNav(page, "Practice");
-                await page.waitUntilIdle();
-                const tab = `[...document.querySelectorAll('${liveSettings} [role="radio"]')].find((el) => el.textContent?.trim() === "Extensions")`;
-                await page.clickElement(tab, "the Space's Extensions");
-                await page.waitForCondition(
-                    `(${tab})?.getAttribute("aria-checked") === "true"`,
-                    10_000,
-                    "the Space's Extensions shown",
-                );
+                await this.openSpaceExtensions(page, "Practice");
             }),
 
             new Scene("bridge-space-deleted", ColorScheme.light, async (page) => {
-                await this.closeSettingsToTab(page, alpha.host);
+                const spaceSettings = SceneCatalog.spaceSettings;
+                await this.closeSpaceBoard(page);
+                await this.selectSidebarTab(page, alpha.host);
                 await page.waitUntilIdle();
                 // The bridge used to leave a deleted Space in the strip and do nothing at a second deletion.
                 for (let round = 0; round < 2; round++) {
                     await this.rightClickSidebarBackground(page);
                     await page.waitForMenu(1);
                     await page.clickMenuItem("New Space…");
+                    // The new Space's settings open beside its card in the Space manager, its name ready to type.
                     await page.waitForCondition(
-                        `document.querySelectorAll('[data-space-content]').length >= 2 && Boolean(document.querySelector('${liveSettings}'))`,
+                        `document.querySelectorAll('[data-space-content]').length >= 2 && ${SceneCatalog.spaceBoardShown} &&
+                            Boolean(document.querySelector('${spaceSettings} [data-testid="space-settings-menu"]'))`,
                         10_000,
                         "a new Space made",
                     );
                     await page.waitUntilIdle();
-                    const made = await page.evaluate(
-                        `document.querySelector('${liveSettings} [data-testid="space-settings-menu"]')?.closest("[data-space-content]")?.dataset.spaceContent ?? document.querySelector('.space-content-page.live')?.dataset.spaceContent`,
-                    );
+                    const made = await page.evaluate(`document.querySelector('.space-content-page.live')?.dataset.spaceContent`);
                     const name = await page.evaluate(
-                        `document.querySelector('.space-page:not([aria-hidden]) .space-name')?.textContent?.trim()`,
+                        `(document.querySelector('${spaceSettings} .settings-space-name')?.value || document.querySelector('${spaceSettings} .settings-space-name')?.placeholder)?.trim()`,
                     );
                     await page.clickElement(
-                        `document.querySelector('${liveSettings} [data-testid="space-settings-menu"]')`,
+                        `document.querySelector('${spaceSettings} [data-testid="space-settings-menu"]')`,
                         "Space actions",
                     );
                     await page.waitForMenu(1);
@@ -7913,6 +8508,7 @@ class SceneCatalog {
                         `"${name}" deleted and gone from the strip`,
                     );
                     await page.waitUntilIdle();
+                    if (await page.evaluate(SceneCatalog.spaceBoardShown)) await this.closeSpaceBoard(page);
                 }
             }),
 
@@ -7922,8 +8518,19 @@ class SceneCatalog {
                 await page.waitUntilIdle();
             }),
 
-            new Scene("bridge-setup-your-space", ColorScheme.light, async (page) => {
+            new Scene("bridge-setup-bring", ColorScheme.light, async (page) => {
+                // The walk opens on Bring Tabs wherever the device reads other browsers.
                 await page.clickSelector('[data-testid="setup-continue"]');
+                await page.waitForCondition(
+                    `${setupPage} === "Bring Tabs" && !document.querySelector(".setup-steps").inert`,
+                    10_000,
+                    "Bring Tabs shown",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("bridge-setup-your-space", ColorScheme.light, async (page) => {
+                await page.clickSelector('.setup-steps [data-testid="setup-continue"]');
                 await page.waitForCondition(
                     `${setupPage} === "Your Space" && !document.querySelector(".setup-steps").inert`,
                     10_000,
@@ -7944,6 +8551,9 @@ class SceneCatalog {
             }),
 
             new Scene("bridge-setup-back-to-welcome", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="setup-back"]');
+                await page.waitForCondition(`${setupPage} === "Bring Tabs"`, 10_000, "Back reached Bring Tabs");
+                await page.waitUntilIdle();
                 await page.clickSelector('[data-testid="setup-back"]');
                 await page.waitForSelector('.setup-landing [data-testid="setup-continue"]', 10_000);
                 await page.waitUntilIdle();
@@ -8078,6 +8688,14 @@ class SceneCatalog {
      * starts a new session, and waits for its window to boot.
      */
     async restartInterface(page, flags) {
+        // The core keeps a Space manager a scene left over the window; a fresh interface starts without it.
+        await page
+            .callSnapshot(`async (snapshot) => {
+                if (snapshot?.window()?.showsSpaceManager)
+                    await snapshot.send({ $kind: "PresentSpaceManager", windowId: snapshot.windowId, shows: false });
+                return true;
+            }`)
+            .catch(() => false);
         const address = new URL(await page.evaluate("location.href"));
         const next = new URL(address.origin);
         next.searchParams.set("bridge", address.searchParams.get("bridge") ?? "");
@@ -8125,7 +8743,7 @@ class SceneCatalog {
     async pinTabAmong(page, host) {
         const tabId = await page.evaluate(`(${this.sidebarTabLocator(host)})?.dataset.row ?? null`);
         if (!tabId) throw new Error(`No sidebar row for "${host}"`);
-        const tiles = `document.querySelectorAll('.space-page:not([aria-hidden]) .pinned-tile').length`;
+        const tiles = `document.querySelectorAll('.space-page:not([aria-hidden], .space-board *) .pinned-tile').length`;
         const before = await page.evaluate(tiles);
         await this.rightClickSidebarTab(page, host);
         await page.waitForMenu(1, 10_000);
@@ -8141,7 +8759,7 @@ class SceneCatalog {
 
     /** Shows the pinned tab `tabId`, `host`'s page, and waits for its tile's ring to wear its icon's colour. */
     async selectPinnedTile(page, tabId, host) {
-        const tile = `document.querySelector('.space-page:not([aria-hidden]) .pinned-tile[data-row=${JSON.stringify(tabId)}]')`;
+        const tile = `document.querySelector('.space-page:not([aria-hidden], .space-board *) .pinned-tile[data-row=${JSON.stringify(tabId)}]')`;
         await page.clickElement(tile, `pinned tile "${host}"`);
         await page.waitForCondition(
             `(${tile})?.classList.contains("selected") && (${tile})?.querySelector(".pin-ring")?.style.getPropertyValue("--pin-accent").startsWith("rgb(")`,
@@ -8177,7 +8795,7 @@ class SceneCatalog {
         const settingsRow = (title) =>
             `[...document.querySelectorAll('${liveSettings} .settings-row')].find((row) => row.querySelector('.settings-row-title')?.textContent?.trim() === ${JSON.stringify(title)})`;
         const palette = '[role="dialog"][aria-label="Command Palette"]';
-        const folder = `document.querySelector('.space-page:not([aria-hidden]) [data-folder]')`;
+        const folder = `document.querySelector('.space-page:not([aria-hidden], .space-board *) [data-folder]')`;
         const sheet = `document.querySelector('.sheet-backdrop [role="alertdialog"]')`;
         const sheetShown = `Boolean(${sheet}) && getComputedStyle(document.querySelector('.sheet-backdrop')).opacity === "1"`;
         /** Holds the core's answers to queries, with the refresh declaration check standing aside meanwhile. */
@@ -8423,6 +9041,9 @@ class SceneCatalog {
             new Scene("settings-advanced-customize-setup-welcome", ColorScheme.light, async (page) => {
                 await page.clickSelector('.setup-window [data-testid="setup-back"]');
                 await page.waitForCondition(`${setupPage} === "Your Space"`, 10_000, "Back reached Your Space");
+                await page.waitUntilIdle();
+                await page.clickSelector('.setup-window [data-testid="setup-back"]');
+                await page.waitForCondition(`${setupPage} === "Bring Tabs"`, 10_000, "Back reached Bring Tabs");
                 await page.waitUntilIdle();
                 await page.clickSelector('.setup-window [data-testid="setup-back"]');
                 await page.waitForSelector('.setup-landing [data-testid="setup-cancel"]:not([disabled])', 10_000);
@@ -8750,10 +9371,11 @@ class SceneCatalog {
                 await page.waitForSelector(".site-control-trigger");
                 await page.waitUntilIdle();
                 await page.clickSelector(".site-control-trigger");
-                await page.waitForSelector(".site-control-panel .site-blocking-switch");
-                await page.clickSelector(".site-control-panel .site-blocking-switch");
+                const blocking = `.site-control-panel .toggle-tile button[aria-label="Ads and trackers"]`;
+                await page.waitForSelector(blocking);
+                await page.clickSelector(blocking);
                 await page.waitForCondition(
-                    `document.querySelector('.site-control-panel .site-blocking-switch')?.getAttribute("aria-checked") === "false"`,
+                    `document.querySelector('${blocking}')?.getAttribute("aria-pressed") === "false"`,
                     5000,
                     "site blocking turned off",
                 );
@@ -9258,7 +9880,7 @@ class SceneCatalog {
                 await page.waitUntilIdle();
                 const whole = await page.evaluate(
                     `${visible(proceed)} && ${visible(`${landing} .setup-welcome-title`)}` +
-                        ` && !${visible(steps)} && document.querySelectorAll('${landing} .setup-chip.colored').length === 3` +
+                        ` && !${visible(steps)} && document.querySelectorAll('${landing} .setup-chip.colored').length === 4` +
                         ` && window.crestAnswerDelay.heldAnswers === 1`,
                 );
                 if (!whole) throw new Error("Setup did not keep one whole welcome while its move waited");
@@ -9272,10 +9894,10 @@ class SceneCatalog {
                 await page.waitForCondition(
                     `${visible(`${steps} [data-testid="setup-continue"]`)}` +
                         ` && ${visible(`${steps} [data-testid="setup-back"]`)}` +
-                        ` && ${visible(`${steps} [data-testid="setup-step-yourSpace"][aria-current="step"]`)}` +
-                        ` && document.querySelector('${steps} .setup-page-heading')?.textContent?.trim() === "Your Space"`,
+                        ` && ${visible(`${steps} [data-testid="setup-step-bring"][aria-current="step"]`)}` +
+                        ` && document.querySelector('${steps} .setup-page-heading')?.textContent?.trim() === "Bring Tabs"`,
                     10_000,
-                    "Your Space shown whole after the reply",
+                    "Bring Tabs shown whole after the reply",
                 );
                 await page.waitUntilIdle();
             }),
@@ -9295,15 +9917,17 @@ class SceneCatalog {
      * after a palette. Shuffle is left out: what it makes depends on a random seed.
      */
     spaceEditingScenes() {
-        const liveSettings = '.space-content-page.live [data-testid="settings"]';
+        // The Space's own page, beside its card in the Space manager.
+        const liveSettings = SceneCatalog.spaceSettings;
+        const settings = '.space-content-page.live [data-testid="settings"]';
         const stage = `${liveSettings} [data-testid="space-forge-stage"]`;
         const backgroundPopover = '[role="dialog"][aria-label="Background"]';
         const handles = `document.querySelectorAll('${backgroundPopover} .color-wheel-handle').length`;
-        const heading = `document.querySelector('${liveSettings} .settings-page-header h2')?.textContent?.trim()`;
+        const heading = `document.querySelector('${settings} .settings-page-header h2')?.textContent?.trim()`;
         const setupPage = `document.querySelector(".setup-page .setup-page-heading")?.textContent?.trim()`;
-        const buttonByTitle = (title) =>
-            `[...document.querySelectorAll('${liveSettings} button')].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(title)})`;
-        const intensityReset = `[...document.querySelectorAll('${liveSettings} .settings-row')].find((row) => row.querySelector('input[aria-label="Intensity"]'))?.querySelector('button[aria-label="Reset to Default"]')`;
+        const buttonByTitle = (title, scope = liveSettings) =>
+            `[...document.querySelectorAll('${scope} button')].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(title)})`;
+        const intensityReset = `[...document.querySelectorAll('${liveSettings} .settings-row')].find((row) => row.querySelector('input[aria-label="Intensity"]'))?.querySelector('button[aria-label="Reset to Default"]:not([inert])')`;
         const popoverButton = (label) => `${backgroundPopover} button[aria-label="${label}"]`;
         // Presses a popover button from the keyboard, as `addPopoverColoursTo` does, so no pointer stays over it.
         const pressPopoverButton = async (page, label) => {
@@ -9341,7 +9965,7 @@ class SceneCatalog {
         };
         // Saves the shown Space's Background as a two-colour gradient of the kind `tag` names, toward `angle`.
         const saveBackgroundKind = (tag, angle) => `async (session) => {
-            const spaceId = document.querySelector(".space-page:not([aria-hidden])")?.dataset.spacePage;
+            const spaceId = document.querySelector(".space-page:not([aria-hidden], .space-board *)")?.dataset.spacePage;
             const look = session.space(spaceId).settings.look;
             const slots = [...(look.colorGradients?.slots ?? [])];
             while (slots.length < 3) slots.push({ colors: { colors: [] }, kind: null, angle: 0 });
@@ -9360,12 +9984,9 @@ class SceneCatalog {
                 await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
                 await page.waitUntilIdle();
                 const spaceName = await page.evaluate(
-                    `document.querySelector('.space-page:not([aria-hidden]) .space-name')?.textContent?.trim()`,
+                    `document.querySelector('.space-page:not([aria-hidden], .space-board *) .space-name')?.textContent?.trim()`,
                 );
-                await page.focusWindow();
-                await page.press(KeySpec.ctrlComma);
-                await page.waitForSelector(liveSettings, 10_000);
-                await this.selectLiveSettingsNav(page, liveSettings, spaceName);
+                await this.openSpaceSettings(page, spaceName);
                 await this.selectSpaceSettingsTab(page, liveSettings, "Appearance");
                 await page.waitForSelector(stage, 10_000);
                 await this.choosePaletteTile(page, liveSettings, "citrus");
@@ -9400,11 +10021,14 @@ class SceneCatalog {
             }),
 
             new Scene("space-editor-house", ColorScheme.light, async (page) => {
+                // The houses lie on Appearance's own page, back from More Customization.
+                await this.collapseMoreCustomization(page, liveSettings);
                 await this.chooseStarterHouse(page, liveSettings, "Lion");
                 await rest(page);
             }),
 
             new Scene("crest-studio-layer-color", ColorScheme.light, async (page) => {
+                await this.expandMoreCustomization(page, liveSettings);
                 const field = `document.querySelector('${stage} button[aria-label="Field"]')`;
                 await page.clickElement(field, 'crest "Field" swatch');
                 await this.waitForColourPopover(page, "Field");
@@ -9518,10 +10142,14 @@ class SceneCatalog {
 
             new Scene("setup-space-look-edited", ColorScheme.light, async (page) => {
                 await this.dismissColourPopoverByClick(page, stage, "Background");
+                await this.closeSpaceBoard(page);
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForSelector(settings, 10_000);
                 await this.selectSettingsNav(page, "Advanced");
                 await page.waitForCondition(`${heading} === "Advanced"`, 10_000, "Advanced page shown");
                 await page.clickElement(
-                    buttonByTitle("Review & Customize Setup…"),
+                    buttonByTitle("Review & Customize Setup…", settings),
                     'button "Review & Customize Setup…"',
                 );
                 await page.waitForCondition(`${setupPage} === "Spaces"`, 10_000, "Setup opened on Spaces");
@@ -9554,28 +10182,26 @@ class SceneCatalog {
      */
     spacePaintScenes() {
         const alpha = OfflineFixtures.pages[0];
-        const liveSettings = '.space-content-page.live [data-testid="settings"]';
+        // The Space's own page, beside its card in the Space manager.
+        const liveSettings = SceneCatalog.spaceSettings;
         const stage = `${liveSettings} [data-testid="space-forge-stage"]`;
         const setupPage = `document.querySelector(".setup-page .setup-page-heading")?.textContent?.trim()`;
         const setupRows = `document.querySelectorAll(".setup-page .setup-space-row").length`;
         const delayed = "window.crestAnswerDelay";
         const spaceTab = (label) =>
             `[...document.querySelectorAll('${liveSettings} [role="radiogroup"][aria-label="Space settings"] [role="radio"]')].find((el) => el.textContent?.trim() === ${JSON.stringify(label)})`;
-        const shownSpaceName = `document.querySelector('.space-page:not([aria-hidden]) .space-name')?.textContent?.trim()`;
+        const shownSpaceName = `document.querySelector('.space-page:not([aria-hidden], .space-board *) .space-name')?.textContent?.trim()`;
         // Waits until the page is idle and the overlay scroll bar a scroll showed has faded.
         const rest = async (page) => {
             await page.waitUntilIdle();
             await delay(1500);
         };
-        /** Opens Settings on the shown Space's Appearance page. */
+        /** Opens the shown Space's Appearance page beside its card in the Space manager. */
         const openAppearance = async (page) => {
             await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
             await page.waitUntilIdle();
             const spaceName = await page.evaluate(shownSpaceName);
-            await page.focusWindow();
-            await page.press(KeySpec.ctrlComma);
-            await page.waitForSelector(liveSettings, 10_000);
-            await this.selectLiveSettingsNav(page, liveSettings, spaceName);
+            await this.openSpaceSettings(page, spaceName);
             await this.selectSpaceSettingsTab(page, liveSettings, "Appearance");
             await page.waitForSelector(stage, 10_000);
             await page.waitUntilIdle();
@@ -9680,9 +10306,12 @@ class SceneCatalog {
                 await page.waitUntilIdle();
                 await this.openFixtureTab(page, alpha.url, alpha.host);
                 await page.waitUntilIdle();
-                await openAppearance(page);
-                const addSpaceButton = `document.querySelector('${liveSettings} button[aria-label="Add Space"]')`;
-                await page.clickElement(addSpaceButton, "Add Space");
+                // A second Space, made as Settings' Add Space made one before the Space manager took it over.
+                await page.callSnapshot(`async (snapshot) => {
+                    const { workspaceId, windowId } = snapshot;
+                    await snapshot.send({ $kind: "CreateSpace", workspaceId, windowId, spaceId: crypto.randomUUID() });
+                    return true;
+                }`);
                 await page.waitForCondition(
                     `document.querySelectorAll('.space-strip .space-segment').length === 2`,
                     10_000,
@@ -9756,17 +10385,15 @@ class SceneCatalog {
      * not offer in their UI pickers — is validated and painted by the core.
      */
     crestGeometryScenes() {
-        const liveSettings = '.space-content-page.live [data-testid="settings"]';
+        // The Space's own page, beside its card in the Space manager.
+        const liveSettings = SceneCatalog.spaceSettings;
         const stage = `${liveSettings} [data-testid="space-forge-stage"]`;
-        const shownSpaceName = `document.querySelector('.space-page:not([aria-hidden]) .space-name')?.textContent?.trim()`;
+        const shownSpaceName = `document.querySelector('.space-page:not([aria-hidden], .space-board *) .space-name')?.textContent?.trim()`;
         const openAppearance = async (page) => {
             await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
             await page.waitUntilIdle();
             const spaceName = await page.evaluate(shownSpaceName);
-            await page.focusWindow();
-            await page.press(KeySpec.ctrlComma);
-            await page.waitForSelector(liveSettings, 10_000);
-            await this.selectLiveSettingsNav(page, liveSettings, spaceName);
+            await this.openSpaceSettings(page, spaceName);
             await this.selectSpaceSettingsTab(page, liveSettings, "Appearance");
             await page.waitForSelector(stage, 10_000);
             await page.waitUntilIdle();
@@ -10247,7 +10874,7 @@ class SceneCatalog {
             })()`);
             await settled(
                 page,
-                `Boolean(document.querySelector('.space-page:not([aria-hidden]) .tab-row[data-row="${tabId(1)}"].selected')) &&
+                `Boolean(document.querySelector('.space-page:not([aria-hidden], .space-board *) .tab-row[data-row="${tabId(1)}"].selected')) &&
                     Boolean(document.querySelector(".window-controls")) &&
                     Boolean(document.querySelector(".address-security"))`,
                 "shell fixture tab live",
@@ -10270,7 +10897,7 @@ class SceneCatalog {
                 await freshSpace(page, tabs);
                 await settled(
                     page,
-                    `Boolean(document.querySelector('.space-page:not([aria-hidden]) .sidebar-more-tabs.shows'))`,
+                    `Boolean(document.querySelector('.space-page:not([aria-hidden], .space-board *) .sidebar-more-tabs.shows'))`,
                     "Show more tabs bubble visible at top",
                 );
             }),
@@ -10282,15 +10909,19 @@ class SceneCatalog {
                         if (ms === 600) return 0;
                         return window.__c2OrigSetTimeout.call(window, fn, ms, ...rest);
                     };
-                    const list = document.querySelector('.space-page:not([aria-hidden]) .tab-list');
+                    const list = document.querySelector('.space-page:not([aria-hidden], .space-board *) .tab-list');
                     list.scrollTop = Math.round((list.scrollHeight - list.clientHeight) / 2);
                     list.dispatchEvent(new Event("scroll"));
                 })()`);
+                // The list's own scrollbar shows where it stands; the bubble keeps away while it scrolls.
                 await settled(
                     page,
-                    `Boolean(document.querySelector('.space-page:not([aria-hidden]) .sidebar-scroll-indicator.shows')) &&
-                        !document.querySelector('.space-page:not([aria-hidden]) .sidebar-more-tabs.shows')`,
-                    "scroll indicator visible mid-list",
+                    `(() => {
+                        const list = document.querySelector('.space-page:not([aria-hidden], .space-board *) .tab-list');
+                        return list.scrollTop > 0 && list.scrollTop + list.clientHeight < list.scrollHeight - 1 &&
+                            !document.querySelector('.space-page:not([aria-hidden], .space-board *) .sidebar-more-tabs.shows');
+                    })()`,
+                    "bubble hidden while the list scrolls mid-list",
                 );
             }),
 
@@ -10300,30 +10931,29 @@ class SceneCatalog {
                         window.setTimeout = window.__c2OrigSetTimeout;
                         delete window.__c2OrigSetTimeout;
                     }
-                    const list = document.querySelector('.space-page:not([aria-hidden]) .tab-list');
+                    const list = document.querySelector('.space-page:not([aria-hidden], .space-board *) .tab-list');
                     list.scrollTop = list.scrollHeight - list.clientHeight;
                     list.dispatchEvent(new Event("scroll"));
                 })()`);
                 await delay(750);
                 await settled(
                     page,
-                    `!document.querySelector('.space-page:not([aria-hidden]) .sidebar-scroll-indicator.shows') &&
-                        !document.querySelector('.space-page:not([aria-hidden]) .sidebar-more-tabs.shows')`,
-                    "scroll affordances hidden at end",
+                    `!document.querySelector('.space-page:not([aria-hidden], .space-board *) .sidebar-more-tabs.shows')`,
+                    "Show more tabs bubble hidden at end",
                 );
             }),
 
             new Scene("c2-scroll-affordance-top-dark", ColorScheme.dark, async (page) => {
                 await switchScheme(page, ColorScheme.dark);
                 await page.evaluate(`(() => {
-                    const list = document.querySelector('.space-page:not([aria-hidden]) .tab-list');
+                    const list = document.querySelector('.space-page:not([aria-hidden], .space-board *) .tab-list');
                     list.scrollTop = 0;
                     list.dispatchEvent(new Event("scroll"));
                 })()`);
                 await delay(750);
                 await settled(
                     page,
-                    `Boolean(document.querySelector('.space-page:not([aria-hidden]) .sidebar-more-tabs.shows'))`,
+                    `Boolean(document.querySelector('.space-page:not([aria-hidden], .space-board *) .sidebar-more-tabs.shows'))`,
                     "Show more tabs bubble visible in dark mode",
                 );
             }),
@@ -10396,47 +11026,47 @@ class SceneCatalog {
                     },
                 ]);
                 await page.rightClickElement(
-                    `document.querySelector('.space-page:not([aria-hidden]) .tab-row[data-row="${tabId(3)}"]')`,
+                    `document.querySelector('.space-page:not([aria-hidden], .space-board *) .tab-row[data-row="${tabId(3)}"]')`,
                     "gamma tab row",
                 );
                 await page.waitForMenu(1, 10_000);
                 await page.clickMenuItem("Rename Tab…");
                 await settled(
                     page,
-                    `Boolean(document.querySelector('.space-page:not([aria-hidden]) .tab-row .rename-field'))`,
+                    `Boolean(document.querySelector('.space-page:not([aria-hidden], .space-board *) .tab-row .rename-field'))`,
                     "tab rename field open",
                 );
             }),
 
             new Scene("c2-rename-folder-light", ColorScheme.light, async (page) => {
-                await page.evaluate(`document.querySelector('.space-page:not([aria-hidden]) .rename-field')?.blur()`);
+                await page.evaluate(`document.querySelector('.space-page:not([aria-hidden], .space-board *) .rename-field')?.blur()`);
                 await settled(
                     page,
-                    `!document.querySelector('.space-page:not([aria-hidden]) .rename-field')`,
+                    `!document.querySelector('.space-page:not([aria-hidden], .space-board *) .rename-field')`,
                     "tab rename closed",
                 );
                 await page.rightClickElement(
-                    `document.querySelector('.space-page:not([aria-hidden]) .folder-row[data-folder="${folderId}"]')`,
+                    `document.querySelector('.space-page:not([aria-hidden], .space-board *) .folder-row[data-folder="${folderId}"]')`,
                     "Research folder row",
                 );
                 await page.waitForMenu(1, 10_000);
                 await page.clickMenuItem("Rename Folder");
                 await settled(
                     page,
-                    `Boolean(document.querySelector('.space-page:not([aria-hidden]) .folder-row .rename-field'))`,
+                    `Boolean(document.querySelector('.space-page:not([aria-hidden], .space-board *) .folder-row .rename-field'))`,
                     "folder rename field open",
                 );
             }),
 
             new Scene("c2-rename-pinned-tab-light", ColorScheme.light, async (page) => {
-                await page.evaluate(`document.querySelector('.space-page:not([aria-hidden]) .rename-field')?.blur()`);
+                await page.evaluate(`document.querySelector('.space-page:not([aria-hidden], .space-board *) .rename-field')?.blur()`);
                 await settled(
                     page,
-                    `!document.querySelector('.space-page:not([aria-hidden]) .rename-field')`,
+                    `!document.querySelector('.space-page:not([aria-hidden], .space-board *) .rename-field')`,
                     "folder rename closed",
                 );
                 await page.rightClickElement(
-                    `document.querySelector('.space-page:not([aria-hidden]) .pinned-tile[data-row="${tabId(1)}"]')`,
+                    `document.querySelector('.space-page:not([aria-hidden], .space-board *) .pinned-tile[data-row="${tabId(1)}"]')`,
                     "pinned tab tile",
                 );
                 await page.waitForMenu(1, 10_000);
@@ -10467,7 +11097,7 @@ class SceneCatalog {
                     ${JSON.stringify(tabId(1))}, "https://alpha.crest.test/next")`);
                 await settled(
                     page,
-                    `Boolean(document.querySelector(".address-field.loading"))`,
+                    `Boolean(document.querySelector('.address-field .address-summary[aria-busy="true"]'))`,
                     "page card loading state",
                 );
             }),
@@ -10483,7 +11113,7 @@ class SceneCatalog {
                 await settled(
                     page,
                     `Boolean(document.querySelector(".page-card.clear")) &&
-                        Boolean(document.querySelector('.space-page:not([aria-hidden]) .tab-row.unloaded'))`,
+                        Boolean(document.querySelector('.space-page:not([aria-hidden], .space-board *) .tab-row.unloaded'))`,
                     "unloaded tab and clear page card",
                 );
                 // Include the neighbour the pager prepares after it has rested.
@@ -10505,7 +11135,7 @@ class SceneCatalog {
                 ]);
                 await settled(
                     page,
-                    `document.querySelectorAll('.space-page:not([aria-hidden]) .split-deck > *').length === 3 &&
+                    `document.querySelectorAll('.space-page:not([aria-hidden], .space-board *) .split-deck > *').length === 3 &&
                         document.querySelectorAll('.space-content-page.live .page-column').length === 3`,
                     "three-card split deck",
                 );
@@ -10519,7 +11149,7 @@ class SceneCatalog {
             new Scene("c2-split-header-rename-light", ColorScheme.light, async (page) => {
                 await switchScheme(page, ColorScheme.light);
                 const point = await page.centerOf(
-                    `document.querySelector('.space-page:not([aria-hidden]) .split-header .split-header-title')`,
+                    `document.querySelector('.space-page:not([aria-hidden], .space-board *) .split-header .split-header-title')`,
                     "split header title",
                 );
                 await page.client.send("Input.dispatchMouseEvent", {
@@ -10549,7 +11179,7 @@ class SceneCatalog {
                 }
                 await settled(
                     page,
-                    `Boolean(document.querySelector('.space-page:not([aria-hidden]) .split-header .rename-field'))`,
+                    `Boolean(document.querySelector('.space-page:not([aria-hidden], .space-board *) .split-header .rename-field'))`,
                     "split header rename field open",
                 );
             }),
@@ -10569,11 +11199,6 @@ class SceneCatalog {
                     5000,
                     "window focused and motion enabled",
                 );
-                await page.evaluate(`(() => {
-                    window.__c2OrigPerfNow = performance.now.bind(performance);
-                    window.__c2FrozenNow = window.__c2OrigPerfNow();
-                    performance.now = () => window.__c2FrozenNow;
-                })()`);
                 await page.evaluate(`(async () => {
                     const session = globalThis.crestSessionSnapshotFixture;
                     const win = session.window();
@@ -10589,17 +11214,12 @@ class SceneCatalog {
                     return true;
                 })()`);
                 await page.waitForSelector(".flying-file", 5000);
-                // Complete the 140 ms appearance tween, let the flying tween start on the next microtask/frame,
-                // then freeze at 100 ms delay + 390 ms (50% progress along the arc).
-                await page.evaluate(`(async () => {
-                    const raf = () => new Promise((resolve) => requestAnimationFrame(resolve));
-                    await raf();
-                    window.__c2FrozenNow += 150;
-                    await raf();
-                    await raf();
-                    window.__c2FrozenNow += 490;
-                    await raf();
-                    await raf();
+                // Hold the flight halfway along its arc: the 140 ms appearance, the 100 ms delay, then 390 of its 780 ms.
+                await page.evaluate(`(() => {
+                    for (const animation of document.querySelector(".flying-file").getAnimations()) {
+                        animation.pause();
+                        animation.currentTime = 630;
+                    }
                 })()`);
                 await page.waitUntilIdle();
             }),
@@ -10642,11 +11262,7 @@ class SceneCatalog {
 
             new Scene("c2-window-controls-hover-light", ColorScheme.light, async (page) => {
                 await page.evaluate(`(() => {
-                    if (window.__c2OrigPerfNow) {
-                        performance.now = window.__c2OrigPerfNow;
-                        delete window.__c2OrigPerfNow;
-                        delete window.__c2FrozenNow;
-                    }
+                    for (const animation of document.querySelector(".flying-file")?.getAnimations() ?? []) animation.finish();
                 })()`);
                 await switchScheme(page, ColorScheme.light);
                 await settled(page, `!document.querySelector(".flying-file")`, "download flight landed");
@@ -10727,7 +11343,8 @@ class SceneCatalog {
     /** Exercises both directions of the Windows owner prompt against the real core. */
     spaceVerificationScenes() {
         const shell = "globalThis.crestShellSnapshotFixture";
-        const settings = '.space-content-page.live [data-testid="settings"]';
+        // The Space's own page, beside its card in the Space manager.
+        const settings = SceneCatalog.spaceSettings;
         const lockRow = `${settings} [data-testid="private-space-toggle"]`;
         const lockSwitch = `${lockRow} [role="switch"]`;
         const locked = ".space-content-page.live .space-access";
@@ -10748,10 +11365,7 @@ class SceneCatalog {
             return page.callSnapshot(active);
         };
         const openPrivacy = async (page) => {
-            await page.focusWindow();
-            await page.press(KeySpec.ctrlComma);
-            await page.waitForSelector(settings);
-            await this.selectSettingsNav(page, "Practice");
+            await this.openSpaceSettings(page, "Practice");
             const tab = `[...document.querySelectorAll('${settings} [role="radio"]')]
                 .find((button) => button.textContent.trim() === "Privacy")`;
             await page.clickElement(tab, "Space Privacy");
@@ -10863,7 +11477,11 @@ class SceneCatalog {
      * last, a private window's Space shows its Browsing, Privacy and Appearance tabs whole.
      */
     spacePrivacySettingsScenes() {
-        const live = '.space-content-page.live [data-testid="settings"]';
+        // Settings, or a Space's page beside its card while the Space manager is over the window.
+        const live = SceneCatalog.settingsOrSpaceSettings;
+        const settingsNavRow = (title) =>
+            `[...document.querySelectorAll('.space-content-page.live [data-testid="settings"] aside[aria-label="Settings"] nav button')].find((candidate) => candidate.querySelector(".settings-nav-title")?.textContent?.trim() === ${JSON.stringify(title)})`;
+        const catalog = this;
         const scroller = `document.querySelector(${JSON.stringify(`${live} .settings-scroll`)})`;
         const row = (title) =>
             `[...document.querySelectorAll(${JSON.stringify(`${live} .settings-row`)})].find((candidate) => candidate.querySelector(".settings-row-title")?.textContent?.trim() === ${JSON.stringify(title)})`;
@@ -10909,7 +11527,13 @@ class SceneCatalog {
             });
 
         const privacy = {
+            /** Shows Settings' page `title`, or the Space called `title`'s page beside its card in the Space manager. */
             async showNav(page, title) {
+                if (!(await page.evaluate(`Boolean(${settingsNavRow(title)})`))) {
+                    await catalog.openSpaceSettings(page, title);
+                    return;
+                }
+                if (await page.evaluate(SceneCatalog.spaceBoardShown)) await catalog.closeSpaceBoard(page);
                 await page.clickElement(navRow(title), `settings nav "${title}"`);
                 await page.waitForCondition(
                     `(${navRow(title)})?.getAttribute("aria-current") === "true"`,
@@ -11038,7 +11662,7 @@ class SceneCatalog {
                 [spaces.practice, spaces.second] = await page.callSnapshot(readSpaces);
                 await page.clickElement(`document.querySelectorAll('.space-strip .space-segment')[0]`, "Practice Space");
                 await page.waitForCondition(
-                    `document.querySelector('.space-page:not([aria-hidden]) .space-name')?.textContent?.trim() === ${JSON.stringify(spaces.practice.name)}`,
+                    `document.querySelector('.space-page:not([aria-hidden], .space-board *) .space-name')?.textContent?.trim() === ${JSON.stringify(spaces.practice.name)}`,
                     10_000,
                     "Practice Space shown",
                 );
@@ -11557,10 +12181,6 @@ class SceneCatalog {
         const paletteInput = '[role="dialog"][aria-label="Command Palette"] input';
         const focus = (page, selector) =>
             page.evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
-        const pageFocused = (page) =>
-            page.waitForCondition(
-                `document.activeElement?.matches(${JSON.stringify(frame)})`, 5000, "shown page focused",
-            );
         const docked = (page) => page.waitForSelector(".browser-window.sidebar-docked");
         const collapsed = (page) => page.waitForSelector(".browser-window.sidebar-collapsed");
         const keysFrom = (name, arrange, target) => [
@@ -11587,7 +12207,10 @@ class SceneCatalog {
             }),
             new Scene(`window-location-closed-from-${name}`, light, async (page) => {
                 await this.dismissPalette(page);
-                await pageFocused(page);
+                // The palette hands the keys back to what it was opened from.
+                await page.waitForCondition(
+                    `document.activeElement?.matches(${JSON.stringify(target)})`, 5000, `focus back on ${name}`,
+                );
                 if (name === "text") {
                     await focus(page, search);
                     await this.dismissFindBar(page);
@@ -11612,6 +12235,9 @@ class SceneCatalog {
             new Scene("window-sidebar-hidden-from-sidebar", light, async (page) => {
                 await focus(page, sidebarButton);
                 await page.press(KeySpec.ctrlS);
+                // The keys in the sidebar hold its card out until they leave it for the page.
+                await page.waitForSelector(".browser-window.sidebar-floating");
+                await focus(page, frame);
                 await collapsed(page);
             }),
             new Scene("window-sidebar-floats-over-page", light, async (page) => {
@@ -11619,7 +12245,13 @@ class SceneCatalog {
                 await page.waitForSelector(".browser-window.sidebar-floating");
             }),
             new Scene("window-sidebar-dismissed-over-page", light, async (page) => {
-                await page.pointAt('document.querySelector(".sidebar-retreat-zone")', "page outside the sidebar");
+                // A hosted page's row catches the first move past the floating card over its embedded page;
+                // the dev page is an iframe, which keeps its moves, so the move goes where the row would send it.
+                await page.evaluate(`(() => {
+                    const card = document.querySelector(".sidebar-slot").getBoundingClientRect();
+                    const x = Math.min(innerWidth - 10, card.right + 80);
+                    document.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: innerHeight / 2, bubbles: true }));
+                })()`);
                 await collapsed(page);
             }),
             new Scene("window-sidebar-restored", light, async (page) => {

@@ -130,6 +130,7 @@ internal sealed partial class Device {
         downloads.AddRange(records.Downloads);
         syncsWithICloud = records.SyncsWithICloud;
         chosenSiteControlTopActions = RestoredSiteControlTopActions(records.SiteControlTopActions, platform);
+        siteControlExtensionOrder = new([.. records.SiteControlExtensionOrder.Distinct()]);
     }
 
     #endregion
@@ -224,6 +225,14 @@ internal sealed partial class Device {
         lock (gate) return open.TryGetValue(id, out var window) && window.WorkspaceId == workspaceId ? window.Snapshot() : null;
     }
 
+    /// The tabs the windows over `workspaceId` other than `windowId` show in
+    /// `spaceId`.
+    public IReadOnlySet<Guid> TabsShownElsewhere(Guid workspaceId, Guid windowId, Guid spaceId) {
+        lock (gate)
+            return open.Values.Where(window => window.WorkspaceId == workspaceId && window.Id != windowId)
+                .Select(window => window.Tab(spaceId)).OfType<Guid>().ToHashSet();
+    }
+
     /// The tabs the windows over `workspaceId` show, and those every saved
     /// window's record shows for the persistent session, which cleanup keeps.
     public IReadOnlySet<Guid> ShownTabs(Guid workspaceId) {
@@ -312,6 +321,7 @@ internal sealed partial class Device {
         foreach (var window in windows.ToArray()) {
             edit(window);
             window.SeeOnScreen(session);
+            window.RetainHeldCards(session);
             if (Publishing(window, session) is { } change) changes.Add(change);
         }
         return changes;
@@ -381,6 +391,7 @@ internal sealed partial class Device {
         Downloads = [.. downloads],
         SyncsWithICloud = syncsWithICloud,
         SiteControlTopActions = chosenSiteControlTopActions?.Actions ?? [],
+        SiteControlExtensionOrder = siteControlExtensionOrder.ExtensionIds,
         SiteZoom = [.. keptSiteZoom.Choices],
         Appearance = appearance
     };

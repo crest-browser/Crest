@@ -11,10 +11,11 @@ namespace CrestCore.Contracts;
 /// window a page asked for with window features, a popup, and for one an
 /// extension created; without a source, `WindowId` names the Crest window
 /// whose engine window holds it. `Url` is where it is heading, and
-/// `Foreground` whether the engine brought it to the front. The core adopts
-/// it with `AdoptOfferedPage` or refuses it with `RejectOfferedPage`.
+/// `Foreground` whether the engine brought it to the front. `PlacesAsNewTab`
+/// identifies the page made for a verified modified link click. The core
+/// adopts it with `AdoptOfferedPage` or refuses it with `RejectOfferedPage`.
 public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageId, Guid? WindowId, Guid? SpaceId, string Url,
-    bool Foreground) : EngineEvent {
+    bool Foreground, bool PlacesAsNewTab = false) : EngineEvent {
     #region Actions - Pages
 
     /// The core decides where the page `engine` offered belongs:
@@ -39,6 +40,15 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     /// deleted or of another profile, a window that is not open, or a tab the
     /// Space cannot take refuses the page, and the engine closes it.
     internal void Apply(Pages pages, Engine engine, PageTurn turn) {
+        // The shell handles these navigations with the initiating document.
+        // An empty target for one must never adopt the address as a search.
+        if (pages.Device.Platform.Prompts.HandlesExternalApplications &&
+            Uri.TryCreate(Url, UriKind.Absolute, out var url) &&
+            UrlScheme.DispositionOf(url.Scheme, isAppInitiated: false) == ExternalSchemeDisposition.HandOff &&
+            AddressResolution.Held(Url, allowsInternalPages: true) is null) {
+            turn.Issue(engine, new RejectOfferedPage(OfferId));
+            return;
+        }
         var source = SourcePageId is { } sourceId && pages.Hosted(sourceId) is { } opener
             && ReferenceEquals(opener.Engine, engine) && opener.ProfileId == ProfileId
                 ? opener
@@ -56,7 +66,8 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     }
 
     /// Opens the offered page's tab and gives the page to it, and answers
-    /// whether a Space took it.
+    /// whether a Space took it. A modified click follows the new-tab
+    /// preferences in that Space.
     private bool Adopted(Pages pages, Engine engine, Page? source, PageTurn turn) {
         Guid workspaceId, windowId, spaceId;
         Guid? afterTabId;
@@ -74,7 +85,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
         var tabId = pages.Ids.Next();
         try {
             workspace.Handle(new OpenTab(workspaceId, windowId, space.Id, tabId,
-                new TabContent(Url, View: null, Title: null), TabPlacement.Current, afterTabId, Foreground),
+                new TabContent(Url, View: null, Title: null), TabPlacement.Current, afterTabId, Foreground, PlacesAsNewTab),
                 pages.Clock.Now, pages.Ids, pages);
         } catch (Rejected) {
             // The Space's tabs are full, or the address is one no tab shows.

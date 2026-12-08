@@ -5,6 +5,9 @@ struct BrowserSiteExtensionActionButton: View {
     let perform: (BrowserExtensionPopupAnchor?) -> Void
     let togglePinned: () -> Void
     var presentMenu: (BrowserExtensionPopupAnchor?) -> Void = { _ in }
+    /// Moves the tile along its grid by the places given, or nil where it
+    /// keeps its place.
+    var move: ((_ offset: Int) -> Void)?
 
     @State private var isHovering = false
     @State private var popupAnchor: BrowserExtensionPopupAnchor?
@@ -41,7 +44,8 @@ struct BrowserSiteExtensionActionButton: View {
             action: action,
             perform: { perform(popupAnchor) },
             togglePinned: togglePinned,
-            presentMenu: presentMenu
+            presentMenu: presentMenu,
+            move: move
         )
     }
 }

@@ -55,7 +55,8 @@ final class SpaceModel: ObservedModel, Identifiable {
         SpaceState(
             id: id, ownProfileID: ownProfileID, settings: settings.value, folders: folders.values, tabs: tabs.values,
             splitGroups: splitGroups, archivedTabs: archive.entries, history: history.entries, membership: membership,
-            profileID: profileID, pinOwnerID: pinOwnerID, sidebar: sidebar.outline(folders: folders.models))
+            profileID: profileID, pinOwnerID: pinOwnerID, sidebar: sidebar.outline(folders: folders.models),
+            sharedPins: nil)
     }
 
     /// The Spaces of the workspace that holds this one, which the workspace
@@ -138,6 +139,13 @@ final class SpaceModel: ObservedModel, Identifiable {
         let members = groupMembers
         guard members.count > 1 else { return history.entries }
         return members.flatMap(\.history.entries).sorted { $0.lastVisitedAt > $1.lastVisitedAt }
+    }
+
+    /// Lightweight revision tokens for every member's history in this Space's
+    /// group, observed in O(1) without copying or sorting history arrays on
+    /// the main thread.
+    var groupHistoryRevisions: [SpaceHistoryRevision] {
+        groupMembers.map { SpaceHistoryRevision(spaceID: $0.id, revision: $0.history.revision) }
     }
 
     /// The pinned tabs the Space's sidebar shows, in order: the ones its

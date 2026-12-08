@@ -128,6 +128,9 @@ public sealed record UnsavedWorkspace(Guid WorkspaceId) : Rejection;
 /// The intent names a window that is not open.
 public sealed record WindowNotOpen(Guid WindowId) : Rejection;
 
+/// The tab, its page or the receiving Space changed before the drop completed.
+public sealed record TabWindowDropUnavailable(Guid TabId) : Rejection;
+
 #endregion
 
 #region Models

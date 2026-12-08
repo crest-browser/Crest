@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 using static CrestCore.Contracts.ShortcutModifiers;
 
 namespace CrestCore.Contracts;
@@ -21,6 +23,17 @@ public sealed partial class ShortcutCommand {
         spaceDirection: AdjacentDirection.Next,
         perform: run => {
             if (run.WindowId is { } windowId) run.CommitWindow(new ShowAdjacentSpace(windowId, AdjacentDirection.Next));
+        });
+
+    /// Lays every Space out as a card over the window, or takes them away
+    /// while they show.
+    public static readonly ShortcutCommand ShowSpaces = new(Kinds.ShowSpaces, name: "showSpaces", ShortcutSection.Spaces,
+        title: "Show Spaces", symbol: "rectangle.split.3x1",
+        shortcuts: Everywhere(Character("s", Command | Option)),
+        searchTerms: "space manager arrange order move tabs folders between spaces board cards",
+        supportedOn: platform => platform.SupportsSpaceManager, availableWhen: ShowingSpace,
+        perform: run => {
+            if (run.Window is { } window) run.CommitWindow(new PresentSpaceManager(window.Id, !window.ShowsSpaceManager));
         });
 
     public static readonly ShortcutCommand SelectSpace1 = SelectingSpace(name: "selectSpace1", number: 1);

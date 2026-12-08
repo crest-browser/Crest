@@ -6,10 +6,10 @@ import Observation
 @Observable
 @MainActor
 final class BrowserDragPreviewWindowPresentation {
-    var content: BrowserDragPreviewWindowContent
+    var content: BrowserDragPreviewWindowContent?
     var canvasFrame: CGRect
 
-    init(content: BrowserDragPreviewWindowContent, canvasFrame: CGRect) {
+    init(content: BrowserDragPreviewWindowContent?, canvasFrame: CGRect) {
         self.content = content
         self.canvasFrame = canvasFrame
     }

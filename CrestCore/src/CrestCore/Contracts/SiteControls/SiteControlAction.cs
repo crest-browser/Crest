@@ -90,16 +90,15 @@ public sealed class SiteControlAction {
         supportedOn: platform => platform.SupportsDeveloperToolbar, keepsSiteControlsOpen: true);
     public static readonly SiteControlAction InspectElement = new(name: "inspectElement", SiteControlActionGroup.Developer,
         title: "Inspect Element", shortTitle: "Inspect", symbol: "scope", requiredCapability: EngineCapability.Inspector,
-        supportedOn: platform => platform.SupportsDeveloperTools,
-        perform: run => ShowInspector(run, InspectorPanel.Elements));
+        supportedOn: platform => platform.SupportsDeveloperTools, inspectorPanel: InspectorPanel.Elements);
     public static readonly SiteControlAction ToggleConsole = new(name: "toggleConsole", SiteControlActionGroup.Developer,
         title: "Toggle Console", shortTitle: "Console", symbol: "terminal", requiredCapability: EngineCapability.Inspector,
-        supportedOn: platform => platform.SupportsDeveloperTools,
-        perform: run => ShowInspector(run, InspectorPanel.Console));
+        supportedOn: platform => platform.SupportsDeveloperTools, inspectorPanel: InspectorPanel.Console);
     public static readonly SiteControlAction ToggleNetworkPanel = new(name: "toggleNetworkPanel",
         SiteControlActionGroup.Developer, title: "Toggle Network Panel", shortTitle: "Network", symbol: "network",
-        requiredCapability: EngineCapability.Inspector, supportedOn: platform => platform.SupportsDeveloperTools,
-        perform: run => ShowInspector(run, InspectorPanel.Network));
+        requiredCapability: EngineCapability.Inspector,
+        supportedOn: platform => platform.SupportsDeveloperTools && platform.Pages.OpensInspectorNetworkPanel,
+        inspectorPanel: InspectorPanel.Network);
     // Developer Mode's reload menu offers it, so More Actions does only then.
     public static readonly SiteControlAction ClearCookiesAndReload = new(name: "clearCookiesAndReload",
         SiteControlActionGroup.Developer, title: "Clear Cookies and Reload", shortTitle: "Clear + Reload",
@@ -196,6 +195,8 @@ public sealed class SiteControlAction {
     /// editor lists it either way, since the person picks it for later.
     public bool ShowsOnlyWhenAvailable { get; }
 
+    internal InspectorPanel? InspectorPanelToOpen { get; }
+
     private readonly Func<DevicePlatform, bool> supportedOn;
     private readonly Action<CommandExecution> perform;
     private readonly Func<CommandExecution, bool> isAvailable;
@@ -208,7 +209,8 @@ public sealed class SiteControlAction {
         ShortcutCommand? command = null, string? onTitle = null, string? onShortTitle = null, string? onSymbol = null,
         TabPlacement? onWhileTabIs = null, EngineCapability? requiredCapability = null,
         Func<DevicePlatform, bool>? supportedOn = null, Action<CommandExecution>? perform = null,
-        bool keepsSiteControlsOpen = false, bool showsOnlyWhenAvailable = false, Func<CommandExecution, bool>? isAvailable = null) {
+        bool keepsSiteControlsOpen = false, bool showsOnlyWhenAvailable = false, Func<CommandExecution, bool>? isAvailable = null,
+        InspectorPanel? inspectorPanel = null) {
         Name = name;
         Group = group;
         Title = title;
@@ -220,12 +222,15 @@ public sealed class SiteControlAction {
         OnWhileTabIs = onWhileTabIs;
         Command = command;
         RequiredCapability = requiredCapability;
+        InspectorPanelToOpen = inspectorPanel;
         this.supportedOn = supportedOn ?? (command is not null ? command.SupportsPlatform : _ => true);
         Platforms = [.. DevicePlatform.All.Where(this.supportedOn)];
         KeepsSiteControlsOpen = keepsSiteControlsOpen;
         ShowsOnlyWhenAvailable = showsOnlyWhenAvailable;
         this.isAvailable = isAvailable ?? (run => run.CommandPage is { HasDocument: true });
-        this.perform = perform ?? (command is not null ? run => run.Perform(command) : _ => { });
+        this.perform = perform ?? (command is not null ? run => run.Perform(command)
+            : inspectorPanel is { } panel ? run => ShowInspector(run, panel)
+            : _ => { });
     }
 
     #endregion

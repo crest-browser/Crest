@@ -1,196 +1,173 @@
 #!/usr/bin/env python3
-"""Say which app builds a change can affect, so CI skips the others.
-
-Prints `mac=true|false`, `ios=true|false` and `desktop=true|false` lines for
-`$GITHUB_OUTPUT`. A change that touches only documentation builds no app, and
-one confined to one app's own folders leaves the others alone: the Apple apps
-skip a change to the desktop shell for Windows and Linux, and the desktop
-checks skip a change only the Apple apps read. The version, the release
-notes and the generated project ride along with most app changes without
-deciding which app they reach; a change of nothing else builds both. A release
-source, a manual run, and a change whose files cannot be listed build both.
-
-`--windows-release <feed>` instead prints `windows=true|false`: whether a
-release of this commit publishes for Windows, which it does only when
-something Windows ships changed since the build the published Windows feed
-`<feed>` offers, or when that feed is missing or names no known commit.
-"""
+"""Map changed paths to app builds and to the products that ship them."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import argparse
+from pathlib import PurePosixPath
 import os
-import re
 import subprocess
 import sys
-import xml.etree.ElementTree as ElementTree
 
 
-@dataclass(frozen=True)
-class Area:
-    """Paths of the repository that only some builds read."""
+PLATFORMS = frozenset(("mac", "ios", "desktop"))
+APPLE = frozenset(("mac", "ios"))
+MAC = frozenset(("mac",))
+IOS = frozenset(("ios",))
+DESKTOP = frozenset(("desktop",))
+CHROMIUM = MAC | DESKTOP
 
-    name: str
-    folders: tuple[str, ...] = ()
-    files: tuple[str, ...] = ()
-    root_suffixes: tuple[str, ...] = ()
-    excluded: tuple[str, ...] = ()
+# Keep these in sync with the imports in CrestDesktop/ui/app and the font
+# license Vite emits. Asset-catalog metadata is only used by the Apple builds.
+DESKTOP_RESOURCE_INPUTS = {
+    "Fonts/AlloVariable.ttf",
+    "Fonts/AlloVariable-OFL.txt",
+    "AppIconPreviews.xcassets/CrestDockDark.imageset/icon.png",
+    "AppIconPreviews.xcassets/CrestDockLight.imageset/icon.png",
+    "AppIconPreviews.xcassets/CrestPreview.imageset/icon.png",
+    "HeraldicArtworkCredits.txt",
+}
+DESKTOP_RESOURCE_GLOBS = {
+    "CrestHeraldry.xcassets": "charge.svg",
+    "SearchProviderLogos.xcassets": "*@2x.png",
+    "GettingStartedLogos.xcassets": "*.svg",
+}
+PEEK_SAMPLE = "CrestMac/Features/TransientBrowsing/Models/PeekSample.html"
 
-    def holds(self, path: str) -> bool:
-        if path.startswith(self.excluded):
-            return False
-        if path in self.files or path.startswith(self.folders):
-            return True
-        return "/" not in path and path.endswith(self.root_suffixes)
+# These files ride along with app changes. The builds regenerate the Xcode
+# project, compute their version and take release copy from the catalog.
+METADATA = ("Crest.xcodeproj/", "Documentation/ReleaseNotes/", "Config/Version.xcconfig")
 
-
-# What no app build reads. Both apps bundle the release notes, so they are
-# not documentation here.
-DOCUMENTATION = Area(
-    name="documentation",
-    folders=("HelpCenter/", "Documentation/", ".github/ISSUE_TEMPLATE/"),
-    root_suffixes=(".md", "LICENSE", "NOTICE"),
-    excluded=("Documentation/ReleaseNotes/",),
-)
-# What both apps read but no change to it can break one app alone. CI
-# regenerates the project from project.yml before it builds.
-SHARED_METADATA = Area(
-    name="shared metadata",
-    folders=("Crest.xcodeproj/", "Documentation/ReleaseNotes/"),
-    files=("Config/Version.xcconfig",),
-)
-MAC_ONLY = Area(
-    name="macOS only",
-    folders=("CrestMac/", "CrestEngines/", "CrestDockTilePlugin/", "CrestTests/", "CrestAgents/", "CrestAgentHelper/"))
-IOS_ONLY = Area(name="iOS only", folders=("CrestMobile/", "CrestMobileTests/"))
-DESKTOP_ONLY = Area(
-    name="desktop only",
-    folders=("CrestDesktop/", ".github/actions/package-windows/"),
-    files=(
-        "Scripts/package-windows.py", "Scripts/windows_update_feed.py", "Scripts/smoke-windows.mjs",
-        ".github/workflows/windows-alpha.yml", ".github/workflows/windows-engine.yml",
-        ".github/workflows/windows-release.yml",
-    ),
-)
-# What only the Apple apps read: their Swift, their project, Xcode Cloud, and
-# the engine sources, which the desktop checks don't build.
-APPLE_ONLY = Area(
-    name="Apple only",
-    folders=(
-        "CrestShared/", "CrestMac/", "CrestMobile/", "CrestMobileTests/", "CrestTests/", "CrestEngines/",
-        "CrestNative/", "CrestShareExtension/", "CrestDockTilePlugin/", "CrestAgents/", "CrestAgentHelper/",
-        "Crest.xcodeproj/", "Config/", "ci_scripts/",
-    ),
-    files=("project.yml",),
+# Shared checks run even when no app build is selected. A workflow change
+# validates its affected builds but does not by itself ship an update.
+CI_ONLY = (
+    (DESKTOP, (".github/workflows/windows-",)),
+    (DESKTOP, ("Scripts/windows_update_feed.py",)),
+    (MAC, (".github/workflows/chromium", ".github/workflows/macos-15-smoke.yml",
+           ".github/workflows/experimental-release.yml")),
+    (PLATFORMS, (".github/workflows/ci.yml", ".github/workflows/release",
+                 ".github/workflows/content-filter.yml", "Scripts/ci-changed-areas.py")),
 )
 
+# More specific paths precede their parent directories.
+PRODUCTS = (
+    (DESKTOP, ("CrestDesktop/", "CrestEngines/Chromium/Layers/", "CrestEngines/Chromium/Hosts/",
+               ".github/actions/package-windows/", "Scripts/package-windows.py",
+               "Scripts/smoke-windows.mjs")),
+    (MAC, ("CrestMac/", "CrestEngines/Chromium/Apple/", "CrestEngines/Chromium/Composition/",
+           "CrestDockTilePlugin/", "CrestAgents/", "CrestAgentHelper/",
+           "CrestNative/Apple/Composition/MacCloudReview.entitlements",
+           "Config/DeveloperIDExportOptions.plist", "Scripts/control-plane/mac_core.py")),
+    (IOS, ("CrestMobile/", "CrestShareExtension/", "ci_scripts/",
+           "CrestNative/Apple/Composition/MobileCloudReview.entitlements",
+           "Config/AppStoreSigning.xcconfig", "Config/AppStoreExportOptions.plist")),
+    (CHROMIUM, ("CrestEngines/", "Scripts/control-plane/prepare-chromium.py",
+                "Scripts/control-plane/apply-chromium-host.py", "Scripts/control-plane/configure-chromium.py",
+                "Scripts/control-plane/build-chromium-baseline.py", "Scripts/control-plane/chromium_engine.py",
+                "Scripts/control-plane/chromium_host.py", "Scripts/control-plane/chromium_artifact.py",
+                "Scripts/control-plane/publish-chromium-engine.py")),
+    (APPLE, ("CrestShared/", "CrestNative/", "project.yml", "Scripts/bootstrap.sh",
+             "Scripts/control-plane/build-apple-core.py", "Scripts/control-plane/package-apple-core.py",
+             ".github/actions/prepare-apple-build/")),
+)
 
-# What a Windows release never reads: the Apple apps and their project, the
-# Chromium engine's Apple host, and the workflows other than Windows' own,
-# which DESKTOP_ONLY names. The rest of the engine, the core, the contracts
-# and the scripts all reach the Windows app.
-NOT_WINDOWS = Area(
-    name="not Windows",
-    folders=(
-        "CrestShared/", "CrestMac/", "CrestMobile/", "CrestMobileTests/", "CrestTests/", "CrestNative/",
-        "CrestShareExtension/", "CrestDockTilePlugin/", "CrestAgents/", "CrestAgentHelper/", "Crest.xcodeproj/",
-        "Config/", "ci_scripts/", "CrestEngines/Chromium/Apple/", ".github/",
-    ),
-    files=("project.yml",),
+TESTS = (
+    (MAC, ("CrestTests/",)),
+    (IOS, ("CrestMobileTests/",)),
+    (DESKTOP, ("CrestDesktop/comparison/", "CrestDesktop/devhost/", "CrestDesktop/ui/app/tests/")),
+    (PLATFORMS, ("CrestCore/tests/", "CrestContracts/tests/")),
+    (APPLE, (".github/actions/check-sources/", ".swift-format", "Scripts/check-swift-format.sh",
+             "Scripts/check-version.sh")),
 )
 
 
-def reaches_windows(paths: list[str]) -> bool:
-    """Whether a change of `paths` alters what a Windows release ships."""
-    return any(not DOCUMENTATION.holds(path) and not SHARED_METADATA.holds(path)
-               and (DESKTOP_ONLY.holds(path) or not NOT_WINDOWS.holds(path)) for path in paths)
+def desktop_resource(path: str) -> bool:
+    prefix = "CrestShared/Resources/"
+    if not path.startswith(prefix):
+        return False
+    resource = path.removeprefix(prefix)
+    if resource in DESKTOP_RESOURCE_INPUTS:
+        return True
+    parts = PurePosixPath(resource).parts
+    return (
+        len(parts) == 3
+        and parts[0] in DESKTOP_RESOURCE_GLOBS
+        and PurePosixPath(parts[-1]).match(DESKTOP_RESOURCE_GLOBS[parts[0]])
+    )
 
 
-def published_windows_commit(feed: str) -> str | None:
-    """The commit the Windows feed's newest build came from, which its
-    installer's name ends with (`…-<short commit>-windows-x64.exe`), or None
-    when the feed names none."""
-    sparkle ="{http://www.andymatuschak.org/xml-namespaces/sparkle}"
-    try:
-        items = ElementTree.fromstring(feed).iter("item")
-    except ElementTree.ParseError:
-        return None
-    newest = None
-    for item in items:
-        enclosure = item.find("enclosure")
-        build = item.findtext(f"{sparkle}version", "")
-        if enclosure is None or not build.isdigit():
+def affected_platforms(paths: list[str] | None, *, release: bool = False) -> frozenset[str]:
+    if paths is None:
+        return PLATFORMS
+
+    affected = set()
+    for path in paths:
+        if path == PEEK_SAMPLE:
+            affected.update(CHROMIUM)
             continue
-        match = re.search(r"-([0-9a-f]{7,40})-windows-x64\.exe$", enclosure.get("url", ""))
-        if match and (newest is None or int(build) > newest[0]):
-            newest = (int(build), match[1])
-    return newest[1] if newest else None
+        if desktop_resource(path):
+            affected.update(PLATFORMS)
+            continue
+        if path == "THIRD_PARTY_NOTICES.md":  # Installed by Scripts/package-windows.py.
+            affected.update(DESKTOP)
+            continue
+        if path.startswith(METADATA) or path.startswith(("Documentation/", "HelpCenter/", ".agents/", ".claude/")):
+            continue
+        if path.endswith(".md") and not path.startswith(("CrestEngines/Chromium/Overlay/",
+                                                          "CrestEngines/Chromium/Layers/",
+                                                          "CrestEngines/Chromium/Patches/")):
+            continue
+        for platforms, prefixes in (*CI_ONLY, *TESTS):
+            if path.startswith(prefixes):
+                if not release:
+                    affected.update(platforms)
+                break
+        else:
+            for platforms, prefixes in PRODUCTS:
+                if path.startswith(prefixes):
+                    affected.update(platforms)
+                    break
+            else:
+                if path.startswith((".github/", "Scripts/")) and not path.startswith("Scripts/control-plane/"):
+                    continue
+                if path not in (".gitignore", "Config/ArchitectureGuardrails.json", "Config/ThirdPartyDependencies.json"):
+                    affected.update(PLATFORMS)
+    return frozenset(affected)
 
 
-def windows_release(feed_path: str) -> bool:
-    """Whether this commit should publish for Windows: when the Windows feed
-    has nothing yet, names no commit this checkout knows, or names one that
-    a change Windows reads separates from this commit."""
-    try:
-        with open(feed_path, encoding="utf-8") as stream:
-            commit = published_windows_commit(stream.read())
-    except OSError:
-        return True
-    if commit is None:
-        return True
-    paths = git("diff", "--name-only", commit, "HEAD")
-    return True if paths is None else reaches_windows(paths)
+def git(*arguments: str) -> str | None:
+    result = subprocess.run(["git", *arguments], capture_output=True, encoding="utf-8", errors="surrogateescape")
+    return result.stdout if result.returncode == 0 else None
 
 
-def git(*arguments: str) -> list[str] | None:
-    """The lines git prints, or None when it fails."""
-    result = subprocess.run(["git", *arguments], capture_output=True, text=True)
-    return result.stdout.splitlines() if result.returncode == 0 else None
+def diff_paths(base: str, source: str = "HEAD") -> list[str] | None:
+    # Report both paths of a move, so neither the old nor new owner is missed.
+    result = git("diff", "--no-renames", "--name-only", "-z", base, source, "--")
+    return result.rstrip("\0").split("\0") if result else ([] if result == "" else None)
 
 
 def changed_paths() -> list[str] | None:
-    """The files the change touches, or None when every build should run."""
-    if os.environ.get("SOURCE_SHA"):
-        return None
     event = os.environ.get("EVENT_NAME", "")
     if event == "pull_request":
-        # The checkout is GitHub's merge commit; its first parent is the base.
-        return git("diff", "--name-only", "HEAD^1", "HEAD")
+        return diff_paths("HEAD^1")
     if event == "push":
-        # The checkout holds the commit before a one-commit push; an earlier
-        # one is fetched.
         before = os.environ.get("BEFORE_SHA", "")
-        if not before.strip("0"):
-            return None
-        if git("cat-file", "-e", f"{before}^{{commit}}") is None \
-                and git("fetch", "--quiet", "--depth=1", "origin", before) is None:
-            return None
-        return git("diff", "--name-only", before, "HEAD")
+        if before.strip("0"):
+            if git("cat-file", "-e", f"{before}^{{commit}}") is None:
+                git("fetch", "--quiet", "--depth=1", "origin", before)
+            return diff_paths(before)
     return None
 
 
 def main() -> int:
-    if sys.argv[1:2] == ["--windows-release"]:
-        # The published Windows feed, or a path that doesn't exist when there is none.
-        print(f"windows={str(windows_release(sys.argv[2] if len(sys.argv) > 2 else '')).lower()}")
-        return 0
-    paths = changed_paths()
-    if paths is None:
-        mac = ios = desktop = True
-        print("Building every app: no file list for this run.", file=sys.stderr)
-    else:
-        built = [path for path in paths if not DOCUMENTATION.holds(path)]
-        deciding = [path for path in built if not SHARED_METADATA.holds(path)]
-        if built and not deciding:
-            mac = ios = desktop = True
-        else:
-            mac = any(not IOS_ONLY.holds(path) and not DESKTOP_ONLY.holds(path) for path in deciding)
-            ios = any(not MAC_ONLY.holds(path) and not DESKTOP_ONLY.holds(path) for path in deciding)
-            desktop = any(not APPLE_ONLY.holds(path) for path in deciding)
-        print(f"{len(paths)} changed files, {len(built)} outside documentation.", file=sys.stderr)
-    print(f"mac={str(mac).lower()}")
-    print(f"ios={str(ios).lower()}")
-    print(f"desktop={str(desktop).lower()}")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base", help="diff from this revision instead of using the CI event")
+    parser.add_argument("--release", action="store_true", help="select shipped changes rather than CI build changes")
+    args = parser.parse_args()
+    paths = diff_paths(args.base) if args.base else changed_paths()
+    affected = affected_platforms(paths, release=args.release)
+    for platform in ("mac", "ios", "desktop"):
+        print(f"{platform}={str(platform in affected).lower()}")
     return 0
 
 

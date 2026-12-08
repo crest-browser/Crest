@@ -15,12 +15,12 @@
     } = $props();
 
     const results = new PaletteResultListModel(untrack(() => props));
-    const { move, enter, leave } = PaletteResultListModel;
+    const { move } = PaletteResultListModel;
 </script>
 
 {#snippet rows(items: typeof props.model.rows)}
     {#each items as row (row.id)}
-        <div role="presentation" animate:move in:enter out:leave>
+        <div role="presentation" animate:move>
             <Row model={props.model} {row} bindings={props.bindings} tabs={props.tabs} list={props.list} />
         </div>
     {/each}

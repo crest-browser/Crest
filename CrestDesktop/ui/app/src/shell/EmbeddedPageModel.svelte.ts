@@ -4,6 +4,7 @@ import { PagePhase } from "@crest/contracts";
 
 import type { Session } from "../Session";
 import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
+import { PageFullscreen } from "./PageFullscreen";
 import { ShownPage } from "./ShownPage";
 import { PageAddressLoads } from "./Sidebar/PageAddressLoads.svelte";
 
@@ -48,6 +49,11 @@ export class EmbeddedPageModel {
     public get currentSurface(): EmbeddedSurface | null {
         const surface = this.embedded;
         return surface && surface.page === this.source.pageId ? surface : null;
+    }
+
+    /** Whether this very embed fills its window. */
+    public get isFullscreen(): boolean {
+        return PageFullscreen.includes(this.session.shell, this.shownPageId);
     }
 
     /** Fade a new page in after the engine can draw it, without hiding its embed. */
@@ -121,7 +127,9 @@ export class EmbeddedPageModel {
                 });
                 return;
             }
-            if (active instanceof HTMLEmbedElement && active !== embed) embed?.focus();
+            if ((active instanceof HTMLEmbedElement && active !== embed) || active === embed?.closest(".page-card")) {
+                embed?.focus();
+            }
         });
     }
 

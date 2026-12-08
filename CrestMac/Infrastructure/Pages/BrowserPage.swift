@@ -98,6 +98,19 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     /// loading, history, security, failure and media. Presentation that
     /// changes constantly, such as progress, find and zoom, stays here.
     var live: PageLiveState { corePage.live }
+
+    /// Whether Back has a destination outside the engine's history. Both
+    /// engines offer this only after their own history gesture declines.
+    var canUseBackSwipeFallback: Bool {
+        let view = nativeView
+        guard live.canGoBack, live.failure == nil,
+            let surface = view.superview as? BrowserWebHostView,
+            surface.presentation == .presented, surface.window?.isVisible == true,
+            !view.isHiddenOrHasHiddenAncestor
+        else { return false }
+        return corePage.history.back.isEmpty
+    }
+
     var estimatedProgress = 0.0
     var isContentFullscreen: Bool {
         get { observed(\.isContentFullscreenStorage, as: \.isContentFullscreen) }
@@ -1326,6 +1339,11 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     }
 
     // MARK: - Actions - History availability
+
+    func completeBackSwipeFallback() {
+        guard canUseBackSwipeFallback else { return }
+        goBack()
+    }
 
     /// Brings the engine's supplemental history up to date and tells the core
     /// what the page shows. An engine that reports its own navigation state

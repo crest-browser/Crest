@@ -9,86 +9,163 @@ struct BrowserUtilityListRow: View {
 
     var body: some View {
         // List can gather row identities without resolving every row's branch.
+        // Archive and history rows share one structural view tree so recycling
+        // or switching All <-> History <-> Archive updates labels in place
+        // without tearing down and recreating 24 row subtrees.
         VStack(alignment: .leading, spacing: 0) {
-            switch item {
-            case .archive(let archived):
-                Button {
-                    actions.restoreArchivedTab(archived.tab.id, assignment)
-                } label: {
-                    BrowserUtilityListRowLabel(
-                        title: archived.tab.shownTitle,
-                        subtitle: archiveSubtitle(archived),
-                        subtitleStyle: CrestStatusTone(archived.reason.tone).map { AnyShapeStyle($0.color) }
-                    ) {
-                        TabFaviconView(
-                            subject: BrowserTabFaviconSubject(
-                                tab: archived.tab, image: favicons?.icon(of: archived.tab.id)),
-                            profileID: assignment.profileID
-                        )
-                    } trailing: {
-                        Image(systemName: "arrow.uturn.backward")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Restore \(archived.tab.shownTitle)")
-                .accessibilityIdentifier(
-                    BrowserTabAccessibilityID.archivedRow(archived.tab.id)
-                )
-
-            case .history(let entry):
-                Button {
-                    actions.openHistoryEntry(entry, assignment)
-                } label: {
-                    BrowserUtilityListRowLabel(
-                        title: entry.title,
-                        subtitle: historySubtitle(entry)
-                    ) {
-                        Image(systemName: "globe")
-                    } trailing: {
-                        Image(systemName: "arrow.up.forward")
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Open \(entry.title)")
-                .accessibilityIdentifier(
-                    BrowserUtilityAccessibilityID.historyRow(entry.id)
-                )
-
-            case .download(let download):
+            if case .download(let download) = item {
                 BrowserUtilityDownloadRow(
                     download: download,
                     assignment: assignment,
                     actions: actions
                 )
+            } else if let page = PageRowItem(item) {
+                pageRow(for: page)
             }
         }
         .crestHoverSurface(
-            cornerRadius: CrestRadius.compact
+            cornerRadius: BrowserSidebarMetrics.layerCornerRadius()
         )
     }
 
+    private enum PageRowItem {
+        case archive(ArchivedTabState)
+        case history(HistoryEntryState)
+
+        init?(_ item: BrowserUtilityListItem) {
+            switch item {
+            case .archive(let archived): self = .archive(archived)
+            case .history(let entry): self = .history(entry)
+            case .download: return nil
+            }
+        }
+    }
+
+    private func pageRow(for page: PageRowItem) -> some View {
+        let title: String
+        let subtitle: Text
+        let favicon: BrowserTabFaviconSubject
+        let trailingSymbol: String
+        let trailingStyle: AnyShapeStyle
+        let accessibilityLabel: String
+        let accessibilityID: String
+        switch page {
+        case .archive(let archived):
+            title = archived.tab.shownTitle
+            subtitle = archiveSubtitle(archived)
+            favicon = BrowserTabFaviconSubject(
+                tab: archived.tab,
+                image: favicons?.icon(of: archived.tab.id)
+            )
+            trailingSymbol = "arrow.uturn.backward"
+            trailingStyle = AnyShapeStyle(.secondary)
+            accessibilityLabel = String(localized: "Restore \(archived.tab.shownTitle)")
+            accessibilityID = BrowserTabAccessibilityID.archivedRow(archived.tab.id)
+        case .history(let entry):
+            title = entry.title
+            subtitle = historySubtitle(entry)
+            favicon = BrowserTabFaviconSubject(visit: entry)
+            trailingSymbol = "arrow.up.forward"
+            trailingStyle = AnyShapeStyle(.tertiary)
+            accessibilityLabel = String(localized: "Open \(entry.title)")
+            accessibilityID = BrowserUtilityAccessibilityID.historyRow(entry.id)
+        }
+        return Button {
+            switch page {
+            case .archive(let archived):
+                actions.restoreArchivedTab(archived.tab.id, assignment)
+            case .history(let entry):
+                actions.openHistoryEntry(entry, assignment)
+            }
+        } label: {
+            BrowserUtilityListRowLabel(
+                title: title,
+                subtitle: subtitle
+            ) {
+                TabFaviconView(
+                    subject: favicon,
+                    profileID: assignment.profileID
+                )
+            } trailing: {
+                Image(systemName: trailingSymbol)
+                    .foregroundStyle(trailingStyle)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityIdentifier(accessibilityID)
+    }
+
+    /// Why the tab was archived, in the row's own ink so it reads on every
+    /// Space's colors, after a mark in the reason's tone.
     private func archiveSubtitle(_ archived: ArchivedTabState) -> Text {
-        let icon = Image(systemName: archived.reason.symbol)
+        let mark = Image(systemName: archived.reason.symbol)
+        let icon = CrestStatusTone(archived.reason.tone).map { Text(mark).foregroundStyle($0.color) } ?? Text(mark)
         let status = Text(archived.reason.title)
-        if let host = archived.tab.url.flatMap(URL.init(string:))?.host() {
+        if let rawURL = archived.tab.url, let host = Self.fastHost(of: rawURL) {
             return Text("\(icon) \(status) · \(host)")
         }
         return Text("\(icon) \(status)")
     }
 
     private func historySubtitle(_ entry: HistoryEntryState) -> Text {
-        let host = URL(string: entry.url)?.host() ?? entry.url
-        guard entry.visitCount > 1 else { return Text(host) }
+        let host = Self.fastHost(of: entry.url) ?? entry.url
+        guard entry.visitCount > 1 else { return Text(verbatim: host) }
+        // A resolved string, so a host such as www.example.com reads as text
+        // rather than a link the way a Markdown resource would draw it.
         return Text(
-            BrowserUtilityPresentation.historyVisits(
-                host: host,
-                count: entry.visitCount
+            String(
+                localized: BrowserUtilityPresentation.historyVisits(
+                    host: host,
+                    count: entry.visitCount
+                )
             )
         )
     }
 
+    /// Extracts the host of a standard `http(s)` URL without constructing a
+    /// `Foundation.URL` on every row render, falling back for uncommon forms.
+    private static func fastHost(of rawURL: String) -> String? {
+        let utf8 = rawURL.utf8
+        guard let colon = utf8.firstIndex(of: UInt8(ascii: ":")) else {
+            return URL(string: rawURL)?.host()
+        }
+        let afterColon = utf8.index(after: colon)
+        guard afterColon < utf8.endIndex, utf8[afterColon] == UInt8(ascii: "/") else {
+            return URL(string: rawURL)?.host()
+        }
+        let afterFirstSlash = utf8.index(after: afterColon)
+        guard afterFirstSlash < utf8.endIndex, utf8[afterFirstSlash] == UInt8(ascii: "/") else {
+            return URL(string: rawURL)?.host()
+        }
+        let hostStart = utf8.index(after: afterFirstSlash)
+        guard hostStart < utf8.endIndex, utf8[hostStart] != UInt8(ascii: "[") else {
+            return URL(string: rawURL)?.host()
+        }
+        var cursor = hostStart
+        while cursor < utf8.endIndex {
+            let byte = utf8[cursor]
+            if byte == UInt8(ascii: "/") || byte == UInt8(ascii: "?") || byte == UInt8(ascii: "#") {
+                break
+            }
+            if byte == UInt8(ascii: "@") || byte == UInt8(ascii: "%") || byte >= 0x80 {
+                return URL(string: rawURL)?.host()
+            }
+            if byte == UInt8(ascii: ":") {
+                break
+            }
+            cursor = utf8.index(after: cursor)
+        }
+        guard cursor > hostStart else { return nil }
+        return String(rawURL[hostStart..<cursor])
+    }
+
+}
+
+extension BrowserUtilityListRow: @MainActor Equatable {
+    static func == (lhs: BrowserUtilityListRow, rhs: BrowserUtilityListRow) -> Bool {
+        lhs.item == rhs.item && lhs.assignment == rhs.assignment
+    }
 }
 
 private struct BrowserUtilityDownloadRow: View {
@@ -108,7 +185,9 @@ private struct BrowserUtilityDownloadRow: View {
                 }
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity)
-                .browserDownloadFileDrag(download)
+                .browserDownloadFilePickUp(download, style: .row) {
+                    perform(.open(download.id, primaryDestination))
+                }
                 .accessibilityLabel(Text(primaryDestination.title))
                 .accessibilityValue(Text(verbatim: accessibilitySummary))
             } else {
@@ -131,7 +210,9 @@ private struct BrowserUtilityDownloadRow: View {
     }
 
     private var label: some View {
-        BrowserDownloadRowLabel(download: download)
+        BrowserDownloadRowLabel(
+            download: download,
+            picture: BrowserDownloadThumbnail(download: download, style: .row).browserDownloadPickUpPicture())
     }
 
     private var primaryDestination: BrowserUtilityDownloadDestination? {
@@ -197,18 +278,18 @@ private struct BrowserUtilityDownloadRow: View {
 
 }
 
-private struct BrowserDownloadRowLabel: View {
+/// A download's row as the Library lists it: the file's picture, its name,
+/// and where its transfer stands.
+struct BrowserDownloadRowLabel<Picture: View>: View {
     let download: DownloadState
+    let picture: Picture
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var availableWidth: CGFloat = 0
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            BrowserDownloadStatusIcon(item: download)
-                .font(.system(size: 19, weight: .medium))
-                .foregroundStyle(.secondary)
-                .frame(width: 28, height: 28)
+        HStack(alignment: .center, spacing: BrowserUtilityListMetrics.iconSpacing) {
+            picture
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
@@ -221,7 +302,8 @@ private struct BrowserDownloadRowLabel: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, CrestSpacing.extraSmall)
+        .padding(.leading, BrowserUtilityListMetrics.contentInset)
+        .padding(.trailing, CrestSpacing.extraSmall)
         .padding(.vertical, CrestSpacing.small)
         .contentShape(.rect)
         .onGeometryChange(for: CGFloat.self) { proxy in

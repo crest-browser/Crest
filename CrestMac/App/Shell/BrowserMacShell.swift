@@ -49,6 +49,9 @@ final class BrowserMacShell {
     /// The settings link another app handed over last before the launch
     /// finished, which Settings opens at once it has.
     private var pendingSettingsLink: SettingsLink?
+    /// The windows reserved for windows extensions asked for, which open on
+    /// their Space with no tab when their first tab is offered.
+    private var reservedExtensionWindowIDs: Set<UUID> = []
     /// Which app the person is in, from launch on, which what other apps hand
     /// Crest opens over.
     private let appInUse = BrowserMacAppInUse()
@@ -411,6 +414,7 @@ final class BrowserMacShell {
                     profileID: profileID, ownWindow: ownWindow, windowIDs: application.stackedWindowIDs)),
             let window = place.windowID, let space = place.spaceID
         else { return nil }
+        if ownWindow, place.opensWindow { reservedExtensionWindowIDs.insert(window) }
         return (window, space)
     }
 
@@ -424,9 +428,21 @@ final class BrowserMacShell {
             if focused { windows.window(for: windowID)?.makeKeyAndOrderFront(nil) }
             return
         }
-        windows.open(BrowserMacWindowRequest(id: windowID, kind: .normal), activation: focused ? .key : .background)
-        guard windows.isBrowserWindowOpen(windowID) else { return }
-        running.application.selectSpace(spaceID, in: windowID)
-        if focused { NSApp.activate(ignoringOtherApps: true) }
+        let activation: BrowserMacWindowActivation = focused ? .key : .background
+        if reservedExtensionWindowIDs.remove(windowID) != nil {
+            windows.open(.extensionWindow(windowID, space: spaceID), activation: activation)
+        } else {
+            windows.open(BrowserMacWindowRequest(id: windowID, kind: .normal), activation: activation)
+            guard windows.isBrowserWindowOpen(windowID) else { return }
+            running.application.selectSpace(spaceID, in: windowID)
+        }
+        if focused, windows.isBrowserWindowOpen(windowID) { NSApp.activate(ignoringOtherApps: true) }
+    }
+
+    /// Closes the window open for a window an extension asked for, which the
+    /// extension closed, or whose last tab closed.
+    func closeEngineWindow(_ windowID: UUID) {
+        guard let running, !running.quit.isQuitting else { return }
+        running.windows.closeExtensionWindow(windowID)
     }
 }

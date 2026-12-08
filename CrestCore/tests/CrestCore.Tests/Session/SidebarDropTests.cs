@@ -221,6 +221,31 @@ public sealed partial class BrowserContractsTests {
             (ws, w) => new DropIntoSplit(ws, w, f.Space, Picking(f.C5), f.C1, Index: 0));
     }
 
+    /// Reordering inside one Space stages behind once drags pause, while
+    /// dragging the last tab out of an open folder still stages its emptied
+    /// mark before returning.
+    [Fact]
+    public void ReorderingInsideOneSpaceStagesBehindUnlessAFolderEmpties() {
+        var f = new OrderSpace();
+        using var device = new TestDevice(f.Session);
+        var sync = Syncing(device.Authority);
+        var window = device.Open(f.Space, (f.Space, f.C1));
+        var beforeReorder = sync.Snapshot;
+
+        device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, Picking(f.C5),
+            new SidebarListGap(TabPlacement.Current, FolderId: null, BeforeRowId: f.C2)));
+        Assert.Same(beforeReorder, sync.Snapshot);
+
+        sync.Flush();
+        var afterReorder = sync.Snapshot;
+        Assert.NotSame(beforeReorder, afterReorder);
+
+        // Moving C3 out of Open empties that open folder, which upgrades to a synchronous stage.
+        device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, Picking(f.C3),
+            new SidebarListGap(TabPlacement.Current, FolderId: null, BeforeRowId: f.C2)));
+        Assert.NotSame(afterReorder, sync.Snapshot);
+    }
+
     /// A landing place refuses a gone row, a split slot whose tab the window no
     /// longer shows, a locked Space, or several pins to another Space, and
     /// leaves the session unchanged.
@@ -328,6 +353,52 @@ public sealed partial class BrowserContractsTests {
         Assert.Contains(closedWorkspace, change => change is WorkspaceClosed);
         Assert.IsType<UnknownWorkspace>(Assert.Throws<Rejected>(() =>
             device.Query(new PrepareSidebarLift(device.Workspace, otherWindow, f.Space, f.C5, [f.C5], []))).Rejection);
+    }
+
+    /// While a window shows the Space manager it presents every Space: a lift
+    /// in a Space it does not show begins there, drops reach the lists of
+    /// every Space, and a drop in another Space's list moves the lift into its
+    /// place there, a tab before a row and a folder whole at the list's end,
+    /// while the window keeps the Space and the tab it shows.
+    [Fact]
+    public void TheSpaceManagerDropsBetweenSpacesInPlaceAndKeepsTheWindow() {
+        var f = new OrderSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.C1));
+        DropTargetList Targets(Guid space, TabSelection selection) =>
+            device.Query(new DropTargets(device.Workspace, window, space, selection));
+
+        Assert.IsType<SelectionChanged>(Targets(f.Second, Picking(f.SecondTab)).Refusal);
+        Assert.All(Targets(f.Space, Picking(f.C2)).Lists, list => Assert.Equal(f.Space, list.SpaceId));
+
+        device.Send(new PresentSpaceManager(window, Shows: true));
+        var targets = Targets(f.Space, Picking(f.C2));
+        Assert.Null(targets.Refusal);
+        Assert.Contains(new ListDropTarget(TabPlacement.Current, null, f.Second), targets.Lists);
+        Assert.Contains(new ListDropTarget(TabPlacement.Pinned, null, f.Third), targets.Lists);
+
+        device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, Picking(f.C2),
+            new SidebarListGap(TabPlacement.Current, null, f.SecondTab, f.Second)));
+        device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, new([], [f.Open], [f.C3]),
+            new SidebarListGap(TabPlacement.Current, null, f.ThirdTab, f.Third)));
+        device.Send(new PlaceSidebarLift(device.Workspace, window, f.Second, Picking(f.SecondTab),
+            new SidebarListGap(TabPlacement.Pinned, null, f.P2, f.Space)));
+
+        var spaces = device.Authority.Current.Spaces;
+        Assert.Equal([f.C2], spaces[1].Tabs.Select(tab => tab.Id));
+        Assert.Equal([f.P1, f.SecondTab, f.P2], spaces[0].Tabs.Where(tab => tab.Placement == TabPlacement.Pinned).Select(tab => tab.Id));
+        var moved = Assert.Single(spaces[2].Folders);
+        Assert.Equal([moved.Id, f.ThirdTab], spaces[2].Sidebar.Lists.Single(list => list.Section == TabPlacement.Current
+            && list.FolderId is null).Rows.Select(row => row.Id));
+        Assert.Equal(moved.Id, spaces[2].Tabs.Single(tab => tab.Id == f.C3).FolderId);
+        Assert.DoesNotContain(spaces[0].Folders, folder => folder.Id == f.Open);
+        Assert.Equal(f.Space, device.Space(window));
+        Assert.Equal(f.C1, device.Tab(window, f.Space));
+
+        // Showing a tab takes the Space manager away, and the window presents
+        // its own Space alone.
+        device.Send(new ShowTab(window, f.Space, f.C1));
+        Assert.IsType<SelectionChanged>(Targets(f.Second, Picking(f.C2)).Refusal);
     }
 
     /// A session whose first Space holds, in order: pinned tabs P1 and P2, a

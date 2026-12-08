@@ -219,6 +219,11 @@ export class SidebarRowMotion {
             const from = before.get(key);
             const to = frames.get(element);
             if (!to) continue;
+            if (typeof key === "string" && this.lift.landsRow(key)) {
+                this.springs.get(element)?.cancel();
+                this.springs.delete(element);
+                continue;
+            }
             if (this.pinProjectionChanged && (!from || !element.classList.contains("pinned-tile"))) continue;
             if (from?.element === element && !this.moved(from, to)) continue;
             const leaving = this.leaving.get(key);

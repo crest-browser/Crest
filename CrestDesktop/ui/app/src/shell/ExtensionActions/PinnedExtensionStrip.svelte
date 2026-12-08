@@ -69,7 +69,7 @@
 </script>
 
 {#if pinned.length > 0}
-    <div class="extension-strip" role="toolbar" aria-label="Pinned Extensions">
+    <div class="extension-strip" role="toolbar" aria-label="Pinned Extensions" data-extension-space={space.id}>
         {#each pinned as action (action.id)}
             <button
                 type="button"
@@ -86,7 +86,7 @@
                 onclick={(event) =>
                     drag.activates(event) &&
                     void actions.run(action, pageId, event.currentTarget.getBoundingClientRect())}
-                oncontextmenu={(event) => actionMenus.open(event, space, action)}
+                oncontextmenu={(event) => void actionMenus.open(event, space, action, () => pageId)}
             >
                 <ActionArtwork {action} size={16} />
             </button>

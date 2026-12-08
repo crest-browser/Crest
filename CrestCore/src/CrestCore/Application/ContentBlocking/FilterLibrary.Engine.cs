@@ -58,18 +58,18 @@ internal sealed partial class FilterLibrary {
     /// is compiled. uBlock's scriptlets share state through a
     /// `scriptletGlobals` object their runner declares, so the script declares
     /// it too, in a function of its own that keeps their names off the page.
-    public string Scriptlets(string url) {
+    public string Scriptlets(string url, bool protectedPage = false) {
         ArgumentNullException.ThrowIfNull(url);
-        var script = Reading(current => current?.ResourcesFor(url).InjectedScript ?? "");
+        var script = Reading(current => current?.ResourcesFor(url).InjectedScript ?? "", protectedPage);
         return script.Length == 0 ? "" : $"(function () {{\nconst scriptletGlobals = {{}};\n{script}\n}})();\n";
     }
 
     /// What `use` answers from the engine in force, which a rebuild that
     /// replaces it meanwhile frees only after `use` is done.
-    private T Reading<T>(Func<ContentFilter?, T> use) {
+    private T Reading<T>(Func<ContentFilter?, T> use, bool protectedPage = false) {
         ContentFilter? current;
         lock (gate) {
-            current = engine;
+            current = protectedPage ? protectedScriptlets : engine;
             engineReaders++;
         }
         try {
@@ -89,6 +89,7 @@ internal sealed partial class FilterLibrary {
     /// stopped library compiles nothing.
     private void RebuildEngine() {
         var chosen = preferences();
+        RebuildProtectedScriptlets(chosen);
         string key;
         List<(string Name, string Digest)> inputs;
         lock (gate) {
@@ -159,10 +160,7 @@ internal sealed partial class FilterLibrary {
                 // A filter for lists no longer wanted is not put in force.
                 if (built is not null && (key == wanted.Key || key == wanted.WithoutResources)) {
                     slot?.Install(built);
-                    if (engine is not null) {
-                        if (engineReaders == 0) engine.Dispose();
-                        else retiredEngines.Add(engine);
-                    }
+                    Retire(engine);
                     engine = built;
                     engineKey = key;
                 } else {
@@ -172,6 +170,7 @@ internal sealed partial class FilterLibrary {
             }
         }
         if (again) RebuildEngine();
+        else ReclaimCompilationMemory();
     }
 
     /// The key of the engine filter `inputs` compile to: it changes with any
@@ -186,19 +185,26 @@ internal sealed partial class FilterLibrary {
     /// The engine filter an earlier compile saved for `key`, with `resources`,
     /// or null. A filter this library cannot read, such as one a previous
     /// version saved, is compiled again.
-    private ContentFilter? SavedEngine(string key, string? resources) {
+    private ContentFilter? SavedEngine(string key, string? resources, string prefix = "") {
         if (folder is null) return null;
-        string path = Path.Combine(folder, "engine", key[..16] + ".dat");
+        string path = Path.Combine(folder, "engine", prefix + key[..16] + ".dat");
         return File.Exists(path) ? ContentFilter.Load(File.ReadAllBytes(path), resources) : null;
     }
 
-    /// Saves the engine filter for `key`, the only one kept.
-    private void SaveEngine(string key, ContentFilter filter) {
+    /// Saves the engine filter for `key`, keeping only the newest file for its
+    /// `prefix` namespace (main engine vs protected scriptlets).
+    private void SaveEngine(string key, ContentFilter filter, string prefix = "") {
         if (folder is null) return;
         string directory = Path.Combine(folder, "engine");
-        WriteAtomically(Path.Combine(directory, key[..16] + ".dat"), filter.Save());
-        foreach (var stale in Directory.EnumerateFiles(directory, "*.dat"))
-            if (Path.GetFileNameWithoutExtension(stale) != key[..16]) File.Delete(stale);
+        string fileStem = prefix + key[..16];
+        WriteAtomically(Path.Combine(directory, fileStem + ".dat"), filter.Save());
+        foreach (var stale in Directory.EnumerateFiles(directory, "*.dat")) {
+            string stem = Path.GetFileNameWithoutExtension(stale);
+            bool sameNamespace = prefix.Length == 0
+                ? !stem.StartsWith("protected-", StringComparison.Ordinal)
+                : stem.StartsWith(prefix, StringComparison.Ordinal);
+            if (sameNamespace && stem != fileStem) File.Delete(stale);
+        }
     }
 
     #endregion

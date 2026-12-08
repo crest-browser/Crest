@@ -37,6 +37,7 @@
         onPress,
         onToggle,
         onCloseTabs,
+        onOpenActions,
         onContextMenu,
         onRenamed,
     }: {
@@ -61,6 +62,7 @@
         onPress: (event: PointerEvent & { currentTarget: HTMLElement }) => void;
         onToggle: (event: MouseEvent | KeyboardEvent) => void;
         onCloseTabs: () => void;
+        onOpenActions: (anchor: HTMLElement) => void;
         onContextMenu: (event: MouseEvent) => void;
         onRenamed: (title: string | null) => void;
     } = $props();
@@ -77,6 +79,9 @@
         },
         closeTabs() {
             onCloseTabs();
+        },
+        openActions(anchor) {
+            onOpenActions(anchor);
         },
     });
 </script>
@@ -126,10 +131,24 @@
             data-roving-action
             aria-label={model.closeName}
             title={model.closing.tooltip}
-            onpointerdown={(event) => model.closePressed(event)}
+            onpointerdown={(event) => model.stopRowGesture(event)}
             onclick={(event) => model.closeClicked(event)}
         >
             <SymbolIcon name={model.closing.symbol} role={glyphs.rowClose} />
+        </button>
+    {/if}
+    {#if !renaming}
+        <button
+            type="button"
+            class="row-close folder-actions"
+            data-roving-action
+            aria-haspopup="menu"
+            aria-label={model.actionsLabel}
+            title={model.actionsLabel}
+            onpointerdown={(event) => model.stopRowGesture(event)}
+            onclick={(event) => model.openActions(event)}
+        >
+            <SymbolIcon name="ellipsis" role={glyphs.rowClose} />
         </button>
     {/if}
 </div>

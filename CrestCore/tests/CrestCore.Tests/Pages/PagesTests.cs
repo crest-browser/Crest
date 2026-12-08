@@ -34,12 +34,16 @@ public sealed partial class BrowserContractsTests {
     }
 
     /// A memory-only app hosting the pages of a workspace of `kind`, opened
-    /// from `session`, on a default WebKit binding, with one window open over it.
+    /// from `session`, on a default engine binding, with one window open over
+    /// it, reading the time from `clock` when given.
     private static (CrestApp App, Engine Engine, RecordingEngine Binding, Guid Workspace, Guid Window) PageHost(
-        JsonNode session, WorkspaceKind? kind = null, DevicePlatform? platform = null) {
-        var app = new CrestApp(new AppConfiguration(null, platform ?? DevicePlatform.Desktop));
+        JsonNode session, WorkspaceKind? kind = null, DevicePlatform? platform = null, EngineKind? engineKind = null,
+        IClock? clock = null) {
+        var configuration = new AppConfiguration(null, platform ?? DevicePlatform.Desktop);
+        var app = clock is null ? new CrestApp(configuration) : new CrestApp(configuration, clock, new SystemIdSource());
         var binding = new RecordingEngine();
-        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: true), binding.Run);
+        var engine = app.RegisterEngine(new EngineRegistration(engineKind ?? EngineKind.WebKit, EngineCapability.Required, IsDefault: true),
+            binding.Run);
         var workspace = TestWorkspaces.Open(app, session, kind);
         var window = Guid.NewGuid();
         app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
@@ -56,6 +60,33 @@ public sealed partial class BrowserContractsTests {
     private static Guid ProfileId(JsonNode space) => Guid.Parse(space["profile"]!["id"]!.GetValue<string>());
 
     private static Rejection Refusal(CrestApp app, Intent intent) => Assert.Throws<Rejected>(() => app.Send(intent)).Rejection;
+
+    [Fact]
+    public void ADesktopHandoffPublishesOnlyWhileTheSourceStillOwnsThePageAndTheDestinationShowsItsTab() {
+        var session = SavedSession().Document["session"]!;
+        var (space, tab) = (SpaceId(session["spaces"]![0]!), TabId(session["spaces"]![0]!, 0));
+        var (app, engine, _, workspace, source) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var destination = Guid.NewGuid();
+        var page = Guid.NewGuid();
+        app.Send(new OpenWindow(destination, workspace, Saved: false, space, null, [], RestoresTabs: true));
+        app.Send(new OpenPage(page, workspace, space, tab, source));
+        app.Report(engine, new PageCreated(page));
+        app.Drain();
+
+        app.Send(new ShowTab(destination, space, tab));
+        app.CheckShownPageHandoff(page, source, destination);
+        Assert.Equal(source, app.Pages.Known(page).WindowId);
+
+        app.Send(new ShowTab(destination, space, null));
+        Assert.IsType<SelectionChanged>(Assert.Throws<Rejected>(() => app.CommitShownPageHandoff(page, source, destination)).Rejection);
+        Assert.Equal(source, app.Pages.Known(page).WindowId);
+
+        app.Send(new ShowTab(destination, space, tab));
+        var changes = app.CommitShownPageHandoff(page, source, destination);
+        Assert.Contains(changes, change => change is PageChanged { Page: var moved } && moved.Id == page && moved.WindowId == destination);
+        Assert.IsType<SelectionChanged>(Assert.Throws<Rejected>(() => app.CheckShownPageHandoff(page, source, destination)).Rejection);
+    }
 
     [Fact]
     public void APageOpensOnTheDefaultEngineGoesLiveWhenCreatedAndIsGoneOnceReleased() {

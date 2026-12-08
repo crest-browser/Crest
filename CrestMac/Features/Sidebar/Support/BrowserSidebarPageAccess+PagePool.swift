@@ -6,7 +6,7 @@ extension BrowserSidebarPageAccess {
     init(pages: BrowserPagePool, browser: BrowserStore, spaceAccess: BrowserSpaceAccessController) {
         self.init(
             pages: pages, browser: browser, spaceAccess: spaceAccess,
-            selectPages: { pages.selectSpace(in: browser) })
+            selectPages: { pages.selectSpace(accessController: spaceAccess) })
         isSharedAsTab = { assignment in
             pages.residentPage(matching: assignment)?.isSharedAsTab ?? false
         }

@@ -21,7 +21,7 @@ status; release milestones hold the actionable issue descriptions.
 Release milestones are shown from earliest to latest. The project board holds
 the live status for each issue.
 
-### [0.12](https://github.com/crest-browser/Crest/milestone/8)
+### [0.13](https://github.com/crest-browser/Crest/milestone/9)
 
 #### Planned and in progress
 
@@ -31,7 +31,6 @@ the live status for each issue.
 - [ ] [Keep find in page in step with what you type](https://github.com/crest-browser/Crest/issues/278)
 - [ ] [Pointer reappears during playback and the sidebar opens on its own](https://github.com/crest-browser/Crest/issues/304)
 - [ ] [Sidebar toggle and download animation don't follow a right-side sidebar or right-to-left layout](https://github.com/crest-browser/Crest/issues/329)
-- [ ] [feature: Reorder Spaces in the drawer and rearrange the extension bar below the address bar](https://github.com/crest-browser/Crest/issues/339)
 - [ ] [feature: Per-site developer mode toggle in the URL bar menu, persistent per origin](https://github.com/crest-browser/Crest/issues/351)
 - [ ] [feature: Show extension actions next to the address field in Developer Mode](https://github.com/crest-browser/Crest/issues/352)
 - [ ] [Hold-space cursor control doesn't work in the iPhone address bar](https://github.com/crest-browser/Crest/issues/370)
@@ -48,10 +47,7 @@ the live status for each issue.
 
 #### Completed
 
-- [x] [bug: Zoom level is bound to the tab instead of the web site host](https://github.com/crest-browser/Crest/issues/517)
-- [x] [[Bug] Vertical tab list scrolling becomes laggy with many tabs open](https://github.com/crest-browser/Crest/issues/719)
-- [x] [feature: Any plans on implementing Tidy Tabs? Or at least Save All Tabs](https://github.com/crest-browser/Crest/issues/1060)
-- [x] [Overhaul passwords and autofill: one-time codes, a new suggestion popup, and saved addresses and payment cards](https://github.com/crest-browser/Crest/issues/1344)
+- [x] [feature: Reorder Spaces in the drawer and rearrange the extension bar below the address bar](https://github.com/crest-browser/Crest/issues/339)
 
 <!-- crest-roadmap-sync:end -->
 

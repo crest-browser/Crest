@@ -1,40 +1,16 @@
-import {
-    DueFilterDownloads,
-    type FilterDownload,
-    FilterDownloadFailed,
-    FilterDownloadFetched,
-    FilterDownloadNotModified,
-    FilterDownloadTooLarge,
-    type FilterLists,
-    type Intent,
-} from "@crest/contracts";
+import type { FilterLists } from "@crest/contracts";
 import type { CrestCore, ShellTransport } from "@crest/core-client";
 
 /**
- * The Mac's BrowserFilterListUpdater: downloads the filter lists the core
- * says are due, the catalog's and the ones the person added, and hands each
- * one back to the core, which keeps it, converts it and decides when it is
- * due again. The updater only fetches, with the validators the core gives,
- * so a list that has not changed costs a conditional request. It asks when
- * the window starts, every hour while it runs, and whenever the lists or
- * Super Copy change, so a list the person adds or turns on arrives at once.
- * The engine fetches without cookies or stored credentials, follows
- * redirects only to https addresses, and stops a download that grows past
- * what the core keeps. Each window runs one; the core hands each download to
- * only one of them.
+ * Asks the native host to check for filter list updates at the same times as
+ * the Mac's BrowserFilterListUpdater. The host fetches and reports each list
+ * directly to the core and tells the interface when the check finishes.
  */
 export class FilterListUpdater {
     // #region Static Variables
 
     /** How often the updater asks the core what is due while Crest runs. */
     private static readonly interval = 60 * 60 * 1000;
-
-    /**
-     * How long one list's download may take before it counts as failed, so a
-     * stalled one can't hold back the lists due after it. The Mac's request gives
-     * up after a minute without data; the engine's fetch sets no bound of its own.
-     */
-    private static readonly downloadTimeout = 5 * 60 * 1000;
 
     /** This window's updater, once its session has started one. */
     private static running: FilterListUpdater | null = null;
@@ -134,42 +110,11 @@ export class FilterListUpdater {
         try {
             do {
                 this.checksAgain = false;
-                const due = await this.core.query(DueFilterDownloads()).catch(() => []);
-                for (const fetch of due) await this.core.send(await this.outcome(fetch)).catch(() => {});
+                await this.shell.checkFilterLists();
             } while (this.checksAgain);
         } finally {
             this.checking = null;
         }
-    }
-
-    /** What the download of `fetch` brought, as the intent that tells the core. */
-    private async outcome(fetch: FilterDownload): Promise<Intent> {
-        try {
-            const fetched = await this.within(
-                FilterListUpdater.downloadTimeout,
-                this.shell.fetchText(fetch.url, "filterList", fetch.entityTag, fetch.lastModified),
-            );
-            if (fetched.tooLarge) return FilterDownloadTooLarge({ id: fetch.id });
-            if (fetched.status === 304) return FilterDownloadNotModified({ id: fetch.id });
-            if (fetched.status !== 200 || fetched.text === null) return FilterDownloadFailed({ id: fetch.id });
-            return FilterDownloadFetched({
-                id: fetch.id,
-                text: fetched.text,
-                entityTag: fetched.entityTag,
-                lastModified: fetched.lastModified,
-            });
-        } catch {
-            return FilterDownloadFailed({ id: fetch.id });
-        }
-    }
-
-    /** `promise`, or a failure once `milliseconds` pass without it settling. */
-    private within<T>(milliseconds: number, promise: Promise<T>): Promise<T> {
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const expired = new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error(`No answer within ${milliseconds} ms`)), milliseconds);
-        });
-        return Promise.race([promise, expired]).finally(() => clearTimeout(timer));
     }
 
     // #endregion

@@ -5,8 +5,10 @@
 
     import AppIcon from "../shell/AppIcon.svelte";
     import { RovingFocus } from "../shell/RovingFocus";
-    import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
+    import { AddressSettingsModel } from "./AddressSettingsModel.svelte";
+    import PasswordSettings from "./PasswordSettings.svelte";
+    import { PaymentCardSettingsModel } from "./PaymentCardSettingsModel.svelte";
     import SettingsPage from "./SettingsPage.svelte";
     import { SettingsViewModel, type SettingsViewSource } from "./SettingsViewModel.svelte";
     import SpacePage from "./SpacePage.svelte";
@@ -14,6 +16,8 @@
 
     let source: SettingsViewSource = $props();
     const model = untrack(() => new SettingsViewModel(source));
+    const addresses = untrack(() => new AddressSettingsModel(source.session));
+    const cards = untrack(() => new PaymentCardSettingsModel(source.session));
 </script>
 
 {#snippet pageRow(destination: SettingsDestination)}
@@ -67,77 +71,31 @@
                 <div class="settings-nav-list" role="list">
                     {#each model.leading as destination (destination.tag)}{@render pageRow(destination)}{/each}
                 </div>
-                {#if model.listedSpaces.length > 0}
-                    <div class="settings-nav-heading">
-                        <span role="heading" aria-level="2">{model.spacesTitle}</span>
-                        {#if model.offersSpaceActions}
+                <!-- BrowserSettingsSidebar's Spaces row: it opens the Space manager over the window, where
+                   the Spaces are arranged and each one's settings open beside its card, as its mark says. -->
+                {#if model.showsSpacesRow}
+                    <div class="settings-nav-gap"></div>
+                    <div class="settings-nav-list" role="list">
+                        <div role="listitem" class="settings-nav-item">
                             <button
                                 type="button"
-                                class="settings-icon-button"
-                                aria-label={model.arrangeLabel}
-                                aria-pressed={model.arranging}
-                                onclick={() => model.toggleArrangement()}
+                                class="settings-nav-row"
+                                title={model.spacesHelp}
+                                data-testid="settings-spaces"
+                                onclick={() => model.openSpaceBoard()}
                             >
-                                <SymbolIcon name={model.arrangeSymbol} size={12} />
+                                <span class="settings-nav-symbol settings-spaces-symbol">
+                                    <SymbolIcon name="rectangle.split.3x1.fill" size={18} strokeWidth={2.4} />
+                                </span>
+                                <span class="settings-nav-title">{model.spacesTitle}</span>
+                                <SymbolIcon
+                                    name="arrow.up.right"
+                                    size={10}
+                                    strokeWidth={2.6}
+                                    class="settings-nav-opens"
+                                />
                             </button>
-                            <button
-                                type="button"
-                                class="settings-icon-button"
-                                aria-label={model.labels.addSpace.text}
-                                onclick={() => model.addSpace()}
-                            >
-                                <SymbolIcon name="plus" size={12} />
-                            </button>
-                        {/if}
-                    </div>
-                    <div class="settings-nav-list" role="list" aria-label={model.spacesTitle}>
-                        {#each model.listedSpaces as space (space.id)}
-                            {@const selected = model.selectedSpace?.id === space.id}
-                            {@const sub = model.isSubSpace(space)}
-                            <div class="settings-space-order" role="listitem">
-                                <button
-                                    type="button"
-                                    class={["settings-nav-row space", selected && "selected", sub && "sub"]}
-                                    aria-current={selected || undefined}
-                                    onclick={() => model.showSpace(space.id)}
-                                >
-                                    <span class="settings-nav-symbol">
-                                        <SpaceIdentityIcon
-                                            symbol={space.settings.symbol}
-                                            branding={space.settings.look}
-                                            paint={space.settings.paint}
-                                            size={18}
-                                        />
-                                    </span>
-                                    <span class="settings-nav-title">{model.spaceName(space)}</span>
-                                    {#if space.settings.requiresAuthentication}<SymbolIcon
-                                            name="lock.fill"
-                                            size={10}
-                                            class="settings-nav-lock"
-                                        />{/if}
-                                </button>
-                                {#if model.showsOrder}
-                                    <button
-                                        type="button"
-                                        class="settings-icon-button"
-                                        aria-label={model.moveUpLabel(space)}
-                                        disabled={!model.canMoveSpace(space.id, -1)}
-                                        onclick={() => model.moveSpace(space.id, -1)}
-                                    >
-                                        <SymbolIcon name="arrow.up" size={12} />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="settings-icon-button"
-                                        aria-label={model.moveDownLabel(space)}
-                                        disabled={!model.canMoveSpace(space.id, 1)}
-                                        onclick={() => model.moveSpace(space.id, 1)}
-                                    >
-                                        <SymbolIcon name="arrow.down" size={12} />
-                                    </button>
-                                {/if}
-                            </div>
-                        {/each}
+                        </div>
                     </div>
                 {/if}
                 {#if model.trailing.length > 0}<div class="settings-nav-gap"></div>{/if}
@@ -148,7 +106,47 @@
         </aside>
         <div class="settings-divider"></div>
         <main class="settings-page">
-            {#if model.destination && model.question}
+            {#if model.showsPasswords}
+                <header class="settings-page-header"><h2>{model.destination?.title}</h2></header>
+                <div class="settings-scroll" {...model.pageScroll}>
+                    {#if source.acceptsPasswordActions}
+                        <PasswordSettings session={source.session} space={source.shownSpace.id} />
+                    {/if}
+                    {#if addresses.available}
+                        <div class="settings-column">
+                            <section class="settings-form" aria-label={addresses.title}>
+                                <div class="settings-row">
+                                    <button
+                                        class="sheet-button"
+                                        type="button"
+                                        disabled={!source.acceptsPasswordActions}
+                                        onclick={() => addresses.open()}
+                                    >
+                                        <SymbolIcon name={addresses.symbol} />{addresses.title}
+                                    </button>
+                                    <small>{addresses.caption}</small>
+                                </div>
+                            </section>
+                        </div>
+                    {/if}
+                    {#if cards.available}
+                        <div class="settings-column">
+                            <section class="settings-form" aria-label={cards.title}>
+                                <div class="settings-row">
+                                    <button
+                                        class="sheet-button"
+                                        type="button"
+                                        disabled={!source.acceptsPasswordActions}
+                                        onclick={() => cards.open()}
+                                    >
+                                        <SymbolIcon name={cards.symbol} />{cards.title}
+                                    </button>
+                                </div>
+                            </section>
+                        </div>
+                    {/if}
+                </div>
+            {:else if model.destination && model.question}
                 {@const parent = model.destination.parent}
                 <header class="settings-page-header">
                     {#if parent}

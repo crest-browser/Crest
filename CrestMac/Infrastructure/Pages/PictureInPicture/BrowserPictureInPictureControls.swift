@@ -35,23 +35,28 @@ enum BrowserPictureInPictureControls {
 
     /// Skip back, play or pause, and skip forward.
     struct Transport: View {
+        // MARK: - Static Variables
+
+        private static let playDiameter: CGFloat = 40
+
+        // MARK: - Variables
+
         let playback: BrowserPictureInPicturePlayback
         let actions: Actions
 
         var body: some View {
+            let playTitle: LocalizedStringResource = playback.isPlaying ? "Pause" : "Play"
             HStack(spacing: CrestSpacing.small) {
                 if playback.offersSeeking {
                     control(
                         "Skip Back 10 Seconds", symbol: "gobackward.10",
                         action: { actions.skip(-BrowserPictureInPicturePlayback.skipInterval) })
                 }
-                Group {
-                    if playback.isPlaying {
-                        control("Pause", symbol: "pause.fill", diameter: Self.playDiameter, action: actions.playPause)
-                    } else {
-                        control("Play", symbol: "play.fill", diameter: Self.playDiameter, action: actions.playPause)
-                    }
-                }
+                control(
+                    playTitle,
+                    symbol: playback.isPlaying ? "pause.fill" : "play.fill",
+                    diameter: Self.playDiameter, action: actions.playPause
+                )
                 .font(.title2)
                 if playback.offersSeeking {
                     control(
@@ -64,13 +69,17 @@ enum BrowserPictureInPictureControls {
             .environment(\.colorScheme, .dark)
             .fixedSize()
         }
-
-        private static let playDiameter: CGFloat = 40
     }
 
     /// Where the video stands, how long it runs and what remains, with a bar
     /// that moves within it; a live video shows that it is live instead.
     struct Timeline: View {
+        // MARK: - Static Variables
+
+        static let height = CrestLayout.minimumHitTarget
+
+        // MARK: - Variables
+
         let playback: BrowserPictureInPicturePlayback
         let actions: Actions
 
@@ -87,7 +96,7 @@ enum BrowserPictureInPictureControls {
                 content(elapsed: scrubbed ?? playback.elapsed(at: context.date))
             }
             .padding(.horizontal, CrestSpacing.small)
-            .frame(height: CrestLayout.minimumHitTarget)
+            .frame(height: Self.height)
             .crestGlass(in: Capsule())
             .environment(\.colorScheme, .dark)
         }

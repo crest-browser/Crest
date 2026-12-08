@@ -1,18 +1,21 @@
 import { untrack } from "svelte";
 
-import type {
-    AddressDisplay,
-    AddressLines,
-    BlockedPopupNotice,
-    PageState,
-    SiteConnectionReading,
-    SpaceState,
-    TabState,
+import {
+    type AddressDisplay,
+    type AddressLines,
+    type BlockedPopupNotice,
+    type PageState,
+    PreparedCopiedLink,
+    type SiteConnectionReading,
+    type SpaceState,
+    type TabState,
 } from "@crest/contracts";
 
 import type { Session } from "../../Session";
 import { SpaceAccess } from "../../spaces/SpaceAccess";
+import { WindowClipboard } from "../../WindowClipboard";
 import { BlockedPopups, type PagePopupNotice } from "../BlockedPopups";
+import { WindowPrompts } from "../prompts/WindowPrompts.svelte";
 import { ReaderModeControl } from "../ReaderMode/ReaderModeControl";
 import { SiteControlsPopover, type SiteControlsPopoverSource } from "../SiteControl/SiteControlsPopover.svelte";
 import { WindowCommands } from "../WindowCommands";
@@ -21,6 +24,12 @@ import { PageAddressLoads } from "./PageAddressLoads.svelte";
 /** Reactive inputs supplied to the sidebar or card address bar. */
 export interface PageAddressSource {
     readonly space: SpaceState;
+    /**
+     * The Space the field's chrome wears over a slide, whose lock hides the
+     * address as the slide sets off, as the Mac's SidebarChrome does; none
+     * where the field keeps to `space`.
+     */
+    readonly worn: SpaceState | undefined;
     readonly page: PageState | null;
     readonly tab: TabState | undefined;
     readonly focused: boolean;
@@ -59,16 +68,24 @@ export class PageAddressModel implements SiteControlsPopoverSource {
         return page && context && !this.shownLocked ? new ReaderModeControl(this.session, context, page.id) : null;
     });
 
-    /** Whether the Space this address belongs to is currently locked. */
+    /** Whether the Space this address belongs to is currently locked, or the one its chrome wears over a slide is. */
     public readonly shownLocked = $derived.by(() => {
         this.session.coreVersion;
-        return SpaceAccess.shared.isLocked(this.session.core, this.source.space);
+        const { space, worn } = this.source;
+        const { core } = this.session;
+        return SpaceAccess.shared.isLocked(core, space) || (!!worn && SpaceAccess.shared.isLocked(core, worn));
     });
 
     /** The live or error-document page eligible for Site Controls, or null when locked. */
     public readonly siteControlPage = $derived.by<PageState | null>(() => {
         const page = this.source.page;
         return !this.shownLocked && (page?.live.url || page?.siteControlDocument?.isErrorPage) ? page : null;
+    });
+
+    /** The address field's action for a deferred password candidate. */
+    public readonly savePassword = $derived.by(() => {
+        if (!this.source.focused || this.shownLocked) return null;
+        return WindowPrompts.of(this.session)?.login.reofferForPage(this.source.page?.id ?? null) ?? null;
     });
 
     /** Whether Site Controls may currently open for this address field, memoized for the popover effect. */
@@ -108,6 +125,23 @@ export class PageAddressModel implements SiteControlsPopoverSource {
 
     private get addressDisplay(): AddressDisplay {
         return this.session.appearance.current.address.display;
+    }
+
+    /** The address this field shows, including a pending or failed navigation. */
+    private get copyableUrl(): string | null {
+        const page = this.source.page;
+        if (
+            !this.session.appearance.current.address.showsCopyUrlButton ||
+            this.shownLocked ||
+            page?.spaceId !== this.source.space.id
+        ) {
+            return null;
+        }
+        return this.address || null;
+    }
+
+    public get offersCopyUrl(): boolean {
+        return Boolean(this.copyableUrl);
     }
 
     /** The raw address string for accessibility and swap detection. */
@@ -169,6 +203,17 @@ export class PageAddressModel implements SiteControlsPopoverSource {
     // #endregion
 
     // #region Actions - Controls
+
+    public reofferPassword(): void {
+        if (this.savePassword) WindowPrompts.of(this.session)?.login.choose(this.savePassword.handle);
+    }
+
+    public async copyUrl(): Promise<void> {
+        const url = this.copyableUrl;
+        if (!url) return;
+        const link = await this.session.core.query(PreparedCopiedLink({ url, title: null }));
+        new WindowClipboard(this.session.shell).copyLinks([link]);
+    }
 
     /** Activates the address bar via its caller-provided override or by opening the location palette. */
     public activateAddress(): void {

@@ -10,7 +10,9 @@ namespace CrestCore.Application;
 /// `Changes`: The turn's change feed.
 /// `Workspace`: The workspace owning the origin.
 /// `Space`: The validated origin Space.
-internal sealed record PaletteCommitContext(CrestApp App, ChangeFeed Changes, NativeSessionAuthority Workspace, SpaceState Space);
+/// `SourceChanged`: Whether the origin's tab or page changed after the pick ranked, while its window and Space remain.
+internal sealed record PaletteCommitContext(CrestApp App, ChangeFeed Changes, NativeSessionAuthority Workspace, SpaceState Space,
+    bool SourceChanged = false);
 
 #endregion
 
@@ -50,11 +52,27 @@ internal sealed partial class Device {
             if (origin.TabId is not null) throw new Rejected(new PaletteSourceChanged(origin.WindowId));
             if (origin.PageId is { } transient) workspace.RequirePendingTransient(transient);
         }
-        if (origin.PageId is { } pageId && (pages.Hosted(pageId) is not { Phase.HoldsEnginePage: true } page
+        // A new-tab pick belongs to the window's selection. Its engine page can move or disappear independently.
+        if (!origin.Surface.StartsNewTab && origin.PageId is { } pageId
+            && (pages.Hosted(pageId) is not { Phase.HoldsEnginePage: true } page
             || page.WorkspaceId != workspace.WorkspaceId
             || page.SpaceId != space.Id || page.TabId != origin.TabId || page.WindowId != origin.WindowId))
             throw new Rejected(new PaletteSourceChanged(origin.WindowId));
         return (window, workspace, space);
+    }
+
+    /// Resolves a standalone Quick Window's live page for ranking without opening a browser window.
+    internal (Window? Window, NativeSessionAuthority Workspace, SpaceState Space) PaletteRankingSource(
+        PaletteOrigin origin, Pages pages) {
+        if (origin.Surface.OpensNatively && origin.TabId is null && origin.PageId is { } pageId
+            && pages.Hosted(pageId) is { IsStandaloneQuickWindow: true, Phase.HoldsEnginePage: true, TabId: null } page
+            && page.WindowId == origin.WindowId && page.SpaceId == origin.SpaceId) {
+            var workspace = Workspace(page.WorkspaceId);
+            var space = pages.Browsing(page);
+            workspace.RequirePendingTransient(pageId);
+            return (null, workspace, space);
+        }
+        return PaletteSource(origin, pages, followsWindow: true, allowsLocked: true, allowsStandIn: true);
     }
 
     /// Captures an immutable palette question's Space, tab exclusion, preferences and memory.

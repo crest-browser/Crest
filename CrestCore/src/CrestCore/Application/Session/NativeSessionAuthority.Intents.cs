@@ -32,9 +32,11 @@ public sealed partial class NativeSessionAuthority {
     /// publishes only what it did that the session cannot tell, such as the
     /// image a tab now wears, and what its window shows next, such as the tab
     /// it returns to after putting a saved tab's page away. Throws `Rejected`
-    /// naming the rule that refused it, or `SaveFailed` for an edit saved
-    /// before it returns whose save failed, which changed nothing.
-    internal void Handle(SessionIntent intent, DateTimeOffset now, IIdSource ids, Pages? pages = null) {
+    /// naming the rule that refused it, or `SaveFailed` when a synchronous
+    /// save leaves the session unchanged. For such edits, `beforeSave` can
+    /// do retryable work after validation and before the pending state is lost.
+    internal void Handle(SessionIntent intent, DateTimeOffset now, IIdSource ids, Pages? pages = null,
+        Action<SessionState>? beforeSave = null) {
         ArgumentNullException.ThrowIfNull(intent);
         ArgumentNullException.ThrowIfNull(ids);
         try {
@@ -55,6 +57,7 @@ public sealed partial class NativeSessionAuthority {
             if (edit.Next.Equals(previous)) {
                 if (edit.Events is null && edit.FollowUp is null) return;
             } else if (edit.Staging is { Urgency.StagesWithSave: true }) {
+                beforeSave?.Invoke(previous);
                 reserved = Reserve(edit.Next, edit.Completes, edit.FollowUp, edit.Events, edit.Clears);
             } else {
                 if (edit.Completes is { } completed) completedTransients.Add(completed);
@@ -173,6 +176,11 @@ public sealed partial class NativeSessionAuthority {
     /// The window that issued an intent, as it is now, or null when it is not
     /// open over this workspace.
     internal Window? IssuingWindow(Guid windowId) => device?.Snapshot(workspaceId, windowId);
+
+    /// The tabs the device's other windows over this workspace show in
+    /// `spaceId`, or none for a session no device shows.
+    internal IReadOnlySet<Guid> TabsShownElsewhere(Guid windowId, Guid spaceId) =>
+        device?.TabsShownElsewhere(workspaceId, windowId, spaceId) ?? new HashSet<Guid>();
 
     /// Whether the window that moves a tab to another Space follows it there,
     /// as the link preferences of the device that shows this session say, or

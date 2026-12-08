@@ -26,6 +26,7 @@ internal static class DeviceAppearanceDocument {
     private const string SelectedTabStyleKey = "selectedTabStyle";
     private const string TabStatusStyleKey = "tabStatusStyle";
     private const string AddressDisplayKey = "addressDisplay";
+    private const string LibraryLayoutKey = "libraryLayout";
     private const string NumbersKey = "numbers";
     private const string SwitchesKey = "switches";
     private const string ColorsKey = "colors";
@@ -59,7 +60,8 @@ internal static class DeviceAppearanceDocument {
             },
             Address = standard.Address with {
                 Display = AddressDisplay.Named(Text(value[AddressDisplayKey])) ?? standard.Address.Display
-            }
+            },
+            LibraryLayout = LibraryLayout.Named(Text(value[LibraryLayoutKey])) ?? standard.LibraryLayout
         };
         var numbers = value[NumbersKey] as JsonObject ?? [];
         appearance = AppearanceNumber.All.Aggregate(appearance, (current, number) =>
@@ -105,6 +107,7 @@ internal static class DeviceAppearanceDocument {
         document[SelectedTabStyleKey] = appearance.Tabs.SelectedTabStyle.Name;
         document[TabStatusStyleKey] = appearance.Tabs.StatusStyle.Name;
         document[AddressDisplayKey] = appearance.Address.Display.Name;
+        document[LibraryLayoutKey] = appearance.LibraryLayout.Name;
         if (appearance.SpaceIcons is { } icons) document[SpaceIconsKey] = icons.Name;
         else document.Remove(SpaceIconsKey);
         var numbers = Member(document, NumbersKey);

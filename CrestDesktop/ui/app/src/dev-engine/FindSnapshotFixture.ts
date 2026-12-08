@@ -40,6 +40,7 @@ export class FindSnapshotFixture {
     /** Records the most recent simulated engine search for the harness. */
     public search(request: FindInPage): boolean {
         this.pending = request.query.length ? request : null;
+        if (!this.pending) this.report(request, 0, 0);
         return true;
     }
 
@@ -48,9 +49,13 @@ export class FindSnapshotFixture {
         const request = this.pending;
         if (!request) return false;
         this.pending = null;
+        this.report(request, matches, activeMatch);
+        return true;
+    }
+
+    private report(request: FindInPage, matches: number | null, activeMatch: number): void {
         const report = FindFinished({ pageId: request.pageId, matches, activeMatch });
         for (const listener of this.reports) listener.finished(report);
-        return true;
     }
 
     /** Delivers fixture reports to the mounted window. */

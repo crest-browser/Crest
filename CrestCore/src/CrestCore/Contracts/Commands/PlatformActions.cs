@@ -38,9 +38,9 @@ public sealed record ToggleSidebar() : PlatformAction;
 /// Opens the `Surface` utility list, or closes it when it is already shown.
 public sealed record ToggleUtility(UtilitySurface Surface) : PlatformAction;
 
-/// Makes `Surface` the list the Common Lists button opens in the Space
-/// `SpaceId`, as each Space keeps its own.
-public sealed record ChooseUtilitySurface(Guid SpaceId, UtilitySurface Surface) : PlatformAction;
+/// Opens the `Surface` utility list on its own, and leaves it open when it
+/// already shows, as a row of the Library button's menu does.
+public sealed record PresentUtility(UtilitySurface Surface) : PlatformAction;
 
 /// Applies `Filter` to the `Surface` utility list.
 public sealed record ChooseUtilityFilter(UtilitySurface Surface, UtilityFilter Filter) : PlatformAction;
@@ -160,7 +160,16 @@ public sealed record ShowWebInspector(Guid PageId) : PlatformAction;
 public sealed record ShowWebInspectorPanel(Guid PageId, InspectorPanel Panel) : PlatformAction;
 
 /// Toggles visibility of the developer toolbar on the active page.
-public sealed record ToggleDeveloperToolbar() : PlatformAction;
+public sealed record ToggleDeveloperToolbar(Guid PageId) : PlatformAction;
+
+/// Selects one of the page's viewport options in the window that presents it.
+public sealed record SelectDeveloperViewport(Guid PageId, DeveloperViewportPreset Preset) : PlatformAction;
+
+/// Copies the page as a full-page PNG to the system clipboard.
+public sealed record CopyFullPageCapture(Guid PageId) : PlatformAction;
+
+/// Frames a full-page PNG captured at Width points and offers to save it.
+public sealed record SavePortraitCapture(Guid PageId, double Width) : PlatformAction;
 
 /// Toggles visibility of the translation toolbar on the shown page.
 public sealed record ToggleTranslationToolbar() : PlatformAction;

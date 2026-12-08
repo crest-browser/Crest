@@ -26,18 +26,20 @@ struct BrowserMacWindowKind: Hashable {
         name: "browser", title: ProductIdentity.name, styleMask: browsingStyle, hidesTitle: true,
         contentSize: browserContentSize,
         minimumContentSize: browserMinimumContentSize,
+        sizingOptions: [],
         savesFrame: true, hasWindowModel: true, hasPageRow: true)
-    /// A browser window over a torn-off tab's own workspace, placed where the
-    /// tab was dropped and never kept.
+    /// A browser window never kept: one over a torn-off tab's own workspace,
+    /// placed where the tab was dropped, or one an extension asked for.
     static let temporary = BrowserMacWindowKind(
         name: "temporary", title: ProductIdentity.name, styleMask: browsingStyle, hidesTitle: true,
         contentSize: browserContentSize,
         minimumContentSize: browserMinimumContentSize,
+        sizingOptions: [],
         hasWindowModel: true, hasPageRow: true)
     /// The one private browsing window.
     static let `private` = BrowserMacWindowKind(
         name: "private", title: String(localized: "Private Browsing"), styleMask: browsingStyle, hidesTitle: true,
-        contentSize: CGSize(width: 1200, height: 820), hasPageRow: true, isSingleton: true)
+        contentSize: CGSize(width: 1200, height: 820), sizingOptions: [], hasPageRow: true, isSingleton: true)
     /// A Quick Window, which shows one page of a Space.
     static let quick = BrowserMacWindowKind(
         name: "quick", title: String(localized: "Quick Window"), styleMask: browsingStyle, hidesTitle: true,
@@ -45,6 +47,7 @@ struct BrowserMacWindowKind: Hashable {
             width: BrowserQuickWindowLayout.defaultWidth, height: BrowserQuickWindowLayout.defaultHeight),
         minimumContentSize: CGSize(
             width: BrowserQuickWindowLayout.minimumWidth, height: BrowserQuickWindowLayout.minimumHeight),
+        sizingOptions: [],
         collectionBehavior: .moveToActiveSpace, accessibilitySubrole: .floatingWindow)
     /// Crest Setup: the steps beside a preview of the browser they build. The
     /// setup content is fully flexible above its minimum, so the window keeps
@@ -134,7 +137,7 @@ struct BrowserMacWindowKind: Hashable {
 
     /// The kind of the browser window `request` opens.
     static func browsing(_ request: BrowserMacWindowRequest) -> BrowserMacWindowKind {
-        request.kind == .temporary ? temporary : browser
+        request.kind == .temporary || request.extensionSpaceID != nil ? temporary : browser
     }
 
     /// A new window of this kind, identified by `windowID` unless the kind has

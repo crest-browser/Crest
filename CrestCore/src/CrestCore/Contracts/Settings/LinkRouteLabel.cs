@@ -32,9 +32,12 @@ public sealed class LinkRouteLabel {
     /// The button that adds a link route.
     public static readonly LinkRouteLabel NewRoute = new(name: "newRoute", text: "New Route");
 
+    /// The switch that also applies a route to links followed in Crest.
+    public static readonly LinkRouteLabel IncludeInternalLinks = new(name: "includeInternalLinks", text: "Include internal links");
+
     public static IReadOnlyList<LinkRouteLabel> All { get; } = [
         EnableRoute, Url, OpenInSpace, RouteActions, MoveRouteUp,
-        MoveRouteDown, DeleteRoute, NoRoutes, NewRoute
+        MoveRouteDown, DeleteRoute, NoRoutes, NewRoute, IncludeInternalLinks
     ];
 
     #endregion

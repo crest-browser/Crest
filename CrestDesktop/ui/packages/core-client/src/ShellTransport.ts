@@ -1,3 +1,5 @@
+import type { ContentBridge, CosmeticFilters } from "@crest/contracts";
+
 import { type CoreReply, CoreStatus, type CoreTransport } from "./CoreTransport";
 import { DefaultBrowserOutcome, type DefaultBrowserState } from "./DefaultBrowserOutcome";
 import { type OwnerVerification, OwnerVerificationOutcome } from "./OwnerVerificationOutcome";
@@ -6,35 +8,63 @@ import { ShellChannel, type ShellHostReceiver } from "./ShellChannel";
 import type { ShellCloseReason } from "./ShellCloseReason";
 import type { ShellEditCommand } from "./ShellEditCommand";
 import type { ShellNoticeKind } from "./ShellEngineNoticeKind";
-import type { ShellFetchPurpose } from "./ShellFetchKind";
 import { type ShellInstallReport, ShellInstallResult } from "./ShellInstallResult";
 import type {
     ShellBlankWindow,
+    ShellDeferredLaunch,
+    ShellDownloadPicture,
+    ShellExternalApplication,
     ShellFetched,
+    ShellFileDrop,
     ShellFileFilter,
+    ShellFileLift,
     ShellFrame,
     ShellHello,
+    ShellHistorySwipe,
+    ShellLinkBounds,
+    ShellLinkPull,
+    ShellLoginOffer,
+    ShellPasswordFilter,
+    ShellPasswordImportPreview,
+    ShellPasswordImportResult,
+    ShellPasswordList,
+    ShellPasswordSelection,
+    ShellPictureSize,
     ShellSavedFile,
     ShellSessionRecovery,
     ShellShare,
     ShellShortcut,
+    ShellSidePanel,
     ShellUpdateSettings,
     ShellWheel,
 } from "./ShellModels";
 import type { ShellPageMenu } from "./ShellPageMenu";
+import type { ShellPasswordAction } from "./ShellPasswordAction";
 import { ShellRequest } from "./ShellRequest";
 import { type ShellUpdateInstall, ShellUpdateOutcome } from "./ShellUpdateOutcome";
 import { type ShellWindowAction, ShellWindowCommand } from "./ShellWindowCommand";
 import { ShellWindowKind } from "./ShellWindowKind";
+import type { ShellWindowMaterial } from "./ShellWindowMaterial";
 
 // #region Types
+
+/** One app command on the taskbar. No browsing state is sent to the system. */
+interface ShellTaskbarCommand {
+    readonly command: string;
+    readonly title: string;
+}
 
 interface HelloPayload {
     readonly window: string;
     readonly userData: string;
     readonly frame?: ShellFrame;
     readonly launch?: boolean;
+    readonly defersBrowser?: boolean;
     readonly wheelPhases?: boolean;
+    readonly passwordManagement?: boolean;
+    readonly passwordFiles?: boolean;
+    readonly addresses?: boolean;
+    readonly paymentCards?: boolean;
     readonly kind?: string;
     readonly quick?: string;
     readonly blank?: ShellBlankWindow;
@@ -53,12 +83,31 @@ interface PathPayload {
     readonly path?: string | null;
 }
 
+interface DownloadPicturePayload {
+    readonly png?: string;
+    readonly showsContents?: boolean;
+}
+
+interface FileDropPayload {
+    readonly handedOn?: boolean;
+    readonly x?: number;
+    readonly y?: number;
+}
+
+interface FilesPresentPayload {
+    readonly present?: readonly string[];
+}
+
 interface ClipboardTextPayload {
     readonly text?: string;
 }
 
 interface FullScreenPayload {
     readonly fullscreen?: boolean;
+}
+
+interface WindowLocation {
+    readonly window?: string;
 }
 
 interface QuickWindowPayload {
@@ -90,6 +139,36 @@ interface UpdateFeedPayload {
 export class ShellTransport implements CoreTransport, ShellHostReceiver {
     // #region Variables
 
+    /** Redacted login prompts for this window. */
+    private passwordManagementAvailable = false;
+    private passwordFilesAvailable = false;
+    private addressesAvailable = false;
+    private paymentCardsAvailable = false;
+
+    /** Whether the host can open the protected Payment Cards page in this window. */
+    public get supportsPaymentCards(): boolean {
+        return this.paymentCardsAvailable;
+    }
+
+    /** Whether the host can open the protected Addresses editor in this window. */
+    public get supportsAddresses(): boolean {
+        return this.addressesAvailable;
+    }
+
+    /** Whether this isolated native host can open password management. */
+    public get supportsPasswordManagement(): boolean {
+        return this.passwordManagementAvailable;
+    }
+
+    /** Whether the native host owns verified password-file actions. */
+    public get supportsPasswordFiles(): boolean {
+        return this.passwordFilesAvailable;
+    }
+
+    public onLoginOffer: ((page: string, zoom: number, offer: ShellLoginOffer | null) => void) | undefined;
+    public onReplaceEngineAutofillPage: ((page: string, empty: boolean) => void) | undefined;
+    public onLoginKey: ((action: string) => void) | undefined;
+
     /** The batch a wake drained: what the core changed on its own. */
     public onChanges?: (reply: CoreReply) => void;
 
@@ -97,7 +176,16 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public onCommand?: (engine: bigint, command: Uint8Array) => void;
 
     /** Presentation bytes pushed by Chromium's engine binding. */
-    public onPresentation?: (presentation: Uint8Array) => void;
+    public onPresentation?: (presentation: Uint8Array, linkBounds: ShellLinkBounds | null) => void;
+
+    /** A page's engine reports the factor it shows. */
+    public onLinkPull?: (report: ShellLinkPull) => void;
+    /** A history swipe was offered by the page surface. */
+    public onHistorySwipe?: (report: ShellHistorySwipe) => void;
+
+    public onPageZoom?: (pageId: string, factor: number) => void;
+    public onPageZoomStep?: (pageId: string, zoomIn: boolean) => void;
+    public onSidePanelsChanged?: () => void;
 
     /** A Chromium feature Crest does not offer yet, identified by its `UnavailableFeature` index. */
     public onUnavailable?: (feature: number) => void;
@@ -137,6 +225,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      * runs, as Windows gave them to a launch, with how the windows stack,
      * front first. The window in use hears them.
      */
+    public onExternalApplication?: (offer: ShellExternalApplication) => void;
     public onOpenExternal?: (urls: readonly string[], stack: readonly string[]) => void;
 
     /** How much of the update being downloaded has arrived, in bytes. */
@@ -158,6 +247,11 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** The window's state now, for drawing its buttons. */
     public get frame(): ShellFrame {
         return this.currentFrame;
+    }
+
+    /** Whether this WebUI can put a PNG on the system clipboard. */
+    public get canCopyImage(): boolean {
+        return typeof ClipboardItem !== "undefined" && !!navigator.clipboard?.write;
     }
 
     /**
@@ -202,6 +296,10 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         const reply = await this.channel.call(ShellRequest.hello);
         ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.hello.name);
         const payload = this.channel.decodeJson<HelloPayload>(reply.bytes);
+        this.passwordManagementAvailable = payload.passwordManagement === true;
+        this.passwordFilesAvailable = payload.passwordFiles === true;
+        this.addressesAvailable = payload.addresses === true;
+        this.paymentCardsAvailable = payload.paymentCards === true;
         if (payload.frame) this.setFrame(payload.frame);
         return {
             ...payload,
@@ -238,9 +336,14 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.callOne(ShellRequest.dispatch, this.channel.encodeBytes(intent), signal);
     }
 
+    /** Moves a shown page and publishes its core placement in the same host call. */
+    public handoffPage(pageId: string, sourceWindowId: string, destinationWindowId: string): Promise<CoreReply> {
+        return this.channel.callMany(ShellRequest.handoffPage, [pageId, sourceWindowId, destinationWindowId]);
+    }
+
     /** Sends an encoded query to the browser-process core. */
-    public query(query: Uint8Array): Promise<CoreReply> {
-        return this.channel.callOne(ShellRequest.query, this.channel.encodeBytes(query));
+    public query(query: Uint8Array, signal?: AbortSignal): Promise<CoreReply> {
+        return this.channel.callOne(ShellRequest.query, this.channel.encodeBytes(query), signal);
     }
 
     /** The shell drains the core itself on every wake and sends the batch. */
@@ -277,6 +380,123 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.callOne(ShellRequest.request, this.channel.encodeBytes(request), signal);
     }
 
+    /** Installs an embedded bridge the host allows for the named page. */
+    public async installPageBridge(page: string, bridge: ContentBridge): Promise<boolean> {
+        const reply = await this.channel.callTwo(ShellRequest.installPageBridge, page, bridge.name);
+        return ReplyStatus.from(reply.status).isOk && reply.bytes[0] === 1;
+    }
+
+    /** Applies the core's cosmetic filters to the document that requested them. */
+    public applyPageCosmetics(page: string, document: string, filters: CosmeticFilters): Promise<CoreReply> {
+        return this.channel.callMany(ShellRequest.applyPageCosmetics, [page, document, JSON.stringify(filters)]);
+    }
+
+    /** Starts the element picker in the page's current main document. */
+    public beginElementPicker(
+        page: string,
+        document: string,
+        accent: string,
+        fromContextMenu: boolean,
+    ): Promise<CoreReply> {
+        return this.channel.callMany(ShellRequest.pickPageElement, [
+            page,
+            document,
+            "begin",
+            JSON.stringify({ accent, fromContextMenu }),
+        ]);
+    }
+
+    /** Delivers a known picker command to the page's current main document. */
+    public commandElementPicker(page: string, document: string, command: string): Promise<CoreReply> {
+        return this.channel.callMany(ShellRequest.pickPageElement, [page, document, command, ""]);
+    }
+
+    public async listPasswords(space: string, filter: ShellPasswordFilter): Promise<ShellPasswordList> {
+        const reply = await this.channel.callMany(ShellRequest.listPasswords, [space, JSON.stringify(filter)]);
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.listPasswords.name);
+        return this.channel.decodeJson<ShellPasswordList>(reply.bytes);
+    }
+
+    public async managePasswords(action: ShellPasswordAction, selection: ShellPasswordSelection): Promise<boolean> {
+        const reply = await this.channel.callMany(ShellRequest.managePasswords, [
+            action.name,
+            JSON.stringify(selection),
+        ]);
+        const status = ReplyStatus.from(reply.status);
+        if (reply.status === CoreStatus.empty) return false;
+        status.verifyOk(reply, ShellRequest.managePasswords.name);
+        return true;
+    }
+
+    /** Lets the native picker and verification flow produce a redacted review for this Space. */
+    public async importPasswords(space: string, signal: AbortSignal): Promise<ShellPasswordImportPreview | null> {
+        const reply = await this.channel.callOne(ShellRequest.importPasswords, space, signal);
+        if (reply.status === CoreStatus.empty) return null;
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.importPasswords.name);
+        return this.channel.decodeJson<ShellPasswordImportPreview>(reply.bytes);
+    }
+
+    /** Exports selected revisions or the entire selected Space through the native host. */
+    public async exportPasswords(selection: ShellPasswordSelection): Promise<boolean> {
+        const reply = await this.channel.callMany(ShellRequest.exportPasswords, [
+            selection.space,
+            JSON.stringify(selection),
+        ]);
+        if (reply.status === CoreStatus.empty) return false;
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.exportPasswords.name);
+        return true;
+    }
+
+    /** Shows the account's passwords in the protected native panel. */
+    public async comparePasswordImport(review: string, account: number, signal: AbortSignal): Promise<void> {
+        const reply = await this.channel.callMany(
+            ShellRequest.comparePasswordImport,
+            [review, String(account)],
+            signal,
+        );
+        if (reply.status === CoreStatus.empty) return;
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.comparePasswordImport.name);
+    }
+
+    /** Applies the reviewed file's selected rows after native verification. */
+    public async commitPasswordImport(
+        review: string,
+        rows: readonly number[],
+        signal: AbortSignal,
+    ): Promise<ShellPasswordImportResult | null> {
+        const reply = await this.channel.callMany(
+            ShellRequest.commitPasswordImport,
+            [review, JSON.stringify(rows)],
+            signal,
+        );
+        if (reply.status === CoreStatus.empty) return null;
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.commitPasswordImport.name);
+        return this.channel.decodeJson<ShellPasswordImportResult>(reply.bytes);
+    }
+
+    /** Drops the native review and any pending file operation for this document. */
+    public async cancelPasswordImport(): Promise<void> {
+        await this.channel.call(ShellRequest.cancelPasswordImport);
+    }
+
+    /** Chooses a redacted offer by handle, or dismisses it. */
+    public async answerLogin(choice: string | null): Promise<boolean> {
+        const reply = await this.channel.callOne(ShellRequest.answerLogin, choice ?? "");
+        return ReplyStatus.from(reply.status).isOk;
+    }
+
+    /** Opens the native Payment Cards page. The shell handles all card entry and verification. */
+    public async managePaymentCards(): Promise<boolean> {
+        const reply = await this.channel.call(ShellRequest.managePaymentCards);
+        return ReplyStatus.from(reply.status).isOk;
+    }
+
+    /** Opens the native Addresses page without exchanging any address fields. */
+    public async manageAddresses(): Promise<boolean> {
+        const reply = await this.channel.call(ShellRequest.manageAddresses);
+        return ReplyStatus.from(reply.status).isOk;
+    }
+
     // #endregion
 
     // #region Actions - Window and Platform
@@ -285,6 +505,54 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public async embed(page: string, signal?: AbortSignal): Promise<string> {
         const reply = await this.channel.callOne(ShellRequest.embed, page, signal);
         return this.channel.decodeText(reply.bytes);
+    }
+
+    /** The docked inspector's surface for a page this window shows. */
+    public async inspectorSurface(pageId: string, signal: AbortSignal): Promise<string> {
+        const reply = await this.channel.callOne(ShellRequest.inspectorSurface, pageId, signal);
+        return this.channel.decodeText(reply.bytes);
+    }
+
+    /** Supplies the core's device-wide spelling preference before the first pages open. */
+    public async configurePageSpelling(enabled: boolean): Promise<void> {
+        const reply = await this.channel.callOne(ShellRequest.configurePageSpelling, enabled);
+        if (!ReplyStatus.from(reply.status).isOk) throw new Error("Crest could not configure page spelling.");
+    }
+
+    /** Reads a live page's factor and starts receiving its future engine zoom changes. */
+    public async pageZoom(pageId: string): Promise<number | null> {
+        const reply = await this.channel.callOne(ShellRequest.pageZoom, pageId);
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        return this.channel.decodeJson<number | null>(reply.bytes);
+    }
+
+    /** Runs a named Reader operation. The engine keeps the article in the page. */
+    public async readerMode(
+        request: ShellRequest,
+        pageId: string,
+        documentKey: string,
+    ): Promise<{ readonly key: string; readonly isActive: boolean } | false | null> {
+        const reply = await this.channel.callTwo(request, pageId, documentKey, AbortSignal.timeout(5000));
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        return this.channel.decodeJson<{ readonly key: string; readonly isActive: boolean } | false | null>(
+            reply.bytes,
+        );
+    }
+
+    /** Lets Windows see the interface's maximize button as part of its native caption. */
+    public maximizeButtonBounds(bounds: DOMRectReadOnly | null): Promise<CoreReply> {
+        const coordinates = bounds ? [bounds.x, bounds.y, bounds.width, bounds.height].map(String) : [];
+        return this.channel.callMany(ShellRequest.maximizeButtonBounds, coordinates);
+    }
+
+    /** Mirrors the core's aggregate download progress on the taskbar button. */
+    public taskbarProgress(isTransferring: boolean, fraction: number | null): Promise<CoreReply> {
+        return this.channel.callTwo(ShellRequest.taskbarProgress, isTransferring ? "1" : "0", String(fraction ?? ""));
+    }
+
+    /** Publishes the core's jump-list tasks once this window can run their commands. */
+    public taskbarCommands(commands: readonly ShellTaskbarCommand[]): Promise<CoreReply> {
+        return this.channel.callOne(ShellRequest.taskbarCommands, JSON.stringify(commands));
     }
 
     /** Acts on this window, or opens a new one. */
@@ -426,26 +694,14 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.callOne(ShellRequest.placements, JSON.stringify(Object.fromEntries(spaces)));
     }
 
-    /**
-     * Fetches `address`, an https address, as text, the way the Mac app
-     * downloads filter lists and search suggestions: without cookies or stored
-     * credentials, through no cache, following redirects only to https
-     * addresses, and sending the validators of a copy already held. `purpose`
-     * says which it is, which the engine's request policy tells apart: only
-     * suggestions, which the person directs, may reach Google.
-     */
-    public async fetchText(
-        address: string,
-        purpose: ShellFetchPurpose,
-        entityTag: string | null = null,
-        lastModified: string | null = null,
-    ): Promise<ShellFetched> {
-        const reply = await this.channel.callMany(ShellRequest.fetchText, [
-            address,
-            entityTag ?? "",
-            lastModified ?? "",
-            purpose,
-        ]);
+    /** Asks the host to fetch the filter lists due from the core. */
+    public async checkFilterLists(): Promise<void> {
+        await this.channel.call(ShellRequest.checkFilterLists);
+    }
+
+    /** Fetches search suggestions over HTTPS, without cookies, stored credentials or cache. */
+    public async fetchText(address: string): Promise<ShellFetched> {
+        const reply = await this.channel.callOne(ShellRequest.fetchText, address);
         if (!ReplyStatus.from(reply.status).isOk) {
             return { status: 0, text: null, entityTag: null, lastModified: null, tooLarge: false };
         }
@@ -459,21 +715,75 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      */
     public async runExtension(
         extensionId: string,
-        pageId: string,
+        pageId: string | null,
         anchor: { x: number; y: number; width: number; height: number },
+        profileId: string,
     ): Promise<{ readonly ran: boolean; readonly popup: boolean; readonly panel: boolean }> {
         const reply = await this.channel.callMany(ShellRequest.runExtension, [
             extensionId,
-            pageId,
+            pageId ?? "",
             String(anchor.x),
             String(anchor.y),
             String(anchor.width),
             String(anchor.height),
+            profileId,
         ]);
         if (!ReplyStatus.from(reply.status).isOk) return { ran: false, popup: false, panel: false };
         return this.channel.decodeJson<{ readonly ran: boolean; readonly popup: boolean; readonly panel: boolean }>(
             reply.bytes,
         );
+    }
+
+    /** Reads the extension surface owned by this page in this window. */
+    public async sidePanelForPage(pageId: string): Promise<ShellSidePanel | null> {
+        const reply = await this.channel.callOne(ShellRequest.sidePanelForPage, pageId);
+        return ReplyStatus.from(reply.status).isOk ? this.channel.decodeJson<ShellSidePanel | null>(reply.bytes) : null;
+    }
+
+    /** Asks the host to create or reuse this extension's side-panel document. */
+    public async openSidePanel(pageId: string, extensionId: string): Promise<boolean> {
+        const reply = await this.channel.callTwo(ShellRequest.openSidePanel, pageId, extensionId);
+        return ReplyStatus.from(reply.status).isOk && this.channel.decodeJson<boolean>(reply.bytes);
+    }
+
+    /** Dismisses this extension's document on its owning page. */
+    public async closeSidePanel(pageId: string, extensionId: string): Promise<void> {
+        await this.channel.callTwo(ShellRequest.closeSidePanel, pageId, extensionId);
+    }
+
+    /** The extension whose popup is open in this window. */
+    public async shownExtensionPopup(): Promise<string | null> {
+        const reply = await this.channel.callMany(ShellRequest.shownExtensionPopup, []);
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        return this.channel.decodeText(reply.bytes) || null;
+    }
+
+    /** Closes this window's extension popup. */
+    public async closeExtensionPopup(): Promise<void> {
+        await this.channel.callMany(ShellRequest.closeExtensionPopup, []);
+    }
+
+    /** Shows a page's notification. Answers whether Windows reported a click. */
+    public async showWebToast(
+        token: string,
+        title: string,
+        body: string,
+        origin: string,
+        silent: boolean,
+    ): Promise<boolean> {
+        const reply = await this.channel.callMany(ShellRequest.showWebToast, [
+            token,
+            title,
+            body,
+            origin,
+            String(silent),
+        ]);
+        return ReplyStatus.from(reply.status).isOk && this.channel.decodeJson<boolean>(reply.bytes);
+    }
+
+    /** Withdraws the notification the window posted under `token`. */
+    public async closeWebToast(token: string): Promise<void> {
+        await this.channel.callOne(ShellRequest.closeWebToast, token);
     }
 
     /**
@@ -484,8 +794,13 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      * Hello is missing, not set up or not allowed, or the engine can't ask.
      * Aborting drops Crest’s wait and any eventual reply.
      */
-    public async verifyOwner(reason: string, signal?: AbortSignal): Promise<OwnerVerification> {
-        const reply = await this.channel.callOne(ShellRequest.verifyOwner, reason, signal);
+    public async verifyOwner(
+        reason: string,
+        signal?: AbortSignal,
+        unlock?: { readonly spaceId: string; readonly requestId: string },
+    ): Promise<OwnerVerification> {
+        const args = this.supportsPasswordManagement && unlock ? [reason, unlock.spaceId, unlock.requestId] : [reason];
+        const reply = await this.channel.callMany(ShellRequest.verifyOwner, args, signal);
         return OwnerVerificationOutcome.fromReply(reply, this.channel);
     }
 
@@ -495,6 +810,27 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      */
     public copy(text: string): Promise<CoreReply> {
         return this.channel.callOne(ShellRequest.copy, text);
+    }
+
+    /** Captures the interface's failure view, bounded in the window's viewport coordinates. */
+    public async captureFailure(pageId: string, bounds: DOMRectReadOnly): Promise<Uint8Array> {
+        const request = ShellRequest.captureFailure;
+        const reply = await this.channel.callMany(request, [
+            pageId,
+            String(Math.ceil(bounds.left)),
+            String(Math.ceil(bounds.top)),
+            String(Math.floor(bounds.right)),
+            String(Math.floor(bounds.bottom)),
+        ]);
+        ReplyStatus.from(reply.status).verifyOk(reply, request.name);
+        return reply.bytes;
+    }
+
+    /** Writes PNG bytes to the system clipboard from the privileged WebUI. */
+    public async copyImage(image: Promise<Uint8Array>): Promise<void> {
+        const png = "image/png";
+        const blob = image.then((bytes) => new Blob([Uint8Array.from(bytes)], { type: png }));
+        await navigator.clipboard.write([new ClipboardItem({ [png]: blob })]);
     }
 
     /**
@@ -526,6 +862,83 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** Shows a finished download's file in its folder. */
     public showDownload(destination: string): Promise<CoreReply> {
         return this.channel.callOne(ShellRequest.showDownload, destination);
+    }
+
+    /**
+     * A picture of the file the download `downloadId` finished in, fitting
+     * `size`, as the system draws it: the file's own thumbnail where the
+     * system has one for its kind, such as an image, a PDF, a video or a
+     * document, or else its icon. The shell finds the file through the core,
+     * by the download's identity alone. Null when there is no picture: the
+     * download has not finished, was never saved or its file is gone, or the
+     * system draws none, as on Linux, where the row shows the file's kind.
+     */
+    public async downloadPicture(
+        downloadId: string,
+        size: ShellPictureSize,
+        signal?: AbortSignal,
+    ): Promise<ShellDownloadPicture | null> {
+        const reply = await this.channel.callMany(
+            ShellRequest.downloadPicture,
+            [downloadId, String(size.width), String(size.height), String(size.scale)],
+            signal,
+        );
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        const { png, showsContents } = this.channel.decodeJson<DownloadPicturePayload>(reply.bytes);
+        if (!png) return null;
+        return { url: `data:image/png;base64,${png}`, showsContents: showsContents === true };
+    }
+
+    /**
+     * Carries the file the download `downloadId` finished in with the pointer,
+     * as the system drags a file out of its file manager, its picture lifted
+     * from where `lift` says it lies in the window, under the pointer exactly
+     * where the press caught it. The file is copied wherever it is put down,
+     * so a folder copies it and a page or an app takes it in. The shell finds
+     * the file through the core, by the download's identity alone, and
+     * answers once the file is put down. Null where the shell carries no
+     * file: the download has not finished, was never saved or its file is
+     * gone, or the shell has no such drag.
+     */
+    public async dragDownloadFile(
+        downloadId: string,
+        lift: ShellFileLift,
+        signal?: AbortSignal,
+    ): Promise<ShellFileDrop | null> {
+        const reply = await this.channel.callMany(
+            ShellRequest.dragDownloadFile,
+            [
+                downloadId,
+                String(lift.x),
+                String(lift.y),
+                String(lift.width),
+                String(lift.height),
+                String(lift.pointerX),
+                String(lift.pointerY),
+            ],
+            signal,
+        );
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        const { handedOn, x, y } = this.channel.decodeJson<FileDropPayload>(reply.bytes);
+        return { handedOn: handedOn === true, x: x ?? lift.pointerX, y: y ?? lift.pointerY };
+    }
+
+    /**
+     * Which of the downloads `downloadIds` still have their finished file
+     * where it was saved, as the Mac's `DownloadState.finishedFileURL` looks
+     * on disk: a file moved or deleted since, or a download that has not
+     * finished or was never saved, has none. The shell finds each file
+     * through the core, by the download's identity alone. Null where the
+     * shell cannot tell.
+     */
+    public async downloadFilesPresent(
+        downloadIds: readonly string[],
+        signal?: AbortSignal,
+    ): Promise<ReadonlySet<string> | null> {
+        const reply = await this.channel.callMany(ShellRequest.downloadFilesPresent, downloadIds, signal);
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        const { present } = this.channel.decodeJson<FilesPresentPayload>(reply.bytes);
+        return present ? new Set(present) : null;
     }
 
     /**
@@ -598,6 +1011,54 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.callMany(ShellRequest.window, [ShellWindowCommand.openBlank.name, spaceId, profileId]);
     }
 
+    /** Asks the shell to draw the window's backdrop when the system can. */
+    public async setWindowMaterial(backdrop: ShellWindowMaterial, dark: boolean): Promise<void> {
+        await this.channel.callMany(ShellRequest.window, [
+            ShellWindowCommand.material.name,
+            backdrop.name,
+            dark ? "dark" : "light",
+        ]);
+    }
+
+    public async setLinkPullPreference(enabled: boolean): Promise<void> {
+        await this.channel.callTwo(ShellRequest.window, ShellWindowCommand.linkPullPreference.name, String(enabled));
+    }
+
+    /** Resolves a captured pointer release against native windows. An empty answer is outside Crest. */
+    public async locateTabDrop(x: number, y: number): Promise<WindowLocation | null> {
+        const reply = await this.channel.callMany(ShellRequest.window, [
+            ShellWindowCommand.locateTabDrop.name,
+            String(Math.round(x)),
+            String(Math.round(y)),
+        ]);
+        return ReplyStatus.from(reply.status).isOk ? this.channel.decodeJson<WindowLocation>(reply.bytes) : null;
+    }
+
+    /** Opens the receiving frame at the recorded drop while the core transfers the tab. */
+    public async openTabDropWindow(
+        spaceId: string,
+        profileId: string,
+        x: number,
+        y: number,
+        anchorX: number,
+        anchorY: number,
+    ): Promise<string | null> {
+        const reply = await this.channel.callMany(ShellRequest.window, [
+            ShellWindowCommand.openTabDrop.name,
+            spaceId,
+            profileId,
+            ...[x, y, anchorX, anchorY].map((value) => String(Math.round(value))),
+        ]);
+        return ReplyStatus.from(reply.status).isOk
+            ? (this.channel.decodeJson<WindowLocation>(reply.bytes).window ?? null)
+            : null;
+    }
+
+    /** Closes a receiving frame whose transfer the core refused. */
+    public discardTabDropWindow(windowId: string): Promise<CoreReply> {
+        return this.channel.callTwo(ShellRequest.window, ShellWindowCommand.discardTabDrop.name, windowId);
+    }
+
     /**
      * Brings the one private window forward, or opens it, and has it open
      * `url` in a new tab when one is given, as the Mac's Open Page in Private
@@ -623,6 +1084,41 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.decodeJson<QuickWindowPayload>(reply.bytes).window ?? null;
     }
 
+    /** Browser windows in their native stacking order, front first. */
+    public async browserWindowStack(): Promise<readonly string[]> {
+        const command = ShellWindowCommand.browserStack.name;
+        const reply = await this.channel.callTwo(ShellRequest.window, command, "");
+        ReplyStatus.from(reply.status).verifyOk(reply, command);
+        return this.channel.decodeJson<LaunchOpensPayload>(reply.bytes).stack ?? [];
+    }
+
+    /** Reads the opens the launch's hidden routing interface is preparing. */
+    public async deferredLaunch(): Promise<ShellDeferredLaunch> {
+        const command = ShellWindowCommand.deferredLaunch.name;
+        const reply = await this.channel.callTwo(ShellRequest.window, command, "");
+        ReplyStatus.from(reply.status).verifyOk(reply, command);
+        return this.channel.decodeJson<ShellDeferredLaunch>(reply.bytes);
+    }
+
+    /** Consumes the opens the routing interface read and closes its frame. */
+    public async finishDeferredLaunch(): Promise<void> {
+        const command = ShellWindowCommand.finishDeferredLaunch.name;
+        const reply = await this.channel.callTwo(ShellRequest.window, command, "");
+        ReplyStatus.from(reply.status).verifyOk(reply, command);
+    }
+
+    /** Shows the routing interface's frame as a browser window. Its pending opens stay queued. */
+    public async showDeferredBrowser(): Promise<void> {
+        const command = ShellWindowCommand.showDeferredBrowser.name;
+        const reply = await this.channel.callTwo(ShellRequest.window, command, "");
+        ReplyStatus.from(reply.status).verifyOk(reply, command);
+    }
+
+    /** Begins keeping the native frame after the ordinary browser window has opened. */
+    public async browserReady(): Promise<void> {
+        await this.channel.callTwo(ShellRequest.window, ShellWindowCommand.browserReady.name, "");
+    }
+
     /** Makes this launch's first window the saved window `window`. */
     public adoptWindow(window: string): Promise<CoreReply> {
         return this.channel.callTwo(ShellRequest.window, ShellWindowCommand.adopt.name, window);
@@ -634,7 +1130,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     /** Brings the window in front, answering whether the shell still has it. */
-    public async focusWindow(window: string): Promise<boolean> {
+    public async focusWindow(window = ""): Promise<boolean> {
         const reply = await this.channel.callTwo(ShellRequest.window, ShellWindowCommand.focus.name, window);
         return ReplyStatus.from(reply.status).isOk;
     }
@@ -775,8 +1271,30 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     /** Forwards engine presentation bytes from the shell. */
-    public deliverPresentation(bytes: Uint8Array): void {
-        this.onPresentation?.(bytes);
+    public deliverPresentation(bytes: Uint8Array, linkBounds: ShellLinkBounds | null): void {
+        this.onPresentation?.(bytes, linkBounds);
+    }
+
+    /** Forwards the page's reported engine zoom. */
+    public deliverLinkPull(report: ShellLinkPull): void {
+        this.onLinkPull?.(report);
+    }
+
+    /** Delivers a history swipe to the window that embeds its source. */
+    public deliverHistorySwipe(report: ShellHistorySwipe): void {
+        this.onHistorySwipe?.(report);
+    }
+
+    public deliverSidePanelsChanged(): void {
+        this.onSidePanelsChanged?.();
+    }
+
+    public deliverPageZoom(pageId: string, factor: number): void {
+        this.onPageZoom?.(pageId, factor);
+    }
+
+    public deliverPageZoomStep(pageId: string, zoomIn: boolean): void {
+        this.onPageZoomStep?.(pageId, zoomIn);
     }
 
     /** Forwards an unavailable-feature notification from the shell. */
@@ -819,6 +1337,17 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         this.onWheel?.(wheel);
     }
 
+    /** Answers the source document's hand-off once. A null address cancels it. */
+    public async finishExternalApplication(request: string, approved: string | null): Promise<boolean> {
+        const reply = await this.channel.callTwo(ShellRequest.finishExternalApplication, request, approved ?? "");
+        return reply.status === CoreStatus.ok && this.channel.decodeJson<boolean>(reply.bytes);
+    }
+
+    public deliverExternalApplication(offer: ShellExternalApplication): void {
+        if (this.onExternalApplication) this.onExternalApplication(offer);
+        else void this.finishExternalApplication(offer.request, null);
+    }
+
     /** Forwards external URLs or files launched while Crest runs. */
     public deliverOpenExternal(urls: readonly string[], stack: readonly string[]): void {
         this.onOpenExternal?.(urls, stack);
@@ -839,6 +1368,19 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public deliverPageMenu(menu: ShellPageMenu): void {
         if (this.onPageMenu) this.onPageMenu(menu);
         else void this.pageMenu(menu.token, null);
+    }
+
+    /** Receives a redacted offer already authorized for this window by the host. */
+    public deliverLoginOffer(page: string, zoom: number, offer: ShellLoginOffer | null): void {
+        this.onLoginOffer?.(page, zoom, offer);
+    }
+
+    public deliverReplaceEngineAutofillPage(page: string, empty: boolean): void {
+        this.onReplaceEngineAutofillPage?.(page, empty);
+    }
+
+    public deliverLoginKey(action: string): void {
+        this.onLoginKey?.(action);
     }
 
     private setFrame(frame: ShellFrame): void {

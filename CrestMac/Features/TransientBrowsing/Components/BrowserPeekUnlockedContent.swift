@@ -73,6 +73,7 @@ struct BrowserPeekUnlockedContent: View {
                 pages: pages,
                 spaceAccess: model.spaceAccess
             )
+            .environment(\.spaceChromeAccent, model.spaceModel?.settings.look.primaryColor.color)
         }
     }
 
@@ -101,9 +102,7 @@ struct BrowserPeekUnlockedContent: View {
             hasPage: model.page != nil && model.pages != nil,
             wasReleasedForMemoryPressure:
                 model.pageLease?.wasReleasedForMemoryPressure == true,
-            initialLoadingCoverLabel: showsInitialLoadingSurface
-                ? BrowserPeekVocabulary.initialLoadingCoverLabel
-                : nil
+            webContentOwnsReveal: true
         )
     }
 
@@ -113,15 +112,6 @@ struct BrowserPeekUnlockedContent: View {
             promote: promote,
             restore: model.restorePage
         )
-    }
-
-    /// Whether the card still has to cover a page that has been handed a URL
-    /// but has painted nothing. A page that failed has its own thing to say.
-    private var showsInitialLoadingSurface: Bool {
-        guard let page = model.page else { return false }
-        return page.committedNavigationCount == 0
-            && page.live.failure == nil
-            && page.webContentFailureMessage == nil
     }
 
     private var taskLifecycle: BrowserPeekTaskLifecycleModifier {

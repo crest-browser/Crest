@@ -75,6 +75,15 @@ public sealed class DesignOpacity {
     /// The loading fill behind the address.
     public static readonly DesignOpacity AddressLoading = new(name: "addressLoading", alpha: 0.55);
 
+    /// Peak tint of the initial page shimmer on a dark canvas.
+    public const double PageLoadingShimmerDark = 0.065;
+
+    /// Peak tint of the initial page shimmer on a light canvas.
+    public const double PageLoadingShimmerLight = 0.68;
+
+    /// Share of the Space accent mixed into paper for the light shimmer.
+    public const double PageLoadingShimmerLightTint = 0.03;
+
     /// The fill for the selected palette result.
     public static readonly DesignOpacity PaletteAccent = new(name: "paletteAccent", alpha: 0.22);
 

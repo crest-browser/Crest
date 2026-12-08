@@ -32,11 +32,14 @@ public sealed record TabToFolderChoice(Guid WorkspaceId, Guid SpaceId, Guid TabI
     private static bool Allows(TabMenuSubject subject, FolderState folder) =>
         subject.Tab.FolderId != folder.Id && subject.Scope.Allows(Filing(subject, folder));
 
-    /// Files the tab into `folder`, in the folder's section, as the batch
-    /// menu files picks into a folder; its split comes along.
-    private static FileTabs Filing(TabMenuSubject subject, FolderState folder) => new(subject.WorkspaceId, subject.WindowId,
-        subject.SpaceId, subject.Selection, folder.Location, folder.Id, BeforeTabId: null, BeforeFolderId: null,
-        LeavesSplits: false);
+    /// Saves one tab into an existing saved folder. Filing in the current
+    /// section moves the tab's split as a unit, as Add to Group does.
+    private static SessionIntent Filing(TabMenuSubject subject, FolderState folder) =>
+        folder.Location.IsDurable
+            ? new MoveTab(subject.WorkspaceId, subject.SpaceId, subject.Tab.Id, folder.Location, folder.Id,
+                BeforeTabId: null, LeavesSplit: false)
+            : new FileTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Selection, folder.Location, folder.Id,
+                BeforeTabId: null, BeforeFolderId: null, LeavesSplits: false);
 
     #endregion
 }

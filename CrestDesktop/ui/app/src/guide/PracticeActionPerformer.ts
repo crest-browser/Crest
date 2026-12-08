@@ -129,8 +129,6 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public chooseUtilityFilter(_action: Actions.ChooseUtilityFilter): void {}
 
-    public chooseUtilitySurface(_action: Actions.ChooseUtilitySurface): void {}
-
     public closeHostWindow(_action: Actions.CloseHostWindow): void {}
 
     public confirmDeleteSpace(_action: Actions.ConfirmDeleteSpace): void {}
@@ -176,6 +174,8 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
     public presentSamplePeek(_action: Actions.PresentSamplePeek): void {}
 
     public presentSetup(_action: Actions.PresentSetup): void {}
+
+    public presentUtility(_action: Actions.PresentUtility): void {}
 
     public promotePeekToSpace(_action: Actions.PromotePeekToSpace): void {}
 
@@ -286,13 +286,15 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public toggleDeveloperToolbar(action: Actions.ToggleDeveloperToolbar): void {
-        this.neverOffered(action);
-    }
+    public toggleDeveloperToolbar(_action: Actions.ToggleDeveloperToolbar): void {}
 
-    public togglePageCapture(action: Actions.TogglePageCapture): void {
-        this.neverOffered(action);
-    }
+    public selectDeveloperViewport(_action: Actions.SelectDeveloperViewport): void {}
+
+    public copyFullPageCapture(_action: Actions.CopyFullPageCapture): void {}
+
+    public savePortraitCapture(_action: Actions.SavePortraitCapture): void {}
+
+    public togglePageCapture(_action: Actions.TogglePageCapture): void {}
 
     public toggleReaderMode(action: Actions.ToggleReaderMode): void {
         this.neverOffered(action);

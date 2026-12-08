@@ -5,11 +5,13 @@ import type { ShortcutBinding } from "@crest/contracts";
 import { Browsing } from "../core/Browsing";
 import { Downloads } from "../Downloads.svelte";
 import { ExtensionStore } from "../ExtensionStore";
+import { SpaceBoardState } from "../library/SpaceBoard/SpaceBoardState.svelte";
 import { LocalDocuments } from "../LocalDocuments";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
 import { WindowSettings } from "../settings/WindowSettings";
 import { SetupLauncher } from "../setup/SetupLauncher.svelte";
+import { SpaceAccess } from "../spaces/SpaceAccess";
 import { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
 import { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import type { TabPictures } from "../switcher/TabPictures";
@@ -21,13 +23,15 @@ import { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
 import { WindowPageMenus } from "./ContextMenu/WindowPageMenus.svelte";
 import { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
+import { WindowExtensionPanels } from "./ExtensionActions/WindowExtensionPanels.svelte";
+import { WindowExtensionPopups } from "./ExtensionActions/WindowExtensionPopups.svelte";
 import { HeldModifiers } from "./HeldModifiers.svelte";
 import { HostPages } from "./HostPages";
 import { HostWindow } from "./HostWindow";
 import { WindowInfoBars } from "./InfoBars/WindowInfoBars.svelte";
 import { PageDocuments } from "./PageDocuments";
 import { WindowProcessFailures } from "./PageFailure/WindowProcessFailures.svelte";
-import { PageZoom } from "./PageZoom";
+import { PageZoom } from "./PageZoom.svelte";
 import { PopupWindowPresentation } from "./PopupWindowPresentation.svelte";
 import { ProfilePlacements } from "./ProfilePlacements.svelte";
 import { WindowPrompts } from "./prompts/WindowPrompts.svelte";
@@ -54,7 +58,9 @@ import { WindowGuide } from "./WindowGuide";
 import { WindowLayers } from "./WindowLayers";
 import { WindowLinkHover } from "./WindowLinkHover.svelte";
 import { WindowPagePictures } from "./WindowPagePictures.svelte";
+import { WindowPagePlacement } from "./WindowPagePlacement.svelte";
 import { WindowPeek } from "./WindowPeek.svelte";
+import { WindowPictureInPicture } from "./WindowPictureInPicture.svelte";
 import { WindowShortcuts } from "./WindowShortcuts.svelte";
 import { WindowSpaceState } from "./WindowSpaceState.svelte";
 
@@ -82,8 +88,14 @@ export class BrowserWindowModel implements CardHost {
     /** The active window supplied by the parent. */
     private readonly source: BrowserWindowSource;
 
-    /** The window's entry count, read by each card. */
-    private readonly contents: WindowContents;
+    /** What the window shows, whose entry count each card reads. */
+    public readonly contents: WindowContents;
+
+    /** The modifier keys held over the window. */
+    public readonly modifiers: HeldModifiers;
+
+    /** The Space manager over the window, which Show Spaces, Settings and Edit Space open. */
+    public readonly spaceBoard: SpaceBoardState;
 
     /** The core's assigned shortcuts, once published. */
     public readonly currentBindings: readonly ShortcutBinding[] | undefined;
@@ -114,6 +126,7 @@ export class BrowserWindowModel implements CardHost {
 
     /** The bars the engine raised over the window's pages. */
     public readonly infoBars: WindowInfoBars;
+    public readonly extensionPanels: WindowExtensionPanels;
     public readonly shareSources: WindowShareSources;
 
     /** The find sessions owned by this window. */
@@ -145,6 +158,7 @@ export class BrowserWindowModel implements CardHost {
 
     /** Pictures of tabs shown by the window. */
     public readonly pictures: TabPictures;
+    public readonly pagePlacement: WindowPagePlacement;
 
     /** The window frame, sidebar placement and page geometry. */
     public readonly layout: WindowChromeLayout;
@@ -166,11 +180,6 @@ export class BrowserWindowModel implements CardHost {
     /** Tabs whose pages their cards have asked to open. */
     public get opening(): CardHost["opening"] {
         return this.projection.opening;
-    }
-
-    /** Pages whose cards have asked for their first navigation. */
-    public get loading(): CardHost["loading"] {
-        return this.projection.loading;
     }
 
     /** Whether a newly entered Space is opening its Start Page. */
@@ -253,15 +262,46 @@ export class BrowserWindowModel implements CardHost {
         const windowSidebar = new WindowSidebar(opened, contents, modifiers, windowQuestions);
         const utilities = new UtilityPresentation(opened);
         const windowSettings = new WindowSettings(opened, contents);
+        this.spaceBoard = new SpaceBoardState(opened);
+        $effect(() => {
+            const shell = this.session.shell;
+            if (!shell) return;
+            shell.onReplaceEngineAutofillPage = (page, empty) =>
+                void windowSettings.replaceEngineAutofillPage(page, empty);
+            return () => {
+                shell.onReplaceEngineAutofillPage = undefined;
+            };
+        });
         const windowPeek = new WindowPeek(opened, contents);
         const recentTabs = new RecentTabHold(opened);
         const pageFinds = new WindowFindPages(opened);
-        const pageZoom = new PageZoom(opened.core);
         const spaceQuestions = new SpaceQuestions(opened, windowQuestions);
         const processFailures = new WindowProcessFailures(opened);
         const projection = new WindowSpaceState(source, opened, contents, spaceQuestions, processFailures);
+        this.pagePlacement = new WindowPagePlacement(projection);
+        new WindowPictureInPicture(projection);
+        const pageZoom = new PageZoom(opened, {
+            get livePageIds() {
+                const pageId = windowPeek.commandPageId;
+                return pageId ? new Set([...projection.livePageIds, pageId]) : projection.livePageIds;
+            },
+        });
         const reader = new WindowReaderMode(opened, projection);
-        new WindowPrompts(opened, windowQuestions, downloads);
+        new WindowPrompts(
+            opened,
+            windowQuestions,
+            downloads,
+            (pageId) => projection.livePageIds.has(pageId) || windowPeek.commandPageId === pageId,
+        );
+        const extensionPopups = new WindowExtensionPopups(opened, {
+            get space() {
+                return contents.space;
+            },
+            get pageId() {
+                return windowPeek.commandPageId ?? contents.page?.id ?? null;
+            },
+        });
+        this.extensionPanels = new WindowExtensionPanels(opened, contents);
         const commandContext = new WindowCommandContext(
             opened,
             contents,
@@ -271,6 +311,7 @@ export class BrowserWindowModel implements CardHost {
             pageFinds,
             pageZoom,
             reader,
+            extensionPopups,
         );
         const windowMenus = new CoreMenuPresenter(
             opened,
@@ -309,10 +350,12 @@ export class BrowserWindowModel implements CardHost {
         // Quick Window over this one; a Quick Window presents its own page's.
         new PopupWindowPresentation(opened);
         const cosmetics = new PageCosmetics(opened, projection);
+        const pages = new HostPages(opened, pageFinds);
+        $effect(() => opened.state.subscribe((batch) => pages.observe(batch)));
         new WindowActionPerformer(opened, {
             window: new HostWindow(opened),
             contents,
-            pages: new HostPages(opened, pageFinds),
+            pages,
             documents: new PageDocuments(opened),
             zoom: pageZoom,
             sidebar: windowSidebar,
@@ -324,6 +367,8 @@ export class BrowserWindowModel implements CardHost {
             peek: windowPeek,
             downloads,
             extensions: ExtensionStore.shared,
+            extensionPanels: this.extensionPanels,
+            extensionPopups,
             clipboard,
             clearUndo,
             files: new LocalDocuments(opened),
@@ -358,6 +403,7 @@ export class BrowserWindowModel implements CardHost {
         new WindowEngineReports(projection, pageFinds, linkHover, windowPeek, pictures, [
             processFailures,
             infoBars,
+            this.extensionPanels,
             reader,
             this.shareSources,
         ]);
@@ -365,6 +411,7 @@ export class BrowserWindowModel implements CardHost {
 
         this.downloads = downloads;
         this.contents = contents;
+        this.modifiers = modifiers;
         this.windowQuestions = windowQuestions;
         this.windowSidebar = windowSidebar;
         this.utilities = utilities;
@@ -395,6 +442,22 @@ export class BrowserWindowModel implements CardHost {
             windowPeek,
             pictures,
         );
+    }
+
+    // #endregion
+
+    // #region Actions - Keyboard
+
+    /**
+     * Leaves page fullscreen before the window handles Escape for another
+     * surface; then a verification under way, and then what the Space
+     * manager opened last, unless a menu or a question has the keys.
+     */
+    public captureKey(event: KeyboardEvent): void {
+        if (this.layout.fullscreen.exitOnEscape(event)) return;
+        SpaceAccess.shared.verificationKey(this.session, event);
+        if (event.defaultPrevented) return;
+        this.spaceBoard.escape(event, this.menus.showsMenu || this.windowQuestions.current !== null);
     }
 
     // #endregion

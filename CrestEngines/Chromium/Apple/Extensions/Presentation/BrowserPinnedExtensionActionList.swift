@@ -35,19 +35,26 @@ struct BrowserPinnedExtensionActionList: View {
 
     var body: some View {
         let ordered = orderedActions
-        let layout = slotLayout(for: ordered.map(\.id))
+        let order = ordered.map(\.id)
+        let layout = slotLayout(for: order)
+        let tiles = ordered.map { action in
+            (
+                id: action.id,
+                view: BrowserPinnedExtensionActionButton(
+                    action: action,
+                    perform: { perform(action, $0) },
+                    prepare: { prepare(action) },
+                    presentMenu: { presentMenu(action, $0) }
+                )
+                .opacity(hidesTile(action.id) ? 0 : 1)
+                .modifier(liftSource(for: action, order: order))
+            )
+        }
         GeometryReader { proxy in
             ScrollView(.horizontal) {
                 layout {
-                    ForEach(ordered) { action in
-                        BrowserPinnedExtensionActionButton(
-                            action: action,
-                            perform: { perform(action, $0) },
-                            prepare: { prepare(action) },
-                            presentMenu: { presentMenu(action, $0) }
-                        )
-                        .opacity(hidesTile(action.id) ? 0 : 1)
-                        .modifier(liftSource(for: action, order: ordered.map(\.id)))
+                    ForEach(tiles, id: \.id) { @Sendable tile in
+                        tile.view
                     }
                 }
                 .onGeometryChange(for: CGPoint.self) {

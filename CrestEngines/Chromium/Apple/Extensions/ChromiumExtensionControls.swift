@@ -19,6 +19,9 @@ struct BrowserPinnedExtensionStrip: View {
     /// The Space whose row this is, in the read model.
     let space: SpaceModel
     var placement = Placement.sidebar
+    /// Whether mounting this strip should eagerly prepare the Space's Chromium
+    /// profile; offscreen neighbor Spaces wait until selected or given a page.
+    var preparesProfile = true
     private var store: ChromiumExtensionStore { ChromiumComposition.extensions }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(BrowserExtensionSidePanelHost.self) private var sidePanel: BrowserExtensionSidePanelHost?
@@ -62,7 +65,8 @@ struct BrowserPinnedExtensionStrip: View {
             }
         }
         .animation(reduceMotion ? nil : SpacePagerSettlement.standardAnimation, value: actions.map(\.id))
-        .task(id: PreparationKey(space: space.id, profile: space.profileID)) {
+        .task(id: PreparationKey(space: space.id, profile: space.profileID, prepares: preparesProfile)) {
+            guard preparesProfile else { return }
             store.prepare(space.identity)
         }
     }
@@ -72,6 +76,7 @@ struct BrowserPinnedExtensionStrip: View {
     private struct PreparationKey: Equatable {
         let space: UUID
         let profile: UUID
+        let prepares: Bool
     }
 
     private func presentMenu(_ action: BrowserExtensionActionPresentation, anchor: BrowserExtensionPopupAnchor?) {
@@ -102,13 +107,12 @@ struct ChromiumExtensionControls: View {
     let space: SpaceModel
     let url: URL?
     let dismiss: () -> Void
-    let openPage: () -> Void
     private var store: ChromiumExtensionStore { ChromiumComposition.extensions }
     @Environment(BrowserExtensionSidePanelHost.self) private var sidePanel: BrowserExtensionSidePanelHost?
 
     var body: some View {
         BrowserSiteExtensionsSection(
-            actions: store.actions(for: page),
+            actions: store.siteControlActions(for: page),
             perform: { action, anchor in
                 let retained = anchor?.replacingSourceWindow(page.surface.window)
                 afterDismiss { page.runExtension(action.id, anchor: retained) }
@@ -124,7 +128,7 @@ struct ChromiumExtensionControls: View {
                     closeSource: dismiss)
             },
             install: installAction,
-            openPage: openPage)
+            arrange: { store.arrangeSiteControlActions($0) })
     }
 
     /// Installs the extension a Chrome Web Store page shows, where the Space

@@ -190,7 +190,6 @@ button {
    value gives), and only what can be pressed in it says so. */
 .page-row-overlay,
 .space-content-overlay,
-.utility-fan,
 .download-flights,
 .tab-preview-layer {
     -webkit-app-region: initial;
@@ -260,7 +259,8 @@ button {
 .quick-window.reads-light,
 .space-page.reads-light,
 .space-content-page.reads-light,
-.look-preview-window.reads-light {
+.look-preview-window.reads-light,
+.space-board-card.reads-light {
     /* The Mac's primary colour over the Space's look: white text, or black. */
     --primary-rgb: 255 255 255;
     --fg: rgb(255 255 255 / 0.94);
@@ -284,7 +284,8 @@ button {
 .quick-window.reads-dark,
 .space-page.reads-dark,
 .space-content-page.reads-dark,
-.look-preview-window.reads-dark {
+.look-preview-window.reads-dark,
+.space-board-card.reads-dark {
     --primary-rgb: 0 0 0;
     --fg: rgb(23 34 56 / 0.94);
     --fg-secondary: rgb(var(--primary-rgb) / var(--crest-space-secondary-opacity));
@@ -297,6 +298,85 @@ button {
     /* Over a light look, the face darkened toward black. */
     --folder-title-mix: 68%;
     --folder-title-lift: black;
+}
+
+/* Material-bearing sidebar controls follow CrestSurfaceTone independently of
+   the Space's banner and the rest of its chrome. */
+.main-chrome .reads-light,
+.main-chrome.reads-light {
+    --space-material-scheme: dark;
+}
+
+.main-chrome .reads-dark,
+.main-chrome.reads-dark {
+    --space-material-scheme: light;
+}
+
+.main-chrome {
+    --window-material-paint: light-dark(var(--window-material-light), var(--window-material-dark));
+    --window-material-fill: var(--window-material-paint);
+}
+
+.main-chrome[data-material-scheme="light"] {
+    --window-material-scheme: light;
+}
+
+.main-chrome[data-material-scheme="dark"] {
+    --window-material-scheme: dark;
+}
+
+/* A forced material color needs a backing tint to keep ink legible over
+   a Space with the opposite color scheme, even at the thinnest setting. */
+.main-chrome[data-material-scheme] {
+    --window-material-fill: color-mix(
+        in srgb,
+        var(--window-material-paint),
+        var(--crest-raised-surface) calc(var(--crest-opacity-selected-tab-paper) * 100%)
+    );
+}
+
+.main-chrome
+    :is(.address-field, .pinned-tile, .extension-strip, .widget-surface, .sidebar-more-tabs-bubble, .split-card:hover),
+.main-chrome:not(.paper-selection) .tab-row:is(.selected, :active),
+.main-chrome
+    :is(
+        .folder-section:hover,
+        .folders-always-visible .folder-section:not(.group),
+        .groups-always-visible .folder-section.group
+    ) {
+    color-scheme: var(--window-material-scheme, var(--space-material-scheme));
+    --fg: var(--crest-display-ink);
+    --fg-secondary: var(--crest-secondary-ink);
+}
+
+.main-chrome :is(.address-field, .pinned-tile, .extension-strip) {
+    --field: var(--window-material-fill);
+}
+
+.main-chrome :is(.sidebar-more-tabs-bubble, .split-card:hover) {
+    background: var(--window-material-fill);
+    color: var(--fg);
+}
+
+.main-chrome .sidebar-more-tabs-bubble {
+    backdrop-filter: var(--window-material-filter);
+}
+
+.main-chrome:not(.paper-selection) :is(.tab-row:is(.selected, :active), .library-view-segment.selected) .row-selection {
+    background: linear-gradient(var(--selected-tab-fill, var(--surface-selected)) 0 0), var(--window-material-fill);
+}
+
+/* Leave an opaque canvas in place until the system confirms a backdrop. */
+@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+    html:has(.main-chrome[data-native-material="true"]),
+    html:has(.main-chrome[data-native-material="true"]) :is(body, #root) {
+        background: transparent;
+    }
+
+    .main-chrome[data-native-material="true"] .space-banner-window {
+        color-scheme: var(--space-material-scheme);
+        background: var(--window-material-paint);
+    }
 }
 
 /* The sidebar's place, as the Mac's: a column beside the page while docked;
@@ -377,15 +457,19 @@ button {
     filter: blur(6px);
 }
 
+.page-columns:has(> .page-column > .split-address-toolbar) {
+    --split-address-toolbar-height: 48px;
+}
+
 .page-column:has(> .split-address-toolbar) {
-    grid-template-rows: 48px minmax(0, 1fr);
+    grid-template-rows: var(--split-address-toolbar-height) minmax(0, 1fr);
     container-type: inline-size;
 }
 
 .split-address-toolbar {
     position: relative;
     inset: auto;
-    height: 48px;
+    height: var(--split-address-toolbar-height);
     min-width: 0;
 }
 
@@ -801,6 +885,15 @@ button {
     --peek-glass-edge: light-dark(var(--crest-material-glass-edge-light), var(--crest-material-glass-edge-dark));
 }
 
+.peek-layer.pulling {
+    pointer-events: none;
+}
+
+.peek-layer.pulling .peek-scrim {
+    pointer-events: none;
+    opacity: 0;
+}
+
 .peek-layer.hidden {
     visibility: hidden;
 }
@@ -927,33 +1020,6 @@ button {
     background: var(--crest-flyout);
     box-shadow: var(--crest-elevation-floating-page);
     pointer-events: auto;
-}
-
-.peek-loading {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    background: var(--crest-flyout);
-}
-
-.peek-loading-status {
-    display: grid;
-    justify-items: center;
-    gap: var(--crest-space-small);
-    color: var(--crest-display-ink);
-    font: var(--crest-type-note);
-}
-
-.peek-spinner {
-    width: 16px;
-    height: 16px;
-    background: conic-gradient(from 20deg, transparent, currentColor);
-    mask:
-        radial-gradient(closest-side, transparent 34%, black 47% 87%, transparent),
-        repeating-conic-gradient(from -9deg, black 0deg 18deg, transparent 18deg 45deg);
-    mask-composite: intersect;
-    animation: settings-spin 0.8s steps(8) infinite;
 }
 
 .peek-card .page-frame {
@@ -1083,6 +1149,12 @@ button {
 .sidebar-slot.morphing {
     z-index: 4;
     isolation: isolate;
+}
+
+/* Site Controls can extend past the card and over its resize grip. */
+.sidebar-slot.floating:has(.site-control-panel) {
+    z-index: 6;
+    overflow: visible;
 }
 
 .sidebar-card-dressing,
@@ -1487,10 +1559,12 @@ button {
     .settings-segmented button,
     .settings-switch,
     .site-blocking-switch,
+    .site-control-options,
     .sheet-button,
     .permission-button,
     .permission-dismiss,
-    .utility-filter,
+    .library-view-segment,
+    .utility-row,
     .row-close,
     .pinned-tile,
     .sidebar-row
@@ -1534,7 +1608,7 @@ button {
     }
 }
 
-:where(.sidebar-row, .pinned-tile) {
+:where(.sidebar-row, .pinned-tile, .library-view-segment) {
     --crest-control-fill: var(--row-hover-tint, rgb(var(--primary-rgb)));
 }
 
@@ -1670,13 +1744,29 @@ button.settings-icon-button:hover {
 /* A part of the field that pops out as it shows another Space, the new
    Space's popping in in its place (BrowserAddressSwap): the address, the
    lock or glyph before it, and Site Controls after it. */
-.address-swap {
+.address-swap-slot {
     flex: none;
     display: grid;
     place-items: center;
 }
 
-.address-summary > .address-swap {
+.address-swap-slot:not(:has(> .address-swap)) {
+    display: none;
+}
+
+.address-swap {
+    grid-area: 1 / 1;
+    display: grid;
+    place-items: center;
+}
+
+.address-summary > .address-swap-slot {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 100%;
+    min-width: 0;
+}
+
+.address-summary .address-swap {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1737,8 +1827,13 @@ button.settings-icon-button:hover {
     color: var(--fg);
 }
 
-.address-security {
+.address-security,
+.chrome-button.address-copy-url {
     color: var(--fg-secondary);
+}
+
+.chrome-button.address-copy-url {
+    -webkit-app-region: no-drag;
 }
 
 .site-control-trigger.open::after {
@@ -1846,9 +1941,12 @@ button.settings-icon-button:hover {
     /* The Space's first row starts half a row's separation below it, as a
      Mac row keeps half its separation on either side, not the page's gap. */
     margin-bottom: -7px;
-    /* The Mac's 8 before the crest; its borderless menu button ends its
-     ellipsis 2 from the edge, where a 24-point control would end 4 in. */
-    padding: 0 2px 0 8px;
+    /* The crest centres on the tab rows' icon column: a row's 9 before its
+     icon, less the 2 a 22 crest reaches past an 18 icon at the person's tab
+     size. The Mac's borderless menu button ends its ellipsis 2 from the
+     edge, where a 24-point control would end 4 in. */
+    --space-header-crest-overhang: calc(2px * var(--tab-content-scale, 1));
+    padding: 0 2px 0 calc(9px - var(--space-header-crest-overhang));
     border-radius: var(--crest-radius-compact);
 }
 
@@ -1865,7 +1963,8 @@ button.settings-icon-button:hover {
     height: 100%;
     display: flex;
     align-items: center;
-    gap: 8px;
+    /* The name starts where the tab rows' titles do, 9 after their icon. */
+    gap: calc(9px - var(--space-header-crest-overhang, 2px));
     padding: 0;
     border: 0;
     border-radius: inherit;
@@ -1880,12 +1979,17 @@ button.settings-icon-button:hover {
     min-width: 8px;
 }
 
+/* The crest grows with the person's tab size, as the tab rows' icons do. */
 .space-header-identity {
     display: grid;
     place-items: center;
     flex: none;
-    width: 20px;
-    height: 20px;
+    width: calc(22px * var(--tab-content-scale, 1));
+    height: calc(22px * var(--tab-content-scale, 1));
+}
+
+.space-header-crest {
+    zoom: var(--tab-content-scale, 1);
 }
 
 .space-header-identity > * {
@@ -1919,13 +2023,15 @@ button.settings-icon-button:hover {
     }
 }
 
-/* The Mac's callout in semibold. Its capitals centre in the header, as SF
-   sets them; Segoe's line box would set them a point low. The padding keeps
-   room for descenders and accents inside the clip. */
+/* The Space's name as a heading over its tabs, as the Mac's: a step larger
+   than their titles, semibold, and grown with the person's tab size. Its
+   capitals centre in the header, as SF sets them; Segoe's line box would set
+   them a point low. The padding keeps room for descenders and accents inside
+   the clip. */
 .space-name {
     min-width: 0;
     overflow: hidden;
-    font-size: 12px;
+    font-size: calc((var(--crest-type-body-size) + 1px) * var(--tab-content-scale, 1));
     font-weight: 600;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -1970,7 +2076,6 @@ button.settings-icon-button:hover {
     .symbol-grid,
     .context-menu,
     .palette-results,
-    .utility-sections,
     .site-control-scroll,
     .folder-preview-list
 ) {
@@ -2206,32 +2311,42 @@ button.settings-icon-button:hover {
     transition: opacity var(--crest-row-surface-duration) ease-in-out;
 }
 
-/* A folder or group header's close-all button, as the Mac's
-   BrowserFolderCloseAllButton: shown on hover at the header's end, 6px in as
-   a tab's control is, over the tab count, and leaving a group's title room. */
-.folder-close-all {
+/* The Mac's folder actions replace the count on hover. The archive or
+   unload button appears alongside them when the folder holds tabs to dismiss. */
+.folder-row > :is(.folder-actions, .folder-close-all) {
     position: absolute;
-    inset-inline-end: 6px;
+    inset-inline-end: var(--crest-space-extraSmall);
     top: 50%;
     z-index: 1;
     translate: 0 -50%;
-    pointer-events: none;
 }
 
-.folder-row:hover > .folder-close-all,
-.folder-row:focus-within > .folder-close-all {
+.folder-row > .folder-close-all {
+    inset-inline-end: calc(var(--crest-space-extraSmall) + var(--crest-sidebar-pointer-target));
+}
+
+.folder-row:is(:hover, :focus-within) > :is(.folder-actions, .folder-close-all) {
     opacity: 1;
     pointer-events: auto;
 }
 
-.folder-row.has-close-all:hover > .folder-count,
-.folder-row.has-close-all:focus-within > .folder-count {
+.folder-row:has(.folder-actions):is(:hover, :focus-within) > .folder-count {
     opacity: 0;
 }
 
-.group-row.has-close-all:hover > .row-title,
-.group-row.has-close-all:focus-within > .row-title {
-    padding-inline-end: var(--crest-sidebar-pointer-target);
+.folder-row:has(.folder-actions):is(:hover, :focus-within) > .row-title {
+    padding-inline-end: calc(
+        var(--folder-trailing-width, var(--crest-sidebar-pointer-target)) - var(--folder-count-width, 0px)
+    );
+}
+
+.folder-row.has-close-all {
+    --folder-trailing-width: calc(2 * var(--crest-sidebar-pointer-target));
+}
+
+.folders-show-counts .folder-row:not(.group-row),
+.groups-show-counts .group-row {
+    --folder-count-width: var(--crest-sidebar-pointer-target);
 }
 
 .row-selection {
@@ -2257,7 +2372,7 @@ button.settings-icon-button:hover {
 }
 
 /* CrestPaperSheet lets the resting surface show through the selected paper. */
-.paper-selection .tab-row:is(.selected, :active) {
+.paper-selection :is(.tab-row:is(.selected, :active), .library-view-segment.selected) {
     --fg: var(--crest-ink);
     --fg-secondary: color-mix(in srgb, var(--crest-ink) calc(var(--crest-space-secondary-opacity) * 100%), transparent);
 }
@@ -2298,7 +2413,7 @@ button.settings-icon-button:hover {
     }
 }
 
-.sidebar-row > :not(.row-selection, .folder-close-all) {
+.sidebar-row > :not(.row-selection, .folder-actions, .folder-close-all) {
     position: relative;
     z-index: 1;
 }
@@ -2322,7 +2437,7 @@ button.settings-icon-button:hover {
     padding-block: 4px;
 }
 
-/* A tab's close button shows on hover and on the selected tab: the Mac's
+/* A tab's dismissal button shows on hover, keyboard focus and selection: the Mac's
    28px pointer control, its glyph 12px. */
 .row-close {
     flex: none;
@@ -3277,12 +3392,25 @@ button.settings-icon-button:hover {
 
 .sheet-message {
     margin: 0;
-    max-height: 40vh;
-    overflow: auto;
     font: var(--crest-type-body);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     color: var(--alert-secondary);
+}
+
+/* Keep the paragraphs of a choice sheet in one scroll area. */
+.sheet-messages {
+    display: grid;
+    align-content: start;
+    gap: var(--crest-space-small);
+}
+
+.sheet-message:not(:where(.sheet-messages > *)),
+.sheet-messages {
+    max-height: 40vh;
+    overflow: auto;
+    /* Fractional display scaling can round text overflow past the last line box. */
+    padding-block-end: 1px;
 }
 
 .sheet-field {
@@ -3425,6 +3553,19 @@ button.settings-icon-button:hover {
     color: var(--fg);
 }
 
+/* The sidebar's address field and the Library's search stand in one place, so
+   one fades over the other while they swap, as the Mac's sidebar chrome does. */
+.address-stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.address-stack > .address-layer {
+    grid-area: 1 / 1;
+    place-self: stretch;
+    min-width: 0;
+}
+
 .permission-prompt {
     position: absolute;
     top: calc(100% + 10px);
@@ -3492,6 +3633,7 @@ button.settings-icon-button:hover {
 .link-hover-preview,
 .context-menu,
 .share-source-picker,
+.login-prompt,
 .engine-info-bar {
     --prompt-surface: var(--crest-flyout);
     --prompt-ink: var(--crest-display-ink);
@@ -3506,14 +3648,27 @@ button.settings-icon-button:hover {
         rgb(255 255 255 / var(--crest-opacity-hover))
     );
     --site-accent: light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
+    --site-accent-fill: light-dark(rgb(var(--crest-accent-light)), rgb(var(--crest-accent-dark)));
     --site-success: light-dark(rgb(var(--crest-success-light)), rgb(var(--crest-success-dark)));
     --site-warning: light-dark(rgb(var(--crest-warning-light)), rgb(var(--crest-warning-dark)));
     --site-danger: light-dark(rgb(var(--crest-danger-light)), rgb(var(--crest-danger-dark)));
 }
 
+/* SiteControlsMetrics.popover: every card, tile and group of rows the same gap
+   apart and in the same corners, a row's hover surface just inside its card,
+   and text standing in as far on every card. */
+.site-control-panel {
+    --site-control-gap: calc(var(--crest-space-small) + var(--crest-space-extraExtraSmall));
+    --site-control-card-inset: var(--crest-space-extraSmall);
+    --site-control-card-padding: calc(var(--site-control-card-inset) + var(--crest-space-small));
+    --site-control-row-radius: calc(var(--crest-radius-control) - var(--site-control-card-inset));
+}
+
+/* SiteControlsHeightLimit: as tall as the root, up to the room the window has, its cards scrolling to the rest. */
 .site-control-frame {
     display: grid;
-    max-height: calc(100dvh - 2 * var(--crest-space-small));
+    grid-template-rows: minmax(0, 1fr);
+    max-height: var(--site-control-max-height, calc(100dvh - 2 * var(--crest-space-small)));
     border-radius: inherit;
     overflow: hidden;
 }
@@ -3528,14 +3683,23 @@ button.settings-icon-button:hover {
 .site-control-scroll {
     display: flex;
     flex-direction: column;
-    gap: calc(var(--crest-space-extraSmall) + var(--crest-space-extraExtraSmall));
+    gap: var(--site-control-gap);
     min-height: 0;
 }
 
 .site-control-content {
     grid-area: 1 / 1;
     min-width: 0;
-    padding: var(--crest-space-medium);
+    padding: var(--crest-space-large);
+}
+
+/* A page's title stands as far from its cards as its sections from each other. */
+.site-control-content.page {
+    gap: var(--crest-space-large);
+}
+
+.site-control-content.page .site-control-scroll {
+    gap: var(--crest-space-large);
 }
 
 .site-control-content.subpage {
@@ -3545,8 +3709,68 @@ button.settings-icon-button:hover {
 .site-control-scroll {
     overflow-y: auto;
     overscroll-behavior-y: contain;
-    margin-inline: calc(-1 * var(--crest-space-medium));
-    padding-inline: var(--crest-space-medium);
+    margin-inline: calc(-1 * var(--crest-space-large));
+    padding-inline: var(--crest-space-large);
+}
+
+/* SiteControlsCard: Crest's card fill in the corners every card shares. */
+.site-control-card {
+    border-radius: var(--crest-radius-control);
+    background: var(--site-tile);
+}
+
+/* SiteControlsRowGroup: rows on one card, each hover surface just inside it. */
+.site-control-card.rows {
+    display: flex;
+    flex-direction: column;
+    padding: var(--site-control-card-inset);
+}
+
+/* SiteControlsRowButtonStyle: a row's surface reaches past its text, which
+   stands in line with the text of every other card. */
+.site-control-row {
+    display: flex;
+    align-items: center;
+    gap: var(--crest-space-small);
+    min-height: var(--crest-layout-site-controls-row-height);
+    min-width: 0;
+    width: 100%;
+    padding: var(--crest-space-extraExtraSmall) var(--crest-space-small);
+    border-radius: var(--site-control-row-radius);
+    text-align: start;
+    font: var(--crest-type-body);
+}
+
+button.site-control-row:hover:enabled {
+    background: var(--site-tile-hover);
+}
+
+button.site-control-row:disabled {
+    opacity: var(--crest-opacity-disabled);
+}
+
+/* SiteControlsPageSection: a caps label over its card, a footnote under it. */
+.site-control-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--crest-space-small);
+    margin: 0;
+}
+
+.site-control-caps {
+    margin: 0;
+    padding-inline: var(--site-control-card-padding);
+    color: light-dark(rgb(var(--crest-label-light)), rgb(var(--crest-label-dark)));
+    font: var(--crest-type-caps-label);
+    letter-spacing: var(--crest-type-caps-label-tracking);
+    text-transform: uppercase;
+}
+
+.site-control-footnote {
+    margin: 0;
+    padding-inline: var(--site-control-card-padding);
+    color: var(--prompt-ink-secondary);
+    font: var(--crest-type-note);
 }
 
 .site-control-content > :not(.site-control-scroll),
@@ -3570,17 +3794,12 @@ button.settings-icon-button:hover {
 }
 
 .site-control-title {
-    font: var(--crest-type-label);
+    font: var(--crest-type-display-section);
 }
 
 .site-control-host {
     font: var(--crest-type-metadata);
     color: var(--prompt-ink-secondary);
-}
-
-.site-control-actions {
-    display: flex;
-    gap: var(--crest-space-small);
 }
 
 /* The page's blocked pop-up, first in the panel, as the Mac's notice. */
@@ -3615,12 +3834,12 @@ button.settings-icon-button:hover {
 .site-control-action {
     flex: 1;
     min-width: 0;
-    height: 34px;
+    height: var(--crest-layout-site-controls-action-height);
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    border-radius: var(--crest-radius-compact);
+    border-radius: var(--crest-radius-control);
     background: var(--site-tile);
     color: var(--prompt-ink);
     transition: background 100ms ease-in-out;
@@ -3631,25 +3850,11 @@ button.settings-icon-button:hover {
     background: linear-gradient(var(--site-tile-hover), var(--site-tile-hover)), var(--site-tile);
 }
 
-.site-control-action.labelled {
-    font: var(--crest-type-note);
-    white-space: nowrap;
-}
-
-.site-reader-status {
-    color: var(--prompt-ink-secondary);
-}
-
-.site-control-divider {
-    flex: none;
-    height: 1px;
-    background: var(--prompt-border);
-}
-
 .site-security {
     display: flex;
     flex-direction: column;
     gap: var(--crest-space-small);
+    padding: var(--site-control-card-padding);
     font: var(--crest-type-note);
 }
 
@@ -3694,13 +3899,6 @@ button.settings-icon-button:hover {
     color: var(--prompt-ink-secondary);
 }
 
-.site-permissions {
-    display: flex;
-    flex-direction: column;
-    gap: var(--crest-space-medium);
-    font: var(--crest-type-metadata);
-}
-
 .site-permissions-toggle {
     display: flex;
     align-items: center;
@@ -3711,10 +3909,7 @@ button.settings-icon-button:hover {
 }
 
 .site-permission {
-    display: flex;
-    align-items: center;
     justify-content: space-between;
-    gap: var(--crest-space-small);
 }
 
 /* Whether the Space blocks ads and trackers on the site. */
@@ -3757,9 +3952,8 @@ button.settings-icon-button:hover {
 .site-permission-label {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--crest-space-small);
     min-width: 0;
-    font: var(--crest-type-metadata);
 }
 
 .site-permission-choice {
@@ -3838,7 +4032,8 @@ button.settings-icon-button:hover {
 /* The Mac insets its notice from the anchored page area. */
 .notices {
     position: absolute;
-    top: var(--crest-layout-feedback-inset);
+    /* Keep the capsule below a split's address bars, where it cannot cover their controls. */
+    top: calc(var(--split-address-toolbar-height, 0px) + var(--crest-layout-feedback-inset));
     inset-inline: var(--crest-layout-feedback-inset);
     display: grid;
     justify-items: end;
@@ -4121,6 +4316,44 @@ embed.page-frame {
     background: none;
 }
 
+/* Keep the requesting embed mounted and focused as its viewport fills the window. */
+.browser-window.page-fullscreen {
+    --title-bar-height: 0px;
+}
+
+.page-fullscreen > :not(.sidebar-slot, .sidebar-card-shadow, .sidebar-edge-host, .fullscreen-disclosure) {
+    visibility: hidden;
+}
+
+.page-fullscreen
+    :is(
+        .space-content-page,
+        .page-columns,
+        .page-card,
+        .peek-stack,
+        .peek-card,
+        .developer-available,
+        .developer-inspected-page,
+        .developer-surface
+    ):has(.page-frame-fullscreen) {
+    overflow: visible;
+    transform: none !important;
+    translate: none !important;
+}
+
+.page-fullscreen embed.page-frame-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    visibility: visible;
+    pointer-events: auto;
+    -webkit-app-region: no-drag;
+}
+
+.page-fullscreen > .space-content {
+    z-index: 1;
+}
+
 /* BrowserLinkHoverPreview: destination of a hovered link at the bottom-left
    corner of the page card on Crest's floating flyout surface. */
 .link-hover-preview {
@@ -4366,6 +4599,7 @@ embed.page-frame {
    person selects or presses there is Crest blue, the brand's accent, lifted
    on the dark scheme; the accent as text is a shade further from the ground. */
 .browser-window.reads-light,
+.quick-window.reads-light,
 .space-content-page.reads-light {
     --pal-accent: rgb(var(--crest-accent-dark));
     --pal-accent-text: rgb(var(--crest-accent-text-dark));
@@ -4378,6 +4612,7 @@ embed.page-frame {
 }
 
 .browser-window.reads-dark,
+.quick-window.reads-dark,
 .space-content-page.reads-dark {
     --pal-accent: rgb(var(--crest-accent-light));
     --pal-accent-text: rgb(var(--crest-accent-text-light));
@@ -4856,38 +5091,45 @@ embed.page-frame {
     grid-area: 1 / 1;
 }
 
-/* The Common Lists button, as the Mac's: the list it opens, badged while
-   downloads finished unseen. */
-.common-lists-button {
+/* BrowserSidebarLibraryButton: a 30-point chrome button in the Space
+   switcher's 32-point outer corner, badged while downloads finished unseen. */
+.library-button {
+    /* Anything drawn inside it, its hover surface first, takes this corner
+       less its inset, so the two stay concentric. */
+    --library-button-radius: var(--crest-radius-compact);
     position: relative;
     overflow: visible;
+    border-radius: var(--library-button-radius);
 }
 
-.common-lists-symbol {
+.space-strip-utilities .chrome-button.library-button {
+    width: var(--crest-layout-sidebar-navigation-target);
+    height: var(--crest-layout-sidebar-navigation-target);
+    margin: calc((32px - var(--crest-layout-sidebar-navigation-target)) / 2);
+}
+
+.library-button-symbol {
     display: grid;
     place-items: center;
 }
 
-.common-lists-progress {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    pointer-events: none;
-}
-
-/* BrowserUtilityNotificationBadge: at least 16 each way, 4 in from its ends,
-   raised 4 off the top trailing corner, ringed with a live download's progress. */
+/* BrowserUtilityNotificationBadge: a capsule at least 16 each way, 4 in from
+   its ends, raised 4 off the top trailing corner. Its progress ring stands
+   outside it (BadgeAppearance.ring): its track the subtle border, its arc in
+   the badge's colour with round caps, eased as loading progress is, and a
+   quarter arc going round once a second while the size is unknown. */
 .utility-badge {
+    --utility-badge-size: 16px;
     position: absolute;
-    top: -4px;
-    right: -4px;
-    min-width: 16px;
-    height: 16px;
-    padding: 0 4px;
+    top: calc(-1 * var(--crest-space-extraSmall));
+    inset-inline-end: calc(-1 * var(--crest-space-extraSmall));
+    min-width: var(--utility-badge-size);
+    height: var(--utility-badge-size);
+    box-sizing: border-box;
+    padding: 0 var(--crest-space-extraSmall);
     display: grid;
     place-items: center;
-    border-radius: 8px;
+    border-radius: calc(var(--utility-badge-size) / 2);
     font: var(--crest-type-badge);
     font-variant-numeric: var(--crest-type-badge-digits);
     z-index: 1;
@@ -4895,272 +5137,39 @@ embed.page-frame {
 
 .utility-badge-ring {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
     overflow: visible;
     fill: none;
-    stroke: rgb(var(--primary-rgb) / 0.72);
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    vector-effect: non-scaling-stroke;
+    pointer-events: none;
 }
 
-.utility-badge-ring > rect {
+.utility-badge-track {
+    stroke: var(--surface-border);
+}
+
+.utility-badge-arc {
+    stroke-linecap: round;
     transition: stroke-dasharray var(--crest-loading-progress);
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .utility-badge-ring > rect {
-        transition: none;
+.utility-badge-arc.turning {
+    stroke-dasharray: 25 75;
+    animation: utility-badge-turn 1s linear infinite;
+}
+
+@keyframes utility-badge-turn {
+    to {
+        stroke-dashoffset: -100;
     }
 }
 
-/* The archive, history and downloads destinations fanned out beside the
-   sidebar: 44-point glass circles, the list on show prominent in the
-   Space's colour. */
-.utility-fan {
-    position: fixed;
-    inset: 0;
-    z-index: 40;
-    pointer-events: none;
-}
+@media (prefers-reduced-motion: reduce) {
+    .utility-badge-arc {
+        transition: none;
+    }
 
-.utility-fan-button {
-    position: absolute;
-    inset: 0 auto auto 0;
-    width: var(--crest-layout-utility-fan-button);
-    height: var(--crest-layout-utility-fan-button);
-    display: grid;
-    place-items: center;
-    border: 0;
-    border-radius: 50%;
-    opacity: 0;
-    pointer-events: auto;
-    color: var(--crest-display-ink);
-    background: light-dark(var(--crest-material-thin-light), var(--crest-material-thin-dark));
-    box-shadow:
-        0 0 0 0.5px var(--crest-divider),
-        var(--crest-elevation-lifted);
-    backdrop-filter: var(--crest-material-thin-filter);
-    -webkit-app-region: no-drag;
-}
-
-.utility-fan-button:focus-visible {
-    outline: var(--crest-layout-focus-ring) solid Highlight;
-}
-
-.utility-fan-button.selected {
-    color: white;
-    box-shadow:
-        inset 0 0 0 0.5px rgb(255 255 255 / 0.35),
-        0 6px 18px rgb(0 0 0 / 0.22);
-}
-
-/* A Space's utility list in place of its tabs: the search toolbar where the
-   address field stood, then the list grouped by when. */
-.utility-list {
-    position: absolute;
-    inset: 0 var(--crest-space-small);
-    display: flex;
-    flex-direction: column;
-    pointer-events: none;
-}
-
-.utility-toolbar:not([inert]),
-.utility-body:not([inert]) {
-    pointer-events: auto;
-}
-
-.utility-bodies {
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    grid-template-rows: minmax(0, 1fr);
-}
-
-.utility-body {
-    grid-area: 1 / 1;
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-}
-
-.utility-toolbar {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding-bottom: 4px;
-}
-
-/* The field stands in for the address field: 36 tall, the sidebar's layer
-   radius (14 at the default setting), 9 in from either end. */
-.utility-search {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    height: 36px;
-    padding: 0 9px;
-    border-radius: 14px;
-    background: var(--field);
-    box-shadow: inset 0 0 0 1px var(--surface-border);
-    color: var(--fg);
-}
-
-.utility-search-glyph {
-    flex: none;
-    color: var(--fg-secondary);
-}
-
-.utility-search-input {
-    flex: 1;
-    min-width: 0;
-    border: 0;
-    outline: none;
-    background: none;
-    color: var(--fg);
-    font: 13px var(--crest-font-system);
-}
-
-.utility-search-input::placeholder {
-    color: var(--fg-secondary);
-}
-
-.utility-search-clear {
-    flex: none;
-    display: grid;
-    place-items: center;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: rgb(var(--primary-rgb) / 0.3);
-}
-
-.utility-filter {
-    flex: none;
-    width: 44px;
-    height: 36px;
-    display: grid;
-    place-items: center;
-    border: 0;
-    border-radius: var(--crest-radius-control);
-    background: none;
-    color: var(--fg);
-}
-
-.utility-sections {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    margin: 0 -8px;
-}
-
-.utility-section-title {
-    margin: 0;
-    padding: 8px 16px 4px;
-    font-size: 10px;
-    font-weight: 600;
-    color: var(--fg-secondary);
-}
-
-/* BrowserUtilityListRow: 2 above and below, 8 either side, the label 4 and 8
-   inside the hover surface. */
-.utility-row,
-.utility-row-download {
-    width: calc(100% - 16px);
-    margin: 2px 8px;
-}
-
-.utility-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 4px;
-    border: 0;
-    border-radius: 8px;
-    background: none;
-    color: var(--fg);
-    text-align: start;
-    transition: background 100ms ease-in-out;
-}
-
-.utility-row:hover {
-    background: rgb(var(--primary-rgb) / 0.08);
-}
-
-.utility-row-icon {
-    flex: none;
-    width: 24px;
-    height: 24px;
-    display: grid;
-    place-items: center;
-    color: var(--fg-secondary);
-}
-
-.utility-row-text {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.utility-row-title,
-.utility-row-subtitle {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-.utility-row-title {
-    font-size: 13px;
-}
-
-.utility-row-subtitle {
-    font-size: 10px;
-    color: var(--fg-secondary);
-}
-
-.utility-row-subtitle > svg {
-    vertical-align: -1px;
-}
-
-.utility-row-trailing {
-    flex: none;
-    display: grid;
-    place-items: center;
-    color: var(--fg-secondary);
-}
-
-.utility-row-trailing.tertiary {
-    color: rgb(var(--primary-rgb) / 0.3);
-}
-
-/* ContentUnavailableView: the symbol, the title and what to do, centred. */
-.utility-empty {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 24px 16px;
-    text-align: center;
-    color: var(--fg-secondary);
-    font: var(--crest-type-body);
-}
-
-.utility-empty > svg {
-    margin-bottom: 6px;
-}
-
-.utility-empty strong {
-    color: var(--fg);
-    font: var(--crest-type-display-page);
+    .utility-badge-arc.turning {
+        animation: none;
+    }
 }
 
 /* The system colours an archive reason wears, as the sidebar's scheme reads them. */
@@ -5486,62 +5495,20 @@ embed.page-frame {
     white-space: nowrap;
 }
 
-/* BrowserSiteExtensionsSection in Site Controls. */
-.site-extensions {
-    display: grid;
-    gap: 8px;
-}
-
-/* The Mac's Extensions heading: the headline over its caption-size rows. */
-.site-extensions-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    color: var(--prompt-ink);
-    font-size: 13px;
-    font-weight: 700;
-}
-
-.site-extensions-manage {
-    display: grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--prompt-ink) 8%, transparent);
-    color: var(--prompt-ink);
-}
-
-.site-extensions-empty {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 10px;
-    color: var(--prompt-ink-secondary);
-}
-
-.site-extensions-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-}
-
-.site-extension {
-    position: relative;
-}
-
+/* BrowserSiteExtensionActionControl in Site Controls: a tile on the card fill. */
 .site-extension-action {
     display: grid;
     place-items: center;
     width: 100%;
-    height: 34px;
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--prompt-ink) 6%, transparent);
-    transition: background-color 100ms ease-in-out;
+    height: var(--crest-layout-site-controls-action-height);
+    border-radius: var(--crest-radius-control);
+    background: var(--site-tile);
+    color: var(--prompt-ink);
+    transition: background 100ms ease-in-out;
 }
 
 .site-extension-action:hover {
-    background: color-mix(in srgb, var(--prompt-ink) 11%, transparent);
+    background: linear-gradient(var(--site-tile-hover), var(--site-tile-hover)), var(--site-tile);
 }
 
 .site-extension-pin {
@@ -5566,7 +5533,7 @@ embed.page-frame {
 }
 
 .site-extension-pin.pinned {
-    color: var(--prompt-accent);
+    color: var(--site-accent);
 }
 
 /* BrowserSpaceAccessView over a locked Space's card: the surface, faintly in
@@ -5596,6 +5563,17 @@ embed.page-frame {
         --access-secondary: rgb(255 255 255 / 0.55);
         --access-button: rgb(255 255 255 / 0.1);
     }
+}
+
+/* BrowserSpaceAccessView's contentOverlay: over a locked Space's card of the
+   Space manager, in the card's corners, on a surface its blurred page shows
+   through, as the Mac's surface layer. */
+.space-access.overlay {
+    z-index: 2;
+    border-radius: inherit;
+    background:
+        linear-gradient(var(--access-tint), var(--access-tint)),
+        color-mix(in srgb, var(--access-surface) 72%, transparent);
 }
 
 .space-access-content {
@@ -5809,6 +5787,11 @@ embed.page-frame {
 .folder-section {
     position: relative;
     isolation: isolate;
+    --folder-material: color-mix(
+        in srgb,
+        var(--folder-tint) calc(var(--crest-opacity-folder-wash) * 100%),
+        var(--window-material-fill, transparent)
+    );
 }
 
 .folder-section::before {
@@ -5821,7 +5804,7 @@ embed.page-frame {
         calc(var(--sidebar-layer-radius) - var(--crest-space-extraSmall) * var(--section-depth, 0))
     );
     corner-shape: squircle;
-    background: color-mix(in srgb, var(--folder-tint) calc(var(--crest-opacity-folder-wash) * 100%), transparent);
+    background: var(--folder-material);
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--crest-row-surface-duration) ease-in-out;
@@ -5853,9 +5836,7 @@ embed.page-frame {
 /* Where highlights always show, a hover washes the surface a little more. */
 .folders-always-visible .folder-section:not(.group):hover::before,
 .groups-always-visible .folder-section.group:hover::before {
-    background:
-        linear-gradient(rgb(var(--primary-rgb) / var(--crest-opacity-hover)) 0 0),
-        color-mix(in srgb, var(--folder-tint) calc(var(--crest-opacity-folder-wash) * 100%), transparent);
+    background: linear-gradient(rgb(var(--primary-rgb) / var(--crest-opacity-hover)) 0 0), var(--folder-material);
 }
 
 /* A folder's or group's count, its tinted title and its plain icon, each as
@@ -5912,7 +5893,7 @@ embed.page-frame {
         color-mix(in srgb, var(--field-accent) calc(var(--address-border, 0) * 100%), transparent);
 }
 
-.address-field.one-line .address-summary > .address-swap {
+.address-field.one-line .address-summary .address-swap {
     flex-direction: row;
     gap: 0;
 }
