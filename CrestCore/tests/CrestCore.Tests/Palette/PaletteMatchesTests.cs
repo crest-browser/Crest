@@ -317,7 +317,8 @@ public sealed partial class BrowserContractsTests {
     }
 
     /// A Start Page's field loads the address in the blank page a window keeps behind that Start Page, as iOS does,
-    /// and the tab takes the address at once, so the window stops showing the Start Page before the load lands.
+    /// and the tab takes the address once the page starts loading it, so the window stops showing the Start Page
+    /// before the load lands without laying out the page before the load may start.
     [Fact]
     public void StartPagePaletteLoadsInThePageKeptBehindItsStartPage() {
         var shown = Guid.NewGuid();
@@ -337,8 +338,13 @@ public sealed partial class BrowserContractsTests {
 
         Assert.Equal(new LoadPage(blank, "https://destination.example"), binding.Commands[^1]);
         Assert.Equal(start, device.Tab(window, space));
+        Assert.True(device.Authority.Current.ViewedSpace(space)!.Tabs.Single(candidate => candidate.Id == start).IsStartPage);
+
+        device.Report(new NavigationStarted(blank, "https://destination.example/", SameDocument: false));
+
         var tab = device.Authority.Current.ViewedSpace(space)!.Tabs.Single(candidate => candidate.Id == start);
         Assert.False(tab.IsStartPage);
+        Assert.Equal("https://destination.example/", tab.Url);
         Assert.Single(binding.Commands, command => command is LoadPage);
     }
 
@@ -459,6 +465,7 @@ public sealed partial class BrowserContractsTests {
         device.Send(Assert.IsType<PaletteCommitMove>(row.Primary.Move).Commit);
 
         Assert.Equal(new LoadPage(blank, address), binding.Commands[^1]);
+        device.Report(new NavigationStarted(blank, address, SameDocument: false));
         var tab = device.Authority.Current.ViewedSpace(space)!.Tabs.Single(candidate => candidate.Id == start);
         Assert.False(tab.IsStartPage);
     }

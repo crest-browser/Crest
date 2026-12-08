@@ -51,6 +51,9 @@ internal sealed class Page {
     internal DateTimeOffset? QuickWindowPromotionDeadline { get; set; }
     /// The tab waiting to take this live page after its engine surface moves.
     internal (Guid WindowId, Guid TabId)? PromotionDestination { get; set; }
+    /// Whether the next document the page starts loading gives its tab the address, while that tab still shows the
+    /// Start Page that keeps this page behind it: a palette pick on that Start Page loads here.
+    internal bool GivesStartPageItsAddress { get; set; }
     internal bool HasQuickWindowFrame => WindowHandoff is not null || QuickWindowFrameId is not null;
     internal bool IsStandaloneQuickWindow => QuickWindowFrameId == WindowId;
     internal Guid NativeWindowId => QuickWindowFrameId ?? WindowId;
