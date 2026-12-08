@@ -26,7 +26,7 @@ Workspace folders no later job reads (downloads, scratch and engines) are left o
 
 ### Runners are trimmed to what Chromium needs
 
-Runner preparation keeps one Xcode and deletes what Chromium never uses, but keeps Go, which the build runs, and Python in the tool cache. It installs the Metal toolchain, which ANGLE compiles its shaders with, and, for the merge job, Rosetta, because the smoke test launches each architecture and x64 runs through it on an arm64 runner. Code: `.config/mise/tasks/engine/hosted.py` (`prepare_runner`), `.github/actions/prepare-engine-runner`.
+Runner preparation keeps one Xcode and deletes what Chromium never uses, but keeps Go, which the build runs, and Python in the tool cache. It installs the Metal toolchain, which ANGLE compiles its shaders with, and, for the merge job, Rosetta, because the smoke test launches each architecture and x64 runs through it on an arm64 runner. Ninja comes from pip, which installs it only as the macOS wheel whose hash the requirements file pins, so a runner never builds or runs another file. Code: `.config/mise/tasks/engine/hosted.py` (`prepare_runner`), `.github/actions/prepare-engine-runner` (`requirements.txt`).
 
 ### Engine builds queue instead of cancelling
 

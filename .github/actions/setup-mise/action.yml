@@ -9,9 +9,10 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Trust the repository's mise configuration
+    # ADR 0001: CI installs only the downloads mise.lock pins by checksum
+    - name: Trust the repository's mise configuration and require its lock
       shell: bash
-      run: echo "MISE_TRUSTED_CONFIG_PATHS=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+      run: printf 'MISE_TRUSTED_CONFIG_PATHS=%s\nMISE_LOCKED=1\n' "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
 
     - name: Put Git Bash first on PATH
       if: runner.os == 'Windows'
