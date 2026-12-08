@@ -473,6 +473,11 @@ button {
     min-width: 0;
 }
 
+/* Reload sits directly in the navigation toolbar, outside the history buttons' no-drag wrappers. */
+.split-address-toolbar .navigation-toolbar > .navigation-button {
+    -webkit-app-region: no-drag;
+}
+
 .page-column:not(.focused) > .split-address-toolbar {
     opacity: 0.5;
 }
