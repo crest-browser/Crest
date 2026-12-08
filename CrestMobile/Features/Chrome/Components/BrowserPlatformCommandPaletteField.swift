@@ -107,7 +107,20 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
         }
 
         func textFieldDidChangeSelection(_ textField: UITextField) { editingChanged() }
-        func textFieldDidBeginEditing(_ textField: UITextField) { editingChanged() }
+
+        /// What the person typed while the field was on its way comes first,
+        /// replacing only what the palette opened with, then their Return.
+        func textFieldDidBeginEditing(_ textField: UITextField) {
+            guard let typed = BrowserCommandPaletteTypeahead.handOver(in: textField.window) else {
+                editingChanged()
+                return
+            }
+            if !model.openedWith.isEmpty, textField.text == model.openedWith { textField.selectAll(nil) }
+            if !typed.text.isEmpty { textField.insertText(typed.text) }
+            editingChanged()
+            if typed.returns { model.pressReturn() }
+        }
+
         func textFieldDidEndEditing(_ textField: UITextField) {
             model.rejectURLCompletion()
             field?.refreshSuffix()

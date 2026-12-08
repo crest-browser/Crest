@@ -371,6 +371,64 @@ public sealed partial class BrowserContractsTests {
         Assert.DoesNotContain(binding.Commands, command => command is LoadPage load && load.PageId == behind);
     }
 
+    /// An address picked after its window moved to another tab still opens, in a new tab of that window and Space, and
+    /// the tabs it ranked beside keep their pages. The same pick sent again is refused, so a repeated Return opens one
+    /// tab, and a pick in a Space that locked after it ranked stays refused.
+    [Fact]
+    public void AnAddressPickedAfterItsWindowChangedTabsOpensInANewTab() {
+        var shown = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var (session, space) = PaletteSession([
+            OpenTab(shown, "Home", "https://home.example/"), OpenTab(other, "Other", "https://other.example/")]);
+        using var device = new TestDevice(session);
+        var window = device.Open(space, (space, shown));
+        var origin = new PaletteOrigin(window, space, shown, null, PaletteSurface.Location);
+        PaletteCommitMove Pick(string text) => Assert.IsType<PaletteCommitMove>(Ranked(device.Query(Matching(origin, text)))[0].Primary.Move);
+        var move = Pick("destination.example");
+        var later = Pick("later.example");
+
+        device.Send(new ShowTab(window, space, other));
+        device.Send(move.Commit);
+
+        var tabs = device.Authority.Current.ViewedSpace(space)!.Tabs;
+        Assert.Equal("https://destination.example", tabs.Single(tab => tab.Id == device.Tab(window, space)).Url);
+        Assert.Equal("https://home.example/", tabs.Single(tab => tab.Id == shown).Url);
+        Assert.Equal("https://other.example/", tabs.Single(tab => tab.Id == other).Url);
+        Assert.IsType<PaletteSourceChanged>(Assert.Throws<Rejected>(() => device.Send(move.Commit)).Rejection);
+        Assert.Equal(3, device.Authority.Current.ViewedSpace(space)!.Tabs.Count);
+
+        device.Send(new SetSpaceAccess(device.Workspace, space, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        device.Send(new LockSpace(space));
+        Assert.IsType<SpaceLocked>(Assert.Throws<Rejected>(() => device.Send(later.Commit)).Rejection);
+    }
+
+    /// A Start Page two windows already share, as an older session could leave them, opens what the window without its
+    /// page types in a new tab of that window, and the other window keeps its Start Page and page.
+    [Fact]
+    public void AStartPageSharedWithAnotherWindowOpensItsFieldInANewTab() {
+        var shown = Guid.NewGuid();
+        var (session, space) = PaletteSession([OpenTab(shown, "Home", "https://home.example/")]);
+        using var device = new TestDevice(session);
+        var binding = new RecordingEngine();
+        device.Register(binding);
+        var first = device.Open(space, (space, shown));
+        var start = Guid.NewGuid();
+        device.Send(new ShowStartPage(device.Workspace, first, space, start, OutsideSplits: false, PlacesAsNewTab: true));
+        var behind = device.ShowPage(first, space, start, PageSnapshot.Blank);
+        var second = device.Open(space, (space, start));
+        var origin = new PaletteOrigin(second, space, start, null, PaletteSurface.Embedded);
+        var move = Assert.IsType<PaletteCommitMove>(Ranked(device.Query(Matching(origin, "destination.example")))[0].Primary.Move);
+
+        device.Send(move.Commit);
+
+        Assert.Equal(start, device.Tab(first, space));
+        var tabs = device.Authority.Current.ViewedSpace(space)!.Tabs;
+        Assert.True(tabs.Single(tab => tab.Id == start).IsStartPage);
+        Assert.Equal("https://destination.example", tabs.Single(tab => tab.Id == device.Tab(second, space)).Url);
+        Assert.DoesNotContain(binding.Commands, command => command is LoadPage load && load.PageId == behind);
+        Assert.IsType<PaletteSourceChanged>(Assert.Throws<Rejected>(() => device.Send(move.Commit)).Rejection);
+    }
+
     /// A history address longer than typing allows still opens from a Start Page with a page behind it: the tab takes
     /// the chosen address as it is, as its page loads it.
     [Fact]
