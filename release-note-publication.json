@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "quit-during-download-asks-once",
+    "development": "lighter-page-bridges-for-dom-and-focus-updates",
     "nightly": "locked-space-link-notice"
   }
 }
