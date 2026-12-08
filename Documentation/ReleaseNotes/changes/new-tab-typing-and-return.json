@@ -9,14 +9,12 @@
     {
       "id": "new-tab-own-start-page-per-window",
       "category": "fixed",
-      "message": "A new tab in a second window opens a Start Page of its own, so what you type there opens in that window and the other window keeps its Start Page.",
-      "platforms": ["mac", "ios", "windows"]
+      "message": "A new tab in a second window opens a Start Page of its own, so what you type there opens in that window and the other window keeps its Start Page."
     },
     {
       "id": "palette-pick-opens-after-window-changes",
       "category": "fixed",
-      "message": "An address or search picked in the command palette after its window moved to another tab or page opens in a new tab of that window, instead of not opening.",
-      "platforms": ["mac", "ios", "windows"]
+      "message": "An address or search picked in the command palette after its window moved to another tab or page opens in a new tab of that window, instead of not opening."
     }
   ]
 }
