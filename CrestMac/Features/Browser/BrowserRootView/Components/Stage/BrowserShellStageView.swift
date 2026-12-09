@@ -144,7 +144,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSV
         let previous = self.placement
         let onLeft = placement.liesOnLeft(in: direction)
         let standing = sidebarOrigin(at: now)
-        let slideMoves = (retreat.target, retreat.settlesAt, crossing.target, crossing.settlesAt)
+        let slideMoves = (liesOnLeft, retreat.target, retreat.settlesAt, crossing.target, crossing.settlesAt)
         self.placement = placement
         let spring = previous.flatMap { previous in
             previous != placement ? motion?.spring(from: previous, to: placement) : nil
@@ -176,7 +176,8 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSV
                 spring != nil && shows ? standing - placeOrigin - retreatSlide(at: now) : 0)
             crossing.move(to: 0, at: now, along: spring)
         }
-        if slideMoves != (retreat.target, retreat.settlesAt, crossing.target, crossing.settlesAt) {
+        // A slide changes with its springs, and turns around with the side.
+        if slideMoves != (liesOnLeft, retreat.target, retreat.settlesAt, crossing.target, crossing.settlesAt) {
             playSlide(from: now)
         }
         // This update reaches the screen a frame from now, already moving.
