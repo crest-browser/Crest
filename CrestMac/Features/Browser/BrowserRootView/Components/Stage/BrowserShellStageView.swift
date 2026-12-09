@@ -5,17 +5,23 @@ import SwiftUI
 /// The native view behind ``BrowserShellStage``: the page's hosting view, and
 /// above it the sidebar's, on a carrier whose layer slides it.
 ///
-/// Each frame of a move fits the page to its new width and slides the
-/// sidebar's layer; the sidebar's own views keep the frames SwiftUI gave them
-/// where it shows, so nothing inside it is laid out or redrawn while it moves.
-/// The window's buttons, which ride on the sidebar's card, slide with it in
-/// the same frame.
+/// Core Animation plays the sidebar's slide on the carrier's layer, drawn
+/// from the stage's own springs, at the display's full rate; the sidebar's
+/// views keep the frames SwiftUI gave them where it shows, so nothing inside
+/// it is laid out or redrawn while it moves. Each frame of the stage's clock
+/// fits the page to its new width. The window's buttons, which ride on the
+/// sidebar's card, wait out the slide and come back where it lands.
 @MainActor
 final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSView {
     // MARK: - Types
 
     private typealias SidebarRoot = BrowserShellStageSidebar<Sidebar>
     private typealias PageBarRoot = BrowserShellStagePageBar<PageBar>
+
+    // MARK: - Static Variables
+
+    /// The key of the sidebar's slide among the carrier layer's animations.
+    private static var slideKey: String { "slide" }
 
     // MARK: - Variables
 
@@ -138,6 +144,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSV
         let previous = self.placement
         let onLeft = placement.liesOnLeft(in: direction)
         let standing = sidebarOrigin(at: now)
+        let slideMoves = (retreat.target, retreat.settlesAt, crossing.target, crossing.settlesAt)
         self.placement = placement
         let spring = previous.flatMap { previous in
             previous != placement ? motion?.spring(from: previous, to: placement) : nil
@@ -169,6 +176,9 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSV
                 spring != nil && shows ? standing - placeOrigin - retreatSlide(at: now) : 0)
             crossing.move(to: 0, at: now, along: spring)
         }
+        if slideMoves != (retreat.target, retreat.settlesAt, crossing.target, crossing.settlesAt) {
+            playSlide(from: now)
+        }
         // This update reaches the screen a frame from now, already moving.
         arrange(at: spring == nil ? now : now + frameInterval)
         if isMoving { startClock() }
@@ -190,9 +200,15 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSV
         retreat.value(at: time) * (liesOnLeft ? -1 : 1)
     }
 
+    /// How far the sidebar stands from its place at `time`, across the
+    /// window.
+    private func slide(at time: TimeInterval) -> CGFloat {
+        retreatSlide(at: time) + crossing.value(at: time)
+    }
+
     /// Where the sidebar's left end stands along the window at `time`.
     private func sidebarOrigin(at time: TimeInterval) -> CGFloat {
-        placeOrigin + retreatSlide(at: time) + crossing.value(at: time)
+        placeOrigin + slide(at: time)
     }
 
     /// The time between two frames of the window's display.
@@ -225,15 +241,42 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSV
         let isAway = isPutAway && !retreat.isMoving
         if sidebarCarrier.isHidden != isAway { sidebarCarrier.isHidden = isAway }
 
-        let slide = retreatSlide(at: time) + crossing.value(at: time)
+        let slide = slide(at: time)
         let isSliding = retreat.isMoving || crossing.isMoving
         sidebarCarrier.slidingCard =
             isSliding ? NSRect(x: placeOrigin + slide, y: 0, width: region, height: size.height) : nil
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        sidebarCarrier.layer?.sublayerTransform = CATransform3DMakeTranslation(slide, 0, 0)
-        CATransaction.commit()
+        // The layer rests where the slide ends; the slide plays over it.
+        let rest = CATransform3DMakeTranslation(self.slide(at: .infinity), 0, 0)
+        if let layer = sidebarCarrier.layer, !CATransform3DEqualToTransform(layer.sublayerTransform, rest) {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.sublayerTransform = rest
+            CATransaction.commit()
+        }
         windowControls?.carry(slide: slide, isSliding: isSliding)
+    }
+
+    /// Hands the sidebar's slide to Core Animation, from `time` until it
+    /// settles, drawn from the stage's springs a display frame apart. The
+    /// render server plays it at the display's full rate, which the system
+    /// does not always give a clock in the app, as with a 120 Hz display
+    /// beside a 60 Hz one. A new slide starts where the last one stands.
+    private func playSlide(from time: TimeInterval) {
+        guard let layer = sidebarCarrier.layer else { return }
+        guard let end = [retreat.settlesAt, crossing.settlesAt].compactMap({ $0 }).max(), end > time else {
+            layer.removeAnimation(forKey: Self.slideKey)
+            return
+        }
+        let step = frameInterval
+        let steps = Int(((end - time) / step).rounded(.up))
+        let slide = CAKeyframeAnimation(keyPath: "sublayerTransform.translation.x")
+        slide.values = (0...steps).map { self.slide(at: min(end, time + Double($0) * step)) }
+        slide.duration = Double(steps) * step
+        slide.beginTime = layer.convertTime(time, from: nil)
+        slide.fillMode = .backwards
+        let rate = Float(1 / step)
+        slide.preferredFrameRateRange = CAFrameRateRange(minimum: rate / 2, maximum: rate, preferred: rate)
+        layer.add(slide, forKey: Self.slideKey)
     }
 
     // MARK: - Actions - Clock

@@ -31,6 +31,8 @@ struct BrowserShellStageSpring {
 
     /// Whether the length is still on its way to its target.
     var isMoving: Bool { move != nil }
+    /// When the length settles on its target, for a length on its way.
+    var settlesAt: TimeInterval? { move.map { $0.start + $0.settlingDuration } }
 
     // MARK: - Initializers
 
