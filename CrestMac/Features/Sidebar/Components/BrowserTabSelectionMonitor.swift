@@ -171,6 +171,12 @@ struct BrowserTabSelectionMonitor: View {
             }
             let local = convert(event.locationInWindow, from: nil)
             let globalPoint = CGPoint(x: globalFrame.minX + local.x, y: globalFrame.minY + local.y)
+            // Let the close button finish its press without changing the row's selection on mouse-down.
+            if event.type == .leftMouseDown, !event.modifierFlags.contains(.control),
+                sidebarInteraction.sidebarReorderState.containsSelectionControl(at: globalPoint, in: assignment)
+            {
+                return event
+            }
             guard let window,
                 let id = sidebarInteraction.sidebarReorderState.selectionItem(
                     at: globalPoint, in: assignment)

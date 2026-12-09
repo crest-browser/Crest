@@ -42,6 +42,41 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
         )
     }
 
+    func testSelectionYieldsOnlyInsideTheLiveCloseControl() {
+        let state = BrowserSidebarReorderState()
+        let space = BrowserSpaceRuntimeAssignment(spaceID: fixedUUID(10), profileID: fixedUUID(11))
+        let other = BrowserSpaceRuntimeAssignment(spaceID: fixedUUID(12), profileID: fixedUUID(13))
+        let sidebar = UUID()
+        let scroll = UUID()
+        let owner = UUID()
+        let item = BrowserSelectionItemID.tab(UUID())
+        let viewport = CGRect(x: 0, y: 60, width: 230, height: 100)
+        state.register(sidebarViewport: viewport, for: sidebar)
+        state.register(scrollRegionFrame: viewport, for: scroll)
+        state.register(scrollContentOrigin: CGPoint(x: 0, y: 60), for: scroll)
+        state.register(
+            selectionTarget: item, in: space, frame: CGRect(x: 0, y: 20, width: 230, height: 36),
+            for: UUID(), sidebarViewportID: sidebar, scrollRegionID: scroll, isContentRelative: true)
+        let control = BrowserSidebarReorderGeometry.SelectionControl(
+            space: space, frame: CGRect(x: 202, y: 24, width: 28, height: 28),
+            sidebarViewportID: sidebar, scrollRegionID: scroll, isContentRelative: true)
+        state.updateSelectionControl(control, for: owner)
+
+        XCTAssertTrue(state.containsSelectionControl(at: CGPoint(x: 216, y: 98), in: space))
+        XCTAssertFalse(state.containsSelectionControl(at: CGPoint(x: 216, y: 98), in: other))
+        XCTAssertFalse(state.containsSelectionControl(at: CGPoint(x: 60, y: 98), in: space))
+        XCTAssertEqual(state.selectionItem(at: CGPoint(x: 60, y: 98), in: space), item)
+
+        state.register(scrollContentOrigin: CGPoint(x: 0, y: 20), for: scroll)
+        XCTAssertFalse(state.containsSelectionControl(at: CGPoint(x: 216, y: 98), in: space))
+        XCTAssertFalse(state.containsSelectionControl(at: CGPoint(x: 216, y: 58), in: space))
+        XCTAssertTrue(state.containsSelectionControl(at: CGPoint(x: 216, y: 65), in: space))
+
+        state.updateSelectionControl(nil, for: owner)
+        XCTAssertFalse(state.containsSelectionControl(at: CGPoint(x: 216, y: 65), in: space))
+        XCTAssertEqual(state.selectionItem(at: CGPoint(x: 216, y: 65), in: space), item)
+    }
+
     func testVirtualRowRunReorderPreservesScrollOriginLiftPreviewAndGapMovement() throws {
         let state = BrowserSidebarReorderState()
         let space = BrowserSpaceRuntimeAssignment(spaceID: fixedUUID(10), profileID: fixedUUID(11))
