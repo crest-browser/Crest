@@ -1,7 +1,7 @@
 {
   "chrome/BUILD.gn": {
-    "after": "90a93c565115bf60932f788b6dad3b45ca5d9ff8d19f6f4379bf43ec01984bb5",
-    "before": "9487b5f18fd4bada1fd189cdadb8a5df515b3285c736ec6cd9d8b4b397dd0f2a"
+    "after": "808842240fa834082d8776bad075ca9f8ad3b137cdc61ee0beb78a40ce358e41",
+    "before": "a25e3c988c47addf35c3c3a6763878d468062ec638bf0363f08e16748273424b"
   },
   "chrome/app/chrome_dll.rc": {
     "after": "c298aefb419e23ae77714aa89f8594f075041d531898906201e7a8401390bdd6",

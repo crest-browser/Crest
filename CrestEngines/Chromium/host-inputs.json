@@ -13,7 +13,7 @@
   },
   "chrome/BUILD.gn": {
     "before": "cebebba6bb15684d6b1b3a8d37825615da7d4fbec1c2f5ba682684a82f5329c3",
-    "after": "35d7b5ae41ed10a51b8fc275883b50defd002c7b873ffc911debdb44583a27f1"
+    "after": "81272b1a1efb6b46a40a295c1c358c9e8f63ddb4641b850f1edd9cf071b0c218"
   },
   "chrome/browser/BUILD.gn": {
     "before": "f2012686b24132527e7264c291b6ff020d44e9a72211d26a84af6bfed2daba90",
@@ -458,6 +458,10 @@
   "third_party/blink/renderer/platform/media/web_media_player_impl.cc": {
     "before": "349c76e6efefce6d6e3ee83c80fa4ef36631432a4f309c84161633467f37169a",
     "after": "5171c1e615cdd165a3ae2b153d142ef2b589025cc3f1bfa0a6d02d8e08ec545e"
+  },
+  "chrome/browser/infobars/confirm_infobar_creation_allowlist.h": {
+    "before": "ef9dec0638c2482df8d93c2221ba3373c4a8ccfbb4d0458979b7d8bdf3da3815",
+    "after": "a5962996c2aca55b11585acb099473f27a87405cae816d436d428f6fd5b4f391"
   },
   "services/network/BUILD.gn": {
     "before": "1e38a27be4dc0ddd09617493b68d2a6d31f8073a5e73e014739d60eed56561e9",

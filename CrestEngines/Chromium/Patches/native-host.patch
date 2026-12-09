@@ -230,21 +230,23 @@
        // If the web authentication request is still pending, remove it from the
 --- a/chrome/BUILD.gn
 +++ b/chrome/BUILD.gn
-@@ -550,24 +550,25 @@
+@@ -550,25 +550,26 @@
        "CHROMIUM_CREATOR=$chrome_mac_creator_code",
      ]
  
 -    sources = [ "app/chrome_exe_main_mac.c" ]
+-
+-    configs -= [ "//build/config/sanitizers:alloc_token" ]
 +    # Crest's entry point decides the profile folder, the experiment guard and
 +    # the app-owned host before it loads the framework, which it opens with
 +    # `dlopen` rather than linking. The framework itself is copied into the
-+    # bundle by `:chrome_versioned_bundle_data` in `bundle_deps`.
++    # bundle by `:chrome_versioned_bundle_data` in `bundle_deps`. The entry
++    # point is C++, so it keeps the alloc_token config: the libc++ it links
++    # calls the `__alloc_token_*` functions, whose weak fallbacks come with it.
 +    sources = [
 +      "app/crest_exe_main_mac.cc",
 +      "app/crest_user_data_dir.h",
 +    ]
- 
-     configs -= [ "//build/config/sanitizers:alloc_token" ]
  
      deps = [
        "//base:compiler_specific",
@@ -253,19 +255,19 @@
        "//build/config/compiler:compiler_buildflags",
        "//chrome/common:buildflags",
 -      "//content/public/app:aperitif",
--    ]
--
++      "//chrome/common:version_header",
+     ]
+ 
 -    # Links the framework's shared library directly, after libaperitif, so
 -    # that the framework's load command follows libaperitif's. `+link` can't
 -    # be used: it adds the framework as `-framework`, which the Apple link
 -    # rule places before all shared libraries. The framework itself is copied
 -    # into the bundle by `:chrome_versioned_bundle_data` in `bundle_deps`.
 -    deps += [ ":chrome_framework+link_nested" ]
-+      "//chrome/common:version_header",
-+    ]
- 
+-
      bundle_deps = [
        ":chrome_app_strings_bundle_data",
+       ":chrome_resources",
 @@ -623,12 +624,8 @@
          rebase_path(inputs[0], root_out_dir),
          "--exact-match",
@@ -281,7 +283,7 @@
          "--allow",
          "/usr/lib/libSystem.B.dylib",
        ]
-@@ -1682,6 +1679,12 @@
+@@ -1688,6 +1685,12 @@
      public_deps += [ "//printing" ]
    }
  
@@ -4073,3 +4075,27 @@
  bool WebMediaPlayerImpl::Seeking() const {
    DCHECK(main_task_runner_->BelongsToCurrentThread());
  
+--- a/chrome/browser/infobars/confirm_infobar_creation_allowlist.h
++++ b/chrome/browser/infobars/confirm_infobar_creation_allowlist.h
+@@ -14,6 +14,10 @@
+ class WebContents;
+ }
+ 
++namespace crest {
++class TabSharingIndicator;
++}
++
+ namespace default_browser {
+ class PinInfoBarDelegate;
+ }
+@@ -103,6 +107,10 @@
+   friend void ShowBadFlagsInfoBar(content::WebContents*, int, std::string_view);
+   friend void ShowBadFlagsPrompt(content::WebContents*);
+ 
++  // Crest's tab-sharing bar, which keeps Chromium's confirm infobar until
++  // Crest moves it to BrowserInfoBarManager with the rest of the list.
++  friend class crest::TabSharingIndicator;
++
+   ConfirmInfoBarCreationAllowlist() = default;
+ 
+   // For the centralized framework and permanent architectural exceptions.
