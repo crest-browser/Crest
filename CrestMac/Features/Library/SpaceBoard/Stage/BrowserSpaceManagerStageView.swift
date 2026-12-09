@@ -370,8 +370,12 @@ final class BrowserSpaceManagerStageView: NSView {
             let rest = NSRect(
                 x: isRightToLeft ? contentWidth - lead - cardSize.width : lead, y: margin, width: cardSize.width,
                 height: cardSize.height)
+            // The card a Space's settings show beside lies at the first place
+            // in view, where clicks find it; its move there plays from where
+            // it showed.
+            let isFocused = index == editedIndex && id.map { reading.offsets[$0] == nil } ?? true
             piece.isRightToLeft = isRightToLeft
-            piece.lie(at: rest)
+            piece.lie(at: isFocused ? rest.offsetBy(dx: firstPlace - rest.minX, dy: 0) : rest)
             let dealtOut = CGPoint(x: sign * deal.distance(forCardAt: index), y: 0)
             if isNew {
                 if (deals || !scene.covers) && slides {
@@ -392,7 +396,6 @@ final class BrowserSpaceManagerStageView: NSView {
             } else if let editedIndex {
                 spring = motion.focus
                 if index == editedIndex {
-                    offset = CGPoint(x: firstPlace - rest.minX, y: 0)
                     zPosition = 1
                 } else {
                     offset = CGPoint(x: 0, y: viewport.height)
