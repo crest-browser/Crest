@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mac-space-manager-tab-close",
+      "category": "fixed",
+      "message": "Clicking the × on a tab in the Space manager now closes that tab.",
+      "platforms": ["mac"]
+    }
+  ]
+}

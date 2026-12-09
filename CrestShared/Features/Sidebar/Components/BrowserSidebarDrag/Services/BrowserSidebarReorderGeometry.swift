@@ -36,6 +36,14 @@ final class BrowserSidebarReorderGeometry {
         var isContentRelative = false
     }
 
+    struct SelectionControl: Equatable, Sendable {
+        let space: BrowserSpaceRuntimeAssignment
+        let frame: CGRect
+        let sidebarViewportID: UUID?
+        let scrollRegionID: UUID?
+        let isContentRelative: Bool
+    }
+
     /// Fixed-stride run of tab rows rendered through a recycled slot pool,
     /// providing exact row geometry and hit targets without per-row geometry
     /// observers or registration churn while scrolling.
@@ -113,6 +121,7 @@ final class BrowserSidebarReorderGeometry {
     @ObservationIgnored private var rowSpaces: [UUID: BrowserSpaceRuntimeAssignment] = [:]
     @ObservationIgnored private(set) var zones: [UUID: RegisteredZone] = [:]
     @ObservationIgnored private var selectionTargets: [UUID: RegisteredSelectionTarget] = [:]
+    @ObservationIgnored private var selectionControls: [UUID: SelectionControl] = [:]
     /// Per-tab selection overrides when a tab row is disabled for selection
     /// (for example while renaming), keyed by registering view owner so a
     /// departing view never clears a surviving view's disabled state.
@@ -434,6 +443,7 @@ final class BrowserSidebarReorderGeometry {
         sidebarViewports[id] = nil
         zones = zones.filter { $0.value.sidebarViewportID != id }
         heldZones = heldZones.filter { $0.value.sidebarViewportID != id }
+        selectionControls = selectionControls.filter { $0.value.sidebarViewportID != id }
     }
 
     func removeZone(for id: UUID) {
@@ -462,6 +472,20 @@ final class BrowserSidebarReorderGeometry {
 
     func removeSelectionTarget(for id: UUID) {
         selectionTargets[id] = nil
+    }
+
+    func updateSelectionControl(_ control: SelectionControl?, for owner: UUID) {
+        selectionControls[owner] = control
+    }
+
+    func containsSelectionControl(at point: CGPoint, in space: BrowserSpaceRuntimeAssignment) -> Bool {
+        selectionControls.values.contains { control in
+            control.space == space
+                && visibleGlobalFrame(
+                    control.frame, scrollRegionID: control.scrollRegionID, sidebarViewportID: control.sidebarViewportID,
+                    isContentRelative: control.isContentRelative
+                )?.contains(point) == true
+        }
     }
 
     func setRowSelectionDisabled(
@@ -643,6 +667,7 @@ final class BrowserSidebarReorderGeometry {
         if !removedRows.isEmpty { selectionRowsRevision &+= 1 }
         zones = zones.filter { $0.value.scrollRegionID != id }
         selectionTargets = selectionTargets.filter { $0.value.scrollRegionID != id }
+        selectionControls = selectionControls.filter { $0.value.scrollRegionID != id }
         heldRows = heldRows.filter { $0.value.registration.scrollRegionID != id }
         heldZones = heldZones.filter { $0.value.scrollRegionID != id }
         heldVirtualRuns = heldVirtualRuns.filter { $0.value.scrollRegionID != id }
