@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "ipad-new-tab-loads-sooner",
+    "development": "smooth-sidebar-stage",
     "nightly": "right-to-left-window-buttons-on-sidebar"
   }
 }
