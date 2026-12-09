@@ -348,8 +348,9 @@ public sealed partial class BrowserContractsTests {
         Assert.Single(binding.Commands, command => command is LoadPage);
     }
 
-    /// The Start Page gives its tab only the address its pick loads. A document the page starts on its own leaves the
-    /// Start Page up, a failed pick ends the wait, and a second pick's address replaces the first's.
+    /// The Start Page gives its tab only the address its pick loads, at the page's first start. A document the page
+    /// starts on its own leaves the Start Page up and ends the wait, a failed pick ends it, a pick that falls back to
+    /// http waits for the http start, and a second pick's address replaces the first's.
     [Fact]
     public void StartPageTakesOnlyTheAddressItsPickStartsLoading() {
         var shown = Guid.NewGuid();
@@ -368,19 +369,45 @@ public sealed partial class BrowserContractsTests {
 
         Pick("first.example");
         device.Report(new NavigationStarted(blank, "https://elsewhere.example/", SameDocument: false));
-        Assert.True(Tab().IsStartPage);
-
-        device.Report(new NavigationFailed(blank, new PageFailure(NavigationError.CannotFindServer, "https://first.example/",
-            ReplacedDocument: false, "net", -105)));
         device.Report(new NavigationStarted(blank, "https://first.example/", SameDocument: false));
         Assert.True(Tab().IsStartPage);
 
+        Pick("failing.example");
+        device.Report(new NavigationFailed(blank, new PageFailure(NavigationError.CannotFindServer, "https://failing.example/",
+            ReplacedDocument: false, "net", -105)));
+        device.Report(new NavigationStarted(blank, "https://failing.example/", SameDocument: false));
+        Assert.True(Tab().IsStartPage);
+
+        Pick("plain.example");
+        device.Report(new NavigationFailed(blank, new PageFailure(NavigationError.SecureConnectionFailed, "https://plain.example/",
+            ReplacedDocument: false, "net", -113)));
+        Assert.Equal(new LoadPage(blank, "http://plain.example"), binding.Commands[^1]);
+        Assert.True(Tab().IsStartPage);
+        device.Report(new NavigationStarted(blank, "http://plain.example/", SameDocument: false));
+        Assert.Equal("http://plain.example/", Tab().Url);
+    }
+
+    /// A second pick on a Start Page before the first's load starts replaces the first's address.
+    [Fact]
+    public void StartPageTakesTheAddressOfItsLatestPick() {
+        var shown = Guid.NewGuid();
+        var (session, space) = PaletteSession([OpenTab(shown, "Home", "https://home.example/")]);
+        using var device = new TestDevice(session);
+        var binding = new RecordingEngine();
+        device.Register(binding);
+        var window = device.Open(space, (space, shown));
+        var start = Guid.NewGuid();
+        device.Send(new ShowStartPage(device.Workspace, window, space, start, OutsideSplits: true));
+        var blank = device.ShowPage(window, space, start, PageSnapshot.Blank);
+        var origin = new PaletteOrigin(window, space, start, null, PaletteSurface.Embedded);
+        void Pick(string text) =>
+            device.Send(Assert.IsType<PaletteCommitMove>(Ranked(device.Query(Matching(origin, text)))[0].Primary.Move).Commit);
+
         Pick("second.example");
         Pick("third.example");
-        device.Report(new NavigationStarted(blank, "https://second.example/", SameDocument: false));
-        Assert.True(Tab().IsStartPage);
         device.Report(new NavigationStarted(blank, "https://third.example/", SameDocument: false));
-        Assert.Equal("https://third.example/", Tab().Url);
+
+        Assert.Equal("https://third.example/", device.Authority.Current.ViewedSpace(space)!.Tabs.Single(candidate => candidate.Id == start).Url);
     }
 
     /// A new tab in a second window opens a Start Page of its own rather than the one another window shows, so what is

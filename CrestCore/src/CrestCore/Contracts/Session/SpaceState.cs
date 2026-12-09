@@ -399,8 +399,45 @@ public sealed record SpaceState(
             Tabs = tabs,
             SplitGroups = splits,
             ArchivedTabs = archived,
-            History = history
+            History = NewestFirst(history)
         };
+    }
+
+    /// The identities of the items this Space holds in a list where `basis`
+    /// did not hold them: the tabs, live or archived, folders, splits and
+    /// visits an edit added there or moved there from another list.
+    internal IEnumerable<Guid> PlacedSince(SpaceState basis) =>
+        Placed(Tabs, basis.Tabs, tab => tab.Id)
+            .Concat(Placed(ArchivedTabs, basis.ArchivedTabs, archived => archived.Tab.Id))
+            .Concat(Placed(Folders, basis.Folders, folder => folder.Id))
+            .Concat(Placed(SplitGroups, basis.SplitGroups, split => split.Id))
+            .Concat(Placed(History, basis.History, entry => entry.Id));
+
+    /// The identities of every item this Space holds: its tabs, live or
+    /// archived, folders, splits and visits.
+    internal IEnumerable<Guid> ItemIds() =>
+        Tabs.Select(tab => tab.Id)
+            .Concat(ArchivedTabs.Select(archived => archived.Tab.Id))
+            .Concat(Folders.Select(folder => folder.Id))
+            .Concat(SplitGroups.Select(split => split.Id))
+            .Concat(History.Select(entry => entry.Id));
+
+    /// The identities of the items of `items` that `held` does not hold.
+    private static IEnumerable<Guid> Placed<T>(IReadOnlyList<T> items, IReadOnlyList<T> held, Func<T, Guid> identity) {
+        if (ReferenceEquals(items, held)) return [];
+        var before = held.Select(identity).ToHashSet();
+        return items.Select(identity).Where(id => !before.Contains(id));
+    }
+
+    /// `history`, newest first, as a merge leaves it: a visit the edits
+    /// carried keeps its entry where the merge held it, which may be below an
+    /// entry the merge brought that is older than the visit.
+    private static IReadOnlyList<HistoryEntryState> NewestFirst(IReadOnlyList<HistoryEntryState> history) {
+        for (int index = 1; index < history.Count; index++) {
+            if (history[index].LastVisitedAt > history[index - 1].LastVisitedAt)
+                return [.. history.OrderByDescending(entry => entry.LastVisitedAt)];
+        }
+        return history;
     }
 
     #endregion

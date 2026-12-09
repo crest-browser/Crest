@@ -310,8 +310,10 @@ public sealed record SessionState(
     /// This session, which a merge made from `basis`, with the edits that
     /// turned `basis` into `edited` while the merge computed, so the merge
     /// need not compute again; see `SpaceState.Rebased`. Null when they
-    /// cannot be carried, as when they add, remove or move a Space, or change
-    /// something the merge changed too.
+    /// cannot be carried, as when they add, remove or move a Space, change
+    /// something the merge changed too, or would bring back an item the merge
+    /// removed, as a tab another device deleted that was archived, or moved to
+    /// another Space, meanwhile.
     internal SessionState? Rebased(SessionState basis, SessionState edited) {
         if (ReferenceEquals(basis, edited)) return this;
         if (!new SyncRebase<Guid?>(DefaultSpaceId, basis.DefaultSpaceId, edited.DefaultSpaceId).TryCarry(out var defaultSpace)
@@ -322,14 +324,24 @@ public sealed record SessionState(
             || !basis.Spaces.Select(space => space.Id).SequenceEqual(edited.Spaces.Select(space => space.Id)))
             return null;
         var spaces = Spaces.ToList();
+        var placed = new HashSet<Guid>();
         for (int index = 0; index < basis.Spaces.Count; index++) {
             var (before, after) = (basis.Spaces[index], edited.Spaces[index]);
             if (ReferenceEquals(before, after)) continue;
             int position = spaces.FindIndex(space => space.Id == after.Id);
             if (position < 0 || spaces[position].Rebased(before, after) is not { } space) return null;
             spaces[position] = space;
+            placed.UnionWith(after.PlacedSince(before));
         }
         if (defaultSpace is { } launch && spaces.All(space => space.Id != launch)) return null;
+        if (placed.Count > 0) {
+            // Only a Space the merge changed can have lost an item to it; a merge keeps the others as they were.
+            var kept = basis.Spaces.ToHashSet(ReferenceEqualityComparer.Instance);
+            var made = Spaces.ToHashSet(ReferenceEqualityComparer.Instance);
+            var held = Spaces.Where(space => !kept.Contains(space)).SelectMany(space => space.ItemIds()).ToHashSet();
+            if (basis.Spaces.Where(space => !made.Contains(space)).SelectMany(space => space.ItemIds()).Any(id => placed.Contains(id) && !held.Contains(id)))
+                return null;
+        }
         return this with {
             Spaces = spaces,
             DefaultSpaceId = defaultSpace,

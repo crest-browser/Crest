@@ -43,6 +43,12 @@ public sealed partial class NativeSessionAuthority {
 
     #region Variables
 
+    /// The merges this session published and is still saving. The
+    /// workspaces that borrow from it keep a Space such a merge removed until
+    /// the save ends: a failed save takes the merge back, but could not
+    /// reopen them. Read and written holding the gate.
+    private int mergesSaving;
+
     /// Whether this session is the disposable seed a first launch made, which
     /// never syncs.
     internal bool IsDisposableSeed {
@@ -95,8 +101,10 @@ public sealed partial class NativeSessionAuthority {
     /// holding `commitGate`, but lets it go and tries again once the stage
     /// ends. The state is published before `commitGate` is released, and
     /// saved with its journal after, holding neither lock, so the host's
-    /// intents never wait for the file; the journal is published once it is
-    /// saved, before this returns. A failed
+    /// intents wait for the file only when they save with their own journal,
+    /// as moves and removals do, which begin their transaction once the
+    /// merge's ends; the journal is published once it is saved, before this
+    /// returns. A failed
     /// save leaves the journal and the file as they were, and takes the
     /// merge back unless an intent edited the session since. The stages
     /// still queued are superseded before each computation, and a merge
@@ -108,6 +116,7 @@ public sealed partial class NativeSessionAuthority {
         // The stages this merge superseded, until the transaction that commits it takes them over.
         var superseded = sync.Supersede();
         AcceptedMerge? accepted = null;
+        bool publishFailed = false;
         Convergence? computed = null;
         NativeSyncJournal? journal = null;
         SessionState? basis = null;
@@ -169,9 +178,18 @@ public sealed partial class NativeSessionAuthority {
         } catch (Exception error) when (accepted is null) {
             sync.Requeue(superseded);
             throw Refusal(error);
+        } catch {
+            publishFailed = true;
+            throw;
         } finally {
-            // An accepted merge holds its transaction until it saves, even when publishing it failed.
-            if (accepted is not null) Saving(sync, accepted, commitGate);
+            // An accepted merge holds its transaction until it saves, even
+            // when publishing it failed, whose failure is the one that goes on.
+            if (accepted is not null) {
+                try {
+                    Saving(sync, accepted, commitGate);
+                } catch when (publishFailed) {
+                }
+            }
         }
     }
 
@@ -179,20 +197,23 @@ public sealed partial class NativeSessionAuthority {
     /// since carried onto it; null when they cannot be, or when the session
     /// it replaces must still be the disposable seed it was computed from.
     /// A Space both changed must need no repair, which the merge gave only
-    /// its own changes. The caller holds the gate.
+    /// its own changes. Carrying them only spares computing again, so
+    /// anything that stops it, a rule the result breaks included, computes
+    /// again instead. The caller holds the gate.
     private Convergence? Rebased(Convergence computed, SessionState basis, bool seedOnly, DateTimeOffset now) {
         var current = IntentBasis();
         if (ReferenceEquals(current, basis)) return computed;
-        if (seedOnly || computed.Session.Rebased(basis, current) is not { } rebased) return null;
-        var sides = computed.Session.Spaces.Concat(current.Spaces).ToHashSet(ReferenceEqualityComparer.Instance);
-        if (rebased.Spaces.Any(space => !sides.Contains(space) && !NativeSessionMaintenance.NeedsNoRepair(space, now))) return null;
+        if (seedOnly) return null;
         try {
+            if (computed.Session.Rebased(basis, current) is not { } rebased) return null;
+            var sides = computed.Session.Spaces.Concat(current.Spaces).ToHashSet(ReferenceEqualityComparer.Instance);
+            if (rebased.Spaces.Any(space => !sides.Contains(space) && !NativeSessionMaintenance.NeedsNoRepair(space, now))) return null;
             Validate(rebased);
             ValidateBorrowedSession(rebased);
-        } catch (Rejected) {
+            return computed with { Session = rebased };
+        } catch (Exception) {
             return null;
         }
-        return computed with { Session = rebased };
     }
 
     /// Accepts `computed` before its journal, which `transaction` takes, is
@@ -208,6 +229,7 @@ public sealed partial class NativeSessionAuthority {
         var (previous, previousRevision) = (session, Revision);
         session = computed.Session;
         Revision = checked(Revision + 1);
+        mergesSaving++;
         identities.Accepted(previous, session);
         sync.Rebase(session);
         return new(previous, previousRevision, session, Revision, computed.Events, transaction);
@@ -219,12 +241,25 @@ public sealed partial class NativeSessionAuthority {
     private void Saving(NativeSyncAuthority sync, AcceptedMerge accepted, Lock commitGate) {
         var transaction = accepted.Transaction;
         try {
-            storage?.SaveAccepted(accepted.Session, accepted.Revision, transaction.Journal, new NativeSessionCheckpoint(accepted.Session));
-        } catch (Exception error) {
-            Reverting(sync, accepted, transaction.Abandon(), commitGate);
-            throw Refusal(error);
+            try {
+                storage?.SaveAccepted(accepted.Session, accepted.Revision, transaction.Journal, new NativeSessionCheckpoint(accepted.Session));
+            } catch (Exception error) {
+                Reverting(sync, accepted, transaction.Abandon(), commitGate);
+                throw Refusal(error);
+            }
+            transaction.Commit();
+        } finally {
+            // The workspaces that borrow from this one follow what it holds once the save ended either way, inside
+            // the lock the host's intents take, as a borrower closes only there.
+            lock (commitGate) {
+                Device? target;
+                lock (Gate) {
+                    mergesSaving--;
+                    target = device;
+                }
+                target?.FollowOwner(this);
+            }
         }
-        transaction.Commit();
         sync.AnnounceStaged();
     }
 

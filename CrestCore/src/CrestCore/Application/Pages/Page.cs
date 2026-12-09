@@ -53,8 +53,8 @@ internal sealed class Page {
     internal (Guid WindowId, Guid TabId)? PromotionDestination { get; set; }
     /// The address a palette pick on the Start Page that keeps this page behind it loads here. The tab, while it still
     /// shows that Start Page, takes the address once the page starts loading it, and no other: a document the page
-    /// starts loading on its own leaves the Start Page up. A load that fails, or a load of another address, ends the
-    /// wait.
+    /// starts loading on its own leaves the Start Page up. The page's first start ends the wait, whatever it loads, and
+    /// so do a load of another address and a failure, unless the pick falls back to http, which the wait moves to.
     internal string? StartPageAddress { get; set; }
 
     /// Whether `url` is the address `StartPageAddress` names, however the engine spells it.

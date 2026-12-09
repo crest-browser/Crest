@@ -16,11 +16,14 @@ public sealed record NavigationStarted(Guid PageId, string Url, bool SameDocumen
     /// would. A navigation that replays the page's history stays on the
     /// engine that holds it: going back or forward is not a new navigation. A
     /// Start Page that keeps the page behind it takes the address its palette
-    /// pick started loading there, and only that address.
+    /// pick started loading there, and only that address, at the page's first
+    /// start: a page that starts loading anything else first leaves the Start
+    /// Page up.
     internal override void Apply(Pages pages, Page page, PageTurn turn) {
-        if (!SameDocument && page.IsStartPageAddress(Url)) {
+        if (!SameDocument && page.StartPageAddress is not null) {
+            var picked = page.IsStartPageAddress(Url);
             page.StartPageAddress = null;
-            if (page.TabId is { } tabId)
+            if (picked && page.TabId is { } tabId)
                 pages.Edit(page, new StartPageAddressRecord(page.Id, page.SpaceId, pages.Clock.Now, tabId, Url), turn.Changes);
         }
         if (!SameDocument && !page.OpenedByPage && !page.History.Replays(Url) && pages.Shown(page) is { } space && pages.Chosen(space, Url) is { } chosen
