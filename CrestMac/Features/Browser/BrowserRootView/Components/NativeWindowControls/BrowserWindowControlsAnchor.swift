@@ -2,15 +2,17 @@ import AppKit
 import SwiftUI
 
 /// The top edge of the sidebar card that carries the window's own buttons,
-/// which keep their place on it however it moves: docked, floating, coming
-/// out, going away, docking and lifting.
+/// which keep their place on it wherever it stands: docked, floating, docking
+/// and lifting. While the shell's stage slides the card out, away or across
+/// the window, they wait off it and show again where it lands.
 ///
 /// The buttons are AppKit's, in the title bar, so they cannot ride in the
 /// card's own view tree. A marker along the card's top edge tells the window's
 /// chrome each time SwiftUI moves the card, in the same update that draws the
 /// card there, and the chrome puts the buttons at the same place on it. They
 /// never run on an animation of their own, which would draw them a frame
-/// behind the card.
+/// behind the card. Moving them lays the window's title bar out each time,
+/// which on every frame of a slide would cost the slide its smoothness.
 @MainActor
 final class BrowserWindowControlsAnchor {
     // MARK: - Variables
@@ -20,12 +22,11 @@ final class BrowserWindowControlsAnchor {
     weak var host: BrowserNativeWindowControlsHostView?
 
     /// How far the shell's stage has the card's layer from where its views
-    /// stand, across the window, while it slides the card between places.
-    var slide: CGFloat = 0 {
-        didSet {
-            if slide != oldValue { markerMoved() }
-        }
-    }
+    /// stand, across the window.
+    private(set) var slide: CGFloat = 0
+    /// Whether the shell's stage is sliding the card between places, while
+    /// the buttons wait off it.
+    private(set) var isSliding = false
 
     /// The card's top edge, from its left end to its right, in its window's
     /// coordinates. The buttons ride at whichever end AppKit puts them at
@@ -39,6 +40,19 @@ final class BrowserWindowControlsAnchor {
 
     fileprivate func markerMoved() {
         host?.anchorMoved()
+    }
+
+    // MARK: - Mutators
+
+    /// Puts the card's layer `slide` across the window from its views, still
+    /// `isSliding` or come to rest. The buttons wait out a slide, so only its
+    /// start and its end move them.
+    func carry(slide: CGFloat, isSliding: Bool) {
+        let moves = slide != self.slide && !isSliding
+        let turns = isSliding != self.isSliding
+        self.slide = slide
+        self.isSliding = isSliding
+        if moves || turns { markerMoved() }
     }
 }
 

@@ -60,9 +60,12 @@ struct BrowserShellStageSpring {
     // MARK: - Mutators
 
     /// Sends the length to `newTarget` from where it stands at `time`, along
-    /// `spring`, or puts it there at once without one.
+    /// `spring`, or puts it there at once without one. A length already
+    /// headed there keeps its move: SwiftUI often updates the stage again
+    /// just after a change, with no animation, as a hover that brings the
+    /// sidebar out marks who brought it.
     mutating func move(to newTarget: Double, at time: TimeInterval, along spring: Spring?) {
-        guard newTarget != target || move != nil else { return }
+        guard newTarget != target else { return }
         let origin = value(at: time)
         let speed = velocity(at: time)
         target = newTarget

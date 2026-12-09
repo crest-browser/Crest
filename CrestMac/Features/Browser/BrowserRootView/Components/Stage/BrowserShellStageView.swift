@@ -230,7 +230,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSV
         CATransaction.setDisableActions(true)
         sidebarCarrier.layer?.sublayerTransform = CATransform3DMakeTranslation(slide, 0, 0)
         CATransaction.commit()
-        windowControls?.slide = slide
+        windowControls?.carry(slide: slide, isSliding: retreat.isMoving || crossing.isMoving)
     }
 
     // MARK: - Actions - Clock

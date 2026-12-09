@@ -142,11 +142,13 @@ final class BrowserNativeWindowControlsHostView: NSView {
 
     /// Shows the controls wherever they can be seen: at AppKit's place while
     /// the sidebar shows them, and on the card that carries them while any of
-    /// them lies inside the window. Fullscreen shows them with its title bar.
+    /// them lies inside the window and the card is not sliding. Fullscreen
+    /// shows them with its title bar.
     private func showWindowControls() {
         guard let window else { return }
         let carrier = carriesControls ? anchor?.topEdge : nil
-        let onCard = carrier.map { isInWindow(movedBy: cardOffset(of: $0, in: window).x) }
+        let isSliding = anchor?.isSliding ?? false
+        let onCard = carrier.map { !isSliding && isInWindow(movedBy: cardOffset(of: $0, in: window).x) }
         let shows = window.styleMask.showsWindowControls(sidebarPresentationShowsControls: onCard ?? isVisible)
         for type in Self.buttonTypes {
             guard let button = window.standardWindowButton(type), button.isHidden == shows else { continue }
@@ -232,6 +234,8 @@ final class BrowserNativeWindowControlsHostView: NSView {
         guard let window, animated || !isMovingControls, !window.styleMask.contains(.fullScreen) else { return }
         let topEdge = atAppKitPlace ? nil : anchor?.topEdge
         let card = carriesControls ? topEdge.map { cardOffset(of: $0, in: window) } : nil
+        // Buttons waiting out the card's slide stay where they are, hidden.
+        let waits = card != nil && anchor?.isSliding == true
         let centerY = atAppKitPlace || card != nil ? nil : centerY
         for type in Self.buttonTypes {
             guard let button = window.standardWindowButton(type), let parent = button.superview else { continue }
@@ -264,7 +268,8 @@ final class BrowserNativeWindowControlsHostView: NSView {
             )
             // A button hidden past the window's edge stays where it is until
             // the card brings it back in: moving one lays the title bar out.
-            let staysAway = button.isHidden && (along + button.frame.width <= 0 || along >= window.frame.width)
+            let isOutside = along + button.frame.width <= 0 || along >= window.frame.width
+            let staysAway = waits || (button.isHidden && isOutside)
             let moves =
                 !staysAway && (abs(button.frame.minX - target.x) > 0.01 || abs(button.frame.minY - target.y) > 0.01)
             if moves {
