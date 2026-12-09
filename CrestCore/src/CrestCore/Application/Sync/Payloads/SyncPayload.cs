@@ -34,6 +34,18 @@ internal abstract record SyncPayload {
         public const string CredentialsEnabled = "credentialsEnabled";
     }
 
+    /// A member of a payload's value that a later build added, named `Name`,
+    /// which the stored session keeps from synced fields version `Since` on
+    /// (see `StoredSessionCodec.SyncedFieldsVersion`). An earlier build
+    /// neither shows nor stores it: it keeps the member in the record it
+    /// holds, but a copy it wrote without having seen one leaves it out, and
+    /// a session it saved lacks it. So a record that lacks it says nothing of
+    /// it: a merge keeps the other copy's, and a session saved before `Since`
+    /// takes it from the journal's record when it opens. A build that knows
+    /// the member writes it whenever it holds one, so leaving it out never
+    /// clears it.
+    internal sealed record AddedField(string Name, int Since);
+
     #endregion
 
     #region Static Variables
@@ -69,6 +81,16 @@ internal abstract record SyncPayload {
     /// The payload's value as `form` spells it, without the members this build
     /// does not know.
     public abstract JsonObject EncodeValue(SyncPayloadForm form);
+
+    #endregion
+
+    #region Actions - Upgrading
+
+    /// `session`, which a build that held the synced fields of `version`
+    /// saved, with what this record holds of the fields added since, which
+    /// that session could not hold; see `AddedField`. `session` itself when it
+    /// holds nothing this record has a field for.
+    public virtual SessionState Adopted(SessionState session, int version) => session;
 
     #endregion
 

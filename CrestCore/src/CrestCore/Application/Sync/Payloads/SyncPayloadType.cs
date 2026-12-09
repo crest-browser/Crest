@@ -33,6 +33,10 @@ internal abstract class SyncPayloadType {
     /// null for a type that holds no tab another type also holds.
     public virtual SyncPayloadType? Counterpart => null;
 
+    /// The members a later build added to a value of this type; see
+    /// `SyncPayload.AddedField`.
+    public virtual IReadOnlyList<SyncPayload.AddedField> Added => [];
+
     #endregion
 
     #region Constructors
@@ -112,6 +116,17 @@ internal abstract class SyncPayloadType {
     #endregion
 
     #region Actions - Merging
+
+    /// Keeps in `result`, a copy of the winning value, each added member that
+    /// copy left out and the other side of a conflict between `first` and
+    /// `second` holds: a copy without one says nothing of it; see
+    /// `SyncPayload.AddedField`. `winner` is 0 when `first` won.
+    public void KeepAdded(JsonObject result, JsonObject first, JsonObject second, int winner) {
+        var other = winner == 0 ? second : first;
+        foreach (var field in Added) {
+            if (result[field.Name] is null && other[field.Name] is { } kept) result[field.Name] = kept.DeepClone();
+        }
+    }
 
     private static void Copy(JsonObject to, JsonObject from, params string[] fields) {
         foreach (string field in fields) {
@@ -201,6 +216,8 @@ internal abstract class SyncPayloadType {
     private sealed class FolderType() : SyncPayloadType(SyncRecordKind.Folder, FolderPayload.Read) {
         public override bool SyncsUnder(JsonNode preferences, JsonObject value) =>
             SyncsPlaced(preferences, value, StoredSessionCodec.Key.Location);
+
+        public override IReadOnlyList<SyncPayload.AddedField> Added => FolderPayload.Added;
 
         public override JsonNode? ParentFolder(JsonObject value) => value[StoredSessionCodec.Key.ParentId];
 

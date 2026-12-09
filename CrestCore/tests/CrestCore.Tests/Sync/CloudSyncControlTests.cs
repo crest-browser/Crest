@@ -191,4 +191,34 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal([CloudSyncStepKind.DiscardStartedTransport], Kinds(Advance(starting, new CloudTransportStarted(start)).Steps));
     }
 
+    /// A sync asked for while one runs, as a window going to the background
+    /// asks once its edits are staged, follows the running one when records
+    /// still wait to upload then, since that one may have sent before them.
+    /// It follows once however often it was asked, and not at all once
+    /// nothing waits.
+    [Fact]
+    public void ASyncAskedForWhileOneRunsFollowsItWhileRecordsWaitToUpload() {
+        using var directory = new StorageDirectory();
+        using var stored = StoredSyncing(directory, SavedSession().Document);
+        var app = stored.App;
+        app.Send(new OpenCloudTransport(TransportSchema, Legacy: null));
+        app.Send(new ConfigureCloudSync(CanReachCloud: true));
+        long start = StartTransport(app);
+        Assert.NotEmpty(app.Query(new PendingUploads()).Records);
+
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync()).Steps));
+        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new CloudTransportSynced(start, LocalChangesUnsaved: false)).Steps));
+        Assert.Empty(Advance(app, new CloudTransportSynced(start, LocalChangesUnsaved: false)).Steps);
+
+        var journal = new JournalUnderTest(stored.Sync.Snapshot);
+        app.Send(new AcknowledgeUploads([.. journal.Pending.Select(name => new UploadedRecord(Reference(name), SyncVersionOf(journal.Version(name))))]));
+        Assert.Empty(app.Query(new PendingUploads()).Records);
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync()).Steps));
+        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        var (status, steps) = Advance(app, new CloudTransportSynced(start, LocalChangesUnsaved: false));
+        Assert.Empty(steps);
+        Assert.Equal(CloudSyncPhase.Ready, status.Phase);
+    }
 }
