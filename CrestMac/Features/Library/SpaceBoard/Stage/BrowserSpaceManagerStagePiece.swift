@@ -30,6 +30,8 @@ class BrowserSpaceManagerStagePiece: NSView {
     private var scale = BrowserShellStageSpring(1, settlesWithin: 0.0005)
     /// Whether a spring changed since the piece last played them.
     private var needsPlay = true
+    /// Whether the piece has been laid out, and so shows somewhere.
+    private var hasLain = false
     /// Whether the piece keeps out of the pointer's and VoiceOver's way.
     var isAway = false
     /// Whether the piece's leading edge is its right one.
@@ -89,8 +91,8 @@ class BrowserSpaceManagerStagePiece: NSView {
         defer { CATransaction.commit() }
         layer.sublayerTransform = transform(at: .infinity)
         layer.opacity = Float(shownOpacity(at: .infinity))
-        let moving = [x.settlesAt, y.settlesAt, scale.settlesAt].compactMap(\.self).max().flatMap { $0 > time ? $0 : nil }
-        if let end = moving {
+        let moving = [x.settlesAt, y.settlesAt, scale.settlesAt].compactMap(\.self).max()
+        if let end = moving, end > time {
             let motion = animation(keyPath: "sublayerTransform", from: time, to: end, step: step, on: layer) {
                 NSValue(caTransform3D: self.transform(at: $0))
             }
@@ -140,12 +142,15 @@ class BrowserSpaceManagerStagePiece: NSView {
     // MARK: - Mutators
 
     /// Lays the piece at rest at `frame`, where its content is laid out and
-    /// takes presses, showing where it showed.
+    /// takes presses, showing where it showed. A piece laid out for the first
+    /// time shows at its frame.
     func lie(at frame: NSRect) {
-        guard frame != self.frame else { return }
-        let old = self.frame
-        x.shift(by: old.minX - frame.minX)
-        y.shift(by: old.minY - frame.minY)
+        guard frame != self.frame || !hasLain else { return }
+        if hasLain {
+            x.shift(by: self.frame.minX - frame.minX)
+            y.shift(by: self.frame.minY - frame.minY)
+        }
+        hasLain = true
         self.frame = frame
         needsPlay = true
     }

@@ -25,8 +25,15 @@ final class BrowserSpaceManagerStageView: NSView {
     typealias CanvasPiece = BrowserSpaceManagerHostedPiece<BrowserSpaceManagerCanvas>
 
     /// The board's scroll view, which scrolls only while the board lets it.
+    /// Its scroller lies over the cards' foot whatever scrollers the person
+    /// chose, so the cards keep their height as the board comes to overflow.
     private final class BoardScrollView: NSScrollView {
         var isScrollEnabled = true
+
+        override var scrollerStyle: NSScroller.Style {
+            get { .overlay }
+            set { super.scrollerStyle = .overlay }
+        }
 
         override func scrollWheel(with event: NSEvent) {
             guard isScrollEnabled else { return }
@@ -115,6 +122,8 @@ final class BrowserSpaceManagerStageView: NSView {
     private var newSpaceCard: NewSpacePiece?
     private var settings: SettingsPiece?
     private var settingsSpaceID: UUID?
+    /// Whether a Space's settings are to be built on the next turn.
+    private var awaitsSettings = false
     /// Pieces fading out, taken away once they settle.
     private var leaving: [BrowserSpaceManagerStagePiece] = []
     private let bar: BarPiece
@@ -433,7 +442,7 @@ final class BrowserSpaceManagerStageView: NSView {
             piece.fade(to: 0, at: time, along: motion.collection)
             leaving.append(piece)
         }
-        arrangeSettings(at: time, motion: motion, stride: stride)
+        arrangeSettings(at: time, motion: motion)
     }
 
     /// Lays the card under a group's cards out behind its primary's card,
@@ -465,14 +474,12 @@ final class BrowserSpaceManagerStageView: NSView {
     }
 
     /// Shows a Space's settings beside its card, or lets them fade.
-    private func arrangeSettings(at time: TimeInterval, motion: BrowserSpaceManagerStageMotion, stride: CGFloat) {
+    ///
+    /// Settings not built yet are built on the next turn, while the cards
+    /// already move for them, and come in from when they are ready: laying
+    /// out a page of settings takes longer than a frame.
+    private func arrangeSettings(at time: TimeInterval, motion: BrowserSpaceManagerStageMotion) {
         guard let scene, let makeSettings else { return }
-        let margin = BrowserSpaceBoardMetrics.margin
-        let width = max(0, board.bounds.width - stride - 2 * margin)
-        let height = max(0, board.bounds.height - 2 * margin)
-        let frame = NSRect(
-            x: scene.isRightToLeft ? board.bounds.width - margin - stride - width : margin + stride, y: margin,
-            width: width, height: height)
         guard let id = scene.editedID, let space = deck.spaces[id] else {
             if let settings {
                 settings.isAway = true
@@ -483,24 +490,57 @@ final class BrowserSpaceManagerStageView: NSView {
             }
             return
         }
-        let outset = Self.shadowOutset
-        if let settings {
-            if settingsSpaceID != id {
-                settings.host.rootView = BrowserSpaceManagerOutset(content: makeSettings(space), outset: outset)
-            }
-        } else {
-            let piece = SettingsPiece(BrowserSpaceManagerOutset(content: makeSettings(space), outset: outset), outset: outset)
-            piece.isRightToLeft = scene.isRightToLeft
-            board.addSubview(piece, positioned: .above, relativeTo: scrollView)
-            piece.lie(at: frame)
-            piece.fade(to: 0, at: time, along: nil)
-            piece.grow(to: CrestMotion.entranceScale, at: time, along: nil)
-            piece.fade(to: 1, at: time, along: motion.focus, after: CrestMotion.spaceManagerSettingsDelay)
-            piece.grow(to: 1, at: time, along: motion.focus, after: CrestMotion.spaceManagerSettingsDelay)
-            settings = piece
+        guard let settings else {
+            guard !awaitsSettings else { return }
+            awaitsSettings = true
+            DispatchQueue.main.async { [weak self] in self?.buildSettings(askedAt: time) }
+            return
         }
+        if settingsSpaceID != id {
+            settings.host.rootView = BrowserSpaceManagerOutset(content: makeSettings(space), outset: Self.shadowOutset)
+            settingsSpaceID = id
+        }
+        settings.lie(at: settingsFrame)
+    }
+
+    /// Builds the settings of the Space shown for them and lays them out, then
+    /// brings them in from beside its card, as long after they were asked for
+    /// at `asked` as they would have waited anyway.
+    private func buildSettings(askedAt asked: TimeInterval) {
+        awaitsSettings = false
+        guard settings == nil, let scene, let id = scene.editedID, let space = deck.spaces[id], let makeSettings
+        else { return }
+        let outset = Self.shadowOutset
+        let piece = SettingsPiece(
+            BrowserSpaceManagerOutset(content: makeSettings(space), outset: outset), outset: outset)
+        piece.isRightToLeft = scene.isRightToLeft
+        board.addSubview(piece, positioned: .above, relativeTo: scrollView)
+        piece.lie(at: settingsFrame)
+        piece.fade(to: 0, at: 0, along: nil)
+        piece.grow(to: CrestMotion.entranceScale, at: 0, along: nil)
+        piece.layoutSubtreeIfNeeded()
+        settings = piece
         settingsSpaceID = id
-        settings?.lie(at: frame)
+
+        let time = CACurrentMediaTime()
+        let spring = BrowserSpaceManagerStageMotion(pace: scene.pace).focus
+        let delay = max(0, CrestMotion.spaceManagerSettingsDelay - (time - asked))
+        piece.fade(to: 1, at: time, along: spring, after: delay)
+        piece.grow(to: 1, at: time, along: spring, after: delay)
+        piece.playIfNeeded(from: time, step: frameStep)
+        scheduleFinish()
+    }
+
+    /// Where a Space's settings lie in the board: beside the board's first
+    /// place, where its card stands, to the board's far margin.
+    private var settingsFrame: NSRect {
+        let isRightToLeft = scene?.isRightToLeft ?? false
+        let stride = (scene?.cardWidth ?? 0) + BrowserSpaceBoardMetrics.gap
+        let margin = BrowserSpaceBoardMetrics.margin
+        let width = max(0, board.bounds.width - stride - 2 * margin)
+        return NSRect(
+            x: isRightToLeft ? board.bounds.width - margin - stride - width : margin + stride, y: margin,
+            width: width, height: max(0, board.bounds.height - 2 * margin))
     }
 
     // MARK: - Actions - Building
@@ -523,7 +563,8 @@ final class BrowserSpaceManagerStageView: NSView {
 
     private func makeTray(_ primaryID: UUID, in card: CardPiece, fadesIn: Bool, at time: TimeInterval) -> TrayPiece {
         let outset = Self.shadowOutset
-        let tray = TrayPiece(BrowserSpaceBoardTrayRoot(primaryID: primaryID, deck: deck, outset: outset), outset: outset)
+        let tray = TrayPiece(
+            BrowserSpaceBoardTrayRoot(primaryID: primaryID, deck: deck, outset: outset), outset: outset)
         tray.isAway = true
         card.addSubview(tray, positioned: .below, relativeTo: card.host)
         if fadesIn { tray.fade(to: 0, at: time, along: nil) }
