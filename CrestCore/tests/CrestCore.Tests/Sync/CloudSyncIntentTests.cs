@@ -92,6 +92,45 @@ public sealed partial class BrowserContractsTests {
         stored.Dispose();
     }
 
+    /// An edit made while a merge computes is carried onto the merge, and the
+    /// stage the edit queued stages the merged state: the edit stays, and so
+    /// does what the merge brought. A stage of the state the edit made, from
+    /// before the merge, would bring back the Spaces another device deleted.
+    [Fact]
+    public async Task AnEditMadeWhileAMergeComputesStaysAndItsStageKeepsWhatTheMergeBrought() {
+        var session = SessionOf(SpaceOf(Fixed(100), Fixed(101), tabs: [TabOf(Fixed(102))]),
+            SpaceOf(Fixed(200), Fixed(201), "Other", "book", tabs: [TabOf(Fixed(202))]));
+        using var directory = new StorageDirectory();
+        var ids = new PausingIds();
+        // Disposed only once both calls finished: a core that deadlocked never lets go of its lock.
+        var stored = StoredSyncing(directory, new JsonObject { ["session"] = Canonical(session) }, ids: ids);
+        var merging = Task.Run(() => {
+            ids.PauseNextDraw();
+            // Another device deleted both Spaces, so the merge draws the identities of the Space that
+            // stands in for them as it computes.
+            stored.App.Send(new MergeSyncRecords([Tombstone(SyncRecordKind.Space, Fixed(100), Fixed(100), clock: 5),
+                Tombstone(SyncRecordKind.Space, Fixed(200), Fixed(200), clock: 5)]));
+        });
+        Assert.True(await FinishesSoon(ids.Paused), "The merge never drew an identity as it computed.");
+
+        var renaming = Task.Run(() => stored.App.Send(new RenameTab(stored.Workspace, Fixed(100), Fixed(102), "Renamed")));
+        bool renamed = await FinishesSoon(renaming);
+        ids.Resume();
+        Assert.True(renamed, "The edit waited for the merge to compute.");
+        Assert.True(await FinishesSoon(merging), "The merge never committed after the edit.");
+        stored.Sync.Flush();
+
+        var current = stored.Session.Current;
+        Assert.Equal("Renamed", Assert.Single(current.Spaces.Single(space => space.Id == Fixed(100)).Tabs).CustomTitle);
+        Assert.Contains(current.SpaceDeletions, deletion => deletion.SpaceId == Fixed(100));
+        Assert.Contains(current.SpaceDeletions, deletion => deletion.SpaceId == Fixed(200));
+        var records = JsonNode.Parse(stored.Sync.Snapshot.Read())!["records"]!.AsArray();
+        bool Deleted(Guid space) => records.Single(record => record!["id"]!["kind"]!.GetValue<string>() == "space"
+            && Guid.Parse(record["id"]!["value"]!.GetValue<string>()) == space)!["tombstone"] is not null;
+        Assert.True(Deleted(Fixed(100)) && Deleted(Fixed(200)), "A stage from before the merge brought back the deleted Spaces.");
+        stored.Dispose();
+    }
+
     /// Records no client of this build's schema reads, and records a newer
     /// build wrote, are left out of a merge and counted in its receipt, and a
     /// merge of nothing else changes nothing. A snapshot that holds one is

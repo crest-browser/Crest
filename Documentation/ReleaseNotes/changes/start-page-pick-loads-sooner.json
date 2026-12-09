@@ -7,10 +7,10 @@
       "platforms": ["ios"]
     },
     {
-      "id": "ios-return-sync-waits",
+      "id": "sync-merge-no-pause",
       "category": "fixed",
-      "message": "Searching right after coming back to Crest on iPhone and iPad no longer waits for iCloud sync to finish.",
-      "platforms": ["ios"]
+      "message": "Searching and switching tabs no longer pause while iCloud sync brings in changes from your other devices.",
+      "platforms": ["mac", "ios"]
     }
   ]
 }
