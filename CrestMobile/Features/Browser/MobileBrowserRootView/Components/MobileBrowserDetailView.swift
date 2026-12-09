@@ -328,6 +328,12 @@ struct MobileBrowserDetailView: View {
                 .onChange(of: isCompact, initial: true) { _, compact in
                     if compact { address = "" }
                 }
+                .onChange(of: !isCompact && pagePresentation == .noSelection ? space.profileID : nil, initial: true) {
+                    _, profileID in
+                    // A wide window's Start Page with no tab behind it opens
+                    // a tab for its pick, whose page WebKit builds meanwhile.
+                    if profileID != nil { pages.keepPageReady() }
+                }
             } else {
                 unloadedPageSurface
             }
