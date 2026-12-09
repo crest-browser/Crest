@@ -65,8 +65,12 @@ jobs:
           asset_base: ${{ inputs.asset_base }}
           build_number: ${{ inputs.build_number }}
           marketing_version: ${{ inputs.marketing_version }}
-          certificate: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_BASE64 }}
-          certificate_password: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
+          # The production environment's variables; with none, Setup is unsigned.
+          signing_endpoint: ${{ vars.WINDOWS_SIGNING_ENDPOINT }}
+          signing_account: ${{ vars.WINDOWS_SIGNING_ACCOUNT }}
+          signing_profile: ${{ vars.WINDOWS_SIGNING_PROFILE }}
+          signing_client_id: ${{ vars.WINDOWS_SIGNING_CLIENT_ID }}
+          signing_tenant_id: ${{ vars.WINDOWS_SIGNING_TENANT_ID }}
 
       - name: Stage Setup and checksum on the Windows prerelease
         if: steps.feed.outputs.publish == 'true'

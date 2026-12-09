@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-releases-sign-through-artifact-signing",
+      "category": "internal",
+      "message": "Windows releases can sign Crest, Setup and its uninstaller through Microsoft's Artifact Signing, and check every signature after Setup installs, once signing is set up for them.",
+      "platforms": ["windows"]
+    }
+  ]
+}

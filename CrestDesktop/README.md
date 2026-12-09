@@ -287,7 +287,8 @@ test.
    runner verifies the engine archive, builds the core and interface, packages
    per-user Setup, installs it, and waits for a core-backed Crest window. A
    successful run uploads Setup and its SHA-256 checksum as a workflow
-   artifact. This manual alpha is unsigned and Windows may show SmartScreen.
+   artifact. This manual alpha is never signed, and SmartScreen warns before
+   its Setup runs.
 3. To distribute to the Development channel, set the repository variable
    `CREST_WINDOWS_RELEASES=true` after the installer has been exercised on
    Windows. Development release builds reuse the packaging and installed-app
@@ -297,8 +298,21 @@ test.
    ships changed since the build that feed offers, as
    `Scripts/ci-changed-areas.py --windows-release` decides; a change only the
    Apple apps read publishes for the Mac alone, and a manual release always
-   publishes both. Authenticode uses the optional `WINDOWS_SIGNING_CERTIFICATE_BASE64` PFX
-   and `WINDOWS_SIGNING_CERTIFICATE_PASSWORD` in the release environment.
+   publishes both.
+4. Windows releases sign Crest with Microsoft's Artifact Signing once the
+   release environment, `production`, names an account: every executable and
+   library Crest ships, unless it arrives signed by its own publisher, then
+   Setup and its uninstaller, each with SHA-256 and a timestamp, checked after
+   Setup installs. The release signs in to Azure with its GitHub identity, so
+   no signing secret is stored; the Entra application's federated credential
+   trusts `repo:crest-browser/Crest:environment:production` alone. Set the
+   environment variables `WINDOWS_SIGNING_ENDPOINT` (the account's endpoint),
+   `WINDOWS_SIGNING_ACCOUNT`, `WINDOWS_SIGNING_PROFILE` (its public-trust
+   certificate profile), `WINDOWS_SIGNING_CLIENT_ID` and
+   `WINDOWS_SIGNING_TENANT_ID` (the application and its tenant), and give the
+   application the Artifact Signing Certificate Profile Signer role on the
+   profile. With none set, a release publishes unsigned and its run warns;
+   with only some, it fails.
 
 ## The window
 

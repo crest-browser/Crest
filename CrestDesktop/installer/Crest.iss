@@ -84,6 +84,9 @@ OutputBaseFilename={#CrestOutputName}
 #ifdef CrestSignTool
 SignTool=crest
 SignedUninstaller=yes
+; The signing service and its timestamp server can fail a request now and then.
+SignToolRetryCount=4
+SignToolRetryDelay=10000
 #endif
 
 [Languages]

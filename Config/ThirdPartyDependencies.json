@@ -159,6 +159,7 @@
     "actions/setup-node": "MIT",
     "actions/upload-artifact": "MIT",
     "actions/upload-pages-artifact": "MIT",
+    "azure/login": "MIT",
     "github/codeql-action": "MIT source; CodeQL CLI terms",
     "useblacksmith/checkout": "MIT"
   },

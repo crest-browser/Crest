@@ -12,6 +12,8 @@ and the interface beside chrome.exe, which makes it the installed product.
 Setup is compiled from CrestDesktop/installer/Crest.iss with Inno Setup's
 ISCC. With --sign, every executable and library Crest ships, Setup and its
 uninstaller are signed by the command given, in which `$f` names the file.
+A library that arrives already signed, as the engine's copy of Microsoft's
+d3dcompiler_47.dll does, keeps its publisher's signature.
 """
 
 from __future__ import annotations
@@ -22,8 +24,10 @@ import os
 import pathlib
 import re
 import shutil
+import struct
 import subprocess
 import sys
+import time
 
 import crest_version
 from windows_update_feed import RELEASE_PUBLIC_KEY
@@ -67,6 +71,9 @@ ENGINE_FOLDERS = ("locales", "MEIPreload", "IwaKeyDistribution", "Extensions")
 # chrome.exe names its version's assembly, whose manifest is named for it.
 VERSION_MANIFEST = re.compile(r"^\d+\.\d+\.\d+\.\d+\.manifest$")
 LICENSES = ("LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md")
+# A signing service or its timestamp server can fail a request now and then.
+SIGN_ATTEMPTS = 3
+SIGN_RETRY_SECONDS = 10
 
 
 class PackagingError(Exception):
@@ -171,11 +178,47 @@ def stage(engine: pathlib.Path, core: pathlib.Path, interface: pathlib.Path, set
     (destination / "update.json").write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
 
 
-def sign_files(command: str, files: list[pathlib.Path]) -> None:
-    """Runs `command` for each file as Inno Setup runs its sign tool: a
-    command line in which `$f` is the file, quoted."""
-    for file in files:
-        subprocess.run(command.replace("$f", f'"{file}"'), check=True)
+def carries_signature(path: pathlib.Path) -> bool:
+    """Whether a Windows executable already carries an Authenticode
+    signature: its certificate table, the PE security directory, is not empty."""
+    with path.open("rb") as file:
+        if file.read(2) != b"MZ":
+            raise PackagingError(f"{path} is not a Windows executable")
+        file.seek(0x3C)
+        (header,) = struct.unpack("<I", file.read(4))
+        file.seek(header)
+        if file.read(4) != b"PE\0\0":
+            raise PackagingError(f"{path} is not a Windows executable")
+        # The optional header follows the 20-byte file header; its data
+        # directories start 96 bytes in for PE32 and 112 for PE32+, and the
+        # security directory is the fifth.
+        optional = header + 24
+        file.seek(optional)
+        (magic,) = struct.unpack("<H", file.read(2))
+        file.seek(optional + (112 if magic == 0x20B else 96) + 4 * 8)
+        _, size = struct.unpack("<II", file.read(8))
+    return size > 0
+
+
+def run_signing(command: str, file: pathlib.Path) -> None:
+    """Runs `command` for `file` as Inno Setup runs its sign tool: a command
+    line in which `$f` is the file, quoted. A failure is tried again."""
+    for attempt in range(1, SIGN_ATTEMPTS + 1):
+        if subprocess.run(command.replace("$f", f'"{file}"')).returncode == 0:
+            return
+        if attempt == SIGN_ATTEMPTS:
+            raise PackagingError(f"Signing {file} failed {SIGN_ATTEMPTS} times")
+        print(f"Signing {file.name} failed; trying again in {SIGN_RETRY_SECONDS * attempt} seconds.", flush=True)
+        time.sleep(SIGN_RETRY_SECONDS * attempt)
+
+
+def sign_files(command: str, root: pathlib.Path) -> None:
+    """Signs every executable and library under `root` that isn't signed yet."""
+    for file in sorted(path for path in root.rglob("*") if path.suffix.lower() in (".exe", ".dll")):
+        if carries_signature(file):
+            print(f"Keeping the publisher's signature on {file.relative_to(root)}", flush=True)
+            continue
+        run_signing(command, file)
 
 
 def find_iscc(explicit: str | None) -> pathlib.Path:
@@ -205,8 +248,10 @@ def compile_setup(iscc: pathlib.Path, staged: pathlib.Path, version: str, build:
         f"/DCrestOutputName={name}",
     ]
     if sign:
-        # Inno Setup signs Setup and the uninstaller it carries.
-        arguments += ["/DCrestSignTool", f"/Screst={sign}"]
+        # Inno Setup signs Setup and the uninstaller it carries. Its command
+        # line spells a quote inside a sign tool's command as $q.
+        command = sign.replace('"', "$q")
+        arguments += ["/DCrestSignTool", f"/Screst={command}"]
     subprocess.run([*arguments, str(INSTALLER_SCRIPT)], check=True)
     installer = output / f"{name}.exe"
     if not installer.is_file():
@@ -239,7 +284,7 @@ def main() -> int:
         staged = args.output.resolve() / "Application"
         stage(args.engine.resolve(), args.core.resolve(), args.interface.resolve(), settings, staged)
         if args.sign:
-            sign_files(args.sign, sorted(path for path in staged.rglob("*") if path.suffix.lower() in (".exe", ".dll")))
+            sign_files(args.sign, staged)
         if args.stage_only:
             print(staged)
             return 0

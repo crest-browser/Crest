@@ -10,11 +10,23 @@ inputs:
   marketing_version:
     description: The release's version; by default the version git gives the checked-out commit
     default: ""
-  certificate:
-    description: Optional Authenticode certificate (base64 PFX)
+  # Authenticode signing through Microsoft's Artifact Signing, which a
+  # GitHub sign-in to Azure reaches with no stored secret. With none of
+  # these, Setup and Crest's executables are unsigned and the run says so.
+  signing_endpoint:
+    description: The Artifact Signing account's endpoint, such as https://eus.codesigning.azure.net/
     default: ""
-  certificate_password:
-    description: Password for the signing certificate
+  signing_account:
+    description: The Artifact Signing account's name
+    default: ""
+  signing_profile:
+    description: The account's public-trust certificate profile
+    default: ""
+  signing_client_id:
+    description: The Entra application that signs, which trusts this workflow's GitHub sign-in
+    default: ""
+  signing_tenant_id:
+    description: The Entra tenant of that application
     default: ""
 runs:
   using: composite
@@ -78,27 +90,105 @@ runs:
         npm ci --no-audit --no-fund
         npm run build
 
-    - name: Import the signing certificate
+    - name: Check whether signing is set up
+      id: signing
+      shell: bash
+      env:
+        WINDOWS_SIGNING_ENDPOINT: ${{ inputs.signing_endpoint }}
+        WINDOWS_SIGNING_ACCOUNT: ${{ inputs.signing_account }}
+        WINDOWS_SIGNING_PROFILE: ${{ inputs.signing_profile }}
+        WINDOWS_SIGNING_CLIENT_ID: ${{ inputs.signing_client_id }}
+        WINDOWS_SIGNING_TENANT_ID: ${{ inputs.signing_tenant_id }}
+      run: |
+        set -euo pipefail
+        names=(WINDOWS_SIGNING_ENDPOINT WINDOWS_SIGNING_ACCOUNT WINDOWS_SIGNING_PROFILE
+          WINDOWS_SIGNING_CLIENT_ID WINDOWS_SIGNING_TENANT_ID)
+        missing=()
+        for name in "${names[@]}"; do
+          if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
+        done
+        if (( ${#missing[@]} == ${#names[@]} )); then
+          echo "::warning::Windows signing isn't set up, so Setup and Crest's executables are unsigned and SmartScreen warns before Setup runs."
+          echo "enabled=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        if (( ${#missing[@]} > 0 )); then
+          echo "::error::Windows signing is only partly set up: ${missing[*]} missing."
+          exit 1
+        fi
+        if [[ ! "$WINDOWS_SIGNING_ENDPOINT" =~ ^https://[a-z0-9]+\.codesigning\.azure\.net/?$ ]]; then
+          echo "::error::WINDOWS_SIGNING_ENDPOINT is not an Artifact Signing endpoint." >&2
+          exit 1
+        fi
+        echo "Signing with Artifact Signing: account $WINDOWS_SIGNING_ACCOUNT, profile $WINDOWS_SIGNING_PROFILE."
+        echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+    # The application trusts only the release's production environment, which
+    # runs for main and release tags alone.
+    - name: Sign in to Artifact Signing
+      if: steps.signing.outputs.enabled == 'true'
+      uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      with:
+        client-id: ${{ inputs.signing_client_id }}
+        tenant-id: ${{ inputs.signing_tenant_id }}
+        allow-no-subscriptions: true
+
+    - name: Prepare Artifact Signing
+      if: steps.signing.outputs.enabled == 'true'
       shell: pwsh
       env:
-        SIGNING_CERTIFICATE_BASE64: ${{ inputs.certificate }}
-        SIGNING_CERTIFICATE_PASSWORD: ${{ inputs.certificate_password }}
+        CLIENT_VERSION: "1.0.151"
+        CLIENT_SHA512: BvPApD/Bxbzj2uf8qBYJ0wPoZYvAySHfrsIMZ2JkMQXy7NdTbQ81Gs71A0n/tOYOIWk3xpKY3YVZ1VtH0jcZhQ==
+        TIMESTAMP_URL: http://timestamp.acs.microsoft.com
+        WINDOWS_SIGNING_ENDPOINT: ${{ inputs.signing_endpoint }}
+        WINDOWS_SIGNING_ACCOUNT: ${{ inputs.signing_account }}
+        WINDOWS_SIGNING_PROFILE: ${{ inputs.signing_profile }}
       run: |
-        if (-not $env:SIGNING_CERTIFICATE_BASE64) { return }
-        $pfx = Join-Path $env:RUNNER_TEMP 'crest-windows/signing.pfx'
-        try {
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGNING_CERTIFICATE_BASE64))
-          $options = @{}
-          if ($env:SIGNING_CERTIFICATE_PASSWORD) {
-            $options.Password = ConvertTo-SecureString $env:SIGNING_CERTIFICATE_PASSWORD -AsPlainText -Force
-          }
-          $certs = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My @options
-          $cert = @($certs | Where-Object HasPrivateKey)
-          if ($cert.Count -ne 1) { throw "Expected one Authenticode signing key in the PFX" }
-          "CREST_SIGNING_THUMBPRINT=$($cert[0].Thumbprint)" >> $env:GITHUB_ENV
-        } finally {
-          Remove-Item -LiteralPath $pfx -ErrorAction SilentlyContinue
+        $ErrorActionPreference = 'Stop'
+        $root = Join-Path $env:RUNNER_TEMP 'crest-windows/signing'
+        New-Item -ItemType Directory -Force -Path $root | Out-Null
+
+        # SignTool from the newest Windows SDK, at least the one Artifact
+        # Signing's library needs.
+        $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+          Sort-Object { $_.VersionInfo.FileVersionRaw } | Select-Object -Last 1
+        if (-not $signtool -or $signtool.VersionInfo.FileVersionRaw -lt [version]'10.0.22621.755') {
+          throw "Artifact Signing needs SignTool 10.0.22621.755 or later"
         }
+
+        # The library SignTool signs through, as pinned on nuget.org. A NuGet
+        # package is a zip archive. This version runs on .NET 10, which the
+        # setup-dotnet step above provides.
+        $package = Join-Path $root 'client.zip'
+        Invoke-WebRequest -Uri "https://www.nuget.org/api/v2/package/Microsoft.ArtifactSigning.Client/$env:CLIENT_VERSION" -OutFile $package
+        $digest = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes($package)))
+        if ($digest -ne $env:CLIENT_SHA512) { throw "Microsoft.ArtifactSigning.Client $env:CLIENT_VERSION is not the package pinned" }
+        Expand-Archive -LiteralPath $package -DestinationPath (Join-Path $root 'client')
+        $dlib = Join-Path $root 'client/bin/x64/Azure.CodeSigning.Dlib.dll'
+
+        # The account and profile that sign. The library signs in through the
+        # Azure CLI, which holds the sign-in the step before made.
+        $metadata = Join-Path $root 'metadata.json'
+        [ordered]@{
+          Endpoint = $env:WINDOWS_SIGNING_ENDPOINT
+          CodeSigningAccountName = $env:WINDOWS_SIGNING_ACCOUNT
+          CertificateProfileName = $env:WINDOWS_SIGNING_PROFILE
+          CorrelationId = "$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/attempts/$env:GITHUB_RUN_ATTEMPT"
+          ExcludeCredentials = @(
+            'EnvironmentCredential', 'WorkloadIdentityCredential', 'ManagedIdentityCredential',
+            'SharedTokenCacheCredential', 'VisualStudioCredential', 'VisualStudioCodeCredential',
+            'AzurePowerShellCredential', 'AzureDeveloperCliCredential', 'InteractiveBrowserCredential'
+          )
+        } | ConvertTo-Json | Set-Content -LiteralPath $metadata -Encoding utf8
+
+        # The GitHub token the sign-in exchanged expires within minutes, so the
+        # signing token is taken now; the CLI keeps it for the hour packaging takes.
+        az account get-access-token --scope https://codesigning.azure.net/.default --output none
+        if ($LASTEXITCODE -ne 0) { throw "Azure gave no Artifact Signing token" }
+
+        "CREST_SIGNTOOL=$($signtool.FullName)" >> $env:GITHUB_ENV
+        $command = '"{0}" sign /v /fd SHA256 /tr {1} /td SHA256 /d Crest /du https://crestbrowser.com/ /dlib "{2}" /dmdf "{3}" $f'
+        "CREST_SIGN_COMMAND=$($command -f $signtool.FullName, $env:TIMESTAMP_URL, $dlib, $metadata)" >> $env:GITHUB_ENV
 
     - name: Package Setup
       shell: bash
@@ -107,6 +197,7 @@ runs:
         RELEASE_BUILD_NUMBER: ${{ inputs.build_number }}
         RELEASE_CHANNEL: development
         RELEASE_VERSION: ${{ inputs.marketing_version }}
+        SIGNING: ${{ steps.signing.outputs.enabled }}
       run: |
         set -euo pipefail
         root="$(cygpath -u "$RUNNER_TEMP")/crest-windows"
@@ -123,20 +214,11 @@ runs:
         if [[ -n "$RELEASE_VERSION" ]]; then
           arguments+=(--version "$RELEASE_VERSION")
         fi
-        if [[ -n "${CREST_SIGNING_THUMBPRINT:-}" ]]; then
-          signtool="$(find "/c/Program Files (x86)/Windows Kits/10/bin" -path '*x64/signtool.exe' | sort | tail -1)"
-          test -n "$signtool"
-          arguments+=(--sign "\"$(cygpath -w "$signtool")\" sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /sha1 $CREST_SIGNING_THUMBPRINT \$f")
-        else
-          echo "::warning::Setup is unsigned; Windows SmartScreen warns before it runs."
+        if [[ "$SIGNING" == true ]]; then
+          arguments+=(--sign "$CREST_SIGN_COMMAND")
         fi
         python Scripts/package-windows.py "${arguments[@]}"
         (cd "$root/out" && sha256sum "$name.exe" > "Checksum-${RELEASE_ASSET_BASE}-windows-x64.exe.sha256")
-
-    - name: Remove the signing key
-      if: always() && env.CREST_SIGNING_THUMBPRINT != ''
-      shell: pwsh
-      run: Remove-Item -LiteralPath "Cert:\CurrentUser\My\$env:CREST_SIGNING_THUMBPRINT" -DeleteKey
 
     - name: Smoke-test the installed app
       shell: pwsh
@@ -147,3 +229,43 @@ runs:
         $setup = Start-Process $installer -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -PassThru -Wait
         if ($setup.ExitCode -ne 0) { throw "Setup failed with exit code $($setup.ExitCode)" }
         node Scripts/smoke-windows.mjs
+
+    # What Setup installed, as Windows checks it: every executable and library,
+    # the uninstaller among them, and Setup itself carry a valid, timestamped
+    # SHA-256 signature, and Crest's own carry Setup's.
+    - name: Verify the signatures
+      if: steps.signing.outputs.enabled == 'true'
+      shell: pwsh
+      env:
+        ASSET_BASE: ${{ inputs.asset_base }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $setup = Get-Item -LiteralPath "$env:RUNNER_TEMP/crest-windows/out/Installer-$env:ASSET_BASE-windows-x64.exe"
+        $app = Join-Path $env:LOCALAPPDATA 'Crest\Application'
+        $files = @($setup) + @(Get-ChildItem -LiteralPath $app -Recurse -File | Where-Object Extension -in '.exe', '.dll')
+        $publisher = (Get-AuthenticodeSignature -LiteralPath $setup.FullName).SignerCertificate.Subject
+        $own = 'unins000.exe', 'chrome.exe', 'CrestCore.Native.dll'
+        $failures = 0
+        foreach ($file in $files) {
+          $report = & $env:CREST_SIGNTOOL verify /pa /all /v $file.FullName 2>&1 | Out-String
+          $verified = $LASTEXITCODE -eq 0
+          $signature = Get-AuthenticodeSignature -LiteralPath $file.FullName
+          $problems = @(
+            if (-not $verified -or $signature.Status -ne 'Valid') { "not validly signed ($($signature.StatusMessage))" }
+            if (-not $signature.TimeStamperCertificate) { 'not timestamped' }
+            if ($report -notmatch 'Hash of file \(sha256\)') { 'no SHA-256 signature' }
+            if ($file.Name -in $own -and $signature.SignerCertificate.Subject -ne $publisher) { "not signed by $publisher" }
+          )
+          $name = if ($file.FullName -eq $setup.FullName) { $file.Name } else { [IO.Path]::GetRelativePath($app, $file.FullName) }
+          if ($problems) {
+            $failures++
+            Write-Host "::error::$name is $($problems -join ', ')."
+            Write-Host $report
+          } else {
+            $signer = $signature.SignerCertificate.GetNameInfo('SimpleName', $false)
+            $timestamper = $signature.TimeStamperCertificate.GetNameInfo('SimpleName', $false)
+            Write-Host ("{0,-40} signed by {1}, timestamped by {2}" -f $name, $signer, $timestamper)
+          }
+        }
+        if ($failures) { throw "$failures of $($files.Count) files are not signed as Crest ships them" }
+        Write-Host "All $($files.Count) files are signed, Crest's own by $publisher."

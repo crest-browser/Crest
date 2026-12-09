@@ -23,6 +23,8 @@ PACKAGE_LOCK_PATH = REPOSITORY_ROOT / "HelpCenter" / "package-lock.json"
 CARGO_LOCK_PATH = REPOSITORY_ROOT / "CrestCore" / "native" / "ContentFilter" / "Cargo.lock"
 CONTENT_FILTER_NOTICES_PATH = REPOSITORY_ROOT / "ThirdParty" / "ContentFilter-LICENSES.txt"
 WORKFLOW_DIRECTORY = REPOSITORY_ROOT / ".github" / "workflows"
+# The repository's own composite actions, which the workflows run.
+ACTION_DIRECTORY = REPOSITORY_ROOT / ".github" / "actions"
 
 ALLOWED_NPM_LICENSES = {
     "(BSD-2-Clause OR MIT OR Apache-2.0)",
@@ -175,7 +177,7 @@ def audit_npm_packages(catalog: dict) -> int:
 def audit_workflow_actions(catalog: dict) -> int:
     expected = set(catalog["workflowActionRepositories"])
     actual: set[str] = set()
-    for workflow_path in WORKFLOW_DIRECTORY.glob("*.yml"):
+    for workflow_path in [*WORKFLOW_DIRECTORY.glob("*.yml"), *ACTION_DIRECTORY.glob("*/action.yml")]:
         for action in re.findall(r"^\s*-?\s*uses:\s*([^@\s]+)@", workflow_path.read_text(), re.M):
             if action.startswith("./"):
                 continue
