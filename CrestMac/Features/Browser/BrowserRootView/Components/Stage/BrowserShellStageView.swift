@@ -226,11 +226,14 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSV
         if sidebarCarrier.isHidden != isAway { sidebarCarrier.isHidden = isAway }
 
         let slide = retreatSlide(at: time) + crossing.value(at: time)
+        let isSliding = retreat.isMoving || crossing.isMoving
+        sidebarCarrier.slidingCard =
+            isSliding ? NSRect(x: placeOrigin + slide, y: 0, width: region, height: size.height) : nil
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         sidebarCarrier.layer?.sublayerTransform = CATransform3DMakeTranslation(slide, 0, 0)
         CATransaction.commit()
-        windowControls?.carry(slide: slide, isSliding: retreat.isMoving || crossing.isMoving)
+        windowControls?.carry(slide: slide, isSliding: isSliding)
     }
 
     // MARK: - Actions - Clock
@@ -259,11 +262,32 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSV
 
     /// Holds the sidebar's hosting view and takes no hits of its own, so the
     /// page beside the sidebar gets them.
+    ///
+    /// While the stage slides the card, the card's views stand where it is
+    /// going, not where it shows: the carrier then takes a press on the card
+    /// itself and drops it, rather than handing it to a control the card is
+    /// not over, and leaves the rest of the window to the page.
     private final class Carrier: NSView {
+        // MARK: - Variables
+
+        /// Where the card shows across the stage while it slides; nil at rest.
+        var slidingCard: NSRect?
+
+        // MARK: - Actions - Presses
+
+        override var mouseDownCanMoveWindow: Bool { false }
+
         override func hitTest(_ point: NSPoint) -> NSView? {
+            if let slidingCard {
+                return slidingCard.contains(point) ? self : nil
+            }
             let hit = super.hitTest(point)
             return hit === self ? nil : hit
         }
+
+        override func mouseDown(with event: NSEvent) {}
+
+        override func rightMouseDown(with event: NSEvent) {}
     }
 
     /// The run loop retains the display link and its target, never the stage.
