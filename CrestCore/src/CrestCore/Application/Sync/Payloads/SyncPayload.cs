@@ -34,16 +34,18 @@ internal abstract record SyncPayload {
         public const string CredentialsEnabled = "credentialsEnabled";
     }
 
-    /// A member of a payload's value that a later build added, named `Name`,
+    /// A flag of a payload's value that a later build added, named `Name`,
     /// which the stored session keeps from synced fields version `Since` on
-    /// (see `StoredSessionCodec.SyncedFieldsVersion`). An earlier build
-    /// neither shows nor stores it: it keeps the member in the record it
-    /// holds, but a copy it wrote without having seen one leaves it out, and
-    /// a session it saved lacks it. So a record that lacks it says nothing of
-    /// it: a merge keeps the other copy's, and a session saved before `Since`
-    /// takes it from the journal's record when it opens. A build that knows
-    /// the member writes it whenever it holds one, so leaving it out never
-    /// clears it.
+    /// (see `StoredSessionCodec.SyncedFieldsVersion`). Every build from the
+    /// one that adds it writes it in the records it stages, false included,
+    /// so a record without it comes from an earlier build, which keeps the
+    /// flag in a record it holds but leaves it out of a copy it wrote without
+    /// having seen one, and out of a session it saved. Such a record says
+    /// nothing of the flag: a merge keeps the other copy's, and a session
+    /// saved before `Since` takes it from the journal's record when it opens,
+    /// while a record that holds false clears it. False and leaving it out
+    /// compare alike (`SyncWireField.Kinds.AddedFlag`), so no build copies a
+    /// record an earlier one wrote only to spell it.
     internal sealed record AddedField(string Name, int Since);
 
     #endregion

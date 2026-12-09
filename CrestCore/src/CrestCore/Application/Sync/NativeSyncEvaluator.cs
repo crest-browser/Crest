@@ -66,6 +66,7 @@ public static class NativeSyncEvaluator {
         // precision, so only a timestamp compares as a double.
         if (kind == SyncWireField.Kinds.Timestamp && first is JsonValue ad && second is JsonValue bd
             && SyncJson.TryDouble(ad, out var aDate) && SyncJson.TryDouble(bd, out var bDate)) return aDate == bDate;
+        if (kind == SyncWireField.Kinds.AddedFlag) return JsonNode.DeepEquals(first ?? false, second ?? false);
         return JsonNode.DeepEquals(first, second);
     }
 

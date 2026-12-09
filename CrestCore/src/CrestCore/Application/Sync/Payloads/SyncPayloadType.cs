@@ -33,7 +33,7 @@ internal abstract class SyncPayloadType {
     /// null for a type that holds no tab another type also holds.
     public virtual SyncPayloadType? Counterpart => null;
 
-    /// The members a later build added to a value of this type; see
+    /// The flags a later build added to a value of this type; see
     /// `SyncPayload.AddedField`.
     public virtual IReadOnlyList<SyncPayload.AddedField> Added => [];
 
@@ -115,11 +115,24 @@ internal abstract class SyncPayloadType {
 
     #endregion
 
+    #region Actions - Projecting
+
+    /// `value`, a value this build stages, with each added flag it leaves out
+    /// spelled false, so a merge tells this build's clear from an earlier
+    /// build leaving the flag out; see `SyncPayload.AddedField`.
+    public JsonObject SpellingAdded(JsonObject value) {
+        foreach (var field in Added) value[field.Name] ??= false;
+        return value;
+    }
+
+    #endregion
+
     #region Actions - Merging
 
-    /// Keeps in `result`, a copy of the winning value, each added member that
+    /// Keeps in `result`, a copy of the winning value, each added flag that
     /// copy left out and the other side of a conflict between `first` and
-    /// `second` holds: a copy without one says nothing of it; see
+    /// `second` holds: a copy without one comes from a build before the flag
+    /// and says nothing of it, while a build that cleared it wrote false; see
     /// `SyncPayload.AddedField`. `winner` is 0 when `first` won.
     public void KeepAdded(JsonObject result, JsonObject first, JsonObject second, int winner) {
         var other = winner == 0 ? second : first;

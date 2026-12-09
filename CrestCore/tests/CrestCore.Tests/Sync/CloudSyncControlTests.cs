@@ -221,4 +221,36 @@ public sealed partial class BrowserContractsTests {
         Assert.Empty(steps);
         Assert.Equal(CloudSyncPhase.Ready, status.Phase);
     }
+
+    /// A sync asked for while one runs waits for the next one once the running
+    /// one fails, or once the transport reports a failure while it runs, so the
+    /// failure shows and nothing retries at once what failed.
+    [Fact]
+    public void ASyncAskedForWhileOneRunsWaitsForTheNextOnceThatOneFails() {
+        using var directory = new StorageDirectory();
+        using var stored = StoredSyncing(directory, SavedSession().Document);
+        var app = stored.App;
+        app.Send(new OpenCloudTransport(TransportSchema, Legacy: null));
+        app.Send(new ConfigureCloudSync(CanReachCloud: true));
+        long start = StartTransport(app);
+        Assert.NotEmpty(app.Query(new PendingUploads()).Records);
+
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync()).Steps));
+        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        var (failed, after) = Advance(app, new CloudStepFailed(start, CloudSyncStepKind.SyncTransport, "The connection was lost.", null));
+        Assert.Empty(after);
+        Assert.Equal(CloudSyncPhase.Failed, failed.Phase);
+
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync()).Steps));
+        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        Advance(app, new CloudTransportReported(start, CloudTransportReport.Failed, "The connection was lost.", 0, false));
+        Assert.Empty(Advance(app, new CloudTransportSynced(start, LocalChangesUnsaved: false)).Steps);
+
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync()).Steps));
+        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        var (unsaved, steps) = Advance(app, new CloudTransportSynced(start, LocalChangesUnsaved: true));
+        Assert.Empty(steps);
+        Assert.Equal((CloudSyncPhase.Failed, CloudSyncProblem.LocalChangesUnsaved), (unsaved.Phase, unsaved.Problem));
+        Assert.NotEmpty(app.Query(new PendingUploads()).Records);
+    }
 }
