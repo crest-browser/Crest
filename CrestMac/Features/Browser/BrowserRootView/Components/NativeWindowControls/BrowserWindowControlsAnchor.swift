@@ -19,12 +19,20 @@ final class BrowserWindowControlsAnchor {
     /// The window's chrome, while the card carries the buttons.
     weak var host: BrowserNativeWindowControlsHostView?
 
+    /// How far the shell's stage has the card's layer from where its views
+    /// stand, across the window, while it slides the card between places.
+    var slide: CGFloat = 0 {
+        didSet {
+            if slide != oldValue { markerMoved() }
+        }
+    }
+
     /// The card's top edge, from its left end to its right, in its window's
     /// coordinates. The buttons ride at whichever end AppKit puts them at
     /// the side of, so a right-to-left window keeps them on the card too.
     var topEdge: CGRect? {
         guard let marker, marker.window != nil else { return nil }
-        return marker.convert(marker.bounds, to: nil)
+        return marker.convert(marker.bounds, to: nil).offsetBy(dx: slide, dy: 0)
     }
 
     // MARK: - Actions - Tracking

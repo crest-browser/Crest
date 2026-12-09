@@ -255,11 +255,18 @@ final class BrowserNativeWindowControlsHostView: NSView {
             let span = nativeX...(nativeX + button.frame.width)
             let lift = centerY == nil ? nil : topEdge.flatMap { cardDrop(of: $0, under: span, in: window) }
             let drop: CGFloat = Swift.min(splitDrop ?? card?.drop ?? 0, lift ?? .infinity)
+            // Whole pixels along, so a card slowing to a stop moves them
+            // only when it has moved a pixel.
+            let along = nativeX + onPixels(card?.x ?? 0, of: window)
             let target = NSPoint(
-                x: parent.convert(NSPoint(x: nativeX + (card?.x ?? 0), y: 0), from: nil).x,
+                x: parent.convert(NSPoint(x: along, y: 0), from: nil).x,
                 y: parent.convert(NSPoint(x: 0, y: nativeWindowY - drop), from: nil).y
             )
-            let moves = abs(button.frame.minX - target.x) > 0.01 || abs(button.frame.minY - target.y) > 0.01
+            // A button hidden past the window's edge stays where it is until
+            // the card brings it back in: moving one lays the title bar out.
+            let staysAway = button.isHidden && (along + button.frame.width <= 0 || along >= window.frame.width)
+            let moves =
+                !staysAway && (abs(button.frame.minX - target.x) > 0.01 || abs(button.frame.minY - target.y) > 0.01)
             if moves {
                 (animated ? button.animator() : button).setFrameOrigin(target)
             }
