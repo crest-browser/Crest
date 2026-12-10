@@ -16,15 +16,19 @@ import QuartzCore
 /// offset of the list that eases to nothing, at the display's full rate.
 /// Nothing in the app runs on each frame of a glide, so SwiftUI lays the list
 /// out once per tick rather than on every frame, and the glide is not held to
-/// the frame rate macOS gives the app's own clock. The rows a glide passes
-/// over are the recycled rows' overscan, which already stand ready on either
-/// side of the screen.
+/// the frame rate macOS gives the app's own clock. The list hears how far
+/// behind where it has scrolled a glide draws it, so the rows the glide
+/// passes over stay ready, and a list that keeps only so many rows ready
+/// sets `maximumTrail`: a glide that would fall farther behind moves on to
+/// that distance at once, as AppKit's own steps do.
 ///
 /// Everything else stays AppKit's: trackpad gestures and their momentum, the
 /// scroll bar, a sideways wheel, and every tick while Reduce Motion is on,
 /// which keeps its direct steps. Any of them, or scrolling anywhere off the
-/// list, ends a glide where it shows. Anything else that moves the list ends
-/// a glide where that puts it.
+/// list, ends a glide where it shows. So does a press on the list: AppKit and
+/// the rows find what lies under the pointer from where the list has
+/// scrolled, which the glide is still on its way to. Anything else that moves
+/// the list ends a glide where that puts it.
 @MainActor
 final class BrowserSidebarWheelScroll {
     // MARK: - Types
@@ -84,6 +88,13 @@ final class BrowserSidebarWheelScroll {
     // MARK: - Variables
 
     var onActivityChange: ((Bool) -> Void)?
+    /// Follows how far behind where the list has scrolled a glide draws it,
+    /// in the content's coordinates, which run down the list: negative while
+    /// it draws rows above, positive below, and zero once it lands.
+    var onTrailChange: ((CGFloat) -> Void)?
+    /// How far behind where the list has scrolled a glide may draw it, if the
+    /// list keeps only so many rows ready.
+    var maximumTrail: CGFloat?
     private weak var scrollView: NSScrollView?
     private var monitor: Any?
     private var glide: Glide?
@@ -116,7 +127,9 @@ final class BrowserSidebarWheelScroll {
         guard scrollView !== self.scrollView else { return }
         detach()
         self.scrollView = scrollView
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+        monitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.scrollWheel, .leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] event in
             guard let self else { return event }
             return handle(event)
         }
@@ -134,6 +147,20 @@ final class BrowserSidebarWheelScroll {
 
     private func handle(_ event: NSEvent) -> NSEvent? {
         guard let scrollView else { return event }
+        guard event.type == .scrollWheel else {
+            // A press on the list lands on the row it shows under the pointer.
+            if glide != nil, event.window === scrollView.window,
+                scrollView.bounds.contains(scrollView.convert(event.locationInWindow, from: nil))
+            {
+                settle(in: scrollView)
+                // The press's own work, such as showing the tab it selects,
+                // can hold the window's next frame, while the glide's motion
+                // plays on and the list would then jump back to where it
+                // stopped. It stops on screen now.
+                CATransaction.flush()
+            }
+            return event
+        }
         let isWheelTick =
             !event.hasPreciseScrollingDeltas && event.phase.isEmpty && event.momentumPhase.isEmpty
             && abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX)
@@ -185,11 +212,13 @@ final class BrowserSidebarWheelScroll {
             stop()
         }
         let wasIdle = glide == nil
-        // Where the list shows now, which a glide under way still moves.
-        let current = glide?.origin(at: time) ?? placed
         let distance = lines * scrollView.verticalLineScroll * (documentView.isFlipped ? -1 : 1)
         let landing = onPixels((glide?.target ?? placed) + distance, in: scrollView)
         let target = reachable(origin: landing, in: clipView)
+        // Where the list shows now, which a glide under way still moves, no
+        // farther behind where it lands than the list keeps rows ready.
+        let shown = glide?.origin(at: time) ?? placed
+        let current = maximumTrail.map { reach in min(max(shown, target - reach), target + reach) } ?? shown
         let remaining = target - current
         guard abs(remaining) > 0.5 else {
             // The tick leaves the list where it shows, such as one back the
@@ -224,6 +253,8 @@ final class BrowserSidebarWheelScroll {
         let glide = Glide(
             start: current, target: target, initialTangent: initialTangent, startTime: time, duration: duration)
         self.glide = glide
+        // The glide draws the list from where it shows to where it lands.
+        onTrailChange?((current - target) * (documentView.isFlipped ? 1 : -1))
         place(target, in: scrollView)
         placedOrigin = clipView.bounds.origin.y
         play(glide, in: clipView)
@@ -323,7 +354,9 @@ final class BrowserSidebarWheelScroll {
         settling?.cancel()
         settling = nil
         stopWatchingBounds()
-        if wasActive { onActivityChange?(false) }
+        guard wasActive else { return }
+        onTrailChange?(0)
+        onActivityChange?(false)
     }
 
     // MARK: - Actions - Watching
