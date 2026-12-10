@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "smooth-command-palette",
+    "development": "smooth-peek",
     "nightly": "sync-tests-hold-file-steadily"
   }
 }
