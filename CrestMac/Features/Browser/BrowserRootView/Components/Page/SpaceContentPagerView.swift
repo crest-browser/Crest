@@ -11,7 +11,24 @@ import SwiftUI
 /// them with Core Animation, along the pager's position as a finger moves it
 /// and along its release curve as it settles.
 @MainActor
-final class SpaceContentPagerView<Content: View & Equatable>: NSView, BrowserPageTopGlide {
+final class SpaceContentPagerView<Content: View & Equatable>: NSView {
+    /// Glides the pager's pages on its layer as the top of the page moves.
+    /// Every page's root holds it, so it holds the pager weakly.
+    @MainActor
+    private final class TopGlide: BrowserPageTopGlide {
+        weak var pager: NSView?
+
+        init(pager: NSView) {
+            self.pager = pager
+        }
+
+        func glide(from offset: CGFloat, along spring: Spring) {
+            guard let pager else { return }
+            pager.layer?.glideSublayers(
+                from: offset, along: spring, step: BrowserStagePiece.frameStep(on: pager.window?.screen))
+        }
+    }
+
     /// The order the strip runs along: the pager's, which is every Space in
     /// its order except while a slide jumps to a Space further away.
     private var spaces: [SpaceModel] = []
@@ -29,6 +46,7 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView, BrowserPag
     private var transition: SpacePagerSettlement?
     private var hosts: [BrowserSpaceRuntimeAssignment: SpacePageHost<Content>] = [:]
     private var makeRoot: ((SpaceModel, Bool) -> SpacePageRoot<Content>)?
+    private lazy var topGlide = TopGlide(pager: self)
     private var lastSize = CGSize.zero
     private var preparedDestination: UUID?
     /// Whether the pages slide with the pager, or keep their place and fade.
@@ -73,9 +91,9 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView, BrowserPag
         self.lockedSpaceIDs = lockedSpaceIDs
         self.layoutDirection = layoutDirection
         // Each page glides on the pager's layer as the top of the page moves.
-        self.makeRoot = { [weak self] space, isSelected in
+        self.makeRoot = { [topGlide] space, isSelected in
             var root = makeRoot(space, isSelected)
-            root.topGlide = self
+            root.topGlide = topGlide
             return root
         }
         if self.slides != slides {
@@ -460,12 +478,6 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView, BrowserPag
         transition.type = .fade
         SpacePagerSettlement.onePage.configure(transition)
         layer?.add(transition, forKey: "spaceDissolve")
-    }
-
-    /// Glides every page from `offset` below where it lies back to its
-    /// place on the pager's layer, as the top of the page moves.
-    func glide(from offset: CGFloat, along spring: Spring) {
-        layer?.glideSublayers(from: offset, along: spring, step: BrowserStagePiece.frameStep(on: window?.screen))
     }
 
     private func updateAccessibility() {
