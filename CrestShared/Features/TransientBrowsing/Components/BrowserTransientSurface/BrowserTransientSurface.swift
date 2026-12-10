@@ -2,19 +2,18 @@ import SwiftUI
 
 /// The whole of a transient overlay below its lock: the scrim, and the card
 /// standing on it, which grows out of the link it came from.
-struct BrowserTransientSurface<WebContent: View, LinkMenuAnchor: View>: View {
+struct BrowserTransientSurface<WebContent: View, LinkMenuAnchor: View, Stage: BrowserTransientStage>: View {
     let state: BrowserTransientPresentationState
     let pageStatus: BrowserTransientPageStatus
     let spaces: [BrowserSpaceIdentity]
     let selectedSpaceID: UUID
     let vocabulary: BrowserTransientOverlayVocabulary
     let actions: BrowserTransientCardActions
+    /// What plays the scrim's fade and the card's motion.
+    let stage: Stage
     @ViewBuilder let webContent: () -> WebContent
     /// The shell's control a Peek's link menu opens from.
     @ViewBuilder let linkMenuAnchor: (BrowserPeekLinkMenuPresentation) -> LinkMenuAnchor
-
-    /// The shell's own stage, which draws the scrim where it sets one.
-    @Environment(\.browserTransientStage) private var stage
 
     var body: some View {
         // The stack's insets keep the card clear of the safe area, so the
@@ -57,6 +56,7 @@ struct BrowserTransientSurface<WebContent: View, LinkMenuAnchor: View>: View {
                     availableSize: proxy.size,
                     safeAreaInsets: safeAreaInsets,
                     actions: actions,
+                    stage: stage,
                     webContent: webContent,
                     linkMenuAnchor: linkMenuAnchor
                 )
@@ -65,33 +65,22 @@ struct BrowserTransientSurface<WebContent: View, LinkMenuAnchor: View>: View {
         }
     }
 
-    /// The ground the card floats on, on the shell's stage where it has one.
-    @ViewBuilder
+    /// The ground the card floats on, as the stage draws it.
     private var scrim: some View {
-        if let stage {
-            stage.scrim(
-                BrowserTransientStage.Scrim(
-                    opacity: state.scrimOpacity,
-                    allowsDismissal: state.arrangement.allowsScrimDismissal,
-                    insets: state.scrimInsets,
-                    fadesIn: state.arrangement.fadesScrim,
-                    reduceMotion: state.reduceMotion,
-                    dismiss: actions.dismiss
-                ))
-        } else {
-            BrowserTransientScrim(
+        stage.scrim(
+            BrowserTransientStageScrim(
                 opacity: state.scrimOpacity,
                 allowsDismissal: state.arrangement.allowsScrimDismissal,
                 insets: state.scrimInsets,
                 fadesIn: state.arrangement.fadesScrim,
+                reduceMotion: state.reduceMotion,
                 dismiss: actions.dismiss
-            )
-        }
+            ))
     }
 }
 
-extension BrowserTransientSurface where LinkMenuAnchor == EmptyView {
-    /// A surface whose card has no link menu.
+extension BrowserTransientSurface where Stage == BrowserTransientSwiftUIStage {
+    /// A surface SwiftUI animates itself.
     init(
         state: BrowserTransientPresentationState,
         pageStatus: BrowserTransientPageStatus,
@@ -99,10 +88,31 @@ extension BrowserTransientSurface where LinkMenuAnchor == EmptyView {
         selectedSpaceID: UUID,
         vocabulary: BrowserTransientOverlayVocabulary,
         actions: BrowserTransientCardActions,
+        @ViewBuilder webContent: @escaping () -> WebContent,
+        @ViewBuilder linkMenuAnchor: @escaping (BrowserPeekLinkMenuPresentation) -> LinkMenuAnchor
+    ) {
+        self.init(
+            state: state, pageStatus: pageStatus, spaces: spaces, selectedSpaceID: selectedSpaceID,
+            vocabulary: vocabulary, actions: actions, stage: BrowserTransientSwiftUIStage(), webContent: webContent,
+            linkMenuAnchor: linkMenuAnchor)
+    }
+}
+
+extension BrowserTransientSurface where LinkMenuAnchor == EmptyView {
+    /// A surface whose card has no link menu, on `stage`.
+    init(
+        state: BrowserTransientPresentationState,
+        pageStatus: BrowserTransientPageStatus,
+        spaces: [BrowserSpaceIdentity],
+        selectedSpaceID: UUID,
+        vocabulary: BrowserTransientOverlayVocabulary,
+        actions: BrowserTransientCardActions,
+        stage: Stage,
         @ViewBuilder webContent: @escaping () -> WebContent
     ) {
         self.init(
             state: state, pageStatus: pageStatus, spaces: spaces, selectedSpaceID: selectedSpaceID,
-            vocabulary: vocabulary, actions: actions, webContent: webContent, linkMenuAnchor: { _ in EmptyView() })
+            vocabulary: vocabulary, actions: actions, stage: stage, webContent: webContent,
+            linkMenuAnchor: { _ in EmptyView() })
     }
 }

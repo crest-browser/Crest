@@ -3,7 +3,7 @@ import SwiftUI
 /// The dimmed ground under a Peek's card, on the Peek's stage.
 struct BrowserPeekGround: NSViewRepresentable {
     let stage: BrowserPeekStage
-    let scrim: BrowserTransientStage.Scrim
+    let scrim: BrowserTransientStageScrim
 
     func makeNSView(context: Context) -> BrowserPeekGroundView {
         let view = BrowserPeekGroundView()

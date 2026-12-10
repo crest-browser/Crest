@@ -7,23 +7,37 @@ import SwiftUI
 /// The card's spring is posed across the surface the scrim covers, so the
 /// card finds where it stands on that surface through the scrim's view.
 @MainActor
-final class BrowserPeekStage {
+final class BrowserPeekStage: BrowserTransientStage {
+    // MARK: - Types
+
+    /// Carries the card and its controls along their motion on the stage.
+    struct CardMotion: ViewModifier {
+        let stage: BrowserPeekStage
+        let motion: BrowserTransientStageMotion
+
+        func body(content: Content) -> some View {
+            BrowserPeekCard(stage: stage, content: content, motion: motion)
+        }
+    }
+
     // MARK: - Variables
 
     /// The scrim's view, which covers the whole surface the card moves
     /// across.
     weak var ground: BrowserPeekGroundView? {
-        didSet { card?.play() }
+        didSet { replayCard() }
     }
-    /// The card's view.
-    weak var card: BrowserPeekCardView?
+    /// Plays the card's motion again from where the card now stands on the
+    /// ground.
+    var replayCard: @MainActor () -> Void = {}
 
-    /// The stage as the shared surface takes it.
-    private(set) lazy var transientStage = BrowserTransientStage(
-        scrim: { [unowned self] scrim in
-            AnyView(BrowserPeekGround(stage: self, scrim: scrim))
-        },
-        card: { [unowned self] content, motion in
-            AnyView(BrowserPeekCard(stage: self, content: content, motion: motion))
-        })
+    // MARK: - Actions - Staging
+
+    func scrim(_ scrim: BrowserTransientStageScrim) -> BrowserPeekGround {
+        BrowserPeekGround(stage: self, scrim: scrim)
+    }
+
+    func card(_ motion: BrowserTransientStageMotion) -> CardMotion {
+        CardMotion(stage: self, motion: motion)
+    }
 }

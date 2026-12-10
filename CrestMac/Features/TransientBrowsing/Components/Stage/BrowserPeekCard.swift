@@ -2,25 +2,24 @@ import SwiftUI
 
 /// A Peek's card and its controls on the Peek's stage, laid out as SwiftUI
 /// lays them out and carried along their motion by Core Animation.
-struct BrowserPeekCard: NSViewRepresentable {
+struct BrowserPeekCard<Content: View>: NSViewRepresentable {
     let stage: BrowserPeekStage
-    let content: AnyView
-    let motion: BrowserTransientStage.CardMotion
+    let content: Content
+    let motion: BrowserTransientStageMotion
 
-    func makeNSView(context: Context) -> BrowserPeekCardView {
-        let view = BrowserPeekCardView()
-        view.stage = stage
-        stage.card = view
-        return view
+    func makeNSView(context: Context) -> BrowserPeekCardView<Content> {
+        BrowserPeekCardView(content: content, environment: context.environment)
     }
 
-    func updateNSView(_ view: BrowserPeekCardView, context: Context) {
+    func updateNSView(_ view: BrowserPeekCardView<Content>, context: Context) {
         view.stage = stage
-        stage.card = view
-        view.show(content, moving: motion)
+        stage.replayCard = { [weak view] in view?.play() }
+        view.show(content, in: context.environment, moving: motion)
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: BrowserPeekCardView, context: Context) -> CGSize? {
+    func sizeThatFits(
+        _ proposal: ProposedViewSize, nsView: BrowserPeekCardView<Content>, context: Context
+    ) -> CGSize? {
         nsView.sizeThatFits(proposal)
     }
 }

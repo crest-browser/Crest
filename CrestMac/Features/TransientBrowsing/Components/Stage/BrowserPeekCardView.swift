@@ -13,7 +13,7 @@ import SwiftUI
 /// out or drawn again while it moves. It takes presses only over its
 /// controls and its page, and lets the rest through to the ground.
 @MainActor
-final class BrowserPeekCardView: NSView {
+final class BrowserPeekCardView<Content: View>: NSView {
     // MARK: - Types
 
     /// What the card's motion was last played from.
@@ -24,6 +24,23 @@ final class BrowserPeekCardView: NSView {
         let containerSize: CGSize
         /// The card's frame on the surface it moves across.
         let frame: CGRect
+    }
+
+    /// The card and its controls as the hosting view shows them, in the
+    /// environment of the view the card stands in: a hosting view of its
+    /// own would start them over from the window's.
+    private struct Root: View {
+        let content: Content
+        let environment: EnvironmentValues
+        let reportPart: @MainActor (BrowserTransientStagePart, CGRect) -> Void
+
+        var body: some View {
+            content
+                .coordinateSpace(.named(BrowserTransientStagePart.spaceName))
+                .environment(\.browserTransientStagePart, reportPart)
+                .padding(BrowserPeekCardView.shadowOutset)
+                .environment(\.self, environment)
+        }
     }
 
     // MARK: - Static Variables
@@ -39,11 +56,11 @@ final class BrowserPeekCardView: NSView {
 
     /// The stage whose ground the card moves across.
     weak var stage: BrowserPeekStage?
-    private let host = NSHostingController(rootView: AnyView(EmptyView()))
+    private let host: NSHostingController<Root>
     /// The card's motion, as the surface last gave it.
-    private var motion: BrowserTransientStage.CardMotion?
+    private var motion: BrowserTransientStageMotion?
     /// Where in the card each part of it that takes presses stands.
-    private var parts: [BrowserTransientStage.Part: CGRect] = [:]
+    private var parts: [BrowserTransientStagePart: CGRect] = [:]
     /// What the card's motion was last played from.
     private var staging: Staging?
 
@@ -51,7 +68,9 @@ final class BrowserPeekCardView: NSView {
 
     // MARK: - Initializers
 
-    init() {
+    init(content: Content, environment: EnvironmentValues) {
+        host = NSHostingController(
+            rootView: Root(content: content, environment: environment, reportPart: { _, _ in }))
         super.init(frame: .zero)
         wantsLayer = true
         // The card sizes its hosting view; nothing in it measures itself or
@@ -188,16 +207,12 @@ final class BrowserPeekCardView: NSView {
 
     // MARK: - Mutators
 
-    /// Shows `content` as the card and its controls, and plays `motion` if
-    /// it changed.
-    func show(_ content: AnyView, moving motion: BrowserTransientStage.CardMotion) {
-        host.rootView = AnyView(
-            content
-                .coordinateSpace(.named(BrowserTransientStage.partSpaceName))
-                .environment(\.browserTransientStagePart) { [weak self] part, frame in
-                    self?.parts[part] = frame
-                }
-                .padding(Self.shadowOutset))
+    /// Shows `content` as the card and its controls in `environment`, and
+    /// plays `motion` if it changed.
+    func show(_ content: Content, in environment: EnvironmentValues, moving motion: BrowserTransientStageMotion) {
+        host.rootView = Root(content: content, environment: environment) { [weak self] part, frame in
+            self?.parts[part] = frame
+        }
         self.motion = motion
         play()
     }

@@ -17,7 +17,7 @@ final class BrowserPeekGroundView: BrowserStagePiece {
     /// The part of the ground that shows dimmed.
     private let dim = CALayer()
     /// The ground as the surface last gave it.
-    private var scrim: BrowserTransientStage.Scrim?
+    private var scrim: BrowserTransientStageScrim?
     /// Whether a press began on the ground and has not ended.
     private var isPressed = false
 
@@ -57,12 +57,12 @@ final class BrowserPeekGroundView: BrowserStagePiece {
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         placeDim()
-        stage?.card?.play()
+        stage?.replayCard()
     }
 
     override func setFrameOrigin(_ newOrigin: NSPoint) {
         super.setFrameOrigin(newOrigin)
-        stage?.card?.play()
+        stage?.replayCard()
     }
 
     /// Dims the ground inside its insets.
@@ -84,7 +84,7 @@ final class BrowserPeekGroundView: BrowserStagePiece {
 
     /// Shows `scrim`, fading to its opacity on its own curve where it fades
     /// in, and taking it at once otherwise.
-    func show(_ scrim: BrowserTransientStage.Scrim) {
+    func show(_ scrim: BrowserTransientStageScrim) {
         self.scrim = scrim
         placeDim()
         let now = CACurrentMediaTime()

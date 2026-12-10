@@ -36,11 +36,11 @@ struct BrowserPeekUnlockedContent: View {
             spaces: model.availableSpaceModels.map(\.identity),
             selectedSpaceID: model.request.spaceID,
             vocabulary: .peek,
-            actions: actions
+            actions: actions,
+            stage: stage
         ) {
             webContent
         }
-        .environment(\.browserTransientStage, stage.transientStage)
         .modifier(taskLifecycle)
         // A card on its way back into its link takes no more clicks.
         .allowsHitTesting(!model.isPullStaged && model.motionState?.returnsToSource != true)

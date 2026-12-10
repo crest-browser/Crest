@@ -13,7 +13,7 @@ import SwiftUI
 /// layer is not growing. The growth starts from the card's own frame laid
 /// over the link, so the stack measures that frame inside the growth, where
 /// the growth never moves it.
-struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View>: View {
+struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: BrowserTransientStage>: View {
     // MARK: - Static Variables
 
     /// The stack as laid out, before it grows.
@@ -29,6 +29,8 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View>: View {
     let availableSize: CGSize
     let safeAreaInsets: EdgeInsets
     let actions: BrowserTransientCardActions
+    /// What carries the card and its controls along their motion.
+    let stage: Stage
     @ViewBuilder let webContent: () -> WebContent
     /// The shell's control the link menu opens from, under the card.
     @ViewBuilder let linkMenuAnchor: (BrowserPeekLinkMenuPresentation) -> LinkMenuAnchor
@@ -58,8 +60,10 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View>: View {
         // A card the person pulls carries its controls with it as it grows
         // and springs into place.
         .modifier(
-            BrowserTransientMotionTransform(
-                state: state.motionState, containerSize: availableSize, reduceMotion: state.reduceMotion
+            stage.card(
+                BrowserTransientStageMotion(
+                    state: state.motionState, containerSize: availableSize, reduceMotion: state.reduceMotion,
+                    pace: .chosen)
             )
         )
         // Where the card and its controls stand once they settle, for a shell
