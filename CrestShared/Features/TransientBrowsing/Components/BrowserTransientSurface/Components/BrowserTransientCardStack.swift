@@ -48,19 +48,12 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View>: View {
             spacing: arrangement.controlSpacing
         ) {
             if arrangement.placesControlsAboveCard {
-                actionBar
-                pageCard
+                actionBar.modifier(BrowserTransientStagePartReport(part: .controls))
+                pageCard.modifier(BrowserTransientStagePartReport(part: .card))
             } else {
-                pageCard
-                actionBar
+                pageCard.modifier(BrowserTransientStagePartReport(part: .card))
+                actionBar.modifier(BrowserTransientStagePartReport(part: .controls))
             }
-        }
-        // Where the card and its controls stand once they settle, for a shell
-        // that keeps what lies under them from taking the pointer.
-        .onGeometryChange(for: CGRect.self) {
-            $0.frame(in: .global)
-        } action: {
-            reportFrame($0)
         }
         // A card the person pulls carries its controls with it as it grows
         // and springs into place.
@@ -69,6 +62,14 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View>: View {
                 state: state.motionState, containerSize: availableSize, reduceMotion: state.reduceMotion
             )
         )
+        // Where the card and its controls stand once they settle, for a shell
+        // that keeps what lies under them from taking the pointer. Their
+        // motion never moves their frame.
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .global)
+        } action: {
+            reportFrame($0)
+        }
         // The page's frame is the part of the overlay the scrim dims.
         .padding(arrangement.contentInsets(safeAreaInsets: safeAreaInsets, pageInsets: state.scrimInsets))
         .modifier(BrowserTransientContentRegion(region: contentRegion))

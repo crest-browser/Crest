@@ -2,9 +2,11 @@ import SwiftUI
 
 /// Animates the existing card without replacing its page or controls.
 ///
-/// The clock that drives a released card's spring runs only while that
-/// spring settles. A clock left running over a card at rest kept the main
-/// process redrawing the open Peek for as long as it stayed open.
+/// Where the shell has its own stage, the stage plays the card's motion and
+/// SwiftUI draws the card at rest. Otherwise a clock drives a released card's
+/// spring, and runs only while that spring settles: a clock left running over
+/// a card at rest kept the main process redrawing the open Peek for as long as
+/// it stayed open.
 struct BrowserTransientMotionTransform: ViewModifier {
     // MARK: - Variables
 
@@ -12,13 +14,28 @@ struct BrowserTransientMotionTransform: ViewModifier {
     let containerSize: CGSize
     let reduceMotion: Bool
 
+    @Environment(\.browserTransientStage) private var stage
     /// The release whose spring has run its course, which redraws the card
     /// once more so its clock stops.
     @State private var settledRelease: Date?
 
     // MARK: - Actions - Presentation
 
+    @ViewBuilder
     func body(content: Content) -> some View {
+        if let stage {
+            stage.card(
+                AnyView(content),
+                BrowserTransientStage.CardMotion(
+                    state: state, containerSize: containerSize, reduceMotion: reduceMotion, pace: .chosen))
+        } else {
+            posed(content)
+        }
+    }
+
+    /// The card posed on each frame of SwiftUI's own clock while its spring
+    /// settles.
+    private func posed(_ content: Content) -> some View {
         let motionState = state
         let size = containerSize
         let shouldReduceMotion = reduceMotion

@@ -13,6 +13,9 @@ struct BrowserTransientSurface<WebContent: View, LinkMenuAnchor: View>: View {
     /// The shell's control a Peek's link menu opens from.
     @ViewBuilder let linkMenuAnchor: (BrowserPeekLinkMenuPresentation) -> LinkMenuAnchor
 
+    /// The shell's own stage, which draws the scrim where it sets one.
+    @Environment(\.browserTransientStage) private var stage
+
     var body: some View {
         // The stack's insets keep the card clear of the safe area, so the
         // surface takes the whole container; laid out inside the safe area
@@ -44,13 +47,7 @@ struct BrowserTransientSurface<WebContent: View, LinkMenuAnchor: View>: View {
     private func surface(safeAreaInsets: EdgeInsets) -> some View {
         GeometryReader { proxy in
             ZStack {
-                BrowserTransientScrim(
-                    opacity: state.scrimOpacity,
-                    allowsDismissal: state.arrangement.allowsScrimDismissal,
-                    insets: state.scrimInsets,
-                    fadesIn: state.arrangement.fadesScrim,
-                    dismiss: actions.dismiss
-                )
+                scrim
                 BrowserTransientCardStack(
                     state: state,
                     pageStatus: pageStatus,
@@ -65,6 +62,30 @@ struct BrowserTransientSurface<WebContent: View, LinkMenuAnchor: View>: View {
                 )
             }
             .coordinateSpace(name: BrowserTransientMotion.coordinateSpaceName)
+        }
+    }
+
+    /// The ground the card floats on, on the shell's stage where it has one.
+    @ViewBuilder
+    private var scrim: some View {
+        if let stage {
+            stage.scrim(
+                BrowserTransientStage.Scrim(
+                    opacity: state.scrimOpacity,
+                    allowsDismissal: state.arrangement.allowsScrimDismissal,
+                    insets: state.scrimInsets,
+                    fadesIn: state.arrangement.fadesScrim,
+                    reduceMotion: state.reduceMotion,
+                    dismiss: actions.dismiss
+                ))
+        } else {
+            BrowserTransientScrim(
+                opacity: state.scrimOpacity,
+                allowsDismissal: state.arrangement.allowsScrimDismissal,
+                insets: state.scrimInsets,
+                fadesIn: state.arrangement.fadesScrim,
+                dismiss: actions.dismiss
+            )
         }
     }
 }
