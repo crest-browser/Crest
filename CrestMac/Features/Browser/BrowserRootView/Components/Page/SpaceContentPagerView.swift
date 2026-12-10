@@ -11,7 +11,7 @@ import SwiftUI
 /// them with Core Animation, along the pager's position as a finger moves it
 /// and along its release curve as it settles.
 @MainActor
-final class SpaceContentPagerView<Content: View & Equatable>: NSView {
+final class SpaceContentPagerView<Content: View & Equatable>: NSView, BrowserPageTopGlide {
     /// The order the strip runs along: the pager's, which is every Space in
     /// its order except while a slide jumps to a Space further away.
     private var spaces: [SpaceModel] = []
@@ -72,7 +72,12 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
         self.selectedSpaceID = selectedSpaceID
         self.lockedSpaceIDs = lockedSpaceIDs
         self.layoutDirection = layoutDirection
-        self.makeRoot = makeRoot
+        // Each page glides on the pager's layer as the top of the page moves.
+        self.makeRoot = { [weak self] space, isSelected in
+            var root = makeRoot(space, isSelected)
+            root.topGlide = self
+            return root
+        }
         if self.slides != slides {
             stopAnimations()
             self.slides = slides
@@ -455,6 +460,12 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
         transition.type = .fade
         SpacePagerSettlement.onePage.configure(transition)
         layer?.add(transition, forKey: "spaceDissolve")
+    }
+
+    /// Glides every page from `offset` below where it lies back to its
+    /// place on the pager's layer, as the top of the page moves.
+    func glide(from offset: CGFloat, along spring: Spring) {
+        layer?.glideSublayers(from: offset, along: spring, step: BrowserStagePiece.frameStep(on: window?.screen))
     }
 
     private func updateAccessibility() {
