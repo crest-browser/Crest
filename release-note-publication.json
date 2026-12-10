@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "space-switch-follows-slide",
+    "development": "chromium-upstream-159-0-8154-59",
     "nightly": "sync-tests-hold-file-steadily"
   }
 }
