@@ -26,11 +26,14 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
     /// lies and leaving what lies behind it to the stage.
     struct CardRoot: View {
         let palette: Palette?
+        /// Which opening of the palette this is: each starts the palette
+        /// over, as SwiftUI would a palette it took away and showed again.
+        let opening: Int
         let report: BrowserCommandPaletteCard.FrameReport
 
         var body: some View {
             ZStack {
-                if let palette { palette }
+                if let palette { palette.id(opening) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .coordinateSpace(.named(BrowserCommandPaletteCard.FrameReport.coordinateSpaceName))
@@ -82,6 +85,9 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
     private var arriving: Palette?
     /// Whether a palette shows, rather than leaving or gone.
     private var isShowing = false
+    /// How many times a palette has opened on the stage, so one opened
+    /// again as the last leaves never takes over the closed one's state.
+    private var opening = 0
     /// The spring the palette arrives and leaves on, or nil where it comes
     /// and goes at once.
     private var spring: Spring?
@@ -103,9 +109,9 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
     // MARK: - Initializers
 
     init() {
-        card = CardPiece(CardRoot(palette: nil, report: BrowserCommandPaletteCard.FrameReport { _ in }))
+        card = CardPiece(CardRoot(palette: nil, opening: 0, report: BrowserCommandPaletteCard.FrameReport { _ in }))
         super.init(frame: .zero)
-        card.host.rootView = CardRoot(palette: nil, report: report)
+        card.host.rootView = CardRoot(palette: nil, opening: opening, report: report)
         // The card takes no presses until it tells the stage where it lies.
         card.pressRegion = .zero
         for piece in pieces {
@@ -162,12 +168,13 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
         finishTimer = nil
         guard isShowing else {
             isShowing = true
+            opening += 1
             backdrop.fade(to: 1, at: time, along: spring)
             backdrop.playIfNeeded(from: time, step: frameStep)
             if spring == nil || card.shownOpacity(at: time) > 0 {
                 // A palette that comes at once, or comes back as it leaves,
                 // shows from where it is.
-                card.host.rootView = CardRoot(palette: palette, report: report)
+                card.host.rootView = CardRoot(palette: palette, opening: opening, report: report)
                 arrive(at: time)
             } else {
                 arriving = palette
@@ -178,7 +185,7 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
         if arriving != nil {
             arriving = palette
         } else {
-            card.host.rootView = CardRoot(palette: palette, report: report)
+            card.host.rootView = CardRoot(palette: palette, opening: opening, report: report)
         }
     }
 
@@ -207,7 +214,7 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
     private func buildCard() {
         guard isShowing, let palette = arriving else { return }
         arriving = nil
-        card.host.rootView = CardRoot(palette: palette, report: report)
+        card.host.rootView = CardRoot(palette: palette, opening: opening, report: report)
         layoutSubtreeIfNeeded()
         card.host.displayIfNeeded()
         arrive(at: CACurrentMediaTime())
@@ -266,7 +273,7 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
             scheduleFinish()
             return
         }
-        card.host.rootView = CardRoot(palette: nil, report: report)
+        card.host.rootView = CardRoot(palette: nil, opening: opening, report: report)
         card.pressRegion = .zero
         didLeave()
     }
