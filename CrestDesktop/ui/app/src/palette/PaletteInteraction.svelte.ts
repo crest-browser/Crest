@@ -33,7 +33,7 @@ import {
     performPaletteMove,
     type RememberPalettePick,
     type SearchProvider,
-    type SettingsDestination,
+    type SettingsLink,
     type ShortcutCommand,
     type ShortcutModifiers,
 } from "@crest/contracts";
@@ -62,8 +62,8 @@ export interface PaletteHost {
     dismissModel(model: PaletteInteraction): void;
     /** Runs a command through the window and reports acceptance. */
     runCommand(command: ShortcutCommand): Promise<boolean>;
-    /** Requests the Settings page through the window and reports acceptance. */
-    openSettings(destination: SettingsDestination): boolean;
+    /** Requests what the settings link names through the window and reports acceptance. */
+    openSettings(link: SettingsLink): boolean;
     /** Copies a literal answer through the window clipboard. */
     copy(text: string): void;
     /** Commits once at the pager handoff. */
@@ -660,9 +660,9 @@ export class PaletteInteraction implements PaletteMovePerformer {
         this.narrowFromMove(PaletteScopeFilter({ scope: move.scope }), move.text);
     }
 
-    /** Opens the named Settings page through its presenter. */
+    /** Opens what the move's settings link names, a page or a row of one, through its presenter. */
     public paletteSettingsMove(move: PaletteSettingsMove): void {
-        if (this.host.openSettings(move.destination)) {
+        if (this.host.openSettings(move.link)) {
             this.dismiss();
             void this.remember(move.remember);
         }

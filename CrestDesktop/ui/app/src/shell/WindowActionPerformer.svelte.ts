@@ -161,6 +161,11 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.settings.open();
     }
 
+    /** A settings link opens Settings at its page, scrolled to its section or row, in this window. */
+    public openSettingsLink(action: Actions.OpenSettingsLink): void {
+        this.parts.settings.openLink(action.link);
+    }
+
     /** Edit Space…: the Space's settings beside its card in the Space manager, as the Mac's `presentSpaceSettings`. */
     public openSpaceAppearance(action: Actions.OpenSpaceAppearance): void {
         if (!this.editInSpaceManager(action.spaceId, false)) this.parts.settings.openSpaceAppearance(action.spaceId);

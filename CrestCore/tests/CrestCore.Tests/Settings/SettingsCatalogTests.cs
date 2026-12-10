@@ -177,6 +177,20 @@ public sealed class SettingsCatalogTests {
 
     #endregion
 
+    #region Actions - Names
+
+    [Fact]
+    public void DestinationSectionAndItemNamesAreEachUnique() {
+        Assert.Empty(Repeated(SettingsDestination.All.Select(destination => destination.Name)));
+        Assert.Empty(Repeated(SettingsSection.All.Select(section => section.Name)));
+        Assert.Empty(Repeated(SettingsItem.All.Select(item => item.Name)));
+    }
+
+    private static IEnumerable<string> Repeated(IEnumerable<string> names) =>
+        names.GroupBy(name => name).Where(group => group.Count() > 1).Select(group => group.Key);
+
+    #endregion
+
     #region Actions - Fixtures
 
     private static CrestApp AppWithCapabilities(DevicePlatform platform, IReadOnlyList<EngineCapability> capabilities) {

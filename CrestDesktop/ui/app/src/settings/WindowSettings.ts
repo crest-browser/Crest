@@ -3,6 +3,7 @@ import {
     NativeView,
     OpenTab,
     SettingsDestination as SettingsPageDestination,
+    type SettingsLink,
     SettingsSpaceTab,
     ShowTab,
     type SpaceState,
@@ -11,7 +12,7 @@ import {
 
 import type { Session } from "../Session";
 import type { WindowContents } from "../shell/WindowContents.svelte";
-import { type SettingsDestination, SettingsRequests } from "./SettingsRequests.svelte";
+import { type SettingsDestination, SettingsRequests, type SettingsTarget } from "./SettingsRequests.svelte";
 import { SpaceRename } from "./SpaceRename.svelte";
 
 // #region Types
@@ -36,6 +37,13 @@ export class WindowSettings {
 
     /** Each window's Settings, by the session it is open over: each window is its own document. */
     private static readonly windows = new WeakMap<Session, WindowSettings>();
+
+    /**
+     * The Settings of the browser window this document draws, which a window
+     * drawn inside it, as Getting Started's practice window is, hands a
+     * settings link to.
+     */
+    private static drawn: WindowSettings | undefined;
 
     // #endregion
 
@@ -62,6 +70,7 @@ export class WindowSettings {
         this.session = session;
         this.contents = contents;
         WindowSettings.windows.set(session, this);
+        WindowSettings.drawn = this;
     }
 
     // #endregion
@@ -71,6 +80,11 @@ export class WindowSettings {
     /** The Settings of the window open over `session`, once it has drawn. */
     public static of(session: Session): WindowSettings | undefined {
         return WindowSettings.windows.get(session);
+    }
+
+    /** The Settings of the browser window this document draws, once it has drawn. */
+    public static ofDocument(): WindowSettings | undefined {
+        return WindowSettings.drawn;
     }
 
     // #endregion
@@ -84,18 +98,48 @@ export class WindowSettings {
     }
 
     /**
-     * Shows Settings on the page the palette's Settings Pages named: a page
-     * whose subject a Space holds opens on the tab of the shown Space's page
-     * that holds it (`SettingsSpaceTab.destination`), as the Mac's do.
+     * Shows Settings on the page the palette's Settings Pages named, scrolled
+     * to `target` when a settings link names one: a page whose subject a
+     * Space holds opens on the tab of the shown Space's page that holds it
+     * (`SettingsSpaceTab.destination`), as the Mac's do.
      */
-    public openPage(destination: SettingsPageDestination): void {
+    public openPage(destination: SettingsPageDestination, target: SettingsTarget | null = null): void {
         const space = this.contents.space;
         if (!space) return;
         const spaceTab = SettingsSpaceTab.all.find((tab) => tab.destination === destination);
         this.show(
             space,
             spaceTab ? { kind: "space", spaceId: space.id, tab: spaceTab.name } : { kind: "page", destination },
+            target,
         );
+    }
+
+    /**
+     * Shows what a settings link (`crest://preferences/…`) names, as the
+     * Mac's `OpenSettingsLink` does: its page, scrolled to its section and
+     * pointing out its row, or at its top where it names neither; or
+     * Settings' default page where the link names no page this device offers.
+     */
+    public openLink(link: SettingsLink): void {
+        const catalogs = this.session.readyCatalogs;
+        if (!catalogs) {
+            void this.session.catalogs.then(
+                () => this.openLink(link),
+                () => undefined,
+            );
+            return;
+        }
+        if (!link.destination || !catalogs.settings.offers(link.destination)) {
+            this.openPage(SettingsPageDestination.general, { section: null, item: null });
+            return;
+        }
+        this.openPage(link.destination, { section: link.section, item: link.item });
+    }
+
+    /** Whether `link` opens a page this device offers rather than Settings as it opens; assumed so until the catalogs are in. */
+    public opensPage(link: SettingsLink): boolean {
+        if (!link.destination) return false;
+        return this.session.readyCatalogs?.settings.offers(link.destination) ?? true;
     }
 
     /** Opens Autofill in the Space that offered its Passwords command. */
@@ -109,7 +153,7 @@ export class WindowSettings {
     public openPaymentCards(): void {
         if (!this.session.shell?.supportsPaymentCards) return;
         const space = this.contents.space;
-        if (space) this.show(space, { kind: "page", destination: SettingsPageDestination.passwords }, true);
+        if (space) this.show(space, { kind: "page", destination: SettingsPageDestination.passwords }, null, true);
     }
 
     /** Leaves the page already here, or dismisses a tab opened just for the engine's manager. */
@@ -150,11 +194,19 @@ export class WindowSettings {
         if (space) this.show(space, { kind: "space", spaceId: space.id, tab: "extensions" });
     }
 
-    /** Shows `space`'s Settings tab, opening one there when it has none, and asks it for `selection`. */
-    private show(space: SpaceState, selection: SettingsDestination | null, opensPaymentCards = false): void {
+    /**
+     * Shows `space`'s Settings tab, opening one there when it has none, and
+     * asks it for `selection`, scrolled to `target`.
+     */
+    private show(
+        space: SpaceState,
+        selection: SettingsDestination | null,
+        target: SettingsTarget | null = null,
+        opensPaymentCards = false,
+    ): void {
         if (!this.session.readyCatalogs) {
             void this.session.catalogs.then(
-                () => this.show(space, selection, opensPaymentCards),
+                () => this.show(space, selection, target, opensPaymentCards),
                 () => undefined,
             );
             return;
@@ -162,7 +214,7 @@ export class WindowSettings {
         const existing = space.tabs.find((candidate) => candidate.nativeView === NativeView.settings);
         const opening = this.opening.get(space.id);
         const tabId = opening?.tabId ?? existing?.id ?? crypto.randomUUID();
-        if (selection) SettingsRequests.shared.request(tabId, selection);
+        if (selection) SettingsRequests.shared.request(tabId, selection, target);
         const { windowId, workspaceId } = this.session;
         if (opening) {
             opening.opensPaymentCards ||= opensPaymentCards;

@@ -8,6 +8,8 @@
     --settings-secondary: var(--crest-secondary-ink);
     --settings-primary: var(--crest-text-display-light);
     --settings-hairline: var(--crest-divider);
+    /* The fill a settings link points its row out with, as the Mac's CrestColor.selection. */
+    --settings-target-fill: color-mix(in srgb, currentColor calc(var(--crest-opacity-selection) * 100%), transparent);
     --settings-accent: light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
     --settings-success: light-dark(rgb(var(--crest-success-light)), rgb(var(--crest-success-dark)));
     --settings-warning: light-dark(rgb(var(--crest-warning-light)), rgb(var(--crest-warning-dark)));
@@ -334,7 +336,18 @@
     text-align: start;
 }
 
-.settings-row + .settings-row {
+/* A section's and a row's place on a page the core describes, which a
+   settings link scrolls to and the row's menu opens from; it draws nothing of
+   its own, so its rows lie on the card as they would without it. */
+.settings-section-place,
+.settings-row-place {
+    display: contents;
+}
+
+/* A hairline between two rows, whether they sit side by side or each in its
+   own place on the card. */
+.settings-row + .settings-row,
+.settings-row-place:has(> .settings-row:last-child) + .settings-row-place > .settings-row:first-child {
     box-shadow: inset 0 0.5px 0 var(--settings-hairline);
 }
 

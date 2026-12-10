@@ -42,6 +42,18 @@ public sealed class OriginPolicyTests {
     }
 
     [Fact]
+    public void OtherAppsMayOpenOnlySettingsLinks() {
+        Assert.Equal(SettingsDestination.Privacy, new ExternalSettingsLink("crest://preferences/privacy").Link?.Destination);
+        Assert.Null(new ExternalSettingsLink("crest://open?url=https%3A%2F%2Fexample.com").Link);
+        Assert.Null(new ExternalSettingsLink("crest://flags/").Link);
+        Assert.Null(new ExternalSettingsLink("crest://settings/").Link);
+        Assert.Null(new ExternalSettingsLink("CREST://evil/").Link);
+        Assert.Null(new ExternalSettingsLink("crest://preference/privacy").Link);
+        Assert.Null(new ExternalSettingsLink("crest://pwned/privacy").Link);
+        Assert.Null(new ExternalSettingsLink(null).Link);
+    }
+
+    [Fact]
     public void BasicDigestAndNtlmPromptThreeTimesAndProxiesKeepSystemHandling() {
         Assert.Equal(AuthenticationHandling.PromptForCredentials, new ChallengeHandling(AuthenticationMethod.HttpBasic, false, 2, false).Handling);
         Assert.Equal(AuthenticationHandling.Cancel, new ChallengeHandling(AuthenticationMethod.HttpDigest, false, 3, false).Handling);

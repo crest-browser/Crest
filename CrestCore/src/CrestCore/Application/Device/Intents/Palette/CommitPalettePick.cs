@@ -69,8 +69,17 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
 
     #region Actions - Opening
 
-    /// Uses the selected opening's commit behavior.
-    internal void Open(PaletteAddressTarget target, PaletteCommitContext context) => Opening.Apply(this, target, context);
+    /// Uses the selected opening's commit behavior, except that a settings
+    /// link asks the main window showing the palette's Space, the palette's
+    /// own when it is one, to open Settings there and loads nothing.
+    internal void Open(PaletteAddressTarget target, PaletteCommitContext context) {
+        if (SettingsLink.Read(target.Address) is { } link) {
+            Navigate.ShowSettings(context.App.Device, context.Changes, link, context.Workspace.WorkspaceId, context.Space.Id,
+                Origin.WindowId);
+            return;
+        }
+        Opening.Apply(this, target, context);
+    }
 
     /// Projects an opening owned by the host.
     internal PaletteNativeOpenMove Native(PaletteAddressTarget target) =>

@@ -226,6 +226,9 @@ public sealed class MenuLabel {
     public static readonly MenuLabel BringAllToFront = new(name: "bringAllToFront", text: "Bring All to Front");
     public static readonly MenuLabel QuitCrest = new(name: "quitCrest", text: "Quit Crest");
 
+    // A row on a Settings page the core draws (SettingsRowMenu).
+    public static readonly MenuLabel CopyLink = new(name: "copyLink", text: "Copy Link");
+
     public static IReadOnlyList<MenuLabel> All { get; } = [
         StopSharing, CopyLinkUrl, PinTab, PinTabs, TabsSelected, DeleteSpace,
         RenameTab, EditTab, ReplaceWithCurrentUrl, ReturnToSavedUrl, PullNewIcon, ClearIcon, ChangeIcon, UnpinTab, UnsaveTab,
@@ -252,7 +255,8 @@ public sealed class MenuLabel {
         UnloadAllTabs,
         OpenLinkInPeek, OpenLinkInSplitView, OpenLinkIn, OpenLinkInNewQuickWindow, SearchWith, BlockElement,
         Edit, Undo, Redo, Cut, Copy, Paste, PasteAndMatchStyle, Delete, SelectAll, Find, FindEllipsis, EnterFullScreen,
-        ExitFullScreen, Window, Minimize, Maximize, Restore, BringAllToFront, QuitCrest, Spelling, CheckSpellingWhileTyping
+        ExitFullScreen, Window, Minimize, Maximize, Restore, BringAllToFront, QuitCrest, Spelling, CheckSpellingWhileTyping,
+        CopyLink
     ];
 
     #endregion

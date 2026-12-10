@@ -665,8 +665,8 @@ extension BrowserRootModel {
         settings: BrowserSpaceSettingsPresentationState? = nil
     ) -> BrowserCommandPaletteCommandRegistry {
         commandActions(windows: windows, layoutDirection: layoutDirection)
-            .paletteRegistry(shortcuts: shortcuts) { [weak self] destination in
-                self?.openPaletteSettings(destination, in: settings) ?? false
+            .paletteRegistry(shortcuts: shortcuts) { [weak self] link in
+                self?.openPaletteSettings(link, in: settings) ?? false
             }
     }
 
@@ -677,12 +677,12 @@ extension BrowserRootModel {
             targetWindowID: windowID, layoutDirection: layoutDirection)
     }
 
-    /// Opens Settings at `destination`, which `settings` presents.
-    func openPaletteSettings(
-        _ destination: BrowserSettingsDestination, in settings: BrowserSpaceSettingsPresentationState?
-    ) -> Bool {
+    /// Opens Settings at the page, section and row `link` names, which
+    /// `settings` presents; a link without a page, or with one this window
+    /// doesn't offer, opens Settings on General.
+    func openPaletteSettings(_ link: SettingsLink, in settings: BrowserSpaceSettingsPresentationState?) -> Bool {
         guard let space = browser.shownSpace else { return false }
-        settings?.present(destination, assignment: BrowserSpaceRuntimeAssignment(space: space))
+        settings?.present(link, offeredIn: browser.core.state, assignment: BrowserSpaceRuntimeAssignment(space: space))
         browser.openSettings()
         pages.select()
         return true

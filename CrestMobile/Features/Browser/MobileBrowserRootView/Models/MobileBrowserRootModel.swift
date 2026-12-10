@@ -33,6 +33,9 @@ final class MobileBrowserRootModel {
     /// Whether the window's scene is active, where notices Crest posts for
     /// the window the person looks at show.
     @ObservationIgnored private var isSceneActive = false
+    /// The window whose scene was active last, which opens what names no
+    /// window, even while no scene is active yet.
+    private(set) static weak var lastActive: MobileBrowserRootModel?
 
     // MARK: - Initializers
 
@@ -142,6 +145,7 @@ extension MobileBrowserRootModel {
     func sceneDidChange(to phase: ScenePhase) {
         isSceneActive = phase == .active
         guard isSceneActive else { return }
+        Self.lastActive = self
         BrowserNoticeCenter.shared.register(pages.notices, windowID: browser.windowID) { [weak self] in
             self?.isSceneActive == true
         }

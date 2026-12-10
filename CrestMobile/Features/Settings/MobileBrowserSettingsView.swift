@@ -42,6 +42,7 @@ struct MobileBrowserSettingsView: View {
         .onAppear {
             if isInTab { state.prepareForEmbeddedPresentation() }
         }
+        .environment(\.browserSettingsTarget, $state.target)
         .environment(\.browserSettingsIsTab, isInTab)
         .environment(\.browserSettingsSelectLiveSpace, liveSpaceSelection)
     }

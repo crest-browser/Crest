@@ -48,6 +48,13 @@ public sealed record ChooseUtilityFilter(UtilitySurface Surface, UtilityFilter F
 /// Opens the application's Settings surface.
 public sealed record OpenSettings() : PlatformAction;
 
+/// Opens the application's Settings surface where `Link` points: its page,
+/// scrolled to its section with its row pointed out. A link without a page, or
+/// with one the platform doesn't offer, opens Settings as `OpenSettings` does;
+/// a missing section or row opens the page at its top. It only shows a
+/// setting; it never changes one or opens a window.
+public sealed record OpenSettingsLink(SettingsLink Link) : PlatformAction;
+
 /// Opens Settings directly on the appearance page for `SpaceId`.
 public sealed record OpenSpaceAppearance(Guid SpaceId) : PlatformAction;
 

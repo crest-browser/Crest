@@ -296,6 +296,16 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
+    /**
+     * A Quick Window has no Settings, so a settings link belongs to the
+     * browser window it opened over, which comes forward. That window is
+     * another document, which the core alone reaches; until the core can name
+     * it for this link, the link opens nothing there.
+     */
+    public openSettingsLink(_action: Actions.OpenSettingsLink): void {
+        void this.window.shell.focusWindow(this.window.session.windowId.toUpperCase()).catch(() => undefined);
+    }
+
     public shareHostPage(action: Actions.ShareHostPage): void {
         this.documents.share(action.pageId, action.link);
     }

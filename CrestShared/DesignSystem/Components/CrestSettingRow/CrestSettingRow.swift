@@ -83,17 +83,37 @@ struct CrestSettingRow<Control: View>: View {
 /// structural identity the moment a drag leaves the default, and SwiftUI would
 /// rebuild the slider under the pointer mid-drag — which is how a border width
 /// used to jump to the end of its track. The menu is simply empty until there
-/// is something to put back.
+/// is something to put back. It also offers the row's Copy Link where the row
+/// has one, since a menu of the row's own replaces any around it.
 private struct CrestSettingResetContextMenu: ViewModifier {
     let setting: CrestResettableSetting?
 
+    @Environment(\.crestSettingRowCopyLink) private var copyLink
+
     func body(content: Content) -> some View {
         content.contextMenu {
+            if let copyLink {
+                Button(String(localized: "Copy Link"), systemImage: "link", action: copyLink)
+                    .crestMenuActionLabelStyle()
+            }
             if let setting, !setting.isDefault {
                 Button("Reset to Default", systemImage: "arrow.counterclockwise", action: setting.reset)
                     .crestMenuActionLabelStyle()
             }
         }
+    }
+}
+
+private struct CrestSettingRowCopyLinkKey: EnvironmentKey {
+    static let defaultValue: (@MainActor () -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    /// Copies the link to the setting row drawn here, which its menu offers,
+    /// or nil where the row has no link.
+    var crestSettingRowCopyLink: (@MainActor () -> Void)? {
+        get { self[CrestSettingRowCopyLinkKey.self] }
+        set { self[CrestSettingRowCopyLinkKey.self] = newValue }
     }
 }
 

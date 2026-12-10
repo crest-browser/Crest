@@ -14,6 +14,12 @@ struct MobileBrowserRootView: View {
     private let closePrivateBrowsing: () -> Void
 
     @State private var model: MobileBrowserRootModel
+    /// A settings link the window was asked to open, which the browser opens
+    /// in Settings and then clears.
+    @Binding private var settingsLink: SettingsLink?
+    /// Whether this window opens the settings links the core asks to show,
+    /// so it registers for them once however often it appears.
+    @State private var followsSettingsLinks = false
     @Environment(\.scenePhase) private var scenePhase
 
     init(
@@ -28,10 +34,12 @@ struct MobileBrowserRootView: View {
         holdsStartup: Bool = false,
         presentsPageOverSetup: Bool = false,
         startupBehavior: StartupBehavior = .showStartPage,
+        settingsLink: Binding<SettingsLink?> = .constant(nil),
         togglePrivateBrowsing: @escaping () -> Void,
         closePrivateBrowsing: @escaping () -> Void
     ) {
         self.dataDeleter = dataDeleter
+        _settingsLink = settingsLink
         self.transientBrowsing = transientBrowsing
         self.suspendsCompactPagePresentation = suspendsCompactPagePresentation
         self.holdsStartup = holdsStartup
@@ -96,6 +104,30 @@ struct MobileBrowserRootView: View {
                 didOpenURL: { model.pages.select() })
         )
         .onChange(of: scenePhase, initial: true) { _, phase in model.sceneDidChange(to: phase) }
+        .onChange(of: settingsLink, initial: true) { _, link in
+            guard let link else { return }
+            model.settings.open(link)
+            settingsLink = nil
+        }
+        .onAppear(perform: followSettingsLinks)
+    }
+
+    /// Opens each settings link the core asks to show, such as one typed in
+    /// the address field, when it names this window, or names none and this
+    /// window's scene was the last one active, for as long as the window's
+    /// model lives.
+    private func followSettingsLinks() {
+        guard !followsSettingsLinks else { return }
+        followsSettingsLinks = true
+        PlatformActionRequested.followSettingsLinks(model) { [weak model] link, windowID in
+            guard let model else { return }
+            if let windowID {
+                if let ownID = model.windowState?.id, windowID != ownID { return }
+            } else if MobileBrowserRootModel.lastActive !== model {
+                return
+            }
+            model.settings.open(link)
+        }
     }
 }
 

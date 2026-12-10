@@ -12,7 +12,8 @@ namespace CrestCore.Contracts;
 /// reports where the navigation landed, so the intent changes nothing for it.
 /// Refused when the workspace, Space or tab is not there, the Space is locked
 /// or being deleted, or `Input` names nothing a page can load, as blank input
-/// does.
+/// does. A settings link (`SettingsLink`) leaves the tab as it is and asks
+/// the main window showing the Space to open Settings there.
 public sealed record NavigateTab(Guid WorkspaceId, Guid SpaceId, Guid TabId, string Input) : SessionIntent(WorkspaceId) {
     #region Variables
 
@@ -25,14 +26,27 @@ public sealed record NavigateTab(Guid WorkspaceId, Guid SpaceId, Guid TabId, str
 
     #endregion
 
+    #region Actions - Routing
+
+    internal override void Commit(CrestApp app, ChangeFeed changes) {
+        if (SettingsLink.Read(Input) is { } link) {
+            Navigate.ShowSettings(app.Device, changes, link, WorkspaceId, SpaceId, hostId: Guid.Empty);
+            return;
+        }
+        base.Commit(app, changes);
+    }
+
+    #endregion
+
     #region Actions - Session
 
     /// Gives a tab that shows no web page the address the intent's input
     /// resolves to by its Space's rules, on an engine that shows internal
     /// pages when `allowsInternalPages`, titled by its host, so a page can open
     /// for it; see `NavigateTab`. A tab that already shows a web page is left
-    /// as it is.
+    /// as it is, as is every tab for a settings link.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
+        if (SettingsLink.Read(Input) is not null) return null;
         var space = workspace.Editable(turn.Basis, SpaceId);
         var stored = space.Tabs.FirstOrDefault(tab => tab.Id == TabId) ?? throw new Rejected(new UnknownTab(TabId));
         bool allowsInternalPages = turn.Pages?.OpensInternalPages ?? false;

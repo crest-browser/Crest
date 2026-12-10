@@ -129,11 +129,13 @@ public sealed partial class Palette {
     /// Text that names no address runs its search unless it is one word that
     /// names a place: a phrase, a single letter or a word followed by a space
     /// completes nothing, so only a calculation may lead above the search,
-    /// and Return does what the field shows.
+    /// and Return does what the field shows. A settings link runs only its
+    /// Settings row, first, with nothing leading or completing above it.
     private PaletteAnswer Typed(PaletteQuery query, PaletteRankingInput question) {
-        var found = Intents(query);
+        var linked = SettingsPageFinder.Linked(query, question);
+        var found = linked is null ? Intents(query) : [linked];
         bool searches = found.FirstOrDefault()?.Kind == PaletteRowKind.Search;
-        bool completes = question.AllowsCompletion && (!searches || query.IsName);
+        bool completes = linked is null && question.AllowsCompletion && (!searches || query.IsName);
         var habit = Preferences.LearnsChoices ? context.Memory.Habit(query.Text, context.Now) : null;
         var completion = completes ? Completion(question) : null;
         if (completion is not null && habit is not null && habit != PaletteDestination.Address(completion.Opens)) completion = null;

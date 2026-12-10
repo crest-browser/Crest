@@ -16,6 +16,7 @@ struct MobileBrowserWindowScene: View {
     private let makeModel: @MainActor () -> MobileBrowserWindowSceneModel
     @State private var workspaceKind: WorkspaceKind = .persistent
     @State private var hasPresentedAutomaticOnboarding = false
+    @State private var settingsLink: SettingsLink?
 
     init(
         id: UUID,
@@ -212,6 +213,7 @@ struct MobileBrowserWindowScene: View {
                 holdsStartup: showsAutomaticLaunchGate,
                 presentsPageOverSetup: onboardingCoordinator.isMobilePresented && onboardingCoordinator.isHandingOver,
                 startupBehavior: model.startupBehavior,
+                settingsLink: $settingsLink,
                 togglePrivateBrowsing: togglePrivateBrowsing,
                 closePrivateBrowsing: closePrivateBrowsing
             )
@@ -302,6 +304,15 @@ struct MobileBrowserWindowScene: View {
     }
 
     private func openExternalURL(_ url: URL) {
+        // A `crest://preferences` link opens Settings in the persistent
+        // browser rather than a page.
+        if let link = (try? CrestCore.answer(ExternalSettingsLink(address: url.absoluteString)))?.link {
+            withAnimation(modeAnimation) {
+                workspaceKind = .persistent
+            }
+            settingsLink = link
+            return
+        }
         BrowserPlatformDefaultBrowserSystem.noteOpenedLink(url)
         // The share sheet hands a link over as `crest://open`, which routes
         // as the web link it carries.

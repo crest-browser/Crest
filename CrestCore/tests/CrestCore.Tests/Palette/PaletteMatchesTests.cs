@@ -138,7 +138,7 @@ public sealed partial class BrowserContractsTests {
 
         var settings = Ranked(device.Query(new LocalizedPaletteMatches(Matching(origin, "commandes de recherche"), aliases)));
         var destination = Assert.Single(settings, row => row.Row.SettingsPage == SettingsDestination.Search.Name);
-        Assert.Equal(SettingsDestination.Search, Assert.IsType<PaletteSettingsMove>(destination.Primary.Move).Destination);
+        Assert.Equal(SettingsDestination.Search, Assert.IsType<PaletteSettingsMove>(destination.Primary.Move).Link.Destination);
     }
 
     /// A preview ranks for the Space's remembered card, which it lists as the Start Page shown in its place does, and cannot

@@ -3,7 +3,11 @@ import SwiftUI
 
 @Observable @MainActor
 final class BrowserSettingsTabState {
-    var navigation = BrowserSettingsNavigationState()
+    /// A target belongs to the page it was asked of, so showing another page
+    /// lets it go rather than leave it for the next page that scrolls to one.
+    var navigation = BrowserSettingsNavigationState() {
+        didSet { if navigation.selection != oldValue.selection { requestedTarget = nil } }
+    }
     var featureFilter = BrowserWebKitFeatureFlagFilter()
     /// The page shown for a Space, kept as the selection moves between Spaces.
     var spaceTab = BrowserSpaceSettingsTab.appearance
@@ -16,7 +20,9 @@ final class BrowserSettingsTabState {
     var draggedSpaceID: UUID?
     let sidebarScroll = BrowserNativeScrollState()
     private(set) var consumedRouteRevision = 0
-    var requestedSection: BrowserSettingsDestinationRequest.Section?
+    /// The section, or the row in it, the shown page scrolls to on arrival;
+    /// the page clears it once it has.
+    var requestedTarget: BrowserSettingsTarget?
     var pictureInPicturePreviewSpace: BrowserSpaceRuntimeAssignment?
     @ObservationIgnored private var scrollStates: [String: BrowserNativeScrollState] = [:]
     @ObservationIgnored private var shortcuts: BrowserShortcutSettingsModel?
@@ -55,7 +61,7 @@ final class BrowserSettingsTabState {
         guard revision > consumedRouteRevision else { return }
         consumedRouteRevision = revision
         if let searchText { navigation.searchText = searchText }
-        requestedSection = nil
+        requestedTarget = nil
         pictureInPicturePreviewSpace = nil
         request.apply(to: self, spaceID: spaceID)
     }

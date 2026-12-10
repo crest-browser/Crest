@@ -7,7 +7,7 @@ import {
     PaletteSource,
     type PaletteSpaceMove,
     PaletteSurface,
-    type SettingsDestination,
+    type SettingsLink,
     type ShortcutCommand,
     type ShortcutModifiers,
     TabSurface,
@@ -280,11 +280,16 @@ export class WindowPalette implements PaletteHost {
         this.clipboard.copyText(text);
     }
 
-    /** Requests the named page and reports whether the Settings presenter accepted it. */
-    public openSettings(destination: SettingsDestination): boolean {
+    /**
+     * Requests what the settings link names and reports whether the Settings
+     * presenter accepted it; a link that names no page this device offers
+     * opens Settings as it opens, which asks no page of the tab.
+     */
+    public openSettings(link: SettingsLink): boolean {
         const previous = SettingsRequests.shared.current;
-        this.settings.openPage(destination);
-        return SettingsRequests.shared.current !== previous;
+        const opensPage = this.settings.opensPage(link);
+        this.settings.openLink(link);
+        return !opensPage || SettingsRequests.shared.current !== previous;
     }
 
     /** Commits a Space selection once at the pager handoff. */

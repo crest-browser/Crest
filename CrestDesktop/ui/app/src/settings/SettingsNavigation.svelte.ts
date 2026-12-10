@@ -7,18 +7,27 @@ import { PreparedAnswer } from "../core/PreparedAnswer";
 import type { Session } from "../Session";
 import { LinkPreferencesAdoption } from "./LinkPreferencesAdoption.svelte";
 import { SettingsPageModel, type SettingsPageQuestion } from "./SettingsPageModel.svelte";
-import { type SettingsDestination as SettingsSelection, SettingsRequests } from "./SettingsRequests.svelte";
+import {
+    type SettingsDestination as SettingsSelection,
+    SettingsRequests,
+    type SettingsTarget,
+} from "./SettingsRequests.svelte";
 
 // #region Types
 
 /**
  * Opens another page of Settings inside the tab, as a navigation row
  * (`SettingsDestinationControl`) does, or a tab of a Space's page, as a row
- * of a Space (`SettingsSpaceLinksControl`) does.
+ * of a Space (`SettingsSpaceLinksControl`) does; and holds the section or row
+ * a settings link asked the page shown to scroll to, until the page has.
  */
 export interface SettingsPageNavigator {
+    /** The section, and maybe the row, the page shown scrolls to on arrival, or null. */
+    readonly target: SettingsTarget | null;
     showPage(destination: SettingsPageDestination): void;
     showSpace(spaceId: string, tab: SettingsSpaceTab): void;
+    /** Lets the target go once the page has scrolled to it, so it never scrolls there again. */
+    reachedTarget(): void;
 }
 
 /** What a Settings tab keeps of where it is while it stays open: its page, its Space page's tab, its last request. */
@@ -52,8 +61,14 @@ export class SettingsNavigation implements SettingsPageNavigator {
     private prepared = $state.raw<PreparedAnswer<SettingsPageQuestion> | null>(null);
     private preparedChoices = $state.raw<PreparedAnswer<LookChoices> | null>(null);
     private shownTab: SettingsSpaceTab;
+    private pendingTarget = $state.raw<SettingsTarget | null>(null);
     private ready = $state(false);
     private asked = 0;
+
+    /** The section, and maybe the row, a settings link asked the page shown to scroll to, until it has. */
+    public get target(): SettingsTarget | null {
+        return this.pendingTarget;
+    }
 
     /** What the tab shows. */
     public get selection(): SettingsSelection {
@@ -105,7 +120,7 @@ export class SettingsNavigation implements SettingsPageNavigator {
 
     /** Shows `selection` on `tab`, once the core has answered for it where it describes what shows. */
     public show(selection: SettingsSelection, tab: SettingsSpaceTab = this.shownTab): void {
-        void this.reach(selection, tab);
+        void this.reach(selection, tab, null);
     }
 
     /** Shows Settings' `destination` page, once the core has answered for it where it describes the page. */
@@ -123,13 +138,23 @@ export class SettingsNavigation implements SettingsPageNavigator {
         this.show(this.shown, tab);
     }
 
+    /** Lets the target go once the page shown has scrolled to it. */
+    public reachedTarget(): void {
+        this.pendingTarget = null;
+    }
+
     /**
-     * Shows `selection` on `tab` once the answers for what shows are in. A
-     * question the core refuses shows without its answer; any other failure,
-     * such as an answer that cannot be read, was reported where it happened
-     * and leaves the page shown as it is.
+     * Shows `selection` on `tab`, with `target` for the page to scroll to,
+     * once the answers for what shows are in. A question the core refuses
+     * shows without its answer; any other failure, such as an answer that
+     * cannot be read, was reported where it happened and leaves the page
+     * shown as it is. Showing anything else lets an earlier target go.
      */
-    private async reach(selection: SettingsSelection, tab: SettingsSpaceTab): Promise<void> {
+    private async reach(
+        selection: SettingsSelection,
+        tab: SettingsSpaceTab,
+        target: SettingsTarget | null,
+    ): Promise<void> {
         const ticket = ++this.asked;
         const [prepared, choices] = await Promise.all([
             this.prepare(selection, tab).catch(SettingsNavigation.refusedAsNone),
@@ -143,6 +168,7 @@ export class SettingsNavigation implements SettingsPageNavigator {
         this.shownTab = tab;
         this.prepared = prepared;
         this.preparedChoices = choices;
+        this.pendingTarget = target;
         this.ready = true;
     }
 
@@ -200,7 +226,7 @@ export class SettingsNavigation implements SettingsPageNavigator {
             this.kept.taken = asked.revision;
             // A request for a Space's page may name its tab, as Extensions does.
             const tab = "tab" in asked.destination ? SettingsSpaceTab.named(asked.destination.tab) : undefined;
-            this.show(asked.destination, tab ?? this.shownTab);
+            void this.reach(asked.destination, tab ?? this.shownTab, asked.target);
         });
     }
 
