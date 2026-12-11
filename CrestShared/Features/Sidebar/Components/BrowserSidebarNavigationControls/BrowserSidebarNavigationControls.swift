@@ -17,7 +17,7 @@ struct BrowserSidebarNavigationControls<LeadingAccessory: View, TrailingAccessor
     private let besideWindowControls: Bool?
     /// Which accessories the strip makes room for as it fits.
     private let accessories: BrowserSidebarNavigationStripAccessories
-    private let leadingAccessory: LeadingAccessory
+    private let leadingAccessory: (Int) -> LeadingAccessory
     private let trailingAccessory: TrailingAccessory
 
     /// Back and forward both stay in the strip at every width, disabled
@@ -31,7 +31,7 @@ struct BrowserSidebarNavigationControls<LeadingAccessory: View, TrailingAccessor
         capabilities: BrowserInteractionCapabilities,
         besideWindowControls: Bool? = nil,
         accessories: BrowserSidebarNavigationStripAccessories = .none,
-        @ViewBuilder leadingAccessory: () -> LeadingAccessory = { EmptyView() },
+        @ViewBuilder leadingAccessory: @escaping (_ shown: Int) -> LeadingAccessory = { _ in EmptyView() },
         @ViewBuilder trailingAccessory: () -> TrailingAccessory = {
             EmptyView()
         }
@@ -40,7 +40,7 @@ struct BrowserSidebarNavigationControls<LeadingAccessory: View, TrailingAccessor
         self.capabilities = capabilities
         self.besideWindowControls = besideWindowControls
         self.accessories = accessories
-        self.leadingAccessory = leadingAccessory()
+        self.leadingAccessory = leadingAccessory
         self.trailingAccessory = trailingAccessory()
     }
 
@@ -82,7 +82,7 @@ struct BrowserSidebarNavigationControls<LeadingAccessory: View, TrailingAccessor
     private var strip: some View {
         HStack(spacing: metrics.controlSpacing) {
             if fit.showsLeadingAccessory {
-                leadingAccessory
+                leadingAccessory(fit.leadingShown)
                     .padding(.leading, leadingAccessoryPadding)
                     .transition(.opacity)
             }
@@ -144,7 +144,7 @@ struct BrowserSidebarNavigationControls<LeadingAccessory: View, TrailingAccessor
     /// Which controls are enabled: where history goes, and whether there is
     /// a page to reload.
     private var state: [Bool] {
-        [port.canGoBack(), port.canGoForward(), port.hasActivePage(), fit.showsLeadingAccessory]
+        [port.canGoBack(), port.canGoForward(), port.hasActivePage(), fit.showsLeadingAccessory, fit.leadingShown > 1]
     }
 
     private var verticalPadding: CGFloat {

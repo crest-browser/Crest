@@ -10,7 +10,8 @@ import SwiftUI
 /// (``BrowserSidebarLibraryStack``). An Open Library row tops the list, since
 /// the button itself now opens the file. Otherwise the list stands above the
 /// button, which still opens the Library. The newest downloads stand nearest
-/// the button.
+/// the button. From the top bar the list hangs down from the button instead,
+/// the Open Library row ending it.
 struct BrowserSidebarLibraryFlyout: View {
     // MARK: - Types
 
@@ -56,10 +57,14 @@ struct BrowserSidebarLibraryFlyout: View {
     /// The size of the space the list is laid out in.
     let space: CGSize
     let presentation: BrowserSidebarLibraryFlyoutPresentation
+    /// Whether the list hangs down from the button, with the newest downloads
+    /// nearest it at the top, rather than standing above it.
+    let opensDownward: Bool
     let openLibrary: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var lastRowHeight: CGFloat = 0
+    /// The height of the row nearest the button.
+    @State private var nearestRowHeight: CGFloat = 0
     /// Whether the files have reached their rows, and the list has come in
     /// around them.
     @State private var hasLanded = false
@@ -67,9 +72,14 @@ struct BrowserSidebarLibraryFlyout: View {
     // MARK: - Actions - Drawing
 
     var body: some View {
+        placed(list)
+    }
+
+    @ViewBuilder
+    private var list: some View {
         let shape = RoundedRectangle(cornerRadius: BrowserSidebarMetrics.layerCornerRadius(), style: .continuous)
         VStack(spacing: 0) {
-            if !downloads.stacked.isEmpty {
+            if !downloads.stacked.isEmpty, !opensDownward {
                 openLibraryRow
             }
             ForEach(rows, id: \.id) { file in
@@ -81,8 +91,11 @@ struct BrowserSidebarLibraryFlyout: View {
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.height
                 } action: { height in
-                    if file.id == rows.last?.id { lastRowHeight = height }
+                    if file.id == nearestRowID { nearestRowHeight = height }
                 }
+            }
+            if !downloads.stacked.isEmpty, opensDownward {
+                openLibraryRow
             }
         }
         .padding(Self.inset)
@@ -95,11 +108,23 @@ struct BrowserSidebarLibraryFlyout: View {
         .onAppear {
             withAnimation(CrestMotion.utilityFanReveal.unlessReducingMotion(reduceMotion)) { hasLanded = true }
         }
-        // Grows up from its bottom, which a frame as tall as the space down to
-        // it holds in place.
         .frame(maxWidth: .infinity)
-        .frame(height: max(0, bottom), alignment: .bottom)
-        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    /// Holds the list where it stands: down from its top edge, or up from its
+    /// bottom edge, which a frame as tall as the space down to it keeps in
+    /// place as the list grows up.
+    @ViewBuilder
+    private func placed(_ list: some View) -> some View {
+        if opensDownward {
+            list
+                .padding(.top, top)
+                .frame(maxHeight: .infinity, alignment: .top)
+        } else {
+            list
+                .frame(height: max(0, bottom), alignment: .bottom)
+                .frame(maxHeight: .infinity, alignment: .top)
+        }
     }
 
     private var openLibraryRow: some View {
@@ -124,9 +149,14 @@ struct BrowserSidebarLibraryFlyout: View {
         .accessibilityIdentifier("library-flyout-open-library")
     }
 
-    /// The rows from the top, so the file nearest the button stands lowest.
+    /// The rows from the top, so the file nearest the button stands lowest,
+    /// or highest where the list hangs down from it.
     private var rows: [DownloadState] {
-        downloads.listed.reversed()
+        opensDownward ? downloads.listed : downloads.listed.reversed()
+    }
+
+    private var nearestRowID: UUID? {
+        (opensDownward ? rows.first : rows.last)?.id
     }
 
     // MARK: - Actions - Placement
@@ -142,6 +172,14 @@ struct BrowserSidebarLibraryFlyout: View {
     /// allows, or just above the button.
     private var bottom: CGFloat {
         guard !downloads.stacked.isEmpty else { return corner.minY - Self.gap }
-        return min(corner.midY + lastRowHeight / 2 + Self.inset, space.height - margin)
+        return min(corner.midY + nearestRowHeight / 2 + Self.inset, space.height - margin)
+    }
+
+    /// Where the list's top lies, where it hangs down: with its first row's
+    /// middle on the button's, over the newest piled file, as far as the
+    /// sidebar's margin allows, or just below the button.
+    private var top: CGFloat {
+        guard !downloads.stacked.isEmpty else { return corner.maxY + Self.gap }
+        return max(corner.midY - nearestRowHeight / 2 - Self.inset, margin)
     }
 }

@@ -180,10 +180,10 @@ final class BrowserUtilityPresentationState {
         }
     }
 
-    /// Opens the Library, or closes whichever of its views is open.
-    func toggleLibrary() {
+    /// Opens the Library on `view`, or closes whichever of its views is open.
+    func toggleLibrary(opening view: BrowserUtilitySurface = .library) {
         if surface == nil {
-            present(.library)
+            present(view)
         } else {
             dismiss()
         }

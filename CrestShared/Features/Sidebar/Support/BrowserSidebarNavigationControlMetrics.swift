@@ -169,21 +169,18 @@ struct BrowserSidebarNavigationControlMetrics: Equatable, Sendable {
         guard let narrowing else {
             return BrowserSidebarNavigationStripFit(
                 metrics: self, showsReload: true, showsDeveloperMenu: includesDeveloperMenu,
-                showsLeadingAccessory: accessories.leading)
+                leadingShown: accessories.leadingCount)
         }
-        if accessories.leading,
-            required(clearance, developerMenu: includesDeveloperMenu, accessories: accessories) <= width
-        {
-            return BrowserSidebarNavigationStripFit(
-                metrics: self, showsReload: true, showsDeveloperMenu: includesDeveloperMenu,
-                showsLeadingAccessory: true)
+        // The leading controls fold one at a time, the first first.
+        for count in stride(from: accessories.leadingCount, through: 0, by: -1) {
+            let kept = BrowserSidebarNavigationStripAccessories(leadingCount: count, trailing: accessories.trailing)
+            if required(clearance, developerMenu: includesDeveloperMenu, accessories: kept) <= width {
+                return BrowserSidebarNavigationStripFit(
+                    metrics: self, showsReload: true, showsDeveloperMenu: includesDeveloperMenu,
+                    leadingShown: count)
+            }
         }
-        let trailingOnly = BrowserSidebarNavigationStripAccessories(leading: false, trailing: accessories.trailing)
-        if required(clearance, developerMenu: includesDeveloperMenu, accessories: trailingOnly) <= width {
-            return BrowserSidebarNavigationStripFit(
-                metrics: self, showsReload: true, showsDeveloperMenu: includesDeveloperMenu,
-                showsLeadingAccessory: false)
-        }
+        let trailingOnly = BrowserSidebarNavigationStripAccessories(leadingCount: 0, trailing: accessories.trailing)
         // Narrower controls keep everything the strip shows a while longer,
         // so widening the sidebar only ever adds or enlarges a control.
         let narrow = narrowed(narrowing)
@@ -193,7 +190,7 @@ struct BrowserSidebarNavigationControlMetrics: Equatable, Sendable {
             showsReload: narrow.required(narrowClearance, developerMenu: false, accessories: trailingOnly) <= width,
             showsDeveloperMenu: includesDeveloperMenu
                 && narrow.required(narrowClearance, developerMenu: true, accessories: trailingOnly) <= width,
-            showsLeadingAccessory: false)
+            leadingShown: 0)
     }
 
     /// Where a leading accessory starts: just beside the window's own
@@ -210,10 +207,11 @@ struct BrowserSidebarNavigationControlMetrics: Equatable, Sendable {
         let menu = developerMenu ? reloadMenuControlSize.width : 0
         let trailing = accessories.trailing ? controlSize.width + controlSpacing : 0
         let lead: CGFloat
-        if accessories.leading {
+        if accessories.leadingCount > 0 {
             lead =
-                leadingAccessoryStart(besideWindowControls: clearance != nil) + controlSize.width
-                + leadingSpacerMinimum
+                leadingAccessoryStart(besideWindowControls: clearance != nil)
+                + controlSize.width * CGFloat(accessories.leadingCount)
+                + controlSpacing * CGFloat(accessories.leadingCount - 1) + leadingSpacerMinimum
         } else {
             lead = clearance ?? leadingInset + leadingSpacerMinimum
         }
@@ -246,18 +244,22 @@ struct BrowserSidebarNavigationStripFit: Equatable, Sendable {
     let metrics: BrowserSidebarNavigationControlMetrics
     let showsReload: Bool
     let showsDeveloperMenu: Bool
-    let showsLeadingAccessory: Bool
+    /// How many of the leading controls the strip keeps, the last ones first.
+    let leadingShown: Int
+
+    var showsLeadingAccessory: Bool { leadingShown > 0 }
 }
 
 /// The shell's own controls the strip holds either side of navigation,
 /// which it makes room for as it fits.
 struct BrowserSidebarNavigationStripAccessories: Equatable, Sendable {
     /// No accessory the strip makes room for.
-    static let none = BrowserSidebarNavigationStripAccessories(leading: false, trailing: false)
+    static let none = BrowserSidebarNavigationStripAccessories(leadingCount: 0, trailing: false)
 
-    /// A control beside the window's own, such as the sidebar toggle, which
-    /// the strip gives up before narrowing anything else.
-    let leading: Bool
+    /// How many controls stand beside the window's own, such as the sidebar
+    /// toggle with the Library button after it. The strip gives them up one
+    /// at a time, the first first, before narrowing anything else.
+    let leadingCount: Int
     /// A control after reload, which stays at every width.
     let trailing: Bool
 }

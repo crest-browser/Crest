@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// What the Library button's corner lays over the sidebar: the list of
-/// downloads that grows up out of it while the pointer rests there
-/// (``BrowserSidebarLibraryFlyout``), and above it the pile of new files
-/// (``BrowserSidebarLibraryStack``), which moves between the button and the
-/// list's rows, with the badge on top.
+/// downloads that grows up out of it, or down from it in the top bar, while
+/// the pointer rests there (``BrowserSidebarLibraryFlyout``), and above it the
+/// pile of new files (``BrowserSidebarLibraryStack``), which moves between the
+/// button and the list's rows, with the badge on top.
 ///
 /// The badge counts only the new downloads the pile does not show, as the
 /// pile is itself the sign of the files in it, and rings with the progress of
@@ -19,6 +19,9 @@ struct BrowserSidebarLibraryCornerLayer: View {
     /// The size of the space the layer is laid out in.
     let space: CGSize
     let presentation: BrowserSidebarLibraryFlyoutPresentation
+    /// Whether the list opens down from the button, as it does from the top
+    /// bar, rather than up from the corner.
+    var opensDownward = false
 
     // MARK: - Actions - Drawing
 
@@ -28,6 +31,7 @@ struct BrowserSidebarLibraryCornerLayer: View {
             if presentation.isShown {
                 BrowserSidebarLibraryFlyout(
                     downloads: downloads, corner: corner, space: space, presentation: presentation,
+                    opensDownward: opensDownward,
                     openLibrary: {
                         presentation.dismiss()
                         context.utilityPresentation.present(.library)

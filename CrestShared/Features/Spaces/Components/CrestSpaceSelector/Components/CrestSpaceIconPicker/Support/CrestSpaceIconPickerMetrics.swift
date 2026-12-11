@@ -130,6 +130,13 @@ struct CrestSpaceIconPickerStyle: Hashable, Sendable {
         return style
     }
 
+    /// This style with its segments spread to fill the track they stand in.
+    func filling() -> CrestSpaceIconPickerStyle {
+        var style = self
+        style.fillsSegments = true
+        return style
+    }
+
     /// `length` to the nearest even number of points.
     private static func evenPoints(_ length: CGFloat) -> CGFloat {
         2 * (length / 2).rounded()

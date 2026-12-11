@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "id": "library-button-top-bar",
+      "category": "new",
+      "message": "Appearance › More Customization › Sidebar can move the Library button into the top bar beside the sidebar toggle, where its downloads list opens downward and the Space switcher spans the sidebar's full width.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "library-button-opens-to",
+      "category": "new",
+      "message": "Choose which Library view the Library button opens on, and it wears that view's icon.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "show-sidebar-button-setting",
+      "category": "new",
+      "message": "Appearance › More Customization › Sidebar can hide the sidebar button in the top bar; the menu command and shortcut still hide the sidebar.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

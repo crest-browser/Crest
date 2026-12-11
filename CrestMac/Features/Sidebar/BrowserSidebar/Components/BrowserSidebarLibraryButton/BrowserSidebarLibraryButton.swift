@@ -61,12 +61,13 @@ struct BrowserSidebarLibraryButton: View {
         let space = context.browser.shownSpace
         let downloadCenter = context.pageAccess.downloadCenter
         let corner = BrowserSidebarLibraryCorner(context: context)
+        let opens = BrowserDeviceAppearanceStore.shared.libraryButtonOpens
         self.init(
             isOpen: context.utilityPresentation.surface != nil,
             newDownloads: space.map { downloadCenter.unacknowledgedItems(for: $0.profileID) } ?? [],
             stacked: corner.stacked,
             listsDownloads: !corner.listed.isEmpty,
-            toggle: context.utilityPresentation.toggleLibrary,
+            toggle: { [opens] in context.utilityPresentation.toggleLibrary(opening: opens) },
             open: context.utilityPresentation.present,
             topHand: corner.stacked.first.map { corner.hand(for: $0, presentation: flyout) }
                 ?? BrowserDownloadFilePickUp.Hand(),
@@ -109,7 +110,7 @@ struct BrowserSidebarLibraryButton: View {
         if let top = stacked.first, let fileURL = top.finishedFileURL {
             Button(action: topHand.open) {
                 // Holds the button's size, which the icon gives it.
-                Image(systemName: "books.vertical")
+                Image(systemName: opened.systemImage)
                     .hidden()
             }
             .overlay {
@@ -127,14 +128,17 @@ struct BrowserSidebarLibraryButton: View {
             .help(Text(verbatim: top.filename))
             .accessibilityLabel(Text("Open \(top.filename)"))
         } else {
-            Button(
-                String(localized: BrowserUtilitySurface.library.title), systemImage: "books.vertical", action: toggle
-            )
-            .symbolVariant(isOpen ? .fill : .none)
-            .symbolEffect(.bounce, value: reduceMotion ? nil : downloadFeedback?.arrivalCount)
-            .help(Text(BrowserUtilitySurface.library.title))
-            .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
+            Button(String(localized: opened.title), systemImage: opened.systemImage, action: toggle)
+                .symbolVariant(isOpen ? .fill : .none)
+                .symbolEffect(.bounce, value: reduceMotion ? nil : downloadFeedback?.arrivalCount)
+                .help(Text(opened.title))
+                .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
         }
+    }
+
+    /// The Library view the button opens, whose icon and name it wears.
+    private var opened: BrowserUtilitySurface {
+        BrowserDeviceAppearanceStore.shared.libraryButtonOpens
     }
 
     private var accessibilityValue: String {

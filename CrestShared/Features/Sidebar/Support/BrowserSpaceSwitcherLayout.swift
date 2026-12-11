@@ -35,13 +35,15 @@ enum BrowserSpaceSwitcherLayout {
         spaceCount: Int,
         leadingUtilityWidth: CGFloat,
         trailingUtilityWidth: CGFloat,
+        horizontalInset: CGFloat = compactStripHorizontalInset,
         style: CrestSpaceIconPickerStyle = .compact
     ) -> BrowserSpaceSwitcherCompactAllocation {
         BrowserSpaceSwitcherCompactAllocation(
             pickerViewportWidth: compactPickerViewportWidth(
                 availableWidth: availableWidth,
                 leadingUtilityWidth: leadingUtilityWidth,
-                trailingUtilityWidth: trailingUtilityWidth
+                trailingUtilityWidth: trailingUtilityWidth,
+                horizontalInset: horizontalInset
             ),
             pickerContentWidth: style.contentWidth(spaceCount: max(0, spaceCount)),
             overflowButtonWidth: style.overflowButtonWidth
@@ -56,7 +58,8 @@ enum BrowserSpaceSwitcherLayout {
     static func compactPickerViewportWidth(
         availableWidth: CGFloat,
         leadingUtilityWidth: CGFloat,
-        trailingUtilityWidth: CGFloat
+        trailingUtilityWidth: CGFloat,
+        horizontalInset: CGFloat = compactStripHorizontalInset
     ) -> CGFloat {
         let width = max(0, availableWidth)
         let leadingWidth = max(0, leadingUtilityWidth)
@@ -67,7 +70,7 @@ enum BrowserSpaceSwitcherLayout {
             leadingReservation,
             trailingReservation
         )
-        let contentWidth = max(0, width - 2 * compactStripHorizontalInset)
+        let contentWidth = max(0, width - 2 * horizontalInset)
         return max(
             0,
             contentWidth - 2 * balancedSideReservation

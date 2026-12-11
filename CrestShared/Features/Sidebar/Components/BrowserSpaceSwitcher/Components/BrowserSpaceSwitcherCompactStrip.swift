@@ -41,7 +41,8 @@ struct BrowserSpaceSwitcherCompactStrip<OuterCorner: View>: View {
                 in: BrowserSpaceSwitcherLayout.compactPickerViewportWidth(
                     availableWidth: geometry.size.width,
                     leadingUtilityWidth: utilityWidth(at: .leading),
-                    trailingUtilityWidth: utilityWidth(at: .trailing)
+                    trailingUtilityWidth: utilityWidth(at: .trailing),
+                    horizontalInset: horizontalInset
                 )
             )
             let style = baseStyle.scaled(by: scale)
@@ -50,6 +51,7 @@ struct BrowserSpaceSwitcherCompactStrip<OuterCorner: View>: View {
                 spaceCount: spaces.count,
                 leadingUtilityWidth: utilityWidth(at: .leading),
                 trailingUtilityWidth: utilityWidth(at: .trailing),
+                horizontalInset: horizontalInset,
                 style: style
             )
 
@@ -102,7 +104,19 @@ struct BrowserSpaceSwitcherCompactStrip<OuterCorner: View>: View {
 
     /// The pointer's picker style, packed together when Space icons are dots.
     private var baseStyle: CrestSpaceIconPickerStyle {
-        BrowserDeviceAppearanceStore.shared.spaceIcons.showsDots ? .compact.dotted() : .compact
+        let style: CrestSpaceIconPickerStyle =
+            BrowserDeviceAppearanceStore.shared.spaceIcons.showsDots ? .compact.dotted() : .compact
+        return fillsStrip ? style.filling() : style
+    }
+
+    /// Whether no accessory stands beside the picker, so the track spans the
+    /// strip at the inset the sidebar's other rows keep.
+    private var fillsStrip: Bool {
+        utilityWidth(at: .leading) == 0 && utilityWidth(at: .trailing) == 0
+    }
+
+    private var horizontalInset: CGFloat {
+        fillsStrip ? BrowserSidebarMetrics.layerInset : BrowserSpaceSwitcherLayout.compactStripHorizontalInset
     }
 
     // MARK: - Actions - Accessories

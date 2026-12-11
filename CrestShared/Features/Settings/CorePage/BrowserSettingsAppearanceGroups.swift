@@ -49,6 +49,7 @@ struct BrowserSettingsAppearanceGroups: View {
             ForEach(more.content?.sections ?? [], id: \.section) { section in
                 group(section, presenter: more)
             }
+            BrowserPlatformLibraryButtonSettingsSection()
         }
         if primary.content?.sections.contains(where: { $0.section == .lookAndFeelReset }) == true {
             BrowserPlatformLookAndFeelResetSection(resetAppearance: {
