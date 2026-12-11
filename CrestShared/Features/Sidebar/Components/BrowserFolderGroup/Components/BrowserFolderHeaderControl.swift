@@ -105,6 +105,17 @@ struct BrowserFolderHeaderControl: View {
                         Rectangle().inset(by: capabilities.supportsTouch ? -BrowserFolderLayout.headerTouchReach : 0))
                 }
                 .buttonStyle(.crestDisclosure)
+                #if os(macOS)
+                    // Each click also opens or closes the folder, so it ends as
+                    // it began. Renaming waits for the second click's turn,
+                    // which a folder being renamed would refuse.
+                    .simultaneousGesture(
+                        TapGesture(count: 2).onEnded {
+                            guard !sidebarInteraction.sidebarReorderState.suppressesActivation else { return }
+                            Task { @MainActor in interaction.beginRenaming() }
+                        }
+                    )
+                #endif
                 // On the disclosure alone, so the `…` button beside it keeps
                 // its own label.
                 .accessibilityLabel(accessibilityLabel)

@@ -1,13 +1,15 @@
 import SwiftUI
 
 struct BrowserTabSavedLocationIndicator: View {
+    static let width: CGFloat = 14
+
     let restore: () -> Void
 
     var body: some View {
         Text(verbatim: "/")
             .font(.system(size: 13, weight: .medium, design: .rounded))
             .foregroundStyle(.tertiary)
-            .frame(width: 14, height: CrestLayout.minimumHitTarget)
+            .frame(width: Self.width, height: CrestLayout.minimumHitTarget)
             .contentShape(.rect)
             #if os(iOS)
                 .onTapGesture(count: 2, perform: restore)

@@ -3,6 +3,9 @@ import SwiftUI
 /// The same title and favicon in the list and in the travelling component.
 /// Keeping the native Label layout also preserves its baseline and icon gap.
 struct BrowserSidebarTabLabelContent: View {
+    /// The gap between the favicon and the saved-location indicator.
+    private static let iconSpacing: CGFloat = 3
+
     let tab: TabStateModel
     let favicons: FaviconAssets
     let profileID: UUID
@@ -29,7 +32,7 @@ struct BrowserSidebarTabLabelContent: View {
                 .browserTabResidency(isLoaded: isLoaded)
                 .opacity(titleOpacity)
         } icon: {
-            HStack(spacing: 3) {
+            HStack(spacing: Self.iconSpacing) {
                 BrowserSidebarTabFaviconContent(
                     tab: tab, favicons: favicons, profileID: profileID, metrics: metrics,
                     isProminent: isSelected, isLoaded: isLoaded,
@@ -49,6 +52,15 @@ struct BrowserSidebarTabLabelContent: View {
         .frame(maxWidth: .infinity, maxHeight: metrics.fillsRowHeight ? .infinity : nil, alignment: .leading)
         .contentShape(.rect)
     }
+
+    #if os(macOS)
+        /// How wide a pointer row draws its favicon, with the saved-location
+        /// indicator beside it where the row shows one.
+        static func iconWidth(showsSavedLocation: Bool, textScale: Double) -> CGFloat {
+            TabFaviconMetrics.defaultSize * BrowserSidebarDensity(textScale).contentScale
+                + (showsSavedLocation ? iconSpacing + BrowserTabSavedLocationIndicator.width : 0)
+        }
+    #endif
 }
 
 #if os(macOS)

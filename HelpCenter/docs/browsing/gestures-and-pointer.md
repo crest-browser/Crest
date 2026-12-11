@@ -33,7 +33,8 @@ Many Crest actions stay out of the toolbar and sidebar. This is the practical ma
 - Drag a webpage link to pull out a live Peek. **Settings → Links → Drag links to Peek** controls this gesture; hold Option to use the opposite behavior.
 - Middle-click a current tab to close it.
 - Middle-click a pinned or saved item to unload its live page while keeping the durable item.
-- Double-click the saved-location indicator on a saved tab, or its pinned tile when applicable, to return to the saved home URL.
+- Double-click a tab’s title or a folder to rename it in place. Press Return or click elsewhere to keep the name, or press Escape to cancel.
+- Double-click a saved tab’s icon or its saved-location indicator, or its pinned tile when applicable, to return to the saved home URL.
 - Turn on **Focus follows pointer** in **Settings → Tabs** if moving the pointer between Split View cards should move focus too.
 
 ## Dragging without losing work
