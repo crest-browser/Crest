@@ -7,7 +7,8 @@
     /**
      * A visit as a Library tile, as the Mac's BrowserUtilityGridTile draws one:
      * the site's mark large on the card and small before its name, and its
-     * site and when it was visited. It opens the visit.
+     * site and when it was visited. It opens the visit, and a right-click
+     * opens its menu.
      */
     let { model }: { model: HistoryRowModel } = $props();
 </script>
@@ -17,6 +18,7 @@
     class="chrome-button library-tile"
     aria-label={model.row.accessibilityLabel}
     onclick={() => model.open()}
+    oncontextmenu={(event) => model.openContextMenu(event)}
     {@attach ChromeButtonPress.surface}
 >
     <LibraryTileLabel title={model.row.title} subtitle={model.row.tileSubtitle}>

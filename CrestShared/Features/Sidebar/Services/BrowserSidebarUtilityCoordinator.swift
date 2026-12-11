@@ -25,6 +25,7 @@ struct BrowserSidebarUtilityCoordinator {
         BrowserUtilityListActions(
             restoreArchivedTab: restoreArchivedTab,
             openHistoryEntry: openHistoryEntry,
+            removeHistoryEntry: removeHistoryEntry,
             downloadDestinations: platformActions.downloadDestinations,
             performDownloadAction: performDownloadAction
         )
@@ -57,6 +58,14 @@ struct BrowserSidebarUtilityCoordinator {
             let url = URL(string: entry.url)
         else { return }
         platformActions.openHistoryEntry(url, assignment)
+    }
+
+    private func removeHistoryEntry(
+        _ entry: HistoryEntryState,
+        matching assignment: BrowserSpaceRuntimeAssignment
+    ) {
+        guard browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil else { return }
+        browser.removeHistoryAddress(entry.url, in: assignment.spaceID)
     }
 
     private func performDownloadAction(

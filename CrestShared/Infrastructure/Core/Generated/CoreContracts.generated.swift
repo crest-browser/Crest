@@ -2688,6 +2688,7 @@ enum MenuChoice: Equatable, Sendable {
     case pageContentMenuChoice(PageContentMenuChoice)
     case pageLinkToSpaceChoice(PageLinkToSpaceChoice)
     case peekDestinationChoice(PeekDestinationChoice)
+    case removeHistoryAddressChoice(RemoveHistoryAddressChoice)
     case selectionMenuChoice(SelectionMenuChoice)
     case selectionToFolderChoice(SelectionToFolderChoice)
     case selectionToSpaceChoice(SelectionToSpaceChoice)
@@ -7845,6 +7846,15 @@ struct HistoryEntryState: Equatable, Sendable, Identifiable {
     var visitCount: Int
 }
 
+struct HistoryRowMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let address: String
+}
+
 struct HistoryUtilityRow: Equatable, Sendable, Identifiable {
     let id: UUID
     let date: Date
@@ -11064,6 +11074,12 @@ struct RemoveEngineDownload: Equatable, Sendable {
 }
 
 struct RemoveHistoryAddress: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let address: String
+}
+
+struct RemoveHistoryAddressChoice: Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
     let address: String
