@@ -1153,10 +1153,18 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         if let operation = (pageEngine as? any BrowserPrintingPageEngine)?.printOperation(with: info) {
             return operation
         }
-        guard let document = PDFDocument(data: try await pdfData()),
-            let operation = document.printOperation(for: info, scalingMode: .pageScaleToFit, autoRotate: true)
+        guard live.url != nil else { throw BrowserPageExportError.pageUnavailable }
+        let shownPDF = try await shownPDFDocument()
+        let data = if let shownPDF { shownPDF } else { try await enginePage.export(.pdf) }
+        let scaling: PDFPrintScalingMode = shownPDF == nil ? .pageScaleToFit : .pageScaleNone
+        guard let document = PDFDocument(data: data),
+            let operation = document.printOperation(for: info, scalingMode: scaling, autoRotate: true)
         else {
             throw BrowserPageExportError.renderingFailed("The page could not be prepared for printing.")
+        }
+        if shownPDF != nil {
+            // The print panel controls paper and scaling for PDFs with their own page sizes.
+            operation.printPanel.options.formUnion([.showsPaperSize, .showsOrientation, .showsScaling])
         }
         return operation
     }
