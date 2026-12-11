@@ -49,8 +49,17 @@ public sealed class ContentBridge {
         mainFrameOnly: true,
         resourceName: "first-paint.js");
 
+    /// Page Subtitles: the subtitle lines a site draws as page elements over
+    /// the video in Picture in Picture, read by the bridge's Site Caption
+    /// Readers for the player to show.
+    public static readonly ContentBridge PageSubtitles = new(
+        name: "page_subtitles",
+        handlerName: "crestPageSubtitles",
+        mainFrameOnly: false,
+        resourceName: "page-subtitles.js");
+
     public static IReadOnlyList<ContentBridge> All { get; } =
-        [CosmeticFilter, Credentials, ReaderMode, Translation, FirstPaint];
+        [CosmeticFilter, Credentials, ReaderMode, Translation, FirstPaint, PageSubtitles];
 
     #endregion
 
