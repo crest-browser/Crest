@@ -54,7 +54,7 @@ final class BrowserSidebarReorderState {
     }
 
     /// Per-section gap state so dragging inside one section invalidates only
-    /// that section's recycled run instead of every folder in the Space.
+    /// what draws that section's gap instead of every folder in the Space.
     @Observable
     @MainActor
     final class SectionGapSlot {
@@ -408,14 +408,6 @@ final class BrowserSidebarReorderState {
 
     }
 
-    func updateVirtualRunVisibleIndices(
-        _ visibleIndices: Range<Int>,
-        for id: UUID,
-        in space: BrowserSpaceRuntimeAssignment
-    ) {
-        geometry.updateVirtualRunVisibleIndices(visibleIndices, for: id, in: space)
-    }
-
     func removeVirtualRun(for id: UUID, in space: BrowserSpaceRuntimeAssignment) {
         geometry.removeVirtualRun(for: id, in: space)
     }
@@ -650,7 +642,8 @@ final class BrowserSidebarReorderState {
         -> (layout: BrowserPinnedTabReorderLayout, frame: CGRect, emptyHeight: CGFloat)?
     {
         guard let lift else { return nil }
-        // The dragged row can leave a recycled run before the grid takes it.
+        // The dragged row can leave its list's run of rows before the grid
+        // takes it.
         let column =
             space == lift.item.spaceAssignment
             ? frame(ofRow: lift.item.id, in: space) ?? layout.sourceFrame : columnFrame(of: space)
