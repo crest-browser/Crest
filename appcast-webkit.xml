@@ -6,6 +6,39 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
+            <title>0.12.62</title>
+            <pubDate>Fri, 11 Dec 2026 01:59:27 +0000</pubDate>
+            <link>https://crestbrowser.com/</link>
+            <sparkle:channel>nightly</sparkle:channel>
+            <sparkle:version>1915</sparkle:version>
+            <sparkle:shortVersionString>0.12.62</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## Highlights
+
+### Improved
+
+- On Mac, the Space manager opens, closes and shows a Space's settings more smoothly.
+- On Mac, a mouse wheel scrolls the sidebar's tabs and the Library more smoothly.
+- On Mac, switching Spaces is smoother: the address field turns to the next Space's page as the slide begins, a Start Page slides in with its recent tabs, and nothing jumps when the slide lands.
+- On Mac, the command palette opens and closes sooner and moves smoothly at your display's full frame rate, in browser windows and Quick Windows.
+- On Mac, Peek appears about twice as fast and grows out of its link and back into it smoothly at your display's full frame rate.
+- On Mac, moving the address bar between the sidebar and the top of the window plays smoothly at your display's full frame rate.
+
+### Fixed
+
+- Chromium is updated to 159.0.8154.59, with 273 upstream security fixes, 6 of them critical.
+
+---
+
+Nightly builds contain the newest changes and may be less reliable than stable releases.
+
+[Release notes](https://crestbrowser.com/releases/mac/nightly/0.12.62/) · [View all changes](https://github.com/crest-browser/Crest/compare/0001876b62b858a68b3a9aba6b6ee5aa3b853048...e537c7d6e38aaeee17639bcd2541d2a6ac2317be) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/nightly-0.12.62-2026-12-11-1915-r915.1/Installer-Crest-0.12.62-nightly-2026-12-11-e537c7d.dmg)
+
+[Browse Nightly releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Nightly+builds%22)
+]]></description>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/nightly-0.12.62-2026-12-11-1915-r915.1/Installer-Crest-0.12.62-nightly-2026-12-11-e537c7d.dmg" length="428618221" type="application/octet-stream" sparkle:edSignature="Yb2yf2Utb2mzyCUEXIFF77NtTPJLJGJlX7d6LJzd+crqkV69e9UlIscqyMbO3C4pMgn5EnB0xMw6FeQeW6nDCA=="/>
+        </item>
+        <item>
             <title>0.12.55</title>
             <pubDate>Wed, 09 Dec 2026 23:47:15 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
@@ -523,6 +556,6 @@ Nightly builds contain the newest changes and may be less reliable than stable r
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: RTAIZpAhAIPPXOF1XjIy4Ev7djXEFv1S0hlddoI+woOre4meGX7bA/rkT0kDk5IU15hyMIJhWE8HrhQAXtlJDw==
-length: 53663
+edSignature: 6t8RaSjYgM/m269oPwut0//tb7HgndfMwz5J87KM10y99tNMazMiCAoz3hjDp5tlGXcgWgX5pn04+PuOrRSHAQ==
+length: 56049
 -->
