@@ -15,11 +15,12 @@ on:
       - "Scripts/release_note_catalog.py"
       - "Scripts/release_note_publication.py"
       - "Scripts/windows_update_feed.py"
-  # A published Mac or Windows release can add a release page. A run can
-  # fail after one platform publishes, so every finished run
-  # refreshes the site; a run that published nothing leaves it as it was.
+  # A published Mac or Windows release, or a recorded TestFlight upload, can
+  # add a release page. A run can fail after one platform publishes, so every
+  # finished run refreshes the site; a run that published nothing leaves it as
+  # it was. A manual iOS build runs on its own, outside the release.
   workflow_run:
-    workflows: ["Publish macOS release"]
+    workflows: ["Publish macOS release", "Publish iOS build"]
     types: [completed]
   # The credits list each day's supporters and contributors.
   schedule:
@@ -37,7 +38,7 @@ jobs:
       # The automation app is installed on the site repository alone, and the
       # token can only start its workflows.
       - id: app
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.AUTOMATION_CLIENT_ID }}
           private-key: ${{ secrets.AUTOMATION_PRIVATE_KEY }}

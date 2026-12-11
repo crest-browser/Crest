@@ -56,6 +56,7 @@ public static class NativeSyncProjection {
         var archiveReasons = new Dictionary<Guid, string?>();
         foreach (var json in existingRecords) {
             var record = new SyncJournalRecord(json);
+            if (record.KindName == SyncRecordKind.History.Name) continue;
             if (record.Payload?[SyncPayload.Key.Value] is not JsonObject value) continue;
             var type = SyncPayloadType.Of(record.Payload);
             existing[type.Kind.RecordName(record.Id)] = Text(type.Subject(value)[SyncPayload.Key.OrderToken]);
@@ -119,7 +120,7 @@ public static class NativeSyncProjection {
                     for (int j = 0; j < children.Length; j++) folderTokens[children[j].Id] = tokens[j];
                 }
                 foreach (var folder in display) {
-                    var value = Fields(byId[folder.Id], Copied(FolderPayload.Members));
+                    var value = SyncPayloadType.Folder.SpellingAdded(Fields(byId[folder.Id], Copied(FolderPayload.Members)));
                     value[StoredSessionCodec.Key.SpaceId] = space[StoredSessionCodec.Key.Id]!.DeepClone();
                     value[SyncPayload.Key.OrderToken] = folderTokens[folder.Id];
                     SyncedText.FolderTitle.Fit(value);

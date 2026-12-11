@@ -28,6 +28,8 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
     @State private var siteControlsHoldSidebar = false
     @State var addressFocusRequest = 0
     @State var commandPaletteMode: BrowserCommandPaletteMode?
+    /// This browser's window, which holds keys typed for its new tabs.
+    @State var paletteTypeaheadAnchor = BrowserCommandPaletteTypeahead.Anchor()
     @State var presentedListSheet: MobileBrowserSidebarSpaceSheet?
     @State var storedRegularSidebarWidth: Double
     @State var availableRootSize = CGSize.zero
@@ -240,6 +242,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                         transientBrowsing: transientBrowsing,
                         didPromoteTransientPage: model.activateSelectedTab,
                         showHistory: presentHistoryFromCommand,
+                        showDownloads: { presentListSheet(.downloads) },
                         paletteMode: $commandPaletteMode,
                         openLocation: openLocation
                     )
@@ -323,6 +326,12 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                             && layout.reservesSidebarWidth,
                         commands: commandContext.paletteRegistry
                     )
+                    // A Quick Window has the page's place, so the page under
+                    // it gives up the keyboard.
+                    .transformEnvironment(\.spaceContentIsInteractive) {
+                        [covered = transientBrowsing.quickWindowRequest != nil] isInteractive in
+                        if covered { isInteractive = false }
+                    }
                     .overlay {
                         MobileTransientBrowsingOverlay(
                             browser: browser, pages: pages, coordinator: transientBrowsing,
@@ -337,24 +346,14 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                     navigation.adaptToFoldedSplit(splits)
                 }
                 .overlay {
-                    MobileRegularUtilityFanLayer(
-                        layout: layout,
-                        layoutDirection: layoutDirection,
+                    MobileRegularDownloadFeedbackLayer(
                         triggerFrameInGlobal: navigation.utilityPresentation
                             .triggerFrameInGlobal,
                         sidebarIsPresented:
                             navigation.regularSidebarIsPresented,
-                        isExpanded: navigation.utilityPresentation
-                            .isSwitcherExpanded,
-                        selectedSurface: navigation.utilityPresentation.surface,
-                        badgeColor: browser.shownSpace?.settings.look.primaryColor.color
-                            ?? CrestBrandTheme.accent,
-                        downloads: model.selectedUtilityDownloads,
-                        newDownloadCount: model.newUtilityDownloads.count,
                         downloadCenter: pages.downloadCenter,
                         profileID: browser.shownSpace?.profileID,
-                        spaceID: browser.shownSpace?.id,
-                        select: navigation.utilityPresentation.present
+                        spaceID: browser.shownSpace?.id
                     )
                 }
                 .overlay {
@@ -380,6 +379,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
             }
         )
         .environment(\.spacePagerPresentation, spacePagerPresentation)
+        .background { BrowserCommandPaletteTypeahead.Marker(anchor: paletteTypeaheadAnchor) }
         .focusedSceneValue(
             \.mobileBrowserCommandContext,
             commandContext

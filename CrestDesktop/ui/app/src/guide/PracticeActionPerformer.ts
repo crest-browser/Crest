@@ -128,8 +128,6 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public chooseUtilityFilter(_action: Actions.ChooseUtilityFilter): void {}
 
-    public chooseUtilitySurface(_action: Actions.ChooseUtilitySurface): void {}
-
     public closeHostWindow(_action: Actions.CloseHostWindow): void {}
 
     public confirmDeleteSpace(_action: Actions.ConfirmDeleteSpace): void {}
@@ -175,6 +173,8 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
     public presentSamplePeek(_action: Actions.PresentSamplePeek): void {}
 
     public presentSetup(_action: Actions.PresentSetup): void {}
+
+    public presentUtility(_action: Actions.PresentUtility): void {}
 
     public promotePeekToSpace(_action: Actions.PromotePeekToSpace): void {}
 

@@ -4,6 +4,118 @@
     "" : {
 
     },
+    "%@ new downloads" : {
+
+    },
+    "%@, %lld new downloads" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$lld new downloads"
+          }
+        }
+      }
+    },
+    "Animation" : {
+
+    },
+    "Crest can’t fill a password into this field." : {
+
+    },
+    "Crest couldn’t read this password." : {
+
+    },
+    "Delete Space" : {
+
+    },
+    "Filter Library" : {
+
+    },
+    "Last Week" : {
+
+    },
+    "Library" : {
+
+    },
+    "Library Pages" : {
+
+    },
+    "List" : {
+
+    },
+    "Move Space" : {
+
+    },
+    "Normal" : {
+
+    },
+    "Nothing Here Yet" : {
+
+    },
+    "Nothing in this Space matches “%@”." : {
+
+    },
+    "Open Space actions" : {
+
+    },
+    "Open the Space manager" : {
+
+    },
+    "Pages you visit, tabs you close and files you download in this Space appear here." : {
+
+    },
+    "Search %@ Archive" : {
+
+    },
+    "Search %@ Downloads" : {
+
+    },
+    "Search %@ History" : {
+
+    },
+    "Search %@ Library" : {
+
+    },
+    "Search Library…" : {
+
+    },
+    "Show Spaces" : {
+
+    },
+    "Show as Grid" : {
+
+    },
+    "Show as List" : {
+
+    },
+    "Space Manager Options" : {
+
+    },
+    "Space Settings" : {
+
+    },
+    "That password is no longer available." : {
+
+    },
+    "That password is saved in a Space this page can’t use." : {
+
+    },
+    "That password isn’t saved for this website." : {
+
+    },
+    "The form’s page closed or reloaded before Crest could fill it." : {
+
+    },
+    "The page moved on before Crest could fill it. Choose the field again." : {
+
+    },
+    "Yesterday" : {
+
+    },
+    "space manager arrange order move tabs folders between spaces board cards" : {
+
+    },
     "%@ group" : {
 
     },
@@ -4614,6 +4726,12 @@
     "Couldn’t open language downloads." : {
 
     },
+    "Couldn’t open that" : {
+
+    },
+    "Couldn’t open this link because every Space is locked" : {
+
+    },
     "Couldn’t Tidy" : {
 
     },
@@ -6198,7 +6316,26 @@
 
     },
     "Duplicate %lld Tabs" : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Duplicate Tab"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Duplicate %lld Tabs"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "Duplicate Tab" : {
       "localizations" : {
@@ -10021,6 +10158,9 @@
           }
         }
       }
+    },
+    "Page Actions, permission request waiting" : {
+
     },
     "Page address" : {
 
@@ -15227,6 +15367,9 @@
     "This isn’t a setup key." : {
 
     },
+    "This link’s Space is locked, so it opened here" : {
+
+    },
     "This media file couldn’t be played." : {
 
     },
@@ -15998,7 +16141,26 @@
       }
     },
     "Unload %lld Pages" : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Unload Page"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Unload %lld Pages"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "Unload All Tabs" : {
 

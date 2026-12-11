@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// One Space's settings: its crest and name over a tab bar of its pages.
+/// One Space's settings: its crest and name over a tab bar of its pages. In
+/// the Space manager it closes with a button beside its actions.
 struct BrowserSettingsSpacePage: View {
     let browser: BrowserStore
     let pages: BrowserPagePool
@@ -10,6 +11,9 @@ struct BrowserSettingsSpacePage: View {
     @Bindable var tabState: BrowserSettingsTabState
     let openSpace: BrowserSettingsOpenSpaceAction
     let addSubSpace: (UUID) -> Void
+    /// Closes the page where it stands beside its Space's card, or nil in
+    /// Settings, where it stays.
+    var close: (() -> Void)?
 
     @State private var downloads = BrowserSpaceDownloadSettingsModel()
     @State private var pendingDeletion: BrowserSpaceDeletionRequest?
@@ -100,6 +104,13 @@ struct BrowserSettingsSpacePage: View {
             .help("Space actions")
             .accessibilityLabel("Space actions")
             .accessibilityIdentifier("space-settings-menu")
+            if let close {
+                Button("Close", systemImage: "xmark", action: close)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(CrestChromeButtonStyle())
+                    .help("Close")
+                    .accessibilityIdentifier("space-settings-close")
+            }
         }
         .padding(.horizontal, 20)
         .frame(minHeight: 52)

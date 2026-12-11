@@ -4,9 +4,9 @@ import SwiftUI
 /// bar is on top: the sidebar's own navigation strip and address field, moved
 /// here rather than repeated, with equal room above and below them.
 ///
-/// The sidebar draws the same two controls under the same identities
-/// (``BrowserWindowChromeMorph``) while the address bar is in the sidebar, so
-/// changing placement carries them from one place to the other. A split's
+/// The sidebar draws the same two controls while the address bar is in the
+/// sidebar, and changing placement moves them from one place to the other
+/// (``BrowserWindowChromeMorph``). A split's
 /// cards carry bars of their own instead, so the window hides this one while
 /// its page shows a split. The bar's empty parts move the window, as the
 /// sidebar's strip does.
@@ -54,9 +54,9 @@ struct BrowserWindowAddressBar: View {
         .padding(.trailing, insets.trailing + Self.horizontalPadding)
         .frame(maxWidth: .infinity)
         .frame(height: BrowserPageBarMetrics.topSectionHeight)
-        .modifier(SpaceColorScheme(branding: space.settings.look))
+        .modifier(SpacePagerColorScheme(spaces: model.browser.availableSpaces, shown: space))
         .modifier(SpaceForegroundBlend(spaces: model.browser.availableSpaces, selectedSpaceID: space.id))
-        .blur(radius: isLocked ? BrowserSidebarMetrics.lockedSpaceBlurRadius : 0)
+        .modifier(BrowserLockedAddressBarBlur(isLocked: isLocked))
         .redacted(reason: isLocked ? .placeholder : [])
         .allowsHitTesting(!isLocked)
         .accessibilityHidden(isLocked)
@@ -95,9 +95,11 @@ struct BrowserWindowAddressBar: View {
             offersSiteControls: !model.browser.isDeleting(space.id),
             selectedTabID: model.browser.selectedTabID(in: space.id),
             pages: model.pages,
+            spaceAccess: model.spaceAccess,
             capabilities: BrowserInteractionCapabilities(),
             address: model.addressBinding,
             isAddressEditing: model.isAddressEditingBinding,
+            addressSpaceID: { model.addressSpaceID },
             addressFocusRequest: model.chrome.addressFocusRequest,
             activateAddress: { model.chrome.openLocation(model.address) },
             submitAddress: model.submitAddress,
@@ -149,5 +151,20 @@ struct BrowserWindowAddressBar: View {
     private var windowControlsClearance: CGFloat {
         guard model.windowControlsStandOverPage(in: layoutDirection), windowCornerRadius != nil else { return 0 }
         return max(0, BrowserPageBarMetrics.windowControlsClearance - insets.leading - Self.horizontalPadding)
+    }
+}
+
+/// Applies the locked-Space blur only while locked so unlocked address bars
+/// never maintain an offscreen CoreAnimation blur pass.
+private struct BrowserLockedAddressBarBlur: ViewModifier {
+    let isLocked: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isLocked {
+            content.blur(radius: BrowserSidebarMetrics.lockedSpaceBlurRadius)
+        } else {
+            content
+        }
     }
 }

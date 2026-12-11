@@ -24,9 +24,10 @@ import { SpecialKey } from "../../core/SpecialKey";
 import type { Session } from "../../Session";
 import type { PagePopupNotice } from "../BlockedPopups";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
+import type { SiteExtensionInstall } from "../ExtensionActions";
 import { PopoverEdge } from "../pickers/PopoverEdge";
 import { PopoverModel } from "../pickers/PopoverModel.svelte";
-import type { PopoverArrow } from "../pickers/PopoverSide";
+import { type PopoverArrow, PopoverSide } from "../pickers/PopoverSide";
 import type { WaitingPermission } from "../prompts/WaitingPermission";
 import type { ReaderModeControl } from "../ReaderMode/ReaderModeControl";
 import { SurfaceFocus } from "../SurfaceFocus";
@@ -80,6 +81,9 @@ export class SiteControlPanelModel {
     /** The panel's top edge in its address area's coordinates. */
     public topOffset = $state<string>();
 
+    /** The room below the trigger, once the panel has been too tall to hang there. */
+    public maxHeight = $state<string>();
+
     public rootHeight = $state(0);
     public page = $state.raw<SiteControlPageView | null>(null);
     private invoker = $state<string | null>(null);
@@ -90,9 +94,7 @@ export class SiteControlPanelModel {
         const page = this.page;
         if (!nav || !page) return null;
         return (
-            [nav.connection, nav.extensions, nav.blocking?.link, ...nav.rootPages].find(
-                (link) => link?.title === page.label,
-            ) ?? null
+            [nav.connection, nav.blocking?.link, ...nav.rootPages].find((link) => link?.title === page.label) ?? null
         );
     }
 
@@ -155,6 +157,12 @@ export class SiteControlPanelModel {
         return Boolean(this.source.session.shell && this.content?.showsExtensions);
     }
 
+    /** The extension a Chrome Web Store page lists, with the core's title for installing it. */
+    public readonly extensionInstall = $derived.by<SiteExtensionInstall | null>(() => {
+        const offer = this.content?.install;
+        return offer ? { title: offer.title, run: () => this.actions.install(offer) } : null;
+    });
+
     // #endregion
 
     // #region Constructors
@@ -185,13 +193,10 @@ export class SiteControlPanelModel {
         return this.editing ? SiteControlLabel.editActions.text : link.title.text;
     }
 
-    public manageExtensions(expanded: boolean): void {
-        if (expanded) {
-            this.actions.manage();
-            return;
-        }
-        const link = this.content?.navigation.extensions;
-        if (link) this.open(link);
+    /** Switches blocking for the page's site, as the Ads and trackers tile and its page's switch do. */
+    public toggleBlocking(): void {
+        const content = this.content;
+        if (content?.blocking) void this.actions.block(content.blocking, content.target);
     }
 
     /** Opens a page on the navigation spring, remembering the root control for Back. */
@@ -346,13 +351,19 @@ export class SiteControlPanelModel {
         };
     }
 
-    /** Uses the popover's top attachment first and picks another edge when it would clip. */
+    /**
+     * Hangs the panel below its trigger. A panel too tall for the room there shrinks to it and scrolls, as the Mac's
+     * popover stays on its top edge, instead of moving to the trigger's side; it then keeps following that room.
+     */
     private place(element: HTMLElement, area: Element, trigger: Element): void {
         const areaBounds = area.getBoundingClientRect();
-        const { top, left, side, along } = PopoverEdge.bottom.place(trigger.getBoundingClientRect(), element);
+        const anchor = trigger.getBoundingClientRect();
+        const { top, left, side, along } = PopoverEdge.bottom.place(anchor, element);
+        if (side !== PopoverSide.below || this.maxHeight !== undefined)
+            this.maxHeight = `${Math.floor(innerHeight - anchor.bottom - PopoverSide.reach - PopoverSide.margin)}px`;
         this.leftOffset = `${left - areaBounds.left}px`;
         this.topOffset = `${top - areaBounds.top}px`;
-        this.arrow = side && along !== undefined ? side.arrow(along, element.offsetWidth) : null;
+        this.arrow = side && along !== undefined ? side.arrow(along, element.offsetWidth, element.offsetHeight) : null;
     }
 
     /** Routes outside presses and Escape to the popover while it is mounted. */

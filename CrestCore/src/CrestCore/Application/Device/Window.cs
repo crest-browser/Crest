@@ -41,6 +41,9 @@ internal sealed class Window {
     /// Whether the window keeps its record in the device store.
     public bool Saved { get; }
     public Guid ShownSpaceId { get; private set; }
+    /// Whether the window lays every Space it can show out over its pages, as
+    /// the Space manager does. Kept in memory only.
+    public bool ShowsSpaceManager { get; private set; }
 
     /// The tab the window shows in each Space it has shown.
     public IEnumerable<ShownTab> ShownTabs => tabs.Select(entry => new ShownTab(entry.Key, entry.Value));
@@ -97,19 +100,20 @@ internal sealed class Window {
     }
 
     /// What the window shows over `session`, as the platform reads it: what
-    /// it chose to show, the cards its content shows for the tab it shows, and
-    /// the commands it cannot run now. A window over a private workspace keeps
-    /// nothing, which its commands read.
+    /// it chose to show, the cards its content shows for the tab it shows in
+    /// each Space, or will show on entering one, and the commands it cannot
+    /// run now. A window over a private workspace keeps nothing, which its
+    /// commands read.
     public WindowState State(SessionState session, bool isPrivate) {
         ArgumentNullException.ThrowIfNull(session);
         IReadOnlyList<ShownCards> cards = [.. session.Spaces.OrderBy(candidate => candidate.Id).Select(session.Viewed)
-            .Select(candidate => Tab(candidate.Id) is { } tabId && Contains(candidate, tabId) ? Published(candidate, tabId) : null)
+            .Select(candidate => Entered(candidate) is { } tabId ? Published(candidate, tabId) : null)
             .OfType<ShownCards>()];
         var facts = CommandFacts(session, isPrivate, cards);
         return new(Id, WorkspaceId, ShownSpaceId,
             [.. tabs.OrderBy(entry => entry.Key).Select(entry => new ShownTab(entry.Key, entry.Value))],
             [.. shares.OrderBy(entry => entry.Key).Select(entry => new SplitColumnShares(entry.Key, entry.Value))],
-            cards, [.. ShortcutCommand.All.Where(command => !command.IsAvailable(facts))]);
+            cards, [.. ShortcutCommand.All.Where(command => !command.IsAvailable(facts))], ShowsSpaceManager);
     }
 
     /// What the window shows over `session`, as commands judge availability.
@@ -169,7 +173,7 @@ internal sealed class Window {
     /// A copy a command reads while the device keeps editing the window.
     public Window Snapshot() => new(Id, WorkspaceId, Saved, ShownSpaceId, new(tabs), new(shares),
         recent.ToDictionary(entry => entry.Key, entry => new List<Guid>(entry.Value)), [.. unseen], [.. departed],
-        new(openers), [.. unvisited]);
+        new(openers), [.. unvisited]) { ShowsSpaceManager = ShowsSpaceManager };
 
     #endregion
 
@@ -177,6 +181,19 @@ internal sealed class Window {
 
     /// The tab the window shows in a Space, or null when it shows none there.
     public Guid? Tab(Guid spaceId) => tabs.GetValueOrDefault(spaceId);
+
+    /// Whether the window lays out `spaceId`'s sidebar for a person to work
+    /// in over `session`: the Space it shows, or, while it shows the Space
+    /// manager, every Space it can show, side by side.
+    public bool Presents(SessionState session, Guid spaceId) {
+        ArgumentNullException.ThrowIfNull(session);
+        if (spaceId == ShownSpaceId) return true;
+        return ShowsSpaceManager && Showable(session).Any(space => space.Id == spaceId);
+    }
+
+    /// Lays every Space the window can show out over its pages, or takes them
+    /// away, leaving what the window shows as it is.
+    public void PresentSpaceManager(bool shows) => ShowsSpaceManager = shows;
 
     /// The tabs the window showed in `space`, as the items a person switches
     /// between, the shown one first and then the rest most recent first, up to
@@ -250,9 +267,23 @@ internal sealed class Window {
     /// exists, else on the Space's fallback tab, one its sidebar shows.
     public void ShowSpace(SpaceState space) {
         ShownSpaceId = space.Id;
-        if (!Contains(space, tabs.GetValueOrDefault(space.Id))) tabs[space.Id] = space.FallbackTab();
+        tabs[space.Id] = Entering(space);
         Remember(space.Id);
     }
+
+    /// The tab the window shows in `space`, or, in a Space it doesn't show,
+    /// the one it shows on entering it, so a Space that slides in already
+    /// shows the page it lands on. The Space it shows keeps what it shows
+    /// there, even nothing.
+    private Guid? Entered(SpaceState space) {
+        if (space.Id != ShownSpaceId) return Entering(space);
+        return Tab(space.Id) is { } tabId && Contains(space, tabId) ? tabId : null;
+    }
+
+    /// The tab showing `space` shows: the one the window showed there while
+    /// it still exists, else the Space's fallback tab.
+    public Guid? Entering(SpaceState space) =>
+        Tab(space.Id) is { } tabId && Contains(space, tabId) ? tabId : space.FallbackTab();
 
     /// Moves the window to `spaceId` and keeps what it shows there, even nothing.
     public void MoveTo(Guid spaceId) => ShownSpaceId = spaceId;

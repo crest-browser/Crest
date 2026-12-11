@@ -3,7 +3,7 @@ import SwiftUI
 struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
     // MARK: - Variables
 
-    let presentation: BrowserSidebarPresentation
+    private let givenPresentation: BrowserSidebarPresentation
     let width: CGFloat
     let edge: HorizontalEdge
     let space: SpaceModel?
@@ -15,10 +15,14 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
     /// Whether the sidebar's edge is being dragged to resize it, which keeps
     /// a floating sidebar out until the drag lets go.
     let isResizing: Bool
+    /// Whether the sidebar is on its way between docked and floating, while
+    /// a card that has just docked settles into the docked sidebar.
+    let isMorphing: Bool
     let hoverChanged: @MainActor @Sendable (Bool) -> Void
     let content: Content
 
-    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
+    @Environment(\.browserSidebarStagedPresentation) private var stagedPresentation
 
     // MARK: - Initializers
 
@@ -31,10 +35,11 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
         spaces: [SpaceModel] = [],
         isRevealedByPointer: Bool = false,
         isResizing: Bool = false,
+        isMorphing: Bool = false,
         hoverChanged: @escaping @MainActor @Sendable (Bool) -> Void,
         @ViewBuilder content: () -> Content
     ) {
-        self.presentation = presentation
+        self.givenPresentation = presentation
         self.width = width
         self.edge = edge
         self.space = space
@@ -42,11 +47,19 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
         self.spaces = spaces
         self.isRevealedByPointer = isRevealedByPointer
         self.isResizing = isResizing
+        self.isMorphing = isMorphing
         self.hoverChanged = hoverChanged
         self.content = content()
     }
 
     // MARK: - Actions - Presentation
+
+    /// The place the sidebar draws itself in: the shell's, or, where the
+    /// window's stage carries the sidebar away and back, the place it last
+    /// showed in.
+    private var presentation: BrowserSidebarPresentation {
+        stagedPresentation ?? givenPresentation
+    }
 
     var body: some View {
         cardSurface
@@ -55,12 +68,6 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
             .padding(.top, surfaceTopInset)
             .frame(width: surfaceRegionWidth)
             .frame(maxHeight: .infinity)
-            // Settle the docked/floating inset and height change once instead of
-            // resizing the native Space pager height on every animation frame;
-            // the horizontal slide (`hiddenOffset`) stays animated on the GPU.
-            .transaction(value: usesFloatingCardAppearance) { transaction in
-                transaction.animation = nil
-            }
             #if os(macOS)
                 .background {
                     // The gap around a floating card stands over the window's
@@ -104,10 +111,6 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
             )
     }
 
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: surfaceCornerRadius, style: .continuous)
-    }
-
     private var cardSurface: some View {
         content
             // The column's own layout settles at once when the sidebar
@@ -119,52 +122,23 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
             .geometryGroup()
             .frame(width: width)
             .frame(maxHeight: .infinity)
-            .background {
-                if usesFloatingCardAppearance {
+            .modifier(
+                // The card's inset, corners and shadow change with the card
+                // as it docks and lifts, on the motion that moves it, so it
+                // settles as one piece rather than jumping into place.
+                BrowserSidebarCardSurface(
+                    isFloating: usesFloatingCardAppearance,
+                    showsShadow: !reduceTransparency,
+                    lift: presentation == .floating ? 1 : 0,
+                    isSettling: isMorphing,
+                    cornerRadius: BrowserSidebarPresentation.floatingCardCornerRadius(
+                        inWindowCornerRadius: windowCornerRadius)
+                ) {
                     SpaceBackdropBlend(spaces: spaces, selectedSpace: space) {
                         BrowserFloatingSidebarCardBackground(space: $0)
                     }
                 }
-            }
-            // A docked sidebar's list runs on under the bottom safe area, into
-            // the display's corner, as the page beside it does; a floating
-            // card clips directly to its rounded shape without an offscreen
-            // compositingGroup pass. Keeping one structural clip identity avoids
-            // tearing down the native Space pager when toggling docked/floating.
-            #if os(macOS)
-                .clipShape(shape)
-            #else
-                .mask {
-                    shape.ignoresSafeArea(.container, edges: usesFloatingCardAppearance ? [] : .bottom)
-                }
-            #endif
-            .background {
-                if usesFloatingCardAppearance, !reduceTransparency, presentation.showsSidebar {
-                    shape
-                        .fill(Self.shadowBackingColor)
-                        .crestElevation(.floatingSidebar, scale: 1)
-                        .allowsHitTesting(false)
-                }
-            }
-            .overlay {
-                if usesFloatingCardAppearance {
-                    shape
-                        .strokeBorder(
-                            .primary.opacity(BrowserRootMetrics.floatingSidebarBorderOpacity),
-                            lineWidth: BrowserRootMetrics.floatingSidebarBorderWidth
-                        )
-                        .allowsHitTesting(false)
-                }
-            }
-            .contentShape(.interaction, shape)
-    }
-
-    private static var shadowBackingColor: Color {
-        #if os(macOS)
-            CrestColor.windowBackground
-        #else
-            Color(uiColor: .secondarySystemBackground)
-        #endif
+            )
     }
 
     private var usesFloatingCardAppearance: Bool {
@@ -187,12 +161,6 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
         return BrowserPageBarMetrics.topSectionHeight
     }
 
-    private var surfaceCornerRadius: CGFloat {
-        usesFloatingCardAppearance
-            ? BrowserSidebarPresentation.floatingCardCornerRadius
-            : 0
-    }
-
     private var surfaceRegionWidth: CGFloat {
         usesFloatingCardAppearance
             ? BrowserSidebarPresentation.floatingHoverRegionWidth(
@@ -206,8 +174,17 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
         edge == .leading ? .trailing : .leading
     }
 
+    /// How far a hidden sidebar slides out past its edge. SwiftUI already
+    /// mirrors an offset in a right-to-left layout, so it is given towards
+    /// the trailing edge.
     private var hiddenOffset: CGFloat {
         guard presentation == .collapsed else { return 0 }
-        return layoutDirection.leadingOffset(edge == .leading ? -surfaceRegionWidth : surfaceRegionWidth)
+        return edge == .leading ? -surfaceRegionWidth : surfaceRegionWidth
     }
+}
+
+extension EnvironmentValues {
+    /// The place a sidebar the window's stage carries draws itself in: where
+    /// it last showed, while the stage slides it away and hides it.
+    @Entry var browserSidebarStagedPresentation: BrowserSidebarPresentation?
 }

@@ -7,7 +7,7 @@ struct SiteControlsBlockingPage: View {
     let model: SiteControlsModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CrestSpacing.medium) {
+        VStack(alignment: .leading, spacing: CrestSpacing.large) {
             if let blocking = model.contentBlocking {
                 SiteControlsPageSection(
                     footer: model.platform.space.map {

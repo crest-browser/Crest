@@ -76,12 +76,22 @@ internal sealed partial class EnglishUtilityText {
 
     private string Case(UtilityDownloadFailureText text) => text.Failure.Message;
 
-    /// `Date.FormatStyle.dateTime.month(.wide).year()` in the person's time zone.
+    /// `Date.FormatStyle.dateTime` with the style's weekday, month, day and
+    /// year, in the person's time zone, as English writes them: "Wednesday",
+    /// "Aug 5", "March", "2026", "March 2026".
     private string Case(UtilityDateText text) {
-        if (text.Style != DateTextStyle.MonthYear) {
-            throw new InvalidOperationException($"Reads only {DateTextStyle.MonthYear.Name}, not {text.Style.Name}.");
+        var style = text.Style;
+        if (style.IncludesTime || style.Month == DateMonthFormat.Numeric) {
+            throw new InvalidOperationException($"Reads only dates without times or numeric months, not {style.Name}.");
         }
-        return TimeZoneInfo.ConvertTime(text.Date, TimeZone).ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+        string?[] parts = [
+            style.IncludesWeekday ? "dddd" : null,
+            style.Month == DateMonthFormat.Wide ? "MMMM" : style.Month == DateMonthFormat.Abbreviated ? "MMM" : null,
+            style.IncludesDay ? "d" : null,
+            style.IncludesYear ? "yyyy" : null
+        ];
+        string pattern = string.Join(' ', parts.OfType<string>());
+        return TimeZoneInfo.ConvertTime(text.Date, TimeZone).ToString(pattern, CultureInfo.InvariantCulture);
     }
 
     /// `ByteCountFormatStyle`, `.file` or `.binary` by the style's unit base.

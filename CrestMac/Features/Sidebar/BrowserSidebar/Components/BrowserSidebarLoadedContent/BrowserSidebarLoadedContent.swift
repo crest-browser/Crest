@@ -2,16 +2,20 @@ import AppKit
 import SwiftUI
 
 /// The windowed shell's sidebar layout: a clipped Space pager tucked under the
-/// address chrome, with the Space switcher resting under it.
+/// address chrome, with the Space switcher resting under it and the Library
+/// button in the switcher's corner at the window's edge.
 ///
 /// Everything about *what* the sidebar does comes down from `BrowserSidebar`
-/// through the context. What this view owns is the arrangement, the switcher's
-/// accessories, and the page body only a windowed card pool can answer for.
+/// through the context. What this view owns is the arrangement and the page
+/// body only a windowed card pool can answer for.
 struct BrowserSidebarLoadedContent: View {
     let context: BrowserSidebarContext
     let pages: BrowserPagePool
     let address: Binding<String>
     let isAddressEditing: Binding<Bool>
+    /// The Space whose address `address` holds, read only where the field
+    /// draws.
+    var addressSpaceID: () -> UUID? = { nil }
     let addressFocusRequest: Int
     let activateAddress: () -> Void
     let submitAddress: () -> Void
@@ -30,7 +34,7 @@ struct BrowserSidebarLoadedContent: View {
     @Environment(\.spacePagerPresentation) private var inheritedPagerPresentation
     @State private var standalonePagerPresentation = SpacePagerPresentation()
     @State private var sidebarBands = SpaceSidebarBands()
-    @State private var pagerSlideOffset: CGFloat = 0
+    @State private var libraryFlyout = BrowserSidebarLibraryFlyoutPresentation()
 
     private var spacePagerPresentation: SpacePagerPresentation {
         inheritedPagerPresentation ?? standalonePagerPresentation
@@ -47,11 +51,14 @@ struct BrowserSidebarLoadedContent: View {
                 pages: pages,
                 address: address,
                 isAddressEditing: isAddressEditing,
+                addressSpaceID: addressSpaceID,
                 addressFocusRequest: addressFocusRequest,
                 activateAddress: activateAddress,
                 submitAddress: submitAddress,
                 commandSurfaceNamespace: commandSurfaceNamespace,
                 commandPaletteHandoff: commandPaletteHandoff,
+                sidebarToggleAction: sidebarToggleAction,
+                toggleSidebar: toggleSidebar,
                 isDocked: isDocked
             )
             .onGeometryChange(for: CGFloat.self) {
@@ -81,30 +88,18 @@ struct BrowserSidebarLoadedContent: View {
                 .coordinateSpace(.named(SpaceSidebarBands.page))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            // Keep the native AppKit pager out of per-frame layout resizes when
-            // the address bar moves; glide it on the GPU via `pagerSlideOffset`.
+            // The pager takes its new place at once as the address bar moves,
+            // and glides its pages there itself on Core Animation, so SwiftUI
+            // lays nothing out while they move.
             .transaction(value: addressBarPlacement) { transaction in
                 transaction.animation = nil
             }
-            .offset(y: pagerSlideOffset)
-            .onChange(of: addressBarPlacement) { oldPlacement, newPlacement in
-                guard oldPlacement != newPlacement, !reduceMotion else {
-                    pagerSlideOffset = 0
-                    return
-                }
-                // Slide from the previous chrome bottom to the new one on the GPU.
-                let delta: CGFloat =
-                    newPlacement.showsBarInPageCards
-                    ? BrowserChromeLayout.addressHeight : -BrowserChromeLayout.addressHeight
-                var instant = Transaction()
-                instant.disablesAnimations = true
-                withTransaction(instant) {
-                    pagerSlideOffset = delta
-                }
-                withAnimation(CrestMotion.chrome) {
-                    pagerSlideOffset = 0
-                }
-            }
+            .environment(
+                \.spacePagerAddressBand,
+                SpacePagerAddressBand(
+                    height: addressBarPlacement.showsBarInPageCards ? 0 : BrowserChromeLayout.addressHeight,
+                    spring: reduceMotion ? nil : CrestMotion.chromeSpring)
+            )
             .clipped()
             // The native Space pages clip at their own bounds, so the pager
             // reaches the glow's outset up under the chrome and each page
@@ -133,13 +128,32 @@ struct BrowserSidebarLoadedContent: View {
                 browser: context.browser,
                 downloadCenter: context.pageAccess.downloadCenter,
                 capabilities: context.capabilities,
-                selectSpace: context.selectSpace,
-                accessories: switcherAccessories
+                selectSpace: chooseSpace,
+                outerCorner: libraryButton
             )
-            .modifier(SpaceColorScheme(branding: context.browser.shownSpace?.settings.look))
+            .modifier(SpacePagerColorScheme(spaces: context.availableSpaces, shown: context.browser.shownSpace))
             .modifier(
                 SpaceForegroundBlend(
-                    spaces: context.availableSpaces, selectedSpaceID: context.browser.selectedSpaceID))
+                    spaces: context.availableSpaces,
+                    selectedSpaceID: context.browser.selectedSpaceID,
+                    publishesProgress: BrowserDeviceAppearanceStore.shared.spaceIcons.showsDots
+                )
+            )
+            // The Library button's pile of new files, and the list of
+            // downloads that grows up out of its corner, over the switcher
+            // and the Space's tabs.
+            .overlayPreferenceValue(BrowserSidebarLibraryFlyout.CornerAnchor.self) { anchor in
+                if let anchor {
+                    GeometryReader { proxy in
+                        BrowserSidebarLibraryCornerLayer(
+                            context: context, corner: proxy[anchor], space: proxy.size, presentation: libraryFlyout)
+                    }
+                }
+            }
+            .animation(CrestMotion.utilityFanReveal.unlessReducingMotion(reduceMotion), value: libraryFlyout.isShown)
+            .onChange(of: context.utilityPresentation.surface != nil) { _, isOpen in
+                if isOpen { libraryFlyout.dismiss() }
+            }
         }
         .environment(\.spacePagerPresentation, spacePagerPresentation)
         .environment(\.spaceSidebarBands, sidebarBands)
@@ -147,6 +161,20 @@ struct BrowserSidebarLoadedContent: View {
         .accessibilityLabel(
             "\(context.browser.shownSpace?.settings.name ?? "Browser") Space"
         )
+    }
+
+    /// The Library button, in the switcher's corner at the window's edge.
+    private var libraryButton: some View {
+        BrowserSidebarLibraryButton(context: context, flyout: libraryFlyout)
+            .labelStyle(.iconOnly)
+            .buttonStyle(CrestChromeButtonStyle(controlSize: context.capabilities.navigationControlMetrics.controlSize))
+    }
+
+    /// A Space chosen in the switcher slides in before the window selects
+    /// it, so the slide doesn't wait for the window to lay the Space out.
+    private func chooseSpace(_ spaceID: UUID) {
+        guard !spacePagerPresentation.choose(spaceID) else { return }
+        context.selectSpace(spaceID)
     }
 
     private func activateMediaSession(
@@ -199,27 +227,6 @@ struct BrowserSidebarLoadedContent: View {
                 visibleInstances: instances
             )
         }
-    }
-
-    private var switcherAccessories: BrowserSpaceSwitcherAccessories {
-        let spaceID = context.browser.shownSpace?.id
-        return BrowserSpaceSwitcherAccessories(
-            sidebarToggle: BrowserSpaceSwitcherSidebarToggle(
-                action: sidebarToggleAction,
-                toggle: toggleSidebar
-            ),
-            commonLists: BrowserSpaceSwitcherCommonLists(
-                isExpanded: context.utilityPresentation.isSwitcherExpanded,
-                surface: context.utilityPresentation.triggerSurface(for: spaceID),
-                toggle: context.toggleUtilitySwitcher,
-                choose: { surface in
-                    guard let spaceID else { return }
-                    context.utilityPresentation.chooseTriggerSurface(surface, for: spaceID)
-                },
-                recordTriggerFrame:
-                    context.utilityPresentation.recordTriggerFrame
-            )
-        )
     }
 }
 

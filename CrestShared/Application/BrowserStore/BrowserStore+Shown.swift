@@ -41,10 +41,33 @@ extension BrowserStore {
 
     // MARK: - Actions - Reading
 
+    /// Whether this window lays every Space it can show out over its pages,
+    /// as the Space manager does.
+    var showsSpaceManager: Bool {
+        windowModel?.showsSpaceManager == true
+    }
+
+    /// Whether this window lays out `spaceID`'s sidebar for a person to work
+    /// in, as the core's `Window.Presents` says: the Space it shows, or, while
+    /// it shows the Space manager, every Space it can show.
+    func presentsSpace(_ spaceID: UUID) -> Bool {
+        spaceID == selectedSpaceID || (showsSpaceManager && availableSpaces.contains { $0.id == spaceID })
+    }
+
     /// The tabs this window's content shows side by side in `space`, in
-    /// column order, or none where it shows no tab there.
+    /// column order: in a Space it doesn't show, the ones it shows on
+    /// entering it. None where it shows no tab there.
     func cards(in space: SpaceModel) -> [TabStateModel] {
         (windowModel?.cards(in: space.id)?.tabIDs ?? []).compactMap { space.shownTab($0) }
+    }
+
+    /// The card the address field and page commands speak for in `space`:
+    /// the tab this window shows there or, in a Space it doesn't show, the
+    /// one it shows on entering it. A split's deck draws that tab last.
+    func focusedCard(in space: SpaceModel) -> TabStateModel? {
+        guard let cards = windowModel?.cards(in: space.id) else { return nil }
+        let tabID = cards.splitGroupID == nil ? cards.tabIDs.first : cards.focusedDeck.last
+        return tabID.flatMap { space.shownTab($0) }
     }
 
     /// The split the window shows in `space`, or nil for a tab shown alone.

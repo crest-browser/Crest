@@ -90,6 +90,12 @@ final class CoreState {
         set { publish(newValue, into: \.siteControlTopActionsStorage, as: \.siteControlTopActions) }
     }
     @ObservationIgnored private var siteControlTopActionsStorage = SiteControlTopActions.default
+    /// The order this device keeps extensions in among Site Controls' tiles.
+    var siteControlExtensionOrder: SiteControlExtensionOrder {
+        get { observed(\.siteControlExtensionOrderStorage, as: \.siteControlExtensionOrder) }
+        set { publish(newValue, into: \.siteControlExtensionOrderStorage, as: \.siteControlExtensionOrder) }
+    }
+    @ObservationIgnored private var siteControlExtensionOrderStorage = SiteControlExtensionOrder.empty
     /// The newest file revision the core has on disk, counting the stored
     /// session's edits and this device's saved windows; zero before its first
     /// save and for a core that keeps nothing.

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MobileBrowserSidebarTopChrome: View {
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
+    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
     let configuration: MobileBrowserSidebarContentConfiguration
 
     var body: some View {
@@ -16,10 +17,9 @@ struct MobileBrowserSidebarTopChrome: View {
             } else {
                 BrowserSidebarNavigationControls(
                     port: navigationPort,
-                    capabilities: configuration.context.capabilities
-                ) {
-                    pageActionsMenu()
-                }
+                    capabilities: configuration.context.capabilities,
+                    trailingAccessory: { pageActionsMenu() }
+                )
             }
 
             if let utilitySurface = configuration.context.utilityPresentation
@@ -31,7 +31,8 @@ struct MobileBrowserSidebarTopChrome: View {
                     filter: configuration.context.utilityFilter,
                     morphNamespace: configuration.compactChromeNamespace,
                     morph: .utilitySearch(spaceID: selectedSpaceID),
-                    clearHistory: confirmClearHistory
+                    clearHistory: confirmClearHistory,
+                    layout: $appearance.libraryLayout
                 )
                 .padding(.horizontal, BrowserSidebarMetrics.layerInset)
                 .padding(.bottom, CrestSpacing.extraSmall)

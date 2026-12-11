@@ -76,6 +76,31 @@ def published_windows_versions(
     return versions
 
 
+def published_testflight_versions(repository_root: pathlib.Path, record: str) -> dict[Version, str]:
+    """Read each TestFlight upload from the record's updates-branch history.
+
+    The release workflows record every upload of main's iPhone and iPad app
+    on the branch and keep only the newest, so the record's history lists
+    each upload, dated to the day it was recorded.
+    """
+    updates = "refs/remotes/origin/updates"
+    if git(repository_root, "show-ref", "--verify", "--quiet", updates).returncode:
+        return {}
+    history = git(
+        repository_root, "log", "--first-parent", "--diff-merges=first-parent",
+        "--diff-filter=AM", "--no-renames", "--no-patch", "--format=%H %cs", updates, "--", record,
+    )
+    if history.returncode:
+        raise CatalogValidationError(f"cannot read {record}'s publication history: {history.stderr.strip()}")
+    commits = [line.split(" ", 1) for line in history.stdout.splitlines()]
+    snapshots = read_blobs(repository_root, [f"{commit}:{record}" for commit, _ in commits])
+    versions: dict[Version, str] = {}
+    for (_, date), snapshot in zip(commits, snapshots):
+        version = Version.parse(json.loads(snapshot)["version"])
+        versions[version] = min(date, versions.get(version, date))
+    return versions
+
+
 class PublicationState(NamedTuple):
     channels: dict[str, str]
 

@@ -697,6 +697,10 @@ ExtensionPopup* PopupShownIn(NSWindow* window) {
 // Browsers themselves.
 class MacShell final : public crest::EngineBinding::Shell {
  public:
+  bool CanHostBrowser(const std::string& profile) override {
+    return ReserveWindow(profile, /*own_window=*/false).has_value();
+  }
+
   std::optional<crest::EngineBinding::WindowPlacement> ReserveWindow(const std::string& profile,
                                                                       bool own_window) override {
     NSUUID* identifier = UUIDFor(profile);
@@ -706,10 +710,15 @@ class MacShell final : public crest::EngineBinding::Shell {
     return crest::EngineBinding::WindowPlacement{.window = KeyFor(placement.window), .space = KeyFor(placement.space)};
   }
 
-  void PresentWindow(const crest::EngineBinding::WindowPlacement& placement, bool focused) override {
+  bool PresentWindow(const crest::EngineBinding::WindowPlacement& placement, bool focused) override {
     NSUUID* window = UUIDFor(placement.window);
     NSUUID* space = UUIDFor(placement.space);
     if (window && space) [UI() presentEngineWindow:window space:space focused:focused ? YES : NO];
+    return true;
+  }
+
+  void CloseWindow(const std::string& window) override {
+    if (NSUUID* identifier = UUIDFor(window)) [UI() closeEngineWindow:identifier];
   }
 
   void ReleasePage(const std::string& page) override { State().views.erase(page); }
@@ -766,16 +775,14 @@ ui::Accelerator ShortcutAccelerator(NSEvent* event) {
   if (key == ui::VKEY_UNKNOWN) return ui::Accelerator();
   return ui::Accelerator(key, ui::EventFlagsFromModifiers(event.modifierFlags));
 }
-// Delivers a named command to its extension, granting the active-tab
-// permission first so the extension can act on the page it was invoked over.
-void DeliverExtensionCommand(Profile* profile, const extensions::Extension& extension,
-                             const std::string& command, content::WebContents* contents) {
+// Sends `commands.onCommand` to the extension, naming the tab it was invoked
+// over.
+void DispatchExtensionCommand(Profile* profile, const extensions::Extension& extension,
+                              const std::string& command, content::WebContents* contents) {
   auto args = base::MakeRefCounted<extensions::EventArgs>();
   args->data.Append(command);
   base::Value tab;
   if (contents) {
-    if (auto* granter = extensions::ActiveTabPermissionGranter::FromWebContents(contents))
-      granter->GrantIfRequested(&extension);
     // The action APIs are privileged extension contexts by construction.
     const auto scrub = extensions::ExtensionTabUtil::GetScrubTabBehavior(
         &extension, extensions::mojom::ContextType::kPrivilegedExtension, contents);
@@ -786,6 +793,27 @@ void DeliverExtensionCommand(Profile* profile, const extensions::Extension& exte
       extensions::events::COMMANDS_ON_COMMAND, "commands.onCommand", std::move(args), profile);
   event->user_gesture = extensions::EventRouter::UserGestureState::kEnabled;
   extensions::EventRouter::Get(profile)->DispatchEventToExtension(extension.id(), std::move(event));
+}
+// Delivers a named command to its extension. The active-tab grant comes first
+// and the event follows once the grant has taken effect, so the extension can
+// act on the page it was invoked over as soon as it hears the command.
+void DeliverExtensionCommand(Profile* profile, const extensions::Extension& extension,
+                             const std::string& command, content::WebContents* contents) {
+  auto* granter = contents ? extensions::ActiveTabPermissionGranter::FromWebContents(contents) : nullptr;
+  if (!granter) {
+    DispatchExtensionCommand(profile, extension, command, contents);
+    return;
+  }
+  granter->GrantIfRequested(&extension, base::BindOnce(
+      [](base::WeakPtr<content::WebContents> contents, const extensions::ExtensionId& id,
+         const std::string& command) {
+        if (!contents) return;
+        Profile* profile = Profile::FromBrowserContext(contents->GetBrowserContext());
+        const extensions::Extension* extension =
+            extensions::ExtensionRegistry::Get(profile)->enabled_extensions().GetByID(id);
+        if (extension) DispatchExtensionCommand(profile, *extension, command, contents.get());
+      },
+      contents->GetWeakPtr(), extension.id(), command));
 }
 
 }  // namespace
@@ -967,6 +995,11 @@ using CrestChromiumUIStart = void (*)(id<CrestMacShell> shell, const crest_engin
     binding.Browsers().CloseWindow(id);
   }
   for (NSUUID* identifier in profileIDs) binding.ReleaseProfile(KeyFor(identifier));
+}
+- (void)extensionWindowClosed:(NSUUID*)windowID {
+  CHECK(NSThread.isMainThread);
+  if (State().disposing) return;
+  crest::EngineBinding::Get().Browsers().CloseExtensionWindow(KeyFor(windowID));
 }
 - (void)disposePages {
   CHECK(NSThread.isMainThread);

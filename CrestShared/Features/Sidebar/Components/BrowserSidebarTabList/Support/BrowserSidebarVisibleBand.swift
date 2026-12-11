@@ -49,6 +49,11 @@ final class BrowserSidebarVisibleBand {
     @MainActor
     final class Viewport {
         fileprivate(set) var visibleRange: ClosedRange<CGFloat>?
+        /// How far behind where the list has scrolled a mouse wheel's glide
+        /// draws it, in steps of `viewportQuantizationStep`: negative above,
+        /// positive below, and zero at rest. Recycled runs lend their spare
+        /// rows to that side while the glide plays.
+        fileprivate(set) var wheelTrail: CGFloat = 0
     }
 
     // MARK: - Static Variables
@@ -56,16 +61,21 @@ final class BrowserSidebarVisibleBand {
     /// The content's own coordinates, in which frames don't move as it scrolls.
     static let contentSpace = NamedCoordinateSpace.named("browser-sidebar-scroll-content")
 
-    /// Step size for `viewport.visibleRange`, aligned to one row so smooth
-    /// scrolling updates at most one recycled slot per frame instead of
-    /// batching multiple row updates onto a single 120 Hz frame.
-    private static let viewportQuantizationStep: CGFloat = 42
+    /// Step size for `viewport.visibleRange`, aligned to one row so each
+    /// scroll frame rebinds at most one recycled slot (~2 ms) instead of
+    /// batching multiple row rebinds past the 8.33 ms 120 Hz budget.
+    static let viewportQuantizationStep: CGFloat = 36
 
     /// How far below the screen, in screens, a drawn folder may be before it
     /// is let go, and how near a block must come to be drawn again. The gap
     /// between them keeps a folder at the edge from changing at every step.
     private static let releaseDistance: CGFloat = 2
     private static let drawDistance: CGFloat = 1
+
+    /// How far behind where it has scrolled a mouse wheel's glide may draw the
+    /// list: no more than the spare rows a recycled run keeps beyond the
+    /// screen, whatever its rows' height.
+    static let maximumWheelTrail: CGFloat = 5 * viewportQuantizationStep
 
     // MARK: - Variables
 
@@ -74,6 +84,16 @@ final class BrowserSidebarVisibleBand {
     private var step = 0
     private var isHolding = false
     private var slots: [UUID: Slot] = [:]
+    private var isGestureScrolling = false
+    private var isWheelScrolling = false
+    private var deferredHover: (owner: UUID, apply: () -> Void)?
+
+    /// Whether the list is actively moving under a trackpad gesture, momentum,
+    /// or a mouse-wheel glide. Stored outside `@Observable` so rows never
+    /// invalidate when scrolling starts or stops.
+    var isActivelyScrolling: Bool {
+        isGestureScrolling || isWheelScrolling
+    }
 
     // MARK: - Actions - Slots
 
@@ -135,6 +155,59 @@ final class BrowserSidebarVisibleBand {
         self.isHolding = isHolding
         guard !isHolding else { return }
         for slot in slots.values { decide(slot) }
+    }
+
+    // MARK: - Actions - Scroll Hover
+
+    func setGestureScrolling(_ active: Bool) {
+        guard isGestureScrolling != active else { return }
+        let wasScrolling = isActivelyScrolling
+        isGestureScrolling = active
+        if wasScrolling && !isActivelyScrolling { flushDeferredHover() }
+    }
+
+    /// Follows how far behind where the list has scrolled a mouse wheel's
+    /// glide draws it, in the content's coordinates, so the rows the glide
+    /// passes over stay ready; zero once it lands.
+    func setWheelTrail(_ trail: CGFloat) {
+        let step = Self.viewportQuantizationStep
+        let reach = Self.maximumWheelTrail
+        let next = min(max((trail / step).rounded(.awayFromZero) * step, -reach), reach)
+        if next != viewport.wheelTrail { viewport.wheelTrail = next }
+    }
+
+    func setWheelScrolling(_ active: Bool) {
+        guard isWheelScrolling != active else { return }
+        let wasScrolling = isActivelyScrolling
+        isWheelScrolling = active
+        if wasScrolling && !isActivelyScrolling { flushDeferredHover() }
+    }
+
+    /// Defers transient pointer-enter hover churn while rows fly under a
+    /// stationary cursor during active scrolling, and applies hover to the
+    /// resting row as soon as scrolling settles.
+    func handleHover(_ hovering: Bool, owner: UUID, apply: @escaping () -> Void) {
+        if !hovering {
+            if deferredHover?.owner == owner { deferredHover = nil }
+            apply()
+            return
+        }
+        if isActivelyScrolling {
+            deferredHover = (owner, apply)
+        } else {
+            deferredHover = nil
+            apply()
+        }
+    }
+
+    func cancelDeferredHover(owner: UUID) {
+        if deferredHover?.owner == owner { deferredHover = nil }
+    }
+
+    private func flushDeferredHover() {
+        let pending = deferredHover
+        deferredHover = nil
+        pending?.apply()
     }
 
     private func decide(_ slot: Slot) {

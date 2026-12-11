@@ -22,7 +22,8 @@ final class BrowserStoreFamily {
     var locallyDeletingSpaceIDs: Set<UUID> {
         activeSpaceDeletions.union(temporarySettingsBrowser?.deletingSpaceIDs ?? [])
     }
-    @ObservationIgnored private weak var spaceDataDeleter: (any BrowserSpaceDataDeleting)?
+    /// What erases a deleted Space's data, which composition supplies once.
+    @ObservationIgnored private(set) weak var spaceDataDeleter: (any BrowserSpaceDataDeleting)?
     @ObservationIgnored private weak var spaceCleanupStore: BrowserStore?
     @ObservationIgnored private(set) var spaceCleanupTask: Task<Void, Never>?
     @ObservationIgnored weak var pageDismissalAuthorizer: (any BrowserPageDismissalAuthorizing)?
@@ -85,7 +86,9 @@ final class BrowserStoreFamily {
         temporarySourceAssignment = nil
         temporarySettingsBrowser = nil
         self.storage = storage
-        if let workspace { storage.state.favicons.keep(workspace, in: favicons) }
+        if let workspace {
+            storage.state.favicons.keep(workspace, in: favicons, alreadyKeptFromStore: true)
+        }
         storage.storageFailureHandler = { [weak self] reason in self?.storageDidFail(reason) }
         followCloudDeliveries()
     }

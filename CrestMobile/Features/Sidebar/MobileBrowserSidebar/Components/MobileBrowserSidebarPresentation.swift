@@ -16,13 +16,14 @@ struct MobileBrowserSidebarPresentation<Content: View>: View {
         content
             .environment(\.colorScheme, configuration.selectedColorScheme)
             .sheet(item: configuration.presentedSpaceSheet) { request in
-                MobileBrowserSpaceListSheet(
+                MobileLibrarySheet(
                     request: request,
                     browser: configuration.browser,
                     pages: configuration.pages,
                     spaceAccess: configuration.spaceAccess,
                     selectTab: configuration.selectTab,
-                    openURL: configuration.openURL
+                    openURL: configuration.openURL,
+                    openSettings: configuration.openSettings
                 )
             }
             .sheet(isPresented: configuration.showsPasswords) {

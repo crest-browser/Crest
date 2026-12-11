@@ -70,6 +70,40 @@ internal sealed partial class SqliteConnection : IDisposable {
         return Sqlite.sqlite3_column_int(statement, 0);
     });
 
+    /// The current journal mode reported by `PRAGMA journal_mode`.
+    public string ReadJournalMode() => Query("PRAGMA journal_mode", statement => {
+        if (Sqlite.sqlite3_step(statement) != Sqlite.Row) throw Failure(Sqlite.sqlite3_extended_errcode(handle));
+        return Sqlite.ColumnText(statement, 0);
+    });
+
+    /// Whether every expected checkpoint and device table already exists.
+    public bool HasExpectedSchema() => Query("SELECT name FROM sqlite_master WHERE type='table'", statement => {
+        var existing = new HashSet<string>(StringComparer.Ordinal);
+        while (true) {
+            int result = Sqlite.sqlite3_step(statement);
+            if (result == Sqlite.Done) break;
+            if (result != Sqlite.Row) throw Failure(result);
+            existing.Add(Sqlite.ColumnText(statement, 0));
+        }
+        foreach (string table in ExpectedTables)
+            if (!existing.Contains(table)) return false;
+        return true;
+    });
+
+    private static readonly string[] ExpectedTables = BuildExpectedTables();
+
+    private static string[] BuildExpectedTables() {
+        const string prefix = "CREATE TABLE IF NOT EXISTS ";
+        var names = new List<string> { "checkpoint", "device_cloud_transport", "device_cloud_record" };
+        foreach (string ddl in DevicePart.All.SelectMany(part => part.Tables)) {
+            if (!ddl.StartsWith(prefix, StringComparison.Ordinal)) continue;
+            var rest = ddl.AsSpan(prefix.Length);
+            int end = rest.IndexOfAny(' ', '(');
+            if (end > 0) names.Add(rest[..end].ToString());
+        }
+        return [.. names];
+    }
+
     private T Query<T>(string sql, Func<nint, T> body) {
         int prepared = Sqlite.sqlite3_prepare_v2(handle, sql, -1, out var statement, 0);
         if (prepared != Sqlite.Ok) throw Failure(prepared);
@@ -158,6 +192,7 @@ internal sealed partial class SqliteConnection : IDisposable {
         Downloads = ReadDownloads(),
         SyncsWithICloud = ReadSyncsWithICloud(),
         SiteControlTopActions = ReadSiteControlTopActions(),
+        SiteControlExtensionOrder = ReadSiteControlExtensionOrder(),
         SiteZoom = ReadSiteZoom(),
         Appearance = ReadAppearance()
     };
@@ -216,6 +251,15 @@ internal sealed partial class SqliteConnection : IDisposable {
             if (SiteControlAction.Named(Sqlite.ColumnText(statement, 0)) is { } action) actions.Add(action);
         });
         return actions;
+    }
+
+    /// The extensions the person ordered among Site Controls' tiles, first to
+    /// last.
+    private List<string> ReadSiteControlExtensionOrder() {
+        var extensions = new List<string>();
+        Rows("SELECT extension FROM device_site_control_extension ORDER BY position",
+            statement => extensions.Add(Sqlite.ColumnText(statement, 0)));
+        return extensions;
     }
 
     /// The lists the person turned on or off. A list this build does not know
@@ -542,6 +586,15 @@ internal sealed partial class SqliteConnection : IDisposable {
             Checked(Sqlite.sqlite3_bind_int64(statement, 1, index));
             Bind(statement, 2, action.Name);
         });
+    }
+
+    internal void WriteSiteControlExtensionOrder(IReadOnlyList<string> extensions) {
+        Execute("DELETE FROM device_site_control_extension");
+        InsertInOrder("INSERT INTO device_site_control_extension(position, extension) VALUES(?,?)", extensions,
+            (statement, extension, index) => {
+                Checked(Sqlite.sqlite3_bind_int64(statement, 1, index));
+                Bind(statement, 2, extension);
+            });
     }
 
     internal void WriteSyncsWithICloud(bool syncs) {

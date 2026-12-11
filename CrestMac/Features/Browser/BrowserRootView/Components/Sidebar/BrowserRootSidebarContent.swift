@@ -1,11 +1,10 @@
 import SwiftUI
 
 /// The windowed shell's sidebar adapter: it resolves what this shell can do,
-/// binds the sidebar's ports to the window's card pool, and answers the chrome's
-/// presentation with the settings scene.
+/// binds the sidebar's ports to the window's card pool, and opens a Space's
+/// settings beside its card in the Space manager.
 struct BrowserRootSidebarContent: View {
     let model: BrowserRootModel
-    let spaceSettingsPresentation: BrowserSpaceSettingsPresentationState
     let commandSurfaceNamespace: Namespace.ID
     let tabPromotionNamespace: Namespace.ID
 
@@ -26,6 +25,7 @@ struct BrowserRootSidebarContent: View {
                 pages: model.pages,
                 address: model.addressBinding,
                 isAddressEditing: model.isAddressEditingBinding,
+                addressSpaceID: { model.addressSpaceID },
                 addressFocusRequest: model.chrome.addressFocusRequest,
                 activateAddress: { model.chrome.openLocation(model.address) },
                 submitAddress: model.submitAddress,
@@ -70,14 +70,14 @@ struct BrowserRootSidebarContent: View {
         )
     }
 
+    /// Opens the Space manager over the window with the Space's settings
+    /// beside its card.
     private func presentSpaceSettings(
         for assignment: BrowserSpaceRuntimeAssignment,
         intent: BrowserSettingsSpaceIntent = .none
     ) {
-        spaceSettingsPresentation.present(
-            BrowserSettingsSpaceRequest(tab: .appearance, intent: intent), assignment: assignment)
-        model.browser.openSettings()
-        model.pages.select()
+        model.spaceManager.edit(assignment.spaceID, intent: intent)
+        model.browser.presentSpaceManager(true)
     }
 
     private func createSpace() {

@@ -1,3 +1,4 @@
+using System.Runtime;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -13,7 +14,10 @@ internal sealed partial class FilterLibrary {
     /// The content rule lists a page that blocks applies now. The first call
     /// finds the rules a previous launch converted, or starts converting.
     public ContentRuleListSet Rules() {
-        lock (gate) if (publishedKey is not null) return published;
+        lock (gate) {
+            rulesRequested = true;
+            if (publishedKey is not null) return published;
+        }
         Rebuild();
         lock (gate) return published;
     }
@@ -35,10 +39,12 @@ internal sealed partial class FilterLibrary {
         }
     }
 
-    /// Brings every output up to date with the lists: the content rules, and
-    /// the compiled filter.
+    /// Brings every output up to date with the lists: the content rules (once
+    /// an engine has asked for them), and the compiled filter.
     private void Rebuild() {
-        RebuildRules();
+        bool rebuildRules;
+        lock (gate) rebuildRules = rulesRequested;
+        if (rebuildRules) RebuildRules();
         RebuildEngine();
     }
 
@@ -128,6 +134,14 @@ internal sealed partial class FilterLibrary {
         }
         if (built is not null) announce(new ContentRuleListsChanged(built));
         if (again) RebuildRules();
+        else ReclaimCompilationMemory();
+    }
+
+    /// Schedules background Gen-2 collection after filter compilation without
+    /// blocking main-thread FFI queries behind a stop-the-world pause.
+    private static void ReclaimCompilationMemory() {
+        GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(2, GCCollectionMode.Forced, blocking: false);
     }
 
     /// Whether a converted rule hides elements rather than blocking a load.
@@ -140,9 +154,15 @@ internal sealed partial class FilterLibrary {
         int room = RulesPerList - rules.Exceptions.Count;
         if (room <= 0) throw new InvalidOperationException("The lists hold more exceptions than one compiled list can.");
         string exceptions = string.Join(',', rules.Exceptions);
-        for (int start = 0; start < rules.Rules.Count; start += room) {
-            var source = new StringBuilder("[");
-            source.AppendJoin(',', rules.Rules.Skip(start).Take(room));
+        int total = rules.Rules.Count;
+        for (int start = 0; start < total; start += room) {
+            int end = Math.Min(start + room, total);
+            int estimated = exceptions.Length + (end - start) * 96 + 4;
+            var source = new StringBuilder(estimated).Append('[');
+            for (int index = start; index < end; index++) {
+                if (index > start) source.Append(',');
+                source.Append(rules.Rules[index]);
+            }
             if (exceptions.Length > 0) source.Append(',').Append(exceptions);
             yield return source.Append(']').ToString();
         }

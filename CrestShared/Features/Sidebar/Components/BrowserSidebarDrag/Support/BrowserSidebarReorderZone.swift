@@ -46,7 +46,7 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
         /// another wins even when the two measure the same rectangle. Only sections
         /// nest; every other target is a leaf.
         let nestingDepth: Int
-        private let checkOffered: @Sendable (DropTargetList) -> Bool
+        private let checkOffered: @Sendable (DropTargetList, UUID) -> Bool
         private let checkAccepts: @Sendable (BrowserSidebarReorderItem) -> Bool
         private let resolveReorderTarget:
             @MainActor @Sendable (BrowserSidebarReorderAim) -> BrowserSidebarReorderTarget?
@@ -65,7 +65,7 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
                 outranksGap: false,
                 isContentArea: false,
                 nestingDepth: section.nestingDepth,
-                checkOffered: { targets in section.isOffered(by: targets) },
+                checkOffered: { targets, spaceID in section.isOffered(by: targets, in: spaceID) },
                 checkAccepts: { item in item.isAccepted(by: section) },
                 resolveReorderTarget: { aim in aim.insertionTarget(in: section) },
                 projectFrame: { frame, layout in
@@ -90,11 +90,11 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
                 outranksGap: false,
                 isContentArea: false,
                 nestingDepth: 0,
-                checkOffered: { targets in targets.lists.contains { $0.folderID == folderID } },
+                checkOffered: { targets, _ in targets.lists.contains { $0.folderID == folderID } },
                 checkAccepts: { _ in true },
                 resolveReorderTarget: { aim in
                     aim.lift.item.id == .folder(folderID)
-                        ? nil : BrowserSidebarReorderTarget(kind: .intoFolder(folderID))
+                        ? nil : BrowserSidebarReorderTarget(kind: .intoFolder(folderID, space: aim.space))
                 },
                 projectFrame: { frame, layout in
                     guard !layout.hiddenIDs.contains(.folder(folderID)) else { return nil }
@@ -114,7 +114,7 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
                 outranksGap: false,
                 isContentArea: false,
                 nestingDepth: 0,
-                checkOffered: { targets in targets.folderAroundTabIDs.contains(tabID) },
+                checkOffered: { targets, _ in targets.folderAroundTabIDs.contains(tabID) },
                 checkAccepts: { item in item.foldsAround(tabID) },
                 resolveReorderTarget: { _ in BrowserSidebarReorderTarget(kind: .createCurrentFolder(tabID)) },
                 projectFrame: { frame, layout in
@@ -135,7 +135,7 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
                 outranksGap: true,
                 isContentArea: false,
                 nestingDepth: 0,
-                checkOffered: { targets in targets.spaceIDs.contains(assignment.spaceID) },
+                checkOffered: { targets, _ in targets.spaceIDs.contains(assignment.spaceID) },
                 checkAccepts: { _ in true },
                 resolveReorderTarget: { _ in BrowserSidebarReorderTarget(kind: .space(assignment)) },
                 projectFrame: { frame, _ in frame },
@@ -154,7 +154,7 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
                 outranksGap: false,
                 isContentArea: true,
                 nestingDepth: 0,
-                checkOffered: { targets in targets.split.map { $0.refusal == nil } ?? false },
+                checkOffered: { targets, _ in targets.split.map { $0.refusal == nil } ?? false },
                 checkAccepts: { item in item.joinsCards(shownIn: assignment) },
                 resolveReorderTarget: { aim in aim.splitInsertTarget(in: assignment) },
                 projectFrame: { frame, _ in frame },
@@ -164,10 +164,10 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
 
         // MARK: - Actions - Offers
 
-        /// Whether the core lists a drop on this target among `targets`,
-        /// refused or not.
-        func isOffered(by targets: DropTargetList) -> Bool {
-            checkOffered(targets)
+        /// Whether the core lists a drop on this target, drawn in the Space
+        /// `spaceID`, among `targets`, refused or not.
+        func isOffered(by targets: DropTargetList, in spaceID: UUID) -> Bool {
+            checkOffered(targets, spaceID)
         }
 
         /// Whether the target takes `item` at all. A section only takes its own
@@ -231,6 +231,10 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
     var frame: CGRect
     var minimumHeight: CGFloat = 0
     var supportsTouch = false
+    /// The Space whose page drew the zone, or nil for one outside every
+    /// Space's page, such as the Space switcher's or the page area's. A lift
+    /// aimed at one Space's column reaches only its zones and those of none.
+    var space: BrowserSpaceRuntimeAssignment? = nil
 
     /// Higher wins when zones overlap.
     var specificity: Int { target.specificity }
@@ -271,7 +275,9 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
         accepting item: BrowserSidebarReorderItem,
         plan: BrowserSidebarLiftPlan? = nil
     ) -> BrowserSidebarReorderZone? {
-        let usable = zones.filter { $0.target.accepts(item) && plan?.offers($0.target) != false }
+        let usable = zones.filter {
+            $0.target.accepts(item) && plan?.offers($0, liftedIn: item.spaceAssignment.spaceID) != false
+        }
         let containing = usable.filter { $0.aimingFrame.contains(point) }
         let innermost = containing.max { $0.isLessSpecific(than: $1) }
         if let innermost, !innermost.isContentArea {

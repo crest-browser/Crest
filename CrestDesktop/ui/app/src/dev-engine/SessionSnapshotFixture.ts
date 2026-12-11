@@ -30,6 +30,12 @@ export class SessionSnapshotFixture {
     /** The workspace kept by the development window. */
     private readonly session: Session;
 
+    /** The questions a scene holds back from the core, each asked once the scene lets them go. */
+    private readonly held: (() => void)[] = [];
+
+    /** The core's own way of asking, while a scene holds questions back. */
+    private asking: Session["core"]["query"] | null = null;
+
     /** The window that receives scene actions. */
     public get windowId(): string {
         return this.session.windowId;
@@ -100,6 +106,28 @@ export class SessionSnapshotFixture {
             core.query = query;
             return query(revised);
         };
+    }
+
+    /**
+     * Holds back every question of the kind `kind` names until `releaseQuestions`,
+     * so a scene can show what waits on its answer, as the Library's blank state.
+     */
+    public holdQuestions(kind: string): void {
+        const { core } = this.session;
+        if (this.asking) return;
+        const query = core.query.bind(core);
+        this.asking = core.query;
+        core.query = <Q extends Query>(question: Q): Promise<AnswerOfQuery<Q>> => {
+            if (question.$kind !== kind) return query(question);
+            return new Promise((resolve, reject) => this.held.push(() => void query(question).then(resolve, reject)));
+        };
+    }
+
+    /** Asks the core every question held back, and stops holding them. */
+    public releaseQuestions(): void {
+        if (this.asking) this.session.core.query = this.asking;
+        this.asking = null;
+        for (const ask of this.held.splice(0)) ask();
     }
 
     /** Supplies the current window record for a scene's actions. */

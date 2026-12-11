@@ -38,4 +38,8 @@ extension EnvironmentValues {
     /// otherwise reach the network for a row's content (favicons) must not do so
     /// while the Space is locked: the request itself discloses the hostnames.
     @Entry var browserSpaceContentIsLocked: Bool = false
+    /// Whether a Space's page stands for its Space as if the window showed
+    /// it, as each card of the Space manager does while the window shows
+    /// another: its rows act on that Space, and opening a row shows its Space.
+    @Entry var sidebarSpaceActsAsShown: Bool = false
 }

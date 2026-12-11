@@ -15,8 +15,9 @@ namespace CrestCore.Tests;
 public sealed partial class BrowserContractsTests {
     /// An app over a new file holding the installed session, with its
     /// persistent workspace and the session's Spaces.
-    private static (CrestApp App, Guid Workspace, JsonArray Spaces) DeviceApp(StorageDirectory directory, JsonObject? core = null) {
-        var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop));
+    private static (CrestApp App, Guid Workspace, JsonArray Spaces) DeviceApp(StorageDirectory directory, JsonObject? core = null,
+        DevicePlatform? platform = null) {
+        var app = new CrestApp(new AppConfiguration(directory.Path, platform ?? DevicePlatform.Desktop));
         var (installedCore, installed, _) = InstalledDefaults();
         var session = core ?? installedCore;
         if (app.StoredSync is null) app.Send(new AdoptLegacySession(installed with { Core = Bytes(session) }, SeedSession()));
@@ -105,6 +106,27 @@ public sealed partial class BrowserContractsTests {
         // A tab that is gone publishes nothing, and a window that is not open is refused.
         Assert.Empty(Own(app.Send(new ShowTab(showing, second, shownTab))));
         Assert.Equal(new WindowNotOpen(Guid.Empty), Assert.Throws<Rejected>(() => app.Send(new ShowSpace(Guid.Empty, first))).Rejection);
+    }
+
+    /// A window that forgot its tabs publishes, for each Space it doesn't
+    /// show, the cards it shows on entering it, so a Space that slides in
+    /// shows the page it lands on; the Space it shows keeps showing nothing.
+    [Fact]
+    public void AWindowPublishesTheCardsItShowsOnEnteringASpaceItDoesNotShow() {
+        using var directory = new StorageDirectory();
+        var (app, workspace, spaces) = DeviceApp(directory);
+        using var disposal = app;
+        var (first, second) = (SpaceId(spaces[0]!), SpaceId(spaces[1]!));
+        var window = Guid.NewGuid();
+        var opened = Shown(app.Send(new OpenWindow(window, workspace, Saved: false, null, first, [], RestoresTabs: false)));
+        var fallback = app.Workspace(workspace).Current.Spaces[1].FallbackTab();
+        Assert.NotNull(fallback);
+        Assert.Null(ShownTab(opened, second));
+        Assert.Equal([fallback.Value], opened.Cards.Single(cards => cards.SpaceId == second).TabIds);
+
+        var entered = Shown(app.Send(new ShowSpace(window, second)));
+        Assert.Equal(fallback, ShownTab(entered, second));
+        Assert.Equal([fallback.Value], entered.Cards.Single(cards => cards.SpaceId == second).TabIds);
     }
 
     [Fact]
@@ -276,6 +298,14 @@ public sealed partial class BrowserContractsTests {
         updated.Send(new AdoptSetupCompletion(Completed: true));
         updated.Send(new NoteLaunchRelease("0.10.101"));
         Assert.Equal([new ReleaseNotesDue("0.10.101")], TakenNotes(updated));
+
+        // On iPhone and iPad, the App Store and TestFlight say what changed.
+        using var mobileDirectory = new StorageDirectory();
+        var (mobile, _, _) = DeviceApp(mobileDirectory, platform: DevicePlatform.Mobile);
+        using var mobileDisposal = mobile;
+        mobile.Send(new AdoptSetupCompletion(Completed: true));
+        mobile.Send(new NoteLaunchRelease("0.10.101"));
+        Assert.Empty(TakenNotes(mobile));
     }
 
     [Fact]

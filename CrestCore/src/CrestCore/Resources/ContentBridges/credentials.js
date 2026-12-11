@@ -9,7 +9,9 @@
   const maximumRules = 1024;
   const rootsByID = new Map();
   const idsByRoot = new WeakMap();
-  const observersByRoot = new WeakMap();
+  const trackedRoots = new Set();
+  const registeredRoots = new WeakSet();
+  const activeObservers = new Map();
   // Each recent reading's inputs, by the index the core names them
   // with, so a fill lands in the fields of the reading the core chose
   // them from, however the form changed since.
@@ -44,6 +46,8 @@
   let trackedField = null;
   let trackedFieldRect = null;
   let watchedFill = null;
+  let pendingFocus = null;
+  let focusTimer = 0;
   let lastSubmissionFingerprint = "";
   let lastSubmissionTime = 0;
   let observeRoot = () => {};
@@ -54,10 +58,10 @@
 
   const isVisible = (element) => {
     if (!isControl(element) || element.disabled) return false;
-    const style = getComputedStyle(element);
-    if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return false;
     const rect = element.getBoundingClientRect();
-    return rect.width > 0 && rect.height > 0;
+    if (!(rect.width > 0 && rect.height > 0)) return false;
+    const style = getComputedStyle(element);
+    return style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) !== 0;
   };
 
   // Where the field sits in this frame's own viewport, in CSS pixels.
@@ -154,7 +158,7 @@
     node instanceof HTMLInputElement || node instanceof HTMLSelectElement || node instanceof HTMLTextAreaElement;
 
   const inputFromEvent = (event) =>
-    pathOf(event).find(isControl) || (isControl(event.target) ? event.target : null);
+    isControl(event.target) ? event.target : (pathOf(event).find(isControl) || null);
 
   const idFor = (root) => {
     let id = idsByRoot.get(root);
@@ -181,14 +185,14 @@
   // month or password field, a select or a text area for addresses
   // and cards, or a hidden field the page declares to hold the
   // username, as a change-password form does.
-  const fillableTypes = ["text", "email", "tel", "number", "month"];
+  const fillableTypes = new Set(["text", "email", "tel", "number", "month"]);
   const isReadable = (input) => {
     if (input instanceof HTMLSelectElement) return !input.disabled;
     if (input instanceof HTMLTextAreaElement) return !input.disabled && !input.readOnly;
     if (!(input instanceof HTMLInputElement) || input.disabled) return false;
     if (input.type === "hidden") return /(^|\s)(username|email)(\s|$)/.test(autocompleteOf(input));
     if (input.readOnly) return false;
-    return fillableTypes.includes(input.type) || isPassword(input);
+    return fillableTypes.has(input.type) || isPassword(input);
   };
 
   const typeOf = (input) =>
@@ -278,9 +282,13 @@
   // other scope reads the inputs inside it.
   const read = (root) => {
     const controls = root instanceof HTMLFormElement ? root.elements : root.querySelectorAll("input, select, textarea");
-    const inputs = Array.from(controls)
-      .filter((input) => isReadable(input) && rootFor(input) === root)
-      .slice(0, maximumFields);
+    const inputs = [];
+    for (const input of controls) {
+      if (isReadable(input) && rootFor(input) === root) {
+        inputs.push(input);
+        if (inputs.length >= maximumFields) break;
+      }
+    }
     const formID = idFor(root);
     const readingID = nextReadingID++;
     const fields = inputs.map(describe);
@@ -326,7 +334,10 @@
     if (fingerprint === lastSubmissionFingerprint && now - lastSubmissionTime < 750) return;
     lastSubmissionFingerprint = fingerprint;
     lastSubmissionTime = now;
-    if (hasPassword) pendingSubmission = true;
+    if (hasPassword) {
+      pendingSubmission = true;
+      syncMutationObservers();
+    }
     post({
       event: hasPassword ? "submit" : "username",
       trusted: true,
@@ -339,7 +350,9 @@
   };
 
   const hasVisiblePasswordField = () => {
-    if (Array.from(document.querySelectorAll("input[type='password']")).some(isVisible)) {
+    const firstPassword = document.querySelector("input[type='password']");
+    if (firstPassword && (isVisible(firstPassword)
+        || Array.from(document.querySelectorAll("input[type='password']")).some(isVisible))) {
       return true;
     }
     for (const reference of seenPasswordReferences) {
@@ -377,6 +390,33 @@
     attributeFilter: ["hidden", "style", "class", "disabled", "type", "open"]
   };
 
+  const needsMutationObservation = () => watchedFill !== null || pendingSubmission;
+
+  const syncMutationObservers = () => {
+    if (!needsMutationObservation()) {
+      for (const observer of activeObservers.values()) observer.disconnect();
+      activeObservers.clear();
+      return;
+    }
+    if (document.documentElement) observeRoot(document.documentElement);
+    for (const reference of trackedRoots) {
+      const root = reference.deref();
+      if (!root || !root.isConnected) {
+        trackedRoots.delete(reference);
+        if (root) {
+          activeObservers.get(root)?.disconnect();
+          activeObservers.delete(root);
+        }
+        continue;
+      }
+      if (!activeObservers.has(root)) {
+        const observer = new MutationObserver(mutationDidOccur);
+        observer.observe(root, mutationOptions);
+        activeObservers.set(root, observer);
+      }
+    }
+  };
+
   const mutationDidOccur = () => {
     if (watchedFill && heldForm === watchedFill.formID && watchedFill.inputs.some((reference) => {
       const input = reference.deref();
@@ -384,14 +424,21 @@
     })) dismissOffer();
     if (!pendingSubmission || hasVisiblePasswordField()) return;
     pendingSubmission = false;
+    syncMutationObservers();
     reportDocumentState();
   };
 
   observeRoot = (root) => {
-    if (observersByRoot.has(root)) return;
-    const observer = new MutationObserver(mutationDidOccur);
-    observer.observe(root, mutationOptions);
-    observersByRoot.set(root, observer);
+    if (!root) return;
+    if (!registeredRoots.has(root)) {
+      registeredRoots.add(root);
+      trackedRoots.add(new WeakRef(root));
+    }
+    if (needsMutationObservation() && !activeObservers.has(root)) {
+      const observer = new MutationObserver(mutationDidOccur);
+      observer.observe(root, mutationOptions);
+      activeObservers.set(root, observer);
+    }
   };
 
   // Asking the core what the focused field offers, and starting to
@@ -400,15 +447,57 @@
   // takes. A focus never carries a password.
   // Closes the popup open, or loading, for the focused form and gives
   // its keys back.
+  let listeningForFieldGeometry = false;
+  let listeningForBubbleInput = false;
+  const syncFieldGeometryListeners = () => {
+    const needed = trackedField !== null;
+    if (needed === listeningForFieldGeometry) return;
+    listeningForFieldGeometry = needed;
+    if (needed) {
+      addEventListener("scroll", reportFieldGeometry, { capture: true, passive: true });
+      addEventListener("resize", reportFieldGeometry, { passive: true });
+    } else {
+      removeEventListener("scroll", reportFieldGeometry, true);
+      removeEventListener("resize", reportFieldGeometry);
+    }
+  };
+  // Captured at the window ahead of page scripts so held popup keys never
+  // reach a page's own capture listeners, while staying a single null-check
+  // when no popup is open.
+  const popupKeys = { ArrowDown: "down", ArrowUp: "up", Enter: "choose", Escape: "dismiss" };
+  addEventListener("keydown", (event) => {
+    if (!heldForm || !event.isTrusted || event.isComposing || agentInputs.size) return;
+    const key = popupKeys[event.key];
+    if (!key) return;
+    const input = inputFromEvent(event);
+    if (!input || idsByRoot.get(rootFor(input)) !== heldForm) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const formID = heldForm;
+    if (key === "choose" || key === "dismiss") heldForm = null;
+    post({ event: "key", trusted: true, formID, key });
+  }, true);
+
+  const cancelPendingFocus = () => {
+    if (focusTimer) {
+      clearTimeout(focusTimer);
+      focusTimer = 0;
+    }
+    pendingFocus = null;
+  };
+
   const dismissOffer = () => {
+    cancelPendingFocus();
     const formID = heldForm || offeredForm;
     heldForm = null;
     offeredForm = null;
     watchedFill = null;
+    syncMutationObservers();
     if (formID) post({ event: "key", trusted: true, formID, key: "dismiss" });
   };
 
   const reportFocus = (input) => {
+    cancelPendingFocus();
     heldForm = null;
     offeredForm = null;
     const reading = read(rootFor(input));
@@ -419,6 +508,7 @@
     const rect = placement?.rect || null;
     trackedField = rect ? { input: new WeakRef(input), formID: reading.formID, readingID: reading.readingID } : null;
     trackedFieldRect = rect;
+    syncFieldGeometryListeners();
     post({
       event: "focus",
       topViewport: placement?.inTopViewport || false,
@@ -657,6 +747,7 @@
         if (heldForm === formID) heldForm = null;
         if (watchedFill?.formID === formID) watchedFill = null;
       }
+      syncMutationObservers();
       return true;
     },
     // Tells the document that the agent's input Crest named `name` is on
@@ -727,10 +818,24 @@
     /*__CREST_TESTING_HOOKS__*/
   });
 
-  document.addEventListener("focusin", (event) => {
-    const input = inputFromEvent(event);
-    if (!event.isTrusted || fillingFocus || agentInputs.size || !isReadable(input) || input.type === "hidden") return;
+  const flushPendingFocus = () => {
+    focusTimer = 0;
+    const input = pendingFocus?.deref() || null;
+    pendingFocus = null;
+    if (!input || !input.isConnected || fillingFocus || agentInputs.size) return;
+    if (input.getRootNode().activeElement !== input) return;
+    if (!isReadable(input) || input.type === "hidden") return;
     reportFocus(input);
+  };
+
+  document.addEventListener("focusin", (event) => {
+    if (!event.isTrusted || fillingFocus || agentInputs.size) return;
+    const input = inputFromEvent(event);
+    if (!isReadable(input) || input.type === "hidden") return;
+    heldForm = null;
+    offeredForm = null;
+    pendingFocus = new WeakRef(input);
+    if (!focusTimer) focusTimer = setTimeout(flushPendingFocus, 0);
   }, true);
 
   // The prompt is anchored under the focused field, so it stops
@@ -738,12 +843,18 @@
   // the document altogether is the person reaching for the prompt
   // itself, which is exactly when it must keep following.
   document.addEventListener("focusout", (event) => {
-    if (event.relatedTarget instanceof Element) offeredForm = null;
+    if (pendingFocus) cancelPendingFocus();
+    if (offeredForm !== null && event.relatedTarget instanceof Element) offeredForm = null;
     if (!trackedField || trackedField.input.deref() !== event.target) return;
     if (event.relatedTarget instanceof Element) {
       trackedField = null;
       trackedFieldRect = null;
       heldForm = null;
+      syncFieldGeometryListeners();
+      if (watchedFill !== null) {
+        watchedFill = null;
+        syncMutationObservers();
+      }
     }
   }, true);
 
@@ -757,21 +868,28 @@
   // Recorded before the page's own handlers run, and for a field that
   // isn't a password, again after them in case they reformat what was
   // typed. A password the page rewrites is no longer the person's.
-  const noteEntered = (event) => {
+  const handleBubbleInput = (event) => {
+    if (!event.isTrusted) return;
     const input = inputFromEvent(event);
-    if (!event.isTrusted || !input) return;
+    if (input && !isPassword(input)) noteEntered(event);
+  };
+  const noteEntered = (event) => {
+    if (!event.isTrusted) return;
+    if (!listeningForBubbleInput) {
+      listeningForBubbleInput = true;
+      addEventListener("input", handleBubbleInput);
+    }
+    const input = inputFromEvent(event);
+    if (!input) return;
     releaseAgentFill(input);
     enteredValues.set(input, input.value);
     // Typing in the field closes the popup, or the one still loading,
     // and gives its keys back, so Return sends what the person typed.
+    if (pendingFocus?.deref() === input) cancelPendingFocus();
     const formID = heldForm || offeredForm;
     if (formID && idsByRoot.get(rootFor(input)) === formID) dismissOffer();
   };
   document.addEventListener("input", noteEntered, true);
-  addEventListener("input", (event) => {
-    const input = inputFromEvent(event);
-    if (input && !isPassword(input)) noteEntered(event);
-  });
 
   // An agent's input on its way never changes a field Crest filled for an
   // agent's sign-in, whatever reaches it: typing, deleting, pasting or
@@ -789,9 +907,6 @@
   addEventListener("crest-agent-fill", (event) => {
     if (agentFills.has(pathOf(event)[0] ?? event.target)) event.preventDefault();
   }, true);
-
-  addEventListener("scroll", reportFieldGeometry, { capture: true, passive: true });
-  addEventListener("resize", reportFieldGeometry, { passive: true });
 
   // A frame from another site can't see the pages around it scroll,
   // though its fields move with them. The frame holding the focus
@@ -857,30 +972,16 @@
     queueMicrotask(() => capture(root, sendsForm ? "submitControl" : "button", control));
   }, true);
 
-  // Captured at the window, ahead of the page's document listeners and
-  // of window listeners it adds later, so a held key never reaches
-  // the page or the Return capture below.
-  const popupKeys = { ArrowDown: "down", ArrowUp: "up", Enter: "choose", Escape: "dismiss" };
-  addEventListener("keydown", (event) => {
-    const key = popupKeys[event.key];
-    if (!heldForm || !key || !event.isTrusted || event.isComposing || agentInputs.size) return;
-    const input = inputFromEvent(event);
-    if (!input || idsByRoot.get(rootFor(input)) !== heldForm) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    const formID = heldForm;
-    if (key === "choose" || key === "dismiss") heldForm = null;
-    post({ event: "key", trusted: true, formID, key });
-  }, true);
-
   document.addEventListener("keydown", (event) => {
+    if (!event.isTrusted || event.isComposing || event.key !== "Enter") return;
     const input = inputFromEvent(event);
-    if (!event.isTrusted || event.isComposing || event.key !== "Enter" || !input) return;
+    if (!input) return;
     capture(rootFor(input), "return", null);
   }, true);
 
   const begin = () => {
     observeRoot(document.documentElement);
+    if (location.protocol === "about:" && !hasVisiblePasswordField()) return;
     reportDocumentState();
   };
 

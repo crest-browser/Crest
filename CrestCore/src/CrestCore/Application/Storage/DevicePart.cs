@@ -207,6 +207,11 @@ internal sealed class DevicePart {
         (records, other) => records.SiteControlTopActions.SequenceEqual(other.SiteControlTopActions),
         (store, records, _) => store.WriteSiteControlTopActions(records.SiteControlTopActions));
 
+    public static readonly DevicePart SiteControlExtensionOrder = new(
+        ["CREATE TABLE IF NOT EXISTS device_site_control_extension (position INTEGER PRIMARY KEY, extension TEXT NOT NULL)"],
+        (records, other) => records.SiteControlExtensionOrder.SequenceEqual(other.SiteControlExtensionOrder),
+        (store, records, _) => store.WriteSiteControlExtensionOrder(records.SiteControlExtensionOrder));
+
     public static readonly DevicePart SiteZoom = new(
         [
             "CREATE TABLE IF NOT EXISTS device_site_zoom (profile TEXT NOT NULL, host TEXT NOT NULL, factor REAL NOT NULL, "
@@ -224,7 +229,8 @@ internal sealed class DevicePart {
     public static IReadOnlyList<DevicePart> All { get; } = [
         Windows, Reopening, SitePermissions, SiteEngines, DefaultEngine, Shortcuts, Links, SetupDraft, SetupCompleted, Adoptions,
         TabGroups, PaletteMemories, SearchCatalog, Agents, ReopeningPages, LaunchedRelease, ContentBlockingLevel, FilterListChoices,
-        BlockingSites, CustomFilterLists, CustomFilters, Pages, Downloads, SyncsWithICloud, SiteControlTopActions, SiteZoom, Appearance
+        BlockingSites, CustomFilterLists, CustomFilters, Pages, Downloads, SyncsWithICloud, SiteControlTopActions,
+        SiteControlExtensionOrder, SiteZoom, Appearance
     ];
 
     #endregion

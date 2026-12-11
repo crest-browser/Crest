@@ -22,6 +22,6 @@ extension WindowState {
                     spaceID: $0.key, tabIDs: [$0.value], splitGroupID: nil, canClearOthers: false, focusedDeck: [],
                     columnShares: [], heldUnloadedTabIDs: [])
             },
-            unavailableCommands: [])
+            unavailableCommands: [], showsSpaceManager: false)
     }
 }

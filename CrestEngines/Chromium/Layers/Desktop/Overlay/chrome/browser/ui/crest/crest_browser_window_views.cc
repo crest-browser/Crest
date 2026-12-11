@@ -188,6 +188,12 @@ std::u16string_view CrestFindBar::GetFindText() const {
 gfx::Range CrestFindBar::GetSelectedRange() const {
   return {};
 }
+bool CrestFindBar::IsMatchCase() const {
+  return match_case_;
+}
+void CrestFindBar::SetMatchCase(bool match_case) {
+  match_case_ = match_case;
+}
 void CrestFindBar::UpdateUIForFindResult(const find_in_page::FindNotificationDetails& result,
                                          const std::u16string& find_text) {}
 void CrestFindBar::AudibleAlert() {}
@@ -515,7 +521,13 @@ CrestBrowserWindow::~CrestBrowserWindow() {
 
 bool CrestBrowserWindow::IsActive() const {
   views::Widget* widget = WidgetFor(browser_);
-  return widget && widget->IsActive();
+  if (!widget || !widget->IsActive()) return false;
+  if (crest::OwnsWindow(browser_)) return true;
+  // A popup shown as a tab shares the widget with its opener. Its own page
+  // must have focus for the extension to see its window as active.
+  auto* contents = browser_->tab_strip_model()->GetActiveWebContents();
+  auto* view = contents ? contents->GetRenderWidgetHostView() : nullptr;
+  return view && view->HasFocus();
 }
 
 bool CrestBrowserWindow::IsMaximized() const {
@@ -568,7 +580,7 @@ bool CrestBrowserWindow::IsVisible() const {
 
 void CrestBrowserWindow::ShowInactive() {
   crest::OnEngineWindowShown(browser_, false);
-  if (views::Widget* widget = WidgetFor(browser_)) widget->ShowInactive();
+  if (views::Widget* widget = WidgetFor(browser_); widget && crest::OwnsWindow(browser_)) widget->ShowInactive();
 }
 
 void CrestBrowserWindow::Close() {
