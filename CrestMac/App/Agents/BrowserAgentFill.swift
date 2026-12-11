@@ -146,8 +146,11 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
     /// `hiddenText`. Every login is looked for in `text` as it came, so
     /// hiding one never leaves a piece of another that holds it; what
     /// overlaps is hidden as one. Only a whole spelling goes: hiding a part
-    /// of one would tell an agent that its guess starts a password.
-    func redacting(_ text: String) -> String {
+    /// of one would tell an agent that its guess starts a password. With
+    /// `end`, a count of UTF-16 units, `text` stops there: a spelling that
+    /// starts before it is hidden whole, and nothing after it stays,
+    /// whatever it holds.
+    func redacting(_ text: String, cutAt end: Int? = nil) -> String {
         let whole = NSRange(text.startIndex..., in: text)
         var found: [NSRange] = []
         for login in logins {
@@ -170,6 +173,11 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
             }
         }
         let redacted = NSMutableString(string: text)
+        if let end {
+            merged.removeAll { $0.location >= end }
+            let kept = min(max(end, merged.last.map(NSMaxRange) ?? 0), redacted.length)
+            redacted.deleteCharacters(in: NSRange(location: kept, length: redacted.length - kept))
+        }
         for part in merged.reversed() { redacted.replaceCharacters(in: part, with: Self.hiddenText) }
         return redacted as String
     }

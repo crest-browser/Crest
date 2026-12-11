@@ -420,6 +420,16 @@ final class BrowserAgentSignInTests: XCTestCase {
             in: nil, contentWorld: .page)
         let wide = try await fixture.message("read_page_text", reference.merging(["max_chars": .number(1000)]) { $1 })
         XCTAssertFalse(wide.contains(flag + password.prefix(1)), wide)
+
+        // Passwords hidden past the limit take nothing from the text
+        // before it.
+        let head = String(repeating: "x", count: 997) + "END"
+        let after = String(repeating: password + " ", count: 20) + String(repeating: "y", count: 2000)
+        _ = try await page.webView.callAsyncJavaScript(
+            "document.body.textContent = head + after;", arguments: ["head": head, "after": after],
+            in: nil, contentWorld: .page)
+        let whole = try await fixture.message("read_page_text", reference.merging(["max_chars": .number(1000)]) { $1 })
+        XCTAssertTrue(whole.contains(head + "\n"), whole)
     }
 
     /// The username Crest filled for an agent stays out of the outline, as a

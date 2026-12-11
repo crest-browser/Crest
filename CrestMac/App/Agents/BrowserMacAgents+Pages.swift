@@ -265,15 +265,17 @@ extension BrowserMacAgents {
             // filled and leave its start, which no whole spelling matches.
             // So the page is read far enough past the limit to hold such a
             // password whole, it is hidden, and only then is the text cut.
-            // What the page's own cut ended is the unfinished part: that
-            // much goes from the end whatever it holds. Every length here
-            // is in UTF-16 units, as the page counts them.
+            // What the page's own cut ended is the unfinished part, so the
+            // text stops that far before its end, as the page counted it,
+            // whatever stands there; hiding, which changes the text's
+            // length, comes after. Every length is in UTF-16 units, as the
+            // page counts them.
             let fill = self.agentFill(inGroupOfTab: reading.tab)
             let extra = fill?.longestSpelling ?? 0
             let read = try await self.run(BrowserAgentPageScript.readText(limit: limit + extra), on: page).decoded(
                 PageText.self)
-            var units = Array((fill?.redacting(read.text) ?? read.text).utf16)
-            if read.truncated { units.removeLast(min(extra, units.count)) }
+            let end = read.truncated ? max(read.text.utf16.count - extra, 0) : nil
+            let units = Array((fill?.redacting(read.text, cutAt: end) ?? read.text).utf16)
             let cut = read.truncated || units.count > limit
             var text = "Page: \(read.title)\nAddress: \(read.url)\n\n"
             text += String(decoding: units.prefix(limit), as: UTF16.self)
