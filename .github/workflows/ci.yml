@@ -39,6 +39,7 @@ jobs:
         run: |
           git diff --check
           Scripts/check-public-source.py
+          Scripts/check-markdown-wrap.py
           python3 Scripts/release_note_catalog.py
           Scripts/audit-licenses.py
 

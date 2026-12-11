@@ -20,9 +20,7 @@
   </p>
 </div>
 
-Browse Mac releases by channel: [Stable](https://github.com/crest-browser/Crest/releases?q=prerelease%3Afalse),
-[Nightly](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Nightly+builds%22), or
-[Development](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22).
+Browse Mac releases by channel: [Stable](https://github.com/crest-browser/Crest/releases?q=prerelease%3Afalse), [Nightly](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Nightly+builds%22), or [Development](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22).
 
 <p align="center">
   <img src="Documentation/Images/hero.png" width="100%" alt="Crest on Mac: the Work Space with its pins and the Launch Atlas folder, and the command palette searching for launch">
@@ -46,18 +44,7 @@ When several Spaces should share one set of sign-ins, make them **Sub-Spaces**: 
 
 ## Two engines on Mac
 
-Crest for Mac opens pages in **Chromium** by default. Its engine is Chromium
-with Crest's privacy changes, which keep your browsing, form and account data
-away from Google, and runs Chrome Web Store extensions. Any website or page can
-open in **WebKit** instead, which adds Reader, whole-page translation, built-in
-content blocking, and FairPlay video. Chromium leaves protected video to
-WebKit: Netflix, Disney+, Max and Prime Video open in WebKit, and any other
-page that asks for Widevine or PlayReady video, itself or from a frame of its
-own site, switches to WebKit automatically, respecting any unsaved-changes
-prompt before moving it. Choose the default engine and
-per-website rules in **Settings → Engines**. iPhone and iPad use WebKit. The
-[engine guide](https://crestbrowser.com/guides/engines/) lists what each engine
-supports.
+Crest for Mac opens pages in **Chromium** by default. Its engine is Chromium with Crest's privacy changes, which keep your browsing, form and account data away from Google, and runs Chrome Web Store extensions. Any website or page can open in **WebKit** instead, which adds Reader, whole-page translation, built-in content blocking, and FairPlay video. Chromium leaves protected video to WebKit: Netflix, Disney+, Max and Prime Video open in WebKit, and any other page that asks for Widevine or PlayReady video, itself or from a frame of its own site, switches to WebKit automatically, respecting any unsaved-changes prompt before moving it. Choose the default engine and per-website rules in **Settings → Engines**. iPhone and iPad use WebKit. The [engine guide](https://crestbrowser.com/guides/engines/) lists what each engine supports.
 
 <p align="center">
   <img src="Documentation/Images/engines.png" width="100%" alt="Chromium, the Mac default with Crest's privacy changes and Chrome Web Store extensions, and WebKit on Mac, iPhone and iPad, with Reader, whole-page translation and FairPlay video">
@@ -167,32 +154,13 @@ Xcode builds and embeds the self-contained .NET core for Mac, iOS, and Simulator
 
 ## Releases and updates
 
-The [Crest 0.11 release notes](https://crestbrowser.com/releases/mac/stable/0.11.0/) describe the
-new look, Site Controls, the new setup and Space looks made from a template,
-colors and an icon. Crest requires macOS 15 or later on Mac, on Apple silicon
-or Intel; iPhone and iPad use WebKit.
+The [Crest 0.11 release notes](https://crestbrowser.com/releases/mac/stable/0.11.0/) describe the new look, Site Controls, the new setup and Space looks made from a template, colors and an icon. Crest requires macOS 15 or later on Mac, on Apple silicon or Intel; iPhone and iPad use WebKit.
 
-When updating from a WebKit-only release, your Spaces, tabs, history, and Crest
-Passwords carry over. Chromium has separate website storage, so sites may ask
-you to sign in again. You can keep WebKit as your default. Reinstall older
-WebKit extensions from the Chrome Web Store in each Space. The
-[upgrade guide](https://crestbrowser.com/guides/engines/#after-updating-from-a-webkit-only-crest)
-explains these changes and the engine feature limits.
+When updating from a WebKit-only release, your Spaces, tabs, history, and Crest Passwords carry over. Chromium has separate website storage, so sites may ask you to sign in again. You can keep WebKit as your default. Reinstall older WebKit extensions from the Chrome Web Store in each Space. The [upgrade guide](https://crestbrowser.com/guides/engines/#after-updating-from-a-webkit-only-crest) explains these changes and the engine feature limits.
 
-macOS releases are distributed directly through GitHub Releases as signed,
-notarized disk images of one universal app for Apple silicon and Intel, with
-both engines. Crest uses
-Sparkle 2 with a native SwiftUI update interface. Stable and nightly builds
-share a signed appcast, and development builds have their own; choosing Nightly
-or Development is an explicit choice in Settings → About.
+macOS releases are distributed directly through GitHub Releases as signed, notarized disk images of one universal app for Apple silicon and Intel, with both engines. Crest uses Sparkle 2 with a native SwiftUI update interface. Stable and nightly builds share a signed appcast, and development builds have their own; choosing Nightly or Development is an explicit choice in Settings → About.
 
-GitHub Actions builds every public release, verifies its Developer ID signature
-and notarization, publishes provenance and checksums, then updates the signed
-`updates` branch appcast and that channel's release-note cursor together only
-after the immutable release assets exist. Public downloads live in GitHub
-Releases rather than GitHub Packages. See the [distribution
-runbook](Documentation/Distribution.md) for the channel, credential,
-publication, and verification contracts.
+GitHub Actions builds every public release, verifies its Developer ID signature and notarization, publishes provenance and checksums, then updates the signed `updates` branch appcast and that channel's release-note cursor together only after the immutable release assets exist. Public downloads live in GitHub Releases rather than GitHub Packages. See the [distribution runbook](Documentation/Distribution.md) for the channel, credential, publication, and verification contracts.
 
 ## Validate a change
 
@@ -210,18 +178,9 @@ Crest is under active development. The current implementation includes the core 
 
 ## Community and support
 
-Use [r/CrestBrowser](https://www.reddit.com/r/CrestBrowser) for questions,
-feedback, ideas, and website or extension compatibility discussion. Use
-[GitHub Issues](https://github.com/crest-browser/Crest/issues/new/choose) for
-reproducible bugs and concrete tracked outcomes. Security concerns belong in a
-[private vulnerability report](https://github.com/crest-browser/Crest/security/advisories/new),
-never a public post. [SUPPORT.md](SUPPORT.md) explains each route in detail.
+Use [r/CrestBrowser](https://www.reddit.com/r/CrestBrowser) for questions, feedback, ideas, and website or extension compatibility discussion. Use [GitHub Issues](https://github.com/crest-browser/Crest/issues/new/choose) for reproducible bugs and concrete tracked outcomes. Security concerns belong in a [private vulnerability report](https://github.com/crest-browser/Crest/security/advisories/new), never a public post. [SUPPORT.md](SUPPORT.md) explains each route in detail.
 
-Crest is one of several open source projects built by Paul Davis. You can
-support the work through [Ko-fi](https://ko-fi.com/pauljoda/tiers),
-[Patreon](https://www.patreon.com/CrestBrowser) or
-[GitHub Sponsors](https://github.com/sponsors/pauljoda). Sponsorship, including
-in-kind support, does not buy roadmap priority or private access.
+Crest is one of several open source projects built by Paul Davis. You can support the work through [Ko-fi](https://ko-fi.com/pauljoda/tiers), [Patreon](https://www.patreon.com/CrestBrowser) or [GitHub Sponsors](https://github.com/sponsors/pauljoda). Sponsorship, including in-kind support, does not buy roadmap priority or private access.
 
 ## Sponsors
 
@@ -242,69 +201,35 @@ Blacksmith sponsors the CI minutes that build and check changes to Crest.
 
 TestingBot sponsors access to its browser and mobile device testing cloud.
 
-Monthly support helps pay for hosting, signing, testing, and development across
-Paul's open source projects. Monthly supporters are listed on the
-[credits page](https://crestbrowser.com/credits/#supporters) at one of three
-levels:
+Monthly support helps pay for hosting, signing, testing, and development across Paul's open source projects. Monthly supporters are listed on the [credits page](https://crestbrowser.com/credits/#supporters) at one of three levels:
 
 - **Sponsor — $25/month:** top placement with an optional approved link.
 - **Sustainer — $10/month:** higher placement with an optional approved link.
 - **Supporter — $3/month:** name on the credits page.
 
-Supporters are listed by their Ko-fi or Patreon name. Ask there to add a link,
-change your listing, or be hidden. Every level can also have a sponsor flair on
-[r/CrestBrowser](https://www.reddit.com/r/CrestBrowser). A listing is a
-thank-you, not an endorsement or a way to buy roadmap priority, private support,
-or project ownership. See the membership tiers on
-[Ko-fi](https://ko-fi.com/pauljoda/tiers) or
-[Patreon](https://www.patreon.com/CrestBrowser) to become a monthly sponsor.
+Supporters are listed by their Ko-fi or Patreon name. Ask there to add a link, change your listing, or be hidden. Every level can also have a sponsor flair on [r/CrestBrowser](https://www.reddit.com/r/CrestBrowser). A listing is a thank-you, not an endorsement or a way to buy roadmap priority, private support, or project ownership. See the membership tiers on [Ko-fi](https://ko-fi.com/pauljoda/tiers) or [Patreon](https://www.patreon.com/CrestBrowser) to become a monthly sponsor.
 
 ## AI usage
 
-AI tools assist with Crest's development, audits, testing, documentation, and
-project maintenance. Maintainers direct product design and architecture, review
-generated changes, and remain responsible for everything that ships.
+AI tools assist with Crest's development, audits, testing, documentation, and project maintenance. Maintainers direct product design and architecture, review generated changes, and remain responsible for everything that ships.
 
-Contributors are welcome to use AI tools. You must understand, review, and
-validate what you submit, explain your decisions, and address feedback. The
-same quality standards apply regardless of how a contribution was produced.
+Contributors are welcome to use AI tools. You must understand, review, and validate what you submit, explain your decisions, and address feedback. The same quality standards apply regardless of how a contribution was produced.
 
-Any change an AI tool helped produce must follow the
-[`crest-contribution` skill](.agents/skills/crest-contribution/SKILL.md). It
-carries the C# and Swift style, the architecture and UI rules, the test
-policy, and the pull request requirements that are not obvious from the code.
-Claude Code finds it through `.claude/skills` and Codex through
-`.agents/skills`; any other agent should start from [`AGENTS.md`](AGENTS.md),
-which points to it. The pull request template asks you to confirm the skill
-was followed, and a check reads that answer. Every pull request also receives
-an automated CodeRabbit review; treat its comments as a first pass, not a
-verdict.
+Any change an AI tool helped produce must follow the [`crest-contribution` skill](.agents/skills/crest-contribution/SKILL.md). It carries the C# and Swift style, the architecture and UI rules, the test policy, and the pull request requirements that are not obvious from the code. Claude Code finds it through `.claude/skills` and Codex through `.agents/skills`; any other agent should start from [`AGENTS.md`](AGENTS.md), which points to it. The pull request template asks you to confirm the skill was followed, and a check reads that answer. Every pull request also receives an automated CodeRabbit review; treat its comments as a first pass, not a verdict.
 
-Submit only work you can stand behind. AI-generated code, test results, and
-claims need verification before they become part of a contribution.
+Submit only work you can stand behind. AI-generated code, test results, and claims need verification before they become part of a contribution.
 
 ## Contributing
 
-Want to help? Please do! While I feel confident doing the actual dev work,
-there are some areas that desperately need help.
+Want to help? Please do! While I feel confident doing the actual dev work, there are some areas that desperately need help.
 
 - **Designer:** if you are a designer, I would love any input or help with the website, promotional material, and feedback on the app's UI itself.
 - **Security:** I have some background in cyber security, mainly red team/blue team and some as a dev, so I welcome any and all security audits and improvements. Please report findings through the built-in security reporting.
 - **Engine guru:** if you have lots of experience with Chromium and browser engines in general, I would love any input or help.
 
-Anyone can have one pull request open at a time. To open more, become a
-vetted contributor: read
-[Who can contribute code](CONTRIBUTING.md#who-can-contribute-code) and message
-me on [Discord](https://discord.gg/gjrM5qMB6x). Please follow the guidelines and make sure your
-work is well done and aligns with the product. If you have a more drastic
-change, you can always fork it to try it out, then share it to see whether it
-would be a good fit to merge in.
+Anyone can have one pull request open at a time. To open more, become a vetted contributor: read [Who can contribute code](CONTRIBUTING.md#who-can-contribute-code) and message me on [Discord](https://discord.gg/gjrM5qMB6x). Please follow the guidelines and make sure your work is well done and aligns with the product. If you have a more drastic change, you can always fork it to try it out, then share it to see whether it would be a good fit to merge in.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and change discipline,
-[GOVERNANCE.md](GOVERNANCE.md) for project ownership, and the
-[documentation index](Documentation/README.md) for engineering references.
-Architecture changes should preserve the Space boundary and the native shape
-of each platform.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and change discipline, [GOVERNANCE.md](GOVERNANCE.md) for project ownership, and the [documentation index](Documentation/README.md) for engineering references. Architecture changes should preserve the Space boundary and the native shape of each platform.
 
 ## Contributors
 
@@ -314,12 +239,7 @@ of each platform.
 
 ## License and brand
 
-Crest source code is available under the [Mozilla Public License 2.0](LICENSE).
-The source is open for inspection, modification, and commercial use under that
-license. The Crest name, app icon, logos, and official distribution identity
-are reserved; modified distributions must use their own branding as described
-in [TRADEMARKS.md](TRADEMARKS.md). Third-party notices are collected in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Crest source code is available under the [Mozilla Public License 2.0](LICENSE). The source is open for inspection, modification, and commercial use under that license. The Crest name, app icon, logos, and official distribution identity are reserved; modified distributions must use their own branding as described in [TRADEMARKS.md](TRADEMARKS.md). Third-party notices are collected in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Star History
 

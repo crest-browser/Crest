@@ -20,9 +20,7 @@ The script only invokes strict `swift-format lint`. It never runs formatter writ
 
 ## Versions
 
-Pull requests never change Crest's version. `Config/Version.xcconfig` holds
-the release line's anchor version, and each commit on main's first-parent
-history counts one patch past it:
+Pull requests never change Crest's version. `Config/Version.xcconfig` holds the release line's anchor version, and each commit on main's first-parent history counts one patch past it:
 
 ```sh
 python3 Scripts/crest_version.py            # the version of HEAD
@@ -30,20 +28,11 @@ python3 Scripts/crest_version.py --at REF   # the version of REF
 python3 Scripts/crest_version.py next       # the version the next commit on main gets
 ```
 
-A branch takes the version of its merge base with `main`. The script needs the
-full history and refuses a shallow clone. Every published build passes its
-version to `xcodebuild` as `MARKETING_VERSION`; `Scripts/check-version.sh`
-checks that the file holds only the anchor and that the Info.plists take the
-version from the build settings. Opening a release line uses
-`Scripts/set-version.sh --release X.Y.Z` and remains an explicit release
-decision. Neither path changes `CURRENT_PROJECT_VERSION`; the release
-workflows own distributed build numbers.
+A branch takes the version of its merge base with `main`. The script needs the full history and refuses a shallow clone. Every published build passes its version to `xcodebuild` as `MARKETING_VERSION`; `Scripts/check-version.sh` checks that the file holds only the anchor and that the Info.plists take the version from the build settings. Opening a release line uses `Scripts/set-version.sh --release X.Y.Z` and remains an explicit release decision. Neither path changes `CURRENT_PROJECT_VERSION`; the release workflows own distributed build numbers.
 
 ## Release notes
 
-`Documentation/ReleaseNotes` is the source for the product site's release notes
-and for GitHub and Sparkle release copy. A pull request that changes app code
-adds one new fragment, `changes/<slug>.json`, holding its entries:
+`Documentation/ReleaseNotes` is the source for the product site's release notes and for GitHub and Sparkle release copy. A pull request that changes app code adds one new fragment, `changes/<slug>.json`, holding its entries:
 
 ```json
 {
@@ -53,51 +42,22 @@ adds one new fragment, `changes/<slug>.json`, holding its entries:
 }
 ```
 
-A fragment's entries belong to the version of the commit that added it to
-`main`. The `<major>.<minor>/<version>.json` files hold the entries of the
-versions from before versions came from git, and the curated write-ups.
+A fragment's entries belong to the version of the commit that added it to `main`. The `<major>.<minor>/<version>.json` files hold the entries of the versions from before versions came from git, and the curated write-ups.
 
-`new`, `improved`, and `fixed` entries are public; `internal` records a change
-that should not be announced. Messages state the user outcome directly and do
-not inherit commit wording. `platforms` lists `mac` or `ios` for a change that
-reaches only that platform; leave it out for a change that reaches both. IDs
-are unique across every file and survive rebases and history rewrites. Never
-reuse, change, move, or delete an entry; release order is version order, then
-a version's file, then its fragments by name, each as written.
+`new`, `improved`, and `fixed` entries are public; `internal` records a change that should not be announced. Messages state the user outcome directly and do not inherit commit wording. `platforms` lists `mac` or `ios` for a change that reaches only that platform; leave it out for a change that reaches both. IDs are unique across every file and survive rebases and history rewrites. Never reuse, change, move, or delete an entry; release order is version order, then a version's file, then its fragments by name, each as written.
 
-A version published as Stable carries its curated write-up as `release`: a
-`summary` and lists of `added`, `changed`, `fixed`, `security`, `removed`, and
-`upgrading` items. An item is text, or `{ "text": …, "platforms": [...] }`. A
-new Stable release adds its write-up as a version file holding only
-`release`, named for the version of the commit that adds it. A write-up may be
-written or edited at any time. A Stable release publishes it on GitHub and in
-Sparkle; other releases list the entries after their channel's cursor.
-Successful publications keep the per-channel cursors in the workflow-owned
-`updates` branch and advance only the selected channel in the same commit as
-its signed appcast.
+A version published as Stable carries its curated write-up as `release`: a `summary` and lists of `added`, `changed`, `fixed`, `security`, `removed`, and `upgrading` items. An item is text, or `{ "text": …, "platforms": [...] }`. A new Stable release adds its write-up as a version file holding only `release`, named for the version of the commit that adds it. A write-up may be written or edited at any time. A Stable release publishes it on GitHub and in Sparkle; other releases list the entries after their channel's cursor. Successful publications keep the per-channel cursors in the workflow-owned `updates` branch and advance only the selected channel in the same commit as its signed appcast.
 
-The **Version and release notes** check runs on every pull request. It fails a
-pull request that changes app code without adding a fragment, that changes,
-moves or deletes an existing entry, that adds entries anywhere but a new
-fragment, or that changes `Config/Version.xcconfig` without opening a new
-release line. Documentation, Markdown and the repository's own tooling
-(`.github/`, `Scripts/` outside `Scripts/control-plane/`, `ci_scripts/`) need
-no fragment. Check a branch's committed changes, or the working notes, with:
+The **Version and release notes** check runs on every pull request. It fails a pull request that changes app code without adding a fragment, that changes, moves or deletes an existing entry, that adds entries anywhere but a new fragment, or that changes `Config/Version.xcconfig` without opening a new release line. Documentation, Markdown and the repository's own tooling (`.github/`, `Scripts/` outside `Scripts/control-plane/`, `ci_scripts/`) need no fragment. Check a branch's committed changes, or the working notes, with:
 
 ```sh
 python3 Scripts/release_note_catalog.py --pull-request origin/main
 python3 Scripts/release_note_catalog.py
 ```
 
-`Scripts/convert-version-bump.py` turns a branch made under the earlier
-per-version rules, with its version bump and entries in version files, into
-one fragment.
+`Scripts/convert-version-bump.py` turns a branch made under the earlier per-version rules, with its version bump and entries in version files, into one fragment.
 
-`Scripts/export-release-history.py` turns the notes, the release tags and the
-version history into one JSON file. The product site,
-[crest-browser/crestbrowser.com](https://github.com/crest-browser/crestbrowser.com),
-renders its `/releases/` pages from that file each time it deploys; its README
-shows how to preview them.
+`Scripts/export-release-history.py` turns the notes, the release tags and the version history into one JSON file. The product site, [crest-browser/crestbrowser.com](https://github.com/crest-browser/crestbrowser.com), renders its `/releases/` pages from that file each time it deploys; its README shows how to preview them.
 
 ```sh
 python3 Scripts/export-release-history.py --output build/release-history.json
@@ -152,36 +112,17 @@ Use `CREST_ISOLATED_PERSISTENCE_ID=<name>` when a validation profile needs to su
 
 ## Focused guard tests
 
-The architecture check above is the supported repository-wide gate. Run all
-retained script tests, including release, version and isolation contracts,
-with:
+The architecture check above is the supported repository-wide gate. Run all retained script tests, including release, version and isolation contracts, with:
 
 ```sh
 python3 -m unittest discover -s Scripts/Tests
 ```
 
-`Scripts/validate.sh` runs this suite before the app tests. The **Build Crest**
-workflow runs it on Linux, where the tests that need macOS `plutil` skip, and
-again in full on the macOS runner of the Chromium host build, or of the iOS
-build when a change skips the Mac builds. The suite covers release workflow,
-version, release-note publication, public-source, and CloudKit environment
-contracts. These tests do not build the app; they need Python 3.11 or newer,
-Git, zsh, `patch` and a C++ compiler, and the version and Xcode Cloud guard
-tests also need macOS `plutil`.
+`Scripts/validate.sh` runs this suite before the app tests. The **Build Crest** workflow runs it on Linux, where the tests that need macOS `plutil` skip, and again in full on the macOS runner of the Chromium host build, or of the iOS build when a change skips the Mac builds. The suite covers release workflow, version, release-note publication, public-source, and CloudKit environment contracts. These tests do not build the app; they need Python 3.11 or newer, Git, zsh, `patch` and a C++ compiler, and the version and Xcode Cloud guard tests also need macOS `plutil`.
 
-`Scripts/check-public-source.py` separately inspects the exact Git index and
-rejects coding-assistant instructions or state, machine-local editor files,
-local environment configuration, and Apple signing or provisioning material.
-The only tracked assistant files are the public `AGENTS.md`, the
-`crest-contribution` skill under `.agents/skills/`, and its
-`.claude/skills/crest-contribution` link; any other `.agents/` or `.claude/`
-entry, nested `AGENTS.md`, or `CLAUDE.local.md` is rejected.
-Ignored local worktrees do not enter the public snapshot, while an accidental
-forced add fails the check.
+`Scripts/check-public-source.py` separately inspects the exact Git index and rejects coding-assistant instructions or state, machine-local editor files, local environment configuration, and Apple signing or provisioning material. The only tracked assistant files are the public `AGENTS.md`, the `crest-contribution` skill under `.agents/skills/`, and its `.claude/skills/crest-contribution` link; any other `.agents/` or `.claude/` entry, nested `AGENTS.md`, or `CLAUDE.local.md` is rejected. Ignored local worktrees do not enter the public snapshot, while an accidental forced add fails the check.
 
-Do not add feature-specific source-topology tests. The repository-wide guards
-own framework and dependency direction; feature behavior belongs in focused
-Swift tests or direct app validation.
+Do not add feature-specific source-topology tests. The repository-wide guards own framework and dependency direction; feature behavior belongs in focused Swift tests or direct app validation.
 
 The supported guards follow the same dependency direction as production code. Framework-neutral default-browser and passkey values and policies stay in Domain, their observable workflow controllers stay in Application, and AuthenticationServices, AppKit, UIKit, and Security bridges stay in shared or platform Infrastructure. Launch flags are parsed by `BrowserLaunchEnvironment`, evaluated by the Application launch policy, and read from the process only by the Infrastructure adapter; BrowserStore composition consumes that typed value.
 

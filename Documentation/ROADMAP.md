@@ -1,9 +1,6 @@
 # Crest roadmap
 
-This file summarizes public release outcomes and work that is still outstanding
-or intentionally deferred. The live
-[Crest Roadmap project](https://github.com/orgs/crest-browser/projects/1) shows
-status; release milestones hold the actionable issue descriptions.
+This file summarizes public release outcomes and work that is still outstanding or intentionally deferred. The live [Crest Roadmap project](https://github.com/orgs/crest-browser/projects/1) shows status; release milestones hold the actionable issue descriptions.
 
 ## Published releases
 
@@ -18,8 +15,7 @@ status; release milestones hold the actionable issue descriptions.
 <!-- crest-roadmap-sync:start -->
 ## Active releases
 
-Release milestones are shown from earliest to latest. The project board holds
-the live status for each issue.
+Release milestones are shown from earliest to latest. The project board holds the live status for each issue.
 
 ### [0.13](https://github.com/crest-browser/Crest/milestone/9)
 
@@ -51,9 +47,7 @@ the live status for each issue.
 
 <!-- crest-roadmap-sync:end -->
 
-These describe intended user outcomes rather than fixed implementation
-promises. Scope may change when WebKit capability, accessibility, or physical
-device evidence shows a better boundary.
+These describe intended user outcomes rather than fixed implementation promises. Scope may change when WebKit capability, accessibility, or physical device evidence shows a better boundary.
 
 ## Approval-gated capabilities
 
