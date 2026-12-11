@@ -3,7 +3,7 @@
     {
       "id": "smooth-sidebar-list",
       "category": "improved",
-      "message": "On Mac, the sidebar's tabs scroll, open, close and fold away in folders smoothly at your display's full frame rate, and the selection glides to the tab you pick.",
+      "message": "On Mac, the sidebar's tabs scroll, open, close and fold away in folders smoothly at your display's full frame rate, tabs slide aside as you drag one through the list, and the selection glides to the tab you pick.",
       "platforms": ["mac"]
     },
     {
