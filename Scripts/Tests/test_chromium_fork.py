@@ -19,7 +19,7 @@ from chromium_fork import (ADVANCING, ENGINE, Workspace, advance_obstacles, chec
                            prune_downloads, prune_sources, rebase_patches, refresh_host_inputs, restore_host_base,
                            select_update, sha256, stable_milestone)
 from chromium_artifact import release_ready
-from chromium_engine import asset_name, host_patch
+from chromium_engine import asset_name, host_inputs, host_patch
 
 spec = importlib.util.spec_from_file_location("publish_chromium_update", SCRIPTS / "publish-chromium-update.py")
 publication = importlib.util.module_from_spec(spec)
@@ -27,6 +27,18 @@ spec.loader.exec_module(publication)
 spec = importlib.util.spec_from_file_location("resolve_chromium_upstream", SCRIPTS / "resolve-chromium-upstream.py")
 resolution = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(resolution)
+
+
+def mac_layer(repo, patches=None):
+    layer = repo / ENGINE / "Layers/Mac"
+    series = layer / "Patches/series"
+    series.parent.mkdir(parents=True)
+    (layer / "host-inputs.json").write_text("{}")
+    patches = patches or {}
+    for name, patch in patches.items():
+        (series.parent / name).write_text(patch)
+    series.write_text("".join(f"{name}\n" for name in patches))
+    return layer
 
 
 def note(title, text):
@@ -110,6 +122,7 @@ class WorkspaceTests(unittest.TestCase):
             source = root / "src"
             patch = "--- a/sample.cc\n+++ b/sample.cc\n@@ -1,3 +1,3 @@\n context\n-old\n+new\n tail\n"
             repo, host = self.host(root, {"native-host.patch": patch})
+            mac_layer(repo)
             source.mkdir()
             original = "context\nold\ntail\n"
             (source / "sample.cc").write_text(original)
@@ -129,22 +142,32 @@ class WorkspaceTests(unittest.TestCase):
                 refresh_host_inputs(repo, source)
             self.assertEqual((host / "host-inputs.json").read_text(), pinned)
 
-    def test_a_file_two_patches_change_takes_them_in_order_and_restores_in_reverse(self):
+    def test_shared_and_mac_patches_apply_in_order_and_restore_in_reverse(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             source = root / "src"
             first = "--- a/sample.cc\n+++ b/sample.cc\n@@ -1,3 +1,3 @@\n a\n-b\n+B\n c\n"
             second = "--- a/sample.cc\n+++ b/sample.cc\n@@ -1,4 +1,4 @@\n a\n B\n-c\n+C\n d\n"
+            third = "--- a/sample.cc\n+++ b/sample.cc\n@@ -2,3 +2,3 @@\n B\n C\n-d\n+D\n"
             repo, host = self.host(root, {"native-host.patch": first, "privacy.patch": second})
+            layer = mac_layer(repo, {"compositor.patch": third})
             source.mkdir()
             (source / "sample.cc").write_text("a\nb\nc\nd\n")
             refresh_host_inputs(repo, source)
-            hashes = json.loads((host / "host-inputs.json").read_text())["sample.cc"]
+            shared_hashes = json.loads((host / "host-inputs.json").read_text())["sample.cc"]
+            mac_hashes = json.loads((layer / "host-inputs.json").read_text())["sample.cc"]
+            self.assertEqual(shared_hashes["after"], mac_hashes["before"])
+            inputs = host_inputs(repo)
             combined = host_patch(repo)
             subprocess.run(["patch", "--batch", "--fuzz=0", "-p1", "-s"], input=combined, text=True, cwd=source, check=True)
-            self.assertEqual((source / "sample.cc").read_text(), "a\nB\nC\nd\n")
-            self.assertEqual(hashlib.sha256((source / "sample.cc").read_bytes()).hexdigest(), hashes["after"])
-            restore_host_base(source, {"patch": combined, "inputs": {"sample.cc": hashes}}, {})
+            self.assertEqual((source / "sample.cc").read_text(), "a\nB\nC\nD\n")
+            self.assertEqual(sha256(source / "sample.cc"), inputs["sample.cc"]["after"])
+            installed = {"patch": combined, "inputs": inputs}
+            marker = root / "host.json"
+            marker.write_text(json.dumps(installed))
+            refresh_host_inputs(repo, source, marker)
+            self.assertEqual(host_inputs(repo), inputs)
+            restore_host_base(source, installed, {})
             self.assertEqual((source / "sample.cc").read_text(), "a\nb\nc\nd\n")
             (host / "Patches/privacy.patch").write_text(second + second)
             with self.assertRaises(ValueError):
@@ -177,13 +200,18 @@ class UpdatePlanTests(unittest.TestCase):
                             for name in names)
             (host / "native-host.patch").write_text("Why Crest changes these files.\n" + patch)
             (host / "series").write_text("native-host.patch\n")
+            mac_patch = "--- a/same.cc\n+++ b/same.cc\n@@ -4,4 +4,4 @@\n d\n E\n-f\n+F\n g\n"
+            mac_layer(root / "repo", {"native-host.patch": mac_patch})
             release = {"same.cc": pinned["same.cc"], "moved.cc": "new\n" + pinned["moved.cc"],
                        "merged.cc": "a\nB\nc\nd\ne\nf\ng\nh\n", "clash.cc": "a\nb\nc\nd\nX\nf\ng\nh\n",
                        "gone.cc": None, "ready.cc": pinned["same.cc"],
                        # The release already has Crest's change: the patch must not pass by applying in reverse.
                        "landed.cc": "a\nb\nc\nd\nE\nf\ng\nh\n"}
             report = root / "report"
-            statuses = rebase_patches(root / "repo", pinned, release, report)["native-host.patch"]
+            statuses = rebase_patches(root / "repo", pinned, release, report)
+            self.assertEqual(statuses["Layers/Mac/native-host.patch"], {"same.cc": "unchanged"})
+            self.assertEqual((report / "Patches/Layers/Mac/native-host.patch").read_text(), mac_patch)
+            statuses = statuses["native-host.patch"]
             self.assertEqual(statuses, {"same.cc": "unchanged", "moved.cc": "applies", "merged.cc": "rebased",
                                         "clash.cc": "conflict", "gone.cc": "missing", "ready.cc": "applies",
                                         "landed.cc": "upstream"})
@@ -309,6 +337,7 @@ class UpdatePlanTests(unittest.TestCase):
             candidate = lock | {"chromium": {"version": "157.0.8103.80"}}
             (repo / ENGINE / "source.lock.json").write_text(json.dumps(lock))
             (repo / ENGINE / "host-inputs.json").write_text("{}")
+            layer = mac_layer(repo)
             pinned = Workspace(workspace, repo)
             pinned.directory.mkdir(parents=True)
             (pinned.directory / "prepared.json").write_text("{}")
@@ -328,6 +357,22 @@ class UpdatePlanTests(unittest.TestCase):
                   mock.patch("builtins.print"), self.assertRaises(ValueError)):
                 prepare_update(repo, workspace, "157.0.8103.80")
             self.assertEqual(json.loads((repo / ENGINE / "source.lock.json").read_text()), lock)
+
+            (pinned.directory / ADVANCING).unlink()
+
+            def fail_after_recording():
+                (repo / ENGINE / "host-inputs.json").write_text('{"shared": "new hashes"}')
+                (layer / "host-inputs.json").write_text('{"mac": "new hashes"}')
+                raise ValueError("Failed to prepare the update")
+
+            with (mock.patch.object(chromium_fork, "plan_update", return_value=(plan, candidate)),
+                  mock.patch.object(Workspace, "prepare", side_effect=fail_after_recording),
+                  mock.patch.object(chromium_fork, "prune_sources", return_value=[]),
+                  mock.patch("builtins.print"), self.assertRaisesRegex(ValueError, "Failed to prepare")):
+                prepare_update(repo, workspace, "157.0.8103.80")
+            self.assertEqual(json.loads((repo / ENGINE / "source.lock.json").read_text()), lock)
+            self.assertEqual((repo / ENGINE / "host-inputs.json").read_text(), "{}")
+            self.assertEqual((layer / "host-inputs.json").read_text(), "{}")
 
     def test_every_overlay_source_must_be_compiled_into_the_browser(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -394,6 +439,32 @@ class UpdatePlanTests(unittest.TestCase):
 
 
 class PublicationTests(unittest.TestCase):
+    def test_a_rebased_mac_patch_returns_to_its_own_series(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            host = root / "repo" / ENGINE
+            shared = host / "Patches"
+            shared.mkdir(parents=True)
+            shared_patch = shared / "compositor.patch"
+            shared_patch.write_text("shared")
+            (shared / "series").write_text("compositor.patch\n")
+            layer = mac_layer(root / "repo", {"compositor.patch": "old", "retired.patch": "old"})
+            report = root / "report"
+            carried = report / "Patches/Layers/Mac"
+            carried.mkdir(parents=True)
+            (report / "plan.json").write_text(json.dumps({"blocked": True}))
+            rebased = "--- a/file\n+++ b/file\n@@ -1 +1 @@\n-old\n+new\n"
+            (carried / "compositor.patch").write_text(rebased)
+            (carried / "retired.patch").write_text("# Upstream has the patch.\n")
+            with mock.patch.object(publication, "REPO", root / "repo"):
+                _, paths = publication.carry_plan(report)
+            self.assertEqual(paths, {f"{ENGINE}/Layers/Mac/Patches/{name}"
+                                     for name in ("compositor.patch", "retired.patch", "series")})
+            self.assertEqual((layer / "Patches/compositor.patch").read_text(), rebased)
+            self.assertEqual((layer / "Patches/series").read_text(), "compositor.patch\n")
+            self.assertFalse((layer / "Patches/retired.patch").exists())
+            self.assertEqual(shared_patch.read_text(), "shared")
+
     def test_a_draft_takes_only_its_own_update_receipt(self):
         with tempfile.TemporaryDirectory() as temporary:
             report = Path(temporary)

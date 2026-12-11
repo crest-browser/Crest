@@ -1,0 +1,51 @@
+# Keep an attached page's own compositor suspended on its last frame
+# while macOS occludes the window. Hidden tabs still give up the compositor.
+
+--- a/content/browser/renderer_host/browser_compositor_view_mac.mm
++++ b/content/browser/renderer_host/browser_compositor_view_mac.mm
+@@ -184,8 +184,20 @@
+ }
+
+ void BrowserCompositorMac::SetRenderWidgetHostIsHidden(bool hidden) {
++  const bool had_own_compositor = state_ == HasOwnCompositor;
++  const bool visibility_changed = render_widget_host_is_hidden_ != hidden;
+   render_widget_host_is_hidden_ = hidden;
+   UpdateState();
++  if (visibility_changed && had_own_compositor && state_ == HasOwnCompositor) {
++    if (hidden) {
++      recyclable_compositor_->Suspend();
++    } else {
++      delegated_frame_host_->WasShown(GetRendererLocalSurfaceId(),
++                                      dfh_size_dip_, {});
++      recyclable_compositor_->Unsuspend();
++    }
++    return;
++  }
+   if (state_ == UseParentLayerCompositor) {
+     if (!hidden) {
+       // UpdateState might not call WasShown when showing a frame using the same
+@@ -217,6 +229,10 @@
+
+ void BrowserCompositorMac::SetViewVisible(bool visible) {
+   root_layer_->SetVisible(visible);
++  if (!visible && render_widget_host_is_hidden_ && state_ == HasOwnCompositor) {
++    // A tab can hide while its window is already occluded.
++    UpdateState();
++  }
+ }
+
+ void BrowserCompositorMac::UpdateState() {
+@@ -229,8 +245,13 @@
+   // If the host is visible and a compositor is required then create one.
+   if (!render_widget_host_is_hidden_) {
+     TransitionToState(HasOwnCompositor);
++    return;
++  }
++
++  // A view in an occluded window keeps its last frame.
++  if (state_ == HasOwnCompositor && root_layer_->visible()) {
+     return;
+   }
+
+   // Otherwise put the compositor up for recycling.
+   TransitionToState(HasNoCompositor);

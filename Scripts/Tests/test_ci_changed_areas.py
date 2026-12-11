@@ -17,6 +17,7 @@ class ChangedAreasTests(unittest.TestCase):
     def test_platform_consumers(self):
         cases = (
             (("CrestDesktop/ui/app/src/menus.ts", "Documentation/ReleaseNotes/changes/menus.json"), {"desktop"}),
+            (("CrestEngines/Chromium/Layers/Mac/Patches/series",), {"mac"}),
             (("CrestEngines/Chromium/Layers/Desktop/Patches/series",), {"desktop"}),
             (("CrestEngines/Chromium/Layers/Windows/Overlay/chrome/app/theme/crest/BRANDING",), {"desktop"}),
             (("CrestEngines/Chromium/Hosts/win-x64.json",), {"desktop"}),

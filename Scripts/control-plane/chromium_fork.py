@@ -355,22 +355,20 @@ class Workspace:
             raise ValueError("Wait for the active Chromium build before changing the host")
         installed = self.directory / "host.json"
         patch = chromium_engine.host_patch(self.repo)
-        inputs = read_json(self.repo / ENGINE / "host-inputs.json")
+        inputs = chromium_engine.host_inputs(self.repo)
+        overlay_files = chromium_engine.host_overlay_files(self.repo)
         if installed.exists():
             previous = read_json(installed)
             if previous["patch"] != patch:
                 restore_host_base(self.source, previous, inputs)
-            current_files = {p.relative_to(self.repo / ENGINE / "Overlay").as_posix()
-                             for p in (self.repo / ENGINE / "Overlay").rglob("*") if p.is_file()}
             for name, checksum in previous.get("overlay", {}).items():
-                if name not in current_files:
+                if name not in overlay_files:
                     destination = self.source / name
                     if sha256(destination) != checksum:
                         raise ValueError(f"Locally modified removed overlay: {name}")
                     destination.unlink()
         self.script("apply-chromium-host.py", "--source", self.source, "--apply")
-        overlay = {p.relative_to(self.repo / ENGINE / "Overlay").as_posix(): sha256(p)
-                   for p in (self.repo / ENGINE / "Overlay").rglob("*") if p.is_file()}
+        overlay = {name: sha256(path) for name, path in overlay_files.items()}
         write_json(installed, {"patch": patch, "inputs": inputs, "overlay": overlay})
 
     def build(self, sdk, ninja, jobs, reserve, timings=None):
@@ -951,9 +949,8 @@ def require_overlay_compiled(repo, source, ninja, output="out/CrestBaseline"):
     """
     listing = run(ninja, "-C", source / output, "-t", "inputs", "chrome", capture=True)
     inputs = {os.path.normpath(os.path.join(output, line)) for line in listing.splitlines() if line}
-    overlay = repo / ENGINE / "Overlay"
-    missing = sorted(relative for path in overlay.rglob("*")
-                     if path.suffix in COMPILED and (relative := path.relative_to(overlay).as_posix()) not in inputs)
+    missing = sorted(name for name, path in chromium_engine.host_overlay_files(repo).items()
+                     if path.suffix in COMPILED and name not in inputs)
     if missing:
         raise ValueError("The browser target compiles none of these overlay sources; check the target that lists them: "
                          + ", ".join(missing))
@@ -1023,14 +1020,19 @@ def download_profile(root, inputs):
     return profile
 
 
+def update_input_paths(repo):
+    """The source lock and patch manifests a Mac fork update writes."""
+    return (repo / ENGINE / "source.lock.json",
+            *(layer / "host-inputs.json" for layer in chromium_engine.layer_roots(repo=repo)))
+
+
 def refresh_host_inputs(repo, source, installed=None):
-    """Check the host patches apply without fuzz before pinning new upstream bytes."""
-    host = repo / ENGINE
-    patch = chromium_engine.host_patch(repo)
-    names = list(dict.fromkeys(name for name, _ in chromium_engine.patch_sections(patch)))
+    """Check the Mac's patches in order and record the bytes each layer sees."""
+    layers = {layer: chromium_engine.layer_patch(layer) for layer in chromium_engine.layer_roots(repo=repo)}
+    names = {name for patch in layers.values() for name, _ in chromium_engine.patch_sections(patch)}
     if not names:
         raise ValueError("The host patches change no files")
-    hashes = {}
+    manifests = {}
     with tempfile.TemporaryDirectory(prefix="host-refresh-") as temporary:
         root = Path(temporary)
         previous = read_json(installed) if installed and installed.exists() else None
@@ -1050,12 +1052,17 @@ def refresh_host_inputs(repo, source, installed=None):
             # pristine inputs in the temporary copy, leaving the live build intact.
             subprocess.run(["patch", "--batch", "--fuzz=0", "-R", "-p1"],
                            input=chromium_engine.reversed_patch(previous["patch"]), cwd=root, text=True, check=True)
-        for name in names:
-            hashes[name] = {"before": sha256(root / name)}
-        subprocess.run(["patch", "--batch", "--fuzz=0", "--forward", "-p1"], input=patch, cwd=root, text=True, check=True)
-        for name in names:
-            hashes[name]["after"] = sha256(root / name)
-    write_json(host / "host-inputs.json", hashes)
+        for layer, patch in layers.items():
+            changed = dict.fromkeys(name for name, _ in chromium_engine.patch_sections(patch))
+            hashes = {name: {"before": sha256(root / name)} for name in changed}
+            if patch:
+                subprocess.run(["patch", "--batch", "--fuzz=0", "--forward", "-p1"],
+                               input=patch, cwd=root, text=True, check=True)
+            for name in changed:
+                hashes[name]["after"] = sha256(root / name)
+            manifests[layer / "host-inputs.json"] = hashes
+    for manifest, hashes in manifests.items():
+        write_json(manifest, hashes)
 
 
 def resolve_cipd(package, version):
@@ -1287,15 +1294,17 @@ def rebase_patches(repo, pinned, release, report):
     {patch: {path: status}}, where each status is unchanged, applies, rebased,
     upstream, conflict or missing.
     """
-    patches = repo / ENGINE / "Patches"
-    series = [line.split("#", 1)[0].strip() for line in (patches / "series").read_text().splitlines()]
+    patches = [(layer.relative_to(repo / ENGINE) / patch.name, patch)
+               for layer in chromium_engine.layer_roots(repo=repo)
+               for patch in chromium_engine.layer_patch_files(layer)]
     shutil.rmtree(report / "Patches", ignore_errors=True)
     shutil.rmtree(report / "conflicts", ignore_errors=True)
     (report / "Patches").mkdir(parents=True)
     before, after = dict(pinned), dict(release)
     results = {}
-    for name in filter(None, series):
-        text = (patches / name).read_text()
+    for relative, patch in patches:
+        name = relative.as_posix()
+        text = patch.read_text()
         header, sections = text[:text.index("--- a/")], []
         for path, section in chromium_engine.patch_sections(text):
             base, theirs = before[path], after[path]
@@ -1324,7 +1333,9 @@ def rebase_patches(repo, pinned, release, report):
                     after[path] = merged
             results.setdefault(name, {})[path] = status
             sections.append(section)
-        (report / "Patches" / name).write_text(header + "".join(sections))
+        carried = report / "Patches" / relative
+        carried.parent.mkdir(parents=True, exist_ok=True)
+        carried.write_text(header + "".join(sections))
     write_json(report / "report.json", results)
     return results
 
@@ -1403,10 +1414,10 @@ def plan_update(repo, root, version, allow_major=False, report=None):
             raise ValueError("The pinned source archive does not match the lock")
     release_archive = root / "downloads" / Path(candidate["chromium"]["sourceArchive"]).name
     patched = list(dict.fromkeys(path for path, _ in chromium_engine.patch_sections(chromium_engine.host_patch(repo))))
-    overlay = repo / ENGINE / "Overlay"
-    headers = sorted({name for path in overlay.rglob("*") if path.is_file() and path.suffix in (".h", *COMPILED)
+    overlay = chromium_engine.host_overlay_files(repo)
+    headers = sorted({name for path in overlay.values() if path.suffix in (".h", *COMPILED)
                       for name in INCLUDE.findall(path.read_text(errors="replace"))
-                      if not (overlay / name).exists()})
+                      if name not in overlay})
     build_patched = {path for relative in candidate["crestPatches"]
                      for path, _ in chromium_engine.patch_sections((repo / ENGINE / relative).read_text())}
     names = {*patched, *headers, *build_patched, "DEPS", HELPER_LIST, ANNOTATIONS}
@@ -1490,8 +1501,8 @@ def prepare_update(repo, root, version, allow_major=False, timings=None, replace
     print(json.dumps(plan, indent=2), flush=True)
     if plan["blocked"]:
         raise ValueError(f"Crest's patches don't apply to {version} as they are; review {plan['report']}")
-    lock_path, host_path = repo / ENGINE / "source.lock.json", repo / ENGINE / "host-inputs.json"
-    original_lock, original_host = lock_path.read_bytes(), host_path.read_bytes()
+    lock_path, *manifests = update_input_paths(repo)
+    originals = {path: path.read_bytes() for path in (lock_path, *manifests)}
     pinned = Workspace(root, repo)
     # The pinned engine, whose source a milestone may replace once it is published.
     replace_pinned = replace_published_pinned and plan.get("milestone")
@@ -1520,6 +1531,6 @@ def prepare_update(repo, root, version, allow_major=False, timings=None, replace
                 refresh_host_inputs(repo, workspace.source, workspace.directory / "host.json")
         return Workspace(root, repo), plan
     except BaseException:
-        lock_path.write_bytes(original_lock)
-        host_path.write_bytes(original_host)
+        for path, original in originals.items():
+            path.write_bytes(original)
         raise

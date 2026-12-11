@@ -27,7 +27,7 @@ import shutil
 import subprocess
 import sys
 
-from chromium_fork import ENGINE, REPO, read_json, run
+from chromium_fork import ENGINE, REPO, read_json, run, update_input_paths
 import chromium_engine
 
 sys.path.insert(0, str(REPO / "Scripts"))
@@ -68,20 +68,28 @@ def carry_plan(report, early=False):
     plan = read_json(report / "plan.json")
     if not plan["blocked"] and not early:
         raise ValueError(f"The plan for {plan['version']} isn't blocked; build it as an update")
-    patches, paths, retired = REPO / ENGINE / "Patches", set(), set()
-    for patch in sorted((report / "Patches").iterdir()):
-        if chromium_engine.patch_sections(patch.read_text()):
-            shutil.copyfile(patch, patches / patch.name)
-        else:
-            # Upstream has every section of this patch, so it leaves the series.
-            (patches / patch.name).unlink(missing_ok=True)
-            retired.add(patch.name)
-        paths.add(str(ENGINE / "Patches" / patch.name))
-    if retired:
-        series = patches / "series"
-        series.write_text("".join(line for line in series.read_text().splitlines(keepends=True)
-                                  if line.split("#", 1)[0].strip() not in retired))
-        paths.add(str(ENGINE / "Patches/series"))
+    reports = report / "Patches"
+    if not reports.is_dir():
+        raise ValueError("The plan does not contain carried patches")
+    paths = set()
+    for layer in chromium_engine.layer_roots(repo=REPO):
+        patches = layer / "Patches"
+        carried = reports / layer.relative_to(REPO / ENGINE)
+        retired = set()
+        for patch in sorted(carried.glob("*.patch")):
+            destination = patches / patch.name
+            if chromium_engine.patch_sections(patch.read_text()):
+                shutil.copyfile(patch, destination)
+            else:
+                # Upstream has every section of this patch, so it leaves the series.
+                destination.unlink(missing_ok=True)
+                retired.add(patch.name)
+            paths.add(str(destination.relative_to(REPO)))
+        if retired:
+            series = patches / "series"
+            series.write_text("".join(line for line in series.read_text().splitlines(keepends=True)
+                                      if line.split("#", 1)[0].strip() not in retired))
+            paths.add(str(series.relative_to(REPO)))
     return plan, paths
 
 
@@ -115,7 +123,7 @@ def main():
                                engine_key=chromium_engine.engine_key(REPO))
         except ValueError as error:
             parser.error(str(error))
-        paths = {str(ENGINE / "source.lock.json"), str(ENGINE / "host-inputs.json")}
+        paths = {str(path.relative_to(REPO)) for path in update_input_paths(REPO)}
         branch, receipt = f"{UPDATE_BRANCH}{version}-{args.base_sha[:12]}", read_json(args.receipt)
     else:
         if run("git", "status", "--porcelain", capture=True).strip():
