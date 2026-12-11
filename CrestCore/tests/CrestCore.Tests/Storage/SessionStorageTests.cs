@@ -55,6 +55,12 @@ public sealed unsafe partial class BrowserContractsTests {
     /// failing device refuses one mid-transaction.
     private static void RefuseWrites(string file, string part) {
         using var connection = SqliteConnection.Open(file, Sqlite.OpenReadWrite);
+        RefuseWrites(connection, part);
+    }
+
+    /// Has the file `connection` opened refuse every write of `part`, within
+    /// the transaction it may hold.
+    private static void RefuseWrites(SqliteConnection connection, string part) {
         foreach (var operation in new[] { "INSERT", "UPDATE" })
             connection.Execute($"CREATE TRIGGER refuse_{operation} BEFORE {operation} ON checkpoint WHEN NEW.part = '{part}' "
                 + "BEGIN SELECT RAISE(ABORT, 'refused'); END");
@@ -119,8 +125,15 @@ public sealed unsafe partial class BrowserContractsTests {
             Assert.Equal(27, journal["pendingRecordIDs"]!.AsArray().Count);
         }
 
-        // The launch save found nothing to change, and recovery kept the file as it was.
-        AssertSameParts(original, StoredParts(directory.File));
+        // The launch save found nothing to change but the synced fields the session holds, which it names now, and
+        // recovery kept the file as it was.
+        var saved = StoredParts(directory.File);
+        var core = JsonNode.Parse(saved["core"])!.AsObject();
+        Assert.Equal(StoredSessionCodec.SyncedFieldsVersion, StoredSessionCodec.StoredSyncedFieldsVersion(core));
+        core.Remove(StoredSessionCodec.Key.SyncedFieldsVersion);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(original["core"]), core), "core changed");
+        saved["core"] = original["core"];
+        AssertSameParts(original, saved);
         AssertSameParts(original, StoredParts(directory.Recovery));
     }
 

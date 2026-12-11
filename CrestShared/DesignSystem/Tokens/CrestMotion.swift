@@ -236,7 +236,7 @@ enum CrestMotion {
         .spring(duration: peekEntranceTransition, bounce: 0.2)
     }
     static var quickPeekEntrance: Animation {
-        .smooth(duration: quickPeekEntranceTransition)
+        .spring(quickPeekEntranceSpring)
     }
     static var contentReveal: Animation {
         .easeOut(duration: contentRevealTransition)
@@ -252,10 +252,20 @@ enum CrestMotion {
     static var utilityFanReveal: Animation {
         .smooth(duration: utilityFanRevealTransition, extraBounce: 0.05)
     }
-    static var spaceBoardDeal: Animation { .spring(duration: spaceBoardDealTransition, bounce: 0.12) }
-    static var spaceManagerCrossfade: Animation { .smooth(duration: spaceManagerCrossfadeTransition) }
+    static var spaceBoardDeal: Animation { .spring(spaceBoardDealSpring) }
+    static var spaceManagerCrossfade: Animation { .spring(spaceManagerCrossfadeSpring) }
     static var spaceManagerGather: Animation { .easeOut(duration: spaceManagerGatherTransition) }
-    static var spaceManagerFocus: Animation { .spring(duration: spaceManagerFocusTransition, bounce: 0.1) }
+    static var spaceManagerFocus: Animation { .spring(spaceManagerFocusSpring) }
+    /// The springs under the Peek scrim's fade, the window chrome's move as
+    /// the address bar changes place, the Space manager's motions and the
+    /// sidebar strip's slide to the Library, for the Mac's stage, which plays
+    /// them with Core Animation rather than SwiftUI.
+    static var quickPeekEntranceSpring: Spring { .smooth(duration: quickPeekEntranceTransition) }
+    static var chromeSpring: Spring { .smooth(duration: chromeTransition) }
+    static var spaceSwipeSpring: Spring { .snappy(duration: spaceSwipeTransition, extraBounce: 0) }
+    static var spaceBoardDealSpring: Spring { Spring(duration: spaceBoardDealTransition, bounce: 0.12) }
+    static var spaceManagerCrossfadeSpring: Spring { .smooth(duration: spaceManagerCrossfadeTransition) }
+    static var spaceManagerFocusSpring: Spring { Spring(duration: spaceManagerFocusTransition, bounce: 0.1) }
     static var reloadTurnOut: Animation {
         .easeOut(duration: reloadFeedbackPhaseSeconds)
     }

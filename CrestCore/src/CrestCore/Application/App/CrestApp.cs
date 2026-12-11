@@ -114,13 +114,13 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         prompts = new(device, pages);
         extensions = new(device, engines, prompts);
         engineDownloads = new(downloads, device, pages, ids);
-        closePreparations = new(device, pages, prompts, downloads, dataDeletions, ids);
+        closePreparations = new(device, pages, prompts, downloads, engineDownloads, dataDeletions, ids);
         access = new(device, grants);
         cloudTransport = new(storage, device);
         cloudSync = new(cloudTransport, clock, StoredSessionIsDisposableSeed, StoredJournalPendingUploads);
         if (storage is null) return;
         try {
-            if (loaded?.Session is { } stored) Establish(stored, loaded.Journal, loaded.LegacySelection);
+            if (loaded?.Session is { } stored) Establish(stored, loaded.Journal, loaded.LegacySelection, loaded.SyncedFieldsVersion);
         } catch (Exception error) {
             storage.Dispose();
             if (error is Rejected) throw;
