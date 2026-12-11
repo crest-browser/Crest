@@ -45,9 +45,9 @@ final class SidebarListCell<Content: View>: NSView {
     /// What shows of the row the cell draws, or nil for a cell that draws
     /// a surface filling it.
     private let rowClip: RowClip?
-    /// The glide under way: how far from where the cell lies it began, and
-    /// along what.
-    private var gliding: (offset: CGSize, spring: Spring)?
+    /// The glide under way: how far from where the cell lies it began, how
+    /// fast it moved then, how long it lasts, and along what.
+    private var gliding: (offset: CGSize, velocity: CGSize, duration: TimeInterval, spring: Spring)?
     /// The fade under way: from what opacity to what, and along what.
     private var fading: (from: Float, to: Float, spring: Spring)?
     /// The foot under way: how far below the cell's top it began and comes
@@ -125,26 +125,48 @@ final class SidebarListCell<Content: View>: NSView {
 
     /// How far from where it lies the cell shows at `time`, in the list's
     /// coordinates.
-    func shownOffset(at time: TimeInterval) -> CGSize {
+    func shownOffset(at time: TimeInterval) -> CGSize { shownGlide(at: time).offset }
+
+    /// How far from where it lies the cell shows at `time`, and how fast it
+    /// moves there, in points a second.
+    private func shownGlide(at time: TimeInterval) -> (offset: CGSize, velocity: CGSize) {
         guard let glide = gliding, let elapsed = BrowserStagePiece.elapsed(Self.glideKey, on: layer, at: time),
-            elapsed < glide.spring.settlingDuration
-        else { return .zero }
-        let left = 1 - glide.spring.value(target: CGFloat(1), time: elapsed)
-        return CGSize(width: glide.offset.width * left, height: glide.offset.height * left)
+            elapsed < glide.duration
+        else { return (.zero, .zero) }
+        let spring = glide.spring
+        let (start, velocity) = (glide.offset, glide.velocity)
+        return (
+            CGSize(
+                width: start.width
+                    + spring.value(target: -start.width, initialVelocity: velocity.width, time: elapsed),
+                height: start.height
+                    + spring.value(target: -start.height, initialVelocity: velocity.height, time: elapsed)),
+            CGSize(
+                width: spring.velocity(target: -start.width, initialVelocity: velocity.width, time: elapsed),
+                height: spring.velocity(target: -start.height, initialVelocity: velocity.height, time: elapsed))
+        )
     }
 
     /// Shows the cell `offset` from where it lies, past any glide still
-    /// under way, and glides it home along `spring`, sampled each `step`.
+    /// under way, and glides it home along `spring`, sampled each `step`,
+    /// keeping the speed of the glide it takes over, so a row the drag turns
+    /// mid-glide carries on rather than starting again from rest.
     /// `direction` is which way the layer's y runs against the list's.
     func glide(from offset: CGSize, along spring: Spring, step: TimeInterval, direction: CGFloat) {
         guard let layer else { return }
-        let residual = shownOffset(at: CACurrentMediaTime())
-        let start = CGSize(width: offset.width + residual.width, height: offset.height + residual.height)
+        let shown = shownGlide(at: CACurrentMediaTime())
+        let start = CGSize(width: offset.width + shown.offset.width, height: offset.height + shown.offset.height)
+        let velocity = shown.velocity
         guard abs(start.width) > 0.25 || abs(start.height) > 0.25 else { return settleGlide() }
-        gliding = (start, spring)
-        let animation = BrowserStagePiece.motion("position", on: layer, lasting: spring.settlingDuration, step: step) {
-            let left = 1 - spring.value(target: CGFloat(1), time: $0)
-            return NSValue(point: CGPoint(x: start.width * left, y: start.height * direction * left))
+        let duration = max(
+            spring.settlingDuration,
+            spring.settlingDuration(target: -start.width, initialVelocity: velocity.width, epsilon: 0.1),
+            spring.settlingDuration(target: -start.height, initialVelocity: velocity.height, epsilon: 0.1))
+        gliding = (start, velocity, duration, spring)
+        let animation = BrowserStagePiece.motion("position", on: layer, lasting: duration, step: step) {
+            let x = start.width + spring.value(target: -start.width, initialVelocity: velocity.width, time: $0)
+            let y = start.height + spring.value(target: -start.height, initialVelocity: velocity.height, time: $0)
+            return NSValue(point: CGPoint(x: x, y: y * direction))
         }
         animation.isAdditive = true
         layer.add(animation, forKey: Self.glideKey)

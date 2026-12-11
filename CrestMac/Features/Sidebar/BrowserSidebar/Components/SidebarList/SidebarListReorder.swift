@@ -38,7 +38,8 @@ final class SidebarListReorder {
     /// among the list's runs.
     private var runIDs: [UUID] = []
     private var registeredRunCount = 0
-    private var zoneIDs: [BrowserSidebarReorderSection: UUID] = [:]
+    /// The registry's zone for each section, and the zone it last took.
+    private var zones: [BrowserSidebarReorderSection: (id: UUID, zone: BrowserSidebarReorderZone)] = [:]
     private var pointerObserverID: UUID?
     private var pointer = CGPoint.zero
     private var isDragging = false
@@ -108,7 +109,7 @@ final class SidebarListReorder {
             registerRuns(of: list, in: state, space: space)
             reportRows(of: list, in: space)
         }
-        registerZones(of: list, in: state, space: space)
+        registerZones()
         followDrag(state.isDragging)
         takeReveal()
     }
@@ -178,14 +179,15 @@ final class SidebarListReorder {
         }
     }
 
-    /// Registers each section as a drop zone while a lift is in flight over
-    /// the Space the person is on, which is when a zone is asked for.
-    private func registerZones(
-        of list: SidebarListView, in state: BrowserSidebarReorderState, space: BrowserSpaceRuntimeAssignment
-    ) {
-        guard let configuration = list.configuration else { return }
+    /// Registers each section as a drop zone while the list shows the Space
+    /// the person is on, from where it rests, so a lift finds them the moment
+    /// it starts, as it finds the rows; the registry holds those a lift lays
+    /// out anew. A section laid out as before keeps its registration, and
+    /// scrolling moves none, as they lie in the list's content.
+    func registerZones() {
+        guard let list, let state, let configuration = list.configuration else { return }
         let environment = configuration.environment
-        guard list.takesDrops, environment.sidebarSpaceIsSelected != false else {
+        guard environment.sidebarSpaceIsSelected != false else {
             removeZones()
             return
         }
@@ -195,24 +197,25 @@ final class SidebarListReorder {
             frames[section] = frames[section].map { $0.union(frame) } ?? frame
         }
         for (section, frame) in frames {
-            let id = zoneIDs[section] ?? UUID()
-            zoneIDs[section] = id
+            let zone = BrowserSidebarReorderZone(
+                target: .section(section), frame: frame, supportsTouch: false,
+                space: environment.sidebarSpacePresentation?.assignment)
+            guard zones[section]?.zone != zone else { continue }
+            let id = zones[section]?.id ?? UUID()
+            zones[section] = (id, zone)
             state.register(
-                zone: BrowserSidebarReorderZone(
-                    target: .section(section), frame: frame, supportsTouch: false,
-                    space: environment.sidebarSpacePresentation?.assignment),
-                for: id, sidebarViewportID: environment.browserSidebarDropViewportID, scrollRegionID: list.regionID,
-                isContentRelative: true)
+                zone: zone, for: id, sidebarViewportID: environment.browserSidebarDropViewportID,
+                scrollRegionID: list.regionID, isContentRelative: true)
         }
-        for (section, id) in zoneIDs where frames[section] == nil {
-            state.removeZone(for: id)
-            zoneIDs[section] = nil
+        for (section, registered) in zones where frames[section] == nil {
+            state.removeZone(for: registered.id)
+            zones[section] = nil
         }
     }
 
     private func removeZones() {
-        for id in zoneIDs.values { state?.removeZone(for: id) }
-        zoneIDs = [:]
+        for registered in zones.values { state?.removeZone(for: registered.id) }
+        zones = [:]
     }
 
     private func unregister() {

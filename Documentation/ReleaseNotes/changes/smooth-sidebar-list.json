@@ -17,6 +17,12 @@
       "category": "fixed",
       "message": "On Mac, a tab you drag from the sidebar stays under the pointer when the window fills a screen beside another display.",
       "platforms": ["mac"]
+    },
+    {
+      "id": "sidebar-drag-rows-hold-still",
+      "category": "fixed",
+      "message": "Dragging a tab through the sidebar no longer makes the tabs below it jump back and forth each time it passes over another tab.",
+      "platforms": ["mac", "ios"]
     }
   ]
 }

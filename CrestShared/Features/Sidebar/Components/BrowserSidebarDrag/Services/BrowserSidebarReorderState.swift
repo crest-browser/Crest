@@ -1217,6 +1217,15 @@ final class BrowserSidebarReorderState {
             if next != layout { layout = next }
             return
         }
+        // The rows hold still as the pointer passes over one it may land on
+        // beside the open gap.
+        if let rowID = resolvedTarget?.kind.landingRowID, let gap = layout.gapFrame,
+            let row = geometry.row(rowID, in: aimedSpace ?? lift.item.spaceAssignment)?.row,
+            let frame = layout.frame(for: row),
+            min(abs(frame.maxY - gap.minY), abs(gap.maxY - frame.minY)) < gap.height / 2
+        {
+            next.gap = layout.gap
+        }
         if let insertion, !insertion.section.usesGridOrdering {
             let (section, beforeID, space) = (insertion.section, insertion.beforeID, insertion.space)
             let candidates = section.rows(from: registeredRows(in: space))

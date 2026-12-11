@@ -65,8 +65,6 @@ final class SidebarListView: NSView {
         /// entry it lies in, which the pill stands for while out of view.
         var shown: (tab: TabStateModel, entryID: SidebarListEntry.ID)?
         var drag: DragLayout?
-        /// Whether a lift is in flight, while which the sections take drops.
-        var takesDrops: Bool
         var metrics: RowMetrics
         /// What decides each folder entry's height, by entry.
         var folderShapes: [SidebarListEntry.ID: Int]
@@ -138,8 +136,6 @@ final class SidebarListView: NSView {
     /// Each entry's frame in the document, in entry order.
     private(set) var frames: [CGRect] = []
     private(set) var drag: DragLayout?
-    /// Whether a lift is in flight, while which the sections take drops.
-    private(set) var takesDrops = false
     private var heights: [SidebarListEntry.HeightKey: CGFloat] = [:]
     /// What decided each folder entry's height at the latest read.
     private var folderShapes: [SidebarListEntry.ID: Int] = [:]
@@ -175,6 +171,9 @@ final class SidebarListView: NSView {
     private let gapCell = SidebarListCell<SidebarListHostedView<BrowserSidebarReorderGap>>()
     /// Where the drop slot lies, or nil while no such gap is open.
     private var gapFrame: CGRect?
+    /// Where the rows a lift carries wait, unseen, in the drop slot, so a
+    /// row that lands there draws in place the moment the lift ends.
+    private var carriedFrames: [SidebarListEntry.ID: CGRect] = [:]
     private var gapHide: Task<Void, Never>?
 
     // Selection
@@ -324,6 +323,8 @@ final class SidebarListView: NSView {
         }
         if hostsEveryRow != hostedEveryRow { updateCells() }
         highlightCell.show(highlightView(configuration))
+        // A Space the person turns to takes drops at once.
+        reorder.registerZones()
     }
 
     /// Stops reading the Space and lets every row go.
@@ -456,7 +457,7 @@ final class SidebarListView: NSView {
             density: BrowserSidebarDensity.current)
         return Snapshot(
             entries: entries, selectedID: shownIDs.count == 1 ? shownIDs.first : nil, showsSeveral: shownIDs.count > 1,
-            shown: shown, drag: drag, takesDrops: state.hasLiftInFlight, metrics: metrics,
+            shown: shown, drag: drag, metrics: metrics,
             folderShapes: folderShapes(of: entries, configuration))
     }
 
@@ -466,7 +467,21 @@ final class SidebarListView: NSView {
             heights = [:]
         }
         let dragChanged = snapshot.drag != drag
-        let previous = animated ? previousFrames : nil
+        var previous = animated ? previousFrames : nil
+        // The rows a lift carried that left the list, as into a folder or
+        // another Space, leave unseen, as they showed while carried.
+        if let carrying = drag, snapshot.drag == nil {
+            let staying = Set(snapshot.entries.map(\.id))
+            for entry in entries where entry.isCarried(by: carrying) && !staying.contains(entry.id) {
+                guard let cell = cells.removeValue(forKey: entry.id) else { continue }
+                recycle(cell)
+            }
+        }
+        // The rows a lift carried that landed glide on from the slot they
+        // waited in, not from where the lift took them, past the rows between.
+        if snapshot.drag == nil {
+            for (id, waited) in carriedFrames where previous?[id] != nil { previous?[id] = waited }
+        }
         let oldIDs = Set(entries.map(\.id))
         // An entry hands its view values the view does not observe, as a
         // split hands its members.
@@ -484,7 +499,6 @@ final class SidebarListView: NSView {
         let liftOwners = [drag?.liftOwnerID, snapshot.drag?.liftOwnerID]
         let severalChanged = snapshot.showsSeveral != showsSeveralSelected
         drag = snapshot.drag
-        takesDrops = snapshot.takesDrops
         selectedID = snapshot.selectedID
         showsSeveralSelected = snapshot.showsSeveral
         shown = snapshot.shown
@@ -530,6 +544,14 @@ final class SidebarListView: NSView {
         }
         self.frames = frames
         contentHeight = y
+        carriedFrames = [:]
+        if let drag, let gap {
+            var top = gap.minY
+            for (index, entry) in entries.enumerated() where entry.isCarried(by: drag) {
+                carriedFrames[entry.id] = CGRect(x: 0, y: top, width: width, height: frames[index].height)
+                top += frames[index].height
+            }
+        }
         let clipView = scrollView.contentView
         let scrolledFrom = clipView.bounds.origin.y
         // Rows wholly above those in view that took another height, as a
@@ -685,7 +707,7 @@ final class SidebarListView: NSView {
         for id in wanted {
             guard let index = entryIndex[id] else { continue }
             let entry = entries[index]
-            let frame = frames[index]
+            let frame = carriedFrames[id] ?? frames[index]
             if let cell = cells[id] {
                 let old = cell.frame
                 if oldFrames != nil {
@@ -852,6 +874,8 @@ final class SidebarListView: NSView {
             return
         }
         if let shown {
+            // A slot that stays where it was glides on as it was.
+            guard shown.minY != frame.minY else { return }
             gapCell.glide(
                 from: CGSize(width: 0, height: shown.minY - frame.minY), along: spring, step: step,
                 direction: layerDirection)
