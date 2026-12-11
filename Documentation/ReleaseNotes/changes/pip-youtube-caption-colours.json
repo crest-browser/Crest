@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "pip-youtube-caption-colours",
+      "category": "improved",
+      "message": "YouTube subtitles in Picture in Picture keep the video's own text colours, italics, bold and underlines. Text colour follows your caption style in Accessibility settings when that style doesn't allow the video to override it. Thanks to HC (@hcbille).",
+      "platforms": ["mac"]
+    }
+  ]
+}

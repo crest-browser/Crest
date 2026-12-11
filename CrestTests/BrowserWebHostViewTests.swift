@@ -102,6 +102,180 @@ final class BrowserWebHostViewTests: XCTestCase {
         XCTAssertNil(page.window)
     }
 
+    /// A page that keeps rendering out of sight, as one whose video plays in
+    /// Picture in Picture does, stays in its window when its host lets go,
+    /// where it takes no clicks or keyboard, until a host shows it again or
+    /// its page stops rendering, which takes it out of the window.
+    func testPageRenderingOutOfSightStaysInItsWindowUntilItStops() throws {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 480), styleMask: [.titled], backing: .buffered,
+            defer: true)
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 640, height: 480))
+        window.contentView = root
+        let frame = try XCTUnwrap(root.superview)
+        let centre = NSPoint(x: frame.bounds.midX, y: frame.bounds.midY)
+        let page = BrowserOutOfSightRenderingProbe(frame: root.bounds)
+        let leaving = BrowserWebHostView(frame: root.bounds)
+        root.addSubview(leaving)
+        leaving.attach(page)
+        XCTAssertTrue(window.makeFirstResponder(page))
+
+        page.keepsRenderingOutOfSight = true
+        leaving.detach()
+
+        XCTAssertTrue(page.window === window)
+        XCTAssertEqual(page.windowDepartures, 0)
+        XCTAssertFalse(window.firstResponder === page)
+        XCTAssertEqual(page.alphaValue, 0)
+        let container = try XCTUnwrap(page.superview)
+        XCTAssertTrue(container.superview === frame)
+        XCTAssertNil(container.hitTest(centre))
+
+        let returning = BrowserWebHostView(frame: root.bounds)
+        root.addSubview(returning)
+        returning.attach(page)
+        page.keepsRenderingOutOfSight = false
+
+        XCTAssertTrue(page.superview === returning)
+        XCTAssertEqual(page.alphaValue, 1)
+        XCTAssertEqual(page.windowDepartures, 0)
+        XCTAssertNil(container.superview)
+
+        page.keepsRenderingOutOfSight = true
+        returning.detach()
+        let secondContainer = try XCTUnwrap(page.superview)
+        XCTAssertTrue(secondContainer.superview === frame)
+        page.keepsRenderingOutOfSight = false
+
+        XCTAssertNil(page.window)
+        XCTAssertEqual(page.alphaValue, 1)
+        XCTAssertNil(secondContainer.superview)
+    }
+
+    /// A page that keeps rendering out of sight, shown in a Space the window
+    /// stops showing, waits in the window out of sight, since WebKit stops
+    /// drawing a page in a hidden view, and comes back to its host once the
+    /// window shows that Space again. A page that stops rendering returns to
+    /// its host there, as any page in a hidden Space stays in its host.
+    func testPageRenderingOutOfSightWaitsOutOfSightWhileItsSpaceIsHidden() throws {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 480), styleMask: [.titled], backing: .buffered,
+            defer: true)
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 640, height: 480))
+        window.contentView = root
+        let frame = try XCTUnwrap(root.superview)
+        let space = NSView(frame: root.bounds)
+        root.addSubview(space)
+        let page = BrowserOutOfSightRenderingProbe(frame: root.bounds)
+        let host = BrowserWebHostView(frame: root.bounds)
+        space.addSubview(host)
+        host.attach(page)
+
+        page.keepsRenderingOutOfSight = true
+        space.isHidden = true
+
+        XCTAssertTrue(page.window === window)
+        XCTAssertFalse(page.isDescendant(of: space))
+        XCTAssertEqual(page.alphaValue, 0)
+        XCTAssertTrue(page.superview?.superview === frame)
+        host.attach(page)
+        XCTAssertFalse(page.isDescendant(of: space))
+
+        space.isHidden = false
+
+        XCTAssertTrue(page.superview === host)
+        XCTAssertEqual(page.alphaValue, 1)
+        XCTAssertEqual(page.windowDepartures, 0)
+
+        page.keepsRenderingOutOfSight = false
+        space.isHidden = true
+        XCTAssertTrue(page.superview === host)
+        page.keepsRenderingOutOfSight = true
+        XCTAssertFalse(page.isDescendant(of: space))
+        page.keepsRenderingOutOfSight = false
+
+        XCTAssertTrue(page.superview === host)
+        XCTAssertEqual(page.alphaValue, 1)
+        XCTAssertEqual(page.windowDepartures, 0)
+        host.detach()
+    }
+
+    /// A window that closes takes out the page views kept in it out of
+    /// sight, and a host leaving a closing window never parks its page there,
+    /// nor keeps any page there for a host to take its place. A page a host
+    /// in another window claims goes there with the focus it was parked with,
+    /// though a stale update cleared that host's own.
+    func testClosingWindowTakesOutPagesRenderingOutOfSight() throws {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 480), styleMask: [.titled], backing: .buffered,
+            defer: true)
+        window.isReleasedWhenClosed = false
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 640, height: 480))
+        window.contentView = root
+        let parked = BrowserOutOfSightRenderingProbe(frame: root.bounds)
+        let letGo = BrowserWebHostView(frame: root.bounds)
+        root.addSubview(letGo)
+        letGo.attach(parked)
+        parked.keepsRenderingOutOfSight = true
+        letGo.detach()
+        XCTAssertTrue(BrowserWebHostView.isParkedOutOfSight(parked))
+        let shown = BrowserOutOfSightRenderingProbe(frame: root.bounds)
+        let host = BrowserWebHostView(frame: root.bounds)
+        root.addSubview(host)
+        host.attach(shown)
+        shown.keepsRenderingOutOfSight = true
+        let plain = BrowserOutOfSightRenderingProbe(frame: root.bounds)
+        let plainHost = BrowserWebHostView(frame: root.bounds)
+        root.addSubview(plainHost)
+        plainHost.attach(plain)
+        let claimed = BrowserOutOfSightRenderingProbe(frame: root.bounds)
+        let controller = BrowserWebFocusRestorationController(webView: claimed)
+        let claimedLetGo = BrowserWebHostView(frame: root.bounds)
+        root.addSubview(claimedLetGo)
+        claimedLetGo.attach(claimed, focusRestoration: controller)
+        claimed.keepsRenderingOutOfSight = true
+        claimedLetGo.detach()
+        XCTAssertTrue(BrowserWebHostView.isParkedOutOfSight(claimed))
+        let otherWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 480), styleMask: [.titled], backing: .buffered,
+            defer: true)
+        let otherRoot = NSView(frame: NSRect(x: 0, y: 0, width: 640, height: 480))
+        otherWindow.contentView = otherRoot
+        let hiddenSpace = NSView(frame: otherRoot.bounds)
+        hiddenSpace.isHidden = true
+        otherRoot.addSubview(hiddenSpace)
+        let hiddenHost = BrowserWebHostView(frame: otherRoot.bounds)
+        hiddenSpace.addSubview(hiddenHost)
+        hiddenHost.attach(claimed)
+        XCTAssertTrue(claimed.window === window)
+        XCTAssertNil(hiddenHost.focusRestoration)
+
+        window.close()
+        plainHost.dismantle()
+
+        XCTAssertTrue(claimed.window === otherWindow)
+        hiddenSpace.isHidden = false
+        XCTAssertTrue(claimed.superview === hiddenHost)
+        XCTAssertTrue(hiddenHost.focusRestoration === controller)
+        claimed.keepsRenderingOutOfSight = false
+        hiddenHost.detach()
+
+        XCTAssertNil(plain.window)
+        XCTAssertFalse(BrowserWebHostView.isParkedOutOfSight(plain))
+
+        XCTAssertNil(parked.window)
+        XCTAssertEqual(parked.alphaValue, 1)
+        XCTAssertFalse(BrowserWebHostView.isParkedOutOfSight(parked))
+
+        host.removeFromSuperview()
+
+        XCTAssertNil(shown.window)
+        XCTAssertFalse(BrowserWebHostView.isParkedOutOfSight(shown))
+        parked.keepsRenderingOutOfSight = false
+        shown.keepsRenderingOutOfSight = false
+        host.detach()
+    }
+
     private func keyboardFallbackEvent(
         in window: NSWindow,
         type: NSEvent.EventType = .keyDown,
@@ -292,6 +466,24 @@ private final class BrowserWindowDepartureProbe: NSView {
         super.viewDidMoveToWindow()
         if window == nil { windowDepartures += 1 }
     }
+}
+
+@MainActor
+private final class BrowserOutOfSightRenderingProbe: NSView, BrowserNativePageSurfaceLifecycle {
+    var windowDepartures = 0
+    var keepsRenderingOutOfSight = false {
+        didSet { BrowserWebHostView.keepsRenderingOutOfSightDidChange(for: self) }
+    }
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { windowDepartures += 1 }
+    }
+
+    func didAttach(to host: BrowserWebHostView) {}
+    func willDetach(from host: BrowserWebHostView) {}
 }
 
 private struct FocusHostSetup {
