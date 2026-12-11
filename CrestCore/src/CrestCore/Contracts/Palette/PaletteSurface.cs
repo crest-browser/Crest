@@ -66,6 +66,9 @@ public sealed class PaletteSurface {
     /// The source must be the Start Page of the card it appears on.
     internal bool RequiresStartPage { get; }
 
+    /// The new-tab overlay and the Start Page field both start a navigation.
+    internal bool PrioritizesAddresses => StartsNewTab || RequiresStartPage;
+
     /// The host navigates a native destination in place.
     internal bool OpensNatively { get; }
 

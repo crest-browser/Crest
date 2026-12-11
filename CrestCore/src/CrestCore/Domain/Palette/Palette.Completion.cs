@@ -139,12 +139,13 @@ public sealed partial class Palette {
     /// browsers complete it: the host whole, without a `www.` nobody typed,
     /// up to the next `/` once a path is typed, and only for places a person
     /// typed or picked within the lifetime, a tab shows or keeps, or history
-    /// visited at least four times before the Space began remembering. Null
-    /// when none does, when one is exactly what was typed, or when the field
-    /// may not complete now.
+    /// visited at least four times before the Space began remembering. The
+    /// new-tab palette and Start Page also recognize an unambiguous host
+    /// prefix from the built-in website providers, even with inline
+    /// completion turned off. Null when the address is already complete.
     private AddressMatch? Completion(PaletteRankingInput question) {
-        if (context.Space is null || !question.AllowsCompletion || !Preferences.CompletesInline
-            || TypedAddress.Of(question.Text) is not { } typed)
+        if (context.Space is null || TypedAddress.Of(question.Text) is not { } typed
+            || !Preferences.CompletesInline && typed.Path is not null)
             return null;
         AddressMatch? best = null;
         double Use(AddressCandidate candidate) {
@@ -157,7 +158,21 @@ public sealed partial class Palette {
             if (string.Equals(match.Text, typed.Text, StringComparison.OrdinalIgnoreCase)) return null;
             if (best is null || match.Outranks(best, Use)) best = match;
         }
-        return best is null || best.Text.Length <= typed.Text.Length ? null : best;
+        return best ?? (question.PrioritizesAddresses && typed.Path is null ? ProviderHomepage(typed) : null);
+    }
+
+    private AddressMatch? ProviderHomepage(TypedAddress typed) {
+        if (PaletteMemory.WithoutWww(typed.Authority).Length < MinimumProviderHostPrefixLength) return null;
+        var homes = context.Catalog.Enabled.Where(provider => provider.BuiltIn is not null && provider.Kind == SearchProviderKind.Website)
+            .Select(provider => new SearchTemplate(provider.SearchTemplate).Home).OfType<string>().Distinct(StringComparer.Ordinal);
+        AddressMatch? found = null;
+        foreach (string home in homes) {
+            if (AddressCandidate.Of(home, AddressCandidate.HistorySource, context.Now, visits: 0)?.Completing(typed) is not { } match
+                || match.Text.Length == typed.Text.Length) continue;
+            if (found is not null) return null;
+            found = match;
+        }
+        return found;
     }
 
     /// What accepting `match` leaves in the field: its text, with the scheme

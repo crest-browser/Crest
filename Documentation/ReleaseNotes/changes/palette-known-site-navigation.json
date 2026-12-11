@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "palette-known-site-navigation",
+      "category": "improved",
+      "message": "Open a known website from the new-tab palette by typing the start of its address. The website appears above web search and matching tabs. Thanks to Abdallatif Sulaiman (@Abdallatif)."
+    }
+  ]
+}

@@ -9,6 +9,55 @@ namespace CrestCore.Tests;
 public sealed partial class BrowserContractsTests {
     #region Actions - Typed palette
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NewTabPaletteOpensAKnownHomepageBeforeSearchingOrSwitchingTabs(bool completesInline) {
+        var shown = Guid.NewGuid();
+        var pinned = OpenTab(Guid.NewGuid(), "Pinned video", "https://www.youtube.com/watch?v=pinned");
+        pinned["placement"] = "pinned";
+        pinned["savedURL"] = "https://www.youtube.com/watch?v=pinned";
+        var (session, space) = PaletteSession([
+            OpenTab(shown, "Home", "https://home.example/"),
+            OpenTab(Guid.NewGuid(), "Open video", "https://www.youtube.com/watch?v=open"), pinned]);
+        using var device = new TestDevice(session);
+        var window = device.Open(space, (space, shown));
+        var origin = new PaletteOrigin(window, space, shown, null, PaletteSurface.NewTab);
+        device.Send(new SetAppPreferences(device.Workspace, AppPreferences.Default with {
+            Palette = PalettePreferences.Default with { CompletesInline = completesInline }
+        }));
+
+        var result = device.Query(Matching(origin, "you"));
+        var rows = Ranked(result);
+        Assert.Equal(completesInline, result.Continuation is not null);
+        Assert.Equal([PaletteRowKind.OpenAddress, PaletteRowKind.Search], rows.Take(2).Select(row => row.Row.Kind));
+        Assert.Contains(rows.Skip(2), row => row.Row.Kind == PaletteRowKind.Tab);
+        Assert.Contains(rows.Skip(2), row => row.Row.Kind == PaletteRowKind.PinnedTab);
+        Assert.Equal(PaletteRowKind.OpenAddress, Ranked(device.Query(Matching(origin, "youtube.com")))[0].Row.Kind);
+        Assert.Equal(PaletteRowKind.Search, Ranked(device.Query(Matching(origin, "you ")))[0].Row.Kind);
+
+        var move = Assert.IsType<PaletteCommitMove>(rows[0].Primary.Move);
+        device.Send(move.Commit);
+        Assert.Equal("https://www.youtube.com/", device.Authority.Current.ViewedSpace(space)!.Tabs.Single(tab => tab.Id == device.Tab(window, space)).Url);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NewTabPaletteRecognizesABuiltInWebsiteInAFreshSpace(bool usesStartPage) {
+        var (session, space) = PaletteSession([]);
+        using var device = new TestDevice(session);
+        var window = device.Open(space);
+        var surface = usesStartPage ? PaletteSurface.Embedded : PaletteSurface.NewTab;
+        var origin = new PaletteOrigin(window, space, device.Tab(window, space), null, surface);
+
+        var rows = Ranked(device.Query(Matching(origin, "you")));
+
+        Assert.Equal(PaletteRowKind.OpenAddress, rows[0].Row.Kind);
+        Assert.Equal("https://www.youtube.com/", rows[0].Row.Address);
+        Assert.Equal(PaletteRowKind.Search, rows[1].Row.Kind);
+    }
+
     /// The ranker still leads with its best match. Tab uses a shortcut before a suffix
     /// and a weaker match after it.
     [Fact]

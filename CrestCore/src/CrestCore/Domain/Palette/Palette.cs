@@ -32,6 +32,9 @@ public sealed partial class Palette {
     /// The most search providers the palette offers as chips for one word.
     private const int MaximumMatchingProviders = 8;
 
+    /// The fewest characters that can match a built-in site's host.
+    private const int MinimumProviderHostPrefixLength = 3;
+
     #endregion
 
     #region Variables
@@ -132,19 +135,25 @@ public sealed partial class Palette {
     /// and Return does what the field shows.
     private PaletteAnswer Typed(PaletteQuery query, PaletteRankingInput question) {
         var found = Intents(query);
-        bool searches = found.FirstOrDefault()?.Kind == PaletteRowKind.Search;
+        var intent = found.FirstOrDefault();
+        bool searches = intent?.Kind == PaletteRowKind.Search;
         bool completes = question.AllowsCompletion && (!searches || query.IsName);
         var habit = Preferences.LearnsChoices ? context.Memory.Habit(query.Text, context.Now) : null;
-        var completion = completes ? Completion(question) : null;
-        if (completion is not null && habit is not null && habit != PaletteDestination.Address(completion.Opens)) completion = null;
-        var ranked = Rank(query, question, found.FirstOrDefault());
-        var lead = PaletteLeadRule.First(context, new(query, completion, completes ? habit : null, ranked, completes, searches));
+        var match = completes && (Preferences.CompletesInline || question.PrioritizesAddresses && searches) ? Completion(question) : null;
+        if (!question.PrioritizesAddresses && match is not null && habit is not null && habit != PaletteDestination.Address(match.Opens)) match = null;
+        var completion = Preferences.CompletesInline ? match : null;
+        var direct = question.PrioritizesAddresses && intent?.Kind == PaletteRowKind.OpenAddress ? intent : null;
+        string? opened = question.PrioritizesAddresses && searches ? match?.Opens ?? intent?.Address : intent?.Address;
+        var ranked = Rank(query, question, opened);
+        var lead = PaletteLeadRule.First(context,
+            new(query, match, completes ? habit : null, ranked, completes, searches, question.PrioritizesAddresses, direct));
         if (lead is not null) ranked.RemoveAll(entry => entry.Row with { Reason = lead.Row.Reason } == lead.Row);
         List<PaletteGroup> groups = [];
         List<PaletteRow> intents = [];
         if (lead is not null && Preferences.ShowsTopHit) groups.Add(new(PaletteSection.TopHit, [lead.Row]));
         else if (lead is not null) intents.Add(lead.Row);
-        intents.AddRange(found.Where(intent => intent.Address != lead?.Row.Address));
+        intents.AddRange(found.Where(row => row.Address != lead?.Row.Address
+            && !(question.PrioritizesAddresses && match is not null && row.Kind == PaletteRowKind.OpenAddress)));
         var matching = MatchingProviders(query);
         var offered = matching.Count == 0
             ? null : new SearchOffer(matching[0], matching[0].HasShortcut(PaletteNotation.Provider.Word(query.Text)));
@@ -171,13 +180,12 @@ public sealed partial class Palette {
 
     /// Every row the offered kinds find for `query`, one per place: a page
     /// open in a tab is that tab, kept wins over history, and the address the
-    /// text opens is never repeated as history. `intent` is the first row the
-    /// text runs, whose address the text opens or searches.
-    private List<PaletteCandidate> Rank(PaletteQuery query, PaletteRankingInput question, PaletteRow? intent) {
+    /// text opens or completes is never repeated as history.
+    private List<PaletteCandidate> Rank(PaletteQuery query, PaletteRankingInput question, string? address) {
         List<PaletteCandidate> ranked = [.. PaletteSource.All.Where(Preferences.Offers)
             .SelectMany(source => source.Candidates(context, query, question, narrowed: false))];
         var claimed = new HashSet<string>(StringComparer.Ordinal);
-        if (intent?.Address is { } opened && PaletteMemory.Place(opened) is { } intentPlace) claimed.Add(intentPlace);
+        if (address is not null && PaletteMemory.Place(address) is { } intentPlace) claimed.Add(intentPlace);
         if (context.Space is { } space)
             foreach (var tab in space.Tabs)
                 if ((tab.SavedAddress ?? tab.Url) is { } url && PaletteMemory.Place(url) is { } place) claimed.Add(place);

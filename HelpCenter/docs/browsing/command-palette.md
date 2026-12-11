@@ -21,7 +21,9 @@ Before you type, the palette shows **Recent Tabs**, the tabs you used most recen
 
 ## Complete addresses
 
-As you type the start of a site you've typed or opened before, or one a tab shows, the palette fills in the rest of its address in gray. It completes the site name, without `www.`, and once you type a `/`, the next part of the path. **Return** opens what the field shows. Press **Tab**, **Right Arrow**, or **End** to accept the completion and keep typing, or **Escape** or **Delete** to reject it, which makes **Return** run what you typed.
+As you type the start of a known address, the palette fills in the rest of the site name in gray. Once you type a `/`, it can complete the next part of the path. Press **Tab**, **Right Arrow**, or **End** to accept the completion and keep typing, or **Escape** or **Delete** to dismiss the completion.
+
+Press **Command-T** or use the Start Page field to open a known site directly. For example, type `you` to see **Open youtube.com** first, followed by a web search and matching tabs. The website result also appears when **Complete addresses inline** is off. Press **Return** to open the selected result.
 
 ## Search a site or ask an assistant
 
