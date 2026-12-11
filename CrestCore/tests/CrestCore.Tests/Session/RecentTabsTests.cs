@@ -98,6 +98,32 @@ public sealed partial class BrowserContractsTests {
         Assert.NotEmpty(RecentFocus(device, window));
     }
 
+    /// A tab opened behind the shown one stands right after it, the latest
+    /// opened first, so the most recent tab command goes to it, and it takes
+    /// its place among the shown tabs once the window has shown it.
+    [Fact]
+    public void ATabOpenedBehindIsTheMostRecentTab() {
+        var f = new OrderSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.C1));
+        ShowAll(device, window, f.Space, f.C2, f.C3);
+        Guid Behind() {
+            var id = Guid.NewGuid();
+            device.Clock.Now = device.Clock.Now.AddSeconds(1);
+            device.Send(new OpenTab(device.Workspace, window, f.Space, id, new TabContent($"https://behind.example/{id}",
+                View: null, Title: null), TabPlacement.Current, AfterTabId: f.C3, Shows: false, PlacesAsNewTab: true));
+            Load(device, window, f.Space, id);
+            return id;
+        }
+
+        Guid first = Behind(), second = Behind();
+        Assert.Equal([f.C3, second, first, f.C2, f.C1], RecentFocus(device, window));
+
+        device.Send(new ShowMostRecentTab(window));
+        Assert.Equal(second, device.Tab(window, f.Space));
+        Assert.Equal([second, first, f.C3, f.C2, f.C1], RecentFocus(device, window));
+    }
+
     /// Each window keeps its own list, whatever the other showed more recently.
     [Fact]
     public void EachWindowKeepsItsOwnRecentTabs() {

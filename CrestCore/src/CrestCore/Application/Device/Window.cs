@@ -196,7 +196,8 @@ internal sealed class Window {
     public void PresentSpaceManager(bool shows) => ShowsSpaceManager = shows;
 
     /// The tabs the window showed in `space`, as the items a person switches
-    /// between, the shown one first and then the rest most recent first, up to
+    /// between, the shown one first, then the tabs it opened behind and has
+    /// not shown yet, the latest first, then the rest most recent first, up to
     /// the limit. The members of a split are one item, at the place of the
     /// member shown last, which the item focuses; a Start Page leaves out of
     /// every item but the shown one, and so does an item none of whose pages
@@ -206,9 +207,14 @@ internal sealed class Window {
         ArgumentNullException.ThrowIfNull(space);
         if (Tab(space.Id) is not { } shown || !Contains(space, shown)) return [];
         List<RecentTabItem> items = [new(space.Id, Cards(space, shown).TabIds, shown)];
-        if (!recent.TryGetValue(space.Id, out var history)) return items;
-        for (int index = history.Count - 1; index >= 0 && items.Count < RecentLimit; index--) {
-            var tab = space.Tabs.FirstOrDefault(candidate => candidate.Id == history[index]);
+        // A tab opened behind takes its opening time as its last use.
+        IEnumerable<TabState?> opened = space.Tabs.Where(tab => unvisited.Contains((space.Id, tab.Id)))
+            .OrderByDescending(tab => tab.LastActivatedAt);
+        IEnumerable<TabState?> history = recent.TryGetValue(space.Id, out var shownBefore)
+            ? Enumerable.Reverse(shownBefore).Select(tabId => space.Tabs.FirstOrDefault(candidate => candidate.Id == tabId))
+            : [];
+        foreach (var tab in opened.Concat(history)) {
+            if (items.Count >= RecentLimit) break;
             if (tab is null || tab.IsStartPage || unseen.Contains((space.Id, tab.Id))
                 || departed.Contains((space.Id, tab.Id)) || items.Any(item => item.TabIds.Contains(tab.Id))) continue;
             var cards = Cards(space, tab.Id).TabIds;

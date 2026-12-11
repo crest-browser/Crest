@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "recent-tabs-include-background-tabs",
+      "category": "improved",
+      "message": "A tab opened in the background is now the most recent tab, so Control-Tab goes straight to it and the recent tabs switcher lists it."
+    }
+  ]
+}
