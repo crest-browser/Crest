@@ -104,10 +104,10 @@ export class SiteExtensions {
      * `actions` with those `ids` names first, in that order, then the rest in
      * their own, as the Mac's `ChromiumExtensionStore.siteControlActions` sorts them.
      */
-    private static ordering(
-        actions: readonly ActionPresentation[],
+    public static ordering<Action extends ExtensionAction>(
+        actions: readonly Action[],
         ids: readonly string[],
-    ): readonly ActionPresentation[] {
+    ): readonly Action[] {
         if (!ids.length) return actions;
         const rank = new Map<string, number>();
         ids.forEach((id, index) => {
