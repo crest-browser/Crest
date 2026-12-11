@@ -1,0 +1,6 @@
+{
+  "content/browser/renderer_host/browser_compositor_view_mac.mm": {
+    "after": "c0a72e283fa523ffca1181fd96d5a649b990e42b21a5be3e0f6813e3b94c1fd7",
+    "before": "710968c986105f73a0a01c95331c8049d007e1c9cffda35a21667118c3ecbdfd"
+  }
+}

@@ -51,6 +51,7 @@ CI_ONLY = (
 
 # More specific paths precede their parent directories.
 PRODUCTS = (
+    (MAC, ("CrestEngines/Chromium/Layers/Mac/",)),
     (DESKTOP, ("CrestDesktop/", "CrestEngines/Chromium/Layers/", "CrestEngines/Chromium/Hosts/",
                ".github/actions/package-windows/", "Scripts/package-windows.py",
                "Scripts/smoke-windows.mjs")),
