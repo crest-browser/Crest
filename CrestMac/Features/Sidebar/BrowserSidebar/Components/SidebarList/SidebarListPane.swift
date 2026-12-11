@@ -93,7 +93,8 @@ private struct SidebarListRepresentable<Background: View>: NSViewRepresentable {
         CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
     }
 
-    static func dismantleNSView(_ view: SidebarListView, coordinator: ()) {
+    static func dismantleNSView(_ view: SidebarListView, coordinator: Coordinator) {
         view.disconnect()
+        coordinator.background = nil
     }
 }

@@ -68,6 +68,8 @@ final class SidebarListView: NSView {
         /// Whether a lift is in flight, while which the sections take drops.
         var takesDrops: Bool
         var metrics: RowMetrics
+        /// What decides each folder entry's height, by entry.
+        var folderShapes: [SidebarListEntry.ID: Int]
     }
 
     /// The list's content, which gives assistive technologies its rows in the
@@ -139,6 +141,8 @@ final class SidebarListView: NSView {
     /// Whether a lift is in flight, while which the sections take drops.
     private(set) var takesDrops = false
     private var heights: [SidebarListEntry.HeightKey: CGFloat] = [:]
+    /// What decided each folder entry's height at the latest read.
+    private var folderShapes: [SidebarListEntry.ID: Int] = [:]
     private var metrics: RowMetrics?
     /// Measures rows the list does not host.
     private let measurer = NSHostingController<SidebarListRow?>(rootView: nil)
@@ -202,6 +206,9 @@ final class SidebarListView: NSView {
     /// How far behind where it has scrolled the list's own glide draws it.
     private var glideTrail: CGFloat = 0
     private var glideTrailEnd: Task<Void, Never>?
+    /// The list's own glide under way: how far it scrolled at once, and how
+    /// much of that the glide has still to show a time into it.
+    private var clipGlide: (shift: CGFloat, left: (TimeInterval) -> CGFloat)?
 
     // Updating and input
     private var isTracking = false
@@ -332,7 +339,9 @@ final class SidebarListView: NSView {
         if window != nil {
             wheelScroll.attach(to: scrollView)
             if pressMonitor == nil {
-                pressMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] event in
+                pressMonitor = NSEvent.addLocalMonitorForEvents(
+                    matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+                ) { [weak self] event in
                     self?.didPress(event)
                     return event
                 }
@@ -447,7 +456,8 @@ final class SidebarListView: NSView {
             density: BrowserSidebarDensity.current)
         return Snapshot(
             entries: entries, selectedID: shownIDs.count == 1 ? shownIDs.first : nil, showsSeveral: shownIDs.count > 1,
-            shown: shown, drag: drag, takesDrops: state.hasLiftInFlight, metrics: metrics)
+            shown: shown, drag: drag, takesDrops: state.hasLiftInFlight, metrics: metrics,
+            folderShapes: folderShapes(of: entries, configuration))
     }
 
     private func apply(_ snapshot: Snapshot, animated: Bool) {
@@ -470,6 +480,7 @@ final class SidebarListView: NSView {
         for id in changedIDs {
             if let index = entryIndex[id] { heights[entries[index].heightKey] = nil }
         }
+        remeasureFolders(shapedAs: snapshot.folderShapes)
         let liftOwners = [drag?.liftOwnerID, snapshot.drag?.liftOwnerID]
         let severalChanged = snapshot.showsSeveral != showsSeveralSelected
         drag = snapshot.drag
@@ -521,15 +532,23 @@ final class SidebarListView: NSView {
         contentHeight = y
         let clipView = scrollView.contentView
         let scrolledFrom = clipView.bounds.origin.y
+        // Rows wholly above those in view that took another height, as a
+        // folder out of view does, leave the rows in view where they show.
+        let anchoring = drag == nil ? previous.map { heightChange(above: scrolledFrom, since: $0) } ?? 0 : 0
         isSizingDocument = true
         sizeDocument()
+        if abs(anchoring) > 0.5 {
+            let maximum = max(0, document.bounds.height - clipView.bounds.height)
+            moveClip(to: min(max(0, scrolledFrom + anchoring), maximum))
+        }
         isSizingDocument = false
 
         let reduceMotion = configuration.environment.accessibilityReduceMotion
         let animates = previous != nil && !reduceMotion && window != nil
         let step = BrowserStagePiece.frameStep(on: window?.screen)
         // Content that now ends above where the list was scrolled moved the
-        // list back, which glides with the rows rather than jumping.
+        // list back, which glides with the rows rather than jumping, as the
+        // list follows the rows in view when rows above them change.
         let scrolledBack = clipView.bounds.origin.y - scrolledFrom
         if animates, abs(scrolledBack) > 0.5 { glideClip(by: scrolledBack, along: spring, step: step) }
         // Rows that went fade out where they showed, under the rows that
@@ -543,6 +562,17 @@ final class SidebarListView: NSView {
         updateGap(to: gap, animated: animates, along: spring, step: step)
         updateHighlight(animated: animates, along: spring, step: step)
         updatePill(animated: animates)
+    }
+
+    /// How much the rows that lay wholly above `top` in `previous` changed
+    /// in height since.
+    private func heightChange(above top: CGFloat, since previous: [SidebarListEntry.ID: CGRect]) -> CGFloat {
+        var change: CGFloat = 0
+        for (index, entry) in entries.enumerated() {
+            guard let old = previous[entry.id], old.maxY <= top + 0.5 else { continue }
+            change += frames[index].height - old.height
+        }
+        return change
     }
 
     private func sizeDocument() {
@@ -560,6 +590,27 @@ final class SidebarListView: NSView {
         let height = measure(entry, width: width, configuration: configuration)
         heights[key] = height
         return height
+    }
+
+    /// What decides each folder entry's height among `entries`, by entry.
+    private static func folderShapes(
+        of entries: [SidebarListEntry], _ configuration: Configuration
+    ) -> [SidebarListEntry.ID: Int] {
+        var shapes: [SidebarListEntry.ID: Int] = [:]
+        for entry in entries {
+            shapes[entry.id] = entry.folderShape(
+                in: configuration.context.space, interaction: configuration.interaction)
+        }
+        return shapes
+    }
+
+    /// Measures again each folder whose shape changed out of view, where
+    /// no row reports how tall it now draws.
+    private func remeasureFolders(shapedAs shapes: [SidebarListEntry.ID: Int]) {
+        for (id, shape) in shapes where cells[id] == nil && folderShapes[id].map({ $0 != shape }) == true {
+            if let index = entryIndex[id] { heights[entries[index].heightKey] = nil }
+        }
+        folderShapes = shapes
     }
 
     private func measure(_ entry: SidebarListEntry, width: CGFloat, configuration: Configuration) -> CGFloat {
@@ -587,10 +638,12 @@ final class SidebarListView: NSView {
         DispatchQueue.main.async { [weak self] in self?.relayoutResizedRows() }
     }
 
-    /// Lays the rows out again around the rows that took another height.
+    /// Lays the rows out again around the rows that took another height,
+    /// and the folders out of view that changed with them.
     private func relayoutResizedRows() {
         guard isResizeScheduled else { return }
         isResizeScheduled = false
+        if let configuration { remeasureFolders(shapedAs: Self.folderShapes(of: entries, configuration)) }
         relayout(from: previousFrames, along: CrestMotion.disclosureSpring)
         reorder.didLayOut()
     }
@@ -839,15 +892,19 @@ final class SidebarListView: NSView {
         guard animates, let layer = clipView.layer else { return }
         let direction = clipView.convertToLayer(NSPoint(x: 0, y: 1)).y - clipView.convertToLayer(.zero).y
         let step = BrowserStagePiece.frameStep(on: window?.screen)
+        let left: (TimeInterval) -> CGFloat = { time in
+            let progress = min(1, max(0, time / Self.glideDuration))
+            let eased = progress < 0.5 ? 4 * progress * progress * progress : 1 - pow(-2 * progress + 2, 3) / 2
+            return CGFloat(1 - eased)
+        }
         let animation = BrowserStagePiece.motion(
             "sublayerTransform.translation.y", on: layer, lasting: Self.glideDuration, step: step
         ) {
-            let progress = min(1, max(0, $0 / Self.glideDuration))
-            let eased = progress < 0.5 ? 4 * progress * progress * progress : 1 - pow(-2 * progress + 2, 3) / 2
-            return NSNumber(value: Double((target - start) * direction) * (1 - eased))
+            NSNumber(value: Double((target - start) * direction * left($0)))
         }
         animation.isAdditive = true
         layer.add(animation, forKey: Self.glideKey)
+        clipGlide = (target - start, left)
     }
 
     /// Shows the list where it was before it moved by `shift`, and glides it
@@ -857,14 +914,37 @@ final class SidebarListView: NSView {
         guard let layer = clipView.layer else { return }
         holdGlideTrail(-shift, for: spring.settlingDuration)
         let direction = clipView.convertToLayer(NSPoint(x: 0, y: 1)).y - clipView.convertToLayer(.zero).y
+        let left: (TimeInterval) -> CGFloat = { 1 - spring.value(target: CGFloat(1), time: $0) }
         let animation = BrowserStagePiece.motion(
             "sublayerTransform.translation.y", on: layer, lasting: spring.settlingDuration, step: step
         ) {
-            let left = 1 - spring.value(target: CGFloat(1), time: $0)
-            return NSNumber(value: Double(shift * direction * left))
+            NSNumber(value: Double(shift * direction * left($0)))
         }
         animation.isAdditive = true
         layer.add(animation, forKey: Self.glideKey)
+        clipGlide = (shift, left)
+    }
+
+    /// Ends the list's own glide where it shows, so a press lands on the row
+    /// drawn under the pointer rather than the row the glide is headed for.
+    private func settleClipGlide() {
+        guard let glide = clipGlide else { return }
+        clipGlide = nil
+        let clipView = scrollView.contentView
+        guard let layer = clipView.layer,
+            let elapsed = BrowserStagePiece.elapsed(Self.glideKey, on: layer, at: CACurrentMediaTime())
+        else { return }
+        layer.removeAnimation(forKey: Self.glideKey)
+        glideTrailEnd?.cancel()
+        glideTrail = 0
+        let maximum = max(0, document.bounds.height - clipView.bounds.height)
+        let shown = clipView.bounds.origin.y - glide.shift * glide.left(elapsed)
+        let scale = window?.backingScaleFactor ?? 1
+        let target = min(max(0, (shown * scale).rounded() / scale), maximum)
+        if abs(target - clipView.bounds.origin.y) > 0.25 { moveClip(to: target) } else { updateCells() }
+        // The press's own work, such as showing the tab it selects, can hold
+        // the window's next frame. The list stops on screen now.
+        CATransaction.flush()
     }
 
     /// Moves the list by `step` at once, as a lift held at an edge asks,
@@ -902,12 +982,15 @@ final class SidebarListView: NSView {
 
     // MARK: - Actions - Pressing
 
-    /// A press anywhere over the list gives up address focus, which on this
-    /// shell stays until something takes it away.
+    /// A press anywhere over the list lands on the row drawn under the
+    /// pointer, and a left press gives up address focus, which on this shell
+    /// stays until something takes it away.
     private func didPress(_ event: NSEvent) {
         guard event.window === window, window != nil else { return }
         let point = convert(event.locationInWindow, from: nil)
         guard bounds.contains(point) else { return }
+        settleClipGlide()
+        guard event.type == .leftMouseDown else { return }
         BrowserAddressFocusDismissal.dismiss()
     }
 }

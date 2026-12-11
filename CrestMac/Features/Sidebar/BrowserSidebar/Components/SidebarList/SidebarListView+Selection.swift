@@ -117,7 +117,7 @@ extension SidebarListView {
             return
         }
         let clip = scrollView.contentView.bounds
-        let frame = frames[index]
+        let frame = shownRowFrame(of: shown, in: frames[index], clip: clip, configuration)
         let edge: VerticalEdge? =
             if frame.maxY <= clip.minY + 1 {
                 .top
@@ -134,6 +134,23 @@ extension SidebarListView {
         pill.show(
             pillView(for: shown.tab, at: edge, press: press, configuration), for: shown.tab.id, at: edge, in: bounds,
             animated: animated, grows: !configuration.environment.accessibilityReduceMotion, step: step)
+    }
+
+    /// Where the row of the shown tab lies in the list's content: inside a
+    /// folder or a split on screen, its own row, where the row registered it
+    /// lies, and otherwise the entry it lies in.
+    private func shownRowFrame(
+        of shown: (tab: TabStateModel, entryID: SidebarListEntry.ID), in entryFrame: CGRect, clip: CGRect,
+        _ configuration: Configuration
+    ) -> CGRect {
+        guard shown.entryID != .item(.tab(shown.tab.id)), entryFrame.intersects(clip), !viewportFrame.isEmpty,
+            let row = configuration.interaction.sidebarReorderState.registeredFrame(
+                of: .tab(shown.tab.id), in: BrowserSpaceRuntimeAssignment(space: configuration.context.space),
+                scrollRegionID: regionID)
+        else { return entryFrame }
+        return CGRect(
+            x: entryFrame.minX, y: clip.minY + row.minY - viewportFrame.minY, width: entryFrame.width,
+            height: row.height)
     }
 
     /// Sends the pill away while the list moves, and brings it back once the

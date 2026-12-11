@@ -208,4 +208,39 @@ struct SidebarListEntry: Identifiable {
         }
         return entries
     }
+
+    /// What decides how tall a folder entry draws, or nil for any other
+    /// entry: whether the folder and each folder inside it is open, what
+    /// each holds, and the tabs a closed one keeps on screen. Reading it
+    /// observes all of that, so a folder that changes out of view, where no
+    /// row reports its height, still reaches the list.
+    @MainActor
+    func folderShape(in space: SpaceModel, interaction: BrowserSidebarInteractionState) -> Int? {
+        guard case .item(let item) = content, case .folder(let folder) = item.content else { return nil }
+        var hasher = Hasher()
+        var visited = Set<UUID>()
+        Self.combineShape(of: folder, in: space, interaction: interaction, into: &hasher, visited: &visited)
+        return hasher.finalize()
+    }
+
+    @MainActor
+    private static func combineShape(
+        of folder: FolderStateModel, in space: SpaceModel, interaction: BrowserSidebarInteractionState,
+        into hasher: inout Hasher, visited: inout Set<UUID>
+    ) {
+        guard visited.insert(folder.id).inserted else { return }
+        let visibility = interaction.collapsedFolderVisibility(
+            for: BrowserFolderRuntimeAssignment(folderID: folder.id, spaceID: space.id, profileID: space.profileID)
+        ).state
+        hasher.combine(folder.id)
+        hasher.combine(folder.isCollapsed)
+        hasher.combine(visibility.isOpenInClosedFolder)
+        hasher.combine(visibility.keptTabIDs)
+        for row in space.sidebar.inside(folder.id).rows {
+            hasher.combine(row.id)
+            hasher.combine(row.members)
+            guard row.kind.opensList, let child = space.folders.model(row.id) else { continue }
+            combineShape(of: child, in: space, interaction: interaction, into: &hasher, visited: &visited)
+        }
+    }
 }
