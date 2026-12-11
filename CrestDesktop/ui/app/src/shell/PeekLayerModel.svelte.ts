@@ -92,7 +92,12 @@ export class PeekLayerModel {
     public card = $state<HTMLElement>();
     public still = $state<string>();
     public handedOff = $state(false);
-    public atRest = $state(false);
+    private atRest = $state(false);
+
+    /** A pull scales the resting layout, so its page can draw during the gesture and through settlement. */
+    public get showsGuest(): boolean {
+        return !!this.content && !this.handedOff && (!!this.layer.peek.pull || this.atRest);
+    }
 
     /** Whether Peek's document is filling its window. */
     public get isFullscreen(): boolean {
@@ -211,10 +216,12 @@ export class PeekLayerModel {
         );
         $effect(() => {
             const pageId = this.pageId;
-            const unmount = this.layer.exit?.mounted(pageId, this);
+            const exit = this.layer.exit;
+            const unmount = exit?.mounted(pageId, this);
             return () => {
                 unmount?.();
-                this.layer.exit?.onComplete(pageId);
+                // A zero-duration exit can unmount while the close is still being applied.
+                queueMicrotask(() => exit?.onComplete(pageId));
             };
         });
         $effect(() => this.findSurface());
@@ -222,7 +229,7 @@ export class PeekLayerModel {
             if (this.stack) this.motion.followPull(this.stack);
         });
         $effect(() => {
-            if (this.content && !this.layer.hidden)
+            if (this.content && !this.layer.hidden && !this.isPulling)
                 return this.layer.session.guests?.holdEscape(this.pageId, () => this.layer.onEscape());
         });
         $effect(() => {
@@ -403,10 +410,11 @@ export class PeekLayerModel {
     }
 
     private reveal(): (() => void) | undefined {
-        const embed = this.element;
-        if (!(embed instanceof HTMLIFrameElement) || this.loadedFrame !== embed || !this.canReveal) return;
+        const element = this.element;
+        if (!element || !this.canReveal) return;
+        if (element instanceof HTMLIFrameElement ? this.loadedFrame !== element : !this.layer.peek.pull) return;
         const { duration, css: easing } = Timed.of(motion.contentReveal);
-        const reveal = embed.animate([{ opacity: 0 }, { opacity: 1 }], {
+        const reveal = element.animate([{ opacity: 0 }, { opacity: 1 }], {
             duration: Timed.reducesMotion() ? 0 : duration,
             delay: Timed.reducesMotion() ? 0 : 34,
             easing,
