@@ -23,6 +23,12 @@
       "category": "fixed",
       "message": "Dragging a tab through the sidebar no longer makes the tabs below it jump back and forth each time it passes over another tab.",
       "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "dock-menu-icons-drawn-at-launch",
+      "category": "fixed",
+      "message": "On Mac, the first tab you drag after opening Crest no longer pauses for a moment.",
+      "platforms": ["mac"]
     }
   ]
 }
