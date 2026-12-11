@@ -194,6 +194,15 @@ final class BrowserAgentSignInTests: XCTestCase {
         // Moving in the field changes nothing, and the agent may send the form.
         _ = try await fixture.message("press_key", reference.merging(["key": .string("ArrowLeft")]) { $1 })
         try await assertFields(of: page, hold: [Self.username, Self.password])
+        _ = try await page.webView.evaluateJavaScript(
+            """
+            document.querySelector('form').addEventListener(
+              'submit', (event) => { event.preventDefault(); window.sent = true; });
+            """)
+        _ = try await fixture.message("press_key", reference.merging(["key": .string("Enter")]) { $1 })
+        let sent = try await page.webView.evaluateJavaScript("window.sent === true") as? Bool
+        XCTAssertEqual(sent, true)
+        try await assertFields(of: page, hold: [Self.username, Self.password])
 
         // No capture shows the password, not even as dots, which tell its
         // length.
@@ -226,6 +235,24 @@ final class BrowserAgentSignInTests: XCTestCase {
             fixture, tool: "fill", reference.merging(["uid": .string(copy), "value": .string("x")]) { $1 },
             .filledField)
         await assertRefused(fixture, tool: "type_text", reference.merging(["text": .string("x")]) { $1 }, .filledField)
+        // Where Enter is a new line, which would split the copy into parts
+        // no answer hides, it is refused too.
+        let multiline = [
+            "document.createElement('textarea')",
+            "Object.assign(document.createElement('div'), { contentEditable: 'true' })",
+        ]
+        for made in multiline {
+            _ = try await page.webView.callAsyncJavaScript(
+                """
+                const lines = \(made);
+                document.body.append(lines);
+                lines[lines.isContentEditable ? 'textContent' : 'value'] = password;
+                lines.focus();
+                """, arguments: ["password": Self.password], in: nil, contentWorld: .page)
+            await assertRefused(
+                fixture, tool: "press_key", reference.merging(["key": .string("Enter")]) { $1 }, .filledField)
+            _ = try await page.webView.evaluateJavaScript("document.activeElement.remove()")
+        }
         await assertRefused(fixture, tool: "screenshot", reference, .filledPasswordShown)
         for text in read { XCTAssertFalse(text.contains(Self.password), text) }
         XCTAssertFalse(filled.contains(Self.username))

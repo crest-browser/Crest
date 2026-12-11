@@ -393,8 +393,14 @@ extension BrowserMacAgents {
         return try await serially(on: press.tab) { () async throws(BrowserAgentFailure) -> AgentToolResult in
             let page = try await self.settledPage(for: press.tab, call)
             // Keys that only move, send or leave a field may reach one Crest
-            // filled, so the agent can submit the form.
-            if key.mayChangeText(with: modifiers) { try await self.refuseChangingAgentFill(on: page, tab: press.tab) }
+            // filled, so the agent can submit the form. Enter sends a
+            // field's form, but in a text area it is a new line, which
+            // would split a password there into parts no answer hides.
+            if key.mayChangeText(with: modifiers) {
+                try await self.refuseChangingAgentFill(on: page, tab: press.tab)
+            } else if key.breaksLines {
+                try await self.refuseChangingAgentFill(on: page, tab: press.tab, newLine: true)
+            }
             let delivered = try await self.deliver(
                 .press(key.pageKey, modifiers: modifiers), to: page, tab: press.tab, call)
             return .message(Self.done("Pressed \(press.key).", delivered))

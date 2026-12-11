@@ -95,12 +95,13 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
     /// Whether an agent's input to `page` now would change what Crest
     /// filled: a field Crest filled for an agent's sign-in that the person
     /// hasn't edited since, or a field that holds one of these passwords.
-    /// Only a page of a site Crest filled is asked, with that site's
-    /// passwords alone; no other site's page is handed one.
-    @MainActor func isReached(byInputTo page: BrowserPage) async -> Bool {
+    /// Input that is only a `newLine`, as Enter gives, changes a text area
+    /// or editable text alone. Only a page of a site Crest filled is asked,
+    /// with that site's passwords alone; no other site's page is handed one.
+    @MainActor func isReached(byInputTo page: BrowserPage, newLine: Bool = false) async -> Bool {
         let passwords = passwords(filledInto: page)
         guard !passwords.isEmpty else { return false }
-        return await page.agentInputReachesFill(passwords: passwords)
+        return await page.agentInputReachesFill(passwords: passwords, newLine: newLine)
     }
 
     // MARK: - Actions - Captures

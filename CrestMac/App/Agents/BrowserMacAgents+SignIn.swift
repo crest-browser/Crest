@@ -250,10 +250,14 @@ extension BrowserMacAgents {
     /// what Crest filled for agents in the tab's Space group: a field Crest
     /// filled for an agent's sign-in that the person hasn't edited since, or
     /// one that holds a password Crest filled. The person's edit makes a
-    /// field theirs, and agents may change it from then on.
-    func refuseChangingAgentFill(on page: BrowserPage, tab tabID: UUID) async throws(BrowserAgentFailure) {
+    /// field theirs, and agents may change it from then on. Input that is
+    /// only a `newLine` is refused in a text area or editable text alone,
+    /// where it would split what the field holds.
+    func refuseChangingAgentFill(
+        on page: BrowserPage, tab tabID: UUID, newLine: Bool = false
+    ) async throws(BrowserAgentFailure) {
         guard let fill = agentFill(inGroupOfTab: tabID) else { return }
-        if await fill.isReached(byInputTo: page) { throw .filledField }
+        if await fill.isReached(byInputTo: page, newLine: newLine) { throw .filledField }
     }
 
     /// Lets go of each tab's page Crest filled a saved login into for an

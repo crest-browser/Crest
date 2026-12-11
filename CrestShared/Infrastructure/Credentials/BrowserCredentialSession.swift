@@ -281,18 +281,20 @@ final class BrowserCredentialSession {
     /// agents in the page's main document or another document of `site`,
     /// the page's own site, which alone Crest fills for an agent: the field
     /// focused there is one Crest filled for an agent's sign-in that the
-    /// person hasn't edited since, or holds one of `passwords`. The bridge's
-    /// world compares them, which saw them when Crest filled them.
+    /// person hasn't edited since, or holds one of `passwords`. Input that
+    /// is only a `newLine` changes a text area or editable text alone. The
+    /// bridge's world compares them, which saw them when Crest filled them.
     func agentInputReachesFill(
-        passwords: [String], site: CredentialOrigin?, evaluate: Evaluate?, inMainFrame: EvaluateInMainFrame?
+        passwords: [String], newLine: Bool, site: CredentialOrigin?, evaluate: Evaluate?,
+        inMainFrame: EvaluateInMainFrame?
     ) async -> Bool {
         await anyDocument(
             of: site,
             answers: """
                 const bridge = globalThis.__crestCredentialBridge;
-                return bridge ? bridge.agentInputReachesFill(passwords) === true : null;
+                return bridge ? bridge.agentInputReachesFill(passwords, newLine) === true : null;
                 """,
-            arguments: ["passwords": passwords], evaluate: evaluate, inMainFrame: inMainFrame)
+            arguments: ["passwords": passwords, "newLine": newLine], evaluate: evaluate, inMainFrame: inMainFrame)
     }
 
     /// Whether the page's main document or another document of `site`, the

@@ -39,6 +39,10 @@ struct BrowserAgentKey {
     /// field's form, changes only a text area, as a new line.
     let changesText: Bool
 
+    /// Whether pressing the key alone starts a new line in a text area or
+    /// editable text, as Enter does.
+    var breaksLines: Bool { text == "\r" }
+
     /// The key as the engine contract carries it.
     var pageKey: PageKey { PageKey(key: key, code: code, keyCode: keyCode, text: text) }
 

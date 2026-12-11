@@ -771,16 +771,19 @@
     // agent: the focused field is one Crest filled for an agent's sign-in
     // that the person hasn't edited since, or holds one of `passwords`.
     // A frame of the document's own site that has the focus answers for
-    // its own fields, through its own bridge.
-    agentInputReachesFill(passwords) {
+    // its own fields, through its own bridge. Input that is only a new
+    // line, as Enter gives, changes a text area or editable text alone;
+    // in any other field it sends the form and changes nothing.
+    agentInputReachesFill(passwords, newLine) {
       const field = focusedControl();
       if (!field) return false;
-      if (agentFills.has(field)) return true;
       const inner = sameSiteDocumentOf(field);
       if (inner) {
         const bridge = inner.defaultView?.__crestCredentialBridge;
-        return bridge ? bridge.agentInputReachesFill(passwords) === true : true;
+        return bridge ? bridge.agentInputReachesFill(passwords, newLine) === true : true;
       }
+      if (newLine && htmlNameOf(field) !== "textarea" && !field.isContentEditable) return false;
+      if (agentFills.has(field)) return true;
       const values = Array.isArray(passwords) ? passwords : [];
       return holdsAny(isControl(field) ? field.value : field.isContentEditable ? field.textContent : null, values);
     },

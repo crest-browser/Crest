@@ -875,10 +875,12 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     /// Whether an agent's input now would change what Crest filled for
     /// agents: the field the page has focused is one Crest filled for an
     /// agent's sign-in that the person hasn't edited since, or holds one of
-    /// `passwords`. The page's credential bridge answers, in its own world.
-    func agentInputReachesFill(passwords: [String]) async -> Bool {
+    /// `passwords`. Input that is only a `newLine` changes a text area or
+    /// editable text alone. The page's credential bridge answers, in its
+    /// own world.
+    func agentInputReachesFill(passwords: [String], newLine: Bool) async -> Bool {
         await credentialSession.agentInputReachesFill(
-            passwords: passwords, site: credentialSite,
+            passwords: passwords, newLine: newLine, site: credentialSite,
             evaluate: credentialEvaluator, inMainFrame: credentialMainFrameEvaluator)
     }
 
