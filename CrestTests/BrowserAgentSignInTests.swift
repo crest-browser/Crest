@@ -382,6 +382,17 @@ final class BrowserAgentSignInTests: XCTestCase {
             in: nil, contentWorld: .page)
         let cut = try await fixture.message("read_page_text", reference.merging(["max_chars": .number(1000)]) { $1 })
         XCTAssertTrue(cut.contains(padding + BrowserAgentFill.hiddenText.prefix(4) + "\n"), cut)
+
+        // Characters of several UTF-16 units don't let the page's own cut,
+        // further on, leave the start of the password inside the limit:
+        // here that cut falls eight units into the password.
+        let flag = "\u{1F1F0}\u{1F1F7}"
+        let flags = String(repeating: flag, count: (1000 + 36 * longer.utf16.count - 8) / 4)
+        _ = try await page.webView.callAsyncJavaScript(
+            "document.body.textContent = flags + password;", arguments: ["flags": flags, "password": password],
+            in: nil, contentWorld: .page)
+        let wide = try await fixture.message("read_page_text", reference.merging(["max_chars": .number(1000)]) { $1 })
+        XCTAssertFalse(wide.contains(flag + password.prefix(1)), wide)
     }
 
     /// The username Crest filled for an agent stays out of the outline, as a
