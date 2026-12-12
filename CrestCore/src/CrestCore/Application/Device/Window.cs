@@ -35,6 +35,10 @@ internal sealed class Window {
     private readonly Dictionary<(Guid SpaceId, Guid TabId), Guid?> openers;
     /// The tabs in `openers` the window has not shown since it opened them.
     private readonly HashSet<(Guid SpaceId, Guid TabId)> unvisited;
+    /// When the window last showed or opened behind each tab in `recent` or
+    /// `unvisited`, as a count of those uses. Kept in memory only.
+    private readonly Dictionary<(Guid SpaceId, Guid TabId), long> used = [];
+    private long uses;
 
     public Guid Id { get; }
     public Guid WorkspaceId { get; }
@@ -195,24 +199,30 @@ internal sealed class Window {
     /// away, leaving what the window shows as it is.
     public void PresentSpaceManager(bool shows) => ShowsSpaceManager = shows;
 
-    /// The tabs the window showed in `space`, as the items a person switches
-    /// between, the shown one first and then the rest most recent first, up to
-    /// the limit. The members of a split are one item, at the place of the
-    /// member shown last, which the item focuses; a Start Page leaves out of
-    /// every item but the shown one, and so does an item none of whose pages
-    /// is among the `loaded` tabs. A tab the Space no longer holds drops out.
-    /// A window that shows no tab in `space` has none.
+    /// The tabs the window showed in `space` and the tabs it opened behind
+    /// there and has not shown yet, as the items a person switches between,
+    /// the shown one first and then the rest in the order the window last
+    /// showed or opened them, the latest first, up to the limit. The members
+    /// of a split are one item, at the place of the member used last, which
+    /// the item focuses; a Start Page leaves out of every item but the shown
+    /// one, and so does an item none of whose pages is among the `loaded`
+    /// tabs, unless it was opened behind and not shown yet, so that showing it
+    /// loads it. A tab the Space no longer holds drops out. A window that
+    /// shows no tab in `space` has none.
     public IReadOnlyList<RecentTabItem> RecentItems(SpaceState space, IReadOnlySet<Guid> loaded) {
         ArgumentNullException.ThrowIfNull(space);
         if (Tab(space.Id) is not { } shown || !Contains(space, shown)) return [];
         List<RecentTabItem> items = [new(space.Id, Cards(space, shown).TabIds, shown)];
-        if (!recent.TryGetValue(space.Id, out var history)) return items;
-        for (int index = history.Count - 1; index >= 0 && items.Count < RecentLimit; index--) {
-            var tab = space.Tabs.FirstOrDefault(candidate => candidate.Id == history[index]);
-            if (tab is null || tab.IsStartPage || unseen.Contains((space.Id, tab.Id))
+        var history = recent.GetValueOrDefault(space.Id) ?? [];
+        var candidates = space.Tabs
+            .Where(tab => history.Contains(tab.Id) || unvisited.Contains((space.Id, tab.Id)))
+            .OrderByDescending(tab => used.GetValueOrDefault((space.Id, tab.Id)));
+        foreach (var tab in candidates) {
+            if (items.Count >= RecentLimit) break;
+            if (tab.IsStartPage || unseen.Contains((space.Id, tab.Id))
                 || departed.Contains((space.Id, tab.Id)) || items.Any(item => item.TabIds.Contains(tab.Id))) continue;
             var cards = Cards(space, tab.Id).TabIds;
-            if (cards.Any(loaded.Contains)) items.Add(new(space.Id, cards, tab.Id));
+            if (cards.Any(loaded.Contains) || unvisited.Contains((space.Id, tab.Id))) items.Add(new(space.Id, cards, tab.Id));
         }
         return items;
     }
@@ -299,6 +309,7 @@ internal sealed class Window {
         departed.Clear();
         openers.Clear();
         unvisited.Clear();
+        used.Clear();
     }
 
     /// Shows `tabId` in its Space, moving the window there when `moves`, or
@@ -352,6 +363,7 @@ internal sealed class Window {
         if (Tab(spaceId) is not { } opener || opener == tabId) return;
         openers[(spaceId, tabId)] = opener;
         unvisited.Add((spaceId, tabId));
+        used[(spaceId, tabId)] = ++uses;
     }
 
     /// The tabs `available` holds that the window opened behind `opener` in
@@ -482,6 +494,9 @@ internal sealed class Window {
                 openers.Remove(opened);
                 unvisited.Remove(opened);
             }
+        foreach (var entry in used.Keys.ToArray())
+            if (!unvisited.Contains(entry) && !(recent.TryGetValue(entry.SpaceId, out var kept) && kept.Contains(entry.TabId)))
+                used.Remove(entry);
         foreach (var spaceId in tabs.Keys) Remember(spaceId);
     }
 
@@ -504,6 +519,7 @@ internal sealed class Window {
         unvisited.Remove((spaceId, tabId));
         if (!recent.TryGetValue(spaceId, out var history)) recent[spaceId] = history = [];
         if (history.Count > 0 && history[^1] == tabId) return;
+        used[(spaceId, tabId)] = ++uses;
         history.Remove(tabId);
         history.Add(tabId);
     }

@@ -102,7 +102,8 @@ internal sealed partial class Device {
 
     /// What `window` switches between in `space` (see `Window.RecentItems`):
     /// the shown item and the others whose pages `pages` holds loaded or that
-    /// show a native view, which has nothing to load. While
+    /// show a native view, which has nothing to load, or that it opened behind
+    /// and has not shown yet. While
     /// it has listed no other tab there, as after a launch or in a new window,
     /// the Space's loaded tab used last stands second, a split as one item,
     /// unless another open window shows it. A Space with Sub-Spaces lists the
