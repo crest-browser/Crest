@@ -104,13 +104,4 @@ extension BrowserStore {
             updateSpaceBranding(branding, in: space.id)
         }
     }
-
-    /// The Space a pane defaults to, for preferences that always resolve to one.
-    func defaultSpaceBinding() -> Binding<UUID> {
-        Binding { [self] in
-            workspaceModel?.defaultSpaceID ?? selectedSpaceID
-        } set: { [self] spaceID in
-            setDefaultSpace(spaceID)
-        }
-    }
 }

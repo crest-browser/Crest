@@ -56,12 +56,6 @@ extension PalettePreferences {
         return edited(PaletteSectionMove(preferences: self, source: source, index: to))
     }
 
-    /// These preferences with the sections in their default order, each kept
-    /// on or off as the person set it.
-    func restoringSectionOrder() -> PalettePreferences {
-        edited(PaletteSectionOrder(preferences: self))
-    }
-
     /// The preferences the core answers for `edit`, or these unchanged when it
     /// cannot answer.
     private func edited<Edit: Query>(_ edit: Edit) -> PalettePreferences where Edit.Answer == PalettePreferences {
