@@ -814,16 +814,9 @@
     height: 10px;
 }
 
-/* Software updates: Check for Updates… at the trailing edge, and the
-   download's progress beside the update it brings. */
+/* Software updates put Check for Updates… at the trailing edge. */
 .settings-update-actions {
     justify-content: flex-end;
-}
-
-.settings-update-progress {
-    width: 120px;
-    height: 4px;
-    accent-color: var(--settings-accent);
 }
 
 /* Ad Blocking: the level's "Customized", the lists that wait while blocking
