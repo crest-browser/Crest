@@ -176,6 +176,35 @@ final class CoreReadModelTests: XCTestCase {
             })
     }
 
+    /// A Space sent again whole beside a new one goes after the Spaces that
+    /// stay, unless the core names the order, and keeps its object. Applying
+    /// the batch again changes neither.
+    func testASpaceSentAgainBesideANewOneKeepsItsPlaceWhenTheBatchRepeats() throws {
+        var seeds = ["A", "B", "C", "D"].map { SpaceState.Seed(name: $0, tabs: []) }
+        let opened = try CrestCore.answer(DetachedSession(seed: SessionState.Seed(spaces: Array(seeds.prefix(3)))))
+        seeds[1].settings.name = "B again"
+        let sent = try CrestCore.answer(DetachedSession(seed: SessionState.Seed(spaces: seeds))).spaces
+        let ids = seeds.map(\.id)
+        let named = [ids[3], ids[1], ids[0], ids[2]]
+        let cases: [(order: [UUID]?, expected: [UUID])] = [(nil, [ids[0], ids[2], ids[1], ids[3]]), (named, named)]
+        for (order, expected) in cases {
+            let state = CoreState()
+            let workspaceID = UUID()
+            let opening = WorkspaceOpened(workspaceID: workspaceID, kind: .private, session: opened)
+            apply([.workspaceOpened(opening)], to: state)
+            let spaces = try XCTUnwrap(state.workspaces[workspaceID]).spaces
+            let held = try XCTUnwrap(spaces.model(ids[1]))
+            let change = SpacesChanged(
+                workspaceID: workspaceID, added: [sent[1], sent[3]], removed: [ids[1]], order: order)
+            for delivery in ["first delivery", "repeat"] {
+                apply([.spacesChanged(change)], to: state)
+                XCTAssertEqual(spaces.models.map(\.id), expected, delivery)
+                XCTAssertIdentical(spaces.model(ids[1]), held, delivery)
+                XCTAssertEqual(held.settings.name, "B again", delivery)
+            }
+        }
+    }
+
     // MARK: - Helpers
 
     /// Changes something with `change` and asserts that a reader told of the
