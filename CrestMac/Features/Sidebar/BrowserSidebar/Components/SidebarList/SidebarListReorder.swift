@@ -319,11 +319,15 @@ final class SidebarListReorder {
     }
 
     /// Whether the person is busy with the list in a way a reveal must not
-    /// move it under: scrolling it, dragging from it, naming a folder, or
-    /// typing in a field inside it.
+    /// move it under: scrolling it, or working in it.
     private func isHeld(by interaction: BrowserSidebarInteractionState) -> Bool {
-        if list?.isMovedByPerson == true || interaction.sidebarReorderState.hasLiftInFlight
-            || interaction.tabDragState.item != nil
+        list?.isMovedByPerson == true || isWorkedIn(by: interaction)
+    }
+
+    /// Whether the person is dragging from the list, naming a folder, or
+    /// typing in a field inside it.
+    private func isWorkedIn(by interaction: BrowserSidebarInteractionState) -> Bool {
+        if interaction.sidebarReorderState.hasLiftInFlight || interaction.tabDragState.item != nil
             || interaction.folderDragState.item != nil || interaction.editingFolderRequest != nil
         {
             return true
@@ -359,5 +363,118 @@ final class SidebarListReorder {
         guard let list, let content = list.scrollView.documentView else { return }
         let viewportHeight = list.scrollView.contentView.bounds.height
         list.scroll(to: content.bounds.height * fraction - viewportHeight / 2, animates: animates)
+    }
+
+    // MARK: - Actions - Returning
+
+    /// Lets go of a reveal under way or asked for, which would move the list
+    /// away from where a press on the pill takes it.
+    func cancelReveal() {
+        revealing?.cancel()
+        revealing = nil
+        guard let configuration = list?.configuration,
+            configuration.interaction.revealRequest?.spaceID == configuration.context.space.id
+        else { return }
+        configuration.interaction.revealRequest = nil
+    }
+
+    /// Sets off at once for the shown tab's row, wherever it lies, as a press
+    /// on the pill asks: to the row itself where it is laid out, and
+    /// otherwise to where it falls in its folder, so the folder draws it. It
+    /// looks again as a reveal does, until it finds the row laid out in view.
+    /// A scroll, a drag or an edit the person makes meanwhile, or another
+    /// tab or Space shown, ends the return.
+    func returnToShownTab(animates: Bool) {
+        cancelReveal()
+        guard let list, let space = list.configuration?.context.space, let (tab, entryID) = list.shown,
+            let entry = globalFrame(of: entryID)
+        else { return }
+        let closedFolderID = outermostClosedFolder(around: tab, in: space)
+        // The rows that can show the tab, the nearest to it first.
+        let rowIDs: [BrowserSidebarReorderItemID] = [
+            .tab(tab.id), tab.splitGroupID.map { .splitGroup($0) }, closedFolderID.map { .folder($0) },
+        ].compactMap { $0 }
+        let row =
+            placedRow(of: rowIDs, in: entryID)
+            ?? estimatedRow(of: closedFolderID ?? tab.id, in: entryID, at: entry, of: space)
+        reveal(row, in: list.viewportFrame, animates: animates)
+        var origin = list.scrollView.contentView.bounds.origin.y
+        revealing = Task { @MainActor [weak self] in
+            for attempt in 0..<Self.revealAttempts {
+                try? await Task.sleep(for: attempt == 0 ? Self.revealFirstWait : Self.revealRetryWait)
+                // A scroll from before the press holds nothing here: only one
+                // since moves the list from where the return left it.
+                guard let self, !Task.isCancelled, let list = self.list, let configuration = list.configuration,
+                    configuration.context.space === space, let shown = list.shown, shown.tab.id == tab.id,
+                    shown.entryID == entryID, !isWorkedIn(by: configuration.interaction),
+                    abs(list.scrollView.contentView.bounds.origin.y - origin) <= 0.5
+                else { return }
+                guard let row = placedRow(of: rowIDs, in: entryID) else { continue }
+                // A row that had to be followed is looked at once more, as
+                // its folder may still move it while it draws.
+                guard reveal(row, in: list.viewportFrame, animates: animates) else { return }
+                origin = list.scrollView.contentView.bounds.origin.y
+            }
+        }
+    }
+
+    /// The outermost closed folder around `tab`, which shows in its place.
+    private func outermostClosedFolder(around tab: TabStateModel, in space: SpaceModel) -> UUID? {
+        var closedID: UUID?
+        var folderID = tab.folderID
+        var visited = Set<UUID>()
+        while let id = folderID, visited.insert(id).inserted, let folder = space.folders.model(id) {
+            if folder.isCollapsed { closedID = id }
+            folderID = folder.parentID
+        }
+        return closedID
+    }
+
+    /// Where the entry `id` lies, in global coordinates.
+    private func globalFrame(of id: SidebarListEntry.ID) -> CGRect? {
+        guard let list, let index = list.entryIndex[id], let origin = liveContentOrigin() else { return nil }
+        return list.frames[index].offsetBy(dx: origin.x, dy: origin.y)
+    }
+
+    /// Where the first of `rowIDs` laid out in the entry `entryID` lies, in
+    /// global coordinates. A row registered outside the entry is from before
+    /// its folder moved away from there.
+    private func placedRow(of rowIDs: [BrowserSidebarReorderItemID], in entryID: SidebarListEntry.ID) -> CGRect? {
+        guard let list, let state, let space, let entry = globalFrame(of: entryID) else { return nil }
+        for id in rowIDs {
+            if let row = state.registeredFrame(of: id, in: space, scrollRegionID: list.regionID),
+                row.minY >= entry.minY - 1, row.maxY <= entry.maxY + 1
+            {
+                return row
+            }
+        }
+        return nil
+    }
+
+    /// Where the row of `rowID` falls in the entry `entryID`, which lies at
+    /// `entry`, counting the rows its folder draws as equally tall.
+    private func estimatedRow(
+        of rowID: UUID, in entryID: SidebarListEntry.ID, at entry: CGRect, of space: SpaceModel
+    ) -> CGRect {
+        guard case .item(.folder(let outermost)) = entryID, rowID != outermost else { return entry }
+        // The folder's own title comes first.
+        var rowCount = 1
+        var found: (top: Int, count: Int)?
+        func visit(_ list: SidebarListModel) {
+            for row in list.rows {
+                let count = row.kind.groupsTabs ? row.members.count + 1 : 1
+                if row.id == rowID || row.members.contains(rowID) { found = (rowCount, count) }
+                rowCount += count
+                if row.kind.opensList, space.folders.model(row.id)?.isCollapsed == false {
+                    visit(space.sidebar.inside(row.id))
+                }
+            }
+        }
+        visit(space.sidebar.inside(outermost))
+        guard let found else { return entry }
+        let rowHeight = entry.height / CGFloat(rowCount)
+        return CGRect(
+            x: entry.minX, y: entry.minY + rowHeight * CGFloat(found.top), width: entry.width,
+            height: rowHeight * CGFloat(found.count))
     }
 }

@@ -113,12 +113,13 @@ final class SidebarListCell<Content: View>: NSView {
     }
 
     /// Puts the cell away for the pool, still drawing its last row so the
-    /// next row of its kind only updates it.
-    func stow() {
+    /// next row of its kind only updates it. Unless it `hides`, it shows on
+    /// until the list, in the same update, hands it to that row or hides it.
+    func stow(hides: Bool = true) {
         entryID = nil
         settle()
         layer?.opacity = 1
-        isHidden = true
+        if hides { isHidden = true }
     }
 
     // MARK: - Actions - Moving

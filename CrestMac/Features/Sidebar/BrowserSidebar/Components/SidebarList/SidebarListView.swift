@@ -245,6 +245,17 @@ final class SidebarListView: NSView {
         Array(zip(entries, frames))
     }
 
+    /// Where the list shows from, which its own glide under way still moves
+    /// to where it has scrolled.
+    private var shownOrigin: CGFloat {
+        let clipView = scrollView.contentView
+        let origin = clipView.bounds.origin.y
+        guard let glide = clipGlide,
+            let elapsed = BrowserStagePiece.elapsed(Self.glideKey, on: clipView.layer, at: CACurrentMediaTime())
+        else { return origin }
+        return origin - glide.shift * glide.left(elapsed)
+    }
+
     /// Whether the person scrolled the list a moment ago, which a reveal
     /// must not move it against.
     var isMovedByPerson: Bool {
@@ -282,9 +293,12 @@ final class SidebarListView: NSView {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.didScroll() }
         }
-        wheelScroll.onTrailChange = { [weak self] trail in
-            self?.wheelTrail = trail
-            self?.updateCells()
+        wheelScroll.onTrailChange = { [weak self] trail, scrolls in
+            guard let self else { return }
+            wheelTrail = trail
+            // A scroll readies the rows itself, as does a layout under way.
+            guard !scrolls, !isSizingDocument else { return }
+            updateCells()
         }
         reorder.list = self
     }
@@ -705,9 +719,14 @@ final class SidebarListView: NSView {
             guard frame.maxY >= band.minY && frame.minY <= band.maxY || holdsDrag || wasShown else { continue }
             wanted.insert(entry.id)
         }
+        // While the rows stay put, a tab that leaves hands its cell straight
+        // to one that comes, without hiding the cell in between. A press may
+        // still hold the row it began on, so it hides as it leaves.
+        let handsOver = readsOnlyBand && NSEvent.pressedMouseButtons == 0
+        let hiddenTabs = spare[.tab]?.count ?? 0
         for (id, cell) in cells where !wanted.contains(id) {
             cells[id] = nil
-            recycle(cell)
+            recycle(cell, handsOver: handsOver)
         }
         let direction = layerDirection
         for id in wanted {
@@ -756,6 +775,9 @@ final class SidebarListView: NSView {
                 cell.fade(from: 0, to: 1, along: spring, step: step)
             }
         }
+        guard handsOver, let left = spare[.tab] else { return }
+        // The pool hands out the most recently added cells first.
+        for cell in left.dropFirst(hiddenTabs) where !cell.isHidden { cell.isHidden = true }
     }
 
     /// The index of the first row that ends at or below `y`, or the number of
@@ -823,9 +845,15 @@ final class SidebarListView: NSView {
         return cell
     }
 
-    private func recycle(_ cell: SidebarListCell<SidebarListRow>) {
+    /// Puts `cell` away for the next row of its kind, hidden, unless the
+    /// update under way `handsOver` a tab's cell and hides it if no tab takes
+    /// it. A cell that holds the keyboard's focus always hides, which gives
+    /// the focus up and so ends a rename in it.
+    private func recycle(_ cell: SidebarListCell<SidebarListRow>, handsOver: Bool = false) {
         let kind = cell.entryID.flatMap { entryIndex[$0] }.map { entries[$0].reuseKind } ?? cell.reuseKind
-        cell.stow()
+        let staysShown =
+            handsOver && kind == .tab && (window?.firstResponder as? NSView)?.isDescendant(of: cell) != true
+        cell.stow(hides: !staysShown)
         cell.reuseKind = kind
         spare[kind, default: []].append(cell)
     }
@@ -921,17 +949,26 @@ final class SidebarListView: NSView {
     }
 
     /// Scrolls the list to `offset`, gliding there on the render server when
-    /// `animates`, easing in and out.
-    func scroll(to offset: CGFloat, animates: Bool) {
+    /// `animates`, easing in and out, and answers where the list shows from
+    /// as it sets off. A glide further than a screen shows only the last of
+    /// the way, so the list never draws all the rows between.
+    @discardableResult
+    func scroll(to offset: CGFloat, animates: Bool) -> CGFloat {
         let clipView = scrollView.contentView
         let maximum = max(0, document.bounds.height - clipView.bounds.height)
-        let start = clipView.bounds.origin.y
         let target = min(max(0, offset), maximum)
-        guard abs(target - start) > 0.5 else { return }
-        // The rows the glide starts from stay drawn until it ends.
-        if animates { holdGlideTrail(start - target, for: Self.glideDuration) }
+        let shown = shownOrigin
+        guard abs(target - clipView.bounds.origin.y) > 0.5 else { return shown }
+        guard animates, let layer = clipView.layer else {
+            moveClip(to: target)
+            return target
+        }
+        let isFar = abs(target - shown) > max(clipView.bounds.height, Self.overscan)
+        let start = isFar ? target + (shown < target ? -Self.overscan : Self.overscan) : shown
+        // The rows the glide starts from stay drawn until it ends. The last
+        // of a long way passes only rows the overscan already draws.
+        holdGlideTrail(isFar ? 0 : start - target, for: Self.glideDuration)
         moveClip(to: target)
-        guard animates, let layer = clipView.layer else { return }
         let direction = clipView.convertToLayer(NSPoint(x: 0, y: 1)).y - clipView.convertToLayer(.zero).y
         let step = BrowserStagePiece.frameStep(on: window?.screen)
         let left: (TimeInterval) -> CGFloat = { time in
@@ -947,6 +984,7 @@ final class SidebarListView: NSView {
         animation.isAdditive = true
         layer.add(animation, forKey: Self.glideKey)
         clipGlide = (target - start, left)
+        return start
     }
 
     /// Shows the list where it was before it moved by `shift`, and glides it
@@ -970,17 +1008,15 @@ final class SidebarListView: NSView {
     /// Ends the list's own glide where it shows, so a press lands on the row
     /// drawn under the pointer rather than the row the glide is headed for.
     private func settleClipGlide() {
-        guard let glide = clipGlide else { return }
+        guard clipGlide != nil else { return }
+        let shown = shownOrigin
         clipGlide = nil
         let clipView = scrollView.contentView
-        guard let layer = clipView.layer,
-            let elapsed = BrowserStagePiece.elapsed(Self.glideKey, on: layer, at: CACurrentMediaTime())
-        else { return }
+        guard let layer = clipView.layer, layer.animation(forKey: Self.glideKey) != nil else { return }
         layer.removeAnimation(forKey: Self.glideKey)
         glideTrailEnd?.cancel()
         glideTrail = 0
         let maximum = max(0, document.bounds.height - clipView.bounds.height)
-        let shown = clipView.bounds.origin.y - glide.shift * glide.left(elapsed)
         let scale = window?.backingScaleFactor ?? 1
         let target = min(max(0, (shown * scale).rounded() / scale), maximum)
         if abs(target - clipView.bounds.origin.y) > 0.25 { moveClip(to: target) } else { updateCells() }

@@ -178,8 +178,8 @@ extension SidebarListView {
 
     /// Brings the shown tab back into view, as a press on the pill asks: a
     /// top-level row the list scrolls to itself, spreading the highlight
-    /// from the pill back over it, and a tab in a folder or a split the
-    /// list's reveal finds.
+    /// from the pill back over it, and a tab in a folder or a split to
+    /// its own row there.
     private func revealShownTab() {
         guard let configuration, let shown, let index = entryIndex[shown.entryID] else { return }
         let reduceMotion = configuration.environment.accessibilityReduceMotion
@@ -187,17 +187,17 @@ extension SidebarListView {
         let pillFrame = pill.frame
         pill.hide(animated: true, step: step)
         guard shown.entryID == highlightID else {
-            configuration.interaction.revealRequest = BrowserSidebarRevealRequest(
-                tabID: shown.tab.id, spaceID: configuration.context.space.id)
+            reorder.returnToShownTab(animates: !reduceMotion)
             return
         }
+        reorder.cancelReveal()
         let clip = scrollView.contentView.bounds
         let row = frames[index]
         let offset =
             row.minY < clip.minY
             ? row.minY - Self.pillRevealMargin : row.maxY - clip.height + Self.pillRevealMargin
-        scroll(to: offset, animates: !reduceMotion)
+        let origin = scroll(to: offset, animates: !reduceMotion)
         guard !reduceMotion else { return }
-        spreadHighlight(fromPillAt: pillFrame, origin: clip.minY, over: row, step: step)
+        spreadHighlight(fromPillAt: pillFrame, origin: origin, over: row, step: step)
     }
 }
