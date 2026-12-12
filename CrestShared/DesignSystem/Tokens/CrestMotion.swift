@@ -257,9 +257,6 @@ enum CrestMotion {
     static var utilityFanReveal: Animation {
         .smooth(duration: utilityFanRevealTransition, extraBounce: 0.05)
     }
-    static var spaceBoardDeal: Animation { .spring(spaceBoardDealSpring) }
-    static var spaceManagerCrossfade: Animation { .spring(spaceManagerCrossfadeSpring) }
-    static var spaceManagerGather: Animation { .easeOut(duration: spaceManagerGatherTransition) }
     static var spaceManagerFocus: Animation { .spring(spaceManagerFocusSpring) }
     /// The springs under the Peek scrim's fade, the window chrome's move as
     /// the address bar changes place, the Space manager's motions and the
