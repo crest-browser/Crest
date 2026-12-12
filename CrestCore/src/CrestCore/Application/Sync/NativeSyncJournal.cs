@@ -264,6 +264,7 @@ public sealed class NativeSyncJournal {
         var draft = new Draft(this);
         desired = draft.Desired(payloads, cleaning, preservedHistory);
         CarryMarks(desired, draft.Records, preferences, now);
+        DateCleanups(desired, draft.Records, now);
         foreach (var (name, payload) in desired.OrderBy(p => p.Key, StringComparer.Ordinal)) {
             if (draft.Records.TryGetValue(name, out var existing)
                 && NativeSyncEvaluator.Equivalent(new SyncJournalRecord(existing).Payload, payload)) continue;
@@ -321,10 +322,20 @@ public sealed class NativeSyncJournal {
         var draft = new Draft(this);
         var device = Id(metadata[SyncJournalRecord.Key.DeviceId]);
         var cleanups = new SyncTabCleanups(draft.Records);
+        var arrived = draft.Arrive(incoming);
+        // A deletion that came ahead of the archive record that says why
+        // arrives again with it, for the tab as it stood.
+        foreach (var archived in arrived.Values.Select(record => new SyncJournalRecord(record))
+            .Where(record => record.KindName == SyncRecordKind.Archive.Name && !record.IsTombstone).ToArray()) {
+            string name = SyncRecordKind.Tab.RecordName(archived.Id);
+            if (!draft.Records.TryGetValue(name, out var held) || new SyncJournalRecord(held) is not { IsTombstone: true, BeforeDeletion: { } before } deletion)
+                continue;
+            draft.Records[name] = before.Json.DeepClone().AsObject();
+            arrived.TryAdd(name, deletion.Keeping(null));
+        }
         // What a tab's deletion means depends on its Space's cleanup and on its
         // archive record, so both merge before any tab does.
-        foreach (var (name, remote) in draft.Arrive(incoming)
-            .OrderBy(arrived => new SyncJournalRecord(arrived.Value).KindName == SyncRecordKind.Tab.Name)) {
+        foreach (var (name, remote) in arrived.OrderBy(record => new SyncJournalRecord(record.Value).KindName == SyncRecordKind.Tab.Name)) {
             if (!draft.Records.TryGetValue(name, out var local)) {
                 draft.Records[name] = remote;
                 continue;
@@ -340,6 +351,9 @@ public sealed class NativeSyncJournal {
                 draft.Records[name] = draft.Save(new SyncJournalRecord(local).Payload!);
                 draft.Pending.Add(name);
             } else if (!NativeSyncEvaluator.Equivalent(resolved, remote)) draft.Pending.Add(name);
+            var last = new SyncJournalRecord(local);
+            if (cleanups.AwaitsArchive(new(remote)) && (last.BeforeDeletion ?? (last.IsTombstone ? null : last)) is { } kept)
+                draft.Records[name] = new SyncJournalRecord(draft.Records[name]).Keeping(kept);
         }
         return draft.Finish();
     }
@@ -370,6 +384,7 @@ public sealed class NativeSyncJournal {
         foreach (var (name, remote) in draft.Arrive(cloud)) draft.Records[name] = remote;
         var cleaning = Cleaning(session);
         var desired = draft.Desired(NativeSyncProjection.Project(session, metadata[Key.Preferences]!, records.Values), cleaning);
+        DateCleanups(desired, draft.Records, now);
         draft.Pending.Clear();
         var preferences = metadata[Key.Preferences]!;
         foreach (string name in draft.Records.Keys.Union(desired.Keys).Order(StringComparer.Ordinal).ToArray()) {
@@ -424,6 +439,25 @@ public sealed class NativeSyncJournal {
             if (emptied is { } went) value[SyncPayload.Key.EmptiedAt] = went;
             if (lastHeld is { } kept) value[SyncPayload.Key.HeldAt] = kept;
             desired[name] = carried;
+        }
+    }
+
+    /// Dates when each Space `desired` writes last chose when it cleans up its
+    /// open tabs, which the session does not keep: as of `now` where the record
+    /// it replaces, among `held`, chose otherwise, else as that record says;
+    /// `now` is in seconds since 2001.
+    private static void DateCleanups(Dictionary<string, JsonObject> desired, IReadOnlyDictionary<string, JsonObject> held, double now) {
+        const string chosenAt = SyncPayload.Key.CurrentTabCleanupModifiedAt;
+        static CurrentTabCleanup Choice(JsonObject space) => StoredSessionCodec.DecodeCurrentTabCleanup(space[StoredSessionCodec.Key.BrowsingPreferences]);
+        foreach (var (name, payload) in desired.Where(item => SyncPayloadType.Of(item.Value) == SyncPayloadType.Space).ToArray()) {
+            if (!held.TryGetValue(name, out var record) || new SyncJournalRecord(record).Payload is not { } replaced) continue;
+            var before = SyncPayload.ValueOf(replaced);
+            var date = NativeSyncEvaluator.Date(before, chosenAt);
+            if (Choice(SyncPayload.ValueOf(payload)) != Choice(before)) date = Math.Max(now, (date ?? double.MinValue) + 0.001);
+            if (date is null) continue;
+            var dated = payload.DeepClone().AsObject();
+            SyncPayload.ValueOf(dated)[chosenAt] = date;
+            desired[name] = dated;
         }
     }
 

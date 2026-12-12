@@ -116,8 +116,11 @@ public static class NativeSyncEvaluator {
             .Where(r => r.KindName == tabs.Kind.Name && PayloadValue(r) is not null).ToArray()) {
             string archiveName = tabs.Counterpart!.Kind.RecordName(tab.Id);
             if (!byId.TryGetValue(archiveName, out var archived) || PayloadValue(new(archived)) is not { } archive) continue;
-            bool active = Placement(PayloadValue(tab)!).KeepsTabOverArchive(cleanups.KeptUntil(tab), tab.Version, ArchivedFor(archive),
-                Date(archive, StoredSessionCodec.Key.ArchivedAt)!.Value, new SyncJournalRecord(archived).Version);
+            // A tab written past a deletion that came first was last edited
+            // before it.
+            bool active = SyncTabCleanups.Section(PayloadValue(tab)!, archive).KeepsTabOverArchive(cleanups.KeptUntil(tab, archive),
+                (tab.BeforeDeletion ?? tab).Version, ArchivedFor(archive), Date(archive, StoredSessionCodec.Key.ArchivedAt)!.Value,
+                new SyncJournalRecord(archived).Version);
             byId.Remove(active ? archiveName : tab.Name);
         }
         return [.. byId.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Value)];

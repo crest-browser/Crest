@@ -26,6 +26,9 @@ internal readonly record struct SyncJournalRecord(JsonObject Json) {
         public const string Tombstone = "tombstone";
         public const string Reason = "reason";
         public const string DeletedAt = "deletedAt";
+        /// The record of a tab as it stood when its deletion arrived ahead of
+        /// the archive record that says why. It stays on this device.
+        public const string BeforeDeletion = "beforeDeletion";
     }
 
     #endregion
@@ -56,6 +59,10 @@ internal readonly record struct SyncJournalRecord(JsonObject Json) {
 
     /// What the record carries: its tombstone, or its payload.
     public JsonNode? Body => Tombstone ?? Json[Key.Payload];
+
+    /// The tab's record as it stood when its deletion arrived ahead of the
+    /// archive record that says why, or null when none did.
+    public SyncJournalRecord? BeforeDeletion => Json[Key.BeforeDeletion] is JsonObject before ? new(before) : null;
 
     /// The record by its kind and identity. Throws `BrowserRuleException` for
     /// a kind no client knows.
@@ -91,6 +98,15 @@ internal readonly record struct SyncJournalRecord(JsonObject Json) {
         [record.IsTombstone ? Key.Tombstone : Key.Payload] = body
     };
 
+    /// A copy of the record that keeps `before`, its tab's as it stood before
+    /// its deletion, beside it, or that keeps none.
+    public JsonObject Keeping(SyncJournalRecord? before) {
+        var result = Json.DeepClone().AsObject();
+        result.Remove(Key.BeforeDeletion);
+        if (before is { } held) result[Key.BeforeDeletion] = held.Json.DeepClone();
+        return result;
+    }
+
     /// `previous`, or a new record when there is none, carrying `payload` at
     /// `version` in place of anything it carried, and keeping every other
     /// member it holds.
@@ -101,6 +117,7 @@ internal readonly record struct SyncJournalRecord(JsonObject Json) {
         result[Key.Payload] = payload.DeepClone();
         result[Key.Version] = version;
         result.Remove(Key.Tombstone);
+        result.Remove(Key.BeforeDeletion);
         return result;
     }
 

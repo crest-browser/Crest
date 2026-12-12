@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 
 using CrestCore.Contracts;
+using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
@@ -18,10 +19,23 @@ internal sealed class SyncTabCleanups(IReadOnlyDictionary<string, JsonObject> re
 
     #region Actions - Lifetime
 
-    /// Until when the Space of `tab`, a tab's live record, keeps it open, in
-    /// seconds since 2001.
-    public double KeptUntil(SyncJournalRecord tab) =>
-        Choice(tab.SpaceId).KeepsUntil(SyncPayloadType.Tab.UsedAt(SyncPayload.ValueOf(tab.Payload!))!.Value);
+    /// Until when the Space of `tab`, a tab's live record, keeps it open rather
+    /// than as `archive`, its archived value when it has one, in seconds since
+    /// 2001: for good while it is pinned or saved, since cleanup takes neither.
+    public double KeptUntil(SyncJournalRecord tab, JsonObject? archive) {
+        var value = SyncPayload.ValueOf(tab.Payload!);
+        return Section(value, archive).IsDurable ? double.PositiveInfinity
+            : Choice(tab.SpaceId).KeepsUntil(SyncPayloadType.Tab.ActivatedAt(value)!.Value);
+    }
+
+    /// The section `tab`, a tab's live value, sits in by the later move of it
+    /// and of `archive`, its archived value when it has one: a tab pinned here
+    /// may have left the pinned tabs on the device that archived it.
+    public static TabPlacement Section(JsonObject tab, JsonObject? archive) {
+        const string moved = StoredSessionCodec.Key.PositionModifiedAt;
+        return NativeSyncEvaluator.Placement(archive?[StoredSessionCodec.Key.Tab] is JsonObject archived
+            && SyncRecordStamp.Later(NativeSyncEvaluator.Date(tab, moved), NativeSyncEvaluator.Date(archived, moved)) == 1 ? archived : tab);
+    }
 
     /// The cleanup `space` chose, or the one a Space starts with while its
     /// record has not arrived.
@@ -43,32 +57,43 @@ internal sealed class SyncTabCleanups(IReadOnlyDictionary<string, JsonObject> re
     public JsonObject? KeptOpen(JsonObject first, JsonObject second, Guid device) {
         var (tab, deleted) = new SyncJournalRecord(first).IsTombstone
             ? (new SyncJournalRecord(second), new SyncJournalRecord(first)) : (new SyncJournalRecord(first), new SyncJournalRecord(second));
-        return tab.KindName == SyncRecordKind.Tab.Name && !tab.IsTombstone && deleted.IsTombstone
-            && CleanedUpAt(deleted, device) is { } cleaned && KeptUntil(tab) >= cleaned ? tab.Json : null;
+        if (tab.KindName != SyncRecordKind.Tab.Name || tab.IsTombstone || !deleted.IsTombstone) return null;
+        var archive = Archived(tab.Id);
+        return CleanedUpAt(deleted, archive, device) is { } cleaned && KeptUntil(tab, archive) >= cleaned ? tab.Json : null;
     }
 
+    /// Whether `deleted` is the deletion of a tab whose archive record, which
+    /// says whether a person or a cleanup closed it, has not arrived.
+    public bool AwaitsArchive(SyncJournalRecord deleted) => deleted.KindName == SyncRecordKind.Tab.Name && deleted.IsTombstone
+        && !DeletedFor(deleted).IsExplicit && Archived(deleted.Id) is null;
+
     /// When a cleanup deleted the tab `deleted`, its tombstone, stands for, in
-    /// seconds since 2001, or null when a person did.
+    /// seconds since 2001, or null when a person did or nothing here says yet.
     ///
-    /// The tab's archive record tells more than the tombstone: earlier builds
-    /// pass a cleanup they received on as an ordinary close, and a device that
-    /// merges long after it cleaned up dates the tombstone by the merge. Once
-    /// this device has taken the tab back out of the archive, a deletion that
-    /// brings no archive record of its own is that same cleanup, however late
-    /// it arrives, and closing the tab for it would leave it in neither place.
-    private double? CleanedUpAt(SyncJournalRecord deleted, Guid device) {
+    /// `archive`, the tab's archived value, tells more than the tombstone:
+    /// earlier builds pass a cleanup they received on as an ordinary close, and
+    /// a device that merges long after it cleaned up dates the tombstone by the
+    /// merge. Once this device has taken the tab back out of the archive, a
+    /// deletion that brings no archive record of its own is most likely that
+    /// same cleanup, however late it arrives, and closing the tab for it would
+    /// leave it in neither place.
+    private double? CleanedUpAt(SyncJournalRecord deleted, JsonObject? archive, Guid device) {
         var reason = DeletedFor(deleted);
         if (reason.IsExplicit) return null;
-        if (records.TryGetValue(SyncRecordKind.Archive.RecordName(deleted.Id), out var json)) {
-            var archive = new SyncJournalRecord(json);
-            if (archive.Payload is { } payload) {
-                var value = SyncPayload.ValueOf(payload);
-                return NativeSyncEvaluator.ArchivedFor(value).IsCleanup ? NativeSyncEvaluator.Date(value, StoredSessionCodec.Key.ArchivedAt) : null;
-            }
-            if (archive.Version.DeviceId == device && DeletedFor(archive) is { IsExplicit: false, IsCleanup: false }) return double.NegativeInfinity;
+        if (archive is not null)
+            return NativeSyncEvaluator.ArchivedFor(archive).IsCleanup ? NativeSyncEvaluator.Date(archive, StoredSessionCodec.Key.ArchivedAt) : null;
+        if (records.TryGetValue(SyncRecordKind.Archive.RecordName(deleted.Id), out var json) && new SyncJournalRecord(json) is var gone) {
+            var left = DeletedFor(gone);
+            if (left.IsExplicit) return null;
+            if (gone.Version.DeviceId == device && !left.IsCleanup) return double.NegativeInfinity;
         }
         return reason.IsCleanup ? NativeSyncEvaluator.Date(deleted.Tombstone!, SyncJournalRecord.Key.DeletedAt) : null;
     }
+
+    /// The value the archive record of the tab `id` holds, or null when it has
+    /// not arrived or is gone.
+    private JsonObject? Archived(Guid id) => records.TryGetValue(SyncRecordKind.Archive.RecordName(id), out var json)
+        && new SyncJournalRecord(json).Payload is { } payload ? SyncPayload.ValueOf(payload) : null;
 
     private static SyncDeletionReason DeletedFor(SyncJournalRecord deleted) =>
         SyncDeletionReason.Named(deleted.Tombstone![SyncJournalRecord.Key.Reason]!.GetValue<string>())!;

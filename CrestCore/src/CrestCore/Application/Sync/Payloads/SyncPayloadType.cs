@@ -87,10 +87,6 @@ internal abstract class SyncPayloadType {
     /// outrank, or null for a value that is not an open tab.
     public virtual double? ActivatedAt(JsonObject value) => null;
 
-    /// When a person last used `value`'s tab as cleanup counts it, in seconds
-    /// since 2001, or null for a value that is not a tab a Space holds.
-    public virtual double? UsedAt(JsonObject value) => null;
-
     /// Merges into `result`, a copy of the winning value, the fields each side
     /// of a conflict between `first` and `second` last changed; `winner` is 0
     /// when `first` won.
@@ -166,9 +162,16 @@ internal abstract class SyncPayloadType {
     /// `result` from whichever of `first` and `second` changed them last,
     /// leaving the rest of that object as `result` holds it.
     private static void LatestNestedFields(JsonObject result, JsonObject first, JsonObject second, string timestamp, string member,
+        params string[] fields) =>
+        NestedFields(result, first, second, SyncRecordStamp.Later(NativeSyncEvaluator.Date(first, timestamp), NativeSyncEvaluator.Date(second, timestamp)),
+            timestamp, member, fields);
+
+    /// Copies `fields` of the object at `member`, and `timestamp`, into
+    /// `result` from `first` when `later` is 0 and from `second` when it is 1;
+    /// `result` keeps its own when it is null.
+    private static void NestedFields(JsonObject result, JsonObject first, JsonObject second, int? later, string timestamp, string member,
         params string[] fields) {
-        if (SyncRecordStamp.Later(NativeSyncEvaluator.Date(first, timestamp), NativeSyncEvaluator.Date(second, timestamp)) is not { } winner)
-            return;
+        if (later is not { } winner) return;
         var source = winner == 0 ? first : second;
         if (source[member] is JsonObject from) {
             if (result[member] is JsonObject to) Copy(to, from, fields);
@@ -222,12 +225,23 @@ internal abstract class SyncPayloadType {
             LatestFields(result, first, second, StoredSessionCodec.Key.SeparatesPinnedTabsModifiedAt, StoredSessionCodec.Key.SeparatesPinnedTabs);
             LatestNestedFields(result, first, second, StoredSessionCodec.Key.ProtectionModifiedAt, StoredSessionCodec.Key.BrowsingPreferences,
                 StoredSessionCodec.Key.ContentBlockingPolicy, StoredSessionCodec.Key.DataRetention);
+            NestedFields(result, first, second, SyncRecordStamp.Later(CleanupChosenAt(first), CleanupChosenAt(second)),
+                SyncPayload.Key.CurrentTabCleanupModifiedAt, StoredSessionCodec.Key.BrowsingPreferences, StoredSessionCodec.Key.CurrentTabCleanupPolicy);
             const string groups = StoredSessionCodec.Key.SplitGroups;
             result[groups] = MergeGroups(first[groups] as JsonArray, second[groups] as JsonArray, winner);
         }
 
         public override SyncDeletionReason? DeletionReason(JsonObject value, ArchiveReason? archiveReason, bool owningSpaceRemains,
             SyncDeletionReason removal) => removal.ForStructure;
+
+        /// When someone last chose when `space` cleans up its open tabs, in
+        /// seconds since 2001. Earlier builds don't date the choice: theirs
+        /// counts as made before any dated one, or as none made, null, while
+        /// the Space has the cleanup every Space starts with.
+        private static double? CleanupChosenAt(JsonObject space) =>
+            NativeSyncEvaluator.Date(space, SyncPayload.Key.CurrentTabCleanupModifiedAt)
+                ?? (StoredSessionCodec.DecodeCurrentTabCleanup(space[StoredSessionCodec.Key.BrowsingPreferences])
+                    == StoredSessionCodec.DefaultBrowsingPreferences.CurrentTabCleanup ? null : double.NegativeInfinity);
     }
 
     private sealed class FolderType() : SyncPayloadType(SyncRecordKind.Folder, FolderPayload.Read) {
@@ -286,12 +300,6 @@ internal abstract class SyncPayloadType {
                 ? value[StoredSessionCodec.Key.FolderId] : null;
 
         public override double? ActivatedAt(JsonObject value) => NativeSyncEvaluator.Date(value, StoredSessionCodec.Key.LastActivatedAt);
-
-        /// Showing a tab uses it, and so does saving or pinning it, which a
-        /// device that still holds it as an open tab has not heard of.
-        public override double? UsedAt(JsonObject value) => NativeSyncEvaluator.Placement(value).IsDurable
-            && NativeSyncEvaluator.Date(value, StoredSessionCodec.Key.PositionModifiedAt) is { } placed
-                ? Math.Max(placed, ActivatedAt(value)!.Value) : ActivatedAt(value);
 
         /// A tab merges to its latest showing, the position its later move
         /// gave it (or the placement both sides keep), and its later rename.
