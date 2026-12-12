@@ -11,7 +11,7 @@ public sealed partial class SelectionMenuAction {
         MenuLabel.CombineInSplitView, symbol: "rectangle.split.2x1",
         subject => new SplitTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Selection, TargetTabId: null,
             Index: null),
-        SidebarReselection.Items, offers: subject => HoldsTabsAlone(subject) && subject.Scope.Platform.SupportsSplitView);
+        SidebarReselection.Cleared, offers: subject => HoldsTabsAlone(subject) && subject.Scope.Platform.SupportsSplitView);
 
     /// Dissolves the splits the picked tabs belong to, offered while one does.
     public static readonly SelectionMenuAction SeparateSplits = Committing(name: "separateSplits",
