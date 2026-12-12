@@ -13,6 +13,8 @@ import SwiftUI
 /// buttons. The toggle is the first thing a narrow sidebar gives up, so it
 /// never takes room from navigation.
 struct SidebarChrome: View {
+    // MARK: - Variables
+
     let context: BrowserSidebarContext
     let pages: BrowserPagePool
     let address: Binding<String>
@@ -35,6 +37,8 @@ struct SidebarChrome: View {
     @Environment(\.spacePagerPresentation) private var pagerPresentation
     @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
     @State private var heading = SpacePagerHeading()
+
+    // MARK: - Actions - Presentation
 
     var body: some View {
         if let space = selectedSpace {
@@ -176,8 +180,8 @@ struct SidebarChrome: View {
         .padding(.horizontal, BrowserSidebarMetrics.layerInset)
     }
 
-    /// The strip under the window's buttons while the address bar is on top:
-    /// the toggle beside them, while the sidebar is docked.
+    /// In Top mode the docked strip holds the toggle beside the window's buttons.
+    /// The floating card starts below the page toolbar, which carries its toggle.
     private func accessoryStrip(sidebarOnRight: Bool) -> some View {
         let metrics = context.capabilities.navigationControlMetrics
         return HStack(spacing: 0) {
@@ -190,7 +194,7 @@ struct SidebarChrome: View {
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: metrics.controlSize))
         .padding(.trailing, metrics.trailingInset)
-        .frame(height: BrowserChromeLayout.sidebarTitlebarHeight)
+        .frame(height: isDocked ? BrowserChromeLayout.sidebarTitlebarHeight : CrestSpacing.small)
         .modifier(BrowserWindowControlsCenterLine(bandCenterY: stripCenterY))
         .background { BrowserWindowTitleBarSurface() }
     }
@@ -224,7 +228,11 @@ struct SidebarChrome: View {
 /// Applies blur and redaction only while a Space is locked so unlocked chrome
 /// avoids an always-on filter wrapper.
 private struct SidebarChromeLockedEffect: ViewModifier {
+    // MARK: - Variables
+
     let isLocked: Bool
+
+    // MARK: - Actions - Presentation
 
     @ViewBuilder
     func body(content: Content) -> some View {
