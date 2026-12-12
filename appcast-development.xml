@@ -6,38 +6,37 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.12.65</title>
-            <pubDate>Sat, 12 Dec 2026 01:27:02 +0000</pubDate>
+            <title>0.12.66</title>
+            <pubDate>Sat, 12 Dec 2026 14:34:17 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>1918</sparkle:version>
-            <sparkle:shortVersionString>0.12.65</sparkle:shortVersionString>
+            <sparkle:version>1920</sparkle:version>
+            <sparkle:shortVersionString>0.12.66</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
-### New
-
-- On Mac, when the selected tab scrolls out of view, it waits at the edge of the sidebar with its icon and an arrow; click it to bring the tab back. This replaces the arrow that showed more tabs.
-
 ### Improved
 
-- On Mac, the sidebar's tabs scroll, open, close and fold away in folders smoothly at your display's full frame rate, tabs slide aside as you drag one through the list, and the selection glides to the tab you pick.
+- The sidebar highlight follows your selection into folders and Split Views. When you scroll past the tab, the highlight shrinks to its icon and an arrow, then expands again as the tab returns.
+- Clicking the current tab's icon at the edge of the sidebar starts scrolling back to it right away, even inside a folder or Split View.
+- Scrolling quickly through long lists of tabs feels smoother.
+- The command palette responds faster as you type in a Space with many tabs.
+- When you type quickly, the command palette skips ahead to results for your latest text.
 
 ### Fixed
 
-- On Mac, a tab you drag from the sidebar stays under the pointer when the window fills a screen beside another display.
-- Dragging a tab through the sidebar no longer makes the tabs below it jump back and forth each time it passes over another tab.
-- On Mac, the first tab you drag after opening Crest no longer pauses for a moment.
+- Previewing a Space during setup preserves its tab order and Split Views.
+- Renaming a folder during setup leaves it in place.
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.12.65/) · [View all changes](https://github.com/crest-browser/Crest/compare/8e4efbda1365c2daba50fe80c02b3c74f2c2a5da...a05081c0dec7a65baa53ea1ab2f0f18b8259e31e) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.12.65-2026-12-12-1918-r918.1/Installer-Crest-0.12.65-development-2026-12-12-a05081c.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.12.66/) · [View all changes](https://github.com/crest-browser/Crest/compare/a05081c0dec7a65baa53ea1ab2f0f18b8259e31e...a26727c3a2956a08e0aaf924c933eac846f538d3) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.12.66-2026-12-12-1920-r920.1/Installer-Crest-0.12.66-development-2026-12-12-a26727c.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.12.65-2026-12-12-1918-r918.1/Installer-Crest-0.12.65-development-2026-12-12-a05081c.dmg" length="428702710" type="application/octet-stream" sparkle:edSignature="qSsVdMPy55pqh6k8GO0nHO1Y4AnJyJ0NU6ZmzeDLM44P5KR8u+Hioa5e+8jHUOn/893cS7bklKG1ghiNQXxUCw=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.12.66-2026-12-12-1920-r920.1/Installer-Crest-0.12.66-development-2026-12-12-a26727c.dmg" length="428890101" type="application/octet-stream" sparkle:edSignature="psb89I3TEe3yxXcc9DZEr+0AHU9hIjq3wxkMRLgtq2gup/C0qT7osHh6TMuR6bPXIyWwtSYXoVgchPSc0Z6oBw=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -99,6 +98,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: /C61GqG+wl+RUZpYjiCn9eXfIXDpxqTzDSadM5LR7WC071El2DhcbX3azc3nqd3ARl7hh04r2MBd5GLOxjfWCg==
-length: 7494
+edSignature: UdXKAHQtZdfsKnnnNuWXXmpqwKO7SufbGWPXqXY9Er3bY5GQwEe1f/QHq5n5zxfkhKRuyykHGadksfxKGsBcCQ==
+length: 7428
 -->

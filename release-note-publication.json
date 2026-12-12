@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "dock-menu-icons-drawn-at-launch",
+    "development": "contract-generation-and-bootstrap-checks",
     "nightly": "dock-menu-icons-drawn-at-launch"
   }
 }
