@@ -49,6 +49,8 @@ export interface SidebarSlotProps {
     edgeHost: HTMLElement | null;
     /** The window's menus, whose open menu keeps a floating sidebar out. */
     menuLayer: MenuLayer;
+    /** Keeps the sidebar available while the Crest menu opens. */
+    appMenuOpen?: boolean;
     children?: Snippet;
 }
 
@@ -74,7 +76,7 @@ interface SidebarMorph {
 export class SidebarSlotModel {
     // #region Static Variables
 
-    private static readonly edgeSlack = 24;
+    public static readonly edgeSlack = 24;
     private static readonly still: SidebarPose = { x: 0, y: 0, dressing: 0, shadow: 0 };
 
     /** How far the floating card is inset from the window's edge. */
@@ -147,6 +149,10 @@ export class SidebarSlotModel {
         return this.props.presentation.isFloating;
     }
 
+    private get menuHoldsSidebar(): boolean {
+        return !!this.props.appMenuOpen || this.props.menuLayer.isOpen;
+    }
+
     private get gestureHoldsSidebar(): boolean {
         return PointerHold.shared.isHeld || PointerHold.sidebarDrop.isHeld;
     }
@@ -159,7 +165,7 @@ export class SidebarSlotModel {
             this.spaceHold === undefined &&
             !this.gestureHoldsSidebar &&
             !PreviewState.shared.shown &&
-            !this.props.menuLayer.isOpen
+            !this.menuHoldsSidebar
         );
     }
 
@@ -199,7 +205,7 @@ export class SidebarSlotModel {
         });
 
         $effect(() => {
-            if (!this.gestureHoldsSidebar && !PreviewState.shared.shown && !this.props.menuLayer.isOpen)
+            if (!this.gestureHoldsSidebar && !PreviewState.shared.shown && !this.menuHoldsSidebar)
                 untrack(() => this.retreat());
         });
 
@@ -239,15 +245,19 @@ export class SidebarSlotModel {
                 document.addEventListener("pointerup", released, true);
                 document.addEventListener("focusout", leftSlotFocus, true);
                 root.addEventListener("mouseleave", leftWindow);
-                const lostFocus = (): void => {
-                    if (this.isActive()) return;
+                let wasMoving = transport?.frame.inMoveSizeLoop ?? false;
+                const frameChanged = (): void => {
+                    const isMoving = transport?.frame.inMoveSizeLoop ?? false;
+                    const finishedMoving = wasMoving && !isMoving;
+                    wasMoving = isMoving;
+                    if (this.isActive() && !finishedMoving) return;
                     this.outside = false;
                     this.retreat();
                 };
-                const stopFrame = transport?.subscribeFrame(lostFocus);
-                if (!transport) window.addEventListener("blur", lostFocus);
+                const stopFrame = transport?.subscribeFrame(frameChanged);
+                if (!transport) window.addEventListener("blur", frameChanged);
                 return () => {
-                    if (!transport) window.removeEventListener("blur", lostFocus);
+                    if (!transport) window.removeEventListener("blur", frameChanged);
                     document.removeEventListener("mousemove", moved, true);
                     document.removeEventListener("pointerup", released, true);
                     document.removeEventListener("focusout", leftSlotFocus, true);
@@ -302,8 +312,9 @@ export class SidebarSlotModel {
         const active = document.activeElement;
         return (
             this.gestureHoldsSidebar ||
+            this.props.shell?.frame.inMoveSizeLoop === true ||
             PreviewState.shared.shown !== null ||
-            this.props.menuLayer.isOpen ||
+            this.menuHoldsSidebar ||
             this.grip?.classList.contains("active") === true ||
             (active instanceof HTMLElement &&
                 !!this.slot?.contains(active) &&
@@ -396,6 +407,13 @@ export class SidebarSlotModel {
         clearTimeout(this.reveal);
         this.reveal = undefined;
         this.begin(SidebarMorphStep.reveal);
+    }
+
+    /** Waits through interrupted flights before measuring a menu anchor. */
+    public async revealForMenu(): Promise<boolean> {
+        this.revealNow();
+        while (this.running) await this.running.flight.finished.catch(() => undefined);
+        return !!this.slot?.isConnected && !this.props.presentation.isCollapsed;
     }
 
     // #endregion

@@ -1,4 +1,6 @@
 <script lang="ts" module>
+    import type { Snippet } from "svelte";
+
     import type { PageState, SpaceState } from "@crest/contracts";
 
     import type { Browsing } from "../../core/Browsing";
@@ -21,8 +23,10 @@
         readonly page: PageState | null;
         /** Each tab's live page in this window, by tab. */
         readonly pagesByTab: ReadonlyMap<string, string>;
-        /** Whether the navigation buttons head the sidebar, as on the Mac, rather than the window's title bar. */
+        /** Whether the navigation buttons head the sidebar, as on the Mac. */
         readonly showsNavigation: boolean;
+        readonly toolbarLeading?: Snippet;
+        readonly movesWindow?: boolean;
         readonly addressInSidebar?: boolean;
         /** The window's downloads, inside Crest's own window; none in development. */
         readonly downloads: Downloads | null;
@@ -63,6 +67,7 @@
     import PageAddress from "./PageAddress.svelte";
     import { SidebarModel } from "./SidebarModel.svelte";
     import SidebarSpacePage from "./SidebarSpacePage.svelte";
+    import { SidebarWindowDrag } from "./SidebarWindowDrag";
     import TabRow from "./TabRow.svelte";
 
     /**
@@ -81,6 +86,8 @@
         pagesByTab,
         addressInSidebar = true,
         showsNavigation,
+        toolbarLeading,
+        movesWindow = false,
         downloads,
         windowSidebar,
         sidebarMenus,
@@ -92,6 +99,11 @@
     }: SidebarProps = $props();
 
     const outlineId = $props.id();
+    const windowDrag = new SidebarWindowDrag({
+        get shell() {
+            return movesWindow ? session.shell : null;
+        },
+    });
     const scrollPositions = new Map<string, number>();
     const model = new SidebarModel(
         untrack(() => session),
@@ -154,6 +166,7 @@
         {downloads}
         {scrollPositions}
         {outlineId}
+        {windowDrag}
     />
 {/snippet}
 
@@ -171,6 +184,7 @@
     {/if}
     {#if !practice && showsNavigation}
         <div class="sidebar-toolbar" transition:ChromeBarTransition.sidebar={session.appearance.current.sidebarOnRight}>
+            {@render toolbarLeading?.()}
             <span class="window-drag"></span>
             <NavigationButtons {browsing} menus={model.menus.presenter} windowId={session.windowId} {page} />
         </div>

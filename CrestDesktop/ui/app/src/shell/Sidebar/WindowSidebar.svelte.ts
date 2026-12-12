@@ -39,6 +39,8 @@ export interface SidebarMotion {
     toggle(): void;
     /** Reveals the sidebar independently of the pointer's reveal strip. */
     revealNow(): void;
+    /** Waits for the sidebar menu anchor to reach its final position. */
+    revealForMenu(): Promise<boolean>;
     /** Shows the sidebar after switching Spaces with a keyboard shortcut. */
     revealForSpaceShortcut(): void;
 }

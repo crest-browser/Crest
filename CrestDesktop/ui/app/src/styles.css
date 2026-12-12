@@ -158,7 +158,7 @@ button {
     --sidebar-retreat-right: 0px;
 }
 
-.browser-window.main-chrome.top-address {
+.browser-window.main-chrome.top-address:not(.auto-hide-title-bar) {
     --sidebar-card-top: 52px;
 }
 
@@ -867,8 +867,8 @@ button {
     padding-top: var(--overlay-frame);
 }
 
-.browser-window.window-address:not(.with-title-bar) .space-content-page:not(:has(.page-columns.several)),
-.browser-window.window-address:not(.with-title-bar) .space-content-overlay {
+.browser-window.window-address:not(.with-title-bar):not(.auto-hide-title-bar) .space-content-page:not(:has(.page-columns.several)),
+.browser-window.window-address:not(.with-title-bar):not(.auto-hide-title-bar) .space-content-overlay {
     padding-top: 52px;
 }
 
@@ -1206,6 +1206,19 @@ button {
     -webkit-app-region: initial;
 }
 
+/* Like the sidebar, catch movement over the embedded document until the
+   pointer crosses the title bar's retreat margin. */
+.main-chrome.auto-hide-title-bar:has(> .title-bar.tracking-retreat)
+    > .space-content:not(.moving)
+    > .space-content-page:not([aria-hidden])
+    > .page-columns:has(.page-card:not(.still) embed.page-frame)::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    -webkit-app-region: initial;
+}
+
 /* The sidebar's edge beside the page resizes it, as the Mac's handle: a clear
    grip that shows a thin bar while it moves. It rides above a floating card. */
 .sidebar-resize-handle {
@@ -1355,6 +1368,61 @@ button {
 .window-drag {
     flex: 1;
     height: 100%;
+}
+
+/* The title bar floats over the existing window border and page. */
+.browser-window.auto-hide-title-bar {
+    --title-bar-height: 0px;
+    --floating-title-bar-height: 48px;
+    --sidebar-card-top: var(--sidebar-card-inset);
+}
+.auto-hide-title-bar.window-address {
+    --floating-title-bar-height: 52px;
+}
+.browser-window.auto-hide-title-bar .title-bar.sliding-title-bar {
+    --title-bar-height: var(--floating-title-bar-height);
+    grid-area: auto;
+    position: absolute;
+    inset: 0 0 auto;
+    top: var(--title-bar-offset, 0px);
+    margin: 0;
+    z-index: 12;
+    isolation: isolate;
+}
+.title-bar-background {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    z-index: -1;
+    pointer-events: none;
+    /* Chromium collects native drag regions beyond the visual clip. */
+    -webkit-app-region: initial;
+}
+.title-bar-background-field {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 100vh;
+    -webkit-app-region: initial;
+}
+.auto-hide-title-bar .title-bar-hidden {
+    --title-bar-offset: calc(-1 * var(--title-bar-height));
+    pointer-events: none;
+    -webkit-app-region: initial;
+}
+.auto-hide-title-bar .title-bar-reveal {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 12;
+    -webkit-app-region: no-drag;
+}
+.auto-hide-title-bar > .sidebar-slot.docked {
+    margin-top: var(--sidebar-card-inset);
+}
+.auto-hide-title-bar .sidebar {
+    -webkit-app-region: drag;
+}
+.auto-hide-title-bar .sidebar > .sidebar-toolbar {
+    -webkit-app-region: no-drag;
 }
 
 /* Crest's own window on Windows: a title bar across the top, which moves the
@@ -1507,7 +1575,8 @@ button {
         color 100ms ease-in-out;
 }
 
-.window-control:hover {
+:where(.window-controls:not(.native-maximize-hover)) > .window-control:hover,
+.window-controls.native-maximize-hover > .window-control.maximize {
     background: var(--surface);
 }
 
@@ -1515,7 +1584,7 @@ button {
     background: var(--surface-selected);
 }
 
-.window-control.close:hover {
+:where(.window-controls:not(.native-maximize-hover)) > .window-control.close:hover {
     background: rgb(196 43 28);
     color: rgb(255 255 255);
 }

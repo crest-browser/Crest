@@ -10,8 +10,8 @@ import type { WindowEditing } from "./WindowEditing";
 
 /**
  * The window's application menu, which Windows has in place of the Mac's
- * menu bar: the core's `AppMenu`, opened from Crest's mark at the window's
- * top left, by a click, Enter, Space or Down Arrow on it, or by Alt pressed
+ * menu bar: the core's `AppMenu`, opened from Crest's mark
+ * by a click, Enter, Space or Down Arrow on it, or by Alt pressed
  * and let go on its own, as Windows apps open theirs. Opened from the
  * keyboard, its first row is highlighted. Alt closes it again while it shows.
  */
@@ -29,6 +29,7 @@ export class WindowAppMenu {
     private readonly presenter: CoreMenuPresenter;
     private readonly context: WindowCommandContext;
     private readonly editing: WindowEditing;
+    private readonly revealAnchor: () => Promise<boolean> | undefined;
 
     /** The button that opens the menu, while it is on screen. */
     public button = $state.raw<HTMLButtonElement | null>(null);
@@ -49,16 +50,26 @@ export class WindowAppMenu {
         presenter: CoreMenuPresenter,
         context: WindowCommandContext,
         editing: WindowEditing,
+        revealAnchor: () => Promise<boolean> | undefined,
     ) {
         this.session = session;
         this.presenter = presenter;
         this.context = context;
         this.editing = editing;
+        this.revealAnchor = revealAnchor;
     }
 
     // #endregion
 
     // #region Actions - Opening
+
+    /** Follows the menu button when its home changes with the title bar setting. */
+    public followButton(button: HTMLButtonElement): () => void {
+        this.button = button;
+        return () => {
+            if (this.button === button) this.button = null;
+        };
+    }
 
     /**
      * The Edit menu acts on what had the keyboard before the button takes it.
@@ -85,7 +96,7 @@ export class WindowAppMenu {
     }
 
     /** Alt pressed and let go on its own: opens the menu with its first row highlighted, or closes it while it shows. */
-    public toggleFromKeyboard(): void {
+    public async toggleFromKeyboard(): Promise<void> {
         if (this.isOpen) {
             this.showing?.abort();
             this.showing = null;
@@ -94,19 +105,22 @@ export class WindowAppMenu {
             return;
         }
         this.editing.remember();
-        void this.open(true);
+        await this.open(true, true);
     }
 
-    private async open(highlightsFirst: boolean): Promise<void> {
-        const button = this.button;
-        if (!button || this.isOpen) return;
+    private async open(highlightsFirst: boolean, revealsAnchor = false): Promise<void> {
+        if (this.isOpen) return;
         const showing = new AbortController();
         this.showing = showing;
         this.isOpen = true;
-        const { windowId, pageId, pageFacts } = this.context.current();
-        const frame = this.session.shell?.frame;
-        const updates = SoftwareUpdates.shared;
         try {
+            const reveal = revealsAnchor && this.revealAnchor();
+            if (reveal && !(await reveal)) return;
+            const button = this.button;
+            if (!button?.isConnected || showing.signal.aborted) return;
+            const { windowId, pageId, pageFacts } = this.context.current();
+            const frame = this.session.shell?.frame;
+            const updates = SoftwareUpdates.shared;
             await this.presenter.showBelow(
                 button,
                 AppMenu({

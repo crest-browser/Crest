@@ -11,13 +11,18 @@
         shell,
         onClose,
         disablesClose = false,
-    }: { shell: ShellTransport; onClose?: () => void; disablesClose?: boolean } = $props();
+        hidden = false,
+    }: { shell: ShellTransport; onClose?: () => void; disablesClose?: boolean; hidden?: boolean } = $props();
 
     const controls = new WindowFrameState(() => shell);
 </script>
 
 {#if !controls.frame.fullscreen}
-    <div class={`window-controls${controls.frame.active ? "" : " inactive"}`}>
+    <div
+        class="window-controls"
+        class:inactive={!controls.frame.active}
+        class:native-maximize-hover={controls.frame.maximizeHovered}
+    >
         <button
             class="window-control"
             aria-label={controls.minimizeLabel}
@@ -27,8 +32,8 @@
             {WindowFrameState.glyphs.minimize}
         </button>
         <button
-            class="window-control"
-            {@attach (button) => controls.followMaximize(button)}
+            class="window-control maximize"
+            {@attach (button) => (hidden ? undefined : controls.followMaximize(button))}
             aria-label={controls.maximizeAriaLabel}
             title={controls.maximizeTitle}
             onclick={() => controls.maximize()}

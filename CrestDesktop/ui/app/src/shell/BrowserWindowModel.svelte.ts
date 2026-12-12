@@ -302,6 +302,7 @@ export class BrowserWindowModel implements CardHost {
             },
         });
         this.extensionPanels = new WindowExtensionPanels(opened, contents);
+        const layout = new WindowChromeLayout(opened, projection, windowSidebar);
         const commandContext = new WindowCommandContext(
             opened,
             contents,
@@ -312,6 +313,7 @@ export class BrowserWindowModel implements CardHost {
             pageZoom,
             reader,
             extensionPopups,
+            layout,
         );
         const windowMenus = new CoreMenuPresenter(
             opened,
@@ -319,7 +321,9 @@ export class BrowserWindowModel implements CardHost {
             untrack(() => source.menuLayer),
         );
         const editing = new WindowEditing(opened.shell, commandContext);
-        const appMenu = new WindowAppMenu(opened, windowMenus, commandContext, editing);
+        const appMenu = new WindowAppMenu(opened, windowMenus, commandContext, editing, () =>
+            layout.autoHidesTitleBar && !layout.topAddress ? layout.sidebarMorph.current?.revealForMenu() : undefined,
+        );
         const commands = new WindowCommands(
             opened,
             contents,
@@ -382,7 +386,6 @@ export class BrowserWindowModel implements CardHost {
         const { pictures } = new WindowPagePictures(projection);
         this.currentBindings = $derived(this.session.state.shortcuts?.bindings);
 
-        const layout = new WindowChromeLayout(opened, projection, windowSidebar);
         const linkHover = new WindowLinkHover({
             get shownSpaceId() {
                 return projection.space?.id ?? null;

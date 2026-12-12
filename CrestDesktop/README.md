@@ -313,6 +313,15 @@ window takes `-webkit-app-region: initial`, which keeps it out, and marks only
 what can be pressed in it `no-drag`; and the title bar is the window's last
 element, so content scrolled up beneath it cannot take back its drag area.
 
+On Windows, enable **Automatically hide title bar** in **Appearance** to reveal
+the existing title bar over the page from the top edge. It uses the sidebar's
+hover delay, reveal width, retreat margin and motion settings. Leaving through
+the top edge keeps it visible until the pointer returns or the window loses
+focus. Window border remains an independent setting; revealing the title bar
+keeps the page's size. While automatic hiding is enabled, the Crest menu and
+navigation buttons stay in the sidebar, including while the title bar is revealed.
+
+
 A window plays a role for the kind the shell opened it as (`hello.kind`,
 `WindowRole`), as the Mac's `BrowserMacWindowKind`: a browser window over the
 person's own Spaces, the one private window, a blank window, or a Quick

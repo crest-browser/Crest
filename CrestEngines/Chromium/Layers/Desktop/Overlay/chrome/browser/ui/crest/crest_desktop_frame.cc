@@ -5,6 +5,7 @@
 
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
+#include "base/task/current_thread.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/timer/timer.h"
 #include "build/build_config.h"
@@ -162,6 +163,13 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
       UpdateDownloadProgress();
     }
 
+    if (message == WM_ENTERSIZEMOVE) SetFrameInput(in_move_size_loop_, true);
+    if (message == WM_EXITSIZEMOVE) SetFrameInput(in_move_size_loop_, false);
+    if (message == WM_NCMOUSEMOVE) SetCaptionHover(w_param, l_param);
+    if ((message == WM_NCMOUSELEAVE || message == WM_MOUSEMOVE) &&
+        (track_caption_pointer_ || caption_hovered()))
+      RefreshCaptionHover(message == WM_NCMOUSELEAVE);
+
     if ((message == WM_NCLBUTTONDOWN || message == WM_NCLBUTTONDBLCLK) &&
         w_param == HTMAXBUTTON && SupportsSnapLayouts()) {
       maximize_pressed_ = true;
@@ -217,6 +225,17 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
   }
 
   void SetPlacementSaver(base::RepeatingClosure save) { save_placement_ = std::move(save); }
+
+  void SetFrameInputObserver(base::RepeatingClosure observer) { frame_input_changed_ = std::move(observer); }
+  bool in_move_size_loop() const { return in_move_size_loop_; }
+  void SetTrackCaptionPointer(bool enabled) {
+    if (track_caption_pointer_ == enabled) return;
+    track_caption_pointer_ = enabled;
+    if (!enabled) SetCaptionHover(caption_hit_);
+  }
+  bool caption_hovered() const { return caption_hit_ != HTNOWHERE; }
+  bool maximize_hovered() const { return caption_hit_ == HTMAXBUTTON; }
+  std::optional<double> caption_pointer_fraction_y() const { return caption_pointer_fraction_y_; }
 
   void MaximizeForPlacement() {
     const HWND hwnd = GetHWND();
@@ -341,6 +360,61 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
   bool material_visible_ = false;
   base::RepeatingClosure material_changed_;
   base::CallbackListSubscription material_settings_;
+  // Snap Layouts can hand input between client and non-client routing while
+  // the cursor remains over maximize. Validate that handoff against the real
+  // cursor before reporting a leave to the interface.
+  void RefreshCaptionHover(bool track_leave) {
+    POINT screen;
+    if (!::GetCursorPos(&screen)) {
+      SetCaptionHover(HTNOWHERE);
+      return;
+    }
+    const HWND under_pointer = ::WindowFromPoint(screen);
+    POINT client = screen;
+    if ((under_pointer != GetHWND() && !::IsChild(GetHWND(), under_pointer)) ||
+        !::ScreenToClient(GetHWND(), &client)) {
+      SetCaptionHover(HTNOWHERE);
+      return;
+    }
+    const int hit = GetNonClientComponent(gfx::Point(client.x, client.y));
+    SetCaptionHover(hit, MAKELPARAM(screen.x, screen.y));
+    if (track_leave && caption_hovered()) {
+      TRACKMOUSEEVENT tracking = {sizeof(tracking), TME_LEAVE | TME_NONCLIENT, GetHWND(), 0};
+      ::TrackMouseEvent(&tracking);
+    }
+  }
+
+  // Snap Layouts take the maximize hover out of the WebUI's mouse input.
+  void SetCaptionHover(WPARAM hit, LPARAM position = 0) {
+    if (hit != HTMAXBUTTON && (hit != HTCAPTION || !track_caption_pointer_)) hit = HTNOWHERE;
+    std::optional<double> fraction_y;
+    if (track_caption_pointer_ && hit != HTNOWHERE) {
+      POINT point = {static_cast<short>(LOWORD(position)), static_cast<short>(HIWORD(position))};
+      RECT client;
+      if (::ScreenToClient(GetHWND(), &point) && ::GetClientRect(GetHWND(), &client) && client.bottom > 0)
+        fraction_y = static_cast<double>(point.y) / client.bottom;
+    }
+    if (hit == caption_hit_ && fraction_y == caption_pointer_fraction_y_) return;
+    if (hit != HTNOWHERE && !caption_hovered()) {
+      TRACKMOUSEEVENT tracking = {sizeof(tracking), TME_LEAVE | TME_NONCLIENT, GetHWND(), 0};
+      ::TrackMouseEvent(&tracking);
+    }
+    caption_hit_ = hit;
+    caption_pointer_fraction_y_ = fraction_y;
+    if (frame_input_changed_) frame_input_changed_.Run();
+  }
+
+  void SetFrameInput(bool& field, bool value) {
+    if (field == value) return;
+    field = value;
+    if (frame_input_changed_) frame_input_changed_.Run();
+  }
+
+  base::RepeatingClosure frame_input_changed_;
+  bool in_move_size_loop_ = false;
+  WPARAM caption_hit_ = HTNOWHERE;
+  bool track_caption_pointer_ = false;
+  std::optional<double> caption_pointer_fraction_y_;
   bool taskbar_ready_ = false;
   bool maximize_pressed_ = false;
   bool transferring_ = false;
@@ -475,6 +549,7 @@ DesktopFrame::DesktopFrame(std::string window,
   params.native_widget = native_widget;
   auto* tree_host = new DesktopTreeHost(widget_.get(), native_widget);
   tree_host->SetPlacementSaver(base::BindRepeating(&DesktopFrame::SaveBrowserPlacement, weak_factory_.GetWeakPtr()));
+  tree_host->SetFrameInputObserver(base::BindRepeating(&DesktopFrame::ReportState, weak_factory_.GetWeakPtr()));
   params.desktop_window_tree_host = tree_host;
 #endif
   widget_->Init(std::move(params));
@@ -616,6 +691,29 @@ content::WebContents* DesktopFrame::interface_contents() const {
   return web_view_ ? web_view_->GetWebContents() : nullptr;
 }
 
+void DesktopFrame::MoveFromSidebar() {
+#if BUILDFLAG(IS_WIN)
+  // Let the interface's request finish before entering the native drag loop.
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce([](base::WeakPtr<DesktopFrame> frame) {
+        if (!frame || frame->finishing() || frame->widget()->IsFullscreen())
+          return;
+        const HWND hwnd = views::HWNDForWidget(frame->widget());
+        const int button = ::GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
+        POINT cursor;
+        if (!hwnd || ::GetForegroundWindow() != hwnd ||
+            !(::GetAsyncKeyState(button) & 0x8000) || !::GetCursorPos(&cursor))
+          return;
+        ::ReleaseCapture();
+        base::CurrentThread::ScopedAllowApplicationTasksInNativeNestedLoop allow;
+        // Chromium waits for another mouse message after a caption press.
+        // The sidebar has already observed movement, so start at the same
+        // default procedure Chromium calls once its own drag has started.
+        ::DefWindowProc(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, MAKELPARAM(cursor.x, cursor.y));
+      }, weak_factory_.GetWeakPtr()));
+#endif
+}
+
 base::DictValue DesktopFrame::State() const {
   base::DictValue state;
   state.Set("maximized", widget_->IsMaximized());
@@ -624,6 +722,11 @@ base::DictValue DesktopFrame::State() const {
 #if BUILDFLAG(IS_WIN)
   const auto* native = static_cast<DesktopTreeHost*>(widget_->GetNativeWindow()->GetHost());
   state.Set("hasWindowMaterial", native->has_window_material());
+  state.Set("inMoveSizeLoop", native->in_move_size_loop());
+  state.Set("captionHovered", native->caption_hovered());
+  state.Set("maximizeHovered", native->maximize_hovered());
+  if (const auto y = native->caption_pointer_fraction_y())
+    state.Set("captionPointerFractionY", *y);
 #endif
   if (fullscreen_contents_) {
     state.Set("fullscreenPageId", fullscreen_page_);
@@ -744,6 +847,13 @@ void DesktopFrame::SaveBrowserPlacement() {
                       .Set("width", bounds.width())
                       .Set("height", bounds.height())
                       .Set("maximized", maximized));
+#endif
+}
+
+void DesktopFrame::SetTrackCaptionPointer(bool enabled) {
+#if BUILDFLAG(IS_WIN)
+  auto* native = static_cast<DesktopTreeHost*>(widget_->GetNativeWindow()->GetHost());
+  native->SetTrackCaptionPointer(enabled);
 #endif
 }
 

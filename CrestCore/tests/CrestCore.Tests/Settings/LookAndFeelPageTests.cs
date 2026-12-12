@@ -103,7 +103,7 @@ public sealed partial class BrowserContractsTests {
             (SettingsSection.AddressBar, [SettingsItem.AddressBarPlacement]),
             (SettingsSection.SpaceIcons, [SettingsItem.SpaceIconDisplay]),
             (SettingsSection.Window, [
-                SettingsItem.SidebarOnRight, SettingsItem.FollowsSpaceAccent, SettingsItem.AppearanceMode, SettingsItem.AnimatesSpacePages,
+                SettingsItem.SidebarOnRight, SettingsItem.AutoHidesTitleBar, SettingsItem.FollowsSpaceAccent, SettingsItem.AppearanceMode, SettingsItem.AnimatesSpacePages,
                 SettingsItem.SidebarRevealDelay, SettingsItem.SidebarSlideLength, SettingsItem.RevealsSidebarInFullScreen,
                 SettingsItem.RevealsSidebarOnSpaceShortcut
             ]),

@@ -123,6 +123,7 @@
         class:sidebar-reserved={layout.sidebarReserved}
         class:borderless={layout.appearance.isBorderless}
         class:page-fullscreen={layout.fullscreen.active}
+        class:auto-hide-title-bar={layout.autoHidesTitleBar}
         class:space-board-presented={model.spaceBoard.isPresented}
         class:space-board-covered={model.spaceBoard.hidesWindow}
         data-native-material={layout.material.isNative}
@@ -168,6 +169,7 @@
                 {shell}
                 edgeHost={layout.edgeHost}
                 menuLayer={props.menuLayer}
+                appMenuOpen={layout.autoHidesTitleBar && model.appMenu.isOpen}
             >
                 <Sidebar
                     {session}
@@ -180,14 +182,19 @@
                     pagesByTab={projection.pagesByTab}
                     previews={layers}
                     addressInSidebar={!layout.topAddress}
-                    showsNavigation={!shell && !layout.topAddress}
+                    movesWindow={layout.autoHidesTitleBar}
+                    showsNavigation={!layout.topAddress && (layout.autoHidesTitleBar || !shell)}
                     downloads={shell ? downloads : null}
                     {windowSidebar}
                     {sidebarMenus}
                     utilityPresentation={utilities}
                     docked={layout.sidebar.isDocked}
                     onToggleDock={() => layout.toggleDock()}
-                />
+                >
+                    {#snippet toolbarLeading()}
+                        {#if layout.autoHidesTitleBar && !layout.topAddress}<AppMenuButton menu={model.appMenu} />{/if}
+                    {/snippet}
+                </Sidebar>
             </SidebarSlot>
         {/if}
         <SpaceContentStrip
@@ -357,10 +364,21 @@
          list scrolled up beneath the title bar would otherwise take back
          the stretch that moves the window. -->
         {#if shell}
-            <TitleBar {shell}>
-                {#snippet leading()}<AppMenuButton menu={model.appMenu} />{/snippet}
+            <TitleBar
+                {shell}
+                appearance={session.appearance}
+                bind:visibility={layout.titleBar}
+                floating={layout.autoHidesTitleBar}
+                menuOpen={props.menuLayer.isOpen || model.appMenu.isOpen}
+            >
+                {#snippet background()}
+                    <SpaceBanner spaces={projection.spaces} spaceId={space.id} paints={session.paints} />
+                {/snippet}
+                {#snippet leading()}
+                    {#if !layout.autoHidesTitleBar || layout.topAddress}<AppMenuButton menu={model.appMenu} />{/if}
+                {/snippet}
                 {@render windowBar()}
-                {#if !layout.topAddress}
+                {#if !layout.topAddress && !layout.autoHidesTitleBar}
                     <div
                         class="title-bar-navigation-buttons"
                         transition:ChromeBarTransition.sidebar={layout.appearance.sidebarOnRight}

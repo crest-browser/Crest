@@ -65,6 +65,8 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
         new(SettingsSection.SpaceIcons, [SpaceIconCards], offersReset: true),
         new(SettingsSection.Window, [
             Switch(SettingsItem.SidebarOnRight, AppearanceSwitch.SidebarOnRight),
+            Switch(SettingsItem.AutoHidesTitleBar, AppearanceSwitch.AutoHidesTitleBar,
+                offered: context => context.Platform == DevicePlatform.Windows),
             AccentRow,
             Segments(SettingsItem.AppearanceMode, AppearanceMode.All, appearance => appearance.Mode,
                 mode => new SettingsAppearanceModeText(mode), mode => new ChooseAppearanceMode(mode),

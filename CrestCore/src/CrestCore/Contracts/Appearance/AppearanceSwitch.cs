@@ -153,13 +153,18 @@ public sealed class AppearanceSwitch {
         isOn: appearance => appearance.Groups.TintsTitle,
         setting: (appearance, on) => appearance with { Groups = appearance.Groups with { TintsTitle = on } });
 
+    /// The Windows title bar slides over the page when its top edge is reached.
+    public static readonly AppearanceSwitch AutoHidesTitleBar = new(name: "autoHidesTitleBar", standard: false,
+        isOn: appearance => appearance.AutoHidesTitleBar,
+        setting: (appearance, on) => appearance with { AutoHidesTitleBar = on });
+
     public static IReadOnlyList<AppearanceSwitch> All { get; } = [
         SidebarOnRight, RevealsSidebarInFullScreen, RevealsSidebarOnSpaceShortcut, AnimatesSpacePages, PinsFillRow,
         ShowsPictureInPictureBorder, UsesSquarePictureInPictureCorners, AllowsFloatingSidebar, PreviewsTabsOnHover,
         PreviewsFoldersOnHover, OutlinesSelectedTabs, TintsSelectedPins, UsesWebsitePinColor, DimsUnloadedTabs, ShowsAudioVisualizer,
         UsesAccentWhenEditing, AnimatesIntoCommandPalette, TintsPaletteWithSpaceAccent, ShowsCopyUrlButton, FoldersAlwaysVisible,
         FoldersShowTabCounts, FoldersShowBorders, FoldersIconOnly, FoldersTintTitle, GroupsAlwaysVisible, GroupsShowTabCounts,
-        GroupsShowBorders, GroupsTintTitle
+        GroupsShowBorders, GroupsTintTitle, AutoHidesTitleBar
     ];
 
     #endregion

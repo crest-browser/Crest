@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xc8, 0x95, 0xd0, 0xcf, 0x3a, 0x00, 0xc4, 0x32, 0x8a, 0x25, 0x57, 0xda, 0x2f, 0x12, 0x06, 0xc5, 0xb8, 0xf2, 0x52, 0x8e, 0x21, 0xae, 0xd2, 0xba, 0x8a, 0x7f, 0xc7, 0x2a, 0xb0, 0x82, 0xc1, 0x5c
+        0x71, 0xe9, 0x0b, 0x05, 0x7e, 0x2c, 0xdc, 0x1b, 0xae, 0x82, 0x5e, 0x5c, 0xb0, 0x5e, 0x68, 0x38, 0x87, 0x62, 0x81, 0x3e, 0x3b, 0x9c, 0x5b, 0x3d, 0x48, 0x27, 0x4e, 0x32, 0x70, 0x4f, 0x20, 0x35
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -14535,7 +14535,8 @@ public static class ContractCodec {
             ReadFolderAppearance(reader),
             ReadGroupAppearance(reader),
             reader.ReadDouble(),
-            ReadLibraryLayout(reader));
+            ReadLibraryLayout(reader),
+            reader.ReadBool());
         _ = reader.ReadBool();
         _ = ReadSpaceIconDisplay(reader);
         _ = reader.ReadDouble();
@@ -14586,6 +14587,7 @@ public static class ContractCodec {
         WriteGroupAppearance(writer, value.Groups);
         writer.WriteDouble(value.SpaceManagerOpenLength);
         WriteLibraryLayout(writer, value.LibraryLayout);
+        writer.WriteBool(value.AutoHidesTitleBar);
         writer.WriteBool(value.IsBorderless);
         WriteSpaceIconDisplay(writer, value.ShownSpaceIcons);
         writer.WriteDouble(value.TabContentScale);
@@ -14629,7 +14631,8 @@ public static class ContractCodec {
             ReadFolderAppearance(reader),
             ReadGroupAppearance(reader),
             reader.ReadDouble(),
-            ReadLibraryLayout(reader));
+            ReadLibraryLayout(reader),
+            reader.ReadBool());
     }
 
     public static void WriteDeviceAppearanceSeed(WireWriter writer, DeviceAppearance value) {
@@ -14674,6 +14677,7 @@ public static class ContractCodec {
         WriteGroupAppearance(writer, value.Groups);
         writer.WriteDouble(value.SpaceManagerOpenLength);
         WriteLibraryLayout(writer, value.LibraryLayout);
+        writer.WriteBool(value.AutoHidesTitleBar);
     }
 
     public static DeviceAppearanceChanged ReadDeviceAppearanceChanged(WireReader reader) {
