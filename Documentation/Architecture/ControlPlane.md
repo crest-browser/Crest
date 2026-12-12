@@ -343,10 +343,13 @@ records, merging, ordering, scheduling and the payload codec.
   deletion, so it opens again on every device. Only the tab's archive record
   says whether a deletion was a cleanup or a close by the person, which isn't
   weighed this way. A deletion that arrives first keeps the tab's record
-  beside it, on this device only, and is weighed again once the archive record
-  arrives. A Space's record dates its cleanup choice, so an edit of the Space by
-  a device that missed the choice doesn't undo it. An earlier build's undated
-  choice wins only over an undated starting cleanup of twelve hours.
+  beside it for 30 days, on this device only, and is weighed again once the
+  archive record arrives. Closing a tab on a page that never syncs sends no
+  archive record, so a tab this device took back out of the archive outlives
+  three such deletions and then closes. A Space's record dates its cleanup
+  choice, so an edit of the Space by a device that missed the choice doesn't
+  undo it. An earlier build's undated choice wins only over an undated starting
+  cleanup of twelve hours.
 - `SyncRecordBody` reads and writes each payload or tombstone in the journal's
   form and in the CloudKit form, keeps the members this build does not know,
   and computes the schema a record needs. Swift's `BrowserCloudRecordCodec` only maps

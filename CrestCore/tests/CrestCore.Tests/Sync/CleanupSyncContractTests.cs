@@ -288,6 +288,66 @@ public sealed partial class BrowserContractsTests {
         AssertArchived(device, space, closed);
     }
 
+    /// The person closed on one device a tab another had taken back out of the
+    /// archive, while it showed a page that never syncs, such as a file. No
+    /// archive record says so. The tab still closes on both, and both stop
+    /// writing, whether the person took it back or this device did for a
+    /// cleanup its Space would not have made.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ATabClosedOnAPageThatNeverSyncsClosesWhereItWasTakenBack(bool restored) {
+        var (space, closed) = (Fixed(1_567), Fixed(1_568));
+        var session = CleanupSession(space, CurrentTabCleanup.Never, HoursAgo(1), closed);
+        var cloud = CloudHolding(session, 1_629);
+        using var device = new SyncingDevice(session, cloud(1_630));
+        using var known = new SyncingDevice(session, cloud(1_633));
+        if (restored) {
+            device.Edit(workspace => new CloseTab(workspace, device.Open(space, closed), space, closed));
+            Settle(device, known);
+            device.Edit(workspace => new RestoreArchivedTab(workspace, device.Open(space, closed), space, closed));
+        } else device.Merge(SavedRecord(SyncRecordKind.Archive, new JsonObject {
+            ["tab"] = TabValue(TabOf(closed, activated: HoursAgo(24 * 5)), space),
+            ["archivedAt"] = At(HoursAgo(0)),
+            ["reason"] = "autoCleanup"
+        }, 1_000, Fixed(1_634)));
+        Settle(device, known);
+        var elsewhere = known.Session;
+        FirstSpace(elsewhere)["tabs"]!.AsArray().Single(tab => StoredSessionCodec.Identity(tab!["id"]) == closed)!["url"] = "file:///notes.pdf";
+        using var other = new SyncingDevice(elsewhere, known.Journal);
+
+        other.Edit(workspace => new CloseTab(workspace, other.Open(space, closed), space, closed));
+        for (var sent = 0; sent < SyncTabCleanups.MaximumOutlived; sent++) {
+            device.Merge(Pending(other.Journal));
+            other.MarkUploaded();
+            other.Merge(Pending(device.Journal));
+            device.MarkUploaded();
+        }
+        Settle(device, other);
+
+        foreach (var synced in new[] { device, other }) Assert.DoesNotContain(closed, Ids(SpaceIn(synced.Session, space)!["tabs"]));
+    }
+
+    /// A deletion whose archive record never comes keeps the tab's record
+    /// beside it for a month and no longer.
+    [Fact]
+    public void ATabsRecordLeavesItsDeletionOnceItsArchiveRecordIsOverdue() {
+        var (space, closed) = (Fixed(1_569), Fixed(1_570));
+        var session = CleanupSession(space, CurrentTabCleanup.Never, HoursAgo(1), closed);
+        var journal = CloudHolding(session, 1_635)(1_636);
+        FirstSpace(session)["tabs"] = new JsonArray();
+        var (arrived, month) = (HoursAgo(0), NativeSyncJournal.KeepsBeforeDeletion.TotalSeconds);
+
+        journal.Merge([TombstoneRecord(SyncRecordKind.Tab, closed, space, 1_000, Fixed(1_637), SyncDeletionReason.Superseded, arrived)], arrived);
+        foreach (var (later, keeps) in new[] { (month, true), (month + 1, false) }) {
+            journal.Stage(session, SyncDeletionReason.Superseded, arrived + later);
+            var deletion = journal.Record(SyncRecordKind.Tab, closed)!;
+            Assert.NotNull(deletion["tombstone"]);
+            Assert.Equal(keeps, deletion.ContainsKey("beforeDeletion"));
+        }
+        Assert.DoesNotContain(Name(SyncRecordKind.Tab, closed), journal.Pending);
+    }
+
     /// A device that was away renames a Space under the cleanup it left. The
     /// cleanup the person chose meanwhile stays, with the new name, also when
     /// an earlier build that doesn't date the choice made it.

@@ -10,6 +10,15 @@ namespace CrestCore.Application;
 /// tabs the others used meanwhile nor a cleanup the person chose since, so a
 /// cleanup closes a tab elsewhere only where its Space would have made it.
 internal sealed class SyncTabCleanups(IReadOnlyDictionary<string, JsonObject> records) {
+    #region Static Variables
+
+    /// How many deletions that did not say why a tab this device took back out
+    /// of the archive outlives. Earlier builds may repeat a cleanup they pass
+    /// on, until they hear that the tab left the archive.
+    public const int MaximumOutlived = 3;
+
+    #endregion
+
     #region Variables
 
     /// The cleanup each Space chose, read once as its tabs need it.
@@ -77,6 +86,11 @@ internal sealed class SyncTabCleanups(IReadOnlyDictionary<string, JsonObject> re
     /// deletion that brings no archive record of its own is most likely that
     /// same cleanup, however late it arrives, and closing the tab for it would
     /// leave it in neither place.
+    ///
+    /// A person's close brings no archive record either when the tab showed a
+    /// page that never syncs. Nothing tells the two apart but that the device it
+    /// was closed on deletes the tab again each time it comes back, so the tab
+    /// closes after `MaximumOutlived` of them.
     private double? CleanedUpAt(SyncJournalRecord deleted, JsonObject? archive, Guid device) {
         var reason = DeletedFor(deleted);
         if (reason.IsExplicit) return null;
@@ -85,7 +99,7 @@ internal sealed class SyncTabCleanups(IReadOnlyDictionary<string, JsonObject> re
         if (records.TryGetValue(SyncRecordKind.Archive.RecordName(deleted.Id), out var json) && new SyncJournalRecord(json) is var gone) {
             var left = DeletedFor(gone);
             if (left.IsExplicit) return null;
-            if (gone.Version.DeviceId == device && !left.IsCleanup) return double.NegativeInfinity;
+            if (gone.Version.DeviceId == device && !left.IsCleanup && gone.Outlived < MaximumOutlived) return double.NegativeInfinity;
         }
         return reason.IsCleanup ? NativeSyncEvaluator.Date(deleted.Tombstone!, SyncJournalRecord.Key.DeletedAt) : null;
     }

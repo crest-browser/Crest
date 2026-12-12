@@ -29,6 +29,12 @@ internal readonly record struct SyncJournalRecord(JsonObject Json) {
         /// The record of a tab as it stood when its deletion arrived ahead of
         /// the archive record that says why. It stays on this device.
         public const string BeforeDeletion = "beforeDeletion";
+        /// When this device began to keep `BeforeDeletion`, in seconds since
+        /// 2001.
+        public const string KeptAt = "keptAt";
+        /// On the tombstone of an archive record, how many deletions of its tab
+        /// this device kept the tab past since. It stays on this device.
+        public const string Outlived = "outlivedDeletions";
     }
 
     #endregion
@@ -63,6 +69,13 @@ internal readonly record struct SyncJournalRecord(JsonObject Json) {
     /// The tab's record as it stood when its deletion arrived ahead of the
     /// archive record that says why, or null when none did.
     public SyncJournalRecord? BeforeDeletion => Json[Key.BeforeDeletion] is JsonObject before ? new(before) : null;
+
+    /// When this device began to keep `BeforeDeletion`, in seconds since 2001.
+    public double? KeptAt => Json[Key.KeptAt]?.GetValue<double>();
+
+    /// On the tombstone of an archive record, how many deletions of its tab
+    /// that did not say why this device kept the tab past since.
+    public int Outlived => Json[Key.Outlived]?.GetValue<int>() ?? 0;
 
     /// The record by its kind and identity. Throws `BrowserRuleException` for
     /// a kind no client knows.
@@ -99,11 +112,27 @@ internal readonly record struct SyncJournalRecord(JsonObject Json) {
     };
 
     /// A copy of the record that keeps `before`, its tab's as it stood before
-    /// its deletion, beside it, or that keeps none.
-    public JsonObject Keeping(SyncJournalRecord? before) {
+    /// its deletion, beside it, since `at` in seconds since 2001.
+    public JsonObject Keeping(SyncJournalRecord before, double at) {
+        var result = KeepingNone();
+        result[Key.BeforeDeletion] = before.Json.DeepClone();
+        result[Key.KeptAt] = at;
+        return result;
+    }
+
+    /// A copy of the record that keeps nothing beside it.
+    public JsonObject KeepingNone() {
         var result = Json.DeepClone().AsObject();
         result.Remove(Key.BeforeDeletion);
-        if (before is { } held) result[Key.BeforeDeletion] = held.Json.DeepClone();
+        result.Remove(Key.KeptAt);
+        return result;
+    }
+
+    /// A copy of the record, an archive record's tombstone, once this device
+    /// kept its tab past one more deletion that did not say why.
+    public JsonObject Outliving() {
+        var result = Json.DeepClone().AsObject();
+        result[Key.Outlived] = Outlived + 1;
         return result;
     }
 
@@ -118,6 +147,8 @@ internal readonly record struct SyncJournalRecord(JsonObject Json) {
         result[Key.Version] = version;
         result.Remove(Key.Tombstone);
         result.Remove(Key.BeforeDeletion);
+        result.Remove(Key.KeptAt);
+        result.Remove(Key.Outlived);
         return result;
     }
 

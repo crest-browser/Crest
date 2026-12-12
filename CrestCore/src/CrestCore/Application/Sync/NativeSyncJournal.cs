@@ -33,6 +33,9 @@ public sealed class NativeSyncJournal {
 
     public const int MaximumBytes = MessageLimitAttribute.SessionBytes;
     public const int MaximumRecords = 250_000;
+    /// How long a tab's record stays beside its deletion, for an archive record
+    /// that may never come.
+    internal static readonly TimeSpan KeepsBeforeDeletion = TimeSpan.FromDays(30);
     private static readonly ConditionalWeakTable<JsonObject, byte[]> EncodedRecords = new();
     private static readonly HashSet<string> EmptyRecordNames = new(StringComparer.Ordinal);
 
@@ -279,7 +282,10 @@ public sealed class NativeSyncJournal {
             if (desired.ContainsKey(name) || preservedHistory?.Contains(name) == true) continue;
             var record = new SyncJournalRecord(json);
             if (cleaning.Contains(record.SpaceId)) continue;
-            if (record.Payload is not { } payload) continue;
+            if (record.Payload is not { } payload) {
+                if (now - record.KeptAt > KeepsBeforeDeletion.TotalSeconds) draft.Records[name] = record.KeepingNone();
+                continue;
+            }
             var type = SyncPayloadType.Of(payload);
             var value = SyncPayload.ValueOf(payload);
             if (!type.SyncsUnder(preferences, value)) continue;
@@ -316,8 +322,9 @@ public sealed class NativeSyncJournal {
     /// The journal after merging `incoming`, records in the journal's form:
     /// a record it lacks is taken, and one it holds resolves with the local
     /// copy. A resolution that is neither side's waits to upload, and so does a
-    /// local tab that outlived a later deletion.
-    internal NativeSyncJournal Merge(JsonArray incoming) {
+    /// local tab that outlived a later deletion. `now` in seconds since 2001
+    /// dates what is kept beside a deletion.
+    internal NativeSyncJournal Merge(JsonArray incoming, double now) {
         if (incoming.Count == 0) return this;
         var draft = new Draft(this);
         var device = Id(metadata[SyncJournalRecord.Key.DeviceId]);
@@ -331,7 +338,7 @@ public sealed class NativeSyncJournal {
             if (!draft.Records.TryGetValue(name, out var held) || new SyncJournalRecord(held) is not { IsTombstone: true, BeforeDeletion: { } before } deletion)
                 continue;
             draft.Records[name] = before.Json.DeepClone().AsObject();
-            arrived.TryAdd(name, deletion.Keeping(null));
+            arrived.TryAdd(name, deletion.KeepingNone());
         }
         // What a tab's deletion means depends on its Space's cleanup and on its
         // archive record, so both merge before any tab does.
@@ -342,18 +349,21 @@ public sealed class NativeSyncJournal {
             }
             var resolved = cleanups.KeptOpen(local, remote, device) ?? NativeSyncEvaluator.Resolve(local, remote);
             draft.Records[name] = resolved;
+            bool awaits = cleanups.AwaitsArchive(new(remote));
+            var last = new SyncJournalRecord(local);
             // An acknowledged local winner does not become pending merely
             // because a fetch races an older server version. A tab that outlived
             // a later deletion is written past it, so every device that took the
             // deletion opens the tab again.
             if (NativeSyncEvaluator.Equivalent(resolved, local)) {
-                if (!Outlived(new(local), new(remote))) continue;
-                draft.Records[name] = draft.Save(new SyncJournalRecord(local).Payload!);
+                if (!Outlived(last, new(remote))) continue;
+                draft.Records[name] = draft.Save(last.Payload!);
                 draft.Pending.Add(name);
+                string archive = SyncRecordKind.Archive.RecordName(last.Id);
+                if (awaits && draft.Records.TryGetValue(archive, out var gone)) draft.Records[archive] = new SyncJournalRecord(gone).Outliving();
             } else if (!NativeSyncEvaluator.Equivalent(resolved, remote)) draft.Pending.Add(name);
-            var last = new SyncJournalRecord(local);
-            if (cleanups.AwaitsArchive(new(remote)) && (last.BeforeDeletion ?? (last.IsTombstone ? null : last)) is { } kept)
-                draft.Records[name] = new SyncJournalRecord(draft.Records[name]).Keeping(kept);
+            if (awaits && (last.BeforeDeletion ?? (last.IsTombstone ? null : last)) is { } kept)
+                draft.Records[name] = new SyncJournalRecord(draft.Records[name]).Keeping(kept, last.KeptAt ?? now);
         }
         return draft.Finish();
     }
