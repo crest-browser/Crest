@@ -81,7 +81,7 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
                 )
             )
             .contentShape(.rect)
-            .onHover { interaction.isHovering.wrappedValue = $0 }
+            .modifier(BrowserPlatformRowHoverModifier(isHovering: interaction.isHovering))
             .browserTabDraggable(
                 tab: configuration.tab,
                 favicons: configuration.favicons,
