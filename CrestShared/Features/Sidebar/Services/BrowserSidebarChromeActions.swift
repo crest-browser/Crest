@@ -7,8 +7,8 @@ struct BrowserSidebarChromeActions {
     /// Opens the Space's own settings, wherever this shell keeps them.
     let presentSpaceSettings: (BrowserSpaceRuntimeAssignment) -> Void
 
-    /// Brings the selected Space's history on screen, inline or as a sheet.
-    let presentHistory: () -> Void
+    /// Brings the Space's history on screen, inline or as a sheet.
+    let presentHistory: (BrowserSpaceRuntimeAssignment) -> Void
 
     /// Opens the saved-password list. Absent where the sidebar has no route to
     /// it and the reader reaches passwords through settings instead.
@@ -20,7 +20,7 @@ struct BrowserSidebarChromeActions {
 
     init(
         presentSpaceSettings: @escaping (BrowserSpaceRuntimeAssignment) -> Void,
-        presentHistory: @escaping () -> Void,
+        presentHistory: @escaping (BrowserSpaceRuntimeAssignment) -> Void,
         presentPasswords: (() -> Void)? = nil,
         createSpace: (() -> Void)? = nil
     ) {

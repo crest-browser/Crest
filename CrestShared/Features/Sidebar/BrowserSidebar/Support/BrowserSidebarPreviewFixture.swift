@@ -125,7 +125,7 @@ enum BrowserSidebarPreviewFixture {
     static func makeChromeActions() -> BrowserSidebarChromeActions {
         BrowserSidebarChromeActions(
             presentSpaceSettings: { _ in },
-            presentHistory: {},
+            presentHistory: { _ in },
             presentPasswords: {},
             createSpace: {}
         )

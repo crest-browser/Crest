@@ -65,7 +65,8 @@ struct BrowserRootSidebarContent: View {
         let create: (() -> Void)? = model.browser.isTemporaryWorkspace ? nil : { createSpace() }
         return BrowserSidebarChromeActions(
             presentSpaceSettings: { presentSpaceSettings(for: $0) },
-            presentHistory: { model.chrome.presentUtility(.history) },
+            // The window's sidebar offers the history of the Space it shows.
+            presentHistory: { _ in model.chrome.presentUtility(.history) },
             createSpace: create
         )
     }

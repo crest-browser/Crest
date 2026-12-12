@@ -7605,6 +7605,7 @@ struct FolderState: Equatable, Sendable, Identifiable {
     let displaySymbol: String
     let displayColor: BrandColor
     let inkTone: SpaceTextTone
+    let collapsesWithAll: Bool
 
     /// The fields of a `FolderState` alone, as a platform builds one to send. The
     /// core resolves the rest when it reads it.
@@ -54537,6 +54538,10 @@ final class FolderStateModel: ObservedModel, Identifiable {
         access(keyPath: \.inkTone)
         return inkToneStorage
     }
+    var collapsesWithAll: Bool {
+        access(keyPath: \.collapsesWithAll)
+        return collapsesWithAllStorage
+    }
 
     @ObservationIgnored private var locationStorage: TabPlacement
     @ObservationIgnored private var titleStorage: String
@@ -54551,6 +54556,7 @@ final class FolderStateModel: ObservedModel, Identifiable {
     @ObservationIgnored private var displaySymbolStorage: String
     @ObservationIgnored private var displayColorStorage: BrandColor
     @ObservationIgnored private var inkToneStorage: SpaceTextTone
+    @ObservationIgnored private var collapsesWithAllStorage: Bool
 
     var value: FolderState {
         FolderState(
@@ -54567,7 +54573,8 @@ final class FolderStateModel: ObservedModel, Identifiable {
             madeByTidy: madeByTidy,
             displaySymbol: displaySymbol,
             displayColor: displayColor,
-            inkTone: inkTone
+            inkTone: inkTone,
+            collapsesWithAll: collapsesWithAll
         )
     }
 
@@ -54586,6 +54593,7 @@ final class FolderStateModel: ObservedModel, Identifiable {
         displaySymbolStorage = value.displaySymbol
         displayColorStorage = value.displayColor
         inkToneStorage = value.inkTone
+        collapsesWithAllStorage = value.collapsesWithAll
     }
 
     func update(_ value: FolderState) {
@@ -54641,6 +54649,10 @@ final class FolderStateModel: ObservedModel, Identifiable {
         if inkToneStorage != value.inkTone {
             inkToneStorage = value.inkTone
             withMutation(keyPath: \.inkTone) {}
+        }
+        if collapsesWithAllStorage != value.collapsesWithAll {
+            collapsesWithAllStorage = value.collapsesWithAll
+            withMutation(keyPath: \.collapsesWithAll) {}
         }
     }
 }

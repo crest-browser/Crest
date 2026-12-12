@@ -92,7 +92,10 @@ struct SidebarChrome: View {
     private func navigationAndAddress(_ space: SpaceModel) -> some View {
         BrowserSidebarNavigationControls(
             port: BrowserSidebarNavigationPort(
-                pages: pages, browser: context.browser, showHistory: context.chromeActions.presentHistory),
+                pages: pages, browser: context.browser,
+                showHistory: { [actions = context.chromeActions] in
+                    actions.presentHistory(BrowserSpaceRuntimeAssignment(space: space))
+                }),
             capabilities: context.capabilities,
             besideWindowControls: true,
             accessories: BrowserSidebarNavigationStripAccessories(leading: true, trailing: false),
