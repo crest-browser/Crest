@@ -98,7 +98,7 @@ final class SidebarListView: NSView {
 
     /// How far beyond the screen the list keeps rows ready, so a scroll
     /// shows rows already drawn.
-    static let overscan: CGFloat = 320
+    private static let overscan: CGFloat = 320
     /// The height a row is offered while the list measures it, more than any
     /// row takes.
     private static let measuringHeight: CGFloat = 4000
@@ -221,7 +221,7 @@ final class SidebarListView: NSView {
     }
 
     /// Which way a layer's y runs in the document against the document's own.
-    var layerDirection: CGFloat {
+    private var layerDirection: CGFloat {
         document.convertToLayer(NSPoint(x: 0, y: 1)).y - document.convertToLayer(.zero).y
     }
 
@@ -822,7 +822,7 @@ final class SidebarListView: NSView {
     }
 
     /// Draws again the hosted rows of `ids`.
-    func redraw(_ ids: [SidebarListEntry.ID]) {
+    private func redraw(_ ids: [SidebarListEntry.ID]) {
         guard let configuration else { return }
         for id in ids {
             guard let cell = cells[id], let index = entryIndex[id] else { continue }

@@ -132,8 +132,8 @@ struct SidebarListSelectorMotion {
     // MARK: - Mutators
 
     /// Sends the selection to `pose` from where it is at `time`, along
-    /// `spring`, or puts it there at once without one.
-    mutating func move(to pose: SidebarListSelectorPose, at time: TimeInterval, along spring: Spring?) {
+    /// `spring`.
+    mutating func move(to pose: SidebarListSelectorPose, at time: TimeInterval, along spring: Spring) {
         x.move(to: pose.frame.minX, at: time, along: spring)
         y.move(to: pose.frame.minY, at: time, along: spring)
         width.move(to: pose.frame.width, at: time, along: spring)

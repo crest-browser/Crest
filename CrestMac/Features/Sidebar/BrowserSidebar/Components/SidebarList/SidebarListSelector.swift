@@ -202,7 +202,7 @@ final class SidebarListSelector: NSView {
         if carriers[0].tabID != row.tabID, carriers[0].tabID != nil {
             // Midway through an exchange the row that shows more stays.
             if !exchanges || (motion?.exchanged(at: time) ?? 1) >= 0.5 { carriers.swapAt(0, 1) }
-            if exchanges, motion != nil { motion?.exchange(at: time, along: CrestMotion.selectionGlideSpring) }
+            if exchanges { motion?.exchange(at: time, along: CrestMotion.selectionGlideSpring) }
         }
         let carrier = carriers[0]
         carrier.tabID = row.tabID
@@ -314,10 +314,7 @@ final class SidebarListSelector: NSView {
         CATransaction.commit()
         stopPlaying()
         playing = (start, end)
-        guard end > start, window != nil else {
-            playing.start = end
-            return
-        }
+        guard end > start, window != nil else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         CATransaction.setCompletionBlock { [weak self] in

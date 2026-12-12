@@ -91,7 +91,6 @@ final class BrowserSidebarReorderState {
     /// refuses it there, whatever the lift carries; releasing there commits
     /// nothing.
     private(set) var constraintMessage: String?
-    var selectionRowsRevision: Int { geometry.selectionRowsRevision }
     private(set) var layout = BrowserSidebarReorderLayout() {
         didSet { syncLayoutSlots(from: oldValue, to: layout) }
     }

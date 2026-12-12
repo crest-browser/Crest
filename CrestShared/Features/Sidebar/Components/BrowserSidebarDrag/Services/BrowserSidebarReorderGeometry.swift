@@ -1,6 +1,5 @@
 import CoreGraphics
 import Foundation
-import Observation
 
 /// Resting measurements for one window; registrations retain their view owner.
 ///
@@ -8,7 +7,6 @@ import Observation
 /// tabs they share under the same IDs, and the pager keeps the pages beside
 /// the shown one alive, so a Sub-Space's page measuring a shared pin must not
 /// take the place of the shown Space's tile.
-@Observable
 @MainActor
 final class BrowserSidebarReorderGeometry {
     // MARK: - Types
@@ -92,13 +90,11 @@ final class BrowserSidebarReorderGeometry {
 
     // MARK: - Variables
 
-    private(set) var selectionRowsRevision = 0
     /// Advances with every change to the rows, so what is worked out from
     /// them can be kept until they change.
-    @ObservationIgnored private(set) var rowsRevision = 0
+    private(set) var rowsRevision = 0
     /// Each Space's rows, by item.
-    @ObservationIgnored private var rows:
-        [BrowserSpaceRuntimeAssignment: [BrowserSidebarReorderItemID: RegisteredRow]] = [:]
+    private var rows: [BrowserSpaceRuntimeAssignment: [BrowserSidebarReorderItemID: RegisteredRow]] = [:]
     {
         didSet { rowsRevision &+= 1 }
     }
@@ -107,41 +103,39 @@ final class BrowserSidebarReorderGeometry {
     /// for a moment, and the departing one can measure itself again during its
     /// exit, after the arriving one did; when it leaves, the item falls back to
     /// the view that stays instead of losing its frame.
-    @ObservationIgnored private var replacedRows: [Key<BrowserSidebarReorderItemID>: [UUID: RegisteredRow]] = [:]
+    private var replacedRows: [Key<BrowserSidebarReorderItemID>: [UUID: RegisteredRow]] = [:]
     /// The Space each view measured its row in, so a view whose Space changes
     /// profile takes its registration along rather than leaving it behind.
-    @ObservationIgnored private var rowSpaces: [UUID: BrowserSpaceRuntimeAssignment] = [:]
-    @ObservationIgnored private(set) var zones: [UUID: RegisteredZone] = [:]
-    @ObservationIgnored private var selectionTargets: [UUID: RegisteredSelectionTarget] = [:]
+    private var rowSpaces: [UUID: BrowserSpaceRuntimeAssignment] = [:]
+    private(set) var zones: [UUID: RegisteredZone] = [:]
+    private var selectionTargets: [UUID: RegisteredSelectionTarget] = [:]
     /// Per-tab selection overrides when a tab row is disabled for selection
     /// (for example while renaming), keyed by registering view owner so a
     /// departing view never clears a surviving view's disabled state.
-    @ObservationIgnored private var disabledSelectionRows:
-        [BrowserSpaceRuntimeAssignment: [BrowserSidebarReorderItemID: Set<UUID>]] = [:]
+    private var disabledSelectionRows: [BrowserSpaceRuntimeAssignment: [BrowserSidebarReorderItemID: Set<UUID>]] = [:]
     /// Runs of tab rows of one height, keyed by Space and run ID.
-    @ObservationIgnored private var virtualRuns: [BrowserSpaceRuntimeAssignment: [UUID: VirtualRowRun]] = [:]
-    @ObservationIgnored private var cachedFrozenRows:
+    private var virtualRuns: [BrowserSpaceRuntimeAssignment: [UUID: VirtualRowRun]] = [:]
+    private var cachedFrozenRows:
         (space: BrowserSpaceRuntimeAssignment, revision: Int, rows: [BrowserSidebarReorderItemID: RegisteredRow])?
-    @ObservationIgnored private(set) var scrollRegions: [UUID: CGRect] = [:]
+    private(set) var scrollRegions: [UUID: CGRect] = [:]
     /// The live global origin of each scrolling list's content coordinate space.
-    @ObservationIgnored private var scrollContentOrigins: [UUID: CGPoint] = [:]
+    private var scrollContentOrigins: [UUID: CGPoint] = [:]
     /// On-demand live content-origin readers backed by the host scroll view,
     /// avoiding per-scroll-frame dictionary writes during smooth scrolling.
-    @ObservationIgnored private var scrollContentOriginProviders: [UUID: @MainActor () -> CGPoint?] = [:]
+    private var scrollContentOriginProviders: [UUID: @MainActor () -> CGPoint?] = [:]
     /// Scroll content origins snapshotted while a lift is in flight, shifted
     /// uniformly by `scrollableContentDidMove(in:by:)`.
-    @ObservationIgnored private var frozenScrollContentOrigins: [UUID: CGPoint]?
-    @ObservationIgnored private(set) var sidebarViewports: [UUID: CGRect] = [:]
+    private var frozenScrollContentOrigins: [UUID: CGPoint]?
+    private(set) var sidebarViewports: [UUID: CGRect] = [:]
     /// Where each page lays out its Space's sidebar, by page.
-    @ObservationIgnored private var columns:
-        [UUID: (space: BrowserSpaceRuntimeAssignment, frame: CGRect, sidebarViewportID: UUID?)] = [:]
-    @ObservationIgnored private(set) var splitCards: [Key<UUID>: SplitCard] = [:]
+    private var columns: [UUID: (space: BrowserSpaceRuntimeAssignment, frame: CGRect, sidebarViewportID: UUID?)] = [:]
+    private(set) var splitCards: [Key<UUID>: SplitCard] = [:]
     /// What the views of registered rows and zones measured while a lift held
     /// their registrations still, by view, until the lift ends.
-    @ObservationIgnored private var heldRows: [UUID: HeldRow] = [:]
-    @ObservationIgnored private var heldRowCount = 0
-    @ObservationIgnored private var heldZones: [UUID: RegisteredZone] = [:]
-    @ObservationIgnored private var heldVirtualRuns: [UUID: VirtualRowRun] = [:]
+    private var heldRows: [UUID: HeldRow] = [:]
+    private var heldRowCount = 0
+    private var heldZones: [UUID: RegisteredZone] = [:]
+    private var heldVirtualRuns: [UUID: VirtualRowRun] = [:]
 
     /// `space`'s registration of the item, resolved into global coordinates.
     func row(_ id: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment) -> RegisteredRow? {
@@ -229,8 +223,6 @@ final class BrowserSidebarReorderGeometry {
                 return
             }
             if current.owner != owner { replacedRows[key, default: [:]][current.owner] = current }
-        } else {
-            selectionRowsRevision &+= 1
         }
         replacedRows[key]?[owner] = nil
         rows[row.space, default: [:]][row.id] = RegisteredRow(
@@ -317,7 +309,6 @@ final class BrowserSidebarReorderGeometry {
         } else {
             rows[space]?[id] = nil
             if rows[space]?.isEmpty == true { rows[space] = nil }
-            selectionRowsRevision &+= 1
         }
     }
 
@@ -640,7 +631,6 @@ final class BrowserSidebarReorderGeometry {
             return kept.isEmpty ? nil : kept
         }
         for owner in removedRows + removedReplacements { rowSpaces[owner] = nil }
-        if !removedRows.isEmpty { selectionRowsRevision &+= 1 }
         zones = zones.filter { $0.value.scrollRegionID != id }
         selectionTargets = selectionTargets.filter { $0.value.scrollRegionID != id }
         heldRows = heldRows.filter { $0.value.registration.scrollRegionID != id }

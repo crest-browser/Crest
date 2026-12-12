@@ -24,9 +24,9 @@ struct BrowserTabAppearanceSurface: ViewModifier {
     let isPinned: Bool
     let isSelected: Bool
     let isHovering: Bool
-    /// Whether the surface draws its selected look itself. A list that glides
-    /// one highlight between its rows draws it under the row instead, and the
-    /// row keeps only what lies on it.
+    /// Whether the surface draws its selected look itself. A list that moves
+    /// the selection between its rows draws it under a picture of the row
+    /// instead, and the picture keeps only what lies on it.
     var drawsSelection = true
     var selectionEmphasis = false
     /// The corners of a control drawn as a tab is but shaped by its own
