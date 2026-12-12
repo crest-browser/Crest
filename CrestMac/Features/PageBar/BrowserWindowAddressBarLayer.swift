@@ -63,9 +63,12 @@ struct BrowserWindowAddressBarLayer: View {
             spring: reduceMotion ? nil : CrestMotion.chromeSpring
         ) { shows in
             if shows, let space = model.browser.shownSpace {
-                BrowserWindowAddressBar(model: model, space: space, commandSurfaceNamespace: commandSurfaceNamespace)
-                    .allowsHitTesting(!stepsAside)
-                    .accessibilityHidden(stepsAside)
+                BrowserWindowAddressBar(
+                    model: model, space: space, commandSurfaceNamespace: commandSurfaceNamespace,
+                    acceptsInput: isShown && !stepsAside
+                )
+                .allowsHitTesting(!stepsAside)
+                .accessibilityHidden(stepsAside)
             }
         }
         // The bar's top stays where it stands while it leaves.
