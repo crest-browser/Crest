@@ -7,6 +7,7 @@
   const maximumReadings = 32;
   const maximumText = 256;
   const maximumRules = 1024;
+  const formSelector = "form, [role='form']";
   const rootsByID = new Map();
   const idsByRoot = new WeakMap();
   const trackedRoots = new Set();
@@ -138,10 +139,25 @@
 
   const rootFor = (element) => {
     if (element.form) return element.form;
-    const semanticRoot = element.closest("form, [role='form']");
+    const semanticRoot = element.closest(formSelector);
     if (semanticRoot) return semanticRoot;
     const treeRoot = element.getRootNode();
     return treeRoot instanceof ShadowRoot ? treeRoot : document.body;
+  };
+
+  // For filling, an open component can share the HTML form that encloses
+  // its host. A local form, a role=form boundary, or an explicit association
+  // the browser did not resolve keeps its existing scope.
+  const focusRootFor = (element) => {
+    const root = rootFor(element);
+    if (!(root instanceof ShadowRoot) || element.hasAttribute("form")) return root;
+    for (let scope = root; scope instanceof ShadowRoot && scope.mode === "open"; scope = scope.host.getRootNode()) {
+      const host = scope.host;
+      if (host.hasAttribute("form")) break;
+      const form = host.closest(formSelector);
+      if (form) return form instanceof HTMLFormElement ? form : root;
+    }
+    return root;
   };
 
   const pathOf = (event) => typeof event.composedPath === "function" ? event.composedPath() : [];
@@ -152,6 +168,42 @@
 
   const isControl = (node) =>
     node instanceof HTMLInputElement || node instanceof HTMLSelectElement || node instanceof HTMLTextAreaElement;
+
+  const formControlsForFocus = function* (form) {
+    const owned = form.elements;
+    let ownedIndex = 0;
+    let nextOwned = owned.item(ownedIndex);
+    // Native controls associated from outside the form keep their place in
+    // document order. Inside the form, visit shadow fields at their host.
+    while (nextOwned && (nextOwned.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+      yield nextOwned;
+      nextOwned = owned.item(++ownedIndex);
+    }
+
+    const walkElements = (root) => document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    const scopes = [walkElements(form)];
+    while (scopes.length) {
+      const element = scopes[scopes.length - 1].nextNode();
+      if (!element) {
+        scopes.pop();
+        continue;
+      }
+      if (element === nextOwned) {
+        yield nextOwned;
+        nextOwned = owned.item(++ownedIndex);
+      } else if (scopes.length > 1 && isControl(element)) {
+        yield element;
+      }
+      const shadow = element.shadowRoot;
+      if (shadow && !element.hasAttribute("form") && focusRootFor(element) === form) {
+        scopes.push(walkElements(shadow));
+      }
+    }
+    while (nextOwned) {
+      yield nextOwned;
+      nextOwned = owned.item(++ownedIndex);
+    }
+  };
 
   const inputFromEvent = (event) =>
     isControl(event.target) ? event.target : (pathOf(event).find(isControl) || null);
@@ -249,23 +301,28 @@
     return field;
   };
 
-  // The form's readable inputs, in the order the page shows them. A
-  // scope that isn't a form leaves out the inputs of the forms inside it.
-  // A form reads the controls it owns, its form attribute's too; any
-  // other scope reads the inputs inside it.
-  const read = (root) => {
-    const controls = root instanceof HTMLFormElement ? root.elements : root.querySelectorAll("input, select, textarea");
+  // Keep submission readings tied to the controls the form actually owns.
+  // A focus reading can also offer controls in that form's open components.
+  const read = (root, groupFor = rootFor) => {
+    const followsComponents = groupFor === focusRootFor && root instanceof HTMLFormElement;
+    const formTree = followsComponents ? Node.prototype.getRootNode.call(root) : null;
+    const controls = followsComponents ? formControlsForFocus(root)
+      : root instanceof HTMLFormElement ? root.elements : root.querySelectorAll("input, select, textarea");
     const inputs = [];
     for (const input of controls) {
-      if (isReadable(input) && rootFor(input) === root) {
-        inputs.push(input);
-        if (inputs.length >= maximumFields) break;
+      if (!isReadable(input) || groupFor(input) !== root) continue;
+      inputs.push(input);
+      if (followsComponents) {
+        for (let scope = input.getRootNode(); scope !== formTree && scope instanceof ShadowRoot; scope = scope.host.getRootNode()) {
+          observeRoot(scope);
+        }
       }
+      if (inputs.length === maximumFields) break;
     }
     const formID = idFor(root);
     const readingID = nextReadingID++;
     const fields = inputs.map(describe);
-    readings.set(readingID, { formID, inputs: inputs.map((input) => new WeakRef(input)), fields });
+    readings.set(readingID, { formID, groupFor, inputs: inputs.map((input) => new WeakRef(input)), fields });
     if (readings.size > maximumReadings) readings.delete(readings.keys().next().value);
     return { formID, readingID, inputs, fields };
   };
@@ -360,7 +417,7 @@
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["hidden", "style", "class", "disabled", "type", "open"]
+    attributeFilter: ["hidden", "style", "class", "disabled", "type", "open", "form", "role"]
   };
 
   const needsMutationObservation = () => watchedFill !== null || pendingSubmission;
@@ -393,7 +450,7 @@
   const mutationDidOccur = () => {
     if (watchedFill && heldForm === watchedFill.formID && watchedFill.inputs.some((reference) => {
       const input = reference.deref();
-      return !input?.isConnected || !isVisible(input) || idsByRoot.get(rootFor(input)) !== heldForm;
+      return !input?.isConnected || !isVisible(input) || idsByRoot.get(focusRootFor(input)) !== heldForm;
     })) dismissOffer();
     if (!pendingSubmission || hasVisiblePasswordField()) return;
     pendingSubmission = false;
@@ -443,7 +500,7 @@
     const key = popupKeys[event.key];
     if (!key) return;
     const input = inputFromEvent(event);
-    if (!input || idsByRoot.get(rootFor(input)) !== heldForm) return;
+    if (!input || idsByRoot.get(focusRootFor(input)) !== heldForm) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     const formID = heldForm;
@@ -473,7 +530,7 @@
     cancelPendingFocus();
     heldForm = null;
     offeredForm = null;
-    const reading = read(rootFor(input));
+    const reading = read(focusRootFor(input), focusRootFor);
     const index = reading.inputs.indexOf(input);
     if (index < 0) return false;
     offeredForm = reading.formID;
@@ -514,7 +571,7 @@
     const reading = readings.get(readingID);
     if (!reading || reading.formID !== formID) return null;
     const input = reading.inputs[index]?.deref();
-    return input && input.isConnected && !input.disabled && rootFor(input) === root ? input : null;
+    return input && input.isConnected && !input.disabled && reading.groupFor(input) === root ? input : null;
   };
 
   const allowsVisibleLogin = () => {
@@ -801,7 +858,7 @@
     // and gives its keys back, so Return sends what the person typed.
     if (pendingFocus?.deref() === input) cancelPendingFocus();
     const formID = heldForm || offeredForm;
-    if (formID && idsByRoot.get(rootFor(input)) === formID) dismissOffer();
+    if (formID && idsByRoot.get(focusRootFor(input)) === formID) dismissOffer();
   };
   document.addEventListener("input", noteEntered, true);
 
