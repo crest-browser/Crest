@@ -189,6 +189,35 @@ public sealed partial class BrowserContractsTests {
 
     #region Actions - Tests
 
+    [Fact]
+    public void DuplicatingATabOnAnInactiveCardKeepsTheWindowAndBothSelections() {
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows);
+        var device = fixture.Device;
+        var source = Guid.NewGuid();
+        const string address = "https://source.example/";
+        device.Send(new OpenTab(fixture.Workspace, fixture.Window, fixture.OtherSpace, source,
+            new TabContent(address, null, address), TabPlacement.Current, AfterTabId: null, Shows: true,
+            PlacesAsNewTab: false, SavesInSavedFolder: false));
+        device.Send(new ShowTab(fixture.Window, fixture.Space, fixture.Shown));
+        device.Send(new PresentSpaceManager(fixture.Window, Shows: true));
+
+        var menu = fixture.Answer(new TabContextMenu(fixture.Workspace, fixture.Window, fixture.OtherSpace, source,
+            InterfaceLayoutDirection.LeftToRight));
+        var duplicate = Assert.Single(Choosable(menu.Rows), row => row.Choice is TabMenuChoice choice
+            && choice.Action == TabMenuAction.Duplicate);
+        Assert.True(duplicate.IsEnabled);
+        var copy = Assert.Single(fixture.Choose(duplicate.Choice).OfType<TabCopied>());
+        device.Send(new PresentSpaceManager(fixture.Window, Shows: false));
+
+        Assert.Equal(source, copy.SourceTabId);
+        var target = device.Authority.Current.Space(fixture.OtherSpace)!;
+        Assert.Contains(target.Tabs, tab => tab.Id == source);
+        Assert.Contains(target.Tabs, tab => tab.Id == copy.CopyTabId && tab.Placement == TabPlacement.Current);
+        Assert.Equal(fixture.Space, device.Space(fixture.Window));
+        Assert.Equal(fixture.Shown, device.Tab(fixture.Window, fixture.Space));
+        Assert.Equal(source, device.Tab(fixture.Window, fixture.OtherSpace));
+    }
+
     /// Every row of every menu the core marks enabled runs in the state it
     /// was answered for without a refusal, and every row it dims changes
     /// nothing when chosen anyway, or only says why the core refuses it.

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-space-manager-duplicate-tab",
+      "category": "fixed",
+      "platforms": ["windows", "linux"],
+      "message": "Duplicating a tab on another Space’s card keeps your current Space and page visible when you leave the Space manager."
+    }
+  ]
+}

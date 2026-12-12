@@ -47,6 +47,14 @@ internal sealed class MenuSpace {
     /// Whether the Space is being deleted.
     internal bool IsDeleting => Session.PendingDeletion(Space.Id) is not null;
 
+    /// Whether the menu belongs to a Space manager card outside the window's shown Space.
+    internal bool IsInactiveSpaceManagerCard {
+        get {
+            if (WindowId is not { } windowId || App.Device.OpenWindow(windowId) is not { } window) return false;
+            lock (App.Device.Gate) return window.ShowsSpaceManager && window.ShownSpaceId != Space.Id;
+        }
+    }
+
     /// The tab the window that asked shows in the Space, or null.
     internal Guid? ShownTabId {
         get {
