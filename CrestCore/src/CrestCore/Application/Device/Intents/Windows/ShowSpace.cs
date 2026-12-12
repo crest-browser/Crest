@@ -12,7 +12,10 @@ public sealed record ShowSpace(Guid WindowId, Guid SpaceId) : WindowIntent {
         var window = device.Opened(WindowId);
         var session = device.Workspace(window.WorkspaceId).Current;
         if (Device.Available(session, SpaceId) is not { } space || window.ShownSpaceId == space.Id) return;
-        lock (device.Gate) Device.Publish(device.Changing([window], shown => shown.ShowSpace(space), session), turn.Changes);
+        var ready = device.Platform.Tabs.ManagesTabPageResidency
+            ? space.ShownWithoutLoading(turn.Pages.LoadedTabs(window.WorkspaceId))
+            : null;
+        lock (device.Gate) Device.Publish(device.Changing([window], shown => shown.ShowSpace(space, ready), session), turn.Changes);
     }
 
     #endregion
