@@ -488,6 +488,14 @@ final class BrowserSidebarReorderState {
         geometry.removeSelectionTarget(for: id)
     }
 
+    func updateSelectionControl(_ control: BrowserSidebarReorderGeometry.SelectionControl?, for owner: UUID) {
+        geometry.updateSelectionControl(control, for: owner)
+    }
+
+    func containsSelectionControl(at point: CGPoint, in space: BrowserSpaceRuntimeAssignment) -> Bool {
+        geometry.containsSelectionControl(at: point, in: space)
+    }
+
     func selectionItem(
         at globalPoint: CGPoint,
         in space: BrowserSpaceRuntimeAssignment
