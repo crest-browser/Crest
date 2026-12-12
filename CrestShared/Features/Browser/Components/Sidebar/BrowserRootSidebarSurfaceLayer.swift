@@ -3,7 +3,7 @@ import SwiftUI
 struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
     // MARK: - Variables
 
-    let presentation: BrowserSidebarPresentation
+    private let givenPresentation: BrowserSidebarPresentation
     let width: CGFloat
     let edge: HorizontalEdge
     let space: SpaceModel?
@@ -21,8 +21,8 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
     let hoverChanged: @MainActor @Sendable (Bool) -> Void
     let content: Content
 
-    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
+    @Environment(\.browserSidebarStagedPresentation) private var stagedPresentation
 
     // MARK: - Initializers
 
@@ -39,7 +39,7 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
         hoverChanged: @escaping @MainActor @Sendable (Bool) -> Void,
         @ViewBuilder content: () -> Content
     ) {
-        self.presentation = presentation
+        self.givenPresentation = presentation
         self.width = width
         self.edge = edge
         self.space = space
@@ -53,6 +53,13 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
     }
 
     // MARK: - Actions - Presentation
+
+    /// The place the sidebar draws itself in: the shell's, or, where the
+    /// window's stage carries the sidebar away and back, the place it last
+    /// showed in.
+    private var presentation: BrowserSidebarPresentation {
+        stagedPresentation ?? givenPresentation
+    }
 
     var body: some View {
         cardSurface
@@ -167,8 +174,17 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
         edge == .leading ? .trailing : .leading
     }
 
+    /// How far a hidden sidebar slides out past its edge. SwiftUI already
+    /// mirrors an offset in a right-to-left layout, so it is given towards
+    /// the trailing edge.
     private var hiddenOffset: CGFloat {
         guard presentation == .collapsed else { return 0 }
-        return layoutDirection.leadingOffset(edge == .leading ? -surfaceRegionWidth : surfaceRegionWidth)
+        return edge == .leading ? -surfaceRegionWidth : surfaceRegionWidth
     }
+}
+
+extension EnvironmentValues {
+    /// The place a sidebar the window's stage carries draws itself in: where
+    /// it last showed, while the stage slides it away and hides it.
+    @Entry var browserSidebarStagedPresentation: BrowserSidebarPresentation?
 }
