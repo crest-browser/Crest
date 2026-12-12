@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-keep-promoted-tab-selected",
+      "category": "fixed",
+      "message": "When you keep a Quick Window or Peek page in another Space, Crest shows the new tab.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

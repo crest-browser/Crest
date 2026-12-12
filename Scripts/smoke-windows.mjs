@@ -1,4 +1,4 @@
-// Verify window placement, private browsing, and page zoom in installed Crest.
+// Verify window placement, Quick Window promotion, private browsing, and page zoom in installed Crest.
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, unlink } from "node:fs/promises";
@@ -331,6 +331,88 @@ async function verifyPrivateNavigation(evaluate) {
   }
 }
 
+async function verifyQuickWindowPromotion(frame) {
+  const { evaluate } = frame;
+  async function waitFor(read, description) {
+    const deadline = Date.now() + 15_000;
+    while (Date.now() < deadline) {
+      const value = await read();
+      if (value) return value;
+      await delay(100);
+    }
+    throw new Error(`Timed out waiting for ${description}`);
+  }
+
+  const selectedSpace = "document.querySelector('.space-segment[aria-selected=true]')?.getAttribute('aria-label')";
+  const source = await waitFor(() => evaluate(selectedSpace), "the starting Space");
+  async function click(inWindow, expression) {
+    const point = await waitFor(() => inWindow.evaluate(`(() => {
+      const element = ${expression};
+      if (!element || element.closest('[inert]') || element.disabled) return null;
+      const bounds = element.getBoundingClientRect();
+      const x = bounds.x + bounds.width / 2;
+      const y = bounds.y + bounds.height / 2;
+      return element.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+    })()`), expression);
+    for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+      await inWindow.send("Input.dispatchMouseEvent", { type, ...point, button: "left", clickCount: 1 });
+    }
+  }
+  const select = selector => `document.querySelector(${JSON.stringify(selector)})`;
+  const library = select('[data-testid="library-button"]');
+  const spaces = select('[data-testid="library-page-spaces"]');
+
+  if (!await evaluate(`!!(${spaces})?.getBoundingClientRect().width`)) await click(frame, library);
+  await click(frame, spaces);
+  await click(frame, select('[data-testid="space-manager-new-space"]'));
+  const destination = await waitFor(() => evaluate("document.querySelector('input[aria-label=\"Space name\"]')?.value"), "the new Space");
+  assert.notEqual(source, destination);
+  await click(frame, select('[data-testid="space-manager-done"]'));
+  if (await evaluate(`!!(${spaces})?.getBoundingClientRect().width`)) await click(frame, library);
+  if (await evaluate(selectedSpace) !== source) {
+    await click(frame, select(`.space-segment[aria-label=${JSON.stringify(source)}]`));
+    await waitFor(async () => await evaluate(selectedSpace) === source, "the starting Space to be selected");
+  }
+
+  const title = "Installed Crest Quick Window promotion";
+  let requests = 0;
+  const server = createServer((request, response) => {
+    if (request.url !== "/quick-promotion") {
+      response.writeHead(404, { Connection: "close" }).end();
+      return;
+    }
+    requests++;
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", Connection: "close" });
+    response.end(`<!doctype html><title>${title}</title><h1>${title}</h1>`);
+  });
+  try {
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    const url = `http://127.0.0.1:${server.address().port}/quick-promotion`;
+    await promisify(execFile)(executable, [`--user-data-dir=${profile}`, "--single-argument", url], { windowsHide: true, timeout: 15_000 });
+    const quickTarget = await waitFor(async () => (await debugTargets()).find(page =>
+      page.url.startsWith("chrome://crest-desktop/") && new URL(page.url).searchParams.get("kind") === "quick"), "the external Quick Window");
+    const quick = await connect(quickTarget);
+    try {
+      const openingPage = await waitFor(async () => (await debugTargets()).find(page => page.url === url && page.title === title), "the Quick Window document");
+      await click(quick, select('button[aria-label="Choose Destination Space"]'));
+      await click(quick, `[...document.querySelectorAll('[role=menuitem]')].find(item => item.textContent.trim() === ${JSON.stringify(destination)})`);
+      await waitFor(async () => !(await debugTargets()).some(page => page.id === quickTarget.id), "the Quick Window to close");
+      await waitFor(async () => (await debugTargets()).find(page =>
+        page.id !== openingPage.id && page.url === url && page.title === title), "the document to reload in the destination profile");
+      assert.equal(requests, 2, "Each Space should request its own document");
+      assert.equal(await evaluate(selectedSpace), destination);
+      assert.equal(await evaluate(`document.querySelector('.sidebar-slot .space-page:not([inert]) .tab-row.selected')?.getAttribute('aria-label')`), title);
+    } finally {
+      quick.close();
+    }
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+
 try {
   let evaluate = await openWindow(true);
   const window = await waitForFrame(evaluate, false);
@@ -349,10 +431,12 @@ try {
   await shell(evaluate, "window", "maximize", "");
   assert.equal(await waitForFrame(evaluate, false), window);
   await waitForBounds(evaluate, measured => measured.every((value, index) => value === restored[index]));
+  await verifyQuickWindowPromotion(connection);
   await verifyPrivateNavigation(evaluate);
   await quit(evaluate);
   console.log(`Installed Crest restored window ${window}, maximized, with Restore Down bounds ${JSON.stringify(restored)}.`);
   console.log("Installed Crest loaded the first page in a Private Window.");
+  console.log("An external Quick Window loaded and selected its promoted tab in another Space.");
   console.log("Page zoom accepted Ctrl+wheel, top-row and keypad shortcuts, and Site Controls. Browser controls kept their scale during pinch.");
 } finally {
   connection?.close();
