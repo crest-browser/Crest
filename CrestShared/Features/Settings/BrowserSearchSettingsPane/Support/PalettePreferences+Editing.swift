@@ -15,9 +15,6 @@ extension PalettePreferences {
     /// The kinds the person places among the sections, in their order.
     var sections: [PaletteSourceChoice] { sources.filter { $0.source.isArranged } }
 
-    /// The kinds that join a section or lead the list, in catalog order.
-    var extras: [PaletteSourceChoice] { sources.filter { !$0.source.isSection } }
-
     // MARK: - Actions - Reading
 
     /// The most rows `source` shows: the person's number, else the kind's own.
