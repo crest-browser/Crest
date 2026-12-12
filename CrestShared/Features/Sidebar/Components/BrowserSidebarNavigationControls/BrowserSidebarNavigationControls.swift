@@ -15,6 +15,7 @@ struct BrowserSidebarNavigationControls<LeadingAccessory: View, TrailingAccessor
     /// nil for the sidebar's rule: beside them unless the sidebar is on the
     /// right. Along the top of a page the strip stands clear of them.
     private let besideWindowControls: Bool?
+    private let guardsTitleBarInput: Bool
     /// Which accessories the strip makes room for as it fits.
     private let accessories: BrowserSidebarNavigationStripAccessories
     private let leadingAccessory: LeadingAccessory
@@ -30,6 +31,7 @@ struct BrowserSidebarNavigationControls<LeadingAccessory: View, TrailingAccessor
         port: BrowserSidebarNavigationPort,
         capabilities: BrowserInteractionCapabilities,
         besideWindowControls: Bool? = nil,
+        guardsTitleBarInput: Bool = false,
         accessories: BrowserSidebarNavigationStripAccessories = .none,
         @ViewBuilder leadingAccessory: () -> LeadingAccessory = { EmptyView() },
         @ViewBuilder trailingAccessory: () -> TrailingAccessory = {
@@ -39,6 +41,7 @@ struct BrowserSidebarNavigationControls<LeadingAccessory: View, TrailingAccessor
         self.port = port
         self.capabilities = capabilities
         self.besideWindowControls = besideWindowControls
+        self.guardsTitleBarInput = guardsTitleBarInput
         self.accessories = accessories
         self.leadingAccessory = leadingAccessory()
         self.trailingAccessory = trailingAccessory()
@@ -58,7 +61,7 @@ struct BrowserSidebarNavigationControls<LeadingAccessory: View, TrailingAccessor
             .animation(CrestMotion.controlState.unlessReducingMotion(reduceMotion), value: state)
             .labelStyle(.iconOnly)
             .buttonStyle(
-                CrestChromeButtonStyle(controlSize: metrics.controlSize)
+                CrestChromeButtonStyle(controlSize: metrics.controlSize, guardsTitleBarInput: guardsTitleBarInput)
             )
             .padding(.leading, metrics.leadingInset)
             .padding(.trailing, metrics.trailingInset)
@@ -112,7 +115,8 @@ struct BrowserSidebarNavigationControls<LeadingAccessory: View, TrailingAccessor
                     isEnabled: port.hasActivePage(),
                     reloadControlSize: metrics.controlSize,
                     menuControlSize: metrics.reloadMenuControlSize,
-                    symbolPointSize: metrics.reloadSymbolPointSize
+                    symbolPointSize: metrics.reloadSymbolPointSize,
+                    guardsTitleBarInput: guardsTitleBarInput
                 )
             }
 

@@ -21,6 +21,7 @@ struct BrowserWindowAddressBar: View {
     let model: BrowserRootModel
     let space: SpaceModel
     let commandSurfaceNamespace: Namespace.ID
+    let acceptsInput: Bool
 
     @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
     @Environment(\.layoutDirection) private var layoutDirection
@@ -28,16 +29,18 @@ struct BrowserWindowAddressBar: View {
 
     var body: some View {
         let isLocked = model.spaceAccess.isLocked(space)
+        let guardsTitleBarInput = acceptsInput && !isLocked
         HStack(spacing: BrowserPageBarMetrics.pageCard.spacing) {
             if showsSidebarToggle {
-                sidebarToggle
+                sidebarToggle(guardsTitleBarInput: guardsTitleBarInput)
             }
             BrowserSidebarNavigationControls(
                 port: BrowserSidebarNavigationPort(
                     pages: model.pages, browser: model.browser,
                     showHistory: { model.chrome.presentUtility(.history) }),
                 capabilities: BrowserInteractionCapabilities(),
-                besideWindowControls: false
+                besideWindowControls: false,
+                guardsTitleBarInput: guardsTitleBarInput
             )
             .fixedSize()
             BrowserPageBarFieldLayout(
@@ -117,7 +120,7 @@ struct BrowserWindowAddressBar: View {
         .background { BrowserWindowTitleBarControlArea() }
     }
 
-    private var sidebarToggle: some View {
+    private func sidebarToggle(guardsTitleBarInput: Bool) -> some View {
         let action = model.sidebarPresentation.sidebarToggleAction
         return Button(
             action.title,
@@ -126,7 +129,10 @@ struct BrowserWindowAddressBar: View {
             model.toggleSidebar(reduceMotion: reduceMotion)
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(CrestChromeButtonStyle(controlSize: BrowserPageBarMetrics.sidebarToggleSize))
+        .buttonStyle(
+            CrestChromeButtonStyle(
+                controlSize: BrowserPageBarMetrics.sidebarToggleSize, guardsTitleBarInput: guardsTitleBarInput)
+        )
         .help(action.title)
         .accessibilityIdentifier("window-address-bar-sidebar-toggle")
     }

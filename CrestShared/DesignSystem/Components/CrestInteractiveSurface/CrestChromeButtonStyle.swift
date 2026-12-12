@@ -30,6 +30,8 @@ struct CrestChromeButtonStyle: ButtonStyle {
     /// The color the control's glyph and title draw in while it is enabled,
     /// for a control that leads its group, or nil for the text's own color.
     var tint: Color? = nil
+    /// On Mac, keeps presses on this button when its hit target sits under the window's title bar.
+    var guardsTitleBarInput = false
 
     // MARK: - Actions - Shapes
 
@@ -62,7 +64,8 @@ struct CrestChromeButtonStyle: ButtonStyle {
                     isSelected: isSelected,
                     selectsOnPaper: selectsOnPaper,
                     hitOutset: hitOutset,
-                    tint: tint
+                    tint: tint,
+                    guardsTitleBarInput: guardsTitleBarInput
                 )
             )
     }
@@ -78,6 +81,7 @@ private struct CrestChromeButtonSurface: ViewModifier {
     let selectsOnPaper: Bool
     let hitOutset: CGFloat
     let tint: Color?
+    let guardsTitleBarInput: Bool
 
     @Environment(\.isEnabled) private var isEnabled
 
@@ -104,5 +108,12 @@ private struct CrestChromeButtonSurface: ViewModifier {
             }
             .padding(hitOutset)
             .contentShape(.rect)
+            #if os(macOS)
+                .background {
+                    if guardsTitleBarInput && isEnabled {
+                        BrowserWindowTitleBarControlArea()
+                    }
+                }
+            #endif
     }
 }
