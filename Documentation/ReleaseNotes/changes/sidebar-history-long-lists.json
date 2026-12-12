@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-history-long-lists",
+      "category": "fixed",
+      "message": "Switching between Library views stays responsive with thousands of visits, in both rows and tiles.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

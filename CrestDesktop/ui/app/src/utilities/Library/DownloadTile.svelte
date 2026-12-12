@@ -7,7 +7,7 @@
     import { DownloadRowModel } from "../../shell/DownloadsPanel/DownloadRowModel.svelte";
     import { DownloadRowWidth } from "../../shell/DownloadsPanel/DownloadRowWidth.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import { DownloadPickUp } from "./DownloadPickUp.svelte";
+    import { type DownloadHand, DownloadPickUp } from "./DownloadPickUp.svelte";
     import DownloadThumbnail from "./DownloadThumbnail.svelte";
     import LibraryTileLabel from "./LibraryTileLabel.svelte";
 
@@ -18,8 +18,17 @@
      * it arrives, and at its corner the control that pauses, resumes or
      * retries it. Its menu is the download row's.
      */
-    let { row, downloads, menus }: { row: DownloadUtilityRow; downloads: Downloads | null; menus: DownloadRowMenus } =
-        $props();
+    let {
+        row,
+        downloads,
+        menus,
+        hand,
+    }: {
+        row: DownloadUtilityRow;
+        downloads: Downloads | null;
+        menus: DownloadRowMenus;
+        hand?: DownloadHand;
+    } = $props();
 
     const width = new DownloadRowWidth();
     const model = $derived(new DownloadRowModel(row.presentation, menus, width));
@@ -34,7 +43,9 @@
         get picture() {
             return lifted ?? null;
         },
-        hand: null,
+        get hand() {
+            return hand ?? null;
+        },
     });
 </script>
 

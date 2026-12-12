@@ -4,7 +4,7 @@
     import type { Downloads } from "../Downloads.svelte";
     import { DownloadRow } from "../shell/DownloadsPanel";
     import type { DownloadRowMenus } from "../shell/DownloadsPanel/DownloadRowMenus";
-    import { DownloadPickUp } from "./Library/DownloadPickUp.svelte";
+    import { type DownloadHand, DownloadPickUp } from "./Library/DownloadPickUp.svelte";
     import DownloadThumbnail from "./Library/DownloadThumbnail.svelte";
     import { DownloadThumbnailStyle } from "./Library/DownloadThumbnailStyle";
 
@@ -14,8 +14,17 @@
      * a finished file's picture whole at 32, as the Mac's row style, which
      * the hand lifts as it picks the file up (DownloadPickUp).
      */
-    let { row, downloads, menus }: { row: DownloadUtilityRow; downloads: Downloads | null; menus: DownloadRowMenus } =
-        $props();
+    let {
+        row,
+        downloads,
+        menus,
+        hand,
+    }: {
+        row: DownloadUtilityRow;
+        downloads: Downloads | null;
+        menus: DownloadRowMenus;
+        hand?: DownloadHand;
+    } = $props();
 
     let lifted = $state<HTMLElement>();
     const pickUp = new DownloadPickUp({
@@ -28,7 +37,9 @@
         get picture() {
             return lifted ?? null;
         },
-        hand: null,
+        get hand() {
+            return hand ?? null;
+        },
     });
 </script>
 
