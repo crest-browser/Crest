@@ -65,7 +65,7 @@ struct SidebarChrome: View {
                 // strip under the window's buttons holds only the toggle,
                 // and its empty parts move the window. A floating card hangs
                 // below the top section, whose bar carries the toggle.
-                accessoryStrip(sidebarOnRight: sidebarOnRight)
+                accessoryStrip(sidebarOnRight: sidebarOnRight, guardsTitleBarInput: !isLocked)
             } else {
                 navigationAndAddress(space)
             }
@@ -178,17 +178,20 @@ struct SidebarChrome: View {
 
     /// The strip under the window's buttons while the address bar is on top:
     /// the toggle beside them, while the sidebar is docked.
-    private func accessoryStrip(sidebarOnRight: Bool) -> some View {
+    private func accessoryStrip(sidebarOnRight: Bool, guardsTitleBarInput: Bool) -> some View {
         let metrics = context.capabilities.navigationControlMetrics
         return HStack(spacing: 0) {
             if isDocked {
                 sidebarToggle
+                    .buttonStyle(
+                        CrestChromeButtonStyle(
+                            controlSize: metrics.controlSize, guardsTitleBarInput: guardsTitleBarInput)
+                    )
                     .padding(.leading, metrics.leadingAccessoryStart(besideWindowControls: !sidebarOnRight))
             }
             Spacer(minLength: 0)
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(CrestChromeButtonStyle(controlSize: metrics.controlSize))
         .padding(.trailing, metrics.trailingInset)
         .frame(height: BrowserChromeLayout.sidebarTitlebarHeight)
         .modifier(BrowserWindowControlsCenterLine(bandCenterY: stripCenterY))

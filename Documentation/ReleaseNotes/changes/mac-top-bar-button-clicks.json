@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mac-top-bar-button-clicks",
+      "category": "fixed",
+      "message": "Back, Forward, Reload and the sidebar toggle respond to clicks in the top bar of a Mac window.",
+      "platforms": ["mac"]
+    }
+  ]
+}
