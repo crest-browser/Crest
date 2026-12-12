@@ -132,7 +132,6 @@ struct BrowserSpaceManagerStage: NSViewRepresentable {
             utilityPresentation: utilityPresentation,
             utilityActions: utilityActions, utilitySearchText: .constant(""),
             utilityFilter: .constant(UtilityFilter.everything), chromeActions: chromeActions,
-            selectSpace: { actions.showSpace($0) }, confirmClearHistory: { _ in }, dismissUtilityOnBlankSpace: {},
-            toggleUtilitySwitcher: {})
+            selectSpace: { actions.showSpace($0) }, confirmClearHistory: { _ in }, dismissUtilityOnBlankSpace: {})
     }
 }

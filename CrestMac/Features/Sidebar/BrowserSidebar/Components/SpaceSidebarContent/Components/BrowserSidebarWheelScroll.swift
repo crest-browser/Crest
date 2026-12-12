@@ -87,9 +87,16 @@ final class BrowserSidebarWheelScroll {
 
     /// Follows how far behind where the list has scrolled a glide draws it,
     /// in the content's coordinates, which run down the list: negative while
-    /// it draws rows above, positive below, and zero once it lands.
-    var onTrailChange: ((CGFloat) -> Void)?
+    /// it draws rows above, positive below, and zero once it lands. `scrolls`
+    /// says the list scrolls next, for which the rows are best readied then,
+    /// with both the trail and the scroll new.
+    var onTrailChange: ((_ trail: CGFloat, _ scrolls: Bool) -> Void)?
+    /// The trail the list last heard.
+    private var trail: CGFloat = 0
     private weak var scrollView: NSScrollView?
+    /// What stands over the list and hands it what scrolls there, so a wheel
+    /// over it glides the list too.
+    weak var overlay: NSView?
     private var monitor: Any?
     private var glide: Glide?
     /// Where the glide put the clip view, which is where the glide ends, so a
@@ -106,6 +113,13 @@ final class BrowserSidebarWheelScroll {
     /// Cached hit-test location while a glide is active so rapid ticks at the
     /// same pointer position skip redundant full-window `hitTest` traversals.
     private var lastHitLocation: NSPoint?
+
+    /// How far behind where it has scrolled a glide under way draws the list
+    /// now, as `onTrailChange` counts it.
+    var shownTrail: CGFloat {
+        guard let glide else { return 0 }
+        return glide.origin(at: CACurrentMediaTime()) - glide.target
+    }
 
     isolated deinit {
         if let monitor { NSEvent.removeMonitor(monitor) }
@@ -187,7 +201,9 @@ final class BrowserSidebarWheelScroll {
         guard let root = scrollView.window?.contentView?.superview ?? scrollView.window?.contentView,
             let hit = root.hitTest(event.locationInWindow)
         else { return false }
-        let matched = hit === scrollView || hit.enclosingScrollView === scrollView
+        let matched =
+            hit === scrollView || hit.enclosingScrollView === scrollView
+            || overlay.map { hit.isDescendant(of: $0) } == true
         lastHitLocation = matched ? event.locationInWindow : nil
         return matched
     }
@@ -217,7 +233,7 @@ final class BrowserSidebarWheelScroll {
             // other way that cancels what a glide had left: the glide ends
             // there.
             guard glide != nil else { return false }
-            place(target, in: scrollView)
+            place(target, trailing: 0, in: scrollView)
             removeMotion(from: scrollView)
             stop()
             return true
@@ -246,8 +262,7 @@ final class BrowserSidebarWheelScroll {
             start: current, target: target, initialTangent: initialTangent, startTime: time, duration: duration)
         self.glide = glide
         // The glide draws the list from where it shows to where it lands.
-        onTrailChange?((current - target) * (documentView.isFlipped ? 1 : -1))
-        place(target, in: scrollView)
+        place(target, trailing: (current - target) * (documentView.isFlipped ? 1 : -1), in: scrollView)
         placedOrigin = clipView.bounds.origin.y
         play(glide, in: clipView)
         if wasIdle {
@@ -303,9 +318,12 @@ final class BrowserSidebarWheelScroll {
         scrollView.contentView.layer?.removeAnimation(forKey: Self.animationKey)
     }
 
-    private func place(_ origin: CGFloat, in scrollView: NSScrollView) {
+    /// Scrolls the list to `origin`, where a glide draws it `trail` behind.
+    private func place(_ origin: CGFloat, trailing trail: CGFloat, in scrollView: NSScrollView) {
         let clipView = scrollView.contentView
-        guard origin != clipView.bounds.origin.y else { return }
+        let scrolls = origin != clipView.bounds.origin.y
+        changeTrail(to: trail, scrolls: scrolls)
+        guard scrolls else { return }
         isPlacing = true
         defer { isPlacing = false }
         clipView.scroll(to: NSPoint(x: clipView.bounds.origin.x, y: origin))
@@ -319,7 +337,7 @@ final class BrowserSidebarWheelScroll {
         let clipView = scrollView.contentView
         if let placedOrigin, abs(clipView.bounds.origin.y - placedOrigin) <= 0.5 {
             let shown = glide.origin(at: CACurrentMediaTime())
-            place(reachable(origin: onPixels(shown, in: scrollView), in: clipView), in: scrollView)
+            place(reachable(origin: onPixels(shown, in: scrollView), in: clipView), trailing: 0, in: scrollView)
         }
         removeMotion(from: scrollView)
         stop()
@@ -338,15 +356,19 @@ final class BrowserSidebarWheelScroll {
     }
 
     private func stop() {
-        let wasActive = glide != nil
         glide = nil
         placedOrigin = nil
         lastHitLocation = nil
         settling?.cancel()
         settling = nil
         stopWatchingBounds()
-        guard wasActive else { return }
-        onTrailChange?(0)
+        changeTrail(to: 0, scrolls: false)
+    }
+
+    private func changeTrail(to trail: CGFloat, scrolls: Bool) {
+        guard trail != self.trail else { return }
+        self.trail = trail
+        onTrailChange?(trail, scrolls)
     }
 
     // MARK: - Actions - Watching

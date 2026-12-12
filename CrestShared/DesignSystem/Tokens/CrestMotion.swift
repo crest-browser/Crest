@@ -86,9 +86,10 @@ enum CrestMotion {
     /// long enough that rows still glide the last of the way once the frame
     /// that moves them reaches the screen.
     static let dragReorderTransition: TimeInterval = 0.22
-    /// The sidebar's selection highlight gliding from the row it left to the
-    /// row it took.
-    static let selectionGlideTransition: TimeInterval = 0.2
+    /// The sidebar's selection moving from the row it left to the row it
+    /// took, or into the pill at the list's edge and back: long enough to
+    /// follow with the eye.
+    static let selectionGlideTransition: TimeInterval = 0.26
     /// Aligning a programmatically selected item within a scrolling picker.
     static let scrollAlignmentTransition: TimeInterval = 0.2
     /// A mouse wheel's tick easing a list to where it scrolls. Ticks that come
@@ -256,9 +257,6 @@ enum CrestMotion {
     static var utilityFanReveal: Animation {
         .smooth(duration: utilityFanRevealTransition, extraBounce: 0.05)
     }
-    static var spaceBoardDeal: Animation { .spring(spaceBoardDealSpring) }
-    static var spaceManagerCrossfade: Animation { .spring(spaceManagerCrossfadeSpring) }
-    static var spaceManagerGather: Animation { .easeOut(duration: spaceManagerGatherTransition) }
     static var spaceManagerFocus: Animation { .spring(spaceManagerFocusSpring) }
     /// The springs under the Peek scrim's fade, the window chrome's move as
     /// the address bar changes place, the Space manager's motions and the

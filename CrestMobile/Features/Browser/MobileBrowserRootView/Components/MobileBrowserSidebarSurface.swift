@@ -124,9 +124,7 @@ struct MobileBrowserSidebarSurface: View {
         BrowserSidebarChromeActions(
             presentSpaceSettings: { _ in presentSettings() },
             presentHistory: presentHistory,
-            presentPasswords: { showsPasswords = true },
-            presentArchive: { presentSpaceSheet(.archive) },
-            presentDownloads: { presentSpaceSheet(.downloads) }
+            presentPasswords: { showsPasswords = true }
         )
     }
 

@@ -16,8 +16,8 @@ import SwiftUI
 /// Scrolling moves the rows without SwiftUI at all. With VoiceOver or Switch
 /// Control on, the list hosts every row, so each one can be reached.
 ///
-/// The selection's highlight and pill are in `SidebarListView+Selection`,
-/// and what each row draws in `SidebarListView+Rows`.
+/// `SidebarListSelection` moves the selection between the rows and to the
+/// list's edges, and what each row draws is in `SidebarListView+Rows`.
 @MainActor
 final class SidebarListView: NSView {
     // MARK: - Types
@@ -55,15 +55,13 @@ final class SidebarListView: NSView {
     /// The list as one read of the Space gives it.
     struct Snapshot {
         var entries: [SidebarListEntry]
-        /// The one top-level tab row the window shows, which the highlight
-        /// lies under.
-        var selectedID: SidebarListEntry.ID?
-        /// Whether the window shows more than one top-level tab row, each of
-        /// which then draws its own selection.
+        /// Whether the list shows another tab as selected besides `shown`, as
+        /// the Space manager may: each then draws its own selection.
         var showsSeveral: Bool
-        /// The tab the window shows in the list, wherever it lies, and the
-        /// entry it lies in, which the pill stands for while out of view.
-        var shown: (tab: TabStateModel, entryID: SidebarListEntry.ID)?
+        /// The tab the window shows in the list, wherever it lies, which the
+        /// selection follows.
+        var shown: SidebarListLead?
+        var selectorStyle: SidebarListSelectorStyle
         var drag: DragLayout?
         var metrics: RowMetrics
         /// What decides each folder entry's height, by entry.
@@ -100,7 +98,7 @@ final class SidebarListView: NSView {
 
     /// How far beyond the screen the list keeps rows ready, so a scroll
     /// shows rows already drawn.
-    static let overscan: CGFloat = 320
+    private static let overscan: CGFloat = 320
     /// The height a row is offered while the list measures it, more than any
     /// row takes.
     private static let measuringHeight: CGFloat = 4000
@@ -138,7 +136,7 @@ final class SidebarListView: NSView {
     private(set) var drag: DragLayout?
     private var heights: [SidebarListEntry.HeightKey: CGFloat] = [:]
     /// What decided each folder entry's height at the latest read.
-    private var folderShapes: [SidebarListEntry.ID: Int] = [:]
+    private(set) var folderShapes: [SidebarListEntry.ID: Int] = [:]
     private var metrics: RowMetrics?
     /// Measures rows the list does not host.
     private let measurer = NSHostingController<SidebarListRow?>(rootView: nil)
@@ -177,29 +175,17 @@ final class SidebarListView: NSView {
     private var gapHide: Task<Void, Never>?
 
     // Selection
-    /// The selected row's surface, gliding between rows as the selection moves.
-    let highlightCell = SidebarListCell<SidebarListHostedView<SidebarListHighlight>>()
-    private(set) var selectedID: SidebarListEntry.ID?
+    let selection = SidebarListSelection()
     private(set) var showsSeveralSelected = false
-    /// The row the highlight lies under or glides to.
-    var highlightID: SidebarListEntry.ID?
-    /// The row that reads as selected, which turns as the highlight reaches it.
-    var inkID: SidebarListEntry.ID?
-    var inkTurn: Task<Void, Never>?
-    /// The selection, gathered at the list's edge while its tab lies out of
-    /// view.
-    let pill = SidebarListPill()
-    private(set) var shown: (tab: TabStateModel, entryID: SidebarListEntry.ID)?
+    private(set) var shown: SidebarListLead?
+    /// The size the list last took the selection into account at.
+    private var selectionSize = CGSize.zero
 
     // Scrolling
-    /// Whether the list is moving, while which the pill keeps away.
-    var isScrolling = false
-    var scrollRestDeadline: ContinuousClock.Instant?
-    var scrollRest: Task<Void, Never>?
     /// Until when a scroll the person made holds the list against reveals.
     private var personScrollDeadline: ContinuousClock.Instant?
     /// Whether the list is scrolling itself, which is not the person's doing.
-    private var isScrollingItself = false
+    private(set) var isScrollingItself = false
     /// How far behind where it has scrolled a wheel's glide draws the list.
     private var wheelTrail: CGFloat = 0
     /// How far behind where it has scrolled the list's own glide draws it.
@@ -235,7 +221,7 @@ final class SidebarListView: NSView {
     }
 
     /// Which way a layer's y runs in the document against the document's own.
-    var layerDirection: CGFloat {
+    private var layerDirection: CGFloat {
         document.convertToLayer(NSPoint(x: 0, y: 1)).y - document.convertToLayer(.zero).y
     }
 
@@ -244,6 +230,27 @@ final class SidebarListView: NSView {
     var laidOutEntries: [(entry: SidebarListEntry, frame: CGRect)] {
         Array(zip(entries, frames))
     }
+
+    /// Where the list shows from, which its own glide under way still moves
+    /// to where it has scrolled.
+    private var shownOrigin: CGFloat {
+        let clipView = scrollView.contentView
+        let origin = clipView.bounds.origin.y
+        guard let glide = clipGlide,
+            let elapsed = BrowserStagePiece.elapsed(Self.glideKey, on: clipView.layer, at: CACurrentMediaTime())
+        else { return origin }
+        return origin - glide.shift * glide.left(elapsed)
+    }
+
+    /// Where the list has scrolled to.
+    var scrollOrigin: CGFloat { scrollView.contentView.bounds.origin.y }
+
+    /// How far from where it has scrolled the list shows now, while a
+    /// wheel's glide or its own is still on the way there.
+    var scrollTrail: CGFloat { shownOrigin - scrollOrigin + wheelScroll.shownTrail }
+
+    /// The height of a tab's row at the list's top level, once measured.
+    var tabRowHeight: CGFloat? { heights[.tab(depth: 0)] }
 
     /// Whether the person scrolled the list a moment ago, which a reveal
     /// must not move it against.
@@ -270,23 +277,28 @@ final class SidebarListView: NSView {
         scrollView.contentView.postsBoundsChangedNotifications = true
         scrollView.setAccessibilityLabel(String(localized: "Saved and current tabs"))
         addSubview(scrollView)
-        pill.list = scrollView
-        addSubview(pill)
+        let selector = selection.selector
+        selector.frame = bounds
+        selector.autoresizingMask = [.width, .height]
+        addSubview(selector)
+        wheelScroll.overlay = selector
         document.addSubview(backgroundCell)
         gapCell.isHidden = true
         document.addSubview(gapCell)
-        highlightCell.isHidden = true
-        document.addSubview(highlightCell)
         boundsObserver = NotificationCenter.default.addObserver(
             forName: NSView.boundsDidChangeNotification, object: scrollView.contentView, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.didScroll() }
         }
-        wheelScroll.onTrailChange = { [weak self] trail in
-            self?.wheelTrail = trail
-            self?.updateCells()
+        wheelScroll.onTrailChange = { [weak self] trail, scrolls in
+            guard let self else { return }
+            wheelTrail = trail
+            // A scroll readies the rows itself, as does a layout under way.
+            guard !scrolls, !isSizingDocument else { return }
+            updateCells()
         }
         reorder.list = self
+        selection.list = self
     }
 
     @available(*, unavailable)
@@ -322,7 +334,9 @@ final class SidebarListView: NSView {
             redrawCells()
         }
         if hostsEveryRow != hostedEveryRow { updateCells() }
-        highlightCell.show(highlightView(configuration))
+        selection.restyle(
+            SidebarListSelectorStyle(context: configuration.context, environment: configuration.environment),
+            always: true)
         // A Space the person turns to takes drops at once.
         reorder.registerZones()
     }
@@ -330,6 +344,7 @@ final class SidebarListView: NSView {
     /// Stops reading the Space and lets every row go.
     func disconnect() {
         reorder.disconnect()
+        selection.disconnect()
         wheelScroll.detach()
         isTracking = false
         configuration = nil
@@ -367,7 +382,11 @@ final class SidebarListView: NSView {
             sizeDocument()
             updateCells()
         }
-        updatePill(animated: false)
+        // Only another size moves the edges; any other pass leaves a move
+        // under way alone.
+        guard selectionSize != bounds.size else { return }
+        selectionSize = bounds.size
+        selection.follow(animated: false)
     }
 
     override func updateTrackingAreas() {
@@ -438,27 +457,29 @@ final class SidebarListView: NSView {
             }
             drag = layout
         }
-        // The top-level tab rows the window shows, which the highlight
-        // follows.
-        var shownIDs: [SidebarListEntry.ID] = []
-        for entry in entries {
-            guard let item = entry.item, item.depth == 0, case .tab(let tab) = item.content, context.shows(tab.id)
-            else { continue }
-            shownIDs.append(entry.id)
-        }
-        // The tab the window shows anywhere in the list, folders included,
-        // for the pill. A pin lies above the list.
+        // The tab the window shows anywhere in the list, folders included. A
+        // pin lies above the list.
         let space = context.space
         let shown = context.window.shownTabID(in: space.id).flatMap { space.shownTab($0) }
-            .flatMap { $0.placement.isGrid ? nil : (tab: $0, entryID: SidebarListEntry.ID(holding: $0, in: space)) }
+            .flatMap { $0.placement.isGrid ? nil : SidebarListLead($0, in: space) }
         let appearance = BrowserDeviceAppearanceStore.shared
         let metrics = RowMetrics(
             tabScale: appearance.tabScale, hasBorders: appearance.tabs.borders == .all,
             density: BrowserSidebarDensity.current)
         return Snapshot(
-            entries: entries, selectedID: shownIDs.count == 1 ? shownIDs.first : nil, showsSeveral: shownIDs.count > 1,
-            shown: shown, drag: drag, metrics: metrics,
+            entries: entries, showsSeveral: showsSeveral(besides: shown, context), shown: shown,
+            selectorStyle: SidebarListSelectorStyle(context: context, environment: configuration.environment),
+            drag: drag, metrics: metrics,
             folderShapes: folderShapes(of: entries, configuration))
+    }
+
+    /// Whether a row besides that of `shown` shows as selected, as a Space the
+    /// window does not show may have the Space manager draw a split's rows.
+    /// Anywhere else only `shown` does: a window shows one tab in each Space,
+    /// and only a pin, which lies above the list, shows in another's.
+    private static func showsSeveral(besides shown: SidebarListLead?, _ context: BrowserSidebarListContext) -> Bool {
+        guard context.actsAsShown, context.window.shownSpaceID != context.space.id else { return false }
+        return context.browser.selectedTabID(in: context.space.id) != shown?.id || shown?.isSplitMember == true
     }
 
     private func apply(_ snapshot: Snapshot, animated: Bool) {
@@ -489,6 +510,9 @@ final class SidebarListView: NSView {
             entryIndex[entry.id].flatMap { entries[$0].content != entry.content ? entry.id : nil }
         }
         insertedIDs = animated && !oldIDs.isEmpty ? Set(snapshot.entries.map(\.id)).subtracting(oldIDs) : []
+        // A moving selection reads its row's width. Keep the old index and
+        // frames together until it has read them.
+        selection.restyle(snapshot.selectorStyle)
         entries = snapshot.entries
         entryIndex = Dictionary(uniqueKeysWithValues: entries.enumerated().map { ($0.element.id, $0.offset) })
         // As tall as it now draws, as a split that gained a member.
@@ -496,23 +520,15 @@ final class SidebarListView: NSView {
             if let index = entryIndex[id] { heights[entries[index].heightKey] = nil }
         }
         remeasureFolders(shapedAs: snapshot.folderShapes)
-        let liftOwners = [drag?.liftOwnerID, snapshot.drag?.liftOwnerID]
         let severalChanged = snapshot.showsSeveral != showsSeveralSelected
         drag = snapshot.drag
-        selectedID = snapshot.selectedID
         showsSeveralSelected = snapshot.showsSeveral
         shown = snapshot.shown
         let spring: Spring = dragChanged || drag != nil ? CrestMotion.dragReorderSpring : CrestMotion.collectionSpring
         relayout(from: previous, along: spring)
-        // A row whose content changed, or that draws its own selection now or
-        // stops, draws again.
-        if severalChanged {
-            redrawCells()
-        } else {
-            let liftOwnerIDs =
-                liftOwners[0] != liftOwners[1] ? liftOwners.compactMap { $0.map { SidebarListEntry.ID.item($0) } } : []
-            redraw(changedIDs + liftOwnerIDs)
-        }
+        // A row whose content changed draws again, and every row once each
+        // draws its own selection or stops.
+        if severalChanged { redrawCells() } else { redraw(changedIDs) }
         reorder.didLayOut()
     }
 
@@ -582,8 +598,8 @@ final class SidebarListView: NSView {
         }
         updateCells(oldFrames: animates ? previous : nil, along: spring, step: step)
         updateGap(to: gap, animated: animates, along: spring, step: step)
-        updateHighlight(animated: animates, along: spring, step: step)
-        updatePill(animated: animates)
+        selectionSize = bounds.size
+        selection.follow(animated: animates)
     }
 
     /// How much the rows that lay wholly above `top` in `previous` changed
@@ -683,6 +699,7 @@ final class SidebarListView: NSView {
         let visible = scrollView.documentVisibleRect
         let trailAbove = min(0, wheelTrail, glideTrail)
         let trailBelow = max(0, wheelTrail, glideTrail)
+        let hostsEveryRow = hostsEveryRow
         let band =
             hostsEveryRow
             ? CGRect.infinite
@@ -691,7 +708,12 @@ final class SidebarListView: NSView {
                 height: visible.height + Self.overscan * 2 - trailAbove + trailBelow)
         var wanted = Set<SidebarListEntry.ID>()
         let liftOwner = drag?.liftOwnerID
-        for (index, frame) in frames.enumerated() {
+        // Rows at rest lie in order and never overlap, as a lift's can, so a
+        // scroll reads only those in the band.
+        let readsOnlyBand = oldFrames == nil && drag == nil && !hostsEveryRow
+        for index in (readsOnlyBand ? firstIndex(reaching: band.minY) : 0)..<frames.count {
+            let frame = frames[index]
+            if readsOnlyBand, frame.minY > band.maxY { break }
             let entry = entries[index]
             // The row a lift began on keeps its view, which holds the drag.
             let holdsDrag = liftOwner != nil && entry.item?.id == liftOwner
@@ -699,9 +721,14 @@ final class SidebarListView: NSView {
             guard frame.maxY >= band.minY && frame.minY <= band.maxY || holdsDrag || wasShown else { continue }
             wanted.insert(entry.id)
         }
+        // While the rows stay put, a tab that leaves hands its cell straight
+        // to one that comes, without hiding the cell in between. A press may
+        // still hold the row it began on, so it hides as it leaves.
+        let handsOver = readsOnlyBand && NSEvent.pressedMouseButtons == 0
+        let hiddenTabs = spare[.tab]?.count ?? 0
         for (id, cell) in cells where !wanted.contains(id) {
             cells[id] = nil
-            recycle(cell)
+            recycle(cell, handsOver: handsOver)
         }
         let direction = layerDirection
         for id in wanted {
@@ -731,6 +758,7 @@ final class SidebarListView: NSView {
             }
             let cell = dequeueCell(for: entry)
             cell.reuseKind = entry.reuseKind
+            cell.layer?.zPosition = Self.depth(isSelected: id == selection.entryID)
             cell.frame = frame
             cell.show(row(for: entry, at: frame.minY, configuration), for: id)
             cells[id] = cell
@@ -750,6 +778,21 @@ final class SidebarListView: NSView {
                 cell.fade(from: 0, to: 1, along: spring, step: step)
             }
         }
+        guard handsOver, let left = spare[.tab] else { return }
+        // The pool hands out the most recently added cells first.
+        for cell in left.dropFirst(hiddenTabs) where !cell.isHidden { cell.isHidden = true }
+    }
+
+    /// The index of the first row that ends at or below `y`, or the number of
+    /// rows when none does, while the rows lie in order.
+    private func firstIndex(reaching y: CGFloat) -> Int {
+        var low = 0
+        var high = frames.count
+        while low < high {
+            let middle = (low + high) / 2
+            if frames[middle].maxY < y { low = middle + 1 } else { high = middle }
+        }
+        return low
     }
 
     /// Where the top of the first row after the entry at `index` that lay in
@@ -779,7 +822,7 @@ final class SidebarListView: NSView {
     }
 
     /// Draws again the hosted rows of `ids`.
-    func redraw(_ ids: [SidebarListEntry.ID]) {
+    private func redraw(_ ids: [SidebarListEntry.ID]) {
         guard let configuration else { return }
         for id in ids {
             guard let cell = cells[id], let index = entryIndex[id] else { continue }
@@ -798,6 +841,25 @@ final class SidebarListView: NSView {
         if let gapFrame { gapCell.show(gapView(height: gapFrame.height, configuration)) }
     }
 
+    /// Lays the cell that holds the selection under the rest, whose labels the
+    /// selected row's glow would otherwise lie over.
+    func lowerSelectedRow() {
+        for (id, cell) in cells { cell.layer?.zPosition = Self.depth(isSelected: id == selection.entryID) }
+    }
+
+    /// How far in front of the rest a cell draws.
+    private static func depth(isSelected: Bool) -> CGFloat { isSelected ? -1 : 0 }
+
+    /// Whether the list draws the entry `id` now.
+    func hosts(_ id: SidebarListEntry.ID) -> Bool { cells[id] != nil }
+
+    /// Whether the entry `id` still shows away from where it lies, as the
+    /// list scrolls or the rows move.
+    func isMoving(_ id: SidebarListEntry.ID) -> Bool {
+        let offset = cells[id]?.shownOffset(at: CACurrentMediaTime()).height ?? 0
+        return abs(scrollTrail) > 0.5 || abs(offset) > 0.5
+    }
+
     private func dequeueCell(for entry: SidebarListEntry) -> SidebarListCell<SidebarListRow> {
         let cell = spare[entry.reuseKind]?.popLast() ?? SidebarListCell(drawsRow: true)
         if cell.superview == nil { document.addSubview(cell) }
@@ -805,9 +867,15 @@ final class SidebarListView: NSView {
         return cell
     }
 
-    private func recycle(_ cell: SidebarListCell<SidebarListRow>) {
+    /// Puts `cell` away for the next row of its kind, hidden, unless the
+    /// update under way `handsOver` a tab's cell and hides it if no tab takes
+    /// it. A cell that holds the keyboard's focus always hides, which gives
+    /// the focus up and so ends a rename in it.
+    private func recycle(_ cell: SidebarListCell<SidebarListRow>, handsOver: Bool = false) {
         let kind = cell.entryID.flatMap { entryIndex[$0] }.map { entries[$0].reuseKind } ?? cell.reuseKind
-        cell.stow()
+        let staysShown =
+            handsOver && kind == .tab && (window?.firstResponder as? NSView)?.isDescendant(of: cell) != true
+        cell.stow(hides: !staysShown)
         cell.reuseKind = kind
         spare[kind, default: []].append(cell)
     }
@@ -899,21 +967,28 @@ final class SidebarListView: NSView {
         if !isScrollingItself { personScrollDeadline = ContinuousClock.now + Self.personScrollHold }
         updateCells()
         reorder.didScroll()
-        noteScroll()
+        selection.listDidScroll()
     }
 
     /// Scrolls the list to `offset`, gliding there on the render server when
-    /// `animates`, easing in and out.
+    /// `animates`, easing in and out. A glide further than a screen shows only
+    /// the last of the way, so the list never draws all the rows between.
     func scroll(to offset: CGFloat, animates: Bool) {
         let clipView = scrollView.contentView
         let maximum = max(0, document.bounds.height - clipView.bounds.height)
-        let start = clipView.bounds.origin.y
         let target = min(max(0, offset), maximum)
-        guard abs(target - start) > 0.5 else { return }
-        // The rows the glide starts from stay drawn until it ends.
-        if animates { holdGlideTrail(start - target, for: Self.glideDuration) }
+        let shown = shownOrigin
+        guard abs(target - clipView.bounds.origin.y) > 0.5 else { return }
+        guard animates, let layer = clipView.layer else {
+            moveClip(to: target)
+            return
+        }
+        let isFar = abs(target - shown) > max(clipView.bounds.height, Self.overscan)
+        let start = isFar ? target + (shown < target ? -Self.overscan : Self.overscan) : shown
+        // The rows the glide starts from stay drawn until it ends. The last
+        // of a long way passes only rows the overscan already draws.
+        holdGlideTrail(isFar ? 0 : start - target, for: Self.glideDuration)
         moveClip(to: target)
-        guard animates, let layer = clipView.layer else { return }
         let direction = clipView.convertToLayer(NSPoint(x: 0, y: 1)).y - clipView.convertToLayer(.zero).y
         let step = BrowserStagePiece.frameStep(on: window?.screen)
         let left: (TimeInterval) -> CGFloat = { time in
@@ -952,17 +1027,15 @@ final class SidebarListView: NSView {
     /// Ends the list's own glide where it shows, so a press lands on the row
     /// drawn under the pointer rather than the row the glide is headed for.
     private func settleClipGlide() {
-        guard let glide = clipGlide else { return }
+        guard clipGlide != nil else { return }
+        let shown = shownOrigin
         clipGlide = nil
         let clipView = scrollView.contentView
-        guard let layer = clipView.layer,
-            let elapsed = BrowserStagePiece.elapsed(Self.glideKey, on: layer, at: CACurrentMediaTime())
-        else { return }
+        guard let layer = clipView.layer, layer.animation(forKey: Self.glideKey) != nil else { return }
         layer.removeAnimation(forKey: Self.glideKey)
         glideTrailEnd?.cancel()
         glideTrail = 0
         let maximum = max(0, document.bounds.height - clipView.bounds.height)
-        let shown = clipView.bounds.origin.y - glide.shift * glide.left(elapsed)
         let scale = window?.backingScaleFactor ?? 1
         let target = min(max(0, (shown * scale).rounded() / scale), maximum)
         if abs(target - clipView.bounds.origin.y) > 0.25 { moveClip(to: target) } else { updateCells() }

@@ -783,7 +783,7 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
 
     /// Finishes the motion once the settling animations installed now end. A
     /// slide re-aimed later replaces them, and their end no longer counts.
-    private func settlementFinish(_ transition: SpacePagerSettlement, destination: UUID) -> () -> Void {
+    private func settlementFinish(_ transition: SpacePagerSettlement, destination: UUID) -> @Sendable () -> Void {
         settlementEpoch &+= 1
         let epoch = settlementEpoch
         let token = transition.generation
