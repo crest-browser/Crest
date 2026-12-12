@@ -40,18 +40,18 @@ public sealed partial class SelectionMenuAction {
     public static readonly SelectionMenuAction Unload = new(name: "unload", MenuLabel.UnloadPages, symbol: "minus",
         offers: HoldsTabsAlone, allows: subject => subject.Scope.Allows(Releasing(subject)),
         perform: (subject, turn) => {
-            if (subject.Scope.Refusal(Releasing(subject)) is { } refusal) {
+            var releasing = Releasing(subject);
+            if (subject.Scope.Refusal(releasing) is { } refusal) {
                 turn.Announce(refusal);
                 return;
             }
             var loaded = turn.App.Pages.LoadedTabs(subject.WorkspaceId, subject.WindowId);
             var durable = subject.Selected.Members.Where(member => member.Placement.IsDurable && loaded.Contains(member.Id))
                 .Select(member => member.Id).ToArray();
-            if (durable.Length > 0)
-                turn.TryCommit(new PutAwayTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, durable), announces: false);
+            var putAway = durable.Length > 0 ? new PutAwayTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, durable) : null;
             var current = subject.Selected.Members.Where(member => !member.Placement.IsDurable).Select(member => member.Id).ToArray();
-            if (current.Length > 0) turn.UnloadTabs(subject.Scope, current);
-            turn.Request(new ClearSidebarSelection(subject.SpaceId, turn.Context.SelectionRevision));
+            turn.UnloadTabs(subject.Scope, current, putAway, releasing,
+                new ClearSidebarSelection(subject.SpaceId, turn.Context.SelectionRevision));
         });
 
     /// Archives the picked open tabs after preparing their pages for dismissal.

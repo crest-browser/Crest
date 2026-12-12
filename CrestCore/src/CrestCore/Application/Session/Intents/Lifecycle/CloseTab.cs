@@ -25,7 +25,11 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
     #region Actions - Routing
 
     internal override void Commit(CrestApp app, ChangeFeed changes) =>
-        CommitDismissing(app, changes, WindowId, _ => [TabId]);
+        CommitDismissing(app, changes, WindowId, _ => [TabId],
+            affectedPages: (workspace, tabs) => workspace.Editable(workspace.Current, SpaceId).Tabs
+                .Any(tab => tab.Id == TabId && tab.Placement.IsDurable)
+                ? app.Pages.PagesPutAway(WorkspaceId, WindowId, SpaceId, TabId)
+                : app.Pages.PagesOfTabs(WorkspaceId, tabs));
 
     #endregion
 
