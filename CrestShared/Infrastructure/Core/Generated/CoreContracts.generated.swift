@@ -20876,7 +20876,7 @@ struct CrestMeasure: Hashable, Sendable {
 
     private init(tag: Int, name: String, minimum: Double, maximum: Double, `default`: Double, isCount: Bool) {
         self.tag = tag
-        facts = Facts(name: name, minimum: minimum, maximum: maximum, `default`: `default`, isCount: isCount)
+        facts = Facts(name: name, minimum: minimum, maximum: maximum, default: `default`, isCount: isCount)
     }
 
     static let plateScale = CrestMeasure(
@@ -20884,16 +20884,16 @@ struct CrestMeasure: Hashable, Sendable {
         name: "plateScale",
         minimum: 0.7,
         maximum: 1.15,
-        `default`: 1,
+        default: 1,
         isCount: false
     )
-    static let edgeWidth = CrestMeasure(tag: 1, name: "edgeWidth", minimum: 0, maximum: 1, `default`: 0, isCount: false)
+    static let edgeWidth = CrestMeasure(tag: 1, name: "edgeWidth", minimum: 0, maximum: 1, default: 0, isCount: false)
     static let divisionCount = CrestMeasure(
         tag: 2,
         name: "divisionCount",
         minimum: 2,
         maximum: 8,
-        `default`: 4,
+        default: 4,
         isCount: true
     )
     static let ordinaryWidth = CrestMeasure(
@@ -20901,7 +20901,7 @@ struct CrestMeasure: Hashable, Sendable {
         name: "ordinaryWidth",
         minimum: 0.5,
         maximum: 1.6,
-        `default`: 1,
+        default: 1,
         isCount: false
     )
     static let trimWeight = CrestMeasure(
@@ -20909,7 +20909,7 @@ struct CrestMeasure: Hashable, Sendable {
         name: "trimWeight",
         minimum: 0.5,
         maximum: 2,
-        `default`: 1,
+        default: 1,
         isCount: false
     )
     static let trimDetail = CrestMeasure(
@@ -20917,7 +20917,7 @@ struct CrestMeasure: Hashable, Sendable {
         name: "trimDetail",
         minimum: 6,
         maximum: 24,
-        `default`: 12,
+        default: 12,
         isCount: true
     )
     static let chargeScale = CrestMeasure(
@@ -20925,7 +20925,7 @@ struct CrestMeasure: Hashable, Sendable {
         name: "chargeScale",
         minimum: 0.6,
         maximum: 1.5,
-        `default`: 1,
+        default: 1,
         isCount: false
     )
     static let chargeOffset = CrestMeasure(
@@ -20933,7 +20933,7 @@ struct CrestMeasure: Hashable, Sendable {
         name: "chargeOffset",
         minimum: -0.2,
         maximum: 0.2,
-        `default`: 0,
+        default: 0,
         isCount: false
     )
     static let sheenAngle = CrestMeasure(
@@ -20941,17 +20941,10 @@ struct CrestMeasure: Hashable, Sendable {
         name: "sheenAngle",
         minimum: 0,
         maximum: 360,
-        `default`: 45,
+        default: 45,
         isCount: false
     )
-    static let sealTeeth = CrestMeasure(
-        tag: 9,
-        name: "sealTeeth",
-        minimum: 6,
-        maximum: 24,
-        `default`: 12,
-        isCount: true
-    )
+    static let sealTeeth = CrestMeasure(tag: 9, name: "sealTeeth", minimum: 6, maximum: 24, default: 12, isCount: true)
 
     static let all: [CrestMeasure] = [
         plateScale,
