@@ -11558,6 +11558,7 @@ struct SecureOriginVerdict: Equatable, Sendable {
 
 struct SelectAllSidebarItems: Equatable, Sendable {
     let spaceID: UUID
+    let sections: [TabPlacement]?
 }
 
 struct SelectDefaultEngine: Intent, Equatable, Sendable {

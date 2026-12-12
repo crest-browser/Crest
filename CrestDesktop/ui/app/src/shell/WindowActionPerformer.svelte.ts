@@ -465,7 +465,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     // #region Actions - Sidebar Selection
 
     public selectAllSidebarItems(action: Actions.SelectAllSidebarItems): void {
-        this.parts.sidebar.selectAll(action.spaceId);
+        this.parts.sidebar.selectAll(action.spaceId, action.sections);
     }
 
     public clearSidebarSelection(action: Actions.ClearSidebarSelection): void {
