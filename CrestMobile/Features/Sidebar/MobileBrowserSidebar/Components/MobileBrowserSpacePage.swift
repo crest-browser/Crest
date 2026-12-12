@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// One Space's sidebar on the compact shell: the pinned grid, the Space header,
 /// and the scrolling tab list.
@@ -8,6 +9,12 @@ import SwiftUI
 /// that covers the whole sidebar, and the page-facing closures only a single
 /// compact page can answer.
 struct MobileBrowserSpacePage: View {
+    // MARK: - Static Variables
+
+    private static let pinnedSection = BrowserSidebarReorderSection.tabs(placement: .pinned, folderID: nil)
+
+    // MARK: - Variables
+
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
     let space: SpaceModel
     let browser: BrowserStore
@@ -25,6 +32,9 @@ struct MobileBrowserSpacePage: View {
 
     @Environment(\.openWindow) private var openWindow
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    // MARK: - Actions - Drawing
 
     var body: some View {
         if let listContext {
@@ -33,31 +43,8 @@ struct MobileBrowserSpacePage: View {
     }
 
     private func content(_ listContext: BrowserSidebarListContext) -> some View {
-        let (sharesPinsBefore, sharesPinsAfter) = (sharesPins(with: -1), sharesPins(with: 1))
-        let layoutDirection = layoutDirection
-        return VStack(spacing: 0) {
-            // The bounded pinned grid keeps its intrinsic height. Compressing
-            // its wrapper when the keyboard appears lets fixed-height tiles
-            // overflow upward into the Space picker.
-            BrowserPinnedTabsDropSection(context: listContext)
-                .equatable()
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, BrowserSidebarMetrics.layerInset)
-                .padding(.vertical, 10)
-                // The pinned tabs a neighbouring Space shows too stay still
-                // while the strip pages to it, and one of the two draws them.
-                // The pager's own scroll offset moves them, with no update.
-                // Frames are physical and offsets follow the layout
-                // direction, so the offset is read along the reading order.
-                .visualEffect { content, proxy in
-                    let offset = layoutDirection.semanticHorizontalTranslation(
-                        proxy.frame(in: .scrollView(axis: .horizontal)).minX)
-                    let held = offset < 0 ? sharesPinsAfter : offset > 0 && sharesPinsBefore
-                    return
-                        content
-                        .offset(x: held ? -offset : 0)
-                        .opacity(held && abs(offset) > proxy.size.width / 2 ? 0 : 1)
-                }
+        VStack(spacing: 0) {
+            pinnedTabs(listContext)
 
             BrowserSpaceHeader(
                 space: space,
@@ -102,6 +89,63 @@ struct MobileBrowserSpacePage: View {
         )
         .accessibilityLabel("\(space.settings.name) Space sidebar")
     }
+
+    private func pinnedTabs(_ context: BrowserSidebarListContext) -> some View {
+        let (sharesPinsBefore, sharesPinsAfter) = (sharesPins(with: -1), sharesPins(with: 1))
+        let layoutDirection = layoutDirection
+        let showsEmptyTarget = showsEmptyPinnedDropTarget
+        return VStack(spacing: 0) {
+            if UIDevice.current.userInterfaceIdiom != .pad || !space.shownPins.isEmpty || showsEmptyTarget {
+                // Keep the grid's intrinsic height when the keyboard appears
+                // so its tiles cannot overflow upward into the Space picker.
+                BrowserPinnedTabsDropSection(context: context)
+                    .equatable()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .background {
+                        emptyPinnedDropOutline(isOffered: showsEmptyTarget)
+                    }
+            }
+        }
+        .padding(.horizontal, BrowserSidebarMetrics.layerInset)
+        .padding(.vertical, 10)
+        // Shared pins hold still while the pager moves between their Spaces.
+        .visualEffect { content, proxy in
+            let offset = layoutDirection.semanticHorizontalTranslation(
+                proxy.frame(in: .scrollView(axis: .horizontal)).minX)
+            let held = offset < 0 ? sharesPinsAfter : offset > 0 && sharesPinsBefore
+            return
+                content
+                .offset(x: held ? -offset : 0)
+                .opacity(held && abs(offset) > proxy.size.width / 2 ? 0 : 1)
+        }
+    }
+
+    /// A lift can discover the empty target before it aims at the grid.
+    /// Once it does, the grid draws its normal insertion slot.
+    private func emptyPinnedDropOutline(isOffered: Bool) -> some View {
+        let reorder = sidebarInteraction.sidebarReorderState
+        let showsOutline = isOffered && reorder.pinnedLayout(ids: [], in: assignment).insertionIndex == nil
+        return Color.clear.overlay {
+            if showsOutline {
+                RoundedRectangle(cornerRadius: BrowserSidebarMetrics.layerCornerRadius())
+                    .strokeBorder(.primary.opacity(CrestOpacity.dropIndicator), lineWidth: 0.5)
+                    .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
+            }
+        }
+        .animation(CrestMotion.dragSource.unlessReducingMotion(reduceMotion), value: showsOutline)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var showsEmptyPinnedDropTarget: Bool {
+        guard UIDevice.current.userInterfaceIdiom == .pad, space.shownPins.isEmpty,
+            let lift = sidebarInteraction.sidebarReorderState.lift, lift.item.isAccepted(by: Self.pinnedSection)
+        else { return false }
+        guard let targets = lift.plan?.targets, targets.refusal == nil else { return true }
+        return Self.pinnedSection.isOffered(by: targets, in: space.id)
+    }
+
+    // MARK: - Actions - Sidebar state
 
     /// The Space and this window as the read model keeps them, and what the
     /// rows act through. Every section anchors its rows' pages here.
