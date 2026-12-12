@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "settings-update-progress",
+      "category": "fixed",
+      "message": "The progress bar in Settings now fills as an update downloads.",
+      "platforms": ["windows"]
+    }
+  ]
+}
