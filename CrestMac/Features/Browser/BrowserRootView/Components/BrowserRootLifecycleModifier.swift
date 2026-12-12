@@ -72,7 +72,8 @@ private struct BrowserRootSelectionFollower: ViewModifier {
     /// A Space change and a tab change are different work, so the transition is
     /// split here rather than inside the observer: moving Space resets the
     /// address field and leaves the page swap to the content selection policy,
-    /// while a tab change performs it.
+    /// while a tab change performs it. A tab that joins the shown split changes
+    /// neither, and only needs its page.
     private func synchronizeSelection(
         _ previous: BrowserRootSelectionSnapshot,
         _ current: BrowserRootSelectionSnapshot
@@ -81,6 +82,8 @@ private struct BrowserRootSelectionFollower: ViewModifier {
             model.synchronizeAfterSpaceChange()
         } else if previous.tabID != current.tabID {
             model.synchronizeAfterSelectionChange()
+        } else if !current.cardIDs.allSatisfy(previous.cardIDs.contains) {
+            model.synchronizeAfterCardJoined()
         }
     }
 }

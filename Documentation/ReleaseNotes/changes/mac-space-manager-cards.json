@@ -1,9 +1,9 @@
 {
   "entries": [
     {
-      "id": "mac-space-manager-tab-close",
+      "id": "mac-tab-close-with-command-or-shift",
       "category": "fixed",
-      "message": "Clicking the × on a tab in the Space manager closes that tab, with Command or Shift held too.",
+      "message": "Clicking the × on a tab with Command or Shift held closes the tab instead of selecting it, in the sidebar and in the Space manager.",
       "platforms": ["mac"]
     },
     {
@@ -28,6 +28,12 @@
       "id": "mac-space-manager-middle-click",
       "category": "fixed",
       "message": "Middle-clicking a tab in the Space manager closes that tab in any Space, and never a second tab in the sidebar underneath.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "mac-space-manager-split-focus",
+      "category": "fixed",
+      "message": "Clicking in the Space manager no longer changes which tab of a split is active in the window underneath.",
       "platforms": ["mac"]
     },
     {
