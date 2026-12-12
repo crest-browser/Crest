@@ -9,7 +9,9 @@ import SwiftUI
 /// Core Animation moves it and changes its shape. The surface and the rows it
 /// carries are drawn once, at sizes that do not change, and the surface's
 /// own layer clips them to the shape it has, so SwiftUI lays nothing out
-/// while the selection moves or the list scrolls.
+/// while the selection moves or the list scrolls. All of it plays relative to
+/// where the surface rests, so a list that scrolls under a move only shifts
+/// that place, and the move plays on.
 @MainActor
 final class SidebarListSelector: NSView {
     // MARK: - Types
@@ -57,6 +59,8 @@ final class SidebarListSelector: NSView {
     /// Told when the selection comes to rest after a move.
     var didArrive: (() -> Void)?
 
+    /// What the surface casts round it. It travels with the surface, and is as
+    /// large as the list whatever the surface's size.
     private let halo = Part()
     private let shadowLayer = CALayer()
     private let glowLayer = CALayer()
@@ -97,7 +101,7 @@ final class SidebarListSelector: NSView {
     }
 
     /// The time on the motion's clock.
-    private var time: TimeInterval {
+    var time: TimeInterval {
         guard let elapsed = BrowserStagePiece.elapsed(Self.travelKey, on: body.layer, at: CACurrentMediaTime()) else {
             return playing.end
         }
@@ -114,8 +118,6 @@ final class SidebarListSelector: NSView {
         clipsToBounds = true
         isHidden = true
         for part in [halo, body, cargo] { part.wantsLayer = true }
-        halo.frame = bounds
-        halo.autoresizingMask = [.width, .height]
         addSubview(halo)
         for layer in [shadowLayer, glowLayer] { halo.layer?.addSublayer(layer) }
         glowMask.fillRule = .evenOdd
@@ -245,10 +247,15 @@ final class SidebarListSelector: NSView {
     }
 
     /// Moves the selection, and where it is headed, by `distance` down, with
-    /// the rows under it.
+    /// the rows under it. What plays goes on undisturbed, as it is relative
+    /// to where the surface rests.
     func shift(by distance: CGFloat) {
         motion?.shift(by: distance)
-        render()
+        guard let origin = resting?.frame.origin else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for part in [halo, body] { part.setFrameOrigin(origin) }
+        CATransaction.commit()
     }
 
     /// Shows the selection where it is.
@@ -287,7 +294,8 @@ final class SidebarListSelector: NSView {
     private func stopPlaying() {
         let carried = carriers.compactMap(\.host)
         let layers =
-            [layer, shadowLayer, glowLayer, glowMask, cargoMask, body.layer, press?.layer] + carried.map(\.layer)
+            [layer, halo.layer, shadowLayer, glowLayer, glowMask, cargoMask, body.layer, press?.layer]
+            + carried.map(\.layer)
         for layer in layers { layer?.removeAllAnimations() }
     }
 
@@ -340,6 +348,7 @@ final class SidebarListSelector: NSView {
         press?.frame = CGRect(origin: pressOrigin(in: pose), size: pill.size)
         press?.layer?.opacity = Self.pressOpacity(in: pose)
         layCargoMask(at: pose)
+        halo.frame = CGRect(origin: pose.frame.origin, size: bounds.size)
         let haloBounds = halo.layer?.bounds ?? .zero
         for layer in [shadowLayer, glowLayer, glowMask] { layer.frame = haloBounds }
         shadowLayer.shadowPath = haloPath(around: pose)
@@ -373,7 +382,9 @@ final class SidebarListSelector: NSView {
                 return NSValue(point: CGPoint(x: shown.x - end.x, y: (shown.y - end.y) * direction))
             }
         }
-        glide(bodyLayer, in: self, to: rest.frame.origin, key: Self.travelKey) { poses[$0].frame.origin }
+        for layer in [halo.layer, bodyLayer] {
+            glide(layer, in: self, to: rest.frame.origin, key: Self.travelKey) { poses[$0].frame.origin }
+        }
         if poses.contains(where: { $0.frame.size != rest.frame.size || $0.cornerRadius != rest.cornerRadius }) {
             add("bounds.size.width", to: bodyLayer, isAdditive: true) {
                 NSNumber(value: Double(poses[$0].frame.width - rest.frame.width))
@@ -382,6 +393,11 @@ final class SidebarListSelector: NSView {
                 NSNumber(value: Double(poses[$0].frame.height - rest.frame.height))
             }
             add("cornerRadius", to: bodyLayer) { NSNumber(value: Double(poses[$0].cornerRadius)) }
+            if style?.shadow != nil { add("shadowPath", to: shadowLayer) { haloPath(around: poses[$0]) } }
+            if style?.glow != nil {
+                add("shadowPath", to: glowLayer) { haloPath(around: poses[$0]) }
+                add("path", to: glowMask) { glowMaskPath(around: poses[$0]) }
+            }
         }
         let exchanges = times.map { motion.exchanged(at: $0) }
         for (index, carrier) in carriers.enumerated() {
@@ -397,11 +413,6 @@ final class SidebarListSelector: NSView {
             add("opacity", to: press.layer) { NSNumber(value: Self.pressOpacity(in: poses[$0])) }
         }
         add("position.x", to: cargoMask) { NSNumber(value: Double(cargoMaskPosition(in: poses[$0]))) }
-        if style?.shadow != nil { add("shadowPath", to: shadowLayer) { haloPath(around: poses[$0]) } }
-        if style?.glow != nil {
-            add("shadowPath", to: glowLayer) { haloPath(around: poses[$0]) }
-            add("path", to: glowMask) { glowMaskPath(around: poses[$0]) }
-        }
     }
 
     // MARK: - Actions - Geometry
@@ -466,10 +477,12 @@ final class SidebarListSelector: NSView {
         return isRightToLeft ? pose.frame.width - end : end - width
     }
 
+    /// The surface's outline in the halo, which begins where the surface does.
     private func haloPath(around pose: SidebarListSelectorPose) -> CGPath {
         let radius = min(pose.cornerRadius, pose.frame.width / 2, pose.frame.height / 2)
         return CGPath(
-            roundedRect: halo.convertToLayer(pose.frame), cornerWidth: radius, cornerHeight: radius, transform: nil)
+            roundedRect: halo.convertToLayer(CGRect(origin: .zero, size: pose.frame.size)), cornerWidth: radius,
+            cornerHeight: radius, transform: nil)
     }
 
     /// All round the surface but not under it, where a glow would show
@@ -477,7 +490,8 @@ final class SidebarListSelector: NSView {
     private func glowMaskPath(around pose: SidebarListSelectorPose) -> CGPath {
         let path = CGMutablePath()
         let outset = BrowserTabSelectionGlow.outset
-        path.addRect(halo.convertToLayer(pose.frame.insetBy(dx: -outset, dy: -outset)))
+        path.addRect(
+            halo.convertToLayer(CGRect(origin: .zero, size: pose.frame.size).insetBy(dx: -outset, dy: -outset)))
         path.addPath(haloPath(around: pose))
         return path
     }

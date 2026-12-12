@@ -467,7 +467,7 @@ final class SidebarListView: NSView {
             tabScale: appearance.tabScale, hasBorders: appearance.tabs.borders == .all,
             density: BrowserSidebarDensity.current)
         return Snapshot(
-            entries: entries, showsSeveral: showsSeveral(of: entries, besides: shown, context), shown: shown,
+            entries: entries, showsSeveral: showsSeveral(besides: shown, context), shown: shown,
             selectorStyle: SidebarListSelectorStyle(context: context, environment: configuration.environment),
             drag: drag, metrics: metrics,
             folderShapes: folderShapes(of: entries, configuration))
@@ -475,16 +475,11 @@ final class SidebarListView: NSView {
 
     /// Whether a row besides that of `shown` shows as selected, as a Space the
     /// window does not show may have the Space manager draw a split's rows.
-    private static func showsSeveral(
-        of entries: [SidebarListEntry], besides shown: SidebarListLead?, _ context: BrowserSidebarListContext
-    ) -> Bool {
-        if context.actsAsShown, context.window.shownSpaceID != context.space.id {
-            return context.browser.selectedTabID(in: context.space.id) != shown?.id || shown?.isSplitMember == true
-        }
-        return entries.contains { entry in
-            guard let item = entry.item, case .tab(let tab) = item.content, tab.id != shown?.id else { return false }
-            return context.shows(tab.id)
-        }
+    /// Anywhere else only `shown` does: a window shows one tab in each Space,
+    /// and only a pin, which lies above the list, shows in another's.
+    private static func showsSeveral(besides shown: SidebarListLead?, _ context: BrowserSidebarListContext) -> Bool {
+        guard context.actsAsShown, context.window.shownSpaceID != context.space.id else { return false }
+        return context.browser.selectedTabID(in: context.space.id) != shown?.id || shown?.isSplitMember == true
     }
 
     private func apply(_ snapshot: Snapshot, animated: Bool) {

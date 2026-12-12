@@ -36,6 +36,11 @@ final class BrowserSidebarSelectionStage {
     /// The editor belongs to the real row, even while the selection carries
     /// a picture of it at the edge.
     var willEditRow: ((UUID) -> Void)?
+    /// Told that a tab's row no longer shows its rename field, in the update
+    /// that takes the field away.
+    var rowDidEndRenaming: ((UUID) -> Void)?
+    /// The tab whose row shows its rename field, unobserved.
+    private(set) var renamingTabID: UUID?
 
     // MARK: - Actions - Reading
 
@@ -65,6 +70,24 @@ final class BrowserSidebarSelectionStage {
     func show(_ look: BrowserSidebarRowLook, of tabID: UUID) {
         guard askedLook(of: tabID) != look else { return }
         row(of: tabID).look = look
+    }
+
+    /// The row of `tabID` shows its rename field.
+    func beginRenaming(_ tabID: UUID) {
+        renamingTabID = tabID
+    }
+
+    /// The row of `tabID` no longer shows its rename field. Another row may
+    /// have begun a rename before this one's field went, and keeps it.
+    func endRenaming(_ tabID: UUID) {
+        if renamingTabID == tabID { renamingTabID = nil }
+        rowDidEndRenaming?(tabID)
+    }
+
+    /// Forgets a rename under way, as the list stops giving its rows the
+    /// stage and so would not hear it end.
+    func forgetRenaming() {
+        renamingTabID = nil
     }
 
     /// Lets go of the rows of tabs that are gone, once they outnumber the

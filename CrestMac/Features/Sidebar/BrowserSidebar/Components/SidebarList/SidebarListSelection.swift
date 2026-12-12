@@ -51,6 +51,9 @@ final class SidebarListSelection {
     /// How far through the selection's glide the row it takes gives its
     /// content up to it: once the selection mostly covers the row.
     private static let approachShare = 0.6
+    /// How many times at most the row looks whether the selection has come
+    /// that far, which a busy main thread keeps from setting out.
+    private static let approachAttempts = 5
     /// The most the selection gathers or spreads in one scroll and still
     /// simply follows it; any more, and it moves there along its spring.
     private static let followedCollapse: CGFloat = 0.35
@@ -126,6 +129,7 @@ final class SidebarListSelection {
             else { return }
             revealRow()
         }
+        stage.rowDidEndRenaming = { [weak self] id in self?.rowDidEndRenaming(id) }
         selector.didArrive = { [weak self] in self?.didArrive() }
     }
 
@@ -151,6 +155,7 @@ final class SidebarListSelection {
     /// Lets go of everything under way.
     func disconnect() {
         endTransitions()
+        stage.forgetRenaming()
         selector.withdraw()
         if let lead { release(lead) }
         lead = nil
@@ -331,10 +336,20 @@ final class SidebarListSelection {
         carry(next, seat: target, exchanges: true)
         drawPress(at: target.edge, turns: wasGathered)
         selector.move(to: target.pose)
-        // The row reads as any other until the selection mostly covers it.
+        // The row reads as any other until the selection mostly covers it, as
+        // the selection's own clock tells: a main thread busy with the tab's
+        // page holds the move back, and the wait here runs on.
+        let approachTime = CrestMotion.selectionGlideTransition * Self.approachShare
+        let coversAt = selector.time + approachTime
         approach = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(CrestMotion.selectionGlideTransition * Self.approachShare))
-            guard let self, !Task.isCancelled, lead?.id == next.id else { return }
+            var wait = approachTime
+            for _ in 0..<Self.approachAttempts {
+                try? await Task.sleep(for: .seconds(wait))
+                guard let self, !Task.isCancelled, lead?.id == next.id else { return }
+                wait = coversAt - selector.time
+                if wait <= 0 || !selector.isMoving { break }
+            }
+            guard let self else { return }
             approach = nil
             stage.show(.carried, of: next.id)
         }
@@ -529,6 +544,9 @@ final class SidebarListSelection {
         var collapse = passed * surface.height > 0.25 ? passed : 0
         // Without a morph, show the arrow as soon as half the row is gone.
         if reducesMotion { collapse = collapse < 0.5 ? 0 : 1 }
+        // A row that shows its name being edited keeps the selection, which
+        // would hide the field with the row.
+        if passed < 1, stage.renamingTabID == lead.id { collapse = 0 }
         return Seat(
             pose: pose.gathered(by: gathers ? collapse : 0, at: edge, of: size, into: pill), edge: edge,
             rowSize: rowSize)
@@ -642,6 +660,18 @@ final class SidebarListSelection {
             readRow(of: lead, rereads: true)
             // The selection may wait over the row for it to draw.
             if before != nestedRow || selector.isOut { follow(animated: true) }
+        }
+    }
+
+    // MARK: - Actions - Editing
+
+    /// Follows the row again once its rename ends, which no scroll or layout
+    /// may say, and after the update that ends it.
+    private func rowDidEndRenaming(_ tabID: UUID) {
+        guard lead?.id == tabID else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, lead?.id == tabID else { return }
+            follow(animated: true)
         }
     }
 
