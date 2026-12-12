@@ -92,7 +92,7 @@ final class BrowserSidebarReorderState {
     /// nothing.
     private(set) var constraintMessage: String?
     private(set) var layout = BrowserSidebarReorderLayout() {
-        didSet { syncLayoutSlots(from: oldValue, to: layout) }
+        didSet { syncLayoutSlots(to: layout) }
     }
     /// Flips only when a reorder layout starts or ends, letting virtual runs
     /// avoid observing every gap movement across unrelated sections.
@@ -306,7 +306,7 @@ final class BrowserSidebarReorderState {
         }
     }
 
-    private func syncLayoutSlots(from old: BrowserSidebarReorderLayout, to next: BrowserSidebarReorderLayout) {
+    private func syncLayoutSlots(to next: BrowserSidebarReorderLayout) {
         if isLayoutActive != next.isActive {
             isLayoutActive = next.isActive
         }

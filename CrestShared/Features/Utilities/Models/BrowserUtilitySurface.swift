@@ -6,27 +6,15 @@ import Foundation
 /// lists. This adds what only the Apple apps draw. A surface's name is its
 /// stable identity.
 struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
-    // MARK: - Types
-
-    /// Each platform presents a surface with its own view, so the one place
-    /// that builds that view switches over the kind.
-    enum Kind: Sendable {
-        case archive
-        case history
-        case downloads
-        case library
-    }
-
     // MARK: - Variables
 
-    static let archive = BrowserUtilitySurface(kind: .archive, core: .archive)
-    static let history = BrowserUtilitySurface(kind: .history, core: .history)
-    static let downloads = BrowserUtilitySurface(kind: .downloads, core: .downloads)
+    static let archive = BrowserUtilitySurface(core: .archive)
+    static let history = BrowserUtilitySurface(core: .history)
+    static let downloads = BrowserUtilitySurface(core: .downloads)
 
     /// Everything the Space keeps on one timeline: its archive, its history
     /// and its downloads.
     static let library = BrowserUtilitySurface(
-        kind: .library,
         core: .library,
         sources: [archive, history, downloads]
     )
@@ -40,7 +28,6 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
         $0.core.libraryViewRank < $1.core.libraryViewRank
     }
 
-    let kind: Kind
     /// The core's surface, which answers what the list shows.
     let core: UtilitySurface
 
@@ -65,8 +52,7 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
 
     // MARK: - Initializers
 
-    private init(kind: Kind, core: UtilitySurface, sources: [BrowserUtilitySurface] = []) {
-        self.kind = kind
+    private init(core: UtilitySurface, sources: [BrowserUtilitySurface] = []) {
         self.core = core
         self.sources = sources
     }
