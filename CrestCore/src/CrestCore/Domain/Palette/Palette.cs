@@ -107,7 +107,7 @@ public sealed partial class Palette {
     private PaletteAnswer Scoped(PaletteScope scope, PaletteQuery query, PaletteRankingInput question) {
         var section = scope.Source.Section;
         var rows = OrderedResults(scope.Source.Candidates(context, query, question, narrowed: true))
-            .Take(section.ScopedLimit).Select(ranked => ranked.Row).ToList();
+            .Take(section.ScopedLimit).Select(Displayed).ToList();
         return Answered(rows.Count == 0 ? [] : [new(section, rows)]);
     }
 
@@ -143,8 +143,8 @@ public sealed partial class Palette {
         if (lead is not null) ranked.RemoveAll(entry => entry.Row with { Reason = lead.Row.Reason } == lead.Row);
         List<PaletteGroup> groups = [];
         List<PaletteRow> intents = [];
-        if (lead is not null && Preferences.ShowsTopHit) groups.Add(new(PaletteSection.TopHit, [lead.Row]));
-        else if (lead is not null) intents.Add(lead.Row);
+        if (lead is not null && Preferences.ShowsTopHit) groups.Add(new(PaletteSection.TopHit, [Displayed(lead)]));
+        else if (lead is not null) intents.Add(Displayed(lead));
         intents.AddRange(found.Where(intent => intent.Address != lead?.Row.Address));
         var matching = MatchingProviders(query);
         var offered = matching.Count == 0
@@ -179,9 +179,9 @@ public sealed partial class Palette {
             .SelectMany(source => source.Candidates(context, query, question, narrowed: false))];
         var claimed = new HashSet<string>(StringComparer.Ordinal);
         if (intent?.Address is { } opened && PaletteMemory.Place(opened) is { } intentPlace) claimed.Add(intentPlace);
-        if (context.Space is { } space)
-            foreach (var tab in space.Tabs)
-                if ((tab.SavedAddress ?? tab.Url) is { } url && PaletteMemory.Place(url) is { } place) claimed.Add(place);
+        if (context is { Space: { } space, Tabs: { } tabs })
+            for (int i = 0; i < space.Tabs.Count; i++)
+                if (tabs.SavedOrUrlPlace(i) is { } place) claimed.Add(place);
         ranked.RemoveAll(entry => entry.Source == PaletteSource.History && entry.Place is { } place && claimed.Contains(place));
         return ranked;
     }
@@ -199,12 +199,17 @@ public sealed partial class Palette {
 
     #region Actions - Layout
 
+    /// The row `entry` shows. A page in history names the tabs whose icon it
+    /// may wear for its site, which only a row the palette shows looks up.
+    private PaletteRow Displayed(PaletteCandidate entry) => entry.Row.Kind == PaletteRowKind.History
+        ? entry.Row with { IconTabIds = context.IconTabs(entry.Row.Address!) } : entry.Row;
+
     /// Each kind under its own header in the person's order, each capped.
     private IEnumerable<PaletteGroup> Sections(IReadOnlyList<PaletteCandidate> ranked) {
         foreach (var source in Preferences.OrderedSections.Where(Preferences.Offers)) {
             if (source == PaletteSource.Suggestions) continue;
             var rows = OrderedResults(ranked.Where(entry => entry.Source.Section == source.Section))
-                .Take(Preferences.Limit(source)).Select(entry => entry.Row).ToList();
+                .Take(Preferences.Limit(source)).Select(Displayed).ToList();
             if (rows.Count > 0) yield return new(source.Section, rows);
         }
     }
@@ -224,7 +229,7 @@ public sealed partial class Palette {
                 if (slots[index].Source == PaletteSource.OpenTabs) slots[index] = tabs.Dequeue();
             }
         }
-        yield return new(PaletteSection.Results, slots.Select(entry => entry.Row).ToList());
+        yield return new(PaletteSection.Results, slots.Select(Displayed).ToList());
     }
 
     private static IOrderedEnumerable<PaletteCandidate> OrderedResults(IEnumerable<PaletteCandidate> candidates) =>

@@ -90,17 +90,32 @@ struct BrowserCommandPalette: View {
             fieldFrame: fieldFrame
         )
         .onChange(of: model.isCompletionSourceAvailable) { _, available in
-            if !available { model.sourceBecameUnavailable() }
+            if available { model.sourceBecameAvailable() } else { model.sourceBecameUnavailable() }
         }
         .onChange(of: model.preferences) { _, _ in model.refreshRankedResults() }
         .onChange(of: model.space?.settings.browsingPreferences) { _, _ in model.refreshRankedResults() }
         .onChange(of: model.browser.core.state.searchCatalog) { _, _ in model.refreshRankedResults() }
         .onChange(of: model.browser.core.state.engines) { _, _ in model.refreshRankedResults() }
+        // The rows with nothing typed list the Space's tabs, which another
+        // window or device can close, open or rename while the palette is up.
+        .onChange(of: model.space.map(Self.restingTabs)) { _, _ in model.refreshRestingRows() }
         .onAppear { model.appear() }
         .onDisappear {
             if !model.isCompletionSourceAvailable { model.sourceBecameUnavailable() }
             model.close()
         }
+    }
+
+    /// What the rows with nothing typed show of `space`'s tabs.
+    private static func restingTabs(of space: SpaceModel) -> [RestingTab] {
+        space.tabs.models.map { RestingTab(id: $0.id, title: $0.displayTitle, url: $0.url) }
+    }
+
+    /// A tab as the rows with nothing typed show it.
+    private struct RestingTab: Equatable {
+        let id: UUID
+        let title: String
+        let url: String?
     }
 }
 

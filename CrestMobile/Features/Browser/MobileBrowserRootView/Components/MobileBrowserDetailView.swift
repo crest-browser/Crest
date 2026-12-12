@@ -43,6 +43,7 @@ struct MobileBrowserDetailView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
+    @Environment(\.scenePhase) private var scenePhase
     /// The page area's safe area, measured once here and handed as data to
     /// every page the area draws, the shown tab and the tabs the address
     /// bar's swipe slides in beside it, so each lays its page out alike.
@@ -82,6 +83,12 @@ struct MobileBrowserDetailView: View {
             // them in live.
             for tabID in neighbors { pages.prepareResidentPage(for: tabID) }
         }
+        // A Quick Window has the screen, so the page under it gives up the
+        // keyboard, as a new tab's Start Page would hold it otherwise.
+        .transformEnvironment(\.spaceContentIsInteractive) {
+            [covered = transientBrowsing?.quickWindowRequest != nil] isInteractive in
+            if covered { isInteractive = false }
+        }
         .overlay {
             if isCompact, let transientBrowsing {
                 MobileTransientBrowsingOverlay(
@@ -111,6 +118,15 @@ struct MobileBrowserDetailView: View {
                     if !controlPlacement.movesControlsToToolbar {
                         MobileCompactStartPageToolbar(showTabViewer: showTabViewer)
                             .safeAreaPadding(.bottom, 0)
+                            // The Start Page's field has the keyboard and its
+                            // rows run down to it, so the button slides down
+                            // out of their way as the page's bar does.
+                            .offset(
+                                y: keyboardHidesStartPageToolbar ? MobileBrowserPageViewport.compactToolbarHeight : 0
+                            )
+                            .opacity(keyboardHidesStartPageToolbar ? 0 : 1)
+                            .allowsHitTesting(!keyboardHidesStartPageToolbar)
+                            .accessibilityHidden(keyboardHidesStartPageToolbar)
                             .zIndex(1)
                     }
                 } else {
@@ -228,6 +244,10 @@ struct MobileBrowserDetailView: View {
             CrestMotion.toolbar.unlessReducingMotion(reduceMotion),
             value: keyboardHidesToolbar
         )
+        .animation(
+            CrestMotion.toolbar.unlessReducingMotion(reduceMotion),
+            value: keyboardHidesStartPageToolbar
+        )
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             keyboardIsShown = true
         }
@@ -308,6 +328,9 @@ struct MobileBrowserDetailView: View {
                 )
                 .onChange(of: isCompact, initial: true) { _, compact in
                     if compact { address = "" }
+                }
+                .onChange(of: readyPageProfileID(for: pagePresentation, in: space), initial: true) { _, profileID in
+                    if profileID != nil { pages.keepPageReady() }
                 }
             } else {
                 unloadedPageSurface
@@ -539,6 +562,14 @@ struct MobileBrowserDetailView: View {
         return branding.colorScheme(over: colorScheme)
     }
 
+    /// The profile WebKit builds a page ahead for while this window is in
+    /// front with a wide Start Page and no tab behind it, which opens a tab
+    /// only for its pick. Coming back from the background, which let that
+    /// page go, asks for it again.
+    private func readyPageProfileID(for pagePresentation: PagePresentation, in space: SpaceModel) -> UUID? {
+        !isCompact && pagePresentation == .noSelection && scenePhase == .active ? space.profileID : nil
+    }
+
     private var unloadedPageSurface: some View {
         Color.clear
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -588,6 +619,14 @@ struct MobileBrowserDetailView: View {
         guard isCompact, keyboardIsShown, !isAddressEditing, !isCompactPaletteShown else { return false }
         guard let page = pages.activePage, !page.isFindPresented, !page.elementPicker.isActive else { return false }
         return browser.shownTab.map { $0.surface != .startPage } ?? false
+    }
+
+    /// Whether the Start Page's Tabs button is out of the way of the keyboard.
+    /// On the Start Page the keyboard belongs to the page's own field, whose
+    /// rows run down to it.
+    private var keyboardHidesStartPageToolbar: Bool {
+        guard isCompact, keyboardIsShown else { return false }
+        return browser.shownTab.map { $0.surface == .startPage } ?? true
     }
 
     private var selectedSpaceIsLocked: Bool {
