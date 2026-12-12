@@ -301,8 +301,4 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
     // MARK: - Variables
 
     let kind: Kind
-
-    var section: BrowserSidebarReorderSection? {
-        kind.insertion?.section
-    }
 }

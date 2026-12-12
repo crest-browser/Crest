@@ -27,7 +27,6 @@ final class SidebarListCell<Content: View>: NSView {
 
     private static var glideKey: String { "sidebar-list-glide" }
     private static var fadeKey: String { "sidebar-list-fade" }
-    private static var spreadKey: String { "sidebar-list-spread" }
     private static var clipKey: String { "sidebar-list-clip" }
     /// How far past the cell a row may draw.
     private static var rowOutset: CGFloat { BrowserTabSelectionGlow.outset }
@@ -113,12 +112,13 @@ final class SidebarListCell<Content: View>: NSView {
     }
 
     /// Puts the cell away for the pool, still drawing its last row so the
-    /// next row of its kind only updates it.
-    func stow() {
+    /// next row of its kind only updates it. Unless it `hides`, it shows on
+    /// until the list, in the same update, hands it to that row or hides it.
+    func stow(hides: Bool) {
         entryID = nil
         settle()
         layer?.opacity = 1
-        isHidden = true
+        if hides { isHidden = true }
     }
 
     // MARK: - Actions - Moving
@@ -198,48 +198,6 @@ final class SidebarListCell<Content: View>: NSView {
         layer?.removeAnimation(forKey: Self.glideKey)
     }
 
-    /// Shows only a capsule of `size` at the cell's center, and spreads it
-    /// along `spring` until it uncovers `surface`, whose corners are
-    /// `cornerRadius`, and the rest of the cell with it.
-    func spread(
-        from size: CGSize, to surface: CGRect, cornerRadius: CGFloat, along spring: Spring, step: TimeInterval
-    ) {
-        guard let layer else { return }
-        // The mask ends past the surface, so its edge and shadow show
-        // before the mask goes.
-        let start = CGRect(
-            x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2, width: size.width,
-            height: size.height)
-        let margin = CrestSpacing.extraSmall
-        let end = surface.insetBy(dx: -margin, dy: -margin)
-        let startRadius = size.height / 2
-        let endRadius = cornerRadius + margin
-        func path(_ progress: CGFloat) -> CGPath {
-            let rect = CGRect(
-                x: start.minX + (end.minX - start.minX) * progress,
-                y: start.minY + (end.minY - start.minY) * progress,
-                width: max(1, start.width + (end.width - start.width) * progress),
-                height: max(1, start.height + (end.height - start.height) * progress))
-            let radius = max(
-                0.5, min(startRadius + (endRadius - startRadius) * progress, rect.width / 2, rect.height / 2))
-            return CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
-        }
-        let mask = CAShapeLayer()
-        mask.frame = layer.bounds
-        mask.path = path(1)
-        layer.mask = mask
-        CATransaction.begin()
-        CATransaction.setCompletionBlock { [weak self] in
-            guard let self, self.layer?.mask === mask else { return }
-            self.layer?.mask = nil
-        }
-        let animation = BrowserStagePiece.motion("path", on: mask, lasting: spring.settlingDuration, step: step) {
-            path(spring.value(target: CGFloat(1), time: $0))
-        }
-        mask.add(animation, forKey: Self.spreadKey)
-        CATransaction.commit()
-    }
-
     /// How tall the cell shows at `time`: down to its foot while that moves,
     /// and otherwise its height.
     func shownHeight(at time: TimeInterval) -> CGFloat {
@@ -292,6 +250,5 @@ final class SidebarListCell<Content: View>: NSView {
         settleResize()
         fading = nil
         layer?.removeAnimation(forKey: Self.fadeKey)
-        layer?.mask = nil
     }
 }

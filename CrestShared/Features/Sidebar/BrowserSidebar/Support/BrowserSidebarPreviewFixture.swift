@@ -127,8 +127,6 @@ enum BrowserSidebarPreviewFixture {
             presentSpaceSettings: { _ in },
             presentHistory: {},
             presentPasswords: {},
-            presentArchive: {},
-            presentDownloads: {},
             createSpace: {}
         )
     }

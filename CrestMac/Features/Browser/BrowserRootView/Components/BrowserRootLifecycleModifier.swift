@@ -102,12 +102,9 @@ private struct BrowserRootPageMetadataObserver: ViewModifier {
 
 private struct BrowserRootSessionFollower: ViewModifier {
     let model: BrowserRootModel
-    @State private var runtimeSessionProjection: BrowserRuntimeSessionProjection
-
-    init(model: BrowserRootModel) {
-        self.model = model
-        _runtimeSessionProjection = State(initialValue: model.pages.runtimeProjection)
-    }
+    /// Nil until the session is first followed, which is when each part of it
+    /// is first reconciled.
+    @State private var runtimeSessionProjection: BrowserRuntimeSessionProjection?
 
     func body(content: Content) -> some View {
         content
@@ -122,16 +119,16 @@ private struct BrowserRootSessionFollower: ViewModifier {
                 runtimeSessionProjection = model.pages.runtimeProjection
             }
             .onChange(
-                of: runtimeSessionProjection.tabIconState,
+                of: runtimeSessionProjection?.tabIconState,
                 initial: true
-            ) {
-                model.reconcileTabIcons()
+            ) { _, state in
+                if state != nil { model.reconcileTabIcons() }
             }
             .onChange(
-                of: runtimeSessionProjection.contentBlockingState,
+                of: runtimeSessionProjection?.contentBlockingState,
                 initial: true
-            ) {
-                model.reconcileContentBlocking()
+            ) { _, state in
+                if state != nil { model.reconcileContentBlocking() }
             }
             .onChange(of: model.browser.core.state.contentRuleLists) {
                 model.reloadContentBlocking()
@@ -140,10 +137,10 @@ private struct BrowserRootSessionFollower: ViewModifier {
                 model.reconcileContentBlocking()
             }
             .onChange(
-                of: runtimeSessionProjection.credentialAccessState,
+                of: runtimeSessionProjection?.credentialAccessState,
                 initial: true
-            ) {
-                model.reconcileCredentialAccess()
+            ) { _, state in
+                if state != nil { model.reconcileCredentialAccess() }
             }
     }
 }
