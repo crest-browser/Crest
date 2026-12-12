@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-late-document-favicon",
+      "category": "fixed",
+      "message": "Sidebar tab icons update when a website supplies a new icon after the page loads.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

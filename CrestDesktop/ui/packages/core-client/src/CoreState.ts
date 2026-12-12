@@ -76,6 +76,8 @@ export class CoreState {
     public workspaces = new Map<string, WorkspaceModel>();
     public windows = new Map<string, WindowState>();
     public pages = new Map<string, PageState>();
+    /** The read-model revision of each live page's last icon assignment. */
+    public pageIconRevisions = new Map<string, number>();
     /** The device's page preferences, as last published by the core. */
     public pagePreferences: PagePreferences = PagePreferencesStatics.default;
     /** Advances when the core changes a site's saved zoom. */
