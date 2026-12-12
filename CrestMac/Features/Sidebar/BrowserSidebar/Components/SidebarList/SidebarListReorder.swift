@@ -386,10 +386,11 @@ final class SidebarListReorder {
     /// tab or Space shown, ends the return.
     func returnToShownTab(animates: Bool) {
         cancelReveal()
-        guard let list, let space = list.configuration?.context.space, let (tab, entryID) = list.shown,
-            let entry = globalFrame(of: entryID)
+        guard let list, let space = list.configuration?.context.space, let lead = list.shown,
+            let entry = globalFrame(of: lead.entryID)
         else { return }
-        let closedFolderID = outermostClosedFolder(around: tab, in: space)
+        let (tab, entryID) = (lead.tab, lead.entryID)
+        let closedFolderID = lead.closedFolderID(in: space)
         // The rows that can show the tab, the nearest to it first.
         let rowIDs: [BrowserSidebarReorderItemID] = [
             .tab(tab.id), tab.splitGroupID.map { .splitGroup($0) }, closedFolderID.map { .folder($0) },
@@ -418,18 +419,6 @@ final class SidebarListReorder {
         }
     }
 
-    /// The outermost closed folder around `tab`, which shows in its place.
-    private func outermostClosedFolder(around tab: TabStateModel, in space: SpaceModel) -> UUID? {
-        var closedID: UUID?
-        var folderID = tab.folderID
-        var visited = Set<UUID>()
-        while let id = folderID, visited.insert(id).inserted, let folder = space.folders.model(id) {
-            if folder.isCollapsed { closedID = id }
-            folderID = folder.parentID
-        }
-        return closedID
-    }
-
     /// Where the entry `id` lies, in global coordinates.
     private func globalFrame(of id: SidebarListEntry.ID) -> CGRect? {
         guard let list, let index = list.entryIndex[id], let origin = liveContentOrigin() else { return nil }
@@ -451,9 +440,16 @@ final class SidebarListReorder {
         return nil
     }
 
+    /// Where `row` was laid out in the entry `entryID`, in the list's content,
+    /// or nil while the entry draws no such row.
+    func contentFrame(of row: BrowserSidebarReorderItemID, in entryID: SidebarListEntry.ID) -> CGRect? {
+        guard let origin = liveContentOrigin(), let frame = placedRow(of: [row], in: entryID) else { return nil }
+        return frame.offsetBy(dx: -origin.x, dy: -origin.y)
+    }
+
     /// Where the row of `rowID` falls in the entry `entryID`, which lies at
     /// `entry`, counting the rows its folder draws as equally tall.
-    private func estimatedRow(
+    func estimatedRow(
         of rowID: UUID, in entryID: SidebarListEntry.ID, at entry: CGRect, of space: SpaceModel
     ) -> CGRect {
         guard case .item(.folder(let outermost)) = entryID, rowID != outermost else { return entry }

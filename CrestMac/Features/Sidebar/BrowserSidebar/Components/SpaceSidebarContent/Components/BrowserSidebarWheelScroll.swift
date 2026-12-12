@@ -94,6 +94,9 @@ final class BrowserSidebarWheelScroll {
     /// The trail the list last heard.
     private var trail: CGFloat = 0
     private weak var scrollView: NSScrollView?
+    /// What stands over the list and hands it what scrolls there, so a wheel
+    /// over it glides the list too.
+    weak var overlay: NSView?
     private var monitor: Any?
     private var glide: Glide?
     /// Where the glide put the clip view, which is where the glide ends, so a
@@ -110,6 +113,13 @@ final class BrowserSidebarWheelScroll {
     /// Cached hit-test location while a glide is active so rapid ticks at the
     /// same pointer position skip redundant full-window `hitTest` traversals.
     private var lastHitLocation: NSPoint?
+
+    /// How far behind where it has scrolled a glide under way draws the list
+    /// now, as `onTrailChange` counts it.
+    var shownTrail: CGFloat {
+        guard let glide else { return 0 }
+        return glide.origin(at: CACurrentMediaTime()) - glide.target
+    }
 
     isolated deinit {
         if let monitor { NSEvent.removeMonitor(monitor) }
@@ -191,7 +201,9 @@ final class BrowserSidebarWheelScroll {
         guard let root = scrollView.window?.contentView?.superview ?? scrollView.window?.contentView,
             let hit = root.hitTest(event.locationInWindow)
         else { return false }
-        let matched = hit === scrollView || hit.enclosingScrollView === scrollView
+        let matched =
+            hit === scrollView || hit.enclosingScrollView === scrollView
+            || overlay.map { hit.isDescendant(of: $0) } == true
         lastHitLocation = matched ? event.locationInWindow : nil
         return matched
     }

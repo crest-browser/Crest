@@ -2,7 +2,7 @@ import SwiftUI
 
 /// One row of the native sidebar list, in the environment SwiftUI gave the
 /// list, with what the list adds for its rows: where the row lies in the
-/// list's content, how it draws the selection, and the height it reports
+/// list's content, what it draws of the selection, and the height it reports
 /// as it opens or closes.
 struct SidebarListRow: View {
     // MARK: - Variables
@@ -12,11 +12,9 @@ struct SidebarListRow: View {
     let y: CGFloat
     let configuration: SidebarListView.Configuration
     let regionID: UUID
-    /// Whether a tab row draws its own selection, as one a lift carries or
-    /// one of several selected does. The list draws it under the rest.
-    let drawsSelection: Bool
-    /// Whether a tab row reads as selected.
-    let showsSelectedInk: Bool
+    /// What says how much of the selection each tab's row draws, or nil where
+    /// each draws its own, as several selected do.
+    let selectionStage: BrowserSidebarSelectionStage?
     /// Whether the list measures the row at the height it takes alone,
     /// rather than hosting it.
     let isMeasuring: Bool
@@ -34,6 +32,7 @@ struct SidebarListRow: View {
             // row, or shorter for a row taller than any before it.
             .frame(minHeight: isMeasuring ? nil : 0, maxHeight: isMeasuring ? nil : .infinity, alignment: .top)
             .inListContent(at: y, regionID: regionID)
+            .environment(\.browserSidebarSelectionStage, selectionStage)
             .environment(\.self, configuration.environment)
     }
 
@@ -50,8 +49,6 @@ struct SidebarListRow: View {
                     .environment(\.sidebarRecycledRowOffset, y)
                     .environment(\.sidebarLayerDepth, item.depth)
                     .environment(\.browserSidebarUsesVirtualRowGeometry, true)
-                    .environment(\.browserSidebarRowDrawsSelection, drawsSelection)
-                    .environment(\.browserSidebarRowShowsSelectedInk, showsSelectedInk)
             } else {
                 // The cell shows a folder down to the rows below as it opens
                 // and closes.

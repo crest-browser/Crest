@@ -14,28 +14,6 @@ struct SidebarListEntry: Identifiable {
         case newTab
         case savedEnd
         case currentEnd
-
-        // MARK: - Initializers
-
-        /// The entry `tab` lies in: its own row, its split, or the outermost
-        /// folder around it.
-        @MainActor
-        init(holding tab: TabStateModel, in space: SpaceModel) {
-            var outermost: UUID?
-            var folderID = tab.folderID
-            var visited = Set<UUID>()
-            while let id = folderID, visited.insert(id).inserted, let folder = space.folders.model(id) {
-                outermost = id
-                folderID = folder.parentID
-            }
-            if let outermost {
-                self = .item(.folder(outermost))
-            } else if let group = tab.splitGroupID {
-                self = .item(.splitGroup(group))
-            } else {
-                self = .item(.tab(tab.id))
-            }
-        }
     }
 
     /// What the entry draws. Two are equal when they hand their views the
