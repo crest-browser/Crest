@@ -184,6 +184,10 @@ the document lives:
     sweep is spaced the same way for as long as the document lives.
   - **A collapsed slot** keeps the observer watching, so content that fills it
     shows at once.
+- **When the page settles, and when it moves within itself,** the bridge looks
+  at the whole document once more. The observer has no record of an image given
+  its source by a source set, or of a hidden element whose own style the page
+  reset.
 - **Once the page has settled, the observer only queues:** the elements it
   queues are looked at while the page is idle, a few milliseconds at a time.
   Each subtree's elements are listed once and looked at a slice at a time, and

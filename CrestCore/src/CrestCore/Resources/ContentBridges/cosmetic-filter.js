@@ -286,10 +286,7 @@
     if (sheet) adopt();
     if (!settled) {
       if (!sweptCount) pauseObserver();
-      if (!rescanQueued) {
-        rescanQueued = true;
-        wake(lookAgainAfter());
-      }
+      if (!rescanQueued) lookAgain();
       return;
     }
     lastMutation = performance.now();
@@ -333,12 +330,20 @@
   }
 
   function lookAgainAfter() {
-    return Math.max(pace().look, lookCost * spacing);
+    return settled ? 0 : Math.max(pace().look, lookCost * spacing);
   }
 
-  // From here on the observer's records say what to look at.
+  // Queues one more look at the whole document.
+  function lookAgain() {
+    rescanQueued = true;
+    wake(lookAgainAfter());
+  }
+
+  // From here on the observer's records say what to look at, after one
+  // last look for what it has no record of: an image given its source by
+  // a source set, or a hidden element whose own style the page reset.
   function settle() {
-    settleTimer = setTimeout(() => { settled = true; }, settleAfter);
+    settleTimer = setTimeout(() => { settled = true; lookAgain(); }, settleAfter);
   }
 
   // The survey starts once the first answer says the page blocks, from
@@ -351,8 +356,9 @@
     if (root) { look(root); roots.push(root); }
     observer = new MutationObserver(observed);
     observer.observe(document, observerOptions);
-    // A page that moves within itself starts afresh.
-    const fresh = () => { sawHidden(); wake(); };
+    // A page that moves within itself starts afresh, with a look at all
+    // of it for the same reason as when it settles.
+    const fresh = () => { sawHidden(); lookAgain(); };
     addEventListener("popstate", fresh);
     try { globalThis.navigation?.addEventListener("currententrychange", fresh); } catch (_) {}
     if (document.readyState === "complete") settle();
