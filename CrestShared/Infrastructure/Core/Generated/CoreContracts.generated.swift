@@ -8588,6 +8588,7 @@ struct LinkPreferences: Equatable, Sendable {
     let archivePolicy: QuickWindowArchivePolicy
     let remembersSpaceBySite: Bool
     let cleansCopiedLinks: Bool
+    let opensQuickWindowsOverFullScreenApps: Bool
     let routes: [LinkRoute]
     let rememberedSites: [RememberedSite]
 }
@@ -25289,6 +25290,7 @@ struct DevicePlatform: Hashable, Sendable {
     var primaryDownloadDestination: DownloadDestination { facts.primaryDownloadDestination }
     var supportsBlankWindows: Bool { facts.supportsBlankWindows }
     var supportsQuickWindows: Bool { facts.supportsQuickWindows }
+    var opensQuickWindowsOverFullScreenApps: Bool { facts.opensQuickWindowsOverFullScreenApps }
     var supportsSystemShare: Bool { facts.supportsSystemShare }
     var supportsTaskbarIntegration: Bool { facts.supportsTaskbarIntegration }
     var supportsTabSharing: Bool { facts.supportsTabSharing }
@@ -25335,6 +25337,7 @@ struct DevicePlatform: Hashable, Sendable {
         primaryDownloadDestination: DownloadDestination,
         supportsBlankWindows: Bool,
         supportsQuickWindows: Bool,
+        opensQuickWindowsOverFullScreenApps: Bool,
         supportsSystemShare: Bool,
         supportsTaskbarIntegration: Bool,
         supportsTabSharing: Bool,
@@ -25380,6 +25383,7 @@ struct DevicePlatform: Hashable, Sendable {
             primaryDownloadDestination: primaryDownloadDestination,
             supportsBlankWindows: supportsBlankWindows,
             supportsQuickWindows: supportsQuickWindows,
+            opensQuickWindowsOverFullScreenApps: opensQuickWindowsOverFullScreenApps,
             supportsSystemShare: supportsSystemShare,
             supportsTaskbarIntegration: supportsTaskbarIntegration,
             supportsTabSharing: supportsTabSharing,
@@ -25427,6 +25431,7 @@ struct DevicePlatform: Hashable, Sendable {
         primaryDownloadDestination: DownloadDestination.revealInFinder,
         supportsBlankWindows: true,
         supportsQuickWindows: true,
+        opensQuickWindowsOverFullScreenApps: true,
         supportsSystemShare: true,
         supportsTaskbarIntegration: false,
         supportsTabSharing: true,
@@ -25472,6 +25477,7 @@ struct DevicePlatform: Hashable, Sendable {
         primaryDownloadDestination: DownloadDestination.quickLook,
         supportsBlankWindows: false,
         supportsQuickWindows: true,
+        opensQuickWindowsOverFullScreenApps: false,
         supportsSystemShare: true,
         supportsTaskbarIntegration: false,
         supportsTabSharing: false,
@@ -25517,6 +25523,7 @@ struct DevicePlatform: Hashable, Sendable {
         primaryDownloadDestination: DownloadDestination.open,
         supportsBlankWindows: true,
         supportsQuickWindows: true,
+        opensQuickWindowsOverFullScreenApps: false,
         supportsSystemShare: true,
         supportsTaskbarIntegration: true,
         supportsTabSharing: true,
@@ -25576,6 +25583,7 @@ struct DevicePlatform: Hashable, Sendable {
         let primaryDownloadDestination: DownloadDestination
         let supportsBlankWindows: Bool
         let supportsQuickWindows: Bool
+        let opensQuickWindowsOverFullScreenApps: Bool
         let supportsSystemShare: Bool
         let supportsTaskbarIntegration: Bool
         let supportsTabSharing: Bool
@@ -25620,6 +25628,7 @@ struct DevicePlatform: Hashable, Sendable {
             primaryDownloadDestination: DownloadDestination,
             supportsBlankWindows: Bool,
             supportsQuickWindows: Bool,
+            opensQuickWindowsOverFullScreenApps: Bool,
             supportsSystemShare: Bool,
             supportsTaskbarIntegration: Bool,
             supportsTabSharing: Bool,
@@ -25663,6 +25672,7 @@ struct DevicePlatform: Hashable, Sendable {
             self.primaryDownloadDestination = primaryDownloadDestination
             self.supportsBlankWindows = supportsBlankWindows
             self.supportsQuickWindows = supportsQuickWindows
+            self.opensQuickWindowsOverFullScreenApps = opensQuickWindowsOverFullScreenApps
             self.supportsSystemShare = supportsSystemShare
             self.supportsTaskbarIntegration = supportsTaskbarIntegration
             self.supportsTabSharing = supportsTabSharing
@@ -29922,6 +29932,7 @@ struct LinkBehavior: Hashable, Sendable {
     static let dimsPageBehindPeek = LinkBehavior(tag: 4, name: "dimsPageBehindPeek")
     static let remembersSpaceBySite = LinkBehavior(tag: 5, name: "remembersSpaceBySite")
     static let cleansCopiedLinks = LinkBehavior(tag: 6, name: "cleansCopiedLinks")
+    static let opensQuickWindowsOverFullScreenApps = LinkBehavior(tag: 7, name: "opensQuickWindowsOverFullScreenApps")
 
     static let all: [LinkBehavior] = [
         focusesNewTabs,
@@ -29930,7 +29941,8 @@ struct LinkBehavior: Hashable, Sendable {
         dragsLinksToPeek,
         dimsPageBehindPeek,
         remembersSpaceBySite,
-        cleansCopiedLinks
+        cleansCopiedLinks,
+        opensQuickWindowsOverFullScreenApps
     ]
 
     static func named(_ name: String?) -> LinkBehavior? {
@@ -37958,6 +37970,13 @@ struct SettingsItem: Hashable, Sendable {
         subtitle: nil,
         accessibilityIdentifier: "sidebar-widget-crest.now-playing-toggle"
     )
+    static let opensQuickWindowsOverFullScreenApps = SettingsItem(
+        tag: 165,
+        name: "opensQuickWindowsOverFullScreenApps",
+        title: LocalizedStringResource("Open over full-screen apps"),
+        subtitle: nil,
+        accessibilityIdentifier: "quick-window-over-full-screen-toggle"
+    )
 
     static let all: [SettingsItem] = [
         defaultBrowser,
@@ -38124,7 +38143,8 @@ struct SettingsItem: Hashable, Sendable {
         resetSitePermissions,
         websiteData,
         clearBrowsingData,
-        showsNowPlaying
+        showsNowPlaying,
+        opensQuickWindowsOverFullScreenApps
     ]
 
     static func named(_ name: String?) -> SettingsItem? {

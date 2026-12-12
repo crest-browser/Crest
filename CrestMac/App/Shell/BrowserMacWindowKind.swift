@@ -27,7 +27,7 @@ struct BrowserMacWindowKind: Hashable {
         contentSize: browserContentSize,
         minimumContentSize: browserMinimumContentSize,
         sizingOptions: [],
-        savesFrame: true, hasWindowModel: true, hasPageRow: true)
+        savesFrame: true, hasWindowModel: true, hasPageRow: true, collectionBehavior: .fullScreenPrimary)
     /// A browser window never kept: one over a torn-off tab's own workspace,
     /// placed where the tab was dropped, or one an extension asked for.
     static let temporary = BrowserMacWindowKind(
@@ -35,20 +35,15 @@ struct BrowserMacWindowKind: Hashable {
         contentSize: browserContentSize,
         minimumContentSize: browserMinimumContentSize,
         sizingOptions: [],
-        hasWindowModel: true, hasPageRow: true)
+        hasWindowModel: true, hasPageRow: true, collectionBehavior: .fullScreenPrimary)
     /// The one private browsing window.
     static let `private` = BrowserMacWindowKind(
         name: "private", title: String(localized: "Private Browsing"), styleMask: browsingStyle, hidesTitle: true,
-        contentSize: CGSize(width: 1200, height: 820), sizingOptions: [], hasPageRow: true, isSingleton: true)
-    /// A Quick Window, which shows one page of a Space.
-    static let quick = BrowserMacWindowKind(
-        name: "quick", title: String(localized: "Quick Window"), styleMask: browsingStyle, hidesTitle: true,
-        contentSize: CGSize(
-            width: BrowserQuickWindowLayout.defaultWidth, height: BrowserQuickWindowLayout.defaultHeight),
-        minimumContentSize: CGSize(
-            width: BrowserQuickWindowLayout.minimumWidth, height: BrowserQuickWindowLayout.minimumHeight),
-        sizingOptions: [],
-        collectionBehavior: .moveToActiveSpace, accessibilitySubrole: .floatingWindow)
+        contentSize: CGSize(width: 1200, height: 820), sizingOptions: [], hasPageRow: true, isSingleton: true,
+        collectionBehavior: .fullScreenPrimary)
+    /// A Quick Window, which shows one page of a Space. Every Quick Window is
+    /// this kind, whether or not it opens over full-screen apps.
+    static let quick = quick(overFullScreenApps: false)
     /// Crest Setup: the steps beside a preview of the browser they build. The
     /// setup content is fully flexible above its minimum, so the window keeps
     /// the size it opens at rather than the content's ideal one, which is that
@@ -100,7 +95,7 @@ struct BrowserMacWindowKind: Hashable {
     let identifier: String?
     /// How the window joins the Mac's Spaces, beyond AppKit's own: a Quick
     /// Window comes to the Space the person is on rather than taking them to
-    /// the Space it opened on.
+    /// the Space it opened on, and may join another app's full-screen Space.
     let collectionBehavior: NSWindow.CollectionBehavior
     /// Lets accessibility clients distinguish a Quick Window from a browser window.
     let accessibilitySubrole: NSAccessibility.Subrole?
@@ -140,6 +135,22 @@ struct BrowserMacWindowKind: Hashable {
         request.kind == .temporary || request.extensionSpaceID != nil ? temporary : browser
     }
 
+    /// A Quick Window that opens over another app's full-screen Space when
+    /// `overFullScreenApps`, as a panel that leaves that app active, or else
+    /// one the Mac switches to a desktop to show.
+    static func quick(overFullScreenApps: Bool) -> BrowserMacWindowKind {
+        BrowserMacWindowKind(
+            name: "quick", title: String(localized: "Quick Window"),
+            styleMask: overFullScreenApps ? browsingStyle.union(.nonactivatingPanel) : browsingStyle, hidesTitle: true,
+            contentSize: CGSize(
+                width: BrowserQuickWindowLayout.defaultWidth, height: BrowserQuickWindowLayout.defaultHeight),
+            minimumContentSize: CGSize(
+                width: BrowserQuickWindowLayout.minimumWidth, height: BrowserQuickWindowLayout.minimumHeight),
+            sizingOptions: [],
+            collectionBehavior: overFullScreenApps ? [.moveToActiveSpace, .fullScreenAuxiliary] : .moveToActiveSpace,
+            accessibilitySubrole: .floatingWindow)
+    }
+
     /// A new window of this kind, identified by `windowID` unless the kind has
     /// a fixed identifier, which the shell keeps and closes itself.
     func makeWindow(identifiedBy windowID: UUID) -> BrowserMacWindow {
@@ -150,6 +161,11 @@ struct BrowserMacWindowKind: Hashable {
         window.identifier = NSUserInterfaceItemIdentifier(identifier ?? windowID.uuidString)
         window.title = title
         window.isReleasedWhenClosed = false
+        // Undo the panel defaults that differ from a window's.
+        window.hidesOnDeactivate = false
+        window.isFloatingPanel = false
+        window.becomesKeyOnlyIfNeeded = false
+        window.isExcludedFromWindowsMenu = false
         // The core decides which windows a launch reopens; AppKit restores
         // none of its own.
         window.isRestorable = false
@@ -164,6 +180,15 @@ struct BrowserMacWindowKind: Hashable {
         }
         if hidesTitleBarSeparator { window.titlebarSeparatorStyle = .none }
         return window
+    }
+
+    /// Lets `window`, open as another Quick Window kind, join other apps'
+    /// full-screen Spaces when this kind does, keeping what it shows. AppKit
+    /// fixes whether a panel activates Crest when it makes the panel, so the
+    /// style stays, and a window that joins those Spaces does so until it
+    /// closes.
+    func reconfigure(_ window: NSWindow) {
+        window.collectionBehavior.formUnion(collectionBehavior)
     }
 
     /// Hosts `content` in `window` and opens it at this kind's size. A hosting
