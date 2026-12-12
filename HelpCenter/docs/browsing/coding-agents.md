@@ -16,7 +16,8 @@ Agents are off until you turn them on.
 1. Open **Settings > Agents**.
 2. Turn on **Allow agents to use Crest**.
 3. Under **Spaces**, turn on each Space agents may use. Turning on a Space of a [Sub-Space](../spaces/sub-spaces.md) group turns on the whole group.
-4. Under **Connect an Agent**, choose **Copy Setup** for your agent, and paste it in your agent's terminal or settings.
+4. Under **Scripts and Sign-In**, choose whether agents may also **Run scripts in pages** or **Sign in with saved passwords** in each Space they use. A Space allows one or the other, never both, and its choice covers its whole Sub-Space group.
+5. Under **Connect an Agent**, choose **Copy Setup** for your agent, and paste it in your agent's terminal or settings.
 
 Crest must be open while an agent works. Before an agent opens a window, Crest asks you; you can let it open windows without asking until it disconnects, except private windows, which Crest always asks about.
 
@@ -36,6 +37,7 @@ When the program is a general interpreter, such as node or python, allowing it c
 - **Settings > Agents** lists the agents connected now, with what each did lately, such as the tabs it opened and closed. Choose **Disconnect** to end one's connection.
 - Choose **Stop All Agents** in the Crest menu, or in **Settings > Agents**, to disconnect every agent and keep agents out of the tabs they used until Crest quits.
 - Before an agent deletes history, Crest asks you, naming the agent, the address and the Space.
+- Before Crest fills a saved password for an agent, Crest asks you, naming the agent, the site, the Space and the login. When several logins match, you choose which one. If you choose **Don’t Allow**, Crest doesn't ask again about that site in that Space until the agent reconnects.
 - Turning agents off disconnects every agent.
 
 ## What agents can reach
@@ -44,8 +46,10 @@ When the program is a general interpreter, such as node or python, allowing it c
 - Never into a private window, even one an agent opened for you, and never Crest's own pages, such as Settings, a browser or extension page, or a file. An agent opens an address in a private window only when it opens a new one.
 - History only in the Spaces you turned on, never private history.
 - Only `http` and `https` pages, and blank ones.
-- Not your saved passwords. Crest's password and autofill suggestions open and fill only for your own clicks and keys, never an agent's. A password field's value is left out of what agents read, cookies and sign-in headers are hidden in the requests they read, and request and response bodies are never shown.
-- Scripts in a page's own world only when you turn on **Let agents run scripts in pages**. A script runs with the page's own access, so it can read anything the page holds, including a password filled in on it.
+- Not your saved passwords. Crest's password and autofill suggestions open and fill only for your own clicks and keys, never an agent's. A password field's value is left out of the outlines and page text agents read, even after the page shows it as text, cookies and sign-in headers are hidden in the requests they read, and request and response bodies are never shown.
+- Signing in with a saved password only in the Spaces where you choose **Sign in with saved passwords**. An agent then asks Crest to fill the login saved in the Space's Crest Passwords for the page it is on, and Crest fills it once you agree, without giving the password to the agent. Crest fills only the page's own sign-in form, on a page it shows as secure, when the form sends the password back to the same site, in a Space whose Crest Passwords is on. Before Crest asks you, the agent hears the same answer whenever Crest won't fill, so it can't tell why, or whether a login is saved for the site.
+- Not the password Crest filled, even after the fill. While that page is open, Crest leaves the password out of everything agents read in its Space and Sub-Space group, including outlines, page text, console messages, requests and tab addresses, even if the site shows it or puts it in an address, and leaves the username out of an address’s query and fragment and the user before its `@`, though not out of its path or host. Crest refuses a screenshot of a page that holds the password, in a field or as text, since even its dots show how long it is. Agents can't change a field Crest filled, and outlines leave out its value, until you edit that field yourself. Agents still see the username wherever the site shows it, such as after you sign in.
+- Scripts in a page's own world only in the Spaces where you choose **Run scripts in pages**. A script runs with the page's own access, so it can read anything the page holds, including a password filled in on it. In a Space and its Sub-Space group, agents can either run scripts or sign in with saved passwords, never both. Choosing scripts for a Space reloads every tab there where Crest filled a saved password for an agent, so no script finds the password there, even by going back.
 
 Any program that runs as you on your Mac can run an agent you allowed. Crest's question tells agents apart so you can see and control them; it is not a defense against harmful software already on your Mac. Allow only agents you trust, and turn agents off when you don't need them.
 
@@ -57,9 +61,11 @@ Crest includes a Model Context Protocol server as a helper inside the app, which
 /Applications/Crest.app/Contents/Helpers/crest-browser mcp
 ```
 
-It speaks protocol version 2026-07-28 and the earlier versions that open with `initialize`. Call `identify` first with your name and brand colour as `#RRGGBB`, so the person sees which tabs you use. Then use `list_spaces` and `list_tabs`, and read pages with `take_snapshot`, whose element `uid`s `click`, `hover`, `fill` and `scroll` take. The other tools are `open_tab`, `navigate`, `show_tab`, `close_tab`, `screenshot`, `type_text`, `press_key`, `wait_for`, `list_console_messages`, `list_network_requests`, `get_network_request`, `evaluate_script`, `read_page_text`, `handle_dialog`, `search_history`, `delete_history`, `list_search_providers`, `open_window`, `open_blank_window`, `open_quick_window` and `open_private_window`.
+It speaks protocol version 2026-07-28 and the earlier versions that open with `initialize`. Call `identify` first with your name and brand colour as `#RRGGBB`, so the person sees which tabs you use. Then use `list_spaces` and `list_tabs`, and read pages with `take_snapshot`, whose element `uid`s `click`, `hover`, `fill` and `scroll` take. The other tools are `open_tab`, `navigate`, `show_tab`, `close_tab`, `screenshot`, `type_text`, `press_key`, `wait_for`, `list_console_messages`, `list_network_requests`, `get_network_request`, `evaluate_script`, `read_page_text`, `handle_dialog`, `search_history`, `delete_history`, `list_search_providers`, `open_window`, `open_blank_window`, `open_quick_window`, `open_private_window` and `fill_credential`.
 
 `read_page_text` answers a page's readable text as Markdown, without any form field's value. `handle_dialog` answers a page's alert, confirm or prompt, but never a question about leaving the page. `wait_for` also takes `url`, to wait until the tab's address contains it. Tools that open a window wait while Crest asks the person.
+
+`fill_credential` takes the `uid` of a sign-in form's username or password field from `take_snapshot`, and has Crest fill the login the person saved for the page, once they agree. It answers only whether the login was filled, never with the password; the agent submits the form itself. Before the person is asked, it gives one answer for every reason it can't fill, so an agent can't learn why or whether a login is saved; once they're asked, it says whether they declined or the form changed. After they decline, it answers the same for that site in that Space, without asking again, until the agent reconnects. Once Crest has filled a login, `fill`, `type_text` and any `press_key` that would change text refuse in the fields it filled until the person edits them, though keys such as Enter and Tab still work; `take_snapshot` marks those fields "filled by Crest" without their values; every answer about the Space's group shows "(hidden by Crest)" where the password was; and `screenshot` refuses while the page holds the password.
 
 When a page runs on WebKit, input reaches it as script events, which some pages ignore, and its network requests show their address, type and timing without their method, status or headers.
 

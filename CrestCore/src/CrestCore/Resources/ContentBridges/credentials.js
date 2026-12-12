@@ -39,6 +39,10 @@
   // the document is the person's own: no field offers Crest's popup, and
   // no key reaches it.
   const agentInputs = new Set();
+  // The fields Crest filled for an agent's sign-in, until the person edits
+  // one. No agent's input changes one, and an agent's outline leaves out
+  // what one holds.
+  const agentFills = new WeakSet();
   let trackedField = null;
   let trackedFieldRect = null;
   let watchedFill = null;
@@ -201,6 +205,29 @@
     : undefined;
 
   const isEntered = (input) => enteredValues.has(input) && enteredValues.get(input) === input.value;
+
+  // The control focused in this document, inside any shadow roots.
+  const focusedControl = () => {
+    let element = document.activeElement;
+    while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
+    return element;
+  };
+
+  // The name of an HTML element, of this document or of a frame's, whose
+  // elements aren't instances of this document's own classes; null for
+  // any other node.
+  const htmlNameOf = (node) => node?.namespaceURI === "http://www.w3.org/1999/xhtml" ? node.localName : null;
+
+  // The document a frame element shows, when it is of this document's own
+  // site, which this world can read; null for any other.
+  const sameSiteDocumentOf = (frame) => {
+    if (!["iframe", "frame"].includes(htmlNameOf(frame))) return null;
+    try { return frame.contentDocument; } catch (_) { return null; }
+  };
+
+  // Whether `text` holds one of `values`.
+  const holdsAny = (text, values) => typeof text === "string"
+    && values.some((value) => typeof value === "string" && value && text.includes(value));
 
   const textOf = (value, limit = maximumText) => (value || "").replace(/\s+/g, " ").trim().slice(0, limit);
 
@@ -647,8 +674,10 @@
 
     // Writes each entry's value into the field the core named. A
     // password Crest made counts as the person's own; a saved one
-    // doesn't, so sending it back unchanged asks nothing.
-    fill(formID, readingID, entries, generated) {
+    // doesn't, so sending it back unchanged asks nothing. A field filled
+    // for an agent's sign-in stays out of agents' reach until the person
+    // edits it.
+    fill(formID, readingID, entries, generated, forAgent = false) {
       if (!Array.isArray(entries) || !entries.length) return false;
       const targets = entries.map((entry) => ({
         index: entry.index,
@@ -662,6 +691,7 @@
         if (inputAt(formID, readingID, index) !== input) return false;
         setInputValue(input, value);
         if (generated) enteredValues.set(input, value); else enteredValues.delete(input);
+        if (forAgent === true) agentFills.add(input);
       }
       heldForm = null;
       const last = targets[targets.length - 1].input;
@@ -736,6 +766,57 @@
     valueOf(formID, readingID, index) {
       const input = inputAt(formID, readingID, index);
       return input && !isPassword(input) ? input.value.trim() : null;
+    },
+    // Whether an agent's input now would change what Crest filled for an
+    // agent: the focused field is one Crest filled for an agent's sign-in
+    // that the person hasn't edited since, or holds one of `passwords`.
+    // A frame of the document's own site that has the focus answers for
+    // its own fields, through its own bridge. Input that is only a new
+    // line, as Enter gives, changes a text area or editable text alone;
+    // in any other field it sends the form and changes nothing.
+    agentInputReachesFill(passwords, newLine) {
+      const field = focusedControl();
+      if (!field) return false;
+      const inner = sameSiteDocumentOf(field);
+      if (inner) {
+        const bridge = inner.defaultView?.__crestCredentialBridge;
+        return bridge ? bridge.agentInputReachesFill(passwords, newLine) === true : true;
+      }
+      if (newLine && htmlNameOf(field) !== "textarea" && !field.isContentEditable) return false;
+      if (agentFills.has(field)) return true;
+      const values = Array.isArray(passwords) ? passwords : [];
+      return holdsAny(isControl(field) ? field.value : field.isContentEditable ? field.textContent : null, values);
+    },
+    // Whether the document shows one of `passwords`: in a field other than
+    // a hidden one, a password field's dots included, which tell its
+    // length, in a menu's options, or as text, its shadow roots' and its
+    // own site's frames' included.
+    showsAgentFill(passwords) {
+      const values = Array.isArray(passwords) ? passwords : [];
+      if (!values.length) return false;
+      const documents = [document];
+      const shadowRoots = [];
+      for (let index = 0; index < documents.length; index++) {
+        const roots = [documents[index]];
+        for (let next = 0; next < roots.length; next++) {
+          for (const node of roots[next].querySelectorAll("*")) {
+            if (node.shadowRoot) roots.push(node.shadowRoot);
+            const inner = sameSiteDocumentOf(node);
+            if (inner && !documents.includes(inner)) documents.push(inner);
+            const name = htmlNameOf(node);
+            if (name === "select") {
+              if (Array.from(node.options).some((option) => holdsAny(option.text, values))) return true;
+            } else if ((name === "input" || name === "textarea") && node.type !== "hidden"
+              && holdsAny(node.value, values)) {
+              return true;
+            }
+          }
+        }
+        shadowRoots.push(...roots.slice(1));
+        const shown = documents[index].body ?? documents[index].documentElement;
+        if (holdsAny(shown?.innerText ?? "", values)) return true;
+      }
+      return shadowRoots.some((root) => holdsAny(root.textContent, values));
     }
     /*__CREST_TESTING_HOOKS__*/
   });
@@ -780,6 +861,13 @@
     }
   }, true);
 
+  // The person's own edit makes a field Crest filled for an agent's sign-in
+  // theirs: an agent's input may change it from then on. An edit while an
+  // agent's input is on its way is the agent's.
+  const releaseAgentFill = (input) => {
+    if (!agentInputs.size) agentFills.delete(input);
+  };
+
   // Recorded before the page's own handlers run, and for a field that
   // isn't a password, again after them in case they reformat what was
   // typed. A password the page rewrites is no longer the person's.
@@ -796,6 +884,7 @@
     }
     const input = inputFromEvent(event);
     if (!input) return;
+    releaseAgentFill(input);
     enteredValues.set(input, input.value);
     // Typing in the field closes the popup, or the one still loading,
     // and gives its keys back, so Return sends what the person typed.
@@ -804,6 +893,23 @@
     if (formID && idsByRoot.get(rootFor(input)) === formID) dismissOffer();
   };
   document.addEventListener("input", noteEntered, true);
+
+  // An agent's input on its way never changes a field Crest filled for an
+  // agent's sign-in, whatever reaches it: typing, deleting, pasting or
+  // undoing. Captured at the window, ahead of the page's own listeners.
+  addEventListener("beforeinput", (event) => {
+    const input = inputFromEvent(event);
+    if (!agentInputs.size || !input || !agentFills.has(input)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+
+  // An agent's outline asks of each field it describes, by this event,
+  // whether Crest filled it for an agent's sign-in; Crest cancels the
+  // event for such a field, and the outline leaves its value out.
+  addEventListener("crest-agent-fill", (event) => {
+    if (agentFills.has(pathOf(event)[0] ?? event.target)) event.preventDefault();
+  }, true);
 
   // A frame from another site can't see the pages around it scroll,
   // though its fields move with them. The frame holding the focus

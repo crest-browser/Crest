@@ -8,7 +8,10 @@ import Observation
 /// Only the person's own input opens Crest's popup or answers it. While an
 /// agent's input is on its way to the page, every document the bridge runs
 /// in has heard of it first, so none offers a fill or passes a key to the
-/// popup until the engine has delivered all of it.
+/// popup until the engine has delivered all of it. An agent's sign-in is the
+/// one exception, and only Crest makes it: the focus Crest gives the field
+/// the agent named raises a request that sign-in alone fills, which opens no
+/// popup.
 @Observable
 @MainActor
 final class BrowserCredentialSession {
@@ -29,6 +32,9 @@ final class BrowserCredentialSession {
     /// How long an agent's input waits for the page's documents to hear of
     /// it before it goes ahead.
     private static let agentInputNoticeTimeout = Duration.seconds(1)
+    /// How long a question about what Crest filled for agents waits for the
+    /// page's documents to answer before it counts their silence as yes.
+    private static let agentCheckTimeout = Duration.seconds(2)
 
     // MARK: - Variables
 
@@ -54,6 +60,15 @@ final class BrowserCredentialSession {
     /// documents told have to answer, and the caller waiting on them.
     @ObservationIgnored private var noticeWaits: [UUID: (remaining: Int, waiter: CheckedContinuation<Void, Never>)] =
         [:]
+    /// What each question about what Crest filled for agents still waits
+    /// for: how many of the documents asked have to answer, and the caller
+    /// waiting on them.
+    @ObservationIgnored private var checkWaits: [UUID: (remaining: Int, waiter: CheckedContinuation<Bool, Never>)] =
+        [:]
+    /// Whether an agent's sign-in waits for the focus that raises its
+    /// request, and whether that focus came.
+    @ObservationIgnored private var raisesAgentSignIn = false
+    @ObservationIgnored private var raisedAgentSignIn = false
 
     // MARK: - Initializers
 
@@ -87,6 +102,11 @@ final class BrowserCredentialSession {
         // What an agent's input set off is not the person's: it neither opens
         // the popup nor answers it.
         guard agentInputs.isEmpty || !decoded.event.drivesPopup else { return }
+        // While an agent's sign-in waits, its first focus raises the request,
+        // whoever's it is, and nothing else opens or answers the popup.
+        let raisesSignIn = raisesAgentSignIn && !raisedAgentSignIn && decoded.event == .focus
+        guard !raisesAgentSignIn || raisesSignIn || !decoded.event.drivesPopup else { return }
+        if raisesSignIn { raisedAgentSignIn = true }
         // A frame the engine draws in its own view can't measure where it
         // sits in the page; the engine does, so its field can be pointed at.
         let message = frame.viewportOffset.map { decoded.placed(atFrameOffset: $0) } ?? decoded
@@ -97,7 +117,8 @@ final class BrowserCredentialSession {
             frameOrigin: frameOrigin,
             topLevelOrigin: topLevelOrigin,
             isMainFrame: frame.isMainFrame,
-            fillTarget: message.formID.flatMap { formID in message.readingID.map { (formID, $0, frame) } }
+            fillTarget: message.formID.flatMap { formID in message.readingID.map { (formID, $0, frame) } },
+            raisesAgentSignIn: raisesSignIn
         )
         // A password step that a login chosen on the username step waits for
         // takes it as soon as it shows, even where the page focuses nothing.
@@ -115,7 +136,8 @@ final class BrowserCredentialSession {
 
     /// Fills a saved login into the fields the core chose: its username, and
     /// its password where the form asks for one, so a username step takes
-    /// the username alone.
+    /// the username alone. The fields an agent's sign-in fills stay out of
+    /// agents' input until the person edits them.
     func fill(
         _ credential: BrowserCredential, for requestID: UUID, evaluate: Evaluate
     ) async throws(BrowserCredentialFillError) {
@@ -126,7 +148,9 @@ final class BrowserCredentialSession {
             fields.username.map { ["index": $0, "value": credential.descriptor.username] as [String: Any] },
             fields.password.map { ["index": $0, "value": credential.password] as [String: Any] },
         ].compactMap { $0 }
-        try await fill(entries, generated: false, into: context.target, evaluate: evaluate)
+        try await fill(
+            entries, generated: false, forAgent: context.request.isAgentSignIn, into: context.target,
+            evaluate: evaluate)
         state.completeFill(
             username: credential.descriptor.username, requestID: requestID, credentialID: credential.descriptor.id)
     }
@@ -171,11 +195,14 @@ final class BrowserCredentialSession {
     /// popup while it is on show, or gives them back to the page. The keys go
     /// back to the field they were taken from, and only for the request that
     /// took them, so a stale release can't free a later popup's keys. No
-    /// popup takes them while an agent's input is on its way.
+    /// popup takes them while an agent's input is on its way, and an agent's
+    /// sign-in has none to take them.
     func holdKeys(_ hold: Bool, for requestID: UUID, evaluate: Evaluate) async {
         let target: FillTarget
         if hold {
-            guard isEnabled, agentInputs.isEmpty, let current = state.fillTarget(for: requestID) else { return }
+            guard isEnabled, agentInputs.isEmpty, state.fillRequest?.isAgentSignIn == false,
+                let current = state.fillTarget(for: requestID)
+            else { return }
             target = current
             heldKeys = (requestID, current)
         } else {
@@ -226,6 +253,66 @@ final class BrowserCredentialSession {
         agentInputs[name] = nil
     }
 
+    /// Lets the focus Crest gives the field an agent named for its sign-in
+    /// raise that sign-in's request, once no agent's input is on its way,
+    /// which keeps the page from reporting a focus, or `deadline` passed. As
+    /// for an agent's input, the popup on show closes and the login chosen on
+    /// a username step is let go. Until `endAgentSignIn`, the first focus,
+    /// whoever's it is, raises a request only that sign-in fills, and nothing
+    /// else opens or answers the popup.
+    func beginAgentSignIn(by deadline: ContinuousClock.Instant) async {
+        while !agentInputs.isEmpty, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        raisesAgentSignIn = true
+        raisedAgentSignIn = false
+        state.dismissFillRequest()
+        state.forgetChosenAccount()
+    }
+
+    /// Ends the wait of an agent's sign-in for its request: a focus from now
+    /// on is the person's again.
+    func endAgentSignIn() {
+        raisesAgentSignIn = false
+        raisedAgentSignIn = false
+    }
+
+    /// Whether an agent's input now would change what Crest filled for
+    /// agents in the page's main document or another document of `site`,
+    /// the page's own site, which alone Crest fills for an agent: the field
+    /// focused there is one Crest filled for an agent's sign-in that the
+    /// person hasn't edited since, or holds one of `passwords`. Input that
+    /// is only a `newLine` changes a text area or editable text alone. The
+    /// bridge's world compares them, which saw them when Crest filled them.
+    func agentInputReachesFill(
+        passwords: [String], newLine: Bool, site: CredentialOrigin?, evaluate: Evaluate?,
+        inMainFrame: EvaluateInMainFrame?
+    ) async -> Bool {
+        await anyDocument(
+            of: site,
+            answers: """
+                const bridge = globalThis.__crestCredentialBridge;
+                return bridge ? bridge.agentInputReachesFill(passwords, newLine) === true : null;
+                """,
+            arguments: ["passwords": passwords, "newLine": newLine], evaluate: evaluate, inMainFrame: inMainFrame)
+    }
+
+    /// Whether the page's main document or another document of `site`, the
+    /// page's own site, shows one of `passwords`: in a field, a password
+    /// field's dots included, or as text. The bridge's world compares them,
+    /// which saw them when Crest filled them.
+    func showsAgentFill(
+        passwords: [String], site: CredentialOrigin?, evaluate: Evaluate?, inMainFrame: EvaluateInMainFrame?
+    ) async -> Bool {
+        await anyDocument(
+            of: site,
+            answers: """
+                const bridge = globalThis.__crestCredentialBridge;
+                return bridge ? bridge.showsAgentFill(passwords) === true : null;
+                """,
+            arguments: ["passwords": passwords], evaluate: evaluate, inMainFrame: inMainFrame)
+    }
+
     // MARK: - Mutators
 
     func setEnabled(_ isEnabled: Bool) {
@@ -242,14 +329,18 @@ final class BrowserCredentialSession {
     /// false when its fields no longer match the reading the core chose them
     /// from; no answer at all means the document is gone.
     private func fill(
-        _ entries: [[String: Any]], generated: Bool, into target: FillTarget, evaluate: Evaluate
+        _ entries: [[String: Any]], generated: Bool, forAgent: Bool = false, into target: FillTarget,
+        evaluate: Evaluate
     ) async throws(BrowserCredentialFillError) {
         guard !entries.isEmpty else { throw .formChanged }
         let result: Any?
         do {
             result = try await evaluate(
-                "return globalThis.__crestCredentialBridge?.fill(formID, readingID, entries, generated) === true;",
-                ["formID": target.formID, "readingID": target.readingID, "entries": entries, "generated": generated],
+                "return globalThis.__crestCredentialBridge?.fill(formID, readingID, entries, generated, forAgent) === true;",
+                [
+                    "formID": target.formID, "readingID": target.readingID, "entries": entries, "generated": generated,
+                    "forAgent": forAgent,
+                ],
                 target.frame
             )
         } catch {
@@ -303,6 +394,64 @@ final class BrowserCredentialSession {
                 self.answer(noticeID, all: true)
             }
         }
+    }
+
+    /// Whether `body` answers true in the page's main document or another
+    /// document of `site` the bridge reported from, asking them all at once;
+    /// `body` answers null in a document without the bridge. A document
+    /// that doesn't answer within `agentCheckTimeout` counts as one that
+    /// does, as do a main document without the bridge and a page with no
+    /// document to ask; a document the bridge reported from that is gone
+    /// counts as one that doesn't.
+    private func anyDocument(
+        of site: CredentialOrigin?, answers body: String, arguments: [String: Any], evaluate: Evaluate?,
+        inMainFrame: EvaluateInMainFrame?
+    ) async -> Bool {
+        let frames =
+            evaluate == nil
+            ? []
+            : documents.filter { frame in
+                !frame.isMainFrame
+                    && CredentialOrigin(securityProtocol: frame.securityProtocol, host: frame.host, port: frame.port)
+                        == site
+            }
+        let count = frames.count + (inMainFrame == nil ? 0 : 1)
+        guard count > 0 else { return true }
+        let checkID = UUID()
+        return await withCheckedContinuation { (waiter: CheckedContinuation<Bool, Never>) in
+            checkWaits[checkID] = (count, waiter)
+            if let inMainFrame {
+                Task { @MainActor in
+                    let answer = (try? await inMainFrame(body, arguments)) as? Bool
+                    self.answer(checkID, yes: answer ?? true)
+                }
+            }
+            if let evaluate {
+                for frame in frames {
+                    Task { @MainActor in
+                        let answer = (try? await evaluate(body, arguments, frame)) as? Bool
+                        self.answer(checkID, yes: answer == true)
+                    }
+                }
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: Self.agentCheckTimeout)
+                self.answer(checkID, yes: true)
+            }
+        }
+    }
+
+    /// One document asked by `anyDocument` answered `yes` or no, or the time
+    /// ran out, which answers yes for every document yet to answer.
+    private func answer(_ checkID: UUID, yes: Bool) {
+        guard var wait = checkWaits[checkID] else { return }
+        wait.remaining -= 1
+        guard yes || wait.remaining == 0 else {
+            checkWaits[checkID] = wait
+            return
+        }
+        checkWaits[checkID] = nil
+        wait.waiter.resume(returning: yes)
     }
 
     /// One document told of an agent's input answered, or `all` ran out of

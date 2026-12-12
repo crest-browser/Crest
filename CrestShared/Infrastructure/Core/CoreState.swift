@@ -54,15 +54,15 @@ final class CoreState {
         set { publish(newValue, into: \.enginePreferencesStorage, as: \.enginePreferences) }
     }
     @ObservationIgnored private var enginePreferencesStorage = EnginePreferences(defaultEngine: nil, rules: [])
-    /// Whether agents may use Crest on this device, whether they may run
-    /// scripts in pages, the Spaces they may reach and the agents the person
-    /// allowed.
+    /// Whether agents may use Crest on this device, the Spaces they may reach,
+    /// those where they may run scripts in pages and those where they may have
+    /// Crest fill saved passwords, and the agents the person allowed.
     var agentPreferences: AgentPreferences {
         get { observed(\.agentPreferencesStorage, as: \.agentPreferences) }
         set { publish(newValue, into: \.agentPreferencesStorage, as: \.agentPreferences) }
     }
     @ObservationIgnored private var agentPreferencesStorage = AgentPreferences(
-        isOn: false, runsScripts: false, spaceIDs: [], agents: [])
+        isOn: false, spaceIDs: [], scriptSpaceIDs: [], signInSpaceIDs: [], agents: [])
     /// The agents connected now, with the tabs each uses.
     var agentSessions: [AgentSessionState] {
         get { observed(\.agentSessionsStorage, as: \.agentSessions) }

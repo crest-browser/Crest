@@ -76,13 +76,19 @@ extension BrowserMacAgents {
         }
         let terms = (query.query ?? "").lowercased().split(whereSeparator: { $0.isWhitespace })
         let domain = query.domain?.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        // The query and domain match only what an answer would show, never
+        // inside what Crest filled for agents, which one query after
+        // another could otherwise spell out.
+        let fill = agentFill()
         let entries = reach.spaces.filter { !$0.isLocked }.flatMap { reached -> [HistoryList.Entry] in
             guard let space = workspace.spaces.model(reached.spaceID) else { return [] }
             return space.history.entries.compactMap { entry in
-                let text = (entry.url + " " + entry.title).lowercased()
+                let shown = fill.map { (url: $0.redacting(entry.url), title: $0.redacting(entry.title)) }
+                let text = ((shown?.url ?? entry.url) + " " + (shown?.title ?? entry.title)).lowercased()
                 guard terms.allSatisfy({ text.contains($0) }) else { return nil }
                 // Browser and extension pages are outside the agent's reach, even if persisted as history.
-                guard let url = URL(string: entry.url), url.webScheme != nil, let host = url.host?.lowercased()
+                guard let url = URL(string: entry.url), url.webScheme != nil,
+                    let host = url.host.map({ fill?.redacting($0) ?? $0 })?.lowercased()
                 else { return nil }
                 if let domain, !domain.isEmpty {
                     guard host == domain || host.hasSuffix("." + domain) else { return nil }

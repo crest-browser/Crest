@@ -8,23 +8,57 @@ struct BrowserAgentPageScript {
     // MARK: - Static Variables
 
     /// What every script shares: the elements the latest outline named, by
-    /// uid, which a new document starts empty.
+    /// uid, and every field seen as a password field, which still reads as one
+    /// once a page shows it as text; a new document starts with neither.
     private static let state = #"""
-        const state = (globalThis.__crestAgent ??= { document: null, uids: new Map(), elements: new WeakMap(), next: 1 });
+        const state = (globalThis.__crestAgent ??= { document: null, uids: new Map(), elements: new WeakMap(),
+          passwords: new WeakSet(), next: 1 });
         if (state.document !== document) {
           state.document = document; state.uids = new Map(); state.elements = new WeakMap(); state.next = 1;
+          state.passwords = new WeakSet();
         }
         const element = (uid) => {
           const found = state.uids.get(uid)?.deref();
           return found && found.isConnected ? found : null;
         };
+        const rememberPasswords = (root) => {
+          for (const node of root.querySelectorAll("*")) {
+            if (node.tagName === "INPUT" && node.type === "password") state.passwords.add(node);
+            if (node.shadowRoot) rememberPasswords(node.shadowRoot);
+          }
+        };
+        const isPassword = (node) => node.tagName === "INPUT" && (node.type === "password" || state.passwords.has(node));
+        """#
+
+    /// Where the form of a sign-in field would send what it holds: the
+    /// form's own action and method, and those each of its submit buttons,
+    /// image buttons among them, may put in their place, read past any field
+    /// the page named after them. A field outside a form sends nothing by
+    /// itself.
+    private static let submissions = #"""
+        const submissionsOf = (field) => {
+          const form = field.form;
+          if (!form) return [];
+          const read = (name) => Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, name).get.call(form);
+          const action = read("action");
+          const method = read("method");
+          return [{ action, posts: method === "post" }].concat(Array.from(form.getRootNode().querySelectorAll("button, input"))
+            .filter((control) => control.form === form && (control.type === "submit" || control.type === "image"))
+            .map((control) => ({
+              action: control.hasAttribute("formaction") ? control.formAction : action,
+              posts: (control.hasAttribute("formmethod") ? control.formMethod : method) === "post"
+            })));
+        };
         """#
 
     /// The page as an accessibility outline: each meaningful element's role,
     /// name and state with a uid, and the text between them, within a bound.
-    /// A password field's value is never part of it.
+    /// A password field's value is never part of it, even once the page shows
+    /// the field as text, nor the value of a field Crest filled for an
+    /// agent's sign-in, until the person edits it.
     static let snapshot = Self(
         source: state + #"""
+            rememberPasswords(document);
             const limit = 60000;
             const lines = [];
             let size = 0;
@@ -65,6 +99,14 @@ struct BrowserAgentPageScript {
                 return clean(node.innerText ?? node.textContent);
               return clean(node.title || node.placeholder || "");
             };
+            // Crest's credential bridge cancels this event for a field it
+            // filled for an agent's sign-in that the person hasn't edited.
+            const filledByCrest = (node) => {
+              if (!["INPUT", "TEXTAREA"].includes(node.tagName)) return false;
+              const asked = new Event("crest-agent-fill", { cancelable: true, composed: true });
+              node.dispatchEvent(asked);
+              return asked.defaultPrevented;
+            };
             const hidden = (node) => {
               if (node.getAttribute("aria-hidden") === "true" || node.hidden) return true;
               if (node.checkVisibility) return !node.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
@@ -98,8 +140,10 @@ struct BrowserAgentPageScript {
               if (node.selected || node.getAttribute("aria-selected") === "true") parts.push("[selected]");
               if (node === document.activeElement) parts.push("[focused]");
               if (node.tagName === "A" && node.href) parts.push(`[href=${node.href.slice(0, 300)}]`);
-              if (node.tagName === "INPUT" && node.type === "password") parts.push("[password]");
-              else if ("value" in node && ["textbox", "searchbox", "combobox", "spinbutton", "slider"].includes(role) && node.value)
+              const filled = filledByCrest(node);
+              if (isPassword(node)) parts.push("[password]");
+              if (filled) parts.push("[filled by Crest]");
+              else if (!isPassword(node) && "value" in node && ["textbox", "searchbox", "combobox", "spinbutton", "slider"].includes(role) && node.value)
                 parts.push(`[value=${JSON.stringify(String(node.value).slice(0, 200))}]`);
               return parts.join(" ");
             };
@@ -178,16 +222,66 @@ struct BrowserAgentPageScript {
                   const selection = getSelection();
                   selection.removeAllRanges();
                   selection.addRange(range);
-                  if (!value) document.execCommand("delete");
                 } else {
                   target.select?.();
-                  if (!value) {
-                    const prototype = target.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-                    Object.getOwnPropertyDescriptor(prototype, "value").set.call(target, "");
-                    target.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
-                  }
                 }
                 return { ready: true };
+                """)
+    }
+
+    /// Empties the element `uid` names, which `prepareFill` readied. A field
+    /// that didn't take the focus stays as it is: Crest checked only the
+    /// focused field for what it filled.
+    static func clear(_ uid: String) -> Self {
+        Self(
+            source: state + """
+                const target = element(\(json(uid)));
+                if (!target) return { error: "unknown" };
+                if (target.isContentEditable) {
+                  document.execCommand("delete");
+                } else if (["INPUT", "TEXTAREA"].includes(target.tagName)) {
+                  if (target.getRootNode().activeElement !== target) return { error: "unfocused" };
+                  const prototype = target.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+                  Object.getOwnPropertyDescriptor(prototype, "value").set.call(target, "");
+                  target.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+                } else {
+                  return { error: "editable" };
+                }
+                return { ready: true };
+                """)
+    }
+
+    /// Focuses the field `uid` names, as a person's click on it would, so
+    /// the page's credential bridge offers to fill its form, after
+    /// remembering every password field the document holds; answers where
+    /// the field is in the viewport, in CSS pixels, whether it took the
+    /// focus and where its form would send it, or an error. A field that has
+    /// the focus already is focused again, since focusing it raises nothing.
+    static func focusSignIn(_ uid: String) -> Self {
+        Self(
+            source: state + submissions + """
+                rememberPasswords(document);
+                const target = element(\(json(uid)));
+                if (!target) return { error: "unknown" };
+                target.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+                const box = target.getBoundingClientRect();
+                if (target.tagName === "INPUT") {
+                  target.blur();
+                  target.focus();
+                }
+                return { x: box.left + box.width / 2, y: box.top + box.height / 2,
+                  focused: target.getRootNode().activeElement === target, submissions: submissionsOf(target) };
+                """)
+    }
+
+    /// Where the form of the sign-in field `uid` names would send it now, or
+    /// an error.
+    static func signInForm(_ uid: String) -> Self {
+        Self(
+            source: state + submissions + """
+                const target = element(\(json(uid)));
+                if (!target) return { error: "unknown" };
+                return { submissions: submissionsOf(target) };
                 """)
     }
 
@@ -259,6 +353,10 @@ struct BrowserAgentPageScript {
                 return { url: location.href, title: document.title, text: out.join("").replace(/\\n{3,}/g, "\\n\\n").trim(), truncated };
                 """)
     }
+
+    /// The text the page shows now, as `shows` searches it, for Crest to
+    /// search itself once it filled a password for an agent nearby.
+    static let shownText = Self(source: #"return document.body?.innerText ?? "";"#)
 
     /// Whether the page shows `text` now, or, without text, whether it has
     /// finished loading.

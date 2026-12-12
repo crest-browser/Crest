@@ -127,10 +127,11 @@ internal sealed partial class Device {
         Persistent() is (_, var authority) && authority.Current.GroupOf(spaceId) is { } group
             ? [.. group.Members.Where(member => !authority.IsDeleting(member.Id)).Select(member => member.Id)] : [spaceId];
 
-    /// `spaceId` takes the agent choice of the group whose primary
-    /// `primaryId` names, which its whole group shares.
+    /// `spaceId` takes the agent choices of the group whose primary
+    /// `primaryId` names, which its whole group shares: whether agents reach
+    /// it, run scripts in its pages and sign in there.
     internal void ShareAgents(Guid spaceId, Guid primaryId, ChangeFeed changes) =>
-        ReviseAgents(changes, preferences => preferences.Allowing(spaceId, preferences.SpaceIds.Contains(primaryId)));
+        ReviseAgents(changes, preferences => preferences.Sharing(spaceId, primaryId));
 
     /// Whether agents may be allowed to reach `spaceId`: a Space of the
     /// person's own session that is not being deleted. Called without the

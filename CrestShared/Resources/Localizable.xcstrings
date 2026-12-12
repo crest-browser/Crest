@@ -2443,6 +2443,9 @@
     "Agents can open a private window but never reach into one, and see only the name of a locked Space." : {
 
     },
+    "Agents can’t both run scripts and sign in with saved passwords in the same Space." : {
+
+    },
     "Agents can’t reach this copy of Crest." : {
 
     },
@@ -5127,6 +5130,19 @@
         }
       }
     },
+    "Crest fills the password you choose from the %@ Space without giving it to the agent." : {
+
+    },
+    "Crest fills your password for %@ from the %@ Space without giving it to the agent." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crest fills your password for %1$@ from the %2$@ Space without giving it to the agent."
+          }
+        }
+      }
+    },
     "Crest hit a problem applying these records." : {
 
     },
@@ -6866,6 +6882,12 @@
     "Fill" : {
 
     },
+    "Fill Password" : {
+
+    },
+    "Filled a saved password" : {
+
+    },
     "Filling a card always asks for Touch ID or your device password." : {
 
     },
@@ -8333,6 +8355,16 @@
     },
     "Let “%@” open a window?" : {
 
+    },
+    "Let “%@” sign in to %@?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let “%1$@” sign in to %2$@?"
+          }
+        }
+      }
     },
     "Let agents run scripts in pages" : {
 
@@ -12280,6 +12312,9 @@
     "Row %lld" : {
 
     },
+    "Run scripts in pages" : {
+
+    },
     "Runs in Chromium" : {
       "comment" : "Said of a tab whose page runs in this browser engine rather than the default one. Keep the product name as it is."
     },
@@ -12664,7 +12699,13 @@
     "screenshot snapshot region selection image clipboard" : {
 
     },
+    "Scripts and Sign-In" : {
+
+    },
     "Scripts run with the page’s own access to the site." : {
+
+    },
+    "Scripts run with the page’s own access to the site. To sign an agent in, Crest asks you each time and fills the password itself, without giving it to agents." : {
 
     },
     "Seahorse" : {
@@ -13562,6 +13603,9 @@
 
     },
     "Sign in to iCloud to sync Crest." : {
+
+    },
+    "Sign in with saved passwords" : {
 
     },
     "Signed by %@." : {

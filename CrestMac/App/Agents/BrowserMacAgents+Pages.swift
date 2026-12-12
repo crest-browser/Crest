@@ -261,10 +261,25 @@ extension BrowserMacAgents {
         }
         return try await serially(on: reading.tab) { () async throws(BrowserAgentFailure) -> AgentToolResult in
             let page = try await self.settledPage(for: reading.tab, call)
-            let read = try await self.run(BrowserAgentPageScript.readText(limit: limit), on: page).decoded(
+            // A cut at the agent's limit could run through a password Crest
+            // filled and leave its start, which no whole spelling matches.
+            // So the page is read far enough past the limit to hold such a
+            // password whole, it is hidden, and only then is the text cut.
+            // What the page's own cut ended is the unfinished part, so the
+            // text stops that far before its end, as the page counted it,
+            // whatever stands there; hiding, which changes the text's
+            // length, comes after. Every length is in UTF-16 units, as the
+            // page counts them.
+            let fill = self.agentFill(inGroupOfTab: reading.tab)
+            let extra = fill?.longestSpelling ?? 0
+            let read = try await self.run(BrowserAgentPageScript.readText(limit: limit + extra), on: page).decoded(
                 PageText.self)
-            var text = "Page: \(read.title)\nAddress: \(read.url)\n\n\(read.text)"
-            if read.truncated { text += "\n\n(The text was cut short at \(limit) characters.)" }
+            let end = read.truncated ? max(read.text.utf16.count - extra, 0) : nil
+            let units = Array((fill?.redacting(read.text, cutAt: end) ?? read.text).utf16)
+            let cut = read.truncated || units.count > limit
+            var text = "Page: \(read.title)\nAddress: \(read.url)\n\n"
+            text += String(decoding: units.prefix(limit), as: UTF16.self)
+            if cut { text += "\n\n(The text was cut short at \(limit) characters.)" }
             return .message(text)
         }
     }
@@ -273,6 +288,12 @@ extension BrowserMacAgents {
         let capture = try call.arguments(Capture.self)
         return try await serially(on: capture.tab) { () async throws(BrowserAgentFailure) -> AgentToolResult in
             let page = try await self.settledPage(for: capture.tab, call)
+            // No capture shows a password Crest filled for agents in the
+            // tab's Space group, not even as a field's dots, which tell its
+            // length: the page is checked before and after, and the image
+            // goes unless both find none.
+            let filled = self.agentFill(inGroupOfTab: capture.tab)
+            if let filled, await filled.isShown(on: page) { throw .filledPasswordShown }
             let png: Data?
             if let uid = capture.uid {
                 let located = try await self.locate(uid, on: page)
@@ -282,6 +303,11 @@ extension BrowserMacAgents {
                 png = try? await page.enginePage.export(.png)
             } else {
                 png = await page.enginePage.capture()
+            }
+            if let fill = BrowserAgentFill(merging: [filled, self.agentFill(inGroupOfTab: capture.tab)]),
+                await fill.isShown(on: page)
+            {
+                throw .filledPasswordShown
             }
             guard let png, !png.isEmpty else { throw .refused("The page showed nothing to capture.") }
             // Base64 makes the image a third larger on its way to the agent.
@@ -334,7 +360,15 @@ extension BrowserMacAgents {
                     throw refusal.failure(uid: fill.uid, value: fill.value)
                 }
                 if let chosen = prepared["chosen"]?.string { return .message("Chose \(chosen).") }
-                guard !fill.value.isEmpty else { return .message("Cleared \(fill.uid).") }
+                // The field now has the focus; what Crest filled stays as it is.
+                try await self.refuseChangingAgentFill(on: page, tab: fill.tab)
+                guard !fill.value.isEmpty else {
+                    let cleared = try await self.run(BrowserAgentPageScript.clear(fill.uid), on: page)
+                    if let refusal = BrowserAgentFillRefusal.named(cleared["error"]?.string) {
+                        throw refusal.failure(uid: fill.uid, value: fill.value)
+                    }
+                    return .message("Cleared \(fill.uid).")
+                }
                 let delivered = try await self.deliver(.type(fill.value), to: page, tab: fill.tab, call)
                 return .message(Self.done("Filled \(fill.uid).", delivered))
             }
@@ -345,6 +379,7 @@ extension BrowserMacAgents {
         let typing = try call.arguments(Typing.self)
         return try await serially(on: typing.tab) { () async throws(BrowserAgentFailure) -> AgentToolResult in
             let page = try await self.settledPage(for: typing.tab, call)
+            try await self.refuseChangingAgentFill(on: page, tab: typing.tab)
             let delivered = try await self.deliver(.type(typing.text), to: page, tab: typing.tab, call)
             return .message(Self.done("Typed the text.", delivered))
         }
@@ -359,6 +394,15 @@ extension BrowserMacAgents {
         let modifiers = (press.modifiers ?? []).reduce(into: KeyModifiers()) { $0.formUnion($1.keys) }
         return try await serially(on: press.tab) { () async throws(BrowserAgentFailure) -> AgentToolResult in
             let page = try await self.settledPage(for: press.tab, call)
+            // Keys that only move, send or leave a field may reach one Crest
+            // filled, so the agent can submit the form. Enter sends a
+            // field's form, but in a text area it is a new line, which
+            // would split a password there into parts no answer hides.
+            if key.mayChangeText(with: modifiers) {
+                try await self.refuseChangingAgentFill(on: page, tab: press.tab)
+            } else if key.breaksLines {
+                try await self.refuseChangingAgentFill(on: page, tab: press.tab, newLine: true)
+            }
             let delivered = try await self.deliver(
                 .press(key.pageKey, modifiers: modifiers), to: page, tab: press.tab, call)
             return .message(Self.done("Pressed \(press.key).", delivered))
@@ -391,10 +435,16 @@ extension BrowserMacAgents {
             let page = try await self.settledPage(for: waiting.tab, call)
             let deadline = ContinuousClock.now + timeout
             repeat {
+                // A match never lands inside what Crest filled for agents, or
+                // waiting for one character after another would spell it out.
+                let fill = self.agentFill(inGroupOfTab: waiting.tab)
                 if let address = waiting.url {
-                    if page.live.url?.contains(address) == true {
-                        return .message("The tab is at \(page.live.url ?? address).")
+                    if let url = page.live.url, (fill?.redacting(url) ?? url).contains(address) {
+                        return .message("The tab is at \(url).")
                     }
+                } else if let text = waiting.text, let fill {
+                    let shown = try? await self.run(BrowserAgentPageScript.shownText, on: page).string
+                    if let shown, fill.redacting(shown).contains(text) { return .message("The page shows \(text).") }
                 } else if (try? await self.run(BrowserAgentPageScript.shows(waiting.text), on: page)) == .bool(true) {
                     return .message(waiting.text.map { "The page shows \($0)." } ?? "The page finished loading.")
                 }
@@ -466,9 +516,20 @@ extension BrowserMacAgents {
 
     func evaluateScript(_ call: BrowserAgentCall) async throws(BrowserAgentFailure) -> AgentToolResult {
         let script = try call.arguments(Script.self)
-        guard core.state.agentPreferences.runsScripts else { throw .scriptsOff }
+        guard runsScripts(inTab: script.tab) else { throw .scriptsOff }
         return try await serially(on: script.tab) { () async throws(BrowserAgentFailure) -> AgentToolResult in
+            // No script runs while a page Crest filled a password into for an
+            // agent is left where agents may run scripts, even before
+            // Settings' change reaches the agents: a script could reach it
+            // through a window it holds. A page let go of closes on the main
+            // actor's next turn, so the script waits for that turn.
+            if self.letGoOfPagesFilledForAgents() { await Task.yield() }
             let page = try await self.settledPage(for: script.tab, call)
+            // The person may have stopped scripts in the tab's Space, or the
+            // tab moved, while its page settled.
+            guard self.runsScripts(inTab: script.tab) else { throw .scriptsOff }
+            guard !page.isFilledForAgent else { throw .noPage }
+            page.noteAgentScript()
             guard
                 let evaluated = await page.enginePage.evaluate(script.function, in: .page, timeout: Self.scriptTimeout)
             else { throw .timedOut }
@@ -498,8 +559,7 @@ extension BrowserMacAgents {
     /// document: one that was just loaded for the agent, or is still on its
     /// way, settles first, for up to `settleTimeout`. Just after the agent's
     /// input, a load the input starts is waited for too.
-    private func settledPage(for tabID: UUID, _ call: BrowserAgentCall) async throws(BrowserAgentFailure) -> BrowserPage
-    {
+    func settledPage(for tabID: UUID, _ call: BrowserAgentCall) async throws(BrowserAgentFailure) -> BrowserPage {
         let page = try page(for: tabID, call)
         if let input = call.link.lastInput.removeValue(forKey: tabID) {
             while !page.live.isLoading, page.live.pendingURL == nil, ContinuousClock.now < input + Self.loadGrace {
@@ -540,9 +600,7 @@ extension BrowserMacAgents {
     }
 
     /// What `script` answered in the agent's world of `page`.
-    private func run(_ script: BrowserAgentPageScript, on page: BrowserPage) async throws(BrowserAgentFailure)
-        -> AgentJSON
-    {
+    func run(_ script: BrowserAgentPageScript, on page: BrowserPage) async throws(BrowserAgentFailure) -> AgentJSON {
         guard let evaluated = await page.enginePage.evaluate(script.source, in: .agent, timeout: Self.scriptTimeout)
         else {
             throw page.scriptDialog.map(BrowserAgentFailure.dialog) ?? .timedOut
