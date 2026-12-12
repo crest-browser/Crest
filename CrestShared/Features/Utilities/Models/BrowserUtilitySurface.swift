@@ -3,9 +3,8 @@ import Foundation
 /// A utility list a Space shows: its archive, its history, its downloads, or
 /// its Library, which lists all three on one timeline. The core's
 /// `UtilitySurface` gives its words, symbol and filters and answers what it
-/// lists; this adds what only the Apple apps draw. The selected surface is
-/// remembered by its name, so a name never changes. Surfaces are equal when
-/// their names are.
+/// lists. This adds what only the Apple apps draw. A surface's name is its
+/// stable identity.
 struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
     // MARK: - Types
 
@@ -73,10 +72,6 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
     }
 
     // MARK: - Actions - Lookup
-
-    static func named(_ name: String?) -> BrowserUtilitySurface? {
-        libraryViews.first { $0.name == name }
-    }
 
     /// Whether this surface lists `list`'s items: its own, or a source's.
     func reads(_ list: BrowserUtilitySurface) -> Bool {
