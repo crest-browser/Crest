@@ -15,15 +15,11 @@
 set -euo pipefail
 
 repository_root="${0:A:h:h:h}"
-set -- --root "$repository_root" "$@"  # A --root of the caller's comes later and wins.
 
-# dotnet picks its SDK from the global.json above the working directory, so it
-# runs in CrestCore. The caller's relative paths are made absolute first;
-# an option or nothing in a path's place is left for the generator to refuse.
-for (( index = 1; index < $#; index++ )); do
-  if [[ "$argv[index]" == (--root|--catalog) && "$argv[index+1]" == [^-]* ]]; then
-    argv[index+1]="${argv[index+1]:a}"
-  fi
-done
+# dotnet picks its SDK from the global.json above its working directory, so it
+# runs in CrestCore. The generator runs in the caller's directory, where the
+# caller's relative paths start; MSBuild reads a % there as an escape. A --root
+# of the caller's comes later and wins.
+export RunWorkingDirectory="${PWD//\%/%25}"
 cd "$repository_root/CrestCore"
-dotnet run --project tools/CrestCore.Generator -- "$@"
+dotnet run --project tools/CrestCore.Generator -- --root "$repository_root" "$@"

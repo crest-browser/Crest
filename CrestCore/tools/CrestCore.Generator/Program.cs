@@ -99,8 +99,6 @@ internal static class Program {
                 case CheckOption: check = true; break;
                 case RootOption: root = PathAfter(args, index++); break;
                 case CatalogOption: catalogPath = PathAfter(args, index++); break;
-                // `dotnet run --nologo` hands its own flag to the program first.
-                case "--nologo" when index == 0: break;
                 default: throw new ContractSchemaException($"Unknown argument '{args[index]}'. Use [--check] [--root PATH] [--catalog PATH].");
             }
         }
