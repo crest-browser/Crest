@@ -191,10 +191,7 @@ public sealed class NativeSyncJournal {
             }
             : session;
         var encodedSession = StoredSessionCodec.Encode(projectedSession);
-        var archiveReasons = NativeSyncProjection.Items(encodedSession, StoredSessionCodec.Key.Spaces)
-            .SelectMany(space => NativeSyncProjection.Items(space!, StoredSessionCodec.Key.ArchivedTabs))
-            .ToDictionary(archived => Id(archived![StoredSessionCodec.Key.Tab]![StoredSessionCodec.Key.Id]),
-                archived => Known(NativeSyncProjection.ArchiveReasonName(archived!)));
+        var archiveReasons = ArchiveReasons(encodedSession);
         var payloads = NativeSyncProjection.Project(encodedSession, preferences, records.Values);
         var result = StageCore(payloads, archiveReasons, cleaning, reason, now, removals, emptied, preservedHistory, out var desired);
         if (duplicateSpaces) return result;
@@ -229,13 +226,22 @@ public sealed class NativeSyncJournal {
     /// `now` in seconds since 2001 dates the tombstones and the marks.
     internal NativeSyncJournal Stage(JsonObject session, SyncDeletionReason reason, double now,
         IReadOnlyDictionary<string, SyncDeletionReason>? removals = null, IReadOnlySet<string>? emptied = null) {
-        var archiveReasons = NativeSyncProjection.Items(session, StoredSessionCodec.Key.Spaces)
-            .SelectMany(space => NativeSyncProjection.Items(space!, StoredSessionCodec.Key.ArchivedTabs))
-            .ToDictionary(archived => Id(archived![StoredSessionCodec.Key.Tab]![StoredSessionCodec.Key.Id]),
-                archived => Known(NativeSyncProjection.ArchiveReasonName(archived!)));
-        return Stage(NativeSyncProjection.Project(session, metadata[Key.Preferences]!, records.Values), archiveReasons, Cleaning(session),
+        return Stage(NativeSyncProjection.Project(session, metadata[Key.Preferences]!, records.Values), ArchiveReasons(session), Cleaning(session),
             reason, now, removals, emptied);
     }
+
+    /// Why each tab `session` archived was archived, by its identity. One
+    /// another device archived keeps the cause its record carries, so a cleanup
+    /// stays a cleanup on every device it reaches.
+    private Dictionary<Guid, ArchiveReason> ArchiveReasons(JsonObject session) =>
+        NativeSyncProjection.Items(session, StoredSessionCodec.Key.Spaces)
+            .SelectMany(space => NativeSyncProjection.Items(space!, StoredSessionCodec.Key.ArchivedTabs))
+            .Select(archived => (Id: Id(archived![StoredSessionCodec.Key.Tab]![StoredSessionCodec.Key.Id]),
+                Reason: Known(NativeSyncProjection.ArchiveReasonName(archived!))))
+            .ToDictionary(archived => archived.Id, archived => archived.Reason.IsReceived
+                && records.GetValueOrDefault(SyncRecordKind.Archive.RecordName(archived.Id)) is { } shared
+                && new SyncJournalRecord(shared).Payload is { } payload
+                    ? Known(archived.Reason.SyncProjection(NativeSyncEvaluator.ArchivedFor(SyncPayload.ValueOf(payload)).Name)) : archived.Reason);
 
     /// The journal after staging `payloads`, everything a session holds that
     /// syncs, as `Stage(session:)` does: `archiveReasons` says why each archived
@@ -308,23 +314,40 @@ public sealed class NativeSyncJournal {
 
     /// The journal after merging `incoming`, records in the journal's form:
     /// a record it lacks is taken, and one it holds resolves with the local
-    /// copy. A resolution that is neither side's waits to upload.
+    /// copy. A resolution that is neither side's waits to upload, and so does a
+    /// local tab that outlived a later deletion.
     internal NativeSyncJournal Merge(JsonArray incoming) {
         if (incoming.Count == 0) return this;
         var draft = new Draft(this);
-        foreach (var (name, remote) in draft.Arrive(incoming)) {
+        var device = Id(metadata[SyncJournalRecord.Key.DeviceId]);
+        var cleanups = new SyncTabCleanups(draft.Records);
+        // What a tab's deletion means depends on its Space's cleanup and on its
+        // archive record, so both merge before any tab does.
+        foreach (var (name, remote) in draft.Arrive(incoming)
+            .OrderBy(arrived => new SyncJournalRecord(arrived.Value).KindName == SyncRecordKind.Tab.Name)) {
             if (!draft.Records.TryGetValue(name, out var local)) {
                 draft.Records[name] = remote;
                 continue;
             }
-            var resolved = NativeSyncEvaluator.Resolve(local, remote);
+            var resolved = cleanups.KeptOpen(local, remote, device) ?? NativeSyncEvaluator.Resolve(local, remote);
             draft.Records[name] = resolved;
             // An acknowledged local winner does not become pending merely
-            // because a fetch races an older server version.
-            if (!NativeSyncEvaluator.Equivalent(resolved, local) && !NativeSyncEvaluator.Equivalent(resolved, remote)) draft.Pending.Add(name);
+            // because a fetch races an older server version. A tab that outlived
+            // a later deletion is written past it, so every device that took the
+            // deletion opens the tab again.
+            if (NativeSyncEvaluator.Equivalent(resolved, local)) {
+                if (!Outlived(new(local), new(remote))) continue;
+                draft.Records[name] = draft.Save(new SyncJournalRecord(local).Payload!);
+                draft.Pending.Add(name);
+            } else if (!NativeSyncEvaluator.Equivalent(resolved, remote)) draft.Pending.Add(name);
         }
         return draft.Finish();
     }
+
+    /// Whether `local`, the copy that won, is live though `remote` deleted it
+    /// at a later version.
+    private static bool Outlived(SyncJournalRecord local, SyncJournalRecord remote) =>
+        !local.IsTombstone && remote.IsTombstone && remote.Version.CompareTo(local.Version) > 0;
 
     /// The journal that holds exactly `incoming`, records in the journal's
     /// form, with nothing waiting to upload.

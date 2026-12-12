@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "tabs-kept-from-stale-cleanup",
+      "category": "fixed",
+      "message": "Opening Crest on a device you haven’t used for a while no longer closes tabs on your other devices that you used recently or that your Space is set to keep."
+    }
+  ]
+}

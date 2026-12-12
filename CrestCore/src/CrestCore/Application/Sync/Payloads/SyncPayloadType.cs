@@ -87,6 +87,10 @@ internal abstract class SyncPayloadType {
     /// outrank, or null for a value that is not an open tab.
     public virtual double? ActivatedAt(JsonObject value) => null;
 
+    /// When a person last used `value`'s tab as cleanup counts it, in seconds
+    /// since 2001, or null for a value that is not a tab a Space holds.
+    public virtual double? UsedAt(JsonObject value) => null;
+
     /// Merges into `result`, a copy of the winning value, the fields each side
     /// of a conflict between `first` and `second` last changed; `winner` is 0
     /// when `first` won.
@@ -282,6 +286,12 @@ internal abstract class SyncPayloadType {
                 ? value[StoredSessionCodec.Key.FolderId] : null;
 
         public override double? ActivatedAt(JsonObject value) => NativeSyncEvaluator.Date(value, StoredSessionCodec.Key.LastActivatedAt);
+
+        /// Showing a tab uses it, and so does saving or pinning it, which a
+        /// device that still holds it as an open tab has not heard of.
+        public override double? UsedAt(JsonObject value) => NativeSyncEvaluator.Placement(value).IsDurable
+            && NativeSyncEvaluator.Date(value, StoredSessionCodec.Key.PositionModifiedAt) is { } placed
+                ? Math.Max(placed, ActivatedAt(value)!.Value) : ActivatedAt(value);
 
         /// A tab merges to its latest showing, the position its later move
         /// gave it (or the placement both sides keep), and its later rename.

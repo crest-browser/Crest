@@ -335,6 +335,12 @@ records, merging, ordering, scheduling and the payload codec.
   `Merge`, `Replace`, `Overwrite` and `Acknowledge`. The rules that differ by
   kind of record belong to that kind's `SyncPayloadType`. A failed update
   leaves the records, clock and pending uploads intact.
+- Any device can clean up current tabs, including one that was away and
+  doesn't know which tabs were used or which cleanup the Space now has.
+  `SyncTabCleanups` therefore weighs an arriving cleanup by the merged Space:
+  it takes an open tab only if the Space would have archived it by then. A tab
+  it can't take is written past the deletion, so it opens again on every
+  device. A close or deletion by the person isn't weighed this way.
 - `SyncRecordBody` reads and writes each payload or tombstone in the journal's
   form and in the CloudKit form, keeps the members this build does not know,
   and computes the schema a record needs. Swift's `BrowserCloudRecordCodec` only maps
