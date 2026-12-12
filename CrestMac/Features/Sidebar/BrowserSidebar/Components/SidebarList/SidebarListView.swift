@@ -683,6 +683,7 @@ final class SidebarListView: NSView {
         let visible = scrollView.documentVisibleRect
         let trailAbove = min(0, wheelTrail, glideTrail)
         let trailBelow = max(0, wheelTrail, glideTrail)
+        let hostsEveryRow = hostsEveryRow
         let band =
             hostsEveryRow
             ? CGRect.infinite
@@ -691,7 +692,12 @@ final class SidebarListView: NSView {
                 height: visible.height + Self.overscan * 2 - trailAbove + trailBelow)
         var wanted = Set<SidebarListEntry.ID>()
         let liftOwner = drag?.liftOwnerID
-        for (index, frame) in frames.enumerated() {
+        // Rows at rest lie in order and never overlap, as a lift's can, so a
+        // scroll reads only those in the band.
+        let readsOnlyBand = oldFrames == nil && drag == nil && !hostsEveryRow
+        for index in (readsOnlyBand ? firstIndex(reaching: band.minY) : 0)..<frames.count {
+            let frame = frames[index]
+            if readsOnlyBand, frame.minY > band.maxY { break }
             let entry = entries[index]
             // The row a lift began on keeps its view, which holds the drag.
             let holdsDrag = liftOwner != nil && entry.item?.id == liftOwner
@@ -750,6 +756,18 @@ final class SidebarListView: NSView {
                 cell.fade(from: 0, to: 1, along: spring, step: step)
             }
         }
+    }
+
+    /// The index of the first row that ends at or below `y`, or the number of
+    /// rows when none does, while the rows lie in order.
+    private func firstIndex(reaching y: CGFloat) -> Int {
+        var low = 0
+        var high = frames.count
+        while low < high {
+            let middle = (low + high) / 2
+            if frames[middle].maxY < y { low = middle + 1 } else { high = middle }
+        }
+        return low
     }
 
     /// Where the top of the first row after the entry at `index` that lay in
