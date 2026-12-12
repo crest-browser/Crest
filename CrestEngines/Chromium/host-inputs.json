@@ -209,11 +209,11 @@
   },
   "chrome/browser/webauthn/authenticator_request_dialog_controller.cc": {
     "before": "a7ffec9c82b61a63f92d65bd18ab6e82572d557f73100a206f210790ca313c47",
-    "after": "2d7304bf68206146db271424321c77142b37b21ced0482c48b33b09d92057747"
+    "after": "bd1475bb07bc107a75afb762abf8cee5ee44643628853f6ff7f6b33d5900a036"
   },
   "chrome/browser/webauthn/authenticator_request_dialog_controller.h": {
     "before": "e0486edf998a58f3301c9ddbb1884f9d5208c3fdbc2e06ae81557571b70c9997",
-    "after": "bc3896a67815c2eb7b781488d500f412962f72a17fd7a20db8b2c55cb1ac69f0"
+    "after": "d73e7a3f759fc67ee21e8c686d14f4aa7271c8d3d10ae226ed4293ee641898f1"
   },
   "chrome/browser/ui/toasts/toast_controller.cc": {
     "before": "f1a35694be91dfe51ff23a095aca34951df586e8f04c1783bc430e5e2ddd89d0",
@@ -385,7 +385,7 @@
   },
   "chrome/browser/webauthn/chrome_web_authentication_delegate.cc": {
     "before": "f98032643d6b267166276b929b3db26618bf61748617a912e05f947d88b35a9d",
-    "after": "9bf23f744c969f649a507eff496c436048334034482e863ed1651b3fe628da25"
+    "after": "d07d00347bd1b5ef6a211f6d32e8370a329056db89f529656c41704853c8f909"
   },
   "content/app_shim_remote_cocoa/web_contents_view_cocoa.mm": {
     "before": "0896b1cedae5ef87f65ba1b8b1f8cb58bea6a0216ee3af24b7b51688dfe49bb0",
@@ -638,5 +638,13 @@
   "third_party/blink/renderer/modules/document_picture_in_picture/picture_in_picture_controller_test.cc": {
     "before": "d78639d11c3feadf27e6542c08dfc3ca3b54bcc253605f00e206aa85ec1ca0a4",
     "after": "5e99dc6fa8afc6fd564300795d78fb0db85cfc469c1d0d21b297bb091552d9ce"
+  },
+  "chrome/browser/webauthn/chrome_authenticator_request_delegate_mac.h": {
+    "before": "e3fa664cbec4a977bde03211c7b59c121abfcc6a3557c1badf02813467050028",
+    "after": "245abe705a5de180a3afaf68508b650c8ba89229e27f95387f20d4a97a94d4ea"
+  },
+  "chrome/browser/webauthn/chrome_authenticator_request_delegate_mac.mm": {
+    "before": "6aa6f80bd058066dd135df2f282b803f6215dd77422351b79beb40482a2eda02",
+    "after": "257bb18e9c20cb8b4ff85b8df9d3617d9a3c87fdde32da3eb3c0753b9df59dfc"
   }
 }

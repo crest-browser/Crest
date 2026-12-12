@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mac-chromium-local-passkeys",
+      "category": "fixed",
+      "message": "On Macs without system passkeys, Chromium can create and use passkeys that stay on this Mac. Thanks to pedh (@pedh).",
+      "platforms": ["mac"]
+    }
+  ]
+}

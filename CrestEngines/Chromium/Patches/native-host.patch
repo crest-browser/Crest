@@ -2031,7 +2031,44 @@
  #include "base/feature_list.h"
  #include "base/functional/bind.h"
  #include "base/functional/callback.h"
-@@ -796,6 +797,11 @@
+@@ -101,6 +102,7 @@
+ 
+ #if BUILDFLAG(IS_MAC)
+ #include "base/mac/mac_util.h"
++#include "chrome/browser/webauthn/chrome_authenticator_request_delegate_mac.h"
+ #include "device/fido/mac/util.h"
+ #endif
+ 
+@@ -768,6 +770,28 @@
+   SortRecognizedCredentials();
+ 
+ #if BUILDFLAG(IS_MAC)
++  // Prefer the local option only when Chromium discovered it for this request.
++  // If there is no matching local credential, keep the normal system flow.
++  const bool creating_platform_credential =
++      transport_availability_.request_type == FidoRequestType::kMakeCredential &&
++      transport_availability_.make_credential_attachment !=
++          device::AuthenticatorAttachment::kCrossPlatform;
++  const bool has_local_match =
++      transport_availability_.has_platform_authenticator_credential ==
++      device::FidoRequestHandlerBase::RecognizedCredential::
++          kHasRecognizedCredential;
++  const bool has_local_authenticator = std::ranges::any_of(
++      ephemeral_state_.saved_authenticators_,
++      [](const AuthenticatorReference& authenticator) {
++        return authenticator.type == AuthenticatorType::kTouchID;
++      });
++  crest_prefer_local_passkeys_ =
++      allow_icloud_keychain_ &&
++      (creating_platform_credential || has_local_match) &&
++      has_local_authenticator && CrestLocalPasskeyAccessGroup().has_value();
++  if (crest_prefer_local_passkeys_) {
++    should_create_in_icloud_keychain_ = false;
++  }
+   RecordMacOsStartedHistogram();
+ #endif
+ 
+@@ -794,6 +818,11 @@
  void AuthenticatorRequestDialogController::TransitionToModalWebAuthnRequest() {
    FIDO_LOG(EVENT) << "TransitionToModalWebAuthnRequest from step: "
                    << model_->step();
@@ -2043,14 +2080,24 @@
  
    // Dispatch requests to any plugged in authenticators.
    for (auto& authenticator : ephemeral_state_.saved_authenticators_) {
-@@ -816,6 +822,21 @@
+@@ -814,6 +843,31 @@
    if (pending_step_) {
      SetCurrentStep(*pending_step_);
      pending_step_.reset();
 +#if BUILDFLAG(IS_MAC)
++  } else if (crest_prefer_local_passkeys_ &&
++             transport_availability_.request_type ==
++                 FidoRequestType::kGetAssertion &&
++             !transport_availability_.has_empty_allow_list &&
++             !crest_dispatched_icloud_keychain_) {
++    // Chromium normally handles allow-list matches after priority mechanisms.
++    // Do not let a phone or the system sheet preempt the known local match.
++    ephemeral_state_.did_invoke_platform_despite_no_priority_mechanism_ = true;
++    StartPlatformAuthenticatorFlow();
 +  } else if (base::CommandLine::ForCurrentProcess()->HasSwitch(
 +                 "crest-control-plane") &&
-+             !crest_dispatched_icloud_keychain_ && allow_icloud_keychain_ &&
++             !crest_dispatched_icloud_keychain_ && !crest_prefer_local_passkeys_ &&
++             allow_icloud_keychain_ &&
 +             transport_availability_.has_icloud_keychain) {
 +    // Crest sends passkeys to the system sheet first, the way Safari does:
 +    // the macOS sheet reaches the passkeys of every provider on this Mac. It
@@ -2065,7 +2112,7 @@
    } else if (model_->mechanisms.empty()) {
      if (transport_availability_.request_type ==
              device::FidoRequestType::kMakeCredential &&
-@@ -1388,6 +1409,26 @@
+@@ -1387,6 +1441,26 @@
  }
  
  bool AuthenticatorRequestDialogController::OnNoPasskeys() {
@@ -2094,7 +2141,7 @@
  }
 --- a/chrome/browser/webauthn/authenticator_request_dialog_controller.h
 +++ b/chrome/browser/webauthn/authenticator_request_dialog_controller.h
-@@ -502,6 +502,14 @@
+@@ -501,6 +501,16 @@
    // profile authenticator.
    bool should_create_in_icloud_keychain_ = false;
  
@@ -2104,6 +2151,8 @@
 +  // request goes on in Chromium's own mechanism list instead of reopening the
 +  // system sheet.
 +  bool crest_dispatched_icloud_keychain_ = false;
++  // Use the normal Chromium picker instead of preempting its local option.
++  bool crest_prefer_local_passkeys_ = false;
 +#endif
 +
    // enclave_enabled_status_ determines whether Google Password Manager entries
@@ -3583,6 +3632,26 @@
                std::move(callback)));
  }
  
+@@ -412,8 +436,17 @@
+ std::optional<ChromeWebAuthenticationDelegate::TouchIdAuthenticatorConfig>
+ ChromeWebAuthenticationDelegate::GetTouchIdAuthenticatorConfig(
+     content::BrowserContext* browser_context) {
+-  return TouchIdAuthenticatorConfigForProfile(
+-      Profile::FromBrowserContext(browser_context));
++  Profile* profile = Profile::FromBrowserContext(browser_context);
++  auto access_group = CrestLocalPasskeyAccessGroup();
++  // Crest private windows must not read or add persistent local credentials.
++  if (access_group && profile->IsOffTheRecord()) {
++    return std::nullopt;
++  }
++  auto config = TouchIdAuthenticatorConfigForProfile(profile);
++  if (access_group) {
++    config.keychain_access_group = std::move(*access_group);
++  }
++  return config;
+ }
+ #endif  // BUILDFLAG(IS_MAC)
+ 
 --- a/content/app_shim_remote_cocoa/web_contents_view_cocoa.mm
 +++ b/content/app_shim_remote_cocoa/web_contents_view_cocoa.mm
 @@ -242,7 +242,15 @@
@@ -4099,3 +4168,92 @@
    ConfirmInfoBarCreationAllowlist() = default;
  
    // For the centralized framework and permanent architectural exceptions.
+--- a/chrome/browser/webauthn/chrome_authenticator_request_delegate_mac.h
++++ b/chrome/browser/webauthn/chrome_authenticator_request_delegate_mac.h
+@@ -6,12 +6,18 @@
+ #define CHROME_BROWSER_WEBAUTHN_CHROME_AUTHENTICATOR_REQUEST_DELEGATE_MAC_H_
+ 
+ #include <memory>
++#include <optional>
++#include <string>
+ 
+ // Returns true if iCloud Keychain is configured for passkeys on this device.
+ // When available, this queries Apple's
+ // `isDeviceConfiguredForPasskeys` API. Otherwise, it falls back to checking
+ // whether iCloud Drive is available as an approximation.
+ bool IsICloudKeychainConfiguredForPasskeys();
++
++// The exact group for Crest's browser-local passkeys, if macOS explicitly
++// reports that system passkeys are not configured and the app is signed for it.
++std::optional<std::string> CrestLocalPasskeyAccessGroup();
+ 
+ struct ScopedICloudKeychainOverride {
+   virtual ~ScopedICloudKeychainOverride() = 0;
+--- a/chrome/browser/webauthn/chrome_authenticator_request_delegate_mac.mm
++++ b/chrome/browser/webauthn/chrome_authenticator_request_delegate_mac.mm
+@@ -5,11 +5,18 @@
+ #include "chrome/browser/webauthn/chrome_authenticator_request_delegate_mac.h"
+ 
+ #import <Foundation/Foundation.h>
++#import <Security/Security.h>
+ 
+ #include <memory>
+ 
++#include "base/apple/foundation_util.h"
++#include "base/apple/scoped_cftyperef.h"
+ #include "base/check.h"
++#include "base/command_line.h"
+ #include "base/feature_list.h"
++#include "base/strings/string_util.h"
++#include "base/strings/sys_string_conversions.h"
++#include "crypto/apple/keychain_util.h"
+ #include "device/fido/mac/icloud_keychain.h"
+ #include "device/fido/public/features.h"
+ 
+@@ -27,6 +34,46 @@
+     }
+   }
+   return [NSFileManager defaultManager].ubiquityIdentityToken != nil;
++}
++
++std::optional<std::string> CrestLocalPasskeyAccessGroup() {
++  if (!base::CommandLine::ForCurrentProcess()->HasSwitch("crest-control-plane")) {
++    return std::nullopt;
++  }
++  // The old iCloud Drive heuristic cannot tell whether the Mac supports
++  // system passkeys. Only use the OS's explicit configuration result.
++  if (@available(macOS 26.2, *)) {
++    if (device::fido::icloud_keychain::IsConfiguredForPasskeys()) {
++      return std::nullopt;
++    }
++  } else {
++    return std::nullopt;
++  }
++
++  // Developer ID packaging replaces the bundle identifier after the engine
++  // is built. Read the app identifier from the signature, not the engine's
++  // build-time Chromium branding. Never select another app's Keychain group.
++  base::apple::ScopedCFTypeRef<SecTaskRef> task(SecTaskCreateFromSelf(nullptr));
++  if (!task) {
++    return std::nullopt;
++  }
++  base::apple::ScopedCFTypeRef<CFTypeRef> identity(
++      SecTaskCopyValueForEntitlement(task.get(),
++                                    CFSTR("com.apple.application-identifier"),
++                                    nullptr));
++  CFStringRef app_identifier = base::apple::CFCast<CFStringRef>(identity.get());
++  if (!app_identifier) {
++    return std::nullopt;
++  }
++  std::string access_group = base::SysCFStringRefToUTF8(app_identifier);
++  if (!base::EndsWith(access_group, ".com.pauldavis.crest")) {
++    return std::nullopt;
++  }
++  access_group += ".webauthn";
++  if (!crypto::apple::ExecutableHasKeychainAccessGroupEntitlement(access_group)) {
++    return std::nullopt;
++  }
++  return access_group;
+ }
+ 
+ ScopedICloudKeychainOverride::~ScopedICloudKeychainOverride() = default;
