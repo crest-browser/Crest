@@ -29,6 +29,9 @@ struct SpaceSidebarBrowsingContent: View {
     /// over the list. Kept in an observable leaf box so pointer entry/exit
     /// updates only the seam rather than rebuilding the whole Space column.
     @State private var tabListHover = BrowserSidebarTabListHover()
+    /// What the pinned tiles and the list's rows draw of the selection the
+    /// list moves between them.
+    @State private var selectionStage = BrowserSidebarSelectionStage()
 
     var body: some View {
         if let listContext {
@@ -41,6 +44,7 @@ struct SpaceSidebarBrowsingContent: View {
         let hasPinnedTabs = !listContext.space.pinSource.sidebar.section(.pinned).isEmpty
         BrowserPinnedTabsDropSection(context: listContext)
             .equatable()
+            .environment(\.browserSidebarSelectionStage, selectionStage)
             .padding(.horizontal, BrowserSidebarMetrics.layerInset)
             // The selected pin's glow slides under the address field or the
             // extension strip above rather than holding space of its own.
@@ -77,7 +81,9 @@ struct SpaceSidebarBrowsingContent: View {
             )
         )
 
-        SidebarListPane(context: listContext, tabListHover: tabListHover, openNewTab: openNewTab) {
+        SidebarListPane(
+            context: listContext, tabListHover: tabListHover, openNewTab: openNewTab, selectionStage: selectionStage
+        ) {
             BrowserSidebarBackgroundInteractionView(
                 editSpace: editSpace,
                 collapseAllFolders: { _ = tabActions.collapseAllFolders() },

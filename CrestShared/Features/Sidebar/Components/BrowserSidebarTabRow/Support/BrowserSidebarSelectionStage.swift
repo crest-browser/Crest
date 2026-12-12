@@ -1,13 +1,22 @@
 import SwiftUI
 
 /// Where a list that moves the selection between its rows says what each row
-/// draws of it, and hears where those rows lie.
+/// draws of it, and hears where those rows lie. The pinned tiles above the
+/// list take part in it while the list leads them.
 ///
 /// Each tab's look is observed on its own, so the selection leaving one row
 /// for another redraws those two and no list.
 @MainActor
 final class BrowserSidebarSelectionStage {
     // MARK: - Types
+
+    /// What a pinned tile draws its icon and its selection with, which it
+    /// works out from its favicon and its page.
+    struct TileColors: Equatable {
+        let accent: Color
+        let siteTheme: BrowserTabIconAccent?
+        let palette: BrowserFaviconPalette?
+    }
 
     @MainActor
     @Observable
@@ -17,6 +26,21 @@ final class BrowserSidebarSelectionStage {
             set { publish(newValue, into: \.lookStorage, as: \.look) }
         }
         @ObservationIgnored private(set) var lookStorage = BrowserSidebarRowLook.resting
+        /// What the tab's pinned tile last drew with.
+        @ObservationIgnored var tileColors: TileColors?
+    }
+
+    /// Whether the list leads the pinned tiles.
+    @MainActor
+    @Observable
+    fileprivate final class Tiles: BrowserStoreFirstObservable {
+        /// The tiles another Space's shown tab has selected, or nil while
+        /// the list leads no tile.
+        var shownElsewhere: Set<UUID>? {
+            get { observed(\.shownElsewhereStorage, as: \.shownElsewhere) }
+            set { publish(newValue, into: \.shownElsewhereStorage, as: \.shownElsewhere) }
+        }
+        @ObservationIgnored private var shownElsewhereStorage: Set<UUID>?
     }
 
     // MARK: - Static Variables
@@ -28,10 +52,11 @@ final class BrowserSidebarSelectionStage {
     // MARK: - Variables
 
     private var rows: [UUID: Row] = [:]
+    private let tiles = Tiles()
     /// Told as a tab's row draws a look, in the update that draws it.
     var rowDidDraw: ((UUID, BrowserSidebarRowLook) -> Void)?
-    /// Told that a row inside a folder or a split was laid out elsewhere, or
-    /// went away.
+    /// Told that a row inside a folder or a split, or a pinned tile, was laid
+    /// out elsewhere, or went away.
     var rowDidMove: ((BrowserSidebarReorderItemID) -> Void)?
     /// The editor belongs to the real row, even while the selection carries
     /// a picture of it at the edge.
@@ -56,6 +81,20 @@ final class BrowserSidebarSelectionStage {
         rows[tabID]?.lookStorage ?? .resting
     }
 
+    /// What the pinned tile of `tabID` draws, or nil while the list leads no
+    /// tile and each draws its own selection. Reading it observes that tile,
+    /// and whether the list leads them.
+    func tileLook(of tabID: UUID) -> BrowserSidebarRowLook? {
+        let look = look(of: tabID)
+        guard let shownElsewhere = tiles.shownElsewhere else { return nil }
+        return shownElsewhere.contains(tabID) ? .selected : look
+    }
+
+    /// What the pinned tile of `tabID` last drew with, unobserved.
+    func tileColors(of tabID: UUID) -> TileColors? {
+        rows[tabID]?.tileColors
+    }
+
     private func row(of tabID: UUID) -> Row {
         if let row = rows[tabID] { return row }
         let row = Row()
@@ -70,6 +109,17 @@ final class BrowserSidebarSelectionStage {
     func show(_ look: BrowserSidebarRowLook, of tabID: UUID) {
         guard askedLook(of: tabID) != look else { return }
         row(of: tabID).look = look
+    }
+
+    /// Leads the pinned tiles from now on, but for those `shownElsewhere`,
+    /// which stay selected, or lets each draw its own selection for nil.
+    func leadTiles(shownElsewhere: Set<UUID>?) {
+        tiles.shownElsewhere = shownElsewhere
+    }
+
+    /// The pinned tile of `tabID` draws with `colors`.
+    func recordTile(_ colors: TileColors, of tabID: UUID) {
+        row(of: tabID).tileColors = colors
     }
 
     /// The row of `tabID` shows its rename field.

@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Where the selection shows over the native sidebar list, and how far it has
-/// gathered from a tab's row into the pill at the list's edge.
+/// Where the selection shows over the native sidebar list, or over a pinned
+/// tile above it, and how far it has gathered from a tab's row into the pill at
+/// the list's edge.
 struct SidebarListSelectorPose: Equatable {
     // MARK: - Types
 
@@ -64,8 +65,8 @@ struct SidebarListSelectorPose: Equatable {
             cornerRadius: between(cornerRadius, height / 2), lead: between(lead, centeredLead), collapse: collapse)
     }
 
-    /// The pill past the list's top edge, where the selection comes from a
-    /// pinned tab and goes to one.
+    /// The pill past the list's top edge, where the selection goes as the
+    /// window shows no tab, and comes from as it shows one again.
     static func beyondTop(of size: CGSize, _ pill: Pill) -> Self {
         let target = pill.size
         return SidebarListSelectorPose(
@@ -92,17 +93,25 @@ struct SidebarListSelectorMotion {
     /// How far the row the selection carried last has given way to the one
     /// it carries now.
     private var exchange = BrowserShellStageSpring(1, settlesWithin: 0.005)
+    /// How much of the selection each of the surfaces it goes between is. On
+    /// one spring together, they come to one whole at every moment.
+    private var shares: [BrowserShellStageSpring]
+
+    /// Whether the selection changes its surface during this move.
+    var changesSurface: Bool { shares.contains { $0.isMoving } }
 
     /// When the last of the springs settles, or nil at rest.
     var settlesAt: TimeInterval? {
-        [x, y, width, height, cornerRadius, lead, collapse, exchange].compactMap(\.settlesAt).max()
+        ([x, y, width, height, cornerRadius, lead, collapse, exchange] + shares).compactMap(\.settlesAt).max()
     }
     /// Where the selection comes to rest.
     var resting: SidebarListSelectorPose { pose(at: .infinity) }
 
     // MARK: - Initializers
 
-    init(at pose: SidebarListSelectorPose) {
+    /// The selection at rest at `pose`, on the surface at `surface` among the
+    /// `count` it goes between.
+    init(at pose: SidebarListSelectorPose, on surface: Int, of count: Int) {
         x = BrowserShellStageSpring(pose.frame.minX)
         y = BrowserShellStageSpring(pose.frame.minY)
         width = BrowserShellStageSpring(pose.frame.width)
@@ -110,6 +119,7 @@ struct SidebarListSelectorMotion {
         cornerRadius = BrowserShellStageSpring(pose.cornerRadius)
         lead = BrowserShellStageSpring(pose.lead)
         collapse = BrowserShellStageSpring(pose.collapse, settlesWithin: 0.005)
+        shares = (0..<count).map { BrowserShellStageSpring($0 == surface ? 1 : 0, settlesWithin: 0.005) }
     }
 
     // MARK: - Actions - Reading
@@ -129,11 +139,19 @@ struct SidebarListSelectorMotion {
         min(1, max(0, exchange.value(at: time)))
     }
 
+    /// How much of the selection each surface is at `time`, from 0 to 1.
+    func shares(at time: TimeInterval) -> [CGFloat] {
+        shares.map { min(1, max(0, $0.value(at: time))) }
+    }
+
     // MARK: - Mutators
 
-    /// Sends the selection to `pose` from where it is at `time`, along
-    /// `spring`.
-    mutating func move(to pose: SidebarListSelectorPose, at time: TimeInterval, along spring: Spring) {
+    /// Sends the selection to `pose`, on the surface at `surface`, from where
+    /// it is at `time`, along `spring`.
+    mutating func move(
+        to pose: SidebarListSelectorPose, on surface: Int, at time: TimeInterval, along spring: Spring
+    ) {
+        for index in shares.indices { shares[index].move(to: index == surface ? 1 : 0, at: time, along: spring) }
         x.move(to: pose.frame.minX, at: time, along: spring)
         y.move(to: pose.frame.minY, at: time, along: spring)
         width.move(to: pose.frame.width, at: time, along: spring)

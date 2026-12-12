@@ -4,7 +4,9 @@ import SwiftUI
 
 /// The selection while it moves between the native sidebar list's rows, or
 /// stands at the list's edge as the pill: one surface over the rows, which
-/// carries the selected row's icon and title with it.
+/// carries the selected row's icon and title with it. On its way to a pinned
+/// tile above the list, and back, it shows over the header between them and
+/// becomes the tile, or the row, as it goes.
 ///
 /// Core Animation moves it and changes its shape. The surface and the rows it
 /// carries are drawn once, at sizes that do not change, and the surface's
@@ -20,13 +22,24 @@ final class SidebarListSelector: NSView {
         override var isFlipped: Bool { true }
     }
 
-    /// A row the selection carries, as it looks in its place in the list.
+    /// What the selection is made of over a tab: the surface under what it
+    /// carries, and what that wears.
+    struct Surface {
+        let ground: SidebarListHostedView<SidebarListSelectorGround>
+        let style: SidebarListSelectorStyle
+    }
+
+    /// A row the selection carries, as it looks in its place in the list, or a
+    /// pinned tile as it looks above it.
     struct Cargo {
         let tabID: UUID
         let picture: SidebarListHostedView<SidebarListSelectorRow>
         let size: CGSize
         /// How far the row's favicon begins past its surface's leading edge.
         let lead: CGFloat
+        /// The surface of the pinned tile carried, or nil for a row, which
+        /// lies on the list's own.
+        let tile: Surface?
     }
 
     /// One of the two views that draw what the selection carries, which
@@ -36,6 +49,12 @@ final class SidebarListSelector: NSView {
         var tabID: UUID?
         var size = CGSize.zero
         var lead: CGFloat = 0
+    }
+
+    /// One of the surfaces the selection goes between.
+    private final class Ground {
+        var host: NSHostingView<SidebarListHostedView<SidebarListSelectorGround>>?
+        var style: SidebarListSelectorStyle?
     }
 
     // MARK: - Static Variables
@@ -66,14 +85,17 @@ final class SidebarListSelector: NSView {
     private let glowLayer = CALayer()
     private let glowMask = CAShapeLayer()
     private let body = Part()
-    private var ground: NSHostingView<SidebarListHostedView<SidebarListSelectorGround>>?
+    /// The surface of the list's rows, then two of pinned tiles, which take
+    /// turns as the selection goes from one tile to another.
+    private let grounds = [Ground(), Ground(), Ground()]
+    /// Which of `grounds` the selection lies on where it comes to rest.
+    private var ground = 0
     private let cargo = Part()
     private let cargoMask = CAGradientLayer()
     private var press: NSHostingView<SidebarListHostedView<SidebarListSelectorPress>>?
 
     private var carriers = [Carrier(), Carrier()]
     private var pill = SidebarListSelectorPose.Pill(iconSize: TabFaviconMetrics.defaultSize)
-    private var style: SidebarListSelectorStyle?
     private var isRightToLeft = false
 
     /// The selection's motion, on a clock of its own that runs only while
@@ -95,6 +117,11 @@ final class SidebarListSelector: NSView {
     var isMoving: Bool { motion?.settlesAt.map { $0 > time } ?? false }
     /// Where the selection is going, or stands.
     var resting: SidebarListSelectorPose? { motion?.resting }
+
+    /// How much of the selection each of `grounds` is where it rests.
+    private var restingShares: [CGFloat] {
+        motion?.shares(at: .infinity) ?? grounds.indices.map { $0 == ground ? 1 : 0 }
+    }
 
     private var isPressable: Bool {
         isShown && takesPresses && (resting?.collapse ?? 0) >= Self.pressableCollapse
@@ -155,25 +182,14 @@ final class SidebarListSelector: NSView {
 
     // MARK: - Actions - Drawing
 
-    /// Draws the selection's surface and what it wears.
-    func draw(
-        ground view: SidebarListHostedView<SidebarListSelectorGround>, style: SidebarListSelectorStyle,
-        pill: SidebarListSelectorPose.Pill
-    ) {
-        isRightToLeft = view.environment.layoutDirection == .rightToLeft
-        self.style = style
+    /// Draws the selection's surface over the list's rows and what it wears.
+    func draw(_ surface: Surface, pill: SidebarListSelectorPose.Pill) {
+        let style = surface.style
+        isRightToLeft = surface.ground.environment.layoutDirection == .rightToLeft
         self.pill = pill
-        if let ground {
-            ground.rootView = view
-        } else {
-            let host = Self.host(view)
-            body.addSubview(host, positioned: .below, relativeTo: cargo)
-            ground = host
-        }
+        draw(surface, at: 0)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        body.layer?.borderColor = style.edge.cgColor
-        body.layer?.borderWidth = style.edge.opacity > 0 ? style.edgeWidth : 0
         for (layer, worn) in [(shadowLayer, style.shadow), (glowLayer, style.glow)] {
             layer.isHidden = worn == nil
             guard let worn else { continue }
@@ -182,8 +198,61 @@ final class SidebarListSelector: NSView {
             layer.shadowRadius = worn.radius
             layer.shadowOffset = CGSize(width: 0, height: worn.yOffset * Self.direction(in: halo))
         }
+        wear(restingShares)
         CATransaction.commit()
     }
+
+    /// Draws `surface` as the one at `index` among `grounds`.
+    private func draw(_ surface: Surface, at index: Int) {
+        let ground = grounds[index]
+        ground.style = surface.style
+        if let host = ground.host {
+            host.rootView = surface.ground
+        } else {
+            let host = Self.host(surface.ground)
+            body.addSubview(host, positioned: .below, relativeTo: cargo)
+            ground.host = host
+        }
+    }
+
+    /// Lays the selection on the surface of `tile` from its next move on, or
+    /// on the list's own for nil. A tile it `exchanges` for another is drawn
+    /// on the surface that shows less, and fades in over the one it leaves.
+    private func stand(on tile: Surface?, exchanges: Bool) {
+        guard let tile else {
+            ground = 0
+            return
+        }
+        if exchanges || ground == 0 {
+            let shares = motion?.shares(at: time) ?? grounds.map { _ in 0 }
+            let tiles = grounds.indices.dropFirst()
+            ground =
+                tiles.first { grounds[$0].style == tile.style } ?? tiles.min { shares[$0] < shares[$1] } ?? 0
+        }
+        draw(tile, at: ground)
+    }
+
+    /// Shows each of `grounds`, and wears its edge and glow, by its share.
+    private func wear(_ shares: [CGFloat]) {
+        for (ground, share) in zip(grounds, shares) { ground.host?.layer?.opacity = Self.opacity(ofGround: share) }
+        guard let style = style(at: shares) else { return }
+        body.layer?.borderColor = style.edge.cgColor
+        body.layer?.borderWidth = style.edge.opacity > 0 ? style.edgeWidth : 0
+        if let glow = style.glow { glowLayer.shadowColor = glow.color.cgColor }
+    }
+
+    /// What the selection wears while each of `grounds` is as much of it as
+    /// its share, or nil before any is drawn.
+    private func style(at shares: [CGFloat]) -> SidebarListSelectorStyle? {
+        let worn = zip(grounds, shares).compactMap { ground, share in
+            share > 0 ? ground.style.map { (style: $0, share: share) } : nil
+        }
+        return worn.count > 1 ? SidebarListSelectorStyle(blending: worn) : worn.first?.style
+    }
+
+    /// A surface shows whole until the one that takes its place does, so the
+    /// rows never show through between them.
+    private static func opacity(ofGround share: CGFloat) -> Float { Float(min(1, share * 2)) }
 
     /// Draws what the pill answers: its arrow, toward the row past an edge.
     func draw(press view: SidebarListHostedView<SidebarListSelectorPress>) {
@@ -215,11 +284,14 @@ final class SidebarListSelector: NSView {
             cargo.addSubview(host)
             carrier.host = host
         }
+        stand(on: row.tile, exchanges: exchanges)
     }
 
-    /// Draws the carried row at `size`, as the list gives its place.
-    func fit(_ size: CGSize) {
+    /// Draws the carried row at `size`, its favicon `lead` in, as the list
+    /// gives its place.
+    func fit(_ size: CGSize, lead: CGFloat) {
         carriers[0].size = size
+        carriers[0].lead = lead
     }
 
     private static func host<Content: View>(_ view: Content) -> NSHostingView<Content> {
@@ -234,7 +306,7 @@ final class SidebarListSelector: NSView {
 
     /// Stands the selection at `pose` at once.
     func place(at pose: SidebarListSelectorPose) {
-        motion = SidebarListSelectorMotion(at: pose)
+        motion = SidebarListSelectorMotion(at: pose, on: ground, of: grounds.count)
         playing = (0, 0)
         render()
     }
@@ -242,7 +314,7 @@ final class SidebarListSelector: NSView {
     /// Sends the selection to `pose` from where it shows, keeping its speed.
     func move(to pose: SidebarListSelectorPose) {
         guard motion != nil else { return place(at: pose) }
-        motion?.move(to: pose, at: time, along: CrestMotion.selectionGlideSpring)
+        motion?.move(to: pose, on: ground, at: time, along: CrestMotion.selectionGlideSpring)
         render()
     }
 
@@ -295,7 +367,7 @@ final class SidebarListSelector: NSView {
         let carried = carriers.compactMap(\.host)
         let layers =
             [layer, halo.layer, shadowLayer, glowLayer, glowMask, cargoMask, body.layer, press?.layer]
-            + carried.map(\.layer)
+            + carried.map(\.layer) + grounds.map { $0.host?.layer }
         for layer in layers { layer?.removeAllAnimations() }
     }
 
@@ -310,6 +382,11 @@ final class SidebarListSelector: NSView {
         isHidden = false
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        // The list's edges cut the selection off over its rows. On its way to
+        // a pinned tile and back it shows over the header between them.
+        let reachesTile = ground != 0 || motion.changesSurface
+        if reachesTile || !clipsToBounds { wear(restingShares) }
+        clipsToBounds = !reachesTile || (motion.resting.collapse == 1 && motion.resting.frame.maxY <= 0)
         lay(at: motion.resting, exchanged: motion.exchanged(at: .infinity))
         CATransaction.commit()
         stopPlaying()
@@ -320,6 +397,7 @@ final class SidebarListSelector: NSView {
         CATransaction.setCompletionBlock { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, self.generation == current else { return }
+                self.clipsToBounds = self.ground == 0
                 self.didArrive?()
             }
         }
@@ -333,9 +411,11 @@ final class SidebarListSelector: NSView {
         body.frame = pose.frame
         body.layer?.cornerRadius = pose.cornerRadius
         let outset = Self.groundOutset
-        let room = CGRect(x: 0, y: 0, width: bounds.width, height: max(pose.frame.height, carriers[0].size.height) * 2)
+        // Either end of a move may be the taller, as a pinned tile is.
+        let tallest = carriers.map(\.size.height).reduce(pose.frame.height, max)
+        let room = CGRect(x: 0, y: 0, width: bounds.width, height: tallest * 2)
         let groundFrame = room.insetBy(dx: -outset, dy: -outset)
-        if let ground, ground.frame != groundFrame { ground.frame = groundFrame }
+        for host in grounds.compactMap(\.host) where host.frame != groundFrame { host.frame = groundFrame }
         if cargo.frame != room { cargo.frame = room }
         for (index, carrier) in carriers.enumerated() {
             guard let host = carrier.host else { continue }
@@ -390,10 +470,26 @@ final class SidebarListSelector: NSView {
                 NSNumber(value: Double(poses[$0].frame.height - rest.frame.height))
             }
             add("cornerRadius", to: bodyLayer) { NSNumber(value: Double(poses[$0].cornerRadius)) }
-            if style?.shadow != nil { add("shadowPath", to: shadowLayer) { haloPath(around: poses[$0]) } }
-            if style?.glow != nil {
+            if grounds[0].style?.shadow != nil { add("shadowPath", to: shadowLayer) { haloPath(around: poses[$0]) } }
+            if grounds[0].style?.glow != nil {
                 add("shadowPath", to: glowLayer) { haloPath(around: poses[$0]) }
                 add("path", to: glowMask) { glowMaskPath(around: poses[$0]) }
+            }
+        }
+        if motion.changesSurface {
+            let shares = times.map { motion.shares(at: $0) }
+            for (index, ground) in grounds.enumerated() {
+                add("opacity", to: ground.host?.layer) {
+                    NSNumber(value: Self.opacity(ofGround: shares[$0][index]))
+                }
+            }
+            let styles = shares.compactMap { style(at: $0) }
+            if styles.count == shares.count {
+                add("borderColor", to: bodyLayer) { styles[$0].edge.cgColor }
+                add("borderWidth", to: bodyLayer) { NSNumber(value: Double(styles[$0].edgeWidth)) }
+                if grounds[0].style?.glow != nil {
+                    add("shadowColor", to: glowLayer) { (styles[$0].glow?.color ?? styles[$0].edge).cgColor }
+                }
             }
         }
         let exchanges = times.map { motion.exchanged(at: $0) }
@@ -495,17 +591,42 @@ final class SidebarListSelector: NSView {
 }
 
 /// A row the selection carries, at the corners and indent its place in the
-/// list gives it.
+/// list gives it, or a pinned tile with the colors it last drew with. A tile
+/// shows its icon alone, as it lies on the selection.
 struct SidebarListSelectorRow: View {
     // MARK: - Variables
 
     let lead: SidebarListLead
     let context: BrowserSidebarListContext
+    let tileColors: BrowserSidebarSelectionStage.TileColors?
 
     var body: some View {
-        BrowserSidebarTabRowPicture(tab: lead.tab, context: context, isSplitGroupMember: lead.isSplitMember)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .environment(\.sidebarLayerDepth, lead.layerDepth)
-            .environment(\.sidebarRowContentIndent, lead.contentIndent)
+        if lead.isPin {
+            // A reused carrier must not keep the previous favicon's palette.
+            tile.id(lead.id)
+        } else {
+            BrowserSidebarTabRowPicture(tab: lead.tab, context: context, isSplitGroupMember: lead.isSplitMember)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .environment(\.sidebarLayerDepth, lead.layerDepth)
+                .environment(\.sidebarRowContentIndent, lead.contentIndent)
+        }
+    }
+
+    private var tile: some View {
+        let statusSource = BrowserTabStatusSource(tabID: lead.id, context: context, canAct: { false })
+        return PinnedTabSelectionButton(
+            tab: lead.tab, favicons: context.favicons, profileID: context.profileID, isSelected: true,
+            isLoaded: context.isLoaded(lead.id), siteTheme: tileColors?.siteTheme, select: {},
+            branding: context.space.settings.look, statusSource: statusSource,
+            iconCustomization: BrowserIconCustomizationPresentation(
+                isPresented: .constant(false), title: "Tab Icon", currentEmoji: nil, setEmoji: { _ in }),
+            knownPalette: tileColors?.palette
+        )
+        .modifier(BrowserTabStatusBadgeHost(tab: statusSource, anchor: .tile))
+        .modifier(SurfaceToneAppearance())
+        .environment(\.browserInteractionCapabilities, context.capabilities)
+        .environment(\.browserSidebarRowLook, .ink)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

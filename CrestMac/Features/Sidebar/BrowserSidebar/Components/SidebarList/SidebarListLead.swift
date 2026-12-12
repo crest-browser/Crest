@@ -2,12 +2,15 @@ import SwiftUI
 
 /// The tab the window shows in the native sidebar list, which the selection
 /// follows: where it lies among the list's entries, and how its row draws
-/// there.
+/// there. A pinned tab leads too, from its tile above the list.
 @MainActor
 struct SidebarListLead {
     // MARK: - Variables
 
     let tab: TabStateModel
+    /// Whether the tab shows as a pinned tile above the list, which has no
+    /// entry for it.
+    let isPin: Bool
     /// The entry that holds the tab's row: the row itself, its split, or the
     /// outermost folder around it.
     let entryID: SidebarListEntry.ID
@@ -20,7 +23,7 @@ struct SidebarListLead {
     var rowID: BrowserSidebarReorderItemID { .tab(tab.id) }
     /// Whether the list itself stands the row in place, rather than a folder
     /// or a split inside one of its entries.
-    var isEntry: Bool { entryID == .item(rowID) }
+    var isEntry: Bool { !isPin && entryID == .item(rowID) }
     /// How many containers hold the row, which its corners follow.
     var layerDepth: Int { folderIDs.count + (isSplitMember ? 1 : 0) }
     /// How far the row moves its icon and title in past where its surface
@@ -36,18 +39,20 @@ struct SidebarListLead {
 
     init(_ tab: TabStateModel, in space: SpaceModel) {
         self.tab = tab
+        isPin = tab.placement.isGrid
         var folderIDs: [UUID] = []
-        var next = tab.folderID
+        var next = isPin ? nil : tab.folderID
         while let id = next, !folderIDs.contains(id), let folder = space.folders.model(id) {
             folderIDs.append(id)
             next = folder.parentID
         }
         self.folderIDs = folderIDs
-        isSplitMember = tab.splitGroupID != nil
+        let splitGroupID = isPin ? nil : tab.splitGroupID
+        isSplitMember = splitGroupID != nil
         entryID =
             if let outermost = folderIDs.last {
                 .item(.folder(outermost))
-            } else if let group = tab.splitGroupID {
+            } else if let group = splitGroupID {
                 .item(.splitGroup(group))
             } else {
                 .item(.tab(tab.id))
@@ -70,9 +75,10 @@ struct SidebarListLead {
 }
 
 extension SidebarListLead: @MainActor Equatable {
-    /// Two are equal when the same tab's row lies in the same containers.
+    /// Two are equal when the same tab's row lies in the same containers, or
+    /// both are its pinned tile.
     static func == (lhs: SidebarListLead, rhs: SidebarListLead) -> Bool {
-        lhs.tab === rhs.tab && lhs.entryID == rhs.entryID && lhs.folderIDs == rhs.folderIDs
-            && lhs.isSplitMember == rhs.isSplitMember
+        lhs.tab === rhs.tab && lhs.isPin == rhs.isPin && lhs.entryID == rhs.entryID
+            && lhs.folderIDs == rhs.folderIDs && lhs.isSplitMember == rhs.isSplitMember
     }
 }
