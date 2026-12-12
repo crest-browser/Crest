@@ -112,7 +112,8 @@ public sealed class DevicePlatform {
             stylesAddressField: true,
             offersCopyUrlButton: true,
             stylesFoldersAndGroups: true,
-            changesAppIcon: true),
+            changesAppIcon: true,
+            offersLeftHandedLayout: false),
         sidebar: new SidebarRules(
             supportsCompactFloating: false,
             supportsWidgets: true,
@@ -258,7 +259,8 @@ public sealed class DevicePlatform {
             stylesAddressField: true,
             offersCopyUrlButton: false,
             stylesFoldersAndGroups: true,
-            changesAppIcon: true),
+            changesAppIcon: true,
+            offersLeftHandedLayout: true),
         sidebar: new SidebarRules(
             supportsCompactFloating: true,
             supportsWidgets: true,
@@ -402,7 +404,8 @@ public sealed class DevicePlatform {
             stylesAddressField: true,
             offersCopyUrlButton: true,
             stylesFoldersAndGroups: true,
-            changesAppIcon: false),
+            changesAppIcon: false,
+            offersLeftHandedLayout: false),
         sidebar: new SidebarRules(
             supportsCompactFloating: false,
             supportsWidgets: true,

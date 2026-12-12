@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xc8, 0x95, 0xd0, 0xcf, 0x3a, 0x00, 0xc4, 0x32, 0x8a, 0x25, 0x57, 0xda, 0x2f, 0x12, 0x06, 0xc5, 0xb8, 0xf2, 0x52, 0x8e, 0x21, 0xae, 0xd2, 0xba, 0x8a, 0x7f, 0xc7, 0x2a, 0xb0, 0x82, 0xc1, 0x5c
+        0x2a, 0x90, 0x2a, 0x74, 0x79, 0x0f, 0x8b, 0xa8, 0xd8, 0x21, 0xfb, 0xb3, 0x0b, 0x02, 0xae, 0x24, 0x33, 0x33, 0x71, 0xb8, 0x6b, 0xb1, 0x08, 0x46, 0x3c, 0x9a, 0xe6, 0x15, 0xd3, 0x20, 0xe6, 0x14
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -14535,7 +14535,12 @@ public static class ContractCodec {
             ReadFolderAppearance(reader),
             ReadGroupAppearance(reader),
             reader.ReadDouble(),
-            ReadLibraryLayout(reader));
+            ReadLibraryLayout(reader),
+            reader.ReadBool(),
+            reader.ReadBool(),
+            reader.ReadBool(),
+            reader.ReadBool(),
+            reader.ReadBool());
         _ = reader.ReadBool();
         _ = ReadSpaceIconDisplay(reader);
         _ = reader.ReadDouble();
@@ -14586,6 +14591,11 @@ public static class ContractCodec {
         WriteGroupAppearance(writer, value.Groups);
         writer.WriteDouble(value.SpaceManagerOpenLength);
         WriteLibraryLayout(writer, value.LibraryLayout);
+        writer.WriteBool(value.LeftHandedLayout);
+        writer.WriteBool(value.LeftHandedPageBar);
+        writer.WriteBool(value.LeftHandedAddressBarButtons);
+        writer.WriteBool(value.LeftHandedTabListButtons);
+        writer.WriteBool(value.LeftHandedSpacePicker);
         writer.WriteBool(value.IsBorderless);
         WriteSpaceIconDisplay(writer, value.ShownSpaceIcons);
         writer.WriteDouble(value.TabContentScale);
@@ -14629,7 +14639,12 @@ public static class ContractCodec {
             ReadFolderAppearance(reader),
             ReadGroupAppearance(reader),
             reader.ReadDouble(),
-            ReadLibraryLayout(reader));
+            ReadLibraryLayout(reader),
+            reader.ReadBool(),
+            reader.ReadBool(),
+            reader.ReadBool(),
+            reader.ReadBool(),
+            reader.ReadBool());
     }
 
     public static void WriteDeviceAppearanceSeed(WireWriter writer, DeviceAppearance value) {
@@ -14674,6 +14689,11 @@ public static class ContractCodec {
         WriteGroupAppearance(writer, value.Groups);
         writer.WriteDouble(value.SpaceManagerOpenLength);
         WriteLibraryLayout(writer, value.LibraryLayout);
+        writer.WriteBool(value.LeftHandedLayout);
+        writer.WriteBool(value.LeftHandedPageBar);
+        writer.WriteBool(value.LeftHandedAddressBarButtons);
+        writer.WriteBool(value.LeftHandedTabListButtons);
+        writer.WriteBool(value.LeftHandedSpacePicker);
     }
 
     public static DeviceAppearanceChanged ReadDeviceAppearanceChanged(WireReader reader) {

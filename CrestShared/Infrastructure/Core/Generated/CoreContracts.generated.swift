@@ -6256,6 +6256,11 @@ struct DeviceAppearance: Equatable, Sendable {
         groups: GroupAppearance(alwaysVisible: false, showsTabCounts: false, showsBorders: false, tintsTitle: false),
         spaceManagerOpenLength: 1,
         libraryLayout: LibraryLayout.list,
+        leftHandedLayout: false,
+        leftHandedPageBar: true,
+        leftHandedAddressBarButtons: true,
+        leftHandedTabListButtons: true,
+        leftHandedSpacePicker: true,
         isBorderless: false,
         shownSpaceIcons: SpaceIconDisplay.icons,
         tabContentScale: 1,
@@ -6297,6 +6302,11 @@ struct DeviceAppearance: Equatable, Sendable {
     let groups: GroupAppearance
     let spaceManagerOpenLength: Double
     let libraryLayout: LibraryLayout
+    let leftHandedLayout: Bool
+    let leftHandedPageBar: Bool
+    let leftHandedAddressBarButtons: Bool
+    let leftHandedTabListButtons: Bool
+    let leftHandedSpacePicker: Bool
     let isBorderless: Bool
     let shownSpaceIcons: SpaceIconDisplay
     let tabContentScale: Double
@@ -6340,6 +6350,11 @@ struct DeviceAppearance: Equatable, Sendable {
         var groups: GroupAppearance
         var spaceManagerOpenLength: Double
         var libraryLayout: LibraryLayout
+        var leftHandedLayout: Bool
+        var leftHandedPageBar: Bool
+        var leftHandedAddressBarButtons: Bool
+        var leftHandedTabListButtons: Bool
+        var leftHandedSpacePicker: Bool
     }
 
     /// The record's fields alone, as a platform sends it back.
@@ -6378,7 +6393,12 @@ struct DeviceAppearance: Equatable, Sendable {
             folders: folders,
             groups: groups,
             spaceManagerOpenLength: spaceManagerOpenLength,
-            libraryLayout: libraryLayout
+            libraryLayout: libraryLayout,
+            leftHandedLayout: leftHandedLayout,
+            leftHandedPageBar: leftHandedPageBar,
+            leftHandedAddressBarButtons: leftHandedAddressBarButtons,
+            leftHandedTabListButtons: leftHandedTabListButtons,
+            leftHandedSpacePicker: leftHandedSpacePicker
         )
     }
 }
@@ -16105,6 +16125,15 @@ struct AppearanceSwitch: Hashable, Sendable {
     static let groupsShowTabCounts = AppearanceSwitch(tag: 25, name: "groupsShowTabCounts", standard: false)
     static let groupsShowBorders = AppearanceSwitch(tag: 26, name: "groupsShowBorders", standard: false)
     static let groupsTintTitle = AppearanceSwitch(tag: 27, name: "groupsTintTitle", standard: false)
+    static let leftHandedLayout = AppearanceSwitch(tag: 28, name: "leftHandedLayout", standard: false)
+    static let leftHandedPageBar = AppearanceSwitch(tag: 29, name: "leftHandedPageBar", standard: true)
+    static let leftHandedAddressBarButtons = AppearanceSwitch(
+        tag: 30,
+        name: "leftHandedAddressBarButtons",
+        standard: true
+    )
+    static let leftHandedTabListButtons = AppearanceSwitch(tag: 31, name: "leftHandedTabListButtons", standard: true)
+    static let leftHandedSpacePicker = AppearanceSwitch(tag: 32, name: "leftHandedSpacePicker", standard: true)
 
     static let all: [AppearanceSwitch] = [
         sidebarOnRight,
@@ -16134,7 +16163,12 @@ struct AppearanceSwitch: Hashable, Sendable {
         groupsAlwaysVisible,
         groupsShowTabCounts,
         groupsShowBorders,
-        groupsTintTitle
+        groupsTintTitle,
+        leftHandedLayout,
+        leftHandedPageBar,
+        leftHandedAddressBarButtons,
+        leftHandedTabListButtons,
+        leftHandedSpacePicker
     ]
 
     static func named(_ name: String?) -> AppearanceSwitch? {
@@ -36299,7 +36333,7 @@ struct SettingsDestination: Hashable, Sendable {
         title: LocalizedStringResource("Appearance"),
         navigationTitle: LocalizedStringResource("Appearance"),
         subtitle: LocalizedStringResource("Window, tabs, zoom and motion"),
-        searchTerms: LocalizedStringResource("look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic"),
+        searchTerms: LocalizedStringResource("look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic left-handed left handed thumb"),
         symbol: "paintpalette.fill",
         color: BrandColor(red: 0.9137254901960784, green: 0.3764705882352941, blue: 0.29411764705882354, alpha: 1),
         placement: SettingsSidebarPlacement.leading,
@@ -37958,6 +37992,41 @@ struct SettingsItem: Hashable, Sendable {
         subtitle: nil,
         accessibilityIdentifier: "sidebar-widget-crest.now-playing-toggle"
     )
+    static let leftHandedLayout = SettingsItem(
+        tag: 165,
+        name: "leftHandedLayout",
+        title: LocalizedStringResource("Left-handed layout"),
+        subtitle: nil,
+        accessibilityIdentifier: "left-handed-layout"
+    )
+    static let leftHandedPageBar = SettingsItem(
+        tag: 166,
+        name: "leftHandedPageBar",
+        title: LocalizedStringResource("Page bar"),
+        subtitle: nil,
+        accessibilityIdentifier: "left-handed-page-bar"
+    )
+    static let leftHandedAddressBarButtons = SettingsItem(
+        tag: 167,
+        name: "leftHandedAddressBarButtons",
+        title: LocalizedStringResource("Address bar buttons"),
+        subtitle: nil,
+        accessibilityIdentifier: "left-handed-address-bar-buttons"
+    )
+    static let leftHandedTabListButtons = SettingsItem(
+        tag: 168,
+        name: "leftHandedTabListButtons",
+        title: LocalizedStringResource("Tab list buttons"),
+        subtitle: nil,
+        accessibilityIdentifier: "left-handed-tab-list-buttons"
+    )
+    static let leftHandedSpacePicker = SettingsItem(
+        tag: 169,
+        name: "leftHandedSpacePicker",
+        title: LocalizedStringResource("Space picker"),
+        subtitle: nil,
+        accessibilityIdentifier: "left-handed-space-picker"
+    )
 
     static let all: [SettingsItem] = [
         defaultBrowser,
@@ -38124,7 +38193,12 @@ struct SettingsItem: Hashable, Sendable {
         resetSitePermissions,
         websiteData,
         clearBrowsingData,
-        showsNowPlaying
+        showsNowPlaying,
+        leftHandedLayout,
+        leftHandedPageBar,
+        leftHandedAddressBarButtons,
+        leftHandedTabListButtons,
+        leftHandedSpacePicker
     ]
 
     static func named(_ name: String?) -> SettingsItem? {
@@ -39062,6 +39136,11 @@ struct SettingsSection: Hashable, Sendable {
         title: LocalizedStringResource("Clear browsing data")
     )
     static let spaceGroupSharing = SettingsSection(tag: 71, name: "spaceGroupSharing", title: nil)
+    static let leftHandedLayout = SettingsSection(
+        tag: 72,
+        name: "leftHandedLayout",
+        title: LocalizedStringResource("Customize")
+    )
 
     static let all: [SettingsSection] = [
         defaultBrowser,
@@ -39135,7 +39214,8 @@ struct SettingsSection: Hashable, Sendable {
         sitePermissions,
         websiteData,
         clearBrowsingData,
-        spaceGroupSharing
+        spaceGroupSharing,
+        leftHandedLayout
     ]
 
     static func named(_ name: String?) -> SettingsSection? {

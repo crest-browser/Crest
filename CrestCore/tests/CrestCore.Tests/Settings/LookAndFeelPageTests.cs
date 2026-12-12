@@ -72,7 +72,10 @@ public sealed partial class BrowserContractsTests {
             (SettingsSection.LookAndFeelPreview, [SettingsItem.LookAndFeelPreview]),
             (SettingsSection.AddressBar, [SettingsItem.AddressBarPlacement]),
             (SettingsSection.SpaceIcons, [SettingsItem.SpaceIconDisplay]),
-            (SettingsSection.Window, [SettingsItem.SidebarOnRight, SettingsItem.FollowsSpaceAccent, SettingsItem.AnimatesSpacePages]),
+            (SettingsSection.Window, [
+                SettingsItem.SidebarOnRight, SettingsItem.LeftHandedLayout, SettingsItem.FollowsSpaceAccent,
+                SettingsItem.AnimatesSpacePages
+            ]),
             (SettingsSection.TabsAndPins, [
                 SettingsItem.CornerRadius, SettingsItem.TabSize, SettingsItem.SidebarSpacing, SettingsItem.PinLayout,
                 SettingsItem.UsesWebsitePinColor, SettingsItem.DimsUnloadedTabs

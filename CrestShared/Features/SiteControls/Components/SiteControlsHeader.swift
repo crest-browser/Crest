@@ -3,38 +3,62 @@ import SwiftUI
 /// Who the page is: its icon, its site in Crest's display face with a lock
 /// tinted by the connection, which opens Connection, its title under that,
 /// and the Space it is in, whose chip opens the page in another of the
-/// window's Spaces. A page with no site shows its title alone.
+/// window's Spaces. A page with no site shows its title alone. Left-handed
+/// layout mirrors it: the Space's chip on the left, and the page's site and
+/// icon at the right edge.
 struct SiteControlsHeader: View {
     let model: SiteControlsModel
 
     @Environment(\.siteControlsMetrics) private var metrics
+    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         HStack(spacing: CrestSpacing.medium) {
-            icon
-            VStack(alignment: .leading, spacing: 2) {
-                if let host = model.host {
-                    hostButton(host)
-                    if model.title != host {
-                        Text(verbatim: model.title)
-                            .font(metrics.detailFont)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                } else {
-                    Text(verbatim: model.title)
-                        .font(metrics.titleFont)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let space = model.platform.space {
-                SiteControlsSpaceChip(model: model, space: space)
+            if swapsForLeftHand {
+                spaceChip
+                siteLines
+                icon
+            } else {
+                icon
+                siteLines
+                spaceChip
             }
         }
         .frame(minHeight: metrics.faviconSize)
+    }
+
+    /// The page's site and its title under it, or the title alone.
+    private var siteLines: some View {
+        VStack(alignment: swapsForLeftHand ? .trailing : .leading, spacing: 2) {
+            if let host = model.host {
+                hostButton(host)
+                if model.title != host {
+                    Text(verbatim: model.title)
+                        .font(metrics.detailFont)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            } else {
+                Text(verbatim: model.title)
+                    .font(metrics.titleFont)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: swapsForLeftHand ? .trailing : .leading)
+    }
+
+    @ViewBuilder
+    private var spaceChip: some View {
+        if let space = model.platform.space {
+            SiteControlsSpaceChip(model: model, space: space)
+        }
+    }
+
+    /// Whether Left-handed layout puts the Space's chip on the left.
+    private var swapsForLeftHand: Bool {
+        BrowserLeftHandedArea.spacePicker.isSwapped(in: layoutDirection)
     }
 
     @ViewBuilder

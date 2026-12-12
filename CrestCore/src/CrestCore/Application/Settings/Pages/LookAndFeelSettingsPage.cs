@@ -5,8 +5,9 @@ namespace CrestCore.Application;
 /// Appearance settings, as the Mac's `BrowserLookAndFeelSettingsPane` shows
 /// them: the preview where Settings has no live sidebar beside it, where the
 /// address bar sits and how the Space switcher shows Spaces, then the choices
-/// that change how Crest reads and behaves in each group, the app icon, the
-/// way to More Customization, which holds the fine tuning
+/// that change how Crest reads and behaves in each group, the areas
+/// Left-handed layout moves while it is on, the app icon, the way to More
+/// Customization, which holds the fine tuning
 /// (`BrowserAppearanceSetting.onPage` says which rows stay here), and Reset
 /// All. Every group puts its rows back with one Reset, as the Mac's
 /// `CrestSettingsGroup` does, and every row with a default resets on its own.
@@ -23,6 +24,11 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
     /// person chooses; the material sets its own.
     internal static readonly Func<SettingsPageContext, bool> SelectionLiesOnPaper = context =>
         context.Appearance.Tabs.SelectedTabStyle.LiesOnPaper;
+
+    /// Whether the platform offers Left-handed layout, which iPhone and iPad
+    /// alone do.
+    private static readonly Func<SettingsPageContext, bool> OffersLeftHandedLayout = context =>
+        context.Platform.Appearance.OffersLeftHandedLayout;
 
     /// Where the windows show a page's address, which the Address bar's cards
     /// choose and its Reset puts back.
@@ -65,6 +71,7 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
         new(SettingsSection.SpaceIcons, [SpaceIconCards], offersReset: true),
         new(SettingsSection.Window, [
             Switch(SettingsItem.SidebarOnRight, AppearanceSwitch.SidebarOnRight),
+            Switch(SettingsItem.LeftHandedLayout, AppearanceSwitch.LeftHandedLayout, offered: OffersLeftHandedLayout),
             AccentRow,
             Segments(SettingsItem.AppearanceMode, AppearanceMode.All, appearance => appearance.Mode,
                 mode => new SettingsAppearanceModeText(mode), mode => new ChooseAppearanceMode(mode),
@@ -79,6 +86,12 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
             Switch(SettingsItem.RevealsSidebarOnSpaceShortcut, AppearanceSwitch.RevealsSidebarOnSpaceShortcut,
                 offered: context => context.Platform.Sidebar.RevealsOnSpaceShortcut)
         ], offersReset: true),
+        new(SettingsSection.LeftHandedLayout, [
+            Switch(SettingsItem.LeftHandedPageBar, AppearanceSwitch.LeftHandedPageBar),
+            Switch(SettingsItem.LeftHandedAddressBarButtons, AppearanceSwitch.LeftHandedAddressBarButtons),
+            Switch(SettingsItem.LeftHandedTabListButtons, AppearanceSwitch.LeftHandedTabListButtons),
+            Switch(SettingsItem.LeftHandedSpacePicker, AppearanceSwitch.LeftHandedSpacePicker)
+        ], offered: context => OffersLeftHandedLayout(context) && context.Appearance.LeftHandedLayout),
         new(SettingsSection.TabsAndPins, [
             CornerRadiusPresets(),
             new NumberRowDescription(SettingsItem.TabSize, AppearanceNumber.TabSize, SettingsReadout.TabSize),
