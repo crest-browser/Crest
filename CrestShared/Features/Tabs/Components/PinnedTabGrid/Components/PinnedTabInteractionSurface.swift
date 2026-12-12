@@ -22,13 +22,7 @@ struct PinnedTabInteractionSurface: ViewModifier {
     // MARK: - Body
 
     func body(content: Content) -> some View {
-        let surface = BrowserTabAppearanceSurface(
-            appearance: appearance,
-            accent: resolvedAccent,
-            isPinned: true, isSelected: isSelected, isHovering: isHovering,
-            selectionEmphasis: isMultiSelected)
-        let tile =
-            content
+        content
             .background {
                 BrowserTabStatusSurfaces(
                     tab: statusSource,
@@ -38,17 +32,13 @@ struct PinnedTabInteractionSurface: ViewModifier {
                 )
             }
             .background { BrowserSidebarTileUnderlay(tabID: tabID, accent: resolvedAccent) }
-        Group {
-            if let zoom {
-                tile.background {
-                    Color.clear.modifier(surface)
-                        .matchedTransitionSource(id: zoom.id, in: zoom.namespace)
-                }
-            } else {
-                tile.modifier(surface)
-            }
-        }
-        .animation(CrestMotion.palette.unlessReducingMotion(reduceMotion), value: resolvedAccent)
+            .modifier(
+                BrowserTabAppearanceSurface(
+                    appearance: appearance, accent: resolvedAccent,
+                    isPinned: true, isSelected: isSelected, isHovering: isHovering,
+                    selectionEmphasis: isMultiSelected, zoom: zoom)
+            )
+            .animation(CrestMotion.palette.unlessReducingMotion(reduceMotion), value: resolvedAccent)
     }
 
     // MARK: - Actions - Accent

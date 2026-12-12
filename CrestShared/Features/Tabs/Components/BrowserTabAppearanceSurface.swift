@@ -29,6 +29,8 @@ struct BrowserTabAppearanceSurface: ViewModifier {
     /// instead, and the picture keeps only what lies on it.
     var drawsSelection = true
     var selectionEmphasis = false
+    /// A page can zoom from the background while the icon stays in the grid.
+    var zoom: (id: String, namespace: Namespace.ID)? = nil
     /// The corners of a control drawn as a tab is but shaped by its own
     /// container, such as a segment of a picker's well, or nil for a row's.
     var cornerRadius: CGFloat? = nil
@@ -56,33 +58,42 @@ struct BrowserTabAppearanceSurface: ViewModifier {
         let hover = isHovering ? BrowserTabAppearance.intensity(appearance.hoverFill) : 0
         let style = isSelected ? appearance.selectedTabStyle : .standard
         let showsSelection = isSelected && drawsSelection
-        content
-            .environment(\.browserTabSelectionGround, selectionGround(style: style, fill: fill))
-            .modifier(
-                CrestInteractiveSurfaceModifier(
-                    isSelected: showsSelection, selectionEmphasis: selectionEmphasis,
-                    isHovering: isHovering, cornerRadius: radius, isPressed: false,
-                    showsRestingSurface: isPinned,
-                    selectedBorderColor: selectedBorder(style: style, showsBorder: showsBorder),
-                    selectedBorderWidth: isPinned ? CrestLayout.pinnedAccentBorderWidth : 1,
-                    customSelectedFill: showsSelection ? selectedFill(style: style, fill: fill) : nil,
-                    // Hover keeps its standard weight; the setting only decides how much of
-                    // the accent is in it, from the neutral hover to the accent itself.
-                    customHoverFill: hover > 0 && !reduceTransparency
-                        ? Color.primary.mix(with: accent, by: hover).opacity(CrestOpacity.hover) : nil,
-                    customRestingFill: isPinned && fill > 0 && !reduceTransparency ? accent.opacity(fill * 0.2) : nil,
-                    restingBorderColor: showsBorder ? accent : .clear,
-                    selectionPaper: showsSelection ? paper(style: style) : nil)
-            )
-            .background {
-                if showsSelection, appearance.pinGlow > 0, !reduceTransparency {
-                    BrowserTabSelectionGlow(
-                        cornerRadius: radius,
-                        color: accent.opacity(
-                            BrowserTabAppearance.intensity(appearance.pinGlow) * BrowserTabSelectionGlow.strength)
-                    )
+        let surface = CrestInteractiveSurfaceModifier(
+            isSelected: showsSelection, selectionEmphasis: selectionEmphasis,
+            isHovering: isHovering, cornerRadius: radius, isPressed: false,
+            showsRestingSurface: isPinned,
+            selectedBorderColor: selectedBorder(style: style, showsBorder: showsBorder),
+            selectedBorderWidth: isPinned ? CrestLayout.pinnedAccentBorderWidth : 1,
+            customSelectedFill: showsSelection ? selectedFill(style: style, fill: fill) : nil,
+            // Hover keeps its standard weight; the setting only decides how much of
+            // the accent is in it, from the neutral hover to the accent itself.
+            customHoverFill: hover > 0 && !reduceTransparency
+                ? Color.primary.mix(with: accent, by: hover).opacity(CrestOpacity.hover) : nil,
+            customRestingFill: isPinned && fill > 0 && !reduceTransparency ? accent.opacity(fill * 0.2) : nil,
+            restingBorderColor: showsBorder ? accent : .clear,
+            selectionPaper: showsSelection ? paper(style: style) : nil)
+        // Keep the selection ground on the icon in both paths. Its contrast
+        // plate needs the color even when only the background zooms.
+        let tile = content.environment(\.browserTabSelectionGround, selectionGround(style: style, fill: fill))
+        Group {
+            if let zoom {
+                tile.background {
+                    Color.clear.modifier(surface)
+                        .matchedTransitionSource(id: zoom.id, in: zoom.namespace)
                 }
+            } else {
+                tile.modifier(surface)
             }
+        }
+        .background {
+            if showsSelection, appearance.pinGlow > 0, !reduceTransparency {
+                BrowserTabSelectionGlow(
+                    cornerRadius: radius,
+                    color: accent.opacity(
+                        BrowserTabAppearance.intensity(appearance.pinGlow) * BrowserTabSelectionGlow.strength)
+                )
+            }
+        }
     }
 
     // MARK: - Actions - Drawing
