@@ -9,11 +9,6 @@ import SwiftUI
 final class BrowserPictureInPictureWindow: NSPanel {
     // MARK: - Types
 
-    private struct PointerSample {
-        let location: CGPoint
-        let time: TimeInterval
-    }
-
     private struct Drag {
         let original: CGRect
         let visibleFrame: CGRect
@@ -21,28 +16,9 @@ final class BrowserPictureInPictureWindow: NSPanel {
         let horizontalEdge: CGFloat
         let verticalEdge: CGFloat
         var didResize = false
-        var samples: [PointerSample] = []
+        var flick: Flick
 
         var resizes: Bool { horizontalEdge != 0 || verticalEdge != 0 }
-
-        mutating func record(_ sample: PointerSample) {
-            samples.removeAll { sample.time - $0.time > 0.12 }
-            samples.append(sample)
-        }
-
-        /// The final part of the gesture determines a throw. Waiting before
-        /// releasing cancels a throw, even if the window travelled far.
-        func flick(at release: PointerSample) -> CGVector? {
-            guard let last = samples.last, release.time - last.time < 0.075,
-                let first = samples.first(where: { release.time - $0.time <= 0.12 })
-            else { return nil }
-            let elapsed = release.time - first.time
-            let dx = release.location.x - first.location.x
-            let dy = release.location.y - first.location.y
-            let distance = hypot(dx, dy)
-            guard elapsed > 0, distance >= 42, distance / elapsed >= 950 else { return nil }
-            return CGVector(dx: dx / elapsed, dy: dy / elapsed)
-        }
     }
 
     private struct FrameAnimation {
@@ -125,6 +101,9 @@ final class BrowserPictureInPictureWindow: NSPanel {
         }
         override func mouseDragged(with event: NSEvent) { player?.moveDrag(with: event) }
         override func mouseUp(with event: NSEvent) { player?.endDrag(with: event) }
+        override func scrollWheel(with event: NSEvent) {
+            if player?.beginSwipe(with: event) != true { super.scrollWheel(with: event) }
+        }
     }
 
     // MARK: - Static Variables
@@ -135,6 +114,11 @@ final class BrowserPictureInPictureWindow: NSPanel {
     static let minimumWidth: CGFloat = 180
     private static let flyDuration: CFTimeInterval = 0.26
     private static let settleDuration: CFTimeInterval = 0.18
+    /// How long a swipe waits for its next event before it ends where it is.
+    private static let swipeIdleLimit: Duration = .seconds(3)
+    /// A swipe that sent something this recently is still under the fingers,
+    /// so a click doesn't end it.
+    private static let liveSwipeGap: TimeInterval = 0.25
     private static let controlsFadeDuration: TimeInterval = 0.14
     /// How far the controls sit inside the video's edge.
     private static let controlInset: CGFloat = CrestSpacing.small
@@ -167,6 +151,19 @@ final class BrowserPictureInPictureWindow: NSPanel {
     private var aspect: CGFloat
     private var pendingAspectReconcile = false
     private var drag: Drag?
+    private var swipe: Swipe?
+    private var momentumGuard: MomentumGuard?
+    /// Sees every scroll event, click and pointer move Crest receives from a
+    /// swipe's start until its momentum is over.
+    private var gestureMonitor: Any?
+    private var swipeIdleTimeout: Task<Void, Never>?
+    /// Where the cursor sat on the window when a swipe hid it, until it is
+    /// put back on that spot.
+    private var cursorOffset: CGVector?
+    /// Where the pointer was on screen when a swipe hid the cursor, which
+    /// tells whether a mouse moved it since.
+    private var cursorLocation: CGPoint?
+    private var cursorHidden = false
     private var destination: CGRect
     private var frameAnimation: FrameAnimation?
     private var displayLink: CADisplayLink?
@@ -181,6 +178,8 @@ final class BrowserPictureInPictureWindow: NSPanel {
     var onClose: () -> Void = {}
 
     var restingFrame: CGRect { isPresenting || frameAnimation != nil ? destination : frame }
+    /// One interaction moves or resizes the window at a time; the first wins.
+    private var isInteracting: Bool { drag != nil || swipe != nil }
 
     /// The player takes the keyboard only from someone already in Crest, as
     /// through the Window menu. Pressing its controls from another app, or a
@@ -254,6 +253,9 @@ final class BrowserPictureInPictureWindow: NSPanel {
         layoutContent()
         observeAppearance()
         observePlayback()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(applicationDidResignActive(_:)),
+            name: NSApplication.didResignActiveNotification, object: nil)
     }
 
     // MARK: - Actions - Presentation
@@ -294,6 +296,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
 
     func dismiss() {
         cancelFrameAnimation()
+        abandonGestures()
         NSApp.removeWindowsItem(self)
         orderOut(nil)
         video?.removeFromSuperview()
@@ -374,7 +377,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
         let next = Self.aspect(of: size)
         guard next != aspect else { return }
         aspect = next
-        guard drag == nil else {
+        guard !isInteracting else {
             pendingAspectReconcile = true
             return
         }
@@ -625,7 +628,9 @@ final class BrowserPictureInPictureWindow: NSPanel {
     }
 
     private func beginDrag(with event: NSEvent) {
+        guard swipe == nil else { return }
         cancelFrameAnimation()
+        showCursor(placingOnWindow: false)
         let point = surface.convert(event.locationInWindow, from: nil)
         let edges = resizeEdges(at: point)
         let start = pointerSample(for: event)
@@ -637,7 +642,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
         drag = Drag(
             original: frame, visibleFrame: visibleFrame, start: start.location,
             horizontalEdge: edges.horizontal, verticalEdge: edges.vertical,
-            samples: [start])
+            flick: Flick(start: start))
         if edges.horizontal != 0 || edges.vertical != 0 {
             updateControlVisibility()
         }
@@ -653,7 +658,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
         guard var drag else { return }
         let sample = pointerSample(for: event)
         let mouse = sample.location
-        drag.record(sample)
+        drag.flick.record(sample)
         self.drag = drag
         let dx = mouse.x - drag.start.x
         let dy = mouse.y - drag.start.y
@@ -706,29 +711,256 @@ final class BrowserPictureInPictureWindow: NSPanel {
             return
         }
         let dropped = drag.original.offsetBy(dx: mouse.x - drag.start.x, dy: mouse.y - drag.start.y)
+        release(dropped, velocity: drag.flick.velocity(at: sample), in: visible)
+    }
+
+    /// Lets go of a window dropped at `dropped`: a flick throws it to a corner
+    /// of `visible`, otherwise it settles on screen where it was dropped.
+    /// `completion` runs once it is at rest.
+    private func release(
+        _ dropped: CGRect, velocity: CGVector?, in visible: CGRect,
+        completion: @escaping @MainActor () -> Void = {}
+    ) {
         let settled = Self.resized(
             dropped, to: dropped.width, in: visible,
             borderWidth: borderWidth, aspect: aspect, backingScale: backingScaleFactor)
-        guard let velocity = drag.flick(at: sample) else {
+        guard let velocity else {
             if Self.framesNearlyEqual(frame, settled) {
                 destination = settled
                 if frame != settled { applyFrameWithoutActions(settled) }
                 refreshVideoSurface()
+                completion()
             } else {
                 animateFrame(to: settled, duration: Self.settleDuration) { [weak self] in
                     self?.refreshVideoSurface()
+                    completion()
                 }
             }
             return
         }
-        let horizontal = abs(velocity.dx) >= abs(velocity.dy) * 0.25 ? velocity.dx > 0 : settled.midX > visible.midX
-        let vertical = abs(velocity.dy) >= abs(velocity.dx) * 0.25 ? velocity.dy > 0 : settled.midY > visible.midY
-        let x = horizontal ? visible.maxX - settled.width - Self.inset : visible.minX + Self.inset
-        let y = vertical ? visible.maxY - settled.height - Self.inset : visible.minY + Self.inset
-        let target = Self.contained(CGRect(origin: CGPoint(x: x, y: y), size: settled.size), in: visible)
-        animateFrame(to: target, duration: Self.flyDuration) { [weak self] in
+        animateFrame(to: Self.thrown(settled, velocity: velocity, in: visible), duration: Self.flyDuration) {
+            [weak self] in
             self?.refreshVideoSurface()
+            completion()
         }
+    }
+
+    // MARK: - Actions - Swipe
+
+    /// Starts a swipe from the first scroll event of a two-finger trackpad
+    /// swipe or a Magic Mouse scroll over the window. Returns false for any
+    /// other scroll, which goes on to AppKit.
+    private func beginSwipe(with event: NSEvent) -> Bool {
+        guard !isInteracting,
+            Swipe.begins(
+                phase: event.phase, momentumPhase: event.momentumPhase,
+                hasPreciseScrollingDeltas: event.hasPreciseScrollingDeltas)
+        else { return false }
+        // A swipe takes the window back from a throw in flight.
+        cancelFrameAnimation()
+        swipe = Swipe(original: frame, time: event.timestamp)
+        momentumGuard = nil
+        // macOS hides the cursor only for the active app. While Crest is in
+        // the background the cursor stays in view, so it isn't moved at rest.
+        if NSApp.isActive {
+            let cursor = NSEvent.mouseLocation
+            cursorOffset = CGVector(dx: cursor.x - frame.minX, dy: cursor.y - frame.minY)
+            cursorLocation = cursor
+            if !cursorHidden {
+                cursorHidden = true
+                NSCursor.hide()
+            }
+        } else {
+            cursorOffset = nil
+            cursorLocation = nil
+        }
+        installGestureMonitor()
+        followSwipe(event)
+        return true
+    }
+
+    /// Moves the window with one scroll event of the swipe under way. Returns
+    /// false for an event that isn't part of the swipe.
+    @discardableResult
+    private func followSwipe(_ event: NSEvent) -> Bool {
+        guard var swipe else { return false }
+        let step = swipe.receive(
+            scrollingDelta: CGVector(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY),
+            phase: event.phase, momentumPhase: event.momentumPhase,
+            invertedFromDevice: event.isDirectionInvertedFromDevice, time: event.timestamp)
+        self.swipe = swipe
+        return step.apply(to: self, at: event.timestamp)
+    }
+
+    /// Lets go of the swiped window: thrown to a corner by a fast swipe, by
+    /// the mouse's rule, or settled on the screen it is mostly on. Once it
+    /// rests, the cursor comes back on the spot of the window it was over.
+    /// `holdingLeftovers` is for a swipe ended while its fingers may still be
+    /// down, by a click or the idle timeout: the rest of that gesture is held
+    /// back rather than scrolling the page.
+    func endSwipe(at time: TimeInterval, throwing: Bool, holdingLeftovers: Bool = false) {
+        guard let swipe else { return }
+        self.swipe = nil
+        swipeIdleTimeout?.cancel()
+        swipeIdleTimeout = nil
+        momentumGuard = MomentumGuard(endedAt: time, holdsLeftovers: holdingLeftovers)
+        pendingAspectReconcile = false
+        let dropped = swipe.frame
+        let centre = CGPoint(x: dropped.midX, y: dropped.midY)
+        // The cursor stays put, so the screen is the one the window is on. A
+        // window swiped fully off every display lands on the nearest one.
+        let landing =
+            NSScreen.screens.first { $0.frame.contains(centre) } ?? screen
+            ?? NSScreen.screens.min {
+                Self.distance(from: centre, to: $0.frame) < Self.distance(from: centre, to: $1.frame)
+            }
+        guard let visible = landing?.visibleFrame else {
+            showCursor(placingOnWindow: true)
+            return
+        }
+        release(dropped, velocity: throwing ? swipe.velocity(at: time) : nil, in: visible) { [weak self] in
+            guard let self else { return }
+            showCursor(placingOnWindow: true)
+            setPointerInside(frame.contains(NSEvent.mouseLocation))
+            if momentumGuard == nil { removeGestureMonitor() }
+        }
+    }
+
+    /// Ends a swipe whose fingers have sent nothing for a while, as when the
+    /// system never delivers its end.
+    func scheduleSwipeIdleTimeout() {
+        swipeIdleTimeout?.cancel()
+        swipeIdleTimeout = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.swipeIdleLimit)
+            guard !Task.isCancelled else { return }
+            self?.endSwipe(at: ProcessInfo.processInfo.systemUptime, throwing: false, holdingLeftovers: true)
+        }
+    }
+
+    /// Watches Crest's scroll events, clicks and pointer moves from a
+    /// swipe's start. The window slides out from under the still cursor, so
+    /// the swipe's later events and the momentum after it can reach whatever
+    /// Crest shows there instead. A click, scroll or pointer move while the
+    /// window is still moving gives the cursor back where it is, and a click
+    /// ends a swipe that lost its end. It goes when the window rests after
+    /// the momentum is over, and otherwise removes itself on the first click,
+    /// scroll or pointer move after the cursor is back and the momentum guard
+    /// is over.
+    private func installGestureMonitor() {
+        guard gestureMonitor == nil else { return }
+        gestureMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [
+                .scrollWheel, .leftMouseDown, .rightMouseDown, .mouseMoved, .leftMouseDragged, .rightMouseDragged,
+            ]
+        ) { [weak self] event in
+            guard let self else { return event }
+            return monitorGesture(event)
+        }
+    }
+
+    private func monitorGesture(_ event: NSEvent) -> NSEvent? {
+        if [.mouseMoved, .leftMouseDragged, .rightMouseDragged].contains(event.type) {
+            // A mouse moved the hidden cursor during the swipe or throw, so it
+            // shows where it is now rather than jumping back onto the window.
+            // macOS sends these moves only to some windows; the check at rest
+            // covers the rest.
+            if cursorHidden, let cursorLocation, Swipe.pointerMoved(from: cursorLocation, to: NSEvent.mouseLocation) {
+                showCursor(placingOnWindow: false)
+            }
+            if let momentumGuard, event.timestamp - momentumGuard.endedAt > MomentumGuard.span {
+                self.momentumGuard = nil
+            }
+            if !cursorHidden, swipe == nil, momentumGuard == nil { removeGestureMonitor() }
+            return event
+        }
+        guard event.type == .scrollWheel else {
+            // A click anywhere in Crest gives the cursor back where it is, and
+            // ends a swipe that lost its end where the window stands.
+            showCursor(placingOnWindow: false)
+            // A click during a live swipe leaves it alone; the window doesn't
+            // start a drag while the swipe holds it.
+            if let swipe, event.timestamp - swipe.lastEventTime < Self.liveSwipeGap { return event }
+            endSwipe(at: event.timestamp, throwing: false, holdingLeftovers: true)
+            if let momentumGuard, event.timestamp - momentumGuard.endedAt > MomentumGuard.span {
+                self.momentumGuard = nil
+            }
+            if swipe == nil, momentumGuard == nil { removeGestureMonitor() }
+            return event
+        }
+        // The monitor is installed only after the event that starts a swipe,
+        // so a gesture beginning now either finds a swipe that lost its end,
+        // which stops where it is, or a window still moving to rest. Either
+        // way the cursor comes back where it is and the new gesture scrolls as
+        // usual.
+        if event.phase.contains(.began) || event.phase.contains(.mayBegin) {
+            showCursor(placingOnWindow: false)
+            endSwipe(at: event.timestamp, throwing: false)
+        } else if swipe != nil {
+            return followSwipe(event) ? nil : event
+        } else if event.phase.isEmpty, event.momentumPhase.isEmpty {
+            // A wheel scroll before the window rests gives the cursor back
+            // where it is, and still scrolls the page.
+            showCursor(placingOnWindow: false)
+        }
+        guard var momentumGuard else {
+            if !cursorHidden { removeGestureMonitor() }
+            return event
+        }
+        let verdict = momentumGuard.verdict(
+            phase: event.phase, momentumPhase: event.momentumPhase, time: event.timestamp)
+        self.momentumGuard = verdict.ends ? nil : momentumGuard
+        if verdict.ends, !cursorHidden { removeGestureMonitor() }
+        return verdict.swallows ? nil : event
+    }
+
+    private func removeGestureMonitor() {
+        if let gestureMonitor { NSEvent.removeMonitor(gestureMonitor) }
+        gestureMonitor = nil
+    }
+
+    // MARK: - Actions - Cursor
+
+    /// Shows the cursor a swipe hid, each hide balanced by one unhide. At
+    /// rest it first goes to the spot of the window it was over when the
+    /// swipe started, as if it had travelled with the window, unless a mouse
+    /// moved it meanwhile: then it shows where it is.
+    func showCursor(placingOnWindow: Bool) {
+        if placingOnWindow, let cursorOffset, let cursorLocation,
+            !Swipe.pointerMoved(from: cursorLocation, to: NSEvent.mouseLocation),
+            let primary = NSScreen.screens.first
+        {
+            let spot = CGPoint(
+                x: min(max(frame.minX + cursorOffset.dx, frame.minX), frame.maxX - 1),
+                y: min(max(frame.minY + cursorOffset.dy, frame.minY + 1), frame.maxY - 1))
+            // Quartz places the origin at the top left of the main display.
+            _ = CGWarpMouseCursorPosition(CGPoint(x: spot.x, y: primary.frame.maxY - spot.y))
+            // Without this the cursor ignores the mouse for a moment after the warp.
+            _ = CGAssociateMouseAndMouseCursorPosition(1)
+        }
+        cursorOffset = nil
+        cursorLocation = nil
+        guard cursorHidden else { return }
+        cursorHidden = false
+        NSCursor.unhide()
+    }
+
+    /// Drops every gesture without moving the window and shows the cursor,
+    /// for when the window goes away.
+    private func abandonGestures() {
+        swipe = nil
+        momentumGuard = nil
+        swipeIdleTimeout?.cancel()
+        swipeIdleTimeout = nil
+        removeGestureMonitor()
+        showCursor(placingOnWindow: false)
+    }
+
+    /// Switching apps mid-swipe leaves the window where it is and gives the
+    /// cursor back where it is, since Crest may not see the swipe's end.
+    @objc private func applicationDidResignActive(_ notification: Notification) {
+        // Shown first, so the swipe's settling doesn't move the cursor.
+        showCursor(placingOnWindow: false)
+        endSwipe(at: ProcessInfo.processInfo.systemUptime, throwing: false, holdingLeftovers: true)
     }
 
     // MARK: - Actions - Geometry
@@ -806,6 +1038,17 @@ final class BrowserPictureInPictureWindow: NSPanel {
                 round((frame.midY - h / 2) * scale) / scale
             }
         return Self.contained(CGRect(x: x, y: y, width: w, height: h), in: bounds)
+    }
+
+    /// The corner of `visible` a throw at `velocity` sends `settled` to. An
+    /// axis the throw barely moves along keeps the half of the screen the
+    /// window is on.
+    private static func thrown(_ settled: CGRect, velocity: CGVector, in visible: CGRect) -> CGRect {
+        let horizontal = abs(velocity.dx) >= abs(velocity.dy) * 0.25 ? velocity.dx > 0 : settled.midX > visible.midX
+        let vertical = abs(velocity.dy) >= abs(velocity.dx) * 0.25 ? velocity.dy > 0 : settled.midY > visible.midY
+        let x = horizontal ? visible.maxX - settled.width - Self.inset : visible.minX + Self.inset
+        let y = vertical ? visible.maxY - settled.height - Self.inset : visible.minY + Self.inset
+        return Self.contained(CGRect(origin: CGPoint(x: x, y: y), size: settled.size), in: visible)
     }
 
     private static func nearestEdgeAnchor(of frame: CGRect, in bounds: CGRect) -> (

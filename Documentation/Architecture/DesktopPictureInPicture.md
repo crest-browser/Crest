@@ -9,7 +9,9 @@ drag on its bar moves within the video. A live video shows that it is live
 and offers neither. The controls show while the pointer is over the window
 and act on the first click. Drag the window
 to place it freely, flick it toward a corner to snap it there, or drag from a
-resize cursor at an edge or corner. The settings button opens General →
+resize cursor at an edge or corner. On a trackpad, a two-finger swipe moves
+the window the same way, and a Magic Mouse scroll moves it too. The settings
+button opens General →
 Picture in Picture in Crest’s Settings tab. The optional border uses the
 source Space’s theme and the device’s window border width. The Settings
 preview updates as you change the border or choose square corners. The same
@@ -28,6 +30,19 @@ The panel refreshes the hosted video at its settled size and after app or
 desktop transitions, including transitions that leave its geometry unchanged.
 The core owns behavior preferences and routes the return to the source page. When the presentation
 bridge is unavailable, the system presenter handles the video.
+
+The player handles the swipe in Swift, so it works the same on both engines. A
+swipe starts only from a phased scroll with precise deltas, never from a
+wheel's clicks, and the window follows the fingers whatever the natural
+scrolling setting. Letting go uses the mouse's flick rule: a fast swipe throws
+the window to a corner, a slow one leaves it where it is, kept on screen. The
+throw comes from the finger movement; the momentum the system sends after the
+fingers lift is held back from every Crest window for up to three seconds, or
+until the next gesture begins. While Crest is the active app, the cursor hides
+during a swipe and comes back on the same spot of the window once it rests; a
+click, a new scroll, or a mouse moving the pointer before then shows it where
+it is. One interaction moves the window at a time, and a swipe takes the
+window back from a throw in flight.
 
 The controls read playback from the same entry point. Each engine reports the
 video's position, rate, length and whether it is live to the presenter, as the
@@ -240,9 +255,10 @@ and is not subject to the automatic classifier.
 
 ## Validation
 
-Retained tests cover the player's resize geometry. The core's tests cover
-ending PiP when a page comes back on screen, and the return control's routing
-to the owning window, Space and tab.
+Retained tests cover the player's resize geometry and the guard that holds
+back momentum after a two-finger swipe. The core's tests cover ending PiP when
+a page comes back on screen, and the return control's routing to the owning
+window, Space and tab.
 
 Exercise the actual macOS PiP controls in an isolated app with a disposable video
 fixture on both engines. Check each automatic trigger independently, including
