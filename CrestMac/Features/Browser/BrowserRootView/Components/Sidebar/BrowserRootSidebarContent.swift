@@ -4,13 +4,19 @@ import SwiftUI
 /// binds the sidebar's ports to the window's card pool, and opens a Space's
 /// settings beside its card in the Space manager.
 struct BrowserRootSidebarContent: View {
+    // MARK: - Variables
+
     let model: BrowserRootModel
     let commandSurfaceNamespace: Namespace.ID
     let tabPromotionNamespace: Namespace.ID
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserSidebarStagedPresentation) private var stagedPresentation
+
+    // MARK: - Actions - Presentation
 
     var body: some View {
+        let presentation = stagedPresentation ?? model.sidebarPresentation
         BrowserSidebar(
             browser: model.browser,
             pageAccess: pageAccess,
@@ -30,15 +36,14 @@ struct BrowserRootSidebarContent: View {
                 activateAddress: { model.chrome.openLocation(model.address) },
                 submitAddress: model.submitAddress,
                 openNewTab: model.openNewTab,
-                sidebarToggleAction:
-                    model.sidebarPresentation.sidebarToggleAction,
+                sidebarToggleAction: presentation.sidebarToggleAction,
                 toggleSidebar: {
                     model.toggleSidebar(reduceMotion: reduceMotion)
                 },
                 commandSurfaceNamespace: commandSurfaceNamespace,
                 commandPaletteHandoff: model.commandPaletteHandoff(reduceMotion: reduceMotion),
                 tabPromotionNamespace: tabPromotionNamespace,
-                isDocked: model.sidebarPresentation.reservesSidebarWidth
+                isDocked: presentation.reservesSidebarWidth
             )
         }
     }
