@@ -42,6 +42,7 @@ struct BrowserSpaceManager: View {
         }
         .onChange(of: state.isPresented, initial: true) { _, isPresented in
             if isPresented { model.spaceBoardDrag = drag } else { stopDragging() }
+            model.chrome.notices.setUnderSpaceManager(isPresented)
         }
         .onDisappear { stopDragging() }
         .browserSpaceGroupChangeConfirmation(
