@@ -248,10 +248,12 @@ from the one the person right-clicked, and reports what it holds to the page's
 `BrowserElementPicker`, which the app's own bar shows in Liquid Glass
 (`BrowserElementPickerBar`): the selector of the pick on a row of its own, and
 below it the controls that choose the element around it or inside it, cancel,
-and block it. The picker writes the shortest selector that matches the element
-alone, by its names where they are unique and otherwise by its place in the
-page, and offers no Block for an element it cannot single out. Only the
-person's own input picks and blocks: events the page makes up pass through, and
+and block it. While the picker is open, a click or tap inside an embedded frame
+selects the frame element in the top document. The picker writes the shortest
+selector that matches the element alone, by its names where they are unique
+and otherwise by its place in the page, and offers no Block for an element
+it cannot single out. Only the person's own input picks and blocks: events
+the page makes up pass through, and
 the app keeps only the selector its bar shows. Blocking dissolves what it
 matches and the core adds it to My Filters as a rule for the page's host
 (`BlockElement`), so it applies from then on, on both engines, like any filter

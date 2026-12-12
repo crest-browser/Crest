@@ -834,9 +834,16 @@
   // from the innermost, big enough to be an item rather than a word,
   // short of the page itself unless it floats over the page, as a
   // pop-up does.
-  function itemAt(x, y, host) {
-    let element = document.elementFromPoint(x, y);
+  function itemAt(x, y, host, frameInput) {
+    let element;
+    frameInput.disabled = true;
+    try {
+      element = document.elementFromPoint(x, y);
+    } finally {
+      frameInput.disabled = false;
+    }
     if (!element || element === host) return null;
+    if (element instanceof HTMLIFrameElement) return element;
     const viewport = innerWidth * innerHeight;
     for (let node = element; node && node !== document.body && node !== document.documentElement;
          node = node.parentElement) {
@@ -871,6 +878,13 @@
     } catch (_) {}
     const marks = make("marks");
     root.append(marks);
+
+    // Keep input over an iframe in this document during selection. The
+    // hit test briefly suspends this sheet so it still sees the iframe
+    // and respects any top-document content drawn over it.
+    const frameInput = new CSSStyleSheet();
+    frameInput.replaceSync("iframe { pointer-events: none !important; }");
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, frameInput];
 
     let chain = [], selector = null, hovered = null, frame = 0;
     const chosen = () => chain[chain.length - 1] ?? null;
@@ -925,7 +939,7 @@
     const listeners = {
       pointermove: (event) => {
         if (!event.isTrusted || chosen() || event.pointerType !== "mouse") return;
-        const element = itemAt(event.clientX, event.clientY, host);
+        const element = itemAt(event.clientX, event.clientY, host, frameInput);
         if (element !== hovered) { hovered = element; redraw(); }
       },
       pointerdown: swallow, pointerup: swallow, mousedown: swallow, mouseup: swallow,
@@ -933,7 +947,7 @@
       click: (event) => {
         if (!event.isTrusted || inside(event)) return;
         swallow(event);
-        choose(itemAt(event.clientX, event.clientY, host));
+        choose(itemAt(event.clientX, event.clientY, host, frameInput));
       },
       keydown: (event) => {
         if (!event.isTrusted) return;
@@ -948,6 +962,7 @@
       globalThis.navigation?.removeEventListener("currententrychange", close);
       for (const [name, listener] of Object.entries(listeners)) removeEventListener(name, listener, true);
       cancelAnimationFrame(frame);
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((style) => style !== frameInput);
       host.remove();
       picker = null;
       post({ url: location.href, picker: { active: false } });
