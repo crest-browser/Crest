@@ -217,11 +217,16 @@ export class WindowSpaceState {
 
     /** Shows a Start Page on entry instead of opening a remembered unloaded web tab. */
     private enter(entered: string | null): void {
-        const { space, session } = this;
+        const { space, session, tab } = this;
         const previous = this.enteredSpace;
         this.enteredSpace = entered;
         if (!space || previous === null || previous === space.id) return;
-        if (this.tab?.surface !== TabSurface.webPage || this.page) return;
+        if (tab?.surface !== TabSurface.webPage || this.page) return;
+        // A promotion selects the new tab before its page is available in the destination Space.
+        const promoted = [...session.state.promotedTransientPages.values()].some(
+            (promotion) => promotion.workspaceId === session.workspaceId && promotion.tabId === tab.id,
+        );
+        if (promoted) return;
         const spaceId = space.id;
         this.enteringSpace.current = spaceId;
         void session.core
