@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-saved-folder-menu-icons",
+      "category": "fixed",
+      "message": "Saved folder menus show emoji and a folder icon when a custom symbol is unavailable.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}
