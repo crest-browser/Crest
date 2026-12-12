@@ -3,9 +3,11 @@ import SwiftUI
 struct PinnedTabInteractionSurface: ViewModifier {
     // MARK: - Variables
 
+    let tabID: UUID
     /// The colors the pin's favicon is seen in, once read from its image.
     let palette: BrowserFaviconPalette?
     let siteTheme: BrowserTabIconAccent?
+    /// Whether the tile draws the selection itself.
     let isSelected: Bool
     let isHovering: Bool
     var isMultiSelected = false
@@ -15,6 +17,7 @@ struct PinnedTabInteractionSurface: ViewModifier {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sidebarSpacePresentation) private var presentation
+    @Environment(\.browserPinnedTileZoom) private var zoom
 
     // MARK: - Body
 
@@ -28,17 +31,14 @@ struct PinnedTabInteractionSurface: ViewModifier {
                         barOpacity: CrestOpacity.prominentStatusSurface)
                 )
             }
+            .background { BrowserSidebarTileUnderlay(tabID: tabID, accent: resolvedAccent) }
             .modifier(
                 BrowserTabAppearanceSurface(
-                    appearance: appearance,
-                    accent: resolvedAccent,
+                    appearance: appearance, accent: resolvedAccent,
                     isPinned: true, isSelected: isSelected, isHovering: isHovering,
-                    selectionEmphasis: isMultiSelected)
+                    selectionEmphasis: isMultiSelected, zoom: zoom)
             )
-            .animation(
-                CrestMotion.palette.unlessReducingMotion(reduceMotion),
-                value: resolvedAccent
-            )
+            .animation(CrestMotion.palette.unlessReducingMotion(reduceMotion), value: resolvedAccent)
     }
 
     // MARK: - Actions - Accent

@@ -37,6 +37,16 @@ extension BrowserRootModel {
         return !(sidebarPresentation.reservesSidebarWidth && sidebarEdge == .leading)
     }
 
+    /// Where the window's own buttons are centred, down from the window's
+    /// top, while a split's cards carry bars of their own: on the line of
+    /// the cards' bars. A sidebar beside them takes them up off that line as
+    /// it rises into its docked place. Nil where they keep the place AppKit
+    /// gives them.
+    var windowControlsCenterOverCards: CGFloat? {
+        guard presentsSplitBars else { return nil }
+        return BrowserPageBarMetrics.pageCardCenterY(in: .device(windowCornerRadius: nil))
+    }
+
     /// What every card's bar in a split needs from this window.
     func pageCardBarContext(reduceMotion: Bool, layoutDirection: LayoutDirection) -> BrowserPageCardBarContext {
         let presentation = sidebarPresentation
@@ -63,12 +73,5 @@ extension BrowserRootModel {
         guard showsPageCardBars else { return nil }
         guard presentsSplitBars else { return pageBarFieldFrames.windowFrame }
         return browser.shownTab.flatMap { pageBarFieldFrames.frame(for: $0.id) }
-    }
-
-    /// Whether the field the palette drops out of is a split card's, which
-    /// lives in its card's own hosting view, out of reach of the palette's
-    /// namespace.
-    var paletteFieldIsCard: Bool {
-        showsPageCardBars && presentsSplitBars
     }
 }

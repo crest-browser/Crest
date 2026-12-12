@@ -42,6 +42,63 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
         )
     }
 
+    func testSelectionYieldsOnlyInsideTheLiveCloseControl() {
+        let state = BrowserSidebarReorderState()
+        let space = BrowserSpaceRuntimeAssignment(spaceID: fixedUUID(10), profileID: fixedUUID(11))
+        let other = BrowserSpaceRuntimeAssignment(spaceID: fixedUUID(12), profileID: fixedUUID(13))
+        let sidebar = UUID()
+        let scroll = UUID()
+        let owner = UUID()
+        let item = BrowserSelectionItemID.tab(UUID())
+        let viewport = CGRect(x: 0, y: 60, width: 230, height: 100)
+        state.register(sidebarViewport: viewport, for: sidebar)
+        state.register(scrollRegionFrame: viewport, for: scroll)
+        state.register(scrollContentOrigin: CGPoint(x: 0, y: 60), for: scroll)
+        state.register(
+            selectionTarget: item, in: space, frame: CGRect(x: 0, y: 20, width: 230, height: 36),
+            for: UUID(), sidebarViewportID: sidebar, scrollRegionID: scroll, isContentRelative: true)
+        let control = BrowserSidebarReorderGeometry.SelectionControl(
+            space: space, frame: CGRect(x: 202, y: 24, width: 28, height: 28),
+            sidebarViewportID: sidebar, scrollRegionID: scroll, isContentRelative: true)
+        state.updateSelectionControl(control, for: owner)
+
+        XCTAssertTrue(state.containsSelectionControl(at: CGPoint(x: 216, y: 98), in: space))
+        XCTAssertFalse(state.containsSelectionControl(at: CGPoint(x: 216, y: 98), in: other))
+        XCTAssertFalse(state.containsSelectionControl(at: CGPoint(x: 60, y: 98), in: space))
+        XCTAssertEqual(state.selectionItem(at: CGPoint(x: 60, y: 98), in: space), item)
+
+        state.register(scrollContentOrigin: CGPoint(x: 0, y: 20), for: scroll)
+        XCTAssertFalse(state.containsSelectionControl(at: CGPoint(x: 216, y: 98), in: space))
+        XCTAssertFalse(state.containsSelectionControl(at: CGPoint(x: 216, y: 58), in: space))
+        XCTAssertTrue(state.containsSelectionControl(at: CGPoint(x: 216, y: 65), in: space))
+
+        state.updateSelectionControl(nil, for: owner)
+        XCTAssertFalse(state.containsSelectionControl(at: CGPoint(x: 216, y: 65), in: space))
+        XCTAssertEqual(state.selectionItem(at: CGPoint(x: 216, y: 65), in: space), item)
+    }
+
+    func testSpaceManagerClosesTheInactiveSubSpaceTabWithoutChangingTheShownTab() throws {
+        let seed = SessionState.Seed.subSpaces
+        let work = try XCTUnwrap(seed.spaces.first)
+        let child = try XCTUnwrap(seed.spaces.first { $0.membership?.primaryID == work.id })
+        let shown = try XCTUnwrap(work.tabs.first { $0.placement == .current && $0.url != nil })
+        let target = try XCTUnwrap(child.tabs.first { $0.placement == .current })
+        let browser = BrowserStore.hostingPages(seed, showing: work.id, tabs: [work.id: shown.id])
+        var context = try XCTUnwrap(browser.sidebarListContext(for: child.id))
+        let assignment = context.assignment
+
+        context.closeTab(target.id, matching: assignment)
+        XCTAssertTrue(context.space.tabs.contains(target.id))
+        XCTAssertTrue(context.space.archive.entries.isEmpty)
+
+        context.actsAsShown = true
+        context.closeTab(target.id, matching: assignment)
+        XCTAssertFalse(context.space.tabs.contains(target.id))
+        XCTAssertEqual(context.space.archive.entries.map(\.tab.id), [target.id])
+        XCTAssertEqual(browser.selectedSpaceID, work.id)
+        XCTAssertEqual(browser.shownTab?.id, shown.id)
+    }
+
     func testVirtualRowRunReorderPreservesScrollOriginLiftPreviewAndGapMovement() throws {
         let state = BrowserSidebarReorderState()
         let space = BrowserSpaceRuntimeAssignment(spaceID: fixedUUID(10), profileID: fixedUUID(11))
@@ -195,15 +252,11 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
 
         let rootView = VStack(spacing: 0) {
             Color.clear.frame(height: 100)
-            SpaceSidebarTabListScroll(browser: browser, space: liveSpace) {
+            SidebarListPane(
+                context: listContext, tabListHover: BrowserSidebarTabListHover(), openNewTab: {},
+                selectionStage: BrowserSidebarSelectionStage()
+            ) {
                 Color.clear
-            } content: {
-                BrowserSidebarTabList(
-                    context: listContext,
-                    alwaysShowsSavedTabs: true,
-                    showsClearAction: false,
-                    openNewTab: {}
-                )
             }
         }
         .environment(interaction)
