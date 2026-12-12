@@ -453,10 +453,11 @@ final class BrowserSidebarReorderState {
     func scrollRegionFrame(for id: UUID) -> CGRect? { geometry.scrollRegions[id] }
 
     /// Where the row of `item` in `space` is now, in the sidebar's global
-    /// space, while it scrolls in the region `scrollRegionID` names; nil while
-    /// no row of it is laid out there.
+    /// space, while it scrolls in the region `scrollRegionID` names, or stands
+    /// above the list as a pinned tile for nil; nil while no row of it is laid
+    /// out there.
     func registeredFrame(
-        of item: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment, scrollRegionID: UUID
+        of item: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment, scrollRegionID: UUID?
     ) -> CGRect? {
         guard let registered = geometry.row(item, in: space), registered.scrollRegionID == scrollRegionID else {
             return nil

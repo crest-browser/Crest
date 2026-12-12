@@ -195,7 +195,10 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
 
         let rootView = VStack(spacing: 0) {
             Color.clear.frame(height: 100)
-            SidebarListPane(context: listContext, tabListHover: BrowserSidebarTabListHover(), openNewTab: {}) {
+            SidebarListPane(
+                context: listContext, tabListHover: BrowserSidebarTabListHover(), openNewTab: {},
+                selectionStage: BrowserSidebarSelectionStage()
+            ) {
                 Color.clear
             }
         }

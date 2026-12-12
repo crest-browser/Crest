@@ -15,6 +15,9 @@ struct SidebarListPane<Background: View>: View {
     let context: BrowserSidebarListContext
     let tabListHover: BrowserSidebarTabListHover
     let openNewTab: () -> Void
+    /// Where the list says what the rows, and the pinned tiles above them,
+    /// draw of the selection it moves between them.
+    let selectionStage: BrowserSidebarSelectionStage
     @ViewBuilder let background: () -> Background
 
     @State private var link = SidebarListLink()
@@ -22,6 +25,7 @@ struct SidebarListPane<Background: View>: View {
     var body: some View {
         SidebarListRepresentable(
             list: context, interaction: sidebarInteraction, tabListHover: tabListHover, openNewTab: openNewTab,
+            selectionStage: selectionStage,
             background: background().frame(maxWidth: .infinity, maxHeight: .infinity), link: link
         )
         .onGeometryChange(for: CGRect.self) { proxy in
@@ -57,6 +61,7 @@ private struct SidebarListRepresentable<Background: View>: NSViewRepresentable {
     let interaction: BrowserSidebarInteractionState
     let tabListHover: BrowserSidebarTabListHover
     let openNewTab: () -> Void
+    let selectionStage: BrowserSidebarSelectionStage
     let background: Background
     let link: SidebarListLink
 
@@ -67,7 +72,7 @@ private struct SidebarListRepresentable<Background: View>: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> SidebarListView {
-        let view = SidebarListView(frame: .zero)
+        let view = SidebarListView(stage: selectionStage)
         link.view = view
         view.viewportFrame = link.viewport
         let host = NSHostingView(rootView: SidebarListHostedView(content: background, environment: context.environment))

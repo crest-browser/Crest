@@ -274,8 +274,8 @@ extension EnvironmentValues {
     @Entry var browserSidebarRowJoinsReorder = true
 }
 
-/// Leaves a row's place empty while the list's selection carries the row.
-/// Its badge goes with it, so this lies over everything the row draws.
+/// Leaves a row's place, or a pinned tile's, empty while the list's selection
+/// carries it. Its badge goes with it, so this lies over everything it draws.
 struct BrowserSidebarCarriedRow: ViewModifier {
     let tabID: UUID
 

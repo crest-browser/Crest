@@ -140,6 +140,7 @@ struct PinnedTabTile: View {
             CrestMotion.contentState.unlessReducingMotion(reduceMotion),
             value: loaded
         )
+        .modifier(BrowserSidebarCarriedRow(tabID: tab.id))
         .crestCollectionItemTransition()
     }
 

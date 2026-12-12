@@ -15,18 +15,32 @@ struct PinnedTabSelectionButton: View {
     /// The tab's page, whose statuses dress the tile while they last.
     var statusSource: BrowserTabStatusSource? = nil
     let iconCustomization: BrowserIconCustomizationPresentation
+    /// The colors the favicon is known to be seen in, for a picture of a tile
+    /// that has read them.
+    var knownPalette: BrowserFaviconPalette? = nil
 
     @Environment(\.browserInteractionCapabilities) private var capabilities
+    @Environment(\.browserSidebarRowLook) private var fixedLook
+    @Environment(\.browserSidebarSelectionStage) private var selectionStage
     @Environment(\.tabFaviconIsReplaced) private var isIconReplaced
     @State private var isHovering = false
     /// The colors the pin's favicon is seen in, once read from its image.
-    @State private var palette: BrowserFaviconPalette?
+    @State private var readPalette: BrowserFaviconPalette?
+    private var palette: BrowserFaviconPalette? { readPalette ?? knownPalette }
     private var iconScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
     private var favicon: FaviconAssets.Image? { tab.iconMode.showsFavicon ? favicons.icon(of: tab.id) : nil }
+
+    /// What the tile draws of the selection: what the list that moves it
+    /// says, or all of it where the tile is selected and no list says.
+    private var look: BrowserSidebarRowLook {
+        fixedLook ?? selectionStage?.tileLook(of: tab.id) ?? (isSelected ? .selected : .resting)
+    }
 
     // MARK: - Body
 
     var body: some View {
+        let look = self.look
+        let isLed = isSelected && (fixedLook != nil || selectionStage != nil)
         let contentScale = BrowserSidebarDensity(iconScale).contentScale
         let iconSize = 19 * contentScale
         let plateInset = CrestSpacing.extraSmall * contentScale
@@ -54,10 +68,14 @@ struct PinnedTabSelectionButton: View {
                 .contentShape(.rect)
                 .modifier(
                     PinnedTabInteractionSurface(
+                        tabID: tab.id,
                         palette: palette,
                         siteTheme: siteTheme,
-                        isSelected: isSelected,
-                        isHovering: isHovering || isMultiSelected,
+                        // A carried tile, which is out of sight, draws what it
+                        // shows as the selection lands on it.
+                        isSelected: look.readsSelected || look.isCarried,
+                        isHovering: isHovering && !isLed || isMultiSelected,
+                        drawsSelection: look.drawsSurface || look.isCarried,
                         isMultiSelected: isMultiSelected,
                         branding: branding,
                         statusSource: statusSource
@@ -68,12 +86,12 @@ struct PinnedTabSelectionButton: View {
         .onHover { isHovering = $0 }
         .task(id: favicon?.identity) {
             guard let favicon else {
-                palette = nil
+                readPalette = nil
                 return
             }
             let extracted = await BrowserFaviconPaletteLoader.shared.palette(for: favicon.data)
             guard !Task.isCancelled else { return }
-            palette = extracted
+            readPalette = extracted
         }
     }
 

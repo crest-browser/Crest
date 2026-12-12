@@ -16,8 +16,9 @@ import SwiftUI
 /// Scrolling moves the rows without SwiftUI at all. With VoiceOver or Switch
 /// Control on, the list hosts every row, so each one can be reached.
 ///
-/// `SidebarListSelection` moves the selection between the rows and to the
-/// list's edges, and what each row draws is in `SidebarListView+Rows`.
+/// `SidebarListSelection` moves the selection between the rows, to the
+/// list's edges and to the pinned tiles above the list. What each row draws
+/// is in `SidebarListView+Rows`.
 @MainActor
 final class SidebarListView: NSView {
     // MARK: - Types
@@ -58,9 +59,12 @@ final class SidebarListView: NSView {
         /// Whether the list shows another tab as selected besides `shown`, as
         /// the Space manager may: each then draws its own selection.
         var showsSeveral: Bool
-        /// The tab the window shows in the list, wherever it lies, which the
-        /// selection follows.
+        /// The tab the window shows in the list, wherever it lies, or in a
+        /// pinned tile above it, which the selection follows.
         var shown: SidebarListLead?
+        /// The pinned tiles that show selected for the tab the window shows
+        /// in another Space, as the Spaces of a group share their pins.
+        var pinsShownElsewhere: Set<UUID>
         var selectorStyle: SidebarListSelectorStyle
         var drag: DragLayout?
         var metrics: RowMetrics
@@ -121,6 +125,7 @@ final class SidebarListView: NSView {
         didSet {
             guard viewportFrame != oldValue else { return }
             reorder.registerScrollRegion()
+            selection.viewportDidMove()
         }
     }
     private(set) var configuration: Configuration?
@@ -175,9 +180,10 @@ final class SidebarListView: NSView {
     private var gapHide: Task<Void, Never>?
 
     // Selection
-    let selection = SidebarListSelection()
+    let selection: SidebarListSelection
     private(set) var showsSeveralSelected = false
     private(set) var shown: SidebarListLead?
+    private(set) var pinsShownElsewhere: Set<UUID> = []
     /// The size the list last took the selection into account at.
     private var selectionSize = CGSize.zero
 
@@ -260,8 +266,11 @@ final class SidebarListView: NSView {
 
     // MARK: - Initializers
 
-    override init(frame: NSRect) {
-        super.init(frame: frame)
+    /// A list that says on `stage` what its rows and the pinned tiles draw of
+    /// the selection.
+    init(stage: BrowserSidebarSelectionStage) {
+        selection = SidebarListSelection(stage: stage)
+        super.init(frame: .zero)
         wantsLayer = true
         scrollView.drawsBackground = false
         scrollView.borderType = .noBorder
@@ -457,17 +466,20 @@ final class SidebarListView: NSView {
             }
             drag = layout
         }
-        // The tab the window shows anywhere in the list, folders included. A
-        // pin lies above the list.
+        // The tab the window shows anywhere in the list, folders included, or
+        // pinned above it.
         let space = context.space
         let shown = context.window.shownTabID(in: space.id).flatMap { space.shownTab($0) }
-            .flatMap { $0.placement.isGrid ? nil : SidebarListLead($0, in: space) }
+            .map { SidebarListLead($0, in: space) }
+        let pinsShownElsewhere = Set(
+            space.shownPins.map(\.id).filter { $0 != shown?.id && context.shows($0) })
         let appearance = BrowserDeviceAppearanceStore.shared
         let metrics = RowMetrics(
             tabScale: appearance.tabScale, hasBorders: appearance.tabs.borders == .all,
             density: BrowserSidebarDensity.current)
         return Snapshot(
             entries: entries, showsSeveral: showsSeveral(besides: shown, context), shown: shown,
+            pinsShownElsewhere: pinsShownElsewhere,
             selectorStyle: SidebarListSelectorStyle(context: context, environment: configuration.environment),
             drag: drag, metrics: metrics,
             folderShapes: folderShapes(of: entries, configuration))
@@ -479,7 +491,8 @@ final class SidebarListView: NSView {
     /// and only a pin, which lies above the list, shows in another's.
     private static func showsSeveral(besides shown: SidebarListLead?, _ context: BrowserSidebarListContext) -> Bool {
         guard context.actsAsShown, context.window.shownSpaceID != context.space.id else { return false }
-        return context.browser.selectedTabID(in: context.space.id) != shown?.id || shown?.isSplitMember == true
+        let shownRow = shown.flatMap { $0.isPin ? nil : $0 }
+        return context.browser.selectedTabID(in: context.space.id) != shownRow?.id || shownRow?.isSplitMember == true
     }
 
     private func apply(_ snapshot: Snapshot, animated: Bool) {
@@ -524,6 +537,7 @@ final class SidebarListView: NSView {
         drag = snapshot.drag
         showsSeveralSelected = snapshot.showsSeveral
         shown = snapshot.shown
+        pinsShownElsewhere = snapshot.pinsShownElsewhere
         let spring: Spring = dragChanged || drag != nil ? CrestMotion.dragReorderSpring : CrestMotion.collectionSpring
         relayout(from: previous, along: spring)
         // A row whose content changed draws again, and every row once each
