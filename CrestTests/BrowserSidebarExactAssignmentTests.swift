@@ -42,6 +42,28 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
         )
     }
 
+    func testSpaceManagerClosesTheInactiveSubSpaceTabWithoutChangingTheShownTab() throws {
+        let seed = SessionState.Seed.subSpaces
+        let work = try XCTUnwrap(seed.spaces.first)
+        let child = try XCTUnwrap(seed.spaces.first { $0.membership?.primaryID == work.id })
+        let shown = try XCTUnwrap(work.tabs.first { $0.placement == .current && $0.url != nil })
+        let target = try XCTUnwrap(child.tabs.first { $0.placement == .current })
+        let browser = BrowserStore.hostingPages(seed, showing: work.id, tabs: [work.id: shown.id])
+        var context = try XCTUnwrap(browser.sidebarListContext(for: child.id))
+        let assignment = context.assignment
+
+        context.closeTab(target.id, matching: assignment)
+        XCTAssertTrue(context.space.tabs.contains(target.id))
+        XCTAssertTrue(context.space.archive.entries.isEmpty)
+
+        context.actsAsShown = true
+        context.closeTab(target.id, matching: assignment)
+        XCTAssertFalse(context.space.tabs.contains(target.id))
+        XCTAssertEqual(context.space.archive.entries.map(\.tab.id), [target.id])
+        XCTAssertEqual(browser.selectedSpaceID, work.id)
+        XCTAssertEqual(browser.shownTab?.id, shown.id)
+    }
+
     func testVirtualRowRunReorderPreservesScrollOriginLiftPreviewAndGapMovement() throws {
         let state = BrowserSidebarReorderState()
         let space = BrowserSpaceRuntimeAssignment(spaceID: fixedUUID(10), profileID: fixedUUID(11))

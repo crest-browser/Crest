@@ -336,12 +336,12 @@ struct BrowserTabOrganizationMenuContent: View {
             role: .destructive
         ) {
             let placement = tab.placement
-            performIfCurrent {
-                if !placement.isDurable {
-                    organizationAction.close(assignment, expectedPlacement: placement)
-                } else {
+            if placement.isDurable {
+                performIfCurrent {
                     organizationAction.delete(assignment, expectedPlacement: placement)
                 }
+            } else {
+                context.closeTab(assignment.tabID, matching: sourceAssignment)
             }
         }
     }

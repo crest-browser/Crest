@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mac-space-manager-close-tab",
+      "category": "fixed",
+      "message": "Close Tab in the Space manager works for tabs in any Space or Sub-Space.",
+      "platforms": ["mac"]
+    }
+  ]
+}
