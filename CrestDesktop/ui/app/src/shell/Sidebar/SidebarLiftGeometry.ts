@@ -174,6 +174,43 @@ export class SidebarLiftGeometry {
         );
     }
 
+    /** The mounted list that draws this projected gap. */
+    public static listForGap(page: Element | null, gap: SidebarListGap): HTMLElement | undefined {
+        return [...(page?.querySelectorAll<HTMLElement>("[data-list-section]") ?? [])].find(
+            (list) =>
+                TabPlacement.named(list.dataset.listSection) === gap.section &&
+                (list.dataset.listFolder || null) === gap.folderId,
+        );
+    }
+
+    /** Whether a release is still in the gap the sidebar drew for this destination. */
+    public static showsGapAt(page: Element | null, gap: SidebarListGap, x: number, y: number): boolean {
+        const list = SidebarLiftGeometry.listForGap(page, gap);
+        if (!list) return false;
+        const clip = list.closest(".tab-list-scroll")?.getBoundingClientRect();
+        if (clip && (x < clip.left || x >= clip.right || y < clip.top || y >= clip.bottom)) return false;
+
+        const atEnd = gap.beforeRowId === null;
+        const marker = atEnd
+            ? list
+            : SidebarLiftGeometry.rowsOf(list).find((row) => row.dataset.row === gap.beforeRowId);
+        if (!marker?.classList.contains(atEnd ? "drop-at-end" : "drop-before")) return false;
+
+        const box = marker.getBoundingClientRect();
+        const style = getComputedStyle(marker, atEnd ? "::after" : "::before");
+        const height = Number.parseFloat(style.height);
+        const top = atEnd
+            ? box.top + Number.parseFloat(style.top)
+            : box.bottom - Number.parseFloat(style.bottom) - height;
+        return (
+            Number(style.opacity) > 0 &&
+            x >= box.left + Number.parseFloat(style.left) &&
+            x < box.right - Number.parseFloat(style.right) &&
+            y >= top &&
+            y < top + height
+        );
+    }
+
     /** Resolves the innermost eligible target at the pointer's resting position. */
     public static aimUnder(
         x: number,
