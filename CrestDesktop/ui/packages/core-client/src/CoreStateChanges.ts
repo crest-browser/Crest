@@ -110,11 +110,6 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         return updated;
     }
 
-    /** Applies a single published `change` to the read model. */
-    public apply(change: Change): void {
-        performChange(change, this, { updatesReadModel: true });
-    }
-
     /**
      * A collection after a change that names what it updated and removed, and
      * maybe a new order. An updated item keeps its place; a new one goes last, or

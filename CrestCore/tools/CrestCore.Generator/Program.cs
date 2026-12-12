@@ -4,10 +4,11 @@ namespace CrestCore.Generator;
 
 /// Generates the contract codecs and models from the C# contract records.
 ///
-/// `dotnet run --project CrestCore/tools/CrestCore.Generator -- [--check] [--root PATH] [--catalog PATH]`
+/// `Scripts/control-plane/generate-contracts.sh [--check] [--root PATH] [--catalog PATH]`
 /// writes the C# codec, the two Swift files, the C tag header, the C++
-/// engine codec and the desktop interface's TypeScript models and codec. With `--check` it writes nothing and fails when any output is
-/// stale. Either way it fails when a Swift source other than its own calls a
+/// engine codec and the desktop interface's TypeScript models and codec.
+/// With `--check` it writes nothing and fails when any output is stale.
+/// Either way it fails when a Swift source other than its own calls a
 /// wire initializer, or when a view source reads a read-model object's whole
 /// record.
 internal static class Program {
