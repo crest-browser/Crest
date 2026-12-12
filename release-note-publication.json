@@ -3,6 +3,6 @@
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
     "development": "dock-menu-icons-drawn-at-launch",
-    "nightly": "smooth-address-bar-move"
+    "nightly": "dock-menu-icons-drawn-at-launch"
   }
 }
