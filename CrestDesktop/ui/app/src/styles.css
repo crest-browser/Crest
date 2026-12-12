@@ -1472,6 +1472,9 @@ button {
 
 .title-bar-drag {
     flex: 1;
+    /* The title bar supplies the drag region. This spacer follows the address
+       controls in document order and would otherwise cover their native hit areas. */
+    -webkit-app-region: initial;
 }
 
 /* Windows 11's caption buttons, in the system's own glyphs. */
