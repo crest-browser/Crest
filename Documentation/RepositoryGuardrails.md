@@ -211,4 +211,13 @@ brew install periphery
 Scripts/audit-periphery.sh
 ```
 
-The script scans the WebKit app, the Chromium product and the iOS app across Debug and Release; Periphery builds into its own cache, which you remove when the audit is done. It retains Objective-C-accessible declarations and Codable properties up front. Its remaining findings are evidence only. Before deleting anything, prove references and target membership, run the affected builds and tests, and account for dynamic WebKit, AppKit, delegate, serialization, and preview entry points.
+The script scans the WebKit app, the Chromium product and the iOS app in Debug
+and Release. Debug includes the tests. Release scans the shipping targets alone,
+so it can flag declarations used only by tests. Each build has its own temporary
+index to keep results separate across checkouts. The script removes the build
+directory after each scan and on early exit.
+
+The audit retains Objective-C-accessible declarations and Codable properties.
+Treat the remaining findings as leads. Before deleting code, verify references
+and target membership, run the affected builds and tests, and account for
+dynamic WebKit, AppKit, delegate, serialization and preview entry points.
