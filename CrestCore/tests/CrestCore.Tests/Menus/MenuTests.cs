@@ -45,6 +45,7 @@ public sealed partial class BrowserContractsTests {
         public required Guid Preparing { get; init; }
         public required Guid Blocked { get; init; }
         public required Guid Finished { get; init; }
+        public required string Visited { get; init; }
 
         public Guid Workspace => Device.Workspace;
 
@@ -53,6 +54,15 @@ public sealed partial class BrowserContractsTests {
         /// The fixture on `platform`, the Mac unless named.
         public static MenuFixture Build(DevicePlatform? platform = null, RecordingEngine? binding = null) {
             var session = TwoSpaceSession();
+            const string visited = "https://visited.example/";
+            session["spaces"]![0]!["history"] = new JsonArray(new JsonObject {
+                ["id"] = Guid.NewGuid().ToString(),
+                ["url"] = visited,
+                ["title"] = "Visited",
+                ["firstVisitedAt"] = 0.0,
+                ["lastVisitedAt"] = 0.0,
+                ["visitCount"] = 1
+            });
             var device = new TestDevice(session, platform: platform);
             if (binding is not null) device.Register(binding, EngineCapability.BeforeUnload, EngineCapability.ContentBlocking);
             var space = SpaceId(session["spaces"]![0]!);
@@ -116,7 +126,8 @@ public sealed partial class BrowserContractsTests {
                 SetupSpace = added.OfType<SetupDraftChanged>().Last().Draft!.Spaces.Single(candidate => candidate.IsNew).SpaceId,
                 Preparing = preparing,
                 Blocked = blocked,
-                Finished = finished
+                Finished = finished,
+                Visited = visited
             };
         }
 
@@ -179,6 +190,7 @@ public sealed partial class BrowserContractsTests {
         ("preparing download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Preparing)),
         ("blocked download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Blocked)),
         ("finished download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished)),
+        ("history row", fixture => new HistoryRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Visited)),
         ("finished file", fixture => new DownloadFileMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished)),
         .. UtilitySurface.All.Select(surface => ($"{surface.Name} filters", (Func<MenuFixture, Query<MenuAnswer>>)(fixture =>
             new UtilityFilterMenu(fixture.Workspace, fixture.Window, fixture.Space, surface, surface.Filters[^1])))),

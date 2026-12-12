@@ -57,7 +57,7 @@ export class UtilityRowView implements UtilityListRowVisitor<UtilityView> {
     }
 
     public historyUtilityRow(row: HistoryUtilityRow): UtilityView {
-        return UtilityView.of(HistoryRow, { model: new HistoryRowModel(this.session, this.space, row) });
+        return UtilityView.of(HistoryRow, { model: new HistoryRowModel(this.session, this.space, row, this.menus) });
     }
 
     public downloadUtilityRow(row: DownloadUtilityRow): UtilityView {

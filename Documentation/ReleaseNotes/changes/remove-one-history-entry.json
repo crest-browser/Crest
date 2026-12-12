@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "library-history-remove-one-entry",
+      "category": "new",
+      "message": "Remove a single page from History in the Library: right-click it, or touch and hold it on iPhone and iPad. Thanks to Jacob Kjellerstedt (@kjellerstedt)."
+    }
+  ]
+}

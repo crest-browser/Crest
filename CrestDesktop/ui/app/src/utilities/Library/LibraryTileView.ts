@@ -57,7 +57,7 @@ export class LibraryTileView implements UtilityListRowVisitor<UtilityView> {
     }
 
     public historyUtilityRow(row: HistoryUtilityRow): UtilityView {
-        return UtilityView.of(HistoryTile, { model: new HistoryRowModel(this.session, this.space, row) });
+        return UtilityView.of(HistoryTile, { model: new HistoryRowModel(this.session, this.space, row, this.menus) });
     }
 
     public downloadUtilityRow(row: DownloadUtilityRow): UtilityView {

@@ -53,6 +53,12 @@ struct BrowserUtilityGridTile: View {
             .buttonStyle(Self.tileStyle)
             .accessibilityLabel("Open \(entry.title)")
             .accessibilityIdentifier(BrowserUtilityAccessibilityID.historyRow(entry.id))
+            .contextMenu {
+                Button("Remove", systemImage: "trash", role: .destructive) {
+                    actions.removeHistoryEntry(entry, assignment)
+                }
+                .crestMenuActionLabelStyle()
+            }
 
         case .download(let download):
             BrowserUtilityDownloadTile(download: download, assignment: assignment, actions: actions)

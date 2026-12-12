@@ -26,6 +26,14 @@ struct BrowserUtilityListRow: View {
         .crestHoverSurface(
             cornerRadius: BrowserSidebarMetrics.layerCornerRadius()
         )
+        // A list reads swipe actions only from a row's outermost view.
+        #if os(iOS)
+            .swipeActions(edge: .trailing) {
+                if case .history(let entry) = item {
+                    removeHistoryButton(entry)
+                }
+            }
+        #endif
     }
 
     private enum PageRowItem {
@@ -94,6 +102,18 @@ struct BrowserUtilityListRow: View {
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityIdentifier(accessibilityID)
+        .contextMenu {
+            if case .history(let entry) = page {
+                removeHistoryButton(entry)
+                    .crestMenuActionLabelStyle()
+            }
+        }
+    }
+
+    private func removeHistoryButton(_ entry: HistoryEntryState) -> some View {
+        Button("Remove", systemImage: "trash", role: .destructive) {
+            actions.removeHistoryEntry(entry, assignment)
+        }
     }
 
     /// Why the tab was archived, in the row's own ink so it reads on every
