@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "floating-sidebar-top-pin-spacing",
+      "category": "fixed",
+      "message": "Pinned tabs sit closer to the top of the floating sidebar when the address bar is set to Top.",
+      "platforms": ["mac"]
+    }
+  ]
+}
