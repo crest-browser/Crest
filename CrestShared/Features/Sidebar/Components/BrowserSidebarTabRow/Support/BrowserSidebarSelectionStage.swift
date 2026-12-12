@@ -10,14 +10,6 @@ import SwiftUI
 final class BrowserSidebarSelectionStage {
     // MARK: - Types
 
-    /// What a pinned tile draws its icon and its selection with, which it
-    /// works out from its favicon and its page.
-    struct TileColors: Equatable {
-        let accent: Color
-        let siteTheme: BrowserTabIconAccent?
-        let palette: BrowserFaviconPalette?
-    }
-
     @MainActor
     @Observable
     fileprivate final class Row: BrowserStoreFirstObservable {
@@ -26,8 +18,10 @@ final class BrowserSidebarSelectionStage {
             set { publish(newValue, into: \.lookStorage, as: \.look) }
         }
         @ObservationIgnored private(set) var lookStorage = BrowserSidebarRowLook.resting
-        /// What the tab's pinned tile last drew with.
-        @ObservationIgnored var tileColors: TileColors?
+        #if os(macOS)
+            /// Where the tab's pinned tile shows the moving selection.
+            @ObservationIgnored weak var tileUnderlay: BrowserSidebarTileUnderlay.PlatformView?
+        #endif
     }
 
     /// Whether the list leads the pinned tiles.
@@ -90,10 +84,13 @@ final class BrowserSidebarSelectionStage {
         return shownElsewhere.contains(tabID) ? .selected : look
     }
 
-    /// What the pinned tile of `tabID` last drew with, unobserved.
-    func tileColors(of tabID: UUID) -> TileColors? {
-        rows[tabID]?.tileColors
-    }
+    #if os(macOS)
+        /// Where the pinned tile of `tabID` shows the moving selection, or nil
+        /// while no such tile is drawn.
+        func tileUnderlay(of tabID: UUID) -> BrowserSidebarTileUnderlay.PlatformView? {
+            rows[tabID]?.tileUnderlay
+        }
+    #endif
 
     private func row(of tabID: UUID) -> Row {
         if let row = rows[tabID] { return row }
@@ -117,10 +114,12 @@ final class BrowserSidebarSelectionStage {
         tiles.shownElsewhere = shownElsewhere
     }
 
-    /// The pinned tile of `tabID` draws with `colors`.
-    func recordTile(_ colors: TileColors, of tabID: UUID) {
-        row(of: tabID).tileColors = colors
-    }
+    #if os(macOS)
+        /// The pinned tile of `tabID` shows the moving selection in `underlay`.
+        func recordTile(_ underlay: BrowserSidebarTileUnderlay.PlatformView, of tabID: UUID) {
+            row(of: tabID).tileUnderlay = underlay
+        }
+    #endif
 
     /// The row of `tabID` shows its rename field.
     func beginRenaming(_ tabID: UUID) {

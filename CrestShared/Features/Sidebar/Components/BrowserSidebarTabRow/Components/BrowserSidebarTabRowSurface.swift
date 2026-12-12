@@ -186,12 +186,15 @@ private struct BrowserSidebarTabRowAppearance: ViewModifier {
     @Environment(\.sidebarLayerDepth) private var depth
     @Environment(\.browserSidebarRowLook) private var fixedLook
     @Environment(\.browserSidebarSelectionStage) private var selectionStage
+    @Environment(\.browserSidebarSelectionGlide) private var selectionGlide
 
-    /// What the row draws of the selection: what its list says, or all of it
-    /// where the row's tab is selected and no list says.
+    /// What the row draws of the selection: what its list says, or the
+    /// selection on its way from it or to it, or all of it where the row's
+    /// tab is selected and neither says.
     private var look: BrowserSidebarRowLook {
         if let fixedLook { return fixedLook }
         if let selectionStage { return selectionStage.look(of: configuration.tab.id) }
+        if let look = selectionGlide?.look(of: configuration.tab.id) { return look }
         return configuration.isSelected ? .selected : .resting
     }
 
@@ -274,8 +277,8 @@ extension EnvironmentValues {
     @Entry var browserSidebarRowJoinsReorder = true
 }
 
-/// Leaves a row's place, or a pinned tile's, empty while the list's selection
-/// carries it. Its badge goes with it, so this lies over everything it draws.
+/// Leaves a row's place empty while the list's selection carries it. Its badge
+/// goes with it, so this lies over everything the row draws.
 struct BrowserSidebarCarriedRow: ViewModifier {
     let tabID: UUID
 

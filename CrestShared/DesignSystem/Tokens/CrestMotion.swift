@@ -215,6 +215,8 @@ enum CrestMotion {
     static var scrollAlignment: Animation {
         .snappy(duration: scrollAlignmentTransition, extraBounce: 0)
     }
+    /// The sidebar's selection moving between rows and pinned tabs.
+    static var selectionGlide: Animation { .spring(selectionGlideSpring) }
     static var contentNavigation: Animation {
         .snappy(duration: contentNavigationTransition, extraBounce: 0.04)
     }

@@ -38,10 +38,6 @@ struct BrowserTabAppearanceSurface: ViewModifier {
     @Environment(\.deviceColorScheme) private var deviceColorScheme
     @Environment(\.sidebarLayerDepth) private var depth
 
-    /// Whether this is what lies on a selected pin's surface, which something
-    /// else draws under it.
-    private var isPinPicture: Bool { isPinned && isSelected && !drawsSelection }
-
     /// The scheme the device's material draws in here, whose glass a selection
     /// on the material lifts and edges, whatever scheme the surroundings read.
     private var materialScheme: ColorScheme {
@@ -62,14 +58,11 @@ struct BrowserTabAppearanceSurface: ViewModifier {
         let showsSelection = isSelected && drawsSelection
         content
             .environment(\.browserTabSelectionGround, selectionGround(style: style, fill: fill))
-            .transformEnvironment(\.colorScheme) { scheme in
-                if isPinPicture { scheme = style.contentScheme(onMaterial: materialScheme) }
-            }
             .modifier(
                 CrestInteractiveSurfaceModifier(
                     isSelected: showsSelection, selectionEmphasis: selectionEmphasis,
                     isHovering: isHovering, cornerRadius: radius, isPressed: false,
-                    showsRestingSurface: isPinned && !isPinPicture,
+                    showsRestingSurface: isPinned,
                     selectedBorderColor: selectedBorder(style: style, showsBorder: showsBorder),
                     selectedBorderWidth: isPinned ? CrestLayout.pinnedAccentBorderWidth : 1,
                     customSelectedFill: showsSelection ? selectedFill(style: style, fill: fill) : nil,
@@ -78,7 +71,7 @@ struct BrowserTabAppearanceSurface: ViewModifier {
                     customHoverFill: hover > 0 && !reduceTransparency
                         ? Color.primary.mix(with: accent, by: hover).opacity(CrestOpacity.hover) : nil,
                     customRestingFill: isPinned && fill > 0 && !reduceTransparency ? accent.opacity(fill * 0.2) : nil,
-                    restingBorderColor: showsBorder && !isPinPicture ? accent : .clear,
+                    restingBorderColor: showsBorder ? accent : .clear,
                     selectionPaper: showsSelection ? paper(style: style) : nil)
             )
             .background {
