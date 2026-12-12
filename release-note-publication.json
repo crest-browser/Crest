@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "smooth-library-slide",
+    "development": "dock-menu-icons-drawn-at-launch",
     "nightly": "smooth-address-bar-move"
   }
 }
