@@ -231,8 +231,8 @@ public static class NativeSyncMaterializer {
 
     private static List<ArchivedTabState> Archive(Guid space, IReadOnlyList<SyncSessionRecord> records, SyncPreferences policy, SpaceState? local,
         IReadOnlyList<TabState> tabs) {
-        if (!policy.HistoryAndArchive) return [.. local?.ArchivedTabs ?? []];
         var active = tabs.Select(tab => tab.Id).ToHashSet();
+        if (!policy.HistoryAndArchive) return [.. (local?.ArchivedTabs ?? []).Where(archived => !active.Contains(archived.Tab.Id))];
         var byId = (local?.ArchivedTabs ?? []).ToDictionary(archived => archived.Tab.Id);
         var localOnly = byId.Values.Where(archived => !Portable(archived.Tab) && !active.Contains(archived.Tab.Id)).ToArray();
         var localOnlyIds = localOnly.Select(archived => archived.Tab.Id).ToHashSet();

@@ -393,6 +393,262 @@ public sealed partial class BrowserContractsTests {
                 SpaceIn(device.Session, space)!["browsingPreferences"]!["currentTabCleanupPolicy"]!.GetValue<string>());
     }
 
+    /// The person chose to never archive tabs and closed that device before
+    /// another, still under twelve hours, opened and swept its tabs. Nothing but
+    /// the Space reaches the second one, and it opens every tab again by itself,
+    /// in its folder, whether or not the cloud already has its sweep. A build
+    /// before the choice was dated may have made it.
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    public void ADeviceTakesItsOwnCleanupBackOnceItHearsTheSpaceKeepsItsTabs(bool sent, bool dated) {
+        var (space, folder) = (Fixed(1_640), Fixed(1_641));
+        Guid[] tabs = [.. Enumerable.Range(1_642, 4).Select(Fixed)];
+        var stale = CleanupSession(space, CurrentTabCleanup.After12Hours, HoursAgo(24 * 5), tabs);
+        FirstSpace(stale)["folders"] = new JsonArray(FolderOf(folder, "Trip", location: "current"));
+        FirstSpace(stale)["tabs"]![1]!["folderID"] = SwiftId(folder);
+        using var away = new SyncingDevice(stale, CloudHolding(stale, 1_650)(1_651));
+        var chosen = ChosenSpace(away, space, CurrentTabCleanup.Never, dated ? HoursAgo(24) : null, 1_000);
+
+        away.Edit(workspace => new SweepExpiredRecords(workspace));
+        Assert.All(tabs, tab => AssertArchived(away, space, tab));
+        if (sent) away.MarkUploaded();
+        away.Merge(chosen);
+
+        AssertOpen(away, space, tabs);
+        Assert.Equal(folder, StoredSessionCodec.Identity(SpaceIn(away.Session, space)!["tabs"]!.AsArray()
+            .Single(tab => StoredSessionCodec.Identity(tab!["id"]) == tabs[1])!["folderID"]));
+        Assert.All(tabs, tab => Assert.Contains(Name(SyncRecordKind.Tab, tab), away.Journal.Pending));
+        away.Edit(workspace => new SweepExpiredRecords(workspace));
+        AssertOpen(away, space, tabs);
+    }
+
+    /// Another device used a tab and closed for good before this one swept it
+    /// from its old copy. The tab opens again here by itself, on the page the
+    /// other left it at, whichever device's clock is ahead.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1_000)]
+    public void ADeviceTakesItsOwnCleanupBackOnceItHearsTheTabWasUsed(ulong clock) {
+        var (space, used, other) = (Fixed(1_652), Fixed(1_653), Fixed(1_654));
+        var stale = CleanupSession(space, CurrentTabCleanup.After12Hours, HoursAgo(24 * 5), used);
+        using var away = new SyncingDevice(stale, ClockAhead(CloudHolding(stale, 1_655)(1_656), by: 100));
+        var browsed = Browsed(away, used, HoursAgo(1), clock, other);
+
+        away.Edit(workspace => new SweepExpiredRecords(workspace));
+        AssertArchived(away, space, used);
+        away.Merge(browsed);
+
+        AssertShows(away, space, used, NewerPage);
+    }
+
+    /// What another device did with a tab before it closed for good reaches this
+    /// one apart from the Space, in either order. Once the Space keeps the tabs
+    /// this one swept, the tab shows the page the other left it at.
+    [Theory]
+    [InlineData(true, false, 50)]
+    [InlineData(true, false, 1_000)]
+    [InlineData(false, false, 50)]
+    [InlineData(false, false, 1_000)]
+    [InlineData(false, true, 1_000)]
+    public void ATabTakenBackKeepsWhatAnotherDeviceDidWithIt(bool tabFirst, bool sent, ulong clock) {
+        var (space, used, other) = (Fixed(1_657), Fixed(1_658), Fixed(1_659));
+        var stale = CleanupSession(space, CurrentTabCleanup.After12Hours, HoursAgo(24 * 5), used);
+        using var away = new SyncingDevice(stale, ClockAhead(CloudHolding(stale, 1_660)(1_661), by: 100));
+        var chosen = ChosenSpace(away, space, CurrentTabCleanup.Never, HoursAgo(72), 1_001);
+        var browsed = Browsed(away, used, HoursAgo(48), clock, other);
+
+        away.Edit(workspace => new SweepExpiredRecords(workspace));
+        if (sent) away.MarkUploaded();
+        foreach (var record in tabFirst ? new[] { browsed, chosen } : [chosen, browsed]) away.Merge(record);
+
+        AssertShows(away, space, used, NewerPage);
+    }
+
+    /// The person closed a tab on another device before this one swept it. It
+    /// stays closed when the Space turns out to keep its tabs, in whichever
+    /// order the two arrive, and the archive record goes on saying that the
+    /// person closed it.
+    [Theory]
+    [InlineData("Space first", 50)]
+    [InlineData("Space first", 1_000)]
+    [InlineData("close first", 50)]
+    [InlineData("close first", 1_000)]
+    [InlineData("together", 50)]
+    [InlineData("together", 1_000)]
+    [InlineData("one by one", 50)]
+    [InlineData("one by one", 1_000)]
+    public void ATabThePersonClosedStaysClosedWhenADeviceTakesItsCleanupBack(string arrival, ulong clock) {
+        var (space, closed, other) = (Fixed(1_662), Fixed(1_663), Fixed(1_664));
+        var stale = CleanupSession(space, CurrentTabCleanup.After12Hours, HoursAgo(24 * 5), closed);
+        using var away = new SyncingDevice(stale, ClockAhead(CloudHolding(stale, 1_665)(1_666), by: 100));
+        var chosen = ChosenSpace(away, space, CurrentTabCleanup.Never, HoursAgo(72), 999);
+        JsonObject[] close = [
+            SavedRecord(SyncRecordKind.Archive, new JsonObject {
+                ["tab"] = TabValue(TabOf(closed, activated: HoursAgo(24 * 5)), space),
+                ["archivedAt"] = At(HoursAgo(24)),
+                ["reason"] = "closed"
+            }, clock, other),
+            TombstoneRecord(SyncRecordKind.Tab, closed, space, clock + 1, other, SyncDeletionReason.Superseded, HoursAgo(24))
+        ];
+
+        away.Edit(workspace => new SweepExpiredRecords(workspace));
+        JsonObject[][] batches = arrival switch {
+            "Space first" => [[chosen], close],
+            "close first" => [close, [chosen]],
+            "one by one" => [[close[0]], [chosen], [close[1]]],
+            _ => [[chosen, .. close]]
+        };
+        foreach (var batch in batches) away.Merge(batch);
+
+        AssertArchived(away, space, closed);
+        Assert.Equal("closed", away.Journal.Value(SyncRecordKind.Archive, closed)!["reason"]!.GetValue<string>());
+    }
+
+    /// A tab cleaned up before the person chose to keep the Space's tabs stays
+    /// archived, whether this device alone cleaned it up or another had done so
+    /// first, and also when everything the cloud holds arrives again.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATabCleanedUpBeforeTheSpaceKeptItsTabsStaysArchived(bool elsewhere) {
+        var (space, idle, other) = (Fixed(1_667), Fixed(1_668), Fixed(1_669));
+        var known = CleanupSession(space, CurrentTabCleanup.After12Hours, HoursAgo(24 * 5), idle);
+        using var device = new SyncingDevice(known, ClockAhead(CloudHolding(known, 1_670)(1_671), by: 100));
+        // Elsewhere the tab went a day before the choice; here the choice comes
+        // an hour after the sweep.
+        var chosen = ChosenSpace(device, space, CurrentTabCleanup.Never, HoursAgo(elsewhere ? 24 : -1), 2_000);
+
+        device.Edit(workspace => new SweepExpiredRecords(workspace));
+        if (elsewhere) device.Merge(TombstoneRecord(SyncRecordKind.Tab, idle, space, 50, other, SyncDeletionReason.Retention, HoursAgo(48)));
+        device.MarkUploaded();
+        device.Merge(chosen);
+        AssertArchived(device, space, idle);
+        device.Merge(device.Journal.Records);
+
+        AssertArchived(device, space, idle);
+    }
+
+    /// Nothing says when a build that doesn't date the choice made it. Only a
+    /// cleanup of the last day counts as made after it.
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(48, false)]
+    public void AnUndatedChoiceTakesBackOnlyARecentCleanup(double hours, bool opens) {
+        var (space, swept, at) = (Fixed(1_672), Fixed(1_673), 10_000_000d);
+        var session = CleanupSession(space, CurrentTabCleanup.After12Hours, at - 24 * 5 * 3_600, swept);
+        var journal = CloudHolding(session, 1_674)(1_675);
+        var held = FirstSpace(session);
+        (held["archivedTabs"], held["tabs"]) = (new JsonArray(ArchivedOf(held["tabs"]![0]!.AsObject(), at, "autoCleanup")), new JsonArray());
+
+        journal.Stage(session, SyncDeletionReason.Retention, at);
+        Assert.NotNull(journal.Record(SyncRecordKind.Tab, swept)!["tombstone"]);
+        journal.Merge([Edited(journal.Record(SyncRecordKind.Space, space)!, 1_000, Fixed(1_676),
+            value => value["browsingPreferences"]!["currentTabCleanupPolicy"] = CurrentTabCleanup.Never.Name)], at + hours * 3_600);
+
+        Assert.Equal(opens, journal.Value(SyncRecordKind.Tab, swept) is not null);
+    }
+
+    /// The cloud saves this device's sweep just as the device takes it back. Both
+    /// of its records are then written past, so every device opens the tab and
+    /// none keeps it in its archive.
+    [Fact]
+    public void ACleanupTakenBackOnItsWayToTheCloudIsWrittenPast() {
+        var (space, swept) = (Fixed(1_684), Fixed(1_685));
+        var stale = CleanupSession(space, CurrentTabCleanup.After12Hours, HoursAgo(24 * 5), swept);
+        using var away = new SyncingDevice(stale, CloudHolding(stale, 1_686)(1_687));
+        var chosen = ChosenSpace(away, space, CurrentTabCleanup.Never, HoursAgo(24), 1_000);
+        var (tab, archive) = (Name(SyncRecordKind.Tab, swept), Name(SyncRecordKind.Archive, swept));
+
+        away.Edit(workspace => new SweepExpiredRecords(workspace));
+        var sent = new[] { tab, archive }.Select(name => (Name: name, Version: away.Journal.Version(name))).ToArray();
+        away.Merge(chosen);
+        var journal = away.Journal;
+        foreach (var (name, version) in sent) journal.MarkUploaded(name, version);
+
+        Assert.NotNull(journal.Value(SyncRecordKind.Tab, swept));
+        Assert.NotNull(journal.Record(SyncRecordKind.Archive, swept)!["tombstone"]);
+        Assert.All(sent, record => Assert.True(SyncVersionOf(journal.Version(record.Name)).CompareTo(SyncVersionOf(record.Version)) > 0));
+        Assert.True(journal.Pending.SetEquals([tab, archive]));
+        journal.MarkUploaded();
+        Assert.Empty(journal.Pending);
+    }
+
+    /// Another away device swept the same tab first, so the cloud holds its
+    /// archive record when this one takes its own sweep back. That record is
+    /// written past as well, or an earlier build would archive the tab from it
+    /// again each time it arrived.
+    [Theory]
+    [InlineData(50)]
+    [InlineData(1_000)]
+    public void ATabTakenBackLeavesTheArchiveAnotherDevicePutItIn(ulong clock) {
+        var (space, swept, other) = (Fixed(1_693), Fixed(1_694), Fixed(1_695));
+        var stale = CleanupSession(space, CurrentTabCleanup.After12Hours, HoursAgo(24 * 5), swept);
+        using var away = new SyncingDevice(stale, ClockAhead(CloudHolding(stale, 1_696)(1_697), by: 100));
+        var chosen = ChosenSpace(away, space, CurrentTabCleanup.Never, HoursAgo(24), 1_000);
+        var archived = SavedRecord(SyncRecordKind.Archive, new JsonObject {
+            ["tab"] = TabValue(TabOf(swept, activated: HoursAgo(24 * 5)), space),
+            ["archivedAt"] = At(HoursAgo(2)),
+            ["reason"] = "autoCleanup"
+        }, clock, other);
+
+        away.Edit(workspace => new SweepExpiredRecords(workspace));
+        away.Merge(archived);
+        away.Merge(chosen);
+
+        AssertOpen(away, space, swept);
+        var archive = Name(SyncRecordKind.Archive, swept);
+        Assert.NotNull(away.Journal.Record(SyncRecordKind.Archive, swept)!["tombstone"]);
+        Assert.Contains(archive, away.Journal.Pending);
+        Assert.True(SyncVersionOf(away.Journal.Version(archive)).Clock > clock);
+    }
+
+    /// A device that keeps its archive to itself takes its cleanup back too, and
+    /// the tab leaves that archive.
+    [Fact]
+    public void ADeviceThatDoesNotSyncItsArchiveTakesItsCleanupBack() {
+        var (space, swept) = (Fixed(1_688), Fixed(1_689));
+        var stale = CleanupSession(space, CurrentTabCleanup.After12Hours, HoursAgo(24 * 5), swept);
+        var journal = new JournalUnderTest(Fixed(1_690), historyAndArchive: false);
+        journal.Merge(CloudHolding(stale, 1_691)(1_692).Records);
+        using var away = new SyncingDevice(stale, journal);
+        var chosen = ChosenSpace(away, space, CurrentTabCleanup.Never, HoursAgo(24), 1_000);
+
+        away.Edit(workspace => new SweepExpiredRecords(workspace));
+        AssertArchived(away, space, swept);
+        away.Merge(chosen);
+
+        AssertOpen(away, space, swept);
+        Assert.Empty(ArchivedIds(SpaceIn(away.Session, space)!["archivedTabs"]));
+    }
+
+    /// Two devices that were both away swept the same tabs. The one that hears
+    /// the other's sweep together with the Space opens them for both.
+    [Fact]
+    public void TwoAwayDevicesTakeTheirCleanupsBackWithoutTheOneThatChose() {
+        var space = Fixed(1_677);
+        Guid[] tabs = [.. Enumerable.Range(1_678, 3).Select(Fixed)];
+        var stale = CleanupSession(space, CurrentTabCleanup.After12Hours, HoursAgo(24 * 5), tabs);
+        var cloud = CloudHolding(stale, 1_681);
+        using var first = new SyncingDevice(stale, cloud(1_682));
+        using var second = new SyncingDevice(stale, cloud(1_683));
+        var chosen = ChosenSpace(first, space, CurrentTabCleanup.Never, HoursAgo(24), 1_000);
+
+        first.Edit(workspace => new SweepExpiredRecords(workspace));
+        second.Edit(workspace => new SweepExpiredRecords(workspace));
+        JsonObject[] sweep = [.. Pending(first.Journal)];
+        first.MarkUploaded();
+        second.Merge([chosen, .. sweep]);
+        AssertOpen(second, space, tabs);
+        first.Merge([chosen, .. Pending(second.Journal)]);
+        second.MarkUploaded();
+        Settle(first, second);
+
+        foreach (var device in new[] { first, second }) AssertOpen(device, space, tabs);
+    }
+
     /// A tab cleaned up everywhere stays closed once its archived copy goes,
     /// whether that ran out of time or the person deleted it.
     [Theory]
@@ -438,6 +694,30 @@ public sealed partial class BrowserContractsTests {
             _ => [[deleted], [archived]]
         };
         foreach (var batch in batches) device.Merge(batch);
+    }
+
+    /// The page another device left a tab at.
+    private const string NewerPage = "https://example.com/newer";
+
+    /// The record of `space` as a device that has closed since wrote it at
+    /// `clock`: the one `device` holds, with `cleanup` chosen `at` seconds after
+    /// 1970, or at no date, as earlier builds leave it.
+    private static JsonObject ChosenSpace(SyncingDevice device, Guid space, CurrentTabCleanup cleanup, double? at, ulong clock) =>
+        Edited(device.Journal.Record(SyncRecordKind.Space, space)!, clock, Fixed(1_639), value => {
+            value["browsingPreferences"]!["currentTabCleanupPolicy"] = cleanup.Name;
+            if (at is { } chosen) value["currentTabCleanupModifiedAt"] = At(chosen);
+        });
+
+    /// The record of `tab` as the device `other` wrote it at `clock`: the one
+    /// `device` holds, last shown `at` seconds after 1970 with `NewerPage`.
+    private static JsonObject Browsed(SyncingDevice device, Guid tab, double at, ulong clock, Guid other) =>
+        Edited(device.Journal.Record(SyncRecordKind.Tab, tab)!, clock, other, value => (value["lastActivatedAt"], value["url"]) = (At(at), NewerPage));
+
+    /// Asserts that `device` holds `tab` open in `space`, showing `page`.
+    private static void AssertShows(SyncingDevice device, Guid space, Guid tab, string page) {
+        AssertOpen(device, space, tab);
+        Assert.Equal(page, SpaceIn(device.Session, space)!["tabs"]!.AsArray()
+            .Single(held => StoredSessionCodec.Identity(held!["id"]) == tab)!["url"]!.GetValue<string>());
     }
 
     private static double HoursAgo(double hours) => DateTimeOffset.UtcNow.AddHours(-hours).ToUnixTimeSeconds();

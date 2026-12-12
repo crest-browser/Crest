@@ -17,6 +17,10 @@ internal sealed class SyncTabCleanups(IReadOnlyDictionary<string, JsonObject> re
     /// on, until they hear that the tab left the archive.
     public const int MaximumOutlived = 3;
 
+    /// How long before a device hears of a cleanup choice an earlier build made,
+    /// and so did not date, it counts as made.
+    private static readonly TimeSpan UndatedChoiceAge = TimeSpan.FromDays(1);
+
     #endregion
 
     #region Variables
@@ -48,12 +52,14 @@ internal sealed class SyncTabCleanups(IReadOnlyDictionary<string, JsonObject> re
 
     /// The cleanup `space` chose, or the one a Space starts with while its
     /// record has not arrived.
-    private CurrentTabCleanup Choice(Guid space) {
-        if (choices.TryGetValue(space, out var known)) return known;
-        var payload = records.TryGetValue(SyncRecordKind.Space.RecordName(space), out var record) ? new SyncJournalRecord(record).Payload : null;
-        return choices[space] = StoredSessionCodec.DecodeCurrentTabCleanup(
-            payload is null ? null : SyncPayload.ValueOf(payload)[StoredSessionCodec.Key.BrowsingPreferences]);
-    }
+    private CurrentTabCleanup Choice(Guid space) => choices.TryGetValue(space, out var known) ? known
+        : choices[space] = StoredSessionCodec.DecodeCurrentTabCleanup(Live(SyncRecordKind.Space, space)?[StoredSessionCodec.Key.BrowsingPreferences]);
+
+    /// When `space` chose its cleanup, heard of by `now`, both in seconds since
+    /// 2001.
+    private double ChosenAt(Guid space, double now) =>
+        (Live(SyncRecordKind.Space, space) is { } value ? NativeSyncEvaluator.Date(value, SyncPayload.Key.CurrentTabCleanupModifiedAt) : null)
+            ?? now - UndatedChoiceAge.TotalSeconds;
 
     #endregion
 
@@ -69,6 +75,28 @@ internal sealed class SyncTabCleanups(IReadOnlyDictionary<string, JsonObject> re
         if (tab.KindName != SyncRecordKind.Tab.Name || tab.IsTombstone || !deleted.IsTombstone) return null;
         var archive = Archived(tab.Id);
         return CleanedUpAt(deleted, archive, device) is { } cleaned && KeptUntil(tab, archive) >= cleaned ? tab.Json : null;
+    }
+
+    /// Whether `deletion`, a cleanup's of the tab `before` held open, went
+    /// against its Space: the Space had already chosen a cleanup that keeps the
+    /// tab, and the device that cleaned up had not heard. One made before the
+    /// Space chose stands. `now` is in seconds since 2001.
+    public bool Overrules(SyncJournalRecord deletion, SyncJournalRecord before, Guid device, double now) {
+        var archive = Archived(deletion.Id);
+        return DeletedFor(deletion).IsCleanup && CleanedUpAt(deletion, archive, device) is { } cleaned && KeptUntil(before, archive) >= cleaned
+            && Math.Min(cleaned, NativeSyncEvaluator.Date(deletion.Tombstone!, SyncJournalRecord.Key.DeletedAt)!.Value) >= ChosenAt(deletion.SpaceId, now);
+    }
+
+    /// Whether `arrived`, an archived copy of the tab a cleanup archived here as
+    /// `held`, is the person's close of it, which the device that cleaned up had
+    /// not heard of: the close stands, unless the tab was opened again since.
+    public static bool Outranks(SyncJournalRecord arrived, SyncJournalRecord held) {
+        if (held.KindName != SyncRecordKind.Archive.Name || held.IsTombstone || arrived.IsTombstone) return false;
+        var (close, cleanup) = (SyncPayload.ValueOf(arrived.Payload!), SyncPayload.ValueOf(held.Payload!));
+        var tab = cleanup[StoredSessionCodec.Key.Tab]!.AsObject();
+        var closed = NativeSyncEvaluator.Date(close, StoredSessionCodec.Key.ArchivedAt);
+        return NativeSyncEvaluator.ArchivedFor(cleanup).IsCleanup && !NativeSyncEvaluator.ArchivedFor(close).IsCleanup
+            && SyncPayloadType.Tab.ActivatedAt(tab) <= closed && !(NativeSyncEvaluator.Date(tab, StoredSessionCodec.Key.PositionModifiedAt) > closed);
     }
 
     /// Whether `deleted` is the deletion of a tab whose archive record, which
@@ -106,7 +134,11 @@ internal sealed class SyncTabCleanups(IReadOnlyDictionary<string, JsonObject> re
 
     /// The value the archive record of the tab `id` holds, or null when it has
     /// not arrived or is gone.
-    private JsonObject? Archived(Guid id) => records.TryGetValue(SyncRecordKind.Archive.RecordName(id), out var json)
+    private JsonObject? Archived(Guid id) => Live(SyncRecordKind.Archive, id);
+
+    /// The value the record of `kind` with identity `id` holds, or null when it
+    /// has not arrived or is gone.
+    private JsonObject? Live(SyncRecordKind kind, Guid id) => records.TryGetValue(kind.RecordName(id), out var json)
         && new SyncJournalRecord(json).Payload is { } payload ? SyncPayload.ValueOf(payload) : null;
 
     private static SyncDeletionReason DeletedFor(SyncJournalRecord deleted) =>

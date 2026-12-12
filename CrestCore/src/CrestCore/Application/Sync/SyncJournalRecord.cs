@@ -26,8 +26,8 @@ internal readonly record struct SyncJournalRecord(JsonObject Json) {
         public const string Tombstone = "tombstone";
         public const string Reason = "reason";
         public const string DeletedAt = "deletedAt";
-        /// The record of a tab as it stood when its deletion arrived ahead of
-        /// the archive record that says why. It stays on this device.
+        /// The record as it stood before a deletion that this device may still
+        /// take back. It stays on this device.
         public const string BeforeDeletion = "beforeDeletion";
         /// When this device began to keep `BeforeDeletion`, in seconds since
         /// 2001.
@@ -66,8 +66,10 @@ internal readonly record struct SyncJournalRecord(JsonObject Json) {
     /// What the record carries: its tombstone, or its payload.
     public JsonNode? Body => Tombstone ?? Json[Key.Payload];
 
-    /// The tab's record as it stood when its deletion arrived ahead of the
-    /// archive record that says why, or null when none did.
+    /// The record as it stood before a deletion that this device may still take
+    /// back, or null when there is none: a tab's that this device cleaned up,
+    /// or whose deletion arrived ahead of the archive record that says why, and
+    /// the archive record of a tab it opened again.
     public SyncJournalRecord? BeforeDeletion => Json[Key.BeforeDeletion] is JsonObject before ? new(before) : null;
 
     /// When this device began to keep `BeforeDeletion`, in seconds since 2001.
@@ -111,8 +113,8 @@ internal readonly record struct SyncJournalRecord(JsonObject Json) {
         [record.IsTombstone ? Key.Tombstone : Key.Payload] = body
     };
 
-    /// A copy of the record that keeps `before`, its tab's as it stood before
-    /// its deletion, beside it, since `at` in seconds since 2001.
+    /// A copy of the record that keeps `before`, as it stood before its
+    /// deletion, beside it, since `at` in seconds since 2001.
     public JsonObject Keeping(SyncJournalRecord before, double at) {
         var result = KeepingNone();
         result[Key.BeforeDeletion] = before.Json.DeepClone();
