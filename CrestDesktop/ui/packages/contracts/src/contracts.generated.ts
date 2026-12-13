@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x2a, 0x90, 0x2a, 0x74, 0x79, 0x0f, 0x8b, 0xa8, 0xd8, 0x21, 0xfb, 0xb3, 0x0b, 0x02, 0xae, 0x24, 0x33, 0x33, 0x71, 0xb8, 0x6b, 0xb1, 0x08, 0x46, 0x3c, 0x9a, 0xe6, 0x15, 0xd3, 0x20, 0xe6, 0x14);
+export const fingerprint = Uint8Array.of(0xe1, 0xec, 0xd6, 0x5f, 0x5d, 0x9c, 0x97, 0xd3, 0xe4, 0x61, 0xbd, 0xbe, 0xe5, 0x94, 0x47, 0x98, 0x42, 0xb8, 0x6b, 0xc0, 0x6a, 0xb7, 0xe0, 0x99, 0xa5, 0x83, 0x73, 0x26, 0xfa, 0x72, 0x7c, 0x66);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0xea, 0x3e, 0xd0, 0xd9, 0x77, 0x59, 0x8d, 0x98, 0x86, 0x78, 0x71, 0xe1, 0x27, 0xfc, 0x1f, 0x9a, 0x36, 0x48, 0x11, 0xa2, 0x8c, 0xc9, 0x69, 0x8d, 0xd1, 0xa8, 0x6f, 0xea, 0x11, 0x94, 0xc9, 0xba);
 
@@ -17097,6 +17097,7 @@ export interface FolderState {
     readonly displaySymbol: string;
     readonly displayColor: BrandColor;
     readonly inkTone: SpaceTextTone;
+    readonly collapsesWithAll: boolean;
 }
 /** What the interface sends of a `FolderState`: its fields, without the values the core resolves. */
 export interface FolderStateSeed {
@@ -43803,7 +43804,8 @@ export function readFolderState(reader: WireReader): FolderState {
     const displaySymbol = reader.readString();
     const displayColor = readBrandColor(reader);
     const inkTone = readSpaceTextTone(reader);
-    return { id, location, title, symbol, color, parentId, isCollapsed, collapseModifiedAt, orderAnchorTabId, isGroup, madeByTidy, displaySymbol, displayColor, inkTone };
+    const collapsesWithAll = reader.readBool();
+    return { id, location, title, symbol, color, parentId, isCollapsed, collapseModifiedAt, orderAnchorTabId, isGroup, madeByTidy, displaySymbol, displayColor, inkTone, collapsesWithAll };
 }
 export function writeFolderState(writer: WireWriter, value: FolderState): void {
     writer.writeGuid(value.id);
@@ -43845,6 +43847,7 @@ export function writeFolderState(writer: WireWriter, value: FolderState): void {
     writer.writeString(value.displaySymbol);
     writeBrandColor(writer, value.displayColor);
     writeSpaceTextTone(writer, value.inkTone);
+    writer.writeBool(value.collapsesWithAll);
 }
 
 export function readFolderStateSeed(reader: WireReader): FolderStateSeed {

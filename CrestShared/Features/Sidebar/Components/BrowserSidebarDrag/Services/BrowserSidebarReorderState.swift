@@ -91,9 +91,8 @@ final class BrowserSidebarReorderState {
     /// refuses it there, whatever the lift carries; releasing there commits
     /// nothing.
     private(set) var constraintMessage: String?
-    var selectionRowsRevision: Int { geometry.selectionRowsRevision }
     private(set) var layout = BrowserSidebarReorderLayout() {
-        didSet { syncLayoutSlots(from: oldValue, to: layout) }
+        didSet { syncLayoutSlots(to: layout) }
     }
     /// Flips only when a reorder layout starts or ends, letting virtual runs
     /// avoid observing every gap movement across unrelated sections.
@@ -307,7 +306,7 @@ final class BrowserSidebarReorderState {
         }
     }
 
-    private func syncLayoutSlots(from old: BrowserSidebarReorderLayout, to next: BrowserSidebarReorderLayout) {
+    private func syncLayoutSlots(to next: BrowserSidebarReorderLayout) {
         if isLayoutActive != next.isActive {
             isLayoutActive = next.isActive
         }
@@ -454,10 +453,11 @@ final class BrowserSidebarReorderState {
     func scrollRegionFrame(for id: UUID) -> CGRect? { geometry.scrollRegions[id] }
 
     /// Where the row of `item` in `space` is now, in the sidebar's global
-    /// space, while it scrolls in the region `scrollRegionID` names; nil while
-    /// no row of it is laid out there.
+    /// space, while it scrolls in the region `scrollRegionID` names, or stands
+    /// above the list as a pinned tile for nil; nil while no row of it is laid
+    /// out there.
     func registeredFrame(
-        of item: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment, scrollRegionID: UUID
+        of item: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment, scrollRegionID: UUID?
     ) -> CGRect? {
         guard let registered = geometry.row(item, in: space), registered.scrollRegionID == scrollRegionID else {
             return nil
@@ -487,6 +487,14 @@ final class BrowserSidebarReorderState {
 
     func removeSelectionTarget(for id: UUID) {
         geometry.removeSelectionTarget(for: id)
+    }
+
+    func updateSelectionControl(_ control: BrowserSidebarReorderGeometry.SelectionControl?, for owner: UUID) {
+        geometry.updateSelectionControl(control, for: owner)
+    }
+
+    func containsSelectionControl(at point: CGPoint, in space: BrowserSpaceRuntimeAssignment) -> Bool {
+        geometry.containsSelectionControl(at: point, in: space)
     }
 
     func selectionItem(

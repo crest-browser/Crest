@@ -82,7 +82,6 @@ struct BrowserSidebarSplitGroupRow: View {
             isRenaming: isRenaming,
             draftTitle: $draftTitle,
             isChoosingIcon: iconPresentation,
-            isChoosingTint: tintPresentation,
             tint: tintBinding,
             toggleCollapse: toggleCollapse,
             closeSplit: closeSplit,

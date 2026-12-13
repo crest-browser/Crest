@@ -130,6 +130,9 @@ struct SpaceSidebarContent: View {
                 createSpace: createSpace
             )
         }
+        .backgroundPreferenceValue(BrowserSidebarTileUnderlay.self) { tiles in
+            BrowserSidebarTileUnderlay.backgrounds(tiles, reduceMotion: reduceMotion)
+        }
         .allowsHitTesting(utilitySurface == nil)
     }
 
