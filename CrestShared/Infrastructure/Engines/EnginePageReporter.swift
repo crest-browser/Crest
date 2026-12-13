@@ -39,6 +39,11 @@ final class EnginePageReporter {
     /// as one counting unread mail, still records.
     static let titleSettleLimit: Duration = .seconds(2)
 
+    /// The most of a page's title the core is told, in UTF-16 units: the 4,096
+    /// characters an imported tab's title may hold, and what Chromium keeps of
+    /// a page's own.
+    private static let maximumTitleLength = 4_096
+
     /// The reporters whose page changed in this turn, reported together once
     /// it ends.
     private static var changedThisTurn: [EnginePageReporter] = []
@@ -100,8 +105,18 @@ final class EnginePageReporter {
         report: @escaping @MainActor (any EngineEvent, Data?) -> Void
     ) {
         self.pageID = pageID
-        self.snapshot = snapshot
-        self.history = history
+        self.snapshot = {
+            var page = snapshot($0)
+            page.title = Self.reportedTitle(page.title)
+            return page
+        }
+        self.history = {
+            guard var pages = history() else { return nil }
+            for index in pages.entries.indices {
+                pages.entries[index].title = Self.reportedTitle(pages.entries[index].title)
+            }
+            return pages
+        }
         self.report = report
     }
 
@@ -232,7 +247,7 @@ final class EnginePageReporter {
         documentURL = url
         endHeading()
         stateChanged()
-        report(NavigationFinished(pageID: pageID, url: url.absoluteString, title: title ?? ""), nil)
+        report(NavigationFinished(pageID: pageID, url: url.absoluteString, title: Self.reportedTitle(title ?? "")), nil)
     }
 
     /// The navigation failed as `failure` describes, and its document records
@@ -330,6 +345,19 @@ final class EnginePageReporter {
     private func cancelSettling() {
         settling?.timer.cancel()
         settling = nil
+    }
+
+    /// `title` as the core is told it: whole, or as many of its first
+    /// characters as fit in `maximumTitleLength`, none of them split.
+    private static func reportedTitle(_ title: String) -> String {
+        guard title.utf16.count > maximumTitleLength else { return title }
+        let limit = title.utf16.index(title.startIndex, offsetBy: maximumTitleLength)
+        var end = title.startIndex
+        while true {
+            let next = title.index(after: end)
+            guard next <= limit else { return String(title[..<end]) }
+            end = next
+        }
     }
 
     // MARK: - Actions - Icon
