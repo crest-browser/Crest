@@ -19,6 +19,11 @@ struct PinnedTabInteractionSurface: ViewModifier {
     @Environment(\.sidebarSpacePresentation) private var presentation
     @Environment(\.browserPinnedTileZoom) private var zoom
 
+    #if os(macOS)
+        @Environment(\.browserSidebarSelectionStage) private var stage
+        @Environment(BrowserSidebarInteractionState.self) private var interaction: BrowserSidebarInteractionState?
+    #endif
+
     // MARK: - Body
 
     func body(content: Content) -> some View {
@@ -31,17 +36,31 @@ struct PinnedTabInteractionSurface: ViewModifier {
                         barOpacity: CrestOpacity.prominentStatusSurface)
                 )
             }
-            .background { BrowserSidebarTileUnderlay(tabID: tabID, accent: resolvedAccent) }
+            #if os(macOS)
+                .onChange(of: resolvedAccent, initial: true) { _, accent in
+                    stage?.recordAccent(accent, of: tabID)
+                }
+            #else
+                .background { BrowserSidebarTileUnderlay(tabID: tabID, accent: resolvedAccent) }
+            #endif
             .modifier(
                 BrowserTabAppearanceSurface(
                     appearance: appearance, accent: resolvedAccent,
                     isPinned: true, isSelected: isSelected, isHovering: isHovering,
-                    selectionEmphasis: isMultiSelected, zoom: zoom)
+                    selectionEmphasis: isMultiSelected, zoom: zoom, sidebarPin: sidebarPin)
             )
             .animation(CrestMotion.palette.unlessReducingMotion(reduceMotion), value: resolvedAccent)
     }
 
     // MARK: - Actions - Accent
+
+    /// A lifted tile takes its background with it.
+    private var sidebarPin: UUID? {
+        #if os(macOS)
+            if stage != nil, interaction?.sidebarReorderState.isDragging != true { return tabID }
+        #endif
+        return nil
+    }
 
     private var accent: BrowserTabIconAccent? {
         siteTheme?.preferring(extracted: palette?.primary.iconAccent) ?? palette?.primary.iconAccent

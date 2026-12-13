@@ -146,12 +146,15 @@ struct SidebarListSelectorMotion {
 
     // MARK: - Mutators
 
-    /// Sends the selection to `pose`, on the surface at `surface`, from where
-    /// it is at `time`, along `spring`.
-    mutating func move(
-        to pose: SidebarListSelectorPose, on surface: Int, at time: TimeInterval, along spring: Spring
-    ) {
+    /// Blends the surfaces without changing the path of the selection.
+    mutating func blend(to surface: Int, at time: TimeInterval, along spring: Spring) {
         for index in shares.indices { shares[index].move(to: index == surface ? 1 : 0, at: time, along: spring) }
+    }
+
+    /// Let go of a pin's color early enough for the ordinary highlight to
+    /// show while crossing the grid.
+    mutating func move(to pose: SidebarListSelectorPose, at time: TimeInterval, along spring: Spring) {
+        blend(to: 0, at: time, along: .smooth(duration: CrestMotion.paletteTransition))
         x.move(to: pose.frame.minX, at: time, along: spring)
         y.move(to: pose.frame.minY, at: time, along: spring)
         width.move(to: pose.frame.width, at: time, along: spring)

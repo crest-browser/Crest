@@ -61,8 +61,8 @@ struct SpaceSidebarBrowsingContent: View {
                 sidebarBands?.record($0, for: space.id)
             }
             .onDisappear { sidebarBands?.forget(space.id) }
-            // Over the selection the list moves here, which the tiles show
-            // under their icons, and still under the extension strip above.
+            // Icons stay above the moving selection and below the extension
+            // strip. The Space draws the tile backgrounds behind the list.
             .zIndex(0.5)
 
         BrowserSpaceHeader(

@@ -127,6 +127,7 @@ final class SidebarListSelection {
         self.stage = stage
         stage.rowDidDraw = { [weak self] tabID, look in self?.rowDidDraw(tabID, look) }
         stage.rowDidMove = { [weak self] id in self?.rowDidMove(id) }
+        stage.tileAccentDidChange = { [weak self] id in self?.tintPin(id) }
         stage.willEditRow = { [weak self] id in
             guard let self, let list, let lead, lead.id == id, let row = rowFrame(of: lead),
                 row.minY < list.scrollOrigin || row.maxY > list.scrollOrigin + list.bounds.height
@@ -393,6 +394,9 @@ final class SidebarListSelection {
             approach = nil
             guard let seat else { return }
             stage.show(awaitedLook(of: next, at: seat), of: next.id)
+            // The highlight now covers the pin. Start taking its color as the
+            // last few points of the movement settle.
+            if next.isPin { tintPin(next.id) }
         }
         if !selector.isMoving { landIfSpread() }
     }
@@ -488,8 +492,21 @@ final class SidebarListSelection {
         !lead.isPin && list?.isMoving(lead.entryID) == true
     }
 
+    /// While travelling, keep the ordinary highlight. Once the pin takes
+    /// over, its own appearance animates subsequent changes of color.
+    private func tintPin(_ id: UUID) {
+        guard selector.isOut, approach == nil, let lead, lead.isPin, lead.id == id,
+            !reducesMotion, let configuration = list?.configuration
+        else { return }
+        selector.tintPin(tileSurface(of: lead, configuration))
+    }
+
     /// Hands the selection to the row of `reached`, as that draws it.
     private func land(at reached: SidebarListLead) {
+        if reached.isPin {
+            tintPin(reached.id)
+            if selector.isMoving { return }
+        }
         take(.selected, by: reached) { [weak self] in self?.selector.withdraw() }
     }
 
@@ -562,7 +579,7 @@ final class SidebarListSelection {
     ) -> SidebarListSelector.Surface {
         let (context, environment) = (configuration.context, configuration.environment)
         let accent =
-            stage.tileUnderlay(of: lead.id)?.accent
+            stage.tileAccent(of: lead.id)
             ?? SidebarListSelectorStyle.accent(of: context, presentation: environment.sidebarSpacePresentation)
         return SidebarListSelector.Surface(
             ground: SidebarListHostedView(
@@ -574,7 +591,6 @@ final class SidebarListSelection {
     /// lie on the surface of its tile.
     private func carry(_ lead: SidebarListLead, seat: Seat, exchanges: Bool) {
         guard let list, let configuration = list.configuration else { return }
-        selector.tiles = configuration.context.space.shownPins.compactMap { stage.tileUnderlay(of: $0.id) }
         if lead.isPin {
             selector.stand(on: tileSurface(of: lead, configuration), exchanges: exchanges)
         } else {

@@ -19,8 +19,8 @@ final class BrowserSidebarSelectionStage {
         }
         @ObservationIgnored private(set) var lookStorage = BrowserSidebarRowLook.resting
         #if os(macOS)
-            /// Where the tab's pinned tile shows the moving selection.
-            @ObservationIgnored weak var tileUnderlay: BrowserSidebarTileUnderlay.PlatformView?
+            /// The accent last read by the pin, including a late favicon.
+            @ObservationIgnored var tileAccent: Color?
         #endif
     }
 
@@ -52,6 +52,10 @@ final class BrowserSidebarSelectionStage {
     /// Told that a row inside a folder or a split, or a pinned tile, was laid
     /// out elsewhere, or went away.
     var rowDidMove: ((BrowserSidebarReorderItemID) -> Void)?
+    #if os(macOS)
+        /// A site can supply a new color as the selection lands on its pin.
+        var tileAccentDidChange: ((UUID) -> Void)?
+    #endif
     /// The editor belongs to the real row, even while the selection carries
     /// a picture of it at the edge.
     var willEditRow: ((UUID) -> Void)?
@@ -85,10 +89,8 @@ final class BrowserSidebarSelectionStage {
     }
 
     #if os(macOS)
-        /// Where the pinned tile of `tabID` shows the moving selection, or nil
-        /// while no such tile is drawn.
-        func tileUnderlay(of tabID: UUID) -> BrowserSidebarTileUnderlay.PlatformView? {
-            rows[tabID]?.tileUnderlay
+        func tileAccent(of tabID: UUID) -> Color? {
+            rows[tabID]?.tileAccent
         }
     #endif
 
@@ -115,9 +117,11 @@ final class BrowserSidebarSelectionStage {
     }
 
     #if os(macOS)
-        /// The pinned tile of `tabID` shows the moving selection in `underlay`.
-        func recordTile(_ underlay: BrowserSidebarTileUnderlay.PlatformView, of tabID: UUID) {
-            row(of: tabID).tileUnderlay = underlay
+        func recordAccent(_ accent: Color, of tabID: UUID) {
+            let row = row(of: tabID)
+            guard row.tileAccent != accent else { return }
+            row.tileAccent = accent
+            tileAccentDidChange?(tabID)
         }
     #endif
 

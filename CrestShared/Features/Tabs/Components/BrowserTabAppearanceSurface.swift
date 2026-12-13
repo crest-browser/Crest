@@ -34,6 +34,8 @@ struct BrowserTabAppearanceSurface: ViewModifier {
     /// The corners of a control drawn as a tab is but shaped by its own
     /// container, such as a segment of a picker's well, or nil for a row's.
     var cornerRadius: CGFloat? = nil
+    /// A pin whose background the Mac sidebar places below the moving selection.
+    var sidebarPin: UUID? = nil
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var colorScheme
@@ -49,15 +51,40 @@ struct BrowserTabAppearanceSurface: ViewModifier {
     // MARK: - Body
 
     func body(content: Content) -> some View {
+        let fill = isPinned ? BrowserTabAppearance.intensity(appearance.pinFill) : 0
+        let style = isSelected ? appearance.selectedTabStyle : .standard
+        let showsSelection = isSelected && drawsSelection
+        // Keep the selection ground on the icon in both paths. Its contrast
+        // plate needs the color even when only the background zooms.
+        let tile = content.environment(\.browserTabSelectionGround, selectionGround(style: style, fill: fill))
+        #if os(macOS)
+            if let sidebarPin {
+                tile
+                    .environment(\.colorScheme, showsSelection && style.liesOnPaper ? .light : materialScheme)
+                    .anchorPreference(key: BrowserSidebarTileUnderlay.self, value: .bounds) { bounds in
+                        [
+                            .init(
+                                id: sidebarPin, bounds: bounds, accent: accent, selected: showsSelection,
+                                hovering: isHovering, emphasized: selectionEmphasis)
+                        ]
+                    }
+            } else {
+                local(tile, style: style, fill: fill, showsSelection: showsSelection)
+            }
+        #else
+            local(tile, style: style, fill: fill, showsSelection: showsSelection)
+        #endif
+    }
+
+    private func local(
+        _ tile: some View, style: BrowserSelectedTabStyle, fill: Double, showsSelection: Bool
+    ) -> some View {
         let radius = cornerRadius ?? BrowserSidebarMetrics.layerCornerRadius(depth: depth)
         let showsBorder = appearance.borders == .all || (isPinned && appearance.borders == .pinned)
         // Each choice is read only where it shows, so a drag of the pin fill
         // or the hover tint re-renders the pins or the hovered row alone, and
         // a change to the selection's style only the selected tab and pin.
-        let fill = isPinned ? BrowserTabAppearance.intensity(appearance.pinFill) : 0
         let hover = isHovering ? BrowserTabAppearance.intensity(appearance.hoverFill) : 0
-        let style = isSelected ? appearance.selectedTabStyle : .standard
-        let showsSelection = isSelected && drawsSelection
         let surface = CrestInteractiveSurfaceModifier(
             isSelected: showsSelection, selectionEmphasis: selectionEmphasis,
             isHovering: isHovering, cornerRadius: radius, isPressed: false,
@@ -72,10 +99,7 @@ struct BrowserTabAppearanceSurface: ViewModifier {
             customRestingFill: isPinned && fill > 0 && !reduceTransparency ? accent.opacity(fill * 0.2) : nil,
             restingBorderColor: showsBorder ? accent : .clear,
             selectionPaper: showsSelection ? paper(style: style) : nil)
-        // Keep the selection ground on the icon in both paths. Its contrast
-        // plate needs the color even when only the background zooms.
-        let tile = content.environment(\.browserTabSelectionGround, selectionGround(style: style, fill: fill))
-        Group {
+        return Group {
             if let zoom {
                 tile.background {
                     Color.clear.modifier(surface)
