@@ -77,6 +77,64 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
         XCTAssertEqual(state.selectionItem(at: CGPoint(x: 216, y: 65), in: space), item)
     }
 
+    func testRepeatedPressTargetsTheCurrentCloseButtonWithoutBreakingRowDoubleClicks() throws {
+        let seed = SessionState.Seed.subSpaces
+        let work = try XCTUnwrap(seed.spaces.first)
+        let id = try XCTUnwrap(work.tabs.first { $0.placement == .current && $0.url != nil }).id
+        let browser = BrowserStore.hostingPages(seed, showing: work.id, tabs: [work.id: id])
+        let assignment = BrowserSpaceRuntimeAssignment(space: work)
+        let interaction = BrowserSidebarInteractionState.connected(to: browser)
+        let access = BrowserSpaceAccessController()
+        let space = try XCTUnwrap(browser.presentedUnlockedSpace(matching: assignment, accessController: access))
+        let frame = CGRect(x: 0, y: 0, width: 240, height: 40)
+        let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let monitor = BrowserTabSelectionMonitor.SelectionView(frame: frame)
+        monitor.browser = browser
+        monitor.assignment = assignment
+        monitor.spaceAccess = access
+        monitor.sidebarInteraction = interaction
+        window.contentView = monitor
+
+        let owner = UUID()
+        let control = BrowserSidebarReorderGeometry.SelectionControl(
+            space: assignment, frame: CGRect(x: 202, y: 6, width: 28, height: 28),
+            sidebarViewportID: nil, scrollRegionID: nil, isContentRelative: false)
+        func mouse(_ type: NSEvent.EventType, _ count: Int, x: CGFloat = 216) throws -> NSEvent {
+            try XCTUnwrap(
+                NSEvent.mouseEvent(
+                    with: type, location: CGPoint(x: x, y: 20), modifierFlags: [], timestamp: 1,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: count, clickCount: count, pressure: 1)
+            )
+        }
+
+        let state = interaction.sidebarReorderState
+        state.updateSelectionControl(control, for: owner)
+        XCTAssertNotNil(monitor.handle(try mouse(.leftMouseDown, 1)))
+        XCTAssertNotNil(monitor.handle(try mouse(.leftMouseUp, 1)))
+
+        // The next row gets the press before its button appears. Releasing
+        // away from that button cancels the close.
+        state.updateSelectionControl(nil, for: owner)
+        state.register(
+            row: BrowserSidebarReorderRow(
+                id: .tab(id), space: assignment, section: .tabs(placement: .current, folderID: nil), frame: frame),
+            owner: UUID(), scrollRegionID: nil, isContentRelative: true)
+        XCTAssertNil(monitor.handle(try mouse(.leftMouseDown, 2)))
+        state.updateSelectionControl(control, for: owner)
+        XCTAssertNil(monitor.handle(try mouse(.leftMouseUp, 2, x: 50)))
+        XCTAssertTrue(space.tabs.contains(id))
+
+        XCTAssertNil(monitor.handle(try mouse(.leftMouseDown, 3)))
+        XCTAssertNil(monitor.handle(try mouse(.leftMouseUp, 3)))
+        XCTAssertFalse(space.tabs.contains(id))
+
+        state.updateSelectionControl(nil, for: owner)
+        XCTAssertEqual(monitor.handle(try mouse(.leftMouseDown, 1))?.clickCount, 1)
+        XCTAssertEqual(monitor.handle(try mouse(.leftMouseDown, 2))?.clickCount, 2)
+    }
+
     func testSpaceManagerClosesTheInactiveSubSpaceTabWithoutChangingTheShownTab() throws {
         let seed = SessionState.Seed.subSpaces
         let work = try XCTUnwrap(seed.spaces.first)

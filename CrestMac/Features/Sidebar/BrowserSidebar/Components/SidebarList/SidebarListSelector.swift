@@ -95,14 +95,25 @@ final class SidebarListSelector: NSView {
             }
             let host = SidebarListSelector.host(surface.ground)
             host.frame = backing.bounds
+            // Tile slices may first see the surfaces in different orders.
+            // Keep the same back-to-front stack everywhere the highlight draws.
+            host.layer?.zPosition = CGFloat(index)
             backing.addSubview(host)
             hosts[index] = host
+        }
+
+        /// Each layer covers part of the stack below it. Divide its share by
+        /// the share left after the layers above, so the fill mixes at the
+        /// same pace as the edge and glow, in either direction.
+        private static func opacity(of index: Int, in shares: [CGFloat]) -> Float {
+            guard shares[index] > 0 else { return 0 }
+            return Float(shares[index] / shares[...index].reduce(0, +))
         }
 
         /// Shows each surface by its share, with the edge of `style`.
         func wear(_ shares: [CGFloat], _ style: SidebarListSelectorStyle?) {
             for (index, host) in hosts {
-                host.layer?.opacity = SidebarListSelector.opacity(ofGround: shares[index])
+                host.layer?.opacity = Self.opacity(of: index, in: shares)
             }
             guard let style else { return }
             layer?.borderColor = style.edge.cgColor
@@ -140,7 +151,7 @@ final class SidebarListSelector: NSView {
             guard let blend else { return }
             for (index, host) in hosts {
                 reel.add("opacity", to: host.layer) {
-                    NSNumber(value: SidebarListSelector.opacity(ofGround: blend.shares[$0][index]))
+                    NSNumber(value: Self.opacity(of: index, in: blend.shares[$0]))
                 }
             }
             guard let styles = blend.styles else { return }
@@ -414,10 +425,6 @@ final class SidebarListSelector: NSView {
         }
         return worn.count > 1 ? SidebarListSelectorStyle(blending: worn) : worn.first?.style
     }
-
-    /// A surface shows whole until the one that takes its place does, so the
-    /// rows never show through between them.
-    fileprivate static func opacity(ofGround share: CGFloat) -> Float { Float(min(1, share * 2)) }
 
     /// Draws what the pill answers: its arrow, toward the row past an edge.
     func draw(press view: SidebarListHostedView<SidebarListSelectorPress>) {

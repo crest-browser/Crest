@@ -203,7 +203,7 @@ final class SidebarListView: NSView {
 
     // Updating and input
     private var isTracking = false
-    private var isUpdateScheduled = false
+    private var trackingGeneration = 0
     private var isResizeScheduled = false
     /// Whether the list is resizing its content, which moves the scroll back
     /// when the content ends above it: the layout places the rows then.
@@ -421,23 +421,19 @@ final class SidebarListView: NSView {
     /// anything they were made from changes.
     private func track(animated: Bool) {
         guard isTracking, let configuration else { return }
+        trackingGeneration += 1
+        let generation = trackingGeneration
         let snapshot = withObservationTracking {
             Self.read(configuration)
         } onChange: { [weak self] in
-            Task { @MainActor in self?.modelDidChange() }
+            // Observation fires once per read. Gather this turn's changes in
+            // one pass, before another click can reach a row that just closed.
+            DispatchQueue.main.async {
+                guard let self, self.trackingGeneration == generation else { return }
+                self.track(animated: true)
+            }
         }
         apply(snapshot, animated: animated)
-    }
-
-    private func modelDidChange() {
-        guard !isUpdateScheduled else { return }
-        isUpdateScheduled = true
-        // Gather what changed in this turn into one layout.
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            isUpdateScheduled = false
-            track(animated: true)
-        }
     }
 
     /// Reads everything the list draws from. Whatever it reads, it observes,

@@ -84,6 +84,14 @@ final class SidebarListCell<Content: View>: NSView {
         host.frame = CGRect(x: outset, y: outset, width: bounds.width, height: height)
     }
 
+    // MARK: - Actions - Input
+
+    /// A departing row still draws at its old position. The next row already
+    /// owns that space, including a second click on the close button.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        fading?.to == 0 ? nil : super.hitTest(point)
+    }
+
     // MARK: - Actions - Drawing
 
     /// Draws `view` for `id`. A cell the list hands from one row to another
