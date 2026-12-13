@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 
 using CrestCore.Application;
 using CrestCore.Contracts;
+using CrestCore.Domain;
 
 using Xunit;
 
@@ -573,6 +574,49 @@ public sealed partial class BrowserContractsTests {
         Assert.All(sent, record => Assert.True(SyncVersionOf(journal.Version(record.Name)).CompareTo(SyncVersionOf(record.Version)) > 0));
         Assert.True(journal.Pending.SetEquals([tab, archive]));
         journal.MarkUploaded();
+        Assert.Empty(journal.Pending);
+    }
+
+    /// A journal that outgrows what sync keeps gives up the records it keeps
+    /// beside deletions before it refuses, so those never stop syncing.
+    [Fact]
+    public void AJournalThatOutgrowsItsLimitGivesUpWhatItKeepsBesideDeletions() {
+        var (space, swept) = (Fixed(1_702), Fixed(1_703));
+        var stale = CleanupSession(space, CurrentTabCleanup.After12Hours, HoursAgo(24 * 5), swept);
+        using var away = new SyncingDevice(stale, CloudHolding(stale, 1_704)(1_705));
+        away.Edit(workspace => new SweepExpiredRecords(workspace));
+        var (held, size) = (away.Journal, away.Journal.Journal.Read().Length);
+        Assert.True(held.Record(SyncRecordKind.Tab, swept)!.ContainsKey("beforeDeletion"));
+
+        Assert.Same(held.Journal, held.Journal.Fitting(size));
+        var lean = new JournalUnderTest(held.Journal.Fitting(size - 1));
+
+        Assert.DoesNotContain(lean.Records, record => record.ContainsKey("beforeDeletion") || record.ContainsKey("keptAt"));
+        Assert.Equal(held.Records.Select(record => record["version"]!.ToJsonString()), lean.Records.Select(record => record["version"]!.ToJsonString()));
+        Assert.True(lean.Pending.SetEquals(held.Pending));
+        Assert.Throws<BrowserRuleException>(() => lean.Journal.Fitting(lean.Journal.Read().Length - 1));
+    }
+
+    /// The cloud saves an edit just after an older copy of the cloud replaced
+    /// everything here. The edit is left to arrive: writing the older copy past
+    /// it would undo it on every device.
+    [Fact]
+    public void AnEditTheCloudSavesAfterAnOlderCopyReplacedItStands() {
+        var (space, tab) = (Fixed(1_698), Fixed(1_699));
+        var session = CleanupSession(space, CurrentTabCleanup.Never, HoursAgo(1), tab);
+        using var device = new SyncingDevice(session, CloudHolding(session, 1_700)(1_701));
+        JsonObject[] older = [.. device.Journal.Records.Select(record => record!.DeepClone().AsObject())];
+        var name = Name(SyncRecordKind.Tab, tab);
+
+        device.Edit(workspace => new RenameTab(workspace, space, tab, "Renamed"));
+        var sent = device.Journal.Version(name);
+        device.Replace(older);
+        var journal = device.Journal;
+        var held = journal.Version(name);
+        Assert.True(SyncVersionOf(sent).CompareTo(SyncVersionOf(held)) > 0);
+        journal.MarkUploaded(name, sent);
+
+        Assert.Equal(SyncVersionOf(held), SyncVersionOf(journal.Version(name)));
         Assert.Empty(journal.Pending);
     }
 

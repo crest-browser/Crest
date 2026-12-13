@@ -545,8 +545,9 @@ public sealed class NativeSyncJournal {
     /// The journal once the cloud saved `uploaded`: each record it holds at
     /// exactly the version the cloud saved no longer waits to upload. A record
     /// written again since, or no longer held, is left as it is. One this device
-    /// took back while it was on its way stands behind what the cloud holds now,
-    /// and is written past it.
+    /// took back while it was on its way still waits behind what the cloud holds
+    /// now, and is written past it. One that stands behind without waiting came
+    /// from the cloud in place of what was sent, which is left to arrive.
     internal NativeSyncJournal Acknowledge(IReadOnlyList<UploadedRecord> uploaded) {
         var queued = new HashSet<string>(pending, StringComparer.Ordinal);
         List<string> behind = [];
@@ -555,7 +556,7 @@ public sealed class NativeSyncJournal {
             if (!records.TryGetValue(name, out var record)) continue;
             int later = upload.Version.CompareTo(new SyncJournalRecord(record).Version);
             if (later == 0) queued.Remove(name);
-            else if (later > 0) behind.Add(name);
+            else if (later > 0 && queued.Contains(name)) behind.Add(name);
         }
         var acknowledged = new NativeSyncJournal(metadata.DeepClone().AsObject(), records, queued, stagedHistory);
         if (behind.Count == 0) return acknowledged;
@@ -615,13 +616,24 @@ public sealed class NativeSyncJournal {
 
     public byte[] Read() => Encode();
 
-    /// Ensures the encoded journal fits within `MaximumBytes` without retaining
-    /// or allocating a full serialized buffer on the heap.
-    internal void ValidateSize() {
+    /// This journal, encoded within `limit` bytes. One that outgrew it gives up
+    /// the records it keeps beside deletions, since syncing on matters more than
+    /// weighing those again. Throws when even that is not enough.
+    internal NativeSyncJournal Fitting(int limit = MaximumBytes) {
+        if (Size() <= limit) return this;
+        var lean = new NativeSyncJournal(metadata.DeepClone().AsObject(), records.ToDictionary(item => item.Key,
+            item => new SyncJournalRecord(item.Value) is { BeforeDeletion: not null } record ? record.KeepingNone() : item.Value,
+            StringComparer.Ordinal), pending, stagedHistory);
+        return lean.Size() <= limit ? lean : throw new BrowserRuleException(BrowserRule.SyncSizeLimit);
+    }
+
+    /// The bytes the encoded journal takes, counted without retaining or
+    /// allocating a full serialized buffer on the heap.
+    private long Size() {
         using var writer = new Utf8JsonWriter(Stream.Null);
         WriteTo(writer);
         writer.Flush();
-        if (writer.BytesCommitted > MaximumBytes) throw new BrowserRuleException(BrowserRule.SyncSizeLimit);
+        return writer.BytesCommitted;
     }
 
     private static byte[] EncodedRecord(JsonObject record) =>

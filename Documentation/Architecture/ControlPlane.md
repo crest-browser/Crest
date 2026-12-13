@@ -355,7 +355,8 @@ records, merging, ordering, scheduling and the payload codec.
   that missed the choice doesn't undo it, and a tab cleaned up before the
   choice stays archived. An earlier build's undated choice wins only over an
   undated starting cleanup of twelve hours, and takes back only the cleanups
-  of the last day.
+  of the last day. A journal that outgrows its size limit gives up these kept
+  records first.
 - `SyncRecordBody` reads and writes each payload or tombstone in the journal's
   form and in the CloudKit form, keeps the members this build does not know,
   and computes the schema a record needs. Swift's `BrowserCloudRecordCodec` only maps
