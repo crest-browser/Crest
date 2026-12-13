@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xc2, 0x4c, 0x8d, 0xd6, 0x6a, 0x14, 0x5c, 0x2b, 0xf9, 0xb9, 0x05, 0x21, 0x13, 0x75, 0xc5, 0xad, 0x84, 0xb4, 0x0d, 0x8b, 0xc8, 0xeb, 0xde, 0xc6, 0x3d, 0x10, 0x7e, 0xe4, 0xfa, 0x21, 0x56, 0x2d
+        0x81, 0x93, 0x43, 0x30, 0x8b, 0x55, 0x40, 0xf0, 0xe5, 0x9e, 0xbc, 0x74, 0x51, 0xab, 0xb4, 0x81, 0x58, 0x77, 0x0b, 0x0b, 0x85, 0x7d, 0xbc, 0x64, 0xd3, 0xeb, 0xb5, 0xc9, 0x6b, 0x90, 0x2a, 0xed
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -25826,7 +25826,14 @@ extension PaletteRankedRow {
         }
         let isProminent = try reader.readBool()
         let showsCategory = try reader.readBool()
-        self.init(id: id, row: row, primary: primary, alternates: alternates, forget: forget, isProminent: isProminent, showsCategory: showsCategory)
+        let editableAddress: String?
+        if try reader.readPresence() {
+            let editableAddressValue = try reader.readString()
+            editableAddress = editableAddressValue
+        } else {
+            editableAddress = nil
+        }
+        self.init(id: id, row: row, primary: primary, alternates: alternates, forget: forget, isProminent: isProminent, showsCategory: showsCategory, editableAddress: editableAddress)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -25845,6 +25852,12 @@ extension PaletteRankedRow {
         }
         writer.writeBool(isProminent)
         writer.writeBool(showsCategory)
+        if let present0 = editableAddress {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
     }
 }
 

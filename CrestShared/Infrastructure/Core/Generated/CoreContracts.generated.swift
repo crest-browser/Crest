@@ -10175,6 +10175,7 @@ struct PaletteRankedRow: Equatable, Sendable, Identifiable {
     let forget: ForgetPalettePick?
     let isProminent: Bool
     let showsCategory: Bool
+    let editableAddress: String?
 }
 
 struct PaletteRemoteReply: Equatable, Sendable {
@@ -32402,7 +32403,7 @@ struct PaletteReason: Hashable, Sendable {
 }
 
 /// The members of the core's `PaletteRowKind`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `destination`, `subject`.
+/// Core-only behavior, not emitted: `destination`, `editableAddress`, `subject`.
 struct PaletteRowKind: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }

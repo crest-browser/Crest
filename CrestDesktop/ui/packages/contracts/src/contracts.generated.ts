@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xc2, 0x4c, 0x8d, 0xd6, 0x6a, 0x14, 0x5c, 0x2b, 0xf9, 0xb9, 0x05, 0x21, 0x13, 0x75, 0xc5, 0xad, 0x84, 0xb4, 0x0d, 0x8b, 0xc8, 0xeb, 0xde, 0xc6, 0x3d, 0x10, 0x7e, 0xe4, 0xfa, 0x21, 0x56, 0x2d);
+export const fingerprint = Uint8Array.of(0x81, 0x93, 0x43, 0x30, 0x8b, 0x55, 0x40, 0xf0, 0xe5, 0x9e, 0xbc, 0x74, 0x51, 0xab, 0xb4, 0x81, 0x58, 0x77, 0x0b, 0x0b, 0x85, 0x7d, 0xbc, 0x64, 0xd3, 0xeb, 0xb5, 0xc9, 0x6b, 0x90, 0x2a, 0xed);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0xea, 0x3e, 0xd0, 0xd9, 0x77, 0x59, 0x8d, 0x98, 0x86, 0x78, 0x71, 0xe1, 0x27, 0xfc, 0x1f, 0x9a, 0x36, 0x48, 0x11, 0xa2, 0x8c, 0xc9, 0x69, 0x8d, 0xd1, 0xa8, 0x6f, 0xea, 0x11, 0x94, 0xc9, 0xba);
 
@@ -20638,6 +20638,7 @@ export interface PaletteRankedRow {
     readonly forget: ForgetPalettePick | null;
     readonly isProminent: boolean;
     readonly showsCategory: boolean;
+    readonly editableAddress: string | null;
 }
 
 export interface PaletteRemoteReply {
@@ -49245,7 +49246,8 @@ export function readPaletteRankedRow(reader: WireReader): PaletteRankedRow {
     const forget = (reader.readPresence() ? readForgetPalettePick(reader) : null);
     const isProminent = reader.readBool();
     const showsCategory = reader.readBool();
-    return { id, row, primary, alternates, forget, isProminent, showsCategory };
+    const editableAddress = (reader.readPresence() ? reader.readString() : null);
+    return { id, row, primary, alternates, forget, isProminent, showsCategory, editableAddress };
 }
 export function writePaletteRankedRow(writer: WireWriter, value: PaletteRankedRow): void {
     writer.writeString(value.id);
@@ -49263,6 +49265,12 @@ export function writePaletteRankedRow(writer: WireWriter, value: PaletteRankedRo
     }
     writer.writeBool(value.isProminent);
     writer.writeBool(value.showsCategory);
+    if (value.editableAddress !== null && value.editableAddress !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.editableAddress);
+    } else {
+        writer.writePresence(false);
+    }
 }
 
 export function readPaletteRemoteReply(reader: WireReader): PaletteRemoteReply {

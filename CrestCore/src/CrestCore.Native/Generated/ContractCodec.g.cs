@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xc2, 0x4c, 0x8d, 0xd6, 0x6a, 0x14, 0x5c, 0x2b, 0xf9, 0xb9, 0x05, 0x21, 0x13, 0x75, 0xc5, 0xad, 0x84, 0xb4, 0x0d, 0x8b, 0xc8, 0xeb, 0xde, 0xc6, 0x3d, 0x10, 0x7e, 0xe4, 0xfa, 0x21, 0x56, 0x2d
+        0x81, 0x93, 0x43, 0x30, 0x8b, 0x55, 0x40, 0xf0, 0xe5, 0x9e, 0xbc, 0x74, 0x51, 0xab, 0xb4, 0x81, 0x58, 0x77, 0x0b, 0x0b, 0x85, 0x7d, 0xbc, 0x64, 0xd3, 0xeb, 0xb5, 0xc9, 0x6b, 0x90, 0x2a, 0xed
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -24549,7 +24549,8 @@ public static class ContractCodec {
             reader.ReadList(() => ReadPaletteKeyChoice(reader)),
             reader.ReadPresence() ? (ForgetPalettePick?)ReadForgetPalettePick(reader) : null,
             reader.ReadBool(),
-            reader.ReadBool());
+            reader.ReadBool(),
+            reader.ReadPresence() ? (string?)reader.ReadString() : null);
     }
 
     public static void WritePaletteRankedRow(WireWriter writer, PaletteRankedRow value) {
@@ -24570,6 +24571,12 @@ public static class ContractCodec {
         }
         writer.WriteBool(value.IsProminent);
         writer.WriteBool(value.ShowsCategory);
+        if (value.EditableAddress is { } presentEditableAddress) {
+            writer.WritePresence(true);
+            writer.WriteString(presentEditableAddress);
+        } else {
+            writer.WritePresence(false);
+        }
     }
 
     public static PaletteRemoteReply ReadPaletteRemoteReply(WireReader reader) {
