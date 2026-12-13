@@ -100,6 +100,10 @@ final class SidebarListSelector: NSView {
             hosts[index] = host
         }
 
+        func removeSurface(at index: Int) {
+            hosts.removeValue(forKey: index)?.removeFromSuperview()
+        }
+
         /// Each layer covers part of the stack below it. Divide its share by
         /// the share left after the layers above, so the fill mixes at the
         /// same pace as the edge and glow, in either direction.
@@ -228,6 +232,8 @@ final class SidebarListSelector: NSView {
     /// The surface's travel, by which the selector tells how far its motion
     /// has run.
     fileprivate static let travelKey = "sidebar-list-selection-travel"
+    /// The ordinary highlight and two pin colors cover most moves.
+    private static let retainedSurfaceCount = 3
     /// How far the drawn surface stands out past the list, so its own edges
     /// never show.
     private static let groundOutset: CGFloat = 24
@@ -251,9 +257,8 @@ final class SidebarListSelector: NSView {
     private let glowLayer = CALayer()
     private let glowMask = CAShapeLayer()
     private let body = Sheet(frame: .zero)
-    /// The surface of the list's rows, then two of pinned tiles, which take
-    /// turns as the selection goes from one tile to another.
-    private var surfaces: [Surface?] = [nil, nil, nil]
+    /// The ordinary highlight followed by each pin color still in the blend.
+    private var surfaces = [Surface?](repeating: nil, count: SidebarListSelector.retainedSurfaceCount)
     /// Which of `surfaces` the selection lies on where it comes to rest.
     private var ground = 0
     private var press: NSHostingView<SidebarListHostedView<SidebarListSelectorPress>>?
@@ -377,19 +382,19 @@ final class SidebarListSelector: NSView {
         body.draw(surface, at: index)
     }
 
-    /// Lays the selection on the surface of `tile` from its next move on, or
-    /// on the list's own for nil. A tile it `exchanges` for another is drawn
-    /// on the surface that shows less, and fades in over the one it leaves.
-    func stand(on tile: Surface?, exchanges: Bool) {
-        guard let tile else {
-            ground = 0
-            return
-        }
-        if exchanges || ground == 0 {
-            let shares = motion?.shares(at: time) ?? surfaces.map { _ in 0 }
-            let tiles = surfaces.indices.dropFirst()
-            ground =
-                tiles.first { surfaces[$0]?.style == tile.style } ?? tiles.min { shares[$0] < shares[$1] } ?? 0
+    /// A site can supply a third color while two are still blending. Keep
+    /// every visible layer intact and start each new color at zero weight.
+    func stand(on tile: Surface) {
+        let tiles = surfaces.indices.dropFirst()
+        let shares = motion?.shares(at: time)
+        if let index = tiles.first(where: { surfaces[$0]?.style == tile.style })
+            ?? tiles.first(where: { shares?[$0] ?? 0 == 0 })
+        {
+            ground = index
+        } else {
+            ground = surfaces.count
+            surfaces.append(nil)
+            motion?.addSurface()
         }
         draw(tile, at: ground)
     }
@@ -440,7 +445,7 @@ final class SidebarListSelector: NSView {
             carrier.view.addSubview(host)
             carrier.host = host
         }
-        stand(on: nil, exchanges: exchanges)
+        ground = 0
     }
 
     /// Draws the carried row at `size`, its favicon `lead` in, as the list
@@ -504,7 +509,7 @@ final class SidebarListSelector: NSView {
     func tintPin(_ tile: Surface) {
         guard isOut, ground != 0 else { return }
         if restingShares[ground] == 1, surfaces[ground]?.style == tile.style { return }
-        stand(on: tile, exchanges: true)
+        stand(on: tile)
         motion?.blend(to: ground, at: time, along: .smooth(duration: CrestMotion.selectionGlideTransition))
         render()
     }
@@ -556,6 +561,11 @@ final class SidebarListSelector: NSView {
         DispatchQueue.main.async { [weak self] in
             guard let self, motion == nil else { return }
             stopPlaying()
+            ground = 0
+            while surfaces.count > Self.retainedSurfaceCount {
+                surfaces.removeLast()
+                body.removeSurface(at: surfaces.count)
+            }
             isHidden = true
         }
     }

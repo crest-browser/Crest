@@ -592,7 +592,7 @@ final class SidebarListSelection {
     private func carry(_ lead: SidebarListLead, seat: Seat, exchanges: Bool) {
         guard let list, let configuration = list.configuration else { return }
         if lead.isPin {
-            selector.stand(on: tileSurface(of: lead, configuration), exchanges: exchanges)
+            selector.stand(on: tileSurface(of: lead, configuration))
         } else {
             selector.carry(
                 SidebarListSelector.Cargo(
