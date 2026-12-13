@@ -44,9 +44,6 @@ class BrowserStagePiece: NSView {
         [x.settlesAt, y.settlesAt, opacity.settlesAt, scale.settlesAt].compactMap(\.self).max()
     }
 
-    /// How far from its frame the piece settles.
-    var restingOffset: CGPoint { CGPoint(x: x.target, y: y.target) }
-
     // MARK: - Initializers
 
     init() {

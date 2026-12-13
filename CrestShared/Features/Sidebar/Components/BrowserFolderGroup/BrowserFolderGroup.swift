@@ -322,7 +322,7 @@ struct BrowserFolderGroup: View {
         if folder.location.isDurable {
             context.unload(configuration.loadedFolderTabIDs)
         } else if let request = BrowserSidebarSelection.capture(
-            configuration.folderTabIDs.map { .tab($0) }, in: context.browser)
+            configuration.folderTabIDs.map { .tab($0) }, in: context.space, of: context.browser)
         {
             _ = BrowserTabBatchActions(browser: context.browser, spaceAccess: context.spaceAccess)
                 .perform(context.browser.closing(request), for: request)

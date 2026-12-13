@@ -18,6 +18,7 @@ struct BrowserSidebarTabRow: View {
 
     @Environment(\.sidebarSpacePresentation) private var spacePresentation
     @Environment(\.sidebarRecycledRowOffset) private var recycledRowOffset
+    @Environment(\.browserSidebarSelectionStage) private var selectionStage
     @State private var isHovering = false
     @State private var renameRequest: BrowserTabRuntimeAssignment?
     @State private var iconRequest: BrowserTabRuntimeAssignment?
@@ -50,6 +51,7 @@ struct BrowserSidebarTabRow: View {
                 precomputedMarks: statusMarks
             )
         )
+        .modifier(BrowserSidebarCarriedRow(tabID: tab.id))
         .onChange(of: runtimeAssignment) { _, assignment in
             // A list's cell that shows the next tab in the same place, as
             // when the tab above it closes, is still under the pointer: the
@@ -132,12 +134,14 @@ struct BrowserSidebarTabRow: View {
 
     private func beginRenaming() {
         guard configuration.isCurrentAndUnlocked else { return }
+        selectionStage?.willEditRow?(tab.id)
         draftTitle = tab.shownTitle
         renameRequest = runtimeAssignment
     }
 
     private func beginChangingIcon() {
         guard configuration.isCurrentAndUnlocked else { return }
+        selectionStage?.willEditRow?(tab.id)
         iconRequest = runtimeAssignment
     }
 
