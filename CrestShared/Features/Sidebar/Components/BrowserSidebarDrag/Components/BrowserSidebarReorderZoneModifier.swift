@@ -83,6 +83,10 @@ private struct BrowserSidebarReorderZoneGeometryObserver: View {
     let sidebarViewportID: UUID?
     let space: BrowserSpaceRuntimeAssignment?
 
+    /// What the zone last measured. A zone that leaves the screen and comes
+    /// back in the same place measures nothing new, so it registers this again.
+    @State private var measuredZone: BrowserSidebarReorderZone?
+
     var body: some View {
         let isActive = isActive
         let target = target
@@ -115,21 +119,29 @@ private struct BrowserSidebarReorderZoneGeometryObserver: View {
                     supportsTouch: supportsTouch,
                     space: space)
             } action: { zone in
+                measuredZone = zone
                 guard let zone else {
                     state.removeZone(for: identity)
                     return
                 }
-                state.register(
-                    zone: zone,
-                    for: identity,
-                    sidebarViewportID: sidebarViewportID,
-                    scrollRegionID: scrollRegionID,
-                    isContentRelative: contentSpace != nil
-                )
+                register(zone)
+            }
+            .onAppear {
+                if let measuredZone { register(measuredZone) }
             }
             .onDisappear {
                 state.removeZone(for: identity)
             }
+    }
+
+    private func register(_ zone: BrowserSidebarReorderZone) {
+        state.register(
+            zone: zone,
+            for: identity,
+            sidebarViewportID: sidebarViewportID,
+            scrollRegionID: scrollRegionID,
+            isContentRelative: contentSpace != nil
+        )
     }
 
     /// A nesting target claims only the middle of its row so the edges stay

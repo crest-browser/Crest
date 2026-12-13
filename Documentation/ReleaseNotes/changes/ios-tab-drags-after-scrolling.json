@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "ios-tab-drops-after-scrolling",
+      "category": "fixed",
+      "platforms": ["ios"],
+      "message": "On iPhone and iPad, a tab you drag lands where you drop it after the tab list has been scrolled."
+    },
+    {
+      "id": "ios-tab-stays-listed-after-a-drag",
+      "category": "fixed",
+      "platforms": ["ios"],
+      "message": "On iPhone and iPad, reordering tabs in a scrolled list no longer hides one of them until you reopen Crest."
+    }
+  ]
+}
