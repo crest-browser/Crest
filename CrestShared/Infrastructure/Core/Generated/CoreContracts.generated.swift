@@ -7605,6 +7605,7 @@ struct FolderState: Equatable, Sendable, Identifiable {
     let displaySymbol: String
     let displayColor: BrandColor
     let inkTone: SpaceTextTone
+    let collapsesWithAll: Bool
 
     /// The fields of a `FolderState` alone, as a platform builds one to send. The
     /// core resolves the rest when it reads it.
@@ -20882,7 +20883,7 @@ struct CrestMeasure: Hashable, Sendable {
 
     private init(tag: Int, name: String, minimum: Double, maximum: Double, `default`: Double, isCount: Bool) {
         self.tag = tag
-        facts = Facts(name: name, minimum: minimum, maximum: maximum, `default`: `default`, isCount: isCount)
+        facts = Facts(name: name, minimum: minimum, maximum: maximum, default: `default`, isCount: isCount)
     }
 
     static let plateScale = CrestMeasure(
@@ -20890,16 +20891,16 @@ struct CrestMeasure: Hashable, Sendable {
         name: "plateScale",
         minimum: 0.7,
         maximum: 1.15,
-        `default`: 1,
+        default: 1,
         isCount: false
     )
-    static let edgeWidth = CrestMeasure(tag: 1, name: "edgeWidth", minimum: 0, maximum: 1, `default`: 0, isCount: false)
+    static let edgeWidth = CrestMeasure(tag: 1, name: "edgeWidth", minimum: 0, maximum: 1, default: 0, isCount: false)
     static let divisionCount = CrestMeasure(
         tag: 2,
         name: "divisionCount",
         minimum: 2,
         maximum: 8,
-        `default`: 4,
+        default: 4,
         isCount: true
     )
     static let ordinaryWidth = CrestMeasure(
@@ -20907,7 +20908,7 @@ struct CrestMeasure: Hashable, Sendable {
         name: "ordinaryWidth",
         minimum: 0.5,
         maximum: 1.6,
-        `default`: 1,
+        default: 1,
         isCount: false
     )
     static let trimWeight = CrestMeasure(
@@ -20915,7 +20916,7 @@ struct CrestMeasure: Hashable, Sendable {
         name: "trimWeight",
         minimum: 0.5,
         maximum: 2,
-        `default`: 1,
+        default: 1,
         isCount: false
     )
     static let trimDetail = CrestMeasure(
@@ -20923,7 +20924,7 @@ struct CrestMeasure: Hashable, Sendable {
         name: "trimDetail",
         minimum: 6,
         maximum: 24,
-        `default`: 12,
+        default: 12,
         isCount: true
     )
     static let chargeScale = CrestMeasure(
@@ -20931,7 +20932,7 @@ struct CrestMeasure: Hashable, Sendable {
         name: "chargeScale",
         minimum: 0.6,
         maximum: 1.5,
-        `default`: 1,
+        default: 1,
         isCount: false
     )
     static let chargeOffset = CrestMeasure(
@@ -20939,7 +20940,7 @@ struct CrestMeasure: Hashable, Sendable {
         name: "chargeOffset",
         minimum: -0.2,
         maximum: 0.2,
-        `default`: 0,
+        default: 0,
         isCount: false
     )
     static let sheenAngle = CrestMeasure(
@@ -20947,17 +20948,10 @@ struct CrestMeasure: Hashable, Sendable {
         name: "sheenAngle",
         minimum: 0,
         maximum: 360,
-        `default`: 45,
+        default: 45,
         isCount: false
     )
-    static let sealTeeth = CrestMeasure(
-        tag: 9,
-        name: "sealTeeth",
-        minimum: 6,
-        maximum: 24,
-        `default`: 12,
-        isCount: true
-    )
+    static let sealTeeth = CrestMeasure(tag: 9, name: "sealTeeth", minimum: 6, maximum: 24, default: 12, isCount: true)
 
     static let all: [CrestMeasure] = [
         plateScale,
@@ -54550,6 +54544,10 @@ final class FolderStateModel: ObservedModel, Identifiable {
         access(keyPath: \.inkTone)
         return inkToneStorage
     }
+    var collapsesWithAll: Bool {
+        access(keyPath: \.collapsesWithAll)
+        return collapsesWithAllStorage
+    }
 
     @ObservationIgnored private var locationStorage: TabPlacement
     @ObservationIgnored private var titleStorage: String
@@ -54564,6 +54562,7 @@ final class FolderStateModel: ObservedModel, Identifiable {
     @ObservationIgnored private var displaySymbolStorage: String
     @ObservationIgnored private var displayColorStorage: BrandColor
     @ObservationIgnored private var inkToneStorage: SpaceTextTone
+    @ObservationIgnored private var collapsesWithAllStorage: Bool
 
     var value: FolderState {
         FolderState(
@@ -54580,7 +54579,8 @@ final class FolderStateModel: ObservedModel, Identifiable {
             madeByTidy: madeByTidy,
             displaySymbol: displaySymbol,
             displayColor: displayColor,
-            inkTone: inkTone
+            inkTone: inkTone,
+            collapsesWithAll: collapsesWithAll
         )
     }
 
@@ -54599,6 +54599,7 @@ final class FolderStateModel: ObservedModel, Identifiable {
         displaySymbolStorage = value.displaySymbol
         displayColorStorage = value.displayColor
         inkToneStorage = value.inkTone
+        collapsesWithAllStorage = value.collapsesWithAll
     }
 
     func update(_ value: FolderState) {
@@ -54654,6 +54655,10 @@ final class FolderStateModel: ObservedModel, Identifiable {
         if inkToneStorage != value.inkTone {
             inkToneStorage = value.inkTone
             withMutation(keyPath: \.inkTone) {}
+        }
+        if collapsesWithAllStorage != value.collapsesWithAll {
+            collapsesWithAllStorage = value.collapsesWithAll
+            withMutation(keyPath: \.collapsesWithAll) {}
         }
     }
 }

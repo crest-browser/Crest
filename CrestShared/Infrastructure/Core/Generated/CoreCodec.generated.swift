@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x6e, 0x68, 0x04, 0x05, 0x0f, 0x27, 0x37, 0x2f, 0x50, 0xdb, 0x94, 0xa3, 0x4c, 0x65, 0x7b, 0x19, 0xc6, 0x40, 0x62, 0xcb, 0xe4, 0x72, 0xc8, 0xcb, 0x2b, 0x0b, 0xfe, 0x1e, 0xb9, 0x04, 0xf9, 0x04
+        0x7c, 0xa9, 0x0a, 0xf0, 0xad, 0x35, 0x93, 0x2f, 0x3e, 0xb1, 0x96, 0xe7, 0x5c, 0x59, 0x86, 0x04, 0x08, 0x5b, 0xe1, 0x68, 0xf2, 0x14, 0x9b, 0x8e, 0xbd, 0xe6, 0xad, 0x56, 0x12, 0x6f, 0xb3, 0x6a
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -16610,7 +16610,8 @@ extension FolderState {
         let displaySymbol = try reader.readString()
         let displayColor = try BrandColor(from: &reader)
         let inkTone = try SpaceTextTone(from: &reader)
-        self.init(id: id, location: location, title: title, symbol: symbol, color: color, parentID: parentID, isCollapsed: isCollapsed, collapseModifiedAt: collapseModifiedAt, orderAnchorTabID: orderAnchorTabID, isGroup: isGroup, madeByTidy: madeByTidy, displaySymbol: displaySymbol, displayColor: displayColor, inkTone: inkTone)
+        let collapsesWithAll = try reader.readBool()
+        self.init(id: id, location: location, title: title, symbol: symbol, color: color, parentID: parentID, isCollapsed: isCollapsed, collapseModifiedAt: collapseModifiedAt, orderAnchorTabID: orderAnchorTabID, isGroup: isGroup, madeByTidy: madeByTidy, displaySymbol: displaySymbol, displayColor: displayColor, inkTone: inkTone, collapsesWithAll: collapsesWithAll)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -16653,6 +16654,7 @@ extension FolderState {
         writer.writeString(displaySymbol)
         displayColor.encode(into: &writer)
         inkTone.encode(into: &writer)
+        writer.writeBool(collapsesWithAll)
     }
 }
 
