@@ -424,6 +424,9 @@ button {
     inset: 0;
     display: grid;
     padding: var(--page-seam) var(--window-inset) var(--window-inset);
+    /* An invisible prepared Space can overlap the live card. Keep its wrapper
+       out of the native drag region, even before it has a page card. */
+    -webkit-app-region: initial;
 }
 
 .browser-window:not(.with-title-bar) .space-content-page {
@@ -473,6 +476,11 @@ button {
     inset: auto;
     height: var(--split-address-toolbar-height);
     min-width: 0;
+}
+
+/* Reload sits directly in the navigation toolbar, outside the history buttons' no-drag wrappers. */
+.split-address-toolbar .navigation-toolbar > .navigation-button {
+    -webkit-app-region: no-drag;
 }
 
 .page-column:not(.focused) > .split-address-toolbar {
@@ -1474,6 +1482,9 @@ button {
 
 .title-bar-drag {
     flex: 1;
+    /* The title bar supplies the drag region. This spacer follows the address
+       controls in document order and would otherwise cover their native hit areas. */
+    -webkit-app-region: initial;
 }
 
 /* Windows 11's caption buttons, in the system's own glyphs. */
