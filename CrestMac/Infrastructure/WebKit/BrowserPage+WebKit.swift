@@ -137,6 +137,10 @@ extension BrowserPage: WebKitPageHosting {
         prepareForNavigation(to: url)
     }
 
+    func loadRequested() {
+        navigationReporter?.requested()
+    }
+
     func mediaActivityMayHaveChanged() {
         refreshMediaActivity()
     }

@@ -68,6 +68,13 @@ final class EnginePageReporter {
     private var documentURL: URL?
     /// A navigation to a new document started and has not finished or failed.
     private var isLoadingDocument = false
+    /// A navigation to a new document started and has not committed, so the
+    /// document before it is still on screen.
+    private var awaitsCommit = false
+    /// The app asked the engine for a load whose navigation has not begun, so
+    /// the document before it is still on screen, and the end of an earlier
+    /// navigation says nothing about where the page heads.
+    private var awaitsStart = false
     /// The move within the document waiting for its title, with the latest
     /// moment it may finish and the timer that finishes it.
     private var settling: (url: URL, deadline: ContinuousClock.Instant, timer: Task<Void, Never>)?
@@ -104,6 +111,14 @@ final class EnginePageReporter {
     }
 
     // MARK: - Actions - State
+
+    /// The address of the document on screen, given the one the engine names.
+    /// WebKit names where a navigation is heading as soon as it begins, or as
+    /// soon as the app asks for it, so until it commits the document keeps the
+    /// address last reported for it.
+    func shownURL(engineURL: URL?) -> URL? {
+        pendingURL == nil && !awaitsStart ? engineURL : documentURL ?? engineURL
+    }
 
     /// What the page shows changed. The page reports once this turn ends,
     /// however often this is called before then.
@@ -161,11 +176,19 @@ final class EnginePageReporter {
         stateChanged()
     }
 
+    /// The app asked the engine to load an address. WebKit names it as the
+    /// page's from now on, before its navigation begins.
+    func requested() {
+        awaitsStart = true
+    }
+
     /// A navigation to a new document began, toward `url` when the engine
     /// knows it yet.
     func started(_ url: URL?) {
         cancelSettling()
         isLoadingDocument = true
+        awaitsStart = false
+        awaitsCommit = true
         if let url { pendingURL = url }
         stateChanged()
         report(NavigationStarted(pageID: pageID, url: url?.absoluteString ?? "", sameDocument: false), nil)
@@ -181,6 +204,7 @@ final class EnginePageReporter {
     /// replaced.
     func committed(_ url: URL) {
         cancelSettling()
+        awaitsCommit = false
         documentURL = url
         pendingURL = nil
         icon = nil
@@ -192,6 +216,7 @@ final class EnginePageReporter {
     func finished(_ url: URL, title: String?) {
         cancelSettling()
         isLoadingDocument = false
+        awaitsCommit = false
         documentURL = url
         pendingURL = nil
         stateChanged()
@@ -203,23 +228,29 @@ final class EnginePageReporter {
     func failed(_ failure: PageFailure) {
         cancelSettling()
         isLoadingDocument = false
+        awaitsCommit = false
         pendingURL = nil
         stateChanged()
         report(NavigationFailed(pageID: pageID, failure: failure), nil)
     }
 
     /// The navigation stopped without failing, as one that became a download
-    /// or was cancelled does, so no new document is loading.
+    /// or was cancelled does, so no new document is loading. One that a load
+    /// the app just asked for replaced leaves the page heading to that load.
     func interrupted() {
         isLoadingDocument = false
-        pendingURL = nil
+        awaitsCommit = false
+        if !awaitsStart { pendingURL = nil }
         stateChanged()
     }
 
     /// The engine's current history entry shows `url`, which ends a navigation
     /// heading there that commits nothing, as a move within the document does.
+    /// A new document arrives only once it commits: WebKit moves to its entry
+    /// as soon as a step through history begins.
     func arrived(at url: URL?) {
-        guard let url, url == pendingURL else { return }
+        guard !awaitsCommit, let url, url == pendingURL else { return }
+        awaitsStart = false
         pendingURL = nil
         stateChanged()
     }
@@ -228,6 +259,7 @@ final class EnginePageReporter {
     /// one it shows. It finishes once the title settles, unless a new
     /// document is loading, whose own finish covers it.
     func movedWithinDocument(to url: URL) {
+        awaitsStart = false
         guard url != documentURL else { return }
         documentURL = url
         stateChanged()

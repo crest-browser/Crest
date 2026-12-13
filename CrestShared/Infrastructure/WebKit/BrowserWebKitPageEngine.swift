@@ -134,6 +134,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
 
     func load(_ request: URLRequest) {
         reloadsAfterRestore = false
+        enginePage?.host?.loadRequested()
         if let staged = stagedRequest {
             stagedRequest = nil
             if staged.url == request.url {
