@@ -176,7 +176,9 @@ final class BrowserPictureInPictureWindow: NSPanel {
     var onPlayback: (Bool) -> Void = { _ in }
     /// Moves within the video by an interval in seconds, back when negative.
     var onSkip: (TimeInterval) -> Void = { _ in }
+    var onMinimize: () -> Void = {}
     var onRestore: () -> Void = {}
+    var onToggleMute: () -> Void = {}
     var onSettings: () -> Void = {}
     var onClose: () -> Void = {}
 
@@ -242,7 +244,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
         contentView = surface
 
         let actions = controlActions
-        top = ControlHost(rootView: BrowserPictureInPictureControls.Top(actions: actions))
+        top = ControlHost(rootView: BrowserPictureInPictureControls.Top(playback: playback, actions: actions))
         transport = ControlHost(
             rootView: BrowserPictureInPictureControls.Transport(playback: playback, actions: actions))
         timeline = ControlHost(rootView: BrowserPictureInPictureControls.Timeline(playback: playback, actions: actions))
@@ -423,7 +425,9 @@ final class BrowserPictureInPictureWindow: NSPanel {
                 playback.moved(to: time)
                 onSkip(interval)
             },
+            minimize: { [weak self] in self?.onMinimize() },
             restore: { [weak self] in self?.onRestore() },
+            toggleMute: { [weak self] in self?.onToggleMute() },
             settings: { [weak self] in self?.onSettings() },
             close: { [weak self] in self?.onClose() })
     }
@@ -476,10 +480,12 @@ final class BrowserPictureInPictureWindow: NSPanel {
     }
 
     /// Lays the controls out again when the video starts or stops offering a
-    /// timeline or skipping.
+    /// timeline, mute or minimize button.
     private func observePlayback() {
         withObservationTracking {
             _ = BrowserPictureInPictureControls.Timeline.shows(playback)
+            _ = playback.canMute
+            _ = BrowserAppPreferenceStore.shared.pausesVideoOnPictureInPictureClose
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.layoutContent()

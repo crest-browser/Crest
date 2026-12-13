@@ -11,25 +11,53 @@ enum BrowserPictureInPictureControls {
         let playPause: () -> Void
         let skip: (TimeInterval) -> Void
         let seek: (TimeInterval) -> Void
+        let minimize: () -> Void
         let restore: () -> Void
+        let toggleMute: () -> Void
         let settings: () -> Void
         let close: () -> Void
     }
 
-    /// Close, Return to Tab and Settings, in one capsule at the top's middle.
+    /// Close, Minimize, Return to Tab, Mute and Settings, in one capsule at the
+    /// top's middle.
     struct Top: View {
+        // MARK: - Variables
+
+        let playback: BrowserPictureInPicturePlayback
         let actions: Actions
+
+        @Bindable private var preferences = BrowserAppPreferenceStore.shared
+
+        // MARK: - Actions - Drawing
 
         var body: some View {
             HStack(spacing: CrestSpacing.extraSmall) {
                 control("Close", symbol: "xmark", action: actions.close)
+                if preferences.pausesVideoOnPictureInPictureClose {
+                    control("Minimize Picture in Picture", symbol: "minus", action: actions.minimize)
+                }
                 control("Return to Tab", symbol: "pip.exit", action: actions.restore)
+                if playback.canMute {
+                    muteControl
+                }
                 control("Picture in Picture Settings", symbol: "gearshape", action: actions.settings)
             }
             .padding(CrestSpacing.extraSmall)
             .crestGlass(in: Capsule())
             .environment(\.colorScheme, .dark)
             .fixedSize()
+        }
+
+        private var muteControl: some View {
+            let title: LocalizedStringResource = playback.isMuted ? "Unmute" : "Mute"
+            return Button(action: actions.toggleMute) {
+                Image(systemName: playback.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    .contentTransition(.symbolEffect(.replace))
+                    .accessibilityLabel(Text(title))
+            }
+            .buttonStyle(CrestChromeButtonStyle.circle(diameter: CrestLayout.minimumHitTarget))
+            .accessibilityValue(playback.isMuted ? Text("Muted") : Text("Unmuted"))
+            .help(String(localized: title))
         }
     }
 

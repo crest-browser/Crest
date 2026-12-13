@@ -4209,7 +4209,8 @@ struct AppPreferences: Equatable, Sendable {
         redocksVideoOnFocus: true,
         offersTabTidying: false,
         floatsMutedVideo: false,
-        hidesNowPlaying: false
+        hidesNowPlaying: false,
+        pausesVideoOnPictureInPictureClose: true
     )
 
     var startup: StartupBehavior
@@ -4235,6 +4236,7 @@ struct AppPreferences: Equatable, Sendable {
     var offersTabTidying: Bool
     var floatsMutedVideo: Bool
     var hidesNowPlaying: Bool
+    var pausesVideoOnPictureInPictureClose: Bool
 }
 
 struct AppPreferencesChanged: CoreChange, Equatable, Sendable {
@@ -7811,6 +7813,10 @@ struct HideCompactToolbar: Equatable, Sendable {
 struct HidePage: PageRequest, Equatable, Sendable {
     typealias Answer = Bool
 
+    let pageID: UUID
+}
+
+struct HidePictureInPicture: Intent, PageIntent, Equatable, Sendable {
     let pageID: UUID
 }
 
@@ -15723,6 +15729,10 @@ struct AppPreferenceSwitch: Hashable, Sendable {
     static let completesInline = AppPreferenceSwitch(tag: 20, name: "completesInline")
     static let learnsPaletteChoices = AppPreferenceSwitch(tag: 21, name: "learnsPaletteChoices")
     static let showsNowPlaying = AppPreferenceSwitch(tag: 22, name: "showsNowPlaying")
+    static let pausesVideoOnPictureInPictureClose = AppPreferenceSwitch(
+        tag: 23,
+        name: "pausesVideoOnPictureInPictureClose"
+    )
 
     static let all: [AppPreferenceSwitch] = [
         offersTranslation,
@@ -15747,7 +15757,8 @@ struct AppPreferenceSwitch: Hashable, Sendable {
         prefersSitesOverSearch,
         completesInline,
         learnsPaletteChoices,
-        showsNowPlaying
+        showsNowPlaying,
+        pausesVideoOnPictureInPictureClose
     ]
 
     static func named(_ name: String?) -> AppPreferenceSwitch? {
@@ -37952,6 +37963,13 @@ struct SettingsItem: Hashable, Sendable {
         subtitle: nil,
         accessibilityIdentifier: "sidebar-widget-crest.now-playing-toggle"
     )
+    static let pausesVideoOnPictureInPictureClose = SettingsItem(
+        tag: 165,
+        name: "pausesVideoOnPictureInPictureClose",
+        title: LocalizedStringResource("Pause video when closing"),
+        subtitle: nil,
+        accessibilityIdentifier: "picture-in-picture-pause-on-close"
+    )
 
     static let all: [SettingsItem] = [
         defaultBrowser,
@@ -38118,7 +38136,8 @@ struct SettingsItem: Hashable, Sendable {
         resetSitePermissions,
         websiteData,
         clearBrowsingData,
-        showsNowPlaying
+        showsNowPlaying,
+        pausesVideoOnPictureInPictureClose
     ]
 
     static func named(_ name: String?) -> SettingsItem? {

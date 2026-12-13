@@ -68,7 +68,9 @@ internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections) 
             new SwitchRowDescription(SettingsItem.FloatsVideoOnDesktopSwitch, AppPreferenceSwitch.FloatsVideoOnDesktopSwitch,
                 offered: CustomPictureInPicture),
             new SwitchRowDescription(SettingsItem.FloatsMutedVideo, AppPreferenceSwitch.FloatsMutedVideo),
-            new SwitchRowDescription(SettingsItem.RedocksVideoOnFocus, AppPreferenceSwitch.RedocksVideoOnFocus)
+            new SwitchRowDescription(SettingsItem.RedocksVideoOnFocus, AppPreferenceSwitch.RedocksVideoOnFocus),
+            new SwitchRowDescription(SettingsItem.PausesVideoOnPictureInPictureClose,
+                AppPreferenceSwitch.PausesVideoOnPictureInPictureClose, offered: CustomPictureInPicture)
         ], offered: context => context.Platform.Pages.SupportsAutomaticPictureInPicture),
         new(SettingsSection.Developer, [
             new SwitchRowDescription(SettingsItem.AutomaticallyShowsDeveloperToolbar, AppPreferenceSwitch.AutomaticallyShowsDeveloperToolbar)
