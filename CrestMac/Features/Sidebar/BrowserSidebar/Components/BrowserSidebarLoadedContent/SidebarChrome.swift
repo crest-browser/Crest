@@ -69,9 +69,12 @@ struct SidebarChrome: View {
                 // strip under the window's buttons holds only the toggle,
                 // and its empty parts move the window. A floating card hangs
                 // below the top section, whose bar carries the toggle.
-                accessoryStrip(sidebarOnRight: sidebarOnRight, guardsTitleBarInput: !isLocked)
+                accessoryStrip(sidebarOnRight: sidebarOnRight)
+                    .environment(\.guardsTitleBarInput, !isLocked)
             } else {
-                navigationAndAddress(space)
+                navigation(space)
+                    .environment(\.guardsTitleBarInput, !isLocked)
+                addressOrSearch(space)
             }
         }
         .modifier(SpaceColorScheme(branding: worn(over: space).settings.look))
@@ -88,12 +91,10 @@ struct SidebarChrome: View {
         heading.spaceID.flatMap { id in context.availableSpaces.first { $0.id == id } } ?? selected
     }
 
-    /// The navigation strip beside the window's buttons, and the address field
-    /// under it while no list takes its place. The buttons stand at the
-    /// strip's leading end on either side of the window, since they cross
+    /// The navigation strip beside the window's buttons. The buttons stand at
+    /// the strip's leading end on either side of the window, since they cross
     /// over with a sidebar on the right.
-    @ViewBuilder
-    private func navigationAndAddress(_ space: SpaceModel) -> some View {
+    private func navigation(_ space: SpaceModel) -> some View {
         BrowserSidebarNavigationControls(
             port: BrowserSidebarNavigationPort(
                 pages: pages, browser: context.browser,
@@ -111,9 +112,12 @@ struct SidebarChrome: View {
             // title bar. Controls and tab gestures keep their input.
             BrowserWindowTitleBarSurface()
         }
+    }
 
-        // The Library's search takes the address field's place, as tall as
-        // it, so the pages under it keep their place while they slide.
+    /// The address field under the navigation strip. The Library's search takes
+    /// its place, as tall as it, so the pages under it keep their place while
+    /// they slide.
+    private func addressOrSearch(_ space: SpaceModel) -> some View {
         ZStack {
             if let surface = context.utilityPresentation.surface {
                 librarySearch(surface, in: space)
@@ -185,20 +189,17 @@ struct SidebarChrome: View {
 
     /// In Top mode the docked strip holds the toggle beside the window's buttons.
     /// The floating card starts below the page toolbar, which carries its toggle.
-    private func accessoryStrip(sidebarOnRight: Bool, guardsTitleBarInput: Bool) -> some View {
+    private func accessoryStrip(sidebarOnRight: Bool) -> some View {
         let metrics = context.capabilities.navigationControlMetrics
         return HStack(spacing: 0) {
             if isDocked {
                 sidebarToggle
-                    .buttonStyle(
-                        CrestChromeButtonStyle(
-                            controlSize: metrics.controlSize, guardsTitleBarInput: guardsTitleBarInput)
-                    )
                     .padding(.leading, metrics.leadingAccessoryStart(besideWindowControls: !sidebarOnRight))
             }
             Spacer(minLength: 0)
         }
         .labelStyle(.iconOnly)
+        .buttonStyle(CrestChromeButtonStyle(controlSize: metrics.controlSize))
         .padding(.trailing, metrics.trailingInset)
         .frame(height: isDocked ? BrowserChromeLayout.sidebarTitlebarHeight : CrestSpacing.small)
         .modifier(BrowserWindowControlsCenterLine(bandCenterY: stripCenterY))

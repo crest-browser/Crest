@@ -160,14 +160,20 @@ struct BrowserSpaceManagerBar: View {
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: CrestSpacing.small)
-            BrowserSpaceManagerOptionsButton()
-            Button("New Space", systemImage: "plus", action: addSpace)
-                .buttonStyle(CrestButtonStyle(role: .secondary))
-                .disabled(model.browser.isTemporaryWorkspace)
-                .accessibilityIdentifier("space-manager-new-space")
-            Button("Done", action: done)
-                .buttonStyle(CrestButtonStyle(role: .primary))
-                .accessibilityIdentifier("space-manager-done")
+            HStack(spacing: CrestSpacing.small) {
+                BrowserSpaceManagerOptionsButton()
+                Button("New Space", systemImage: "plus", action: addSpace)
+                    .buttonStyle(CrestButtonStyle(role: .secondary))
+                    .disabled(model.browser.isTemporaryWorkspace)
+                    .accessibilityIdentifier("space-manager-new-space")
+                Button("Done", action: done)
+                    .buttonStyle(CrestButtonStyle(role: .primary))
+                    .accessibilityIdentifier("space-manager-done")
+            }
+            .background {
+                BrowserWindowTitleBarControlArea()
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.leading, metrics.leadingAccessoryStart(besideWindowControls: true))
         .padding(.trailing, BrowserSpaceBoardMetrics.margin)

@@ -73,7 +73,8 @@ final class BrowserNativeWindowInputTests: XCTestCase {
                 Button("Disabled") {}
                     .disabled(true)
             }
-            .buttonStyle(CrestChromeButtonStyle(guardsTitleBarInput: true))
+            .buttonStyle(CrestChromeButtonStyle())
+            .environment(\.guardsTitleBarInput, true)
             .padding(.horizontal, 100)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .ignoresSafeArea()

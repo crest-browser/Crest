@@ -21,6 +21,8 @@ struct BrowserWindowAddressBar: View {
     let model: BrowserRootModel
     let space: SpaceModel
     let commandSurfaceNamespace: Namespace.ID
+    /// Whether the bar takes presses now: it shows, and nothing over the page
+    /// has the top of it.
     let acceptsInput: Bool
 
     @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
@@ -32,15 +34,14 @@ struct BrowserWindowAddressBar: View {
         let guardsTitleBarInput = acceptsInput && !isLocked
         HStack(spacing: BrowserPageBarMetrics.pageCard.spacing) {
             if showsSidebarToggle {
-                sidebarToggle(guardsTitleBarInput: guardsTitleBarInput)
+                sidebarToggle
             }
             BrowserSidebarNavigationControls(
                 port: BrowserSidebarNavigationPort(
                     pages: model.pages, browser: model.browser,
                     showHistory: { model.chrome.presentUtility(.history) }),
                 capabilities: BrowserInteractionCapabilities(),
-                besideWindowControls: false,
-                guardsTitleBarInput: guardsTitleBarInput
+                besideWindowControls: false
             )
             .fixedSize()
             BrowserPageBarFieldLayout(
@@ -49,10 +50,25 @@ struct BrowserWindowAddressBar: View {
                 spacing: BrowserPageBarMetrics.pageCard.spacing
             ) {
                 addressFieldSlot
+                    .background {
+                        if guardsTitleBarInput {
+                            BrowserWindowTitleBarControlArea()
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    // The field's area keeps the presses of everything in it.
+                    .environment(\.guardsTitleBarInput, false)
                 BrowserEngineToolbarAccessory(page: model.pages.activePage, space: space, browser: model.browser)
+                    .background {
+                        if guardsTitleBarInput {
+                            BrowserWindowTitleBarControlArea()
+                                .accessibilityHidden(true)
+                        }
+                    }
             }
             .layoutPriority(1)
         }
+        .environment(\.guardsTitleBarInput, guardsTitleBarInput)
         .padding(.leading, insets.leading + Self.horizontalPadding + windowControlsClearance)
         .padding(.trailing, insets.trailing + Self.horizontalPadding)
         .frame(maxWidth: .infinity)
@@ -117,10 +133,9 @@ struct BrowserWindowAddressBar: View {
             horizontalInset: 0
         )
         .modifier(SurfaceToneAppearance())
-        .background { BrowserWindowTitleBarControlArea() }
     }
 
-    private func sidebarToggle(guardsTitleBarInput: Bool) -> some View {
+    private var sidebarToggle: some View {
         let action = model.sidebarPresentation.sidebarToggleAction
         return Button(
             action.title,
@@ -129,10 +144,7 @@ struct BrowserWindowAddressBar: View {
             model.toggleSidebar(reduceMotion: reduceMotion)
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(
-            CrestChromeButtonStyle(
-                controlSize: BrowserPageBarMetrics.sidebarToggleSize, guardsTitleBarInput: guardsTitleBarInput)
-        )
+        .buttonStyle(CrestChromeButtonStyle(controlSize: BrowserPageBarMetrics.sidebarToggleSize))
         .help(action.title)
         .accessibilityIdentifier("window-address-bar-sidebar-toggle")
     }

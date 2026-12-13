@@ -30,8 +30,6 @@ struct CrestChromeButtonStyle: ButtonStyle {
     /// The color the control's glyph and title draw in while it is enabled,
     /// for a control that leads its group, or nil for the text's own color.
     var tint: Color? = nil
-    /// On Mac, keeps presses on this button when its hit target sits under the window's title bar.
-    var guardsTitleBarInput = false
 
     // MARK: - Actions - Shapes
 
@@ -64,8 +62,7 @@ struct CrestChromeButtonStyle: ButtonStyle {
                     isSelected: isSelected,
                     selectsOnPaper: selectsOnPaper,
                     hitOutset: hitOutset,
-                    tint: tint,
-                    guardsTitleBarInput: guardsTitleBarInput
+                    tint: tint
                 )
             )
     }
@@ -81,9 +78,9 @@ private struct CrestChromeButtonSurface: ViewModifier {
     let selectsOnPaper: Bool
     let hitOutset: CGFloat
     let tint: Color?
-    let guardsTitleBarInput: Bool
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.guardsTitleBarInput) private var guardsTitleBarInput
 
     func body(content: Content) -> some View {
         content
@@ -108,12 +105,26 @@ private struct CrestChromeButtonSurface: ViewModifier {
             }
             .padding(hitOutset)
             .contentShape(.rect)
-            #if os(macOS)
-                .background {
-                    if guardsTitleBarInput && isEnabled {
-                        BrowserWindowTitleBarControlArea()
-                    }
-                }
-            #endif
+            .background { titleBarInputGuard }
     }
+
+    /// Keeps an enabled button's presses from moving the window it heads.
+    @ViewBuilder
+    private var titleBarInputGuard: some View {
+        #if os(macOS)
+            if guardsTitleBarInput && isEnabled {
+                BrowserWindowTitleBarControlArea()
+                    .accessibilityHidden(true)
+            }
+        #endif
+    }
+}
+
+// MARK: - Environment
+
+extension EnvironmentValues {
+    /// Whether the controls here sit under a Mac window's title bar, where each
+    /// enabled button in the chrome style keeps its presses from moving the
+    /// window (`BrowserWindowTitleBarControlArea`).
+    @Entry var guardsTitleBarInput = false
 }

@@ -20,7 +20,6 @@ struct BrowserReloadControl: View {
         height: CrestLayout.minimumHitTarget
     )
     var symbolPointSize = BrowserChromeSymbolLabel.defaultPointSize
-    var guardsTitleBarInput = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var reloadPulse = 0
@@ -41,9 +40,7 @@ struct BrowserReloadControl: View {
                     feedbackDidComplete: finishReloadFeedback
                 )
             }
-            .buttonStyle(
-                CrestChromeButtonStyle(controlSize: reloadControlSize, guardsTitleBarInput: guardsTitleBarInput)
-            )
+            .buttonStyle(CrestChromeButtonStyle(controlSize: reloadControlSize))
             .accessibilityLabel(isLoading ? "Stop" : "Reload")
             .accessibilityIdentifier("reload-control")
             .help(isLoading ? "Stop" : "Reload (⌘R)")
