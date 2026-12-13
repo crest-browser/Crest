@@ -353,7 +353,7 @@ private final class MediaActivityHost: WebKitPageHosting {
 
     func prepareToLoad(_ url: URL) {}
 
-    func loadRequested() {}
+    func navigationRequested(to url: URL?) {}
 
     func mediaActivityMayHaveChanged() {
         mediaChanges += 1

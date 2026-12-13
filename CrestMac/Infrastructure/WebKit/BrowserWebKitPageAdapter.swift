@@ -402,7 +402,8 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
         guard let page else { return nil }
         let overrides = page.serverTrustOverrides
         let profileID = page.profileID
-        let shownURL = reporter?.shownURL(engineURL: webView.url)
+        let shownURL = reporter?.shownURL(
+            engineURL: webView.url, loadsNothingBegun: webView.isLoading && activeNavigation == nil)
         return PageSnapshot(
             url: shownURL?.absoluteString,
             pendingURL: pendingURL,

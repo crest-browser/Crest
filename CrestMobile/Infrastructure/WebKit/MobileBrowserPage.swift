@@ -443,8 +443,8 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         prepareForNavigation(to: url)
     }
 
-    func loadRequested() {
-        reporter.requested()
+    func navigationRequested(to url: URL?) {
+        reporter.requested(url)
     }
 
     func mediaActivityMayHaveChanged() {
@@ -1097,7 +1097,8 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     private func snapshot(pendingURL: String?) -> PageSnapshot {
         let overrides = serverTrustOverrides
         let profileID = profileID
-        let shownURL = reporter.shownURL(engineURL: webView.url)
+        let shownURL = reporter.shownURL(
+            engineURL: webView.url, loadsNothingBegun: webView.isLoading && activeNavigation == nil)
         return PageSnapshot(
             url: shownURL?.absoluteString,
             pendingURL: pendingURL,
