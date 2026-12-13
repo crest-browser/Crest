@@ -54,7 +54,7 @@ public sealed record NativeSyncSessionTransition {
         var next = journal;
         if (!replacing && local.DisposableSeedMarker is null)
             next = next.Stage(local, SyncDeletionReason.Superseded, seconds, removals, emptied);
-        next = replacing ? next.Replace(incoming) : next.Merge(incoming);
+        next = replacing ? next.Replace(incoming) : next.Merge(incoming, seconds);
         var records = NativeSyncEvaluator.ReconcileRecords(next.Records).Select(SyncSessionRecord.Read).ToArray();
         // Only accepted explicit Space tombstones authorize erasing a local
         // profile. Cleanup remains pending until that device acknowledges it.
@@ -93,7 +93,8 @@ public sealed record NativeSyncSessionTransition {
                 };
             }
         }
-        repaired = repaired with { AppPreferences = local.AppPreferences };
+        // What the merge left as it was stays the object the session holds, which stages without encoding again.
+        repaired = (repaired with { AppPreferences = local.AppPreferences }).Reusing(local);
         // A folder of the open tabs that another device emptied arrives marked,
         // and stays out of sight here while it holds nothing. Records can
         // arrive over several batches, so nothing here clears or deletes a

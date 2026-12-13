@@ -10,7 +10,9 @@ namespace CrestCore.Application;
 /// `Changes`: The turn's change feed.
 /// `Workspace`: The workspace owning the origin.
 /// `Space`: The validated origin Space.
-internal sealed record PaletteCommitContext(CrestApp App, ChangeFeed Changes, NativeSessionAuthority Workspace, SpaceState Space);
+/// `SourceChanged`: Whether the origin's tab or page changed after the pick ranked, while its window and Space remain.
+internal sealed record PaletteCommitContext(CrestApp App, ChangeFeed Changes, NativeSessionAuthority Workspace, SpaceState Space,
+    bool SourceChanged = false);
 
 #endregion
 
@@ -35,7 +37,7 @@ internal sealed partial class Device {
         var (window, workspace, space) = PaletteSpace(origin, allowsLocked, allowsStandIn);
         var state = workspace.Current;
         if (origin.Surface.UsesRememberedTabAsStandIn
-            && (workspace.Kind.IsPrivate || origin.TabId is null || window.Tab(space.Id) != origin.TabId))
+            && (workspace.Kind.IsPrivate || origin.TabId is null || window.Entering(space) != origin.TabId))
             throw new Rejected(new PaletteSourceChanged(origin.WindowId));
         if (followsWindow && origin.Surface.FollowsWindow && (window.ShownSpaceId != space.Id
             || (origin.TabId is { } shown ? !window.OnScreen(state).Contains(shown) : window.Tab(space.Id) is not null)))

@@ -16,6 +16,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var downloadFeedback = BrowserMacDownloadFeedbackState()
+    @State private var windowControlsAnchor = BrowserWindowControlsAnchor()
     private var revealsSidebarInFullscreen: Bool { BrowserDeviceAppearanceStore.shared.revealsSidebarInFullScreen }
 
     /// The shell places the sidebar; the page frames under it read the rest.
@@ -79,11 +80,11 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             // style while AppKit is carrying it into fullscreen.
             // With the address bar on top the buttons stay at the window's top
             // left in every sidebar state, over the window's address bar or the
-            // leading card's when the sidebar does not hold them. They cross
-            // the window on the sidebar's own curve when it changes sides.
+            // leading card's when the sidebar does not hold them. Otherwise
+            // the sidebar's card carries them wherever it goes, across the
+            // window too when it changes sides.
             if stylesWindow {
-                BrowserNativeWindowControlsHost(model: model, sidebarOnRight: sidebarOnRight)
-                    .animation(chromeAnimation(CrestMotion.collection), value: sidebarOnRight)
+                BrowserNativeWindowControlsHost(model: model, anchor: windowControlsAnchor)
             }
 
             // A held Most Recent Tab shortcut shows the recent tabs over the
@@ -159,36 +160,15 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             )
             .modifier(BrowserSpaceManagerRecede(state: model.spaceManager))
 
-            BrowserSidebarPageLayout(
-                presentation: model.sidebarPresentation,
-                width: model.sidebarWidth,
-                edge: sidebarEdge,
-                isApproachingDock: model.isSidebarApproachingDock
-            ) {
-                BrowserSpacePageSurface(
-                    model: model, transientBrowsing: transientBrowsing,
-                    tabPromotionNamespace: tabPromotionNamespace, shortcuts: shortcuts
-                )
-                .clipped()
-            } sidebar: {
-                sidebarSurface
-            } controls: {
-                shellControls
-            }
-            // Over the page and the sidebar alike, so the field it shares with
-            // the sidebar is never hidden under either while it moves between
-            // them.
-            .overlayPreferenceValue(BrowserRootPageBoundsKey.self) { anchor in
-                BrowserWindowAddressBarLayer(
-                    model: model, transientBrowsing: transientBrowsing, page: anchor,
-                    commandSurfaceNamespace: commandSurfaceNamespace)
-            }
-            .modifier(BrowserCommandPaletteBackgroundGuard(chrome: model.chrome))
-            .modifier(BrowserSpaceManagerRecede(state: model.spaceManager))
+            pageAndSidebar
+                // The stage keeps the page and the sidebar out of the way
+                // under the Space manager itself.
+                .modifier(BrowserSpaceManagerRecede(state: model.spaceManager, guardsContent: false))
 
             // Over the whole window, the sidebar and the page with its bars.
+            // Its stage keeps out of the way under the command palette
+            // itself.
             BrowserSpaceManager(model: model)
-                .modifier(BrowserCommandPaletteBackgroundGuard(chrome: model.chrome))
 
             BrowserMacDownloadFeedbackLayer(model: model, feedback: downloadFeedback)
                 .zIndex(BrowserRootMetrics.utilityFanZIndex + 1)
@@ -197,6 +177,47 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                 model: model,
                 reduceMotion: reduceMotion
             )
+        }
+    }
+
+    /// The page and the sidebar on the window's stage, which moves them
+    /// between places frame by frame outside SwiftUI, and the controls along
+    /// the sidebar's edge.
+    private var pageAndSidebar: some View {
+        let placement = BrowserShellStagePlacement(
+            presentation: model.sidebarPresentation, width: model.sidebarWidth, edge: sidebarEdge,
+            isApproachingDock: model.isSidebarApproachingDock)
+        return ZStack(alignment: .leading) {
+            BrowserShellStagePageBounds(placement: placement)
+            BrowserShellStage(
+                placement: placement,
+                motion: BrowserShellStageMotion(
+                    slide: .chosen, reduceMotion: reduceMotion,
+                    approachingDock: model.isSidebarApproachingDock, morphing: model.isSidebarMorphing),
+                windowControls: windowControlsAnchor,
+                isInert: { [model] in model.chrome.isCommandPalettePresented || model.spaceManager.isPresented },
+                pageBarHeight: model.showsWindowTopBar ? BrowserPageBarMetrics.topSectionHeight : 0
+            ) {
+                BrowserSpacePageSurface(
+                    model: model, transientBrowsing: transientBrowsing,
+                    tabPromotionNamespace: tabPromotionNamespace, shortcuts: shortcuts
+                )
+                .clipped()
+            } sidebar: {
+                sidebarSurface
+            } pageBar: { page in
+                // Over the page and the sidebar alike, so the field it shares
+                // with the sidebar is never hidden under either while it
+                // moves between them.
+                BrowserWindowAddressBarLayer(
+                    model: model, transientBrowsing: transientBrowsing, page: page,
+                    commandSurfaceNamespace: commandSurfaceNamespace)
+            }
+            shellControls
+                .frame(maxWidth: .infinity, alignment: sidebarEdge == .leading ? .leading : .trailing)
+                .transaction { $0.animation = nil }
+                .modifier(BrowserCommandPaletteBackgroundGuard(chrome: model.chrome))
+                .modifier(BrowserSpaceManagerRecede(state: model.spaceManager))
         }
     }
 
@@ -210,6 +231,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             spaces: model.browser.availableSpaces,
             isRevealedByPointer: model.isFloatingSidebarRevealedByPointer,
             isResizing: model.sidebarWidthTransaction.isResizing,
+            isMorphing: model.isSidebarMorphing,
             hoverChanged: {
                 model.sidebarSurfaceHoverChanged(
                     $0,
@@ -222,6 +244,14 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                 commandSurfaceNamespace: commandSurfaceNamespace,
                 tabPromotionNamespace: tabPromotionNamespace
             )
+            // The window's buttons ride on the card along its top edge.
+            .overlay(alignment: .top) {
+                BrowserWindowControlsAnchorMarker(anchor: windowControlsAnchor)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
         .background {
             BrowserSidebarPointerNavigationHost(model: model)
@@ -336,16 +366,24 @@ private struct BrowserSidebarPointerNavigationHost: View {
 /// Reads `showsPageCardBars` in a leaf view so swapping address bar placement
 /// never invalidates `BrowserRootShell.body`. The Space manager's bar holds
 /// the window's buttons at its leading end while it stands over the window.
+/// Over a split they share the line of its cards' bars.
 private struct BrowserNativeWindowControlsHost: View {
     let model: BrowserRootModel
-    let sidebarOnRight: Bool
+    let anchor: BrowserWindowControlsAnchor
 
     var body: some View {
         let managesSpaces = model.spaceManager.isPresented
+        let presentation = model.sidebarPresentation
+        // The sidebar carries the buttons while it holds the window's strip.
+        // With the address bar on top they keep AppKit's place, or a split's
+        // bars' line, which a sidebar beside them lifts them off as it docks.
+        // Over the Space manager they keep AppKit's place.
+        let isCarried = !model.showsPageCardBars && !managesSpaces
         BrowserNativeWindowControlsBridge(
-            isVisible: model.sidebarPresentation.showsWindowControls || model.showsPageCardBars || managesSpaces,
-            sidebarOnRight: sidebarOnRight && !model.showsPageCardBars && !managesSpaces,
-            sidebarWidth: model.sidebarWidth
+            isVisible: presentation.showsWindowControls || !isCarried,
+            anchor: anchor,
+            carriesControls: isCarried,
+            centerY: managesSpaces ? nil : model.windowControlsCenterOverCards
         )
         .frame(maxWidth: .infinity)
         .frame(height: 0)
