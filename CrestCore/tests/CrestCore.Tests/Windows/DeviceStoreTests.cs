@@ -161,6 +161,35 @@ public sealed partial class BrowserContractsTests {
             change => change is PageOpened { Page.TabId: var tab } && tab == saved);
     }
 
+    /// The core refuses a locked Space's Start Page, so nothing would release
+    /// a tab held on entering it, and its card would stay empty once unlocked.
+    [Fact]
+    public void EnteringALockedSpaceLeavesItsUnloadedTabFreeToLoadOnceUnlocked() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.All, IsDefault: true), new RecordingEngine().Run);
+        var workspace = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Persistent, app.Query(new FirstInstallSession()))));
+        var window = Guid.NewGuid();
+        var other = Shown(app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true))).ShownSpaceId;
+        var space = Guid.NewGuid();
+        app.Send(new CreateSpace(workspace, window, space));
+        var unloaded = Guid.NewGuid();
+        app.Send(new OpenTab(workspace, window, space, unloaded, new TabContent("https://locked.test/", null, null),
+            TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+        app.Send(new SetSpaceAccess(workspace, space, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        app.Send(new ShowSpace(window, other));
+        app.Send(new LockSpace(space));
+
+        var entered = Shown(app.Send(new ShowSpace(window, space)));
+        Assert.Equal(unloaded, ShownTab(entered, space));
+        Assert.Empty(entered.Cards.Single(cards => cards.SpaceId == space).HeldUnloadedTabIds);
+        Assert.IsType<SpaceLocked>(Assert.Throws<Rejected>(() =>
+            app.Send(new ShowStartPage(workspace, window, space, Guid.NewGuid(), OutsideSplits: true))).Rejection);
+
+        TestGrants.Unlock(app.Send, workspace, space);
+        Assert.Contains(app.Send(new RestoreTabPage(Guid.NewGuid(), workspace, space, unloaded, window)),
+            change => change is PageOpened { Page.TabId: var tab } && tab == unloaded);
+    }
+
     /// A window that forgot its tabs publishes, for each Space it doesn't
     /// show, the cards it shows on entering it, so a Space that slides in
     /// shows the page it lands on; the Space it shows keeps showing nothing.
