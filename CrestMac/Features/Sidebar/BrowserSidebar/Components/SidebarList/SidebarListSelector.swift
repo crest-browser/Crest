@@ -100,10 +100,6 @@ final class SidebarListSelector: NSView {
             hosts[index] = host
         }
 
-        func removeSurface(at index: Int) {
-            hosts.removeValue(forKey: index)?.removeFromSuperview()
-        }
-
         /// Each layer covers part of the stack below it. Divide its share by
         /// the share left after the layers above, so the fill mixes at the
         /// same pace as the edge and glow, in either direction.
@@ -232,8 +228,6 @@ final class SidebarListSelector: NSView {
     /// The surface's travel, by which the selector tells how far its motion
     /// has run.
     fileprivate static let travelKey = "sidebar-list-selection-travel"
-    /// The ordinary highlight and two pin colors cover most moves.
-    private static let retainedSurfaceCount = 3
     /// How far the drawn surface stands out past the list, so its own edges
     /// never show.
     private static let groundOutset: CGFloat = 24
@@ -257,8 +251,8 @@ final class SidebarListSelector: NSView {
     private let glowLayer = CALayer()
     private let glowMask = CAShapeLayer()
     private let body = Sheet(frame: .zero)
-    /// The ordinary highlight followed by each pin color still in the blend.
-    private var surfaces = [Surface?](repeating: nil, count: SidebarListSelector.retainedSurfaceCount)
+    /// The ordinary highlight and two pin colors that take turns blending.
+    private var surfaces: [Surface?] = [nil, nil, nil]
     /// Which of `surfaces` the selection lies on where it comes to rest.
     private var ground = 0
     private var press: NSHostingView<SidebarListHostedView<SidebarListSelectorPress>>?
@@ -382,20 +376,11 @@ final class SidebarListSelector: NSView {
         body.draw(surface, at: index)
     }
 
-    /// A site can supply a third color while two are still blending. Keep
-    /// every visible layer intact and start each new color at zero weight.
+    /// A departure starts in the pin's color. On the way to another pin
+    /// the highlight travels in its ordinary color until tintPin takes over.
     func stand(on tile: Surface) {
-        let tiles = surfaces.indices.dropFirst()
-        let shares = motion?.shares(at: time)
-        if let index = tiles.first(where: { surfaces[$0]?.style == tile.style })
-            ?? tiles.first(where: { shares?[$0] ?? 0 == 0 })
-        {
-            ground = index
-        } else {
-            ground = surfaces.count
-            surfaces.append(nil)
-            motion?.addSurface()
-        }
+        if ground == 0 { ground = 1 }
+        guard motion == nil else { return }
         draw(tile, at: ground)
     }
 
@@ -507,10 +492,18 @@ final class SidebarListSelector: NSView {
     /// Blend into the current pin color before handing the selection back to the tile.
     /// The page may have changed its color during the glide or the blend itself.
     func tintPin(_ tile: Surface) {
-        guard isOut, ground != 0 else { return }
+        guard let motion, ground != 0 else { return }
         if restingShares[ground] == 1, surfaces[ground]?.style == tile.style { return }
-        stand(on: tile)
-        motion?.blend(to: ground, at: time, along: .smooth(duration: CrestMotion.selectionGlideTransition))
+        // Leave both colors intact while they are visible. At the end of the
+        // blend, land(at:) reads the pin's latest accent and tries again.
+        let now = time
+        // At completion the layers already show their exact resting values.
+        let shares = motion.shares(at: now < playing.end ? now : .infinity)
+        let pins = surfaces.indices.dropFirst()
+        guard let free = pins.first(where: { shares[$0] == 0 }) else { return }
+        ground = pins.first(where: { surfaces[$0]?.style == tile.style }) ?? free
+        draw(tile, at: ground)
+        self.motion?.blend(to: ground, at: now, along: .smooth(duration: CrestMotion.selectionGlideTransition))
         render()
     }
 
@@ -562,10 +555,6 @@ final class SidebarListSelector: NSView {
             guard let self, motion == nil else { return }
             stopPlaying()
             ground = 0
-            while surfaces.count > Self.retainedSurfaceCount {
-                surfaces.removeLast()
-                body.removeSurface(at: surfaces.count)
-            }
             isHidden = true
         }
     }

@@ -146,11 +146,6 @@ struct SidebarListSelectorMotion {
 
     // MARK: - Mutators
 
-    /// Start an additional pin color without disturbing the current mixture.
-    mutating func addSurface() {
-        shares.append(BrowserShellStageSpring(0, settlesWithin: 0.005))
-    }
-
     /// Blends the surfaces without changing the path of the selection.
     mutating func blend(to surface: Int, at time: TimeInterval, along spring: Spring) {
         for index in shares.indices { shares[index].move(to: index == surface ? 1 : 0, at: time, along: spring) }
