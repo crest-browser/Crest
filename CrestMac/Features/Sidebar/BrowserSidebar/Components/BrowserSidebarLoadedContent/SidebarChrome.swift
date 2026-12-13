@@ -13,6 +13,8 @@ import SwiftUI
 /// buttons. The toggle is the first thing a narrow sidebar gives up, so it
 /// never takes room from navigation.
 struct SidebarChrome: View {
+    // MARK: - Variables
+
     let context: BrowserSidebarContext
     let pages: BrowserPagePool
     let address: Binding<String>
@@ -35,6 +37,8 @@ struct SidebarChrome: View {
     @Environment(\.spacePagerPresentation) private var pagerPresentation
     @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
     @State private var heading = SpacePagerHeading()
+
+    // MARK: - Actions - Presentation
 
     var body: some View {
         if let space = selectedSpace {
@@ -66,8 +70,11 @@ struct SidebarChrome: View {
                 // and its empty parts move the window. A floating card hangs
                 // below the top section, whose bar carries the toggle.
                 accessoryStrip(sidebarOnRight: sidebarOnRight)
+                    .environment(\.guardsTitleBarInput, !isLocked)
             } else {
-                navigationAndAddress(space)
+                navigation(space)
+                    .environment(\.guardsTitleBarInput, !isLocked)
+                addressOrSearch(space)
             }
         }
         .modifier(SpaceColorScheme(branding: worn(over: space).settings.look))
@@ -84,15 +91,16 @@ struct SidebarChrome: View {
         heading.spaceID.flatMap { id in context.availableSpaces.first { $0.id == id } } ?? selected
     }
 
-    /// The navigation strip beside the window's buttons, and the address field
-    /// under it while no list takes its place. The buttons stand at the
-    /// strip's leading end on either side of the window, since they cross
+    /// The navigation strip beside the window's buttons. The buttons stand at
+    /// the strip's leading end on either side of the window, since they cross
     /// over with a sidebar on the right.
-    @ViewBuilder
-    private func navigationAndAddress(_ space: SpaceModel) -> some View {
+    private func navigation(_ space: SpaceModel) -> some View {
         BrowserSidebarNavigationControls(
             port: BrowserSidebarNavigationPort(
-                pages: pages, browser: context.browser, showHistory: context.chromeActions.presentHistory),
+                pages: pages, browser: context.browser,
+                showHistory: { [actions = context.chromeActions] in
+                    actions.presentHistory(BrowserSpaceRuntimeAssignment(space: space))
+                }),
             capabilities: context.capabilities,
             besideWindowControls: true,
             accessories: BrowserSidebarNavigationStripAccessories(leading: true, trailing: false),
@@ -104,9 +112,12 @@ struct SidebarChrome: View {
             // title bar. Controls and tab gestures keep their input.
             BrowserWindowTitleBarSurface()
         }
+    }
 
-        // The Library's search takes the address field's place, as tall as
-        // it, so the pages under it keep their place while they slide.
+    /// The address field under the navigation strip. The Library's search takes
+    /// its place, as tall as it, so the pages under it keep their place while
+    /// they slide.
+    private func addressOrSearch(_ space: SpaceModel) -> some View {
         ZStack {
             if let surface = context.utilityPresentation.surface {
                 librarySearch(surface, in: space)
@@ -176,8 +187,8 @@ struct SidebarChrome: View {
         .padding(.horizontal, BrowserSidebarMetrics.layerInset)
     }
 
-    /// The strip under the window's buttons while the address bar is on top:
-    /// the toggle beside them, while the sidebar is docked.
+    /// In Top mode the docked strip holds the toggle beside the window's buttons.
+    /// The floating card starts below the page toolbar, which carries its toggle.
     private func accessoryStrip(sidebarOnRight: Bool) -> some View {
         let metrics = context.capabilities.navigationControlMetrics
         return HStack(spacing: 0) {
@@ -190,7 +201,7 @@ struct SidebarChrome: View {
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: metrics.controlSize))
         .padding(.trailing, metrics.trailingInset)
-        .frame(height: BrowserChromeLayout.sidebarTitlebarHeight)
+        .frame(height: isDocked ? BrowserChromeLayout.sidebarTitlebarHeight : CrestSpacing.small)
         .modifier(BrowserWindowControlsCenterLine(bandCenterY: stripCenterY))
         .background { BrowserWindowTitleBarSurface() }
     }
@@ -224,7 +235,11 @@ struct SidebarChrome: View {
 /// Applies blur and redaction only while a Space is locked so unlocked chrome
 /// avoids an always-on filter wrapper.
 private struct SidebarChromeLockedEffect: ViewModifier {
+    // MARK: - Variables
+
     let isLocked: Bool
+
+    // MARK: - Actions - Presentation
 
     @ViewBuilder
     func body(content: Content) -> some View {

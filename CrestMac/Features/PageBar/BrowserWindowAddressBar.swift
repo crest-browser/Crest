@@ -21,6 +21,9 @@ struct BrowserWindowAddressBar: View {
     let model: BrowserRootModel
     let space: SpaceModel
     let commandSurfaceNamespace: Namespace.ID
+    /// Whether the bar takes presses now: it shows, and nothing over the page
+    /// has the top of it.
+    let acceptsInput: Bool
 
     @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
     @Environment(\.layoutDirection) private var layoutDirection
@@ -28,6 +31,7 @@ struct BrowserWindowAddressBar: View {
 
     var body: some View {
         let isLocked = model.spaceAccess.isLocked(space)
+        let guardsTitleBarInput = acceptsInput && !isLocked
         HStack(spacing: BrowserPageBarMetrics.pageCard.spacing) {
             if showsSidebarToggle {
                 sidebarToggle
@@ -46,10 +50,25 @@ struct BrowserWindowAddressBar: View {
                 spacing: BrowserPageBarMetrics.pageCard.spacing
             ) {
                 addressFieldSlot
+                    .background {
+                        if guardsTitleBarInput {
+                            BrowserWindowTitleBarControlArea()
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    // The field's area keeps the presses of everything in it.
+                    .environment(\.guardsTitleBarInput, false)
                 BrowserEngineToolbarAccessory(page: model.pages.activePage, space: space, browser: model.browser)
+                    .background {
+                        if guardsTitleBarInput {
+                            BrowserWindowTitleBarControlArea()
+                                .accessibilityHidden(true)
+                        }
+                    }
             }
             .layoutPriority(1)
         }
+        .environment(\.guardsTitleBarInput, guardsTitleBarInput)
         .padding(.leading, insets.leading + Self.horizontalPadding + windowControlsClearance)
         .padding(.trailing, insets.trailing + Self.horizontalPadding)
         .frame(maxWidth: .infinity)
@@ -114,7 +133,6 @@ struct BrowserWindowAddressBar: View {
             horizontalInset: 0
         )
         .modifier(SurfaceToneAppearance())
-        .background { BrowserWindowTitleBarControlArea() }
     }
 
     private var sidebarToggle: some View {
