@@ -64,7 +64,10 @@ public sealed partial class ShortcutCommand {
         shortcuts: Everywhere(Character("l", Command)), searchTerms: "change current tab url address focus",
         offersInPalette: false, whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true, managesPalette: true,
         runsWithoutWindow: true,
-        perform: run => run.Request(new OpenLocationPalette(run.ShownTab?.Url ?? run.CommandPage?.Live.Url)));
+        perform: run => run.Request(new OpenLocationPalette(
+            run.CommandPage is { Page.Transient.PrefillsOpenLocation: true, SiteAddress: { } address }
+                ? address
+                : run.ShownTab?.Url ?? run.CommandPage?.Live.Url)));
 
     // Windows goes back and forward with Alt and an arrow, as its browsers do.
     public static readonly ShortcutCommand Back = new(Kinds.Back, name: "back", ShortcutSection.Everyday, title: "Back",

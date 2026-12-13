@@ -9,7 +9,8 @@ public sealed class TransientPresentation {
 
     /// A link a Peek opens in a new tab comes to the front, since the Peek is
     /// what the person is looking at.
-    public static readonly TransientPresentation Peek = new(name: "peek", opensNewTabsInFront: true, presentsOwnPopups: false);
+    public static readonly TransientPresentation Peek = new(name: "peek", opensNewTabsInFront: true,
+        presentsOwnPopups: false, prefillsOpenLocation: true);
 
     /// A link a Quick Window opens in a new tab follows the person's link
     /// preferences.
@@ -34,15 +35,19 @@ public sealed class TransientPresentation {
 
     /// The page's own desktop frame presents the popups it opens.
     internal bool PresentsOwnPopups { get; }
+    /// Open Location starts with this page's address while it covers a tab.
+    internal bool PrefillsOpenLocation { get; }
 
     #endregion
 
     #region Constructors
 
-    private TransientPresentation(string name, bool opensNewTabsInFront, bool presentsOwnPopups) {
+    private TransientPresentation(string name, bool opensNewTabsInFront, bool presentsOwnPopups,
+        bool prefillsOpenLocation = false) {
         Name = name;
         OpensNewTabsInFront = opensNewTabsInFront;
         PresentsOwnPopups = presentsOwnPopups;
+        PrefillsOpenLocation = prefillsOpenLocation;
     }
 
     #endregion

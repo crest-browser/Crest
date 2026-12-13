@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "peek-open-location-desktop",
+      "category": "fixed",
+      "message": "Open Location starts with the current Peek page’s address while Peek is open.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}
