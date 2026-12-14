@@ -22,7 +22,9 @@ struct BrowserCommandPaletteCommandRegistry {
     var reopenArchivedTab: (UUID) -> Bool = { _ in false }
     var copy: (String) -> Void = { _ in }
     var resolveExternalApplication: (URL) -> String? = { Self.defaultResolveExternalApplication($0) }
-    var openExternalURL: (URL) -> Bool = { Self.defaultOpenExternalURL($0) }
+    var openExternalURL: (URL, @escaping @MainActor (Bool) -> Void) -> Void = {
+        Self.defaultOpenExternalURL($0, completion: $1)
+    }
 
     // MARK: - Actions - External Applications
 
@@ -37,8 +39,8 @@ struct BrowserCommandPaletteCommandRegistry {
         }
 
         /// Hands `url` directly to macOS.
-        static func defaultOpenExternalURL(_ url: URL) -> Bool {
-            NSWorkspace.shared.open(url)
+        static func defaultOpenExternalURL(_ url: URL, completion: @escaping @MainActor (Bool) -> Void) {
+            completion(NSWorkspace.shared.open(url))
         }
     #elseif os(iOS)
         /// iOS restricts scheme queries via `LSApplicationQueriesSchemes`, so
@@ -47,14 +49,17 @@ struct BrowserCommandPaletteCommandRegistry {
             nil
         }
 
-        /// Hands `url` directly to iOS.
-        static func defaultOpenExternalURL(_ url: URL) -> Bool {
-            UIApplication.shared.open(url)
-            return true
+        /// Hands `url` directly to iOS and reports whether an app accepted it.
+        static func defaultOpenExternalURL(_ url: URL, completion: @escaping @MainActor (Bool) -> Void) {
+            UIApplication.shared.open(url, options: [:]) { opened in
+                Task { @MainActor in completion(opened) }
+            }
         }
     #else
         static func defaultResolveExternalApplication(_ url: URL) -> String? { nil }
-        static func defaultOpenExternalURL(_ url: URL) -> Bool { false }
+        static func defaultOpenExternalURL(_ url: URL, completion: @escaping @MainActor (Bool) -> Void) {
+            completion(false)
+        }
     #endif
 
     // MARK: - Actions - Localization

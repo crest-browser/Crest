@@ -944,9 +944,15 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
         guard value.origin == origin, isCurrent, let url = URL(string: value.address) else {
             return refuse("stalePick")
         }
-        let open = commands?.openExternalURL ?? BrowserCommandPaletteCommandRegistry.defaultOpenExternalURL
-        guard open(url) else { return refuse("externalApplicationUnavailable") }
-        dismiss()
+        let open =
+            commands?.openExternalURL ?? {
+                BrowserCommandPaletteCommandRegistry.defaultOpenExternalURL($0, completion: $1)
+            }
+        open(url) { [weak self] opened in
+            guard let self, self.isCurrent, self.origin == value.origin else { return }
+            guard opened else { return self.refuse("externalApplicationUnavailable") }
+            self.dismiss()
+        }
     }
 
     func paletteSpaceMove(_ value: PaletteSpaceMove) {

@@ -62,6 +62,26 @@ public sealed partial class BrowserContractsTests {
         Assert.DoesNotContain(Ranked(resting), row => row.Row.Kind == PaletteRowKind.PasteAndGo);
     }
 
+    /// Schemeless addresses that embed another URL in their path or query still
+    /// resolve as web addresses rather than falling back to search.
+    [Theory]
+    [InlineData("example.com/?next=https://other.com", "https://example.com/?next=https://other.com")]
+    [InlineData("localhost:3000/?redirect=https://other.com", "http://localhost:3000/?redirect=https://other.com")]
+    public void SchemelessAddressAllowsEmbeddedSchemeInPathOrQuery(string input, string expectedUrl) {
+        var (session, space) = PaletteSession([]);
+        using var device = new TestDevice(session, platform: DevicePlatform.Desktop);
+        var window = device.Open(space);
+        var origin = new PaletteOrigin(window, space, device.Tab(window, space), null, PaletteSurface.Location);
+
+        var frame = device.Query(new PaletteMatches(origin, input, new PaletteUnfiltered(), AllowsCompletion: true,
+            Pasteboard: null, Remote: null, ExternalApplicationName: null));
+        var rows = Ranked(frame);
+
+        Assert.NotEmpty(rows);
+        Assert.Equal(PaletteRowKind.OpenAddress, rows[0].Row.Kind);
+        Assert.Equal(expectedUrl, rows[0].Row.Address);
+    }
+
     /// Blocked, browser-owned, and internal schemes never produce an external
     /// handoff row even when the host passes an application name.
     [Theory]

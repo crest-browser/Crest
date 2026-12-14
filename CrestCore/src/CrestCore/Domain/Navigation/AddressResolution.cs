@@ -142,11 +142,17 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
     /// over https, falling back to http when https can't reach it. Null when
     /// it names no host.
     private static AddressResolution? SchemelessAddress(string value) {
-        if (value.Any(char.IsWhiteSpace) || value.Contains("://", StringComparison.Ordinal)
+        if (value.Any(char.IsWhiteSpace) || HasLeadingScheme(value)
             || !Uri.TryCreate(WebScheme.Http.Address(value), UriKind.Absolute, out var typed) || typed.Host.Length == 0)
             return null;
         if (IsLocal(typed, value)) return new(WebScheme.Http.Address(value), null);
         return value.Contains('.') ? new(WebScheme.Https.Address(value), null, HttpFallback: WebScheme.Http.Address(value)) : null;
+    }
+
+    /// Whether `value` starts with a `scheme://` prefix before any path, query, or fragment.
+    private static bool HasLeadingScheme(string value) {
+        int separator = value.IndexOf("://", StringComparison.Ordinal);
+        return separator > 0 && IsValidScheme(value[..separator]);
     }
 
     /// Whether `address`, read from `typed` without a scheme, names a host
