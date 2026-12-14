@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-follows-keyboard-tab-switching",
+      "category": "fixed",
+      "message": "The sidebar scrolls to keep the selected tab in view when you use Next Tab or Previous Tab.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}
