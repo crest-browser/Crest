@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "mac-page-pixel-alignment",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Resizing the sidebar no longer leaves pages and the bar above them blurry. Thanks to Luke Sweigart (@lsweigart12)."
+    }
+  ]
+}
