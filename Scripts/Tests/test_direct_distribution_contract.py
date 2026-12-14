@@ -127,6 +127,24 @@ class DirectDistributionContractTests(unittest.TestCase):
                 "keychain-access-groups": ["TEAM123456.*"],
             },
         }
+        settings = {"CODE_SIGN_ENTITLEMENTS": "CrestMac/Configuration/Crest.entitlements",
+                    "PRODUCT_BUNDLE_IDENTIFIER": "com.pauldavis.crest",
+                    "APS_ENVIRONMENT": "production", "ICLOUD_CONTAINER_ENVIRONMENT": "Production"}
+        grants = profile["Entitlements"] | {
+            "com.apple.developer.icloud-container-identifiers": ["iCloud.com.pauldavis.crest"],
+        }
+        product_profile = profile | {"Entitlements": grants}
+        signed = ENTITLEMENTS.resolve(settings, product_profile, identity, REPOSITORY_ROOT,
+                                      datetime(2026, 12, 3, tzinfo=timezone.utc))
+        self.assertEqual(signed["keychain-access-groups"], [
+            signed["com.apple.application-identifier"],
+            signed["com.apple.application-identifier"] + ".webauthn",
+        ])
+        grants["keychain-access-groups"] = [signed["com.apple.application-identifier"]]
+        with self.assertRaisesRegex(ValueError, "not .*webauthn"):
+            ENTITLEMENTS.resolve(settings, product_profile, identity, REPOSITORY_ROOT,
+                                 datetime(2026, 12, 3, tzinfo=timezone.utc))
+
         settings = {"CODE_SIGN_ENTITLEMENTS": "App.entitlements", "PRODUCT_BUNDLE_IDENTIFIER": "com.pauldavis.crest",
                     "APS_ENVIRONMENT": "production", "ICLOUD_CONTAINER_ENVIRONMENT": "Production"}
         requested = {

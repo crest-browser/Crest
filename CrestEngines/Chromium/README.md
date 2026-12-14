@@ -513,13 +513,16 @@ stay reachable. Choosing a passkey from another device in a sign-in field's
 suggestions goes to that list directly. A site that asks
 `isUserVerifyingPlatformAuthenticatorAvailable()` first, as Duo does before
 offering Touch ID, hears yes when the Mac can keep passkeys, since the system
-sheet performs Touch ID; Chromium's own answer covers only its Touch ID store,
-which Crest does not use. While an extension proxies the site's requests, as
-remote desktop tools do, Chromium answers, since those requests never reach the
-sheet. Creation defaults to iCloud Keychain rather than a browser-owned store,
-and Chromium's staged rollout features for that choice do not apply. A build
-without the entitlement, such as the review package, keeps Chromium's own sheet,
-so passkeys there are not a test of Crest's behaviour.
+sheet performs Touch ID. On macOS 26.2 and later, when macOS reports that system
+passkeys are not configured, signed Crest builds can also offer Chromium's
+local authenticator. It uses Crest's own `.webauthn` Keychain access group and
+Chromium's per-profile credential metadata. The credentials stay on this Mac;
+private windows do not use or create them. A request can use the local store
+only if Chromium discovers the authenticator, and sign-in still needs a
+matching credential. The system sheet remains the default otherwise. While an
+extension proxies the site's requests, as remote desktop tools do, Chromium
+answers, since those requests never reach the sheet. Review packages do not
+carry the product entitlements and are not a test of these flows.
 
 A private window works like incognito. Its pages use an off-the-record
 profile that is new each time private browsing opens, is always derived from
