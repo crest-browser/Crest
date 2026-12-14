@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "typed-www-address",
+      "category": "fixed",
+      "message": "The address bar keeps www. in addresses you type or paste."
+    }
+  ]
+}
