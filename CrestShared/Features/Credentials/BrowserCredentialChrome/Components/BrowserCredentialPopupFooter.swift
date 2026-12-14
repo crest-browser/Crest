@@ -28,6 +28,8 @@ struct BrowserCredentialPopupFooter: View {
                     }
                     if metrics.showsFooterClose { closeButton }
                 }
+                // Both ends reach as far as the rows' highlight above them.
+                .padding(.horizontal, -metrics.suggestionRowHighlightBleed)
             }
         }
     }
@@ -60,7 +62,6 @@ struct BrowserCredentialPopupFooter: View {
                 highlightCornerRadius: metrics.suggestionRowHighlightCornerRadius
             )
         )
-        .padding(.horizontal, -metrics.suggestionRowHighlightBleed)
     }
 
     private var closeButton: some View {

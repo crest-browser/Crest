@@ -117,7 +117,7 @@ struct BrowserCodeSuggestionPrompt: View {
         suggestions = found
         selectedID = found.first?.id
         if found.isEmpty {
-            port.dismiss()
+            port.withdraw()
         } else {
             port.holdKeys(true, request.id)
         }
