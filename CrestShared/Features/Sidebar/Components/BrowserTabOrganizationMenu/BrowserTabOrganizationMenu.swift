@@ -21,7 +21,8 @@ struct BrowserTabOrganizationMenu: View {
                     unload: { context.unload($0) })
             } else {
                 BrowserTabOrganizationMenuContent(menu: self)
-                BrowserSidebarSelectionMenu(item: .tab(tab.id), browser: context.browser)
+                BrowserSidebarSelectionMenu(
+                    item: .tab(tab.id), browser: context.browser, spaceID: assignment.spaceID, placement: tab.placement)
             }
         }
         .crestMenuActionLabelStyle()
