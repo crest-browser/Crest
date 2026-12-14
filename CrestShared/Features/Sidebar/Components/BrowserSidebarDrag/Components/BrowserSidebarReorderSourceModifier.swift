@@ -66,6 +66,7 @@ struct BrowserSidebarReorderSourceModifier: ViewModifier {
         state.begin(item: lifted, section: liftedSection, at: startLocation, plan: plan)
         input.liftSessionToken = state.sessionToken
         #if os(macOS)
+            input.watchEscape(in: reorder)
             input.retainPointerContinuation(source: source, reorder: reorder, windowDrop: windowDrop)
         #endif
         state.update(pointer: location)
