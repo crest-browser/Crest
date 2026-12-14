@@ -543,6 +543,7 @@
     const index = reading.inputs.indexOf(input);
     if (index < 0) return false;
     offeredForm = reading.formID;
+    readings.get(reading.readingID).focused = new WeakRef(input);
     const placement = placementOf(input);
     const rect = placement?.rect || null;
     trackedField = rect ? { input: new WeakRef(input), formID: reading.formID, readingID: reading.readingID } : null;
@@ -786,14 +787,14 @@
       syncMutationObservers();
       return true;
     },
-    // Keeps the popup the person closed or answered closed while its
-    // field, one of the reading's, has the focus.
+    // Keeps the popup the person closed or answered closed while the field
+    // its reading was for has the focus.
     closeOffer(readingID) {
-      closedField = readings.get(readingID)?.inputs.find((reference) => {
-        const input = reference.deref();
-        return input && input.getRootNode().activeElement === input;
-      }) || null;
-      return closedField !== null;
+      const field = readings.get(readingID)?.focused;
+      const input = field?.deref();
+      if (!input || input.getRootNode().activeElement !== input) return false;
+      closedField = field;
+      return true;
     },
     // Tells the document that the agent's input Crest named `name` is on
     // its way, or through. On its way, it closes the popup and gives its
