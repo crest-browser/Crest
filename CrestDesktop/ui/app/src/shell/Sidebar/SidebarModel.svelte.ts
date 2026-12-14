@@ -550,6 +550,11 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
         if (this.input.activates(event)) this.input.activate(tabId);
     }
 
+    /** Shows the tab in this sidebar's Space, as a status badge's action asks. */
+    public showTab(tabId: string): void {
+        this.input.activate(tabId);
+    }
+
     /** Activates a tile when the option itself has the keyboard. */
     public pressPinnedKey(event: KeyboardEvent): void {
         if (event.target !== event.currentTarget) return;

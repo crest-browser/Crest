@@ -172,7 +172,7 @@
                                 onPress={(event) => host.pressTab(tab.id, renamesTab, event)}
                                 onSelect={(event) => host.activateTab(tab.id, event)}
                                 spaceId={space.id}
-                                onShowPeek={() => host.input.activate(tab.id)}
+                                onShowPeek={() => host.showTab(tab.id)}
                                 onContextMenu={(event) => host.tabContextMenu(tab.id, event)}
                                 onRenamed={(title) => host.owner.finishRename(title)}
                             />
@@ -275,7 +275,7 @@
                             {tab}
                             {pageId}
                             spaceId={space.id}
-                            onShowPeek={() => host.input.activate(tab.id)}
+                            onShowPeek={() => host.showTab(tab.id)}
                         />
                     </div>
                 {/each}

@@ -344,6 +344,11 @@ export class SpaceBoardCardSidebar implements SidebarPageOwner, SidebarPageHost 
         if (this.input.activates(event)) this.show(tabId);
     }
 
+    /** Shows the tab in this card's Space, as a status badge's action asks. */
+    public showTab(tabId: string): void {
+        this.show(tabId);
+    }
+
     public tabContextMenu(tabId: string, event: MouseEvent): void {
         this.menus.tab(event, this.space.id, tabId);
     }
