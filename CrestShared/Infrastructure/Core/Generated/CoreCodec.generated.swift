@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xde, 0x41, 0x37, 0xa9, 0xca, 0x8e, 0x75, 0x96, 0x53, 0x8f, 0x7a, 0x4b, 0x8b, 0xde, 0x2d, 0xa9, 0x31, 0xd8, 0xbc, 0xdb, 0x31, 0x5c, 0x9d, 0xaa, 0x09, 0xf4, 0x10, 0xf5, 0xa2, 0x6e, 0x2c, 0xb2
+        0x14, 0x11, 0xa1, 0x36, 0x0c, 0x95, 0x84, 0x66, 0x01, 0x2f, 0x2e, 0x62, 0xb1, 0x37, 0x31, 0x1c, 0xe6, 0xb7, 0xea, 0x05, 0x31, 0x5d, 0x99, 0x03, 0x93, 0xa2, 0x51, 0x17, 0xda, 0x6c, 0x49, 0x53
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -11996,6 +11996,7 @@ extension DeviceAppearance {
         let revealsSidebarInFullScreen = try reader.readBool()
         let revealsSidebarOnSpaceShortcut = try reader.readBool()
         let animatesSpacePages = try reader.readBool()
+        let animatesTabSelection = try reader.readBool()
         let cornerRadius = try reader.readDouble()
         let tabSize = try reader.readDouble()
         let sidebarSpacing = try SidebarSpacing(from: &reader)
@@ -12028,7 +12029,7 @@ extension DeviceAppearance {
         let tabContentScale = try reader.readDouble()
         let pinSpacing = try reader.readDouble()
         let dimsSpaceColorsInDark = try reader.readBool()
-        self.init(mode: mode, surfaceMaterial: surfaceMaterial, surfaceTone: surfaceTone, darkSpaceDimming: darkSpaceDimming, windowBorderWidth: windowBorderWidth, sidebarOnRight: sidebarOnRight, addressBarPlacement: addressBarPlacement, sidebarRevealWidth: sidebarRevealWidth, sidebarRevealDelay: sidebarRevealDelay, sidebarSlideLength: sidebarSlideLength, revealsSidebarInFullScreen: revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut: revealsSidebarOnSpaceShortcut, animatesSpacePages: animatesSpacePages, cornerRadius: cornerRadius, tabSize: tabSize, sidebarSpacing: sidebarSpacing, pinLayout: pinLayout, pinsFillRow: pinsFillRow, spaceIcons: spaceIcons, spaceIconSizing: spaceIconSizing, spaceIconScale: spaceIconScale, peekSize: peekSize, peekOpenLength: peekOpenLength, showsPictureInPictureBorder: showsPictureInPictureBorder, usesSquarePictureInPictureCorners: usesSquarePictureInPictureCorners, allowsFloatingSidebar: allowsFloatingSidebar, previewsTabsOnHover: previewsTabsOnHover, previewsFoldersOnHover: previewsFoldersOnHover, tabs: tabs, address: address, folders: folders, groups: groups, spaceManagerOpenLength: spaceManagerOpenLength, libraryLayout: libraryLayout, isBorderless: isBorderless, shownSpaceIcons: shownSpaceIcons, tabContentScale: tabContentScale, pinSpacing: pinSpacing, dimsSpaceColorsInDark: dimsSpaceColorsInDark)
+        self.init(mode: mode, surfaceMaterial: surfaceMaterial, surfaceTone: surfaceTone, darkSpaceDimming: darkSpaceDimming, windowBorderWidth: windowBorderWidth, sidebarOnRight: sidebarOnRight, addressBarPlacement: addressBarPlacement, sidebarRevealWidth: sidebarRevealWidth, sidebarRevealDelay: sidebarRevealDelay, sidebarSlideLength: sidebarSlideLength, revealsSidebarInFullScreen: revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut: revealsSidebarOnSpaceShortcut, animatesSpacePages: animatesSpacePages, animatesTabSelection: animatesTabSelection, cornerRadius: cornerRadius, tabSize: tabSize, sidebarSpacing: sidebarSpacing, pinLayout: pinLayout, pinsFillRow: pinsFillRow, spaceIcons: spaceIcons, spaceIconSizing: spaceIconSizing, spaceIconScale: spaceIconScale, peekSize: peekSize, peekOpenLength: peekOpenLength, showsPictureInPictureBorder: showsPictureInPictureBorder, usesSquarePictureInPictureCorners: usesSquarePictureInPictureCorners, allowsFloatingSidebar: allowsFloatingSidebar, previewsTabsOnHover: previewsTabsOnHover, previewsFoldersOnHover: previewsFoldersOnHover, tabs: tabs, address: address, folders: folders, groups: groups, spaceManagerOpenLength: spaceManagerOpenLength, libraryLayout: libraryLayout, isBorderless: isBorderless, shownSpaceIcons: shownSpaceIcons, tabContentScale: tabContentScale, pinSpacing: pinSpacing, dimsSpaceColorsInDark: dimsSpaceColorsInDark)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -12045,6 +12046,7 @@ extension DeviceAppearance {
         writer.writeBool(revealsSidebarInFullScreen)
         writer.writeBool(revealsSidebarOnSpaceShortcut)
         writer.writeBool(animatesSpacePages)
+        writer.writeBool(animatesTabSelection)
         writer.writeDouble(cornerRadius)
         writer.writeDouble(tabSize)
         sidebarSpacing.encode(into: &writer)
@@ -12094,6 +12096,7 @@ extension DeviceAppearance.Seed {
         let revealsSidebarInFullScreen = try reader.readBool()
         let revealsSidebarOnSpaceShortcut = try reader.readBool()
         let animatesSpacePages = try reader.readBool()
+        let animatesTabSelection = try reader.readBool()
         let cornerRadius = try reader.readDouble()
         let tabSize = try reader.readDouble()
         let sidebarSpacing = try SidebarSpacing(from: &reader)
@@ -12121,7 +12124,7 @@ extension DeviceAppearance.Seed {
         let groups = try GroupAppearance(from: &reader)
         let spaceManagerOpenLength = try reader.readDouble()
         let libraryLayout = try LibraryLayout(from: &reader)
-        self.init(mode: mode, surfaceMaterial: surfaceMaterial, surfaceTone: surfaceTone, darkSpaceDimming: darkSpaceDimming, windowBorderWidth: windowBorderWidth, sidebarOnRight: sidebarOnRight, addressBarPlacement: addressBarPlacement, sidebarRevealWidth: sidebarRevealWidth, sidebarRevealDelay: sidebarRevealDelay, sidebarSlideLength: sidebarSlideLength, revealsSidebarInFullScreen: revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut: revealsSidebarOnSpaceShortcut, animatesSpacePages: animatesSpacePages, cornerRadius: cornerRadius, tabSize: tabSize, sidebarSpacing: sidebarSpacing, pinLayout: pinLayout, pinsFillRow: pinsFillRow, spaceIcons: spaceIcons, spaceIconSizing: spaceIconSizing, spaceIconScale: spaceIconScale, peekSize: peekSize, peekOpenLength: peekOpenLength, showsPictureInPictureBorder: showsPictureInPictureBorder, usesSquarePictureInPictureCorners: usesSquarePictureInPictureCorners, allowsFloatingSidebar: allowsFloatingSidebar, previewsTabsOnHover: previewsTabsOnHover, previewsFoldersOnHover: previewsFoldersOnHover, tabs: tabs, address: address, folders: folders, groups: groups, spaceManagerOpenLength: spaceManagerOpenLength, libraryLayout: libraryLayout)
+        self.init(mode: mode, surfaceMaterial: surfaceMaterial, surfaceTone: surfaceTone, darkSpaceDimming: darkSpaceDimming, windowBorderWidth: windowBorderWidth, sidebarOnRight: sidebarOnRight, addressBarPlacement: addressBarPlacement, sidebarRevealWidth: sidebarRevealWidth, sidebarRevealDelay: sidebarRevealDelay, sidebarSlideLength: sidebarSlideLength, revealsSidebarInFullScreen: revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut: revealsSidebarOnSpaceShortcut, animatesSpacePages: animatesSpacePages, animatesTabSelection: animatesTabSelection, cornerRadius: cornerRadius, tabSize: tabSize, sidebarSpacing: sidebarSpacing, pinLayout: pinLayout, pinsFillRow: pinsFillRow, spaceIcons: spaceIcons, spaceIconSizing: spaceIconSizing, spaceIconScale: spaceIconScale, peekSize: peekSize, peekOpenLength: peekOpenLength, showsPictureInPictureBorder: showsPictureInPictureBorder, usesSquarePictureInPictureCorners: usesSquarePictureInPictureCorners, allowsFloatingSidebar: allowsFloatingSidebar, previewsTabsOnHover: previewsTabsOnHover, previewsFoldersOnHover: previewsFoldersOnHover, tabs: tabs, address: address, folders: folders, groups: groups, spaceManagerOpenLength: spaceManagerOpenLength, libraryLayout: libraryLayout)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -12138,6 +12141,7 @@ extension DeviceAppearance.Seed {
         writer.writeBool(revealsSidebarInFullScreen)
         writer.writeBool(revealsSidebarOnSpaceShortcut)
         writer.writeBool(animatesSpacePages)
+        writer.writeBool(animatesTabSelection)
         writer.writeDouble(cornerRadius)
         writer.writeDouble(tabSize)
         sidebarSpacing.encode(into: &writer)
@@ -30887,11 +30891,33 @@ extension SecureOriginVerdict {
 extension SelectAllSidebarItems {
     init(from reader: inout WireReader) throws(WireError) {
         let spaceID = try reader.readUUID()
-        self.init(spaceID: spaceID)
+        let sections: [TabPlacement]?
+        if try reader.readPresence() {
+            let sectionsValueCount = try reader.readCount()
+            var sectionsValue: [TabPlacement] = []
+            sectionsValue.reserveCapacity(sectionsValueCount)
+            for _ in 0..<sectionsValueCount {
+                let sectionsValueElement = try TabPlacement(from: &reader)
+                sectionsValue.append(sectionsValueElement)
+            }
+            sections = sectionsValue
+        } else {
+            sections = nil
+        }
+        self.init(spaceID: spaceID, sections: sections)
     }
 
     func encode(into writer: inout WireWriter) {
         writer.writeUUID(spaceID)
+        if let present0 = sections {
+            writer.writePresence(true)
+            writer.writeCount(present0.count)
+            for element1 in present0 {
+                element1.encode(into: &writer)
+            }
+        } else {
+            writer.writePresence(false)
+        }
     }
 }
 
