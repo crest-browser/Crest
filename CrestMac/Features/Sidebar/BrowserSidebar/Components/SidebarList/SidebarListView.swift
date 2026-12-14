@@ -210,7 +210,11 @@ final class SidebarListView: NSView {
     private var isSizingDocument = false
     private var boundsObserver: NSObjectProtocol?
     private var pressMonitor: Any?
-    private var trackingArea: NSTrackingArea?
+    /// Follows the pointer over the whole list. A row's hosting view passes
+    /// its own enters and exits up to the list, so only this area's say the
+    /// pointer came to the list or left it.
+    private lazy var hoverArea = NSTrackingArea(
+        rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self)
 
     override var isFlipped: Bool { true }
 
@@ -308,6 +312,7 @@ final class SidebarListView: NSView {
         }
         reorder.list = self
         selection.list = self
+        addTrackingArea(hoverArea)
     }
 
     @available(*, unavailable)
@@ -398,20 +403,13 @@ final class SidebarListView: NSView {
         selection.follow(animated: false)
     }
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let trackingArea { removeTrackingArea(trackingArea) }
-        let area = NSTrackingArea(
-            rect: bounds, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self)
-        addTrackingArea(area)
-        trackingArea = area
-    }
-
     override func mouseEntered(with event: NSEvent) {
+        guard event.trackingArea === hoverArea else { return }
         configuration?.tabListHover.isHovering = true
     }
 
     override func mouseExited(with event: NSEvent) {
+        guard event.trackingArea === hoverArea else { return }
         configuration?.tabListHover.isHovering = false
     }
 

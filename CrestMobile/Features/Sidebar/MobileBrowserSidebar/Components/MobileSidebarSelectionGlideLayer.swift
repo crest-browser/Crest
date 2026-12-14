@@ -18,7 +18,8 @@ struct MobileSidebarSelectionGlideLayer: View {
 
     /// Whether the page's selection moves.
     private var moves: Bool {
-        !isCovered && context.isCurrentAndUnlocked && !reorderState.hasLiftInFlight
+        BrowserDeviceAppearanceStore.shared.animatesTabSelection && !isCovered && context.isCurrentAndUnlocked
+            && !reorderState.hasLiftInFlight
     }
 
     // MARK: - Body
