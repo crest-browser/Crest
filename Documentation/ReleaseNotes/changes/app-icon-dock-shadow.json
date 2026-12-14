@@ -5,6 +5,12 @@
       "category": "fixed",
       "message": "Crest’s alternative app icons have the same shadow and edge highlights as other apps in the Dock, and their colors are no longer faded.",
       "platforms": ["mac"]
+    },
+    {
+      "id": "desktop-app-icon-color",
+      "category": "fixed",
+      "message": "Crest’s icon on the start page and in Settings has a soft shadow, and its colors are no longer faded.",
+      "platforms": ["windows", "linux"]
     }
   ]
 }
