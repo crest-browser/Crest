@@ -116,6 +116,12 @@ final class SidebarListSelection {
         list?.configuration?.environment.accessibilityReduceMotion ?? false
     }
 
+    /// Whether the selection goes from one tab to the next along its spring,
+    /// rather than at once, as the person chose.
+    private var glidesBetweenTabs: Bool {
+        BrowserDeviceAppearanceStore.shared.animatesTabSelection
+    }
+
     private var pill: SidebarListSelectorPose.Pill {
         SidebarListSelectorPose.Pill(
             iconSize: TabFaviconMetrics.defaultSize * BrowserSidebarDensity.current.contentScale)
@@ -210,7 +216,9 @@ final class SidebarListSelection {
             configuration.context.space.shownTab($0) != nil
         }
         let place = next.flatMap { currentSeat(of: $0, at: list.scrollOrigin) }
-        guard let next, place != nil || next.isPin else { return leave(from: left, animates: animates) }
+        guard let next, place != nil || next.isPin else {
+            return leave(from: left, animates: animates && glidesBetweenTabs)
+        }
         // The lift takes the row, which draws its own selection, as does a
         // tile that makes room for a lift or has yet to be laid out.
         guard let target = place, list.drag.map({ next.isPin || next.isCarried(by: $0) }) != true else {
@@ -234,7 +242,7 @@ final class SidebarListSelection {
             }
             stay(on: next, at: target, animates: animates)
         } else {
-            turn(from: left, to: next, at: target, animates: animates)
+            turn(from: left, to: next, at: target, animates: animates && glidesBetweenTabs)
         }
         // A row in a folder may yet lie elsewhere than estimated.
         if returns, !isClosedAway, target.pose.collapse > 0 || !next.isEntry { revealRow() }
@@ -257,6 +265,15 @@ final class SidebarListSelection {
         guard let target = currentSeat(of: lead, at: origin) else { return }
         let distance = origin - scrolledTo
         scrolledTo = origin
+        // Where the selection takes a tab at once, a row the list brings into
+        // view has it from the start, and brings it along.
+        if selector.isOut, !glidesBetweenTabs, list.isScrollingItself, target.pose.collapse == 0 {
+            endTransitions()
+            seat = target
+            stage.show(.selected, of: lead.id)
+            selector.withdraw()
+            return
+        }
         // A wheel's glide, or the list's own, still shows the rows behind
         // where they have scrolled.
         let trail = list.scrollTrail

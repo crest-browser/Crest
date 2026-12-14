@@ -7,9 +7,10 @@ namespace CrestCore.Domain;
 /// A row the palette ranked, with its score, the kind of result it is, the
 /// page it leads to, whether it may lead the palette as its best match, and
 /// whether the text names it: a tab or a page in history whose title, site or
-/// the name its tab goes by starts with the text.
+/// the name its tab goes by starts with the text. An exact open tab title
+/// gets priority in the ranked results.
 internal sealed record PaletteCandidate(PaletteRow Row, PaletteSource Source, int Score, string? Place, bool MayLead,
-    bool IsNamed = false);
+    bool IsNamed = false, bool HasExactTabTitle = false);
 
 #endregion
 
@@ -105,8 +106,8 @@ public sealed partial class Palette {
     /// anything is typed, without a cap below the scope's own.
     private PaletteAnswer Scoped(PaletteScope scope, PaletteQuery query, PaletteRankingInput question) {
         var section = scope.Source.Section;
-        var rows = scope.Source.Candidates(context, query, question, narrowed: true)
-            .OrderByDescending(ranked => ranked.Score).Take(section.ScopedLimit).Select(Displayed).ToList();
+        var rows = OrderedResults(scope.Source.Candidates(context, query, question, narrowed: true))
+            .Take(section.ScopedLimit).Select(Displayed).ToList();
         return Answered(rows.Count == 0 ? [] : [new(section, rows)]);
     }
 
@@ -207,21 +208,32 @@ public sealed partial class Palette {
     private IEnumerable<PaletteGroup> Sections(IReadOnlyList<PaletteCandidate> ranked) {
         foreach (var source in Preferences.OrderedSections.Where(Preferences.Offers)) {
             if (source == PaletteSource.Suggestions) continue;
-            var rows = ranked.Where(entry => entry.Source.Section == source.Section)
-                .OrderByDescending(entry => entry.Score).Take(Preferences.Limit(source)).Select(Displayed).ToList();
+            var rows = OrderedResults(ranked.Where(entry => entry.Source.Section == source.Section))
+                .Take(Preferences.Limit(source)).Select(Displayed).ToList();
             if (rows.Count > 0) yield return new(source.Section, rows);
         }
     }
 
     /// Every kind in one list, best first, with no more of a kind than its
-    /// own section would show.
+    /// own section would show. Exact titles take the first open-tab slots.
     private IEnumerable<PaletteGroup> Blended(IReadOnlyList<PaletteCandidate> ranked) {
-        var rows = ranked.GroupBy(entry => entry.Source)
+        var slots = ranked.GroupBy(entry => entry.Source)
             .SelectMany(kind => kind.OrderByDescending(entry => entry.Score).Take(Preferences.Limit(kind.Key)))
-            .OrderByDescending(entry => entry.Score).Take(PaletteSection.Results.Limit)
-            .Select(Displayed).ToList();
-        if (rows.Count > 0) yield return new(PaletteSection.Results, rows);
+            .OrderByDescending(entry => entry.Score).Take(PaletteSection.Results.Limit).ToList();
+        if (slots.Count == 0) yield break;
+
+        if (ranked.Any(entry => entry.HasExactTabTitle)) {
+            var tabs = new Queue<PaletteCandidate>(OrderedResults(ranked.Where(entry => entry.Source == PaletteSource.OpenTabs))
+                .Take(slots.Count));
+            for (int index = 0; index < slots.Count; index++) {
+                if (slots[index].Source == PaletteSource.OpenTabs) slots[index] = tabs.Dequeue();
+            }
+        }
+        yield return new(PaletteSection.Results, slots.Select(Displayed).ToList());
     }
+
+    private static IOrderedEnumerable<PaletteCandidate> OrderedResults(IEnumerable<PaletteCandidate> candidates) =>
+        candidates.OrderByDescending(entry => (entry.HasExactTabTitle, entry.Score));
 
     #endregion
 }

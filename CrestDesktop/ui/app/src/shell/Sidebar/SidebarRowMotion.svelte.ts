@@ -47,6 +47,7 @@ export class SidebarRowMotion {
 
     // #region Variables
 
+    private readonly session: Session;
     private readonly sidebar: WindowSidebar;
     private readonly lift: SidebarLift;
     /** The selection's way between the rows, or null where the rows show none of the window's. */
@@ -79,6 +80,7 @@ export class SidebarRowMotion {
         lift: SidebarLift,
         selection: SidebarSelectionMotion | null,
     ) {
+        this.session = session;
         this.sidebar = sidebar;
         this.lift = lift;
         this.selection = selection;
@@ -187,7 +189,7 @@ export class SidebarRowMotion {
         for (const element of this.springs.keys()) {
             if (!element.isConnected) this.still(element);
         }
-        this.followSelection(page, !reduces && !this.lift.lift);
+        this.followSelection(page, !reduces && !this.lift.lift && this.session.appearance.current.animatesTabSelection);
     }
 
     private followSelection(page: Element, animates: boolean): void {
