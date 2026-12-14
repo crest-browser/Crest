@@ -6206,6 +6206,7 @@ struct DeviceAppearance: Equatable, Sendable {
         revealsSidebarInFullScreen: false,
         revealsSidebarOnSpaceShortcut: false,
         animatesSpacePages: true,
+        animatesTabSelection: true,
         cornerRadius: 10,
         tabSize: 1,
         sidebarSpacing: SidebarSpacing.standard,
@@ -6276,6 +6277,7 @@ struct DeviceAppearance: Equatable, Sendable {
     let revealsSidebarInFullScreen: Bool
     let revealsSidebarOnSpaceShortcut: Bool
     let animatesSpacePages: Bool
+    let animatesTabSelection: Bool
     let cornerRadius: Double
     let tabSize: Double
     let sidebarSpacing: SidebarSpacing
@@ -6319,6 +6321,7 @@ struct DeviceAppearance: Equatable, Sendable {
         var revealsSidebarInFullScreen: Bool
         var revealsSidebarOnSpaceShortcut: Bool
         var animatesSpacePages: Bool
+        var animatesTabSelection: Bool
         var cornerRadius: Double
         var tabSize: Double
         var sidebarSpacing: SidebarSpacing
@@ -6358,6 +6361,7 @@ struct DeviceAppearance: Equatable, Sendable {
             revealsSidebarInFullScreen: revealsSidebarInFullScreen,
             revealsSidebarOnSpaceShortcut: revealsSidebarOnSpaceShortcut,
             animatesSpacePages: animatesSpacePages,
+            animatesTabSelection: animatesTabSelection,
             cornerRadius: cornerRadius,
             tabSize: tabSize,
             sidebarSpacing: sidebarSpacing,
@@ -11559,6 +11563,7 @@ struct SecureOriginVerdict: Equatable, Sendable {
 
 struct SelectAllSidebarItems: Equatable, Sendable {
     let spaceID: UUID
+    let sections: [TabPlacement]?
 }
 
 struct SelectDefaultEngine: Intent, Equatable, Sendable {
@@ -16106,6 +16111,7 @@ struct AppearanceSwitch: Hashable, Sendable {
     static let groupsShowTabCounts = AppearanceSwitch(tag: 25, name: "groupsShowTabCounts", standard: false)
     static let groupsShowBorders = AppearanceSwitch(tag: 26, name: "groupsShowBorders", standard: false)
     static let groupsTintTitle = AppearanceSwitch(tag: 27, name: "groupsTintTitle", standard: false)
+    static let animatesTabSelection = AppearanceSwitch(tag: 28, name: "animatesTabSelection", standard: true)
 
     static let all: [AppearanceSwitch] = [
         sidebarOnRight,
@@ -16135,7 +16141,8 @@ struct AppearanceSwitch: Hashable, Sendable {
         groupsAlwaysVisible,
         groupsShowTabCounts,
         groupsShowBorders,
-        groupsTintTitle
+        groupsTintTitle,
+        animatesTabSelection
     ]
 
     static func named(_ name: String?) -> AppearanceSwitch? {
@@ -36293,7 +36300,7 @@ struct SettingsDestination: Hashable, Sendable {
         title: LocalizedStringResource("Appearance"),
         navigationTitle: LocalizedStringResource("Appearance"),
         subtitle: LocalizedStringResource("Window, tabs, zoom and motion"),
-        searchTerms: LocalizedStringResource("look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic"),
+        searchTerms: LocalizedStringResource("look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic animate the highlight when switching tabs tab switch animation glide"),
         symbol: "paintpalette.fill",
         color: BrandColor(red: 0.9137254901960784, green: 0.3764705882352941, blue: 0.29411764705882354, alpha: 1),
         placement: SettingsSidebarPlacement.leading,
@@ -37952,6 +37959,13 @@ struct SettingsItem: Hashable, Sendable {
         subtitle: nil,
         accessibilityIdentifier: "sidebar-widget-crest.now-playing-toggle"
     )
+    static let animatesTabSelection = SettingsItem(
+        tag: 165,
+        name: "animatesTabSelection",
+        title: LocalizedStringResource("Animate the highlight when switching tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: "animate-tab-selection"
+    )
 
     static let all: [SettingsItem] = [
         defaultBrowser,
@@ -38118,7 +38132,8 @@ struct SettingsItem: Hashable, Sendable {
         resetSitePermissions,
         websiteData,
         clearBrowsingData,
-        showsNowPlaying
+        showsNowPlaying,
+        animatesTabSelection
     ]
 
     static func named(_ name: String?) -> SettingsItem? {
