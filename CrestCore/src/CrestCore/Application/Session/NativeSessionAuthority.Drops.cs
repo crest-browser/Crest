@@ -38,9 +38,11 @@ public sealed partial class NativeSessionAuthority {
     }
 
     /// The lift of `selection` from `windowId`'s sidebar, resolved in the Space
-    /// it shows, which pinned tabs never leave with others.
-    internal Lift Lifting(SessionState basis, Guid windowId, Guid spaceId, TabSelection selection) {
-        var work = Selecting(basis, windowId, spaceId, selection);
+    /// it shows, which pinned tabs never leave with others. A window may show
+    /// the Space `carriedToSpaceId` instead, when it went there holding the lift.
+    internal Lift Lifting(SessionState basis, Guid windowId, Guid spaceId, TabSelection selection,
+        Guid? carriedToSpaceId = null) {
+        var work = Selecting(basis, windowId, spaceId, selection, carriedToSpaceId);
         var alone = work.Selected.Roots is [{ IsFolder: false } root] ? work.Edited.Tab(root.Id) : null;
         var members = work.Selected.Members;
         if (alone is null && members.Any(tab => tab.State.IsPinned)

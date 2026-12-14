@@ -93,6 +93,31 @@ public sealed partial class BrowserContractsTests {
         Assert.IsType<SelectionChanged>(Targets(Picking(f.C1)).Refusal);
     }
 
+    /// A window that goes to another Space while it holds a lift drops the lift
+    /// on the Space it now shows, one tab or several, and on no other.
+    [Fact]
+    public void AWindowThatWentToAnotherSpaceHoldingALiftDropsItThere() {
+        var f = new OrderSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.C1));
+
+        device.Send(new ShowSpace(window, f.Second));
+
+        Assert.Null(SpaceRefusal(device, window, f.Space, Picking(f.C1), f.Second));
+        Assert.IsType<SelectionChanged>(SpaceRefusal(device, window, f.Space, Picking(f.C1), f.Third));
+        // A move no lift carried there is still refused.
+        Assert.IsType<SelectionChanged>(device.Query(new CanSend(
+            new MoveTabsToSpace(device.Workspace, window, f.Space, Picking(f.C2, f.C5), f.Second))).Refusal);
+        device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, Picking(f.C1),
+            new SidebarListGap(TabPlacement.Current, null, f.SecondTab, f.Second)));
+        device.Send(new DropOnSpace(device.Workspace, window, f.Space, Picking(f.C2, f.C5), f.Second));
+
+        var spaces = device.Authority.Current.Spaces;
+        Assert.DoesNotContain(spaces[0].Tabs, tab => tab.Id == f.C1 || tab.Id == f.C2 || tab.Id == f.C5);
+        Assert.Equal([f.C1, f.SecondTab, f.C2, f.C5], spaces[1].Tabs.Select(tab => tab.Id));
+        Assert.Equal(f.Second, device.Space(window));
+    }
+
     /// A whole split dropped on a collapsed folder's row goes to the end of its
     /// inside and stays one split row there, hidden while the folder is collapsed.
     [Fact]

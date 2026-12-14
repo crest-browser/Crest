@@ -20,13 +20,20 @@ namespace CrestCore.Contracts;
 /// and of filing them there.
 public sealed record FileTabsInSpace(Guid WorkspaceId, Guid WindowId, Guid SpaceId, TabSelection Selection, Guid DestinationSpaceId,
     TabPlacement Placement, Guid? FolderId, Guid? BeforeTabId, Guid? BeforeFolderId) : SessionIntent(WorkspaceId) {
+    #region Variables
+
+    internal bool CarriedByLift { get; init; }
+
+    #endregion
+
     #region Actions - Session
 
     /// Moves the selection into the destination's list in one edit of both
     /// Spaces; the window keeps the Space it shows.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         ArgumentNullException.ThrowIfNull(Placement);
-        var batch = workspace.Selecting(turn.Basis, WindowId, SpaceId, Selection);
+        var batch = workspace.Selecting(turn.Basis, WindowId, SpaceId, Selection,
+            carriedToSpaceId: CarriedByLift ? DestinationSpaceId : null);
         if (DestinationSpaceId == SpaceId) throw new Rejected(new AlreadyInSpace(SpaceId));
         if (batch.FollowUp.Window?.Presents(turn.Basis, DestinationSpaceId) != true) throw new Rejected(new SelectionChanged());
         var destination = workspace.Editable(turn.Basis, DestinationSpaceId);

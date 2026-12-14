@@ -27,6 +27,7 @@ struct BrowserSidebarReorderLayout: Equatable {
     var hiddenIDs: Set<BrowserSidebarReorderItemID> = []
     var gap: Gap?
     var sourceIsGrid = false
+    var sourceIsOffPage = false
     /// The pinned grids the lift resizes, each moving what lies below it in
     /// its column: the source's, which a lifted pin leaves, and the one a pin
     /// is aimed into.
@@ -89,7 +90,7 @@ struct BrowserSidebarReorderLayout: Equatable {
     /// column and each grid in that column takes its new height.
     private func resting(_ y: CGFloat, inColumnOf frame: CGRect) -> CGFloat {
         var result = y
-        if Self.sharesColumn(frame, with: sourceFrame) {
+        if !sourceIsOffPage, Self.sharesColumn(frame, with: sourceFrame) {
             let intervals = removedFrames.isEmpty ? (sourceIsGrid ? [] : [sourceFrame]) : removedFrames
             result -= intervals.reduce(CGFloat.zero) { $0 + min($1.height, max(0, y - $1.minY)) }
         }

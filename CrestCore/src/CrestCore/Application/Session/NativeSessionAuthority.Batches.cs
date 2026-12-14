@@ -46,9 +46,11 @@ public sealed partial class NativeSessionAuthority {
     /// window must present the Space, as `Window.Presents` says, and the
     /// selection must hold what the window saw, or it is refused with
     /// `SelectionChanged`.
-    internal SelectionEdit Selecting(SessionState basis, Guid windowId, Guid spaceId, TabSelection selection) {
+    internal SelectionEdit Selecting(SessionState basis, Guid windowId, Guid spaceId, TabSelection selection,
+        Guid? carriedToSpaceId = null) {
         var followUp = new WindowFollowUp(IssuingWindow(windowId));
-        if (followUp.Window?.Presents(basis, spaceId) != true) throw new Rejected(new SelectionChanged());
+        if (followUp.Window is not { } window || (!window.Presents(basis, spaceId) && window.ShownSpaceId != carriedToSpaceId))
+            throw new Rejected(new SelectionChanged());
         var space = Editable(basis, spaceId);
         var edited = BrowserTabCollection.Restore(space);
         return new(space, edited, edited.Select(selection), followUp);

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "swipe-spaces-while-dragging-tab",
+      "category": "new",
+      "message": "Hold a sidebar tab and swipe with two fingers to switch Spaces. Drop it where you want it, or press Escape to return to the original Space.",
+      "platforms": ["mac"]
+    }
+  ]
+}

@@ -13,6 +13,14 @@ namespace CrestCore.Contracts;
 /// others, `PinnedTabsDragAlone`. `DropTargets` answers, as the lift begins,
 /// which drops each target takes.
 public abstract record SidebarDrop(Guid WorkspaceId, Guid WindowId, Guid SpaceId, TabSelection Selection) : SessionIntent(WorkspaceId) {
+    #region Variables
+
+    /// The other Space the window may show as the drop lands, because it went
+    /// there holding the lift, or null for a drop that stays in the lift's Space.
+    internal virtual Guid? CarriedToSpaceId => null;
+
+    #endregion
+
     #region Abstract Methods
 
     /// The intent the drop commits for `lift`, the selection it lifts resolved
@@ -35,7 +43,8 @@ public abstract record SidebarDrop(Guid WorkspaceId, Guid WindowId, Guid SpaceId
 
     /// A drop commits the edit it decides, from the same basis.
     internal sealed override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
-        var edit = Committed(workspace.Lifting(turn.Basis, WindowId, SpaceId, Selection), turn.Ids).Edit(workspace, turn);
+        var lift = workspace.Lifting(turn.Basis, WindowId, SpaceId, Selection, CarriedToSpaceId);
+        var edit = Committed(lift, turn.Ids).Edit(workspace, turn);
         return edit is not null && DropStaging is { } staging ? edit with { Staging = staging } : edit;
     }
 

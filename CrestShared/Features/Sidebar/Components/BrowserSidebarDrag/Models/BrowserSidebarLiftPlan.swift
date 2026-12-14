@@ -43,6 +43,18 @@ struct BrowserSidebarLiftPlan: Equatable, Sendable {
         return target.kind.verdict(in: self, targets: targets)
     }
 
+    /// The core listed only the pages presented at lift time. A swipe presents
+    /// another page whose lists are checked by the same drop query on demand.
+    func including(_ lists: [ListDropTarget]) -> Self {
+        guard let targets else { return self }
+        return Self(
+            selection: selection,
+            targets: DropTargetList(
+                refusal: targets.refusal, lists: targets.lists + lists, spaceIDs: targets.spaceIDs,
+                split: targets.split, folderAroundTabIDs: targets.folderAroundTabIDs),
+            refusals: refusals, selectionRevision: selectionRevision)
+    }
+
     /// What the core says of dropping the lift into `list`, one it listed, or
     /// that it offers no such list when nil.
     @MainActor
