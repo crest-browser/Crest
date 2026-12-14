@@ -26,18 +26,24 @@ internal sealed class PaletteRules {
     /// Whether the host's Settings presenter can open the expanded Appearance page directly.
     internal bool OffersExpandedAppearanceSettings { get; }
 
+    /// Whether the host checks if an application is registered for an external
+    /// URL scheme before the palette offers to hand it off.
+    internal bool VerifiesExternalApplications { get; }
+
     #endregion
 
     #region Constructors
 
     /// Sets the rules for one platform.
     internal PaletteRules(bool supportsPasteAndGo, bool offersQuickWindowOpening, bool offersSplitOpening,
-        bool offersTabOpeningWithoutSource = false, bool offersExpandedAppearanceSettings = false) {
+        bool offersTabOpeningWithoutSource = false, bool offersExpandedAppearanceSettings = false,
+        bool verifiesExternalApplications = true) {
         SupportsPasteAndGo = supportsPasteAndGo;
         OffersQuickWindowOpening = offersQuickWindowOpening;
         OffersSplitOpening = offersSplitOpening;
         OffersTabOpeningWithoutSource = offersTabOpeningWithoutSource;
         OffersExpandedAppearanceSettings = offersExpandedAppearanceSettings;
+        VerifiesExternalApplications = verifiesExternalApplications;
     }
 
     #endregion

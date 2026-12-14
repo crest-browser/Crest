@@ -2783,6 +2783,7 @@ enum PaletteMove: Equatable, Sendable {
     case paletteCopyMove(PaletteCopyMove)
     case paletteNativeOpenMove(PaletteNativeOpenMove)
     case paletteNextMove(PaletteNextMove)
+    case paletteOpenExternalMove(PaletteOpenExternalMove)
     case paletteProviderMove(PaletteProviderMove)
     case paletteScopeMove(PaletteScopeMove)
     case paletteSettingsMove(PaletteSettingsMove)
@@ -2799,6 +2800,7 @@ protocol PaletteMovePerformer {
     func paletteCopyMove(_ value: PaletteCopyMove)
     func paletteNativeOpenMove(_ value: PaletteNativeOpenMove)
     func paletteNextMove(_ value: PaletteNextMove)
+    func paletteOpenExternalMove(_ value: PaletteOpenExternalMove)
     func paletteProviderMove(_ value: PaletteProviderMove)
     func paletteScopeMove(_ value: PaletteScopeMove)
     func paletteSettingsMove(_ value: PaletteSettingsMove)
@@ -2815,6 +2817,7 @@ extension PaletteMove {
         case .paletteCopyMove(let value): performer.paletteCopyMove(value)
         case .paletteNativeOpenMove(let value): performer.paletteNativeOpenMove(value)
         case .paletteNextMove(let value): performer.paletteNextMove(value)
+        case .paletteOpenExternalMove(let value): performer.paletteOpenExternalMove(value)
         case .paletteProviderMove(let value): performer.paletteProviderMove(value)
         case .paletteScopeMove(let value): performer.paletteScopeMove(value)
         case .paletteSettingsMove(let value): performer.paletteSettingsMove(value)
@@ -10063,6 +10066,7 @@ struct PaletteMatches: Query, Equatable, Sendable {
     let pasteboard: String?
     let remote: PaletteRemoteReply?
     let pageFacts: CommandPageFacts?
+    let externalApplicationName: String?
 }
 
 struct PaletteNativeOpenMove: Equatable, Sendable {
@@ -10082,6 +10086,11 @@ struct PaletteOffering: Query, Equatable, Sendable {
     let preferences: PalettePreferences
     let source: PaletteSource
     let isEnabled: Bool
+}
+
+struct PaletteOpenExternalMove: Equatable, Sendable {
+    let origin: PaletteOrigin
+    let address: String
 }
 
 struct PaletteOpeningUnavailable: Equatable, Sendable {
@@ -32544,6 +32553,14 @@ struct PaletteRowKind: Hashable, Sendable {
         label: LocalizedStringResource("Scope"),
         isPrimary: false
     )
+    static let openExternalApplication = PaletteRowKind(
+        tag: 15,
+        name: "openExternalApplication",
+        symbol: "arrow.up.forward.app",
+        action: nil,
+        label: LocalizedStringResource("External App"),
+        isPrimary: true
+    )
 
     static let all: [PaletteRowKind] = [
         openAddress,
@@ -32560,7 +32577,8 @@ struct PaletteRowKind: Hashable, Sendable {
         settingsPage,
         calculation,
         pasteAndGo,
-        scope
+        scope,
+        openExternalApplication
     ]
 
     static func named(_ name: String?) -> PaletteRowKind? {

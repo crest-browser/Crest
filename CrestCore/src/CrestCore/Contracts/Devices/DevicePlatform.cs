@@ -283,7 +283,8 @@ public sealed class DevicePlatform {
         palette: new PaletteRules(
             supportsPasteAndGo: false,
             offersQuickWindowOpening: false,
-            offersSplitOpening: false),
+            offersSplitOpening: false,
+            verifiesExternalApplications: false),
         pages: new PageRules(
             supportsTranslation: true,
             supportsSpellChecking: false,

@@ -131,9 +131,10 @@ public sealed partial class Palette {
     /// completes nothing, so only a calculation may lead above the search,
     /// and Return does what the field shows.
     private PaletteAnswer Typed(PaletteQuery query, PaletteRankingInput question) {
-        var found = Intents(query);
+        var found = Intents(query, question);
+        bool external = found.FirstOrDefault()?.Kind == PaletteRowKind.OpenExternalApplication;
         bool searches = found.FirstOrDefault()?.Kind == PaletteRowKind.Search;
-        bool completes = question.AllowsCompletion && (!searches || query.IsName);
+        bool completes = question.AllowsCompletion && !external && (!searches || query.IsName);
         var habit = Preferences.LearnsChoices ? context.Memory.Habit(query.Text, context.Now) : null;
         var completion = completes ? Completion(question) : null;
         if (completion is not null && habit is not null && habit != PaletteDestination.Address(completion.Opens)) completion = null;
@@ -154,12 +155,12 @@ public sealed partial class Palette {
         if (intents.Count > 0) groups.Add(new(PaletteSection.Intent, intents));
         var shown = groups.SelectMany(group => group.Rows).Concat(ranked.Select(entry => entry.Row)).ToList();
         groups.AddRange(Preferences.Layout.GroupsByKind ? Sections(ranked) : Blended(ranked));
-        if (Preferences.Offers(PaletteSource.Suggestions)) {
+        if (!external && Preferences.Offers(PaletteSource.Suggestions)) {
             var suggestions = Suggestions(question.Text, question.Remote, shown, context.Search);
             if (suggestions.Count > 0) groups.Add(new(PaletteSection.SearchSuggestions, suggestions));
         }
         return new(groups, completion is null ? null : new(question.Text, completion.Text[question.Text.Length..], Accepted(completion)),
-            SuggestionAddress(question.Text), offered, Preferences.Offers(PaletteSource.Scopes) ? PaletteScope.Keyed(query.Text) : null,
+            external ? null : SuggestionAddress(question.Text), offered, Preferences.Offers(PaletteSource.Scopes) ? PaletteScope.Keyed(query.Text) : null,
             matching, null);
     }
 

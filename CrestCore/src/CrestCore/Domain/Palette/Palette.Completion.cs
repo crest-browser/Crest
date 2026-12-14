@@ -18,8 +18,10 @@ public sealed partial class Palette {
     /// typed when they typed one, and always with the fragment they typed, or
     /// none. Only a site typed without a scheme that the Space doesn't know
     /// falls back to http when its https address can't be reached.
-    private IReadOnlyList<PaletteRow> Intents(PaletteQuery query) {
+    private IReadOnlyList<PaletteRow> Intents(PaletteQuery query, PaletteRankingInput question) {
         if (query.IsEmpty) return [];
+        if (ExternalApplicationRow(query, question) is { } external)
+            return [external, Searching(query.Text, context.Search.Search(query.Text))];
         AddressResolution? resolution;
         try {
             resolution = AddressResolution.Resolve(query.Text, context.Search, context.AllowsInternalPages);
@@ -35,6 +37,19 @@ public sealed partial class Palette {
         return [PaletteRow.Of(PaletteRowKind.OpenAddress, $"Open {host}", address, address: address,
                 httpFallback: known is null ? resolution.HttpFallback : null),
             Searching(query.Text, context.Search.Search(query.Text))];
+    }
+
+    /// The external-application row when `query` names a permitted external
+    /// scheme and either the host verified a registered application or this
+    /// platform qualifies external URLs syntactically.
+    private static PaletteRow? ExternalApplicationRow(PaletteQuery query, PaletteRankingInput question) {
+        string? appName = string.IsNullOrWhiteSpace(question.ExternalApplicationName) ? null : question.ExternalApplicationName.Trim();
+        if (question.VerifiesExternalApplications && appName is null) return null;
+        if (AddressResolution.ExternalApplication(query.Text, requiresExplicitSyntax: !question.VerifiesExternalApplications)
+            is not { } external)
+            return null;
+        string title = appName is not null ? $"Open in {appName}" : $"Open {external.Scheme}";
+        return PaletteRow.Of(PaletteRowKind.OpenExternalApplication, title, external.Url, address: external.Url);
     }
 
     private PaletteRow Searching(string text, string address) =>

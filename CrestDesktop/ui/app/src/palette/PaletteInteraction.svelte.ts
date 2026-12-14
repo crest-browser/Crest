@@ -17,6 +17,7 @@ import {
     type PaletteNarrowing,
     type PaletteNativeOpenMove,
     type PaletteNextMove,
+    type PaletteOpenExternalMove,
     type PaletteOrigin,
     type PaletteProviderChip,
     PaletteProviderFilter,
@@ -393,6 +394,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
             pasteboard: this.offersPasteboard ? this.pasteboard : null,
             remote,
             pageFacts: this.host.pageFacts ?? null,
+            externalApplicationName: null,
         });
     }
 
@@ -627,6 +629,9 @@ export class PaletteInteraction implements PaletteMovePerformer {
     public paletteNativeOpenMove(move: PaletteNativeOpenMove): void {
         void this.openNatively(move);
     }
+
+    /** External-application handoff is not yet wired on the desktop shell. */
+    public paletteOpenExternalMove(_move: PaletteOpenExternalMove): void {}
 
     private async openNatively(move: PaletteNativeOpenMove): Promise<void> {
         this.committing = true;

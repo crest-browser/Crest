@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "palette-custom-url-schemes",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "Typing a custom URL scheme such as mailto: or an app link in the Command Palette now offers to open it in its app instead of running a web search."
+    }
+  ]
+}

@@ -29,6 +29,10 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
     /// them.
     private static readonly string[] LocalNameEndings = [".localhost", ".local", ".home.arpa", ".internal", ".test", ".lan"];
 
+    /// Non-hierarchical external schemes offered on platforms that cannot query
+    /// whether an application is registered for an arbitrary scheme.
+    private static readonly string[] ExplicitNonHierarchicalExternalSchemes = ["mailto", "tel", "sms", "facetime", "facetime-audio"];
+
     #endregion
 
     #region Actions - Navigation
@@ -99,12 +103,47 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
         return SchemelessAddress(input.Trim());
     }
 
+    /// The trimmed URL and its lowercase scheme when `input` names an external
+    /// application URL that Crest may hand off from the palette; null otherwise.
+    /// Excludes internal pages, blocked schemes, and browser-owned schemes. When
+    /// `requiresExplicitSyntax` is true, only hierarchical `scheme://` URLs and
+    /// standard non-hierarchical external schemes qualify.
+    public static (string Url, string Scheme)? ExternalApplication(string input, bool requiresExplicitSyntax = false) {
+        ArgumentNullException.ThrowIfNull(input);
+        string value = input.Trim();
+        if (value.Length == 0 || value.Length > MaximumTypedLength || value.Any(char.IsWhiteSpace)) return null;
+        int colon = value.IndexOf(':');
+        if (colon <= 0 || colon == value.Length - 1) return null;
+        string scheme = value[..colon];
+        if (!IsValidScheme(scheme)) return null;
+        string lowerScheme = scheme.ToLowerInvariant();
+        if (lowerScheme == ChromeScheme || lowerScheme == CrestScheme || lowerScheme == ChromeExtensionScheme) return null;
+        if (UrlScheme.DispositionOf(lowerScheme, isAppInitiated: true) != ExternalSchemeDisposition.HandOff) return null;
+        if (requiresExplicitSyntax) {
+            bool hierarchical = value.AsSpan(colon + 1).StartsWith("//", StringComparison.Ordinal);
+            if (!hierarchical && !ExplicitNonHierarchicalExternalSchemes.Contains(lowerScheme, StringComparer.Ordinal))
+                return null;
+        }
+        return (value, lowerScheme);
+    }
+
+    /// Whether `scheme` follows RFC 3986: `ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )`.
+    private static bool IsValidScheme(string scheme) {
+        if (scheme.Length == 0 || !char.IsAsciiLetter(scheme[0])) return false;
+        for (int i = 1; i < scheme.Length; i++) {
+            char character = scheme[i];
+            if (!char.IsAsciiLetterOrDigit(character) && character != '+' && character != '-' && character != '.') return false;
+        }
+        return true;
+    }
+
     /// What `value`, typed without a scheme, loads when it names a host: one
     /// that only this network answers over http, and any other dotted host
     /// over https, falling back to http when https can't reach it. Null when
     /// it names no host.
     private static AddressResolution? SchemelessAddress(string value) {
-        if (value.Any(char.IsWhiteSpace) || !Uri.TryCreate(WebScheme.Http.Address(value), UriKind.Absolute, out var typed) || typed.Host.Length == 0)
+        if (value.Any(char.IsWhiteSpace) || value.Contains("://", StringComparison.Ordinal)
+            || !Uri.TryCreate(WebScheme.Http.Address(value), UriKind.Absolute, out var typed) || typed.Host.Length == 0)
             return null;
         if (IsLocal(typed, value)) return new(WebScheme.Http.Address(value), null);
         return value.Contains('.') ? new(WebScheme.Https.Address(value), null, HttpFallback: WebScheme.Http.Address(value)) : null;

@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xc2, 0x4c, 0x8d, 0xd6, 0x6a, 0x14, 0x5c, 0x2b, 0xf9, 0xb9, 0x05, 0x21, 0x13, 0x75, 0xc5, 0xad, 0x84, 0xb4, 0x0d, 0x8b, 0xc8, 0xeb, 0xde, 0xc6, 0x3d, 0x10, 0x7e, 0xe4, 0xfa, 0x21, 0x56, 0x2d
+        0xde, 0x41, 0x37, 0xa9, 0xca, 0x8e, 0x75, 0x96, 0x53, 0x8f, 0x7a, 0x4b, 0x8b, 0xde, 0x2d, 0xa9, 0x31, 0xd8, 0xbc, 0xdb, 0x31, 0x5c, 0x9d, 0xaa, 0x09, 0xf4, 0x10, 0xf5, 0xa2, 0x6e, 0x2c, 0xb2
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -5284,10 +5284,11 @@ public static class ContractCodec {
             case 3: return ReadPaletteCopyMove(reader);
             case 4: return ReadPaletteNativeOpenMove(reader);
             case 5: return ReadPaletteNextMove(reader);
-            case 6: return ReadPaletteProviderMove(reader);
-            case 7: return ReadPaletteScopeMove(reader);
-            case 8: return ReadPaletteSettingsMove(reader);
-            case 9: return ReadPaletteSpaceMove(reader);
+            case 6: return ReadPaletteOpenExternalMove(reader);
+            case 7: return ReadPaletteProviderMove(reader);
+            case 8: return ReadPaletteScopeMove(reader);
+            case 9: return ReadPaletteSettingsMove(reader);
+            case 10: return ReadPaletteSpaceMove(reader);
             default: throw new WireFormatException($"Unknown PaletteMove tag {tag}.");
         }
     }
@@ -5320,20 +5321,24 @@ public static class ContractCodec {
                 writer.WriteTag(5);
                 WritePaletteNextMove(writer, member);
                 break;
-            case PaletteProviderMove member:
+            case PaletteOpenExternalMove member:
                 writer.WriteTag(6);
+                WritePaletteOpenExternalMove(writer, member);
+                break;
+            case PaletteProviderMove member:
+                writer.WriteTag(7);
                 WritePaletteProviderMove(writer, member);
                 break;
             case PaletteScopeMove member:
-                writer.WriteTag(7);
+                writer.WriteTag(8);
                 WritePaletteScopeMove(writer, member);
                 break;
             case PaletteSettingsMove member:
-                writer.WriteTag(8);
+                writer.WriteTag(9);
                 WritePaletteSettingsMove(writer, member);
                 break;
             case PaletteSpaceMove member:
-                writer.WriteTag(9);
+                writer.WriteTag(10);
                 WritePaletteSpaceMove(writer, member);
                 break;
             default: throw new ArgumentOutOfRangeException(nameof(value), value.GetType().Name, "Not a contract PaletteMove.");
@@ -24289,7 +24294,8 @@ public static class ContractCodec {
             reader.ReadBool(),
             reader.ReadPresence() ? (string?)reader.ReadString() : null,
             reader.ReadPresence() ? (PaletteRemoteReply?)ReadPaletteRemoteReply(reader) : null,
-            reader.ReadPresence() ? (CommandPageFacts?)ReadCommandPageFacts(reader) : null);
+            reader.ReadPresence() ? (CommandPageFacts?)ReadCommandPageFacts(reader) : null,
+            reader.ReadPresence() ? (string?)reader.ReadString() : null);
     }
 
     public static void WritePaletteMatches(WireWriter writer, PaletteMatches value) {
@@ -24314,6 +24320,12 @@ public static class ContractCodec {
         if (value.PageFacts is { } presentPageFacts) {
             writer.WritePresence(true);
             WriteCommandPageFacts(writer, presentPageFacts);
+        } else {
+            writer.WritePresence(false);
+        }
+        if (value.ExternalApplicationName is { } presentExternalApplicationName) {
+            writer.WritePresence(true);
+            writer.WriteString(presentExternalApplicationName);
         } else {
             writer.WritePresence(false);
         }
@@ -24373,6 +24385,20 @@ public static class ContractCodec {
         WritePalettePreferences(writer, value.Preferences);
         WritePaletteSource(writer, value.Source);
         writer.WriteBool(value.IsEnabled);
+    }
+
+    public static PaletteOpenExternalMove ReadPaletteOpenExternalMove(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new PaletteOpenExternalMove(
+            ReadPaletteOrigin(reader),
+            reader.ReadString());
+    }
+
+    public static void WritePaletteOpenExternalMove(WireWriter writer, PaletteOpenExternalMove value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        WritePaletteOrigin(writer, value.Origin);
+        writer.WriteString(value.Address);
     }
 
     public static PaletteOpeningUnavailable ReadPaletteOpeningUnavailable(WireReader reader) {

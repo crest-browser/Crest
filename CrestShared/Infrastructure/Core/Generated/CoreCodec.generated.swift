@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xc2, 0x4c, 0x8d, 0xd6, 0x6a, 0x14, 0x5c, 0x2b, 0xf9, 0xb9, 0x05, 0x21, 0x13, 0x75, 0xc5, 0xad, 0x84, 0xb4, 0x0d, 0x8b, 0xc8, 0xeb, 0xde, 0xc6, 0x3d, 0x10, 0x7e, 0xe4, 0xfa, 0x21, 0x56, 0x2d
+        0xde, 0x41, 0x37, 0xa9, 0xca, 0x8e, 0x75, 0x96, 0x53, 0x8f, 0x7a, 0x4b, 0x8b, 0xde, 0x2d, 0xa9, 0x31, 0xd8, 0xbc, 0xdb, 0x31, 0x5c, 0x9d, 0xaa, 0x09, 0xf4, 0x10, 0xf5, 0xa2, 0x6e, 0x2c, 0xb2
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -2743,10 +2743,11 @@ extension PaletteMove {
         case 3: self = .paletteCopyMove(try PaletteCopyMove(from: &reader))
         case 4: self = .paletteNativeOpenMove(try PaletteNativeOpenMove(from: &reader))
         case 5: self = .paletteNextMove(try PaletteNextMove(from: &reader))
-        case 6: self = .paletteProviderMove(try PaletteProviderMove(from: &reader))
-        case 7: self = .paletteScopeMove(try PaletteScopeMove(from: &reader))
-        case 8: self = .paletteSettingsMove(try PaletteSettingsMove(from: &reader))
-        case 9: self = .paletteSpaceMove(try PaletteSpaceMove(from: &reader))
+        case 6: self = .paletteOpenExternalMove(try PaletteOpenExternalMove(from: &reader))
+        case 7: self = .paletteProviderMove(try PaletteProviderMove(from: &reader))
+        case 8: self = .paletteScopeMove(try PaletteScopeMove(from: &reader))
+        case 9: self = .paletteSettingsMove(try PaletteSettingsMove(from: &reader))
+        case 10: self = .paletteSpaceMove(try PaletteSpaceMove(from: &reader))
         default: throw WireError.malformed("Unknown PaletteMove tag \(tag)")
         }
     }
@@ -2771,17 +2772,20 @@ extension PaletteMove {
         case .paletteNextMove(let value):
             writer.writeTag(5)
             value.encode(into: &writer)
-        case .paletteProviderMove(let value):
+        case .paletteOpenExternalMove(let value):
             writer.writeTag(6)
             value.encode(into: &writer)
-        case .paletteScopeMove(let value):
+        case .paletteProviderMove(let value):
             writer.writeTag(7)
             value.encode(into: &writer)
-        case .paletteSettingsMove(let value):
+        case .paletteScopeMove(let value):
             writer.writeTag(8)
             value.encode(into: &writer)
-        case .paletteSpaceMove(let value):
+        case .paletteSettingsMove(let value):
             writer.writeTag(9)
+            value.encode(into: &writer)
+        case .paletteSpaceMove(let value):
+            writer.writeTag(10)
             value.encode(into: &writer)
         }
     }
@@ -25505,7 +25509,14 @@ extension PaletteMatches {
         } else {
             pageFacts = nil
         }
-        self.init(origin: origin, text: text, narrowing: narrowing, allowsCompletion: allowsCompletion, pasteboard: pasteboard, remote: remote, pageFacts: pageFacts)
+        let externalApplicationName: String?
+        if try reader.readPresence() {
+            let externalApplicationNameValue = try reader.readString()
+            externalApplicationName = externalApplicationNameValue
+        } else {
+            externalApplicationName = nil
+        }
+        self.init(origin: origin, text: text, narrowing: narrowing, allowsCompletion: allowsCompletion, pasteboard: pasteboard, remote: remote, pageFacts: pageFacts, externalApplicationName: externalApplicationName)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -25528,6 +25539,12 @@ extension PaletteMatches {
         if let present0 = pageFacts {
             writer.writePresence(true)
             present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = externalApplicationName {
+            writer.writePresence(true)
+            writer.writeString(present0)
         } else {
             writer.writePresence(false)
         }
@@ -25616,6 +25633,19 @@ extension PaletteOffering {
     static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> PalettePreferences {
         let answer = try PalettePreferences(from: &reader)
         return answer
+    }
+}
+
+extension PaletteOpenExternalMove {
+    init(from reader: inout WireReader) throws(WireError) {
+        let origin = try PaletteOrigin(from: &reader)
+        let address = try reader.readString()
+        self.init(origin: origin, address: address)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        origin.encode(into: &writer)
+        writer.writeString(address)
     }
 }
 

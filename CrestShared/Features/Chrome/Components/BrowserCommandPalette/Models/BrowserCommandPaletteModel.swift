@@ -694,13 +694,35 @@ final class BrowserCommandPaletteModel {
         } else {
             narrowing = .paletteUnfiltered(PaletteUnfiltered())
         }
+        let externalApplicationName = isUnscoped ? resolveExternalApplicationName(for: query) : nil
         let match = PaletteMatches(
             origin: origin, text: query, narrowing: narrowing,
             allowsCompletion: isUnscoped && completionEditing.canPropose(for: query),
             pasteboard: query.isEmpty || query.utf16.elementsEqual(openedWith.utf16) ? pasteboard : nil,
-            remote: remote, pageFacts: nil)
+            remote: remote, pageFacts: nil, externalApplicationName: externalApplicationName)
         return LocalizedPaletteMatches(
             match: match, aliases: BrowserCommandPaletteCommandRegistry.aliases(for: .current))
+    }
+
+    /// Asks the host for the application registered to open `text` when `text`
+    /// looks like a hand-off URL scheme, skipping normal searches, web URLs,
+    /// local files, and browser-owned or blocked schemes.
+    private func resolveExternalApplicationName(for text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+            trimmed.rangeOfCharacter(from: .whitespacesAndNewlines) == nil,
+            let colon = trimmed.firstIndex(of: ":"),
+            colon > trimmed.startIndex,
+            trimmed.index(after: colon) < trimmed.endIndex,
+            let url = URL(string: trimmed),
+            let scheme = url.scheme?.lowercased(),
+            scheme != "chrome", scheme != "crest", scheme != "chrome-extension",
+            SchemeHandling.disposition(for: url, isAppInitiated: true) == .handOff
+        else { return nil }
+        let resolve =
+            commands?.resolveExternalApplication
+            ?? BrowserCommandPaletteCommandRegistry.defaultResolveExternalApplication
+        return resolve(url)
     }
 
     private func prepareInitialAnswer() {
@@ -916,6 +938,15 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
         }
         guard opened else { return refuse("quickWindowUnavailable") }
         finish(value.remember)
+    }
+
+    func paletteOpenExternalMove(_ value: PaletteOpenExternalMove) {
+        guard value.origin == origin, isCurrent, let url = URL(string: value.address) else {
+            return refuse("stalePick")
+        }
+        let open = commands?.openExternalURL ?? BrowserCommandPaletteCommandRegistry.defaultOpenExternalURL
+        guard open(url) else { return refuse("externalApplicationUnavailable") }
+        dismiss()
     }
 
     func paletteSpaceMove(_ value: PaletteSpaceMove) {

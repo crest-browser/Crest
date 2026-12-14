@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xc2, 0x4c, 0x8d, 0xd6, 0x6a, 0x14, 0x5c, 0x2b, 0xf9, 0xb9, 0x05, 0x21, 0x13, 0x75, 0xc5, 0xad, 0x84, 0xb4, 0x0d, 0x8b, 0xc8, 0xeb, 0xde, 0xc6, 0x3d, 0x10, 0x7e, 0xe4, 0xfa, 0x21, 0x56, 0x2d);
+export const fingerprint = Uint8Array.of(0xde, 0x41, 0x37, 0xa9, 0xca, 0x8e, 0x75, 0x96, 0x53, 0x8f, 0x7a, 0x4b, 0x8b, 0xde, 0x2d, 0xa9, 0x31, 0xd8, 0xbc, 0xdb, 0x31, 0x5c, 0x9d, 0xaa, 0x09, 0xf4, 0x10, 0xf5, 0xa2, 0x6e, 0x2c, 0xb2);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0xea, 0x3e, 0xd0, 0xd9, 0x77, 0x59, 0x8d, 0x98, 0x86, 0x78, 0x71, 0xe1, 0x27, 0xfc, 0x1f, 0x9a, 0x36, 0x48, 0x11, 0xa2, 0x8c, 0xc9, 0x69, 0x8d, 0xd1, 0xa8, 0x6f, 0xea, 0x11, 0x94, 0xc9, 0xba);
 
@@ -6483,6 +6483,7 @@ const PaletteRowKind_SettingsPage: PaletteRowKind = Object.freeze({ tag: 11, nam
 const PaletteRowKind_Calculation: PaletteRowKind = Object.freeze({ tag: 12, name: "calculation", symbol: "equal", action: "Copy", label: "Calculator", isPrimary: true });
 const PaletteRowKind_PasteAndGo: PaletteRowKind = Object.freeze({ tag: 13, name: "pasteAndGo", symbol: "doc.on.clipboard", action: null, label: "Clipboard", isPrimary: true });
 const PaletteRowKind_Scope: PaletteRowKind = Object.freeze({ tag: 14, name: "scope", symbol: "line.3.horizontal.decrease", action: "Search", label: "Scope", isPrimary: false });
+const PaletteRowKind_OpenExternalApplication: PaletteRowKind = Object.freeze({ tag: 15, name: "openExternalApplication", symbol: "arrow.up.forward.app", action: null, label: "External App", isPrimary: true });
 export const PaletteRowKind = Object.freeze({
     openAddress: PaletteRowKind_OpenAddress,
     search: PaletteRowKind_Search,
@@ -6499,7 +6500,8 @@ export const PaletteRowKind = Object.freeze({
     calculation: PaletteRowKind_Calculation,
     pasteAndGo: PaletteRowKind_PasteAndGo,
     scope: PaletteRowKind_Scope,
-    all: [PaletteRowKind_OpenAddress, PaletteRowKind_Search, PaletteRowKind_SearchSuggestion, PaletteRowKind_Tab, PaletteRowKind_PinnedTab, PaletteRowKind_SavedTab, PaletteRowKind_Folder, PaletteRowKind_Command, PaletteRowKind_History, PaletteRowKind_Space, PaletteRowKind_ArchivedTab, PaletteRowKind_SettingsPage, PaletteRowKind_Calculation, PaletteRowKind_PasteAndGo, PaletteRowKind_Scope] as readonly PaletteRowKind[],
+    openExternalApplication: PaletteRowKind_OpenExternalApplication,
+    all: [PaletteRowKind_OpenAddress, PaletteRowKind_Search, PaletteRowKind_SearchSuggestion, PaletteRowKind_Tab, PaletteRowKind_PinnedTab, PaletteRowKind_SavedTab, PaletteRowKind_Folder, PaletteRowKind_Command, PaletteRowKind_History, PaletteRowKind_Space, PaletteRowKind_ArchivedTab, PaletteRowKind_SettingsPage, PaletteRowKind_Calculation, PaletteRowKind_PasteAndGo, PaletteRowKind_Scope, PaletteRowKind_OpenExternalApplication] as readonly PaletteRowKind[],
     named(name: string | null | undefined): PaletteRowKind | undefined {
         return PaletteRowKind.all.find(member => member.name === name);
     },
@@ -20520,6 +20522,7 @@ export interface PaletteMatches {
     readonly pasteboard: string | null;
     readonly remote: PaletteRemoteReply | null;
     readonly pageFacts: CommandPageFacts | null;
+    readonly externalApplicationName: string | null;
 }
 export function PaletteMatches(fields: Omit<PaletteMatches, "$kind">): PaletteMatches {
     return { $kind: "PaletteMatches", ...fields };
@@ -20552,6 +20555,15 @@ export interface PaletteOffering {
 }
 export function PaletteOffering(fields: Omit<PaletteOffering, "$kind">): PaletteOffering {
     return { $kind: "PaletteOffering", ...fields };
+}
+
+export interface PaletteOpenExternalMove {
+    readonly $kind: "PaletteOpenExternalMove";
+    readonly origin: PaletteOrigin;
+    readonly address: string;
+}
+export function PaletteOpenExternalMove(fields: Omit<PaletteOpenExternalMove, "$kind">): PaletteOpenExternalMove {
+    return { $kind: "PaletteOpenExternalMove", ...fields };
 }
 
 export interface PaletteOpeningUnavailable {
@@ -29954,6 +29966,7 @@ export type PaletteMove =
     | PaletteCopyMove
     | PaletteNativeOpenMove
     | PaletteNextMove
+    | PaletteOpenExternalMove
     | PaletteProviderMove
     | PaletteScopeMove
     | PaletteSettingsMove
@@ -29967,6 +29980,7 @@ export interface PaletteMovePerformer {
     paletteCopyMove(value: PaletteCopyMove): void;
     paletteNativeOpenMove(value: PaletteNativeOpenMove): void;
     paletteNextMove(value: PaletteNextMove): void;
+    paletteOpenExternalMove(value: PaletteOpenExternalMove): void;
     paletteProviderMove(value: PaletteProviderMove): void;
     paletteScopeMove(value: PaletteScopeMove): void;
     paletteSettingsMove(value: PaletteSettingsMove): void;
@@ -29981,6 +29995,7 @@ const paletteMovePerformers: Readonly<{
     PaletteCopyMove: (performer, value) => { performer.paletteCopyMove(value); },
     PaletteNativeOpenMove: (performer, value) => { performer.paletteNativeOpenMove(value); },
     PaletteNextMove: (performer, value) => { performer.paletteNextMove(value); },
+    PaletteOpenExternalMove: (performer, value) => { performer.paletteOpenExternalMove(value); },
     PaletteProviderMove: (performer, value) => { performer.paletteProviderMove(value); },
     PaletteScopeMove: (performer, value) => { performer.paletteScopeMove(value); },
     PaletteSettingsMove: (performer, value) => { performer.paletteSettingsMove(value); },
@@ -35005,10 +35020,11 @@ export function readPaletteMove(reader: WireReader): PaletteMove {
         case 3: return readPaletteCopyMove(reader);
         case 4: return readPaletteNativeOpenMove(reader);
         case 5: return readPaletteNextMove(reader);
-        case 6: return readPaletteProviderMove(reader);
-        case 7: return readPaletteScopeMove(reader);
-        case 8: return readPaletteSettingsMove(reader);
-        case 9: return readPaletteSpaceMove(reader);
+        case 6: return readPaletteOpenExternalMove(reader);
+        case 7: return readPaletteProviderMove(reader);
+        case 8: return readPaletteScopeMove(reader);
+        case 9: return readPaletteSettingsMove(reader);
+        case 10: return readPaletteSpaceMove(reader);
         default: throw new Error(`Unknown PaletteMove tag ${tag}.`);
     }
 }
@@ -35021,10 +35037,11 @@ export function writePaletteMove(writer: WireWriter, value: PaletteMove): void {
         case "PaletteCopyMove": writer.writeTag(3); writePaletteCopyMove(writer, value); break;
         case "PaletteNativeOpenMove": writer.writeTag(4); writePaletteNativeOpenMove(writer, value); break;
         case "PaletteNextMove": writer.writeTag(5); writePaletteNextMove(writer, value); break;
-        case "PaletteProviderMove": writer.writeTag(6); writePaletteProviderMove(writer, value); break;
-        case "PaletteScopeMove": writer.writeTag(7); writePaletteScopeMove(writer, value); break;
-        case "PaletteSettingsMove": writer.writeTag(8); writePaletteSettingsMove(writer, value); break;
-        case "PaletteSpaceMove": writer.writeTag(9); writePaletteSpaceMove(writer, value); break;
+        case "PaletteOpenExternalMove": writer.writeTag(6); writePaletteOpenExternalMove(writer, value); break;
+        case "PaletteProviderMove": writer.writeTag(7); writePaletteProviderMove(writer, value); break;
+        case "PaletteScopeMove": writer.writeTag(8); writePaletteScopeMove(writer, value); break;
+        case "PaletteSettingsMove": writer.writeTag(9); writePaletteSettingsMove(writer, value); break;
+        case "PaletteSpaceMove": writer.writeTag(10); writePaletteSpaceMove(writer, value); break;
         default: throw new Error(`Not a contract PaletteMove: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -49037,7 +49054,8 @@ export function readPaletteMatches(reader: WireReader): PaletteMatches {
     const pasteboard = (reader.readPresence() ? reader.readString() : null);
     const remote = (reader.readPresence() ? readPaletteRemoteReply(reader) : null);
     const pageFacts = (reader.readPresence() ? readCommandPageFacts(reader) : null);
-    return { $kind: "PaletteMatches", origin, text, narrowing, allowsCompletion, pasteboard, remote, pageFacts };
+    const externalApplicationName = (reader.readPresence() ? reader.readString() : null);
+    return { $kind: "PaletteMatches", origin, text, narrowing, allowsCompletion, pasteboard, remote, pageFacts, externalApplicationName };
 }
 export function writePaletteMatches(writer: WireWriter, value: PaletteMatches): void {
     writePaletteOrigin(writer, value.origin);
@@ -49059,6 +49077,12 @@ export function writePaletteMatches(writer: WireWriter, value: PaletteMatches): 
     if (value.pageFacts !== null && value.pageFacts !== undefined) {
         writer.writePresence(true);
         writeCommandPageFacts(writer, value.pageFacts);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.externalApplicationName !== null && value.externalApplicationName !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.externalApplicationName);
     } else {
         writer.writePresence(false);
     }
@@ -49106,6 +49130,16 @@ export function writePaletteOffering(writer: WireWriter, value: PaletteOffering)
     writePalettePreferences(writer, value.preferences);
     writePaletteSource(writer, value.source);
     writer.writeBool(value.isEnabled);
+}
+
+export function readPaletteOpenExternalMove(reader: WireReader): PaletteOpenExternalMove {
+    const origin = readPaletteOrigin(reader);
+    const address = reader.readString();
+    return { $kind: "PaletteOpenExternalMove", origin, address };
+}
+export function writePaletteOpenExternalMove(writer: WireWriter, value: PaletteOpenExternalMove): void {
+    writePaletteOrigin(writer, value.origin);
+    writer.writeString(value.address);
 }
 
 export function readPaletteOpeningUnavailable(reader: WireReader): PaletteOpeningUnavailable {

@@ -1,5 +1,11 @@
 import Foundation
 
+#if os(macOS)
+    import AppKit
+#elseif os(iOS)
+    import UIKit
+#endif
+
 /// The host operations and shortcut labels that the core cannot present itself.
 @MainActor
 struct BrowserCommandPaletteCommandRegistry {
@@ -15,6 +21,41 @@ struct BrowserCommandPaletteCommandRegistry {
     var switchSpace: (UUID) -> Bool = { _ in false }
     var reopenArchivedTab: (UUID) -> Bool = { _ in false }
     var copy: (String) -> Void = { _ in }
+    var resolveExternalApplication: (URL) -> String? = { Self.defaultResolveExternalApplication($0) }
+    var openExternalURL: (URL) -> Bool = { Self.defaultOpenExternalURL($0) }
+
+    // MARK: - Actions - External Applications
+
+    #if os(macOS)
+        /// The display name of the application registered to open `url`, or nil
+        /// when no handler is installed.
+        static func defaultResolveExternalApplication(_ url: URL) -> String? {
+            guard let appURL = NSWorkspace.shared.urlForApplication(toOpen: url) else { return nil }
+            let name = FileManager.default.displayName(atPath: appURL.path)
+            let stripped = name.hasSuffix(".app") ? String(name.dropLast(4)) : name
+            return stripped.isEmpty ? nil : stripped
+        }
+
+        /// Hands `url` directly to macOS.
+        static func defaultOpenExternalURL(_ url: URL) -> Bool {
+            NSWorkspace.shared.open(url)
+        }
+    #elseif os(iOS)
+        /// iOS restricts scheme queries via `LSApplicationQueriesSchemes`, so
+        /// the core qualifies external URLs syntactically instead.
+        static func defaultResolveExternalApplication(_ url: URL) -> String? {
+            nil
+        }
+
+        /// Hands `url` directly to iOS.
+        static func defaultOpenExternalURL(_ url: URL) -> Bool {
+            UIApplication.shared.open(url)
+            return true
+        }
+    #else
+        static func defaultResolveExternalApplication(_ url: URL) -> String? { nil }
+        static func defaultOpenExternalURL(_ url: URL) -> Bool { false }
+    #endif
 
     // MARK: - Actions - Localization
 
