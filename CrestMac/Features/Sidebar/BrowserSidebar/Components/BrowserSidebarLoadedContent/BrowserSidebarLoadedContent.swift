@@ -2,8 +2,9 @@ import AppKit
 import SwiftUI
 
 /// The windowed shell's sidebar layout: a clipped Space pager tucked under the
-/// address chrome, with the Space switcher resting under it and the Library
-/// button in the switcher's corner at the window's edge.
+/// address chrome, with the Space switcher resting under it, the Library
+/// button in the switcher's corner at the window's edge and the Space
+/// manager's in the corner across from it.
 ///
 /// Everything about *what* the sidebar does comes down from `BrowserSidebar`
 /// through the context. What this view owns is the arrangement and the page
@@ -129,7 +130,8 @@ struct BrowserSidebarLoadedContent: View {
                 downloadCenter: context.pageAccess.downloadCenter,
                 capabilities: context.capabilities,
                 selectSpace: chooseSpace,
-                outerCorner: libraryButton
+                outerCorner: libraryButton,
+                innerCorner: spaceManagerButton
             )
             .modifier(SpacePagerColorScheme(spaces: context.availableSpaces, shown: context.browser.shownSpace))
             .modifier(
@@ -167,7 +169,19 @@ struct BrowserSidebarLoadedContent: View {
     private var libraryButton: some View {
         BrowserSidebarLibraryButton(context: context, flyout: libraryFlyout)
             .labelStyle(.iconOnly)
-            .buttonStyle(CrestChromeButtonStyle(controlSize: context.capabilities.navigationControlMetrics.controlSize))
+            .buttonStyle(cornerButtonStyle)
+    }
+
+    /// The Space manager's button, in the switcher's corner at the page's
+    /// edge.
+    private var spaceManagerButton: some View {
+        BrowserSidebarSpaceManagerButton()
+            .labelStyle(.iconOnly)
+            .buttonStyle(cornerButtonStyle)
+    }
+
+    private var cornerButtonStyle: CrestChromeButtonStyle {
+        CrestChromeButtonStyle(controlSize: context.capabilities.navigationControlMetrics.controlSize)
     }
 
     /// A Space chosen in the switcher slides in before the window selects

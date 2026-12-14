@@ -218,7 +218,9 @@
                             <!-- While the Space manager stands over the window, its questions, credits and notices show over it. -->
                             {#if !model.spaceBoard.isPresented}
                                 <ArtworkCreditsSheet questions={spaceQuestions} />
-                                <QuestionSheets questions={windowQuestions} />
+                                {#if !windowPeek.peek}
+                                    <QuestionSheets questions={windowQuestions} />
+                                {/if}
                                 <Notices shell={shell ?? session.engine?.shellStandIn ?? null} core={session.core} />
                             {/if}
                         </div>
@@ -295,6 +297,7 @@
                     peek={shownPeek}
                     spaces={projection.spaces}
                     hidden={!windowPeek.isShown}
+                    blocked={!!windowQuestions.current}
                     guestCommitted={windowPeek.hasCommitted(shownPeek.pageId)}
                     painted={windowPeek.hasPainted(shownPeek.pageId)}
                     onClose={() => windowPeek.closeFromPointer()}
@@ -303,6 +306,12 @@
                     exit={windowPeek}
                 />
             {/each}
+            {#if windowPeek.peek && !model.spaceBoard.isPresented}
+                <!-- A window question must take input over the live Peek. -->
+                <div class="page-row-overlay">
+                    <QuestionSheets questions={windowQuestions} />
+                </div>
+            {/if}
             {#if model.shareSources.offer}
                 {#key model.shareSources.offer.shareId}
                     <ShareSourcePicker
