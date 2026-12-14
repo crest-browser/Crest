@@ -188,9 +188,10 @@ final class BrowserCredentialSession {
             ["formID": target.formID, "hold": hold], target.frame)
     }
 
-    /// Keeps the popup the person closed or answered closed while the field it
-    /// was for has the focus. The page reports that focus anew each time its
-    /// window or tab comes back, which is not the person choosing the field.
+    /// Keeps the popup the person dismissed closed while the field it was for
+    /// has the focus. The page reports that focus anew each time its window or
+    /// tab comes back, which is not the person choosing the field. A fill does
+    /// the same itself, for the field it leaves with the focus.
     func keepClosed(at target: FillTarget, evaluate: Evaluate) async {
         _ = try? await evaluate(
             "return globalThis.__crestCredentialBridge?.closeOffer(readingID) === true;",
@@ -266,7 +267,6 @@ final class BrowserCredentialSession {
         }
         guard let filled = result as? Bool else { throw .pageGone }
         guard filled else { throw .formChanged }
-        await keepClosed(at: target, evaluate: evaluate)
     }
 
     /// Keeps `frame`'s document, when the engine names it, for the notices

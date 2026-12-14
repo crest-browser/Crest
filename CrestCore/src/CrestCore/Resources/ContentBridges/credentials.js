@@ -40,9 +40,10 @@
   // The form whose focus Crest may answer with a popup, until the
   // person types in it. Only its popup may hold the keys.
   let offeredForm = null;
-  // The field whose popup the person closed or answered. A window or tab
-  // that comes back gives it the focus again, which is not the person
-  // choosing it again, so it offers nothing until they leave it.
+  // The field whose popup the person closed, or the one a fill left with
+  // the focus. A window or tab that comes back gives it the focus again,
+  // which is not the person choosing it again, so it offers nothing until
+  // they leave it.
   let closedField = null;
   // The agents' inputs Crest is delivering to the page now, by the name
   // Crest gave each. Until every one is through, nothing that happens in
@@ -736,6 +737,11 @@
         fillingFocus = true;
         try { last.focus(); } finally { fillingFocus = false; }
       }
+      // The popup may have been for another of these fields, but this is
+      // the one that a window or tab coming back focuses again.
+      const left = readings.get(readingID)?.focused?.deref();
+      const focused = [last, left].find((input) => input && input.getRootNode().activeElement === input);
+      closedField = focused ? new WeakRef(focused) : null;
       return true;
     },
     // Moves focus to the form control before, -1, or after, 1, the
@@ -787,8 +793,8 @@
       syncMutationObservers();
       return true;
     },
-    // Keeps the popup the person closed or answered closed while the field
-    // its reading was for has the focus.
+    // Keeps the popup the person dismissed closed while the field its
+    // reading was for has the focus.
     closeOffer(readingID) {
       const field = readings.get(readingID)?.focused;
       const input = field?.deref();
