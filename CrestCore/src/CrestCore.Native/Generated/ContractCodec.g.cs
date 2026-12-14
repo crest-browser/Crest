@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x24, 0xd5, 0xec, 0x5b, 0x05, 0xd9, 0x47, 0x17, 0x56, 0x62, 0x34, 0x2d, 0x80, 0xb7, 0x7e, 0x44, 0x7e, 0xaa, 0xdb, 0x4c, 0x7f, 0xa1, 0x4c, 0x95, 0x23, 0xe9, 0x2a, 0x7f, 0x64, 0x61, 0xe7, 0xcc
+        0xf0, 0x58, 0xc8, 0x7f, 0xe7, 0xf3, 0xea, 0x02, 0xb9, 0x91, 0x2c, 0x85, 0x6b, 0x16, 0x8f, 0x11, 0x1f, 0xf8, 0xca, 0x64, 0xa9, 0xe4, 0xac, 0x7b, 0x97, 0xaf, 0xf5, 0xb6, 0xfb, 0xc8, 0xa4, 0x99
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -14515,6 +14515,7 @@ public static class ContractCodec {
             reader.ReadBool(),
             reader.ReadBool(),
             reader.ReadBool(),
+            reader.ReadBool(),
             reader.ReadDouble(),
             reader.ReadDouble(),
             ReadSidebarSpacing(reader),
@@ -14560,6 +14561,7 @@ public static class ContractCodec {
         writer.WriteBool(value.RevealsSidebarInFullScreen);
         writer.WriteBool(value.RevealsSidebarOnSpaceShortcut);
         writer.WriteBool(value.AnimatesSpacePages);
+        writer.WriteBool(value.AnimatesTabSelection);
         writer.WriteDouble(value.CornerRadius);
         writer.WriteDouble(value.TabSize);
         WriteSidebarSpacing(writer, value.SidebarSpacing);
@@ -14609,6 +14611,7 @@ public static class ContractCodec {
             reader.ReadBool(),
             reader.ReadBool(),
             reader.ReadBool(),
+            reader.ReadBool(),
             reader.ReadDouble(),
             reader.ReadDouble(),
             ReadSidebarSpacing(reader),
@@ -14648,6 +14651,7 @@ public static class ContractCodec {
         writer.WriteBool(value.RevealsSidebarInFullScreen);
         writer.WriteBool(value.RevealsSidebarOnSpaceShortcut);
         writer.WriteBool(value.AnimatesSpacePages);
+        writer.WriteBool(value.AnimatesTabSelection);
         writer.WriteDouble(value.CornerRadius);
         writer.WriteDouble(value.TabSize);
         WriteSidebarSpacing(writer, value.SidebarSpacing);
