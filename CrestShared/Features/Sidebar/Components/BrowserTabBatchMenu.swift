@@ -98,8 +98,8 @@ struct BrowserTabBatchMenu: View {
         action("Delete \(count) Tabs", systemImage: "trash", role: .destructive, browser.deleting(request))
         Divider()
         Button("Select All Tabs", systemImage: "checkmark.circle") {
-            browser.tabMultiSelection.selectAll(
-                units: BrowserSidebarSelection.itemUnits(in: browser))
+            BrowserSidebarSelection.selectAll(
+                in: browser, spaceID: request.spaceID, sections: Set(request.members.map(\.placement)))
         }
         Button("Deselect All", systemImage: "xmark.circle") { browser.tabMultiSelection.clear() }
     }
@@ -123,8 +123,7 @@ struct BrowserTabBatchMenu: View {
             }
             Divider()
             Button("Select All Items", systemImage: "checkmark.circle") {
-                browser.tabMultiSelection.selectAll(
-                    units: BrowserSidebarSelection.itemUnits(in: browser))
+                BrowserSidebarSelection.selectAll(in: browser, spaceID: request.spaceID, sections: nil)
             }
             Button("Deselect All", systemImage: "xmark.circle") { browser.tabMultiSelection.clear() }
         }
