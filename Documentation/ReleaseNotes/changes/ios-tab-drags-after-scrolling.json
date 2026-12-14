@@ -11,6 +11,12 @@
       "category": "fixed",
       "platforms": ["ios"],
       "message": "On iPhone and iPad, reordering tabs in a scrolled list no longer hides one of them until you reopen Crest."
+    },
+    {
+      "id": "ios-tab-drag-after-folder-preview",
+      "category": "fixed",
+      "platforms": ["ios"],
+      "message": "On iPhone and iPad, dragging a tab no longer closes Crest after you've opened a folder's preview."
     }
   ]
 }
