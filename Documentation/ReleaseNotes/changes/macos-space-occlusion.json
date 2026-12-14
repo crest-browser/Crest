@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "macos-space-occlusion",
+      "category": "fixed",
+      "message": "Returning to Crest from another macOS desktop keeps the open Chromium page on screen.",
+      "platforms": ["mac"]
+    }
+  ]
+}

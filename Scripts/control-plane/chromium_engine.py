@@ -76,10 +76,10 @@ def host_layers(host: str = MAC, repo: Path = REPO) -> list[str]:
     hashes of the files its patches change in `host-inputs.json`, each
     taken as the layers before it left the file. The desktop shell's
     sources are a layer Windows and Linux share; Windows' branding is
-    Windows' own. The Mac adds none.
+    Windows' own. The Mac has its own compositor patches.
     """
     if host == MAC:
-        return []
+        return ["Mac"]
     profile = repo / ENGINE / "Hosts" / f"{host}.json"
     if not profile.is_file():
         raise SystemExit(f"No host profile at {profile.relative_to(repo)}")
@@ -91,14 +91,22 @@ def layer_roots(host: str = MAC, repo: Path = REPO) -> list[Path]:
     return [repo / ENGINE, *(repo / LAYERS / name for name in host_layers(host, repo))]
 
 
+def host_overlay_files(repo: Path, host: str = MAC) -> dict[str, Path]:
+    """The overlay files the host installs, keyed by their paths in Chromium."""
+    return {path.relative_to(overlay).as_posix(): path
+            for overlay in (root / "Overlay" for root in layer_roots(host, repo))
+            for path in overlay.rglob("*") if path.is_file()}
+
+
 def inputs(host: str = MAC, repo: Path = REPO) -> tuple:
     """Everything compiled into `host`'s engine. The Mac keeps the order it
     had before hosts, its host header among the common inputs."""
     if host not in HOST_INPUTS:
         raise SystemExit(f"No engine inputs for host {host}")
+    layers = tuple(f"{LAYERS}/{name}" for name in host_layers(host, repo))
     if host == MAC:
-        return (*COMMON_INPUTS[:4], *HOST_INPUTS[MAC], *COMMON_INPUTS[4:])
-    return (*COMMON_INPUTS, *HOST_INPUTS[host], *(f"{LAYERS}/{name}" for name in host_layers(host, repo)))
+        return (*COMMON_INPUTS[:4], *HOST_INPUTS[MAC], *COMMON_INPUTS[4:], *layers)
+    return (*COMMON_INPUTS, *HOST_INPUTS[host], *layers)
 
 
 # The Mac engine's inputs, which callers that predate hosts read.
@@ -144,18 +152,22 @@ def patch_sections(text: str) -> list[tuple[str, str]]:
     return sections
 
 
+def layer_patch_files(root: Path) -> list[Path]:
+    """The patch files in the order the layer applies them."""
+    patches = root / "Patches"
+    names = (line.split("#", 1)[0].strip()
+             for line in (patches / "series").read_text(encoding="utf-8").splitlines())
+    return [patches / name for name in names if name]
+
+
 def layer_patch(root: Path) -> str:
     """One layer's patches, those its `Patches/series` lists, as one diff in order."""
-    patches = root / "Patches"
     combined = []
-    for line in (patches / "series").read_text(encoding="utf-8").splitlines():
-        name = line.split("#", 1)[0].strip()
-        if not name:
-            continue
-        sections = patch_sections((patches / name).read_text(encoding="utf-8"))
+    for patch in layer_patch_files(root):
+        sections = patch_sections(patch.read_text(encoding="utf-8"))
         files = [path for path, _ in sections]
         if not sections or len(set(files)) != len(files):
-            raise ValueError(f"{name} must change each of its files exactly once")
+            raise ValueError(f"{patch.name} must change each of its files exactly once")
         combined += [section for _, section in sections]
     return "".join(combined)
 

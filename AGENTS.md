@@ -78,9 +78,9 @@ has the details.
   `CrestEngines/Chromium/source.lock.json`, `host-inputs.json`, `Patches/`,
   `Overlay/`, the engine contract headers, and the prepare, apply, configure,
   and build scripts in `Scripts/control-plane/`. Each host adds its own: the
-  Mac's `Apple/CrestChromiumHost.h`, and Windows' `Hosts/win-x64.json` with the
-  layers it names under `Layers/` (`Desktop`, the desktop shell, and
-  `Windows`).
+  Mac's `Apple/CrestChromiumHost.h` and `Layers/Mac`, and Windows'
+  `Hosts/win-x64.json` with the layers it names under `Layers/` (`Desktop`, the
+  desktop shell, and `Windows`).
 - Keep code where only the hosts that compile it read it. Desktop shell
   sources and patches go in `Layers/Desktop`, Windows-only ones in
   `Layers/Windows`, never in the shared `Overlay/` or `Patches/`, so a desktop

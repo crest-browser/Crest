@@ -30,9 +30,10 @@ def adopt(workspace, source):
     validation = workspace.script("apply-chromium-host.py", "--source", source, capture=True)
     if "(after)" not in validation:
         raise ValueError("Adoption requires the current Crest host to be installed")
-    for path in (REPO / ENGINE / "Overlay").rglob("*"):
-        if path.is_file() and sha256(source / path.relative_to(REPO / ENGINE / "Overlay")) != sha256(path):
-            raise ValueError(f"Source overlay differs from Crest: {path}")
+    overlay = {name: sha256(path) for name, path in chromium_engine.host_overlay_files(workspace.repo).items()}
+    for name, checksum in overlay.items():
+        if sha256(source / name) != checksum:
+            raise ValueError(f"Source overlay differs from Crest: {name}")
     if workspace.directory.exists():
         raise ValueError(f"Destination already exists: {workspace.directory}")
     workspace.directory.mkdir(parents=True)
@@ -44,12 +45,9 @@ def adopt(workspace, source):
         workspace.source.rename(source)
         raise
     write_json(workspace.directory / "prepared.json", {"preparationKey": workspace.key})
-    host = REPO / ENGINE
-    overlay = {p.relative_to(host / "Overlay").as_posix(): sha256(p)
-               for p in (host / "Overlay").rglob("*") if p.is_file()}
     write_json(workspace.directory / "host.json", {
-        "patch": chromium_engine.host_patch(REPO),
-        "inputs": read_json(host / "host-inputs.json"), "overlay": overlay,
+        "patch": chromium_engine.host_patch(workspace.repo),
+        "inputs": chromium_engine.host_inputs(workspace.repo), "overlay": overlay,
     })
     write_json(workspace.root / "adoption.json", {"previousPath": str(source), "source": str(workspace.source)})
     print(f"Moved build to {workspace.source}; retained compatibility link at {source}")

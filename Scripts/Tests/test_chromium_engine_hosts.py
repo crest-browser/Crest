@@ -28,6 +28,10 @@ class EngineHostTests(unittest.TestCase):
         self.write(f"{engine}/Patches/shared.patch", section("chrome/BUILD.gn", "a", "b"))
         self.write(f"{engine}/Overlay/chrome/browser/ui/crest/crest_engine_page.cc", "// shared\n")
         self.write(f"{engine}/host-inputs.json", json.dumps({"chrome/BUILD.gn": {"before": "a0", "after": "b0"}}))
+        mac = f"{chromium_engine.LAYERS}/Mac"
+        self.write(f"{mac}/Patches/series", "compositor.patch\n")
+        self.write(f"{mac}/Patches/compositor.patch", section("chrome/BUILD.gn", "b", "m"))
+        self.write(f"{mac}/host-inputs.json", json.dumps({"chrome/BUILD.gn": {"before": "b0", "after": "m0"}}))
         self.write(f"{engine}/Hosts/win-x64.json", json.dumps({"layers": ["Desktop"]}))
         layer = f"{chromium_engine.LAYERS}/Desktop"
         self.write(f"{layer}/Patches/series", "desktop-host.patch\n")
@@ -54,7 +58,11 @@ class EngineHostTests(unittest.TestCase):
         mac, windows = self.keys()
         self.write(f"{chromium_engine.LAYERS}/Desktop/Overlay/chrome/browser/ui/crest/crest_desktop_host.cc", "// edited\n")
         self.assertEqual(self.keys()[0], mac)
-        self.assertNotEqual(self.keys()[1], windows)
+        windows_with_desktop_edit = self.keys()[1]
+        self.assertNotEqual(windows_with_desktop_edit, windows)
+        self.write(f"{chromium_engine.LAYERS}/Mac/Patches/compositor.patch", section("chrome/BUILD.gn", "b", "n"))
+        self.assertNotEqual(self.keys()[0], mac)
+        self.assertEqual(self.keys()[1], windows_with_desktop_edit)
 
     def test_every_machine_computes_the_same_key(self):
         # Windows compares paths without case, so a layer whose names sort
@@ -72,10 +80,10 @@ class EngineHostTests(unittest.TestCase):
         self.assertNotEqual(new_mac, mac)
         self.assertNotEqual(new_windows, windows)
 
-    def test_the_mac_applies_only_the_shared_patches(self):
-        self.assertEqual([name for name, _ in chromium_engine.patch_sections(chromium_engine.host_patch(self.repo))],
-                         ["chrome/BUILD.gn"])
-        self.assertEqual(chromium_engine.host_inputs(self.repo), {"chrome/BUILD.gn": {"before": "a0", "after": "b0"}})
+    def test_the_mac_applies_its_layer_after_the_shared_patches(self):
+        patch = chromium_engine.host_patch(self.repo)
+        self.assertEqual(patch, section("chrome/BUILD.gn", "a", "b") + section("chrome/BUILD.gn", "b", "m"))
+        self.assertEqual(chromium_engine.host_inputs(self.repo), {"chrome/BUILD.gn": {"before": "a0", "after": "m0"}})
 
     def test_a_host_chains_its_layers_from_the_pinned_source(self):
         self.assertEqual(chromium_engine.host_inputs(self.repo, WINDOWS), {

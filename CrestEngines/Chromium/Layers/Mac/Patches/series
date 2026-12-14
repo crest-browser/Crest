@@ -1,0 +1,2 @@
+# Mac-only patches, applied after the shared Chromium patches.
+occluded-window-keeps-frame.patch

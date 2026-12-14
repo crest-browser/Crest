@@ -152,14 +152,13 @@ interface adapts Mori's MIT-licensed implementation; provenance and its retained
 license are in `ThirdParty`. Crest uses explicit window assignments, regular
 profiles with lifetime leases, the shared core, and native-page adoption by ID.
 
-`Layers` holds what only some hosts compile, each layer with its own
-`Patches/series`, `Overlay` and `host-inputs.json`: `Desktop`, the desktop
-shell that draws Crest's interface inside Chromium, and `Windows`, Windows'
-branding. A host applies the shared patches and overlay, then the layers its
-profile names (`Hosts/win-x64.json` names both; the Mac names none). A layer's
-`host-inputs.json` records each file it changes as the layers before it leave
-the file and as it does. After a Chromium update refreshes the shared hashes,
-record the layers' again on that host from a freshly prepared tree:
+`Layers` holds what only some hosts compile. Each layer has its own patch
+series, overlay sources if needed, and `host-inputs.json`. The Mac applies
+`Layers/Mac` after the shared patches and overlay. `Hosts/win-x64.json`
+selects `Desktop` for the shell and `Windows` for its branding. A layer's
+`host-inputs.json` records each file as the preceding layers leave it and
+after its own patches. The Mac fork update refreshes the shared and Mac
+hashes. After an update, record the Windows layers from a freshly prepared tree:
 
 ```sh
 py -3 Scripts/control-plane/apply-chromium-host.py --source <chromium src> --record-layers
@@ -654,8 +653,8 @@ If missing, `Ensure Chromium engine` builds it on the registered Apple Silicon
 Mac. `Maintain Chromium fork` can also build engines and upstream update PRs.
 App signing jobs download the published engine and build Crest's UI.
 `Scripts/control-plane/chromium_engine.py` names it by a key over every engine
-input: the source lock, the host patch and its input hashes, the overlay, the
-host header and the scripts that prepare, configure and build it. After
+input: the source lock, the shared patches and overlay, the Mac host header,
+`Layers/Mac` and the scripts that prepare, configure and build the engine. After
 changing any of them, apply the host, build every architecture, and publish the
 universal engine from the build Mac. The publisher merges the current builds
 again and refuses an executable that lacks an architecture:
@@ -672,10 +671,9 @@ and provenance into a draft, then publishes `chromium-engine-<key>` only when al
 uploads succeed. Published artifacts are never overwritten.
 
 The Windows engine has its own key, over the shared inputs, `Hosts/win-x64.json`
-and the layers it names (`Layers/Desktop` and `Layers/Windows`), so a change
-confined to those needs only the Windows engine, and a change to a shared input
-needs both. Publish it from the Windows build machine, from a performance build
-of `out/CrestBaseline`:
+and the layers it names (`Layers/Desktop` and `Layers/Windows`). A change
+confined to a host's layers needs that host's engine. A shared input change
+needs both engines. Publish the Windows engine from a performance build of `out/CrestBaseline` on the Windows build machine:
 
 ```
 py -3 Scripts/control-plane/fetch-pgo-profile.py --source <chromium src> --downloads <downloads dir> --target win64
