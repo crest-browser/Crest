@@ -59,8 +59,8 @@ enum BrowserMacAppIconAssets {
         }
         let colorScheme = colorScheme(for: appearance)
         if let custom { return custom.image(for: colorScheme) }
-        // Both exports contain the same macOS margin and explicit 1x/2x images.
-        // Use the finished artwork directly in the Dock and settings selector.
+        // macOS adds no margin or shadow to an image an app sets itself, so
+        // `Scripts/render-dock-icons.swift` draws both into the exports, at 1x and 2x.
         return loadedImage(resource + (colorScheme == .dark ? "DockDark" : "DockLight"), in: bundle)
     }
 

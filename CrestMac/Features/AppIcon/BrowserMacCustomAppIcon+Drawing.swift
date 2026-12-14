@@ -10,8 +10,8 @@ import SwiftUI
 extension BrowserMacCustomAppIcon {
     // MARK: - Static Variables
 
-    /// The size the Dock and its plug-in show the icon at, as the palettes'
-    /// exports are, which its pixels fill twice over.
+    /// The size the icon is drawn at for the Dock and its plug-in, which its
+    /// pixels fill twice over.
     static let dockSide: CGFloat = 512
     /// The images drawn, by the banners they wear, the tile they lie on and
     /// their size. Settings and the Dock ask for the same few on every pass,

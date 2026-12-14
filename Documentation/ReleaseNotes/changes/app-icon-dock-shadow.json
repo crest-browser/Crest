@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "app-icon-dock-shadow",
+      "category": "fixed",
+      "message": "Crest’s alternative app icons have the same shadow and edge highlights as other apps in the Dock, and their colors are no longer faded.",
+      "platforms": ["mac"]
+    }
+  ]
+}

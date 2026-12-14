@@ -22,8 +22,8 @@ CHROMIUM = MAC | DESKTOP
 DESKTOP_RESOURCE_INPUTS = {
     "Fonts/AlloVariable.ttf",
     "Fonts/AlloVariable-OFL.txt",
-    "AppIconPreviews.xcassets/CrestDockDark.imageset/icon.png",
-    "AppIconPreviews.xcassets/CrestDockLight.imageset/icon.png",
+    "AppIconPreviews.xcassets/CrestDockDark.imageset/icon@2x.png",
+    "AppIconPreviews.xcassets/CrestDockLight.imageset/icon@2x.png",
     "AppIconPreviews.xcassets/CrestPreview.imageset/icon.png",
     "HeraldicArtworkCredits.txt",
 }
