@@ -47,9 +47,8 @@ struct BrowserCodeSuggestionPrompt: View {
                         if let errorMessage {
                             BrowserCredentialPromptError(verbatim: errorMessage)
                         }
-                        if let openPasswords = port.openPasswords {
-                            BrowserCredentialPopupFooter(title: "Passwords…", metrics: metrics, open: openPasswords)
-                        }
+                        BrowserCredentialPopupFooter(
+                            title: "Passwords…", metrics: metrics, open: port.openPasswords, dismiss: port.dismiss)
                     }
                 }
             }

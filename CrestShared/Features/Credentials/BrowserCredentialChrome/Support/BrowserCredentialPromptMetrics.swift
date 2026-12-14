@@ -131,8 +131,9 @@ struct BrowserCredentialPromptMetrics: Equatable, Sendable {
     /// A band says so up front; a panel under the field says it on each row.
     let showsSuggestionHeader: Bool
 
-    /// Gives a headerless pointer panel a close control in its footer.
-    let showsSuggestionFooterDismiss: Bool
+    /// Whether a fill popup's foot has a close button. A pointer shell's popup
+    /// has no header to carry one, and covers what is under the field.
+    let showsFooterClose: Bool
 
     /// Whether the popup shows the keys that move and take its selection,
     /// which only a shell with a keyboard at hand has.
@@ -193,7 +194,7 @@ struct BrowserCredentialPromptMetrics: Equatable, Sendable {
         suggestionRowHighlightBleed: 6,
         suggestionRowShowsAccountDetail: true,
         showsSuggestionHeader: false,
-        showsSuggestionFooterDismiss: true,
+        showsFooterClose: true,
         showsKeyHints: true,
         saveActionNamesSpace: false,
         closeControlSize: CrestLayout.pointerHitTarget,
@@ -225,7 +226,7 @@ struct BrowserCredentialPromptMetrics: Equatable, Sendable {
         suggestionRowHighlightBleed: 0,
         suggestionRowShowsAccountDetail: false,
         showsSuggestionHeader: true,
-        showsSuggestionFooterDismiss: false,
+        showsFooterClose: false,
         showsKeyHints: false,
         saveActionNamesSpace: true,
         closeControlSize: CrestLayout.touchHitTarget,
@@ -257,7 +258,7 @@ struct BrowserCredentialPromptMetrics: Equatable, Sendable {
         suggestionRowHighlightBleed: 6,
         suggestionRowShowsAccountDetail: true,
         showsSuggestionHeader: false,
-        showsSuggestionFooterDismiss: false,
+        showsFooterClose: false,
         showsKeyHints: false,
         saveActionNamesSpace: false,
         closeControlSize: CrestLayout.touchHitTarget,

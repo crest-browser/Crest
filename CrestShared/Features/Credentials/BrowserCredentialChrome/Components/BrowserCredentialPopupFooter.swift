@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// The foot of a fill popup: the way into the Space's passwords in Settings,
-/// and on a shell with a keyboard, the keys that work the popup.
+/// the keys that work the popup on a shell with a keyboard, and the popup's
+/// close button where no header carries one. With neither a way in nor a
+/// close button, it draws nothing.
 struct BrowserCredentialPopupFooter: View {
     // MARK: - Variables
 
@@ -9,20 +11,22 @@ struct BrowserCredentialPopupFooter: View {
     let metrics: BrowserCredentialPromptMetrics
     /// Whether the popup has a row the keys can choose, so the hints apply.
     var hasRows = true
+    /// Opens Settings at what the popup lists, where the shell can.
     let open: (() -> Void)?
-    var dismiss: (() -> Void)? = nil
+    /// Closes the popup without filling anything.
+    let dismiss: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrowserCredentialPromptMetrics.contentSpacing) {
-            Divider()
-            HStack(spacing: BrowserCredentialPromptMetrics.contentSpacing) {
-                if let open {
-                    settingsButton(open)
-                } else {
-                    Spacer(minLength: 0)
-                }
-                if let dismiss {
-                    closeButton(dismiss)
+        if open != nil || metrics.showsFooterClose {
+            VStack(alignment: .leading, spacing: BrowserCredentialPromptMetrics.contentSpacing) {
+                Divider()
+                HStack(spacing: BrowserCredentialPromptMetrics.contentSpacing) {
+                    if let open {
+                        settingsButton(open)
+                    } else {
+                        Spacer(minLength: 0)
+                    }
+                    if metrics.showsFooterClose { closeButton }
                 }
             }
         }
@@ -59,7 +63,7 @@ struct BrowserCredentialPopupFooter: View {
         .padding(.horizontal, -metrics.suggestionRowHighlightBleed)
     }
 
-    private func closeButton(_ dismiss: @escaping () -> Void) -> some View {
+    private var closeButton: some View {
         Button("Close", systemImage: "xmark", action: dismiss)
             .labelStyle(.iconOnly)
             .font(.caption.weight(.semibold))
@@ -69,5 +73,6 @@ struct BrowserCredentialPopupFooter: View {
                     tint: .secondary
                 )
             )
+            .help("Close")
     }
 }

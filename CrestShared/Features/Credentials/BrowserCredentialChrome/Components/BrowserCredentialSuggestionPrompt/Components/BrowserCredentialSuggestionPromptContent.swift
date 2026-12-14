@@ -52,13 +52,13 @@ struct BrowserCredentialSuggestionPromptContent: View {
             if let fillErrorMessage {
                 BrowserCredentialPromptError(verbatim: fillErrorMessage)
             }
-            if !metrics.showsSuggestionHeader, openPasswords != nil || metrics.showsSuggestionFooterDismiss {
+            if !metrics.showsSuggestionHeader {
                 BrowserCredentialPopupFooter(
                     title: "Passwords…",
                     metrics: metrics,
                     hasRows: !model.suggestions.isEmpty,
                     open: openPasswords,
-                    dismiss: metrics.showsSuggestionFooterDismiss ? dismiss : nil
+                    dismiss: dismiss
                 )
             }
         }
