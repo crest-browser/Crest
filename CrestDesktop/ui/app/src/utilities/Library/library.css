@@ -28,6 +28,7 @@
    switch and the filter 2 apart. */
 .library-search {
     flex: none;
+    container: library-search / inline-size;
 }
 
 .library-pane > .library-search {
@@ -72,6 +73,19 @@
 
 .library-search-input::placeholder {
     color: var(--fg-secondary);
+}
+
+/* At narrow sidebar widths, give the field the crest's space and the
+   centering inset so it remains usable with the clear button showing. */
+@container library-search (inline-size < 12rem) {
+    .library-search-crest {
+        display: none;
+    }
+
+    .library-search-input {
+        padding-inline-start: 0;
+        text-align: start;
+    }
 }
 
 .library-search-clear {
