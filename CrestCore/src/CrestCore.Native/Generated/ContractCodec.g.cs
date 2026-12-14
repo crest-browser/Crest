@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x81, 0x93, 0x43, 0x30, 0x8b, 0x55, 0x40, 0xf0, 0xe5, 0x9e, 0xbc, 0x74, 0x51, 0xab, 0xb4, 0x81, 0x58, 0x77, 0x0b, 0x0b, 0x85, 0x7d, 0xbc, 0x64, 0xd3, 0xeb, 0xb5, 0xc9, 0x6b, 0x90, 0x2a, 0xed
+        0xec, 0x84, 0xed, 0x9a, 0x92, 0x48, 0xc2, 0xbc, 0xda, 0xfa, 0xf5, 0x4f, 0x34, 0x4a, 0x69, 0x35, 0xab, 0x0a, 0xcd, 0x5f, 0xc8, 0x08, 0x3b, 0x5a, 0x3f, 0xac, 0xf4, 0xa6, 0x17, 0x25, 0xd6, 0x56
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -14515,6 +14515,7 @@ public static class ContractCodec {
             reader.ReadBool(),
             reader.ReadBool(),
             reader.ReadBool(),
+            reader.ReadBool(),
             reader.ReadDouble(),
             reader.ReadDouble(),
             ReadSidebarSpacing(reader),
@@ -14560,6 +14561,7 @@ public static class ContractCodec {
         writer.WriteBool(value.RevealsSidebarInFullScreen);
         writer.WriteBool(value.RevealsSidebarOnSpaceShortcut);
         writer.WriteBool(value.AnimatesSpacePages);
+        writer.WriteBool(value.AnimatesTabSelection);
         writer.WriteDouble(value.CornerRadius);
         writer.WriteDouble(value.TabSize);
         WriteSidebarSpacing(writer, value.SidebarSpacing);
@@ -14609,6 +14611,7 @@ public static class ContractCodec {
             reader.ReadBool(),
             reader.ReadBool(),
             reader.ReadBool(),
+            reader.ReadBool(),
             reader.ReadDouble(),
             reader.ReadDouble(),
             ReadSidebarSpacing(reader),
@@ -14648,6 +14651,7 @@ public static class ContractCodec {
         writer.WriteBool(value.RevealsSidebarInFullScreen);
         writer.WriteBool(value.RevealsSidebarOnSpaceShortcut);
         writer.WriteBool(value.AnimatesSpacePages);
+        writer.WriteBool(value.AnimatesTabSelection);
         writer.WriteDouble(value.CornerRadius);
         writer.WriteDouble(value.TabSize);
         WriteSidebarSpacing(writer, value.SidebarSpacing);
@@ -28275,13 +28279,23 @@ public static class ContractCodec {
     public static SelectAllSidebarItems ReadSelectAllSidebarItems(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
         return new SelectAllSidebarItems(
-            reader.ReadGuid());
+            reader.ReadGuid(),
+            reader.ReadPresence() ? (IReadOnlyList<TabPlacement>?)reader.ReadList(() => ReadTabPlacement(reader)) : null);
     }
 
     public static void WriteSelectAllSidebarItems(WireWriter writer, SelectAllSidebarItems value) {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteGuid(value.SpaceId);
+        if (value.Sections is { } presentSections) {
+            writer.WritePresence(true);
+            writer.WriteCount(presentSections.Count);
+            foreach (var itemSectionsValue in presentSections) {
+                WriteTabPlacement(writer, itemSectionsValue);
+            }
+        } else {
+            writer.WritePresence(false);
+        }
     }
 
     public static SelectDefaultEngine ReadSelectDefaultEngine(WireReader reader) {
