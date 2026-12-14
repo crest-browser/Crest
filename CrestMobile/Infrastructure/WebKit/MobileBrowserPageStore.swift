@@ -57,6 +57,7 @@ final class MobileBrowserPageStore:
     @ObservationIgnored let linkDestinationHost: BrowserLinkDestinationHost
     @ObservationIgnored private let openModifiedLink: ModifiedLinkOpener
     @ObservationIgnored private let openPeek: (BrowserPeekRequest) -> Void
+    @ObservationIgnored private let hasOpenPeekQuery: (BrowserTabRuntimeAssignment) -> Bool
     @ObservationIgnored private let stagePeek: ((BrowserPeekRequest) -> Void)?
     @ObservationIgnored private let commitPeek: ((BrowserPeekRequest) -> Void)?
     @ObservationIgnored private let cancelStagedPeek: ((UUID) -> Void)?
@@ -89,6 +90,7 @@ final class MobileBrowserPageStore:
         linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
         openModifiedLink: @escaping ModifiedLinkOpener = { _, _, _ in nil },
         openPeek: @escaping (BrowserPeekRequest) -> Void = { _ in },
+        hasOpenPeek: @escaping (BrowserTabRuntimeAssignment) -> Bool = { _ in false },
         stagePeek: ((BrowserPeekRequest) -> Void)? = nil,
         commitPeek: ((BrowserPeekRequest) -> Void)? = nil,
         cancelStagedPeek: ((UUID) -> Void)? = nil
@@ -109,6 +111,7 @@ final class MobileBrowserPageStore:
         self.linkDestinationHost = linkDestinationHost
         self.openModifiedLink = openModifiedLink
         self.openPeek = openPeek
+        hasOpenPeekQuery = hasOpenPeek
         self.stagePeek = stagePeek
         self.commitPeek = commitPeek
         self.cancelStagedPeek = cancelStagedPeek
@@ -159,9 +162,19 @@ final class MobileBrowserPageStore:
                 browser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
             openPeek: { request in transientBrowsing.presentPeek(request) },
+            hasOpenPeek: { assignment in
+                transientBrowsing.hasOpenPeek(
+                    for: assignment.tabID,
+                    in: BrowserSpaceRuntimeAssignment(spaceID: assignment.spaceID, profileID: assignment.profileID)
+                )
+            },
             stagePeek: { request in transientBrowsing.stagePeek(request) },
             commitPeek: { request in transientBrowsing.commitPeek(request) },
             cancelStagedPeek: { id in transientBrowsing.cancelStagedPeek(id: id) })
+    }
+
+    func hasOpenPeek(matching assignment: BrowserTabRuntimeAssignment) -> Bool {
+        hasOpenPeekQuery(assignment)
     }
 
     // MARK: - Actions - Ready page

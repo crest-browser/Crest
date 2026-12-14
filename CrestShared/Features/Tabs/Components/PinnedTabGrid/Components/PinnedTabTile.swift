@@ -136,6 +136,7 @@ struct PinnedTabTile: View {
             }
         )
         .modifier(BrowserTabStatusBadgeHost(tab: statusSource, anchor: .tile))
+        .modifier(BrowserSidebarCarriedRow(tabID: tab.id, assignment: assignment))
         .animation(
             CrestMotion.contentState.unlessReducingMotion(reduceMotion),
             value: loaded

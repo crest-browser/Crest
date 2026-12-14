@@ -37,6 +37,11 @@ struct BrowserTabStatusAction {
         role: .destructive
     ) { $0.stopSharing() }
 
+    static let showPeek = Self(
+        title: LocalizedStringResource("Show Peek", comment: "Selects a tab to reveal its open Peek."),
+        symbol: "eye.fill"
+    ) { $0.showPeek() }
+
     #if os(macOS)
         static let stopAgent = Self(
             title: LocalizedStringResource(

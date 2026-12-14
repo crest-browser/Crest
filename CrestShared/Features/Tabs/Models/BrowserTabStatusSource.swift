@@ -33,6 +33,9 @@ struct BrowserTabStatusSource {
     /// Whether the tab's page shares another tab.
     var isSharing: Bool { context.isSharingTab(tabID) }
 
+    /// Whether the tab has an open Peek in this window.
+    var hasOpenPeek: Bool { context.hasOpenPeek(tabID) }
+
     /// The tab at the other end of the tab sharing the tab's page takes part
     /// in, when Crest knows it and the Space holds it.
     var sharingCounterpart: TabStateModel? { context.tabSharingCounterpart(of: tabID) }
@@ -77,5 +80,10 @@ struct BrowserTabStatusSource {
     func showSharingCounterpart() {
         guard let counterpart = sharingCounterpart else { return }
         context.select(counterpart.id)
+    }
+
+    /// Selects the originating tab so its open Peek comes into view.
+    func showPeek() {
+        context.select(tabID)
     }
 }

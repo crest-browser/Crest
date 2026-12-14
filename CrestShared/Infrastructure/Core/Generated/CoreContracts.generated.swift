@@ -44574,6 +44574,8 @@ struct SidebarChromeLabel: Hashable, Sendable {
         name: "sidePanelNeedsMainWindow",
         text: LocalizedStringResource("Side panels open in the main window. Open this page there to use it.")
     )
+    static let peekOpen = SidebarChromeLabel(tag: 60, name: "peekOpen", text: LocalizedStringResource("Peek Open"))
+    static let showPeek = SidebarChromeLabel(tag: 61, name: "showPeek", text: LocalizedStringResource("Show Peek"))
 
     static let all: [SidebarChromeLabel] = [
         savedTabsLabel,
@@ -44635,7 +44637,9 @@ struct SidebarChromeLabel: Hashable, Sendable {
         extensionSidePanel,
         resizeSidePanel,
         sidePanelUnavailable,
-        sidePanelNeedsMainWindow
+        sidePanelNeedsMainWindow,
+        peekOpen,
+        showPeek
     ]
 
     static func named(_ name: String?) -> SidebarChromeLabel? {

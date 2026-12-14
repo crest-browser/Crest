@@ -260,8 +260,8 @@ export class SpaceBoardCardSidebar implements SidebarPageOwner, SidebarPageHost 
         return pageId !== null && this.session.state.pages.get(pageId)?.live.isLoading === true;
     }
 
-    public pinnedDescription(loaded: boolean, pageId: string | null): string {
-        return TabStatusPresentation.pinnedDescription(this.session, pageId, loaded);
+    public pinnedDescription(loaded: boolean, pageId: string | null, tabId: string): string {
+        return TabStatusPresentation.pinnedDescription(this.session, pageId, loaded, this.space.id, tabId);
     }
 
     // #endregion

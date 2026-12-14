@@ -565,8 +565,8 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
     }
 
     /** The tile's state is spoken separately from the page title. */
-    public pinnedDescription(loaded: boolean, pageId: string | null): string {
-        return TabStatusPresentation.pinnedDescription(this.session, pageId, loaded);
+    public pinnedDescription(loaded: boolean, pageId: string | null, tabId: string): string {
+        return TabStatusPresentation.pinnedDescription(this.session, pageId, loaded, this.source.space.id, tabId);
     }
 
     /** Returns a tab to its saved URL and shows it, as BrowserSavedLocationRestoreAction does on the Mac. */

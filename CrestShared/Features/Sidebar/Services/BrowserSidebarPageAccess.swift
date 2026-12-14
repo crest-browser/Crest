@@ -77,6 +77,9 @@ struct BrowserSidebarPageAccess {
     /// The engine's measure of the sound a tab's page plays, band by band, or
     /// nil where its engine does not measure it.
     var audioSpectrum: @MainActor (BrowserTabRuntimeAssignment) -> BrowserAudioSpectrumFeed? = { _ in nil }
+
+    /// Whether the tab has an open Peek in this window.
+    var hasOpenPeek: @MainActor (BrowserTabRuntimeAssignment) -> Bool = { _ in false }
 }
 
 extension BrowserSidebarPageAccess {
@@ -129,6 +132,9 @@ extension BrowserSidebarPageAccess {
             },
             setMuted: { muted, assignment in
                 pages.setMuted(muted, matching: assignment)
+            },
+            hasOpenPeek: { assignment in
+                pages.hasOpenPeek(matching: assignment)
             }
         )
     }

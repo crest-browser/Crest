@@ -378,6 +378,7 @@ export const symbols: Readonly<Partial<Record<string, LucideIcon>>> = {
     "doc.plaintext.fill": FileText,
     shield: Shield,
     eye: Eye,
+    "eye.fill": Eye,
     camera: Camera,
     "person.crop.circle.badge.xmark": UserX,
     "rectangle.compress.vertical": FoldVertical,

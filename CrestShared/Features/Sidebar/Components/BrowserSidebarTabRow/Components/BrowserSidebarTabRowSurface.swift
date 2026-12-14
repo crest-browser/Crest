@@ -277,15 +277,25 @@ extension EnvironmentValues {
     @Entry var browserSidebarRowJoinsReorder = true
 }
 
-/// Leaves a row's place empty while the list's selection carries it. Its badge
-/// goes with it, so this lies over everything the row draws.
+/// Leaves a row's place empty while a drag or the list's selection carries it.
+/// Its badge goes with it, so this lies over everything the row draws.
 struct BrowserSidebarCarriedRow: ViewModifier {
     let tabID: UUID
+    let assignment: BrowserSpaceRuntimeAssignment
 
     @Environment(\.browserSidebarSelectionStage) private var selectionStage
+    @Environment(\.browserSidebarRowJoinsReorder) private var joinsReorder
+    @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction: BrowserSidebarInteractionState?
 
     func body(content: Content) -> some View {
-        content.opacity(selectionStage?.look(of: tabID).opacity ?? 1)
+        let item = BrowserSidebarReorderItem.tab(
+            BrowserTabDragItem(tabID: tabID, spaceID: assignment.spaceID, profileID: assignment.profileID)
+        )
+        let isHiddenByReorder = joinsReorder && sidebarInteraction?.sidebarReorderState.hidesSource(item) == true
+        let selectionOpacity = selectionStage?.look(of: tabID).opacity ?? 1
+        content
+            .opacity(isHiddenByReorder ? 0 : selectionOpacity)
+            .animation(nil, value: isHiddenByReorder)
     }
 }
 
