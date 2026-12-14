@@ -453,10 +453,18 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
     func testLiftHeldWhileTheSidebarPagesLandsOnTheSpaceShown() throws {
         let interaction = BrowserSidebarInteractionState.detached()
         let state = interaction.sidebarReorderState
-        let home = BrowserSpaceRuntimeAssignment(spaceID: fixedUUID(20), profileID: fixedUUID(21))
-        let other = BrowserSpaceRuntimeAssignment(spaceID: fixedUUID(22), profileID: fixedUUID(21))
+        let seed = SessionState.Seed.subSpaces
+        let source = try XCTUnwrap(seed.spaces.first)
+        let destination = try XCTUnwrap(seed.spaces.first { $0.membership?.primaryID == source.id })
+        let tabID = try XCTUnwrap(source.tabs.first { $0.placement == .current && $0.url != nil }).id
+        let neighbour = try XCTUnwrap(destination.tabs.first { $0.placement == .current }).id
+        let browser = BrowserStore.hostingPages(
+            seed, showing: source.id, tabs: [source.id: tabID, destination.id: neighbour])
+        let context = BrowserSidebarReorderContext(
+            browser: browser, spaceAccess: BrowserSpaceAccessController(), state: state)
+        let home = BrowserSpaceRuntimeAssignment(space: source)
+        let other = BrowserSpaceRuntimeAssignment(space: destination)
         let section = BrowserSidebarReorderSection.tabs(placement: .current, folderID: nil)
-        let tabID = UUID()
         let item = BrowserSidebarReorderItem.tab(
             BrowserTabDragItem(tabID: tabID, spaceID: home.spaceID, profileID: home.profileID))
         let frame = CGRect(x: 0, y: 100, width: 240, height: 36)
@@ -468,15 +476,13 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
             for: UUID())
         state.register(sidebarViewport: CGRect(x: 0, y: 0, width: 240, height: 600), for: UUID())
         // The page of the other Space, where the strip leaves it once it is shown.
-        let neighbourID = BrowserSidebarReorderItemID.tab(UUID())
+        let neighbourID = BrowserSidebarReorderItemID.tab(neighbour)
         state.register(
             row: BrowserSidebarReorderRow(id: neighbourID, space: other, section: section, frame: frame),
             owner: UUID())
-        let plan = BrowserSidebarLiftPlan(
-            selection: TabSelection(tabIDs: [tabID], folderIDs: [], memberTabIDs: [tabID]),
-            targets: DropTargetList(
-                refusal: nil, lists: [ListDropTarget(section: .current, folderID: nil, spaceID: home.spaceID)],
-                spaceIDs: [other.spaceID], split: nil, folderAroundTabIDs: []))
+        browser.selectSpace(home.spaceID)
+        let plan = try XCTUnwrap(context.plan(for: item))
+        XCTAssertNil(plan.targets?.refusal)
 
         state.begin(item: item, section: section, at: CGPoint(x: frame.midX, y: frame.midY), plan: plan)
         let pointer = BrowserInteractionCapabilities()
@@ -488,6 +494,7 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
 
         let lists = [ListDropTarget(section: .current, folderID: nil, spaceID: other.spaceID)]
         // At rest there, the lift aims among the rows of the Space shown.
+        browser.selectSpace(other.spaceID)
         state.sidebarDidShow(other, settled: true, lists: lists)
         XCTAssertEqual(
             state.resolvedTarget?.kind,
@@ -499,17 +506,13 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
         state.update(pointer: CGPoint(x: frame.midX, y: frame.midY))
 
         // Back on its own Space the lift aims at its own rows again.
+        browser.selectSpace(home.spaceID)
         state.sidebarDidShow(home, settled: true)
         XCTAssertNotNil(state.resolvedTarget)
         XCTAssertEqual(state.targetSpace, home)
 
-        state.sidebarDidShow(other, settled: true, lists: lists)
-        XCTAssertEqual(
-            state.end()?.target.kind,
-            .insert(section: section, beforeID: neighbourID, index: 0, space: other))
-
         // Abandoned on another Space, the lift takes the sidebar back to its own.
-        state.begin(item: item, section: section, at: CGPoint(x: frame.midX, y: frame.midY), plan: plan)
+        browser.selectSpace(other.spaceID)
         state.sidebarDidShow(other, settled: true, lists: lists)
         let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -526,6 +529,19 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
         XCTAssertTrue(interaction.locksSpacePager(for: pointer))
         XCTAssertFalse(state.isDragging)
         XCTAssertEqual(state.abandonedLiftSpace, home)
+        state.didReturnToAbandonedLiftSpace()
+        XCTAssertTrue(try XCTUnwrap(browser.spaceModel(home.spaceID)).tabs.contains(tabID))
+
+        browser.selectSpace(home.spaceID)
+        state.begin(item: item, section: section, at: CGPoint(x: frame.midX, y: frame.midY), plan: plan)
+        browser.selectSpace(other.spaceID)
+        state.sidebarDidShow(other, settled: true, lists: lists)
+        let drop = try XCTUnwrap(state.end())
+        XCTAssertEqual(drop.target.kind, .insert(section: section, beforeID: neighbourID, index: 0, space: other))
+
+        XCTAssertNotNil(context.commit(drop))
+        XCTAssertEqual(browser.shownTabAssignment, BrowserTabRuntimeAssignment(tabID: tabID, in: other))
+        XCTAssertTrue(browser.consumeMovedTabActivation())
     }
 
     private func fixedUUID(_ suffix: UInt8) -> UUID {

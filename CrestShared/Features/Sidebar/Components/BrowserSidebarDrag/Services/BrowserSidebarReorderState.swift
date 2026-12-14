@@ -894,7 +894,7 @@ final class BrowserSidebarReorderState {
             settlingPage = false
         }
         guard constraintMessage == nil, let lift, let target = resolvedTarget else { return nil }
-        return BrowserSidebarReorderDrop(item: lift.item, target: target, plan: lift.plan)
+        return BrowserSidebarReorderDrop(item: lift.item, target: target, plan: lift.plan, pagedSpace: pagedSpace)
     }
 
     /// Pages share a viewport. Forget the old gap and measure the new
@@ -1353,4 +1353,6 @@ struct BrowserSidebarReorderDrop: Equatable, Sendable {
     let item: BrowserSidebarReorderItem
     let target: BrowserSidebarReorderTarget
     let plan: BrowserSidebarLiftPlan?
+    /// The page reached while holding the row, distinct from a Space manager column.
+    var pagedSpace: BrowserSpaceRuntimeAssignment? = nil
 }
