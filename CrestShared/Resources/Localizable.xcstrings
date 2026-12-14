@@ -5092,6 +5092,9 @@
         }
       }
     },
+    "Crest does not save this session or use Crest Passwords. Each Private window keeps its own cookies and logins in memory until it closes." : {
+
+    },
     "Crest does not save this session or use Crest Passwords. Website data stays in memory only." : {
       "localizations" : {
         "ar" : {
@@ -11020,6 +11023,9 @@
           }
         }
       }
+    },
+    "Private Browsing %lld" : {
+
     },
     "Private Space" : {
       "localizations" : {

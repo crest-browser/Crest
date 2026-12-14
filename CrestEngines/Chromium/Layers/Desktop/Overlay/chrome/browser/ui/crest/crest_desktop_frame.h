@@ -93,6 +93,8 @@ class DesktopFrame : public views::WidgetDelegate,
 
   const std::string& window() const { return window_; }
   WindowKind kind() const { return kind_; }
+  int private_number() const { return private_number_; }
+  void SetPrivateNumber(int number);
   bool launches() const { return launches_; }
   bool defers_browser() const { return defers_browser_; }
   void set_defers_browser(bool defers) { defers_browser_ = defers; }
@@ -242,6 +244,7 @@ class DesktopFrame : public views::WidgetDelegate,
 
   std::string window_;
   const WindowKind kind_;
+  int private_number_ = 0;
   bool launches_;
   bool defers_browser_ = false;
   bool keeps_placement_ = false;

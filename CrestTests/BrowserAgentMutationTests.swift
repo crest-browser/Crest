@@ -46,10 +46,10 @@ final class BrowserAgentMutationTests: XCTestCase {
         try browser.addSpace()
         let other = try XCTUnwrap(browser.shownSpace)
         browser.seedVisit(to: url, titled: "Other Space", in: other.id)
-        fixture.windows.openPrivateWindow()
-        defer { fixture.application.closePrivateBrowsingWindow() }
-        let privateSpace = try XCTUnwrap(fixture.application.privateBrowser.shownSpace)
-        fixture.application.privateBrowser.seedVisit(to: url, titled: "Private")
+        let privateWindow = fixture.windows.openPrivateWindow()
+        defer { fixture.application.closeAllPrivateBrowsingWindows() }
+        let privateSpace = try XCTUnwrap(privateWindow.browser.shownSpace)
+        privateWindow.browser.seedVisit(to: url, titled: "Private")
         let spaceArgument = AgentJSON.string(fixture.space.id.uuidString)
         let urlArgument = AgentJSON.string(url.absoluteString + "#section")
         let arguments: [String: AgentJSON] = ["space": spaceArgument, "url": urlArgument]

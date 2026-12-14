@@ -43,7 +43,7 @@ public sealed class SpaceTemplate {
         symbol: "square.grid.2x2.fill", accent: number => SpaceAccent.All[(number - 1) % SpaceAccent.All.Count],
         look: accent => accent.House, browsing: OrdinaryBrowsing, credentials: SavesPasswords, tabs: StartPage);
 
-    public static readonly SpaceTemplate Private = new(isPrivate: true, name: number => number == 1 ? "Private" : $"Private {number}",
+    public static readonly SpaceTemplate Private = new(isPrivate: true, name: number => $"Private {number}",
         symbol: "eyeglasses", accent: _ => SpaceAccent.Indigo, look: _ => PrivateLook,
         browsing: new(BuiltInSearchProvider.DuckDuckGo, SelectedCustomEngineId: null, [], SearchSuggestionsEnabled: false,
             FollowsDefaultSearch: true, FollowsDefaultSuggestions: false, CurrentTabCleanup.Never, ContentBlockingPolicy.Balanced,

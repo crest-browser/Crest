@@ -30,23 +30,20 @@ extension BrowserMacAgents {
 
     // MARK: - Actions - Windows
 
-    /// Opens a Private Window, at `url` when given. With one already open,
-    /// it only comes forward, and an address is refused before anything
-    /// changes.
+    /// Opens a new isolated Private Window, at `url` when given. Each call
+    /// opens a fresh Private Window so an agent never touches private browsing
+    /// the person already has open.
     func openPrivateWindow(_ call: BrowserAgentCall) async throws(BrowserAgentFailure) -> AgentToolResult {
         _ = try reach(call)
         let opening = try call.arguments(PrivateOpening.self)
         let url = try opening.url.map(Self.address)
-        try refuseAddressInOpenPrivateBrowsing(url)
         try await approveWindow(.privateWindow, over: nil, at: url, call)
-        // The person may have opened private browsing while asked.
-        try refuseAddressInOpenPrivateBrowsing(url)
-        windows.openPrivateWindow()
-        if let url, application.privateBrowser.openNewTab(url: url) == nil {
+        let privateWindow = windows.openPrivateWindow()
+        if let url, privateWindow.browser.openNewTab(url: url) == nil {
             throw .refused("Crest could not open the private address.")
         }
         note(.openedPrivateWindow, url?.absoluteString ?? "", call)
-        return .data(PrivateReceipt(windowID: application.privatePages.windowID))
+        return .data(PrivateReceipt(windowID: privateWindow.id))
     }
 
     func openWindow(_ call: BrowserAgentCall) async throws(BrowserAgentFailure) -> AgentToolResult {
@@ -115,15 +112,6 @@ extension BrowserMacAgents {
             address: address?.absoluteString)
         let answer = try await approvals.approve(opening, for: ObjectIdentifier(call.link))
         if answer.lasts { _ = try? core.send(AllowAgentWindows(sessionID: call.sessionID)) }
-    }
-
-    /// Refuses an address while the person has private browsing open, which
-    /// an agent never loads one into.
-    private func refuseAddressInOpenPrivateBrowsing(_ address: URL?) throws(BrowserAgentFailure) {
-        guard address != nil, windows.isOpen(.private) else { return }
-        throw .refused(
-            "A Private Window is already open. Crest opens an address only in a new Private Window; ask the person to close theirs first."
-        )
     }
 
     /// Opening a window happens only for explicit window and show-tab commands.
