@@ -23,8 +23,8 @@ public sealed partial class BrowserContractsTests {
             (SettingsSection.SpaceIcons, [SettingsItem.SpaceIconDisplay]),
             (SettingsSection.Window, [
                 SettingsItem.SidebarOnRight, SettingsItem.FollowsSpaceAccent, SettingsItem.AppearanceMode, SettingsItem.AnimatesSpacePages,
-                SettingsItem.SidebarRevealDelay, SettingsItem.SidebarSlideLength, SettingsItem.RevealsSidebarInFullScreen,
-                SettingsItem.RevealsSidebarOnSpaceShortcut
+                SettingsItem.AnimatesTabSelection, SettingsItem.SidebarRevealDelay, SettingsItem.SidebarSlideLength,
+                SettingsItem.RevealsSidebarInFullScreen, SettingsItem.RevealsSidebarOnSpaceShortcut
             ]),
             (SettingsSection.TabsAndPins, [
                 SettingsItem.CornerRadius, SettingsItem.TabSize, SettingsItem.SidebarSpacing, SettingsItem.PinLayout,
@@ -74,7 +74,7 @@ public sealed partial class BrowserContractsTests {
             (SettingsSection.SpaceIcons, [SettingsItem.SpaceIconDisplay]),
             (SettingsSection.Window, [
                 SettingsItem.SidebarOnRight, SettingsItem.LeftHandedLayout, SettingsItem.FollowsSpaceAccent,
-                SettingsItem.AnimatesSpacePages
+                SettingsItem.AnimatesSpacePages, SettingsItem.AnimatesTabSelection
             ]),
             (SettingsSection.TabsAndPins, [
                 SettingsItem.CornerRadius, SettingsItem.TabSize, SettingsItem.SidebarSpacing, SettingsItem.PinLayout,
@@ -107,8 +107,8 @@ public sealed partial class BrowserContractsTests {
             (SettingsSection.SpaceIcons, [SettingsItem.SpaceIconDisplay]),
             (SettingsSection.Window, [
                 SettingsItem.SidebarOnRight, SettingsItem.FollowsSpaceAccent, SettingsItem.AppearanceMode, SettingsItem.AnimatesSpacePages,
-                SettingsItem.SidebarRevealDelay, SettingsItem.SidebarSlideLength, SettingsItem.RevealsSidebarInFullScreen,
-                SettingsItem.RevealsSidebarOnSpaceShortcut
+                SettingsItem.AnimatesTabSelection, SettingsItem.SidebarRevealDelay, SettingsItem.SidebarSlideLength,
+                SettingsItem.RevealsSidebarInFullScreen, SettingsItem.RevealsSidebarOnSpaceShortcut
             ]),
             (SettingsSection.TabsAndPins, [
                 SettingsItem.TabSize, SettingsItem.SidebarSpacing, SettingsItem.PinLayout, SettingsItem.UsesWebsitePinColor,

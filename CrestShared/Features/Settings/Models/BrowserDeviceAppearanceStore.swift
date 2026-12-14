@@ -256,6 +256,9 @@ final class BrowserDeviceAppearanceStore {
     @ObservationIgnored private var projectsCoreAppearance = false
 
     var animatesSpacePages: Bool { didSet { saveSoon() } }
+    /// Whether the sidebar's highlight glides from the tab a window showed to
+    /// the one it shows now, rather than changing at once.
+    var animatesTabSelection: Bool { didSet { saveSoon() } }
     var revealsSidebarInFullScreen: Bool { didSet { saveSoon() } }
     var revealsSidebarOnSpaceShortcut: Bool { didSet { saveSoon() } }
     /// How wide the frame around every page is, in points; zero runs pages to
@@ -508,6 +511,7 @@ final class BrowserDeviceAppearanceStore {
         animatesSpacePages =
             defaults.object(forKey: SpacePageMotionPreference.key) as? Bool
             ?? SpacePageMotionPreference.defaultValue
+        animatesTabSelection = AppearanceSwitch.animatesTabSelection.standard
         revealsSidebarInFullScreen = chrome.bool(forKey: Self.fullscreenRevealKey)
         revealsSidebarOnSpaceShortcut = chrome.bool(forKey: Self.shortcutRevealKey)
         sidebarOnRight = chrome.bool(forKey: BrowserChromeAppearancePreference.sidebarOnRightKey)
@@ -713,6 +717,7 @@ final class BrowserDeviceAppearanceStore {
         seed.revealsSidebarInFullScreen = revealsSidebarInFullScreen
         seed.revealsSidebarOnSpaceShortcut = revealsSidebarOnSpaceShortcut
         seed.animatesSpacePages = animatesSpacePages
+        seed.animatesTabSelection = animatesTabSelection
         seed.pinsFillRow = pinsFillRow
         seed.showsPictureInPictureBorder = showsPictureInPictureBorder
         seed.usesSquarePictureInPictureCorners = usesSquarePictureInPictureCorners
@@ -791,6 +796,7 @@ final class BrowserDeviceAppearanceStore {
         update(\.revealsSidebarInFullScreen, appearance.revealsSidebarInFullScreen)
         update(\.revealsSidebarOnSpaceShortcut, appearance.revealsSidebarOnSpaceShortcut)
         update(\.animatesSpacePages, appearance.animatesSpacePages)
+        update(\.animatesTabSelection, appearance.animatesTabSelection)
         update(\.pinsFillRow, appearance.pinsFillRow)
         update(\.showsPictureInPictureBorder, appearance.showsPictureInPictureBorder)
         update(\.usesSquarePictureInPictureCorners, appearance.usesSquarePictureInPictureCorners)
@@ -873,6 +879,7 @@ final class BrowserDeviceAppearanceStore {
             SetAppearanceSwitch(choice: .revealsSidebarOnSpaceShortcut, isOn: $0)
         }
         append(\.animatesSpacePages) { SetAppearanceSwitch(choice: .animatesSpacePages, isOn: $0) }
+        append(\.animatesTabSelection) { SetAppearanceSwitch(choice: .animatesTabSelection, isOn: $0) }
         append(\.pinsFillRow) { SetAppearanceSwitch(choice: .pinsFillRow, isOn: $0) }
         append(\.showsPictureInPictureBorder) { SetAppearanceSwitch(choice: .showsPictureInPictureBorder, isOn: $0) }
         append(\.usesSquarePictureInPictureCorners) {
