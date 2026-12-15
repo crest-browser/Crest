@@ -118,12 +118,25 @@
             ChromiumComposition.chromiumEngine?.page(pageID)?.beginLinkDrag(url, title: title) == true
         }
 
+        func requestExternalApplication(
+            _ destination: URL, origin: URL, page pageID: UUID, isCurrent: @escaping () -> Bool
+        ) {
+            guard let page = ChromiumComposition.chromiumEngine?.presentedPage(pageID),
+                let origin = SiteOrigin(url: origin), let core = ChromiumComposition.core
+            else { return }
+            let link = core.linkToCopy(destination)
+            guard link.url == destination else { return }
+            Task { [weak page] in
+                await page?.requestExternalApplication(link, origin: origin, core: core, isCurrent: isCurrent)
+            }
+        }
+
         func canUseBackSwipeFallback(page pageID: UUID) -> Bool {
-            ChromiumComposition.chromiumEngine?.page(pageID)?.menuHost?.canUseBackSwipeFallback == true
+            ChromiumComposition.chromiumEngine?.page(pageID)?.pageHost?.canUseBackSwipeFallback == true
         }
 
         func completeBackSwipeFallback(page pageID: UUID) {
-            ChromiumComposition.chromiumEngine?.page(pageID)?.menuHost?.completeBackSwipeFallback()
+            ChromiumComposition.chromiumEngine?.page(pageID)?.pageHost?.completeBackSwipeFallback()
         }
 
         // MARK: - Actions - Extensions
