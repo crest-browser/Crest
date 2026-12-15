@@ -347,9 +347,12 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
             yield return peek;
     }
 
-    private IEnumerable<Page> PeeksPutAway(Guid workspaceId, Guid windowId, Guid spaceId, Guid tabId) =>
+    private IEnumerable<Page> PeeksInWindow(Guid workspaceId, Guid windowId, Guid spaceId) =>
         open.Values.Where(page => page.WorkspaceId == workspaceId && page.WindowId == windowId
-            && page.SpaceId == spaceId && page.UnloadsWithTab == tabId);
+            && page.SpaceId == spaceId && page.UnloadsWithTab is not null);
+
+    private IEnumerable<Page> PeeksPutAway(Guid workspaceId, Guid windowId, Guid spaceId, Guid tabId) =>
+        PeeksInWindow(workspaceId, windowId, spaceId).Where(page => page.UnloadsWithTab == tabId);
 
     internal void PutAway(TabPagePutAway putAway, PageTurn turn) {
         foreach (var page in PagesPutAway(putAway.WorkspaceId, putAway.WindowId, putAway.SpaceId, putAway.TabId).ToArray())
@@ -467,6 +470,15 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         open.Values.Where(page => page.WorkspaceId == workspaceId && page.Phase.HoldsEnginePage
                 && (page.WindowId == windowId || !GoesWithItsWindow(page)))
             .Select(page => page.TabId).OfType<Guid>().ToHashSet();
+
+    /// Tabs a batch can put away, including sources whose Peek stayed in this
+    /// window after another window put away the source page.
+    internal IReadOnlySet<Guid> TabsToPutAway(Guid workspaceId, Guid windowId, Guid spaceId) {
+        var loaded = LoadedTabs(workspaceId, windowId);
+        if (!device.Platform.Tabs.ManagesTabPageResidency) return loaded;
+        return loaded.Concat(PeeksInWindow(workspaceId, windowId, spaceId).Select(page => page.UnloadsWithTab).OfType<Guid>())
+            .ToHashSet();
+    }
 
     /// The tabs of `workspaceId` whose pages run media, which stay open and
     /// loaded however long nobody looks at them.

@@ -18,7 +18,7 @@ struct BrowserTabOrganizationMenu: View {
             {
                 BrowserTabBatchMenu(
                     request: request, browser: context.browser, spaceAccess: context.spaceAccess,
-                    unload: { context.unload($0) })
+                    pageAccess: context.pageAccess)
             } else {
                 BrowserTabOrganizationMenuContent(menu: self)
                 BrowserSidebarSelectionMenu(
