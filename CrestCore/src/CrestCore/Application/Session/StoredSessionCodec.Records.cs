@@ -198,7 +198,19 @@ internal static partial class StoredSessionCodec {
             }
             writer.WriteEndArray();
         }
-        return buffer.WrittenSpan.ToArray();
+        // Visits are newest first. Leave room at the front of large histories
+        // so adding a visit or changing its title keeps older bytes in place.
+        // SQLite can then reuse unchanged pages of the same size blob. JSON
+        // readers, including older releases, skip the leading spaces.
+        const int block = 16 * 1024;
+        int length = buffer.WrittenCount;
+        int padding = (block - length % block) % block;
+        if (length < 8 * block || padding == 0 || length > NativeSessionAuthority.MaximumBytes - padding)
+            return buffer.WrittenSpan.ToArray();
+        byte[] historyBytes = new byte[length + padding];
+        historyBytes.AsSpan(0, padding).Fill((byte)' ');
+        buffer.WrittenSpan.CopyTo(historyBytes.AsSpan(padding));
+        return historyBytes;
     }
 
     #endregion

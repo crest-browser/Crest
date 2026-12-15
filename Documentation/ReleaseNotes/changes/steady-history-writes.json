@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "steady-history-writes",
+      "category": "improved",
+      "message": "Crest writes less data to disk when updating recent page titles in a large browsing history."
+    }
+  ]
+}
