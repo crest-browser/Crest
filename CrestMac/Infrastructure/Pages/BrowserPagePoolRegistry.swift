@@ -99,19 +99,28 @@ extension BrowserPagePoolRegistry: BrowserPageDismissalAuthorizing {
     // MARK: - Actions - Dismissal
 
     func performDismissal(
-        of assignments: [BrowserTabRuntimeAssignment], in browser: BrowserStore,
+        of assignments: [BrowserTabRuntimeAssignment], unloading: [BrowserTabRuntimeAssignment],
+        in browser: BrowserStore,
         completion: @escaping @MainActor (Bool) -> Void,
         operation: @escaping @MainActor () -> Bool
     ) -> Bool {
+        /// The pages of the asking window's Peeks that go with a tab's page.
+        func peekPages() -> [BrowserPage] {
+            guard let pool = runtime(for: browser.windowID)?.pages, pool.browser === browser else { return [] }
+            let putAway = assignments.filter { tab in
+                browser.spaceModel(matching: tab.spaceAssignment)?.shownTab(tab.tabID)?.placement.isDurable == true
+            }
+            return (putAway + unloading).flatMap { pool.peekPages(over: $0.tabID) }
+        }
         func ownedPages() -> [BrowserPage] {
             var seen = Set<ObjectIdentifier>()
-            return windowRuntimes.values.compactMap { runtime -> BrowserPagePool? in
+            let tabPages = windowRuntimes.values.compactMap { runtime -> BrowserPagePool? in
                 runtime.browser?.family === browser.family ? runtime.pages : nil
             }.flatMap { pool in assignments.compactMap { pool.residentPage(matching: $0) } }
-                .filter { seen.insert(ObjectIdentifier($0)).inserted }
+            return (tabPages + peekPages()).filter { seen.insert(ObjectIdentifier($0)).inserted }
         }
         func isAvailable() -> Bool {
-            assignments.allSatisfy { assignment in
+            (assignments + unloading).allSatisfy { assignment in
                 guard let space = browser.spaceModel(matching: assignment.spaceAssignment),
                     !spacesDeletingData.contains(space.id)
                 else { return false }
@@ -144,6 +153,12 @@ extension BrowserPagePoolRegistry: BrowserPageDismissalAuthorizing {
             committed = operation()
             guard committed else {
                 completion(false)
+                return
+            }
+            // An open tab unloaded by hand keeps its card, which selecting it
+            // again would load.
+            guard !assignments.isEmpty else {
+                completion(true)
                 return
             }
             for runtime in self.windowRuntimes.values where runtime.browser?.family === browser.family {

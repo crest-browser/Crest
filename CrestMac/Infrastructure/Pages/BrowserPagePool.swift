@@ -99,6 +99,14 @@ final class BrowserPagePool:
     @ObservationIgnored var isPeekOpen: (BrowserPeekRequest) -> Bool = { _ in false }
     /// Closes a Peek the window shows; the window's transient browsing does.
     @ObservationIgnored var dismissPeek: (BrowserPeekRequest) -> Void = { _ in }
+    /// Every Peek of the window, over the tab it shows or another; the
+    /// window's transient browsing answers.
+    @ObservationIgnored var peekRequests: () -> [BrowserPeekRequest] = { [] }
+    /// Takes a Peek away at once, its card not returning to its link; the
+    /// window's transient browsing does.
+    @ObservationIgnored var removePeek: (BrowserPeekRequest) -> Void = { _ in }
+    /// The Peeks whose pages the window keeps.
+    @ObservationIgnored private var retainedPeeks: [BrowserPeekRequest] = []
     /// Whether a tab has an open Peek in this window; the window's transient
     /// browsing answers.
     @ObservationIgnored private let hasOpenPeekQuery: (BrowserTabRuntimeAssignment) -> Bool
@@ -229,6 +237,7 @@ final class BrowserPagePool:
         presentationWindow = nil
         activeTabID = nil
         presentedTabIDs = []
+        retainPeekPages(for: [])
         runtimeStore.unregister(self)
     }
 
@@ -768,6 +777,27 @@ final class BrowserPagePool:
         if let peekPage { returnFocus(fromPeek: peekPage) }
         dismissPeek(request)
         return true
+    }
+
+    /// The pages of the window's Peeks over tab `tabID`, which go when the tab
+    /// unloads. A Peek kept as a tab is no longer one, and another window's
+    /// Peek over the same tab stays with that window.
+    func peekPages(over tabID: UUID) -> [BrowserPage] {
+        peekRequests().filter { $0.sourceTabID == tabID }.compactMap { host.peekPage(for: $0) }
+    }
+
+    /// Lets go of the window's own Peeks no longer asked for. The workspace's
+    /// windows share one page host, so another window's Peeks keep their pages.
+    func retainPeekPages(for requests: [BrowserPeekRequest]) {
+        for request in retainedPeeks where !requests.contains(request) { host.releasePeekPage(for: request) }
+        retainedPeeks = requests
+    }
+
+    func releasePeeks(over tabID: UUID) {
+        for request in peekRequests() where request.sourceTabID == tabID {
+            removePeek(request)
+            host.releasePeekPage(for: request)
+        }
     }
 
     /// Hands the keyboard back to the active tab's page as the Peek page

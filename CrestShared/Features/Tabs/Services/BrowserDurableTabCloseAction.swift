@@ -21,8 +21,14 @@ struct BrowserDurableTabCloseAction {
     /// one would leave all but the first, and a window that showed one of
     /// them returns to a tab outside them. False when any of them is not a
     /// saved or pinned tab of the same unlocked Space this window presents, or
-    /// their pages may not go yet.
-    func perform(_ assignments: [BrowserTabRuntimeAssignment]) -> Bool {
+    /// their pages may not go yet. `completion` hears whether they closed once
+    /// the pages answered, and unloads the open tabs `unloading` names, whose
+    /// Peeks are asked in the same question.
+    @discardableResult
+    func perform(
+        _ assignments: [BrowserTabRuntimeAssignment], unloading: [BrowserTabRuntimeAssignment] = [],
+        completion: @escaping @MainActor (Bool) -> Void = { _ in }
+    ) -> Bool {
         guard let first = assignments.first else { return false }
         let space = BrowserSpaceRuntimeAssignment(spaceID: first.spaceID, profileID: first.profileID)
         guard
@@ -32,7 +38,7 @@ struct BrowserDurableTabCloseAction {
                     && unlocked.shownTab($0.tabID)?.placement.isDurable == true
             })
         else { return false }
-        return browser.performPageDismissal(of: assignments) {
+        return browser.performPageDismissal(of: assignments, unloading: unloading, completion: completion) {
             guard
                 browser.presentedUnlockedSpace(matching: space, accessController: spaceAccess) != nil
             else { return false }

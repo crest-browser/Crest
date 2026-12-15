@@ -92,7 +92,8 @@ final class BrowserDurableTabCloseTests: XCTestCase {
         // MARK: - Actions - Dismissal
 
         func performDismissal(
-            of assignments: [BrowserTabRuntimeAssignment], in browser: BrowserStore,
+            of assignments: [BrowserTabRuntimeAssignment], unloading: [BrowserTabRuntimeAssignment],
+            in browser: BrowserStore,
             completion: @escaping @MainActor (Bool) -> Void,
             operation: @escaping @MainActor () -> Bool
         ) -> Bool {

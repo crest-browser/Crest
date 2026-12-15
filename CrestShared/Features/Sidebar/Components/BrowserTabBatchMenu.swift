@@ -6,7 +6,8 @@ struct BrowserTabBatchMenu: View {
     let request: BrowserCapturedSelection
     let browser: BrowserStore
     let spaceAccess: BrowserSpaceAccessController
-    var unload: ((UUID) -> Void)? = nil
+    /// Unloads the picked tabs together, so one page that stays keeps them all.
+    var unload: (([UUID]) -> Void)? = nil
 
     private var actions: BrowserTabBatchActions { BrowserTabBatchActions(browser: browser, spaceAccess: spaceAccess) }
     private var count: Int { request.ids.count }
@@ -89,7 +90,7 @@ struct BrowserTabBatchMenu: View {
                     browser.tabMultiSelection.message = reason
                     return
                 }
-                for id in request.ids { unload(id) }
+                unload(request.ids)
                 browser.tabMultiSelection.clear()
             }
             .disabled(!actions.isAvailable(unloading))
