@@ -165,7 +165,7 @@ struct BrowserSidebarListContext {
     /// Unloads the tabs together, so their pages are asked once whether they
     /// may go.
     @MainActor func unload(_ tabIDs: [UUID]) {
-        pageAccess.unloadPages(tabIDs, assignment)
+        pageAccess.unloadPages(tabIDs, assignment) {}
     }
 
     @MainActor func pullNewIcon(_ tabID: UUID) {
