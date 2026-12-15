@@ -122,6 +122,12 @@ struct BrowserWindowAddressBar: View {
 
     private func developerAddressBar(for page: BrowserPage) -> some View {
         HStack(spacing: BrowserPageBarMetrics.pageCard.spacing) {
+            if page.live.displayURL != nil {
+                BrowserAddressSecurityButton(
+                    page: page,
+                    isSecure: PageSecurity.isSecure(page: page.live, storedAddress: model.browser.shownTab?.url)
+                )
+            }
             BrowserDeveloperToolbar(
                 page: page, browser: model.browser, pages: model.pages,
                 permissionCenter: model.pages.permissionCenter, isInWindowBar: true

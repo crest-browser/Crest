@@ -41,48 +41,42 @@ struct BrowserPageCardAddressField: View {
     }
 
     var body: some View {
-        Group {
-            if showsDeveloperToolbar {
-                controls
-                    .padding(.horizontal, Self.metrics.horizontalPadding)
-                    .frame(height: Self.metrics.height)
-            } else {
-                controls
-                    .browserAddressFieldSurface(
-                        metrics: Self.metrics,
-                        progress: 0,
-                        progressProvider: { [page] in page?.estimatedProgress ?? 0 },
-                        isLoading: page?.live.isLoading == true,
-                        isEditing: false,
-                        branding: space?.settings.look,
-                        activate: activate
-                    )
+        controls
+            .browserAddressFieldSurface(
+                metrics: Self.metrics,
+                progress: 0,
+                progressProvider: { [page] in page?.estimatedProgress ?? 0 },
+                isLoading: page?.live.isLoading == true,
+                isEditing: false,
+                branding: space?.settings.look,
+                activate: showsDeveloperToolbar ? nil : activate
+            )
+            // Fades as the palette's surface grows out of it, and back as the
+            // palette shrinks into it, at the sidebar field's pace.
+            .animation(
+                isUnderPalette ? BrowserCommandSurfaceMorph.leadingFade : BrowserCommandSurfaceMorph.trailingFade
+            ) {
+                $0.opacity(isUnderPalette ? 0 : 1)
             }
-        }
-        // Fades as the palette's surface grows out of it, and back as the
-        // palette shrinks into it, at the sidebar field's pace.
-        .animation(isUnderPalette ? BrowserCommandSurfaceMorph.leadingFade : BrowserCommandSurfaceMorph.trailingFade) {
-            $0.opacity(isUnderPalette ? 0 : 1)
-        }
-        .allowsHitTesting(!isUnderPalette)
-        .onGeometryChange(for: Bool.self) {
-            $0.size.width >= BrowserSidebarAddressFieldMetrics.copyURLButtonMinimumWidth
-        } action: { hasRoom in
-            if hasRoomForCopyURLButton != hasRoom {
-                hasRoomForCopyURLButton = hasRoom
+            .allowsHitTesting(!isUnderPalette)
+            .onGeometryChange(for: Bool.self) {
+                $0.size.width >= BrowserSidebarAddressFieldMetrics.copyURLButtonMinimumWidth
+            } action: { hasRoom in
+                if hasRoomForCopyURLButton != hasRoom {
+                    hasRoomForCopyURLButton = hasRoom
+                }
             }
-        }
-        .onGeometryChange(for: CGRect.self) { proxy in
-            proxy.frame(in: .global)
-        } action: { frame in
-            if let tabID = tab?.id { fieldFrames.register(frame, for: tabID, owner: frameOwner) }
-        }
-        .onDisappear {
-            if let tabID = tab?.id { fieldFrames.removeFrame(for: tabID, owner: frameOwner) }
-        }
-        .onHover { hovering in
-            withAnimation(CrestMotion.controlState.unlessReducingMotion(reduceMotion)) { isHovering = hovering }
-        }
+            .onGeometryChange(for: CGRect.self) { proxy in
+                proxy.frame(in: .global)
+            } action: { frame in
+                if let tabID = tab?.id { fieldFrames.register(frame, for: tabID, owner: frameOwner) }
+            }
+            .onDisappear {
+                if let tabID = tab?.id { fieldFrames.removeFrame(for: tabID, owner: frameOwner) }
+            }
+            .onHover { hovering in
+                withAnimation(CrestMotion.controlState.unlessReducingMotion(reduceMotion)) { isHovering = hovering }
+            }
     }
 
     // MARK: - Actions - Drawing

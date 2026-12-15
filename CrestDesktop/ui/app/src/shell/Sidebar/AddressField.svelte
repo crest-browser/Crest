@@ -83,10 +83,7 @@
     onfocusin={() => copy.focusEntered()}
     onfocusout={(event) => copy.focusLeft(event)}
 >
-    {#if showsAddress}
-        <span class="address-progress" style:--load-fill={progress} class:filling={progress > 0} aria-hidden="true"
-        ></span>
-    {/if}
+    <span class="address-progress" style:--load-fill={progress} class:filling={progress > 0} aria-hidden="true"></span>
     <AddressSwap {swap} shows={!!site || (resident && !!address)}>
         {#if site?.connection}
             <AddressSecurityButton connection={site.connection} onReview={site.reviewCertificate} />

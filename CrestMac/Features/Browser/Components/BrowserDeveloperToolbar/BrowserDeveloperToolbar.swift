@@ -33,12 +33,12 @@ struct BrowserDeveloperToolbar: View {
     private var toolbar: some View {
         if isInWindowBar {
             controls
-                .padding(.horizontal, 10)
-                .frame(height: BrowserChromeLayout.addressHeight)
-                .background {
-                    BrowserDeveloperToolbarBackground(isOpaque: reduceTransparency)
-                        .clipShape(.rect(cornerRadius: BrowserSidebarMetrics.layerCornerRadius()))
-                }
+                .browserAddressFieldSurface(
+                    progress: 0,
+                    progressProvider: { [page] in page.estimatedProgress },
+                    isLoading: page.live.isLoading,
+                    isEditing: false
+                )
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Developer Toolbar")
                 .accessibilityIdentifier("developer-toolbar")
