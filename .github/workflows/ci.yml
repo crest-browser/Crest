@@ -67,6 +67,11 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
+      - name: Install zsh for the Sparkle appcast test
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zsh
+
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ inputs.source_sha || github.sha }}
