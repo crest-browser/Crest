@@ -83,7 +83,9 @@ internal sealed class SyncTabCleanups(IReadOnlyDictionary<string, JsonObject> re
     /// Space chose stands. `now` is in seconds since 2001.
     public bool Overrules(SyncJournalRecord deletion, SyncJournalRecord before, Guid device, double now) {
         var archive = Archived(deletion.Id);
-        return DeletedFor(deletion).IsCleanup && CleanedUpAt(deletion, archive, device) is { } cleaned && KeptUntil(before, archive) >= cleaned
+        return deletion.SpaceId == before.SpaceId && (DeletedFor(deletion).IsCleanup || ConfirmsCleanup(deletion))
+            && CleanedUpAt(deletion, archive, device) is { } cleaned
+            && KeptUntil(before, archive) >= cleaned
             && Math.Min(cleaned, NativeSyncEvaluator.Date(deletion.Tombstone!, SyncJournalRecord.Key.DeletedAt)!.Value) >= ChosenAt(deletion.SpaceId, now);
     }
 
@@ -103,6 +105,16 @@ internal sealed class SyncTabCleanups(IReadOnlyDictionary<string, JsonObject> re
     /// says whether a person or a cleanup closed it, has not arrived.
     public bool AwaitsArchive(SyncJournalRecord deleted) => deleted.KindName == SyncRecordKind.Tab.Name && deleted.IsTombstone
         && !DeletedFor(deleted).IsExplicit && Archived(deleted.Id) is null;
+
+    /// The archive confirms this deletion came from a cleanup, even when
+    /// an earlier build passed it on as a close. A deletion that predates
+    /// the archive belongs to an earlier event.
+    public bool ConfirmsCleanup(SyncJournalRecord deleted) =>
+        deleted.KindName == SyncRecordKind.Tab.Name && deleted.IsTombstone && !DeletedFor(deleted).IsExplicit
+        && Archived(deleted.Id) is { } archive && NativeSyncEvaluator.ArchivedFor(archive).IsCleanup
+        && SyncJson.Identity(archive[StoredSessionCodec.Key.Tab]![StoredSessionCodec.Key.SpaceId]) == deleted.SpaceId
+        && NativeSyncEvaluator.Date(archive, StoredSessionCodec.Key.ArchivedAt)
+            <= NativeSyncEvaluator.Date(deleted.Tombstone!, SyncJournalRecord.Key.DeletedAt);
 
     /// When a cleanup deleted the tab `deleted`, its tombstone, stands for, in
     /// seconds since 2001, or null when a person did or nothing here says yet.

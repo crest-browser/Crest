@@ -81,7 +81,7 @@ public sealed partial class NativeSessionAuthority {
             var refreshed = BorrowedSpace(original, local);
             if (refreshed == local) return null;
             var next = session with { Spaces = [refreshed] };
-            return (Accept(next), next);
+            return (Accept(next, Durability.WriteBehind), next);
         }
     }
 

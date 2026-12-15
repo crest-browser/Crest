@@ -40,6 +40,11 @@
   // The form whose focus Crest may answer with a popup, until the
   // person types in it. Only its popup may hold the keys.
   let offeredForm = null;
+  // The field whose popup the person closed, or the one a fill left with
+  // the focus. A window or tab that comes back gives it the focus again,
+  // which is not the person choosing it again, so it offers nothing until
+  // they leave it.
+  let closedField = null;
   // The agents' inputs Crest is delivering to the page now, by the name
   // Crest gave each. Until every one is through, nothing that happens in
   // the document is the person's own: no field offers Crest's popup, and
@@ -539,6 +544,7 @@
     const index = reading.inputs.indexOf(input);
     if (index < 0) return false;
     offeredForm = reading.formID;
+    readings.get(reading.readingID).focused = new WeakRef(input);
     const placement = placementOf(input);
     const rect = placement?.rect || null;
     trackedField = rect ? { input: new WeakRef(input), formID: reading.formID, readingID: reading.readingID } : null;
@@ -731,6 +737,11 @@
         fillingFocus = true;
         try { last.focus(); } finally { fillingFocus = false; }
       }
+      // The popup may have been for another of these fields, but this is
+      // the one that a window or tab coming back focuses again.
+      const left = readings.get(readingID)?.focused?.deref();
+      const focused = [last, left].find((input) => input && input.getRootNode().activeElement === input);
+      closedField = focused ? new WeakRef(focused) : null;
       return true;
     },
     // Moves focus to the form control before, -1, or after, 1, the
@@ -782,6 +793,15 @@
       syncMutationObservers();
       return true;
     },
+    // Keeps the popup the person dismissed closed while the field its
+    // reading was for has the focus.
+    closeOffer(readingID) {
+      const field = readings.get(readingID)?.focused;
+      const input = field?.deref();
+      if (!input || input.getRootNode().activeElement !== input) return false;
+      closedField = field;
+      return true;
+    },
     // Tells the document that the agent's input Crest named `name` is on
     // its way, or through. On its way, it closes the popup and gives its
     // keys back.
@@ -816,6 +836,7 @@
     if (!event.isTrusted || fillingFocus || agentInputs.size) return;
     const input = inputFromEvent(event);
     if (!isReadable(input) || input.type === "hidden") return;
+    if (closedField?.deref() === input) return;
     heldForm = null;
     offeredForm = null;
     pendingFocus = new WeakRef(input);
@@ -827,6 +848,9 @@
   // the document altogether is the person reaching for the prompt
   // itself, which is exactly when it must keep following.
   document.addEventListener("focusout", (event) => {
+    // A field keeps its document's focus while the window or tab is away.
+    const left = closedField && inputFromEvent(event);
+    if (left && left.getRootNode().activeElement !== left) closedField = null;
     if (pendingFocus) cancelPendingFocus();
     if (offeredForm !== null && event.relatedTarget instanceof Element) offeredForm = null;
     if (!trackedField || trackedField.input.deref() !== event.target) return;
@@ -906,6 +930,8 @@
   addEventListener("pointerdown", (event) => {
     if (!event.isTrusted) return;
     const path = pathOf(event);
+    // A press that brings the focus back into this frame chooses the field.
+    if (closedField && !document.hasFocus() && path.includes(closedField.deref())) closedField = null;
     const focused = document.activeElement;
     const field = trackedField?.input.deref();
     if ((field && path.includes(field)) || (focused && focused !== document.body && path.includes(focused))) return;
