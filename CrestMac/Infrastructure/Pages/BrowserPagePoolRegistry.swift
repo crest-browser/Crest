@@ -104,20 +104,22 @@ extension BrowserPagePoolRegistry: BrowserPageDismissalAuthorizing {
         completion: @escaping @MainActor (Bool) -> Void,
         operation: @escaping @MainActor () -> Bool
     ) -> Bool {
-        /// The pages of the asking window's Peeks that go with a tab's page.
-        func peekPages() -> [BrowserPage] {
-            guard let pool = runtime(for: browser.windowID)?.pages, pool.browser === browser else { return [] }
-            let putAway = assignments.filter { tab in
-                browser.spaceModel(matching: tab.spaceAssignment)?.shownTab(tab.tabID)?.placement.isDurable == true
-            }
-            return (putAway + unloading).flatMap { pool.peekPages(over: $0.tabID) }
+        func isDurable(_ tab: BrowserTabRuntimeAssignment) -> Bool {
+            browser.spaceModel(matching: tab.spaceAssignment)?.shownTab(tab.tabID)?.placement.isDurable == true
         }
         func ownedPages() -> [BrowserPage] {
             var seen = Set<ObjectIdentifier>()
+            let runtime = runtime(for: browser.windowID)
+            let pool = runtime?.browser === browser ? runtime?.pages : nil
+            // Deleting a tab closes its page everywhere. Putting it away
+            // releases only a page no other window still presents.
+            let putAway = unloading.filter { isDurable($0) && pool?.isPresentedElsewhere($0.tabID) != true }
+            let closing = assignments + putAway
             let tabPages = windowRuntimes.values.compactMap { runtime -> BrowserPagePool? in
                 runtime.browser?.family === browser.family ? runtime.pages : nil
-            }.flatMap { pool in assignments.compactMap { pool.residentPage(matching: $0) } }
-            return (tabPages + peekPages()).filter { seen.insert(ObjectIdentifier($0)).inserted }
+            }.flatMap { pool in closing.compactMap { pool.residentPage(matching: $0) } }
+            let peeks = (assignments.filter { isDurable($0) } + unloading).flatMap { pool?.peekPages(over: $0) ?? [] }
+            return (tabPages + peeks).filter { seen.insert(ObjectIdentifier($0)).inserted }
         }
         func isAvailable() -> Bool {
             (assignments + unloading).allSatisfy { assignment in
@@ -157,7 +159,7 @@ extension BrowserPagePoolRegistry: BrowserPageDismissalAuthorizing {
             }
             // An open tab unloaded by hand keeps its card, which selecting it
             // again would load.
-            guard !assignments.isEmpty else {
+            guard !assignments.isEmpty || unloading.contains(where: { isDurable($0) }) else {
                 completion(true)
                 return
             }

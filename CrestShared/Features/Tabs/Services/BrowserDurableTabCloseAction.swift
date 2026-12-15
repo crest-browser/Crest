@@ -38,7 +38,7 @@ struct BrowserDurableTabCloseAction {
                     && unlocked.shownTab($0.tabID)?.placement.isDurable == true
             })
         else { return false }
-        return browser.performPageDismissal(of: assignments, unloading: unloading, completion: completion) {
+        return browser.performPageDismissal(of: [], unloading: assignments + unloading, completion: completion) {
             guard
                 browser.presentedUnlockedSpace(matching: space, accessController: spaceAccess) != nil
             else { return false }
