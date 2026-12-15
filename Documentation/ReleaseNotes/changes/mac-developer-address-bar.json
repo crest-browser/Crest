@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mac-developer-mode-top-address-field",
+      "category": "fixed",
+      "message": "With the address bar on Top, Developer Mode uses one editable address field per page.",
+      "platforms": ["mac"]
+    }
+  ]
+}
