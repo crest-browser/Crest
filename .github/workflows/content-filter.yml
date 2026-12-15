@@ -50,7 +50,7 @@ jobs:
       matrix:
         include:
           - family: apple
-            runner: xcode-27
+            runner: blacksmith-12vcpu-macos-27
           - family: windows
             runner: blacksmith-4vcpu-windows-2025
           - family: linux
