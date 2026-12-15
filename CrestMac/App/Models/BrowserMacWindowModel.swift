@@ -51,6 +51,8 @@ final class BrowserMacWindowModel {
                 _ = transientBrowsing?.dismissPeek(request)
             }
         }
+        pages.peekRequests = { [weak transientBrowsing] in transientBrowsing?.peekRequests ?? [] }
+        pages.removePeek = { [weak transientBrowsing] in transientBrowsing?.dismissPeek($0) }
         let extensionPages =
             request.extensionSpaceID == nil ? nil : ExtensionPages(core: browser.core, windowID: browser.windowID)
         closeGate = BrowserWindowCloseGate(core: browser.core) { [windowID = browser.windowID] in

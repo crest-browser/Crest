@@ -232,6 +232,10 @@ internal sealed class Page {
     /// The document's navigation is recorded, or ended with nothing to record.
     private bool isRecorded;
 
+    /// Whether the record the page began last is of a move within the document
+    /// it showed, rather than of a document it loaded.
+    public bool RecordsMove { get; private set; }
+
     /// The document's record, while its title follows the page's: the title
     /// it last gave the tab and history, empty when the page had none, when
     /// it was recorded, and how often its visit took a later title.
@@ -357,6 +361,7 @@ internal sealed class Page {
         DocumentAddress = null;
         SiteControlShowsError = false;
         isRecorded = false;
+        RecordsMove = false;
         record = null;
         Icon = null;
         crashes = 0;
@@ -434,6 +439,7 @@ internal sealed class Page {
         if (sameDocument && documentUrl is { } shown && new WebAddress(shown).IsSamePage(new WebAddress(url))) return;
         DocumentAddress = url;
         isRecorded = false;
+        RecordsMove = sameDocument;
         record = null;
         if (!sameDocument) Icon = null;
     }

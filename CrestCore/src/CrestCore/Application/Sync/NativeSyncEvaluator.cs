@@ -87,10 +87,17 @@ public static class NativeSyncEvaluator {
     public static JsonObject Resolve(JsonObject first, JsonObject second) {
         var aStamp = Stamp(new(first)); var bStamp = Stamp(new(second));
         int winner = SyncRecordStamp.Winner(aStamp, bStamp);
-        var result = (winner == 0 ? first : second).DeepClone().AsObject();
-        var a = PayloadValue(new(first)); var b = PayloadValue(new(second));
-        if (a is null || b is null || aStamp.Space != bStamp.Space) return result;
-        var type = SyncPayloadType.Of(new SyncJournalRecord(first).Payload!);
+        return MergeFields(new(first), new(second), winner);
+    }
+
+    /// Merges dated fields into the winning record. When another device's
+    /// browsing reverses a cleanup, its page wins and the tab as it stood
+    /// before cleanup still contributes its dated edits.
+    internal static JsonObject MergeFields(SyncJournalRecord first, SyncJournalRecord second, int winner) {
+        var result = (winner == 0 ? first : second).Json.DeepClone().AsObject();
+        var a = PayloadValue(first); var b = PayloadValue(second);
+        if (a is null || b is null || first.SpaceId != second.SpaceId) return result;
+        var type = SyncPayloadType.Of(first.Payload!);
         var merged = PayloadValue(new(result))!;
         type.MergeFields(merged, a, b, winner);
         type.KeepAdded(merged, a, b, winner);
