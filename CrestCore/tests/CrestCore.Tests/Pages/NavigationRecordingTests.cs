@@ -35,6 +35,14 @@ public sealed partial class BrowserContractsTests {
         return Recorded(app);
     }
 
+    /// Reports a move within the document to `url` that finishes titled
+    /// `title`, as a feed shows a post.
+    private static void Move(CrestApp app, Engine engine, Guid page, string url, string title) {
+        app.Report(engine, new NavigationStarted(page, url, SameDocument: true));
+        app.Report(engine, new NavigationCommitted(page, url, SameDocument: true));
+        app.Report(engine, new NavigationFinished(page, url, title));
+    }
+
     /// The changes waiting in `app`, without the page's own live state, which
     /// takes a new document's address as it commits.
     private static IReadOnlyList<Change> Recorded(CrestApp app) => [.. Own(app.Drain()).Where(change => change is not PageChanged)];
