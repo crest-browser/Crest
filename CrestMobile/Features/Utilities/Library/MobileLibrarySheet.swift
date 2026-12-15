@@ -130,6 +130,7 @@ struct MobileLibrarySheet: View {
     private var actions: BrowserUtilityListActions {
         BrowserUtilityListActions(
             restoreArchivedTab: { tabID, _ in restoreArchivedTab(tabID) },
+            restoreSyncedTabs: restoreSyncedTabs,
             openHistoryEntry: { entry, _ in openHistoryEntry(entry) },
             downloadDestinations: MobileBrowserFilePresenter.downloadDestinations,
             performDownloadAction: performDownloadAction
@@ -163,6 +164,14 @@ struct MobileLibrarySheet: View {
     private func restoreArchivedTab(_ tabID: UUID) {
         guard space != nil, browser.restoreArchivedTab(tabID, matching: request.assignment) else { return }
         selectTab(tabID)
+        dismiss()
+    }
+
+    private func restoreSyncedTabs(_ restore: SyncedTabRestore, matching assignment: BrowserSpaceRuntimeAssignment) {
+        guard assignment == request.assignment, space != nil,
+            browser.restoreSyncedTabs(restore, matching: assignment)
+        else { return }
+        selectTab(restore.tabID)
         dismiss()
     }
 

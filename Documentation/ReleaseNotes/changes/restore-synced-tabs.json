@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "restore-synced-tabs",
+      "category": "new",
+      "message": "Right-click or press and hold a tab in Archive to restore all the tabs that the same sync closed in that Space.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

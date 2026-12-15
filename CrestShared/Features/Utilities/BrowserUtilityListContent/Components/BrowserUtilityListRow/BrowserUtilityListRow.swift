@@ -34,7 +34,7 @@ struct BrowserUtilityListRow: View {
 
         init?(_ item: BrowserUtilityListItem) {
             switch item {
-            case .archive(let archived): self = .archive(archived)
+            case .archive(let archived, _): self = .archive(archived)
             case .history(let entry): self = .history(entry)
             case .download: return nil
             }
@@ -94,6 +94,7 @@ struct BrowserUtilityListRow: View {
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityIdentifier(accessibilityID)
+        .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
     }
 
     /// Why the tab was archived, in the row's own ink so it reads on every

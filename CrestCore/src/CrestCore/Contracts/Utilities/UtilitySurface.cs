@@ -23,9 +23,7 @@ public sealed class UtilitySurface {
         noResultsFormat: "No archived tabs in this Space match “%@”.",
         filterLabel: "Filter Archive",
         filters: [UtilityFilter.Everything, .. UtilityFilter.Archive],
-        collect: context => [.. context.Space.ArchivedTabs
-            .Where(archived => archived.Tab.Surface != TabSurface.StartPage)
-            .Select(UtilityEntry.FromArchive)]);
+        collect: context => UtilityEntry.FromArchive(context.Space));
 
     public static readonly UtilitySurface History = new(
         name: "history",

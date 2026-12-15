@@ -78,7 +78,10 @@ internal static partial class StoredSessionCodec {
     internal static ArchivedTabState DecodeArchivedTab(JsonNode? node) {
         var value = Object(node);
         var reason = ArchiveReason.Stored(Text(value[Key.Reason]), Text(value[Key.DeletionOrigin])) ?? ArchiveReason.Closed;
-        return new(DecodeTab(value[Key.Tab]), Date(value[Key.ArchivedAt]), reason);
+        var archived = new ArchivedTabState(DecodeTab(value[Key.Tab]), Date(value[Key.ArchivedAt]), reason);
+        return reason == ArchiveReason.Synced && Guid.TryParse(TolerantText(value[Key.SyncEventId]), out var eventId)
+            && eventId != Guid.Empty && value[Key.SyncEventIndex] is JsonValue index && index.TryGetValue<int>(out var position) && position >= 0
+            ? archived with { Closure = new(eventId, position) } : archived;
     }
 
     internal static JsonObject Encode(ArchivedTabState archived) {
@@ -88,6 +91,10 @@ internal static partial class StoredSessionCodec {
             [Key.Reason] = archived.Reason.StoredReason
         };
         Put(value, Key.DeletionOrigin, archived.Reason.DeletionOrigin);
+        if (archived.Closure is { } closure) {
+            value[Key.SyncEventId] = BareIdentity(closure.EventId);
+            value[Key.SyncEventIndex] = closure.Index;
+        }
         return value;
     }
 
