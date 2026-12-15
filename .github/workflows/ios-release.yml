@@ -156,6 +156,10 @@ jobs:
     runs-on: blacksmith-12vcpu-macos-27
     timeout-minutes: 75
     environment: app-store
+    # It holds the signing secrets and pushes nothing, so its token only reads,
+    # and the checkout leaves no credentials for the build scripts to find.
+    permissions:
+      contents: read
     env:
       CREST_CONTENT_FILTER_ATTESTATION: require
       RELEASE_BUILD_NUMBER: ${{ needs.identity.outputs.build_number }}
@@ -164,6 +168,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.identity.outputs.source_sha }}
+          persist-credentials: false
 
       # App Store Connect refuses a build from a beta Xcode for review. The
       # CREST_IOS_XCODE variable can name an Xcode.app other than the default.

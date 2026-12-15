@@ -25,7 +25,7 @@ jobs:
       tag: ${{ steps.key.outputs.tag }}
       state: ${{ steps.key.outputs.state }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           persist-credentials: false
 
@@ -38,8 +38,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          echo "tag=$(python3 .config/mise/tasks/filter/_default.py tag)" >> "$GITHUB_OUTPUT"
-          echo "state=$(python3 .config/mise/tasks/filter/_default.py published --state)" >> "$GITHUB_OUTPUT"
+          # Separate assignments, so a failed lookup fails the job.
+          tag="$(python3 .config/mise/tasks/filter/_default.py tag)"
+          state="$(python3 .config/mise/tasks/filter/_default.py published --state)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "state=$state" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build the ${{ matrix.family }} content filter

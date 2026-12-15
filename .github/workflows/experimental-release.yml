@@ -28,6 +28,7 @@ jobs:
   preflight:
     name: Resolve experimental publication
     runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 20
     outputs:
       asset_base: ${{ steps.release.outputs.asset_base }}
       branch_name: ${{ steps.release.outputs.branch_name }}

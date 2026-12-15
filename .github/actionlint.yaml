@@ -5,3 +5,5 @@ self-hosted-runner:
     - xcode-27
     - crest-chromium
     - crest-chromium-windows
+    # Blacksmith's runners, such as blacksmith-12vcpu-macos-27.
+    - blacksmith-*

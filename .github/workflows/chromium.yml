@@ -26,10 +26,6 @@ permissions:
   contents: read
   pull-requests: read
 
-concurrency:
-  group: crest-chromium-maintenance
-  cancel-in-progress: false
-
 jobs:
   resolve:
     runs-on: blacksmith-4vcpu-ubuntu-2604
@@ -63,6 +59,12 @@ jobs:
     # Never add a pull_request or pull_request_target trigger to this job.
     runs-on: [self-hosted, macOS, ARM64, crest-chromium]
     timeout-minutes: 1440
+    # ADR 0003: the Mac's jobs take turns with a release's engine build, and a
+    # scheduled run never replaces one waiting; a check alone never queues.
+    concurrency:
+      group: crest-chromium-maintenance
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
       issues: write
@@ -186,6 +188,10 @@ jobs:
     # Never add a pull_request or pull_request_target trigger to this job.
     runs-on: [self-hosted, macOS, ARM64, crest-chromium]
     timeout-minutes: 120
+    concurrency:
+      group: crest-chromium-maintenance
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
       issues: write

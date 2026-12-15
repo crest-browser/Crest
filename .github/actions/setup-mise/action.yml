@@ -30,3 +30,15 @@ runs:
         install_args: ${{ inputs.tools }}
         # ADR 0001: mise-action's default cache key ignores global.json
         cache_key_prefix: mise-v1-${{ hashFiles('global.json') }}
+
+    # Restores the NuGet and npm downloads, the core's AOT compiler packs
+    # among them. GitHub scopes a cache to the branch that saved it, so a
+    # pull request's cache never reaches main's or a tag's builds.
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: inputs.tools == '' || contains(inputs.tools, 'dotnet') || contains(inputs.tools, 'node')
+      with:
+        path: |
+          ~/.nuget/packages
+          ~/.npm
+        key: dependencies-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('global.json', '**/*.csproj', '**/Directory.Build.props', '**/package-lock.json') }}
+        restore-keys: dependencies-v1-${{ runner.os }}-${{ runner.arch }}-
