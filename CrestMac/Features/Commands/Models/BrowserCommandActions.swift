@@ -551,22 +551,26 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     func selectMostRecentTab() {
         guard browser.showMostRecentTab() else { return }
         pages.select()
+        revealShownTab()
     }
 
     func selectLeastRecentTab() {
         guard browser.showLeastRecentTab() else { return }
         pages.select()
+        revealShownTab()
     }
 
     /// Shows the tab or split a held Most Recent Tab shortcut chose.
     func selectRecentTab(_ item: RecentTabItem) {
         guard browser.showRecentTab(item) else { return }
         pages.select()
+        revealShownTab()
     }
 
     func selectAdjacentTab(_ direction: AdjacentDirection) {
         guard browser.selectAdjacentTab(direction) != nil else { return }
         pages.select()
+        revealShownTab()
     }
 
     /// Shows the tab a numbered command leads to, in the Space this window shows.
@@ -574,6 +578,14 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         guard let tabID, spaceID == browser.selectedSpaceID else { return }
         browser.selectTab(tabID)
         pages.select()
+        revealShownTab()
+    }
+
+    /// Has the sidebar bring the tab a command just switched to into view. A
+    /// click needs none, as its row is on screen.
+    private func revealShownTab() {
+        guard let tab = browser.shownTab else { return }
+        browser.interactionObserver?.browserDidShowTab(tab.id, in: browser.selectedSpaceID)
     }
 
     // MARK: - Split View

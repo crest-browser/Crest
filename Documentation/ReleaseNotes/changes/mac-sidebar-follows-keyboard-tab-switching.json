@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mac-sidebar-follows-keyboard-tab-switching",
+      "category": "fixed",
+      "message": "The sidebar scrolls to keep the selected tab in view when you switch tabs from the keyboard.",
+      "platforms": ["mac"]
+    }
+  ]
+}
