@@ -11,31 +11,51 @@ const makeBridge = () => {
       .replace(/\s+/g, " ")
       .trim();
 
-  const articleCandidate = () => {
+  const isLongParagraph = (paragraph) => {
+    const minimumLength = 40;
+    // innerText can force layout of each offscreen item in a feed. Plain
+    // ASCII text that is already too short can't gain length from line
+    // breaks between elements or case conversion.
+    if (!paragraph.firstElementChild) {
+      const text = paragraph.textContent;
+      if (text.length < minimumLength && /^[\x00-\x7f]*$/.test(text)) return false;
+    }
+    return normalizedText(paragraph).length >= minimumLength;
+  };
+
+  const articleCandidate = ({ firstMatch = false } = {}) => {
     if (!document.body) return null;
     const preferred = Array.from(document.querySelectorAll(
       "article, main, [role='main'], [itemprop='articleBody']"
     ));
-    const candidates = [...new Set([...preferred, document.body])];
+    // The automatic availability check needs only one match. Try the body
+    // first so a feed of nested articles doesn't keep reading the same text.
+    // Only opening Reader needs to rank the articles, in document order.
+    const candidates = new Set(firstMatch ? [document.body, ...preferred] : [...preferred, document.body]);
     let best = null;
     let bestScore = -Infinity;
 
     for (const element of candidates) {
+      const paragraphs = element.querySelectorAll("p");
+      if (paragraphs.length < 2) continue;
+      let paragraphCount = 0;
+      for (const paragraph of paragraphs) {
+        if (isLongParagraph(paragraph)) paragraphCount++;
+        if (firstMatch && paragraphCount === 3) break;
+      }
+      if (paragraphCount < 2) continue;
       const text = normalizedText(element);
-      const paragraphs = Array.from(element.querySelectorAll("p"))
-        .filter((paragraph) => normalizedText(paragraph).length >= 40);
+      if (text.length < (paragraphCount >= 3 ? 350 : 500)) continue;
+      if (firstMatch) return element;
+
       const linkTextLength = Array.from(element.querySelectorAll("a"))
         .reduce((total, link) => total + normalizedText(link).length, 0);
-      const hasEnoughContent =
-        (text.length >= 500 && paragraphs.length >= 2) ||
-        (text.length >= 350 && paragraphs.length >= 3);
-      if (!hasEnoughContent) continue;
 
       const linkDensity = linkTextLength / Math.max(text.length, 1);
       const semanticBonus = element.matches(
         "article, [itemprop='articleBody']"
       ) ? 900 : element.matches("main, [role='main']") ? 450 : 0;
-      const score = text.length + paragraphs.length * 120
+      const score = text.length + paragraphCount * 120
         + semanticBonus - linkDensity * text.length * 2;
       if (score > bestScore) {
         best = element;
@@ -133,7 +153,7 @@ const makeBridge = () => {
     return value.length <= 160 ? value : "";
   };
 
-  const availability = () => articleCandidate() !== null;
+  const availability = () => articleCandidate({ firstMatch: true }) !== null;
 
   const restoreOverflow = (style, property, value, priority) => {
     if (!value) {
