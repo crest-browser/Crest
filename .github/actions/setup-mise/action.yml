@@ -30,12 +30,33 @@ runs:
         install_args: ${{ inputs.tools }}
         # ADR 0001: mise-action's default cache key ignores global.json
         cache_key_prefix: mise-v1-${{ hashFiles('global.json') }}
+        # The release builds run these tools, so only main saves them, as below.
+        cache_save: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
 
     # Restores the NuGet and npm downloads, the core's AOT compiler packs
-    # among them. GitHub scopes a cache to the branch that saved it, so a
-    # pull request's cache never reaches main's or a tag's builds.
-    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      if: inputs.tools == '' || contains(inputs.tools, 'dotnet') || contains(inputs.tools, 'node')
+    # among them. NuGet trusts what it finds there, and the release builds
+    # restore it too, so only a push to main, which runs reviewed code, saves
+    # the cache. Every other run only restores, whatever scoping the cache
+    # service applies.
+    - name: Restore and save the dependency downloads
+      if: >-
+        (inputs.tools == '' || contains(inputs.tools, 'dotnet') || contains(inputs.tools, 'node'))
+        && github.event_name == 'push'
+        && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.nuget/packages
+          ~/.npm
+        key: dependencies-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('global.json', '**/*.csproj', '**/Directory.Build.props', '**/package-lock.json') }}
+        restore-keys: dependencies-v1-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Restore the dependency downloads
+      if: >-
+        (inputs.tools == '' || contains(inputs.tools, 'dotnet') || contains(inputs.tools, 'node'))
+        && !(github.event_name == 'push'
+        && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/.nuget/packages
