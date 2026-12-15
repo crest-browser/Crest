@@ -284,7 +284,7 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
             residencyRevision: { 1 },
             selectPages: {},
             deactivatePagePresentation: {},
-            unloadPages: { ids, _ in unloadedTabIDs.append(contentsOf: ids) },
+            unloadPages: { ids, _, _ in unloadedTabIDs.append(contentsOf: ids) },
             pullFavicon: { _, _ in nil },
             downloadCenter: BrowserDownloadCenter()
         )
