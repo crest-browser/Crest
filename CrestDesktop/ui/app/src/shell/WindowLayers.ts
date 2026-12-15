@@ -1,6 +1,9 @@
+import type { PageState } from "@crest/contracts";
+
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import type { TabPictures } from "../switcher/TabPictures";
+import { DeveloperTools } from "./DeveloperTools/DeveloperTools";
 import type { WindowQuestions } from "./questions/WindowQuestions.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import type { WindowChromeLayout } from "./WindowChromeLayout.svelte";
@@ -84,6 +87,15 @@ export class WindowLayers {
         this.recentTabs = recentTabs;
         this.peek = peek;
         this.pictures = pictures;
+    }
+
+    // #endregion
+
+    // #region Actions - Address Bar
+
+    /** A visible developer toolbar supplies the address for its own page. */
+    public showsPageAddress(page: PageState | null): boolean {
+        return !DeveloperTools.of(this.projection.session).facts(page?.id ?? null).isDeveloperModeEnabled;
     }
 
     // #endregion

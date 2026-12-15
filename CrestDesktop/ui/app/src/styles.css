@@ -458,6 +458,10 @@ button {
     margin-inline-start: 4px;
 }
 
+.page-address-host.accessories-only {
+    flex: none;
+}
+
 .page-address-toolbar[inert] {
     filter: blur(6px);
 }

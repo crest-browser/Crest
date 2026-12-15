@@ -63,6 +63,7 @@
 )}
     {@const session = model.session}
     {@const browsing = model.browsing}
+    {@const showsAddress = layers.showsPageAddress(barPage)}
     {#if layout.showsDockButton(leading)}
         <ChromeButton
             symbol={layout.dockSymbol}
@@ -72,7 +73,7 @@
         />
     {/if}
     <NavigationButtons {browsing} menus={windowMenus} windowId={session.windowId} page={barPage} />
-    <div class="page-address-host address-area">
+    <div class="page-address-host address-area" class:accessories-only={!showsAddress}>
         <PageAddress
             {session}
             menus={windowMenus}
@@ -80,6 +81,7 @@
             space={barSpace}
             page={barPage}
             {focused}
+            {showsAddress}
             tab={projection.tabIn(barSpace, barTab)}
             activate={barTab ? () => void focus.editLocation(barTab) : undefined}
         />

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-developer-toolbar-address",
+      "category": "fixed",
+      "message": "With the address bar set to Top, a page shows one address field when its developer toolbar is open.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}
