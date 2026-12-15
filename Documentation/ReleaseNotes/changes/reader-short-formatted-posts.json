@@ -1,9 +1,0 @@
-{
-  "entries": [
-    {
-      "id": "reader-short-formatted-posts",
-      "category": "fixed",
-      "message": "Long feeds of short posts with links, formatting or accented text are less likely to freeze as they load."
-    }
-  ]
-}
