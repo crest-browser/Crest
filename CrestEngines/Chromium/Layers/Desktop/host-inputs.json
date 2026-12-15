@@ -12,8 +12,8 @@
     "before": "c211b15faf8d72e2662671bc325b7d9ce8669818a81fccb118926089650ce563"
   },
   "chrome/browser/chrome_content_browser_client.cc": {
-    "after": "c9e41c79bd2f47a00064d93138e8e16fbdb8adea4f77f49e095b5c560e635d89",
-    "before": "599fefe4e9681a7f2bd692237e64e57971b6571c4dc913dcd9192500edbb153a"
+    "after": "bf8a24340cb708ae29ac3683c934037dc899098c73306d7b4ac4bad6ac494150",
+    "before": "4f7345c844e62b0c1d03db72165c65e3e1c1c167a36d10141795156bcefb2111"
   },
   "chrome/browser/chrome_content_browser_client_receiver_bindings.cc": {
     "after": "f443a23885223d64e9082df68ec0c7b388388c7b22008049238d5073c3e63135",

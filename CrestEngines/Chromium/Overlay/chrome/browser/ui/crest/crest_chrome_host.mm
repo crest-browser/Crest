@@ -89,6 +89,7 @@
 #include "extensions/browser/extension_host_observer.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_util.h"
+#include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/manifest.h"
 #include "components/sessions/content/session_tab_helper.h"
@@ -1107,11 +1108,18 @@ void RequestExternalApplication(const GURL& destination, const url::Origin& orig
   // back-forward cache. Neither can spend the old document's approval.
   const std::string key = page->key();
   const uint64_t revision = page->navigation_revision();
+  const std::string extension_id = origin.scheme() == extensions::kExtensionScheme ? origin.host() : "";
   [UI() requestExternalApplication:link origin:source page:UUIDFor(key) isCurrent:^BOOL {
     if (State().disposing || State().quitting) return NO;
     auto* document = initiator.AsRenderFrameHostIfValid();
     if (!document || !document->IsActive()) return NO;
-    auto* current = EngineBinding::Get().PageFor(content::WebContents::FromRenderFrameHost(document));
+    auto* contents = content::WebContents::FromRenderFrameHost(document);
+    if (!contents) return NO;
+    if (!extension_id.empty()) {
+      auto* registry = extensions::ExtensionRegistry::Get(contents->GetBrowserContext());
+      if (!registry || !registry->enabled_extensions().Contains(extension_id)) return NO;
+    }
+    auto* current = EngineBinding::Get().PageFor(contents);
     return current && current->key() == key && current->navigation_revision() == revision;
   }];
 }
