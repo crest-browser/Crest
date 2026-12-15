@@ -6,9 +6,8 @@ import Foundation
 protocol BrowserPageDismissalAuthorizing: AnyObject {
     // MARK: - Actions - Dismissal
 
-    /// Runs `operation` once the pages of `assignments` may go. The Peeks that
-    /// go with a saved or pinned tab's page, or with an open tab `unloading`
-    /// names, are asked in the same question.
+    /// Runs `operation` once the pages being closed or unloaded, including
+    /// the window's Peeks over the unloaded tabs, may go.
     func performDismissal(
         of assignments: [BrowserTabRuntimeAssignment],
         unloading: [BrowserTabRuntimeAssignment],
@@ -22,8 +21,8 @@ extension BrowserStore {
     // MARK: - Actions - Dismissal
 
     /// Runs `operation` once the pages of `assignments` may go. `unloading`
-    /// names the open tabs `operation` unloads: a tab unloaded by hand comes
-    /// back where it was left, so only the Peeks over it are asked.
+    /// names tabs that keep their place. Their Peeks are asked, as are saved
+    /// and pinned pages unless another window still shows them.
     @discardableResult
     func performPageDismissal(
         of assignments: [BrowserTabRuntimeAssignment],

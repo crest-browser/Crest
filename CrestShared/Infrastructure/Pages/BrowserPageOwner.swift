@@ -40,8 +40,10 @@ protocol BrowserPageOwner: AnyObject, BrowserTabCopying, BrowserTabLinkProviding
     func prepareRelock(of space: SpaceModel)
     /// Releases platform-owned caches under memory pressure.
     func relievePlatformMemoryPressure(_ level: MemoryPressureLevel)
-    /// Takes away the window's Peeks over tab `tabID`, which unloads.
-    func releasePeeks(over tabID: UUID)
+    /// Whether another window still presents the same resident page.
+    func isPresentedElsewhere(_ tabID: UUID) -> Bool
+    /// Takes away the window's Peeks over the tab in its unloading Space.
+    func releasePeeks(over tab: BrowserTabRuntimeAssignment)
     /// Lets go of the Peeks' pages no longer asked for.
     func retainPeekPages(for requests: [BrowserPeekRequest])
 
@@ -102,10 +104,11 @@ extension BrowserPageOwner {
         guard browser.isOpen(as: putAway.windowID), putAway.workspaceID == browser.window.workspaceID,
             let space = browser.spaceModel(putAway.spaceID)
         else { return }
-        _ = host.closeDurablePage(
-            BrowserTabRuntimeAssignment(tabID: putAway.tabID, spaceID: space.id, profileID: space.profileID),
-            discardState: !putAway.keepsState)
-        releasePeeks(over: putAway.tabID)
+        let tab = BrowserTabRuntimeAssignment(tabID: putAway.tabID, in: BrowserSpaceRuntimeAssignment(space: space))
+        if !isPresentedElsewhere(tab.tabID) {
+            _ = host.closeDurablePage(tab, discardState: !putAway.keepsState)
+        }
+        releasePeeks(over: tab)
     }
 
     /// Hosts each page an engine opened by itself that the core adopted for a
@@ -304,7 +307,9 @@ extension BrowserPageOwner {
     @discardableResult
     func unloadPage(for tabID: UUID, matching assignment: BrowserSpaceRuntimeAssignment) -> Bool {
         let unloaded = host.unloadPage(for: tabID, matching: assignment)
-        if browser.spaceModel(matching: assignment)?.shownTab(tabID) != nil { releasePeeks(over: tabID) }
+        if browser.spaceModel(matching: assignment)?.shownTab(tabID) != nil {
+            releasePeeks(over: BrowserTabRuntimeAssignment(tabID: tabID, in: assignment))
+        }
         return unloaded
     }
 
@@ -316,7 +321,9 @@ extension BrowserPageOwner {
 
     func relievePlatformMemoryPressure(_ level: MemoryPressureLevel) {}
 
-    func releasePeeks(over tabID: UUID) {}
+    func isPresentedElsewhere(_ tabID: UUID) -> Bool { false }
+
+    func releasePeeks(over tab: BrowserTabRuntimeAssignment) {}
 
     /// Releases what memory pressure takes back that the core does not
     /// decide; see `BrowserPageHost.relieveMemoryPressure`.

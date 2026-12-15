@@ -224,6 +224,10 @@ final class BrowserPagePool:
     /// Every tab whose page some window over the workspace presents now.
     var presentedTabIDsAcrossWindows: Set<UUID> { runtimeStore.presentedTabIDs }
 
+    func isPresentedElsewhere(_ tabID: UUID) -> Bool {
+        runtimeStore.isPresented(tabID, outside: windowID)
+    }
+
     func bindNativeWindow(_ window: NSWindow?) {
         presentationWindow = window
     }
@@ -779,11 +783,14 @@ final class BrowserPagePool:
         return true
     }
 
-    /// The pages of the window's Peeks over tab `tabID`, which go when the tab
-    /// unloads. A Peek kept as a tab is no longer one, and another window's
-    /// Peek over the same tab stays with that window.
-    func peekPages(over tabID: UUID) -> [BrowserPage] {
-        peekRequests().filter { $0.sourceTabID == tabID }.compactMap { host.peekPage(for: $0) }
+    /// A shared pin can have a separate Peek in each Space of the same
+    /// window. Ask and release only the Peeks in the Space unloading it.
+    private func peeks(over tab: BrowserTabRuntimeAssignment) -> [BrowserPeekRequest] {
+        peekRequests().filter { $0.sourceTabID == tab.tabID && $0.assignment == tab.spaceAssignment }
+    }
+
+    func peekPages(over tab: BrowserTabRuntimeAssignment) -> [BrowserPage] {
+        peeks(over: tab).compactMap { host.peekPage(for: $0) }
     }
 
     /// Lets go of the window's own Peeks no longer asked for. The workspace's
@@ -793,8 +800,8 @@ final class BrowserPagePool:
         retainedPeeks = requests
     }
 
-    func releasePeeks(over tabID: UUID) {
-        for request in peekRequests() where request.sourceTabID == tabID {
+    func releasePeeks(over tab: BrowserTabRuntimeAssignment) {
+        for request in peeks(over: tab) {
             removePeek(request)
             host.releasePeekPage(for: request)
         }

@@ -6,8 +6,7 @@ struct BrowserTabBatchMenu: View {
     let request: BrowserCapturedSelection
     let browser: BrowserStore
     let spaceAccess: BrowserSpaceAccessController
-    /// Unloads the picked tabs together, so one page that stays keeps them all.
-    var unload: (([UUID]) -> Void)? = nil
+    var pageAccess: BrowserSidebarPageAccess? = nil
 
     private var actions: BrowserTabBatchActions { BrowserTabBatchActions(browser: browser, spaceAccess: spaceAccess) }
     private var count: Int { request.ids.count }
@@ -83,17 +82,11 @@ struct BrowserTabBatchMenu: View {
         action("Keep Pages Loaded", systemImage: "lock", browser.keepingLoaded(request, true))
         action("Stop Keeping Pages Loaded", systemImage: "lock.open", browser.keepingLoaded(request, false))
         action("Duplicate \(count) Tabs", systemImage: "plus.square.on.square", browser.duplicating(request))
-        if let unload {
-            let unloading = browser.keepingLoaded(request, false)
+        if let pageAccess {
             Button("Unload \(count) Pages", systemImage: "minus") {
-                if let reason = actions.reason(unloading) {
-                    browser.tabMultiSelection.message = reason
-                    return
-                }
-                unload(request.ids)
-                browser.tabMultiSelection.clear()
+                actions.unload(request, using: pageAccess)
             }
-            .disabled(!actions.isAvailable(unloading))
+            .disabled(!actions.isAvailable(browser.keepingLoaded(request, false)))
         }
         action("Archive Selected Tabs", systemImage: "archivebox", browser.closing(request))
         action("Delete \(count) Tabs", systemImage: "trash", role: .destructive, browser.deleting(request))

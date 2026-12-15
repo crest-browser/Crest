@@ -37,8 +37,8 @@ struct BrowserSidebarPageAccess {
     /// Releases the tabs' resident pages and the window's Peeks over them, if
     /// the Space and profile still own them. Saved and pinned tabs' pages and
     /// every Peek are asked once whether they may go, and one that stays keeps
-    /// all of them.
-    let unloadPages: @MainActor ([UUID], BrowserSpaceRuntimeAssignment) -> Void
+    /// all of them. The last closure runs only after a successful unload.
+    let unloadPages: @MainActor ([UUID], BrowserSpaceRuntimeAssignment, @escaping @MainActor () -> Void) -> Void
 
     /// Asks a resident page for a fresh favicon. Returns `nil` when the tab has
     /// no page, has moved, or the page cannot produce one.
@@ -108,7 +108,7 @@ extension BrowserSidebarPageAccess {
             residencyRevision: { pages.residencyRevision &+ pages.nativeTabs.residencyRevision },
             selectPages: selectPages ?? { pages.select(at: .now) },
             deactivatePagePresentation: { pages.deactivatePagePresentation() },
-            unloadPages: { tabIDs, assignment in
+            unloadPages: { tabIDs, assignment, didUnload in
                 guard let space = browser.spaceModel(matching: assignment) else { return }
                 let tabs = tabIDs.compactMap { space.shownTab($0) }
                 let open = tabs.filter { !$0.placement.isDurable }
@@ -117,6 +117,7 @@ extension BrowserSidebarPageAccess {
                     .map { BrowserTabRuntimeAssignment(tabID: $0.id, in: assignment) }
                 let unloadOpen: @MainActor () -> Void = {
                     for tab in open { pages.unloadPage(for: tab.tabID, matching: assignment) }
+                    didUnload()
                 }
                 if durable.isEmpty {
                     browser.performPageDismissal(of: [], unloading: open) {
