@@ -169,7 +169,10 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         self.makeRoot = makeRoot
 
         if invalidatesMotion {
-            cancelMotion()
+            // Reconcile the hosts below before updating visibility. Hiding a
+            // removed Space here makes AppKit search for a new key view while
+            // SwiftUI is still updating the pager.
+            resetMotion()
             gesture.cancelCurrentGesture()
             presentationSpaceID = selectedSpaceID
             expectedSelection = nil
@@ -482,14 +485,18 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
     }
 
     func cancelMotion() {
+        resetMotion()
+        positionHosts()
+        updateAccessibility()
+    }
+
+    private func resetMotion() {
         stopPresentationSampling()
         generation &+= 1
         motion = nil
         jump = nil
         stopHostAnimations()
         releaseSharedBand()
-        positionHosts()
-        updateAccessibility()
     }
 
     // MARK: - Actions - Choosing

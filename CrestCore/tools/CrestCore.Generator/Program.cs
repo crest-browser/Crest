@@ -4,7 +4,7 @@ namespace CrestCore.Generator;
 
 /// Generates the contract codecs and models from the C# contract records.
 ///
-/// `Scripts/control-plane/generate-contracts.sh [--check] [--root PATH] [--catalog PATH]`
+/// `mise run generate [--check]`, or `dotnet run --project CrestCore/tools/CrestCore.Generator -- [--check] [--root PATH] [--catalog PATH]`
 /// writes the C# codec, the two Swift files, the C tag header, the C++
 /// engine codec and the desktop interface's TypeScript models and codec.
 /// With `--check` it writes nothing and fails when any output is stale.
@@ -63,7 +63,7 @@ internal static class Program {
             string file = Path.Combine(root, output.Key);
             return !File.Exists(file) || File.ReadAllText(file) != output.Value;
         }).Select(output => output.Key).ToList();
-        foreach (var path in stale) Console.Error.WriteLine($"error: {path} is stale. Run Scripts/control-plane/generate-contracts.sh.");
+        foreach (var path in stale) Console.Error.WriteLine($"error: {path} is stale. Run `mise run generate`.");
         if (stale.Count == 0) Console.WriteLine("Contract sources are current.");
         return stale.Count == 0 ? 0 : 1;
     }

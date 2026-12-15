@@ -45,8 +45,8 @@ public sealed partial class SelectionMenuAction {
                 turn.Announce(refusal);
                 return;
             }
-            var loaded = turn.App.Pages.LoadedTabs(subject.WorkspaceId, subject.WindowId);
-            var durable = subject.Selected.Members.Where(member => member.Placement.IsDurable && loaded.Contains(member.Id))
+            var toPutAway = turn.App.Pages.TabsToPutAway(subject.WorkspaceId, subject.WindowId, subject.SpaceId);
+            var durable = subject.Selected.Members.Where(member => member.Placement.IsDurable && toPutAway.Contains(member.Id))
                 .Select(member => member.Id).ToArray();
             var putAway = durable.Length > 0 ? new PutAwayTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, durable) : null;
             var current = subject.Selected.Members.Where(member => !member.Placement.IsDurable).Select(member => member.Id).ToArray();
