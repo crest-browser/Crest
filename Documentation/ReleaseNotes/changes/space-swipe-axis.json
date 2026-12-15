@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "space-swipe-axis",
+      "category": "fixed",
+      "message": "A slight vertical movement at the start of a trackpad swipe no longer blocks switching Spaces in the sidebar.",
+      "platforms": ["mac"]
+    }
+  ]
+}
