@@ -110,7 +110,7 @@ public sealed partial class Palette {
     private string? SuggestionAddress(string text) {
         string trimmed = text.Trim();
         if (trimmed.Length == 0 || trimmed.Length > MaximumSuggestionLength || context.IsPrivate || context.Space is null || !context.Suggests
-            || !Preferences.Offers(PaletteSource.Suggestions))
+            || !Preferences.Offers(PaletteSource.Suggestions) || AddressResolution.CanHandOff(trimmed))
             return null;
         return context.Search.Suggest(text);
     }

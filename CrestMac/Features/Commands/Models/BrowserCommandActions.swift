@@ -53,7 +53,9 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
             shortcut: { shortcuts?.shortcut(for: $0) },
             perform: performFromPalette,
             openSettings: openSettings,
-            copy: copy
+            copy: copy,
+            externalApplicationName: externalApplicationName,
+            openExternalApplication: openExternalApplication
         )
     }
 
