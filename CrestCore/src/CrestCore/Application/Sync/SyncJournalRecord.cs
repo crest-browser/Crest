@@ -29,8 +29,10 @@ internal readonly record struct SyncJournalRecord(JsonObject Json) {
         /// The record as it stood before a deletion that this device may still
         /// take back. It stays on this device.
         public const string BeforeDeletion = "beforeDeletion";
-        /// When this device began to keep `BeforeDeletion`, in seconds since
-        /// 2001.
+        /// On an archive tombstone, the date of the archive this device
+        /// restored. Kept locally, without the tab's address or title.
+        public const string RestoredArchiveAt = "restoredArchiveAt";
+        /// When this device began to keep recovery data, in seconds since 2001.
         public const string KeptAt = "keptAt";
         /// On the tombstone of an archive record, how many deletions of its tab
         /// this device kept the tab past since. It stays on this device.
@@ -72,7 +74,7 @@ internal readonly record struct SyncJournalRecord(JsonObject Json) {
     /// the archive record of a tab it opened again.
     public SyncJournalRecord? BeforeDeletion => Json[Key.BeforeDeletion] is JsonObject before ? new(before) : null;
 
-    /// When this device began to keep `BeforeDeletion`, in seconds since 2001.
+    /// When this device began to keep recovery data, in seconds since 2001.
     public double? KeptAt => Json[Key.KeptAt]?.GetValue<double>();
 
     /// On the tombstone of an archive record, how many deletions of its tab
@@ -103,6 +105,30 @@ internal readonly record struct SyncJournalRecord(JsonObject Json) {
 
     #endregion
 
+    #region Actions - Restoration
+
+    /// Whether another device rewrote the archive this device restored.
+    /// Compare in cloud time so the epoch conversion agrees to the last bit.
+    /// A fresh close has its own date, and a deletion always stands.
+    public bool RepeatsRestoredArchive(SyncJournalRecord arrived) {
+        if (Json[Key.RestoredArchiveAt] is not { } date || !IsTombstone || KindName != SyncRecordKind.Archive.Name
+            || arrived.Payload is not { } payload || SpaceId != arrived.SpaceId) return false;
+        var archive = SyncPayload.ValueOf(payload);
+        return !NativeSyncEvaluator.ArchivedFor(archive).IsExplicitDeletion
+            && NativeSyncEvaluator.Date(archive, StoredSessionCodec.Key.ArchivedAt) is { } at
+            && new SyncTime(at).UnixSeconds == new SyncTime(SyncJson.Double(date)).UnixSeconds;
+    }
+
+    /// This archive tombstone remembering which archive was restored.
+    public JsonObject Restoring(JsonObject archive, double now) {
+        var result = KeepingNone();
+        result[Key.RestoredArchiveAt] = archive[StoredSessionCodec.Key.ArchivedAt]!.DeepClone();
+        result[Key.KeptAt] = now;
+        return result;
+    }
+
+    #endregion
+
     #region Actions - Writing
 
     /// The record `record` describes, carrying `body` in the journal's form.
@@ -126,6 +152,7 @@ internal readonly record struct SyncJournalRecord(JsonObject Json) {
     public JsonObject KeepingNone() {
         var result = Json.DeepClone().AsObject();
         result.Remove(Key.BeforeDeletion);
+        result.Remove(Key.RestoredArchiveAt);
         result.Remove(Key.KeptAt);
         return result;
     }
@@ -149,6 +176,7 @@ internal readonly record struct SyncJournalRecord(JsonObject Json) {
         result[Key.Version] = version;
         result.Remove(Key.Tombstone);
         result.Remove(Key.BeforeDeletion);
+        result.Remove(Key.RestoredArchiveAt);
         result.Remove(Key.KeptAt);
         result.Remove(Key.Outlived);
         return result;

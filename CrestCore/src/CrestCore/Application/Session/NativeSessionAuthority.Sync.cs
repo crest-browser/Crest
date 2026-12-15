@@ -346,8 +346,9 @@ public sealed partial class NativeSessionAuthority {
         }
     }
 
-    /// Takes the cloud's word that it saved `uploaded`, and saves the journal
-    /// before it returns. The session does not change.
+    /// Takes the cloud's word that it saved `uploaded`. The journal is saved
+    /// before this returns when that wrote a record again, and within
+    /// `Durability.Eventual` otherwise. The session does not change.
     internal static void Acknowledging(NativeSyncAuthority sync, IReadOnlyList<UploadedRecord> uploaded) {
         ArgumentNullException.ThrowIfNull(uploaded);
         var transaction = sync.BeginTransaction();
