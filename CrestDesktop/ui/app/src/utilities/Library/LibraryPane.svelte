@@ -6,6 +6,7 @@
     import type { Downloads } from "../../Downloads.svelte";
     import type { Session } from "../../Session";
     import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
+    import { SpacePickerTone } from "../../spaces/SpacePickerTone";
     import { UtilityListModel } from "../UtilityListModel.svelte";
     import type { UtilityPresentation } from "../UtilityPresentation.svelte";
     import LibraryBlankState from "./LibraryBlankState.svelte";
@@ -18,8 +19,9 @@
     /**
      * A Space's Library in place of its tabs, as the Mac's
      * SpaceSidebarUtilityContent: the tiles of the Library's pages, the row
-     * that picks what it lists, and the list itself, in rows or tiles, or
-     * what to say when there is nothing to list. Its search stands where the
+     * that picks what it lists, then the view's filters and list, in rows or
+     * tiles, or what to say when there is nothing to list. Another view
+     * slides in as another Space does, its filters with it. Its search stands where the
      * address field does, above the Space's pages, so it stays put while they
      * move; with the address bar on top of the page it heads the Library
      * instead. A click on the list's blank space puts the Library away.
@@ -51,6 +53,8 @@
         untrack(() => menus),
         () => live,
     );
+    /** The Space picker's well, which the view picker and the filters' chips lie in. */
+    const well = $derived(SpacePickerTone.over(session.paints.toneOf(space).readsLight).wellFill);
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -58,18 +62,23 @@
     class="library-pane"
     aria-label={list.surface.title}
     data-testid="library-pane"
+    data-gathers={list.surface.gathersLists || undefined}
+    style:--library-well={well}
     onkeydown={(event) => list.dismissFromKey(event)}
 >
     {#if list.showsSearch}
         <LibrarySearch {presentation} {space} />
     {/if}
     <LibraryPageTiles {session} />
-    {#key list.surface}
-        <LibraryFilters {list} {session} {presentation} />
-    {/key}
+    <LibraryViewPicker {presentation} surface={list.surface} />
     <div class="library-bodies">
         {#key list.surface}
-            <div class="library-body" transition:list.fade|global>
+            <div
+                class="library-body"
+                in:UtilityListModel.slide={list.slideIn()}
+                out:UtilityListModel.slide={list.slideOut()}
+            >
+                <LibraryFilters {list} {session} {presentation} />
                 {#if list.body}
                     {@const body = list.body}
                     <body.component {...body.props} />
@@ -79,5 +88,4 @@
             </div>
         {/key}
     </div>
-    <LibraryViewPicker {session} {presentation} {space} surface={list.surface} />
 </section>

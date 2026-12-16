@@ -95,7 +95,7 @@ struct BrowserUtilityListRow: View {
                     subject: favicon,
                     profileID: assignment.profileID
                 )
-                .overlay(alignment: .bottomTrailing) { BrowserLibraryBadge(item: item) }
+                .browserLibraryBadge(item)
             } trailing: {
                 Image(systemName: trailingSymbol)
                     .foregroundStyle(trailingStyle)
@@ -224,7 +224,10 @@ private struct BrowserUtilityDownloadRow: View {
         BrowserDownloadRowLabel(
             download: download,
             picture: BrowserDownloadThumbnail(download: download, style: .row).browserDownloadPickUpPicture()
-                .overlay(alignment: .bottomTrailing) { BrowserLibraryBadge(item: .download(download)) })
+                .browserLibraryBadge(.download(download))
+                // A little larger than a page's icon, the picture stands
+                // centred in the same column, so every row's title lines up.
+                .frame(width: BrowserUtilityListMetrics.iconSize, height: BrowserUtilityListMetrics.iconSize))
     }
 
     private var primaryDestination: BrowserUtilityDownloadDestination? {

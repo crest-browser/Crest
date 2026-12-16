@@ -1,4 +1,5 @@
 import { untrack } from "svelte";
+import type { TransitionConfig } from "svelte/transition";
 
 import {
     AcknowledgeDownloads,
@@ -26,6 +27,18 @@ import { UtilityAnswerView } from "./UtilityAnswerView";
 import type { UtilityPresentation } from "./UtilityPresentation.svelte";
 import { UtilityRowView } from "./UtilityRowView";
 import type { UtilityView } from "./UtilityView";
+
+// #region Types
+
+/** Which way a view's page slides as it comes or goes, read as Svelte runs its transition. */
+interface PageSlide {
+    /** 1 for the page coming in and -1 for the one leaving. */
+    readonly toward: number;
+    /** Whether the page coming in stands after the one leaving, so it comes in from the trailing side. */
+    readonly forward: boolean;
+}
+
+// #endregion
 
 /**
  * One Space's Library in its sidebar page, matching the Mac's
@@ -60,6 +73,10 @@ export class UtilityListModel {
     private readonly answer: CoreAnswer<UtilityList>;
     /** The list this one opened as, which it keeps showing while it closes. */
     private readonly opened: UtilitySurface;
+    /** Where the view whose page shows stands among the Library's views, which the next page slides in beside. */
+    private shownRank: number;
+    /** Whether the page coming in stands after the one leaving, so it comes in from the trailing side. */
+    private slidesForward = true;
     private debouncedSearch = $state("");
 
     /**
@@ -153,6 +170,7 @@ export class UtilityListModel {
         this.menus = menus;
         this.isShown = isShown;
         this.opened = presentation.surface ?? UtilitySurface.archive;
+        this.shownRank = this.opened.libraryViewRank;
         this.rows = new UtilityRowView(this, session, space, downloads, menus);
         this.tiles = new LibraryTileView(this, session, space, downloads, menus);
         this.answers = new UtilityAnswerView(this);
@@ -177,10 +195,38 @@ export class UtilityListModel {
         );
     }
 
-    /** Fades one view out as another takes its place. */
-    public fade(node: Element): ReturnType<typeof Presence.transition> {
-        if (Timed.reducesMotion()) return { duration: 0 };
-        return Presence.transition(node, { pose: { opacity: 0 }, timing: motion.floatingPane });
+    /**
+     * Slides a view's page by its own width as Svelte brings it in or takes
+     * it out, the way `slide` says, as another Space's page does; Reduce
+     * Motion fades one into the other.
+     */
+    public static slide(node: Element, slide: PageSlide): TransitionConfig {
+        const side = (slide.forward ? 1 : -1) * (node.matches(":dir(rtl)") ? -1 : 1);
+        return Presence.transition(node, {
+            pose: { x: slide.toward * side * node.clientWidth },
+            reduced: { opacity: 0 },
+            timing: Timed.reducesMotion() ? motion.reducedMotionFade : motion.spaceSwipe,
+        });
+    }
+
+    /** How a view's page slides in: from the side its picker segment stands on. */
+    public slideIn(): PageSlide {
+        return this.pageSlide(1);
+    }
+
+    /** How the page leaving slides out: the other side, beside the one coming in. */
+    public slideOut(): PageSlide {
+        return this.pageSlide(-1);
+    }
+
+    /** The slide toward `toward`, turned toward the view shown now the first time either page asks. */
+    private pageSlide(toward: number): PageSlide {
+        const rank = this.surface.libraryViewRank;
+        if (rank !== this.shownRank) {
+            this.slidesForward = rank > this.shownRank;
+            this.shownRank = rank;
+        }
+        return { toward, forward: this.slidesForward };
     }
 
     // #endregion

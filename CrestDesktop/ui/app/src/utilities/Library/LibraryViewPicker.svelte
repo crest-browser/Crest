@@ -1,33 +1,38 @@
 <script lang="ts">
-    import type { SpaceState, UtilitySurface } from "@crest/contracts";
+    import type { UtilitySurface } from "@crest/contracts";
 
-    import type { Session } from "../../Session";
-    import { SpacePickerTone } from "../../spaces/SpacePickerTone";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { UtilityPresentation } from "../UtilityPresentation.svelte";
     import { LibraryText } from "./LibraryText";
     import "./library.css";
 
-    /** Fixed above the Space switcher, as on the Mac. */
+    /**
+     * BrowserLibraryViewPicker: under the Library's pages, the views it lists
+     * as symbols sharing the well equally, the chosen one on the selected
+     * tab's surface, which glides to the view chosen next. The well is the
+     * pane's, in the Space's colours.
+     */
     let {
-        session,
         presentation,
-        space,
         surface,
     }: {
-        session: Session;
         /** The window's Library, which a segment shows another view of. */
         presentation: UtilityPresentation;
-        /** The Space whose colours the well lies on. */
-        space: SpaceState;
         /** The view shown. */
         surface: UtilitySurface;
     } = $props();
 
-    const well = $derived(SpacePickerTone.over(session.paints.toneOf(space).readsLight).wellFill);
+    const chosen = $derived(presentation.libraryViews.indexOf(surface));
 </script>
 
-<div class="library-view-picker" role="group" aria-label={LibraryText.views} style:--library-well={well}>
+<div
+    class="library-view-picker"
+    role="group"
+    aria-label={LibraryText.views}
+    style:--library-view-count={presentation.libraryViews.length}
+    style:--library-view-chosen={chosen}
+>
+    <span class="library-view-glide" aria-hidden="true"><span class="row-selection"></span></span>
     {#each presentation.libraryViews as view (view.name)}
         {@const selected = view === surface}
         <button
@@ -39,7 +44,6 @@
             title={view.libraryViewTitle}
             onclick={() => presentation.present(view)}
         >
-            <span class="row-selection" aria-hidden="true"></span>
             <SymbolIcon name={view.symbol} size={16} />
         </button>
     {/each}

@@ -26,8 +26,6 @@ struct BrowserUtilitySearchToolbar: View {
     @FocusState private var isSearchFocused: Bool
     @State private var isMounted = false
     @State private var hasGrownCrest = false
-    /// How wide a Space's search is for its prompt, once measured.
-    @State private var promptWidth: CGFloat?
 
     var body: some View {
         HStack(spacing: 6) {
@@ -79,17 +77,14 @@ struct BrowserUtilitySearchToolbar: View {
                         }
                     }
                     .accessibilityHidden(true)
-                TextField(prompt, text: $searchText, prompt: Text(verbatim: fittedPrompt))
+                TextField(prompt, text: $searchText, prompt: Text(verbatim: ""))
                     .textFieldStyle(.plain)
                     .font(.callout)
                     // Centred as the address is, on the field rather than
                     // between its controls.
                     .multilineTextAlignment(.center)
-                    .onGeometryChange(for: CGFloat.self) {
-                        $0.size.width
-                    } action: {
-                        promptWidth = $0
-                    }
+                    .overlay { promptLabel }
+                    .animation(CrestMotion.addressSwap.unlessReducingMotion(reduceMotion), value: surface)
                     .labelsHidden()
                     .accessibilityLabel(prompt)
                     .focused($isSearchFocused)
@@ -116,26 +111,22 @@ struct BrowserUtilitySearchToolbar: View {
         return surface.searchPrompt(in: space.name)
     }
 
-    /// The prompt as the field has room for it, ending with an ellipsis when
-    /// the Space's name makes it too long. A Mac field cuts its prompt partway
-    /// through a letter, and a truncation mode would also keep the text typed
-    /// into it from scrolling.
-    private var fittedPrompt: String {
-        #if os(macOS)
-            guard let promptWidth else { return prompt }
-            let font = NSFont.preferredFont(forTextStyle: .callout)
-            func fits(_ line: String) -> Bool {
-                (line as NSString).size(withAttributes: [.font: font]).width <= promptWidth
+    /// The prompt over an empty search, which pops out as the Library shows
+    /// another view and that view's pops in, as the address field's does
+    /// when the window shows another Space. It ends with an ellipsis when the
+    /// Space's name makes it too long for the field.
+    @ViewBuilder
+    private var promptLabel: some View {
+        if searchText.isEmpty {
+            BrowserAddressSwap(swapID: surface) {
+                Text(verbatim: prompt)
+                    .font(.callout)
+                    .lineLimit(1)
+                    .foregroundStyle(.secondary)
             }
-            guard !fits(prompt) else { return prompt }
-            var kept = prompt
-            while !kept.isEmpty {
-                kept.removeLast()
-                let line = kept.trimmingCharacters(in: .whitespaces) + "…"
-                if fits(line) { return line }
-            }
-        #endif
-        return prompt
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 
     /// Only a mounted field may consume pending input; acknowledgement prevents replay on a later mount.

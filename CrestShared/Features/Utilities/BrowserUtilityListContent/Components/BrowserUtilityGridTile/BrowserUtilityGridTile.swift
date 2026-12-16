@@ -29,7 +29,7 @@ struct BrowserUtilityGridTile: View {
                         at: max(archived.archivedAt, visit?.lastVisitedAt ?? archived.archivedAt))
                 ) {
                     favicon(of: archived.tab, size: Self.pageIconSize)
-                        .overlay(alignment: .bottomTrailing) { BrowserLibraryBadge(item: item) }
+                        .browserLibraryBadge(item, size: BrowserLibraryBadge.tileSize)
                 } badge: {
                     favicon(of: archived.tab, size: TabFaviconMetrics.defaultSize)
                 }
@@ -52,7 +52,7 @@ struct BrowserUtilityGridTile: View {
                         subject: BrowserTabFaviconSubject(visit: entry), profileID: assignment.profileID,
                         size: Self.pageIconSize
                     )
-                    .overlay(alignment: .bottomTrailing) { BrowserLibraryBadge(item: item) }
+                    .browserLibraryBadge(item, size: BrowserLibraryBadge.tileSize)
                 } badge: {
                     TabFaviconView(subject: BrowserTabFaviconSubject(visit: entry), profileID: assignment.profileID)
                 }
@@ -136,7 +136,7 @@ private struct BrowserUtilityDownloadTile: View {
     private var label: some View {
         BrowserUtilityGridTileLabel(title: download.filename, subtitle: subtitle) {
             BrowserDownloadThumbnail(download: download, style: .tile)
-                .overlay(alignment: .bottomTrailing) { BrowserLibraryBadge(item: .download(download)) }
+                .browserLibraryBadge(.download(download), size: BrowserLibraryBadge.tileSize, staysInside: true)
                 .browserDownloadPickUpPicture()
         } badge: {
             EmptyView()

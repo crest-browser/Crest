@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// A Space's Library in place of its tabs: the row that picks what it lists,
-/// and the list itself, in rows or tiles. Its search stands where the address
+/// A Space's Library in place of its tabs: its pages, the row that picks
+/// what it lists, the list's filters and the list itself, in rows or tiles,
+/// top to bottom. Its search stands where the address
 /// field does, above the Space's pages, so it stays put while they move;
 /// with the address bar on top of the page it heads the list instead.
 ///
@@ -53,6 +54,11 @@ struct SpaceSidebarUtilityContent: View {
                 .padding(.horizontal, BrowserSidebarMetrics.layerInset)
                 .padding(.top, CrestSpacing.small)
 
+            BrowserLibraryViewPicker(surface: surface, accent: tabAccent, choose: chooseSurface)
+                .padding(.horizontal, BrowserSidebarMetrics.layerInset)
+                .padding(.top, CrestSpacing.small)
+                .padding(.bottom, CrestSpacing.extraExtraSmall)
+
             BrowserUtilityListContent(
                 surface: surface,
                 space: space,
@@ -72,11 +78,6 @@ struct SpaceSidebarUtilityContent: View {
             .overlayPreferenceValue(BrowserUtilityListLoadingKey.self) { isLoading in
                 SpaceSidebarLibraryLoadingCover(isLoading: isLoading, spaceID: space.id)
             }
-
-            BrowserLibraryViewPicker(surface: surface, accent: tabAccent, choose: chooseSurface)
-                .padding(.horizontal, BrowserSidebarMetrics.layerInset)
-                .padding(.top, CrestSpacing.small)
-                .padding(.bottom, CrestSpacing.extraExtraSmall)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }

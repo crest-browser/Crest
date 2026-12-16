@@ -10,20 +10,39 @@ extension LibraryChip: Hashable {
         hasher.combine(until)
     }
 
+    /// What the chip matches, without its field: a choice, a range of days
+    /// or the text it looks for.
+    var name: String {
+        if let choice { return String(localized: choice.title) }
+        if let start, let until { return Self.days(from: start, through: until.addingTimeInterval(-1)) }
+        return value
+    }
+
+    /// The chip as its capsule reads. A website or a choice names itself,
+    /// while text names the field it is looked for in.
     var title: String {
-        let name: String
-        if let choice {
-            name = String(localized: choice.title)
-        } else if let start, let until {
-            name =
-                start.formatted(date: .abbreviated, time: .omitted) + " – "
-                + until.addingTimeInterval(-1).formatted(date: .abbreviated, time: .omitted)
-        } else if field.suggestsHosts {
-            name = value
-        } else {
-            name = String(localized: field.label) + " · " + value
-        }
-        return excluded ? String(localized: "Exclude \(name)") : name
+        let namesItself = choice != nil || start != nil || field.suggestsHosts
+        let shown = namesItself ? name : String(localized: field.label) + " · " + name
+        return excluded ? String(localized: "Exclude \(shown)") : shown
+    }
+
+    /// The chip as its field's row in the flyout shows it, beside the
+    /// field's name.
+    var summary: String {
+        excluded ? String(localized: "Exclude \(name)") : name
+    }
+
+    /// Days as short as they read: one day alone, a range within this year
+    /// without its year, and one sharing a month without the month twice.
+    static func days(from first: Date, through last: Date) -> String {
+        let calendar = Calendar.autoupdatingCurrent
+        let formatter = DateIntervalFormatter()
+        formatter.calendar = calendar
+        let thisYear =
+            calendar.isDate(first, equalTo: .now, toGranularity: .year)
+            && calendar.isDate(last, equalTo: .now, toGranularity: .year)
+        formatter.dateTemplate = thisYear ? "MMMd" : "yMMMd"
+        return formatter.string(from: first, to: max(first, last))
     }
 }
 
@@ -46,8 +65,11 @@ extension LibrarySelection {
     }
 }
 
-/// The filter strip stays outside the scrolling rows. Only an answer for
-/// this exact request can supply a set of records to review.
+/// The filter strip over a Library view's list, outside its scrolling rows:
+/// Filters, which adds one, Clear, which removes what the view lists, and
+/// the layout switch; under them the view's filters as chips, which wrap
+/// rather than run off. Only an answer for this exact request can supply a
+/// set of records to review.
 struct BrowserLibraryFilters: View {
     // MARK: - Variables
 
@@ -60,132 +82,118 @@ struct BrowserLibraryFilters: View {
     @State private var editing: LibraryChip?
     @State private var adding = false
     @State private var review: LibrarySelection?
+    @State private var width: CGFloat = 0
     @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
     @Environment(\.browserInteractionCapabilities) private var capabilities
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var height: CGFloat {
         capabilities.supportsTouch ? CrestLayout.touchHitTarget : CrestLayout.minimumHitTarget
     }
 
     var body: some View {
-        VStack(spacing: CrestSpacing.extraExtraSmall) {
-            HStack(spacing: CrestSpacing.extraSmall) {
-                Button {
-                    adding = true
-                } label: {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: CrestSpacing.extraSmall) {
-                            Text("Filters").fontWeight(.semibold)
-                            Image(systemName: "plus.circle")
-                        }.fixedSize()
-                        Image(systemName: "plus.circle")
-                    }
-                    .padding(.horizontal, CrestSpacing.extraSmall)
-                    .frame(height: height)
-                }
-                .accessibilityLabel(Text(surface.filterLabel))
-                .help("Add Filter")
-                .buttonStyle(CrestChromeButtonStyle(controlSize: nil))
-                .crestPopover(isPresented: $adding) { editor(nil) }
+        VStack(alignment: .leading, spacing: CrestSpacing.extraSmall) {
+            HStack(spacing: CrestSpacing.extraExtraSmall) {
+                addButton
                 Spacer(minLength: 0)
                 if let selection, selection.count > 0 {
-                    Button {
-                        review = selection
-                    } label: {
-                        ViewThatFits(in: .horizontal) {
-                            Label("Clear \(selection.count)", systemImage: "trash").fixedSize()
-                            Label("Clear \(selection.count)", systemImage: "trash").labelStyle(.iconOnly)
-                        }
-                        .lineLimit(1)
-                        .padding(.horizontal, CrestSpacing.extraSmall)
-                        .frame(height: height)
-                    }
-                    .buttonStyle(CrestChromeButtonStyle(controlSize: nil))
-                    .confirmationDialog(
-                        "Clear \(review?.count ?? 0) from \(Text(surface.libraryViewTitle))?",
-                        isPresented: Binding(get: { review != nil }, set: { if !$0 { review = nil } }),
-                        titleVisibility: .visible, presenting: review
-                    ) { reviewed in
-                        Button("Clear \(reviewed.count)", role: .destructive) { remove(reviewed) }
-                        Button("Cancel", role: .cancel) {}
-                    } message: { reviewed in
-                        Text(verbatim: reviewed.details)
-                    }
+                    clearButton(selection)
                 }
                 BrowserUtilityListLayoutSwitch(
                     layout: $appearance.libraryLayout, controlSize: CGSize(width: height, height: height))
             }
             .font(.callout)
             if !chips.isEmpty {
-                HStack(spacing: CrestSpacing.extraSmall) {
-                    ScrollViewReader { reader in
-                        ScrollView(.horizontal) {
-                            HStack(spacing: CrestSpacing.extraSmall) {
-                                ForEach(chips, id: \.self) { chip in
-                                    filterChip(chip)
-                                }
-                            }
-                            .font(.caption.weight(.medium))
-                        }
-                        .onChange(of: chips.last) { _, last in
-                            if let last { reader.scrollTo(last, anchor: .trailing) }
-                        }
+                CrestFlowLayout(gap: CrestSpacing.extraSmall) {
+                    ForEach(chips, id: \.self) { chip in
+                        filterChip(chip)
                     }
                     if chips.count > 1 {
-                        Button {
-                            chips = []
-                        } label: {
-                            Text("Reset").font(.caption.weight(.medium))
-                                .padding(.horizontal, CrestSpacing.extraSmall)
-                                .frame(height: height)
-                        }
-                        .buttonStyle(CrestChromeButtonStyle(controlSize: nil))
-                        .accessibilityLabel("Reset Filters")
+                        resetButton
                     }
                 }
+                .font(.subheadline.weight(.medium))
+                .transition(.opacity)
             }
         }
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+        .animation(CrestMotion.surface.unlessReducingMotion(reduceMotion), value: chips)
         .padding(.horizontal, BrowserSidebarMetrics.layerInset)
         .padding(.vertical, CrestSpacing.extraSmall)
     }
 
-    @Environment(\.colorScheme) private var colorScheme
+    /// Filters and a plus: the strip's heading, which opens the flyout under
+    /// it, so the flyout grows down from where it was asked for.
+    private var addButton: some View {
+        Button {
+            adding = true
+        } label: {
+            HStack(spacing: CrestSpacing.extraSmall) {
+                Text("Filters").fontWeight(.semibold)
+                Image(systemName: "plus.circle")
+                    .fontWeight(.medium)
+            }
+            .fixedSize()
+            .padding(.horizontal, CrestSpacing.small)
+            .frame(height: height)
+        }
+        .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: height / 2))
+        .accessibilityLabel(Text(surface.filterLabel))
+        .help("Add Filter")
+        .crestPopover(isPresented: $adding, arrowEdge: .bottom) { editor(nil) }
+    }
+
+    private func clearButton(_ selection: LibrarySelection) -> some View {
+        Button {
+            review = selection
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                Label("Clear \(selection.count)", systemImage: "trash").fixedSize()
+                Label("Clear \(selection.count)", systemImage: "trash").labelStyle(.iconOnly)
+            }
+            .lineLimit(1)
+            .padding(.horizontal, CrestSpacing.small)
+            .frame(height: height)
+        }
+        .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: height / 2, tint: .secondary))
+        .help("Clear \(selection.count) from \(Text(surface.libraryViewTitle))")
+        .confirmationDialog(
+            "Clear \(review?.count ?? 0) from \(Text(surface.libraryViewTitle))?",
+            isPresented: Binding(get: { review != nil }, set: { if !$0 { review = nil } }),
+            titleVisibility: .visible, presenting: review
+        ) { reviewed in
+            Button("Clear \(reviewed.count)", role: .destructive) { remove(reviewed) }
+            Button("Cancel", role: .cancel) {}
+        } message: { reviewed in
+            Text(verbatim: reviewed.details)
+        }
+    }
+
+    private var resetButton: some View {
+        Button {
+            chips = []
+        } label: {
+            Text("Reset")
+                .padding(.horizontal, CrestSpacing.small)
+                .frame(height: height)
+        }
+        .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: height / 2, tint: .secondary))
+        .accessibilityLabel("Reset Filters")
+    }
 
     // MARK: - Actions - Filtering
 
-    /// The edit surface follows the whole capsule. The remove control sits
-    /// inside its trailing curve but still owns the full square at that end.
     private func filterChip(_ chip: LibraryChip) -> some View {
-        let inset = CrestSpacing.extraSmall
         let isEditing = Binding(
             get: { editing == chip },
             set: { if !$0 && editing == chip { editing = nil } }
         )
-        return Button {
-            editing = chip
-        } label: {
-            Label(chip.title, systemImage: chip.field.symbol)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: 165)
-                .padding(.leading, CrestSpacing.medium)
-                .padding(.trailing, height)
-                .frame(height: height)
-        }
-        .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: height / 2))
-        .help(chip.title)
-        .overlay(alignment: .trailing) {
-            Button {
-                chips.removeAll { $0 == chip }
-            } label: {
-                Image(systemName: "xmark")
-            }
-            .buttonStyle(CrestChromeButtonStyle.circle(diameter: height - 2 * inset, hitOutset: inset))
-            .accessibilityLabel("Remove \(chip.title)")
-        }
-        .background(CrestSpaceIconPickerTone.over(colorScheme).wellColor)
-        .clipShape(Capsule())
-        .crestPopover(isPresented: isEditing) { editor(chip) }
+        return BrowserLibraryFilterChip(
+            chip: chip, height: height, maxWidth: max(width, height * 3),
+            edit: { editing = chip },
+            remove: { chips.removeAll { $0 == chip } }
+        )
+        .crestPopover(isPresented: isEditing, arrowEdge: .bottom) { editor(chip) }
     }
 
     private func editor(_ old: LibraryChip?) -> some View {
@@ -196,6 +204,9 @@ struct BrowserLibraryFilters: View {
                         && (new.field.offersRange || ($0.choice == new.choice && $0.value == new.value)))
             }
             chips.append(new)
+            adding = false
+            editing = nil
+        } close: {
             adding = false
             editing = nil
         }

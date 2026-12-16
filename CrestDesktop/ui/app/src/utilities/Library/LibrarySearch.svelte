@@ -3,6 +3,7 @@
 
     import type { SpaceState } from "@crest/contracts";
 
+    import AddressSwap from "../../shell/Sidebar/AddressSwap.svelte";
     import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { UtilityPresentation } from "../UtilityPresentation.svelte";
@@ -12,7 +13,9 @@
     /**
      * The search of a Space's Library, as the Mac's BrowserUtilitySearchToolbar
      * draws it for a Space: in the address field's place and its look, led by
-     * the Space's crest, the prompt centred on the field.
+     * the Space's crest, the prompt centred on the field. The prompt pops out
+     * as the Library shows another view and that view's pops in, as the
+     * address does when the window shows another Space.
      */
     let { presentation, space }: { presentation: UtilityPresentation; space: SpaceState } = $props();
 
@@ -37,15 +40,19 @@
             />
         </span>
     </span>
-    <input
-        class="library-search-input"
-        placeholder={model.prompt}
-        aria-label={model.prompt}
-        value={model.searchText}
-        spellcheck={false}
-        oninput={(event) => model.search(event.currentTarget.value)}
-        onkeydown={(event) => model.handleKeydown(event)}
-    />
+    <span class="library-search-entry">
+        <input
+            class="library-search-input"
+            aria-label={model.prompt}
+            value={model.searchText}
+            spellcheck={false}
+            oninput={(event) => model.search(event.currentTarget.value)}
+            onkeydown={(event) => model.handleKeydown(event)}
+        />
+        <AddressSwap swap={model.prompt} shows={!model.hasSearchText}>
+            {#snippet children(prompt)}<span class="library-search-prompt">{prompt}</span>{/snippet}
+        </AddressSwap>
+    </span>
     {#if model.hasSearchText}
         <button
             type="button"

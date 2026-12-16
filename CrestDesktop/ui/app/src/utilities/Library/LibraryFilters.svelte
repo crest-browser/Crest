@@ -1,5 +1,7 @@
 <script lang="ts">
-    import { untrack } from "svelte";
+    import { type Snippet, untrack } from "svelte";
+
+    import { glyphs } from "@crest/design";
 
     import type { Session } from "../../Session";
     import ChromeButton from "../../shell/ChromeButton.svelte";
@@ -8,8 +10,16 @@
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { UtilityListModel } from "../UtilityListModel.svelte";
     import type { UtilityPresentation } from "../UtilityPresentation.svelte";
+    import LibraryCalendar from "./LibraryCalendar.svelte";
+    import LibraryFilterChip from "./LibraryFilterChip.svelte";
     import { LibraryFiltersModel } from "./LibraryFiltersModel.svelte";
 
+    /**
+     * BrowserLibraryFilters: Filters with its plus, which opens the flyout
+     * under it, Clear and the layout switch, then the view's filters as chips
+     * that wrap. The flyout wears Site Controls' cards and rows, hangs below
+     * what opened it, and is as tall as its page.
+     */
     let {
         session,
         list,
@@ -18,12 +28,36 @@
     const model = untrack(() => new LibraryFiltersModel(session, list, presentation));
 </script>
 
+{#snippet row(title: string, symbol: string, accent: boolean, onClick: () => void, trailing: Snippet)}
+    <button type="button" class="site-control-row" onclick={onClick}>
+        <span class={["row-symbol", accent && "accent"]}><SymbolIcon name={symbol} role={glyphs.row} /></span>
+        <span class="row-title">{title}</span>
+        {@render trailing()}
+    </button>
+{/snippet}
+
+{#snippet chevron(value: string | null)}
+    {#if value}<span class="row-value">{value}</span>{/if}
+    <span class="row-chevron"><SymbolIcon name="chevron.right" role={glyphs.badge} /></span>
+{/snippet}
+
+{#snippet check(applied: boolean)}
+    {#if applied}<span class="row-check" role="img" aria-label={LibraryFiltersModel.applied}>
+            <SymbolIcon name="checkmark" role={glyphs.badge} />
+        </span>{/if}
+{/snippet}
+
+{#snippet typedMark()}
+    <span class="row-chevron"><SymbolIcon name="return" role={glyphs.badge} /></span>
+{/snippet}
+
 <div class="library-controls">
     <button
         type="button"
-        class="chrome-button"
+        class="chrome-button library-add"
         aria-label={model.filterLabel}
         title={LibraryFiltersModel.add}
+        data-testid="library-filters-add"
         onclick={(event) => model.open(event.currentTarget)}
         {@attach ChromeButtonPress.surface}
     >
@@ -33,12 +67,13 @@
     {#if model.count}
         <button
             type="button"
-            class="chrome-button"
+            class="chrome-button library-clear"
+            title={model.clearHelp}
+            aria-label={model.clearTitle}
             onclick={(event) => model.confirm(event.currentTarget)}
             {@attach ChromeButtonPress.surface}
         >
-            <SymbolIcon name="trash" size={13} />{LibraryFiltersModel.clear}
-            {model.count}
+            <SymbolIcon name="trash" size={13} /><span>{model.clearTitle}</span>
         </button>
     {/if}
     <ChromeButton
@@ -49,35 +84,15 @@
     />
 </div>
 {#if model.chips.length}
-    <div class="chip-strip">
-        <div class="chips">
-            {#each model.chips as chip (chip)}
-                <div class="chip">
-                    <button
-                        class="chrome-button"
-                        type="button"
-                        title={model.label(chip)}
-                        onclick={(event) => model.open(event.currentTarget, chip)}
-                        {@attach ChromeButtonPress.surface}
-                    >
-                        <SymbolIcon name={chip.field.symbol} size={12} /><span>{model.label(chip)}</span>
-                    </button>
-                    <button
-                        class="chrome-button"
-                        type="button"
-                        aria-label={model.removeLabel(chip)}
-                        onclick={() => model.remove(chip)}
-                        {@attach ChromeButtonPress.surface}
-                    >
-                        <SymbolIcon name="xmark" size={11} />
-                    </button>
-                </div>
-            {/each}
-        </div>
+    <div class="library-chips">
+        {#each model.chips as chip (chip)}
+            <LibraryFilterChip {model} {chip} />
+        {/each}
         {#if model.hasSeveral}
             <button
-                class="chrome-button"
+                class="chrome-button library-reset"
                 type="button"
+                aria-label={LibraryFiltersModel.resetFilters}
                 onclick={() => model.reset()}
                 {@attach ChromeButtonPress.surface}
             >
@@ -88,13 +103,19 @@
 {/if}
 
 {#if model.anchor}
-    <Popover anchor={model.anchor} label={model.filterLabel} onClose={() => model.close()}>
-        <div class="filter-panel">
-            {#if model.review}
-                <strong>{model.review.title}</strong>
-                {#if model.review.scope}<span>{model.review.scope}</span>{/if}
-                {#each model.review.lines as line (line)}<p>{line}</p>{/each}
-                <div class="controls">
+    <Popover anchor={model.anchor} edge="bottom" label={model.filterLabel} onClose={() => model.close()}>
+        {#if model.review}
+            <div class="library-flyout-panel" role="alertdialog" aria-label={model.review.title}>
+                <div class="library-flyout-header">
+                    <div class="titles">
+                        <span class="site-control-title">{model.review.title}</span>
+                        {#if model.review.scope}<span class="site-control-host">{model.review.scope}</span>{/if}
+                    </div>
+                </div>
+                <div class="site-control-card review-lines">
+                    {#each model.review.lines as line (line)}<p>{line}</p>{/each}
+                </div>
+                <div class="review-actions">
                     <button
                         type="button"
                         class="chrome-button"
@@ -113,344 +134,385 @@
                         {model.review.count}
                     </button>
                 </div>
-            {:else if model.field}
-                <button
-                    type="button"
-                    class="chrome-button back"
-                    onclick={() => model.back()}
-                    {@attach ChromeButtonPress.surface}
-                >
-                    <SymbolIcon name="chevron.left" size={14} />{model.showsRange
-                        ? LibraryFiltersModel.dateRange
-                        : model.field.label}
-                </button>
-                {#if model.canExclude}
-                    <div class="mode">
+            </div>
+        {:else}
+            <div class="library-flyout-panel">
+                <div class="library-flyout-header">
+                    {#if model.field}
                         <button
                             type="button"
-                            class="chrome-button"
-                            aria-pressed={!model.excluded}
-                            onclick={() => model.setExcluded(false)}
-                            {@attach ChromeButtonPress.surface}
+                            class="round back"
+                            aria-label={LibraryFiltersModel.back}
+                            title={LibraryFiltersModel.back}
+                            data-testid="library-filter-back"
+                            onclick={() => model.back()}
                         >
-                            {LibraryFiltersModel.include}
-                        </button>
-                        <button
-                            type="button"
-                            class="chrome-button"
-                            aria-pressed={model.excluded}
-                            onclick={() => model.setExcluded(true)}
-                            {@attach ChromeButtonPress.surface}
-                        >
-                            {LibraryFiltersModel.exclude}
-                        </button>
-                    </div>
-                {/if}
-                {#if model.showsRange}
-                    <div class="range">
-                        <label>
-                            {LibraryFiltersModel.from}<input type="date" max={model.today} bind:value={model.start} />
-                        </label>
-                        <label>
-                            {LibraryFiltersModel.through}<input
-                                type="date"
-                                min={model.start}
-                                max={model.today}
-                                bind:value={model.end}
-                            />
-                        </label>
-                    </div>
-                    <div class="controls">
-                        <button
-                            class="chrome-button"
-                            type="button"
-                            disabled={!model.validRange}
-                            onclick={() => model.apply()}
-                            {@attach ChromeButtonPress.surface}
-                        >
-                            {LibraryFiltersModel.apply}
-                        </button>
-                    </div>
-                {:else}
-                    {#each model.field.choices as choice (choice.name)}
-                        <button
-                            type="button"
-                            class="chrome-button"
-                            onclick={() => model.apply(choice)}
-                            {@attach ChromeButtonPress.surface}
-                        >
-                            <SymbolIcon name={choice.symbol} size={14} />{choice.title}
-                            {#if model.selected(choice)}<span class="spacer"></span><SymbolIcon
-                                    name="checkmark"
-                                    size={12}
-                                />{/if}
-                        </button>
-                    {/each}
-                    {#if model.field.offersRange}
-                        <button
-                            type="button"
-                            class="chrome-button"
-                            onclick={() => model.showRange()}
-                            {@attach ChromeButtonPress.surface}
-                        >
-                            <SymbolIcon name="calendar.badge.clock" size={14} />{LibraryFiltersModel.customRange}
-                            <span class="spacer"></span>
-                            <SymbolIcon name="chevron.right" size={11} />
+                            <SymbolIcon name="chevron.left" role={glyphs.compactControl} />
                         </button>
                     {/if}
-                {/if}
-                {#if model.acceptsText}
-                    <form onsubmit={(event) => model.submit(event)}>
-                        <input
-                            type="text"
-                            aria-label={model.field.label}
-                            placeholder={model.field.label}
-                            bind:value={model.value}
-                            autocomplete="off"
-                            {@attach LibraryFiltersModel.focus}
-                        />
+                    <div class="titles">
+                        <span class="site-control-title">{model.pageTitle}</span>
+                        {#if model.pageSubtitle}<span class="site-control-host">{model.pageSubtitle}</span>{/if}
+                    </div>
+                    {#if model.showsRange}
                         <button
-                            class="chrome-button"
-                            type="submit"
-                            disabled={!model.hasValue}
-                            {@attach ChromeButtonPress.surface}
+                            type="button"
+                            class="round apply"
+                            aria-label={LibraryFiltersModel.applyRange}
+                            title={LibraryFiltersModel.applyRange}
+                            data-testid="library-filter-apply-range"
+                            disabled={!model.canApplyRange}
+                            onclick={() => model.applyRange()}
                         >
-                            {LibraryFiltersModel.apply}
+                            <SymbolIcon name="checkmark" role={glyphs.compactControl} />
                         </button>
-                    </form>
-                    {#if model.field.suggestsHosts}
-                        <div class="suggestions">
-                            {#each model.websites as website (website)}
-                                <button
-                                    class="chrome-button"
-                                    type="button"
-                                    onclick={() => model.apply(null, website)}
-                                    {@attach ChromeButtonPress.surface}
-                                >
-                                    <SymbolIcon name="globe" size={14} /><span>{website}</span>
-                                </button>
+                    {/if}
+                </div>
+                {#if model.showsRange}
+                    <div class="site-control-card rows">
+                        <LibraryCalendar calendar={model.calendar} />
+                    </div>
+                {:else if model.field}
+                    {#if model.canExclude}
+                        <div class="mode" role="group" aria-label={model.field.label}>
+                            <button
+                                type="button"
+                                class={["chrome-button", !model.excluded && "chosen"]}
+                                aria-pressed={!model.excluded}
+                                onclick={() => model.setExcluded(false)}
+                                {@attach ChromeButtonPress.surface}
+                            >
+                                {LibraryFiltersModel.include}
+                            </button>
+                            <button
+                                type="button"
+                                class={["chrome-button", model.excluded && "chosen"]}
+                                aria-pressed={model.excluded}
+                                onclick={() => model.setExcluded(true)}
+                                {@attach ChromeButtonPress.surface}
+                            >
+                                {LibraryFiltersModel.exclude}
+                            </button>
+                        </div>
+                    {/if}
+                    {#if model.acceptsText}
+                        <form class="entry" onsubmit={(event) => model.submit(event)}>
+                            <SymbolIcon name="magnifyingglass" size={13} />
+                            <input
+                                type="text"
+                                aria-label={model.field.label}
+                                placeholder={model.field.label}
+                                bind:value={model.value}
+                                autocomplete="off"
+                                spellcheck="false"
+                                {@attach LibraryFiltersModel.focus}
+                            />
+                        </form>
+                    {/if}
+                    {#if model.options.length}
+                        <div class="site-control-card rows options">
+                            {#each model.options as option (`${option.typed}-${option.title}`)}
+                                {#snippet mark()}
+                                    {#if option.typed}{@render typedMark()}{:else}{@render check(option.applied)}{/if}
+                                {/snippet}
+                                {@render row(
+                                    option.title,
+                                    option.symbol,
+                                    option.typed,
+                                    () => model.add(option.chip),
+                                    mark,
+                                )}
                             {/each}
                         </div>
                     {/if}
-                {/if}
-            {:else}
-                <strong>{model.filterLabel}</strong>
-                <div class="shortcuts">
-                    {#each model.shortcuts as field (field.name)}
-                        <button
-                            type="button"
-                            class="chrome-button"
-                            class:date={field.offersRange}
-                            onclick={() => model.choose(field)}
-                            {@attach ChromeButtonPress.surface}
-                        >
-                            <SymbolIcon name={field.symbol} size={15} />{field.label}
-                            {#if model.applied(field)}<SymbolIcon name="checkmark" size={12} />{/if}
-                        </button>
+                    {#if model.field.offersRange}
+                        <div class="site-control-card rows">
+                            {#snippet rangeValue()}{@render chevron(model.customRangeValue)}{/snippet}
+                            {@render row(
+                                LibraryFiltersModel.customRange,
+                                "calendar.badge.clock",
+                                model.customRangeValue !== null,
+                                () => model.showRange(),
+                                rangeValue,
+                            )}
+                        </div>
+                    {/if}
+                {:else}
+                    {#each model.fieldGroups as group, index (index)}
+                        <div class="site-control-card rows">
+                            {#each group as field (field.name)}
+                                {#snippet fieldValue()}{@render chevron(model.fieldValue(field))}{/snippet}
+                                {@render row(
+                                    field.label,
+                                    field.symbol,
+                                    model.applies(field),
+                                    () => model.choose(field),
+                                    fieldValue,
+                                )}
+                            {/each}
+                        </div>
                     {/each}
-                </div>
-                {#each model.fields as field (field.name)}
-                    <button
-                        type="button"
-                        class="chrome-button"
-                        onclick={() => model.choose(field)}
-                        {@attach ChromeButtonPress.surface}
-                    >
-                        <span class="field-icon"><SymbolIcon name={field.symbol} size={14} /></span>{field.label}
-                        <span class="spacer"></span>
-                        {#if model.applied(field)}<SymbolIcon name="checkmark" size={12} />{/if}
-                        <span class="arrow"><SymbolIcon name="chevron.right" size={11} /></span>
-                    </button>
-                {/each}
-            {/if}
-        </div>
+                {/if}
+            </div>
+        {/if}
     </Popover>
 {/if}
 
 <style>
     .library-controls,
-    .chip-strip,
-    .chips,
-    .chip,
-    .controls,
-    form,
-    label {
+    .library-chips {
         display: flex;
         align-items: center;
-        gap: var(--crest-space-extraSmall);
-    }
-    .library-controls,
-    .chip-strip {
         flex: none;
-        font: var(--crest-type-note);
         margin-block-start: var(--crest-space-small);
+        font: var(--crest-type-note);
     }
+
     .library-controls {
+        gap: var(--crest-space-extraExtraSmall);
         container-type: inline-size;
     }
+
+    .library-chips {
+        flex-wrap: wrap;
+        gap: var(--crest-space-extraSmall);
+        max-height: 100px;
+        overflow-y: auto;
+        font-weight: 500;
+    }
+
     .spacer {
         flex: 1;
     }
-    .heading {
-        padding-inline-start: var(--crest-space-extraSmall);
-        font-weight: 600;
-    }
-    .chrome-button {
+
+    .library-controls .chrome-button,
+    .library-reset {
         display: flex;
         align-items: center;
         gap: var(--crest-space-extraSmall);
-        padding-inline: var(--crest-space-small);
         width: auto;
-        min-width: 0;
-        min-height: var(--crest-sidebar-pointer-target);
+        min-width: var(--crest-sidebar-pointer-target);
+        padding-inline: var(--crest-space-small);
+        border-radius: 999px;
         font: inherit;
         white-space: nowrap;
     }
-    .chrome-button span {
-        overflow: hidden;
-        text-overflow: ellipsis;
+
+    .heading {
+        font-weight: 600;
     }
-    .chip {
-        position: relative;
-        border-radius: var(--crest-radius-pill);
-        background: rgb(var(--primary-rgb) / var(--crest-opacity-quiet-button-rest));
-        max-width: 100%;
-        gap: 0;
+
+    .library-clear,
+    .library-reset {
+        color: var(--fg-secondary);
     }
-    .chip button:first-child {
-        border-radius: inherit;
-        padding-inline: var(--crest-space-medium) var(--crest-sidebar-pointer-target);
+
+    .library-reset {
+        height: var(--crest-sidebar-pointer-target);
     }
-    .chip button:last-child {
-        position: absolute;
-        inset-inline-end: 0;
-        width: var(--crest-sidebar-pointer-target);
-        border-radius: var(--crest-radius-pill);
-        padding: 0;
-        justify-content: center;
+
+    @container (width < 235px) {
+        .library-clear span {
+            display: none;
+        }
     }
-    .chip button:last-child::after {
-        inset: var(--crest-space-extraSmall);
-    }
-    .chip-strip > button {
-        flex: none;
-    }
-    .chips {
-        min-width: 0;
-        flex-wrap: wrap;
-        max-height: 100px;
-        overflow: auto;
-    }
-    .filter-panel {
+
+    /* SiteControlsMetrics.popover: every card the same gap apart, a row's
+       surface just inside its card, and its text as far in on every card. */
+    .library-flyout-panel {
+        --site-control-gap: calc(var(--crest-space-small) + var(--crest-space-extraExtraSmall));
+        --site-control-card-inset: var(--crest-space-extraSmall);
+        --site-control-card-padding: calc(var(--site-control-card-inset) + var(--crest-space-small));
+        --site-control-row-radius: calc(var(--crest-radius-control) - var(--site-control-card-inset));
         display: flex;
         flex-direction: column;
-        gap: var(--crest-space-extraSmall);
-        padding: var(--crest-space-small);
-        width: min(268px, 85vw);
-        overscroll-behavior: contain;
-        max-height: min(350px, 75vh);
-        overflow: auto;
-        overflow-wrap: anywhere;
+        gap: var(--site-control-gap);
+        width: min(300px, calc(100dvw - 2 * var(--crest-space-small)));
+        padding: var(--crest-space-large);
         color: var(--prompt-ink);
-        font: var(--crest-type-note);
     }
-    .filter-panel button {
-        color: inherit;
-        justify-content: flex-start;
-        flex: none;
-    }
-    .filter-panel strong {
-        padding: var(--crest-space-extraSmall) var(--crest-space-small);
-    }
-    .back {
-        font-weight: 600;
-    }
-    .shortcuts,
-    .mode {
+
+    /* A page's title centred over its cards, with Back and Apply round at its corners. */
+    .library-flyout-header {
+        position: relative;
         display: flex;
-        gap: var(--crest-space-extraSmall);
-        margin-bottom: var(--crest-space-extraSmall);
-    }
-    .mode button {
-        flex: 1;
+        align-items: center;
         justify-content: center;
+        min-height: 30px;
+        margin-block-end: var(--crest-space-extraSmall);
     }
-    .mode button[aria-pressed="true"] {
-        background-color: rgb(var(--primary-rgb) / var(--crest-opacity-quiet-button-rest));
-        color: var(--status-info);
-        font-weight: 600;
+
+    .titles {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1px;
+        min-width: 0;
+        max-width: 100%;
+        padding-inline: 38px;
+        text-align: center;
     }
-    .shortcuts button {
-        flex: 1;
-        justify-content: center;
-        min-height: 36px;
-        font-weight: 500;
-        background-color: rgb(var(--primary-rgb) / var(--crest-opacity-quiet-button-rest));
+
+    .round {
+        position: absolute;
+        width: 28px;
+        height: 28px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        background: var(--site-tile);
+        color: var(--prompt-ink);
     }
-    .field-icon,
-    .arrow {
+
+    .round:hover:enabled {
+        background: linear-gradient(var(--site-tile-hover), var(--site-tile-hover)), var(--site-tile);
+    }
+
+    .round:disabled {
+        opacity: var(--crest-opacity-disabled);
+    }
+
+    .back {
+        inset-inline-start: 0;
+    }
+
+    .apply {
+        inset-inline-end: 0;
+        background: var(--site-accent-fill);
+        color: white;
+    }
+
+    .apply:hover:enabled {
+        background:
+            linear-gradient(
+                rgb(255 255 255 / var(--crest-opacity-hover)),
+                rgb(255 255 255 / var(--crest-opacity-hover))
+            ),
+            var(--site-accent-fill);
+    }
+
+    .row-symbol,
+    .row-chevron,
+    .row-check {
+        flex: none;
         display: grid;
         place-items: center;
     }
-    .field-icon,
-    .shortcuts button :global(svg) {
-        color: var(--status-info);
+
+    .row-symbol.accent,
+    .row-check {
+        color: var(--site-accent);
     }
-    .shortcuts .date :global(svg) {
-        color: var(--status-warning);
+
+    .row-title {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
     }
-    .arrow {
+
+    .row-value {
+        max-width: 50%;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        color: var(--prompt-ink-secondary);
+        font: var(--crest-type-note);
+    }
+
+    .row-chevron {
         color: var(--prompt-ink-secondary);
     }
-    .suggestions {
+
+    /* A long list scrolls inside its card, which keeps its corners, under
+       the engine's thin overlay bar, as Site Controls' lists do. */
+    .options {
+        max-height: 300px;
         overflow-y: auto;
         overscroll-behavior: contain;
+        scrollbar-width: thin;
     }
-    .suggestions button {
-        width: 100%;
+
+    .mode {
+        display: flex;
+        padding: 2px;
+        border-radius: var(--crest-radius-compact);
+        background: var(--site-tile);
     }
-    form {
-        flex: none;
+
+    .mode .chrome-button {
+        flex: 1;
+        width: auto;
+        height: 24px;
+        border-radius: calc(var(--crest-radius-compact) - 2px);
+        color: var(--prompt-ink);
+        font: var(--crest-type-note);
     }
-    .filter-panel p {
-        margin: var(--crest-space-extraSmall);
+
+    .mode .chosen {
+        background: var(--prompt-surface);
+        box-shadow:
+            0 0 0 0.5px var(--prompt-border),
+            0 1px 2px rgb(0 0 0 / 0.12);
+        font-weight: 600;
+    }
+
+    .entry {
+        display: flex;
+        align-items: center;
+        gap: var(--crest-space-small);
+        height: 30px;
+        padding-inline: var(--crest-space-small);
+        border-radius: var(--crest-radius-control);
+        background: var(--site-tile);
         color: var(--prompt-ink-secondary);
     }
-    .controls {
-        justify-content: flex-end;
+
+    .entry:focus-within {
+        box-shadow: 0 0 0 2px var(--site-accent-fill);
     }
-    .controls .destructive {
-        color: var(--status-danger);
-    }
-    .range {
-        display: grid;
-        grid-template-columns: auto 1fr;
-        gap: var(--crest-space-small);
-        padding: var(--crest-space-small);
-    }
-    .range label {
-        display: grid;
-        grid-column: 1 / -1;
-        grid-template-columns: subgrid;
-    }
-    .range input {
-        border-radius: var(--crest-radius-compact);
-    }
-    input {
-        min-width: 0;
-        font: inherit;
-        color: inherit;
-    }
-    input[type="text"],
-    input[type="date"] {
+
+    .entry input {
         flex: 1;
-        background: var(--prompt-surface);
-        border: var(--crest-layout-hairline) solid var(--prompt-border);
-        padding: var(--crest-space-extraSmall);
+        min-width: 0;
+        border: 0;
+        outline: none;
+        background: transparent;
+        color: var(--prompt-ink);
+        font: var(--crest-type-body);
     }
-    @container (width < 235px) {
-        .heading {
-            display: none;
-        }
+
+    .review-lines {
+        display: flex;
+        flex-direction: column;
+        gap: var(--crest-space-extraSmall);
+        padding: var(--site-control-card-padding);
+        font: var(--crest-type-note);
+    }
+
+    .review-lines p {
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .review-actions {
+        display: flex;
+        gap: var(--crest-space-small);
+    }
+
+    .review-actions .chrome-button {
+        flex: 1;
+        width: auto;
+        height: 28px;
+        border-radius: 999px;
+        background: var(--site-tile);
+        color: var(--prompt-ink);
+        font: var(--crest-type-body);
+    }
+
+    .review-actions .destructive {
+        color: var(--site-danger);
+        font-weight: 600;
     }
 </style>
