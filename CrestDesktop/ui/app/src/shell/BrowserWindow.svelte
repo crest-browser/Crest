@@ -13,6 +13,7 @@
     import { BrowserWindowModel, type BrowserWindowSource } from "./BrowserWindowModel.svelte";
     import { ChromeBarTransition } from "./ChromeBarTransition";
     import ChromeButton from "./ChromeButton.svelte";
+    import DeveloperToolbar from "./DeveloperTools/DeveloperToolbar.svelte";
     import DownloadFlights from "./DownloadFlights.svelte";
     import FullscreenDisclosure from "./FullscreenDisclosure.svelte";
     import NavigationButtons from "./NavigationButtons.svelte";
@@ -63,7 +64,7 @@
 )}
     {@const session = model.session}
     {@const browsing = model.browsing}
-    {@const showsAddress = layers.showsPageAddress(barPage)}
+    {@const developerPage = layers.developerPage(barPage)}
     {#if layout.showsDockButton(leading)}
         <ChromeButton
             symbol={layout.dockSymbol}
@@ -73,7 +74,12 @@
         />
     {/if}
     <NavigationButtons {browsing} menus={windowMenus} windowId={session.windowId} page={barPage} />
-    <div class="page-address-host address-area" class:accessories-only={!showsAddress}>
+    {#if developerPage}
+        {#key developerPage}
+            <DeveloperToolbar model={developerPage} inAddressBar />
+        {/key}
+    {/if}
+    <div class="page-address-host address-area" class:accessories-only={!!developerPage}>
         <PageAddress
             {session}
             menus={windowMenus}
@@ -81,7 +87,7 @@
             space={barSpace}
             page={barPage}
             {focused}
-            {showsAddress}
+            showsAddress={!developerPage}
             tab={projection.tabIn(barSpace, barTab)}
             activate={barTab ? () => void focus.editLocation(barTab) : undefined}
         />
@@ -284,6 +290,7 @@
                                 {tabId}
                                 pages={projection.pages}
                                 passive={!live}
+                                developerToolbarInAddressBar={layout.topAddress}
                                 {card}
                             />
                         {/snippet}

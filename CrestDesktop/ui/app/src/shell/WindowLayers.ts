@@ -3,6 +3,7 @@ import type { PageState } from "@crest/contracts";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import type { TabPictures } from "../switcher/TabPictures";
+import type { DeveloperPageModel } from "./DeveloperTools/DeveloperPageModel.svelte";
 import { DeveloperTools } from "./DeveloperTools/DeveloperTools";
 import type { WindowQuestions } from "./questions/WindowQuestions.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
@@ -93,9 +94,9 @@ export class WindowLayers {
 
     // #region Actions - Address Bar
 
-    /** A visible developer toolbar supplies the address for its own page. */
-    public showsPageAddress(page: PageState | null): boolean {
-        return !DeveloperTools.of(this.projection.session).facts(page?.id ?? null).isDeveloperModeEnabled;
+    /** The Top address row borrows the developer model from the page it serves. */
+    public developerPage(page: PageState | null): DeveloperPageModel | null {
+        return page ? DeveloperTools.of(this.projection.session).visiblePage(page.id) : null;
     }
 
     // #endregion
