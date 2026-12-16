@@ -18,7 +18,7 @@ struct BrowserUtilityGridTile: View {
 
     var body: some View {
         switch item {
-        case .archive(let archived):
+        case .archive(let archived, _):
             Button {
                 actions.restoreArchivedTab(archived.tab.id, assignment)
             } label: {
@@ -34,6 +34,7 @@ struct BrowserUtilityGridTile: View {
             .buttonStyle(Self.tileStyle)
             .accessibilityLabel("Restore \(archived.tab.shownTitle)")
             .accessibilityIdentifier(BrowserTabAccessibilityID.archivedRow(archived.tab.id))
+            .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
 
         case .history(let entry):
             Button {

@@ -5,7 +5,6 @@ import SwiftUI
 /// shared one-intent-per-burst policy; momentum cannot start a second page.
 @MainActor
 final class SpacePagerGesture<Content: View> {
-    private enum Axis { case undecided, horizontal, vertical, outside }
     private struct Sample {
         let timestamp: TimeInterval
         let position: CGFloat
@@ -13,7 +12,7 @@ final class SpacePagerGesture<Content: View> {
 
     private weak var viewport: SpacePagerViewport<Content>?
     private var monitor: Any?
-    private var axis = Axis.outside
+    private var candidate: SpaceScrollGestureRecognizer?
     private var nativeToken: UInt?
     private var claimedGesture = false
     private var samples: [Sample] = []
@@ -34,7 +33,7 @@ final class SpacePagerGesture<Content: View> {
     }
 
     func cancelCurrentGesture() {
-        axis = .outside
+        candidate = nil
         nativeToken = nil
         claimedGesture = false
         samples.removeAll(keepingCapacity: true)
@@ -48,7 +47,7 @@ final class SpacePagerGesture<Content: View> {
             !viewport.isHiddenOrHasHiddenAncestor && viewport.bounds.width > 0
             && viewport.gestureBounds.contains(viewport.convert(event.locationInWindow, from: nil))
         if event.phase.contains(.began) {
-            axis = inside && !viewport.isInteractionLocked ? .undecided : .outside
+            candidate = inside && !viewport.isInteractionLocked ? SpaceScrollGestureRecognizer() : nil
             nativeToken = nil
             claimedGesture = false
             position = 0
@@ -68,7 +67,7 @@ final class SpacePagerGesture<Content: View> {
             _ = viewport.endInteractiveMotion(
                 velocity: velocity(at: event.timestamp), cancelled: event.phase.contains(.cancelled), token: token)
             nativeToken = nil
-            axis = .outside
+            candidate = nil
             return nil
         }
         if !event.hasPreciseScrollingDeltas || event.phase.isEmpty || viewport.reduceMotion {
@@ -79,39 +78,43 @@ final class SpacePagerGesture<Content: View> {
         if event.phase.contains(.mayBegin) { return event }
         if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
             nativeToken = nil
-            axis = .outside
+            candidate = nil
             return claimedGesture ? nil : event
         }
-        guard event.phase.contains(.began) || event.phase.contains(.changed),
-            axis != .outside, axis != .vertical
-        else { return event }
-        if axis == .undecided {
-            guard event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0 else { return event }
-            guard abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) else {
-                axis = .vertical
+        guard event.phase.contains(.began) || event.phase.contains(.changed) else { return event }
+        let begins = nativeToken == nil
+        if begins {
+            // The first point can lean across the swipe. Let the same recognizer
+            // as Reduce Motion choose the axis before taking over the scroll.
+            guard inside, candidate != nil else {
+                candidate = nil
                 return event
             }
-            guard inside, let token = viewport.beginInteractiveMotion() else {
-                axis = .outside
+            let input = SpaceScrollGestureEventAdapter.input(for: event, layoutDirection: viewport.layoutDirection)
+            guard candidate?.consume(input, isInside: inside).consumesEvent == true else {
+                position += event.scrollingDeltaX
                 return event
             }
+            candidate = nil
+            guard let token = viewport.beginInteractiveMotion() else { return event }
             nativeToken = token
             claimedGesture = true
-            axis = .horizontal
         }
         guard let nativeToken else { return event }
-        guard move(event, token: nativeToken) else {
+        guard move(event, token: nativeToken, begins: begins) else {
             cancelCurrentGesture()
             return event
         }
         return nil
     }
 
-    private func move(_ event: NSEvent, token: UInt) -> Bool {
+    private func move(_ event: NSEvent, token: UInt, begins: Bool = false) -> Bool {
         position += event.scrollingDeltaX
         samples.append(Sample(timestamp: event.timestamp, position: position))
         samples.removeAll { $0.timestamp < event.timestamp - 0.08 }
-        return viewport?.updateInteractiveMotion(deltaX: event.scrollingDeltaX, token: token) ?? false
+        // The first update includes the travel before the axis was clear.
+        return viewport?.updateInteractiveMotion(deltaX: begins ? position : event.scrollingDeltaX, token: token)
+            ?? false
     }
 
     private func velocity(at timestamp: TimeInterval) -> CGFloat {

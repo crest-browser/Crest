@@ -702,7 +702,8 @@ final class BrowserCommandPaletteModel {
             origin: origin, text: query, narrowing: narrowing,
             allowsCompletion: isUnscoped && completionEditing.canPropose(for: query),
             pasteboard: query.isEmpty || query.utf16.elementsEqual(openedWith.utf16) ? pasteboard : nil,
-            remote: remote, pageFacts: nil)
+            remote: remote, pageFacts: nil,
+            externalApplicationName: isUnscoped ? commands?.externalApplicationName(query) : nil)
         return LocalizedPaletteMatches(
             match: match, aliases: BrowserCommandPaletteCommandRegistry.aliases(for: .current))
     }
@@ -920,6 +921,26 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
         }
         guard opened else { return refuse("quickWindowUnavailable") }
         finish(value.remember)
+    }
+
+    func paletteOpenExternalMove(_ value: PaletteOpenExternalMove) {
+        guard let commands, value.origin == origin, isCurrent, isUnscoped,
+            let url = URL(string: value.address, encodingInvalidCharacters: false)
+        else { return refuse("stalePick") }
+        let link = browser.core.linkToCopy(url)
+        guard link.url == url else { return refuse("externalApplicationUnavailable") }
+        let revision = sequence
+        Task { [weak self] in
+            do {
+                let opened = try await commands.openExternalApplication(link) { [weak self] in
+                    guard let self else { return false }
+                    return isCurrent && sequence == revision && origin == value.origin
+                }
+                if opened, self?.sequence == revision { self?.dismiss() }
+            } catch {
+                self?.refuse("externalApplicationUnavailable")
+            }
+        }
     }
 
     func paletteSpaceMove(_ value: PaletteSpaceMove) {

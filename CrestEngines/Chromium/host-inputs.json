@@ -93,7 +93,7 @@
   },
   "chrome/browser/chrome_content_browser_client.cc": {
     "before": "dc9295de461dcb735ca2af9eaf571a958bf7a673af7f34c74df92f6318bb134f",
-    "after": "599fefe4e9681a7f2bd692237e64e57971b6571c4dc913dcd9192500edbb153a"
+    "after": "4f7345c844e62b0c1d03db72165c65e3e1c1c167a36d10141795156bcefb2111"
   },
   "chrome/browser/external_protocol/external_protocol_handler.cc": {
     "before": "a2b1981963c7694a4ef4d9cdb2c01cee61111ebcacd8e46751c6b4148b858ed3",

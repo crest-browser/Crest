@@ -9,6 +9,9 @@ namespace CrestCore.Contracts;
 [ContractUnion(HasVisitor = true)]
 public abstract record UtilityListRow(Guid Id, DateTimeOffset Date);
 
+/// What an Archive row can restore together, before searching or filtering.
+public sealed record SyncedTabRestore(Guid EventId, Guid TabId, int Count);
+
 /// An archived tab in the Archive list or the Library, which restores the
 /// tab: its title, why it was archived and from where, in the reason's symbol
 /// and tone. As a Library tile it says why and at what time
@@ -23,6 +26,7 @@ public sealed record ArchiveUtilityRow(
     UtilityText AccessibilityLabel,
     string TrailingSymbol,
     ArchivedTabState ArchivedTab,
+    SyncedTabRestore? RestoreGroup,
     UtilityText TileSubtitle) : UtilityListRow(Id, Date);
 
 /// A visit in the History list or the Library, which opens its page in a new

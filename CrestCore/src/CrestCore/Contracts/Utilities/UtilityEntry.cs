@@ -51,7 +51,15 @@ internal sealed class UtilityEntry {
 
     #region Actions - Building
 
-    public static UtilityEntry FromArchive(ArchivedTabState archived) {
+    public static IReadOnlyList<UtilityEntry> FromArchive(SpaceState space) {
+        var counts = space.ArchivedTabs.Where(entry => entry.Closure is not null)
+            .CountBy(entry => entry.Closure!.EventId).ToDictionary();
+        return [.. space.ArchivedTabs.Where(entry => entry.Tab.Surface != TabSurface.StartPage).Select(entry =>
+            FromArchive(entry, entry.Closure is { } closure && counts[closure.EventId] > 1
+                ? new(closure.EventId, entry.Tab.Id, counts[closure.EventId]) : null))];
+    }
+
+    private static UtilityEntry FromArchive(ArchivedTabState archived, SyncedTabRestore? restoreGroup) {
         string? host = HostOf(archived.Tab.Url);
         UtilityText reasonText = new UtilityArchiveReasonText(archived.Reason);
         UtilityText subtitle = host is not null
@@ -67,6 +75,7 @@ internal sealed class UtilityEntry {
             new UtilityFormattedText(UtilityLabel.RestoreTab, new UtilityLiteralText(archived.Tab.DisplayTitle)),
             "arrow.uturn.backward",
             archived,
+            restoreGroup,
             TileSubtitleOf(reasonText, archived.ArchivedAt));
         return new(row, archived.Tab.DisplayTitle, archived.Tab.Url, archiveFilterGroup: archived.Reason.FilterGroup);
     }
