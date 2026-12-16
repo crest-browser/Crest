@@ -1,13 +1,13 @@
 import SwiftUI
 
 enum BrowserUtilityListItem: Identifiable, Equatable, Sendable {
-    case archive(ArchivedTabState, SyncedTabRestore?)
+    case archive(ArchivedTabState, SyncedTabRestore?, HistoryEntryState? = nil)
     case history(HistoryEntryState)
     case download(DownloadState)
 
     var id: BrowserUtilityListItemID {
         switch self {
-        case .archive(let item, _): .archive(item.tab.id)
+        case .archive(let item, _, _): .archive(item.tab.id)
         case .history(let item): .history(item.id)
         case .download(let item): .download(item.id)
         }
@@ -30,7 +30,7 @@ enum BrowserUtilityListItem: Identifiable, Equatable, Sendable {
     /// The item a row of the core's answer lists.
     init(_ row: UtilityListRow) {
         switch row {
-        case .archiveUtilityRow(let row): self = .archive(row.archivedTab, row.restoreGroup)
+        case .archiveUtilityRow(let row): self = .archive(row.archivedTab, row.restoreGroup, row.history)
         case .historyUtilityRow(let row): self = .history(row.historyEntry)
         case .downloadUtilityRow(let row): self = .download(row.presentation.download)
         }

@@ -13,12 +13,10 @@ struct SpaceSidebarUtilityContent: View {
     let browser: BrowserStore
     let favicons: FaviconAssets
     @Binding var searchText: String
-    @Binding var filter: UtilityFilter
     let commandSurfaceNamespace: Namespace.ID
     let downloads: [DownloadState]
     let actions: BrowserUtilityListActions
     let dismissOnBlankSpace: () -> Void
-    let clearHistory: () -> Void
     /// Shows another of the Library's views in its place.
     let chooseSurface: (BrowserUtilitySurface) -> Void
     /// Opens one of the Library's pages.
@@ -41,12 +39,9 @@ struct SpaceSidebarUtilityContent: View {
                 BrowserUtilitySearchToolbar(
                     surface: surface,
                     searchText: $searchText,
-                    filter: $filter,
                     morphNamespace: commandSurfaceNamespace,
                     morph: .utilitySearch(spaceID: space.id),
-                    clearHistory: clearHistory,
                     space: space.identity,
-                    layout: $appearance.libraryLayout,
                     focusRequest: searchFocusRequest,
                     consumeFocusRequest: consumeSearchFocusRequest
                 )
@@ -58,18 +53,13 @@ struct SpaceSidebarUtilityContent: View {
                 .padding(.horizontal, BrowserSidebarMetrics.layerInset)
                 .padding(.top, CrestSpacing.small)
 
-            BrowserLibraryViewPicker(surface: surface, accent: tabAccent, choose: chooseSurface)
-                .padding(.horizontal, BrowserSidebarMetrics.layerInset)
-                .padding(.top, CrestSpacing.small)
-                .padding(.bottom, CrestSpacing.extraExtraSmall)
-
             BrowserUtilityListContent(
                 surface: surface,
                 space: space,
                 browser: browser,
                 downloads: downloads,
                 searchText: searchText,
-                filter: filter,
+                filter: .everything,
                 actions: actions,
                 dismissOnBlankSpace: dismissOnBlankSpace,
                 favicons: favicons,
@@ -82,6 +72,11 @@ struct SpaceSidebarUtilityContent: View {
             .overlayPreferenceValue(BrowserUtilityListLoadingKey.self) { isLoading in
                 SpaceSidebarLibraryLoadingCover(isLoading: isLoading, spaceID: space.id)
             }
+
+            BrowserLibraryViewPicker(surface: surface, accent: tabAccent, choose: chooseSurface)
+                .padding(.horizontal, BrowserSidebarMetrics.layerInset)
+                .padding(.top, CrestSpacing.small)
+                .padding(.bottom, CrestSpacing.extraExtraSmall)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }

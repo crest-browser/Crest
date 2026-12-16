@@ -9,6 +9,7 @@
     import { UtilityListModel } from "../UtilityListModel.svelte";
     import type { UtilityPresentation } from "../UtilityPresentation.svelte";
     import LibraryBlankState from "./LibraryBlankState.svelte";
+    import LibraryFilters from "./LibraryFilters.svelte";
     import LibraryPageTiles from "./LibraryPageTiles.svelte";
     import LibrarySearch from "./LibrarySearch.svelte";
     import LibraryViewPicker from "./LibraryViewPicker.svelte";
@@ -60,10 +61,12 @@
     onkeydown={(event) => list.dismissFromKey(event)}
 >
     {#if list.showsSearch}
-        <LibrarySearch {session} {presentation} {menus} {space} />
+        <LibrarySearch {presentation} {space} />
     {/if}
     <LibraryPageTiles {session} />
-    <LibraryViewPicker {session} {presentation} {space} surface={list.surface} />
+    {#key list.surface}
+        <LibraryFilters {list} {session} {presentation} />
+    {/key}
     <div class="library-bodies">
         {#key list.surface}
             <div class="library-body" transition:list.fade|global>
@@ -76,4 +79,5 @@
             </div>
         {/key}
     </div>
+    <LibraryViewPicker {session} {presentation} {space} surface={list.surface} />
 </section>

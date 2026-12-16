@@ -26,7 +26,10 @@ internal sealed class UtilityEntry {
 
     #region Variables
 
-    public UtilityListRow Row { get; }
+    public UtilityListRow Row { get; private set; }
+    public HistoryEntryState? History { get; }
+    public string? Host { get; }
+    public string? Address => DownloadPhase is null ? secondarySearchText : null;
     public DateTimeOffset Date => Row.Date;
     public ArchiveFilterGroup? ArchiveFilterGroup { get; }
     public DownloadPhase? DownloadPhase { get; }
@@ -39,8 +42,11 @@ internal sealed class UtilityEntry {
     #region Constructors
 
     private UtilityEntry(UtilityListRow row, string primarySearchText, string? secondarySearchText,
-        ArchiveFilterGroup? archiveFilterGroup = null, DownloadPhase? downloadPhase = null) {
+        ArchiveFilterGroup? archiveFilterGroup = null, DownloadPhase? downloadPhase = null,
+        HistoryEntryState? history = null, string? host = null) {
         Row = row;
+        History = history;
+        Host = host;
         this.primarySearchText = primarySearchText;
         this.secondarySearchText = secondarySearchText;
         ArchiveFilterGroup = archiveFilterGroup;
@@ -77,11 +83,12 @@ internal sealed class UtilityEntry {
             archived,
             restoreGroup,
             TileSubtitleOf(reasonText, archived.ArchivedAt));
-        return new(row, archived.Tab.DisplayTitle, archived.Tab.Url, archiveFilterGroup: archived.Reason.FilterGroup);
+        return new(row, archived.Tab.DisplayTitle, archived.Tab.Url, archiveFilterGroup: archived.Reason.FilterGroup, host: host);
     }
 
     public static UtilityEntry FromHistory(HistoryEntryState entry) {
-        string host = HostOf(entry.Url) ?? entry.Url;
+        string? domain = HostOf(entry.Url);
+        string host = domain ?? entry.Url;
         UtilityText subtitle = entry.VisitCount > 1
             ? new UtilityNamedCountText(UtilityLabel.HistoryVisits, new UtilityLiteralText(host), entry.VisitCount)
             : new UtilityLiteralText(host);
@@ -94,7 +101,7 @@ internal sealed class UtilityEntry {
             "arrow.up.forward",
             entry,
             TileSubtitleOf(new UtilityLiteralText(host), entry.LastVisitedAt));
-        return new(row, entry.Title, entry.Url);
+        return new(row, entry.Title, entry.Url, history: entry, host: domain);
     }
 
     public static UtilityEntry FromDownload(DownloadState download, DevicePlatform platform) {
@@ -104,7 +111,7 @@ internal sealed class UtilityEntry {
                 download.CreatedAt)
             : presentation.StatusText;
         var row = new DownloadUtilityRow(download.Id, download.CreatedAt, presentation, tileSubtitle);
-        return new(row, download.Filename, DownloadRowPresentation.SearchedStatusOf(download), downloadPhase: download.Phase);
+        return new(row, download.Filename, DownloadRowPresentation.SearchedStatusOf(download), downloadPhase: download.Phase, host: download.SourceHost);
     }
 
     /// A Library tile's line under its title: `lead`, then the time of day of
@@ -119,7 +126,26 @@ internal sealed class UtilityEntry {
     /// Whether a diacritic- and case-folded search for trimmed `query` matches
     /// this entry, matching Foundation's `localizedStandardContains`.
     public bool Matches(string query) =>
-        query.Length == 0 || ContainsFolded(primarySearchText, query) || ContainsFolded(secondarySearchText, query);
+        query.Length == 0 || ContainsFolded(primarySearchText, query) || ContainsFolded(secondarySearchText, query) || ContainsFolded(Host, query);
+
+    public bool TitleContains(string value) => ContainsFolded(primarySearchText, value);
+
+    public bool AddressContains(string value) => ContainsFolded(Address, value);
+
+    public bool ExtensionMatches(string value) => DownloadPhase is not null
+        && string.Equals(Path.GetExtension(primarySearchText).TrimStart('.'), value.TrimStart('.'), StringComparison.OrdinalIgnoreCase);
+
+    /// One visit record joins the most recent matching archived tab only.
+    public void IncludeVisit(HistoryEntryState visit) {
+        if (Row is ArchiveUtilityRow archived) {
+            var latest = visit.LastVisitedAt > Date ? visit.LastVisitedAt : Date;
+            Row = archived with {
+                History = visit,
+                Date = latest,
+                TileSubtitle = TileSubtitleOf(new UtilityArchiveReasonText(archived.ArchivedTab.Reason), latest)
+            };
+        }
+    }
 
     private static bool ContainsFolded(string? text, string query) =>
         !string.IsNullOrEmpty(text)

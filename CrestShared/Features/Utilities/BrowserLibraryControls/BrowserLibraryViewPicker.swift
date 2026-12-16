@@ -26,7 +26,9 @@ struct BrowserLibraryViewPicker: View {
     var body: some View {
         let style = style
         ViewThatFits(in: .horizontal) {
-            track(showsTitles: true, style: style)
+            #if os(iOS)
+                track(showsTitles: true, style: style)
+            #endif
             track(showsTitles: false, style: style)
         }
         .accessibilityElement(children: .contain)

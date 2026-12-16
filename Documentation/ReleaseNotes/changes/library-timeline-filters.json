@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "library-timeline-filters",
+      "category": "improved",
+      "message": "Combine Library filters by site, date, and more, then clear just the matching records in the current view. Pages in both History and Archive appear once with both badges in All."
+    },
+    {
+      "id": "library-section-bar",
+      "category": "improved",
+      "message": "Switch between All, History, Archive, and Downloads just above the Space switcher.",
+      "platforms": ["mac", "windows", "linux"]
+    }
+  ]
+}

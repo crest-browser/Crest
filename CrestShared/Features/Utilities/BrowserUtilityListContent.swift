@@ -57,6 +57,7 @@ struct BrowserUtilityListContent: View {
 
     @Environment(\.browserSpaceContentIsLocked) private var isLocked
     @Environment(\.sidebarSpaceIsSelected) private var isSpaceSelected
+    @State private var filters: [BrowserUtilitySurface: [LibraryChip]] = [:]
     @State private var loadedRequest: BrowserUtilityListRequest?
     @State private var answer: BrowserUtilityListAnswer?
     /// The list whose wait has run long enough to cover, or nil.
@@ -77,14 +78,33 @@ struct BrowserUtilityListContent: View {
         let displayedAnswer = cached ?? answer
         let awaitedListing = awaitedListing(shown: displayedRequest, for: currentRequest)
         let isCovered = awaitedListing != nil && awaitedListing == coveredListing
-        BrowserUtilityListPresentation(
-            presentationRequest: isCovered ? nil : displayedRequest,
-            answer: displayedAnswer,
-            downloads: isLocked ? [] : downloads,
-            actions: actions,
-            dismissOnBlankSpace: dismissOnBlankSpace,
-            layout: layout
-        )
+        let current = displayedRequest == currentRequest && !isLocked && isVisibleSpace ? displayedAnswer : nil
+        VStack(spacing: 0) {
+            BrowserLibraryFilters(
+                surface: surface,
+                chips: Binding(get: { filters[surface, default: []] }, set: { filters[surface] = $0 }),
+                websites: current?.websites ?? [],
+                selection: current?.selection, remove: remove
+            )
+            .id(currentRequest.assignment)
+            .id(surface)
+            BrowserUtilityListPresentation(
+                presentationRequest: isCovered ? nil : displayedRequest,
+                answer: displayedAnswer,
+                downloads: isLocked ? [] : downloads,
+                actions: actions,
+                dismissOnBlankSpace: dismissOnBlankSpace,
+                layout: layout
+            )
+            .allowsHitTesting(current != nil)
+            .environment(
+                \.libraryRowActions,
+                current == nil
+                    ? nil
+                    : BrowserLibraryRowActions(
+                        assignment: currentRequest.assignment, surface: surface, remove: remove, filter: filterWebsite)
+            )
+        }
         .environment(\.browserFavicons, favicons)
         .accessibilityIdentifier(BrowserUtilityAccessibilityID.list(surface))
         .preference(key: BrowserUtilityListLoadingKey.self, value: isCovered)
@@ -108,7 +128,7 @@ struct BrowserUtilityListContent: View {
             downloads: downloads,
             searchText: searchText,
             filter: filter,
-            isUnlocked: !isLocked
+            chips: filters[surface, default: []], isUnlocked: !isLocked
         )
     }
 
@@ -128,6 +148,24 @@ struct BrowserUtilityListContent: View {
     ) -> BrowserUtilityListing? {
         if let shown, shown.showsSameView(as: request) { return nil }
         return request.listing
+    }
+
+    // MARK: - Actions - Library
+
+    private func filterWebsite(_ host: String, excluded: Bool) {
+        var chips = filters[surface, default: []]
+        chips.removeAll { $0.field.suggestsHosts && (!excluded || $0.value == host) }
+        chips.append(LibraryChip(field: .website, choice: nil, value: host, excluded: excluded, start: nil, until: nil))
+        filters[surface] = chips
+    }
+
+    private func remove(_ selection: LibrarySelection) {
+        guard isVisibleSpace, browser.selectedSpaceID == space.id, !isLocked, selection.profileID == space.profileID
+        else { return }
+        _ = try? browser.core.send(
+            ClearLibrary(
+                workspaceID: browser.family.workspaceID, spaceID: space.id, surface: surface.core, selection: selection)
+        )
     }
 
     // MARK: - Actions - Loading
@@ -217,7 +255,8 @@ struct BrowserUtilityListContent: View {
         workspaceID: UUID,
         core: CrestCore
     ) {
-        guard request.isUnlocked, request.searchText.isEmpty, request.filter == .everything else { return }
+        guard request.isUnlocked, request.searchText.isEmpty, request.chips.isEmpty, request.filter == .everything
+        else { return }
         let orderedSurfaces: [BrowserUtilitySurface] = [.history, .library, .archive, .downloads]
         var pending: [BrowserUtilityListRequest] = []
         for candidate in orderedSurfaces where candidate != request.surface {

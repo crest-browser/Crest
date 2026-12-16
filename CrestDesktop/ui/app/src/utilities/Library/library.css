@@ -24,8 +24,7 @@
 }
 
 /* The search, in the address field's place and look: the crest in the lock's
-   28 slot, the prompt centred on the field, the clear button, then the
-   switch and the filter 2 apart. */
+   28 slot, the prompt centred on the field, and the clear button. */
 .library-search {
     flex: none;
     container: library-search / inline-size;
@@ -58,10 +57,6 @@
     flex: 1;
     min-width: 0;
     height: 100%;
-    /* Centred on the field rather than between its controls: it gives back on
-       its leading side what the trailing controls take beyond the crest's slot. */
-    padding: 0;
-    padding-inline-start: calc(var(--crest-sidebar-pointer-target) + var(--crest-space-extraExtraSmall));
     border: 0;
     outline: none;
     background: none;
@@ -99,19 +94,14 @@
     -webkit-app-region: no-drag;
 }
 
-.library-search-accessories {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: var(--crest-space-extraExtraSmall);
+.library-search-balance,
+.library-search-clear {
+    width: var(--crest-sidebar-pointer-target);
 }
-
-.library-search .chrome-button {
-    -webkit-app-region: no-drag;
-}
-
-.library-layout-switch.chrome-button {
-    color: var(--fg-secondary);
+@container library-search (inline-size < 12rem) {
+    .library-search-balance {
+        display: none;
+    }
 }
 
 /* SpaceSidebarLibraryPageTiles: chrome buttons at rest on their fill, as
@@ -176,13 +166,11 @@
     pointer-events: none;
 }
 
-.library-fits-probe .library-page-tile.chrome-button,
-.library-fits-probe .library-view-segment {
+.library-fits-probe .library-page-tile.chrome-button {
     flex: none;
 }
 
-/* SpaceSidebarLibraryViewPicker: segments in the Space picker's well, each
-   as wide as what it shows and an equal share of the room left. */
+/* BrowserLibraryViewPicker divides the well equally among the icons. */
 .library-view-picker {
     position: relative;
     flex: none;
@@ -194,15 +182,10 @@
     background: var(--library-well);
 }
 
-.library-view-picker.library-fits-probe {
-    position: absolute;
-    margin: 0;
-}
-
 .library-view-segment {
     position: relative;
     isolation: isolate;
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-width: 0;
     height: var(--library-segment-height);
     display: grid;
@@ -233,12 +216,6 @@
 
 .library-view-segment:not(.selected) > .row-selection {
     transition: opacity var(--crest-row-surface-duration) ease-in-out;
-}
-
-.library-view-title {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 /* The views come and go at once, the list below them filling the rest. */
@@ -765,4 +742,32 @@ button.library-flyout-row:hover {
     z-index: 90;
     pointer-events: none;
     -webkit-app-region: initial;
+}
+
+.library-mark {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+}
+.library-badges {
+    position: absolute;
+    bottom: calc(-1 * var(--crest-space-extraSmall));
+    inset-inline-end: calc(-1 * var(--crest-space-extraSmall));
+    display: flex;
+    pointer-events: none;
+}
+.library-badge {
+    display: grid;
+    place-items: center;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--prompt-surface);
+    color: var(--status-info);
+}
+.library-badge[data-kind="archive"] {
+    color: var(--status-warning);
+}
+.library-badge[data-kind="downloads"] {
+    color: var(--status-success);
 }

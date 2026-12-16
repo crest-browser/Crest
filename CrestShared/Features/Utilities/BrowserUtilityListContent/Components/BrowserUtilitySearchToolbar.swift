@@ -7,24 +7,18 @@ struct BrowserUtilitySearchToolbar: View {
     private static let crestLockSize: CGFloat = 4
     /// A Space's search is the address field it stands in for, to the point.
     private static let fieldMetrics = BrowserSidebarAddressFieldMetrics.pointer
-    private static let controlSize = BrowserTabTrailingControlMetrics.pointer.controlSize
 
     // MARK: - Variables
 
     let surface: BrowserUtilitySurface
     @Binding var searchText: String
-    @Binding var filter: UtilityFilter
     let morphNamespace: Namespace.ID
     /// The identity the toolbar shares with the address field it stands in
     /// for.
     let morph: BrowserCommandSurfaceMorph
-    var clearHistory: (() -> Void)?
     /// The Space the search names and leads with the crest of, or nil for a
     /// search that leads with the magnifier.
     var space: BrowserSpaceIdentity? = nil
-    /// The layout the list is in, for a search that ends with the switch
-    /// between them, or nil for a list that has only rows.
-    var layout: Binding<LibraryLayout>? = nil
     var focusRequest = 0
     var consumeFocusRequest: @MainActor (Int, BrowserUtilitySurface) -> Bool = { _, _ in false }
 
@@ -60,20 +54,6 @@ struct BrowserUtilitySearchToolbar: View {
                     )
             #endif
 
-            // A Space's search holds its layout switch and filter menu, as
-            // the address field holds its site's controls; any other search
-            // has them beside it.
-            if space == nil {
-                if let layout {
-                    BrowserUtilityListLayoutSwitch(layout: layout)
-                        .foregroundStyle(.secondary)
-                }
-                BrowserUtilityFilterMenu(
-                    surface: surface,
-                    filter: $filter,
-                    clearHistory: clearHistory
-                )
-            }
         }
         .accessibilityElement(children: .contain)
     }
@@ -110,23 +90,13 @@ struct BrowserUtilitySearchToolbar: View {
                     } action: {
                         promptWidth = $0
                     }
-                    .padding(.leading, trailingWidth - (metrics.leadingGlyphSlot ?? 0))
                     .labelsHidden()
                     .accessibilityLabel(prompt)
                     .focused($isSearchFocused)
                 if !searchText.isEmpty {
                     BrowserSidebarAddressClearButton(text: $searchText, font: metrics.clearControlFont)
-                }
-                HStack(spacing: metrics.accessorySpacing) {
-                    if let layout {
-                        BrowserUtilityListLayoutSwitch(layout: layout, controlSize: Self.controlSize)
-                    }
-                    BrowserUtilityFilterMenu(
-                        surface: surface,
-                        filter: $filter,
-                        clearHistory: clearHistory,
-                        controlSize: Self.controlSize
-                    )
+                } else {
+                    Color.clear.frame(width: metrics.leadingGlyphSlot, height: metrics.leadingGlyphSlot)
                 }
             }
             .browserAddressFieldSurface(
@@ -139,13 +109,6 @@ struct BrowserUtilitySearchToolbar: View {
                 TextField(prompt, text: $searchText)
             }
         }
-    }
-
-    /// The width of the controls that end a Space's search, which the text
-    /// gives back on its leading side to stand centred in the field.
-    private var trailingWidth: CGFloat {
-        let count: CGFloat = layout == nil ? 1 : 2
-        return count * Self.controlSize.width + (count - 1) * Self.fieldMetrics.accessorySpacing
     }
 
     private var prompt: String {
@@ -183,14 +146,12 @@ struct BrowserUtilitySearchToolbar: View {
 }
 
 #if DEBUG
-    #Preview("Search and filter") {
+    #Preview("Search") {
         @Previewable @State var query = ""
-        @Previewable @State var filter = UtilityFilter.everything
         @Previewable @Namespace var namespace
         BrowserUtilitySearchToolbar(
-            surface: .history, searchText: $query, filter: $filter, morphNamespace: namespace,
-            morph: .utilitySearch(spaceID: SessionState.Seed.preview.spaces[0].id),
-            clearHistory: {}
+            surface: .history, searchText: $query, morphNamespace: namespace,
+            morph: .utilitySearch(spaceID: SessionState.Seed.preview.spaces[0].id)
         )
         .padding().frame(width: 360)
     }

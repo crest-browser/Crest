@@ -2,7 +2,10 @@ import { untrack } from "svelte";
 
 import {
     AcknowledgeDownloads,
+    type LibraryChip,
     type LibraryLayout,
+    type LibraryRecord,
+    LibraryRowMenu,
     type SpaceState,
     type UtilityFilter,
     UtilityList,
@@ -82,6 +85,28 @@ export class UtilityListModel {
         return this.presentation.surface ?? this.opened;
     }
 
+    /** Never clear a prepared or superseded answer, even during the search debounce. */
+    public get reviewed(): UtilityListAnswer | null {
+        const question = this.answer.answeredQuestion;
+        if (
+            !this.isShown() ||
+            this.answer.isPending ||
+            this.answer.refusal ||
+            !question ||
+            question.surface !== this.presentation.surface ||
+            question.spaceId !== this.space.id ||
+            question.searchText !== this.presentation.searchText ||
+            question.filter !== this.presentation.filter ||
+            question.chips !== this.presentation.chips
+        )
+            return null;
+        return this.answer.current;
+    }
+
+    public get spaceId(): string {
+        return this.space.id;
+    }
+
     /** What the list draws below its toolbar, once the core answered for the list shown. */
     public readonly body = $derived.by((): UtilityView | null => {
         const answer = this.currentAnswer;
@@ -128,8 +153,8 @@ export class UtilityListModel {
         this.menus = menus;
         this.isShown = isShown;
         this.opened = presentation.surface ?? UtilitySurface.archive;
-        this.rows = new UtilityRowView(session, space, downloads, menus);
-        this.tiles = new LibraryTileView(session, space, downloads, menus);
+        this.rows = new UtilityRowView(this, session, space, downloads, menus);
+        this.tiles = new LibraryTileView(this, session, space, downloads, menus);
         this.answers = new UtilityAnswerView(this);
         this.answer = new CoreAnswer(session, () => this.question());
         $effect(() => this.debounceSearch());
@@ -140,6 +165,17 @@ export class UtilityListModel {
     // #endregion
 
     // #region Actions - Presentation
+
+    /** The core resolves each action for the active Space and list. */
+    public pageMenu(event: MouseEvent, history: LibraryRecord | null, archive: LibraryRecord | null): void {
+        event.preventDefault();
+        if (!this.reviewed) return;
+        const { workspaceId, windowId } = this.session;
+        this.menus.openAt(
+            event,
+            LibraryRowMenu({ workspaceId, windowId, spaceId: this.space.id, surface: this.surface, history, archive }),
+        );
+    }
 
     /** Fades one view out as another takes its place. */
     public fade(node: Element): ReturnType<typeof Presence.transition> {
@@ -175,6 +211,7 @@ export class UtilityListModel {
         surface: UtilitySurface,
         filter: UtilityFilter,
         searchText: string,
+        chips: readonly LibraryChip[] = [],
     ): UtilityList {
         const now = new Date();
         const localMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -190,6 +227,7 @@ export class UtilityListModel {
             localMidnight,
             nextLocalMidnight,
             utcOffsetMinutes: -now.getTimezoneOffset(),
+            chips,
         });
     }
 
@@ -202,6 +240,7 @@ export class UtilityListModel {
             surface,
             this.presentation.filter,
             this.debouncedSearch,
+            this.presentation.chips,
         );
     }
 
