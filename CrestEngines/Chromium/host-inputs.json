@@ -678,5 +678,9 @@
   "chrome/browser/media/capture_access_handler_base.cc": {
     "before": "72cc34d3b4b15bf9943f93db5fd78f2f792fc7b1832d07b24777345eb83bd0e2",
     "after": "5251134ae9a62c2dee460e78637d9ebbc28f22938c2f1739fdad77b02a9a7804"
+  },
+  "chrome/browser/devtools/chrome_devtools_manager_delegate.cc": {
+    "before": "23dfdb489196ff09f47deaa9d28833fc8e799f50dc6bb7615379b4bfe1a42cd3",
+    "after": "c543ae6c07482650b72fbba45567d7f17b937924429568eba857612f0c463948"
   }
 }

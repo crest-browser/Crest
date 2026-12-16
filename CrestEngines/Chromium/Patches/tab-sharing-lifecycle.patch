@@ -5,7 +5,9 @@
 # tell that a live session belongs to the document that created it, and can
 # refuse a source change for a page that no longer owns one. It adds
 # `OnCaptureStarted` to `MediaStreamUI` and `OnMediaStreamCaptureLifecycleEvent`
-# to `ContentBrowserClient`. `ChromeContentBrowserClient` forwards these events
+# to `ContentBrowserClient`, and widens `GetDevicesForDesktopCapture` with the
+# requesting process, frame and document every call site passes, CDP's
+# included. `ChromeContentBrowserClient` forwards these events
 # on the Mac (`BUILDFLAG(IS_MAC)`); the desktop shell's `desktop-host.patch`
 # widens that forward, and the capture's own surface report, to Windows and
 # Linux, while the capture registry lives in the shared overlay.
@@ -428,3 +430,19 @@
        pending_request.request.restrict_own_audio, display_notification,
        GetApplicationTitle(web_contents),
        pending_request.request.captured_surface_control_active,
+
+--- a/chrome/browser/devtools/chrome_devtools_manager_delegate.cc
++++ b/chrome/browser/devtools/chrome_devtools_manager_delegate.cc
+@@ -579,9 +579,12 @@
+   // PageHandler relies on an answer: if the callback is dropped, the CDP
+   // client gets no response, and Page.startScreenRecording fails until the
+   // client calls Page.stopScreenRecording.
+   GetDevicesForDesktopCapture(
+       tab, *media_id, blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE,
+       blink::mojom::MediaStreamType::NO_SERVICE, GURL(),
++      /*requesting_process_id=*/-1, /*requesting_frame_id=*/-1,
++      // CDP drives the capture, so no document requests it.
++      /*requesting_document_id=*/std::string(),
+       /*capture_audio=*/false, /*disable_local_echo=*/false,
+       /*suppress_local_audio_playback=*/false, /*restrict_own_audio=*/false,
+       /*display_notification=*/true,
