@@ -50,6 +50,55 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void APageReportQueuedWhileALongStageIsSavedWaitsItsOwnTime() {
+        var fixture = SavedSession(); var session = fixture.Document["session"]!.AsObject();
+        session.Remove("disposableSeedMarker");
+        var clock = new TestClock(DateTimeOffset.UtcNow);
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Desktop), clock, new TestIds());
+        var owner = app.Workspace(TestWorkspaces.Open(app, session));
+        var sync = new NativeSyncAuthority(NativeSyncJournal.Fresh(Guid.NewGuid()), clock);
+        owner.AttachSync(sync);
+        sync.Flush();
+        var state = owner.Current;
+        app.Drain();
+        bool Staged() => app.Drain().OfType<SyncJournalChanged>().Any();
+        void Report() {
+            sync.Queue(state, state, SyncStaging.PageReport);
+            app.EndTurn();
+        }
+
+        // A report that replaces a stage before it seals takes over how long that one waited, five minutes here.
+        Report();
+        var held = sync.TryBeginTransaction()!;
+        clock.Advance(SyncUrgency.Deferred.MaximumWait!.Value);
+        app.EndTurn();
+        Thread.Sleep(200);
+        Report();
+        held.Dispose();
+        Assert.True(SpinWait.SpinUntil(Staged, TimeSpan.FromSeconds(10)));
+
+        // A sealed stage saves what it holds, so a report while it is written waits on its own.
+        using var sealedStage = new ManualResetEventSlim(); using var release = new ManualResetEventSlim();
+        app.SetWake(() => {
+            if (Thread.CurrentThread.Name != "Crest sync staging") return;
+            sealedStage.Set();
+            release.Wait(TimeSpan.FromSeconds(10));
+        });
+        Report();
+        clock.Advance(SyncUrgency.Deferred.MaximumWait!.Value);
+        app.EndTurn();
+        Assert.True(sealedStage.Wait(TimeSpan.FromSeconds(10)));
+        Report();
+        app.Drain();
+        release.Set();
+        Assert.False(SpinWait.SpinUntil(Staged, TimeSpan.FromMilliseconds(500)));
+        clock.Advance(SyncUrgency.Deferred.Delay);
+        app.EndTurn();
+        Assert.True(SpinWait.SpinUntil(Staged, TimeSpan.FromSeconds(10)));
+        app.SetWake(null);
+    }
+
+    [Fact]
     public void ADisposableSeedSessionNeverStages() {
         var fixture = SavedSession(); var session = fixture.Document["session"]!;
         Assert.NotNull(session["disposableSeedMarker"]);
