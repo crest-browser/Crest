@@ -220,18 +220,45 @@ struct BrowserLibraryFilterEditor: View {
     }
 
     private func input(_ field: LibraryField) -> some View {
-        HStack {
-            TextField(text: $value) { Text(field.label) }
-                .textFieldStyle(.roundedBorder)
-                .focused($typing)
-                .onAppear { typing = true }
-                .onSubmit { submit(field, value) }
-                .autocorrectionDisabled()
+        HStack(spacing: CrestSpacing.small) {
+            textInput(field)
             Button("Apply") { submit(field, value) }
                 .buttonStyle(.borderedProminent)
+                #if os(iOS)
+                    .controlSize(.large)
+                #endif
                 .disabled(value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .padding(.vertical, CrestSpacing.extraSmall)
+    }
+
+    private func textInput(_ field: LibraryField) -> some View {
+        let entry = TextField(text: $value) { Text(field.label) }
+            .focused($typing)
+            .onAppear { typing = true }
+            .onSubmit { submit(field, value) }
+            .autocorrectionDisabled()
+        #if os(iOS)
+            return HStack(spacing: CrestSpacing.small) {
+                Image(systemName: field.symbol)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                entry
+                    .textFieldStyle(.plain)
+                    .textInputAutocapitalization(.never)
+                    .submitLabel(.done)
+                if !value.isEmpty {
+                    BrowserSidebarAddressClearButton(text: $value)
+                }
+            }
+            .padding(.horizontal, CrestFieldMetrics.horizontalPadding)
+            .frame(minHeight: CrestFieldMetrics.touchSearchHeight)
+            .contentShape(Capsule())
+            .onTapGesture { typing = true }
+            .crestGlass(in: Capsule())
+        #else
+            return entry.textFieldStyle(.roundedBorder)
+        #endif
     }
 
     // MARK: - Actions - Filtering
