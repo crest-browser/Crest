@@ -44,8 +44,8 @@ export class ArchiveRowModel {
     // #region Actions - Menu
 
     public menu(event: MouseEvent): void {
-        const { history, archivedTab } = this.row;
-        this.list.pageMenu(event, history ? { id: history.id, date: history.lastVisitedAt } : null, {
+        const { visits, archivedTab } = this.row;
+        this.list.pageMenu(event, visits, {
             id: archivedTab.tab.id,
             date: archivedTab.archivedAt,
         });

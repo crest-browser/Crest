@@ -18,7 +18,7 @@ struct BrowserUtilityGridTile: View {
 
     var body: some View {
         switch item {
-        case .archive(let archived, _, let visit):
+        case .archive(let archived, _, let visit, _):
             Button {
                 actions.restoreArchivedTab(archived.tab.id, assignment)
             } label: {

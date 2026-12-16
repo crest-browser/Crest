@@ -40,7 +40,7 @@ export class HistoryRowModel {
 
     public menu(event: MouseEvent): void {
         const entry = this.row.historyEntry;
-        this.list.pageMenu(event, { id: entry.id, date: entry.lastVisitedAt }, null);
+        this.list.pageMenu(event, [{ id: entry.id, date: entry.lastVisitedAt }], null);
     }
 
     // #endregion

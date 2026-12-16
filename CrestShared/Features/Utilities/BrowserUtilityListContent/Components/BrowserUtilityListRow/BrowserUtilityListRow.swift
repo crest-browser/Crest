@@ -35,7 +35,7 @@ struct BrowserUtilityListRow: View {
 
         init?(_ item: BrowserUtilityListItem) {
             switch item {
-            case .archive(let archived, _, _): self = .archive(archived)
+            case .archive(let archived, _, _, _): self = .archive(archived)
             case .history(let entry): self = .history(entry)
             case .download: return nil
             }
@@ -53,7 +53,7 @@ struct BrowserUtilityListRow: View {
         switch page {
         case .archive(let archived):
             title = archived.tab.shownTitle
-            if case .archive(_, _, let history?) = item {
+            if case .archive(_, _, let history?, _) = item {
                 subtitle = Text("\(Text(archived.reason.title)) · \(historySubtitle(history))")
             } else {
                 subtitle = archiveSubtitle(archived)
@@ -64,7 +64,7 @@ struct BrowserUtilityListRow: View {
             )
             trailingSymbol = "arrow.uturn.backward"
             trailingStyle = AnyShapeStyle(.secondary)
-            if case .archive(_, _, .some) = item {
+            if case .archive(_, _, .some, _) = item {
                 accessibilityLabel = String(localized: "Restore \(archived.tab.shownTitle), also in History")
             } else {
                 accessibilityLabel = String(localized: "Restore \(archived.tab.shownTitle)")

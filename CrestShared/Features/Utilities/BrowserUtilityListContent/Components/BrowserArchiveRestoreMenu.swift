@@ -31,7 +31,7 @@ struct BrowserArchiveRestoreMenu: ViewModifier {
     func body(content: Content) -> some View {
         content.contextMenu {
             Group {
-                if case .archive(_, let restore?, _) = item {
+                if case .archive(_, let restore?, _, _) = item {
                     Button(
                         String(localized: "Restore All \(restore.count) Tabs from This Sync"),
                         systemImage: "arrow.uturn.backward"
@@ -45,13 +45,13 @@ struct BrowserArchiveRestoreMenu: ViewModifier {
                 }
                 Divider()
                 switch item {
-                case .archive(let entry, _, let history):
+                case .archive(let entry, _, let history, let visits):
                     Button("Remove from Archive", systemImage: "archivebox", role: .destructive) {
                         clear(archive: [LibraryRecord(id: entry.tab.id, date: entry.archivedAt)])
                     }
-                    if let history { removeHistory(history) }
+                    if history != nil { removeHistory(visits) }
                 case .history(let entry):
-                    removeHistory(entry)
+                    removeHistory([LibraryRecord(id: entry.id, date: entry.lastVisitedAt)])
                 case .download(let download):
                     if !download.phase.isLive {
                         Button("Remove from Downloads", systemImage: "trash", role: .destructive) {
@@ -67,14 +67,16 @@ struct BrowserArchiveRestoreMenu: ViewModifier {
     private var host: String? {
         switch item {
         case .history(let visit): URL(string: visit.url)?.host
-        case .archive(let archived, _, _): archived.tab.url.flatMap { URL(string: $0)?.host }
+        case .archive(let archived, _, _, _): archived.tab.url.flatMap { URL(string: $0)?.host }
         case .download(let download): download.sourceHost
         }
     }
 
-    private func removeHistory(_ entry: HistoryEntryState) -> some View {
+    /// Removes every visit a row stands for: in All, an archived page's row
+    /// holds each visit that joined it.
+    private func removeHistory(_ visits: [LibraryRecord]) -> some View {
         Button("Remove from History", systemImage: "clock.arrow.circlepath", role: .destructive) {
-            clear(history: [LibraryRecord(id: entry.id, date: entry.lastVisitedAt)])
+            clear(history: visits)
         }
     }
 

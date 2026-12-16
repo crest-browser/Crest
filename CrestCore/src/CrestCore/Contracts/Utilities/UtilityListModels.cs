@@ -28,6 +28,7 @@ public sealed record ArchiveUtilityRow(
     ArchivedTabState ArchivedTab,
     SyncedTabRestore? RestoreGroup,
     UtilityText TileSubtitle,
+    IReadOnlyList<LibraryRecord> Visits,
     HistoryEntryState? History = null) : UtilityListRow(Id, Date);
 
 /// A visit in the History list or the Library, which opens its page in a new

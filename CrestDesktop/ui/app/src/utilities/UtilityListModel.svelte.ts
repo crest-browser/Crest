@@ -185,7 +185,7 @@ export class UtilityListModel {
     // #region Actions - Presentation
 
     /** The core resolves each action for the active Space and list. */
-    public pageMenu(event: MouseEvent, history: LibraryRecord | null, archive: LibraryRecord | null): void {
+    public pageMenu(event: MouseEvent, history: readonly LibraryRecord[], archive: LibraryRecord | null): void {
         event.preventDefault();
         if (!this.reviewed) return;
         const { workspaceId, windowId } = this.session;

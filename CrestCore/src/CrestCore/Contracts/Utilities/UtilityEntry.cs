@@ -82,7 +82,8 @@ internal sealed class UtilityEntry {
             "arrow.uturn.backward",
             archived,
             restoreGroup,
-            TileSubtitleOf(reasonText, archived.ArchivedAt));
+            TileSubtitleOf(reasonText, archived.ArchivedAt),
+            []);
         return new(row, archived.Tab.DisplayTitle, archived.Tab.Url, archiveFilterGroup: archived.Reason.FilterGroup, host: host);
     }
 
@@ -135,17 +136,21 @@ internal sealed class UtilityEntry {
     public bool ExtensionMatches(string value) => DownloadPhase is not null
         && string.Equals(Path.GetExtension(primarySearchText).TrimStart('.'), value.TrimStart('.'), StringComparison.OrdinalIgnoreCase);
 
-    /// A visit record joins the most recent matching archived tab, whose row
-    /// shows the latest visit that joined it.
+    /// A visit record joins the most recent matching archived tab. Its row
+    /// keeps the record of every visit that joined it, which its menu removes,
+    /// and shows the latest.
     public void IncludeVisit(HistoryEntryState visit) {
-        if (Row is ArchiveUtilityRow archived && !(archived.History?.LastVisitedAt >= visit.LastVisitedAt)) {
+        if (Row is not ArchiveUtilityRow archived) return;
+        archived = archived with { Visits = [.. archived.Visits, new(visit.Id, visit.LastVisitedAt)] };
+        if (!(archived.History?.LastVisitedAt >= visit.LastVisitedAt)) {
             var latest = visit.LastVisitedAt > Date ? visit.LastVisitedAt : Date;
-            Row = archived with {
+            archived = archived with {
                 History = visit,
                 Date = latest,
                 TileSubtitle = TileSubtitleOf(new UtilityArchiveReasonText(archived.ArchivedTab.Reason), latest)
             };
         }
+        Row = archived;
     }
 
     private static bool ContainsFolded(string? text, string query) =>

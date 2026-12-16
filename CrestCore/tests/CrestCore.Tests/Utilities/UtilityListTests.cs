@@ -194,7 +194,9 @@ public sealed class UtilityListTests {
         Assert.Single(recent.Selection.History);
         Assert.Empty(recent.Selection.Archive);
         var paired = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host]));
-        Assert.Equal(Now, Assert.IsType<ArchiveUtilityRow>(Assert.Single(Assert.Single(paired.Sections).Rows)).History?.LastVisitedAt);
+        var pairedRow = Assert.IsType<ArchiveUtilityRow>(Assert.Single(Assert.Single(paired.Sections).Rows));
+        Assert.Equal(Now, pairedRow.History?.LastVisitedAt);
+        Assert.Equal(2, pairedRow.Visits.Count);
         Assert.Equal(2, paired.Selection.History.Count);
         Assert.Single(paired.Selection.Archive);
         app.Send(new ClearLibrary(workspace, space, UtilitySurface.Library, recent.Selection));
