@@ -30,6 +30,7 @@ import {
     type PaletteSettingsMove,
     type PaletteSpaceMove,
     PaletteSurface,
+    PaletteTabTarget,
     PaletteUnfiltered,
     performPaletteMove,
     type RememberPalettePick,
@@ -63,6 +64,8 @@ export interface PaletteHost {
     dismissModel(model: PaletteInteraction): void;
     /** Runs a command through the window and reports acceptance. */
     runCommand(command: ShortcutCommand): Promise<boolean>;
+    /** Reveals an existing tab shown by an accepted pick in a window with a sidebar. */
+    revealPickedTab?(spaceId: string, tabId: string): Promise<void>;
     /** Requests the Settings page through the window and reports acceptance. */
     openSettings(destination: SettingsDestination): boolean;
     /** Copies a literal answer through the window clipboard. */
@@ -707,7 +710,16 @@ export class PaletteInteraction implements PaletteMovePerformer {
     }
 
     private async commitAndDismiss(intent: CommitPalettePick): Promise<void> {
-        if (await this.commit(intent)) this.dismiss();
+        if (!(await this.commit(intent))) return;
+        this.dismiss();
+        const { origin, target } = intent;
+        if (
+            "tabId" in target &&
+            target.tabId !== origin.tabId &&
+            target.$kind === PaletteTabTarget({ tabId: target.tabId }).$kind
+        ) {
+            await this.host.revealPickedTab?.(origin.spaceId, target.tabId);
+        }
     }
 
     private async commit(intent: Intent): Promise<boolean> {

@@ -33,6 +33,7 @@ export interface MenuChoiceScope {
 /** What a choice is sent with: the window's context as the command runs (`WindowCommandContext`). */
 export interface MenuCommandContext {
     current(): CommandContext;
+    chooseMenuEntry?(entry: ChooseMenuEntry): Promise<void>;
 }
 
 // #endregion
@@ -160,11 +161,11 @@ export class CoreMenuPresenter {
      * reaches here means the row had nothing to do.
      */
     public choose(choice: MenuChoice): void {
-        void this.session.core
-            .send(ChooseMenuEntry({ choice, context: this.context.current() }))
-            .catch((error: unknown) => {
-                if (!(error instanceof CoreRejection)) throw error;
-            });
+        const entry = ChooseMenuEntry({ choice, context: this.context.current() });
+        const commit = this.context.chooseMenuEntry?.(entry) ?? this.session.core.send(entry);
+        void commit.catch((error: unknown) => {
+            if (!(error instanceof CoreRejection)) throw error;
+        });
     }
 
     // #endregion

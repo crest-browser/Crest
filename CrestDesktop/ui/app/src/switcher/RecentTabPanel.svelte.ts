@@ -7,7 +7,6 @@ import {
     type RecentTabItem,
     RecentTabLabel,
     RecentTabs,
-    ShowTab,
     type SpaceState,
     type TabState,
     TextFormat,
@@ -33,6 +32,7 @@ export interface RecentTabPanelProps {
     readonly pictures: TabPictures;
     readonly start: SwitcherStart;
     register(controls: SwitcherControls | null): void;
+    onCommit(item: RecentTabItem): void;
     onEnd(): void;
 }
 
@@ -185,9 +185,7 @@ export class RecentTabPanel implements SwitcherControls {
         }
         this.ended = true;
         const item = commits && this.items && this.index > 0 ? this.items[this.index] : undefined;
-        const { core, windowId } = this.window.session;
-        if (item)
-            void core.send(ShowTab({ windowId, spaceId: item.spaceId, tabId: item.focusedTabId })).catch(() => {});
+        if (item) this.window.onCommit(item);
         this.window.onEnd();
     }
 

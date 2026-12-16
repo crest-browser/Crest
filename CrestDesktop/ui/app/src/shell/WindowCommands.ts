@@ -149,7 +149,7 @@ export class WindowCommands {
         const pager = SpacePager.shared;
         const destination = command.spaceDirection ? pager.noteStep(command.spaceDirection) : null;
         if (destination) pager.lead(destination);
-        const accepted = await this.send(PerformCommand({ command, context: this.context.current() }));
+        const accepted = await this.send(PerformCommand({ command, context: this.context.current() }), command);
         if (!accepted && destination) pager.abandon(destination);
         const spaceAfter = this.session.state.windows.get(this.session.windowId)?.shownSpaceId;
         if (accepted && keys && spaceAfter && spaceAfter !== spaceBefore && this.isSpaceShortcut(command))
@@ -185,9 +185,9 @@ export class WindowCommands {
         return { code: keys.code, control: keys.control, shift: keys.shift, alt: keys.alt };
     }
 
-    private async send(intent: Intent): Promise<boolean> {
+    private async send(intent: Intent, command: ShortcutCommand | null = null): Promise<boolean> {
         try {
-            await this.session.core.send(intent);
+            await this.context.sendCommand(intent, command);
             return true;
         } catch (error: unknown) {
             if (!(error instanceof CoreRejection)) console.error(error);

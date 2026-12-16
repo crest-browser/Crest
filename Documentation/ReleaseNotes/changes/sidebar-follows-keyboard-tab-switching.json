@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-follows-keyboard-tab-switching",
+      "category": "fixed",
+      "message": "The sidebar keeps the selected tab in view when you switch tabs with a keyboard shortcut, the recent-tab switcher, or the command palette.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

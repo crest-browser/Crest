@@ -275,6 +275,11 @@ export class WindowPalette implements PaletteHost {
         return this.windowCommands.runFromPalette(command);
     }
 
+    /** Brings the picked tab into view in this window's sidebar. */
+    public revealPickedTab(spaceId: string, tabId: string): Promise<void> {
+        return this.windowCommands.context.revealSidebarTab(spaceId, tabId);
+    }
+
     /** Copies a literal through the window's clipboard. */
     public copy(text: string): void {
         this.clipboard.copyText(text);

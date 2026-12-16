@@ -1,4 +1,13 @@
-import { type CommandContext, type CommandPageFacts, InterfaceLayoutDirection } from "@crest/contracts";
+import {
+    type ChooseMenuEntry,
+    type CommandContext,
+    type CommandPageFacts,
+    type Intent,
+    InterfaceLayoutDirection,
+    MenuCommandChoice,
+    NumberedSelectionTarget,
+    ShortcutCommand,
+} from "@crest/contracts";
 
 import type { Session } from "../Session";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
@@ -104,6 +113,43 @@ export class WindowCommandContext {
     /** Shows the new Space in an undocked sidebar after a keyboard switch. */
     public revealSidebarForSpaceShortcut(): void {
         this.sidebar.revealForSpaceShortcut();
+    }
+
+    /** Scrolls the sidebar to the tab a keyboard command or palette pick showed. */
+    public revealSidebarTab(spaceId: string, tabId: string): Promise<void> {
+        return this.sidebar.revealTab(spaceId, tabId);
+    }
+
+    /** Sends a window command and reveals a tab when the command switches to it. */
+    public async sendCommand(intent: Intent, command: ShortcutCommand | null): Promise<void> {
+        const previousSpaceId = this.contents.window?.shownSpaceId;
+        const previousTabId = this.contents.tabId;
+        const changes = await this.session.core.send(intent);
+        if (
+            command &&
+            (command.selects === NumberedSelectionTarget.tab ||
+                command.recentTabDirection !== null ||
+                command === ShortcutCommand.nextTab ||
+                command === ShortcutCommand.previousTab)
+        ) {
+            const after = this.contents.window;
+            if (!after || !changes.some((change) => "window" in change && change.window === after)) return;
+            const spaceId = after.shownSpaceId;
+            const tabId = this.contents.tabId;
+            if (tabId && (spaceId !== previousSpaceId || tabId !== previousTabId)) {
+                await this.revealSidebarTab(spaceId, tabId);
+            }
+        }
+    }
+
+    /** Runs the core's menu choice with the same reveal as its direct keyboard command. */
+    public chooseMenuEntry(entry: ChooseMenuEntry): Promise<void> {
+        const { choice } = entry;
+        const command =
+            "command" in choice && choice.$kind === MenuCommandChoice({ command: choice.command }).$kind
+                ? choice.command
+                : null;
+        return this.sendCommand(entry, command);
     }
 
     /** What only the window knows of the page `pageId` and of itself. */

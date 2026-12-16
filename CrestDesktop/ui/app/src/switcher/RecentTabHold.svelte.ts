@@ -1,10 +1,12 @@
 import type { ShortcutCommand } from "@crest/contracts";
+import { type RecentTabItem, ShowTab } from "@crest/contracts";
 
 import { KeyboardKey } from "../core/KeyboardKey";
 import type { ShortcutKeys } from "../core/ShortcutKeys";
 import { SpecialKey } from "../core/SpecialKey";
 import type { Session } from "../Session";
 import { ShownPage } from "../shell/ShownPage";
+import type { WindowSidebar } from "../shell/Sidebar/WindowSidebar.svelte";
 
 // #region Types
 
@@ -64,6 +66,7 @@ export class RecentTabHold {
     // #region Variables
 
     private readonly session: Session;
+    private readonly sidebar: WindowSidebar;
     private start: SwitcherStart | null = null;
     private controls: SwitcherControls | null = null;
 
@@ -82,8 +85,9 @@ export class RecentTabHold {
 
     // #region Constructors
 
-    public constructor(session: Session) {
+    public constructor(session: Session, sidebar: WindowSidebar) {
         this.session = session;
+        this.sidebar = sidebar;
     }
 
     // #endregion
@@ -125,6 +129,15 @@ export class RecentTabHold {
     /** The switcher drew, and takes what the window hears from here. */
     public register(controls: SwitcherControls | null): void {
         this.controls = controls;
+    }
+
+    /** Shows the committed card and reveals it when the window changes tabs. */
+    public async commit(item: RecentTabItem): Promise<void> {
+        const { core, windowId } = this.session;
+        const { spaceId, focusedTabId: tabId } = item;
+        const wasShown = this.sidebar.spaceId === spaceId && this.sidebar.shownTabId === tabId;
+        const accepted = await core.sendQuietly(ShowTab({ windowId, spaceId, tabId })).catch(() => false);
+        if (accepted && !wasShown) await this.sidebar.revealTab(spaceId, tabId);
     }
 
     /** The switcher ended, and the keyboard goes back to the page. */

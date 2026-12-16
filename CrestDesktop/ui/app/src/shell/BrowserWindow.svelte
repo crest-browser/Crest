@@ -347,6 +347,7 @@
                     {pictures}
                     start={recentTabs.held.start}
                     register={(controls) => recentTabs.register(controls)}
+                    onCommit={(item) => void recentTabs.commit(item)}
                     onEnd={() => recentTabs.end()}
                 />
             {/key}
