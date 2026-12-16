@@ -36,6 +36,10 @@ final class BrowserPeekCardView<Content: View>: NSView {
 
         var body: some View {
             content
+                // Keep the stage at the offered size. Otherwise measuring the
+                // host applies Peek size once and laying it out applies it again,
+                // leaving the centered card's hit regions offset from its views.
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .coordinateSpace(.named(BrowserTransientStagePart.spaceName))
                 .environment(\.browserTransientStagePart, reportPart)
                 .padding(BrowserPeekCardView.shadowOutset)

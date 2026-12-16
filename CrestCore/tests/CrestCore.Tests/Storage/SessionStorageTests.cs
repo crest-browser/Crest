@@ -216,9 +216,10 @@ public sealed unsafe partial class BrowserContractsTests {
         Browse(app, engine, page, "https://news.example/", "News");
         Assert.True(IsStored("News"));
 
-        // A flush does not leave it to the stage it waits for, which may outlast a quit's limit or, as here, fail.
+        // Quitting starts a save before waiting for staging, which may outlast the quit's limit or, as here, fail.
         Move(app, engine, page, "https://news.example/more", "More news");
         RefuseWrites(directory.File, "journal");
+        _ = app.Query(new PendingSave());
         app.SettleSync();
         Assert.True(IsStored("More news"));
 
@@ -373,7 +374,8 @@ public sealed unsafe partial class BrowserContractsTests {
             uploads = Uploads(stored.App);
             Assert.True(uploads.Count > 3);
 
-            // It waits, though everything else the file was handed is saved.
+            // The transport settles sync before every upload batch. That must still let its confirmation wait.
+            stored.App.SettleSync();
             stored.App.Send(new AcknowledgeUploads([uploads[0]]));
             Thread.Sleep(3 * Durability.WriteBehind.Delay);
             Assert.Equal(uploads.Count - 1, stored.App.Query(new PendingUploads()).Records.Count);

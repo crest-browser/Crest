@@ -1,7 +1,6 @@
 import Foundation
 
-/// A tab the window just opened, which the list of its Space brings into view
-/// once. Each request is new, so opening the same tab again asks again.
+/// A tab the window just opened or stepped to, which its list reveals once.
 struct BrowserSidebarRevealRequest: Equatable {
     // MARK: - Types
 
@@ -27,6 +26,9 @@ struct BrowserSidebarRevealRequest: Equatable {
     let id = UUID()
     let tabID: UUID
     let spaceID: UUID
+    /// A step follows the shown row only while it remains selected. A newly
+    /// opened tab may be in the background.
+    var followsSelection = false
     private let madeAt = ContinuousClock.now
 
     var isStale: Bool { ContinuousClock.now - madeAt > Self.lifetime }

@@ -432,19 +432,11 @@ internal sealed partial class SessionStorage : IDisposable {
     /// for a caller about to wait until it is on disk. That includes what a
     /// failed write left unwritten, which nothing else would retry until the
     /// next edit; the retry's `Saved` or `StorageFailed` releases the caller.
+    /// What follows waits no longer than a person's edit for a while, since
+    /// the process may be about to stop.
     public void Expedite() {
         lock (queue) {
             OweConfirmed();
-            WriteNow();
-        }
-    }
-
-    /// Has the worker save what is unsaved now instead of after its delay, and
-    /// leaves a journal that waits with the cloud's word waiting, for a caller
-    /// about to stage a newer one. What follows waits no longer than a person's
-    /// edit for a while, since the process may be about to stop.
-    public void WriteNow() {
-        lock (queue) {
             mayStopUntil = Environment.TickCount64 + (long)Durability.Deferred.Delay.TotalMilliseconds;
             if (pending is null && pendingDevice is null && pendingJournal is null) return;
             WriteWithin(TimeSpan.Zero);

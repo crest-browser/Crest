@@ -3,11 +3,11 @@ import QuartzCore
 import SwiftUI
 
 /// The selection while it moves between the native sidebar list's rows, or
-/// stands at the list's edge as the pill: one surface over the rows, which
-/// carries the selected row's icon and title with it. On its way to a pinned
-/// tile above the list, and back, it shows over the header between them, and
-/// only the surface travels. It lies above the pin backgrounds and below the
-/// stationary icons.
+/// stands at the list's edge as the pill. The moving surface clips the
+/// selected appearance of each row to the part it covers. The rows stay
+/// in place unless a scroll gathers the selected row into the pill.
+/// Only a glide to or from a pinned tile crosses the header, above the
+/// pin backgrounds and below their icons.
 ///
 /// Core Animation moves it and changes its shape. The surface and the rows it
 /// carries are drawn once, at sizes that do not change, and the surface's
@@ -258,9 +258,10 @@ final class SidebarListSelector: NSView {
     private var press: NSHostingView<SidebarListHostedView<SidebarListSelectorPress>>?
 
     private var carriers = [Carrier(), Carrier()]
-    /// Whether what the selection carries stays in its row while the surface
-    /// goes by, as it does on the way to a pinned tile and back.
+    /// While switching tabs, keep both rows in place under the moving clip.
     private(set) var holdsContent = false
+    /// A glide interrupted on its way to or from a pin can still be above the list.
+    private var crossesHeader = false
     private var pill = SidebarListSelectorPose.Pill(iconSize: TabFaviconMetrics.defaultSize)
     private var isRightToLeft = false
 
@@ -411,15 +412,10 @@ final class SidebarListSelector: NSView {
         }
     }
 
-    /// Carries `row` from now on, on the surface of the list's rows. While the
-    /// selection shows and `exchanges`, the row it carried gives way to this
-    /// one on the way, or each stays in its place.
-    func carry(_ row: Cargo, exchanges: Bool) {
-        if carriers[0].tabID != row.tabID, carriers[0].tabID != nil {
-            // Midway through an exchange the row that shows more stays.
-            if !exchanges || holdsContent || (motion?.exchanged(at: time) ?? 1) >= 0.5 { carriers.swapAt(0, 1) }
-            if exchanges, !holdsContent { motion?.exchange(at: time, along: CrestMotion.selectionGlideSpring) }
-        }
+    /// Keep the departing row and the destination in their own places so
+    /// each can show its selected appearance where the surface passes.
+    func carry(_ row: Cargo) {
+        if let previous = carriers[0].tabID, previous != row.tabID { carriers.swapAt(0, 1) }
         let carrier = carriers[0]
         carrier.tabID = row.tabID
         fit(row.size, lead: row.lead, at: row.place)
@@ -448,18 +444,20 @@ final class SidebarListSelector: NSView {
 
     /// Leaves what the selection carries in its row from its next move on,
     /// until it comes to rest.
-    func holdContent() {
+    func holdContent(crossesHeader: Bool = false) {
         holdsContent = true
+        self.crossesHeader = self.crossesHeader || crossesHeader
     }
 
     /// Carries its row again, at rest on it, or nothing on a pinned tile.
     private func settleContent() {
         holdsContent = false
-        if ground != 0 { dropContent() }
+        crossesHeader = false
+        dropContent(keepingCurrent: ground == 0)
     }
 
-    private func dropContent() {
-        for carrier in carriers {
+    private func dropContent(keepingCurrent: Bool = false) {
+        for carrier in carriers.dropFirst(keepingCurrent ? 1 : 0) {
             carrier.tabID = nil
             carrier.place = nil
         }
@@ -548,6 +546,7 @@ final class SidebarListSelector: NSView {
         motion = nil
         isShown = false
         holdsContent = false
+        crossesHeader = false
         generation += 1
         setOpacity(0)
         dropContent()
@@ -596,10 +595,10 @@ final class SidebarListSelector: NSView {
         stopPlaying()
         // The list's edges cut the selection off over its rows. On its way to
         // a pinned tile and back it shows over the header between them.
-        let reachesTile = ground != 0 || holdsContent || motion.changesSurface
+        let reachesTile = ground != 0 || crossesHeader || motion.changesSurface
         if reachesTile || !clipsToBounds { wear(restingShares) }
         clipsToBounds = !reachesTile || (motion.resting.collapse == 1 && motion.resting.frame.maxY <= 0)
-        lay(at: motion.resting, exchanged: motion.exchanged(at: .infinity))
+        lay(at: motion.resting)
         CATransaction.commit()
         playing = (start, end)
         guard plays else { return }
@@ -621,25 +620,25 @@ final class SidebarListSelector: NSView {
             settleContent()
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            lay(at: motion.resting, exchanged: motion.exchanged(at: .infinity))
+            lay(at: motion.resting)
             CATransaction.commit()
         }
         didArrive?()
     }
 
     /// Lays every part out as `pose` shows it.
-    private func lay(at pose: SidebarListSelectorPose, exchanged: CGFloat) {
+    private func lay(at pose: SidebarListSelectorPose) {
         layer?.opacity = isShown ? 1 : 0
         let room = self.room
         let groundFrame = room.insetBy(dx: -Self.groundOutset, dy: -Self.groundOutset)
         body.lay(at: pose, ground: groundFrame)
-        for (index, carrier) in carriers.enumerated() {
+        for carrier in carriers {
             let shown = contentPose(of: carrier, in: pose)
             carrier.view.frame = CGRect(origin: contentOrigin(of: carrier, in: pose), size: room.size)
             layMask(of: carrier, at: shown)
             guard let host = carrier.host else { continue }
             host.frame = CGRect(origin: origin(of: carrier, in: shown), size: carrier.size)
-            host.layer?.opacity = opacity(ofCarrier: index, exchanged: exchanged)
+            host.layer?.opacity = carrier.tabID == nil ? 0 : 1
         }
         press?.frame = CGRect(origin: pressOrigin(in: pose), size: pill.size)
         press?.layer?.opacity = pressOpacity(in: pose)
@@ -684,17 +683,12 @@ final class SidebarListSelector: NSView {
             }
             return
         }
-        let exchanges = reel.times.map { motion.exchanged(at: $0) }
-        for (index, carrier) in carriers.enumerated() {
-            guard let host = carrier.host else { continue }
-            reel.add("position.x", to: carrier.mask) { NSNumber(value: Double(contentMaskPosition(in: poses[$0]))) }
-            reel.glide(host.layer, in: carrier.view, to: origin(of: carrier, in: rest)) {
-                origin(of: carrier, in: poses[$0])
-            }
-            guard exchanges.contains(where: { $0 < 1 }) else { continue }
-            reel.add("opacity", to: host.layer) {
-                NSNumber(value: opacity(ofCarrier: index, exchanged: exchanges[$0]))
-            }
+        // Only a scroll into or out of the pill moves a row with the surface.
+        let carrier = carriers[0]
+        guard let host = carrier.host else { return }
+        reel.add("position.x", to: carrier.mask) { NSNumber(value: Double(contentMaskPosition(in: poses[$0]))) }
+        reel.glide(host.layer, in: carrier.view, to: origin(of: carrier, in: rest)) {
+            origin(of: carrier, in: poses[$0])
         }
     }
 
@@ -745,14 +739,6 @@ final class SidebarListSelector: NSView {
         return CGPoint(
             x: origin.x + x(ofLead: shown.lead - pill.inset, width: pill.size.width, in: shown),
             y: origin.y + (shown.frame.height - pill.size.height) / 2)
-    }
-
-    /// The row given way to fades in as the one before it fades out. Rows that
-    /// keep their places show wherever the surface lies over them.
-    private func opacity(ofCarrier index: Int, exchanged: CGFloat) -> Float {
-        guard carriers[index].tabID != nil else { return 0 }
-        guard !holdsContent else { return 1 }
-        return Float(index == 0 ? min(1, max(0, (exchanged - 0.2) / 0.6)) : min(1, max(0, 1 - exchanged / 0.6)))
     }
 
     /// The arrow comes in over the last half of the way into the pill, once
