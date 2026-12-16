@@ -307,11 +307,7 @@ export class LibraryFiltersModel {
         const selection = this.selection;
         if (!selection || !this.count) return;
         const lines: string[] = [];
-        if (selection.history.length)
-            lines.push(
-                `History entries: ${selection.history.length}`,
-                "All visits to these addresses are removed from this Space and its linked Spaces.",
-            );
+        if (selection.history.length) lines.push(`History entries: ${selection.history.length}`);
         if (selection.archive.length) lines.push(`Archived tabs: ${selection.archive.length}`);
         if (selection.downloads.length)
             lines.push(`Download records: ${selection.downloads.length}`, "Downloaded files stay on disk.");

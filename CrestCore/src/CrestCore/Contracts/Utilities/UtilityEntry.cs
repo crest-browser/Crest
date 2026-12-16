@@ -135,9 +135,10 @@ internal sealed class UtilityEntry {
     public bool ExtensionMatches(string value) => DownloadPhase is not null
         && string.Equals(Path.GetExtension(primarySearchText).TrimStart('.'), value.TrimStart('.'), StringComparison.OrdinalIgnoreCase);
 
-    /// One visit record joins the most recent matching archived tab only.
+    /// A visit record joins the most recent matching archived tab, whose row
+    /// shows the latest visit that joined it.
     public void IncludeVisit(HistoryEntryState visit) {
-        if (Row is ArchiveUtilityRow archived) {
+        if (Row is ArchiveUtilityRow archived && !(archived.History?.LastVisitedAt >= visit.LastVisitedAt)) {
             var latest = visit.LastVisitedAt > Date ? visit.LastVisitedAt : Date;
             Row = archived with {
                 History = visit,

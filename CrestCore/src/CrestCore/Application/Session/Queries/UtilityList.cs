@@ -105,10 +105,11 @@ public sealed record UtilityList(
                 && (!byAddress.TryGetValue(address, out var existing) || existing.Date < entry.Date)) byAddress[address] = entry;
         }
         // Filter first. A matching archive cannot hide an unrelated visit or
-        // admit a nonmatching visit into the deletion preview.
+        // admit a nonmatching visit into the deletion preview. Every matching
+        // visit to an archived page joins its row, so All lists the page once.
         if (byAddress.Count > 0) {
             matched.RemoveAll(entry => {
-                if (entry.History is not { } visit || !byAddress.Remove(visit.Url, out var archived)) return false;
+                if (entry.History is not { } visit || !byAddress.TryGetValue(visit.Url, out var archived)) return false;
                 archived.IncludeVisit(visit);
                 return true;
             });

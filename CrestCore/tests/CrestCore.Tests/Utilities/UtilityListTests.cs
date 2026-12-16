@@ -171,7 +171,8 @@ public sealed class UtilityListTests {
         var profile = Guid.NewGuid();
         var (app, workspace, space) = Seeded(DevicePlatform.Desktop, [
             Archived("A", "https://closed.example/#section", Now.AddDays(-2), ArchiveReason.Closed)
-        ], [Visit("closed", Now), Visit("other", Now) with { Title = "closed.example" }], profile);
+        ], [Visit("closed", Now), Visit("other", Now) with { Title = "closed.example" }, Visit("closed", Now.AddDays(-3))],
+            profile);
         using var disposal = app;
         var file = Guid.NewGuid();
         app.Send(new BeginDownload(file, profile, "a.pdf", Now, false));
@@ -193,10 +194,14 @@ public sealed class UtilityListTests {
         Assert.Single(recent.Selection.History);
         Assert.Empty(recent.Selection.Archive);
         var paired = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host]));
-        Assert.NotNull(Assert.IsType<ArchiveUtilityRow>(Assert.Single(Assert.Single(paired.Sections).Rows)).History);
-        Assert.Single(paired.Selection.History);
+        Assert.Equal(Now, Assert.IsType<ArchiveUtilityRow>(Assert.Single(Assert.Single(paired.Sections).Rows)).History?.LastVisitedAt);
+        Assert.Equal(2, paired.Selection.History.Count);
         Assert.Single(paired.Selection.Archive);
-        app.Send(new ClearLibrary(workspace, space, UtilitySurface.Library, paired.Selection));
+        app.Send(new ClearLibrary(workspace, space, UtilitySurface.Library, recent.Selection));
+        var earlier = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host]));
+        Assert.Equal(Now.AddDays(-3),
+            Assert.IsType<ArchiveUtilityRow>(Assert.Single(Assert.Single(earlier.Sections).Rows)).History?.LastVisitedAt);
+        app.Send(new ClearLibrary(workspace, space, UtilitySurface.Library, earlier.Selection));
         var remaining = Sections(Read(app, workspace, space, UtilitySurface.Library));
         Assert.Empty(remaining.Selection.Archive);
         Assert.Equal("https://other.example/", remaining.Sections.SelectMany(section => section.Rows)

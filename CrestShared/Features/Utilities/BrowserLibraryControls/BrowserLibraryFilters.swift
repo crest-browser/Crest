@@ -51,11 +51,7 @@ extension LibrarySelection {
 
     var details: String {
         var lines: [String] = []
-        if !history.isEmpty {
-            lines.append(String(localized: "History entries: \(history.count)"))
-            lines.append(
-                String(localized: "All visits to these addresses are removed from this Space and its linked Spaces."))
-        }
+        if !history.isEmpty { lines.append(String(localized: "History entries: \(history.count)")) }
         if !archive.isEmpty { lines.append(String(localized: "Archived tabs: \(archive.count)")) }
         if !downloads.isEmpty {
             lines.append(String(localized: "Download records: \(downloads.count)"))

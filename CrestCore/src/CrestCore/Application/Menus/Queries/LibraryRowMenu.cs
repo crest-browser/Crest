@@ -4,6 +4,8 @@ namespace CrestCore.Contracts;
 
 /// A page in a Library list or grid. Only records attached to this row
 /// appear, so a paired result can forget one without removing the other.
+/// Removing its history takes every visit to its address the group holds, as
+/// they stood when the menu opened, since a paired row stands for all of them.
 public sealed record LibraryRowMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceId, UtilitySurface Surface,
     LibraryRecord? History, LibraryRecord? Archive) : Query<MenuAnswer> {
     #region Actions - Answering
@@ -20,9 +22,11 @@ public sealed record LibraryRowMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceI
             menu.Add(Website(address.Host, MenuLabel.ExcludeWebsite, true));
             menu.Separator();
         }
-        if (history is not null && History is not null) {
+        if (history is not null) {
+            LibraryRecord[] visits = [.. scope.Session.GroupHistory(scope.Space).Where(entry => entry.Url == history.Url)
+                .Select(entry => new LibraryRecord(entry.Id, entry.LastVisitedAt))];
             menu.Add(new MenuActionRow(MenuLabel.RemoveHistoryEntry.Plain(), new SymbolMenuIcon(UtilitySurface.History.Symbol),
-                new RemoveLibraryRecord(WorkspaceId, SpaceId, Surface, new(scope.Space.ProfileId, [History], [], [])), IsDestructive: true));
+                new RemoveLibraryRecord(WorkspaceId, SpaceId, Surface, new(scope.Space.ProfileId, visits, [], [])), IsDestructive: true));
         }
         if (archive is not null && Archive is not null) {
             menu.Add(new MenuActionRow(MenuLabel.RemoveArchivedTab.Plain(), new SymbolMenuIcon(UtilitySurface.Archive.Symbol),
