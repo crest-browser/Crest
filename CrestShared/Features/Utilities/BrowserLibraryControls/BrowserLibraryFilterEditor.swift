@@ -12,8 +12,7 @@ struct BrowserLibraryFilterEditor: View {
     @State private var field: LibraryField?
     @State private var value: String
     @State private var excluded: Bool
-    @State private var start: Date
-    @State private var end: Date
+    @State private var showsRange: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
     @FocusState private var typing: Bool
@@ -35,8 +34,7 @@ struct BrowserLibraryFilterEditor: View {
         _field = State(initialValue: chip?.field)
         _value = State(initialValue: chip?.value ?? "")
         _excluded = State(initialValue: chip?.excluded ?? false)
-        _start = State(initialValue: chip?.start ?? .now)
-        _end = State(initialValue: chip?.until?.addingTimeInterval(-1) ?? .now)
+        _showsRange = State(initialValue: chip?.start != nil)
     }
 
     var body: some View {
@@ -61,7 +59,13 @@ struct BrowserLibraryFilterEditor: View {
                     }
                 }
             } else if let field {
-                if !field.choices.isEmpty { scrolling { choices(field) } }
+                if showsRange {
+                    scrolling {
+                        BrowserLibraryDateRange(field: field, editing: editing, apply: apply)
+                    }
+                } else if !field.choices.isEmpty {
+                    scrolling { choices(field) }
+                }
             } else {
                 scrolling { fields }
             }
@@ -94,17 +98,25 @@ struct BrowserLibraryFilterEditor: View {
         VStack(alignment: .leading, spacing: CrestSpacing.extraSmall) {
             if let field {
                 Button {
+                    if showsRange {
+                        showsRange = false
+                        return
+                    }
                     self.field = nil
                     value = ""
                     excluded = false
                 } label: {
-                    Label(String(localized: field.label), systemImage: "chevron.backward")
-                        .font(.callout.weight(.semibold))
-                        .padding(.horizontal, CrestSpacing.small)
-                        .frame(minHeight: target)
+                    Label {
+                        if showsRange { Text("Date Range") } else { Text(field.label) }
+                    } icon: {
+                        Image(systemName: "chevron.backward")
+                    }
+                    .font(.callout.weight(.semibold))
+                    .padding(.horizontal, CrestSpacing.small)
+                    .frame(minHeight: target)
                 }
                 .buttonStyle(CrestChromeButtonStyle(controlSize: nil))
-                .accessibilityHint("Back to filters")
+                .accessibilityHint(showsRange ? Text("Back to dates") : Text("Back to filters"))
                 if !field.offersRange {
                     Picker("Filter", selection: $excluded) {
                         Text("Include").tag(false)
@@ -160,6 +172,7 @@ struct BrowserLibraryFilterEditor: View {
         .scrollBounceBehavior(.basedOnSize)
         .frame(minHeight: 0, idealHeight: listHeight, maxHeight: listHeight)
         .id(field)
+        .id(showsRange)
     }
 
     private var fields: some View {
@@ -202,19 +215,10 @@ struct BrowserLibraryFilterEditor: View {
             }
             if field.offersRange {
                 Divider().padding(.vertical, CrestSpacing.extraSmall)
-                DatePicker("From", selection: $start, in: ...Date.now, displayedComponents: .date)
-                DatePicker("Through", selection: $end, in: ...Date.now, displayedComponents: .date)
-                Button("Apply Range") {
-                    let calendar = Calendar.autoupdatingCurrent
-                    let until = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: end))
-                    apply(
-                        LibraryChip(
-                            field: field, choice: nil, value: "", excluded: false,
-                            start: calendar.startOfDay(for: start), until: until))
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(Calendar.current.startOfDay(for: start) > end)
-                .padding(.top, CrestSpacing.extraSmall)
+                row(
+                    String(localized: "Custom Range"), symbol: "calendar.badge.clock", selected: editing?.start != nil,
+                    opens: true
+                ) { showsRange = true }
             }
         }
     }

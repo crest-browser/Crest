@@ -75,12 +75,8 @@ struct BrowserLibraryFilters: View {
                 } label: {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: CrestSpacing.extraSmall) {
-                            #if os(iOS)
-                                Label("Filter", systemImage: "plus.circle")
-                            #else
-                                Text(surface.libraryViewTitle).fontWeight(.semibold)
-                                Image(systemName: "plus.circle")
-                            #endif
+                            Text("Filters").fontWeight(.semibold)
+                            Image(systemName: "plus.circle")
                         }.fixedSize()
                         Image(systemName: "plus.circle")
                     }
@@ -90,7 +86,7 @@ struct BrowserLibraryFilters: View {
                 .accessibilityLabel(Text(surface.filterLabel))
                 .help("Add Filter")
                 .buttonStyle(CrestChromeButtonStyle(controlSize: nil))
-                .crestPopover(isPresented: $adding, arrowEdge: .top) { editor(nil) }
+                .crestPopover(isPresented: $adding) { editor(nil) }
                 Spacer(minLength: 0)
                 if let selection, selection.count > 0 {
                     Button {
@@ -126,28 +122,7 @@ struct BrowserLibraryFilters: View {
                         ScrollView(.horizontal) {
                             HStack(spacing: CrestSpacing.extraSmall) {
                                 ForEach(chips, id: \.self) { chip in
-                                    HStack(spacing: 0) {
-                                        Button {
-                                            editing = chip
-                                        } label: {
-                                            Label(chip.title, systemImage: chip.field.symbol)
-                                                .lineLimit(1)
-                                                .truncationMode(.middle)
-                                                .frame(maxWidth: 165)
-                                                .padding(.leading, CrestSpacing.small)
-                                                .frame(height: height)
-                                        }
-                                        Button {
-                                            chips.removeAll { $0 == chip }
-                                        } label: {
-                                            Image(systemName: "xmark").frame(width: height, height: height)
-                                        }
-                                        .accessibilityLabel("Remove \(chip.title)")
-                                    }
-                                    .background(CrestSpaceIconPickerTone.over(colorScheme).wellColor, in: Capsule())
-                                    .buttonStyle(CrestChromeButtonStyle(controlSize: nil))
-                                    .help(chip.title)
-                                    .id(chip)
+                                    filterChip(chip)
                                 }
                             }
                             .font(.caption.weight(.medium))
@@ -155,7 +130,6 @@ struct BrowserLibraryFilters: View {
                         .onChange(of: chips.last) { _, last in
                             if let last { reader.scrollTo(last, anchor: .trailing) }
                         }
-                        .crestPopover(item: $editing, arrowEdge: .top) { editor($0) }
                     }
                     if chips.count > 1 {
                         Button {
@@ -179,6 +153,41 @@ struct BrowserLibraryFilters: View {
 
     // MARK: - Actions - Filtering
 
+    /// The edit surface follows the whole capsule. The remove control sits
+    /// inside its trailing curve but still owns the full square at that end.
+    private func filterChip(_ chip: LibraryChip) -> some View {
+        let inset = CrestSpacing.extraSmall
+        let isEditing = Binding(
+            get: { editing == chip },
+            set: { if !$0 && editing == chip { editing = nil } }
+        )
+        return Button {
+            editing = chip
+        } label: {
+            Label(chip.title, systemImage: chip.field.symbol)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: 165)
+                .padding(.leading, CrestSpacing.medium)
+                .padding(.trailing, height)
+                .frame(height: height)
+        }
+        .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: height / 2))
+        .help(chip.title)
+        .overlay(alignment: .trailing) {
+            Button {
+                chips.removeAll { $0 == chip }
+            } label: {
+                Image(systemName: "xmark")
+            }
+            .buttonStyle(CrestChromeButtonStyle.circle(diameter: height - 2 * inset, hitOutset: inset))
+            .accessibilityLabel("Remove \(chip.title)")
+        }
+        .background(CrestSpaceIconPickerTone.over(colorScheme).wellColor)
+        .clipShape(Capsule())
+        .crestPopover(isPresented: isEditing) { editor(chip) }
+    }
+
     private func editor(_ old: LibraryChip?) -> some View {
         BrowserLibraryFilterEditor(surface: surface, chips: chips, websites: websites, chip: old) { new in
             chips.removeAll {
@@ -191,8 +200,4 @@ struct BrowserLibraryFilters: View {
             editing = nil
         }
     }
-}
-
-extension LibraryChip: Identifiable {
-    var id: Self { self }
 }

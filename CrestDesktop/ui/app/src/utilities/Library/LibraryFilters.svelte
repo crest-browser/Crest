@@ -27,7 +27,7 @@
         onclick={(event) => model.open(event.currentTarget)}
         {@attach ChromeButtonPress.surface}
     >
-        <span class="heading">{model.heading}</span><SymbolIcon name="plus.circle" size={14} />
+        <span class="heading">{LibraryFiltersModel.filters}</span><SymbolIcon name="plus.circle" size={14} />
     </button>
     <div class="spacer"></div>
     {#if model.count}
@@ -117,10 +117,12 @@
                 <button
                     type="button"
                     class="chrome-button back"
-                    onclick={() => model.choose(null)}
+                    onclick={() => model.back()}
                     {@attach ChromeButtonPress.surface}
                 >
-                    <SymbolIcon name="chevron.left" size={14} />{model.field.label}
+                    <SymbolIcon name="chevron.left" size={14} />{model.showsRange
+                        ? LibraryFiltersModel.dateRange
+                        : model.field.label}
                 </button>
                 {#if model.canExclude}
                     <div class="mode">
@@ -144,36 +146,58 @@
                         </button>
                     </div>
                 {/if}
-                {#each model.field.choices as choice (choice.name)}
-                    <button
-                        type="button"
-                        class="chrome-button"
-                        onclick={() => model.apply(choice)}
-                        {@attach ChromeButtonPress.surface}
-                    >
-                        <SymbolIcon name={choice.symbol} size={14} />{choice.title}
-                        {#if model.selected(choice)}<span class="spacer"></span><SymbolIcon
-                                name="checkmark"
-                                size={12}
-                            />{/if}
-                    </button>
-                {/each}
-                {#if model.field.offersRange}
-                    <label>
-                        {LibraryFiltersModel.from}<input type="date" max={model.today} bind:value={model.start} />
-                    </label>
-                    <label>
-                        {LibraryFiltersModel.through}<input type="date" max={model.today} bind:value={model.end} />
-                    </label>
-                    <button
-                        class="chrome-button"
-                        type="button"
-                        disabled={!model.validRange}
-                        onclick={() => model.apply()}
-                        {@attach ChromeButtonPress.surface}
-                    >
-                        {LibraryFiltersModel.apply}
-                    </button>
+                {#if model.showsRange}
+                    <div class="range">
+                        <label>
+                            {LibraryFiltersModel.from}<input type="date" max={model.today} bind:value={model.start} />
+                        </label>
+                        <label>
+                            {LibraryFiltersModel.through}<input
+                                type="date"
+                                min={model.start}
+                                max={model.today}
+                                bind:value={model.end}
+                            />
+                        </label>
+                    </div>
+                    <div class="controls">
+                        <button
+                            class="chrome-button"
+                            type="button"
+                            disabled={!model.validRange}
+                            onclick={() => model.apply()}
+                            {@attach ChromeButtonPress.surface}
+                        >
+                            {LibraryFiltersModel.apply}
+                        </button>
+                    </div>
+                {:else}
+                    {#each model.field.choices as choice (choice.name)}
+                        <button
+                            type="button"
+                            class="chrome-button"
+                            onclick={() => model.apply(choice)}
+                            {@attach ChromeButtonPress.surface}
+                        >
+                            <SymbolIcon name={choice.symbol} size={14} />{choice.title}
+                            {#if model.selected(choice)}<span class="spacer"></span><SymbolIcon
+                                    name="checkmark"
+                                    size={12}
+                                />{/if}
+                        </button>
+                    {/each}
+                    {#if model.field.offersRange}
+                        <button
+                            type="button"
+                            class="chrome-button"
+                            onclick={() => model.showRange()}
+                            {@attach ChromeButtonPress.surface}
+                        >
+                            <SymbolIcon name="calendar.badge.clock" size={14} />{LibraryFiltersModel.customRange}
+                            <span class="spacer"></span>
+                            <SymbolIcon name="chevron.right" size={11} />
+                        </button>
+                    {/if}
                 {/if}
                 {#if model.acceptsText}
                     <form onsubmit={(event) => model.submit(event)}>
@@ -287,13 +311,26 @@
         text-overflow: ellipsis;
     }
     .chip {
-        border-radius: var(--library-well-radius);
+        position: relative;
+        border-radius: var(--crest-radius-pill);
         background: rgb(var(--primary-rgb) / var(--crest-opacity-quiet-button-rest));
         max-width: 100%;
         gap: 0;
     }
+    .chip button:first-child {
+        border-radius: inherit;
+        padding-inline: var(--crest-space-medium) var(--crest-sidebar-pointer-target);
+    }
     .chip button:last-child {
-        flex: none;
+        position: absolute;
+        inset-inline-end: 0;
+        width: var(--crest-sidebar-pointer-target);
+        border-radius: var(--crest-radius-pill);
+        padding: 0;
+        justify-content: center;
+    }
+    .chip button:last-child::after {
+        inset: var(--crest-space-extraSmall);
     }
     .chip-strip > button {
         flex: none;
@@ -385,8 +422,19 @@
     .controls .destructive {
         color: var(--status-danger);
     }
-    label {
-        padding: var(--crest-space-extraSmall);
+    .range {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: var(--crest-space-small);
+        padding: var(--crest-space-small);
+    }
+    .range label {
+        display: grid;
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
+    }
+    .range input {
+        border-radius: var(--crest-radius-compact);
     }
     input {
         min-width: 0;

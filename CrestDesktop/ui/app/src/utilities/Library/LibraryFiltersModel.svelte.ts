@@ -31,6 +31,9 @@ export class LibraryFiltersModel {
     // #region Static Variables
 
     private static readonly dates = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+    public static readonly filters = "Filters";
+    public static readonly customRange = "Custom Range";
+    public static readonly dateRange = "Date Range";
     public static readonly add = "Add Filter";
     public static readonly clear = "Clear";
     public static readonly reset = "Reset";
@@ -54,6 +57,7 @@ export class LibraryFiltersModel {
     public field = $state.raw<LibraryField | null>(null);
     public value = $state("");
     public excluded = $state(false);
+    public showsRange = $state(false);
     public start = $state("");
     public end = $state("");
 
@@ -156,8 +160,18 @@ export class LibraryFiltersModel {
         this.field = chip?.field ?? null;
         this.excluded = chip?.excluded ?? false;
         this.value = chip?.value ?? "";
+        this.showsRange = Boolean(chip?.start);
         this.start = this.dateString(chip?.start ?? new Date());
         this.end = this.dateString(chip?.until ? new Date(chip.until.getTime() - 1) : new Date());
+    }
+
+    public showRange(): void {
+        this.showsRange = true;
+    }
+
+    public back(): void {
+        if (this.showsRange) this.showsRange = false;
+        else this.choose(null);
     }
 
     public choose(field: LibraryField | null): void {
