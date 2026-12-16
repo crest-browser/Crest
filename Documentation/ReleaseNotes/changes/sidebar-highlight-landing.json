@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-highlight-landing",
+      "category": "fixed",
+      "message": "The sidebar highlight now glides to the selected tab or pinned tab in one smooth motion and stops exactly in place, without pausing, jittering or snapping at the end.",
+      "platforms": ["mac"]
+    }
+  ]
+}

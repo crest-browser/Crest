@@ -177,19 +177,24 @@ final class SidebarListSelector: NSView {
         let poses: [SidebarListSelectorPose]
         let duration: TimeInterval
         let step: TimeInterval
+        /// When on the media clock the move shows its first sample, or nil
+        /// for the frame that first shows it.
+        let begin: CFTimeInterval?
 
         // MARK: - Initializers
 
-        /// `motion` from `start` on its clock, for as long as `duration`.
+        /// `motion` from `start` on its clock, for as long as `duration`,
+        /// shown from `begin` on the media clock.
         init(
             _ motion: SidebarListSelectorMotion, from start: TimeInterval, lasting duration: TimeInterval,
-            step: TimeInterval
+            step: TimeInterval, begin: CFTimeInterval?
         ) {
             let count = max(1, Int((duration / step).rounded(.up)))
             times = (0...count).map { start + min(duration, Double($0) * step) }
             poses = times.map { motion.pose(at: $0) }
             self.duration = duration
             self.step = step
+            self.begin = begin
         }
 
         // MARK: - Actions - Playing
@@ -206,6 +211,7 @@ final class SidebarListSelector: NSView {
             let animation = BrowserStagePiece.motion(keyPath, on: layer, lasting: duration, step: step) { time in
                 value(min(poses.count - 1, Int((time / step - 0.001).rounded(.up))))
             }
+            if let begin { animation.beginTime = layer.convertTime(begin, from: nil) }
             animation.isAdditive = isAdditive
             layer.add(animation, forKey: key ?? keyPath)
         }
@@ -248,6 +254,7 @@ final class SidebarListSelector: NSView {
     /// large as the list whatever the surface's size.
     private let halo = Part()
     private let shadowLayer = CALayer()
+    private let shadowMask = CAShapeLayer()
     private let glowLayer = CALayer()
     private let glowMask = CAShapeLayer()
     private let body = Sheet(frame: .zero)
@@ -302,12 +309,7 @@ final class SidebarListSelector: NSView {
     }
 
     /// The time on the motion's clock.
-    var time: TimeInterval {
-        guard let elapsed = BrowserStagePiece.elapsed(Self.travelKey, on: body.layer, at: CACurrentMediaTime()) else {
-            return playing.end
-        }
-        return min(playing.end, playing.start + elapsed)
-    }
+    var time: TimeInterval { time(at: CACurrentMediaTime()).clock }
 
     private var frameStep: TimeInterval { BrowserStagePiece.frameStep(on: window?.screen) }
 
@@ -321,7 +323,8 @@ final class SidebarListSelector: NSView {
         halo.wantsLayer = true
         addSubview(halo)
         for layer in [shadowLayer, glowLayer] { halo.layer?.addSublayer(layer) }
-        glowMask.fillRule = .evenOdd
+        for mask in [shadowMask, glowMask] { mask.fillRule = .evenOdd }
+        shadowLayer.mask = shadowMask
         glowLayer.mask = glowMask
         addSubview(body)
         for carrier in carriers { body.addSubview(carrier.view) }
@@ -570,7 +573,7 @@ final class SidebarListSelector: NSView {
 
     private func stopPlaying() {
         body.stopPlaying()
-        for layer in [layer, halo.layer, shadowLayer, glowLayer, glowMask, press?.layer] {
+        for layer in [layer, halo.layer, shadowLayer, shadowMask, glowLayer, glowMask, press?.layer] {
             layer?.removeAllAnimations()
         }
         for carrier in carriers {
@@ -578,15 +581,29 @@ final class SidebarListSelector: NSView {
         }
     }
 
+    /// The time on the motion's clock at `now` on the media clock, and
+    /// whether the motion shows then, part of the way along.
+    private func time(at now: CFTimeInterval) -> (clock: TimeInterval, isShowing: Bool) {
+        guard let elapsed = BrowserStagePiece.elapsed(Self.travelKey, on: body.layer, at: now) else {
+            return (playing.end, false)
+        }
+        let clock = min(playing.end, playing.start + elapsed)
+        return (clock, elapsed > 0 && clock < playing.end)
+    }
+
     /// Lays the selection where its motion settles, and plays the way there
     /// from where it shows now.
     private func render() {
         guard let motion else { return }
-        let start = time
+        let now = CACurrentMediaTime()
+        let (start, isShowing) = time(at: now)
         let end = max(start, motion.settlesAt ?? start)
         let plays = end > start && window != nil
         if !plays { settleContent() }
-        let reel = Reel(motion, from: start, lasting: end - start, step: frameStep)
+        // A move that takes over one on screen goes on from where that one
+        // shows, however long the main thread holds the commit that brings
+        // it. A first one waits for the frame that shows it.
+        let reel = Reel(motion, from: start, lasting: end - start, step: frameStep, begin: isShowing ? now : nil)
         generation += 1
         let current = generation
         isHidden = false
@@ -644,10 +661,11 @@ final class SidebarListSelector: NSView {
         press?.layer?.opacity = pressOpacity(in: pose)
         halo.frame = CGRect(origin: pose.frame.origin, size: bounds.size)
         let haloBounds = halo.layer?.bounds ?? .zero
-        for layer in [shadowLayer, glowLayer, glowMask] { layer.frame = haloBounds }
+        for layer in [shadowLayer, shadowMask, glowLayer, glowMask] { layer.frame = haloBounds }
         shadowLayer.shadowPath = haloPath(around: pose)
         glowLayer.shadowPath = shadowLayer.shadowPath
-        glowMask.path = glowMaskPath(around: pose)
+        shadowMask.path = haloMaskPath(around: pose)
+        glowMask.path = shadowMask.path
     }
 
     /// Plays `motion` as `reel` samples it.
@@ -661,10 +679,11 @@ final class SidebarListSelector: NSView {
         if reel.changesShape(from: rest) {
             if surfaces[0]?.style.shadow != nil {
                 reel.add("shadowPath", to: shadowLayer) { haloPath(around: poses[$0]) }
+                reel.add("path", to: shadowMask) { haloMaskPath(around: poses[$0]) }
             }
             if hasGlow {
                 reel.add("shadowPath", to: glowLayer) { haloPath(around: poses[$0]) }
-                reel.add("path", to: glowMask) { glowMaskPath(around: poses[$0]) }
+                reel.add("path", to: glowMask) { haloMaskPath(around: poses[$0]) }
             }
         }
         if hasGlow, let styles = blend?.styles {
@@ -778,14 +797,16 @@ final class SidebarListSelector: NSView {
     /// The surface's outline in the halo, which begins where the surface does.
     private func haloPath(around pose: SidebarListSelectorPose) -> CGPath {
         let radius = min(pose.cornerRadius, pose.frame.width / 2, pose.frame.height / 2)
-        return CGPath(
-            roundedRect: halo.convertToLayer(CGRect(origin: .zero, size: pose.frame.size)), cornerWidth: radius,
-            cornerHeight: radius, transform: nil)
+        // The continuous corners the surface has.
+        return Path(
+            roundedRect: halo.convertToLayer(CGRect(origin: .zero, size: pose.frame.size)), cornerRadius: radius,
+            style: .continuous
+        ).cgPath
     }
 
-    /// All round the surface but not under it, where a glow would show
-    /// through the paper.
-    private func glowMaskPath(around pose: SidebarListSelectorPose) -> CGPath {
+    /// All round the surface but not under it, where a shadow or a glow
+    /// would show through the paper, which casts its own.
+    private func haloMaskPath(around pose: SidebarListSelectorPose) -> CGPath {
         let path = CGMutablePath()
         let outset = BrowserTabSelectionGlow.outset
         path.addRect(
