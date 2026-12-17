@@ -157,6 +157,7 @@ struct BrowserLayoutEditorView: View {
                 } end: {
                     commitWidth(of: side, isPrimary: isPrimary)
                 }
+                .onDisappear { dropWidth(of: side.region.edge) }
             }
         }
         .frame(width: rect.width, height: rect.height)
@@ -291,8 +292,10 @@ struct BrowserLayoutEditorView: View {
             CGFloat(LayoutEdge.wideMaximumWidth), max(CGFloat(LayoutEdge.railMinimumWidth), moved))
     }
 
-    /// Settles a dragged side as a rail or a wide side. A wide sidebar keeps
-    /// each window's own width, as dragging its edge always has.
+    /// Settles a dragged side as a rail or a wide side, as a layout change
+    /// Undo takes back. A wide sidebar keeps each window's own width, which
+    /// its edge sets outside the editor, so a drag that leaves it wide snaps
+    /// back to that width.
     private func commitWidth(of side: BrowserLayoutPlan.Side, isPrimary: Bool) {
         let edge = side.region.edge
         widthStarts[edge] = nil
@@ -304,7 +307,14 @@ struct BrowserLayoutEditorView: View {
             session.setWidth(of: edge, to: settled)
             return
         }
-        _ = model.commitSidebarWidth(CGFloat(settled))
         if side.isRail { session.setWidth(of: edge, to: Double(LayoutEdge.standardSideWidth)) }
+    }
+
+    /// Lets go of a side's dragged width without settling it, when its handle
+    /// goes before the drag ends.
+    private func dropWidth(of edge: LayoutEdge) {
+        widthStarts[edge] = nil
+        widthRevisions[edge] = nil
+        widthDrafts[edge] = nil
     }
 }

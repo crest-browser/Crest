@@ -95,7 +95,8 @@ struct BrowserRootSidebarContextReader<Content: View>: View {
         BrowserSidebarUtilityCoordinator(
             browser: model.browser,
             pages: model.pages,
-            spaceAccess: model.spaceAccess
+            spaceAccess: model.spaceAccess,
+            showsUtilityPane: { [model] in model.showsUtilityPane }
         )
     }
 

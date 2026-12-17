@@ -348,7 +348,13 @@ public sealed partial class BrowserContractsTests {
             """{"schema":1,"revision":2,"regions":[{"edge":"top","items":[{"id":"nope","kind":"back","mark":1}]}]}""",
             $$"""{"schema":1,"revision":2,"regions":[{"edge":"top","items":[{"id":"{{Guid.NewGuid()}}","kind":"weather","row":"x"}]}]}""",
             """{"schema":1,"revision":9223372036854775807}""",
-            """{"schema":1,"revision":1,"regions":[{"edge":"\uD800","items":[]}]}"""
+            """{"schema":1,"revision":1,"regions":[{"edge":"\uD800","items":[]}]}""",
+            // An item that is both a row and a kind, or a row that is null.
+            $$"""{"schema":1,"revision":2,"regions":[{"edge":"top","items":[{"id":"{{Guid.NewGuid()}}","kind":"weather","row":[],"city":"Porto"}]}]}""",
+            $$"""{"schema":1,"revision":2,"regions":[{"edge":"top","items":[{"id":"{{Guid.NewGuid()}}","kind":"weather","row":null}]}]}""",
+            // A piece nested so deep that moving it into a row would take the
+            // document past what it reads.
+            $$"""{"schema":1,"revision":2,"regions":[{"edge":"top","items":[{"id":"{{Guid.NewGuid()}}","kind":"back","deep":{{new string('[', 505) + new string(']', 505)}}}]}]}"""
         ];
         foreach (var document in damaged) {
             using var directory = new StorageDirectory();
@@ -444,9 +450,15 @@ public sealed partial class BrowserContractsTests {
     [Fact]
     public void ALaterBuildsLayoutIsNeverWrittenOverHoweverItReads() {
         var deep = new string('[', 70) + new string(']', 70);
+        var deeper = new string('[', 600) + new string(']', 600);
         string[] later = [
             $$"""{"schema":7,"revision":3,"customized":true,"regions":{{deep}}}""",
-            """{"schema":7,"revision":"third","regions":"elsewhere"}"""
+            """{"schema":7,"revision":"third","regions":"elsewhere"}""",
+            // Deeper than this build reads, its schema first or after its body,
+            // or broken off after naming its schema.
+            $$"""{"schema":7,"revision":"third","regions":{{deeper}}}""",
+            $$"""{"regions":{{deeper}},"schema":7,"revision":3}""",
+            """{"schema":7,"revision":3,"regions":[[["""
         ];
         foreach (var document in later) {
             using var directory = new StorageDirectory();
@@ -469,6 +481,50 @@ public sealed partial class BrowserContractsTests {
             Assert.Equal(document, DeviceLayoutDocument.Write(DeviceLayout.Compatible(DeviceAppearance.Default, 9) with { IsCustomized = true },
                 DeviceLayoutItems.None, document));
         }
+    }
+
+    [Fact]
+    public void ALayoutAtItsLastRevisionTakesNoMoreChanges() {
+        using var directory = new StorageDirectory();
+        SeedLaterBuild(directory);
+        var last = JsonNode.Parse(StoredLayout(directory))!.AsObject();
+        last["revision"] = 9_007_199_254_740_991;
+        StoreLayout(directory, last.ToJsonString());
+        {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            var shown = Layout(app.Send(new AdoptDeviceLayout()));
+            Assert.True(shown.IsCustomized);
+            Assert.IsType<LayoutReadOnly>(Assert.Throws<Rejected>(() =>
+                app.Send(new ReviseDeviceLayout(WithLeading(shown, region => region with { Extent = 300 }), shown.Revision))).Rejection);
+            Assert.IsType<LayoutReadOnly>(Assert.Throws<Rejected>(() => app.Send(new ResetDeviceLayout(shown.Revision))).Rejection);
+            app.Send(new ChooseAddressBarPlacement(AddressBarPlacement.Top));
+        }
+        var (relaunched, _, _) = DeviceApp(directory);
+        using var relaunch = relaunched;
+        var reopened = Layout(relaunched.Send(new AdoptDeviceLayout()));
+        Assert.True(reopened.IsCustomized);
+        Assert.Equal(9_007_199_254_740_991, reopened.Revision);
+    }
+
+    [Fact]
+    public void AnIdentityAnotherKindTookInBetweenGetsItsOwnFieldsBack() {
+        using var directory = new StorageDirectory();
+        var (weather, back) = SeedLaterBuild(directory);
+        var (app, _, _) = DeviceApp(directory);
+        using var disposal = app;
+        var shown = Layout(app.Send(new AdoptDeviceLayout()));
+        var retyped = WithLeading(shown, region => region with {
+            Items = [((LayoutRow)region.Items[0]) with {
+                Items = [.. ((LayoutRow)region.Items[0]).Items.Select(item =>
+                    item.Id == back ? (LayoutItem)new LayoutPiece(back, LayoutPieceKind.Share, 1, false) : item)]
+            }, .. region.Items.Skip(1)]
+        });
+        var share = Layout(app.Send(new ReviseDeviceLayout(retyped, shown.Revision)));
+        AwaitStored(app, directory, stored => !stored.Contains("hold", StringComparison.Ordinal));
+        var restored = Layout(app.Send(new ReviseDeviceLayout(shown, share.Revision)));
+        AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored).Layout!.Revision == restored.Revision);
+        AssertLaterBuildKept(StoredLayout(directory), weather);
     }
 
     [Fact]

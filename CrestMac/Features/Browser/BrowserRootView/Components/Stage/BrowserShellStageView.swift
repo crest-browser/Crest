@@ -2,6 +2,14 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
+/// A view that keeps what stands on it out of the pointer's way for now, as
+/// the window's stage does under the layout editor. What reads events outside
+/// the views they hit, as the Space pager's wheel does, asks it.
+@MainActor
+protocol BrowserInertCovering: NSView {
+    var isInert: @MainActor () -> Bool { get }
+}
+
 /// The native view behind ``BrowserShellStage``: the page's hosting view, and
 /// above it the sidebar's, on a carrier whose layer slides it.
 ///
@@ -12,7 +20,9 @@ import SwiftUI
 /// fits the page to its new width. The window's buttons, which ride on the
 /// sidebar's card, wait out the slide and come back where it lands.
 @MainActor
-final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Secondary: View>: NSView {
+final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Secondary: View>:
+    NSView, BrowserInertCovering
+{
     // MARK: - Types
 
     private typealias SidebarRoot = BrowserShellStageSidebar<Sidebar>
@@ -58,6 +68,12 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     /// way. The stage turns them away itself: SwiftUI's own modifiers around
     /// it would reach into each hosting view and move its native views.
     var isInert: @MainActor () -> Bool = { false }
+    /// Whether the bars take every press over the page for now, as they do
+    /// while a flyout of theirs stands over it.
+    var barsTakePage: @MainActor () -> Bool {
+        get { pageBarHost.takesEveryHit }
+        set { pageBarHost.takesEveryHit = newValue }
+    }
     private var placement: BrowserShellStagePlacement?
     private var liesOnLeft = true
     /// The place the sidebar draws itself in: where it shows, or last showed.
@@ -270,6 +286,10 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
             guard content.width < window.contentMinSize.width else { return }
             var frame = window.frame
             frame.size.width += window.contentMinSize.width - content.width
+            // A window against the screen's trailing edge grows back into it.
+            if let visible = window.screen?.visibleFrame, frame.maxX > visible.maxX {
+                frame.origin.x = max(visible.minX, frame.origin.x - (frame.maxX - visible.maxX))
+            }
             window.setFrame(frame, display: true, animate: false)
         }
     }
@@ -278,11 +298,16 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     private func arrange(at time: TimeInterval) {
         let size = bounds.size
         // The side across from the sidebar stands at the window's other edge,
-        // giving way so the page keeps its narrowest width.
+        // giving way so the page keeps its narrowest width, though never
+        // narrower than a rail, so what it holds stays on show in a window
+        // that can't grow, as in full screen.
         let sidebarReserve = leftReserve.value(at: time) + rightReserve.value(at: time)
         holdPageFloor(sides: CGFloat(leftReserve.target + rightReserve.target) + insets.secondaryWidth)
         let secondaryWidth = min(
-            insets.secondaryWidth, max(0, size.width - sidebarReserve - BrowserLayoutPlan.minimumPageWidth))
+            insets.secondaryWidth,
+            max(
+                CGFloat(LayoutEdge.railMinimumWidth),
+                size.width - sidebarReserve - BrowserLayoutPlan.minimumPageWidth))
         let left = leftReserve.value(at: time) + (liesOnLeft ? 0 : secondaryWidth)
         let right = rightReserve.value(at: time) + (liesOnLeft ? secondaryWidth : 0)
         let area = NSRect(x: left, y: 0, width: max(0, size.width - left - right), height: size.height)

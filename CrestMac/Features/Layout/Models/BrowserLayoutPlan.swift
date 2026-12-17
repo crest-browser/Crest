@@ -75,10 +75,17 @@ struct BrowserLayoutPlan {
             rows.isEmpty ? 0 : firstRowHeight + CGFloat(rows.count - 1) * BrowserLayoutPlan.rowHeight
         }
 
+        /// Whether the bar hides until pointed at. A bar that holds the
+        /// window's buttons stays, as the buttons are the window's own and
+        /// would go on taking presses unseen.
+        @MainActor var hides: Bool {
+            region.autoHides && !holdsWindowButtons
+        }
+
         /// How far presses reach the bar from its edge: all of it, unless
         /// it hides until pointed at and is hidden.
-        func reach(revealed: Bool) -> CGFloat {
-            region.autoHides && !revealed ? BrowserLayoutPlan.revealStrip : height
+        @MainActor func reach(revealed: Bool) -> CGFloat {
+            hides && !revealed ? BrowserLayoutPlan.revealStrip : height
         }
 
         func height(ofRow index: Int) -> CGFloat {
@@ -150,10 +157,10 @@ struct BrowserLayoutPlan {
     /// What the bars and the side across from the sidebar take from the
     /// page. A bar that hides until pointed at takes none of it, and takes
     /// presses only along the edge until it shows.
-    func stageInsets(revealingTop: Bool, revealingBottom: Bool) -> BrowserShellStageInsets {
+    @MainActor func stageInsets(revealingTop: Bool, revealingBottom: Bool) -> BrowserShellStageInsets {
         BrowserShellStageInsets(
-            top: top.map { $0.region.autoHides ? 0 : $0.height } ?? 0,
-            bottom: bottom.map { $0.region.autoHides ? 0 : $0.height } ?? 0,
+            top: top.map { $0.hides ? 0 : $0.height } ?? 0,
+            bottom: bottom.map { $0.hides ? 0 : $0.height } ?? 0,
             secondaryWidth: secondaryWidth,
             topReach: top.map { $0.reach(revealed: revealingTop) } ?? 0,
             bottomReach: bottom.map { $0.reach(revealed: revealingBottom) } ?? 0,
@@ -222,7 +229,7 @@ struct BrowserLayoutPlan {
         item.visit(with: RowReader())
     }
 
-    @MainActor private static func startsWithWindowButtons(_ items: [LayoutItem]) -> Bool {
+    @MainActor static func startsWithWindowButtons(_ items: [LayoutItem]) -> Bool {
         guard let first = items.first, let row = row(first), let lead = row.items.first else { return false }
         return pieces(in: lead).first?.kind == .windowButtons
     }

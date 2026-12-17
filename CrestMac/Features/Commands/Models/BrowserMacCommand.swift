@@ -146,16 +146,19 @@ struct BrowserMacCommand {
     static let clearSiteCache = BrowserMacCommand(
         .clearSiteCache, actsOnPage: true, isAvailable: { $0.commandPageShowsSite },
         run: { $0.clearCommandPageSiteData(.cache) })
-    static let toggleSidebar = BrowserMacCommand(.toggleSidebar) { $0.toggleSidebar() }
+    static let toggleSidebar = BrowserMacCommand(
+        .toggleSidebar, isAvailable: { $0.layoutHasSidebar }, run: { $0.toggleSidebar() })
     static let collapseAllFolders = BrowserMacCommand(
         .collapseAllFolders, isAvailable: { $0.canCollapseAllFolders }, run: { $0.collapseAllFolders() })
-    static let showHistory = BrowserMacCommand(.showHistory) { $0.chrome.toggleUtility(.history) }
+    static let showHistory = BrowserMacCommand(
+        .showHistory, isAvailable: { $0.layoutHasUtilityPane }, run: { $0.chrome.toggleUtility(.history) })
     static let showSpaces = BrowserMacCommand(.showSpaces) { $0.showSpaceManager() }
     static let customizeLayout = BrowserMacCommand(
         .customizeLayout, isOn: { $0.chrome.layoutEditor != nil }, run: { $0.toggleLayoutEditor() })
-    static let showArchive = BrowserMacCommand(.showArchive) { $0.chrome.toggleUtility(.archive) }
+    static let showArchive = BrowserMacCommand(
+        .showArchive, isAvailable: { $0.layoutHasUtilityPane }, run: { $0.chrome.toggleUtility(.archive) })
     static let showDownloads = BrowserMacCommand(
-        .showDownloads, isAvailable: { $0.supportsEngineCapability(.downloads) },
+        .showDownloads, isAvailable: { $0.supportsEngineCapability(.downloads) && $0.layoutHasUtilityPane },
         run: { $0.chrome.toggleUtility(.downloads) })
     static let showWebInspector = BrowserMacCommand(
         .showWebInspector, actsOnPage: true, isAvailable: { $0.supportsPageCapability(.inspector) },

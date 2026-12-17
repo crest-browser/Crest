@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -57,13 +58,14 @@ internal static class DeviceLayoutDocument {
     private const string RowKey = "row";
     private const string ReplacedKey = "replaced";
 
-    /// The highest revision a document may hold: the largest whole number
-    /// every platform's reader keeps exactly.
-    private const long MaximumRevision = 9_007_199_254_740_991;
-
-    /// The deepest a document may nest, past the shape this build writes, so
-    /// a later build's deeper document still reads as far as its schema.
+    /// The deepest a document of this build's shape may nest.
     private const int MaximumDepth = 512;
+
+    /// The deepest one stored item may nest within itself: what is left of
+    /// `MaximumDepth` once the item stands in a row, the deepest place this
+    /// build moves an item to, so no move takes the document past what it
+    /// reads.
+    private const int MaximumItemDepth = MaximumDepth - 8;
 
     #endregion
 
@@ -77,15 +79,18 @@ internal static class DeviceLayoutDocument {
     /// over, and what it holds. A damaged document has no tree.
     private static (JsonObject? Value, StoredDeviceLayout Stored) Decode(string document) {
         try {
-            var value = Parse(document) ?? throw new DamagedLayoutException();
-            var schema = value[SchemaKey] is null ? DeviceLayout.CurrentSchema : Integer(value[SchemaKey]) ?? throw new DamagedLayoutException();
-            if (schema is < 1 or > int.MaxValue) throw new DamagedLayoutException();
-            if (schema > DeviceLayout.CurrentSchema) {
-                var seen = Integer(value[RevisionKey]) is { } stored and >= 0 and <= MaximumRevision ? stored : 0;
-                return (value, new(new((int)schema, seen, IsCustomized: false, IsReadOnly: true, []), DeviceLayoutItems.None));
+            // A later shape is known from its envelope alone, however its
+            // body reads, and is never read further.
+            if (Envelope(document) is { Schema: > DeviceLayout.CurrentSchema } later) {
+                var seen = later.Revision is { } stored and >= 0 and <= DeviceLayout.MaximumRevision ? stored : 0;
+                var schema = (int)Math.Min(later.Schema.Value, int.MaxValue);
+                return (null, new(new(schema, seen, IsCustomized: false, IsReadOnly: true, []), DeviceLayoutItems.None));
             }
+            var value = Parse(document) ?? throw new DamagedLayoutException();
+            if (value[SchemaKey] is not null && Integer(value[SchemaKey]) is not (>= 1 and <= DeviceLayout.CurrentSchema))
+                throw new DamagedLayoutException();
             var revision = value[RevisionKey] is null ? 0 : Integer(value[RevisionKey]) ?? throw new DamagedLayoutException();
-            if (revision is < 0 or > MaximumRevision) throw new DamagedLayoutException();
+            if (revision is < 0 or > DeviceLayout.MaximumRevision) throw new DamagedLayoutException();
             var customized = value[CustomizedKey] is null ? false : Boolean(value[CustomizedKey]) ?? throw new DamagedLayoutException();
             Dictionary<Guid, string> kept = [];
             Dictionary<Guid, string> records = [];
@@ -129,16 +134,19 @@ internal static class DeviceLayoutDocument {
         return items;
     }
 
-    /// One stored item: a row, a piece of a kind this build knows, or a kept
-    /// item, which is noted with what the store holds for it.
+    /// One stored item: a row, which holds a row and no kind, a piece of a
+    /// kind this build knows, or a kept item, which is noted with what the
+    /// store holds for it. A piece or kept item nested too deep to move into
+    /// a row is damaged.
     private static LayoutItem Item(Guid id, JsonObject item, HashSet<Guid> identities, Dictionary<Guid, string> kept,
         Dictionary<Guid, string> records) {
-        if (item[RowKey] is not null) {
-            var row = new LayoutRow(id, Items(item[RowKey] as JsonArray ?? throw new DamagedLayoutException(), identities, kept, records));
+        if (item.ContainsKey(RowKey)) {
+            if (item.ContainsKey(KindKey) || item[RowKey] is not JsonArray members) throw new DamagedLayoutException();
+            var row = new LayoutRow(id, Items(members, identities, kept, records));
             records[id] = item.ToJsonString();
             return row;
         }
-        if (Text(item[KindKey]) is not { } name) throw new DamagedLayoutException();
+        if (Text(item[KindKey]) is not { } name || Depth(item) > MaximumItemDepth) throw new DamagedLayoutException();
         if (LayoutPieceKind.Named(name) is not { } kind) {
             kept[id] = item.ToJsonString();
             return new LayoutKeptItem(id);
@@ -167,7 +175,7 @@ internal static class DeviceLayoutDocument {
         JsonObject document = [];
         if (kept is not null) {
             var (value, stored) = Decode(kept);
-            if (stored.Layout is { IsReadOnly: true }) return kept;
+            if (stored.Layout is { IsReadOnly: true } || layout.Revision > DeviceLayout.MaximumRevision) return kept;
             document = value ?? new JsonObject { [ReplacedKey] = kept };
         }
         document[SchemaKey] = layout.Schema;
@@ -184,8 +192,6 @@ internal static class DeviceLayoutDocument {
                 if (LayoutEdge.Named(Text(region[EdgeKey])) is not { } edge) otherRegions.Add((JsonObject)region.DeepClone());
                 else if (storedRegions.TryAdd(edge, region)) Visit(region[ItemsKey], (id, item) => storedItems.TryAdd(id, item));
             }
-        foreach (var (id, record) in items.Records)
-            if (!storedItems.ContainsKey(id) && Parse(record) is { } restored) storedItems[id] = restored;
         JsonArray regions = [];
         foreach (var region in layout.Regions) {
             var node = storedRegions.TryGetValue(region.Edge, out var was) ? (JsonObject)was.DeepClone() : [];
@@ -200,7 +206,8 @@ internal static class DeviceLayoutDocument {
         return document.ToJsonString();
     }
 
-    private static JsonArray ItemNodes(IReadOnlyList<LayoutItem> items, Dictionary<Guid, JsonObject> storedItems, DeviceLayoutItems held) {
+    private static JsonArray ItemNodes(IReadOnlyList<LayoutItem> items, Dictionary<Guid, JsonObject> storedItems,
+        DeviceLayoutItems held) {
         JsonArray nodes = [];
         foreach (var item in items)
             if (ItemNode(item, storedItems, held) is { } node) nodes.Add((JsonNode)node);
@@ -212,15 +219,13 @@ internal static class DeviceLayoutDocument {
     /// item as the device holds it.
     private static JsonObject? ItemNode(LayoutItem item, Dictionary<Guid, JsonObject> storedItems, DeviceLayoutItems held) =>
         item switch {
-            LayoutPiece piece => PieceNode(piece, storedItems),
+            LayoutPiece piece => PieceNode(piece, storedItems, held),
             LayoutRow row => RowNode(row, storedItems, held),
             _ => held.Kept.TryGetValue(item.Id, out var payload) ? Parse(payload) : null
         };
 
-    private static JsonObject PieceNode(LayoutPiece piece, Dictionary<Guid, JsonObject> storedItems) {
-        var node = storedItems.TryGetValue(piece.Id, out var was) && was[RowKey] is null && Text(was[KindKey]) == piece.Kind.Name
-            ? (JsonObject)was.DeepClone()
-            : [];
+    private static JsonObject PieceNode(LayoutPiece piece, Dictionary<Guid, JsonObject> storedItems, DeviceLayoutItems held) {
+        var node = Stored(piece.Id, storedItems, held, was => !was.ContainsKey(RowKey) && Text(was[KindKey]) == piece.Kind.Name);
         node[IdKey] = piece.Id.ToString();
         node[KindKey] = piece.Kind.Name;
         node[UnitsKey] = piece.Units;
@@ -229,7 +234,7 @@ internal static class DeviceLayoutDocument {
     }
 
     private static JsonObject RowNode(LayoutRow row, Dictionary<Guid, JsonObject> storedItems, DeviceLayoutItems held) {
-        var node = storedItems.TryGetValue(row.Id, out var was) && was[RowKey] is JsonArray ? (JsonObject)was.DeepClone() : [];
+        var node = Stored(row.Id, storedItems, held, was => was[RowKey] is JsonArray);
         node[IdKey] = row.Id.ToString();
         node[RowKey] = ItemNodes(row.Items, storedItems, held);
         return node;
@@ -238,6 +243,48 @@ internal static class DeviceLayoutDocument {
     #endregion
 
     #region Actions - Support
+
+    /// A copy of what was stored for the item `id` when it `matches` what the
+    /// item is now: the stored document's, or else what the device read when
+    /// it started, as when the identity stood for another kind in between.
+    /// An empty object when neither matches.
+    private static JsonObject Stored(Guid id, Dictionary<Guid, JsonObject> storedItems, DeviceLayoutItems held,
+        Func<JsonObject, bool> matches) {
+        if (storedItems.TryGetValue(id, out var was) && matches(was)) return (JsonObject)was.DeepClone();
+        if (held.Records.TryGetValue(id, out var record) && Parse(record) is { } read && matches(read)) return read;
+        return [];
+    }
+
+    /// The schema and revision `document` names at its top, read without
+    /// reading its body, however deep it nests; null for one the document
+    /// leaves out or holds as something other than a whole number. A
+    /// document that breaks off after naming a later schema still names it.
+    /// Throws when the document is not a JSON object.
+    private static (long? Schema, long? Revision) Envelope(string document) {
+        long? schema = null;
+        long? revision = null;
+        try {
+            var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(document), new JsonReaderOptions { MaxDepth = int.MaxValue });
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) throw new DamagedLayoutException();
+            while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName) {
+                var name = reader.GetString();
+                reader.Read();
+                long? number = reader.TokenType == JsonTokenType.Number && reader.TryGetInt64(out var whole) ? whole : null;
+                if (name == SchemaKey) schema = schema is { } first && number is { } next ? Math.Max(first, next) : number ?? schema;
+                else if (name == RevisionKey) revision = number;
+                reader.Skip();
+            }
+        } catch (JsonException) when (schema > DeviceLayout.CurrentSchema) {
+        }
+        return (schema, revision);
+    }
+
+    /// How deep `node` nests, counting itself.
+    private static int Depth(JsonNode? node) => node switch {
+        JsonObject value => 1 + value.Select(member => Depth(member.Value)).DefaultIfEmpty(0).Max(),
+        JsonArray array => 1 + array.Select(Depth).DefaultIfEmpty(0).Max(),
+        _ => 0
+    };
 
     /// Calls `visit` with every item `node` holds, rows' items too, by identity.
     private static void Visit(JsonNode? node, Action<Guid, JsonObject> visit) {

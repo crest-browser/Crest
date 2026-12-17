@@ -33,10 +33,10 @@ public sealed class LayoutPieceKind {
         isRequired: true, controlWidth: 92, foldPriority: 0, hasRailForm: false);
 
     public static readonly LayoutPieceKind Back = new(name: "back", title: "Back", symbol: "chevron.backward", controlWidth: 30,
-        foldPriority: 0);
+        foldPriority: 11);
 
     public static readonly LayoutPieceKind Forward = new(name: "forward", title: "Forward", symbol: "chevron.forward",
-        controlWidth: 30, foldPriority: 0);
+        controlWidth: 30, foldPriority: 10);
 
     public static readonly LayoutPieceKind Reload = new(name: "reload", title: "Reload", symbol: "arrow.clockwise", controlWidth: 38,
         foldPriority: 3);

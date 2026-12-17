@@ -67,13 +67,17 @@
         /// The window's own store.
         let browser: BrowserStore
         let pages: BrowserPagePool
+        /// Whether an action may run or open its menu now, asked again at the
+        /// press, after the strip last drew.
+        var mayAct: () -> Bool = { true }
 
         var body: some View {
             if browser.core.state.defaultEngineSupports(.extensions) || pinnedActionPage != nil {
                 BrowserPinnedExtensionStrip(
                     page: pinnedActionPage,
                     space: space,
-                    preparesProfile: browser.selectedSpaceID == space.id || pinnedActionPage != nil
+                    preparesProfile: browser.selectedSpaceID == space.id || pinnedActionPage != nil,
+                    mayAct: mayAct
                 )
             }
         }
@@ -84,6 +88,19 @@
                 matching: BrowserTabRuntimeAssignment(
                     tabID: tabID, spaceID: space.id, profileID: space.profileID)
             )?.chromiumPage
+        }
+    }
+
+    /// The extension popups shown over Crest's windows.
+    enum BrowserEngineExtensionPopups {
+        /// Closes the extension popup each browser window shows, as a Space
+        /// relocks, so none outlives the Space it was opened from.
+        @MainActor static func closeAll() {
+            guard let host = ChromiumComposition.engineHost else { return }
+            for case let window as BrowserMacWindow in NSApp.windows {
+                guard let windowID = window.windowID else { continue }
+                host.closeExtensionPopup(inWindow: windowID)
+            }
         }
     }
 

@@ -50,15 +50,22 @@ final class SpacePagerGesture<Content: View> {
         let inside =
             !viewport.isHiddenOrHasHiddenAncestor && viewport.bounds.width > 0
             && viewport.gestureBounds.contains(viewport.convert(event.locationInWindow, from: nil))
+        // Something laid over the window's stage, as the layout editor is,
+        // keeps the wheel from paging the Spaces beneath it.
+        let isLocked =
+            viewport.isInteractionLocked
+            || sequence(first: viewport as NSView, next: \.superview).contains {
+                ($0 as? BrowserInertCovering)?.isInert() == true
+            }
         if event.phase.contains(.began) {
-            candidate = inside && !viewport.isInteractionLocked ? SpaceScrollGestureRecognizer() : nil
+            candidate = inside && !isLocked ? SpaceScrollGestureRecognizer() : nil
             nativeToken = nil
             claimedGesture = false
             hasMoved = false
             position = 0
             samples = [Sample(timestamp: event.timestamp, position: 0)]
         }
-        guard !viewport.isInteractionLocked else {
+        guard !isLocked else {
             cancelCurrentGesture()
             return wheel.handle(
                 event, isInside: inside, layoutDirection: viewport.layoutDirection,

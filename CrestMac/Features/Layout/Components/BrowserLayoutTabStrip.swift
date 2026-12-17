@@ -142,7 +142,7 @@ struct BrowserLayoutTabChip: View {
         .contextMenu {
             Group {
                 if row.kind == .tab, let tab = space.shownTab(row.id) {
-                    BrowserLayoutTabChipMenu(model: model, tab: tab) { close(row.id) }
+                    BrowserLayoutTabChipMenu(model: model, space: space, tab: tab) { close(row.id) }
                 }
             }
             .crestMenuActionLabelStyle()
@@ -227,7 +227,7 @@ struct BrowserLayoutTabChip: View {
     }
 
     private func close(_ tabID: UUID) {
-        _ = model.browser.closeTab(tabID, in: space.id)
+        BrowserLayoutTabChipMenu.close(tabID, in: space, of: model)
     }
 }
 
@@ -269,6 +269,7 @@ struct BrowserLayoutTabChipMenu: View {
     // MARK: - Variables
 
     let model: BrowserRootModel
+    let space: SpaceModel
     let tab: TabStateModel
     let close: () -> Void
 
@@ -279,7 +280,7 @@ struct BrowserLayoutTabChipMenu: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        if let request = BrowserSidebarSelection.capture(for: .tab(tab.id), in: model.browser) {
+        if let request {
             if tab.placement == .pinned {
                 filing("Unpin Tab", systemImage: "pin.slash", to: .current, request: request)
             } else {
@@ -295,11 +296,37 @@ struct BrowserLayoutTabChipMenu: View {
         Button("Close Tab", systemImage: "xmark", action: close)
     }
 
+    /// The clicked tab alone, whatever the sidebar's selection holds, while
+    /// the window shows its Space unlocked.
+    private var request: BrowserCapturedSelection? {
+        guard
+            model.browser.presentedUnlockedSpace(
+                matching: BrowserSpaceRuntimeAssignment(space: space), accessController: model.spaceAccess) != nil
+        else { return nil }
+        return BrowserSidebarSelection.capture([.tab(tab.id)], in: space, of: model.browser)
+    }
+
     private func filing(
         _ title: LocalizedStringKey, systemImage: String, to placement: TabPlacement, request: BrowserCapturedSelection
     ) -> some View {
         let batch = model.browser.filing(request, placement)
         return Button(title, systemImage: systemImage) { _ = actions.perform(batch, for: request) }
             .disabled(!actions.isAvailable(batch))
+    }
+
+    // MARK: - Actions - Closing
+
+    /// Closes a tab of the strip: an open tab archives, and a saved or pinned
+    /// tab puts its page away, as closing it in the sidebar does.
+    static func close(_ tabID: UUID, in space: SpaceModel, of model: BrowserRootModel) {
+        guard let tab = space.shownTab(tabID) else { return }
+        guard tab.placement.isDurable else {
+            _ = model.browser.closeTab(tabID, in: space.id)
+            return
+        }
+        let assignment = BrowserTabRuntimeAssignment(tabID: tabID, spaceID: space.id, profileID: space.profileID)
+        if BrowserDurableTabCloseAction(browser: model.browser, spaceAccess: model.spaceAccess).perform(assignment) {
+            model.pages.select()
+        }
     }
 }

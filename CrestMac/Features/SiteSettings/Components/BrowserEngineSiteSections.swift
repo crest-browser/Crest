@@ -56,8 +56,14 @@ struct BrowserEngineSidebarAccessory: View {
     let space: SpaceModel
     let browser: BrowserStore
     let pages: BrowserPagePool
+    var mayAct: () -> Bool = { true }
 
     var body: some View { EmptyView() }
+}
+
+/// No extension popups without extensions.
+enum BrowserEngineExtensionPopups {
+    @MainActor static func closeAll() {}
 }
 
 /// No pinned extension actions in a Quick Window's toolbar without extensions.

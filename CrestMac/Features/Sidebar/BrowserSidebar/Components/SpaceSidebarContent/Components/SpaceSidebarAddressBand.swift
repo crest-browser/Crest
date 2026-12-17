@@ -178,6 +178,15 @@ struct SpaceSidebarAddressBand: View {
         return pages.peekPage ?? tabPage
     }
 
+    /// The page the field's Site Controls stand for: while the field shows
+    /// the window's tab, the page a site's request waits on, the Peek or the
+    /// tab beneath it, so its prompt shows from the field; or else the page
+    /// the field shows.
+    private var siteControlPage: BrowserPage? {
+        guard tabPage != nil, pages.activeTabID == shownTabID else { return displayedPage }
+        return pages.promptPage ?? displayedPage
+    }
+
     private var tabPage: BrowserPage? {
         guard let shownTabID else { return nil }
         let space = shownSpace
@@ -209,7 +218,7 @@ struct SpaceSidebarAddressBand: View {
     }
 
     private var siteControl: BrowserSiteControlConfiguration? {
-        guard offersSiteControlsForShownSpace, let page = displayedPage, page.live.displayURL != nil else {
+        guard offersSiteControlsForShownSpace, let page = siteControlPage, page.live.displayURL != nil else {
             return nil
         }
         return BrowserSiteControlConfiguration(

@@ -62,9 +62,10 @@ internal sealed partial class Device {
         }
     }
 
-    /// The first rule `candidate` breaks as an editor proposes it, with the
-    /// same checks a save makes but its revision: its edges as they come, its
-    /// kept items, and the rest once it is pruned.
+    /// The first rule `candidate` breaks as an editor proposes it: the same
+    /// structural and identity checks a save makes, its edges as they come,
+    /// its kept items, and the rest once it is pruned. Whether the layout
+    /// takes changes at all, and at which revision, is the save's to say.
     internal LayoutProblem? CheckLayout(DeviceLayout candidate) {
         ArgumentNullException.ThrowIfNull(candidate);
         lock (gate) return candidate.EdgeProblem() ?? KeptItemProblem(candidate) ?? candidate.Pruned().Problem();
@@ -88,7 +89,7 @@ internal sealed partial class Device {
     private bool FollowSettingsInLayout(DeviceAppearance before) {
         if (keptLayout is { IsCustomized: true, IsReadOnly: false }) return false;
         if (DeviceLayout.Compatible(before, 0).Regions.SequenceEqual(DeviceLayout.Compatible(appearance, 0).Regions)) return false;
-        if (keptLayout is not { IsReadOnly: true })
+        if (keptLayout is not { IsReadOnly: true } && (keptLayout?.Revision ?? 0) < DeviceLayout.MaximumRevision)
             keptLayout = new(DeviceLayout.CurrentSchema, (keptLayout?.Revision ?? 0) + 1, IsCustomized: false, IsReadOnly: false, []);
         return true;
     }
@@ -106,7 +107,7 @@ internal sealed partial class Device {
     /// The shown layout, which `expected` must name and this build may change.
     private DeviceLayout Editable(long expected) {
         var shown = ShownLayout();
-        if (shown.IsReadOnly) throw new Rejected(new LayoutReadOnly());
+        if (shown.IsReadOnly || shown.Revision >= DeviceLayout.MaximumRevision) throw new Rejected(new LayoutReadOnly());
         if (shown.Revision != expected) throw new Rejected(new LayoutOutdated(shown.Revision));
         return shown;
     }

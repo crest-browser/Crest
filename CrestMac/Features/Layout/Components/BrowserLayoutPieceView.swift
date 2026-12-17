@@ -97,8 +97,20 @@ struct BrowserLayoutPieceView: View {
 
     private var sized: some View {
         content
-            .frame(width: fixedWidth, height: fixedHeight)
-            .frame(minWidth: growsAcross ? CGFloat(kind.minimumWidth) : nil, maxWidth: growsAcross ? .infinity : nil)
+            .frame(width: unitsWidth == nil ? fixedWidth : nil, height: fixedHeight)
+            .frame(minWidth: leastWidth, maxWidth: growsAcross ? .infinity : unitsWidth)
+    }
+
+    /// The width a piece sized in grid units draws at while its row has room;
+    /// a narrow row may draw it as narrow as the piece's least width.
+    private var unitsWidth: CGFloat? {
+        guard kind.controlWidth == nil, kind.minimumWidth > 0, let fixedWidth, CGFloat(kind.minimumWidth) < fixedWidth
+        else { return nil }
+        return fixedWidth
+    }
+
+    private var leastWidth: CGFloat? {
+        growsAcross || unitsWidth != nil ? CGFloat(kind.minimumWidth) : nil
     }
 
     @ViewBuilder private var content: some View {
@@ -136,6 +148,7 @@ struct BrowserLayoutPieceView: View {
             library
         } else if kind == .downloads {
             glyphButton(kind) { context.sidebar.utilityPresentation.present(.downloads) }
+                .disabled(!model.showsUtilityPane)
         } else if kind == .share {
             glyphButton(kind) { model.pages.activePage?.sharePage() }
                 .disabled(model.pages.activePage == nil)
@@ -245,11 +258,11 @@ struct BrowserLayoutPieceView: View {
         .accessibilityIdentifier("browser-sidebar-toggle")
     }
 
-    /// The Site Controls of the page the page commands act on, the Peek open
-    /// over the shown tab or else its page, standing on their own so its
-    /// prompts have a place wherever the address field stands, or with none.
+    /// The Site Controls of the page a site's request waits on, or else of the
+    /// page the page commands act on, standing on their own so its prompts
+    /// have a place wherever the address field stands, or with none.
     @ViewBuilder private var siteControls: some View {
-        if let space = model.browser.shownSpace, let page = model.pages.commandPage, page.live.displayURL != nil,
+        if let space = model.browser.shownSpace, let page = model.pages.promptPage, page.live.displayURL != nil,
             !model.browser.isDeleting(space.id)
         {
             BrowserSiteControlButton(
@@ -359,22 +372,27 @@ struct BrowserLayoutPieceView: View {
 
     /// The shown Space's pinned extensions, which a locked Space hides. Each
     /// runs on the page of the Space's own shown tab, and only while the
-    /// Space is still shown, unlocked, with that page in front.
+    /// Space is still shown, unlocked, in its own profile, with that page in
+    /// front.
     @ViewBuilder private var pinnedExtensions: some View {
         if let space = model.browser.shownSpace, !context.isShownSpaceLocked {
+            let page = spacePage(space)
             if form.isAcross {
-                let page = spacePage(space)
                 BrowserEngineToolbarAccessory(
-                    page: page, space: space, browser: model.browser,
-                    mayAct: { [model, sidebar = context.sidebar] in
-                        guard let shown = model.browser.shownSpace, shown.id == space.id,
-                            !sidebar.spaceAccess.isLocked(shown)
-                        else { return false }
-                        return page.map { $0 === model.pages.activePage } ?? true
-                    })
+                    page: page, space: space, browser: model.browser, mayAct: mayAct(in: space, on: page))
             } else {
-                BrowserEngineSidebarAccessory(space: space, browser: model.browser, pages: model.pages)
+                BrowserEngineSidebarAccessory(
+                    space: space, browser: model.browser, pages: model.pages, mayAct: mayAct(in: space, on: page))
             }
+        }
+    }
+
+    private func mayAct(in space: SpaceModel, on page: BrowserPage?) -> () -> Bool {
+        { [model, sidebar = context.sidebar] in
+            guard let shown = model.browser.shownSpace, shown.id == space.id, shown.profileID == space.profileID,
+                !sidebar.spaceAccess.isLocked(shown)
+            else { return false }
+            return page.map { $0 === model.pages.activePage } ?? true
         }
     }
 

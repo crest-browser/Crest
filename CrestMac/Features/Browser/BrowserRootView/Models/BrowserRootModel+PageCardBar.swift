@@ -15,6 +15,14 @@ extension BrowserRootModel {
         BrowserLayoutPlan(browser.core.state.deviceLayout)
     }
 
+    /// Whether the window shows the pane Library and Downloads open in: the
+    /// sidebar, while a customized layout keeps it wide and on show.
+    var showsUtilityPane: Bool {
+        guard let plan = layoutPlan else { return true }
+        guard let primary = plan.primary, !primary.isRail else { return false }
+        return sidebarPresentation != .collapsed
+    }
+
     /// Whether the window shows a split whose cards carry bars of their own,
     /// as a Quick Window does: while the address bar is on top. In the
     /// sidebar placement the sidebar's bar serves the focused card, as it

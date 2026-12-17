@@ -141,6 +141,6 @@ struct BrowserLayoutSplitSegment: View {
     }
 
     private func close() {
-        _ = model.browser.closeTab(tab.id, in: space.id)
+        BrowserLayoutTabChipMenu.close(tab.id, in: space, of: model)
     }
 }

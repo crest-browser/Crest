@@ -220,6 +220,11 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         .onChange(of: model.pages.pendingPermissionRequestID) { _, requestID in
             if requestID != nil, model.chrome.layoutEditor != nil { model.chrome.closeLayoutEditor() }
         }
+        // A split card carried when the editor opens goes back to its place,
+        // as the editor covers what it would drop onto.
+        .onChange(of: model.chrome.layoutEditor != nil) { _, isEditing in
+            if isEditing { model.splitCardLift.cancel() }
+        }
     }
 
     /// The page and the sidebar on the window's stage, which moves them
@@ -245,6 +250,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                     model.chrome.isCommandPalettePresented || model.spaceManager.isPresented
                         || model.chrome.layoutEditor != nil
                 },
+                barsTakePage: { [chrome = model.chrome] in chrome.isBarFlyoutShown },
                 pageBarHeight: model.showsWindowTopBar ? BrowserPageBarMetrics.topSectionHeight : 0,
                 insets: insets,
                 carriesWindowControls: plan?.sidebarCarriesWindowControls ?? true
@@ -259,7 +265,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             } pageBar: { page in
                 Group {
                     if let plan {
-                        layoutRegion(plan) { pieces in
+                        layoutRegion(plan, flyoutChanged: { model.chrome.isBarFlyoutShown = $0 }) { pieces in
                             BrowserLayoutBarsLayer(plan: plan, context: pieces)
                         }
                     } else {
@@ -290,12 +296,13 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
 
     /// A region of a customized layout, with the window's sidebar context.
     private func layoutRegion<Content: View>(
-        _ plan: BrowserLayoutPlan, @ViewBuilder content: @escaping (BrowserLayoutPieceContext) -> Content
+        _ plan: BrowserLayoutPlan, flyoutChanged: ((Bool) -> Void)? = nil,
+        @ViewBuilder content: @escaping (BrowserLayoutPieceContext) -> Content
     ) -> some View {
         BrowserRootSidebarContextReader(model: model) { context in
             BrowserLayoutRegionContent(
                 model: model, context: context, plan: plan, windowControls: windowControlsAnchor,
-                commandSurfaceNamespace: commandSurfaceNamespace, content: content)
+                commandSurfaceNamespace: commandSurfaceNamespace, flyoutChanged: flyoutChanged, content: content)
         }
     }
 

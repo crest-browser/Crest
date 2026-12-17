@@ -18,6 +18,8 @@ struct BrowserLayoutEditorRegionMenu: View {
                 ) {
                     Label("Hide Until Pointed At", systemImage: "eye.slash")
                 }
+                // The window's buttons keep their bar on show.
+                .disabled(BrowserLayoutPlan.startsWithWindowButtons(region.items))
             }
             .crestMenuActionLabelStyle()
         } label: {

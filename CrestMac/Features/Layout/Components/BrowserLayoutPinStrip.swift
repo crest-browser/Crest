@@ -4,6 +4,11 @@ import SwiftUI
 /// down a rail. A side's column shows them as the sidebar's grid does, in
 /// the Space's pager.
 struct BrowserLayoutPinStrip: View {
+    // MARK: - Static Variables
+
+    /// The most pins a rail shows at once.
+    private static let railShows = 6
+
     // MARK: - Variables
 
     let model: BrowserRootModel
@@ -20,8 +25,15 @@ struct BrowserLayoutPinStrip: View {
                         .frame(maxHeight: .infinity)
                 }
             } else if form.isRail {
-                VStack(spacing: 4) { tiles(pins, in: space) }
-                    .frame(maxWidth: .infinity)
+                // A rail shows a few pins and scrolls through the rest, so the
+                // pieces below stay on show.
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 4) { tiles(pins, in: space) }
+                        .frame(maxWidth: .infinity)
+                }
+                .frame(
+                    height: CGFloat(min(pins.count, Self.railShows)) * 32 + CGFloat(
+                        max(0, min(pins.count, Self.railShows) - 1)) * 4)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 40), spacing: 4)], spacing: 4) {
                     tiles(pins, in: space)

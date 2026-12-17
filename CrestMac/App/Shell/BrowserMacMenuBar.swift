@@ -167,6 +167,11 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     /// first (see `BrowserMacWindowUndo`), and otherwise as the responder
     /// AppKit would send it to validates and names it.
     private func validateUndo(_ item: NSMenuItem) -> Bool {
+        if let editor = layoutEditor {
+            let redoes = item.action == BrowserMacWindowUndo.redo
+            item.title = redoes ? String(localized: "Redo") : String(localized: "Undo")
+            return redoes ? editor.canRedo : editor.canUndo
+        }
         if let windowUndo = BrowserMacWindowUndo(item.action, in: NSApp.keyWindow) {
             item.title = windowUndo.title
             return true
@@ -179,6 +184,13 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         if let validating = target as? NSMenuItemValidation { return validating.validateMenuItem(item) }
         if let validating = target as? NSUserInterfaceValidations { return validating.validateUserInterfaceItem(item) }
         return true
+    }
+
+    /// The layout editor over the key browser window, whose own history
+    /// Edit › Undo and Redo take while it shows.
+    private var layoutEditor: BrowserLayoutEditorSession? {
+        guard NSApp.keyWindow is BrowserMacWindow else { return nil }
+        return shell.activeActions?.chrome.layoutEditor
     }
 
     /// The Quit menu item, which may ask the person first.
@@ -203,7 +215,9 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     }
 
     private func undoOrRedo(_ item: NSMenuItem) {
-        if let windowUndo = BrowserMacWindowUndo(item.action, in: NSApp.keyWindow) {
+        if let editor = layoutEditor {
+            if item.action == BrowserMacWindowUndo.redo { editor.redo() } else { editor.undo() }
+        } else if let windowUndo = BrowserMacWindowUndo(item.action, in: NSApp.keyWindow) {
             windowUndo.perform()
         } else if let action = item.action {
             NSApp.sendAction(action, to: nil, from: item)

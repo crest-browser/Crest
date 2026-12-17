@@ -215,7 +215,7 @@ struct BrowserLayoutBarsLayer: View {
     }
 
     @ViewBuilder private func bar(_ bar: BrowserLayoutPlan.Bar) -> some View {
-        if bar.region.autoHides {
+        if bar.hides {
             BrowserLayoutHidingBar(bar: bar, context: context)
         } else {
             BrowserLayoutBarView(bar: bar, context: context)
@@ -305,6 +305,8 @@ struct BrowserLayoutRegionContent<Content: View>: View {
     let plan: BrowserLayoutPlan
     let windowControls: BrowserWindowControlsAnchor
     let commandSurfaceNamespace: Namespace.ID
+    /// Hears when the Library's flyout shows or goes.
+    var flyoutChanged: ((Bool) -> Void)? = nil
     @ViewBuilder let content: (BrowserLayoutPieceContext) -> Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -330,5 +332,7 @@ struct BrowserLayoutRegionContent<Content: View>: View {
         .onChange(of: context.utilityPresentation.surface != nil) { _, isOpen in
             if isOpen { libraryFlyout.dismiss() }
         }
+        .onChange(of: libraryFlyout.isShown) { _, isShown in flyoutChanged?(isShown) }
+        .onDisappear { if libraryFlyout.isShown { flyoutChanged?(false) } }
     }
 }

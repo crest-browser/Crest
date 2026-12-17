@@ -114,6 +114,9 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// browser window's contents; a Quick Window shows only its page, so only
     /// the commands on the page run there.
     private func windowAllows(_ command: ShortcutCommand) -> Bool {
+        // The layout editor covers the window: nothing beneath it runs until
+        // it closes, by the same command that opened it.
+        if quickWindowPage == nil, chrome.layoutEditor != nil { return command == .customizeLayout }
         guard quickWindowPage != nil else { return browser.allows(command) }
         return BrowserMacCommand.of(command)?.actsOnPage == true
     }
@@ -308,6 +311,18 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     }
 
     // MARK: - Chrome
+
+    /// Whether the window's layout has a sidebar to show or hide: always
+    /// while it follows the person's settings.
+    var layoutHasSidebar: Bool {
+        BrowserLayoutPlan(browser.core.state.deviceLayout).map { $0.primary != nil } ?? true
+    }
+
+    /// Whether the window's layout has the wide sidebar History, Archive and
+    /// Downloads open in.
+    var layoutHasUtilityPane: Bool {
+        BrowserLayoutPlan(browser.core.state.deviceLayout).map { $0.primary.map { !$0.isRail } ?? false } ?? true
+    }
 
     func toggleSidebar() {
         if chrome.columnVisibility == .detailOnly {

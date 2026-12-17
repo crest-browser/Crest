@@ -9,8 +9,10 @@ import SwiftUI
 /// away when the row is too narrow for them all: the lowest fold priority
 /// first, later pieces before earlier ones, never a piece whose priority is
 /// zero. Once one folds, the row's overflow button takes its place at the
-/// end. A piece never draws narrower than its least width, so what still
-/// does not fit runs past the row's end, where the row clips it.
+/// end. A piece sized in grid units that may draw narrower, as the address
+/// field may, gives up room before what is left clips; a piece never draws
+/// narrower than its least width, so what still does not fit runs past the
+/// row's end, where the row clips it.
 struct BrowserLayoutRowFit: Layout {
     // MARK: - Types
 
@@ -25,7 +27,11 @@ struct BrowserLayoutRowFit: Layout {
     }
 
     struct Cache {
+        /// The narrowest each piece draws.
         var widths: [CGFloat] = []
+        /// The width each piece takes while the row has room: its least
+        /// width, or a compressible piece's full width.
+        var full: [CGFloat] = []
         var grows: [Bool] = []
     }
 
@@ -34,6 +40,10 @@ struct BrowserLayoutRowFit: Layout {
     /// How far past the row's end a folded piece sits, so the piece can tell
     /// it folded from where it is drawn.
     static let foldedOffset: CGFloat = 100_000
+
+    /// Wider than any window: a piece this wide given all the room there is
+    /// grows into the row's room, and a narrower one stops at its full size.
+    private static let unbounded: CGFloat = 50_000
 
     // MARK: - Variables
 
@@ -48,8 +58,10 @@ struct BrowserLayoutRowFit: Layout {
         for subview in subviews {
             let least = subview.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width
             let most = subview.sizeThatFits(ProposedViewSize(width: .infinity, height: nil)).width
+            let grows = most >= Self.unbounded
             cache.widths.append(least)
-            cache.grows.append(most > least + 0.5)
+            cache.full.append(grows ? least : max(least, most))
+            cache.grows.append(grows)
         }
         return cache
     }
@@ -70,12 +82,17 @@ struct BrowserLayoutRowFit: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
         let shown = shown(in: bounds.width, subviews: subviews, cache: cache)
-        let fixed = shown.filter { !cache.grows[$0] }.reduce(0) { $0 + cache.widths[$1] }
+        let fixed = shown.filter { !cache.grows[$0] }.reduce(0) { $0 + cache.full[$1] }
         let growers = shown.filter { cache.grows[$0] }
         let gaps = CGFloat(max(0, shown.count - 1)) * spacing
         let least = growers.reduce(0) { $0 + cache.widths[$1] }
         let spare = max(0, bounds.width - fixed - gaps - least)
         let share = growers.isEmpty ? 0 : spare / CGFloat(growers.count)
+        // Compressible pieces give up their room in proportion to what they
+        // may give, once nothing else can.
+        let short = max(0, fixed + gaps + least - bounds.width)
+        let slack = shown.reduce(0) { $0 + cache.full[$1] - cache.widths[$1] }
+        let giving = slack > 0 ? min(1, short / slack) : 0
 
         var x = bounds.minX
         for index in subviews.indices {
@@ -85,7 +102,9 @@ struct BrowserLayoutRowFit: Layout {
                     at: CGPoint(x: bounds.minX + Self.foldedOffset, y: bounds.minY), proposal: .zero)
                 continue
             }
-            let width = cache.grows[index] ? cache.widths[index] + share : cache.widths[index]
+            let full = cache.full[index]
+            let width =
+                cache.grows[index] ? cache.widths[index] + share : full - (full - cache.widths[index]) * giving
             subviews[index].place(
                 at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
                 proposal: ProposedViewSize(width: width, height: bounds.height))
@@ -115,6 +134,6 @@ struct BrowserLayoutRowFit: Layout {
     }
 
     private func needed(shown: [Int], cache: Cache) -> CGFloat {
-        shown.reduce(0) { $0 + cache.widths[$1] } + CGFloat(max(0, shown.count - 1)) * spacing
+        shown.reduce(0) { $0 + cache.full[$1] } + CGFloat(max(0, shown.count - 1)) * spacing
     }
 }

@@ -438,6 +438,14 @@ final class BrowserPagePool:
         peekPage?.sitePermissionRequests.current?.id ?? activePage?.sitePermissionRequests.current?.id
     }
 
+    /// The page whose Site Controls the window's prompts stand on: the one
+    /// `pendingPermissionRequestID` waits on, or else the command page.
+    var promptPage: BrowserPage? {
+        if let peekPage, peekPage.sitePermissionRequests.current != nil { return peekPage }
+        if let activePage, activePage.sitePermissionRequests.current != nil { return activePage }
+        return commandPage
+    }
+
     /// Presents what the window shows: the tab it shows and the cards beside
     /// it, each on the page the core opens for it.
     func select(at time: Date = .now) {
@@ -923,8 +931,10 @@ final class BrowserPagePool:
     }
 
     /// Ends focus restoration, Picture in Picture and any unanswered share
-    /// request for a Space's live pages before relocking it.
+    /// request for a Space's live pages before relocking it, and closes the
+    /// extension popups shown, which may be the Space's own.
     func prepareRelock(of space: SpaceModel) {
+        BrowserEngineExtensionPopups.closeAll()
         for page in host.livePages where page.spaceID == space.id {
             page.focusRestoration.invalidate()
             page.pictureInPicture?.invalidate()

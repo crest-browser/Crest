@@ -24,6 +24,9 @@ struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View, Secondary: Vi
     /// manager: asked at each hit, so the shell isn't drawn again when it
     /// changes.
     let isInert: @MainActor () -> Bool
+    /// Whether the bars take every press over the page, while a flyout of
+    /// theirs stands over it: asked at each hit.
+    var barsTakePage: @MainActor () -> Bool = { false }
     /// The height of the bar along the page's top that takes clicks, or zero
     /// while the page has none.
     let pageBarHeight: CGFloat
@@ -57,6 +60,7 @@ struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View, Secondary: Vi
         let animates = transaction.animation != nil && !transaction.disablesAnimations
         view.windowControls = windowControls
         view.isInert = isInert
+        view.barsTakePage = barsTakePage
         view.pageBarHeight = pageBarHeight
         view.insets = insets
         view.carriesWindowControls = carriesWindowControls

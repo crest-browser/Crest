@@ -80,6 +80,9 @@ final class BrowserChromeState {
         }
     }
     @ObservationIgnored private var layoutEditorStorage: BrowserLayoutEditorSession?
+    /// Whether the Library's flyout from a customized layout's bar stands
+    /// over the page, so the bars take the presses there. Read at each hit.
+    @ObservationIgnored var isBarFlyoutShown = false
     /// Whether a customized layout's top bar that hides until pointed at
     /// shows, because the pointer reached it.
     var revealsTopBar: Bool {

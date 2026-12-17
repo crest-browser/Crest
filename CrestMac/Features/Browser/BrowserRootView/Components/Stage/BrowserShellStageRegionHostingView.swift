@@ -12,12 +12,15 @@ final class BrowserShellStageRegionHostingView<Content: View>: NSHostingView<Con
     /// A second place the content stands, as a bar along the page's bottom
     /// does beside the one along its top.
     var lowerHitRegion = NSRect.zero
+    /// Whether the content takes every hit over the view for now, as a bar
+    /// does while a flyout of its own stands over the page.
+    var takesEveryHit: @MainActor () -> Bool = { false }
 
     // MARK: - Actions - Hits
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
-        guard hitRegion.contains(local) || lowerHitRegion.contains(local) else { return nil }
+        guard hitRegion.contains(local) || lowerHitRegion.contains(local) || takesEveryHit() else { return nil }
         return super.hitTest(point)
     }
 }
