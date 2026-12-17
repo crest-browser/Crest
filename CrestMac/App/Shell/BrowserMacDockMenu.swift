@@ -33,9 +33,10 @@ final class BrowserMacDockMenu: NSObject {
     /// How long the Quick Window the shortcut opened waits for Crest to come
     /// forward before it no longer takes the key back.
     private static let activationPatience: Duration = .milliseconds(1500)
-    /// The presses with which a person chooses a window themselves.
-    private static let choosesWindow: Set<NSEvent.EventType> = [
-        .leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown,
+    /// The pointer presses with which a person chooses a window or acts in
+    /// one, which end a Quick Window's claim on the key before they act.
+    private static let pointerPresses: NSEvent.EventTypeMask = [
+        .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp,
     ]
 
     // MARK: - Variables
@@ -45,8 +46,11 @@ final class BrowserMacDockMenu: NSObject {
     /// The Quick Window the shortcut opened, which takes the key back as
     /// Crest comes forward until `deadline`.
     private var pendingKey: (windowID: UUID, deadline: ContinuousClock.Instant)?
-    /// Hear Crest come forward and a window become key.
+    /// Hear Crest come forward or go to the background, and a window become
+    /// key.
     private var keyObservers: [any NSObjectProtocol] = []
+    /// Sees the person's own presses while a Quick Window claims the key.
+    private var inputMonitor: Any?
 
     // MARK: - Initializers
 
@@ -117,46 +121,67 @@ final class BrowserMacDockMenu: NSObject {
 
     /// Makes the Quick Window `windowID` key again once Crest is active, if
     /// macOS handed the key to another of Crest's windows as Crest came
-    /// forward, until `activationPatience` has passed. A window the person
-    /// clicks or picks with the keyboard meanwhile keeps the key.
+    /// forward, until `activationPatience` has passed. The claim ends early
+    /// when Crest goes to the background again, and when the person clicks
+    /// or presses a Command shortcut, before that press acts, so a window
+    /// they choose keeps the key. Typing alone leaves the claim, as typing
+    /// is what the Quick Window waits for.
     private func keepKey(for windowID: UUID) {
         pendingKey = (windowID, .now + Self.activationPatience)
-        if keyObservers.isEmpty {
-            let center = NotificationCenter.default
-            keyObservers = [
-                center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: NSApp, queue: .main) {
-                    [weak self] _ in
-                    // After the turn that makes Crest active, in which macOS
-                    // chooses its key window.
-                    DispatchQueue.main.async { self?.reassertKey() }
-                },
-                center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) {
-                    [weak self] _ in
-                    MainActor.assumeIsolated { self?.reassertKey() }
-                },
-            ]
+        observeKeyChanges()
+        if inputMonitor == nil {
+            inputMonitor = NSEvent.addLocalMonitorForEvents(matching: Self.pointerPresses.union(.keyDown)) {
+                [weak self] event in
+                if event.type != .keyDown || event.modifierFlags.contains(.command) { self?.dropKeyClaim() }
+                return event
+            }
         }
         reassertKey()
     }
 
+    /// Starts hearing Crest come forward or go to the background, and a window
+    /// become key, which each move the claim on.
+    private func observeKeyChanges() {
+        guard keyObservers.isEmpty else { return }
+        let center = NotificationCenter.default
+        keyObservers = [
+            center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: NSApp, queue: .main) {
+                [weak self] _ in
+                // After the turn that makes Crest active, in which macOS
+                // chooses its key window.
+                DispatchQueue.main.async { self?.reassertKey() }
+            },
+            center.addObserver(forName: NSApplication.didResignActiveNotification, object: NSApp, queue: .main) {
+                [weak self] _ in
+                MainActor.assumeIsolated { self?.dropKeyClaim() }
+            },
+            center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) {
+                [weak self] _ in
+                MainActor.assumeIsolated { self?.reassertKey() }
+            },
+        ]
+    }
+
     /// Gives the Quick Window the shortcut opened the key back, while Crest is
-    /// active, the wait has not run out, and no press of the person's chose
-    /// another window.
+    /// active and its claim stands.
     private func reassertKey() {
         guard let pending = pendingKey else { return }
         guard ContinuousClock.now < pending.deadline, let window = windows.quickWindow(pending.windowID),
             window.isVisible
         else {
-            pendingKey = nil
+            dropKeyClaim()
             return
         }
         guard NSApp.isActive, !window.isKeyWindow else { return }
-        if let event = NSApp.currentEvent, Self.choosesWindow.contains(event.type) {
-            pendingKey = nil
-            return
-        }
         DiagnosticLog.windows.notice("The Quick Window the shortcut opened takes the key back from another window")
         window.makeKeyAndOrderFront(nil)
+    }
+
+    /// Ends the Quick Window's claim on the key.
+    private func dropKeyClaim() {
+        pendingKey = nil
+        if let inputMonitor { NSEvent.removeMonitor(inputMonitor) }
+        inputMonitor = nil
     }
 
     // MARK: - Actions - Choices
