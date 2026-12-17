@@ -24,7 +24,7 @@ Agents are off until you turn them on.
 
 Crest must be open while an agent works. Before an agent opens a window, Crest asks you; you can let it open windows without asking until it disconnects, except private windows, which Crest always asks about.
 
-To start Crest without bringing it to the front, a tool can run `open -g --env CREST_BACKGROUND_LAUNCH=1 -a Crest`. Crest opens your windows behind the app you're using. When it needs to ask you something, such as about an agent it hasn't met, the question appears on a Crest window and Crest's Dock icon bounces until you answer.
+To start Crest without bringing it to the front, a tool can run `open -g --env CREST_BACKGROUND_LAUNCH=1 -a Crest`. Crest opens your windows behind the app you're using. When it needs to ask you something, such as about an agent it hasn't met, it tries to come forward; if macOS keeps it behind the app you're using, the question waits on a Crest window and Crest's Dock icon bounces until you switch to Crest.
 
 ## Allow an agent
 
