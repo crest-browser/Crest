@@ -81,10 +81,11 @@ public sealed record LayoutCornerRegion(LayoutCorner Corner, LayoutCornerOwner O
     /// The first rule the corner breaks in `layout`, counting its pieces
     /// into `kinds` and identities into `identities`, or null. A corner holds
     /// pieces only as a section of its own, which stands only where its side
-    /// and its bar are both open.
+    /// is open and wide enough to hold a row, and its bar is open.
     internal LayoutProblem? Problem(DeviceLayout layout, List<LayoutPieceKind> kinds, HashSet<Guid> identities) {
         if (!Owner.HoldsPieces && Items.Count > 0) return LayoutProblem.CornerPlace;
-        if (Owner.HoldsPieces && !(layout.Region(Corner.Side).IsOpen && layout.Region(Corner.Bar).IsOpen))
+        var side = layout.Region(Corner.Side);
+        if (Owner.HoldsPieces && !(side.IsOpen && !side.IsRail && layout.Region(Corner.Bar).IsOpen))
             return LayoutProblem.CornerPlace;
         if (Items.Count > LayoutRow.MaximumItems) return LayoutProblem.TooManyPieces;
         var place = new LayoutPlace(Corner.Bar, InSideColumn: false, InRail: false, InRow: true);
@@ -203,13 +204,20 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
             ? LayoutProblem.MissingEdge : null;
 
     /// This layout without empty rows, every bar sized to its rows, every
-    /// empty side closed, and only the corners its sides don't hold: what an
-    /// edit keeps once it is done.
-    internal DeviceLayout Pruned() =>
-        this with {
-            Regions = [.. LayoutEdge.All.Select(edge => Region(edge).Pruned())],
-            Corners = [.. LayoutCorner.All.Select(Corner).Where(corner => corner.Owner != LayoutCornerOwner.Side || corner.Items.Count > 0)]
+    /// empty side closed, and only the corners its sides don't hold between
+    /// a side and a bar still open: what an edit keeps once it is done. A
+    /// corner whose side or bar closes goes back to its side, so the bar
+    /// opens again beside a side that reaches the corner; one that still
+    /// holds pieces stays, for the check to refuse.
+    internal DeviceLayout Pruned() {
+        var regions = LayoutEdge.All.Select(edge => Region(edge).Pruned()).ToList();
+        bool IsOpen(LayoutEdge edge) => regions.First(region => region.Edge == edge).IsOpen;
+        return this with {
+            Regions = regions,
+            Corners = [.. LayoutCorner.All.Select(Corner).Where(corner => corner.Items.Count > 0
+                || (corner.Owner != LayoutCornerOwner.Side && IsOpen(corner.Corner.Side) && IsOpen(corner.Corner.Bar)))]
         };
+    }
 
     #endregion
 

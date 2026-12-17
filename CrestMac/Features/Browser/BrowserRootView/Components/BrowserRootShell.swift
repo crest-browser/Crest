@@ -297,6 +297,9 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             // reveal, and a rail keeps the width its layout gives it.
             if plan == nil || (plan?.primary != nil && plan?.primaryRailWidth == nil) {
                 shellControls
+                    // Clear of a bar or a corner of its own that takes the
+                    // sidebar's corner.
+                    .padding(plan.flatMap { plan in plan.primary.map(plan.insets(of:)) } ?? EdgeInsets())
                     .frame(maxWidth: .infinity, alignment: sidebarEdge == .leading ? .leading : .trailing)
                     .transaction { $0.animation = nil }
                     .modifier(BrowserCommandPaletteBackgroundGuard(chrome: model.chrome))

@@ -125,15 +125,18 @@ public sealed partial class BrowserContractsTests {
             kept = Layout(app.Send(new ReviseDeviceLayout(cornered, topBar.Revision)));
             Assert.Equal(LayoutCornerOwner.Own, kept.Corner(LayoutCorner.TopLeading).Owner);
             Assert.Equal(buttons, Assert.Single(kept.Corner(LayoutCorner.TopLeading).Items));
-            Assert.Equal(LayoutCornerOwner.Bar, kept.Corner(LayoutCorner.BottomLeading).Owner);
-            // A corner its side holds isn't kept apart.
-            Assert.Equal(2, kept.Corners.Count);
+            // A corner its side holds isn't kept apart, nor one beside a
+            // closed bar, which goes back to its side.
+            Assert.Equal(LayoutCornerOwner.Side, kept.Corner(LayoutCorner.BottomLeading).Owner);
+            Assert.Single(kept.Corners);
 
             // Only a corner of its own holds pieces, between an open side and
             // an open bar.
             var held = kept with { Corners = [.. kept.Corners, new(LayoutCorner.BottomTrailing, LayoutCornerOwner.Bar, [new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.NewTab, 1, false)])] };
             Assert.Equal(LayoutProblem.CornerPlace, app.Query(new CheckDeviceLayout(held)).Problem);
-            var beside = kept with { Corners = [.. kept.Corners, new(LayoutCorner.TopTrailing, LayoutCornerOwner.Own, [])] };
+            var beside = kept with {
+                Corners = [.. kept.Corners, new(LayoutCorner.TopTrailing, LayoutCornerOwner.Own, [new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.NewTab, 1, false)])]
+            };
             Assert.Equal(LayoutProblem.CornerPlace, app.Query(new CheckDeviceLayout(beside)).Problem);
 
             // A side whose top corner its bar runs across no longer reaches

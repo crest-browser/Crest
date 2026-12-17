@@ -52,7 +52,7 @@ public sealed class LayoutProblem {
         message: "That piece came from a newer version of Crest, and this version no longer has it.");
 
     public static readonly LayoutProblem CornerPlace = new(name: "cornerPlace",
-        message: "Only a corner of its own holds pieces, between an open sidebar and an open bar.");
+        message: "Only a corner of its own holds pieces, between an open bar and a sidebar wider than a rail.");
 
     public static IReadOnlyList<LayoutProblem> All { get; } = [
         MissingEdge, RepeatedPiece, RepeatedIdentity, MissingOpenTabs, MissingWindowButtons, MissingSiteRoute, WindowButtonsPlace,

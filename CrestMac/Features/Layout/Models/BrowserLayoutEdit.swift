@@ -198,7 +198,10 @@ enum BrowserLayoutEdit {
                 region.extent = Double(region.items.count)
                 return region
             }
-            let joined = atStart ? items + row.items : row.items + items
+            // The window's buttons stand first in whichever row they join.
+            let leads = items.filter { BrowserLayoutPlan.piece($0)?.kind == .windowButtons }
+            let rest = items.filter { BrowserLayoutPlan.piece($0)?.kind != .windowButtons }
+            let joined = leads + (atStart ? rest + row.items : row.items + rest)
             region.items[index] = .layoutRow(LayoutRow(id: row.id, items: joined))
             return region
         }

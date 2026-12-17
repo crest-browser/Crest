@@ -232,7 +232,9 @@ struct BrowserLayoutPlan {
     /// The narrowest a wide side draws with every row's pieces that never
     /// fold in view; narrower, it draws as a rail.
     @MainActor func leastWideWidth(of side: Side) -> CGFloat {
-        let rows = side.region.items.compactMap(Self.row)
+        // A corner of its own beside the side is as wide as the side.
+        let corners = ownCorners.filter { $0.corner.side == side.region.edge }.map(Self.row(of:))
+        let rows = side.region.items.compactMap(Self.row) + corners
         let least = rows.map(leastWidth(of:)).max() ?? 0
         return least + 2 * BrowserSidebarMetrics.layerInset
     }

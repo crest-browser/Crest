@@ -133,6 +133,9 @@ struct BrowserLayoutEditorView: View {
             floatingPiece(pieces: pieces, in: frame.size)
         }
         .frame(width: frame.size.width, height: frame.size.height, alignment: .topLeading)
+        // Everything here stands on the Space's colours, so it wears the
+        // Space's ink, as the sidebar does.
+        .modifier(SpacePagerColorScheme(spaces: pieces.sidebar.availableSpaces, shown: model.browser.shownSpace))
         .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: session.rendered)
         .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: session.drag?.target)
     }
