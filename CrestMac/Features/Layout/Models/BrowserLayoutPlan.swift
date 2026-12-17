@@ -181,7 +181,15 @@ struct BrowserLayoutPlan {
             secondaryWidth: secondaryWidth,
             topReach: top.map { $0.reach(revealed: revealingTop) } ?? 0,
             bottomReach: bottom.map { $0.reach(revealed: revealingBottom) } ?? 0,
-            pageFloor: Self.minimumPageWidth)
+            pageFloor: pageFloor)
+    }
+
+    /// The narrowest the page gets: the layout's floor, or wider where a bar
+    /// across it needs more for what its rows keep in view.
+    @MainActor var pageFloor: CGFloat {
+        let rows = [top, bottom].compactMap { $0 }.flatMap(\.rows)
+        let least = rows.map(leastWidth(of:)).max() ?? 0
+        return max(Self.minimumPageWidth, least + 2 * (Self.gutter + 2))
     }
 
     /// The width of the side across from the sidebar: the width the layout
@@ -235,11 +243,12 @@ struct BrowserLayoutPlan {
         return min(least, units * unit + (units - 1) * gutter)
     }
 
-    /// Whether `piece` stays in view in a row however narrow: the window's
-    /// buttons, the Site Controls, and the address field while the field is
-    /// where the page's prompts ask.
+    /// Whether `piece` stays in view in a row however narrow: a piece every
+    /// layout needs, as the window's buttons and the Space's open tabs are,
+    /// the Site Controls, and the address field while the field is where the
+    /// page's prompts ask.
     @MainActor func keepsInView(_ piece: LayoutPiece) -> Bool {
-        piece.kind == .windowButtons || piece.kind == .siteControls
+        piece.kind.isRequired || piece.kind == .siteControls
             || (piece.kind == .addressField && !showsSiteControlsAlone)
     }
 

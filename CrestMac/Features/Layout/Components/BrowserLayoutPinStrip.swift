@@ -25,15 +25,17 @@ struct BrowserLayoutPinStrip: View {
                         .frame(maxHeight: .infinity)
                 }
             } else if form.isRail {
-                // A rail shows a few pins and scrolls through the rest, so the
-                // pieces below stay on show.
+                // A rail shows a few pins and scrolls through the rest, and
+                // in a short window gives way down to one, so the pieces
+                // below stay on show.
+                let shows = min(pins.count, Self.railShows)
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 4) { tiles(pins, in: space) }
                         .frame(maxWidth: .infinity)
                 }
                 .frame(
-                    height: CGFloat(min(pins.count, Self.railShows)) * 32 + CGFloat(
-                        max(0, min(pins.count, Self.railShows) - 1)) * 4)
+                    minHeight: shows > 0 ? 32 : 0,
+                    maxHeight: CGFloat(shows) * 32 + CGFloat(max(0, shows - 1)) * 4)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 40), spacing: 4)], spacing: 4) {
                     tiles(pins, in: space)

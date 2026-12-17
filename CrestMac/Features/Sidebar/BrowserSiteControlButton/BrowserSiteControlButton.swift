@@ -55,8 +55,9 @@ struct BrowserSiteControlButton: View {
         .background {
             if let anchor { BrowserSiteControlAnchorHost(anchor: anchor) }
         }
-        .pagePermissionHost(configuration.page.sitePermissionRequests)
+        .pagePermissionHost(configuration.presentsRequests ? configuration.page.sitePermissionRequests : nil)
         .onChange(of: configuration.page.sitePermissionRequests.current?.id) {
+            guard configuration.presentsRequests else { return }
             // A request opens Site Controls on its own, at the root where it
             // waits, and asks to be remembered as any new request does; once
             // it is answered, they close again unless the person opened them.
@@ -72,7 +73,7 @@ struct BrowserSiteControlButton: View {
         .onChange(of: commands?.actions.chrome.siteControlsRequest) { takeRequest() }
         .onAppear {
             presence.isOnScreen = true
-            if configuration.page.sitePermissionRequests.current != nil {
+            if configuration.presentsRequests, configuration.page.sitePermissionRequests.current != nil {
                 // A request that waited while the control was away opens it
                 // as it appears, which keeps what shows the control out.
                 openForRequest()

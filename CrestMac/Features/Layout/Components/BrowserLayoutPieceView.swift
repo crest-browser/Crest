@@ -271,7 +271,10 @@ struct BrowserLayoutPieceView: View {
                     presentationChanged: { model.chrome.utilityPresentation.setSiteControlPresented($0) },
                     contextMenuPresentationChanged: {
                         model.chrome.utilityPresentation.setSiteControlContextMenuPresented($0)
-                    })
+                    },
+                    // In a bar that hides, the field's own control asks
+                    // instead, when there is a field.
+                    presentsRequests: context.plan.showsSiteControlsAlone || !context.plan.places(.addressField))
             )
             // A new page to ask for makes a new control, so the popover open
             // for one page never shows another's.

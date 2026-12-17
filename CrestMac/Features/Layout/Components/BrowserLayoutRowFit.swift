@@ -125,12 +125,14 @@ struct BrowserLayoutRowFit: Layout {
 
     // MARK: - Actions - Folding
 
-    /// The pieces that stay in a row this wide.
+    /// The pieces that stay in a row this wide. A piece folds only when the
+    /// row is too narrow even with every piece that may draw narrower at its
+    /// least width.
     private func shown(in width: CGFloat, subviews: Subviews, cache: Cache) -> [Int] {
         var shown = pieces(of: subviews)
-        guard folds, needed(shown: shown, cache: cache) > width else { return shown }
+        guard folds, leastNeeded(shown: shown, cache: cache) > width else { return shown }
         let overflow = subviews.indices.filter { subviews[$0][IsOverflow.self] }
-        for index in foldOrder(of: subviews) where needed(shown: shown, cache: cache) > width {
+        for index in foldOrder(of: subviews) where leastNeeded(shown: shown, cache: cache) > width {
             shown.removeAll { $0 == index }
             if subviews[index][FoldsIntoMenu.self], !overflow.allSatisfy(shown.contains) { shown += overflow }
         }
@@ -158,5 +160,9 @@ struct BrowserLayoutRowFit: Layout {
 
     private func needed(shown: [Int], cache: Cache) -> CGFloat {
         shown.reduce(0) { $0 + cache.full[$1] } + CGFloat(max(0, shown.count - 1)) * spacing
+    }
+
+    private func leastNeeded(shown: [Int], cache: Cache) -> CGFloat {
+        shown.reduce(0) { $0 + cache.widths[$1] } + CGFloat(max(0, shown.count - 1)) * spacing
     }
 }

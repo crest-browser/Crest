@@ -315,7 +315,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
             insets.secondaryWidth,
             max(
                 CGFloat(LayoutEdge.railMinimumWidth),
-                size.width - sidebarReserve - BrowserLayoutPlan.minimumPageWidth))
+                size.width - sidebarReserve - max(BrowserLayoutPlan.minimumPageWidth, insets.pageFloor)))
         let left = leftReserve.value(at: time) + (liesOnLeft ? 0 : secondaryWidth)
         let right = rightReserve.value(at: time) + (liesOnLeft ? secondaryWidth : 0)
         let area = NSRect(x: left, y: 0, width: max(0, size.width - left - right), height: size.height)
