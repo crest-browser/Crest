@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-swipe-any-trackpad",
+      "category": "fixed",
+      "message": "Swiping sideways with two fingers over the sidebar's tabs switches Spaces again on a Magic Trackpad or Magic Mouse.",
+      "platforms": ["mac"]
+    }
+  ]
+}
