@@ -5,7 +5,11 @@ slug: /page-tools
 keywords: [translate, translation, languages, Reader, find, zoom, share, Markdown, PDF, web archive, print, reload]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Translate, read, and use page tools
+
+<HelpVideo id="8_uM36rgH8M" title="Walkthrough: Translate, read, and use page tools" />
 
 Page actions operate on the focused page. In Split View, click or tap a card first so the intended page owns the command.
 

@@ -5,7 +5,11 @@ slug: /link-routing
 keywords: [link routing, URL rules, external links, Space]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Route links to the right Space
+
+<HelpVideo id="yJtLZ0Fpbgs" title="Walkthrough: Route links to the right Space" />
 
 Link Routing sends matching links opened from other apps to a specific Space before the normal external-link destination is considered.
 

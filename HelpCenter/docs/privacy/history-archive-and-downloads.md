@@ -5,7 +5,11 @@ slug: /history-archive-and-downloads
 keywords: [Library, history, Archive, downloads, filters, clear, retention, restore, cleanup]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # History, Archive, downloads, and retention
+
+<HelpVideo id="OftPiUXa0N4" title="Walkthrough: History, Archive, downloads, and retention" />
 
 History, Archive, and Downloads are common browser surfaces, but every record remains attached to the Space that created it. The Spaces of a [Sub-Space](../spaces/sub-spaces.md) group share one history.
 

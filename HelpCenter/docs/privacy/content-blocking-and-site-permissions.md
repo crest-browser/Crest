@@ -5,7 +5,11 @@ slug: /content-blocking-and-site-permissions
 keywords: [ad blocking, content blocking, ads, trackers, filter lists, strict, block element, permissions, camera, microphone, pop-ups, downloads]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Content blocking and site permissions
+
+<HelpVideo id="27dcdfK8hJs" title="Walkthrough: Content blocking and site permissions" />
 
 Privacy decisions belong to the current Space. A permission granted to a work account does not silently become a permission for the same host in Personal. The Spaces of a [Sub-Space](../spaces/sub-spaces.md) group share their site permissions. Ad blocking is the exception: it applies to every Space alike.
 
