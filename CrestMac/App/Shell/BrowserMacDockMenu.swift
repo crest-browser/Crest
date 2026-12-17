@@ -122,21 +122,33 @@ final class BrowserMacDockMenu: NSObject {
     /// Makes the Quick Window `windowID` key again once Crest is active, if
     /// macOS handed the key to another of Crest's windows as Crest came
     /// forward, until `activationPatience` has passed. The claim ends early
-    /// when Crest goes to the background again, and when the person clicks
-    /// or presses a Command shortcut, before that press acts, so a window
-    /// they choose keeps the key. Typing alone leaves the claim, as typing
-    /// is what the Quick Window waits for.
+    /// when Crest goes to the background again, and at the person's own
+    /// press, before it acts, so a window they choose keeps the key.
     private func keepKey(for windowID: UUID) {
         pendingKey = (windowID, .now + Self.activationPatience)
         observeKeyChanges()
         if inputMonitor == nil {
             inputMonitor = NSEvent.addLocalMonitorForEvents(matching: Self.pointerPresses.union(.keyDown)) {
                 [weak self] event in
-                if event.type != .keyDown || event.modifierFlags.contains(.command) { self?.dropKeyClaim() }
+                self?.endKeyClaim(before: event)
                 return event
             }
         }
         reassertKey()
+    }
+
+    /// Ends the claim before `event` acts when it is the person's own choice:
+    /// a click or a Command shortcut anywhere, or any key the Quick Window
+    /// gets, such as the Return that shows a tab from its palette in a
+    /// browser window. A key another window gets leaves the claim, as that
+    /// window has the key only because macOS handed it over.
+    private func endKeyClaim(before event: NSEvent) {
+        guard let pending = pendingKey else { return }
+        if event.type != .keyDown || event.modifierFlags.contains(.command)
+            || windows.quickWindow(pending.windowID)?.isKeyWindow == true
+        {
+            dropKeyClaim()
+        }
     }
 
     /// Starts hearing Crest come forward or go to the background, and a window
