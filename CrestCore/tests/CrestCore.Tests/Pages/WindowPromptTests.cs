@@ -1400,6 +1400,50 @@ public sealed partial class BrowserContractsTests {
         Assert.Null(blocked.Remember);
     }
 
+    [Fact]
+    public void ExternalApplicationConsentBelongsToAMacQuickWindowFrame() {
+        using var desk = Desk(DevicePlatform.Desktop, EngineKind.Chromium);
+        var origin = new SiteOrigin("https", "vpn.example.com", 443);
+        var destination = "globalprotectcallback:PGh0bWw+PC9odG1sPg==";
+        var quickFrame = Guid.NewGuid();
+        var quickPage = Guid.NewGuid();
+        desk.App.Send(new OpenPage(quickPage, desk.Workspace, desk.First, TabId: null, desk.Window,
+            TransientPresentation.QuickWindow, QuickWindowFrameId: quickFrame));
+        desk.App.Report(desk.Engine, new PageCreated(quickPage));
+
+        var request = new ExternalApplicationHandoff(quickFrame, quickPage, desk.First, origin, destination, Choice: null);
+        Assert.NotNull(desk.App.Query(request).Prompt);
+        Assert.True(desk.App.Query(request with { Choice = ExternalApplicationChoice.Open }).Opens);
+        Assert.False(desk.App.Query(request with { WindowId = desk.Window, Choice = ExternalApplicationChoice.Open }).Opens);
+        Assert.False(desk.App.Query(request with { WindowId = Guid.NewGuid(), Choice = ExternalApplicationChoice.Open }).Opens);
+
+        // Once promoted to a tab, the Quick Window frame no longer authorizes handoffs.
+        var promotedTab = Guid.NewGuid();
+        desk.App.Send(new OpenTab(desk.Workspace, desk.Window, desk.First, promotedTab,
+            new TabContent("https://vpn.example.com/acs", View: null, Title: null), TabPlacement.Current, AfterTabId: null,
+            Shows: true));
+        desk.App.Send(new MovePage(quickPage, desk.Workspace, desk.First, promotedTab, desk.Window));
+        Assert.False(desk.App.Query(request with { Choice = ExternalApplicationChoice.Open }).Opens);
+        Assert.True(desk.App.Query(request with { WindowId = desk.Window, Choice = ExternalApplicationChoice.Open }).Opens);
+
+        // A popup Quick Window binds its frame once and refuses later hijacks.
+        var profileId = desk.App.Workspace(desk.Workspace).Current.KnownSpace(desk.First).ProfileId;
+        desk.App.Report(desk.Engine, new PageOffered(Guid.NewGuid(), profileId, desk.Shown, desk.Window, desk.First,
+            "https://vpn.example.com/popup", Foreground: true));
+        var adopted = Assert.Single(desk.App.Drain().OfType<OfferedWindowAdopted>());
+        desk.App.Report(desk.Engine, new PageCreated(adopted.PageId));
+        var popupFrame = Guid.NewGuid();
+        var otherFrame = Guid.NewGuid();
+        var popupRequest = new ExternalApplicationHandoff(popupFrame, adopted.PageId, desk.First, origin, destination,
+            Choice: ExternalApplicationChoice.Open);
+        Assert.False(desk.App.Query(popupRequest).Opens);
+        desk.App.Send(new CompleteOfferedWindow(adopted.PageId, popupFrame));
+        Assert.True(desk.App.Query(popupRequest).Opens);
+        desk.App.Send(new CompleteOfferedWindow(adopted.PageId, otherFrame));
+        Assert.False(desk.App.Query(popupRequest with { WindowId = otherFrame }).Opens);
+        Assert.True(desk.App.Query(popupRequest).Opens);
+    }
+
     /// A Settings review belongs to its Windows window through consent and acknowledgement across Spaces.
     [Theory]
     [InlineData("windows", true)]

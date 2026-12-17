@@ -63,6 +63,51 @@ final class BrowserQuickWindowModelTests: XCTestCase {
         )
     }
 
+    func testQuickWindowBindsItsFrameForExternalApplicationHandoff() throws {
+        let context = try makeContext(workspaceKind: .persistent)
+        context.model.preparePage(isActive: true)
+        let page = try XCTUnwrap(context.model.page)
+        let origin = SiteOrigin(scheme: "https", host: "vpn.example.com", port: 443)
+        let destination = "globalprotectcallback:PGh0bWw+PC9odG1sPg=="
+
+        let quickPlan = try context.browser.core.query(
+            ExternalApplicationHandoff(
+                windowID: context.model.presentedRequest.id,
+                pageID: page.corePage.id,
+                spaceID: context.source.id,
+                origin: origin,
+                destination: destination,
+                choice: nil
+            )
+        )
+        XCTAssertNotNil(quickPlan.prompt)
+        XCTAssertFalse(quickPlan.opens)
+
+        let approved = try context.browser.core.query(
+            ExternalApplicationHandoff(
+                windowID: context.model.presentedRequest.id,
+                pageID: page.corePage.id,
+                spaceID: context.source.id,
+                origin: origin,
+                destination: destination,
+                choice: .open
+            )
+        )
+        XCTAssertTrue(approved.opens)
+
+        let wrongWindow = try context.browser.core.query(
+            ExternalApplicationHandoff(
+                windowID: context.browser.windowID,
+                pageID: page.corePage.id,
+                spaceID: context.source.id,
+                origin: origin,
+                destination: destination,
+                choice: .open
+            )
+        )
+        XCTAssertFalse(wrongWindow.opens)
+    }
+
     private func makeContext(
         startsEmpty: Bool = false,
         supportsLivePagePromotion: Bool = false,

@@ -15,7 +15,7 @@ namespace CrestCore.Contracts;
 /// is not there, the Space is locked or being deleted, the window already
 /// hosts a page for the tab, or no engine is the default.
 public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid? TabId, Guid WindowId,
-    TransientPresentation? Transient = null, Guid? OpenerPageId = null) : PageIntent {
+    TransientPresentation? Transient = null, Guid? OpenerPageId = null, Guid? QuickWindowFrameId = null) : PageIntent {
     #region Actions - Pages
 
     /// A tab's page restores what the tab's last page kept, when it closed
@@ -24,7 +24,8 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
     /// on the engine of the entry that history shows, so going back and
     /// forward reach every engine the tab went through. A history the tab's archive brought back across a
     /// relaunch expects the platform to restore that engine's history.
-    internal override void Apply(Pages pages, PageTurn turn) => Create(pages, turn, quickWindowFrameId: null);
+    internal override void Apply(Pages pages, PageTurn turn) =>
+        Create(pages, turn, quickWindowFrameId: TabId is null && Transient == TransientPresentation.QuickWindow ? QuickWindowFrameId : null);
 
     internal void Create(Pages pages, PageTurn turn, Guid? quickWindowFrameId, bool standalone = false) {
         if (pages.IsOpen(PageId)) throw new Rejected(new DuplicatePage(PageId));

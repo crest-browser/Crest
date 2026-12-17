@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mac-quick-window-external-app-handoff",
+      "category": "fixed",
+      "message": "Links to external apps, such as SSO callbacks and meeting links, now ask and hand off when opened in a Mac Quick Window. Thanks to Christo Mitov (@christomitov).",
+      "platforms": ["mac"]
+    }
+  ]
+}

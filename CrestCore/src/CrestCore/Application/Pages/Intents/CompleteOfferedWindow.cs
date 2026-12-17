@@ -8,7 +8,11 @@ public sealed record CompleteOfferedWindow(Guid PageId, Guid ShellWindowId) : Pa
 
     internal override void Apply(Pages pages, PageTurn turn) {
         var page = pages.Known(PageId);
-        if (page.WindowHandoff?.Complete(ShellWindowId) == true) page.QuickWindowFrameId = ShellWindowId;
+        if (page.WindowHandoff?.Complete(ShellWindowId) == true
+            || (!pages.Device.Platform.Pages.TracksOfferedWindowHandoffs && page.TabId is null
+                && page.Transient == TransientPresentation.QuickWindow && page.QuickWindowFrameId is null)) {
+            page.QuickWindowFrameId = ShellWindowId;
+        }
     }
 
     #endregion

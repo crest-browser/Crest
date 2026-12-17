@@ -155,7 +155,8 @@ final class BrowserQuickWindowModel {
             // which keeps its opener; one whose page already went closes.
             tookOpenedPage = true
             pageLease = pages.makePopupWindowLease(
-                for: openedPageID, url: url, in: leaseSpace, onUserActivity: recordUserActivity)
+                for: openedPageID, url: url, in: leaseSpace, quickWindowFrameID: presentedRequest.id,
+                onUserActivity: recordUserActivity)
             guard pageLease != nil else {
                 wasClosedByPage = true
                 return
@@ -164,6 +165,7 @@ final class BrowserQuickWindowModel {
             pageLease = pages.makeTransientPageLease(
                 url: url,
                 in: leaseSpace,
+                quickWindowFrameID: presentedRequest.id,
                 onUserActivity: recordUserActivity,
                 paletteFallbackInput: usedInitialPaletteInput ? nil : presentedRequest.paletteFallbackInput
             )
@@ -200,6 +202,7 @@ final class BrowserQuickWindowModel {
         pageLease = pages.makeTransientPageLease(
             url: url,
             in: leaseSpace,
+            quickWindowFrameID: presentedRequest.id,
             onUserActivity: recordUserActivity,
             paletteFallbackInput: fallbackInput
         )

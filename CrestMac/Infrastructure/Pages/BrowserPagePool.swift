@@ -700,6 +700,7 @@ final class BrowserPagePool:
         presentation: TransientPresentation = .quickWindow,
         engineNavigation: BrowserEngineNavigation? = nil,
         opener: UUID? = nil,
+        quickWindowFrameID: UUID? = nil,
         onUserActivity: @escaping () -> Void = {},
         onDownloadOnlyNavigation: (() -> Void)? = nil,
         paletteFallbackInput: String?
@@ -710,7 +711,8 @@ final class BrowserPagePool:
             balancedContentRuleLists: contentBlocking.balancedRuleLists ?? [], onUserActivity: onUserActivity,
             onDownloadOnlyNavigation: onDownloadOnlyNavigation, paletteFallbackInput: paletteFallbackInput
         ) { [weak self] in
-            self?.makePage(space: space, presentation: presentation, opener: opener)
+            self?.makePage(
+                space: space, presentation: presentation, opener: opener, quickWindowFrameID: quickWindowFrameID)
         }
     }
 
@@ -876,7 +878,8 @@ final class BrowserPagePool:
     /// asked, so the lease loads nothing; `url` is what it loads again after
     /// memory pressure.
     func makePopupWindowLease(
-        for pageID: UUID, url: URL, in space: SpaceModel, onUserActivity: @escaping () -> Void
+        for pageID: UUID, url: URL, in space: SpaceModel, quickWindowFrameID: UUID? = nil,
+        onUserActivity: @escaping () -> Void
     ) -> BrowserTransientPageLease? {
         guard let page = host.takePopupWindowPage(pageID) else {
             DiagnosticLog.popups.notice("Popup page \(pageID) is gone before its Quick Window took it")
@@ -887,10 +890,16 @@ final class BrowserPagePool:
             page.release(keepingState: false)
             return nil
         }
+        if let quickWindowFrameID {
+            _ = try? browser.core.send(
+                CompleteOfferedWindow(pageID: page.corePage.id, shellWindowID: quickWindowFrameID))
+        }
         let lease = BrowserTransientPageLease(
             page: page, url: url, contentBlockingPolicy: browser.core.state.contentBlockingPolicy,
             balancedContentRuleLists: contentBlocking.balancedRuleLists ?? [],
-            rebuild: { [weak self] in self?.makePage(space: space, presentation: .quickWindow) },
+            rebuild: { [weak self] in
+                self?.makePage(space: space, presentation: .quickWindow, quickWindowFrameID: quickWindowFrameID)
+            },
             userActivity: onUserActivity, loadsURL: false)
         host.keep(lease)
         return lease
@@ -1002,6 +1011,7 @@ final class BrowserPagePool:
         tabID: UUID? = nil,
         presentation: TransientPresentation? = nil,
         opener: UUID? = nil,
+        quickWindowFrameID: UUID? = nil,
         opened alreadyOpened: Engines.OpenedPage? = nil
     ) -> BrowserPage? {
         let interval = Self.lifecycleSignposter.beginInterval("Create Browser Page")
@@ -1011,7 +1021,9 @@ final class BrowserPagePool:
 
         guard
             let opened = alreadyOpened
-                ?? browser.openPage(in: space.id, for: tabID, presenting: presentation, opener: opener)
+                ?? browser.openPage(
+                    in: space.id, for: tabID, presenting: presentation, opener: opener,
+                    quickWindowFrameID: quickWindowFrameID)
         else { return nil }
         let engine = opened.built.makeDesktopAdapter()
         let routing = BrowserPageWindowRouting(pool: self)

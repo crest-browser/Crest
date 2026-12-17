@@ -9,12 +9,14 @@ extension BrowserStore {
     /// opener's engine. Nil when a rule refuses it, such as a locked Space,
     /// one being deleted, or a tab that already has a page.
     func openPage(
-        in spaceID: UUID, for tabID: UUID?, presenting transient: TransientPresentation? = nil, opener: UUID? = nil
+        in spaceID: UUID, for tabID: UUID?, presenting transient: TransientPresentation? = nil, opener: UUID? = nil,
+        quickWindowFrameID: UUID? = nil
     ) -> Engines.OpenedPage? {
         core.engines.open(
             OpenPage(
                 pageID: UUID(), workspaceID: window.workspaceID, spaceID: spaceID, tabID: tabID,
-                windowID: windowID, transient: tabID == nil ? transient : nil, openerPageID: opener))
+                windowID: windowID, transient: tabID == nil ? transient : nil, openerPageID: opener,
+                quickWindowFrameID: tabID == nil && transient == .quickWindow ? quickWindowFrameID : nil))
     }
 
     /// Gives `tabID` in `spaceID` the back and forward history its archive
