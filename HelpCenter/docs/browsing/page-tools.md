@@ -57,4 +57,4 @@ Export and Share are available through menus and the command palette even when n
 
 ## Content and site controls
 
-The contextual site controls also expose the page's engine, Reader and turning content blocking off for the site where the engine offers them, permissions, extension actions, and developer status. Decisions for camera, microphone, automatic downloads, popups, or external-app handoff are remembered within the current Space.
+Site Controls, beside the address, gather the rest: four actions you keep on top, tiles for **Ads and trackers**, **Reader** and **Translate**, then **Zoom**, **Permissions**, **Opens in** for the page's engine on Mac, **Site Data**, **Downloads**, **Extensions** and **More Actions**, which lists every other page action. Choose **Edit Actions…** from a top action's menu to choose the four. Decisions for camera, microphone, automatic downloads, popups, or external-app handoff are remembered within the current Space.

@@ -15,13 +15,13 @@ Crest Passwords are private to the Space that owns them. You can stop using Cres
 
 On Mac:
 
-1. Open **Crest Settings** and select the Space in the sidebar.
-2. Select **Passwords**.
+1. Open **Crest Settings** and select **Autofill**.
+2. With **Passwords** chosen under **Show**, choose the Space you want to change from the **Space** menu.
 3. Turn **Use Crest Passwords** on or off.
 
 On iPhone and iPad:
 
-1. Open **Settings → Passwords**.
+1. Open **Settings → Autofill**.
 2. Choose the Space you want to change from the **Space** menu.
 3. Turn **Use Crest Passwords** on or off.
 
@@ -29,7 +29,7 @@ When Crest Passwords is off, saved passwords remain in that Space until you dele
 
 ## Related controls
 
-The same page lists the Space’s saved passwords, with **Import Passwords…** and **Export Passwords…**. When Crest Passwords is on, supported Mac builds can also show:
+On Mac, the same page lists the Space’s saved passwords, with **Import Passwords…** and **Export Passwords…** in the **…** menu above them. On iPhone and iPad, **Manage Saved Passwords…** opens the list, with the same two in its **…** menu. When Crest Passwords is on, the page can also show:
 
 - **Sync with iCloud Keychain**, which updates whether existing and future Crest credentials in that Space synchronize through the system Keychain.
 - **Offer a copy to Passwords**, which lets the system Passwords app ask separately for a copy after Crest saves in the Space.

@@ -17,7 +17,7 @@ The install review lists the permission warnings Chromium reports for the extens
 
 ## Review access later
 
-1. Open **Crest Settings** and select the Space in the sidebar.
+1. Open **Crest Settings → Spaces** and click the gear on the Space's card.
 2. Select **Extensions**.
 3. Expand the extension's row to see its **Permissions and Website Access**.
 
