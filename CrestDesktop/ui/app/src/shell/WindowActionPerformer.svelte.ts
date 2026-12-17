@@ -145,6 +145,9 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.sidebar.togglePresentation();
     }
 
+    /** The layout editor is the Mac's; the core offers it nowhere else. */
+    public presentLayoutEditor(_action: Actions.PresentLayoutEditor): void {}
+
     public toggleUtility(action: Actions.ToggleUtility): void {
         this.parts.utilities.toggle(action.surface);
     }

@@ -1,0 +1,243 @@
+import SwiftUI
+
+/// The shown Space's open tabs across a bar, or down a rail as icons: a chip
+/// for each tab, for each folder, which opens to its tabs, and for each
+/// split, which shows its tabs side by side. Open tabs share the room the
+/// bar gives them and scroll once they reach their narrowest.
+struct BrowserLayoutTabStrip: View {
+    // MARK: - Static Variables
+
+    /// The narrowest a tab's chip gets before the strip scrolls.
+    static let chipMinimumWidth: CGFloat = 92
+    /// The widest a tab's chip gets.
+    static let chipMaximumWidth: CGFloat = 220
+
+    // MARK: - Variables
+
+    let model: BrowserRootModel
+    let form: BrowserLayoutPieceForm
+
+    private var isRail: Bool { form.isRail }
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
+        if let space = model.browser.shownSpace {
+            let saved = space.sidebar.section(.saved).rows
+            let current = space.sidebar.section(.current).rows
+            GeometryReader { proxy in
+                ScrollView(form.isAcross ? .horizontal : .vertical, showsIndicators: false) {
+                    stack(
+                        saved: saved, current: current, space: space,
+                        width: chipWidth(for: saved.count + current.count, in: proxy.size.width)
+                    )
+                    .padding(form.isAcross ? .horizontal : .vertical, 2)
+                    .padding(.horizontal, form.isAcross || isRail ? 0 : BrowserSidebarMetrics.layerInset)
+                }
+            }
+            .modifier(SpaceColorScheme(branding: space.settings.look))
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Open tabs")
+        }
+    }
+
+    /// The saved tabs and folders, then the current tabs, as the sidebar
+    /// lists them, with a line between the two.
+    @ViewBuilder private func stack(saved: [SidebarRow], current: [SidebarRow], space: SpaceModel, width: CGFloat)
+        -> some View
+    {
+        let chips = Group {
+            chips(saved, space: space, width: width)
+            if !saved.isEmpty, !current.isEmpty {
+                Divider()
+                    .frame(width: form.isAcross ? nil : 24, height: form.isAcross ? 20 : nil)
+                    .padding(form.isAcross ? .horizontal : .vertical, 2)
+            }
+            chips(current, space: space, width: width)
+        }
+        if !form.isAcross {
+            VStack(spacing: isRail ? BrowserLayoutPlan.gutter : 2) {
+                chips
+                newTabButton
+            }
+            .frame(maxWidth: .infinity, alignment: isRail ? .center : .leading)
+        } else {
+            HStack(spacing: BrowserLayoutPlan.gutter) {
+                chips
+                newTabButton
+            }
+            .frame(maxHeight: .infinity)
+        }
+    }
+
+    private func chips(_ rows: [SidebarRow], space: SpaceModel, width: CGFloat) -> some View {
+        ForEach(rows) { row in
+            BrowserLayoutTabChip(model: model, space: space, row: row, isRail: isRail)
+                .frame(width: form.isAcross ? width : nil)
+        }
+    }
+
+    private var newTabButton: some View {
+        Button(String(localized: "New Tab"), systemImage: "plus", action: model.openNewTab)
+            .labelStyle(.iconOnly)
+            .buttonStyle(CrestChromeButtonStyle(controlSize: CGSize(width: 28, height: 28)))
+            .help(Text("New Tab"))
+    }
+
+    /// How wide each chip draws: an equal share of the strip, between the
+    /// narrowest and widest a chip gets.
+    private func chipWidth(for count: Int, in width: CGFloat) -> CGFloat {
+        guard count > 0 else { return Self.chipMaximumWidth }
+        let room = width - 34 - CGFloat(count) * BrowserLayoutPlan.gutter
+        return min(Self.chipMaximumWidth, max(Self.chipMinimumWidth, room / CGFloat(count)))
+    }
+}
+
+/// One chip of the tab strip: a tab, a folder or a split.
+struct BrowserLayoutTabChip: View {
+    // MARK: - Variables
+
+    let model: BrowserRootModel
+    let space: SpaceModel
+    let row: SidebarRow
+    let isRail: Bool
+
+    @State private var isHovering = false
+    @State private var showsFolder = false
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
+        Button(action: activate) {
+            label
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, isRail ? 0 : 8)
+                .frame(height: 28)
+                .frame(width: isRail ? 32 : nil)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .crestInteractiveSurface(isSelected: isSelected, isHovering: isHovering)
+        .overlay(alignment: .trailing) {
+            if isHovering, !isRail, row.kind == .tab {
+                closeButton.padding(.trailing, 4)
+            }
+        }
+        .help(Text(verbatim: title))
+        .crestPopover(isPresented: $showsFolder, arrowEdge: isRail ? .trailing : .bottom) {
+            BrowserLayoutFolderList(model: model, space: space, folderID: row.id) { showsFolder = false }
+        }
+        .contextMenu {
+            Group {
+                if row.kind == .tab {
+                    Button("Close Tab", systemImage: "xmark") { close(row.id) }
+                }
+            }
+            .crestMenuActionLabelStyle()
+        }
+        .accessibilityLabel(Text(verbatim: title))
+    }
+
+    @ViewBuilder private var label: some View {
+        HStack(spacing: 6) {
+            icons
+            if !isRail {
+                Text(verbatim: title)
+                    .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .padding(.trailing, isHovering && row.kind == .tab ? 16 : 0)
+                if row.kind == .folder {
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var icons: some View {
+        if row.kind == .folder {
+            Image(systemName: folder?.symbol ?? "folder")
+                .font(.system(size: 13))
+                .frame(width: 16, height: 16)
+        } else {
+            HStack(spacing: 2) {
+                ForEach(row.members.prefix(isRail ? 1 : 3), id: \.self) { tabID in
+                    if let tab = space.shownTab(tabID) {
+                        TabStateFaviconView(
+                            tab: tab, favicons: model.browser.core.state.favicons, profileID: space.profileID,
+                            size: 16)
+                    }
+                }
+            }
+        }
+    }
+
+    private var closeButton: some View {
+        Button(String(localized: "Close Tab"), systemImage: "xmark") { close(row.id) }
+            .labelStyle(.iconOnly)
+            .buttonStyle(CrestChromeButtonStyle(controlSize: CGSize(width: 18, height: 18)))
+            .font(.system(size: 9, weight: .bold))
+    }
+
+    // MARK: - Actions - Reading
+
+    private var folder: FolderStateModel? {
+        row.kind == .folder ? space.folders.model(row.id) : nil
+    }
+
+    private var title: String {
+        if let folder { return folder.title }
+        let titles = row.members.compactMap { space.shownTab($0)?.title }
+        return titles.joined(separator: " · ")
+    }
+
+    private var isSelected: Bool {
+        guard let shown = model.browser.windowModel?.shownTabIDs else { return false }
+        if row.kind == .folder {
+            return space.tabIDs(inFolder: row.id).contains { shown.contains($0) }
+        }
+        return row.members.contains { shown.contains($0) }
+    }
+
+    // MARK: - Actions - Choosing
+
+    private func activate() {
+        if row.kind == .folder {
+            showsFolder.toggle()
+            return
+        }
+        guard let tabID = row.members.first else { return }
+        model.browser.selectTab(tabID)
+        model.pages.select()
+    }
+
+    private func close(_ tabID: UUID) {
+        _ = model.browser.closeTab(tabID, in: space.id)
+    }
+}
+
+/// A folder's tabs, in the popover its chip opens.
+struct BrowserLayoutFolderList: View {
+    // MARK: - Variables
+
+    let model: BrowserRootModel
+    let space: SpaceModel
+    let folderID: UUID
+    let dismiss: () -> Void
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(space.sidebar.inside(folderID).rows) { row in
+                BrowserLayoutTabChip(model: model, space: space, row: row, isRail: false)
+                    .frame(width: 240)
+                    .simultaneousGesture(TapGesture().onEnded { if row.kind != .folder { dismiss() } })
+            }
+        }
+        .padding(8)
+    }
+}

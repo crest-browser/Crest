@@ -6,7 +6,13 @@ extension BrowserRootModel {
     /// Whether the address bar is on top, as the device's appearance places
     /// it.
     var showsPageCardBars: Bool {
-        BrowserDeviceAppearanceStore.shared.addressBarPlacement.showsBarInPageCards
+        BrowserDeviceAppearanceStore.shared.addressBarPlacement.showsBarInPageCards && layoutPlan == nil
+    }
+
+    /// The window's chrome as the person customized it, or nil while it
+    /// follows their settings.
+    var layoutPlan: BrowserLayoutPlan? {
+        BrowserLayoutPlan(browser.core.state.deviceLayout)
     }
 
     /// Whether the window shows a split whose cards carry bars of their own,

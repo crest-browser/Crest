@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "customize-layout",
+      "category": "new",
+      "message": "Arrange Crest your way with View › Layout › Customize Layout. Drag the address field, buttons, tabs and Spaces to any edge of the window, start a bar or a side by dropping a piece on an empty edge, and resize or remove pieces. Presets set up a top bar, a tab strip, an icon rail, a bottom bar or a minimal window in one step.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

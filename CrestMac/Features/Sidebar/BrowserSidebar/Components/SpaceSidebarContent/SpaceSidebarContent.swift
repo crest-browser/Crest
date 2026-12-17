@@ -28,6 +28,9 @@ struct SpaceSidebarContent: View {
     @Environment(\.layoutDirection) private var layoutDirection
     /// What slides the page the strip lies on, where the Space pager hosts it.
     @Environment(\.spacePageSlide) private var pageSlide
+    /// The Space's own pieces a customized layout shows here; nil is today's
+    /// sidebar.
+    @Environment(\.browserLayoutSpaceParts) private var layoutParts
     /// How far the strip has moved from the tabs to the Library: 0 shows the
     /// tabs, 1 the Library.
     @State private var libraryProgress: CGFloat = 0
@@ -107,7 +110,9 @@ struct SpaceSidebarContent: View {
             // With the address bar on top, the page cards' bars carry the
             // pinned extensions instead. They act on the page the window
             // shows, so a page standing for another Space leaves them out.
-            if !actsAsShown, !browser.isDeleting(space.id), !addressBarPlacement.showsBarInPageCards {
+            if layoutParts == nil, !actsAsShown, !browser.isDeleting(space.id),
+                !addressBarPlacement.showsBarInPageCards
+            {
                 BrowserEngineSidebarAccessory(space: space, browser: browser, pages: pages)
                     // Above the pinned tabs, so the selected pin's glow slides under it.
                     .zIndex(1)
@@ -147,7 +152,9 @@ struct SpaceSidebarContent: View {
             dismissOnBlankSpace: dismissUtilityOnBlankSpace,
             chooseSurface: chooseUtilitySurface,
             openPage: openLibraryPage,
-            showsSearch: addressBarPlacement.showsBarInPageCards,
+            // A customized layout's field never swaps for the Library's
+            // search, so the Library searches in its own pane.
+            showsSearch: layoutParts != nil || addressBarPlacement.showsBarInPageCards,
             searchFocusRequest: utilitySearchFocusRequest,
             consumeSearchFocusRequest: consumeUtilitySearchFocusRequest
         )

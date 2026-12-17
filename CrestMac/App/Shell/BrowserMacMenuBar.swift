@@ -30,6 +30,8 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private weak var pageMenu: NSMenu?
     /// The Page menu's engine rows as last built, with their separator.
     private var engineMoveItems: [NSMenuItem] = []
+    /// View › Layout, which holds the layout editor's item.
+    private let layoutMenu: BrowserMacLayoutMenu
 
     // MARK: - Initializers
 
@@ -37,6 +39,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         self.shell = shell
         self.shortcuts = shortcuts
         self.state = state
+        layoutMenu = BrowserMacLayoutMenu(shell: shell)
     }
 
     // MARK: - Actions - Installation
@@ -58,6 +61,8 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
             }
             commands(menu.groups, in: items)
             if menu == .view {
+                layoutMenu.install(
+                    in: items, customize: commandItems.first { $0.command == .customizeLayout }?.item)
                 items.addItem(.separator())
                 standard(
                     String(localized: "Enter Full Screen"), #selector(NSWindow.toggleFullScreen(_:)), key: "f",

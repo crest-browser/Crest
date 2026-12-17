@@ -12,7 +12,7 @@ import SwiftUI
 /// fits the page to its new width. The window's buttons, which ride on the
 /// sidebar's card, wait out the slide and come back where it lands.
 @MainActor
-final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSView {
+final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Secondary: View>: NSView {
     // MARK: - Types
 
     private typealias SidebarRoot = BrowserShellStageSidebar<Sidebar>
@@ -31,6 +31,20 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSV
     private let sidebarHost: BrowserShellStageRegionHostingView<SidebarRoot>
     /// The window's bar along the page's top, over the page and the sidebar.
     private let pageBarHost: BrowserShellStageRegionHostingView<PageBarRoot>
+    /// The side across the window from the sidebar, in a customized layout.
+    private let secondaryHost: NSHostingView<Secondary>
+    /// What a customized layout takes from the page besides the sidebar.
+    var insets = BrowserShellStageInsets.none {
+        didSet { if insets != oldValue { needsLayout = true } }
+    }
+    /// Whether the sidebar's card carries the window's buttons.
+    var carriesWindowControls = true {
+        didSet {
+            guard carriesWindowControls != oldValue else { return }
+            if !carriesWindowControls { windowControls?.carry(slide: 0, isSliding: false) }
+            needsLayout = true
+        }
+    }
     /// The height of the bar along the page's top that takes clicks.
     var pageBarHeight: CGFloat = 0 {
         didSet { if pageBarHeight != oldValue { needsLayout = true } }
@@ -63,13 +77,17 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSV
 
     // MARK: - Initializers
 
-    init(page: Page, sidebar: Sidebar, pageBar: @escaping (Anchor<CGRect>?) -> PageBar, edge: HorizontalEdge) {
+    init(
+        page: Page, sidebar: Sidebar, pageBar: @escaping (Anchor<CGRect>?) -> PageBar, secondary: Secondary,
+        edge: HorizontalEdge
+    ) {
         self.sidebar = sidebar
         self.edge = edge
         pageHost = NSHostingView(rootView: page)
         sidebarHost = BrowserShellStageRegionHostingView(
             rootView: SidebarRoot(edge: edge, presentation: .floating, look: nil, content: sidebar))
         pageBarHost = BrowserShellStageRegionHostingView(rootView: PageBarRoot(content: pageBar))
+        secondaryHost = NSHostingView(rootView: secondary)
         super.init(frame: .zero)
         // The stage sizes each hosting view; none measures itself or keeps
         // out of the window's safe area.
@@ -79,10 +97,13 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSV
         sidebarHost.safeAreaRegions = []
         pageBarHost.sizingOptions = []
         pageBarHost.safeAreaRegions = []
+        secondaryHost.sizingOptions = []
+        secondaryHost.safeAreaRegions = []
         sidebarHost.autoresizingMask = [.width, .height]
         sidebarCarrier.wantsLayer = true
         sidebarCarrier.addSubview(sidebarHost)
         addSubview(pageHost)
+        addSubview(secondaryHost)
         addSubview(sidebarCarrier)
         addSubview(pageBarHost)
     }
@@ -128,8 +149,11 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSV
 
     /// Gives the page's, the sidebar's and the page bar's hosting views their
     /// views.
-    func show(page: Page, sidebar: Sidebar, pageBar: @escaping (Anchor<CGRect>?) -> PageBar) {
+    func show(
+        page: Page, sidebar: Sidebar, pageBar: @escaping (Anchor<CGRect>?) -> PageBar, secondary: Secondary
+    ) {
         pageHost.rootView = page
+        secondaryHost.rootView = secondary
         pageBarHost.rootView = PageBarRoot(content: pageBar)
         self.sidebar = sidebar
         drawSidebar()
@@ -225,17 +249,34 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSV
     /// Puts the page and the sidebar where they stand at `time`.
     private func arrange(at time: TimeInterval) {
         let size = bounds.size
-        let left = leftReserve.value(at: time)
-        let area = NSRect(
-            x: left, y: 0, width: max(0, size.width - left - rightReserve.value(at: time)), height: size.height)
+        // The side across from the sidebar stands at the window's other edge.
+        let secondaryWidth = min(insets.secondaryWidth, size.width)
+        let left = leftReserve.value(at: time) + (liesOnLeft ? 0 : secondaryWidth)
+        let right = rightReserve.value(at: time) + (liesOnLeft ? secondaryWidth : 0)
+        let area = NSRect(x: left, y: 0, width: max(0, size.width - left - right), height: size.height)
         // A fractional sidebar width can leave the page and its bar between backing pixels.
-        let pageFrame = backingAlignedRect(area, options: .alignAllEdgesNearest)
+        let columnFrame = backingAlignedRect(area, options: .alignAllEdgesNearest)
+        // A customized layout's bars stand along the page's top and bottom,
+        // between the sides; the page keeps out from under them.
+        let top = min(insets.top, columnFrame.height)
+        let bottom = min(insets.bottom, columnFrame.height - top)
+        let pageFrame = NSRect(
+            x: columnFrame.minX, y: columnFrame.minY + bottom, width: columnFrame.width,
+            height: columnFrame.height - top - bottom)
         if pageHost.frame != pageFrame { pageHost.frame = pageFrame }
-        if pageBarHost.frame != pageFrame { pageBarHost.frame = pageFrame }
-        let barHeight = min(pageBarHeight, pageFrame.height)
+        if pageBarHost.frame != columnFrame { pageBarHost.frame = columnFrame }
+        let secondaryFrame = backingAlignedRect(
+            NSRect(x: liesOnLeft ? size.width - secondaryWidth : 0, y: 0, width: secondaryWidth, height: size.height),
+            options: .alignAllEdgesNearest)
+        if secondaryHost.frame != secondaryFrame { secondaryHost.frame = secondaryFrame }
+        if secondaryHost.isHidden != (secondaryWidth == 0) { secondaryHost.isHidden = secondaryWidth == 0 }
+        let barHeight = min(max(pageBarHeight, top), columnFrame.height)
         pageBarHost.hitRegion = NSRect(
-            x: 0, y: pageBarHost.isFlipped ? 0 : pageFrame.height - barHeight, width: pageFrame.width,
+            x: 0, y: pageBarHost.isFlipped ? 0 : columnFrame.height - barHeight, width: columnFrame.width,
             height: barHeight)
+        pageBarHost.lowerHitRegion = NSRect(
+            x: 0, y: pageBarHost.isFlipped ? columnFrame.height - bottom : 0, width: columnFrame.width,
+            height: bottom)
         if sidebarCarrier.frame != bounds { sidebarCarrier.frame = bounds }
 
         let region = placement?.region(drawnAs: drawn) ?? 0
@@ -261,7 +302,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSV
             layer.sublayerTransform = rest
             CATransaction.commit()
         }
-        windowControls?.carry(slide: slide, isSliding: isSliding)
+        if carriesWindowControls { windowControls?.carry(slide: slide, isSliding: isSliding) }
     }
 
     /// Hands the sidebar's slide to Core Animation, from `time` until it

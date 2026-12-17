@@ -92,13 +92,13 @@ internal static class DeviceLayoutDocument {
         document[CustomizedKey] = layout.IsCustomized;
         JsonArray regions = [];
         foreach (var region in layout.Regions)
-            regions.Add(new JsonObject {
+            regions.Add((JsonNode)new JsonObject {
                 [EdgeKey] = region.Edge.Name,
                 [ExtentKey] = region.Extent,
                 [AutoHidesKey] = region.AutoHides,
                 [ItemsKey] = ItemNodes(region.Items, keptItems)
             });
-        foreach (var region in keptRegions) regions.Add(region);
+        foreach (var region in keptRegions) regions.Add((JsonNode)region);
         document[RegionsKey] = regions;
         return document.ToJsonString();
     }
@@ -107,7 +107,7 @@ internal static class DeviceLayoutDocument {
         JsonArray nodes = [];
         foreach (var item in items) {
             var node = ItemNode(item, keptItems);
-            if (node is not null) nodes.Add(node);
+            if (node is not null) nodes.Add((JsonNode)node);
         }
         return nodes;
     }

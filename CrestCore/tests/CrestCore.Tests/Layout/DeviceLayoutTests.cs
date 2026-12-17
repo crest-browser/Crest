@@ -55,6 +55,20 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void EveryPresetIsALayoutTheDeviceKeepsOnEitherSide() {
+        using var app = new CrestApp();
+        foreach (var onRight in new[] { false, true }) {
+            app.Send(new SetAppearanceSwitch(AppearanceSwitch.SidebarOnRight, onRight));
+            foreach (var preset in LayoutPreset.All) {
+                var shown = Layout(app.Send(new AdoptDeviceLayout()));
+                var applied = Layout(app.Send(new ApplyLayoutPreset(preset, shown.Revision)));
+                Assert.True(applied.IsCustomized);
+                Assert.Null(applied.Problem());
+            }
+        }
+    }
+
+    [Fact]
     public void AStaleOrBrokenLayoutIsRefusedAndNothingChanges() {
         using var app = new CrestApp();
         var shown = Layout(app.Send(new AdoptDeviceLayout()));

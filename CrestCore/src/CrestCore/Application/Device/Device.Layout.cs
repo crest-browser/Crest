@@ -44,6 +44,16 @@ internal sealed partial class Device {
         }
     }
 
+    /// Keeps `preset`'s layout as the person's, its sidebar on the side they
+    /// keep it, when the device holds `expected`.
+    internal void ApplyLayoutPreset(ChangeFeed changes, LayoutPreset preset, long expected) {
+        ArgumentNullException.ThrowIfNull(preset);
+        lock (gate) {
+            var primary = appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
+            ReviseLayout(changes, preset.Layout(primary, expected), expected);
+        }
+    }
+
     /// Returns the layout to the one today's settings describe, when the
     /// device holds `expected`.
     internal void ResetLayout(ChangeFeed changes, long expected) {

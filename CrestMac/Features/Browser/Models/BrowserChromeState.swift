@@ -70,6 +70,16 @@ final class BrowserChromeState {
         }
     }
     @ObservationIgnored private var recentTabsStorage: RecentTabSwitcherModel?
+    /// The layout editor laid over the window while it is open, or nil.
+    private(set) var layoutEditor: BrowserLayoutEditorSession? {
+        get { observed(\.layoutEditorStorage, as: \.layoutEditor) }
+        set {
+            guard layoutEditorStorage !== newValue else { return }
+            layoutEditorStorage = newValue
+            withMutation(keyPath: \.layoutEditor) {}
+        }
+    }
+    @ObservationIgnored private var layoutEditorStorage: BrowserLayoutEditorSession?
 
     var isCommandPalettePresented: Bool {
         commandPaletteMode != nil
@@ -130,6 +140,25 @@ final class BrowserChromeState {
     func handleWebContentInteraction() {
         guard columnVisibility != .detailOnly || !isFloatingSidebarPresented else { return }
         utilityPresentation.handleInteraction(.webContent)
+    }
+
+    // MARK: - Actions - Layout Editor
+
+    /// Lays the layout editor over the window, editing the layout `core`
+    /// keeps, or takes it away while it shows.
+    func toggleLayoutEditor(with core: CrestCore) {
+        if layoutEditor == nil { openLayoutEditor(with: core) } else { closeLayoutEditor() }
+    }
+
+    func openLayoutEditor(with core: CrestCore) {
+        guard layoutEditor == nil else { return }
+        dismissCommandPalette()
+        utilityPresentation.dismiss()
+        layoutEditor = BrowserLayoutEditorSession(core: core)
+    }
+
+    func closeLayoutEditor() {
+        layoutEditor = nil
     }
 
     // MARK: - Actions - Command Palette

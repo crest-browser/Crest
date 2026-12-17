@@ -1,0 +1,233 @@
+import SwiftUI
+
+/// The window's chrome as the person customized it, read from the core's
+/// device layout: the side the sidebar's card holds, the side across the
+/// window from it, and the bars along the page's top and bottom.
+///
+/// There is no plan while the layout follows the person's settings: the
+/// window then draws today's chrome exactly as it always has.
+@MainActor
+struct BrowserLayoutPlan {
+    // MARK: - Types
+
+    /// One side of the window, in the order it draws: what stands above the
+    /// Space's own pieces, the Space's own pieces that page with the Space,
+    /// and what stands below them.
+    struct Side {
+        let region: LayoutRegion
+        let edge: HorizontalEdge
+        /// What stands above the Space's own pieces.
+        let head: [LayoutItem]
+        /// The pieces that belong to the shown Space, in order: its pinned
+        /// tabs, its title and its open tabs.
+        let spacePieces: [LayoutPiece]
+        /// What stands below the Space's own pieces.
+        let foot: [LayoutItem]
+
+        /// Whether the side draws as a narrow rail of icons.
+        var isRail: Bool {
+            region.extent <= Double(LayoutEdge.railMaximumWidth)
+        }
+
+        /// Whether the side starts with a row of buttons across it.
+        @MainActor var startsWithRow: Bool {
+            region.items.first.flatMap(BrowserLayoutPlan.row) != nil
+        }
+
+        /// Whether the side starts with the window's buttons.
+        @MainActor var holdsWindowButtons: Bool {
+            BrowserLayoutPlan.startsWithWindowButtons(region.items)
+        }
+
+        /// Whether the side holds the Space's open tabs.
+        var holdsOpenTabs: Bool {
+            spacePieces.contains { $0.kind == .openTabs }
+        }
+
+        @MainActor init(region: LayoutRegion) {
+            self.region = region
+            edge = region.edge == .trailing ? .trailing : .leading
+            let pieces = region.items.map(BrowserLayoutPlan.spacePiece)
+            // What stands among the Space's own pieces joins those above or
+            // below them, by which side of the open tabs it stands on.
+            let pivot = pieces.firstIndex { $0?.kind == .openTabs } ?? pieces.lastIndex { $0 != nil } ?? Int.max
+            var head: [LayoutItem] = []
+            var foot: [LayoutItem] = []
+            for (index, item) in region.items.enumerated() where pieces[index] == nil {
+                if index < pivot { head.append(item) } else { foot.append(item) }
+            }
+            self.head = head
+            spacePieces = pieces.compactMap { $0 }
+            self.foot = foot
+        }
+    }
+
+    /// A bar along the page's top or bottom: its rows, each as tall as a
+    /// row of chrome.
+    struct Bar {
+        let region: LayoutRegion
+        let rows: [LayoutRow]
+        /// The height of the bar's first row, which along the top is the
+        /// window's title bar.
+        let firstRowHeight: CGFloat
+
+        var height: CGFloat {
+            rows.isEmpty ? 0 : firstRowHeight + CGFloat(rows.count - 1) * BrowserLayoutPlan.rowHeight
+        }
+
+        func height(ofRow index: Int) -> CGFloat {
+            index == 0 ? firstRowHeight : BrowserLayoutPlan.rowHeight
+        }
+
+        /// Whether the bar starts with the window's buttons.
+        @MainActor var holdsWindowButtons: Bool {
+            BrowserLayoutPlan.startsWithWindowButtons(region.items)
+        }
+
+        @MainActor init(region: LayoutRegion, firstRowHeight: CGFloat) {
+            self.region = region
+            rows = region.items.compactMap(BrowserLayoutPlan.row)
+            self.firstRowHeight = firstRowHeight
+        }
+    }
+
+    // MARK: - Static Variables
+
+    /// The height of a row of chrome in a bar, after a top bar's first.
+    nonisolated static let rowHeight: CGFloat = 40
+    /// The room between two pieces in a row.
+    nonisolated static let gutter: CGFloat = 6
+    /// The width of one unit of the layout's implicit grid.
+    nonisolated static let unit = CGFloat(LayoutPieceKind.unitPoints)
+
+    // MARK: - Variables
+
+    let layout: DeviceLayout
+    /// The side the sidebar's card holds: the one with the Space's open
+    /// tabs, or the first side open.
+    let primary: Side?
+    /// The side across the window from the sidebar.
+    let secondary: Side?
+    let top: Bar?
+    let bottom: Bar?
+
+    // MARK: - Initializers
+
+    /// The plan for `layout`, or nil while it follows the person's settings
+    /// or a later build wrote it.
+    @MainActor init?(_ layout: DeviceLayout?) {
+        guard let layout, layout.isCustomized, !layout.isReadOnly else { return nil }
+        self.init(editing: layout)
+    }
+
+    /// The plan for `layout` whatever it follows, as the layout editor draws
+    /// it: today's chrome too is a layout of regions.
+    @MainActor init(editing layout: DeviceLayout) {
+        self.layout = layout
+        let sides = layout.regions.filter { $0.edge.isSide && $0.extent > 0 }.map(Side.init)
+        let primary = sides.first { $0.holdsOpenTabs } ?? sides.first
+        self.primary = primary
+        secondary = sides.first { $0.edge != primary?.edge }
+        top = Self.bar(in: layout, edge: .top, firstRowHeight: BrowserPageBarMetrics.topSectionHeight)
+        bottom = Self.bar(in: layout, edge: .bottom, firstRowHeight: Self.rowHeight)
+    }
+
+    // MARK: - Actions - Window
+
+    /// What the bars and the side across from the sidebar take from the
+    /// page.
+    var stageInsets: BrowserShellStageInsets {
+        BrowserShellStageInsets(
+            top: top?.height ?? 0, bottom: bottom?.height ?? 0, secondaryWidth: secondaryWidth)
+    }
+
+    /// The width of the side across from the sidebar.
+    var secondaryWidth: CGFloat {
+        guard let secondary else { return 0 }
+        return CGFloat(secondary.region.extent)
+    }
+
+    /// The sidebar's width when it draws as a rail, which keeps the width
+    /// the layout gives it; nil for a wide sidebar, whose width each window
+    /// keeps.
+    var primaryRailWidth: CGFloat? {
+        guard let primary, primary.isRail else { return nil }
+        return CGFloat(primary.region.extent)
+    }
+
+    /// Whether the sidebar's card carries the window's buttons.
+    var sidebarCarriesWindowControls: Bool {
+        primary?.holdsWindowButtons ?? false
+    }
+
+    /// Whether a page's prompts ask in the sidebar: where the sidebar holds
+    /// the Site Controls, or the address field with none standing alone.
+    @MainActor var sidebarHoldsSiteRoute: Bool {
+        guard let primary else { return false }
+        let pieces = primary.region.items.flatMap(Self.pieces)
+        if places(.siteControls) { return pieces.contains { $0.kind == .siteControls } }
+        return pieces.contains { $0.kind == .addressField }
+    }
+
+    /// Whether the layout places a piece of `kind` anywhere.
+    @MainActor func places(_ kind: LayoutPieceKind) -> Bool {
+        layout.regions.contains { region in
+            region.items.contains { Self.pieces(in: $0).contains { $0.kind == kind } }
+        }
+    }
+
+    // MARK: - Actions - Items
+
+    /// Every piece `item` is or holds.
+    @MainActor static func pieces(in item: LayoutItem) -> [LayoutPiece] {
+        item.visit(with: PieceCollector())
+    }
+
+    @MainActor private static func bar(in layout: DeviceLayout, edge: LayoutEdge, firstRowHeight: CGFloat) -> Bar? {
+        guard let region = layout.regions.first(where: { $0.edge == edge }), region.extent > 0 else { return nil }
+        let bar = Bar(region: region, firstRowHeight: firstRowHeight)
+        return bar.rows.isEmpty ? nil : bar
+    }
+
+    @MainActor private static func spacePiece(_ item: LayoutItem) -> LayoutPiece? {
+        piece(item).flatMap { $0.kind.isPerSpace ? $0 : nil }
+    }
+
+    /// The piece `item` is, when it is one.
+    @MainActor static func piece(_ item: LayoutItem) -> LayoutPiece? {
+        item.visit(with: PieceReader())
+    }
+
+    /// The row `item` is, when it is one.
+    @MainActor static func row(_ item: LayoutItem) -> LayoutRow? {
+        item.visit(with: RowReader())
+    }
+
+    @MainActor private static func startsWithWindowButtons(_ items: [LayoutItem]) -> Bool {
+        guard let first = items.first, let row = row(first), let lead = row.items.first else { return false }
+        return pieces(in: lead).first?.kind == .windowButtons
+    }
+
+    // MARK: - Types - Visitors
+
+    @MainActor
+    private struct PieceCollector: LayoutItemVisitor {
+        func layoutKeptItem(_ value: LayoutKeptItem) -> [LayoutPiece] { [] }
+        func layoutPiece(_ value: LayoutPiece) -> [LayoutPiece] { [value] }
+        func layoutRow(_ value: LayoutRow) -> [LayoutPiece] { value.items.flatMap { $0.visit(with: self) } }
+    }
+
+    @MainActor
+    private struct PieceReader: LayoutItemVisitor {
+        func layoutKeptItem(_ value: LayoutKeptItem) -> LayoutPiece? { nil }
+        func layoutPiece(_ value: LayoutPiece) -> LayoutPiece? { value }
+        func layoutRow(_ value: LayoutRow) -> LayoutPiece? { nil }
+    }
+
+    @MainActor
+    private struct RowReader: LayoutItemVisitor {
+        func layoutKeptItem(_ value: LayoutKeptItem) -> LayoutRow? { nil }
+        func layoutPiece(_ value: LayoutPiece) -> LayoutRow? { nil }
+        func layoutRow(_ value: LayoutRow) -> LayoutRow? { value }
+    }
+}

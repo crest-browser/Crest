@@ -9,10 +9,10 @@ import SwiftUI
 /// again on every one. The page still fits its width on each frame, as it
 /// always has, and the sidebar draws where it settles, carried there by its
 /// layer.
-struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View>: NSViewRepresentable {
+struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View, Secondary: View>: NSViewRepresentable {
     // MARK: - Types
 
-    typealias Stage = BrowserShellStageView<Page, Sidebar, PageBar>
+    typealias Stage = BrowserShellStageView<Page, Sidebar, PageBar, Secondary>
 
     // MARK: - Variables
 
@@ -27,16 +27,24 @@ struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View>: NSViewRepres
     /// The height of the bar along the page's top that takes clicks, or zero
     /// while the page has none.
     let pageBarHeight: CGFloat
+    /// What a customized layout takes from the page besides the sidebar.
+    var insets = BrowserShellStageInsets.none
+    /// Whether the sidebar's card carries the window's buttons, which a
+    /// customized layout can stand elsewhere.
+    var carriesWindowControls = true
     @ViewBuilder let page: Page
     @ViewBuilder let sidebar: Sidebar
     /// The window's bar along the top of the page, over the page and the
     /// sidebar, given the page's area in its own coordinates.
     let pageBar: (Anchor<CGRect>?) -> PageBar
+    /// The side across the window from the sidebar, as wide as `insets`
+    /// says.
+    @ViewBuilder let secondary: Secondary
 
     // MARK: - Actions - Hosting
 
     func makeNSView(context: Context) -> Stage {
-        Stage(page: page, sidebar: sidebar, pageBar: pageBar, edge: placement.edge)
+        Stage(page: page, sidebar: sidebar, pageBar: pageBar, secondary: secondary, edge: placement.edge)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: Stage, context: Context) -> CGSize? {
@@ -50,7 +58,9 @@ struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View>: NSViewRepres
         view.windowControls = windowControls
         view.isInert = isInert
         view.pageBarHeight = pageBarHeight
-        view.show(page: page, sidebar: sidebar, pageBar: pageBar)
+        view.insets = insets
+        view.carriesWindowControls = carriesWindowControls
+        view.show(page: page, sidebar: sidebar, pageBar: pageBar, secondary: secondary)
         view.place(placement, direction: context.environment.layoutDirection, motion: animates ? motion : nil)
     }
 }

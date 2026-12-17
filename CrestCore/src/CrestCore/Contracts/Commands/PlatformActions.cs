@@ -35,6 +35,9 @@ public sealed record OpenLocationPalette(string? InitialAddress) : PlatformActio
 /// Toggles visibility of the window's sidebar.
 public sealed record ToggleSidebar() : PlatformAction;
 
+/// Opens the layout editor over the window.
+public sealed record PresentLayoutEditor() : PlatformAction;
+
 /// Opens the `Surface` utility list, or closes it when it is already shown.
 public sealed record ToggleUtility(UtilitySurface Surface) : PlatformAction;
 

@@ -9,6 +9,10 @@ struct BrowserRootSidebarContent: View {
     let model: BrowserRootModel
     let commandSurfaceNamespace: Namespace.ID
     let tabPromotionNamespace: Namespace.ID
+    /// The window's customized layout, or nil for today's sidebar.
+    var plan: BrowserLayoutPlan?
+    /// The window's own buttons, which a customized side can carry.
+    var windowControls: BrowserWindowControlsAnchor?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserSidebarStagedPresentation) private var stagedPresentation
@@ -17,6 +21,54 @@ struct BrowserRootSidebarContent: View {
 
     var body: some View {
         let presentation = stagedPresentation ?? model.sidebarPresentation
+        BrowserRootSidebarContextReader(model: model) { context in
+            if let plan, let side = plan.primary {
+                BrowserLayoutRegionContent(
+                    model: model, context: context, plan: plan,
+                    windowControls: windowControls ?? BrowserWindowControlsAnchor(),
+                    commandSurfaceNamespace: commandSurfaceNamespace
+                ) { pieces in
+                    BrowserLayoutSideContent(
+                        side: side, context: pieces, holdsPager: true, tabPromotionNamespace: tabPromotionNamespace)
+                }
+            } else {
+                BrowserSidebarLoadedContent(
+                    context: context,
+                    pages: model.pages,
+                    address: model.addressBinding,
+                    isAddressEditing: model.isAddressEditingBinding,
+                    addressSpaceID: { model.addressSpaceID },
+                    addressFocusRequest: model.chrome.addressFocusRequest,
+                    activateAddress: { model.chrome.openLocation(model.address) },
+                    submitAddress: model.submitAddress,
+                    openNewTab: model.openNewTab,
+                    sidebarToggleAction: presentation.sidebarToggleAction,
+                    toggleSidebar: {
+                        model.toggleSidebar(reduceMotion: reduceMotion)
+                    },
+                    commandSurfaceNamespace: commandSurfaceNamespace,
+                    commandPaletteHandoff: model.commandPaletteHandoff(reduceMotion: reduceMotion),
+                    tabPromotionNamespace: tabPromotionNamespace,
+                    isDocked: presentation.reservesSidebarWidth
+                )
+            }
+        }
+    }
+}
+
+/// Hands its content the window's sidebar context: what the shell can do,
+/// the sidebar's ports bound to the window's card pool, and what opens a
+/// Space's settings beside its card in the Space manager. Every side and
+/// bar of a customized layout reads the window through one.
+struct BrowserRootSidebarContextReader<Content: View>: View {
+    // MARK: - Variables
+
+    let model: BrowserRootModel
+    @ViewBuilder let content: (BrowserSidebarContext) -> Content
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
         BrowserSidebar(
             browser: model.browser,
             pageAccess: pageAccess,
@@ -24,28 +76,9 @@ struct BrowserRootSidebarContent: View {
             capabilities: capabilities,
             utilityCoordinator: utilityCoordinator,
             utilityPresentation: model.chrome.utilityPresentation,
-            chromeActions: chromeActions
-        ) { context in
-            BrowserSidebarLoadedContent(
-                context: context,
-                pages: model.pages,
-                address: model.addressBinding,
-                isAddressEditing: model.isAddressEditingBinding,
-                addressSpaceID: { model.addressSpaceID },
-                addressFocusRequest: model.chrome.addressFocusRequest,
-                activateAddress: { model.chrome.openLocation(model.address) },
-                submitAddress: model.submitAddress,
-                openNewTab: model.openNewTab,
-                sidebarToggleAction: presentation.sidebarToggleAction,
-                toggleSidebar: {
-                    model.toggleSidebar(reduceMotion: reduceMotion)
-                },
-                commandSurfaceNamespace: commandSurfaceNamespace,
-                commandPaletteHandoff: model.commandPaletteHandoff(reduceMotion: reduceMotion),
-                tabPromotionNamespace: tabPromotionNamespace,
-                isDocked: presentation.reservesSidebarWidth
-            )
-        }
+            chromeActions: chromeActions,
+            content: content
+        )
     }
 
     /// What this shell can do: a pointer rests over the chrome, nothing is aimed

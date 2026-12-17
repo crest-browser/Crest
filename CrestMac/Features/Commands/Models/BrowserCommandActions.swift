@@ -698,6 +698,11 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         browser.presentSpaceManager(!browser.showsSpaceManager)
     }
 
+    func toggleLayoutEditor() {
+        if browser.showsSpaceManager { browser.presentSpaceManager(false) }
+        chrome.toggleLayoutEditor(with: browser.core)
+    }
+
     func selectPreviousSpace() {
         selectAdjacentSpace(.previous)
     }

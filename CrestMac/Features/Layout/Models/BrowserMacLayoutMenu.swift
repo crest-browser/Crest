@@ -1,0 +1,69 @@
+import AppKit
+
+/// View › Layout: the core's layout presets, each of which lays the window's
+/// chrome out at once, the layout editor, and the default layout. The presets
+/// and the default go to the core, which keeps the one layout every window
+/// wears; the editor opens over the key window.
+@MainActor
+final class BrowserMacLayoutMenu: NSObject, NSMenuItemValidation {
+    // MARK: - Variables
+
+    private unowned let shell: BrowserMacShell
+
+    // MARK: - Initializers
+
+    init(shell: BrowserMacShell) {
+        self.shell = shell
+    }
+
+    // MARK: - Actions - Installation
+
+    /// Adds the Layout submenu to `menu`, after `customize`, the editor's
+    /// command item, which the menu bar keeps with its other commands.
+    func install(in menu: NSMenu, customize: NSMenuItem?) {
+        let item = NSMenuItem(title: String(localized: "Layout"), action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: "rectangle.3.group", accessibilityDescription: nil)
+        let layout = NSMenu(title: item.title)
+        if let customize {
+            customize.menu?.removeItem(customize)
+            layout.addItem(customize)
+            layout.addItem(.separator())
+        }
+        for preset in LayoutPreset.all {
+            let row = NSMenuItem(
+                title: String(localized: preset.title), action: #selector(applyPreset(_:)), keyEquivalent: "")
+            row.image = NSImage(systemSymbolName: preset.symbol, accessibilityDescription: nil)
+            row.representedObject = preset
+            row.target = self
+            layout.addItem(row)
+        }
+        layout.addItem(.separator())
+        let reset = NSMenuItem(
+            title: String(localized: "Default Layout"), action: #selector(resetLayout(_:)), keyEquivalent: "")
+        reset.image = NSImage(systemSymbolName: "arrow.counterclockwise", accessibilityDescription: nil)
+        reset.target = self
+        layout.addItem(reset)
+        item.submenu = layout
+        menu.addItem(item)
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        guard let layout = shell.application?.browser.core.state.deviceLayout else { return false }
+        if item.action == #selector(resetLayout(_:)) { return layout.isCustomized && !layout.isReadOnly }
+        return !layout.isReadOnly
+    }
+
+    // MARK: - Mutators
+
+    @objc private func applyPreset(_ item: NSMenuItem) {
+        guard let preset = item.representedObject as? LayoutPreset,
+            let core = shell.application?.browser.core, let layout = core.state.deviceLayout
+        else { return }
+        _ = try? core.send(ApplyLayoutPreset(preset: preset, expectedRevision: layout.revision))
+    }
+
+    @objc private func resetLayout(_ item: NSMenuItem) {
+        guard let core = shell.application?.browser.core, let layout = core.state.deviceLayout else { return }
+        _ = try? core.send(ResetDeviceLayout(expectedRevision: layout.revision))
+    }
+}

@@ -10,6 +10,8 @@ struct SpaceSidebarBrowsingContent: View {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
     @Environment(\.spaceSidebarBands) private var sidebarBands
     @Environment(\.sidebarSpaceActsAsShown) private var actsAsShown
+    /// The Space's own pieces a customized layout shows here; nil shows all.
+    @Environment(\.browserLayoutSpaceParts) private var layoutParts
 
     let space: SpaceModel
     let browser: BrowserStore
@@ -42,6 +44,25 @@ struct SpaceSidebarBrowsingContent: View {
     @ViewBuilder
     private func content(_ listContext: BrowserSidebarListContext) -> some View {
         let hasPinnedTabs = !listContext.space.pinSource.sidebar.section(.pinned).isEmpty
+        if shows(.pinnedTabs) {
+            pinnedSection(listContext, hasPinnedTabs: hasPinnedTabs)
+        }
+        if shows(.spaceTitle) {
+            header
+        }
+        if shows(.openTabs) {
+            list(listContext)
+        } else {
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// Whether the Space shows its `kind` of piece here.
+    private func shows(_ kind: LayoutPieceKind) -> Bool {
+        layoutParts?.shows(kind) ?? true
+    }
+
+    private func pinnedSection(_ listContext: BrowserSidebarListContext, hasPinnedTabs: Bool) -> some View {
         BrowserPinnedTabsDropSection(context: listContext)
             .equatable()
             .environment(\.browserSidebarSelectionStage, selectionStage)
@@ -64,7 +85,9 @@ struct SpaceSidebarBrowsingContent: View {
             // Icons stay above the moving selection and below the extension
             // strip. The Space draws the tile backgrounds behind the list.
             .zIndex(0.5)
+    }
 
+    private var header: some View {
         BrowserSpaceHeader(
             space: space,
             isPrivateBrowsing: browser.isPrivateBrowsing,
@@ -83,7 +106,10 @@ struct SpaceSidebarBrowsingContent: View {
                 toggleSavedTabs: toggleSavedTabs
             )
         )
+    }
 
+    @ViewBuilder
+    private func list(_ listContext: BrowserSidebarListContext) -> some View {
         SidebarListPane(
             context: listContext, tabListHover: tabListHover, openNewTab: openNewTab, selectionStage: selectionStage
         ) {

@@ -82,5 +82,13 @@ public sealed partial class ShortcutCommand {
             if (run.ShownSpace is { } space) run.TryCommit(new CollapseAllFolders(run.WorkspaceId, space.Id));
         });
 
+    /// Opens the layout editor over the window, where a person arranges the
+    /// chrome every window wears.
+    public static readonly ShortcutCommand CustomizeLayout = new(Kinds.CustomizeLayout, name: "customizeLayout",
+        ShortcutSection.View, title: "Customize Layout", symbol: "rectangle.3.group", menuTitle: "Customize Layout…",
+        searchTerms: "layout edit arrange toolbar sidebar tab strip buttons customize chrome rearrange",
+        supportedOn: platform => platform.SupportsLayoutEditor,
+        perform: run => run.Request(new PresentLayoutEditor()));
+
     #endregion
 }

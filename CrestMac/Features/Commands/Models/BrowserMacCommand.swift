@@ -151,6 +151,8 @@ struct BrowserMacCommand {
         .collapseAllFolders, isAvailable: { $0.canCollapseAllFolders }, run: { $0.collapseAllFolders() })
     static let showHistory = BrowserMacCommand(.showHistory) { $0.chrome.toggleUtility(.history) }
     static let showSpaces = BrowserMacCommand(.showSpaces) { $0.showSpaceManager() }
+    static let customizeLayout = BrowserMacCommand(
+        .customizeLayout, isOn: { $0.chrome.layoutEditor != nil }, run: { $0.toggleLayoutEditor() })
     static let showArchive = BrowserMacCommand(.showArchive) { $0.chrome.toggleUtility(.archive) }
     static let showDownloads = BrowserMacCommand(
         .showDownloads, isAvailable: { $0.supportsEngineCapability(.downloads) },
@@ -204,6 +206,7 @@ struct BrowserMacCommand {
         toggleSidebar, collapseAllFolders, showHistory, showArchive, showDownloads,
         showWebInspector,
         toggleTranslationToolbar, toggleDeveloperToolbar, openNextExtension, selectNumbered, showSpaces,
+        customizeLayout,
     ]
 
     // MARK: - Variables

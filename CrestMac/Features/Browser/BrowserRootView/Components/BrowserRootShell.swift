@@ -22,7 +22,18 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
     /// The shell places the sidebar; the page frames under it read the rest.
     private var sidebarOnRight: Bool { BrowserDeviceAppearanceStore.shared.sidebarOnRight }
     private var sidebarEdge: HorizontalEdge {
-        BrowserChromeAppearance.sidebarEdge(onRight: sidebarOnRight, in: layoutDirection)
+        if let plan, let primary = plan.primary { return primary.edge }
+        return BrowserChromeAppearance.sidebarEdge(onRight: sidebarOnRight, in: layoutDirection)
+    }
+
+    /// The window's customized layout, or nil for today's chrome.
+    private var plan: BrowserLayoutPlan? { model.layoutPlan }
+
+    /// Where the sidebar shows: nowhere in a customized layout without a
+    /// side.
+    private var sidebarPresentation: BrowserSidebarPresentation {
+        guard let plan, plan.primary == nil else { return model.sidebarPresentation }
+        return .collapsed
     }
 
     // MARK: - Actions - Presentation
@@ -67,6 +78,16 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                 model.sidebarAnimation(CrestMotion.sidebarDockApproach, reduceMotion: reduceMotion),
                 value: model.isSidebarApproachingDock
             )
+            // A sidebar side the layout hides until the pointer reaches it
+            // keeps out of the way as a hidden sidebar does, and docks again
+            // once the layout keeps it shown.
+            .onChange(of: plan?.primary?.region.autoHides ?? false, initial: true) { wasHiding, hides in
+                if hides {
+                    model.chrome.hideSidebar()
+                } else if wasHiding {
+                    model.chrome.showSidebar()
+                }
+            }
 
             // Window focus gates the edge reveal in the shell and over a page
             // in full screen alike, so it is followed whichever shows.
@@ -159,16 +180,31 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                 spaces: model.browser.availableSpaces
             )
             .modifier(BrowserSpaceManagerRecede(state: model.spaceManager))
+            .allowsHitTesting(model.chrome.layoutEditor == nil)
 
             pageAndSidebar
                 // The stage keeps the page and the sidebar out of the way
                 // under the Space manager itself.
                 .modifier(BrowserSpaceManagerRecede(state: model.spaceManager, guardsContent: false))
+                // The layout editor draws the chrome for itself over them.
+                .allowsHitTesting(model.chrome.layoutEditor == nil)
+                .accessibilityHidden(model.chrome.layoutEditor != nil)
 
             // Over the whole window, the sidebar and the page with its bars.
             // Its stage keeps out of the way under the command palette
             // itself.
             BrowserSpaceManager(model: model)
+
+            // Over the whole window, the layout editor, which draws the
+            // window's chrome for itself while it edits it.
+            if let layoutEditor = model.chrome.layoutEditor {
+                BrowserLayoutEditorView(
+                    model: model, session: layoutEditor, commandSurfaceNamespace: commandSurfaceNamespace,
+                    tabPromotionNamespace: tabPromotionNamespace
+                )
+                .transition(.opacity)
+                .zIndex(BrowserRootMetrics.utilityFanZIndex + 2)
+            }
 
             BrowserMacDownloadFeedbackLayer(model: model, feedback: downloadFeedback)
                 .zIndex(BrowserRootMetrics.utilityFanZIndex + 1)
@@ -178,17 +214,20 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                 reduceMotion: reduceMotion
             )
         }
+        .animation(chromeAnimation(CrestMotion.chrome), value: model.chrome.layoutEditor != nil)
     }
 
     /// The page and the sidebar on the window's stage, which moves them
     /// between places frame by frame outside SwiftUI, and the controls along
     /// the sidebar's edge.
     private var pageAndSidebar: some View {
+        let plan = plan
         let placement = BrowserShellStagePlacement(
-            presentation: model.sidebarPresentation, width: model.sidebarWidth, edge: sidebarEdge,
-            isApproachingDock: model.isSidebarApproachingDock)
+            presentation: sidebarPresentation, width: plan?.primaryRailWidth ?? model.sidebarWidth,
+            edge: sidebarEdge, isApproachingDock: model.isSidebarApproachingDock)
+        let insets = plan?.stageInsets ?? .none
         return ZStack(alignment: .leading) {
-            BrowserShellStagePageBounds(placement: placement)
+            BrowserShellStagePageBounds(placement: placement, insets: insets)
             BrowserShellStage(
                 placement: placement,
                 motion: BrowserShellStageMotion(
@@ -196,7 +235,9 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                     approachingDock: model.isSidebarApproachingDock, morphing: model.isSidebarMorphing),
                 windowControls: windowControlsAnchor,
                 isInert: { [model] in model.chrome.isCommandPalettePresented || model.spaceManager.isPresented },
-                pageBarHeight: model.showsWindowTopBar ? BrowserPageBarMetrics.topSectionHeight : 0
+                pageBarHeight: model.showsWindowTopBar ? BrowserPageBarMetrics.topSectionHeight : 0,
+                insets: insets,
+                carriesWindowControls: plan?.sidebarCarriesWindowControls ?? true
             ) {
                 BrowserSpacePageSurface(
                     model: model, transientBrowsing: transientBrowsing,
@@ -206,25 +247,74 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             } sidebar: {
                 sidebarSurface
             } pageBar: { page in
-                // Over the page and the sidebar alike, so the field it shares
-                // with the sidebar is never hidden under either while it
-                // moves between them.
-                BrowserWindowAddressBarLayer(
-                    model: model, transientBrowsing: transientBrowsing, page: page,
-                    commandSurfaceNamespace: commandSurfaceNamespace)
+                Group {
+                    if let plan {
+                        layoutRegion(plan) { pieces in
+                            BrowserLayoutBarsLayer(plan: plan, context: pieces)
+                        }
+                    } else {
+                        // Over the page and the sidebar alike, so the field it
+                        // shares with the sidebar is never hidden under either
+                        // while it moves between them.
+                        BrowserWindowAddressBarLayer(
+                            model: model, transientBrowsing: transientBrowsing, page: page,
+                            commandSurfaceNamespace: commandSurfaceNamespace)
+                    }
+                }
+            } secondary: {
+                if let plan, let side = plan.secondary {
+                    secondarySide(side, in: plan)
+                }
             }
-            shellControls
-                .frame(maxWidth: .infinity, alignment: sidebarEdge == .leading ? .leading : .trailing)
-                .transaction { $0.animation = nil }
-                .modifier(BrowserCommandPaletteBackgroundGuard(chrome: model.chrome))
-                .modifier(BrowserSpaceManagerRecede(state: model.spaceManager))
+            // A customized layout without a side has no sidebar to resize or
+            // reveal, and a rail keeps the width its layout gives it.
+            if plan == nil || (plan?.primary != nil && plan?.primaryRailWidth == nil) {
+                shellControls
+                    .frame(maxWidth: .infinity, alignment: sidebarEdge == .leading ? .leading : .trailing)
+                    .transaction { $0.animation = nil }
+                    .modifier(BrowserCommandPaletteBackgroundGuard(chrome: model.chrome))
+                    .modifier(BrowserSpaceManagerRecede(state: model.spaceManager))
+            }
         }
+    }
+
+    /// A region of a customized layout, with the window's sidebar context.
+    private func layoutRegion<Content: View>(
+        _ plan: BrowserLayoutPlan, @ViewBuilder content: @escaping (BrowserLayoutPieceContext) -> Content
+    ) -> some View {
+        BrowserRootSidebarContextReader(model: model) { context in
+            BrowserLayoutRegionContent(
+                model: model, context: context, plan: plan, windowControls: windowControlsAnchor,
+                commandSurfaceNamespace: commandSurfaceNamespace, content: content)
+        }
+    }
+
+    /// The side across the window from the sidebar, on the sidebar's
+    /// surface, docked.
+    private func secondarySide(_ side: BrowserLayoutPlan.Side, in plan: BrowserLayoutPlan) -> some View {
+        BrowserRootSidebarSurfaceLayer(
+            presentation: .docked,
+            width: plan.secondaryWidth,
+            edge: side.edge,
+            space: model.browser.shownSpace,
+            reduceTransparency: reduceTransparency,
+            spaces: model.browser.availableSpaces,
+            isRevealedByPointer: false,
+            isResizing: false,
+            isMorphing: false,
+            hoverChanged: { _ in },
+            content: {
+                layoutRegion(plan) { pieces in
+                    BrowserLayoutSideContent(
+                        side: side, context: pieces, holdsPager: false, tabPromotionNamespace: tabPromotionNamespace)
+                }
+            })
     }
 
     private var sidebarSurface: some View {
         BrowserRootSidebarSurfaceLayer(
-            presentation: model.sidebarPresentation,
-            width: model.sidebarWidth,
+            presentation: sidebarPresentation,
+            width: plan?.primaryRailWidth ?? model.sidebarWidth,
             edge: sidebarEdge,
             space: model.browser.shownSpace,
             reduceTransparency: reduceTransparency,
@@ -242,15 +332,20 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             BrowserRootSidebarContent(
                 model: model,
                 commandSurfaceNamespace: commandSurfaceNamespace,
-                tabPromotionNamespace: tabPromotionNamespace
+                tabPromotionNamespace: tabPromotionNamespace,
+                plan: plan,
+                windowControls: windowControlsAnchor
             )
-            // The window's buttons ride on the card along its top edge.
+            // The window's buttons ride on the card along its top edge, or
+            // in a customized layout wherever their piece stands.
             .overlay(alignment: .top) {
-                BrowserWindowControlsAnchorMarker(anchor: windowControlsAnchor)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 1)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                if plan == nil {
+                    BrowserWindowControlsAnchorMarker(anchor: windowControlsAnchor)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
         }
         .background {
@@ -342,7 +437,8 @@ private struct BrowserRootPermissionObserver: ViewModifier {
     private var prompt: Prompt {
         Prompt(
             requestID: model.pages.activePage?.sitePermissionRequests.current?.id,
-            asksInSidebar: !model.showsPageCardBars && !model.presentsSplitBars)
+            asksInSidebar: model.layoutPlan.map { $0.sidebarHoldsSiteRoute }
+                ?? (!model.showsPageCardBars && !model.presentsSplitBars))
     }
 }
 
@@ -380,7 +476,8 @@ private struct BrowserNativeWindowControlsHost: View {
         // Over the Space manager they keep AppKit's place.
         let isCarried = !model.showsPageCardBars && !managesSpaces
         BrowserNativeWindowControlsBridge(
-            isVisible: presentation.showsWindowControls || !isCarried,
+            // The layout editor draws the buttons for itself.
+            isVisible: (presentation.showsWindowControls || !isCarried) && model.chrome.layoutEditor == nil,
             anchor: anchor,
             carriesControls: isCarried,
             centerY: managesSpaces ? nil : model.windowControlsCenterOverCards

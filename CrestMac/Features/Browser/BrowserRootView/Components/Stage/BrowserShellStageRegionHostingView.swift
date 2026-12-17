@@ -9,11 +9,15 @@ final class BrowserShellStageRegionHostingView<Content: View>: NSHostingView<Con
 
     /// Where the content stands, in this view's coordinates.
     var hitRegion = NSRect.zero
+    /// A second place the content stands, as a bar along the page's bottom
+    /// does beside the one along its top.
+    var lowerHitRegion = NSRect.zero
 
     // MARK: - Actions - Hits
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard hitRegion.contains(convert(point, from: superview)) else { return nil }
+        let local = convert(point, from: superview)
+        guard hitRegion.contains(local) || lowerHitRegion.contains(local) else { return nil }
         return super.hitTest(point)
     }
 }
