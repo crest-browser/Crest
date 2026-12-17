@@ -45,13 +45,17 @@ struct BrowserLayoutStripLift: Equatable {
     private(set) var travel: CGFloat = 0
 
     /// The entries in the order the strip shows them while the chip is
-    /// carried: the chip goes before the first entry whose middle lies past
-    /// its own.
+    /// carried: its leading edge passing an entry's middle puts it before
+    /// that entry, and its trailing edge passing one puts it after, so a
+    /// chip of any width reaches either end of the strip.
     var order: [UUID] {
         guard let span = spans[rowID] else { return entries }
-        let centre = span.centre + travel
         var rest = entries.filter { $0 != rowID }
-        let index = rest.firstIndex { (spans[$0]?.centre ?? .infinity) > centre } ?? rest.count
+        let middles = rest.map { spans[$0]?.centre ?? .infinity }
+        let index =
+            travel < 0
+            ? middles.firstIndex { $0 > span.start + travel } ?? rest.count
+            : (middles.lastIndex { $0 < span.start + span.length + travel }).map { $0 + 1 } ?? 0
         rest.insert(rowID, at: index)
         return rest
     }

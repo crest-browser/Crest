@@ -214,14 +214,20 @@ final class BrowserLayoutEditorSession {
         step(place, backwards: backwards)
     }
 
-    /// Takes the picked piece out, and picks the one after it.
+    /// Takes the picked piece out where the core lets it go, and picks the
+    /// one after it.
     func removeSelection() {
         guard let selection, let shown, let place = BrowserLayoutEdit.place(of: selection, in: shown),
             !place.piece.kind.isRequired
         else { return }
+        let candidate = BrowserLayoutEdit.removing(selection, from: shown).layout
+        if let problem = problem(in: candidate) {
+            message = String(localized: problem.message)
+            return
+        }
         selectNext()
         if self.selection == selection { self.selection = nil }
-        remove(place.piece)
+        commit(candidate)
     }
 
     private func step(_ place: BrowserLayoutEdit.Place, backwards: Bool) {
