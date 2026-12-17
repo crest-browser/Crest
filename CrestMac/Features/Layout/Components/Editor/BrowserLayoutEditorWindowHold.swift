@@ -24,6 +24,8 @@ final class BrowserLayoutEditorWindowHoldView: NSView {
     private static let buttons: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
 
     private weak var heldWindow: NSWindow?
+    /// Each button's fade and state before the hold, which it gets back.
+    private var heldButtons: [NSWindow.ButtonType: (alpha: CGFloat, isEnabled: Bool)] = [:]
 
     // MARK: - Actions - Hit Testing
 
@@ -36,7 +38,7 @@ final class BrowserLayoutEditorWindowHoldView: NSView {
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         if newWindow !== heldWindow, let heldWindow {
             BrowserWindowTitleBarGuard.guarding(heldWindow).release(by: self)
-            Self.still(heldWindow, isStill: false)
+            release(heldWindow)
             self.heldWindow = nil
         }
         super.viewWillMove(toWindow: newWindow)
@@ -47,14 +49,24 @@ final class BrowserLayoutEditorWindowHoldView: NSView {
         guard let window, heldWindow !== window else { return }
         heldWindow = window
         BrowserWindowTitleBarGuard.guarding(window).claim(by: self)
-        Self.still(window, isStill: true)
+        still(window)
     }
 
-    private static func still(_ window: NSWindow, isStill: Bool) {
-        for type in buttons {
+    private func still(_ window: NSWindow) {
+        for type in Self.buttons {
             guard let button = window.standardWindowButton(type) else { continue }
-            button.alphaValue = isStill ? 0 : 1
-            button.isEnabled = !isStill
+            heldButtons[type] = (button.alphaValue, button.isEnabled)
+            button.alphaValue = 0
+            button.isEnabled = false
         }
+    }
+
+    private func release(_ window: NSWindow) {
+        for (type, held) in heldButtons {
+            guard let button = window.standardWindowButton(type) else { continue }
+            button.alphaValue = held.alpha
+            button.isEnabled = held.isEnabled
+        }
+        heldButtons = [:]
     }
 }

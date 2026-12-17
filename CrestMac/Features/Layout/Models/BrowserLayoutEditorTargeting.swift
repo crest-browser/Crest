@@ -93,11 +93,14 @@ struct BrowserLayoutEditorTargeting {
             return CGRect(x: x, y: rect.minY + 4, width: 3, height: max(0, rect.height - 8))
         case .column(let edge, let index):
             guard let region = plan.layout.regions.first(where: { $0.edge == edge }) else { return nil }
+            // The same items the target counted: those left once the dragged
+            // one is lifted out.
+            let items = region.items.filter { !isDragged($0) }
             let rect = frame.rect(of: edge)
             let y: CGFloat
-            if index < region.items.count, let next = frames.item(region.items[index]) {
+            if index < items.count, let next = frames.item(items[index]) {
                 y = next.minY - 2
-            } else if let last = region.items.last.flatMap(frames.item) {
+            } else if let last = items.last.flatMap(frames.item) {
                 y = last.maxY + 1
             } else {
                 y = rect.minY + 60

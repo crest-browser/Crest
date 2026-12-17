@@ -37,6 +37,9 @@ final class BrowserLayoutEditorSession {
         /// The revision the piece was picked up from; the drag ends if the
         /// layout changes elsewhere while it moves.
         let revision: Int64
+        /// Where the press that picked the piece up began, which names that
+        /// press until it is released.
+        let press: CGPoint
         var location: CGPoint
         var target: Target?
         /// The layout with the piece where it would land, when the core
@@ -56,9 +59,10 @@ final class BrowserLayoutEditorSession {
     /// The revision this session last read, which every change it sends
     /// expects.
     private var revision: Int64?
-    /// Whether a drag was cancelled while its button is still down, so moving
-    /// on doesn't pick the piece up again until it is released.
-    private var holdsCancelledDrag = false
+    /// The press whose drag was cancelled while its button is still down,
+    /// by Escape or a change made elsewhere, so moving on doesn't pick the
+    /// piece up again until it is released. A new press starts afresh.
+    private var cancelledPress: CGPoint?
     /// Where the editor last drew each piece and row, which a drag reads.
     @ObservationIgnored var frames = BrowserLayoutEditorFrames()
     @ObservationIgnored private let core: CrestCore
@@ -87,7 +91,7 @@ final class BrowserLayoutEditorSession {
     func follow() {
         guard let shown, shown.revision != revision else { return }
         revision = shown.revision
-        drag = nil
+        cancelDrag()
         guard !undoStack.isEmpty || !redoStack.isEmpty else { return }
         undoStack = []
         redoStack = []
@@ -96,12 +100,13 @@ final class BrowserLayoutEditorSession {
 
     // MARK: - Actions - Dragging
 
-    /// Picks `piece` up at `location`.
-    func lift(_ piece: LayoutPiece, at location: CGPoint) {
+    /// Picks `piece` up at `location`, in the press that began at `press`.
+    func lift(_ piece: LayoutPiece, at location: CGPoint, pressedAt press: CGPoint) {
         follow()
-        guard !holdsCancelledDrag, drag?.piece.id != piece.id, let revision else { return }
+        guard cancelledPress != press, drag?.piece.id != piece.id, let revision else { return }
+        cancelledPress = nil
         message = nil
-        drag = Drag(piece: piece, revision: revision, location: location)
+        drag = Drag(piece: piece, revision: revision, press: press, location: location)
     }
 
     /// Moves the dragged piece to `location`, over `target`.
@@ -136,8 +141,8 @@ final class BrowserLayoutEditorSession {
     /// The pointer let go: the drag lands at `location`, over `target`,
     /// unless it was cancelled while the button was down.
     func release(at location: CGPoint, over target: Target?) {
-        guard !holdsCancelledDrag else {
-            holdsCancelledDrag = false
+        guard drag != nil else {
+            cancelledPress = nil
             return
         }
         move(to: location, over: target)
@@ -147,9 +152,9 @@ final class BrowserLayoutEditorSession {
     /// Ends the drag where it began, as Escape does. A drag cancelled with
     /// the button still down stays cancelled until it is released.
     func cancelDrag() {
-        guard drag != nil else { return }
-        drag = nil
-        holdsCancelledDrag = true
+        guard let drag else { return }
+        self.drag = nil
+        cancelledPress = drag.press
     }
 
     // MARK: - Actions - Changes
@@ -164,7 +169,7 @@ final class BrowserLayoutEditorSession {
     /// sidebar, then the other edges.
     func add(_ kind: LayoutPieceKind) {
         guard let shown else { return }
-        let piece = kind.placed(id: UUID(), inSideColumn: false)
+        let piece = kind.unsized(id: UUID())
         for target in BrowserLayoutEdit.places(for: piece, in: shown) {
             let candidate = BrowserLayoutEdit.moving(piece, to: target, in: shown)
             if problem(in: candidate) == nil {

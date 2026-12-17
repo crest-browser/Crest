@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record CheckDeviceLayout(DeviceLayout Layout) : Query<LayoutCheck> {
     #region Actions - Answering
 
-    internal override LayoutCheck Answer(CrestApp app) => new(Layout.CandidateProblem());
+    internal override LayoutCheck Answer(CrestApp app) => new(app.Device.CheckLayout(Layout));
 
     #endregion
 }

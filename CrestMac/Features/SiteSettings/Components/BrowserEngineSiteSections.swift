@@ -65,6 +65,7 @@ struct BrowserEngineToolbarAccessory: View {
     let page: BrowserPage?
     let space: SpaceModel
     let browser: BrowserStore
+    var mayAct: () -> Bool = { true }
 
     var body: some View { EmptyView() }
 }

@@ -93,10 +93,13 @@
         /// The Space the Quick Window browses, in the read model.
         let space: SpaceModel
         let browser: BrowserStore
+        /// Whether an action may run or open its menu now, asked again at the
+        /// press, after the toolbar last drew.
+        var mayAct: () -> Bool = { true }
 
         var body: some View {
             if browser.core.state.defaultEngineSupports(.extensions) || page?.chromiumPage != nil {
-                BrowserPinnedExtensionStrip(page: page?.chromiumPage, space: space, placement: .toolbar)
+                BrowserPinnedExtensionStrip(page: page?.chromiumPage, space: space, placement: .toolbar, mayAct: mayAct)
             }
         }
     }

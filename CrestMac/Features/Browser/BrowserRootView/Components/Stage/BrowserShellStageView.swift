@@ -51,6 +51,9 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     }
     /// The buttons the sidebar's card carries.
     weak var windowControls: BrowserWindowControlsAnchor?
+    /// The window's own minimum content width, before a layout's page floor.
+    private var baseMinimumWidth: CGFloat?
+    private var isGrowingToPageFloor = false
     /// Whether the stage's views keep out of the pointer's and VoiceOver's
     /// way. The stage turns them away itself: SwiftUI's own modifiers around
     /// it would reach into each hosting view and move its native views.
@@ -246,12 +249,38 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         1 / Double(max(60, window?.screen?.maximumFramesPerSecond ?? 60))
     }
 
+    /// Keeps the window at least as wide as `sides` and the layout's page
+    /// floor, growing it when it is narrower, so neither side gives way. A
+    /// window in full screen can't grow, and keeps its own minimum.
+    private func holdPageFloor(sides: CGFloat) {
+        guard let window, !window.styleMask.contains(.fullScreen) else { return }
+        let standing = baseMinimumWidth ?? window.contentMinSize.width
+        baseMinimumWidth = standing
+        let wanted = insets.pageFloor > 0 ? max(standing, (sides + insets.pageFloor).rounded(.up)) : standing
+        if wanted != window.contentMinSize.width { window.contentMinSize.width = wanted }
+        // A window made narrower than that some other way, by a frame set in
+        // code or a tiling, grows to it; the frame changes after this layout
+        // pass, not inside it.
+        guard bounds.width < wanted - 0.5, !isGrowingToPageFloor else { return }
+        isGrowingToPageFloor = true
+        DispatchQueue.main.async { [weak self, weak window] in
+            self?.isGrowingToPageFloor = false
+            guard let window, !window.styleMask.contains(.fullScreen) else { return }
+            let content = window.contentRect(forFrameRect: window.frame)
+            guard content.width < window.contentMinSize.width else { return }
+            var frame = window.frame
+            frame.size.width += window.contentMinSize.width - content.width
+            window.setFrame(frame, display: true, animate: false)
+        }
+    }
+
     /// Puts the page and the sidebar where they stand at `time`.
     private func arrange(at time: TimeInterval) {
         let size = bounds.size
         // The side across from the sidebar stands at the window's other edge,
         // giving way so the page keeps its narrowest width.
         let sidebarReserve = leftReserve.value(at: time) + rightReserve.value(at: time)
+        holdPageFloor(sides: CGFloat(leftReserve.target + rightReserve.target) + insets.secondaryWidth)
         let secondaryWidth = min(
             insets.secondaryWidth, max(0, size.width - sidebarReserve - BrowserLayoutPlan.minimumPageWidth))
         let left = leftReserve.value(at: time) + (liesOnLeft ? 0 : secondaryWidth)

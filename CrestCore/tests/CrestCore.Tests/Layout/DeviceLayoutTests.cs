@@ -128,14 +128,14 @@ public sealed partial class BrowserContractsTests {
         var later = Guid.NewGuid();
 
         // A later build adds a piece this build does not know, an edge and a member.
-        var document = JsonNode.Parse(DeviceLayoutDocument.Write(shown, new Dictionary<Guid, string>(), kept: null))!.AsObject();
+        var document = JsonNode.Parse(DeviceLayoutDocument.Write(shown, DeviceLayoutItems.None, kept: null))!.AsObject();
         var leading = document["regions"]!.AsArray().First(region => (string?)region!["edge"] == "leading")!;
         leading["items"]!.AsArray().Add(new JsonObject { ["id"] = later.ToString(), ["kind"] = "weather", ["city"] = "Lisbon" });
         document["regions"]!.AsArray().Add(new JsonObject { ["edge"] = "notch", ["items"] = new JsonArray() });
         document["theme"] = "dusk";
         var written = document.ToJsonString();
 
-        var read = DeviceLayoutDocument.Read(written)!;
+        var read = DeviceLayoutDocument.Read(written).Layout!;
         var kept = Assert.Single(read.Region(LayoutEdge.Leading).Items.OfType<LayoutKeptItem>());
         Assert.Equal(later, kept.Id);
         Assert.Null(read.Problem());
@@ -155,11 +155,11 @@ public sealed partial class BrowserContractsTests {
                 ? region with { Items = [side.Items[0], kept, .. side.Items.Skip(1).Where(item => item.Id != later)] }
                 : region)]
         };
-        var rewritten = DeviceLayoutDocument.Write(moved, DeviceLayoutDocument.KeptItems(written), written);
+        var rewritten = DeviceLayoutDocument.Write(moved, DeviceLayoutDocument.Read(written).Items, written);
         Assert.Contains("Lisbon", rewritten, StringComparison.Ordinal);
         Assert.Contains("notch", rewritten, StringComparison.Ordinal);
         Assert.Contains("dusk", rewritten, StringComparison.Ordinal);
-        Assert.Equal(later, DeviceLayoutDocument.Read(rewritten)!.Region(LayoutEdge.Leading).Items[1].Id);
+        Assert.Equal(later, DeviceLayoutDocument.Read(rewritten).Layout!.Region(LayoutEdge.Leading).Items[1].Id);
 
         using var directory = new StorageDirectory();
         {
@@ -228,9 +228,13 @@ public sealed partial class BrowserContractsTests {
         var first = row["row"]!.AsArray()[0]!.AsObject();
         first["glow"] = true;
         row["row"]!.AsArray().Add(new JsonObject { ["id"] = weather.ToString(), ["kind"] = "weather", ["city"] = "Lisbon" });
+        row["row"]!.AsArray().First(piece => (string?)piece!["kind"] == "back")!["hint"] = "hold";
+        var top = document["regions"]!.AsArray().First(region => (string?)region!["edge"] == "top")!["items"]!.AsArray();
+        top[^1]!["label"] = "bar";
+        top[^1]!["row"]!.AsArray()[0]!["glow"] = true;
         document["regions"]!.AsArray().Add(new JsonObject { ["edge"] = "notch", ["items"] = new JsonArray() });
         StoreLayout(directory, document.ToJsonString());
-        var back = DeviceLayoutDocument.Read(StoredLayout(directory))!.Pieces().First(piece => piece.Kind == LayoutPieceKind.Back).Id;
+        var back = DeviceLayoutDocument.Read(StoredLayout(directory)).Layout!.Pieces().First(piece => piece.Kind == LayoutPieceKind.Back).Id;
         return (weather, back);
     }
 
@@ -244,6 +248,10 @@ public sealed partial class BrowserContractsTests {
         Assert.True((bool?)row["row"]!.AsArray()[0]!["glow"]);
         var kept = Assert.Single(row["row"]!.AsArray(), item => (string?)item!["id"] == weather.ToString())!;
         Assert.Equal("Lisbon", (string?)kept["city"]);
+        Assert.Equal("hold", (string?)row["row"]!.AsArray().First(piece => (string?)piece!["kind"] == "back")!["hint"]);
+        var top = document["regions"]!.AsArray().First(region => (string?)region!["edge"] == "top")!["items"]!.AsArray();
+        Assert.Equal("bar", (string?)top[^1]!["label"]);
+        Assert.True((bool?)top[^1]!["row"]!.AsArray()[0]!["glow"]);
         Assert.Contains(document["regions"]!.AsArray(), region => (string?)region!["edge"] == "notch");
     }
 
@@ -259,7 +267,7 @@ public sealed partial class BrowserContractsTests {
             app.Send(new ReviseDeviceLayout(WithLeading(shown, region => region with { Extent = 300 }), shown.Revision));
         }
         AssertLaterBuildKept(StoredLayout(directory), weather);
-        Assert.Equal(300, DeviceLayoutDocument.Read(StoredLayout(directory))!.Region(LayoutEdge.Leading).Extent);
+        Assert.Equal(300, DeviceLayoutDocument.Read(StoredLayout(directory)).Layout!.Region(LayoutEdge.Leading).Extent);
     }
 
     [Fact]
@@ -279,7 +287,7 @@ public sealed partial class BrowserContractsTests {
             var left = Layout(app.Send(new ReviseDeviceLayout(without, shown.Revision)));
             AwaitStored(app, directory, stored => !stored.Contains("Lisbon", StringComparison.Ordinal));
             var given = Layout(app.Send(new ReviseDeviceLayout(shown, left.Revision)));
-            AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored)!.Revision == given.Revision);
+            AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored).Layout!.Revision == given.Revision);
             AssertLaterBuildKept(StoredLayout(directory), weather);
 
             // An item this device never held, or a piece that takes a kept
@@ -302,7 +310,7 @@ public sealed partial class BrowserContractsTests {
             // A reset leaves the saved edges in place, so they can be taken back.
             var reset = Layout(app.Send(new ResetDeviceLayout(current.Revision)));
             Assert.False(reset.IsCustomized);
-            AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored)!.Revision == reset.Revision);
+            AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored).Layout!.Revision == reset.Revision);
             AssertLaterBuildKept(StoredLayout(directory), weather);
         }
         {
@@ -310,7 +318,7 @@ public sealed partial class BrowserContractsTests {
             using var disposal = relaunched;
             var reset = Layout(relaunched.Send(new AdoptDeviceLayout()));
             Assert.False(reset.IsCustomized);
-            var restored = DeviceLayoutDocument.Read(StoredLayout(directory))! with { IsCustomized = true };
+            var restored = DeviceLayoutDocument.Read(StoredLayout(directory)).Layout! with { IsCustomized = true };
             relaunched.Send(new ReviseDeviceLayout(restored, reset.Revision));
         }
         AssertLaterBuildKept(StoredLayout(directory), weather);
@@ -335,7 +343,12 @@ public sealed partial class BrowserContractsTests {
             """{"schema":1,"schema":1,"revision":4,"customized":true,"regions":[]}""",
             """{"schema":1,"revision":4,"customized":true,"regions":[]}""",
             "{not json",
-            """{"schema":"one","revision":4}"""
+            """{"schema":"one","revision":4}""",
+            """{"schema":1,"revision":2,"regions":[{"edge":"leading","items":[]},{"edge":"leading","items":[],"mark":1}]}""",
+            """{"schema":1,"revision":2,"regions":[{"edge":"top","items":[{"id":"nope","kind":"back","mark":1}]}]}""",
+            $$"""{"schema":1,"revision":2,"regions":[{"edge":"top","items":[{"id":"{{Guid.NewGuid()}}","kind":"weather","row":"x"}]}]}""",
+            """{"schema":1,"revision":9223372036854775807}""",
+            """{"schema":1,"revision":1,"regions":[{"edge":"\uD800","items":[]}]}"""
         ];
         foreach (var document in damaged) {
             using var directory = new StorageDirectory();
@@ -356,15 +369,15 @@ public sealed partial class BrowserContractsTests {
             }
             var stored = JsonNode.Parse(StoredLayout(directory))!.AsObject();
             Assert.Equal(document, (string?)stored["replaced"]);
-            Assert.True(DeviceLayoutDocument.Read(stored.ToJsonString())!.IsCustomized);
+            Assert.True(DeviceLayoutDocument.Read(stored.ToJsonString()).Layout!.IsCustomized);
         }
 
         // A later shape is read no further than its schema and revision.
         var later = """{"schema":7,"revision":9,"customized":true,"regions":"elsewhere"}""";
-        var future = DeviceLayoutDocument.Read(later)!;
+        var future = DeviceLayoutDocument.Read(later).Layout!;
         Assert.True(future.IsReadOnly);
         Assert.Equal(9, future.Revision);
-        Assert.Empty(DeviceLayoutDocument.KeptItems(later));
+        Assert.Empty(DeviceLayoutDocument.Read(later).Items.Kept);
     }
 
     [Fact]
@@ -394,5 +407,79 @@ public sealed partial class BrowserContractsTests {
         });
         Assert.NotEqual(LayoutProblem.MissingSiteRoute, app.Query(new CheckDeviceLayout(shown)).Problem);
         Assert.Contains(app.Query(new CheckDeviceLayout(railField)).Problem, new[] { LayoutProblem.MissingSiteRoute, LayoutProblem.NoForm, LayoutProblem.WindowButtonsPlace });
+    }
+
+    [Fact]
+    public void APieceOrRowALaterSaveGivesBackKeepsWhatALaterBuildAddedToIt() {
+        using var directory = new StorageDirectory();
+        var (weather, back) = SeedLaterBuild(directory);
+        {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            var shown = Layout(app.Send(new AdoptDeviceLayout()));
+
+            // Back leaves its row and the top bar's row leaves with its last piece.
+            var withoutBack = WithLeading(shown, region => region with {
+                Items = [((LayoutRow)region.Items[0]) with { Items = [.. ((LayoutRow)region.Items[0]).Items.Where(item => item.Id != back)] },
+                    .. region.Items.Skip(1)]
+            });
+            var without = withoutBack with {
+                Regions = [.. withoutBack.Regions.Select(region => region.Edge == LayoutEdge.Top ? region with { Extent = 0, Items = [] } : region)]
+            };
+            var left = Layout(app.Send(new ReviseDeviceLayout(without, shown.Revision)));
+            AwaitStored(app, directory, stored => !stored.Contains("hold", StringComparison.Ordinal));
+            var undone = Layout(app.Send(new ReviseDeviceLayout(shown, left.Revision)));
+            AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored).Layout!.Revision == undone.Revision);
+            AssertLaterBuildKept(StoredLayout(directory), weather);
+        }
+        {
+            var (relaunched, _, _) = DeviceApp(directory);
+            using var disposal = relaunched;
+            var shown = Layout(relaunched.Send(new AdoptDeviceLayout()));
+            relaunched.Send(new ReviseDeviceLayout(WithLeading(shown, region => region with { Extent = 320 }), shown.Revision));
+        }
+        AssertLaterBuildKept(StoredLayout(directory), weather);
+    }
+
+    [Fact]
+    public void ALaterBuildsLayoutIsNeverWrittenOverHoweverItReads() {
+        var deep = new string('[', 70) + new string(']', 70);
+        string[] later = [
+            $$"""{"schema":7,"revision":3,"customized":true,"regions":{{deep}}}""",
+            """{"schema":7,"revision":"third","regions":"elsewhere"}"""
+        ];
+        foreach (var document in later) {
+            using var directory = new StorageDirectory();
+            {
+                var (app, _, _) = DeviceApp(directory);
+                using var disposal = app;
+                app.Send(new AdoptDeviceLayout());
+            }
+            StoreLayout(directory, document);
+            {
+                var (relaunched, _, _) = DeviceApp(directory);
+                using var disposal = relaunched;
+                var shown = Layout(relaunched.Send(new AdoptDeviceLayout()));
+                Assert.True(shown.IsReadOnly);
+                relaunched.Send(new ChooseAddressBarPlacement(AddressBarPlacement.Top));
+                Assert.IsType<LayoutReadOnly>(Assert.Throws<Rejected>(() =>
+                    relaunched.Send(new ReviseDeviceLayout(shown, shown.Revision))).Rejection);
+            }
+            Assert.Equal(document, StoredLayout(directory));
+            Assert.Equal(document, DeviceLayoutDocument.Write(DeviceLayout.Compatible(DeviceAppearance.Default, 9) with { IsCustomized = true },
+                DeviceLayoutItems.None, document));
+        }
+    }
+
+    [Fact]
+    public void APieceOutsideItsUnitsIsRefused() {
+        using var app = new CrestApp();
+        var shown = Layout(app.Send(new AdoptDeviceLayout()));
+        Assert.Equal(LayoutProblem.SizeOutOfRange,
+            app.Query(new CheckDeviceLayout(WithTopRow(shown, new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.Share, -1, false)))).Problem);
+        Assert.Equal(LayoutProblem.SizeOutOfRange,
+            app.Query(new CheckDeviceLayout(WithTopRow(shown, new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.FlexibleSpace, -5, true)))).Problem);
+        Assert.Equal(LayoutProblem.UnknownKeptItem,
+            app.Query(new CheckDeviceLayout(WithTopRow(shown, new LayoutKeptItem(Guid.NewGuid())))).Problem);
     }
 }

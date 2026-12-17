@@ -140,13 +140,25 @@ struct BrowserLayoutRow: View {
     let form: BrowserLayoutPieceForm
     let context: BrowserLayoutPieceContext
 
+    /// The pieces the row folded away, which its overflow button offers.
+    @State private var folded: Set<UUID> = []
+
+    private static let space = "browser-layout-row"
+
     // MARK: - Actions - Presentation
 
     var body: some View {
+        let pieces = BrowserLayoutPlan.pieces(in: .layoutRow(row))
         BrowserLayoutRowFit(spacing: BrowserLayoutPlan.gutter, folds: !context.isInEditor) {
-            ForEach(BrowserLayoutPlan.pieces(in: .layoutRow(row))) { piece in
+            ForEach(pieces) { piece in
                 BrowserLayoutPieceView(piece: piece, form: form, context: context)
                     .layoutValue(key: BrowserLayoutRowFit.FoldPriority.self, value: Int(piece.kind.foldPriority))
+                    .accessibilityHidden(folded.contains(piece.id))
+                    .onGeometryChange(for: Bool.self) { proxy in
+                        proxy.frame(in: .named(Self.space)).minX > BrowserLayoutRowFit.foldedOffset / 2
+                    } action: { isFolded in
+                        if isFolded { folded.insert(piece.id) } else { folded.remove(piece.id) }
+                    }
             }
             if !growsAcross {
                 // A row nothing in it grows across leaves its end free to
@@ -156,7 +168,10 @@ struct BrowserLayoutRow: View {
                     .background { BrowserLayoutChromeSurface(isInEditor: context.isInEditor) }
                     .accessibilityHidden(true)
             }
+            BrowserLayoutRowOverflow(folded: pieces.filter { folded.contains($0.id) }, context: context)
+                .layoutValue(key: BrowserLayoutRowFit.IsOverflow.self, value: true)
         }
+        .coordinateSpace(.named(Self.space))
         .frame(maxHeight: .infinity)
         // The editor folds nothing, and its pieces' badges reach past the row.
         .clipShape(Rectangle().inset(by: context.isInEditor ? -60 : 0))

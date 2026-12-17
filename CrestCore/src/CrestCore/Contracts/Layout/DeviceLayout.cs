@@ -12,7 +12,7 @@ namespace CrestCore.Contracts;
 public sealed record LayoutRegion(LayoutEdge Edge, double Extent, bool AutoHides, IReadOnlyList<LayoutItem> Items) {
     #region Static Variables
 
-    /// The most items, rows and what they hold counted alike, one edge holds.
+    /// The most pieces and kept items one edge holds, in its rows or not.
     internal const int MaximumItems = 24;
 
     #endregion
@@ -35,7 +35,7 @@ public sealed record LayoutRegion(LayoutEdge Edge, double Extent, bool AutoHides
         if (Edge.IsSide && !LayoutEdge.IsSideWidth(Extent)) return LayoutProblem.SideWidth;
         if (!Edge.IsSide && Items.Count > LayoutEdge.MaximumBarRows) return LayoutProblem.TooManyRows;
         if (Edge.IsSide && Extent == 0 && Items.Count > 0) return LayoutProblem.ClosedEdgeHoldsPieces;
-        if (Items.Sum(item => item.Descendants().Count()) > MaximumItems) return LayoutProblem.TooManyPieces;
+        if (Items.Sum(item => item.Descendants().Count(inner => inner is not LayoutRow)) > MaximumItems) return LayoutProblem.TooManyPieces;
         var place = new LayoutPlace(Edge, InSideColumn: Edge.IsSide, InRail: IsRail, InRow: false);
         foreach (var item in Items) {
             if (!Edge.IsSide && item is not LayoutRow) return LayoutProblem.BarHoldsRows;
@@ -128,10 +128,6 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
     internal LayoutProblem? EdgeProblem() =>
         Regions.Count != LayoutEdge.All.Count || LayoutEdge.All.Any(edge => Regions.Count(region => region.Edge == edge) != 1)
             ? LayoutProblem.MissingEdge : null;
-
-    /// The first rule a layout an editor proposes breaks: its edges as they
-    /// come, the rest once its empty rows are dropped.
-    internal LayoutProblem? CandidateProblem() => EdgeProblem() ?? Pruned().Problem();
 
     /// This layout without empty rows, every bar sized to its rows and every
     /// empty side closed: what an edit keeps once it is done.

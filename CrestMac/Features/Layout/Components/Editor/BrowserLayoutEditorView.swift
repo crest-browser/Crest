@@ -34,6 +34,9 @@ struct BrowserLayoutEditorView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var widthDrafts: [LayoutEdge: CGFloat] = [:]
     @State private var widthStarts: [LayoutEdge: CGFloat] = [:]
+    /// The layout revision each side's width drag began over. A drag the
+    /// layout changed under stops until its handle is let go.
+    @State private var widthRevisions: [LayoutEdge: Int64?] = [:]
     @State private var windowControls = BrowserWindowControlsAnchor()
     @FocusState private var isFocused: Bool
 
@@ -161,10 +164,12 @@ struct BrowserLayoutEditorView: View {
     }
 
     /// A side's menu, on the page's corner beside the side, so a rail's
-    /// pieces keep their room.
+    /// pieces keep their room, and above the editor's bar, which a narrow
+    /// page would otherwise lay over it.
     private func sideMenu(_ side: BrowserLayoutPlan.Side, on page: CGRect) -> some View {
         BrowserLayoutEditorRegionMenu(session: session, region: side.region)
             .padding(16)
+            .padding(.bottom, BrowserLayoutEditorBar.height)
             .frame(
                 width: page.width, height: page.height,
                 alignment: side.edge == .leading ? .bottomLeading : .bottomTrailing
@@ -273,6 +278,12 @@ struct BrowserLayoutEditorView: View {
 
     private func draftWidth(of side: BrowserLayoutPlan.Side, by translation: CGFloat, from width: CGFloat) {
         let edge = side.region.edge
+        let revision = session.shown?.revision
+        guard widthRevisions[edge] == nil || widthRevisions[edge] == revision else {
+            widthDrafts[edge] = nil
+            return
+        }
+        widthRevisions[edge] = revision
         let start = widthStarts[edge] ?? width
         widthStarts[edge] = start
         let moved = start + (side.edge == .leading ? translation : -translation)
@@ -285,7 +296,8 @@ struct BrowserLayoutEditorView: View {
     private func commitWidth(of side: BrowserLayoutPlan.Side, isPrimary: Bool) {
         let edge = side.region.edge
         widthStarts[edge] = nil
-        guard let draft = widthDrafts.removeValue(forKey: edge) else { return }
+        let began = widthRevisions.removeValue(forKey: edge)
+        guard let draft = widthDrafts.removeValue(forKey: edge), began == session.shown?.revision else { return }
         let settled = BrowserLayoutEdit.settledWidth(Double(draft))
         let isWide = settled >= Double(LayoutEdge.wideMinimumWidth)
         guard isPrimary, isWide else {

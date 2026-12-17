@@ -21,7 +21,7 @@ struct BrowserLayoutHidingBar: View {
     private var isTop: Bool { bar.region.edge == .top }
 
     private var pendingRequest: UUID? {
-        context.model.pages.activePage?.sitePermissionRequests.current?.id
+        context.model.pages.pendingPermissionRequestID
     }
 
     private var isRevealed: Bool {

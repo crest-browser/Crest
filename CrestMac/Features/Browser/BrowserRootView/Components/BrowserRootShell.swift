@@ -215,6 +215,11 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             )
         }
         .animation(chromeAnimation(CrestMotion.chrome), value: model.chrome.layoutEditor != nil)
+        // A site's request that arrives while the layout editor covers the
+        // window ends editing, so the request shows where it asks from.
+        .onChange(of: model.pages.pendingPermissionRequestID) { _, requestID in
+            if requestID != nil, model.chrome.layoutEditor != nil { model.chrome.closeLayoutEditor() }
+        }
     }
 
     /// The page and the sidebar on the window's stage, which moves them
@@ -236,7 +241,10 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                     slide: .chosen, reduceMotion: reduceMotion,
                     approachingDock: model.isSidebarApproachingDock, morphing: model.isSidebarMorphing),
                 windowControls: windowControlsAnchor,
-                isInert: { [model] in model.chrome.isCommandPalettePresented || model.spaceManager.isPresented },
+                isInert: { [model] in
+                    model.chrome.isCommandPalettePresented || model.spaceManager.isPresented
+                        || model.chrome.layoutEditor != nil
+                },
                 pageBarHeight: model.showsWindowTopBar ? BrowserPageBarMetrics.topSectionHeight : 0,
                 insets: insets,
                 carriesWindowControls: plan?.sidebarCarriesWindowControls ?? true
@@ -438,7 +446,7 @@ private struct BrowserRootPermissionObserver: ViewModifier {
 
     private var prompt: Prompt {
         Prompt(
-            requestID: model.pages.activePage?.sitePermissionRequests.current?.id,
+            requestID: model.pages.pendingPermissionRequestID,
             asksInSidebar: model.layoutPlan.map { $0.sidebarHoldsSiteRoute }
                 ?? (!model.showsPageCardBars && !model.presentsSplitBars))
     }

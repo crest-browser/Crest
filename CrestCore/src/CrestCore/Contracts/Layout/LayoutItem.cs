@@ -42,11 +42,19 @@ public abstract record LayoutItem(Guid Id) {
 /// A placed piece: its kind, the units it takes, and whether it grows into the
 /// room its region has left, ignoring `Units`.
 public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool Grows) : LayoutItem(Id) {
+    #region Static Variables
+
+    /// The most units any piece is held to, whatever its kind.
+    internal const int MaximumUnits = 64;
+
+    #endregion
+
     #region Actions - Checking
 
     internal override LayoutProblem? Problem(LayoutPlace place, List<LayoutPieceKind> kinds, HashSet<Guid> identities) {
         if (!identities.Add(Id)) return LayoutProblem.RepeatedIdentity;
         kinds.Add(Kind);
+        if (Units is < 1 or > MaximumUnits) return LayoutProblem.SizeOutOfRange;
         if (place.InRail && !Kind.HasRailForm) return LayoutProblem.NoForm;
         if (Kind.IsControl) return place.InSideColumn ? LayoutProblem.ControlOutsideRow : Grows ? LayoutProblem.SizeOutOfRange : null;
         var span = place.InSideColumn ? Kind.Side : Kind.Bar;

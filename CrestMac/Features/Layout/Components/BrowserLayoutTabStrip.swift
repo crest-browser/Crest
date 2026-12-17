@@ -29,7 +29,7 @@ struct BrowserLayoutTabStrip: View {
                 ScrollView(form.isAcross ? .horizontal : .vertical, showsIndicators: false) {
                     stack(
                         saved: saved, current: current, space: space,
-                        width: chipWidth(for: saved.count + current.count, in: proxy.size.width)
+                        width: chipWidth(for: shares(saved) + shares(current), in: proxy.size.width)
                     )
                     .padding(form.isAcross ? .horizontal : .vertical, 2)
                     .padding(.horizontal, form.isAcross || isRail ? 0 : BrowserSidebarMetrics.layerInset)
@@ -72,8 +72,14 @@ struct BrowserLayoutTabStrip: View {
 
     private func chips(_ rows: [SidebarRow], space: SpaceModel, width: CGFloat) -> some View {
         ForEach(rows) { row in
-            BrowserLayoutTabChip(model: model, space: space, row: row, isRail: isRail)
-                .frame(width: form.isAcross ? width : nil)
+            if row.kind == .split {
+                // A split takes a chip's width for each of its tabs, up to two.
+                BrowserLayoutSplitChip(model: model, space: space, row: row, isRail: isRail)
+                    .frame(width: form.isAcross ? width * CGFloat(min(2, max(1, row.members.count))) : nil)
+            } else {
+                BrowserLayoutTabChip(model: model, space: space, row: row, isRail: isRail)
+                    .frame(width: form.isAcross ? width : nil)
+            }
         }
     }
 
@@ -82,6 +88,11 @@ struct BrowserLayoutTabStrip: View {
             .labelStyle(.iconOnly)
             .buttonStyle(CrestChromeButtonStyle(controlSize: CGSize(width: 28, height: 28)))
             .help(Text("New Tab"))
+    }
+
+    /// How many chip widths `rows` take: two for a split of two or more.
+    private func shares(_ rows: [SidebarRow]) -> Int {
+        rows.reduce(0) { $0 + ($1.kind == .split ? min(2, max(1, $1.members.count)) : 1) }
     }
 
     /// How wide each chip draws: an equal share of the strip, between the
@@ -127,10 +138,11 @@ struct BrowserLayoutTabChip: View {
         .crestPopover(isPresented: $showsFolder, arrowEdge: isRail ? .trailing : .bottom) {
             BrowserLayoutFolderList(model: model, space: space, folderID: row.id) { showsFolder = false }
         }
+        .onHover { isHovering = $0 }
         .contextMenu {
             Group {
-                if row.kind == .tab {
-                    Button("Close Tab", systemImage: "xmark") { close(row.id) }
+                if row.kind == .tab, let tab = space.shownTab(row.id) {
+                    BrowserLayoutTabChipMenu(model: model, tab: tab) { close(row.id) }
                 }
             }
             .crestMenuActionLabelStyle()
@@ -231,13 +243,63 @@ struct BrowserLayoutFolderList: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(space.sidebar.inside(folderID).rows) { row in
-                BrowserLayoutTabChip(model: model, space: space, row: row, isRail: false)
-                    .frame(width: 240)
-                    .simultaneousGesture(TapGesture().onEnded { if row.kind != .folder { dismiss() } })
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(space.sidebar.inside(folderID).rows) { row in
+                    if row.kind == .split {
+                        BrowserLayoutSplitChip(model: model, space: space, row: row, isRail: false)
+                            .frame(width: 240)
+                    } else {
+                        BrowserLayoutTabChip(model: model, space: space, row: row, isRail: false)
+                            .frame(width: 240)
+                            .simultaneousGesture(TapGesture().onEnded { if row.kind != .folder { dismiss() } })
+                    }
+                }
             }
+            .padding(8)
         }
-        .padding(8)
+        .frame(maxHeight: 420)
+        .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
+/// A tab chip's menu in the tab strip: pin or save the tab, or put it back
+/// among the open tabs, and close it.
+struct BrowserLayoutTabChipMenu: View {
+    // MARK: - Variables
+
+    let model: BrowserRootModel
+    let tab: TabStateModel
+    let close: () -> Void
+
+    private var actions: BrowserTabBatchActions {
+        BrowserTabBatchActions(browser: model.browser, spaceAccess: model.spaceAccess)
+    }
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
+        if let request = BrowserSidebarSelection.capture(for: .tab(tab.id), in: model.browser) {
+            if tab.placement == .pinned {
+                filing("Unpin Tab", systemImage: "pin.slash", to: .current, request: request)
+            } else {
+                filing("Pin Tab", systemImage: "pin", to: .pinned, request: request)
+            }
+            if tab.placement == .saved {
+                filing("Unsave Tab", systemImage: "bookmark.slash", to: .current, request: request)
+            } else if tab.placement == .current {
+                filing("Save Tab", systemImage: "bookmark", to: .saved, request: request)
+            }
+            Divider()
+        }
+        Button("Close Tab", systemImage: "xmark", action: close)
+    }
+
+    private func filing(
+        _ title: LocalizedStringKey, systemImage: String, to placement: TabPlacement, request: BrowserCapturedSelection
+    ) -> some View {
+        let batch = model.browser.filing(request, placement)
+        return Button(title, systemImage: systemImage) { _ = actions.perform(batch, for: request) }
+            .disabled(!actions.isAvailable(batch))
     }
 }

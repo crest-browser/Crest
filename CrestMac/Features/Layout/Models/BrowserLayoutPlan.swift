@@ -103,8 +103,9 @@ struct BrowserLayoutPlan {
     nonisolated static let rowHeight: CGFloat = 40
     /// The room between two pieces in a row.
     nonisolated static let gutter: CGFloat = 6
-    /// The narrowest the page gets: the side across from the sidebar gives
-    /// way to keep it, for as long as the window is that narrow.
+    /// The narrowest the page gets: the window keeps the sides and this much
+    /// between them, and in full screen, where the window can't grow, the
+    /// side across from the sidebar gives way to keep it.
     nonisolated static let minimumPageWidth: CGFloat = 320
     /// The strip along the window's edge that shows a bar hidden until
     /// pointed at.
@@ -155,7 +156,8 @@ struct BrowserLayoutPlan {
             bottom: bottom.map { $0.region.autoHides ? 0 : $0.height } ?? 0,
             secondaryWidth: secondaryWidth,
             topReach: top.map { $0.reach(revealed: revealingTop) } ?? 0,
-            bottomReach: bottom.map { $0.reach(revealed: revealingBottom) } ?? 0)
+            bottomReach: bottom.map { $0.reach(revealed: revealingBottom) } ?? 0,
+            pageFloor: Self.minimumPageWidth)
     }
 
     /// The width of the side across from the sidebar.

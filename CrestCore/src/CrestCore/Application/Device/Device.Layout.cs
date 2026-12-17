@@ -11,11 +11,10 @@ internal sealed partial class Device {
     /// left, or one a later build wrote. Null until the device first keeps one.
     private DeviceLayout? keptLayout;
 
-    /// What the store held for each layout item this build does not know, as
-    /// the device read it when it started. It is kept while the device runs,
-    /// so a layout that gives an item back after another left it out still
-    /// saves it whole.
-    private readonly IReadOnlyDictionary<Guid, string> keptLayoutItems = new Dictionary<Guid, string>();
+    /// What the store held for each layout item, as the device read it when
+    /// it started. It is kept while the device runs, so a layout that gives an
+    /// item back after another left it out still saves it whole.
+    private readonly DeviceLayoutItems keptLayoutItems = DeviceLayoutItems.None;
 
     /// The layout windows show: the person's own, or until they customize it,
     /// the one today's settings describe, at the revision the device holds.
@@ -63,6 +62,14 @@ internal sealed partial class Device {
         }
     }
 
+    /// The first rule `candidate` breaks as an editor proposes it, with the
+    /// same checks a save makes but its revision: its edges as they come, its
+    /// kept items, and the rest once it is pruned.
+    internal LayoutProblem? CheckLayout(DeviceLayout candidate) {
+        ArgumentNullException.ThrowIfNull(candidate);
+        lock (gate) return candidate.EdgeProblem() ?? KeptItemProblem(candidate) ?? candidate.Pruned().Problem();
+    }
+
     /// Returns the layout to the one today's settings describe, when the
     /// device holds `expected`.
     internal void ResetLayout(ChangeFeed changes, long expected) {
@@ -108,7 +115,7 @@ internal sealed partial class Device {
     /// hold, or a piece or row that takes a kept item's identity.
     private LayoutProblem? KeptItemProblem(DeviceLayout candidate) {
         foreach (var item in candidate.Regions.SelectMany(region => region.Items.SelectMany(item => item.Descendants())))
-            if (item is LayoutKeptItem != keptLayoutItems.ContainsKey(item.Id)) return LayoutProblem.UnknownKeptItem;
+            if (item is LayoutKeptItem != keptLayoutItems.Kept.ContainsKey(item.Id)) return LayoutProblem.UnknownKeptItem;
         return null;
     }
 

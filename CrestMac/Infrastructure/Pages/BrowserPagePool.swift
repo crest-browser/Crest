@@ -432,6 +432,12 @@ final class BrowserPagePool:
         peekPage ?? activePage
     }
 
+    /// The site request the window's front page is waiting on: the Peek's,
+    /// or the shown tab's beneath it.
+    var pendingPermissionRequestID: UUID? {
+        peekPage?.sitePermissionRequests.current?.id ?? activePage?.sitePermissionRequests.current?.id
+    }
+
     /// Presents what the window shows: the tab it shows and the cards beside
     /// it, each on the page the core opens for it.
     func select(at time: Date = .now) {

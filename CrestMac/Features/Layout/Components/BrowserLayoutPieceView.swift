@@ -245,10 +245,11 @@ struct BrowserLayoutPieceView: View {
         .accessibilityIdentifier("browser-sidebar-toggle")
     }
 
-    /// The shown page's Site Controls, standing on their own so a page's
+    /// The Site Controls of the page the page commands act on, the Peek open
+    /// over the shown tab or else its page, standing on their own so its
     /// prompts have a place wherever the address field stands, or with none.
     @ViewBuilder private var siteControls: some View {
-        if let space = model.browser.shownSpace, let page = model.pages.activePage, page.live.displayURL != nil,
+        if let space = model.browser.shownSpace, let page = model.pages.commandPage, page.live.displayURL != nil,
             !model.browser.isDeleting(space.id)
         {
             BrowserSiteControlButton(
@@ -356,14 +357,32 @@ struct BrowserLayoutPieceView: View {
         .modifier(SpacePagerColorScheme(spaces: context.sidebar.availableSpaces, shown: model.browser.shownSpace))
     }
 
+    /// The shown Space's pinned extensions, which a locked Space hides. Each
+    /// runs on the page of the Space's own shown tab, and only while the
+    /// Space is still shown, unlocked, with that page in front.
     @ViewBuilder private var pinnedExtensions: some View {
-        if let space = model.browser.shownSpace {
+        if let space = model.browser.shownSpace, !context.isShownSpaceLocked {
             if form.isAcross {
-                BrowserEngineToolbarAccessory(page: model.pages.activePage, space: space, browser: model.browser)
+                let page = spacePage(space)
+                BrowserEngineToolbarAccessory(
+                    page: page, space: space, browser: model.browser,
+                    mayAct: { [model, sidebar = context.sidebar] in
+                        guard let shown = model.browser.shownSpace, shown.id == space.id,
+                            !sidebar.spaceAccess.isLocked(shown)
+                        else { return false }
+                        return page.map { $0 === model.pages.activePage } ?? true
+                    })
             } else {
                 BrowserEngineSidebarAccessory(space: space, browser: model.browser, pages: model.pages)
             }
         }
+    }
+
+    /// The page of `space`'s shown tab, while it is the one in front.
+    private func spacePage(_ space: SpaceModel) -> BrowserPage? {
+        guard let tabID = model.browser.selectedTabID(in: space.id) else { return nil }
+        return model.pages.activePage(
+            matching: BrowserTabRuntimeAssignment(tabID: tabID, spaceID: space.id, profileID: space.profileID))
     }
 
     private var library: some View {

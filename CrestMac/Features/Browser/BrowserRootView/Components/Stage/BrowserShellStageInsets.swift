@@ -22,15 +22,21 @@ struct BrowserShellStageInsets: Equatable {
     let topReach: CGFloat
     /// How far up from the page's bottom presses reach the bars.
     let bottomReach: CGFloat
+    /// The narrowest the page gets: the window keeps at least the sides and
+    /// this much between them. Zero leaves the window's own minimum.
+    let pageFloor: CGFloat
 
     // MARK: - Initializers
 
-    init(top: CGFloat, bottom: CGFloat, secondaryWidth: CGFloat, topReach: CGFloat? = nil, bottomReach: CGFloat? = nil)
-    {
+    init(
+        top: CGFloat, bottom: CGFloat, secondaryWidth: CGFloat, topReach: CGFloat? = nil, bottomReach: CGFloat? = nil,
+        pageFloor: CGFloat = 0
+    ) {
         self.top = top
         self.bottom = bottom
         self.secondaryWidth = secondaryWidth
         self.topReach = topReach ?? top
         self.bottomReach = bottomReach ?? bottom
+        self.pageFloor = pageFloor
     }
 }

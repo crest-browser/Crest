@@ -5,21 +5,40 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
+#region Types
+
+/// What the device store held for each layout item when the device read it,
+/// by identity: `Kept`, every item this build does not know, and `Records`,
+/// every row and piece it does, as stored, with whatever a later build added
+/// to them. The device holds both while it runs, so an item a save left out
+/// and a later save gives back is written as it was.
+internal sealed record DeviceLayoutItems(IReadOnlyDictionary<Guid, string> Kept, IReadOnlyDictionary<Guid, string> Records) {
+    public static DeviceLayoutItems None { get; } = new(new Dictionary<Guid, string>(), new Dictionary<Guid, string>());
+}
+
+/// The layout the device store holds, as this build reads it, and its items.
+internal sealed record StoredDeviceLayout(DeviceLayout? Layout, DeviceLayoutItems Items) {
+    public static StoredDeviceLayout None { get; } = new(null, DeviceLayoutItems.None);
+}
+
+#endregion
+
 /// This device's layout as the device store keeps it: one JSON document that
 /// names every edge and piece kind by its name.
 ///
-/// An item whose kind this build does not know is read as a kept item, and
-/// the device holds what the store had for it (`KeptItems`) for as long as it
-/// runs, so a layout it saves later gives the item back as it was, even after
-/// another save left it out. An edge this build does not know, and every
-/// member a later build added to the document, an edge, a row or a piece,
-/// stays as the store held it. A layout that follows today's settings leaves
-/// the stored edges alone, so a reset can be taken back.
+/// The document is read once, inside one guard: nothing in it can throw out
+/// of reading. Its schema is read first, and a document of a later shape is
+/// read no further than its schema and revision, as read-only, and never
+/// written over. A document that breaks this shape anywhere, that repeats an
+/// edge or an identity, or that holds a broken customized layout is damaged:
+/// it reads as no layout, and the next save keeps its bytes under `replaced`.
 ///
-/// A document of a later shape is read only as far as its schema and
-/// revision, as read-only, so this build never writes over it. A document
-/// that does not read, or a customized one this build finds broken, reads as
-/// today's settings, and the next save keeps its bytes under `replaced`.
+/// An item whose kind this build does not know is read as a kept item. Each
+/// stored edge, row and piece a save keeps holds what a later build added to
+/// it, and so does one a save left out and a later one gives back. An edge
+/// this build does not know stays as the store held it. A layout that follows
+/// today's settings leaves the stored edges alone, so a reset can be taken
+/// back.
 internal static class DeviceLayoutDocument {
     #region Static Variables
 
@@ -38,66 +57,97 @@ internal static class DeviceLayoutDocument {
     private const string RowKey = "row";
     private const string ReplacedKey = "replaced";
 
+    /// The highest revision a document may hold: the largest whole number
+    /// every platform's reader keeps exactly.
+    private const long MaximumRevision = 9_007_199_254_740_991;
+
+    /// The deepest a document may nest, past the shape this build writes, so
+    /// a later build's deeper document still reads as far as its schema.
+    private const int MaximumDepth = 512;
+
     #endregion
 
     #region Actions - Reading
 
-    /// The layout `document` holds, or null when there is none or it does not
-    /// read. A customized layout this build finds broken reads as following
-    /// today's settings, at its revision.
-    public static DeviceLayout? Read(string? document) {
-        if (document is null || Parse(document) is not { } value || Envelope(value) is not { } envelope) return null;
-        if (envelope.IsReadOnly) return envelope;
-        var layout = envelope with { Regions = Regions(value) };
-        return layout.IsCustomized && layout.Problem() is not null ? layout with { IsCustomized = false } : layout;
+    /// The layout `document` holds and its items, or none when there is no
+    /// document or it is damaged.
+    public static StoredDeviceLayout Read(string? document) => document is null ? StoredDeviceLayout.None : Decode(document).Stored;
+
+    /// `document` read once: its tree, when it is one this build may save
+    /// over, and what it holds. A damaged document has no tree.
+    private static (JsonObject? Value, StoredDeviceLayout Stored) Decode(string document) {
+        try {
+            var value = Parse(document) ?? throw new DamagedLayoutException();
+            var schema = value[SchemaKey] is null ? DeviceLayout.CurrentSchema : Integer(value[SchemaKey]) ?? throw new DamagedLayoutException();
+            if (schema is < 1 or > int.MaxValue) throw new DamagedLayoutException();
+            if (schema > DeviceLayout.CurrentSchema) {
+                var seen = Integer(value[RevisionKey]) is { } stored and >= 0 and <= MaximumRevision ? stored : 0;
+                return (value, new(new((int)schema, seen, IsCustomized: false, IsReadOnly: true, []), DeviceLayoutItems.None));
+            }
+            var revision = value[RevisionKey] is null ? 0 : Integer(value[RevisionKey]) ?? throw new DamagedLayoutException();
+            if (revision is < 0 or > MaximumRevision) throw new DamagedLayoutException();
+            var customized = value[CustomizedKey] is null ? false : Boolean(value[CustomizedKey]) ?? throw new DamagedLayoutException();
+            Dictionary<Guid, string> kept = [];
+            Dictionary<Guid, string> records = [];
+            var regions = Regions(value, kept, records);
+            var layout = new DeviceLayout(DeviceLayout.CurrentSchema, revision, customized, IsReadOnly: false, regions);
+            if (customized && layout.Problem() is not null) throw new DamagedLayoutException();
+            return (value, new(layout, new(kept, records)));
+        } catch (Exception error) when (error is DamagedLayoutException or JsonException or ArgumentException or InvalidOperationException
+            or FormatException or OverflowException) {
+            return (null, StoredDeviceLayout.None);
+        }
     }
 
-    /// What the store holds for every item of `document` this build does not
-    /// know, by identity, so a later save can give each back as it was.
-    public static IReadOnlyDictionary<Guid, string> KeptItems(string? document) {
-        Dictionary<Guid, string> kept = [];
-        if (document is null || Parse(document) is not { } value || Envelope(value) is not { IsReadOnly: false }) return kept;
-        foreach (var region in KnownRegions(value))
-            Visit(region.Value[ItemsKey], (id, item) => {
-                if (item[RowKey] is null && LayoutPieceKind.Named(Text(item[KindKey])) is null) kept[id] = item.ToJsonString();
-            });
-        return kept;
-    }
-
-    /// The document's schema, revision and whether it is customized, with no
-    /// regions, or null when they do not read. A later schema is read-only.
-    private static DeviceLayout? Envelope(JsonObject value) {
-        var schema = value[SchemaKey] is null ? DeviceLayout.CurrentSchema : Integer(value[SchemaKey]);
-        if (schema is not ({ } shape and >= 1 and <= int.MaxValue)) return null;
-        var revision = value[RevisionKey] is null ? 0 : Integer(value[RevisionKey]);
-        if (revision is not ({ } count and >= 0)) return null;
-        var isReadOnly = shape > DeviceLayout.CurrentSchema;
-        return new((int)shape, count, Flag(value[CustomizedKey]) && !isReadOnly, isReadOnly, []);
-    }
-
-    private static List<LayoutRegion> Regions(JsonObject value) {
+    private static List<LayoutRegion> Regions(JsonObject value, Dictionary<Guid, string> kept, Dictionary<Guid, string> records) {
         List<LayoutRegion> regions = [];
-        foreach (var (edge, region) in KnownRegions(value)) {
-            var extent = Number(region[ExtentKey]) ?? 0;
-            regions.Add(new(edge, double.IsFinite(extent) ? extent : 0, Flag(region[AutoHidesKey]), Items(region[ItemsKey])));
+        if (value[RegionsKey] is null) return regions;
+        if (value[RegionsKey] is not JsonArray stored) throw new DamagedLayoutException();
+        HashSet<Guid> identities = [];
+        foreach (var node in stored) {
+            if (node is not JsonObject region || Text(region[EdgeKey]) is not { } name) throw new DamagedLayoutException();
+            if (LayoutEdge.Named(name) is not { } edge) continue;
+            if (regions.Any(read => read.Edge == edge)) throw new DamagedLayoutException();
+            var extent = region[ExtentKey] is null ? 0 : Number(region[ExtentKey]) ?? throw new DamagedLayoutException();
+            if (!double.IsFinite(extent) || extent < 0) throw new DamagedLayoutException();
+            var autoHides = region[AutoHidesKey] is null ? false : Boolean(region[AutoHidesKey]) ?? throw new DamagedLayoutException();
+            regions.Add(new(edge, extent, autoHides, Items(region[ItemsKey], identities, kept, records)));
         }
         return regions;
     }
 
-    private static List<LayoutItem> Items(JsonNode? node) {
+    private static List<LayoutItem> Items(JsonNode? node, HashSet<Guid> identities, Dictionary<Guid, string> kept,
+        Dictionary<Guid, string> records) {
         List<LayoutItem> items = [];
-        if (node is not JsonArray array) return items;
-        foreach (var entry in array)
-            if (entry is JsonObject item && ItemFrom(item) is { } read) items.Add(read);
+        if (node is null) return items;
+        if (node is not JsonArray array) throw new DamagedLayoutException();
+        foreach (var entry in array) {
+            if (entry is not JsonObject item || !Guid.TryParse(Text(item[IdKey]), out var id) || !identities.Add(id))
+                throw new DamagedLayoutException();
+            items.Add(Item(id, item, identities, kept, records));
+        }
         return items;
     }
 
-    private static LayoutItem? ItemFrom(JsonObject item) {
-        if (!Guid.TryParse(Text(item[IdKey]), out var id)) return null;
-        if (item[RowKey] is JsonArray) return new LayoutRow(id, Items(item[RowKey]));
-        if (LayoutPieceKind.Named(Text(item[KindKey])) is not { } kind) return new LayoutKeptItem(id);
-        var units = Integer(item[UnitsKey]) is { } count and >= 0 and <= int.MaxValue ? (int)count : 1;
-        return new LayoutPiece(id, kind, units, Flag(item[GrowsKey]));
+    /// One stored item: a row, a piece of a kind this build knows, or a kept
+    /// item, which is noted with what the store holds for it.
+    private static LayoutItem Item(Guid id, JsonObject item, HashSet<Guid> identities, Dictionary<Guid, string> kept,
+        Dictionary<Guid, string> records) {
+        if (item[RowKey] is not null) {
+            var row = new LayoutRow(id, Items(item[RowKey] as JsonArray ?? throw new DamagedLayoutException(), identities, kept, records));
+            records[id] = item.ToJsonString();
+            return row;
+        }
+        if (Text(item[KindKey]) is not { } name) throw new DamagedLayoutException();
+        if (LayoutPieceKind.Named(name) is not { } kind) {
+            kept[id] = item.ToJsonString();
+            return new LayoutKeptItem(id);
+        }
+        var units = item[UnitsKey] is null ? 1 : Integer(item[UnitsKey]) ?? throw new DamagedLayoutException();
+        if (units is < 1 or > LayoutPiece.MaximumUnits) throw new DamagedLayoutException();
+        var grows = item[GrowsKey] is null ? false : Boolean(item[GrowsKey]) ?? throw new DamagedLayoutException();
+        records[id] = item.ToJsonString();
+        return new LayoutPiece(id, kind, (int)units, grows);
     }
 
     #endregion
@@ -105,16 +155,21 @@ internal static class DeviceLayoutDocument {
     #region Actions - Writing
 
     /// `layout` as its one document, over `kept`, the document the store
-    /// holds now. Each stored edge, row and piece `layout` still holds keeps
-    /// what a later build added to it, a kept item is written as `keptItems`
-    /// holds it, and edges this build does not know stay. A layout that
-    /// follows today's settings changes only the schema, revision and flag.
-    /// A document that does not read, or a broken customized one, is kept
-    /// whole under `replaced`.
-    public static string Write(DeviceLayout layout, IReadOnlyDictionary<Guid, string> keptItems, string? kept) {
+    /// holds now, or `kept` itself when a later build wrote it. Each edge,
+    /// row and piece `layout` holds keeps what a later build added to it, from
+    /// the stored document or else from `items`, a kept item is written as
+    /// `items` holds it, and edges this build does not know stay. A layout
+    /// that follows today's settings changes only the schema, revision and
+    /// flag. A damaged document is kept whole under `replaced`.
+    public static string Write(DeviceLayout layout, DeviceLayoutItems items, string? kept) {
         ArgumentNullException.ThrowIfNull(layout);
-        ArgumentNullException.ThrowIfNull(keptItems);
-        var document = Base(kept);
+        ArgumentNullException.ThrowIfNull(items);
+        JsonObject document = [];
+        if (kept is not null) {
+            var (value, stored) = Decode(kept);
+            if (stored.Layout is { IsReadOnly: true }) return kept;
+            document = value ?? new JsonObject { [ReplacedKey] = kept };
+        }
         document[SchemaKey] = layout.Schema;
         document[RevisionKey] = layout.Revision;
         document[CustomizedKey] = layout.IsCustomized;
@@ -123,19 +178,21 @@ internal static class DeviceLayoutDocument {
         Dictionary<LayoutEdge, JsonObject> storedRegions = [];
         Dictionary<Guid, JsonObject> storedItems = [];
         List<JsonObject> otherRegions = [];
-        if (document[RegionsKey] is JsonArray stored)
-            foreach (var node in stored) {
+        if (document[RegionsKey] is JsonArray regionNodes)
+            foreach (var node in regionNodes) {
                 if (node is not JsonObject region) continue;
                 if (LayoutEdge.Named(Text(region[EdgeKey])) is not { } edge) otherRegions.Add((JsonObject)region.DeepClone());
                 else if (storedRegions.TryAdd(edge, region)) Visit(region[ItemsKey], (id, item) => storedItems.TryAdd(id, item));
             }
+        foreach (var (id, record) in items.Records)
+            if (!storedItems.ContainsKey(id) && Parse(record) is { } restored) storedItems[id] = restored;
         JsonArray regions = [];
         foreach (var region in layout.Regions) {
             var node = storedRegions.TryGetValue(region.Edge, out var was) ? (JsonObject)was.DeepClone() : [];
             node[EdgeKey] = region.Edge.Name;
             node[ExtentKey] = region.Extent;
             node[AutoHidesKey] = region.AutoHides;
-            node[ItemsKey] = ItemNodes(region.Items, storedItems, keptItems);
+            node[ItemsKey] = ItemNodes(region.Items, storedItems, items);
             regions.Add((JsonNode)node);
         }
         foreach (var region in otherRegions) regions.Add((JsonNode)region);
@@ -143,31 +200,21 @@ internal static class DeviceLayoutDocument {
         return document.ToJsonString();
     }
 
-    /// The document a save starts from: the one the store holds, or when it
-    /// does not read or holds a broken customized layout, a new one that
-    /// keeps its bytes.
-    private static JsonObject Base(string? kept) {
-        if (kept is null) return [];
-        if (Parse(kept) is { } value && Read(kept) is { } read && read.IsCustomized == Customized(value)) return value;
-        return new JsonObject { [ReplacedKey] = kept };
-    }
-
-    private static JsonArray ItemNodes(IReadOnlyList<LayoutItem> items, Dictionary<Guid, JsonObject> storedItems,
-        IReadOnlyDictionary<Guid, string> keptItems) {
+    private static JsonArray ItemNodes(IReadOnlyList<LayoutItem> items, Dictionary<Guid, JsonObject> storedItems, DeviceLayoutItems held) {
         JsonArray nodes = [];
         foreach (var item in items)
-            if (ItemNode(item, storedItems, keptItems) is { } node) nodes.Add((JsonNode)node);
+            if (ItemNode(item, storedItems, held) is { } node) nodes.Add((JsonNode)node);
         return nodes;
     }
 
     /// One item's node: a piece or a row over the stored one of the same
     /// identity and kind, keeping what a later build added to it, or a kept
     /// item as the device holds it.
-    private static JsonObject? ItemNode(LayoutItem item, Dictionary<Guid, JsonObject> storedItems,
-        IReadOnlyDictionary<Guid, string> keptItems) => item switch {
+    private static JsonObject? ItemNode(LayoutItem item, Dictionary<Guid, JsonObject> storedItems, DeviceLayoutItems held) =>
+        item switch {
             LayoutPiece piece => PieceNode(piece, storedItems),
-            LayoutRow row => RowNode(row, storedItems, keptItems),
-            _ => keptItems.TryGetValue(item.Id, out var payload) ? Parse(payload) : null
+            LayoutRow row => RowNode(row, storedItems, held),
+            _ => held.Kept.TryGetValue(item.Id, out var payload) ? Parse(payload) : null
         };
 
     private static JsonObject PieceNode(LayoutPiece piece, Dictionary<Guid, JsonObject> storedItems) {
@@ -181,25 +228,16 @@ internal static class DeviceLayoutDocument {
         return node;
     }
 
-    private static JsonObject RowNode(LayoutRow row, Dictionary<Guid, JsonObject> storedItems, IReadOnlyDictionary<Guid, string> keptItems) {
+    private static JsonObject RowNode(LayoutRow row, Dictionary<Guid, JsonObject> storedItems, DeviceLayoutItems held) {
         var node = storedItems.TryGetValue(row.Id, out var was) && was[RowKey] is JsonArray ? (JsonObject)was.DeepClone() : [];
         node[IdKey] = row.Id.ToString();
-        node[RowKey] = ItemNodes(row.Items, storedItems, keptItems);
+        node[RowKey] = ItemNodes(row.Items, storedItems, held);
         return node;
     }
 
     #endregion
 
     #region Actions - Support
-
-    /// The regions of `value` on edges this build knows, the first of each.
-    private static IEnumerable<KeyValuePair<LayoutEdge, JsonObject>> KnownRegions(JsonObject value) {
-        HashSet<LayoutEdge> seen = [];
-        if (value[RegionsKey] is not JsonArray stored) yield break;
-        foreach (var node in stored)
-            if (node is JsonObject region && LayoutEdge.Named(Text(region[EdgeKey])) is { } edge && seen.Add(edge))
-                yield return new(edge, region);
-    }
 
     /// Calls `visit` with every item `node` holds, rows' items too, by identity.
     private static void Visit(JsonNode? node, Action<Guid, JsonObject> visit) {
@@ -211,24 +249,22 @@ internal static class DeviceLayoutDocument {
         }
     }
 
-    /// Whether `value` holds a customized layout of a shape this build reads.
-    private static bool Customized(JsonObject value) =>
-        Flag(value[CustomizedKey]) && (value[SchemaKey] is null || Integer(value[SchemaKey]) <= DeviceLayout.CurrentSchema);
-
-    /// `document` as a JSON object, every member of it read, or null when it
-    /// is not one: not JSON, a repeated key, or nested past the reader's depth.
+    /// `document` as a JSON object, every member and string of it read, or
+    /// null when it is not one: not JSON, a repeated key, a string that does
+    /// not decode, or nested past `MaximumDepth`.
     private static JsonObject? Parse(string document) {
         try {
-            if (JsonNode.Parse(document) is not JsonObject value) return null;
+            if (JsonNode.Parse(document, documentOptions: new() { MaxDepth = MaximumDepth }) is not JsonObject value) return null;
             Materialize(value);
             return value;
-        } catch (Exception error) when (error is JsonException or ArgumentException or InvalidOperationException) {
+        } catch (Exception error) when (error is JsonException or ArgumentException or InvalidOperationException or FormatException) {
             return null;
         }
     }
 
-    /// Reads every member of `node`, so a repeated key throws here, while the
-    /// document is parsed, rather than wherever it is first read.
+    /// Reads every member and string of `node`, so a repeated key or a string
+    /// that does not decode throws here, while the document is parsed, rather
+    /// than wherever it is first read.
     private static void Materialize(JsonNode? node) {
         switch (node) {
             case JsonObject value:
@@ -237,10 +273,13 @@ internal static class DeviceLayoutDocument {
             case JsonArray array:
                 foreach (var entry in array) Materialize(entry);
                 break;
+            case JsonValue scalar when scalar.GetValueKind() == JsonValueKind.String:
+                _ = scalar.GetValue<string>();
+                break;
         }
     }
 
-    private static bool Flag(JsonNode? node) => node is JsonValue value && value.TryGetValue(out bool on) && on;
+    private static bool? Boolean(JsonNode? node) => node is JsonValue value && value.TryGetValue(out bool on) ? on : null;
 
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 
@@ -249,4 +288,14 @@ internal static class DeviceLayoutDocument {
     private static double? Number(JsonNode? node) => node is JsonValue value && value.TryGetValue(out double number) ? number : null;
 
     #endregion
+}
+
+/// A stored layout document that breaks the shape this build reads, thrown
+/// inside the reader's guard only.
+internal sealed class DamagedLayoutException : Exception {
+    public DamagedLayoutException() : base("The stored layout is damaged.") { }
+
+    public DamagedLayoutException(string message) : base(message) { }
+
+    public DamagedLayoutException(string message, Exception inner) : base(message, inner) { }
 }

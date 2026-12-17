@@ -87,7 +87,7 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
                     .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(CrestBrandTheme.surface)
                     .frame(width: 16, height: 16)
-                    .background(Circle().fill(Color.primary.opacity(0.75)))
+                    .background { Circle().fill(Color.primary.opacity(0.75)) }
             }
             .buttonStyle(.plain)
             .offset(x: -5, y: max(-5, 2 - top))
@@ -100,7 +100,7 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
     private var drag: some Gesture {
         DragGesture(minimumDistance: 3, coordinateSpace: .named(BrowserLayoutEditorView.space))
             .onChanged { value in
-                if session.drag == nil { session.lift(piece, at: value.location) }
+                if session.drag == nil { session.lift(piece, at: value.location, pressedAt: value.startLocation) }
                 session.move(to: value.location, over: editor.target(value.location))
             }
             .onEnded { value in session.release(at: value.location, over: editor.target(value.location)) }

@@ -8,7 +8,8 @@ import SwiftUI
 /// Lays a row of pieces side by side the way a stack does, and folds pieces
 /// away when the row is too narrow for them all: the lowest fold priority
 /// first, later pieces before earlier ones, never a piece whose priority is
-/// zero. A piece never draws narrower than its least width, so what still
+/// zero. Once one folds, the row's overflow button takes its place at the
+/// end. A piece never draws narrower than its least width, so what still
 /// does not fit runs past the row's end, where the row clips it.
 struct BrowserLayoutRowFit: Layout {
     // MARK: - Types
@@ -18,10 +19,21 @@ struct BrowserLayoutRowFit: Layout {
         static let defaultValue = 0
     }
 
+    /// Marks the row's overflow button, which shows only once a piece folds.
+    struct IsOverflow: LayoutValueKey {
+        static let defaultValue = false
+    }
+
     struct Cache {
         var widths: [CGFloat] = []
         var grows: [Bool] = []
     }
+
+    // MARK: - Static Variables
+
+    /// How far past the row's end a folded piece sits, so the piece can tell
+    /// it folded from where it is drawn.
+    static let foldedOffset: CGFloat = 100_000
 
     // MARK: - Variables
 
@@ -52,7 +64,7 @@ struct BrowserLayoutRowFit: Layout {
         let height =
             subviews.map { $0.sizeThatFits(ProposedViewSize(width: nil, height: proposal.height)).height }
             .max() ?? 0
-        let width = proposal.width ?? needed(shown: Array(subviews.indices), cache: cache)
+        let width = proposal.width ?? needed(shown: pieces(of: subviews), cache: cache)
         return CGSize(width: width, height: proposal.height ?? height)
     }
 
@@ -70,7 +82,7 @@ struct BrowserLayoutRowFit: Layout {
             guard shown.contains(index) else {
                 // A folded piece sits past the row's end, where the row clips it.
                 subviews[index].place(
-                    at: CGPoint(x: bounds.maxX + 10_000, y: bounds.minY), proposal: .zero)
+                    at: CGPoint(x: bounds.minX + Self.foldedOffset, y: bounds.minY), proposal: .zero)
                 continue
             }
             let width = cache.grows[index] ? cache.widths[index] + share : cache.widths[index]
@@ -85,8 +97,9 @@ struct BrowserLayoutRowFit: Layout {
 
     /// The pieces that stay in a row this wide.
     private func shown(in width: CGFloat, subviews: Subviews, cache: Cache) -> [Int] {
-        var shown = Array(subviews.indices)
-        guard folds else { return shown }
+        var shown = pieces(of: subviews)
+        guard folds, needed(shown: shown, cache: cache) > width else { return shown }
+        shown += subviews.indices.filter { subviews[$0][IsOverflow.self] }
         let foldable = subviews.indices
             .filter { subviews[$0][FoldPriority.self] > 0 }
             .sorted { (subviews[$0][FoldPriority.self], -$0) < (subviews[$1][FoldPriority.self], -$1) }
@@ -94,6 +107,11 @@ struct BrowserLayoutRowFit: Layout {
             shown.removeAll { $0 == index }
         }
         return shown
+    }
+
+    /// Every subview but the overflow button.
+    private func pieces(of subviews: Subviews) -> [Int] {
+        subviews.indices.filter { !subviews[$0][IsOverflow.self] }
     }
 
     private func needed(shown: [Int], cache: Cache) -> CGFloat {

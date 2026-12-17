@@ -10,9 +10,9 @@ public sealed class LayoutPreset {
     public static readonly LayoutPreset Sidebar = new(name: "sidebar", title: "Sidebar", note: "Everything in the sidebar",
         symbol: "sidebar.left", regions: primary => [
             Side(primary, LayoutEdge.StandardSideWidth, [
-                Row(Bar("windowButtons"), Bar("flexibleSpace"), Bar("sidebarButton"), Bar("back"), Bar("forward"), Bar("reload")),
-                Column("addressField"), Column("pinnedTabs"), Column("spaceTitle"), Column("openTabs"),
-                Column("softwareUpdate"), Column("nowPlaying"), Row(Bar("library"), Bar("spaceSwitcher"))
+                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.FlexibleSpace), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload)),
+                Column(LayoutPieceKind.AddressField), Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.SpaceTitle), Column(LayoutPieceKind.OpenTabs),
+                Column(LayoutPieceKind.SoftwareUpdate), Column(LayoutPieceKind.NowPlaying), Row(Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.SpaceSwitcher))
             ])
         ]);
 
@@ -20,12 +20,12 @@ public sealed class LayoutPreset {
     public static readonly LayoutPreset TopBar = new(name: "topBar", title: "Top Bar", note: "Address field across the top",
         symbol: "rectangle.topthird.inset.filled", regions: primary => [
             Side(primary, LayoutEdge.StandardSideWidth, [
-                Row(Bar("windowButtons"), Bar("flexibleSpace"), Bar("sidebarButton")),
-                Column("pinnedTabs"), Column("spaceTitle"), Column("openTabs"),
-                Column("softwareUpdate"), Column("nowPlaying"), Row(Bar("library"), Bar("spaceSwitcher"))
+                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.FlexibleSpace), Bar(LayoutPieceKind.SidebarButton)),
+                Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.SpaceTitle), Column(LayoutPieceKind.OpenTabs),
+                Column(LayoutPieceKind.SoftwareUpdate), Column(LayoutPieceKind.NowPlaying), Row(Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.SpaceSwitcher))
             ]),
             new(LayoutEdge.Top, 1, false, [
-                Row(Bar("back"), Bar("forward"), Bar("reload"), Bar("addressField"), Bar("pinnedExtensions"), Bar("share"))
+                Row(Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload), Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.Share))
             ])
         ]);
 
@@ -33,18 +33,18 @@ public sealed class LayoutPreset {
     public static readonly LayoutPreset TabStrip = new(name: "tabStrip", title: "Tab Strip", note: "No sidebar, tabs in a row",
         symbol: "rectangle.split.3x1", regions: _ => [
             new(LayoutEdge.Top, 2, false, [
-                Row(Bar("windowButtons"), Bar("back"), Bar("forward"), Bar("reload"), Bar("addressField"),
-                    Bar("pinnedExtensions"), Bar("spaceSwitcher", units: 3, grows: false), Bar("library")),
-                Row(Bar("pinnedTabs", units: 3), Bar("openTabs"))
+                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload), Bar(LayoutPieceKind.AddressField),
+                    Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.SpaceSwitcher, units: 3, grows: false), Bar(LayoutPieceKind.Library)),
+                Row(Bar(LayoutPieceKind.PinnedTabs, units: 3), Bar(LayoutPieceKind.OpenTabs))
             ])
         ]);
 
     /// A narrow rail of icons beside the page, the address field on top.
     public static readonly LayoutPreset Icons = new(name: "icons", title: "Icons", note: "A rail of icons",
         symbol: "sidebar.squares.left", regions: primary => [
-            Side(primary, 60, [Column("pinnedTabs", units: 3), Column("openTabs"), Column("spaceSwitcher", units: 3)]),
+            Side(primary, 60, [Column(LayoutPieceKind.PinnedTabs, units: 3), Column(LayoutPieceKind.OpenTabs), Column(LayoutPieceKind.SpaceSwitcher, units: 3)]),
             new(LayoutEdge.Top, 1, false, [
-                Row(Bar("windowButtons"), Bar("back"), Bar("forward"), Bar("reload"), Bar("addressField"), Bar("library"))
+                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload), Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.Library))
             ])
         ]);
 
@@ -52,13 +52,13 @@ public sealed class LayoutPreset {
     public static readonly LayoutPreset BottomBar = new(name: "bottomBar", title: "Bottom Bar",
         note: "Buttons along the bottom", symbol: "rectangle.bottomthird.inset.filled", regions: primary => [
             Side(primary, LayoutEdge.StandardSideWidth, [
-                Row(Bar("windowButtons"), Bar("flexibleSpace"), Bar("sidebarButton"), Bar("back"), Bar("forward"), Bar("reload")),
-                Column("addressField"), Column("pinnedTabs"), Column("spaceTitle"), Column("openTabs"),
-                Column("softwareUpdate"), Column("nowPlaying")
+                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.FlexibleSpace), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload)),
+                Column(LayoutPieceKind.AddressField), Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.SpaceTitle), Column(LayoutPieceKind.OpenTabs),
+                Column(LayoutPieceKind.SoftwareUpdate), Column(LayoutPieceKind.NowPlaying)
             ]),
             new(LayoutEdge.Bottom, 1, false, [
-                Row(Bar("flexibleSpace"), Bar("newTab"), Bar("library"), Bar("downloads"), Bar("share"),
-                    Bar("spaceSwitcher", units: 4, grows: false), Bar("flexibleSpace"))
+                Row(Bar(LayoutPieceKind.FlexibleSpace), Bar(LayoutPieceKind.NewTab), Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.Downloads), Bar(LayoutPieceKind.Share),
+                    Bar(LayoutPieceKind.SpaceSwitcher, units: 4, grows: false), Bar(LayoutPieceKind.FlexibleSpace))
             ])
         ]);
 
@@ -122,13 +122,12 @@ public sealed class LayoutPreset {
     private static LayoutRow Row(params LayoutItem[] items) => new(Guid.NewGuid(), items);
 
     /// A piece as it starts in a bar or a row.
-    private static LayoutPiece Bar(string name, int? units = null, bool? grows = null) => Placed(name, false, units, grows);
+    private static LayoutPiece Bar(LayoutPieceKind kind, int? units = null, bool? grows = null) => Placed(kind, false, units, grows);
 
     /// A piece as it starts down a side's column.
-    private static LayoutPiece Column(string name, int? units = null) => Placed(name, true, units, null);
+    private static LayoutPiece Column(LayoutPieceKind kind, int? units = null) => Placed(kind, true, units, null);
 
-    private static LayoutPiece Placed(string name, bool inSideColumn, int? units, bool? grows) {
-        var kind = LayoutPieceKind.Named(name) ?? throw new ArgumentException($"No piece is named {name}.", nameof(name));
+    private static LayoutPiece Placed(LayoutPieceKind kind, bool inSideColumn, int? units, bool? grows) {
         var piece = kind.Placed(Guid.NewGuid(), inSideColumn);
         return piece with { Units = units ?? piece.Units, Grows = grows ?? piece.Grows };
     }

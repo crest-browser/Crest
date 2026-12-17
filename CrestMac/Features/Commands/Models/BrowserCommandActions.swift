@@ -702,7 +702,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         if browser.showsSpaceManager { browser.presentSpaceManager(false) }
         // A site's request keeps the place it asks from: the editor would
         // cover it.
-        if chrome.layoutEditor == nil, pages.activePage?.sitePermissionRequests.current != nil {
+        if chrome.layoutEditor == nil, pages.pendingPermissionRequestID != nil {
             chrome.showNotice(.layoutWaitsOnPermission)
             return
         }

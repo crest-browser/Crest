@@ -128,7 +128,7 @@ internal sealed partial class Device {
         pages = records.Pages;
         appearance = records.Appearance;
         keptLayout = records.Layout;
-        keptLayoutItems = records.LayoutKeptItems;
+        keptLayoutItems = records.LayoutItems;
         downloads.AddRange(records.Downloads);
         syncsWithICloud = records.SyncsWithICloud;
         chosenSiteControlTopActions = RestoredSiteControlTopActions(records.SiteControlTopActions, platform);
@@ -398,7 +398,7 @@ internal sealed partial class Device {
         SiteZoom = [.. keptSiteZoom.Choices],
         Appearance = appearance,
         Layout = keptLayout,
-        LayoutKeptItems = keptLayoutItems
+        LayoutItems = keptLayoutItems
     };
 
     #endregion

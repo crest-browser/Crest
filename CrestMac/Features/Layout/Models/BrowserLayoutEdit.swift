@@ -180,8 +180,9 @@ extension LayoutPieceKind {
     /// Whether the piece is a button, which stands in a row.
     var isControl: Bool { controlWidth != nil }
 
-    /// A new piece of this kind, sized as it starts where it is placed.
-    @MainActor func placed(id: UUID, inSideColumn: Bool) -> LayoutPiece {
-        BrowserLayoutEdit.fitted(LayoutPiece(id: id, kind: self, units: 1, grows: false), inSideColumn: inSideColumn)
+    /// A new piece of this kind with no size yet, a size no place allows, so
+    /// wherever it lands it starts at that place's standard size.
+    func unsized(id: UUID) -> LayoutPiece {
+        LayoutPiece(id: id, kind: self, units: 0, grows: false)
     }
 }

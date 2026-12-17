@@ -22,6 +22,9 @@ struct BrowserPinnedExtensionStrip: View {
     /// Whether mounting this strip should eagerly prepare the Space's Chromium
     /// profile; offscreen neighbor Spaces wait until selected or given a page.
     var preparesProfile = true
+    /// Whether an action may run or open its menu now, asked again at the
+    /// press, after the strip last drew.
+    var mayAct: () -> Bool = { true }
     private var store: ChromiumExtensionStore { ChromiumComposition.extensions }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(BrowserExtensionSidePanelHost.self) private var sidePanel: BrowserExtensionSidePanelHost?
@@ -80,6 +83,7 @@ struct BrowserPinnedExtensionStrip: View {
     }
 
     private func presentMenu(_ action: BrowserExtensionActionPresentation, anchor: BrowserExtensionPopupAnchor?) {
+        guard mayAct() else { return }
         store.presentMenu(
             action, space: space.identity, anchor: anchor,
             openSidePanel: page.flatMap {
@@ -91,6 +95,7 @@ struct BrowserPinnedExtensionStrip: View {
         _ action: BrowserExtensionActionPresentation,
         anchor: BrowserExtensionPopupAnchor?
     ) {
+        guard mayAct() else { return }
         guard let page else {
             store.runPinned(action, space: space.identity, anchor: anchor)
             return
