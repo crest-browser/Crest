@@ -1,0 +1,99 @@
+namespace CrestCore.Contracts;
+
+/// One of the window's four edges, each a region of the layout around the
+/// page. The sides run the window's full height and hold their pieces in a
+/// column; the bars sit between the sides and hold rows. The device store
+/// spells an edge as its `Name`, so a name never changes, and an edge travels
+/// as its index in `All`, so `All` is append-only.
+public sealed class LayoutEdge {
+    #region Static Variables
+
+    /// The side where reading starts: left in a left-to-right language.
+    public static readonly LayoutEdge Leading = new(name: "leading", title: "Left Sidebar", symbol: "sidebar.left", isSide: true);
+
+    /// The bar along the top of the window, between the sides.
+    public static readonly LayoutEdge Top = new(name: "top", title: "Top Bar", symbol: "rectangle.topthird.inset.filled", isSide: false);
+
+    /// The bar along the bottom of the window, between the sides.
+    public static readonly LayoutEdge Bottom = new(name: "bottom", title: "Bottom Bar", symbol: "rectangle.bottomthird.inset.filled",
+        isSide: false);
+
+    /// The side where reading ends: right in a left-to-right language.
+    public static readonly LayoutEdge Trailing = new(name: "trailing", title: "Right Sidebar", symbol: "sidebar.right", isSide: true);
+
+    public static IReadOnlyList<LayoutEdge> All { get; } = [Leading, Top, Bottom, Trailing];
+
+    /// The most rows a bar holds.
+    public const int MaximumBarRows = 2;
+
+    /// The narrowest and widest a rail is: a side that draws its pieces as
+    /// icons.
+    public const double RailMinimumWidth = 52;
+    public const double RailMaximumWidth = 100;
+
+    /// The narrowest and widest a wide side is, which draws its pieces whole.
+    public const double WideMinimumWidth = 164;
+    public const double WideMaximumWidth = 480;
+
+    /// The width a wide side starts at, as today's sidebar.
+    public const double StandardSideWidth = 289;
+
+    #endregion
+
+    #region Variables
+
+    public string Name { get; }
+
+    /// What the edge is called in the editor and Settings.
+    [Localized]
+    public string Title { get; }
+
+    /// The SF Symbol that stands for the edge.
+    public string Symbol { get; }
+
+    /// Whether the edge is a side, which holds a column, rather than a bar,
+    /// which holds rows.
+    public bool IsSide { get; }
+
+    #endregion
+
+    #region Constructors
+
+    private LayoutEdge(string name, string title, string symbol, bool isSide) {
+        Name = name;
+        Title = title;
+        Symbol = symbol;
+        IsSide = isSide;
+    }
+
+    #endregion
+
+    #region Actions - Lookup
+
+    public static LayoutEdge? Named(string? name) => All.FirstOrDefault(edge => edge.Name == name);
+
+    #endregion
+
+    #region Actions - Sizing
+
+    /// Whether a side `width` points wide is one a side may keep: closed, a
+    /// rail or a wide side. A bar's extent is its row count instead.
+    public static bool IsSideWidth(double width) =>
+        width == 0 || (width >= RailMinimumWidth && width <= RailMaximumWidth) || (width >= WideMinimumWidth && width <= WideMaximumWidth);
+
+    /// The nearest width a side may keep to `width`: closed under half a rail,
+    /// a rail, or whichever end of the gap between rail and wide side is
+    /// nearer.
+    public static double SettledSideWidth(double width) {
+        if (!double.IsFinite(width) || width < RailMinimumWidth / 2) return 0;
+        if (width < RailMinimumWidth) return RailMinimumWidth;
+        if (width > RailMaximumWidth && width < WideMinimumWidth)
+            return width - RailMaximumWidth < WideMinimumWidth - width ? RailMaximumWidth : WideMinimumWidth;
+        return Math.Round(Math.Min(WideMaximumWidth, width));
+    }
+
+    /// Whether a side `width` points wide draws its pieces as a rail.
+    public static bool IsRailWidth(double width) => width > 0 && width <= RailMaximumWidth;
+
+    #endregion
+}

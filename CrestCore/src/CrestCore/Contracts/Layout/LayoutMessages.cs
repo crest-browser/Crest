@@ -1,0 +1,41 @@
+namespace CrestCore.Contracts;
+
+#region Records
+
+/// What the core says of a layout an editor proposes: the first rule it
+/// breaks, or none when it may be kept.
+public sealed record LayoutCheck(LayoutProblem? Problem);
+
+#endregion
+
+#region Changes
+
+/// This device's layout changed, or a platform starting asked for it. Until
+/// the person customizes it, it follows today's settings, so it changes with
+/// them too.
+public sealed record DeviceLayoutChanged(DeviceLayout Layout) : Change;
+
+#endregion
+
+#region Rejections
+
+/// The layout breaks a rule, which `Problem` names.
+public sealed record LayoutRefused(LayoutProblem Problem) : Rejection;
+
+/// The layout changed since the editor read it: `Revision` is the one the
+/// device holds now. The editor reads it again before changing anything.
+public sealed record LayoutOutdated(long Revision) : Rejection;
+
+/// A later build wrote this device's layout, so this build shows it as
+/// today's settings describe and never changes it.
+public sealed record LayoutReadOnly : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "A newer version of Crest made this layout. Open it there to change it.";
+
+    #endregion
+}
+
+#endregion

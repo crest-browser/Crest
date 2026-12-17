@@ -213,11 +213,17 @@ internal sealed class DevicePart {
         (records, other) => records.Appearance.Equals(other.Appearance),
         (store, records, _) => store.WriteAppearance(records.Appearance));
 
+    /// How this device lays out a window's chrome, as one document.
+    public static readonly DevicePart Layout = new(
+        ["CREATE TABLE IF NOT EXISTS device_layout (id INTEGER PRIMARY KEY CHECK (id = 0), document TEXT NOT NULL)"],
+        (records, other) => Equals(records.Layout, other.Layout),
+        (store, records, _) => store.WriteLayout(records.Layout));
+
     public static IReadOnlyList<DevicePart> All { get; } = [
         Windows, Reopening, SitePermissions, SiteEngines, DefaultEngine, Shortcuts, Links, SetupDraft, SetupCompleted, Adoptions,
         TabGroups, PaletteMemories, SearchCatalog, Agents, ReopeningPages, LaunchedRelease, ContentBlockingLevel, FilterListChoices,
         BlockingSites, CustomFilterLists, CustomFilters, Pages, Downloads, SyncsWithICloud, SiteControlTopActions,
-        SiteControlExtensionOrder, SiteZoom, Appearance
+        SiteControlExtensionOrder, SiteZoom, Appearance, Layout
     ];
 
     #endregion

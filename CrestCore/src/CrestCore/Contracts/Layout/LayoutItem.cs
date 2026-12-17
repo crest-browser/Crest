@@ -1,0 +1,100 @@
+namespace CrestCore.Contracts;
+
+#region Types
+
+/// Where an item stands while the layout is checked: its edge, whether it
+/// stands alone in a side's column (rather than in a bar or a row), and
+/// whether that side draws as a rail.
+internal sealed record LayoutPlace(LayoutEdge Edge, bool InSideColumn, bool InRail, bool InRow);
+
+#endregion
+
+/// One thing a region holds: a piece, a button row of pieces, or an item a
+/// later build added that this build keeps without reading. Each platform
+/// draws every case through its visitor, so a case added here fails to compile
+/// until each platform draws it.
+[ContractUnion(HasVisitor = true)]
+public abstract record LayoutItem(Guid Id) {
+    #region Abstract Methods
+
+    /// The first rule this item breaks standing at `place`, counting every
+    /// piece it holds into `kinds` and every identity into `identities`, or
+    /// null when it breaks none.
+    internal abstract LayoutProblem? Problem(LayoutPlace place, List<LayoutPieceKind> kinds, HashSet<Guid> identities);
+
+    /// This item without the rows it holds that hold nothing, or null when it
+    /// is itself such a row. A conditional piece or a kept item is something.
+    internal abstract LayoutItem? Pruned();
+
+    /// Every piece this item is or holds, in order.
+    internal abstract IEnumerable<LayoutPiece> Pieces();
+
+    #endregion
+}
+
+/// A placed piece: its kind, the units it takes, and whether it grows into the
+/// room its region has left, ignoring `Units`.
+public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool Grows) : LayoutItem(Id) {
+    #region Actions - Checking
+
+    internal override LayoutProblem? Problem(LayoutPlace place, List<LayoutPieceKind> kinds, HashSet<Guid> identities) {
+        if (!identities.Add(Id)) return LayoutProblem.RepeatedIdentity;
+        kinds.Add(Kind);
+        if (place.InRail && !Kind.HasRailForm) return LayoutProblem.NoForm;
+        if (Kind.IsControl) return place.InSideColumn ? LayoutProblem.ControlOutsideRow : null;
+        var span = place.InSideColumn ? Kind.Side : Kind.Bar;
+        if (span is null) return place.InSideColumn ? LayoutProblem.ControlOutsideRow : LayoutProblem.NoForm;
+        return Grows && span.Grows || span.Holds(Units) ? null : LayoutProblem.SizeOutOfRange;
+    }
+
+    internal override LayoutItem Pruned() => this;
+
+    internal override IEnumerable<LayoutPiece> Pieces() => [this];
+
+    #endregion
+}
+
+/// A row of pieces across a side, as a bar holds: a button row. A bar's own
+/// rows are rows too. A row holds pieces and kept items, never other rows.
+public sealed record LayoutRow(Guid Id, IReadOnlyList<LayoutItem> Items) : LayoutItem(Id) {
+    #region Actions - Checking
+
+    internal override LayoutProblem? Problem(LayoutPlace place, List<LayoutPieceKind> kinds, HashSet<Guid> identities) {
+        if (place.InRow) return LayoutProblem.NestedRow;
+        if (!identities.Add(Id)) return LayoutProblem.RepeatedIdentity;
+        var inside = place with { InSideColumn = false, InRow = true };
+        foreach (var item in Items)
+            if (item.Problem(inside, kinds, identities) is { } problem) return problem;
+        return null;
+    }
+
+    internal override LayoutItem? Pruned() => Items.Count == 0 ? null : this;
+
+    internal override IEnumerable<LayoutPiece> Pieces() => Items.SelectMany(item => item.Pieces());
+
+    #endregion
+
+    #region Actions - Equality
+
+    public bool Equals(LayoutRow? other) => other is not null && Id == other.Id && Items.SequenceEqual(other.Items);
+
+    public override int GetHashCode() => HashCode.Combine(Id, Items.Count);
+
+    #endregion
+}
+
+/// An item a later build added, which this build keeps where it stands
+/// without reading it. The device store holds what it is, so a layout this
+/// build saves gives it back.
+public sealed record LayoutKeptItem(Guid Id) : LayoutItem(Id) {
+    #region Actions - Checking
+
+    internal override LayoutProblem? Problem(LayoutPlace place, List<LayoutPieceKind> kinds, HashSet<Guid> identities) =>
+        identities.Add(Id) ? null : LayoutProblem.RepeatedIdentity;
+
+    internal override LayoutItem Pruned() => this;
+
+    internal override IEnumerable<LayoutPiece> Pieces() => [];
+
+    #endregion
+}

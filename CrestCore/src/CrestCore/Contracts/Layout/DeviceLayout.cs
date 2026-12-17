@@ -1,0 +1,176 @@
+using System.Security.Cryptography;
+using System.Text;
+
+namespace CrestCore.Contracts;
+
+#region Types
+
+/// One edge of the window and what it holds. A side's `Extent` is its width
+/// in points, zero when closed; a bar's is its row count, which its rows
+/// match. `AutoHides` keeps the edge out of the way until the pointer reaches
+/// it or a command shows it.
+public sealed record LayoutRegion(LayoutEdge Edge, double Extent, bool AutoHides, IReadOnlyList<LayoutItem> Items) {
+    #region Variables
+
+    /// Whether the region shows at all.
+    internal bool IsOpen => Edge.IsSide ? Extent > 0 : Items.Count > 0;
+
+    #endregion
+
+    #region Actions - Checking
+
+    /// The first rule the region breaks, counting its pieces into `kinds` and
+    /// identities into `identities`, or null.
+    internal LayoutProblem? Problem(List<LayoutPieceKind> kinds, HashSet<Guid> identities) {
+        if (Edge.IsSide && !LayoutEdge.IsSideWidth(Extent)) return LayoutProblem.SideWidth;
+        if (!Edge.IsSide && Items.Count > LayoutEdge.MaximumBarRows) return LayoutProblem.TooManyRows;
+        if (Edge.IsSide && Extent == 0 && Items.Count > 0) return LayoutProblem.ClosedEdgeHoldsPieces;
+        var place = new LayoutPlace(Edge, InSideColumn: Edge.IsSide, InRail: Edge.IsSide && LayoutEdge.IsRailWidth(Extent), InRow: false);
+        foreach (var item in Items) {
+            if (!Edge.IsSide && item is not LayoutRow) return LayoutProblem.BarHoldsRows;
+            if (item.Problem(place, kinds, identities) is { } problem) return problem;
+        }
+        return null;
+    }
+
+    /// Whether the window buttons stand where they may: first in this
+    /// region's first row, which a bar must be the top one and a side must be
+    /// wide for.
+    internal bool StartsWithWindowButtons() {
+        if (Edge.IsSide ? Extent < LayoutEdge.WideMinimumWidth : Edge != LayoutEdge.Top) return false;
+        return Items.FirstOrDefault() is LayoutRow { Items: [LayoutPiece { Kind: var kind }, ..] } && kind == LayoutPieceKind.WindowButtons;
+    }
+
+    /// The region without empty rows, a bar's extent its rows, and a side
+    /// that holds nothing closed. Nothing a person placed is dropped.
+    internal LayoutRegion Pruned() {
+        List<LayoutItem> items = [.. Items.Select(item => item.Pruned()).OfType<LayoutItem>()];
+        var extent = Edge.IsSide ? (items.Count == 0 ? 0 : Extent) : items.Count;
+        return this with { Extent = extent, Items = items };
+    }
+
+    #endregion
+
+    #region Actions - Equality
+
+    public bool Equals(LayoutRegion? other) =>
+        other is not null && Edge == other.Edge && Extent.Equals(other.Extent) && AutoHides == other.AutoHides && Items.SequenceEqual(other.Items);
+
+    public override int GetHashCode() => HashCode.Combine(Edge, Extent, AutoHides, Items.Count);
+
+    #endregion
+}
+
+#endregion
+
+/// How this device lays out a browser window's chrome: four edges around the
+/// page, each holding pieces. It is device-local and never synced.
+///
+/// `Revision` counts every change, so an editor that read an older revision
+/// cannot overwrite a newer one. Until the person first customizes it, the
+/// layout is the one today's settings describe (`IsCustomized` false), which
+/// follows them as they change. `IsReadOnly` marks a layout a later build
+/// wrote, which this build shows as today's settings describe and never
+/// overwrites. `Schema` is the version of the document's shape.
+public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, bool IsReadOnly, IReadOnlyList<LayoutRegion> Regions) {
+    #region Static Variables
+
+    /// The document shape this build reads and writes.
+    public const int CurrentSchema = 1;
+
+    #endregion
+
+    #region Actions - Regions
+
+    /// The region at `edge`, or a closed one where the layout holds none.
+    public LayoutRegion Region(LayoutEdge edge) => Regions.FirstOrDefault(region => region.Edge == edge) ?? new(edge, 0, false, []);
+
+    /// Every piece the layout holds, in edge order.
+    internal IEnumerable<LayoutPiece> Pieces() => Regions.SelectMany(region => region.Items.SelectMany(item => item.Pieces()));
+
+    #endregion
+
+    #region Actions - Checking
+
+    /// The first rule this layout breaks, or null when it may be kept. The
+    /// whole layout is checked, not only what changed.
+    public LayoutProblem? Problem() {
+        if (LayoutEdge.All.Any(edge => Regions.Count(region => region.Edge == edge) != 1)) return LayoutProblem.MissingEdge;
+        List<LayoutPieceKind> kinds = [];
+        HashSet<Guid> identities = [];
+        foreach (var region in Regions)
+            if (region.Problem(kinds, identities) is { } problem) return problem;
+        if (kinds.GroupBy(kind => kind).Any(group => !group.Key.AllowsMany && group.Count() > 1)) return LayoutProblem.RepeatedPiece;
+        if (!kinds.Contains(LayoutPieceKind.OpenTabs)) return LayoutProblem.MissingOpenTabs;
+        if (!kinds.Contains(LayoutPieceKind.WindowButtons)) return LayoutProblem.MissingWindowButtons;
+        if (!kinds.Contains(LayoutPieceKind.AddressField) && !kinds.Contains(LayoutPieceKind.SiteControls))
+            return LayoutProblem.MissingSiteRoute;
+        if (!Regions.Any(region => region.StartsWithWindowButtons())) return LayoutProblem.WindowButtonsPlace;
+        return null;
+    }
+
+    /// This layout without empty rows, every bar sized to its rows and every
+    /// empty side closed: what an edit keeps once it is done.
+    internal DeviceLayout Pruned() =>
+        this with { Regions = [.. LayoutEdge.All.Select(edge => Region(edge).Pruned())] };
+
+    #endregion
+
+    #region Actions - Compatibility
+
+    /// The layout today's settings describe, at `revision`: the sidebar on
+    /// its side holding the window buttons, navigation, address field, pins,
+    /// the Space's title, its tabs, the widgets and the Library and Space
+    /// switcher, or with the address bar on top, a top bar holding navigation
+    /// and the field. Its pieces keep the same identities each time, so an
+    /// editor's changes stay attached to them.
+    public static DeviceLayout Compatible(DeviceAppearance appearance, long revision) {
+        ArgumentNullException.ThrowIfNull(appearance);
+        var primary = appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
+        var other = primary == LayoutEdge.Leading ? LayoutEdge.Trailing : LayoutEdge.Leading;
+        var onTop = appearance.AddressBarPlacement.ShowsBarInPageCards;
+        List<LayoutItem> side = onTop
+            ? [Row("lights", Piece("windowButtons"), Piece("space"), Piece("sidebarButton"))]
+            : [Row("lights", Piece("windowButtons"), Piece("space"), Piece("sidebarButton"), Piece("back"), Piece("forward"), Piece("reload"))];
+        if (!onTop) side.Add(Piece("addressField", inSideColumn: true));
+        side.AddRange([
+            Piece("pinnedTabs", inSideColumn: true), Piece("spaceTitle", inSideColumn: true), Piece("openTabs", inSideColumn: true),
+            Piece("softwareUpdate", inSideColumn: true), Piece("nowPlaying", inSideColumn: true),
+            Row("foot", Piece("library"), Piece("spaceSwitcher"))
+        ]);
+        List<LayoutItem> top = onTop
+            ? [Row("bar", Piece("back"), Piece("forward"), Piece("reload"), Piece("addressField"), Piece("pinnedExtensions"))]
+            : [];
+        return new(CurrentSchema, revision, IsCustomized: false, IsReadOnly: false, [
+            new(primary, LayoutEdge.StandardSideWidth, false, side),
+            new(LayoutEdge.Top, top.Count, false, top),
+            new(LayoutEdge.Bottom, 0, false, []),
+            new(other, 0, false, [])
+        ]);
+    }
+
+    /// A piece of the compatible layout, named by its kind, which keeps its
+    /// identity every time it is made. Flexible space is named `space`.
+    private static LayoutPiece Piece(string name, bool inSideColumn = false) {
+        var kind = LayoutPieceKind.Named(name) ?? LayoutPieceKind.FlexibleSpace;
+        return kind.Placed(CompatibleIdentity(name), inSideColumn);
+    }
+
+    private static LayoutRow Row(string name, params LayoutItem[] items) => new(CompatibleIdentity("row." + name), items);
+
+    /// The identity the compatible layout gives what it names `name`.
+    private static Guid CompatibleIdentity(string name) =>
+        new(SHA256.HashData(Encoding.UTF8.GetBytes("crest.layout.compatible." + name)).AsSpan(0, 16));
+
+    #endregion
+
+    #region Actions - Equality
+
+    public bool Equals(DeviceLayout? other) =>
+        other is not null && Schema == other.Schema && Revision == other.Revision && IsCustomized == other.IsCustomized
+            && IsReadOnly == other.IsReadOnly && Regions.SequenceEqual(other.Regions);
+
+    public override int GetHashCode() => HashCode.Combine(Schema, Revision, IsCustomized, Regions.Count);
+
+    #endregion
+}

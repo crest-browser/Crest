@@ -8,6 +8,7 @@ import {
     type ChangePerformer,
     type DataDeleted,
     type DeviceAppearanceChanged,
+    type DeviceLayoutChanged,
     type DownloadApprovalAsked,
     type DownloadDestinationAsked,
     type DownloadPreferencesChanged,
@@ -482,6 +483,11 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     /** Replaces the device's appearance preferences. */
     public deviceAppearanceChanged(change: DeviceAppearanceChanged): void {
         this.state.appearance = change.appearance;
+    }
+
+    /** The Mac's window layout, which the desktop shell does not draw yet. */
+    public deviceLayoutChanged(_change: DeviceLayoutChanged, application: ChangeApplication): void {
+        application.updatesReadModel = false;
     }
 
     /** Replaces the list of sites with ad blocking turned off. */

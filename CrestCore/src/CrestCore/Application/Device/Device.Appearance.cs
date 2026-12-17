@@ -31,6 +31,7 @@ internal sealed partial class Device {
             appearance = revised;
             storage?.EnqueueDevice(Records());
             changes.Publish(new DeviceAppearanceChanged(appearance));
+            FollowSettingsInLayout(changes);
         }
     }
 

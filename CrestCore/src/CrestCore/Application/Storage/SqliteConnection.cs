@@ -194,7 +194,8 @@ internal sealed partial class SqliteConnection : IDisposable {
         SiteControlTopActions = ReadSiteControlTopActions(),
         SiteControlExtensionOrder = ReadSiteControlExtensionOrder(),
         SiteZoom = ReadSiteZoom(),
-        Appearance = ReadAppearance()
+        Appearance = ReadAppearance(),
+        Layout = DeviceLayoutDocument.Read(KeptLayout())
     };
 
     /// How Crest looks on this device, or as a device starts until the store
@@ -205,6 +206,13 @@ internal sealed partial class SqliteConnection : IDisposable {
     private string? KeptAppearance() {
         string? document = null;
         Rows("SELECT document FROM device_appearance", statement => document = Sqlite.ColumnText(statement, 0));
+        return document;
+    }
+
+    /// The layout document the store holds, or null before it holds one.
+    private string? KeptLayout() {
+        string? document = null;
+        Rows("SELECT document FROM device_layout", statement => document = Sqlite.ColumnText(statement, 0));
         return document;
     }
 
@@ -742,6 +750,16 @@ internal sealed partial class SqliteConnection : IDisposable {
         string document = DeviceAppearanceDocument.Write(appearance, KeptAppearance());
         Execute("DELETE FROM device_appearance");
         Insert("INSERT INTO device_appearance(id, document) VALUES(0,?)", statement => Bind(statement, 1, document));
+    }
+
+    /// How this device lays out a window's chrome, over the document the store
+    /// holds, so what a later build added to it stays. A device that keeps no
+    /// layout of its own writes none.
+    internal void WriteLayout(DeviceLayout? layout) {
+        if (layout is null) return;
+        string document = DeviceLayoutDocument.Write(layout, KeptLayout());
+        Execute("DELETE FROM device_layout");
+        Insert("INSERT INTO device_layout(id, document) VALUES(0,?)", statement => Bind(statement, 1, document));
     }
 
     /// The zoom each profile keeps for its hosts, least recent first.

@@ -1,0 +1,207 @@
+namespace CrestCore.Contracts;
+
+#region Types
+
+/// How many grid units a piece may take in one form, the size it takes when
+/// placed, and whether it grows into the room its region has left. A side
+/// counts units down its column and a bar or row counts them across; one unit
+/// is 40 points, and pinned tabs count rows of tiles.
+public sealed record LayoutSpan(int Minimum, int Standard, int Maximum, bool Grows) {
+    #region Actions - Bounds
+
+    /// Whether a piece may take `units` in this form.
+    public bool Holds(int units) => units >= Minimum && units <= Maximum;
+
+    #endregion
+}
+
+#endregion
+
+/// A kind of piece the window's chrome is built from. Each kind says what it
+/// is called, how it sizes in a side and in a bar, whether every layout must
+/// keep it, and in which order a row that runs out of room folds it into its
+/// overflow menu. A control is a fixed-width button that sits in a bar or in a
+/// button row of a side. The device store spells a kind as its `Name`, so a
+/// name never changes, and a kind travels as its index in `All`, so `All` is
+/// append-only.
+public sealed class LayoutPieceKind {
+    #region Static Variables
+
+    /// The window's close, minimize and zoom buttons. Every layout keeps them
+    /// once, at the start of the window's top edge.
+    public static readonly LayoutPieceKind WindowButtons = new(name: "windowButtons", title: "Window Buttons", symbol: "circle.grid.3x1",
+        isRequired: true, controlWidth: 92, foldPriority: 0, hasRailForm: false);
+
+    public static readonly LayoutPieceKind Back = new(name: "back", title: "Back", symbol: "chevron.backward", controlWidth: 30,
+        foldPriority: 0);
+
+    public static readonly LayoutPieceKind Forward = new(name: "forward", title: "Forward", symbol: "chevron.forward",
+        controlWidth: 30, foldPriority: 0);
+
+    public static readonly LayoutPieceKind Reload = new(name: "reload", title: "Reload", symbol: "arrow.clockwise", controlWidth: 38,
+        foldPriority: 3);
+
+    /// Docks and hides the side that holds the open tabs.
+    public static readonly LayoutPieceKind SidebarButton = new(name: "sidebarButton", title: "Sidebar Button", symbol: "sidebar.left",
+        controlWidth: 30, foldPriority: 1);
+
+    /// The site's controls: its permissions, identity and passwords. A layout
+    /// without an address field keeps it, so a site can always ask.
+    public static readonly LayoutPieceKind SiteControls = new(name: "siteControls", title: "Site Controls",
+        symbol: "slider.horizontal.3", controlWidth: 30, foldPriority: 0);
+
+    /// The address field, which opens the command palette in place.
+    public static readonly LayoutPieceKind AddressField = new(name: "addressField", title: "Address Field",
+        symbol: "magnifyingglass", side: new(1, 1, 1, false), bar: new(4, 6, 12, true), minimumWidth: 130, foldPriority: 0);
+
+    /// The Space's pinned tabs, which slide with their Space.
+    public static readonly LayoutPieceKind PinnedTabs = new(name: "pinnedTabs", title: "Pinned Tabs", symbol: "pin",
+        side: new(1, 2, 4, false), bar: new(2, 4, 8, false), minimumWidth: 80, foldPriority: 6, isPerSpace: true);
+
+    /// The Space's name and its menu.
+    public static readonly LayoutPieceKind SpaceTitle = new(name: "spaceTitle", title: "Space Title", symbol: "textformat",
+        side: new(1, 1, 1, false), bar: new(2, 3, 5, false), minimumWidth: 80, foldPriority: 4, isPerSpace: true);
+
+    /// The Space's open tabs, folders and Split Views: a list in a side, a
+    /// strip of chips in a bar. Every layout keeps it once.
+    public static readonly LayoutPieceKind OpenTabs = new(name: "openTabs", title: "Open Tabs", symbol: "list.bullet.rectangle",
+        isRequired: true, side: new(2, 4, 14, true), bar: new(4, 8, 30, true), minimumWidth: 160, foldPriority: 0,
+        isPerSpace: true);
+
+    public static readonly LayoutPieceKind SpaceSwitcher = new(name: "spaceSwitcher", title: "Space Switcher",
+        symbol: "square.stack", side: new(1, 1, 4, false), bar: new(2, 4, 12, true), minimumWidth: 80, foldPriority: 5);
+
+    /// The extensions the person pinned, where the engine runs extensions.
+    public static readonly LayoutPieceKind PinnedExtensions = new(name: "pinnedExtensions", title: "Pinned Extensions",
+        symbol: "puzzlepiece.extension", side: new(1, 1, 1, false), bar: new(1, 3, 8, false), minimumWidth: 40, foldPriority: 7);
+
+    public static readonly LayoutPieceKind NewTab = new(name: "newTab", title: "New Tab", symbol: "plus", controlWidth: 30,
+        foldPriority: 2);
+
+    /// Opens the Library: the Space's archive, history and downloads.
+    public static readonly LayoutPieceKind Library = new(name: "library", title: "Library", symbol: "books.vertical",
+        controlWidth: 30, foldPriority: 2);
+
+    public static readonly LayoutPieceKind Downloads = new(name: "downloads", title: "Downloads", symbol: "arrow.down.circle",
+        controlWidth: 30, foldPriority: 2);
+
+    /// Shares the shown page's cleaned link.
+    public static readonly LayoutPieceKind Share = new(name: "share", title: "Share", symbol: "square.and.arrow.up",
+        controlWidth: 30, foldPriority: 2);
+
+    /// What's playing in a tab, shown while something plays.
+    public static readonly LayoutPieceKind NowPlaying = new(name: "nowPlaying", title: "Now Playing", symbol: "music.note",
+        side: new(1, 1, 2, false), bar: new(3, 4, 6, false), minimumWidth: 120, foldPriority: 8, isConditional: true);
+
+    /// The waiting update, shown only while one waits.
+    public static readonly LayoutPieceKind SoftwareUpdate = new(name: "softwareUpdate", title: "Software Update",
+        symbol: "arrow.down.app", side: new(1, 1, 1, false), bar: new(3, 3, 3, false), minimumWidth: 120, foldPriority: 9,
+        isConditional: true);
+
+    /// Empty room that pushes pieces apart, drawn only while editing. It is
+    /// also somewhere to drag the window by.
+    public static readonly LayoutPieceKind FlexibleSpace = new(name: "flexibleSpace", title: "Flexible Space",
+        symbol: "arrow.left.and.right", allowsMany: true, side: new(1, 1, 6, true), bar: new(1, 1, 6, true), minimumWidth: 0,
+        foldPriority: 0);
+
+    public static IReadOnlyList<LayoutPieceKind> All { get; } = [
+        WindowButtons, Back, Forward, Reload, SidebarButton, SiteControls, AddressField, PinnedTabs, SpaceTitle, OpenTabs, SpaceSwitcher,
+        PinnedExtensions, NewTab, Library, Downloads, Share, NowPlaying, SoftwareUpdate, FlexibleSpace
+    ];
+
+    /// One grid unit, in points.
+    public const double UnitPoints = 40;
+
+    #endregion
+
+    #region Variables
+
+    public string Name { get; }
+
+    /// What the piece is called in the editor's gallery and its menus.
+    [Localized]
+    public string Title { get; }
+
+    /// The SF Symbol that stands for the piece, and the icon a rail draws.
+    public string Symbol { get; }
+
+    /// Whether every layout keeps exactly one.
+    public bool IsRequired { get; }
+
+    /// Whether a layout may hold more than one.
+    public bool AllowsMany { get; }
+
+    /// The fixed width of a control, in points, or null for a piece that
+    /// sizes in units. A control sits in a bar or a button row only.
+    public double? ControlWidth { get; }
+
+    /// How the piece sizes on its own in a wide side's column, or null when it
+    /// goes in a row there.
+    public LayoutSpan? Side { get; }
+
+    /// How the piece sizes in a bar or a row, or null for a control.
+    public LayoutSpan? Bar { get; }
+
+    /// The narrowest the piece draws in a bar or row, in points, before its
+    /// row folds it away.
+    public double MinimumWidth { get; }
+
+    /// The order a full row folds pieces into its overflow menu: lower folds
+    /// first, and zero never folds.
+    public int FoldPriority { get; }
+
+    /// Whether the piece has a form for a rail, which draws it as an icon.
+    public bool HasRailForm { get; }
+
+    /// Whether the piece shows the shown Space's own content, which slides
+    /// with the Space when it changes.
+    public bool IsPerSpace { get; }
+
+    /// Whether the piece shows only while it has something to show, such as
+    /// media playing.
+    public bool IsConditional { get; }
+
+    /// Whether the piece is a fixed-width control.
+    internal bool IsControl => ControlWidth is not null;
+
+    #endregion
+
+    #region Constructors
+
+    private LayoutPieceKind(string name, string title, string symbol, bool isRequired = false, bool allowsMany = false,
+        double? controlWidth = null, LayoutSpan? side = null, LayoutSpan? bar = null, double? minimumWidth = null, int foldPriority = 0,
+        bool hasRailForm = true, bool isPerSpace = false, bool isConditional = false) {
+        Name = name;
+        Title = title;
+        Symbol = symbol;
+        IsRequired = isRequired;
+        AllowsMany = allowsMany;
+        ControlWidth = controlWidth;
+        Side = side;
+        Bar = bar;
+        MinimumWidth = minimumWidth ?? controlWidth ?? 0;
+        FoldPriority = foldPriority;
+        HasRailForm = hasRailForm;
+        IsPerSpace = isPerSpace;
+        IsConditional = isConditional;
+    }
+
+    #endregion
+
+    #region Actions - Lookup
+
+    public static LayoutPieceKind? Named(string? name) => All.FirstOrDefault(kind => kind.Name == name);
+
+    #endregion
+
+    #region Actions - Placing
+
+    /// A new piece of this kind, sized as it starts in a side's column when
+    /// `inSideColumn`, or in a bar or row otherwise.
+    public LayoutPiece Placed(Guid id, bool inSideColumn) {
+        var span = (inSideColumn ? Side : Bar) ?? Bar ?? Side;
+        return new(id, this, span?.Standard ?? 1, span?.Grows ?? false);
+    }
+
+    #endregion
+}
