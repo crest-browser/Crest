@@ -31,6 +31,9 @@ final class BrowserLayoutEditorSession {
         case openEdge(LayoutEdge)
         /// The tray, which takes the piece out of the layout.
         case tray
+        /// A corner, made one of its own if it isn't, before the piece at
+        /// `index`.
+        case corner(LayoutCorner, index: Int)
     }
 
     /// The piece being dragged, and where it would land now.
@@ -217,6 +220,17 @@ final class BrowserLayoutEditorSession {
     func setAutoHides(_ edge: LayoutEdge, _ autoHides: Bool) {
         guard let shown else { return }
         commit(BrowserLayoutEdit.settingAutoHides(of: edge, to: autoHides, in: shown))
+    }
+
+    /// Gives `corner` to its side, its bar, or to itself.
+    func give(_ corner: LayoutCorner, to owner: LayoutCornerOwner) {
+        guard let shown else { return }
+        let candidate = BrowserLayoutEdit.giving(corner, to: owner, in: shown)
+        if let problem = problem(in: candidate) {
+            message = String(localized: problem.message)
+            return
+        }
+        commit(candidate)
     }
 
     func apply(_ preset: LayoutPreset) {

@@ -4,6 +4,26 @@ import SwiftUI
 /// bars along its top and bottom, and a side across the window from the
 /// sidebar. Today's chrome takes none of it.
 struct BrowserShellStageInsets: Equatable {
+    // MARK: - Types
+
+    /// The corners where a bar, or a corner of its own beside it, stands
+    /// over the side rather than the side running through to the window's
+    /// edge.
+    struct Reach: Equatable {
+        static let none = Reach(topLeading: false, topTrailing: false, bottomLeading: false, bottomTrailing: false)
+
+        let topLeading: Bool
+        let topTrailing: Bool
+        let bottomLeading: Bool
+        let bottomTrailing: Bool
+
+        /// Whether the bars stand over the side at the leading end, or the
+        /// trailing.
+        func reaches(leading: Bool) -> Bool {
+            leading ? topLeading || bottomLeading : topTrailing || bottomTrailing
+        }
+    }
+
     // MARK: - Static Variables
 
     static let none = BrowserShellStageInsets(top: 0, bottom: 0, secondaryWidth: 0)
@@ -25,13 +45,16 @@ struct BrowserShellStageInsets: Equatable {
     /// The narrowest the page gets: the window keeps at least the sides and
     /// this much between them. Zero leaves the window's own minimum.
     let pageFloor: CGFloat
+    /// The corners the bars stand over.
+    let reach: Reach
 
     // MARK: - Initializers
 
     init(
         top: CGFloat, bottom: CGFloat, secondaryWidth: CGFloat, topReach: CGFloat? = nil, bottomReach: CGFloat? = nil,
-        pageFloor: CGFloat = 0
+        pageFloor: CGFloat = 0, reach: Reach = .none
     ) {
+        self.reach = reach
         self.top = top
         self.bottom = bottom
         self.secondaryWidth = secondaryWidth

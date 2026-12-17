@@ -329,7 +329,21 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
             x: columnFrame.minX, y: columnFrame.minY + bottom, width: columnFrame.width,
             height: columnFrame.height - top - bottom)
         if pageHost.frame != pageFrame { pageHost.frame = pageFrame }
-        if pageBarHost.frame != columnFrame { pageBarHost.frame = columnFrame }
+        // A bar that runs across a corner, or a corner of its own beside it,
+        // stands over the side there, out to the window's edge.
+        let leadingIsLeft = liesOnLeft == (edge == .leading)
+        let reach = insets.reach
+        let topSpan = span(
+            of: columnFrame, left: leadingIsLeft ? reach.topLeading : reach.topTrailing,
+            right: leadingIsLeft ? reach.topTrailing : reach.topLeading)
+        let bottomSpan = span(
+            of: columnFrame, left: leadingIsLeft ? reach.bottomLeading : reach.bottomTrailing,
+            right: leadingIsLeft ? reach.bottomTrailing : reach.bottomLeading)
+        let barsFrame = NSRect(
+            x: min(topSpan.minX, bottomSpan.minX), y: columnFrame.minY,
+            width: max(topSpan.maxX, bottomSpan.maxX) - min(topSpan.minX, bottomSpan.minX),
+            height: columnFrame.height)
+        if pageBarHost.frame != barsFrame { pageBarHost.frame = barsFrame }
         let secondaryFrame = backingAlignedRect(
             NSRect(x: liesOnLeft ? size.width - secondaryWidth : 0, y: 0, width: secondaryWidth, height: size.height),
             options: .alignAllEdgesNearest)
@@ -338,11 +352,11 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         let barHeight = min(max(pageBarHeight, insets.topReach), columnFrame.height)
         let bottomReach = min(insets.bottomReach, columnFrame.height - barHeight)
         pageBarHost.hitRegion = NSRect(
-            x: 0, y: pageBarHost.isFlipped ? 0 : columnFrame.height - barHeight, width: columnFrame.width,
-            height: barHeight)
+            x: topSpan.minX - barsFrame.minX, y: pageBarHost.isFlipped ? 0 : columnFrame.height - barHeight,
+            width: topSpan.width, height: barHeight)
         pageBarHost.lowerHitRegion = NSRect(
-            x: 0, y: pageBarHost.isFlipped ? columnFrame.height - bottomReach : 0, width: columnFrame.width,
-            height: bottomReach)
+            x: bottomSpan.minX - barsFrame.minX, y: pageBarHost.isFlipped ? columnFrame.height - bottomReach : 0,
+            width: bottomSpan.width, height: bottomReach)
         if sidebarCarrier.frame != bounds { sidebarCarrier.frame = bounds }
 
         let region = placement?.region(drawnAs: drawn) ?? 0
@@ -369,6 +383,14 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
             CATransaction.commit()
         }
         if carriesWindowControls { windowControls?.carry(slide: slide, isSliding: isSliding) }
+    }
+
+    /// Where a bar stands across the window: over `column`, and out to the
+    /// window's edge on the `left` or `right` where it reaches over a side.
+    private func span(of column: NSRect, left: Bool, right: Bool) -> NSRect {
+        let minX = left ? 0 : column.minX
+        let maxX = right ? bounds.width : column.maxX
+        return NSRect(x: minX, y: column.minY, width: max(0, maxX - minX), height: column.height)
     }
 
     /// Hands the sidebar's slide to Core Animation, from `time` until it

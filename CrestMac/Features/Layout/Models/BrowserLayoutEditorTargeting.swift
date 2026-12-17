@@ -34,6 +34,7 @@ struct BrowserLayoutEditorTargeting {
             return .openEdge(zone.edge)
         }
         if frame.tray.contains(point) { return .tray }
+        if let corner = cornerTarget(at: point) { return corner }
         for region in plan.layout.regions where region.extent > 0 && frame.rect(of: region.edge).contains(point) {
             // A side or bar drawn open only for the piece is the edge it opens.
             guard let held = base.regions.first(where: { $0.edge == region.edge }), held.extent > 0 else {
@@ -42,6 +43,32 @@ struct BrowserLayoutEditorTargeting {
             return region.edge.isSide ? sideTarget(region, at: point) : barTarget(region, at: point)
         }
         return nil
+    }
+
+    /// A corner's handle, which a piece dropped on makes a corner of its
+    /// own, or the place in a corner of its own nearest `point`.
+    private func cornerTarget(at point: CGPoint) -> BrowserLayoutEditorSession.Target? {
+        for corner in frame.handledCorners {
+            let handle = frame.handle(of: corner)
+            if hypot(point.x - handle.x, point.y - handle.y) <= Self.handleReach, !holdsOwn(corner) {
+                return .corner(corner, index: Int.max)
+            }
+        }
+        for corner in frame.handledCorners where frame.owners[corner] == .own {
+            guard frame.rect(of: corner).contains(point) else { continue }
+            // A corner drawn of its own only for the piece is where it lands.
+            guard holdsOwn(corner) else { return current }
+            return .corner(corner, index: index(in: BrowserLayoutPlan.row(of: plan.corner(corner)), at: point.x))
+        }
+        return nil
+    }
+
+    /// How near a corner's handle a dropped piece lands in the corner.
+    private static let handleReach: CGFloat = 20
+
+    /// Whether the core holds `corner` as one of its own.
+    private func holdsOwn(_ corner: LayoutCorner) -> Bool {
+        base.corners.contains { $0.corner == corner && $0.owner.holdsPieces }
     }
 
     private func barTarget(_ region: LayoutRegion, at point: CGPoint) -> BrowserLayoutEditorSession.Target? {

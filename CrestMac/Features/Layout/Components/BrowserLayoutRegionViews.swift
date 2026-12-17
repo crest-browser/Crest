@@ -255,10 +255,28 @@ struct BrowserLayoutRow: View {
 /// The bars of a customized layout along the page's top and bottom, between
 /// the sides, laid over the page's column.
 struct BrowserLayoutBarsLayer: View {
+    // MARK: - Types
+
+    /// How wide the sides stand at the window's leading and trailing ends.
+    struct Ends: Equatable {
+        static let none = Ends(leadingSide: 0, trailingSide: 0, leadingCorner: 0, trailingCorner: 0)
+
+        /// How far the page stands in from each end, which a bar that runs
+        /// only over the page leaves free where the other bar reaches over
+        /// the side.
+        let leadingSide: CGFloat
+        let trailingSide: CGFloat
+        /// How wide a corner of its own is at each end: its side's width,
+        /// whether or not the side shows.
+        let leadingCorner: CGFloat
+        let trailingCorner: CGFloat
+    }
+
     // MARK: - Variables
 
     let plan: BrowserLayoutPlan
     let context: BrowserLayoutPieceContext
+    var ends = Ends.none
 
     // MARK: - Actions - Presentation
 
@@ -283,14 +301,66 @@ struct BrowserLayoutBarsLayer: View {
         .environment(\.guardsTitleBarInput, true)
     }
 
-    @ViewBuilder private func bar(_ bar: BrowserLayoutPlan.Bar) -> some View {
+    private func bar(_ bar: BrowserLayoutPlan.Bar) -> some View {
+        HStack(spacing: 0) {
+            gap(of: bar, at: .leading)
+            band(bar)
+            gap(of: bar, at: .trailing)
+        }
+    }
+
+    /// The bar with the corners of their own at its ends, on one surface.
+    @ViewBuilder private func band(_ bar: BrowserLayoutPlan.Bar) -> some View {
         if bar.hides {
             BrowserLayoutHidingBar(bar: bar, context: context)
         } else {
-            BrowserLayoutBarView(bar: bar, context: context)
-                .frame(height: bar.height)
-                .background { BrowserWindowTitleBarSurface() }
+            HStack(spacing: 0) {
+                corner(of: bar, at: .leading)
+                BrowserLayoutBarView(bar: bar, context: context)
+                corner(of: bar, at: .trailing)
+            }
+            .frame(height: bar.height)
+            .background { BrowserWindowTitleBarSurface() }
         }
+    }
+
+    /// The room over the side at `end` that a bar running only over the
+    /// page leaves free, where the other bar reaches over that side.
+    @ViewBuilder private func gap(of bar: BrowserLayoutPlan.Bar, at end: HorizontalEdge) -> some View {
+        if plan.barsReach(toward: end), plan.reach(of: bar, toward: end) == nil {
+            Color.clear
+                .frame(width: end == .leading ? ends.leadingSide : ends.trailingSide)
+                .allowsHitTesting(false)
+        }
+    }
+
+    @ViewBuilder private func corner(of bar: BrowserLayoutPlan.Bar, at end: HorizontalEdge) -> some View {
+        if let corner = plan.reach(of: bar, toward: end), corner.owner.holdsPieces {
+            BrowserLayoutCornerView(corner: corner, bar: bar, context: context)
+                .frame(width: end == .leading ? ends.leadingCorner : ends.trailingCorner)
+        }
+    }
+}
+
+/// A corner of its own: its pieces in a row, level with its bar's row
+/// nearest the window's edge.
+struct BrowserLayoutCornerView: View {
+    // MARK: - Variables
+
+    let corner: LayoutCornerRegion
+    let bar: BrowserLayoutPlan.Bar
+    let context: BrowserLayoutPieceContext
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
+        let isTop = corner.corner.bar == .top
+        BrowserLayoutRow(row: BrowserLayoutPlan.row(of: corner), form: .bar, context: context)
+            .padding(.horizontal, BrowserLayoutPlan.gutter + 2)
+            .frame(height: bar.height(ofRow: isTop ? 0 : max(0, bar.rows.count - 1)))
+            .frame(maxHeight: .infinity, alignment: isTop ? .top : .bottom)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text(corner.owner.title))
     }
 }
 

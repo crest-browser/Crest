@@ -24,7 +24,7 @@ public sealed class LayoutProblem {
         message: "Keep the address field or Site Controls, so sites can always ask for permission.");
 
     public static readonly LayoutProblem WindowButtonsPlace = new(name: "windowButtonsPlace",
-        message: "The window buttons go first on the window’s top edge: in a wide sidebar’s first row, or the top bar’s first row.");
+        message: "The window buttons go first on the window’s top edge: in a wide sidebar’s first row, the top bar’s first row, or a top corner of its own.");
 
     public static readonly LayoutProblem ControlOutsideRow = new(name: "controlOutsideRow",
         message: "Buttons go in a bar or in a button row.");
@@ -51,10 +51,13 @@ public sealed class LayoutProblem {
     public static readonly LayoutProblem UnknownKeptItem = new(name: "unknownKeptItem",
         message: "That piece came from a newer version of Crest, and this version no longer has it.");
 
+    public static readonly LayoutProblem CornerPlace = new(name: "cornerPlace",
+        message: "Only a corner of its own holds pieces, between an open sidebar and an open bar.");
+
     public static IReadOnlyList<LayoutProblem> All { get; } = [
         MissingEdge, RepeatedPiece, RepeatedIdentity, MissingOpenTabs, MissingWindowButtons, MissingSiteRoute, WindowButtonsPlace,
         ControlOutsideRow, BarHoldsRows, NestedRow, ClosedEdgeHoldsPieces, SizeOutOfRange, SideWidth, TooManyRows, NoForm,
-        TooManyPieces, UnknownKeptItem
+        TooManyPieces, UnknownKeptItem, CornerPlace
     ];
 
     #endregion

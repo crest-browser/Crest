@@ -16,6 +16,8 @@ struct BrowserLayoutEditorFrame {
     let rightWidth: CGFloat
     let topHeight: CGFloat
     let bottomHeight: CGFloat
+    /// What holds each corner where its side and its bar are both open.
+    let owners: [LayoutCorner: LayoutCornerOwner]
 
     // MARK: - Initializers
 
@@ -42,24 +44,66 @@ struct BrowserLayoutEditorFrame {
         rightWidth = right
         topHeight = plan.top?.height ?? 0
         bottomHeight = plan.bottom?.height ?? 0
+        var owners: [LayoutCorner: LayoutCornerOwner] = [:]
+        for corner in LayoutCorner.all {
+            guard plan.side(along: corner.side) != nil, plan.bar(along: corner.bar) != nil else { continue }
+            owners[corner] = plan.corner(corner).owner
+        }
+        self.owners = owners
     }
 
     // MARK: - Actions - Reading
 
+    /// The side along `edge`, short of the corners its bars or corners of
+    /// their own take.
     func side(_ edge: HorizontalEdge) -> CGRect {
-        edge == .leading
-            ? CGRect(x: 0, y: 0, width: leftWidth, height: size.height)
-            : CGRect(x: size.width - rightWidth, y: 0, width: rightWidth, height: size.height)
+        let layoutEdge: LayoutEdge = edge == .leading ? .leading : .trailing
+        let minY = takes(LayoutCorner.at(side: layoutEdge, bar: .top)) ? topHeight : 0
+        let maxY = size.height - (takes(LayoutCorner.at(side: layoutEdge, bar: .bottom)) ? bottomHeight : 0)
+        return edge == .leading
+            ? CGRect(x: 0, y: minY, width: leftWidth, height: maxY - minY)
+            : CGRect(x: size.width - rightWidth, y: minY, width: rightWidth, height: maxY - minY)
     }
 
-    var top: CGRect {
-        CGRect(x: leftWidth, y: 0, width: size.width - leftWidth - rightWidth, height: topHeight)
+    var top: CGRect { bar(.top, y: 0, height: topHeight) }
+
+    var bottom: CGRect { bar(.bottom, y: size.height - bottomHeight, height: bottomHeight) }
+
+    /// The bar along `edge`: between the sides, and over a side whose corner
+    /// it runs across.
+    private func bar(_ edge: LayoutEdge, y: CGFloat, height: CGFloat) -> CGRect {
+        let minX = owners[LayoutCorner.at(side: .leading, bar: edge)] == .bar ? 0 : leftWidth
+        let maxX = size.width - (owners[LayoutCorner.at(side: .trailing, bar: edge)] == .bar ? 0 : rightWidth)
+        return CGRect(x: minX, y: y, width: maxX - minX, height: height)
     }
 
-    var bottom: CGRect {
-        CGRect(
-            x: leftWidth, y: size.height - bottomHeight, width: size.width - leftWidth - rightWidth,
-            height: bottomHeight)
+    /// Whether the side gives `corner` to its bar or to the corner itself.
+    func takes(_ corner: LayoutCorner) -> Bool {
+        owners[corner]?.takesFromSide ?? false
+    }
+
+    /// The square where `corner`'s side and bar meet, as wide as the side
+    /// and as tall as the bar.
+    func rect(of corner: LayoutCorner) -> CGRect {
+        let isLeading = corner.side == .leading
+        let isTop = corner.bar == .top
+        return CGRect(
+            x: isLeading ? 0 : size.width - rightWidth, y: isTop ? 0 : size.height - bottomHeight,
+            width: isLeading ? leftWidth : rightWidth, height: isTop ? topHeight : bottomHeight)
+    }
+
+    /// Where `corner`'s handle stands: the inner tip of the corner, where
+    /// the side's inner edge meets the bar's.
+    func handle(of corner: LayoutCorner) -> CGPoint {
+        let rect = rect(of: corner)
+        return CGPoint(
+            x: corner.side == .leading ? rect.maxX : rect.minX, y: corner.bar == .top ? rect.maxY : rect.minY)
+    }
+
+    /// The corners where a side and a bar are both open, which their
+    /// handles give to one or the other, or to the corner itself.
+    var handledCorners: [LayoutCorner] {
+        LayoutCorner.all.filter { owners[$0] != nil }
     }
 
     var page: CGRect {

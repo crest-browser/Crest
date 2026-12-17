@@ -114,7 +114,7 @@ public sealed class LayoutPreset {
         return new(DeviceLayout.CurrentSchema, revision, IsCustomized: true, IsReadOnly: false, [
             .. LayoutEdge.All.Select(edge => filled.FirstOrDefault(region => region.Edge == edge)
                 ?? new LayoutRegion(edge, 0, false, []))
-        ]);
+        ], []);
     }
 
     private static LayoutRegion Side(LayoutEdge edge, double extent, IReadOnlyList<LayoutItem> items) => new(edge, extent, false, items);

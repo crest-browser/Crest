@@ -267,12 +267,16 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                 )
                 .clipped()
             } sidebar: {
+                // A bar or a corner of its own that takes the sidebar's
+                // corner stands where the sidebar would reach.
                 sidebarSurface
+                    .padding(plan.flatMap { plan in plan.primary.map(plan.insets(of:)) } ?? EdgeInsets())
             } pageBar: { page in
                 Group {
                     if let plan {
                         layoutRegion(plan, flyoutChanged: { model.chrome.isBarFlyoutShown = $0 }) { pieces in
-                            BrowserLayoutBarsLayer(plan: plan, context: pieces)
+                            BrowserLayoutBarsLayer(
+                                plan: plan, context: pieces, ends: barEnds(plan, placement: placement, insets: insets))
                         }
                     } else {
                         // Over the page and the sidebar alike, so the field it
@@ -286,6 +290,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             } secondary: {
                 if let plan, let side = plan.secondary {
                     secondarySide(side, in: plan)
+                        .padding(plan.insets(of: side))
                 }
             }
             // A customized layout without a side has no sidebar to resize or
@@ -298,6 +303,23 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                     .modifier(BrowserSpaceManagerRecede(state: model.spaceManager))
             }
         }
+    }
+
+    /// How wide the sides stand at the bars' ends: the room the page leaves
+    /// each, and a corner of its own's width, the side's whether it shows.
+    private func barEnds(
+        _ plan: BrowserLayoutPlan, placement: BrowserShellStagePlacement, insets: BrowserShellStageInsets
+    ) -> BrowserLayoutBarsLayer.Ends {
+        let primaryWidth = plan.primaryWidth(keeping: model.sidebarWidth)
+        func room(_ edge: HorizontalEdge) -> CGFloat {
+            plan.primary?.edge == edge ? placement.reserve : plan.secondary?.edge == edge ? insets.secondaryWidth : 0
+        }
+        func corner(_ edge: HorizontalEdge) -> CGFloat {
+            plan.primary?.edge == edge ? primaryWidth : plan.secondary?.edge == edge ? insets.secondaryWidth : 0
+        }
+        return BrowserLayoutBarsLayer.Ends(
+            leadingSide: room(.leading), trailingSide: room(.trailing), leadingCorner: corner(.leading),
+            trailingCorner: corner(.trailing))
     }
 
     /// A region of a customized layout, with the window's sidebar context.

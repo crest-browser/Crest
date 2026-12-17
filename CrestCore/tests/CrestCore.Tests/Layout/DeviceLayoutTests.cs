@@ -99,6 +99,58 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void ACornerGivenToItsBarOrToItselfSurvivesARelaunchAndHoldsPiecesOnlyAsItsOwn() {
+        using var directory = new StorageDirectory();
+        DeviceLayout kept;
+        {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            var shown = Layout(app.Send(new AdoptDeviceLayout()));
+            var topBar = Layout(app.Send(new ApplyLayoutPreset(LayoutPreset.TopBar, shown.Revision)));
+            var side = topBar.Region(LayoutEdge.Leading);
+            var lights = (LayoutRow)side.Items[0];
+            var buttons = lights.Items[0];
+
+            // The window buttons stand in a top corner of its own, and the top
+            // bar runs across the other.
+            var cornered = WithLeading(topBar, region => region with {
+                Items = [new LayoutRow(lights.Id, [.. lights.Items.Skip(1)]), .. region.Items.Skip(1)]
+            }) with {
+                Corners = [
+                    new(LayoutCorner.TopLeading, LayoutCornerOwner.Own, [buttons]),
+                    new(LayoutCorner.BottomLeading, LayoutCornerOwner.Bar, []),
+                    new(LayoutCorner.TopTrailing, LayoutCornerOwner.Side, [])
+                ]
+            };
+            kept = Layout(app.Send(new ReviseDeviceLayout(cornered, topBar.Revision)));
+            Assert.Equal(LayoutCornerOwner.Own, kept.Corner(LayoutCorner.TopLeading).Owner);
+            Assert.Equal(buttons, Assert.Single(kept.Corner(LayoutCorner.TopLeading).Items));
+            Assert.Equal(LayoutCornerOwner.Bar, kept.Corner(LayoutCorner.BottomLeading).Owner);
+            // A corner its side holds isn't kept apart.
+            Assert.Equal(2, kept.Corners.Count);
+
+            // Only a corner of its own holds pieces, between an open side and
+            // an open bar.
+            var held = kept with { Corners = [.. kept.Corners, new(LayoutCorner.BottomTrailing, LayoutCornerOwner.Bar, [new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.NewTab, 1, false)])] };
+            Assert.Equal(LayoutProblem.CornerPlace, app.Query(new CheckDeviceLayout(held)).Problem);
+            var beside = kept with { Corners = [.. kept.Corners, new(LayoutCorner.TopTrailing, LayoutCornerOwner.Own, [])] };
+            Assert.Equal(LayoutProblem.CornerPlace, app.Query(new CheckDeviceLayout(beside)).Problem);
+
+            // A side whose top corner its bar runs across no longer reaches
+            // the window's top, so its buttons would stand below the bar.
+            var under = topBar with { Corners = [new(LayoutCorner.TopLeading, LayoutCornerOwner.Bar, [])] };
+            Assert.Equal(LayoutProblem.WindowButtonsPlace, app.Query(new CheckDeviceLayout(under)).Problem);
+            Assert.Equal(LayoutProblem.MissingEdge, app.Query(new CheckDeviceLayout(kept with { Corners = [.. kept.Corners, kept.Corners[0]] })).Problem);
+            AwaitStored(app, directory, stored => stored?.Contains("\"corners\"", StringComparison.Ordinal) == true);
+        }
+        {
+            var (relaunched, _, _) = DeviceApp(directory);
+            using var disposal = relaunched;
+            Assert.Equal(kept, Layout(relaunched.Send(new AdoptDeviceLayout())));
+        }
+    }
+
+    [Fact]
     public void DoneDropsOnlyEmptyRowsAndKeepsAConditionalOnlyBar() {
         using var app = new CrestApp();
         var shown = Layout(app.Send(new AdoptDeviceLayout()));

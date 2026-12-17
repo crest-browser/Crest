@@ -72,10 +72,51 @@ public sealed record LayoutRegion(LayoutEdge Edge, double Extent, bool AutoHides
     #endregion
 }
 
+/// One corner of the window and what holds it: its side, its bar, or the
+/// corner itself, which then holds `Items`, pieces in a row. A corner its
+/// side holds holds nothing of its own.
+public sealed record LayoutCornerRegion(LayoutCorner Corner, LayoutCornerOwner Owner, IReadOnlyList<LayoutItem> Items) {
+    #region Actions - Checking
+
+    /// The first rule the corner breaks in `layout`, counting its pieces
+    /// into `kinds` and identities into `identities`, or null. A corner holds
+    /// pieces only as a section of its own, which stands only where its side
+    /// and its bar are both open.
+    internal LayoutProblem? Problem(DeviceLayout layout, List<LayoutPieceKind> kinds, HashSet<Guid> identities) {
+        if (!Owner.HoldsPieces && Items.Count > 0) return LayoutProblem.CornerPlace;
+        if (Owner.HoldsPieces && !(layout.Region(Corner.Side).IsOpen && layout.Region(Corner.Bar).IsOpen))
+            return LayoutProblem.CornerPlace;
+        if (Items.Count > LayoutRow.MaximumItems) return LayoutProblem.TooManyPieces;
+        var place = new LayoutPlace(Corner.Bar, InSideColumn: false, InRail: false, InRow: true);
+        foreach (var item in Items)
+            if (item.Problem(place, kinds, identities) is { } problem) return problem;
+        return null;
+    }
+
+    /// Whether the window buttons stand first in this corner, a top one of
+    /// its own.
+    internal bool StartsWithWindowButtons() =>
+        Owner.HoldsPieces && Corner.Bar == LayoutEdge.Top && Items.FirstOrDefault() is LayoutPiece { Kind: var kind }
+            && kind == LayoutPieceKind.WindowButtons;
+
+    #endregion
+
+    #region Actions - Equality
+
+    public bool Equals(LayoutCornerRegion? other) =>
+        other is not null && Corner == other.Corner && Owner == other.Owner && Items.SequenceEqual(other.Items);
+
+    public override int GetHashCode() => HashCode.Combine(Corner, Owner, Items.Count);
+
+    #endregion
+}
+
 #endregion
 
 /// How this device lays out a browser window's chrome: four edges around the
-/// page, each holding pieces. It is device-local and never synced.
+/// page, each holding pieces, and the corners where they meet, each held by
+/// its side unless `Corners` gives it to its bar or to itself. It is
+/// device-local and never synced.
 ///
 /// `Revision` counts every change, so an editor that read an older revision
 /// cannot overwrite a newer one. Until the person first customizes it, the
@@ -83,7 +124,8 @@ public sealed record LayoutRegion(LayoutEdge Edge, double Extent, bool AutoHides
 /// follows them as they change. `IsReadOnly` marks a layout a later build
 /// wrote, which this build shows as today's settings describe and never
 /// overwrites. `Schema` is the version of the document's shape.
-public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, bool IsReadOnly, IReadOnlyList<LayoutRegion> Regions) {
+public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, bool IsReadOnly, IReadOnlyList<LayoutRegion> Regions,
+    IReadOnlyList<LayoutCornerRegion> Corners) {
     #region Static Variables
 
     /// The document shape this build reads and writes.
@@ -100,8 +142,20 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
     /// The region at `edge`, or a closed one where the layout holds none.
     public LayoutRegion Region(LayoutEdge edge) => Regions.FirstOrDefault(region => region.Edge == edge) ?? new(edge, 0, false, []);
 
-    /// Every piece the layout holds, in edge order.
-    internal IEnumerable<LayoutPiece> Pieces() => Regions.SelectMany(region => region.Items.SelectMany(item => item.Pieces()));
+    /// The corner `corner` as the layout holds it: its side's unless the
+    /// layout gives it away.
+    public LayoutCornerRegion Corner(LayoutCorner corner) =>
+        Corners.FirstOrDefault(held => held.Corner == corner) ?? new(corner, LayoutCornerOwner.Side, []);
+
+    /// Every piece the layout holds, in edge order, then its corners'.
+    internal IEnumerable<LayoutPiece> Pieces() =>
+        Regions.SelectMany(region => region.Items.SelectMany(item => item.Pieces()))
+            .Concat(Corners.SelectMany(corner => corner.Items.SelectMany(item => item.Pieces())));
+
+    /// Every item the layout holds, rows' items too, its corners' among them.
+    internal IEnumerable<LayoutItem> Descendants() =>
+        Regions.SelectMany(region => region.Items).Concat(Corners.SelectMany(corner => corner.Items))
+            .SelectMany(item => item.Descendants());
 
     #endregion
 
@@ -115,28 +169,47 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
         HashSet<Guid> identities = [];
         foreach (var region in Regions)
             if (region.Problem(kinds, identities) is { } problem) return problem;
+        foreach (var corner in Corners)
+            if (corner.Problem(this, kinds, identities) is { } problem) return problem;
         if (kinds.GroupBy(kind => kind).Any(group => !group.Key.AllowsMany && group.Count() > 1)) return LayoutProblem.RepeatedPiece;
         if (!kinds.Contains(LayoutPieceKind.OpenTabs)) return LayoutProblem.MissingOpenTabs;
         if (!kinds.Contains(LayoutPieceKind.WindowButtons)) return LayoutProblem.MissingWindowButtons;
         // A rail draws the address field as a search button, which shows no
         // site's requests.
         var fieldShowsRequests = Regions.Any(region => !region.IsRail && region.Items.Any(item =>
-            item.Pieces().Any(piece => piece.Kind == LayoutPieceKind.AddressField)));
+            item.Pieces().Any(piece => piece.Kind == LayoutPieceKind.AddressField)))
+            || Corners.Any(corner => corner.Items.Any(item => item.Pieces().Any(piece => piece.Kind == LayoutPieceKind.AddressField)));
         if (!fieldShowsRequests && !kinds.Contains(LayoutPieceKind.SiteControls)) return LayoutProblem.MissingSiteRoute;
-        if (!Regions.Any(region => region.StartsWithWindowButtons())) return LayoutProblem.WindowButtonsPlace;
+        if (!Regions.Any(region => region.StartsWithWindowButtons() && ReachesWindowTop(region))
+            && !Corners.Any(corner => corner.StartsWithWindowButtons()))
+            return LayoutProblem.WindowButtonsPlace;
         return null;
     }
 
-    /// `MissingEdge` unless the layout holds each edge exactly once, as it
-    /// comes, before anything is pruned.
+    /// Whether `region` reaches the window's top: a bar does, and so does a
+    /// side that holds its top corner, or gives it to a top bar that holds
+    /// nothing.
+    private bool ReachesWindowTop(LayoutRegion region) {
+        if (!region.Edge.IsSide) return true;
+        var corner = Corner(LayoutCorner.All.First(corner => corner.Side == region.Edge && corner.Bar == LayoutEdge.Top));
+        return !corner.Owner.TakesFromSide || (!corner.Owner.HoldsPieces && !Region(LayoutEdge.Top).IsOpen);
+    }
+
+    /// `MissingEdge` unless the layout holds each edge exactly once and each
+    /// corner at most once, as it comes, before anything is pruned.
     internal LayoutProblem? EdgeProblem() =>
         Regions.Count != LayoutEdge.All.Count || LayoutEdge.All.Any(edge => Regions.Count(region => region.Edge == edge) != 1)
+            || LayoutCorner.All.Any(corner => Corners.Count(held => held.Corner == corner) > 1)
             ? LayoutProblem.MissingEdge : null;
 
-    /// This layout without empty rows, every bar sized to its rows and every
-    /// empty side closed: what an edit keeps once it is done.
+    /// This layout without empty rows, every bar sized to its rows, every
+    /// empty side closed, and only the corners its sides don't hold: what an
+    /// edit keeps once it is done.
     internal DeviceLayout Pruned() =>
-        this with { Regions = [.. LayoutEdge.All.Select(edge => Region(edge).Pruned())] };
+        this with {
+            Regions = [.. LayoutEdge.All.Select(edge => Region(edge).Pruned())],
+            Corners = [.. LayoutCorner.All.Select(Corner).Where(corner => corner.Owner != LayoutCornerOwner.Side || corner.Items.Count > 0)]
+        };
 
     #endregion
 
@@ -174,7 +247,7 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
             new(LayoutEdge.Top, top.Count, false, top),
             new(LayoutEdge.Bottom, 0, false, []),
             new(other, 0, false, [])
-        ]);
+        ], []);
     }
 
     /// A piece of the compatible layout, which keeps its identity every time
@@ -194,9 +267,9 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
 
     public bool Equals(DeviceLayout? other) =>
         other is not null && Schema == other.Schema && Revision == other.Revision && IsCustomized == other.IsCustomized
-            && IsReadOnly == other.IsReadOnly && Regions.SequenceEqual(other.Regions);
+            && IsReadOnly == other.IsReadOnly && Regions.SequenceEqual(other.Regions) && Corners.SequenceEqual(other.Corners);
 
-    public override int GetHashCode() => HashCode.Combine(Schema, Revision, IsCustomized, Regions.Count);
+    public override int GetHashCode() => HashCode.Combine(Schema, Revision, IsCustomized, Regions.Count, Corners.Count);
 
     #endregion
 }

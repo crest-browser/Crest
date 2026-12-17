@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The window's chrome as the person customized it, read from the core's
 /// device layout: the side the sidebar's card holds, the side across the
-/// window from it, and the bars along the page's top and bottom.
+/// window from it, the bars along the page's top and bottom, and what holds
+/// each corner where a side and a bar meet.
 ///
 /// There is no plan while the layout follows the person's settings: the
 /// window then draws today's chrome exactly as it always has.
@@ -96,11 +97,15 @@ struct BrowserLayoutPlan {
             rows.isEmpty ? 0 : firstRowHeight + CGFloat(rows.count - 1) * BrowserLayoutPlan.rowHeight
         }
 
+        /// Whether a corner of its own stands at one of the bar's ends.
+        let holdsOwnCorner: Bool
+
         /// Whether the bar hides until pointed at. A bar that holds the
         /// window's buttons stays, as the buttons are the window's own and
-        /// would go on taking presses unseen.
+        /// would go on taking presses unseen, and so does one beside a
+        /// corner of its own, which would otherwise stand alone.
         @MainActor var hides: Bool {
-            region.autoHides && !holdsWindowButtons
+            region.autoHides && !holdsWindowButtons && !holdsOwnCorner
         }
 
         /// How far presses reach the bar from its edge: all of it, unless
@@ -118,10 +123,11 @@ struct BrowserLayoutPlan {
             BrowserLayoutPlan.startsWithWindowButtons(region.items)
         }
 
-        @MainActor init(region: LayoutRegion, firstRowHeight: CGFloat) {
+        @MainActor init(region: LayoutRegion, firstRowHeight: CGFloat, holdsOwnCorner: Bool) {
             self.region = region
             rows = region.items.compactMap(BrowserLayoutPlan.row)
             self.firstRowHeight = firstRowHeight
+            self.holdsOwnCorner = holdsOwnCorner
         }
     }
 
@@ -188,7 +194,8 @@ struct BrowserLayoutPlan {
             secondaryWidth: secondaryWidth,
             topReach: top.map { $0.reach(revealed: revealingTop) } ?? 0,
             bottomReach: bottom.map { $0.reach(revealed: revealingBottom) } ?? 0,
-            pageFloor: pageFloor)
+            pageFloor: pageFloor,
+            reach: stageReach)
     }
 
     /// The narrowest the page gets: the layout's floor, or wider where a bar
@@ -265,9 +272,8 @@ struct BrowserLayoutPlan {
     @MainActor var showsSiteControlsAlone: Bool {
         let regions =
             [primary?.region, secondary?.region] + [top, bottom].map { $0?.hides == false ? $0?.region : nil }
-        return regions.compactMap { $0 }.contains { region in
-            region.items.contains { Self.pieces(in: $0).contains { $0.kind == .siteControls } }
-        }
+        let items = regions.compactMap { $0 }.flatMap(\.items) + ownCorners.flatMap(\.items)
+        return items.contains { Self.pieces(in: $0).contains { $0.kind == .siteControls } }
     }
 
     /// Whether an address field stands where it carries the Site Controls:
@@ -276,9 +282,8 @@ struct BrowserLayoutPlan {
         let regions =
             [primary, secondary].compactMap { $0 }.filter { !$0.isRail }.map(\.region)
             + [top, bottom].compactMap { $0?.region }
-        return regions.contains { region in
-            region.items.contains { Self.pieces(in: $0).contains { $0.kind == .addressField } }
-        }
+        let items = regions.flatMap(\.items) + ownCorners.flatMap(\.items)
+        return items.contains { Self.pieces(in: $0).contains { $0.kind == .addressField } }
     }
 
     /// Whether the sidebar's card carries the window's buttons.
@@ -297,9 +302,88 @@ struct BrowserLayoutPlan {
 
     /// Whether the layout places a piece of `kind` anywhere.
     @MainActor func places(_ kind: LayoutPieceKind) -> Bool {
-        layout.regions.contains { region in
-            region.items.contains { Self.pieces(in: $0).contains { $0.kind == kind } }
-        }
+        let items = layout.regions.flatMap(\.items) + layout.corners.flatMap(\.items)
+        return items.contains { Self.pieces(in: $0).contains { $0.kind == kind } }
+    }
+
+    // MARK: - Actions - Corners
+
+    /// The corner `corner` as the window draws it, once what is open
+    /// decides: a corner with its side or its bar closed is its side's, as
+    /// is one its bar would run across while the bar hides.
+    @MainActor func corner(_ corner: LayoutCorner) -> LayoutCornerRegion {
+        let sides = LayoutCornerRegion(corner: corner, owner: .side, items: [])
+        guard side(along: corner.side) != nil, let bar = bar(along: corner.bar),
+            let held = layout.corners.first(where: { $0.corner == corner })
+        else { return sides }
+        if held.owner == .bar, bar.hides { return sides }
+        return held
+    }
+
+    /// The corners of its own the window draws, each with its pieces.
+    @MainActor var ownCorners: [LayoutCornerRegion] {
+        LayoutCorner.all.map(corner).filter(\.owner.holdsPieces)
+    }
+
+    /// The open side along `edge`, if any.
+    func side(along edge: LayoutEdge) -> Side? {
+        [primary, secondary].compactMap { $0 }.first { $0.region.edge == edge }
+    }
+
+    /// The bar along `edge`, if it is open.
+    func bar(along edge: LayoutEdge) -> Bar? {
+        edge == .top ? top : edge == .bottom ? bottom : nil
+    }
+
+    /// How far `side` stands back from the window's top and bottom, where
+    /// its bar or a corner of its own takes the corner.
+    @MainActor func insets(of side: Side) -> EdgeInsets {
+        EdgeInsets(
+            top: taken(by: side, along: .top), leading: 0, bottom: taken(by: side, along: .bottom), trailing: 0)
+    }
+
+    @MainActor private func taken(by side: Side, along edge: LayoutEdge) -> CGFloat {
+        guard let bar = bar(along: edge),
+            self.corner(LayoutCorner.at(side: side.region.edge, bar: edge)).owner.takesFromSide
+        else { return 0 }
+        return bar.height
+    }
+
+    /// The corner at `bar`'s `end` when the bar or a corner of its own
+    /// stands over the side there, rather than the side running through it.
+    @MainActor func reach(of bar: Bar, toward end: HorizontalEdge) -> LayoutCornerRegion? {
+        let held = corner(LayoutCorner.at(side: end == .leading ? .leading : .trailing, bar: bar.region.edge))
+        return held.owner.takesFromSide ? held : nil
+    }
+
+    /// Whether either bar stands over the side at `end`.
+    @MainActor func barsReach(toward end: HorizontalEdge) -> Bool {
+        [top, bottom].compactMap { $0 }.contains { reach(of: $0, toward: end) != nil }
+    }
+
+    /// The corners where each bar reaches over a side, as the window's
+    /// stage lays the bars out.
+    @MainActor var stageReach: BrowserShellStageInsets.Reach {
+        BrowserShellStageInsets.Reach(
+            topLeading: top.map { reach(of: $0, toward: .leading) != nil } ?? false,
+            topTrailing: top.map { reach(of: $0, toward: .trailing) != nil } ?? false,
+            bottomLeading: bottom.map { reach(of: $0, toward: .leading) != nil } ?? false,
+            bottomTrailing: bottom.map { reach(of: $0, toward: .trailing) != nil } ?? false)
+    }
+
+    /// The row a corner of its own draws its pieces in, with an identity
+    /// each corner keeps.
+    @MainActor static func row(of corner: LayoutCornerRegion) -> LayoutRow {
+        LayoutRow(id: cornerRowIDs[corner.corner.tag % cornerRowIDs.count], items: corner.items)
+    }
+
+    /// Whether `id` names a corner's row rather than one a region holds.
+    static func isCornerRow(_ id: UUID) -> Bool {
+        cornerRowIDs.contains(id)
+    }
+
+    private static let cornerRowIDs: [UUID] = (0..<4).map { index in
+        UUID(uuidString: "C0A4E500-0000-4000-8000-00000000000\(index)") ?? UUID()
     }
 
     // MARK: - Actions - Items
@@ -311,7 +395,11 @@ struct BrowserLayoutPlan {
 
     @MainActor private static func bar(in layout: DeviceLayout, edge: LayoutEdge, firstRowHeight: CGFloat) -> Bar? {
         guard let region = layout.regions.first(where: { $0.edge == edge }), region.extent > 0 else { return nil }
-        let bar = Bar(region: region, firstRowHeight: firstRowHeight)
+        let holdsOwnCorner = layout.corners.contains { corner in
+            corner.corner.bar == edge && corner.owner.holdsPieces
+                && layout.regions.contains { $0.edge == corner.corner.side && $0.extent > 0 }
+        }
+        let bar = Bar(region: region, firstRowHeight: firstRowHeight, holdsOwnCorner: holdsOwnCorner)
         return bar.rows.isEmpty ? nil : bar
     }
 
@@ -409,5 +497,12 @@ struct BrowserLayoutPlan {
         func layoutKeptItem(_ value: LayoutKeptItem) -> LayoutRow? { nil }
         func layoutPiece(_ value: LayoutPiece) -> LayoutRow? { nil }
         func layoutRow(_ value: LayoutRow) -> LayoutRow? { value }
+    }
+}
+
+extension LayoutCorner {
+    /// The corner where the side along `side` meets the bar along `bar`.
+    static func at(side: LayoutEdge, bar: LayoutEdge) -> LayoutCorner {
+        all.first { $0.side == side && $0.bar == bar } ?? .topLeading
     }
 }

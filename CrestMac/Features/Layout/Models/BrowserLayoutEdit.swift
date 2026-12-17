@@ -13,6 +13,9 @@ enum BrowserLayoutEdit {
         -> DeviceLayout
     {
         var layout = removing(piece.id, from: layout).layout
+        if case .corner(let corner, let index) = target {
+            return placing(piece, inCorner: corner, at: index, in: layout)
+        }
         guard let edge = target.edge else { return layout }
         let isColumn: Bool
         if case .column = target { isColumn = true } else { isColumn = false }
@@ -37,7 +40,7 @@ enum BrowserLayoutEdit {
                 let row = LayoutItem.layoutRow(LayoutRow(id: UUID(), items: [.layoutPiece(placed)]))
                 region.items.insert(row, at: min(max(0, index), region.items.count))
                 region.extent = Double(region.items.count)
-            case .tray:
+            case .tray, .corner:
                 break
             case .openEdge(let edge):
                 let alone = edge.isSide && !piece.kind.isControl
@@ -53,10 +56,37 @@ enum BrowserLayoutEdit {
         return layout
     }
 
+    /// `layout` with `piece` in `corner`, before the piece at `index`: the
+    /// corner made one of its own if it wasn't.
+    private static func placing(
+        _ piece: LayoutPiece, inCorner corner: LayoutCorner, at index: Int, in layout: DeviceLayout
+    )
+        -> DeviceLayout
+    {
+        var layout = giving(corner, to: .own, in: layout)
+        layout.corners = layout.corners.map { held in
+            guard held.corner == corner else { return held }
+            var held = held
+            held.items.insert(
+                .layoutPiece(fitted(piece, inSideColumn: false)), at: min(max(0, index), held.items.count))
+            return held
+        }
+        return layout
+    }
+
     /// `layout` without the piece `id`, and the piece it took.
     static func removing(_ id: UUID, from layout: DeviceLayout) -> (layout: DeviceLayout, piece: LayoutPiece?) {
         var taken: LayoutPiece?
         var layout = layout
+        layout.corners = layout.corners.map { corner in
+            var corner = corner
+            corner.items = corner.items.filter { item in
+                guard let piece = BrowserLayoutPlan.piece(item), piece.id == id else { return true }
+                taken = piece
+                return false
+            }
+            return corner
+        }
         layout.regions = layout.regions.map { region in
             var region = region
             region.items = region.items.compactMap { item in
@@ -100,6 +130,103 @@ enum BrowserLayoutEdit {
         return places
     }
 
+    // MARK: - Actions - Corners
+
+    /// `layout` with `corner` given to `owner`. What a corner of its own
+    /// held goes to whichever of its side and its bar now holds the corner,
+    /// at the corner's end. The window's buttons, which stand first on the
+    /// window's top edge, go with the top corner: into a corner of its own,
+    /// or to the start of the bar that runs across it.
+    static func giving(_ corner: LayoutCorner, to owner: LayoutCornerOwner, in layout: DeviceLayout) -> DeviceLayout {
+        let held =
+            layout.corners.first { $0.corner == corner }
+            ?? LayoutCornerRegion(corner: corner, owner: .side, items: [])
+        guard held.owner != owner else { return layout }
+        var layout = layout
+        var kept = held.items
+        var released: [LayoutItem] = []
+        if !owner.holdsPieces {
+            released = kept
+            kept = []
+        }
+        // The side's window buttons stand below a corner the side gives away.
+        if corner.bar == .top, owner.takesFromSide, let buttons = sideWindowButtons(of: corner.side, in: layout) {
+            layout = removing(buttons.id, from: layout).layout
+            if owner.holdsPieces {
+                kept.insert(.layoutPiece(buttons), at: 0)
+            } else {
+                layout = inserting([.layoutPiece(buttons)], intoBar: corner.bar, atStart: true, in: layout)
+            }
+        }
+        layout.corners.removeAll { $0.corner == corner }
+        layout.corners.append(LayoutCornerRegion(corner: corner, owner: owner, items: kept))
+        guard !released.isEmpty else { return layout }
+        let atStart = corner.side == .leading
+        if owner == .bar {
+            return inserting(released, intoBar: corner.bar, atStart: atStart, in: layout)
+        }
+        return inserting(released, intoSide: corner.side, atTop: corner.bar == .top, in: layout)
+    }
+
+    /// The window's buttons, when they stand first in the side along
+    /// `edge`.
+    private static func sideWindowButtons(of edge: LayoutEdge, in layout: DeviceLayout) -> LayoutPiece? {
+        guard let region = layout.regions.first(where: { $0.edge == edge }), region.extent > 0,
+            let first = region.items.first.flatMap(BrowserLayoutPlan.row), let lead = first.items.first,
+            let piece = BrowserLayoutPlan.piece(lead), piece.kind == .windowButtons
+        else { return nil }
+        return piece
+    }
+
+    /// `layout` with `items` in the bar along `edge`'s row nearest the
+    /// window's edge, at its start or its end, or in a new row of its own.
+    private static func inserting(
+        _ items: [LayoutItem], intoBar edge: LayoutEdge, atStart: Bool, in layout: DeviceLayout
+    )
+        -> DeviceLayout
+    {
+        var layout = layout
+        layout.regions = layout.regions.map { region in
+            guard region.edge == edge else { return region }
+            var region = region
+            let rows = region.items.indices.filter { BrowserLayoutPlan.row(region.items[$0]) != nil }
+            guard let index = edge == .top ? rows.first : rows.last,
+                let row = BrowserLayoutPlan.row(region.items[index])
+            else {
+                let row = LayoutItem.layoutRow(LayoutRow(id: UUID(), items: items))
+                region.items.insert(row, at: edge == .top ? 0 : region.items.count)
+                region.extent = Double(region.items.count)
+                return region
+            }
+            let joined = atStart ? items + row.items : row.items + items
+            region.items[index] = .layoutRow(LayoutRow(id: row.id, items: joined))
+            return region
+        }
+        return layout
+    }
+
+    /// `layout` with `items` at the start of the side along `edge`'s row
+    /// nearest the corner, or in a new row there.
+    private static func inserting(
+        _ items: [LayoutItem], intoSide edge: LayoutEdge, atTop: Bool, in layout: DeviceLayout
+    )
+        -> DeviceLayout
+    {
+        var layout = layout
+        layout.regions = layout.regions.map { region in
+            guard region.edge == edge else { return region }
+            var region = region
+            let index = atTop ? 0 : region.items.count - 1
+            if region.items.indices.contains(index), let row = BrowserLayoutPlan.row(region.items[index]) {
+                region.items[index] = .layoutRow(LayoutRow(id: row.id, items: items + row.items))
+            } else {
+                region.items.insert(.layoutRow(LayoutRow(id: UUID(), items: items)), at: atTop ? 0 : region.items.count)
+            }
+            return region
+        }
+        return layout
+    }
+
     // MARK: - Actions - Sizing
 
     /// `layout` with the piece `id` taking `units`, or growing.
@@ -109,6 +236,11 @@ enum BrowserLayoutEdit {
             var region = region
             region.items = region.items.map { resized($0, id: id, units: units, grows: grows) }
             return region
+        }
+        layout.corners = layout.corners.map { corner in
+            var corner = corner
+            corner.items = corner.items.map { resized($0, id: id, units: units, grows: grows) }
+            return corner
         }
         return layout
     }
@@ -175,7 +307,7 @@ extension BrowserLayoutEditorSession.Target {
     var edge: LayoutEdge? {
         switch self {
         case .column(let edge, _), .row(let edge, _, _), .newRow(let edge, _), .openEdge(let edge): edge
-        case .tray: nil
+        case .tray, .corner: nil
         }
     }
 }

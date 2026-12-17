@@ -87,7 +87,7 @@ internal sealed partial class Device {
         lock (gate) {
             var shown = Editable(expected);
             if (!shown.IsCustomized) return;
-            KeepLayout(changes, new(DeviceLayout.CurrentSchema, shown.Revision + 1, IsCustomized: false, IsReadOnly: false, []));
+            KeepLayout(changes, new(DeviceLayout.CurrentSchema, shown.Revision + 1, IsCustomized: false, IsReadOnly: false, [], []));
         }
     }
 
@@ -100,7 +100,7 @@ internal sealed partial class Device {
         if (keptLayout is { IsCustomized: true, IsReadOnly: false }) return false;
         if (DeviceLayout.Compatible(before, 0).Regions.SequenceEqual(DeviceLayout.Compatible(appearance, 0).Regions)) return false;
         if (keptLayout is not { IsReadOnly: true } && (keptLayout?.Revision ?? 0) < DeviceLayout.MaximumRevision)
-            keptLayout = new(DeviceLayout.CurrentSchema, (keptLayout?.Revision ?? 0) + 1, IsCustomized: false, IsReadOnly: false, []);
+            keptLayout = new(DeviceLayout.CurrentSchema, (keptLayout?.Revision ?? 0) + 1, IsCustomized: false, IsReadOnly: false, [], []);
         return true;
     }
 
@@ -125,7 +125,7 @@ internal sealed partial class Device {
     /// The first rule `candidate`'s kept items break: one the device does not
     /// hold, or a piece or row that takes a kept item's identity.
     private LayoutProblem? KeptItemProblem(DeviceLayout candidate) {
-        foreach (var item in candidate.Regions.SelectMany(region => region.Items.SelectMany(item => item.Descendants())))
+        foreach (var item in candidate.Descendants())
             if (item is LayoutKeptItem != keptLayoutItems.Kept.ContainsKey(item.Id)) return LayoutProblem.UnknownKeptItem;
         return null;
     }

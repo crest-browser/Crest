@@ -39,7 +39,8 @@ internal sealed record StoredDeviceLayout(DeviceLayout? Layout, DeviceLayoutItem
 /// it, and so does one a save left out and a later one gives back. An edge
 /// this build does not know stays as the store held it. A layout that follows
 /// today's settings leaves the stored edges alone, so a reset can be taken
-/// back.
+/// back. A corner a layout gives away from its side is kept the same way,
+/// under `corners`.
 internal static class DeviceLayoutDocument {
     #region Static Variables
 
@@ -57,6 +58,9 @@ internal static class DeviceLayoutDocument {
     private const string GrowsKey = "grows";
     private const string RowKey = "row";
     private const string ReplacedKey = "replaced";
+    private const string CornersKey = "corners";
+    private const string CornerKey = "corner";
+    private const string OwnerKey = "owner";
 
     /// The deepest a document of this build's shape may nest.
     private const int MaximumDepth = 512;
@@ -84,7 +88,7 @@ internal static class DeviceLayoutDocument {
             if (Envelope(document) is { Schema: > DeviceLayout.CurrentSchema } later) {
                 var seen = later.Revision is { } stored and >= 0 and <= DeviceLayout.MaximumRevision ? stored : 0;
                 var schema = (int)Math.Min(later.Schema.Value, int.MaxValue);
-                return (null, new(new(schema, seen, IsCustomized: false, IsReadOnly: true, []), DeviceLayoutItems.None));
+                return (null, new(new(schema, seen, IsCustomized: false, IsReadOnly: true, [], []), DeviceLayoutItems.None));
             }
             var value = Parse(document) ?? throw new DamagedLayoutException();
             if (value[SchemaKey] is not null && Integer(value[SchemaKey]) is not (>= 1 and <= DeviceLayout.CurrentSchema))
@@ -94,8 +98,10 @@ internal static class DeviceLayoutDocument {
             var customized = value[CustomizedKey] is null ? false : Boolean(value[CustomizedKey]) ?? throw new DamagedLayoutException();
             Dictionary<Guid, string> kept = [];
             Dictionary<Guid, string> records = [];
-            var regions = Regions(value, kept, records);
-            var layout = new DeviceLayout(DeviceLayout.CurrentSchema, revision, customized, IsReadOnly: false, regions);
+            HashSet<Guid> identities = [];
+            var regions = Regions(value, identities, kept, records);
+            var corners = Corners(value, identities, kept, records);
+            var layout = new DeviceLayout(DeviceLayout.CurrentSchema, revision, customized, IsReadOnly: false, regions, corners);
             if (customized && layout.Problem() is not null) throw new DamagedLayoutException();
             return (value, new(layout, new(kept, records)));
         } catch (Exception error) when (error is DamagedLayoutException or JsonException or ArgumentException or InvalidOperationException
@@ -104,11 +110,11 @@ internal static class DeviceLayoutDocument {
         }
     }
 
-    private static List<LayoutRegion> Regions(JsonObject value, Dictionary<Guid, string> kept, Dictionary<Guid, string> records) {
+    private static List<LayoutRegion> Regions(JsonObject value, HashSet<Guid> identities, Dictionary<Guid, string> kept,
+        Dictionary<Guid, string> records) {
         List<LayoutRegion> regions = [];
         if (value[RegionsKey] is null) return regions;
         if (value[RegionsKey] is not JsonArray stored) throw new DamagedLayoutException();
-        HashSet<Guid> identities = [];
         foreach (var node in stored) {
             if (node is not JsonObject region || Text(region[EdgeKey]) is not { } name) throw new DamagedLayoutException();
             if (LayoutEdge.Named(name) is not { } edge) continue;
@@ -119,6 +125,24 @@ internal static class DeviceLayoutDocument {
             regions.Add(new(edge, extent, autoHides, Items(region[ItemsKey], identities, kept, records)));
         }
         return regions;
+    }
+
+    /// The corners the document gives away from their sides. A corner or an
+    /// owner this build does not know leaves the corner to its side, and the
+    /// store keeps what it held for it.
+    private static List<LayoutCornerRegion> Corners(JsonObject value, HashSet<Guid> identities, Dictionary<Guid, string> kept,
+        Dictionary<Guid, string> records) {
+        List<LayoutCornerRegion> corners = [];
+        if (value[CornersKey] is null) return corners;
+        if (value[CornersKey] is not JsonArray stored) throw new DamagedLayoutException();
+        foreach (var node in stored) {
+            if (node is not JsonObject held || Text(held[CornerKey]) is not { } name || Text(held[OwnerKey]) is not { } ownerName)
+                throw new DamagedLayoutException();
+            if (LayoutCorner.Named(name) is not { } corner || LayoutCornerOwner.Named(ownerName) is not { } owner) continue;
+            if (corners.Any(read => read.Corner == corner)) throw new DamagedLayoutException();
+            corners.Add(new(corner, owner, Items(held[ItemsKey], identities, kept, records)));
+        }
+        return corners;
     }
 
     private static List<LayoutItem> Items(JsonNode? node, HashSet<Guid> identities, Dictionary<Guid, string> kept,
@@ -195,6 +219,9 @@ internal static class DeviceLayoutDocument {
                 if (LayoutEdge.Named(Text(region[EdgeKey])) is not { } edge) otherRegions.Add((JsonObject)region.DeepClone());
                 else if (storedRegions.TryAdd(edge, region)) Visit(region[ItemsKey], (id, item) => storedItems.TryAdd(id, item));
             }
+        if (document[CornersKey] is JsonArray cornerNodes)
+            foreach (var node in cornerNodes)
+                if (node is JsonObject corner) Visit(corner[ItemsKey], (id, item) => storedItems.TryAdd(id, item));
         JsonArray regions = [];
         foreach (var region in layout.Regions) {
             var node = storedRegions.TryGetValue(region.Edge, out var was) ? (JsonObject)was.DeepClone() : [];
@@ -206,7 +233,31 @@ internal static class DeviceLayoutDocument {
         }
         foreach (var region in otherRegions) regions.Add((JsonNode)region);
         document[RegionsKey] = regions;
+        document[CornersKey] = CornerNodes(layout, document[CornersKey], storedItems, items);
         return document.ToJsonString();
+    }
+
+    /// The corners `layout` gives away, each over the stored one of the same
+    /// corner, and every stored corner this build does not read, as stored.
+    private static JsonArray CornerNodes(DeviceLayout layout, JsonNode? stored, Dictionary<Guid, JsonObject> storedItems,
+        DeviceLayoutItems held) {
+        Dictionary<LayoutCorner, JsonObject> storedCorners = [];
+        JsonArray nodes = [];
+        if (stored is JsonArray storedNodes)
+            foreach (var node in storedNodes) {
+                if (node is not JsonObject corner) continue;
+                if (LayoutCorner.Named(Text(corner[CornerKey])) is not { } known || LayoutCornerOwner.Named(Text(corner[OwnerKey])) is null)
+                    nodes.Add((JsonNode)corner.DeepClone());
+                else storedCorners.TryAdd(known, corner);
+            }
+        foreach (var corner in layout.Corners) {
+            var node = storedCorners.TryGetValue(corner.Corner, out var was) ? (JsonObject)was.DeepClone() : [];
+            node[CornerKey] = corner.Corner.Name;
+            node[OwnerKey] = corner.Owner.Name;
+            node[ItemsKey] = ItemNodes(corner.Items, storedItems, held);
+            nodes.Add((JsonNode)node);
+        }
+        return nodes;
     }
 
     private static JsonArray ItemNodes(IReadOnlyList<LayoutItem> items, Dictionary<Guid, JsonObject> storedItems,

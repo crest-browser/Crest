@@ -120,6 +120,16 @@ struct BrowserLayoutEditorView: View {
             if let bar = plan.bottom {
                 barRegion(bar, in: frame.bottom, pieces: pieces)
             }
+            ForEach(plan.ownCorners, id: \.corner.tag) { corner in
+                if let bar = plan.bar(along: corner.corner.bar) {
+                    cornerRegion(corner, bar: bar, in: frame.rect(of: corner.corner), pieces: pieces)
+                }
+            }
+            if pieces.editor != nil {
+                ForEach(frame.handledCorners, id: \.tag) { corner in
+                    cornerHandle(corner, frame: frame)
+                }
+            }
             floatingPiece(pieces: pieces, in: frame.size)
         }
         .frame(width: frame.size.width, height: frame.size.height, alignment: .topLeading)
@@ -162,8 +172,9 @@ struct BrowserLayoutEditorView: View {
         .overlay { landingWash(side.region.edge) }
         .overlay(alignment: side.edge == .leading ? .bottomTrailing : .bottomLeading) {
             if pieces.editor != nil {
+                // Clear of the handle of the corner below it.
                 BrowserLayoutEditorRegionMenu(session: session, region: side.region)
-                    .offset(x: side.edge == .leading ? 30 : -30, y: -10)
+                    .offset(x: side.edge == .leading ? 30 : -30, y: -40)
             }
         }
         .overlay(alignment: side.edge == .leading ? .trailing : .leading) {
@@ -197,6 +208,54 @@ struct BrowserLayoutEditorView: View {
                 }
             }
             .offset(x: rect.minX, y: rect.minY)
+    }
+
+    /// A corner of its own: its row of pieces, marked off from the side and
+    /// the bar it stands between.
+    private func cornerRegion(
+        _ corner: LayoutCornerRegion, bar: BrowserLayoutPlan.Bar, in rect: CGRect, pieces: BrowserLayoutPieceContext
+    ) -> some View {
+        BrowserLayoutCornerView(corner: corner, bar: bar, context: pieces)
+            .frame(width: rect.width, height: rect.height)
+            .background {
+                Self.cornerShape
+                    .strokeBorder(CrestBrandTheme.line, lineWidth: CrestLayout.hairline)
+                    .padding(Self.cornerInset)
+                    .allowsHitTesting(false)
+            }
+            .overlay {
+                if case .corner(corner.corner, _) = session.drag?.target, session.drag?.problem == nil {
+                    Self.cornerShape
+                        .fill(CrestColor.hover)
+                        .padding(Self.cornerInset)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
+            }
+            .offset(x: rect.minX, y: rect.minY)
+    }
+
+    private static let cornerShape = RoundedRectangle(cornerRadius: CrestRadius.control, style: .continuous)
+    private static let cornerInset: CGFloat = 3
+
+    /// The handle at `corner`'s inner tip, which gives the corner to its
+    /// side, its bar or itself.
+    private func cornerHandle(_ corner: LayoutCorner, frame: BrowserLayoutEditorFrame) -> some View {
+        let point = frame.handle(of: corner)
+        // A piece dropped on the handle of a corner not yet of its own.
+        let isTargeted: Bool
+        if case .corner(corner, _) = session.drag?.target, session.drag?.problem == nil {
+            isTargeted = session.shown?.corners.contains { $0.corner == corner && $0.owner.holdsPieces } == false
+        } else {
+            isTargeted = false
+        }
+        return BrowserLayoutEditorCornerHandle(
+            corner: corner, owner: frame.owners[corner] ?? .side, isDragging: session.drag != nil,
+            isTargeted: isTargeted
+        ) { owner in
+            session.give(corner, to: owner)
+        }
+        .position(point)
     }
 
     // MARK: - Actions - Dragging
