@@ -80,8 +80,28 @@ struct BrowserLayoutEditorView: View {
         // A change made elsewhere, in another window's editor, the Layout
         // menu or Settings, ends the drag and starts Undo over.
         .onChange(of: session.shown?.revision) { session.follow() }
+        // Tab picks a piece, the arrow keys along its row or column move it,
+        // and Delete takes it out; Escape lets it go before it closes.
+        .onKeyPress(.tab, phases: .down) { press in
+            guard session.takesChanges, session.drag == nil else { return .ignored }
+            session.selectNext(backwards: press.modifiers.contains(.shift))
+            return .handled
+        }
+        .onMoveCommand { direction in
+            guard session.drag == nil else { return }
+            session.stepSelection(
+                backwards: direction == .left || direction == .up,
+                isAcross: direction == .left || direction == .right)
+        }
+        .onDeleteCommand { session.removeSelection() }
         .onExitCommand {
-            if session.drag != nil { session.cancelDrag() } else { model.chrome.closeLayoutEditor() }
+            if session.drag != nil {
+                session.cancelDrag()
+            } else if session.selection != nil {
+                session.selection = nil
+            } else {
+                model.chrome.closeLayoutEditor()
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Customize Layout"))

@@ -74,6 +74,11 @@ struct BrowserLayoutPieceForm: Equatable {
 /// This is where the core's kinds of piece become the Mac's views, so it is
 /// the one place that tells them apart.
 struct BrowserLayoutPieceView: View {
+    // MARK: - Static Variables
+
+    /// The most Spaces a rail's Space switcher shows before it scrolls.
+    static let railSpacesShown = 6
+
     // MARK: - Variables
 
     let piece: LayoutPiece
@@ -354,21 +359,38 @@ struct BrowserLayoutPieceView: View {
         }
     }
 
-    /// A rail's Space switcher: each Space's crest, one above the other.
+    /// A rail's Space switcher: each Space's crest, one above the other, up
+    /// to `railSpacesShown` of them, the rest a scroll away, with the shown
+    /// Space kept in view.
     private var spaceColumn: some View {
-        VStack(spacing: 4) {
-            ForEach(context.sidebar.availableSpaces) { space in
-                Button {
-                    context.sidebar.selectSpace(space.id)
-                } label: {
-                    BrowserSpaceIdentityLabel(space: space, iconSize: 18)
-                        .labelStyle(.iconOnly)
+        let spaces = context.sidebar.availableSpaces
+        let spacing: CGFloat = 4
+        let shown = CGFloat(min(spaces.count, Self.railSpacesShown))
+        return ScrollViewReader { proxy in
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: spacing) {
+                    ForEach(spaces) { space in
+                        Button {
+                            context.sidebar.selectSpace(space.id)
+                        } label: {
+                            BrowserSpaceIdentityLabel(space: space, iconSize: 18)
+                                .labelStyle(.iconOnly)
+                        }
+                        .buttonStyle(
+                            CrestChromeButtonStyle(
+                                controlSize: metrics.controlSize,
+                                isSelected: space.id == model.browser.selectedSpaceID)
+                        )
+                        .help(Text(verbatim: space.settings.name))
+                        .id(space.id)
+                    }
                 }
-                .buttonStyle(
-                    CrestChromeButtonStyle(
-                        controlSize: metrics.controlSize, isSelected: space.id == model.browser.selectedSpaceID)
-                )
-                .help(Text(verbatim: space.settings.name))
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: max(0, shown * (metrics.controlSize.height + spacing) - spacing))
+            .onAppear { proxy.scrollTo(model.browser.selectedSpaceID) }
+            .onChange(of: model.browser.selectedSpaceID) { _, selected in
+                withAnimation(CrestMotion.navigation) { proxy.scrollTo(selected) }
             }
         }
     }

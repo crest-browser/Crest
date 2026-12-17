@@ -57,6 +57,9 @@ final class BrowserLayoutEditorSession {
     // MARK: - Variables
 
     var drag: Drag?
+    /// The piece the keyboard has picked, which the arrow keys move and
+    /// Delete takes out.
+    var selection: UUID?
     /// What the core last refused, shown until the next change.
     private(set) var message: String?
     private var undoStack: [DeviceLayout] = []
@@ -128,6 +131,7 @@ final class BrowserLayoutEditorSession {
         guard cancelledPress != press, drag?.piece.id != piece.id, let revision else { return }
         cancelledPress = nil
         message = nil
+        selection = nil
         drag = Drag(piece: piece, revision: revision, press: press, location: location)
     }
 
@@ -177,6 +181,59 @@ final class BrowserLayoutEditorSession {
         guard let drag else { return }
         self.drag = nil
         cancelledPress = drag.press
+    }
+
+    // MARK: - Actions - Keyboard
+
+    /// Picks the piece after the picked one in reading order, or before it
+    /// when `backwards`, coming round at the ends.
+    func selectNext(backwards: Bool = false) {
+        guard let shown else { return }
+        let ids = BrowserLayoutEdit.readingOrder(of: shown).map(\.id)
+        guard !ids.isEmpty else { return }
+        let next =
+            selection.flatMap { ids.firstIndex(of: $0) }.map { (backwards ? $0 - 1 + ids.count : $0 + 1) % ids.count }
+            ?? (backwards ? ids.count - 1 : 0)
+        selection = ids[next]
+    }
+
+    /// Moves the picked piece one place along the run it stands in, toward
+    /// its start when `backwards`, when the run lies across and `isAcross`
+    /// says so, or down and it doesn't.
+    func stepSelection(backwards: Bool, isAcross: Bool) {
+        guard let selection, let shown, let place = BrowserLayoutEdit.place(of: selection, in: shown),
+            place.isAcross == isAcross
+        else { return }
+        step(place, backwards: backwards)
+    }
+
+    /// Moves `piece` one place along the run it stands in, toward its start
+    /// when `backwards`, where the core keeps it there.
+    func step(_ piece: LayoutPiece, backwards: Bool) {
+        guard let shown, let place = BrowserLayoutEdit.place(of: piece.id, in: shown) else { return }
+        step(place, backwards: backwards)
+    }
+
+    /// Takes the picked piece out, and picks the one after it.
+    func removeSelection() {
+        guard let selection, let shown, let place = BrowserLayoutEdit.place(of: selection, in: shown),
+            !place.piece.kind.isRequired
+        else { return }
+        selectNext()
+        if self.selection == selection { self.selection = nil }
+        remove(place.piece)
+    }
+
+    private func step(_ place: BrowserLayoutEdit.Place, backwards: Bool) {
+        guard let shown else { return }
+        let index = place.index + (backwards ? -1 : 1)
+        guard (0..<place.count).contains(index) else { return }
+        let candidate = BrowserLayoutEdit.moving(place.piece, to: place.target(index), in: shown)
+        if let problem = problem(in: candidate) {
+            message = String(localized: problem.message)
+            return
+        }
+        commit(candidate)
     }
 
     // MARK: - Actions - Changes

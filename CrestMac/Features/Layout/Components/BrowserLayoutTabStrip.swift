@@ -5,19 +5,79 @@ import SwiftUI
 /// split, which shows its tabs side by side. Open tabs share the room the
 /// bar gives them and scroll once they reach their narrowest.
 struct BrowserLayoutTabStrip: View {
+    // MARK: - Types
+
+    /// The rows the strip shows, in the order it shows them, for a chip
+    /// lifted off it.
+    private struct Lifting {
+        let saved: [SidebarRow]
+        let current: [SidebarRow]
+        let space: SpaceModel
+
+        /// The strip's entries in order, with the line between the lists
+        /// where it shows one.
+        var entries: [UUID] {
+            let divider = !saved.isEmpty && !current.isEmpty ? [BrowserLayoutStripLift.divider] : []
+            return saved.map(\.id) + divider + current.map(\.id)
+        }
+
+        /// The list each row stands in.
+        var placements: [UUID: TabPlacement] {
+            var placements: [UUID: TabPlacement] = [:]
+            for row in saved { placements[row.id] = .saved }
+            for row in current { placements[row.id] = .current }
+            return placements
+        }
+    }
+
+    /// An entry of the strip measured along it and shifted by `shift`: at
+    /// once while it is carried, and with the strip's motion otherwise.
+    private struct Placed: ViewModifier {
+        let shift: CGFloat
+        let isAcross: Bool
+        let isCarried: Bool
+        let measured: (BrowserLayoutStripLift.Span) -> Void
+
+        func body(content: Content) -> some View {
+            content
+                .onGeometryChange(for: BrowserLayoutStripLift.Span.self) { proxy in
+                    let frame = proxy.frame(in: BrowserLayoutTabStrip.coordinates)
+                    return isAcross
+                        ? .init(start: frame.minX, length: frame.width)
+                        : .init(start: frame.minY, length: frame.height)
+                } action: {
+                    measured($0)
+                }
+                .offset(x: isAcross ? shift : 0, y: isAcross ? 0 : shift)
+                .zIndex(isCarried ? 1 : 0)
+        }
+    }
+
     // MARK: - Static Variables
 
     /// The narrowest a tab's chip gets before the strip scrolls.
     static let chipMinimumWidth: CGFloat = 92
     /// The widest a tab's chip gets.
     static let chipMaximumWidth: CGFloat = 220
+    /// The strip's own coordinates, which a carried chip is measured in.
+    static let coordinates = NamedCoordinateSpace.named("BrowserLayoutTabStrip")
 
     // MARK: - Variables
 
     let model: BrowserRootModel
     let form: BrowserLayoutPieceForm
 
+    /// The chip the pointer carries along the strip, if any.
+    @State private var lift: BrowserLayoutStripLift?
+    /// The chip landing in its place, and how far it still stands from it.
+    @State private var landing: (rowID: UUID, offset: CGFloat)?
+    /// Where each entry of the strip stands along it.
+    @State private var spans: [UUID: BrowserLayoutStripLift.Span] = [:]
+
     private var isRail: Bool { form.isRail }
+
+    /// The room the strip leaves between its entries.
+    private var spacing: CGFloat { form.isAcross || isRail ? BrowserLayoutPlan.gutter : 2 }
 
     // MARK: - Actions - Presentation
 
@@ -31,6 +91,7 @@ struct BrowserLayoutTabStrip: View {
                         saved: saved, current: current, space: space,
                         width: chipWidth(for: shares(saved) + shares(current), in: proxy.size.width)
                     )
+                    .coordinateSpace(Self.coordinates)
                     .padding(form.isAcross ? .horizontal : .vertical, 2)
                     .padding(.horizontal, form.isAcross || isRail ? 0 : BrowserSidebarMetrics.layerInset)
                 }
@@ -46,23 +107,26 @@ struct BrowserLayoutTabStrip: View {
     @ViewBuilder private func stack(saved: [SidebarRow], current: [SidebarRow], space: SpaceModel, width: CGFloat)
         -> some View
     {
+        let shifts = lift?.shifts() ?? [:]
+        let lifting = Lifting(saved: saved, current: current, space: space)
         let chips = Group {
-            chips(saved, space: space, width: width)
+            chips(saved, lifting: lifting, shifts: shifts, width: width)
             if !saved.isEmpty, !current.isEmpty {
                 Divider()
                     .frame(width: form.isAcross ? nil : 24, height: form.isAcross ? 20 : nil)
                     .padding(form.isAcross ? .horizontal : .vertical, 2)
+                    .modifier(placed(BrowserLayoutStripLift.divider, shift: shifts[BrowserLayoutStripLift.divider]))
             }
-            chips(current, space: space, width: width)
+            chips(current, lifting: lifting, shifts: shifts, width: width)
         }
         if !form.isAcross {
-            VStack(spacing: isRail ? BrowserLayoutPlan.gutter : 2) {
+            VStack(spacing: spacing) {
                 chips
                 newTabButton
             }
             .frame(maxWidth: .infinity, alignment: isRail ? .center : .leading)
         } else {
-            HStack(spacing: BrowserLayoutPlan.gutter) {
+            HStack(spacing: spacing) {
                 chips
                 newTabButton
             }
@@ -70,24 +134,106 @@ struct BrowserLayoutTabStrip: View {
         }
     }
 
-    private func chips(_ rows: [SidebarRow], space: SpaceModel, width: CGFloat) -> some View {
+    private func chips(_ rows: [SidebarRow], lifting: Lifting, shifts: [UUID: CGFloat], width: CGFloat)
+        -> some View
+    {
         ForEach(rows) { row in
-            if row.kind == .split {
-                // A split takes a chip's width for each of its tabs, up to two.
-                BrowserLayoutSplitChip(model: model, space: space, row: row, isRail: isRail)
-                    .frame(width: form.isAcross ? width * CGFloat(min(2, max(1, row.members.count))) : nil)
-            } else {
-                BrowserLayoutTabChip(model: model, space: space, row: row, isRail: isRail)
-                    .frame(width: form.isAcross ? width : nil)
+            Group {
+                if row.kind == .split {
+                    // A split takes a chip's width for each of its tabs, up to two.
+                    BrowserLayoutSplitChip(model: model, space: lifting.space, row: row, isRail: isRail)
+                        .frame(width: form.isAcross ? width * CGFloat(min(2, max(1, row.members.count))) : nil)
+                } else {
+                    BrowserLayoutTabChip(model: model, space: lifting.space, row: row, isRail: isRail)
+                        .frame(width: form.isAcross ? width : nil)
+                }
             }
+            .background {
+                // A carried chip rides on a sheet of its own over the chips it passes.
+                if lift?.rowID == row.id {
+                    CrestSurfaceLayer(shape: RoundedRectangle(cornerRadius: CrestRadius.compact, style: .continuous))
+                }
+            }
+            .crestElevation(lift?.rowID == row.id ? .lifted : nil)
+            .modifier(placed(row.id, shift: shifts[row.id]))
+            .highPriorityGesture(carrying(row, lifting: lifting))
         }
     }
 
+    /// An entry of the strip at its place: measured where it stands, and
+    /// shifted by the room it makes for a carried chip, or by how far the
+    /// carried chip has come.
+    private func placed(_ id: UUID, shift: CGFloat?) -> Placed {
+        let landing = landing?.rowID == id ? landing?.offset : nil
+        return Placed(
+            shift: shift ?? landing ?? 0, isAcross: form.isAcross, isCarried: lift?.rowID == id,
+            measured: { spans[id] = $0 })
+    }
     private var newTabButton: some View {
         Button(String(localized: "New Tab"), systemImage: "plus", action: model.openNewTab)
             .labelStyle(.iconOnly)
             .buttonStyle(CrestChromeButtonStyle(controlSize: CGSize(width: 28, height: 28)))
             .help(Text("New Tab"))
+    }
+
+    // MARK: - Actions - Carrying
+
+    /// Carries a chip along the strip: its neighbours part around it as it
+    /// goes, and it lands in the list and place it is let go in, as a drag
+    /// in the sidebar does.
+    private func carrying(_ row: SidebarRow, lifting: Lifting) -> some Gesture {
+        DragGesture(minimumDistance: 6, coordinateSpace: Self.coordinates)
+            .onChanged { value in
+                let next =
+                    (lift
+                    ?? BrowserLayoutStripLift(
+                        rowID: row.id, entries: lifting.entries, spans: spans, placements: lifting.placements,
+                        spacing: spacing))
+                    .carried(form.isAcross ? value.translation.width : value.translation.height)
+                let reorders = next.order != lift?.order
+                withAnimation(reorders ? .spring(CrestMotion.dragReorderSpring) : nil) { lift = next }
+            }
+            .onEnded { _ in land(row, in: lifting.space) }
+    }
+
+    /// Lets the carried chip go: the core files it in the gap it was let go
+    /// in, and the chip glides the rest of the way there, or back to its
+    /// place when it lands where it stood or the core refuses the move.
+    private func land(_ row: SidebarRow, in space: SpaceModel) {
+        guard let lift else { return }
+        guard let gap = lift.gap, place(row, in: gap, of: space) else {
+            withAnimation(.spring(CrestMotion.dragReorderSpring)) { self.lift = nil }
+            return
+        }
+        var quiet = Transaction()
+        quiet.disablesAnimations = true
+        withTransaction(quiet) {
+            landing = (row.id, lift.landingOffset)
+            self.lift = nil
+        }
+        Task { @MainActor in
+            withAnimation(CrestMotion.dragPreview) { landing = nil }
+        }
+    }
+
+    /// Files `row` in `gap` through the core's sidebar drop, and shows the
+    /// rule that refused it, as the sidebar does. Answers whether it moved.
+    private func place(_ row: SidebarRow, in gap: BrowserLayoutStripLift.Gap, of space: SpaceModel) -> Bool {
+        let browser = model.browser
+        let picks: [BrowserSelectionItemID] = row.kind == .folder ? [.folder(row.id)] : row.members.map { .tab($0) }
+        guard let request = BrowserSidebarSelection.capture(picks, in: space, of: browser) else { return false }
+        let intent = PlaceSidebarLift(
+            workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: space.id,
+            selection: request.selection,
+            destination: .sidebarListGap(
+                SidebarListGap(section: gap.placement, folderID: nil, beforeRowID: gap.beforeRowID, spaceID: nil)))
+        do {
+            _ = try browser.family.commit(intent, from: browser)
+            return true
+        } catch {
+            browser.tabMultiSelection.message = error.placementExplanation
+            return false
+        }
     }
 
     /// How many chip widths `rows` take: two for a split of two or more.

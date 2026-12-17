@@ -5,6 +5,69 @@ import SwiftUI
 /// Nothing here decides what is legal; the core does.
 @MainActor
 enum BrowserLayoutEdit {
+    // MARK: - Types
+
+    /// Where a piece stands: its place in the run that holds it, a row, a
+    /// side's column or a corner, which way that run lies, and the target
+    /// that puts a piece at another place in it.
+    struct Place {
+        let piece: LayoutPiece
+        let index: Int
+        let count: Int
+        let isAcross: Bool
+        let target: (Int) -> BrowserLayoutEditorSession.Target
+    }
+
+    // MARK: - Actions - Reading
+
+    /// Every piece of `layout` in the order the eye reads the window: the
+    /// top corners and bar, the sides, then the bottom bar and corners.
+    static func readingOrder(of layout: DeviceLayout) -> [LayoutPiece] {
+        func pieces(in items: [LayoutItem]) -> [LayoutPiece] {
+            items.flatMap { item in
+                BrowserLayoutPlan.row(item).map { pieces(in: $0.items) } ?? BrowserLayoutPlan.piece(item).map { [$0] }
+                    ?? []
+            }
+        }
+        func corner(_ corner: LayoutCorner) -> [LayoutPiece] {
+            pieces(in: layout.corners.first { $0.corner == corner }?.items ?? [])
+        }
+        func region(_ edge: LayoutEdge) -> [LayoutPiece] {
+            pieces(in: layout.regions.first { $0.edge == edge }?.items ?? [])
+        }
+        return corner(.topLeading) + corner(.topTrailing) + region(.top) + region(.leading) + region(.trailing)
+            + region(.bottom) + corner(.bottomLeading) + corner(.bottomTrailing)
+    }
+
+    /// Where the piece `id` stands in `layout`, or nil where it doesn't.
+    static func place(of id: UUID, in layout: DeviceLayout) -> Place? {
+        for held in layout.corners {
+            let pieces = held.items.compactMap(BrowserLayoutPlan.piece)
+            if let index = pieces.firstIndex(where: { $0.id == id }) {
+                return Place(
+                    piece: pieces[index], index: index, count: pieces.count, isAcross: true,
+                    target: { .corner(held.corner, index: $0) })
+            }
+        }
+        for region in layout.regions {
+            for (index, item) in region.items.enumerated() {
+                if let piece = BrowserLayoutPlan.piece(item), piece.id == id {
+                    return Place(
+                        piece: piece, index: index, count: region.items.count, isAcross: !region.edge.isSide,
+                        target: { .column(region.edge, index: $0) })
+                }
+                guard let row = BrowserLayoutPlan.row(item) else { continue }
+                let pieces = row.items.compactMap(BrowserLayoutPlan.piece)
+                if let inner = pieces.firstIndex(where: { $0.id == id }) {
+                    return Place(
+                        piece: pieces[inner], index: inner, count: pieces.count, isAcross: true,
+                        target: { .row(region.edge, rowID: row.id, index: $0) })
+                }
+            }
+        }
+        return nil
+    }
+
     // MARK: - Actions - Moving
 
     /// `layout` with `piece` taken from wherever it stands and put at

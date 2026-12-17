@@ -3,7 +3,7 @@
     {
       "id": "customize-layout",
       "category": "new",
-      "message": "Arrange Crest your way with View › Layout › Customize Layout. Drag the address field, buttons, tabs and Spaces to any edge of the window, start a bar or a side by dropping a piece on an empty edge, and resize or remove pieces. Each corner can belong to the sidebar, to the bar beside it, or to itself, so a bar can run the full width of the window and the window buttons can sit in a corner of their own. Presets set up a top bar, a tab strip, an icon rail, a bottom bar or a minimal window in one step.",
+      "message": "Arrange Crest your way with View › Layout › Customize Layout. Drag the address field, buttons, tabs and Spaces to any edge of the window, start a bar or a side by dropping a piece on an empty edge, and resize or remove pieces. Each corner can belong to the sidebar, to the bar beside it, or to itself, so a bar can run the full width of the window and the window buttons can sit in a corner of their own. Presets set up a top bar, a tab strip, an icon rail, a bottom bar or a minimal window in one step. Tabs in a tab strip drag into a new order, and with the keyboard, Tab picks a piece, the arrow keys move it and Delete removes it.",
       "platforms": [
         "mac"
       ]

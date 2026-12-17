@@ -81,6 +81,14 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
                     .degrees(
                         wiggles ? wiggleDegrees * sin(seconds * 2 * .pi * Self.wiggleFrequency + wigglePhase) : 0))
         }
+        .overlay {
+            // The piece the keyboard has picked.
+            if session.selection == piece.id, !isLifted {
+                plateShape.strokeBorder(CrestBrandTheme.accent, lineWidth: 2)
+                    .padding(.horizontal, form == .column ? BrowserLayoutPlan.editorSideMargin : 0)
+                    .padding(.vertical, form == .column ? BrowserLayoutPlan.gutter / 2 : 0)
+            }
+        }
         .overlay(alignment: .topTrailing) { removeBadge }
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
@@ -97,6 +105,8 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(piece.kind.title))
         .accessibilityAddTraits(.isButton)
+        .accessibilityAction(named: Text("Move Earlier")) { session.step(piece, backwards: true) }
+        .accessibilityAction(named: Text("Move Later")) { session.step(piece, backwards: false) }
         .accessibilityAction(named: Text("Remove")) { session.remove(piece) }
     }
 
