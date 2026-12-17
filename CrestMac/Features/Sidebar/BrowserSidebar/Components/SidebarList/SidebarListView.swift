@@ -404,7 +404,10 @@ final class SidebarListView: NSView {
     }
 
     override func mouseEntered(with event: NSEvent) {
-        guard event.trackingArea === hoverArea else { return }
+        // The layout editor's picture of the list stands for it whole, and
+        // nothing in it answers the pointer.
+        guard event.trackingArea === hoverArea, configuration?.environment.browserLayoutSpaceParts?.isPicture != true
+        else { return }
         configuration?.tabListHover.isHovering = true
     }
 

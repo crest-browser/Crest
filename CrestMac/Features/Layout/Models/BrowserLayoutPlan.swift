@@ -23,7 +23,7 @@ struct BrowserLayoutPlan {
         /// the first of them to the last.
         let spaceItems: [LayoutItem]
         /// The pieces that belong to the shown Space, in order: its pinned
-        /// tabs, its title and its open tabs.
+        /// tabs and its open tabs, which its title heads.
         let spacePieces: [LayoutPiece]
         /// What stands below the Space's own pieces.
         let foot: [LayoutItem]
@@ -144,6 +144,9 @@ struct BrowserLayoutPlan {
     /// The strip along the window's edge that shows a bar hidden until
     /// pointed at.
     nonisolated static let revealStrip: CGFloat = 5
+    /// The corners of a piece's plate in the layout editor, and of the card
+    /// a stack of widgets shares.
+    static var plateRadius: CGFloat { CrestRadius.compact + 2 }
     /// How far `units` grid units reach, with the gutters between them.
     nonisolated static func span(_ units: Int) -> CGFloat {
         CGFloat(units) * unit + CGFloat(max(0, units - 1)) * gutter

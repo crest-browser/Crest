@@ -10,8 +10,8 @@ public sealed class LayoutPreset {
     public static readonly LayoutPreset Sidebar = new(name: "sidebar", title: "Sidebar", note: "Everything in the sidebar",
         symbol: "sidebar.left", regions: primary => [
             Side(primary, LayoutEdge.StandardSideWidth, [
-                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.FlexibleSpace), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload)),
-                Column(LayoutPieceKind.AddressField), Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.SpaceTitle), Column(LayoutPieceKind.OpenTabs),
+                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.FlexibleSpace), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload)),
+                Column(LayoutPieceKind.AddressField), Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.OpenTabs),
                 Column(LayoutPieceKind.SoftwareUpdate), Column(LayoutPieceKind.NowPlaying), Row(Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.SpaceSwitcher))
             ])
         ]);
@@ -20,8 +20,8 @@ public sealed class LayoutPreset {
     public static readonly LayoutPreset TopBar = new(name: "topBar", title: "Top Bar", note: "Address field across the top",
         symbol: "rectangle.topthird.inset.filled", regions: primary => [
             Side(primary, LayoutEdge.StandardSideWidth, [
-                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.FlexibleSpace), Bar(LayoutPieceKind.SidebarButton)),
-                Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.SpaceTitle), Column(LayoutPieceKind.OpenTabs),
+                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.FlexibleSpace)),
+                Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.OpenTabs),
                 Column(LayoutPieceKind.SoftwareUpdate), Column(LayoutPieceKind.NowPlaying), Row(Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.SpaceSwitcher))
             ]),
             new(LayoutEdge.Top, 1, false, [
@@ -52,8 +52,8 @@ public sealed class LayoutPreset {
     public static readonly LayoutPreset BottomBar = new(name: "bottomBar", title: "Bottom Bar",
         note: "Buttons along the bottom", symbol: "rectangle.bottomthird.inset.filled", regions: primary => [
             Side(primary, LayoutEdge.StandardSideWidth, [
-                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.FlexibleSpace), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload)),
-                Column(LayoutPieceKind.AddressField), Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.SpaceTitle), Column(LayoutPieceKind.OpenTabs),
+                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.FlexibleSpace), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload)),
+                Column(LayoutPieceKind.AddressField), Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.OpenTabs),
                 Column(LayoutPieceKind.SoftwareUpdate), Column(LayoutPieceKind.NowPlaying)
             ]),
             new(LayoutEdge.Bottom, 1, false, [

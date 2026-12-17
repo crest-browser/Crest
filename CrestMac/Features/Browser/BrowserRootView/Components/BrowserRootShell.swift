@@ -199,8 +199,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             // window's chrome for itself while it edits it.
             if let layoutEditor = model.chrome.layoutEditor {
                 BrowserLayoutEditorView(
-                    model: model, session: layoutEditor, commandSurfaceNamespace: commandSurfaceNamespace,
-                    tabPromotionNamespace: tabPromotionNamespace
+                    model: model, session: layoutEditor, commandSurfaceNamespace: commandSurfaceNamespace
                 )
                 .transition(.opacity)
                 .zIndex(BrowserRootMetrics.utilityFanZIndex + 2)

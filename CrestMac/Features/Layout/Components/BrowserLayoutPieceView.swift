@@ -93,19 +93,12 @@ struct BrowserLayoutPieceView: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        if let editor = context.editor {
-            // A widget down a side rests on the card its stack shares.
-            BrowserLayoutEditablePiece(
-                piece: piece, form: form, editor: editor, isPlated: !(kind.isConditional && form == .column)
-            ) { sized }
-        } else {
-            sized
-        }
+        sized
     }
 
     /// The piece on the grid: a control in its cells, a piece sized in
-    /// units across its row as wide as they reach, and down a side in the
-    /// editor as tall as they reach.
+    /// units across its row as wide as they reach, and down a rail, or a
+    /// side in the editor, as tall as they reach.
     private var sized: some View {
         content
             .frame(width: unitsWidth == nil ? fixedWidth : nil, height: fixedHeight)
@@ -149,8 +142,6 @@ struct BrowserLayoutPieceView: View {
             BrowserLayoutSpacePicture(piece: piece, context: context)
         } else if kind == .pinnedTabs {
             BrowserLayoutPinStrip(model: model, form: form)
-        } else if kind == .spaceTitle {
-            spaceTitle
         } else if kind == .openTabs {
             BrowserLayoutTabStrip(model: model, form: form)
         } else if kind == .spaceSwitcher {
@@ -187,9 +178,15 @@ struct BrowserLayoutPieceView: View {
         form.isAcross && (piece.grows || kind == .flexibleSpace) && kind.controlUnits == nil
     }
 
-    /// Whether the piece takes the room its side's column has left.
+    /// Whether the piece takes the room its side's column or rail has left.
     private var growsDown: Bool {
-        form == .column && (piece.grows || kind == .flexibleSpace)
+        !form.isAcross && (piece.grows || kind == .flexibleSpace)
+    }
+
+    /// Whether the piece stands as tall as its units reach down its side:
+    /// always in a rail, and in the editor's picture of a side's column.
+    private var standsInUnitsDown: Bool {
+        form.isRail || (context.isInEditor && form == .column)
     }
 
     private var fixedWidth: CGFloat? {
@@ -201,17 +198,18 @@ struct BrowserLayoutPieceView: View {
     }
 
     /// A control is one cell tall, as is everything across a row and the
-    /// address field anywhere. Down a side, the editor draws a piece as tall
-    /// as its units reach.
+    /// address field anywhere. Down a rail, and down a side in the editor,
+    /// a piece is as tall as its units reach.
     private var fixedHeight: CGFloat? {
         if kind.controlUnits != nil || form.isAcross || kind == .addressField { return BrowserLayoutPlan.unit }
-        guard context.isInEditor, form == .column, !growsDown else { return nil }
+        guard standsInUnitsDown, !growsDown else { return nil }
         return BrowserLayoutPlan.span(max(1, Int(piece.units)))
     }
 
-    /// The least a piece that grows down a side draws at in the editor.
+    /// The least a piece that grows down a rail, or a side in the editor,
+    /// draws at.
     private var leastHeight: CGFloat? {
-        guard context.isInEditor, growsDown else { return nil }
+        guard standsInUnitsDown, growsDown else { return nil }
         return BrowserLayoutPlan.span(max(1, Int(piece.units)))
     }
 
@@ -372,22 +370,6 @@ struct BrowserLayoutPieceView: View {
                 )
                 .modifier(SurfaceToneAppearance())
                 .environment(\.guardsTitleBarInput, false)
-            }
-        }
-    }
-
-    @ViewBuilder private var spaceTitle: some View {
-        if let space = model.browser.shownSpace {
-            if form.isRail {
-                BrowserSpaceIdentityLabel(space: space, iconSize: 18)
-                    .labelStyle(.iconOnly)
-            } else {
-                BrowserSpaceIdentityLabel(space: space, title: space.settings.name, iconSize: 16)
-                    .font(.headline)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, form.isAcross ? 0 : BrowserSidebarMetrics.layerInset + 6)
-                    .frame(height: BrowserLayoutPlan.rowHeight - 8)
             }
         }
     }

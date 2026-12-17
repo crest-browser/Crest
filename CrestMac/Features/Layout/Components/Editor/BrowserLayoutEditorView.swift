@@ -31,8 +31,12 @@ struct BrowserLayoutEditorContext {
 }
 
 /// The window's layout in edit mode: every region drawn where it stands, its
-/// pieces wiggling, ready to be dragged, removed or resized, with the page
-/// resting behind them and the editor's bar floating over it.
+/// pieces ready to be dragged, removed or resized, with the tray resting
+/// where the page is.
+///
+/// SwiftUI draws the regions, the tray and the handles; an AppKit canvas
+/// draws the pieces and moves them on Core Animation, so carrying one keeps
+/// up with the pointer.
 ///
 /// The editor draws the layout itself, so it edits today's layout as well as
 /// a customized one. Every change it makes is kept at once, so the window's
@@ -41,15 +45,12 @@ struct BrowserLayoutEditorView: View {
     // MARK: - Static Variables
 
     static let space = "layoutEditor"
-    /// The widest a floating piece draws away from the layout.
-    private static let floatingWidest: CGFloat = 220
 
     // MARK: - Variables
 
     let model: BrowserRootModel
     let session: BrowserLayoutEditorSession
     let commandSurfaceNamespace: Namespace.ID
-    let tabPromotionNamespace: Namespace.ID
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -81,7 +82,7 @@ struct BrowserLayoutEditorView: View {
                     commandSurfaceNamespace: commandSurfaceNamespace
                 ) { pieces in
                     let editor = session.takesChanges ? editorContext(plan: plan, frame: frame) : nil
-                    canvas(plan: plan, frame: frame, pieces: pieces.editing(editor))
+                    stage(plan: plan, frame: frame, pieces: pieces.editing(editor))
                 }
             }
         }
@@ -121,6 +122,8 @@ struct BrowserLayoutEditorView: View {
         .onExitCommand {
             if session.drag != nil {
                 session.cancelDrag()
+            } else if session.sizing != nil {
+                session.cancelSizing()
             } else if session.selection != nil {
                 session.selection = nil
             } else {
@@ -131,10 +134,24 @@ struct BrowserLayoutEditorView: View {
         .accessibilityLabel(Text("Customize Layout"))
     }
 
-    private func canvas(plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame, pieces: BrowserLayoutPieceContext)
+    private func stage(plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame, pieces: BrowserLayoutPieceContext)
         -> some View
     {
         ZStack(alignment: .topLeading) {
+            if let side = plan.primary {
+                sideRegion(side, in: frame.side(side.edge), isPrimary: true)
+            }
+            if let side = plan.secondary {
+                sideRegion(side, in: frame.side(side.edge), isPrimary: false)
+            }
+            ForEach([plan.top, plan.bottom].compactMap { $0 }, id: \.region.edge.tag) { bar in
+                regionSection(bar.region.edge, in: frame.rect(of: bar.region.edge))
+            }
+            ForEach(plan.ownCorners, id: \.corner.tag) { corner in
+                if plan.bar(along: corner.corner.bar) != nil {
+                    cornerSection(corner, in: frame.rect(of: corner.corner))
+                }
+            }
             BrowserLayoutEditorTray(model: model, session: session, pieces: pieces.lifted, editor: pieces.editor)
                 // As tall as it needs, in the middle of the page, which
                 // takes a piece dropped anywhere on it out of the layout.
@@ -152,24 +169,13 @@ struct BrowserLayoutEditorView: View {
                     .offset(x: zone.rect.minX, y: zone.rect.minY)
                 }
             }
-            if let side = plan.primary {
-                sideRegion(side, in: frame.side(side.edge), pieces: pieces, isPrimary: true)
-            }
-            if let side = plan.secondary {
-                sideRegion(side, in: frame.side(side.edge), pieces: pieces, isPrimary: false)
-            }
-            if let bar = plan.top {
-                barRegion(bar, in: frame.top, pieces: pieces)
-            }
-            if let bar = plan.bottom {
-                barRegion(bar, in: frame.bottom, pieces: pieces)
-            }
-            ForEach(plan.ownCorners, id: \.corner.tag) { corner in
-                if let bar = plan.bar(along: corner.corner.bar) {
-                    cornerRegion(corner, bar: bar, in: frame.rect(of: corner.corner), pieces: pieces)
-                }
-            }
+            BrowserLayoutEditorCanvasView(
+                session: session, pieces: pieces.lifted, plan: plan, frame: frame, rendered: session.rendered,
+                drag: session.drag, selection: session.selection, takesChanges: pieces.editor != nil
+            )
+            .frame(width: frame.size.width, height: frame.size.height)
             if pieces.editor != nil {
+                widthHandles(plan: plan, frame: frame)
                 regionMenus(plan: plan, frame: frame)
                 ForEach(frame.handledCorners, id: \.tag) { corner in
                     cornerHandle(corner, frame: frame)
@@ -182,13 +188,6 @@ struct BrowserLayoutEditorView: View {
         .modifier(SpacePagerColorScheme(spaces: pieces.sidebar.availableSpaces, shown: model.browser.shownSpace))
         .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: session.rendered)
         .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: session.drag?.target)
-        // The carried piece follows the pointer, outside the layout's own
-        // motion.
-        .overlay(alignment: .topLeading) {
-            floatingPiece(plan: plan, pieces: pieces, in: frame.size)
-                .modifier(
-                    SpacePagerColorScheme(spaces: pieces.sidebar.availableSpaces, shown: model.browser.shownSpace))
-        }
     }
 
     /// How far a region's section stands in from the region's edges, so
@@ -197,7 +196,7 @@ struct BrowserLayoutEditorView: View {
     /// The section's corners, round the plates inside it at the region's
     /// padding.
     private static let sectionShape = RoundedRectangle(
-        cornerRadius: BrowserLayoutEditablePiece<EmptyView>.plateRadius + BrowserLayoutPlan.padding
+        cornerRadius: BrowserLayoutPlan.plateRadius + BrowserLayoutPlan.padding
             - sectionInset,
         style: .continuous)
 
@@ -229,9 +228,8 @@ struct BrowserLayoutEditorView: View {
 
     // MARK: - Actions - Regions
 
-    private func sideRegion(
-        _ side: BrowserLayoutPlan.Side, in rect: CGRect, pieces: BrowserLayoutPieceContext, isPrimary: Bool
-    ) -> some View {
+    /// A side's surface and its section; the canvas draws its pieces.
+    private func sideRegion(_ side: BrowserLayoutPlan.Side, in rect: CGRect, isPrimary: Bool) -> some View {
         BrowserRootSidebarSurfaceLayer(
             presentation: .docked,
             width: rect.width,
@@ -243,53 +241,50 @@ struct BrowserLayoutEditorView: View {
             isResizing: widthDrafts[side.region.edge] != nil,
             isMorphing: false,
             hoverChanged: { _ in },
-            content: {
-                BrowserLayoutSideContent(
-                    side: side, context: pieces, holdsPager: false, tabPromotionNamespace: tabPromotionNamespace)
-            }
+            content: { Color.clear }
         )
         .overlay { section(side.region.edge) }
-        .overlay(alignment: side.edge == .leading ? .trailing : .leading) {
-            if pieces.editor != nil {
-                BrowserLayoutEditorWidthHandle { translation in
-                    // A drag starts from the side's own width, not the
-                    // narrower one a small window gives it here.
-                    draftWidth(
-                        of: side, by: translation, from: shownWidth(of: side, isPrimary: isPrimary, in: pieces.plan))
-                } end: {
-                    commitWidth(of: side, isPrimary: isPrimary)
-                }
-                .onDisappear { dropWidth(of: side.region.edge) }
-            }
-        }
         .frame(width: rect.width, height: rect.height)
         .offset(x: rect.minX, y: rect.minY)
     }
 
-    private func barRegion(_ bar: BrowserLayoutPlan.Bar, in rect: CGRect, pieces: BrowserLayoutPieceContext)
-        -> some View
-    {
-        BrowserLayoutBarView(bar: bar, context: pieces)
+    private func regionSection(_ edge: LayoutEdge, in rect: CGRect) -> some View {
+        section(edge)
             .frame(width: rect.width, height: rect.height)
-            .background { section(bar.region.edge) }
             .offset(x: rect.minX, y: rect.minY)
     }
 
-    /// A corner of its own: its row of pieces, marked off from the side and
-    /// the bar it stands between.
-    private func cornerRegion(
-        _ corner: LayoutCornerRegion, bar: BrowserLayoutPlan.Bar, in rect: CGRect, pieces: BrowserLayoutPieceContext
-    ) -> some View {
-        BrowserLayoutCornerView(corner: corner, bar: bar, context: pieces)
+    /// A corner of its own, marked off from the side and the bar it stands
+    /// between.
+    private func cornerSection(_ corner: LayoutCornerRegion, in rect: CGRect) -> some View {
+        let isTargeted: Bool = {
+            guard case .corner(corner.corner, _) = session.drag?.target else { return false }
+            return session.drag?.problem == nil
+        }()
+        return section(isTargeted: isTargeted)
             .frame(width: rect.width, height: rect.height)
-            .background {
-                let isTargeted: Bool = {
-                    guard case .corner(corner.corner, _) = session.drag?.target else { return false }
-                    return session.drag?.problem == nil
-                }()
-                section(isTargeted: isTargeted)
-            }
             .offset(x: rect.minX, y: rect.minY)
+    }
+
+    /// The handle along each side's inner edge, which drags its width.
+    private func widthHandles(plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame) -> some View {
+        let sides = [(plan.primary, true), (plan.secondary, false)].compactMap { side, isPrimary in
+            side.map { ($0, isPrimary) }
+        }
+        return ForEach(sides, id: \.0.region.edge.tag) { side, isPrimary in
+            let rect = frame.side(side.edge)
+            BrowserLayoutEditorWidthHandle { translation in
+                // A drag starts from the side's own width, not the
+                // narrower one a small window gives it here.
+                draftWidth(of: side, by: translation, from: shownWidth(of: side, isPrimary: isPrimary, in: plan))
+            } end: {
+                commitWidth(of: side, isPrimary: isPrimary)
+            }
+            .onDisappear { dropWidth(of: side.region.edge) }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side.edge == .leading ? .trailing : .leading)
+            .frame(width: rect.width, height: rect.height)
+            .offset(x: rect.minX, y: rect.minY)
+        }
     }
 
     /// The handle at `corner`'s inner tip, which gives the corner to its
@@ -316,88 +311,6 @@ struct BrowserLayoutEditorView: View {
 
     private func editorContext(plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame) -> BrowserLayoutEditorContext {
         BrowserLayoutEditorContext(session: session, plan: plan, frame: frame)
-    }
-
-    private var floatingShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: BrowserLayoutEditablePiece<EmptyView>.plateRadius, style: .continuous)
-    }
-
-    /// The piece carried or settling: in the shape of the slot it would land
-    /// in, the place it was picked up from under the pointer, kept whole
-    /// inside the window.
-    @ViewBuilder private func floatingPiece(plan: BrowserLayoutPlan, pieces: BrowserLayoutPieceContext, in size: CGSize)
-        -> some View
-    {
-        if let piece = session.drag?.piece ?? session.landing?.piece {
-            let form = Self.form(of: piece.id, in: plan)
-            let shape = floatingShape(of: piece, form: form)
-            let problem = session.drag?.target == nil ? nil : session.drag?.problem
-            BrowserLayoutPieceView(piece: piece, form: form ?? .bar, context: pieces.lifted)
-                .frame(width: shape.width, height: shape.height)
-                .clipShape(floatingShape)
-                .background {
-                    CrestSurfaceLayer(shape: floatingShape)
-                        .overlay {
-                            floatingShape.strokeBorder(
-                                problem == nil ? CrestColor.subtleBorder : CrestColor.danger,
-                                lineWidth: problem == nil ? CrestLayout.hairline : 1.5)
-                        }
-                }
-                .crestElevation(session.drag == nil ? .control : .dragged)
-                .scaleEffect(session.drag == nil ? 1 : 1.04)
-                .overlay(alignment: .bottom) {
-                    if let problem {
-                        Text(problem.message)
-                            .font(.caption)
-                            .fixedSize()
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background { CrestSurfaceLayer(shape: Capsule()) }
-                            .crestElevation(.control)
-                            .offset(y: 30)
-                    }
-                }
-                .position(floatingCenter(of: shape, in: size))
-                .animation(
-                    .spring(CrestMotion.dragReorderSpring).unlessReducingMotion(reduceMotion),
-                    value: shape.size
-                )
-                .allowsHitTesting(false)
-        }
-    }
-
-    /// Where the floating piece stands, as wide and tall as `rect`: settling,
-    /// on its slot; carried, with the place it was picked up from under the
-    /// pointer.
-    private func floatingCenter(of rect: CGRect, in size: CGSize) -> CGPoint {
-        guard let drag = session.drag else { return CGPoint(x: rect.midX, y: rect.midY) }
-        let minX = min(max(drag.location.x - drag.grab.x * rect.width, 0), max(0, size.width - rect.width))
-        let minY = min(max(drag.location.y - drag.grab.y * rect.height, 0), max(0, size.height - rect.height))
-        return CGPoint(x: minX + rect.width / 2, y: minY + rect.height / 2)
-    }
-
-    /// The floating piece's frame: the slot's it would land in, and away
-    /// from anywhere it would land, as it rests across a bar.
-    private func floatingShape(of piece: LayoutPiece, form: BrowserLayoutPieceForm?) -> CGRect {
-        if let landing = session.landing, session.drag == nil { return landing.frame }
-        if form != nil, session.drag?.candidate != nil, let slot = session.slot { return slot }
-        let units = piece.kind.controlUnits ?? Int(piece.kind.bar?.standard ?? piece.units)
-        let width = min(BrowserLayoutPlan.span(max(1, units)), Self.floatingWidest)
-        return CGRect(x: 0, y: 0, width: width, height: BrowserLayoutPlan.unit)
-    }
-
-    /// How the piece with `id` stands where `plan` places it, or nil where
-    /// it places none.
-    private static func form(of id: UUID, in plan: BrowserLayoutPlan) -> BrowserLayoutPieceForm? {
-        let holds: (LayoutItem) -> Bool = { BrowserLayoutPlan.pieces(in: $0).contains { $0.id == id } }
-        for side in [plan.primary, plan.secondary].compactMap({ $0 }) {
-            guard let item = side.region.items.first(where: holds) else { continue }
-            if side.isRail { return .rail }
-            return BrowserLayoutPlan.row(item) == nil ? .column : .row
-        }
-        let bars = [plan.top, plan.bottom].compactMap { $0?.region.items }.joined()
-        let corners = plan.ownCorners.flatMap(\.items)
-        return bars.contains(where: holds) || corners.contains(where: holds) ? .bar : nil
     }
 
     // MARK: - Actions - Widths

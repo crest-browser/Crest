@@ -58,12 +58,9 @@ public sealed class LayoutPieceKind {
     public static readonly LayoutPieceKind PinnedTabs = new(name: "pinnedTabs", title: "Pinned Tabs", symbol: "pin",
         side: new(1, 2, 4, false), bar: new(2, 4, 8, false), minimumWidth: 80, foldPriority: 6, isPerSpace: true);
 
-    /// The Space's name and its menu.
-    public static readonly LayoutPieceKind SpaceTitle = new(name: "spaceTitle", title: "Space Title", symbol: "textformat",
-        side: new(1, 1, 1, false), bar: new(2, 3, 5, false), minimumWidth: 80, foldPriority: 4, isPerSpace: true);
-
-    /// The Space's open tabs, folders and Split Views: a list in a side, a
-    /// strip of chips in a bar. Every layout keeps it once.
+    /// The Space's open tabs, folders and Split Views: in a side, the Space's
+    /// title and menu over its saved and open tabs, which the title folds
+    /// away; in a bar, a strip of chips. Every layout keeps it once.
     public static readonly LayoutPieceKind OpenTabs = new(name: "openTabs", title: "Open Tabs", symbol: "list.bullet.rectangle",
         isRequired: true, side: new(2, 4, 14, true), bar: new(4, 8, 30, true), minimumWidth: 160, foldPriority: 0,
         isPerSpace: true);
@@ -105,7 +102,7 @@ public sealed class LayoutPieceKind {
         foldPriority: 0);
 
     public static IReadOnlyList<LayoutPieceKind> All { get; } = [
-        WindowButtons, Back, Forward, Reload, SidebarButton, SiteControls, AddressField, PinnedTabs, SpaceTitle, OpenTabs, SpaceSwitcher,
+        WindowButtons, Back, Forward, Reload, SidebarButton, SiteControls, AddressField, PinnedTabs, OpenTabs, SpaceSwitcher,
         PinnedExtensions, NewTab, Library, Downloads, Share, NowPlaying, SoftwareUpdate, FlexibleSpace
     ];
 

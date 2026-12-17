@@ -1,0 +1,253 @@
+import AppKit
+import SwiftUI
+
+/// One piece of the layout editor's canvas: a plate, and on it a SwiftUI view
+/// of `Content` in a hosting view of its own, which the canvas lays out on the
+/// grid and moves on Core Animation.
+///
+/// The cell lies where its frame puts it, where its content is laid out once.
+/// A move glides the cell from where it showed, and a change of size grows or
+/// shrinks its plate from the size it showed, both on the render server at
+/// the display's full rate, so nothing in it is laid out or drawn again while
+/// it moves.
+@MainActor
+final class BrowserLayoutEditorCell<Content: View>: NSView {
+    // MARK: - Static Variables
+
+    private static var glideKey: String { "layout-editor-glide" }
+    private static var sizeKey: String { "layout-editor-size" }
+    private static var fadeKey: String { "layout-editor-fade" }
+    private static var tintKey: String { "layout-editor-tint" }
+
+    // MARK: - Variables
+
+    /// What the content rests on, which clips it to the plate's corners.
+    let plate = NSView()
+    private let host: NSHostingView<Content>
+    /// Which way the layer's y runs against the canvas's.
+    var direction: CGFloat = 1
+    /// The glide under way: how far from where the cell lies it began, how
+    /// fast it moved then, how long it lasts, and along what.
+    private var gliding: (offset: CGSize, velocity: CGSize, duration: TimeInterval, spring: Spring)?
+    /// The change of size under way: how far from its size the plate began,
+    /// how long it lasts, and along what.
+    private var sizing: (offset: CGSize, duration: TimeInterval, spring: Spring)?
+    /// Whether the cell is fading away, to be taken out once it has.
+    private(set) var isLeaving = false
+
+    override var isFlipped: Bool { true }
+
+    // MARK: - Initializers
+
+    init(content: Content) {
+        host = NSHostingView(rootView: content)
+        super.init(frame: .zero)
+        wantsLayer = true
+        plate.wantsLayer = true
+        plate.layer?.masksToBounds = true
+        plate.layer?.cornerCurve = .continuous
+        plate.layer?.cornerRadius = BrowserLayoutPlan.plateRadius
+        plate.autoresizingMask = [.width, .height]
+        addSubview(plate)
+        // The canvas sizes the hosting view; nothing in it measures itself
+        // or keeps out of the window's safe area.
+        host.sizingOptions = []
+        host.safeAreaRegions = []
+        host.autoresizingMask = [.width, .height]
+        plate.addSubview(host)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    // MARK: - Actions - Input
+
+    /// The canvas takes every press itself.
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    // MARK: - Actions - Drawing
+
+    /// Draws `content` instead.
+    func show(_ content: Content) {
+        host.rootView = content
+    }
+
+    /// Tints the plate `color`, edged `border` wide in `borderColor`, fading
+    /// from the tint it shows when `animated`.
+    func tint(_ color: CGColor, border: CGFloat = 0, borderColor: CGColor? = nil, animated: Bool) {
+        guard let layer = plate.layer else { return }
+        let shown = layer.presentation()?.backgroundColor ?? layer.backgroundColor
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.backgroundColor = color
+        layer.borderWidth = border
+        layer.borderColor = borderColor
+        CATransaction.commit()
+        guard animated, let shown, shown != color else { return }
+        let fade = CABasicAnimation(keyPath: "backgroundColor")
+        fade.fromValue = shown
+        fade.toValue = color
+        fade.duration = CrestMotion.hoverTransition
+        layer.add(fade, forKey: Self.tintKey)
+    }
+
+    /// Lifts the cell off the canvas with a shadow, or sets it down.
+    func elevate(_ isElevated: Bool) {
+        guard let layer else { return }
+        layer.shadowColor = NSColor.black.cgColor
+        layer.shadowOpacity = isElevated ? 0.28 : 0
+        layer.shadowRadius = isElevated ? 14 : 0
+        layer.shadowOffset = CGSize(width: 0, height: isElevated ? -6 * direction : 0)
+    }
+
+    // MARK: - Actions - Moving
+
+    /// Where the cell shows at `time`: its frame, away by its glide, as large
+    /// as its plate shows.
+    func shownFrame(at time: TimeInterval = CACurrentMediaTime()) -> CGRect {
+        let offset = shownGlide(at: time).offset
+        let size = shownSize(at: time)
+        return CGRect(
+            x: frame.minX + offset.width, y: frame.minY + offset.height, width: frame.width + size.width,
+            height: frame.height + size.height)
+    }
+
+    /// Lays the cell at `frame`. Along `spring`, it glides there from where
+    /// it shows, or from `start`, its plate growing or shrinking to the new
+    /// size; without one it lies there at once.
+    func lie(at frame: CGRect, from start: CGRect? = nil, along spring: Spring?, step: TimeInterval) {
+        let shown = start ?? shownFrame()
+        let velocity = shownGlide(at: CACurrentMediaTime()).velocity
+        if self.frame != frame { self.frame = frame }
+        guard let spring else { return settle() }
+        glide(
+            from: CGSize(width: shown.minX - frame.minX, height: shown.minY - frame.minY), velocity: velocity,
+            along: spring, step: step)
+        resize(
+            from: CGSize(width: shown.width - frame.width, height: shown.height - frame.height), along: spring,
+            step: step)
+    }
+
+    /// Moves the cell to `origin` at once, carrying on with any glide.
+    func follow(to origin: CGPoint) {
+        guard frame.origin != origin else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        setFrameOrigin(origin)
+        CATransaction.commit()
+    }
+
+    /// Fades the cell in from nothing, grown from `CrestMotion.entranceScale`
+    /// of its size.
+    func enter(step: TimeInterval) {
+        let spring = CrestMotion.collectionSpring
+        let shrunk = CGSize(
+            width: -frame.width * (1 - CrestMotion.entranceScale),
+            height: -frame.height * (1 - CrestMotion.entranceScale))
+        glide(
+            from: CGSize(width: -shrunk.width / 2, height: -shrunk.height / 2), velocity: .zero, along: spring,
+            step: step)
+        resize(from: shrunk, along: spring, step: step)
+        fade(from: 0, to: 1, step: step)
+    }
+
+    /// Fades the cell away and takes it out once it has gone.
+    func leave(step: TimeInterval) {
+        guard !isLeaving else { return }
+        isLeaving = true
+        fade(from: layer?.presentation()?.opacity ?? 1, to: 0, step: step)
+        DispatchQueue.main.asyncAfter(deadline: .now() + CrestMotion.collectionSpring.settlingDuration) { [weak self] in
+            self?.removeFromSuperview()
+        }
+    }
+
+    private func glide(from offset: CGSize, velocity: CGSize, along spring: Spring, step: TimeInterval) {
+        guard let layer else { return }
+        guard abs(offset.width) > 0.25 || abs(offset.height) > 0.25 else { return settleGlide() }
+        let duration = max(
+            spring.settlingDuration,
+            spring.settlingDuration(target: -offset.width, initialVelocity: velocity.width, epsilon: 0.1),
+            spring.settlingDuration(target: -offset.height, initialVelocity: velocity.height, epsilon: 0.1))
+        gliding = (offset, velocity, duration, spring)
+        let direction = direction
+        let animation = BrowserStagePiece.motion("position", on: layer, lasting: duration, step: step) {
+            let x = offset.width + spring.value(target: -offset.width, initialVelocity: velocity.width, time: $0)
+            let y = offset.height + spring.value(target: -offset.height, initialVelocity: velocity.height, time: $0)
+            return NSValue(point: CGPoint(x: x, y: y * direction))
+        }
+        animation.isAdditive = true
+        layer.add(animation, forKey: Self.glideKey)
+    }
+
+    private func resize(from offset: CGSize, along spring: Spring, step: TimeInterval) {
+        guard let layer = plate.layer else { return }
+        guard abs(offset.width) > 0.25 || abs(offset.height) > 0.25 else { return settleSize() }
+        let duration = spring.settlingDuration
+        sizing = (offset, duration, spring)
+        let animation = BrowserStagePiece.motion("bounds.size", on: layer, lasting: duration, step: step) {
+            let progress = spring.value(target: CGFloat(1), time: $0)
+            return NSValue(size: CGSize(width: offset.width * (1 - progress), height: offset.height * (1 - progress)))
+        }
+        animation.isAdditive = true
+        layer.add(animation, forKey: Self.sizeKey)
+    }
+
+    private func fade(from start: Float, to end: Float, step: TimeInterval) {
+        guard let layer else { return }
+        let spring = CrestMotion.collectionSpring
+        layer.opacity = end
+        let animation = BrowserStagePiece.motion("opacity", on: layer, lasting: spring.settlingDuration, step: step) {
+            let progress = min(1, max(0, spring.value(target: Double(1), time: $0)))
+            return NSNumber(value: start + (end - start) * Float(progress))
+        }
+        layer.add(animation, forKey: Self.fadeKey)
+    }
+
+    /// How far from where it lies the cell shows at `time`, and how fast it
+    /// moves there, in points a second.
+    private func shownGlide(at time: TimeInterval) -> (offset: CGSize, velocity: CGSize) {
+        guard let glide = gliding, let elapsed = BrowserStagePiece.elapsed(Self.glideKey, on: layer, at: time),
+            elapsed < glide.duration
+        else { return (.zero, .zero) }
+        let (spring, start, velocity) = (glide.spring, glide.offset, glide.velocity)
+        return (
+            CGSize(
+                width: start.width
+                    + spring.value(target: -start.width, initialVelocity: velocity.width, time: elapsed),
+                height: start.height
+                    + spring.value(target: -start.height, initialVelocity: velocity.height, time: elapsed)),
+            CGSize(
+                width: spring.velocity(target: -start.width, initialVelocity: velocity.width, time: elapsed),
+                height: spring.velocity(target: -start.height, initialVelocity: velocity.height, time: elapsed))
+        )
+    }
+
+    /// How much larger than its frame the plate shows at `time`.
+    private func shownSize(at time: TimeInterval) -> CGSize {
+        guard let size = sizing, let elapsed = BrowserStagePiece.elapsed(Self.sizeKey, on: plate.layer, at: time),
+            elapsed < size.duration
+        else { return .zero }
+        let progress = size.spring.value(target: CGFloat(1), time: elapsed)
+        return CGSize(width: size.offset.width * (1 - progress), height: size.offset.height * (1 - progress))
+    }
+
+    // MARK: - Mutators
+
+    /// Ends every move where the cell lies.
+    func settle() {
+        settleGlide()
+        settleSize()
+    }
+
+    private func settleGlide() {
+        gliding = nil
+        layer?.removeAnimation(forKey: Self.glideKey)
+    }
+
+    private func settleSize() {
+        sizing = nil
+        plate.layer?.removeAnimation(forKey: Self.sizeKey)
+    }
+}

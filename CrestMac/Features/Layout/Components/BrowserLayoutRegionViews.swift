@@ -128,7 +128,7 @@ struct BrowserLayoutSideRun: View {
 
     /// The card's corners, a plate's, as the card is the widgets' cells.
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: BrowserLayoutEditablePiece<EmptyView>.plateRadius, style: .continuous)
+        RoundedRectangle(cornerRadius: BrowserLayoutPlan.plateRadius, style: .continuous)
     }
 
     // MARK: - Actions - Presentation
@@ -256,7 +256,6 @@ struct BrowserLayoutRow: View {
         .frame(maxHeight: .infinity)
         // The editor folds nothing, and its pieces' badges reach past the row.
         .clipShape(Rectangle().inset(by: context.isInEditor ? -60 : 0))
-        .modifier(BrowserLayoutEditorRowFrame(row: row, editor: context.editor))
     }
 
     private var growsAcross: Bool {
@@ -395,29 +394,6 @@ struct BrowserLayoutBarView: View {
         .padding(BrowserLayoutPlan.padding)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(bar.region.edge.title))
-    }
-}
-
-/// Tells the layout editor where a row stands, so a piece dragged over it
-/// lands in it.
-struct BrowserLayoutEditorRowFrame: ViewModifier {
-    // MARK: - Variables
-
-    let row: LayoutRow
-    let editor: BrowserLayoutEditorContext?
-
-    // MARK: - Actions - Presentation
-
-    func body(content: Content) -> some View {
-        if let editor {
-            content.onGeometryChange(for: CGRect.self) { proxy in
-                proxy.frame(in: .named(BrowserLayoutEditorView.space))
-            } action: { frame in
-                editor.session.frames.rows[row.id] = frame
-            }
-        } else {
-            content
-        }
     }
 }
 

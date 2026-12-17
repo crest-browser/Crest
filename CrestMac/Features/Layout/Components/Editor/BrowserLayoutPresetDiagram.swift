@@ -133,8 +133,6 @@ struct BrowserLayoutPresetDiagram: View {
                         .padding(.trailing, index.isMultiple(of: 2) ? 1 : 5)
                 }
             }
-        } else if kind == .spaceTitle {
-            Capsule().fill(CrestColor.selectedBorder).frame(height: Self.stroke).padding(.trailing, 7)
         } else {
             Capsule().fill(CrestColor.selectedBorder).frame(height: Self.stroke + 1)
         }

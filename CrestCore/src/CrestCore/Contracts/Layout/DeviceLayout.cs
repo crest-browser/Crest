@@ -225,7 +225,7 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
 
     /// The layout today's settings describe, at `revision`: the sidebar on
     /// its side holding the window buttons, navigation, address field, pins,
-    /// the Space's title, its tabs, the widgets and the Library and Space
+    /// the Space's title over its tabs, the widgets and the Library and Space
     /// switcher, or with the address bar on top, a top bar holding navigation
     /// and the field. Its pieces keep the same identities each time, so an
     /// editor's changes stay attached to them.
@@ -235,14 +235,13 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
         var other = primary == LayoutEdge.Leading ? LayoutEdge.Trailing : LayoutEdge.Leading;
         var onTop = appearance.AddressBarPlacement.ShowsBarInPageCards;
         List<LayoutItem> lights = [
-            Piece(LayoutPieceKind.WindowButtons), Piece(LayoutPieceKind.FlexibleSpace, seed: "space"), Piece(LayoutPieceKind.SidebarButton)
+            Piece(LayoutPieceKind.WindowButtons), Piece(LayoutPieceKind.SidebarButton), Piece(LayoutPieceKind.FlexibleSpace, seed: "space")
         ];
         if (!onTop) lights.AddRange([Piece(LayoutPieceKind.Back), Piece(LayoutPieceKind.Forward), Piece(LayoutPieceKind.Reload)]);
         List<LayoutItem> side = [Row("lights", [.. lights])];
         if (!onTop) side.Add(Piece(LayoutPieceKind.AddressField, inSideColumn: true));
         side.AddRange([
-            Piece(LayoutPieceKind.PinnedTabs, inSideColumn: true), Piece(LayoutPieceKind.SpaceTitle, inSideColumn: true),
-            Piece(LayoutPieceKind.OpenTabs, inSideColumn: true), Piece(LayoutPieceKind.SoftwareUpdate, inSideColumn: true),
+            Piece(LayoutPieceKind.PinnedTabs, inSideColumn: true), Piece(LayoutPieceKind.OpenTabs, inSideColumn: true), Piece(LayoutPieceKind.SoftwareUpdate, inSideColumn: true),
             Piece(LayoutPieceKind.NowPlaying, inSideColumn: true),
             Row("foot", Piece(LayoutPieceKind.Library), Piece(LayoutPieceKind.SpaceSwitcher))
         ]);

@@ -62,10 +62,9 @@ struct SpaceSidebarBrowsingContent: View {
             if shows(.pinnedTabs) {
                 pinnedSection(listContext, hasPinnedTabs: hasPinnedTabs)
             }
-            if shows(.spaceTitle) {
-                header
-            }
             if shows(.openTabs) {
+                // The title folds the saved tabs away, so it heads them.
+                header
                 list(listContext)
             } else {
                 Spacer(minLength: 0)
@@ -80,9 +79,8 @@ struct SpaceSidebarBrowsingContent: View {
     {
         if kind == .pinnedTabs {
             pinnedSection(listContext, hasPinnedTabs: hasPinnedTabs)
-        } else if kind == .spaceTitle {
-            header
         } else if kind == .openTabs {
+            header
             list(listContext)
         }
     }
