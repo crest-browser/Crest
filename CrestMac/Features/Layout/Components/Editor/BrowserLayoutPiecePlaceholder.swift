@@ -61,7 +61,7 @@ struct BrowserLayoutPiecePlaceholder: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity, minHeight: 44)
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, minHeight: BrowserLayoutPlan.unit)
     }
 }

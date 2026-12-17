@@ -77,7 +77,7 @@ struct BrowserLayoutEditorComponentTile: View {
     /// scaled into the tile.
     private var picture: some View {
         Group {
-            if kind.controlWidth != nil {
+            if kind.controlUnits != nil {
                 Image(systemName: kind.symbol)
                     .font(.system(size: 14, weight: .medium))
                     .frame(width: 28, height: 28)
@@ -120,18 +120,16 @@ struct BrowserLayoutEditorComponentTile: View {
     private var drag: some Gesture {
         DragGesture(minimumDistance: 3, coordinateSpace: .named(BrowserLayoutEditorView.space))
             .onChanged { value in
-                guard let editor else { return }
-                let id = dragged ?? UUID()
-                if dragged == nil {
-                    dragged = id
-                    session.lift(kind.unsized(id: id), at: value.location, pressedAt: value.startLocation)
-                }
-                session.move(to: value.location, over: editor.target(value.location))
+                // Once lifted, the session follows the pointer.
+                guard let editor, dragged == nil else { return }
+                let id = UUID()
+                dragged = id
+                editor.lift(kind.unsized(id: id), at: value.location, pressedAt: value.startLocation)
+                editor.move(to: value.location)
             }
             .onEnded { value in
                 dragged = nil
-                guard let editor else { return }
-                session.release(at: value.location, over: editor.target(value.location))
+                editor?.release(at: value.location)
             }
     }
 }

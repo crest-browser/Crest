@@ -143,27 +143,39 @@ struct BrowserLayoutEditorTray: View {
         }
     }
 
+    /// The presets in one row across the tray where they fit, and in the
+    /// components' columns where they don't.
     private var presets: some View {
-        LazyVGrid(columns: Self.columns, spacing: Self.tileSpacing) {
-            ForEach(LayoutPreset.all, id: \.tag) { preset in
-                CrestSelectableCard(
-                    isSelected: false, accessibilityLabel: Text(preset.title), density: .compact,
-                    action: { session.apply(preset) }
-                ) {
-                    VStack(spacing: 6) {
-                        if let layout = session.layout(of: preset) {
-                            BrowserLayoutPresetDiagram(layout: layout)
-                                .frame(height: 64)
-                        }
-                        Text(preset.title)
-                            .font(.caption.weight(.medium))
-                            .lineLimit(1)
-                    }
-                    .frame(maxWidth: .infinity)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Self.tileSpacing) {
+                ForEach(LayoutPreset.all, id: \.tag) { preset in
+                    presetCard(preset)
+                        .frame(minWidth: Self.tileWidth, maxWidth: .infinity)
                 }
-                .help(Text(preset.note))
+            }
+            LazyVGrid(columns: Self.columns, spacing: Self.tileSpacing) {
+                ForEach(LayoutPreset.all, id: \.tag, content: presetCard)
             }
         }
+    }
+
+    private func presetCard(_ preset: LayoutPreset) -> some View {
+        CrestSelectableCard(
+            isSelected: false, accessibilityLabel: Text(preset.title), density: .compact,
+            action: { session.apply(preset) }
+        ) {
+            VStack(spacing: 6) {
+                if let layout = session.layout(of: preset) {
+                    BrowserLayoutPresetDiagram(layout: layout)
+                        .frame(height: 64)
+                }
+                Text(preset.title)
+                    .font(.caption.weight(.medium))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .help(Text(preset.note))
     }
 
     private var components: some View {

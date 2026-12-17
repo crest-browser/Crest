@@ -84,17 +84,14 @@ struct BrowserLayoutPlan {
         }
     }
 
-    /// A bar along the page's top or bottom: its rows, each as tall as a
-    /// row of chrome.
+    /// A bar along the page's top or bottom: its rows, each one grid unit
+    /// tall, a gutter apart, with the region's padding all round them.
     struct Bar {
         let region: LayoutRegion
         let rows: [LayoutRow]
-        /// The height of the bar's first row, which along the top is the
-        /// window's title bar.
-        let firstRowHeight: CGFloat
 
         var height: CGFloat {
-            rows.isEmpty ? 0 : firstRowHeight + CGFloat(rows.count - 1) * BrowserLayoutPlan.rowHeight
+            rows.isEmpty ? 0 : BrowserLayoutPlan.span(rows.count) + 2 * BrowserLayoutPlan.padding
         }
 
         /// Whether a corner of its own stands at one of the bar's ends.
@@ -114,32 +111,32 @@ struct BrowserLayoutPlan {
             hides && !revealed ? BrowserLayoutPlan.revealStrip : height
         }
 
-        func height(ofRow index: Int) -> CGFloat {
-            index == 0 ? firstRowHeight : BrowserLayoutPlan.rowHeight
-        }
-
         /// Whether the bar starts with the window's buttons.
         @MainActor var holdsWindowButtons: Bool {
             BrowserLayoutPlan.startsWithWindowButtons(region.items)
         }
 
-        @MainActor init(region: LayoutRegion, firstRowHeight: CGFloat, holdsOwnCorner: Bool) {
+        @MainActor init(region: LayoutRegion, holdsOwnCorner: Bool) {
             self.region = region
             rows = region.items.compactMap(BrowserLayoutPlan.row)
-            self.firstRowHeight = firstRowHeight
             self.holdsOwnCorner = holdsOwnCorner
         }
     }
 
     // MARK: - Static Variables
 
-    /// The height of a row of chrome in a bar, after a top bar's first.
-    nonisolated static let rowHeight: CGFloat = 40
-    /// The room between two pieces in a row.
-    nonisolated static let gutter: CGFloat = 6
-    /// How far each plate, row and card down a side stands in from the
-    /// side's edges in the layout editor.
-    nonisolated static let editorSideMargin: CGFloat = 4
+    /// The width of one unit of the layout's implicit grid, and the height
+    /// of a row of chrome.
+    nonisolated static let unit = CGFloat(LayoutPieceKind.unitPoints)
+    /// The height of a row of chrome: one grid unit.
+    nonisolated static let rowHeight = unit
+    /// The room between two grid units: between two pieces in a row, two
+    /// rows of a bar, and two items down a side.
+    nonisolated static let gutter = CGFloat(LayoutPieceKind.gapPoints)
+    /// How far every region keeps its grid in from its edges, so nothing in
+    /// it touches them. One row with its padding is as tall as the window's
+    /// title bar, and a rail is one unit wide with its padding.
+    nonisolated static let padding: CGFloat = 6
     /// The narrowest the page gets: the window keeps the sides and this much
     /// between them, and in full screen, where the window can't grow, the
     /// side across from the sidebar gives way to keep it.
@@ -147,8 +144,10 @@ struct BrowserLayoutPlan {
     /// The strip along the window's edge that shows a bar hidden until
     /// pointed at.
     nonisolated static let revealStrip: CGFloat = 5
-    /// The width of one unit of the layout's implicit grid.
-    nonisolated static let unit = CGFloat(LayoutPieceKind.unitPoints)
+    /// How far `units` grid units reach, with the gutters between them.
+    nonisolated static func span(_ units: Int) -> CGFloat {
+        CGFloat(units) * unit + CGFloat(max(0, units - 1)) * gutter
+    }
 
     // MARK: - Variables
 
@@ -178,8 +177,8 @@ struct BrowserLayoutPlan {
         let primary = sides.first { $0.holdsOpenTabs } ?? sides.first
         self.primary = primary
         secondary = sides.first { $0.edge != primary?.edge }
-        top = Self.bar(in: layout, edge: .top, firstRowHeight: BrowserPageBarMetrics.topSectionHeight)
-        bottom = Self.bar(in: layout, edge: .bottom, firstRowHeight: Self.rowHeight)
+        top = Self.bar(in: layout, edge: .top)
+        bottom = Self.bar(in: layout, edge: .bottom)
     }
 
     // MARK: - Actions - Window
@@ -203,7 +202,7 @@ struct BrowserLayoutPlan {
     @MainActor var pageFloor: CGFloat {
         let rows = [top, bottom].compactMap { $0 }.flatMap(\.rows)
         let least = rows.map(leastWidth(of:)).max() ?? 0
-        return max(Self.minimumPageWidth, least + 2 * (Self.gutter + 2))
+        return max(Self.minimumPageWidth, least + 2 * Self.padding)
     }
 
     /// The width of the side across from the sidebar: the width the layout
@@ -236,7 +235,7 @@ struct BrowserLayoutPlan {
         let corners = ownCorners.filter { $0.corner.side == side.region.edge }.map(Self.row(of:))
         let rows = side.region.items.compactMap(Self.row) + corners
         let least = rows.map(leastWidth(of:)).max() ?? 0
-        return least + 2 * BrowserSidebarMetrics.layerInset
+        return least + 2 * Self.padding
     }
 
     /// The least width `row` needs to keep in view what never folds, and the
@@ -249,14 +248,13 @@ struct BrowserLayoutPlan {
         return widths.reduce(0, +) + CGFloat(max(0, widths.count - 1)) * Self.gutter
     }
 
-    /// The narrowest `piece` draws across a row: a control's own width, a
+    /// The narrowest `piece` draws across a row: a control's cells, a
     /// growing piece's least, or its units' width or least, whichever is less.
     @MainActor static func leastWidth(of piece: LayoutPiece) -> CGFloat {
-        if let width = piece.kind.controlWidth { return CGFloat(width) }
+        if let units = piece.kind.controlUnits { return span(Int(units)) }
         let least = CGFloat(piece.kind.minimumWidth)
         if piece.grows || piece.kind == .flexibleSpace { return least }
-        let units = CGFloat(max(1, piece.units))
-        return min(least, units * unit + (units - 1) * gutter)
+        return min(least, span(max(1, Int(piece.units))))
     }
 
     /// Whether `piece` stays in view in a row however narrow: a piece every
@@ -395,13 +393,13 @@ struct BrowserLayoutPlan {
         item.visit(with: PieceCollector())
     }
 
-    @MainActor private static func bar(in layout: DeviceLayout, edge: LayoutEdge, firstRowHeight: CGFloat) -> Bar? {
+    @MainActor private static func bar(in layout: DeviceLayout, edge: LayoutEdge) -> Bar? {
         guard let region = layout.regions.first(where: { $0.edge == edge }), region.extent > 0 else { return nil }
         let holdsOwnCorner = layout.corners.contains { corner in
             corner.corner.bar == edge && corner.owner.holdsPieces
                 && layout.regions.contains { $0.edge == corner.corner.side && $0.extent > 0 }
         }
-        let bar = Bar(region: region, firstRowHeight: firstRowHeight, holdsOwnCorner: holdsOwnCorner)
+        let bar = Bar(region: region, holdsOwnCorner: holdsOwnCorner)
         return bar.rows.isEmpty ? nil : bar
     }
 

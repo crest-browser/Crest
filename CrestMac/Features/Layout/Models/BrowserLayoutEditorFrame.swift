@@ -119,39 +119,44 @@ struct BrowserLayoutEditorFrame {
         return side(edge == .trailing ? .trailing : .leading)
     }
 
-    /// How far the tray stands in from the page's edges, which leaves the
-    /// closed edges' grips their band.
-    static let trayInset: CGFloat = 36
+    /// The band round the tray, inside the page, that holds each edge's grip
+    /// or its region's menu: a margin, the grip, and the same margin again
+    /// before the tray.
+    static let bandMargin: CGFloat = 12
+    static let gripDepth: CGFloat = 28
+    static var band: CGFloat { 2 * bandMargin + gripDepth }
 
-    /// The tray, resting where the page is.
+    /// The tray, resting where the page is, clear of the band round it.
     var tray: CGRect {
-        page.insetBy(dx: Self.trayInset, dy: Self.trayInset)
+        page.insetBy(dx: Self.band, dy: Self.band)
     }
 
-    /// The band along each closed edge, inside the page, that a piece
-    /// dropped on opens.
+    /// The middle of the band along `edge`, where its grip or its region's
+    /// menu stands.
+    func bandCenter(along edge: LayoutEdge) -> CGPoint {
+        let inset = Self.bandMargin + Self.gripDepth / 2
+        if edge == .top { return CGPoint(x: page.midX, y: page.minY + inset) }
+        if edge == .bottom { return CGPoint(x: page.midX, y: page.maxY - inset) }
+        if edge == .leading { return CGPoint(x: page.minX + inset, y: page.midY) }
+        return CGPoint(x: page.maxX - inset, y: page.midY)
+    }
+
+    /// The grip along each closed edge, in the band round the tray, that a
+    /// piece dropped on opens.
     @MainActor
     func closedEdges(of layout: DeviceLayout) -> [Zone] {
         let open = Set(layout.regions.filter { $0.extent > 0 && ($0.edge.isSide || !$0.items.isEmpty) }.map(\.edge))
-        let depth = Self.trayInset - 6
         return LayoutEdge.all.filter { !open.contains($0) }.map { edge in
-            let rect: CGRect
-            if edge == .top {
-                rect = CGRect(
-                    x: page.minX + depth, y: page.minY + 3, width: max(0, page.width - 2 * depth), height: depth)
-            } else if edge == .bottom {
-                rect = CGRect(
-                    x: page.minX + depth, y: page.maxY - depth - 3, width: max(0, page.width - 2 * depth),
-                    height: depth)
-            } else if edge == .leading {
-                rect = CGRect(
-                    x: page.minX + 3, y: page.minY + depth, width: depth, height: max(0, page.height - 2 * depth))
-            } else {
-                rect = CGRect(
-                    x: page.maxX - depth - 3, y: page.minY + depth, width: depth,
-                    height: max(0, page.height - 2 * depth))
-            }
-            return Zone(edge: edge, rect: rect)
+            let center = bandCenter(along: edge)
+            let size =
+                edge.isSide
+                ? CGSize(width: Self.gripDepth, height: tray.height)
+                : CGSize(width: tray.width, height: Self.gripDepth)
+            return Zone(
+                edge: edge,
+                rect: CGRect(
+                    x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width,
+                    height: size.height))
         }
     }
 }

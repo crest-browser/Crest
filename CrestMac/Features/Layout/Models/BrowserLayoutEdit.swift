@@ -381,7 +381,7 @@ extension BrowserLayoutEditorSession.Target {
 
 extension LayoutPieceKind {
     /// Whether the piece is a button, which stands in a row.
-    var isControl: Bool { controlWidth != nil }
+    var isControl: Bool { controlUnits != nil }
 
     /// A new piece of this kind with no size yet, a size no place allows, so
     /// wherever it lands it starts at that place's standard size.

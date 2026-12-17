@@ -36,10 +36,18 @@ struct BrowserLayoutSideContent: View {
         return side.narrowed
     }
 
+    /// Whether the side reaches the window's top and starts with no row
+    /// of buttons there.
+    private var clearsTitleBar: Bool {
+        !shown.startsWithRow && context.plan.insets(of: shown).top == 0
+    }
+
     // MARK: - Actions - Presentation
 
     var body: some View {
-        VStack(spacing: shown.isRail ? BrowserLayoutPlan.gutter : 0) {
+        // Everything down a side stands on the grid: a gutter apart, with
+        // the side's padding all round.
+        VStack(spacing: BrowserLayoutPlan.gutter) {
             ForEach(BrowserLayoutPlan.runs(shown.head)) { run in
                 BrowserLayoutSideRun(
                     run: run, side: shown, isFirst: run.id == shown.head.first.map(BrowserLayoutPlan.identity),
@@ -51,10 +59,10 @@ struct BrowserLayoutSideContent: View {
                 BrowserLayoutSideRun(run: run, side: shown, isFirst: false, context: context)
             }
         }
-        .padding(.bottom, shown.isRail ? BrowserLayoutPlan.gutter : 0)
-        // A side that doesn't start with a row of buttons keeps clear of the
-        // window's title bar, as a row would.
-        .padding(.top, shown.startsWithRow ? 0 : BrowserChromeLayout.sidebarTitlebarHeight)
+        .padding(BrowserLayoutPlan.padding)
+        // A side under the window's title bar that doesn't start with a row
+        // of buttons leaves that row empty, so the window moves by it.
+        .padding(.top, clearsTitleBar ? BrowserLayoutPlan.rowHeight + BrowserLayoutPlan.gutter : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
@@ -94,8 +102,10 @@ struct BrowserLayoutSideContent: View {
             .environment(\.spacePagerAddressBand, SpacePagerAddressBand(height: 0, spring: nil))
             .clipped()
             .padding(.top, -BrowserTabSelectionGlow.outset)
+            // The Space's pages keep their own inset from the side's edges.
+            .padding(.horizontal, -BrowserLayoutPlan.padding)
         } else {
-            VStack(spacing: shown.isRail ? BrowserLayoutPlan.gutter : context.isInEditor ? 0 : 4) {
+            VStack(spacing: BrowserLayoutPlan.gutter) {
                 ForEach(BrowserLayoutPlan.placed(shown.spaceItems)) { placed in
                     BrowserLayoutSideItem(item: placed.item, side: shown, isFirst: false, context: context)
                         .frame(maxHeight: BrowserLayoutPlan.piece(placed.item)?.kind == .openTabs ? .infinity : nil)
@@ -116,8 +126,9 @@ struct BrowserLayoutSideRun: View {
     let isFirst: Bool
     let context: BrowserLayoutPieceContext
 
+    /// The card's corners, a plate's, as the card is the widgets' cells.
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: CrestRadius.card, style: .continuous)
+        RoundedRectangle(cornerRadius: BrowserLayoutEditablePiece<EmptyView>.plateRadius, style: .continuous)
     }
 
     // MARK: - Actions - Presentation
@@ -128,20 +139,17 @@ struct BrowserLayoutSideRun: View {
                 BrowserLayoutSideItem(item: placed.item, side: side, isFirst: isFirst, context: context)
             }
         } else if context.isInEditor {
-            // Each widget a row of one card, as the deck shows them.
-            VStack(spacing: 2) {
+            // Each widget a row of one card, as the deck shows them; the
+            // card is as large as their cells.
+            VStack(spacing: BrowserLayoutPlan.gutter) {
                 ForEach(BrowserLayoutPlan.placed(run.items)) { placed in
                     BrowserLayoutSideItem(item: placed.item, side: side, isFirst: false, context: context)
                 }
             }
-            .padding(4)
             .background {
                 CrestSurfaceLayer(shape: shape)
-                    .overlay { shape.stroke(CrestBrandTheme.line, lineWidth: CrestLayout.hairline) }
+                    .overlay { shape.strokeBorder(CrestBrandTheme.line, lineWidth: CrestLayout.hairline) }
             }
-            .crestElevation(.card)
-            .padding(.horizontal, BrowserLayoutPlan.editorSideMargin)
-            .padding(.vertical, BrowserLayoutPlan.gutter / 2)
         } else if let first = run.items.first {
             // The deck shows every widget that has something to show.
             BrowserLayoutSideItem(item: first, side: side, isFirst: false, context: context)
@@ -169,7 +177,6 @@ struct BrowserLayoutSideItem: View {
         } else if let piece = BrowserLayoutPlan.piece(item) {
             BrowserLayoutPieceView(piece: piece, form: side.isRail ? .rail : .column, context: context)
                 .frame(maxHeight: piece.kind == .flexibleSpace ? .infinity : nil)
-                .padding(.vertical, piece.kind == .addressField && !side.isRail ? 2 : 0)
         }
     }
 
@@ -180,16 +187,21 @@ struct BrowserLayoutSideItem: View {
                     BrowserLayoutPieceView(piece: piece, form: .rail, context: context)
                 }
             }
-            .padding(.top, isFirst ? BrowserChromeLayout.sidebarTitlebarHeight : 0)
+            // A rail's first buttons stand below the window's title bar.
+            .padding(
+                .top,
+                isFirst && context.plan.insets(of: side).top == 0
+                    ? BrowserLayoutPlan.rowHeight + BrowserLayoutPlan.gutter : 0
+            )
             .frame(maxWidth: .infinity)
         } else {
             BrowserLayoutRow(row: row, form: .row, context: context)
-                .padding(
-                    .horizontal,
-                    context.isInEditor ? BrowserLayoutPlan.editorSideMargin : BrowserSidebarMetrics.layerInset
-                )
-                .frame(height: isFirst ? BrowserChromeLayout.sidebarTitlebarHeight : BrowserLayoutPlan.rowHeight)
-                .background { BrowserLayoutChromeSurface(isInEditor: context.isInEditor) }
+                .frame(height: BrowserLayoutPlan.rowHeight)
+                // The room round the row moves the window as the row does.
+                .background {
+                    BrowserLayoutChromeSurface(isInEditor: context.isInEditor)
+                        .padding(-BrowserLayoutPlan.padding)
+                }
         }
     }
 }
@@ -356,8 +368,8 @@ struct BrowserLayoutCornerView: View {
     var body: some View {
         let isTop = corner.corner.bar == .top
         BrowserLayoutRow(row: BrowserLayoutPlan.row(of: corner), form: .bar, context: context)
-            .padding(.horizontal, BrowserLayoutPlan.gutter + 2)
-            .frame(height: bar.height(ofRow: isTop ? 0 : max(0, bar.rows.count - 1)))
+            .frame(height: BrowserLayoutPlan.rowHeight)
+            .padding(BrowserLayoutPlan.padding)
             .frame(maxHeight: .infinity, alignment: isTop ? .top : .bottom)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(corner.owner.title))
@@ -374,13 +386,13 @@ struct BrowserLayoutBarView: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(bar.rows.enumerated()), id: \.element.id) { index, row in
+        VStack(spacing: BrowserLayoutPlan.gutter) {
+            ForEach(bar.rows) { row in
                 BrowserLayoutRow(row: row, form: .bar, context: context)
-                    .padding(.horizontal, BrowserLayoutPlan.gutter + 2)
-                    .frame(height: bar.height(ofRow: index))
+                    .frame(height: BrowserLayoutPlan.rowHeight)
             }
         }
+        .padding(BrowserLayoutPlan.padding)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(bar.region.edge.title))
     }

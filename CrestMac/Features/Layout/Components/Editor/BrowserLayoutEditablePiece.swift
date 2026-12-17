@@ -15,6 +15,8 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
     private static var widestWiggling: CGFloat { 160 }
     /// The size of the badge that removes the piece.
     static var badgeSize: CGFloat { 18 }
+    /// The corners of a piece's plate.
+    static var plateRadius: CGFloat { CrestRadius.compact + 2 }
     /// The narrowest room that shows a plate; squeezed narrower, it is the
     /// gap it keeps.
     private static var flexiblePlateWidth: CGFloat { 24 }
@@ -39,6 +41,10 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
     /// Whether this is the piece being dragged, which leaves its slot open.
     private var isLifted: Bool { session.drag?.piece.id == piece.id }
 
+    /// Whether the piece is carried, or settling into its slot, where the
+    /// editor draws it floating instead.
+    private var isFloating: Bool { isLifted || session.landing?.piece.id == piece.id }
+
     /// The sizes the piece can take where it stands.
     private var span: LayoutSpan? {
         form.isAcross ? (piece.kind.bar ?? piece.kind.side) : (piece.kind.side ?? piece.kind.bar)
@@ -60,7 +66,7 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
     }
 
     private var plateShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: CrestRadius.compact + 2, style: .continuous)
+        RoundedRectangle(cornerRadius: Self.plateRadius, style: .continuous)
     }
 
     // MARK: - Actions - Presentation
@@ -68,15 +74,12 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
     var body: some View {
         TimelineView(.animation(paused: !wiggles)) { timeline in
             let seconds = timeline.date.timeIntervalSinceReferenceDate
+            // The plate is the piece's cells.
             content()
                 .allowsHitTesting(false)
-                .opacity(isLifted ? 0 : 1)
-                .padding(2)
+                .clipShape(plateShape)
+                .opacity(isFloating ? 0 : 1)
                 .background { plate }
-                // Down a side, every plate keeps the same margin from the
-                // side's edges and from the next.
-                .padding(.horizontal, form == .column ? BrowserLayoutPlan.editorSideMargin : 0)
-                .padding(.vertical, form == .column ? BrowserLayoutPlan.gutter / 2 : 0)
                 .rotationEffect(
                     .degrees(
                         wiggles ? wiggleDegrees * sin(seconds * 2 * .pi * Self.wiggleFrequency + wigglePhase) : 0))
@@ -85,8 +88,6 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
             // The piece the keyboard has picked.
             if session.selection == piece.id, !isLifted {
                 plateShape.strokeBorder(CrestBrandTheme.accent, lineWidth: 2)
-                    .padding(.horizontal, form == .column ? BrowserLayoutPlan.editorSideMargin : 0)
-                    .padding(.vertical, form == .column ? BrowserLayoutPlan.gutter / 2 : 0)
             }
         }
         .overlay(alignment: .topTrailing) { removeBadge }
@@ -98,8 +99,9 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
             width = frame.width
             top = frame.minY
             session.frames.pieces[piece.id] = frame
+            if isLifted, session.slot != frame { session.slot = frame }
         }
-        .gesture(drag)
+        .gesture(carrying)
         .contextMenu { menu }
         .help(Text(piece.kind.title))
         .accessibilityElement(children: .ignore)
@@ -145,13 +147,16 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
         }
     }
 
-    private var drag: some Gesture {
+    /// Picks the piece up. The session follows the pointer from then on,
+    /// as this view goes once the piece moves to another region.
+    private var carrying: some Gesture {
         DragGesture(minimumDistance: 3, coordinateSpace: .named(BrowserLayoutEditorView.space))
             .onChanged { value in
-                if session.drag == nil { session.lift(piece, at: value.location, pressedAt: value.startLocation) }
-                session.move(to: value.location, over: editor.target(value.location))
+                guard session.drag == nil else { return }
+                editor.lift(piece, at: value.location, pressedAt: value.startLocation)
+                editor.move(to: value.location)
             }
-            .onEnded { value in session.release(at: value.location, over: editor.target(value.location)) }
+            .onEnded { value in editor.release(at: value.location) }
     }
 
     // MARK: - Actions - Menu

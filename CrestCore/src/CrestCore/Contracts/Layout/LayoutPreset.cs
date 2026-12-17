@@ -42,7 +42,7 @@ public sealed class LayoutPreset {
     /// A narrow rail of icons beside the page, the address field on top.
     public static readonly LayoutPreset Icons = new(name: "icons", title: "Icons", note: "A rail of icons",
         symbol: "sidebar.squares.left", regions: primary => [
-            Side(primary, 60, [Column(LayoutPieceKind.PinnedTabs, units: 3), Column(LayoutPieceKind.OpenTabs), Column(LayoutPieceKind.SpaceSwitcher, units: 3)]),
+            Side(primary, LayoutEdge.RailMinimumWidth, [Column(LayoutPieceKind.PinnedTabs, units: 3), Column(LayoutPieceKind.OpenTabs), Column(LayoutPieceKind.SpaceSwitcher, units: 3)]),
             new(LayoutEdge.Top, 1, false, [
                 Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload), Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.Library))
             ])

@@ -103,16 +103,21 @@ struct BrowserLayoutPieceView: View {
         }
     }
 
+    /// The piece on the grid: a control in its cells, a piece sized in
+    /// units across its row as wide as they reach, and down a side in the
+    /// editor as tall as they reach.
     private var sized: some View {
         content
             .frame(width: unitsWidth == nil ? fixedWidth : nil, height: fixedHeight)
-            .frame(minWidth: leastWidth, maxWidth: growsAcross ? .infinity : unitsWidth)
+            .frame(
+                minWidth: leastWidth, maxWidth: growsAcross ? .infinity : unitsWidth, minHeight: leastHeight,
+                maxHeight: growsDown ? .infinity : nil)
     }
 
     /// The width a piece sized in grid units draws at while its row has room;
     /// a narrow row may draw it as narrow as the piece's least width.
     private var unitsWidth: CGFloat? {
-        guard kind.controlWidth == nil, kind.minimumWidth > 0, let fixedWidth, CGFloat(kind.minimumWidth) < fixedWidth
+        guard kind.controlUnits == nil, kind.minimumWidth > 0, let fixedWidth, CGFloat(kind.minimumWidth) < fixedWidth
         else { return nil }
         return fixedWidth
     }
@@ -179,19 +184,35 @@ struct BrowserLayoutPieceView: View {
 
     /// Whether the piece takes the room its row has left.
     private var growsAcross: Bool {
-        form.isAcross && (piece.grows || kind == .flexibleSpace) && kind.controlWidth == nil
+        form.isAcross && (piece.grows || kind == .flexibleSpace) && kind.controlUnits == nil
+    }
+
+    /// Whether the piece takes the room its side's column has left.
+    private var growsDown: Bool {
+        form == .column && (piece.grows || kind == .flexibleSpace)
     }
 
     private var fixedWidth: CGFloat? {
-        if form.isRail { return nil }
-        if let width = kind.controlWidth { return form.isAcross || kind == .windowButtons ? CGFloat(width) : nil }
+        // A rail is one cell wide.
+        if form.isRail { return BrowserLayoutPlan.unit }
+        if let units = kind.controlUnits { return BrowserLayoutPlan.span(Int(units)) }
         guard form.isAcross, !growsAcross else { return nil }
-        let units = CGFloat(max(1, piece.units))
-        return units * BrowserLayoutPlan.unit + (units - 1) * BrowserLayoutPlan.gutter
+        return BrowserLayoutPlan.span(max(1, Int(piece.units)))
     }
 
+    /// A control is one cell tall, as is everything across a row and the
+    /// address field anywhere. Down a side, the editor draws a piece as tall
+    /// as its units reach.
     private var fixedHeight: CGFloat? {
-        kind == .windowButtons && !form.isAcross ? BrowserChromeLayout.sidebarTitlebarHeight : nil
+        if kind.controlUnits != nil || form.isAcross || kind == .addressField { return BrowserLayoutPlan.unit }
+        guard context.isInEditor, form == .column, !growsDown else { return nil }
+        return BrowserLayoutPlan.span(max(1, Int(piece.units)))
+    }
+
+    /// The least a piece that grows down a side draws at in the editor.
+    private var leastHeight: CGFloat? {
+        guard context.isInEditor, growsDown else { return nil }
+        return BrowserLayoutPlan.span(max(1, Int(piece.units)))
     }
 
     // MARK: - Actions - Pieces
@@ -205,19 +226,38 @@ struct BrowserLayoutPieceView: View {
         }
     }
 
-    /// The room the window's own buttons stand in. They are AppKit's, so a
-    /// marker along the room's top tells the window where to put them.
+    /// The cells the window's own buttons stand in. They are AppKit's, so a
+    /// marker tells the window where to put them: as far along and down from
+    /// their own place as centres them in the cells.
     private var windowButtonsRoom: some View {
         Color.clear
-            .frame(maxHeight: .infinity)
-            .overlay(alignment: .top) {
-                BrowserWindowControlsAnchorMarker(anchor: context.windowControls)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 1)
-                    .allowsHitTesting(false)
+            .overlay(alignment: .topLeading) {
+                GeometryReader { proxy in
+                    let reach = Self.windowButtonsReach(in: proxy.size)
+                    BrowserWindowControlsAnchorMarker(anchor: context.windowControls)
+                        .frame(width: reach.width, height: 1)
+                        .padding(.leading, reach.minX)
+                        .padding(.top, reach.minY)
+                        .allowsHitTesting(false)
+                }
             }
             .background { BrowserWindowTitleBarSurface() }
             .accessibilityHidden(true)
+    }
+
+    /// Where the window's own buttons stand in AppKit's title bar: their
+    /// first one's distance from the window's edge, how far they reach from
+    /// it, and their centre's height.
+    private static let nativeWindowButtons = (inset: CGFloat(19), width: CGFloat(60), centerY: CGFloat(26))
+
+    /// The marker's span in cells of `size`: AppKit's place for the buttons,
+    /// moved so they stand centred in the cells. A marker at the cells'
+    /// leading edge and the window's top leaves them where AppKit puts them.
+    static func windowButtonsReach(in size: CGSize) -> CGRect {
+        let native = nativeWindowButtons
+        let along = (size.width - native.width) / 2 - native.inset
+        return CGRect(
+            x: along, y: size.height / 2 - native.centerY, width: size.width - 2 * along, height: 1)
     }
 
     private var navigationPort: BrowserSidebarNavigationPort {
@@ -324,7 +364,8 @@ struct BrowserLayoutPieceView: View {
                     siteControlContextMenuPresentationChanged: {
                         model.chrome.utilityPresentation.setSiteControlContextMenuPresented($0)
                     },
-                    horizontalInset: form.isAcross ? 0 : BrowserSidebarMetrics.layerInset,
+                    // Down a side, in line with the Space's pages.
+                    horizontalInset: form.isAcross ? 0 : BrowserSidebarMetrics.layerInset - BrowserLayoutPlan.padding,
                     // A Site Controls piece of its own takes the page's
                     // prompts; the field keeps its other buttons.
                     showsSiteControlButton: !context.plan.showsSiteControlsAlone

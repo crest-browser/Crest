@@ -4,6 +4,11 @@ import SwiftUI
 /// still, holding no page and none of its requests, so the editor never
 /// becomes a second place a site's prompt opens from.
 struct BrowserLayoutFieldStandIn: View {
+    // MARK: - Static Variables
+
+    /// How far the field stands in from its plate.
+    private static let inset: CGFloat = 4
+
     // MARK: - Variables
 
     let kind: LayoutPieceKind
@@ -22,13 +27,13 @@ struct BrowserLayoutFieldStandIn: View {
                 }
                 .font(.callout)
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, minHeight: 30, maxHeight: 30)
+                .padding(.horizontal, 10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background {
-                    CrestSurfaceLayer(
-                        shape: RoundedRectangle(cornerRadius: CrestRadius.compact + 2, style: .continuous))
+                    CrestSurfaceLayer(shape: RoundedRectangle(cornerRadius: CrestRadius.compact, style: .continuous))
                 }
-                .padding(.horizontal, form.isAcross ? 0 : BrowserSidebarMetrics.layerInset)
+                // The field stands evenly inside its plate.
+                .padding(Self.inset)
             } else {
                 Image(systemName: kind == .addressField ? "magnifyingglass" : kind.symbol)
                     .font(.system(size: 13, weight: .medium))

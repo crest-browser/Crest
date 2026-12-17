@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// One window's layout editing, which lasts while the editor shows: the piece
@@ -45,6 +46,9 @@ final class BrowserLayoutEditorSession {
         /// Where the press that picked the piece up began, which names that
         /// press until it is released.
         let press: CGPoint
+        /// Where in the piece it was picked up, which stays under the
+        /// pointer as the piece takes the shape of where it would land.
+        let grab: UnitPoint
         var location: CGPoint
         var target: Target?
         /// The layout with the piece where it would land, when the core
@@ -54,9 +58,21 @@ final class BrowserLayoutEditorSession {
         var problem: LayoutProblem?
     }
 
+    /// A piece just put down, settling into its place.
+    struct Landing: Equatable {
+        let piece: LayoutPiece
+        /// Where it settles.
+        let frame: CGRect
+    }
+
     // MARK: - Variables
 
     var drag: Drag?
+    /// Where the editor draws the dragged piece's open slot, the shape the
+    /// floating piece takes.
+    var slot: CGRect?
+    /// The piece just put down, while it settles into its slot.
+    var landing: Landing?
     /// The piece the keyboard has picked, which the arrow keys move and
     /// Delete takes out.
     var selection: UUID?
@@ -71,8 +87,18 @@ final class BrowserLayoutEditorSession {
     /// by Escape or a change made elsewhere, so moving on doesn't pick the
     /// piece up again until it is released. A new press starts afresh.
     private var cancelledPress: CGPoint?
-    /// Where the editor last drew each piece and row, which a drag reads.
+    /// Where the editor last drew each piece and row.
     @ObservationIgnored var frames = BrowserLayoutEditorFrames()
+    /// The layout as the editor drew it when the drag began, which the drag
+    /// aims by, so the room the pieces make for it never moves its aim.
+    @ObservationIgnored private var aim: BrowserLayoutEditorTargeting?
+    /// Where the editor's top leading corner stands in its window.
+    @ObservationIgnored var origin: CGPoint = .zero
+    /// Follows the pointer while a piece is carried. The view a drag began
+    /// in goes once the piece moves to another region, and its gesture with
+    /// it, so the session follows the pointer to the release itself.
+    @ObservationIgnored private var pointerMonitor: Any?
+    @ObservationIgnored private weak var followedWindow: NSWindow?
     @ObservationIgnored private let core: CrestCore
 
     var canUndo: Bool { !undoStack.isEmpty }
@@ -125,14 +151,34 @@ final class BrowserLayoutEditorSession {
 
     // MARK: - Actions - Dragging
 
-    /// Picks `piece` up at `location`, in the press that began at `press`.
-    func lift(_ piece: LayoutPiece, at location: CGPoint, pressedAt press: CGPoint) {
+    /// Picks `piece` up at `location`, in the press that began at `press`,
+    /// to aim by `aim`.
+    func lift(
+        _ piece: LayoutPiece, at location: CGPoint, pressedAt press: CGPoint, aim: BrowserLayoutEditorTargeting
+    ) {
         follow()
         guard cancelledPress != press, drag?.piece.id != piece.id, let revision else { return }
         cancelledPress = nil
         message = nil
         selection = nil
-        drag = Drag(piece: piece, revision: revision, press: press, location: location)
+        landing = nil
+        self.aim = aim
+        let stood = frames.pieces[piece.id]
+        slot = stood
+        let grab = stood.map {
+            UnitPoint(
+                x: min(max((press.x - $0.minX) / max($0.width, 1), 0), 1),
+                y: min(max((press.y - $0.minY) / max($0.height, 1), 0), 1))
+        }
+        drag = Drag(piece: piece, revision: revision, press: press, grab: grab ?? .center, location: location)
+        followPointer()
+    }
+
+    /// Where the dragged piece would land at `point`, aimed by the layout as
+    /// it stood when the drag began.
+    func target(at point: CGPoint) -> Target? {
+        guard let shown, let aim else { return nil }
+        return aim.target(at: point, base: shown, dragged: drag?.piece)
     }
 
     /// Moves the dragged piece to `location`, over `target`.
@@ -157,6 +203,10 @@ final class BrowserLayoutEditorSession {
     func drop() {
         guard let drag else { return }
         self.drag = nil
+        aim = nil
+        // It settles into the slot it left open, or back where it stood.
+        landing = drag.target == .tray ? nil : slot.map { Landing(piece: drag.piece, frame: $0) }
+        slot = nil
         if let candidate = drag.candidate, candidate != shown {
             send(ReviseDeviceLayout(layout: candidate, expectedRevision: drag.revision))
         } else if let problem = drag.problem {
@@ -164,22 +214,70 @@ final class BrowserLayoutEditorSession {
         }
     }
 
+    /// The piece put down has settled.
+    func settle() {
+        landing = nil
+    }
+
     /// The pointer let go: the drag lands at `location`, over `target`,
-    /// unless it was cancelled while the button was down.
+    /// unless it was cancelled while the button was down, and the piece
+    /// settles into its slot.
     func release(at location: CGPoint, over target: Target?) {
+        stopFollowingPointer()
         guard drag != nil else {
             cancelledPress = nil
             return
         }
-        move(to: location, over: target)
-        drop()
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        withAnimation(CrestMotion.dragPreview.unlessReducingMotion(reduceMotion)) {
+            move(to: location, over: target)
+            drop()
+        } completion: { [weak self] in
+            self?.settle()
+        }
+    }
+
+    // MARK: - Actions - Pointer
+
+    private func followPointer() {
+        followedWindow = NSApp.currentEvent?.window ?? NSApp.keyWindow
+        guard pointerMonitor == nil else { return }
+        pointerMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp]) {
+            [weak self] event in
+            MainActor.assumeIsolated {
+                guard let self, self.drag != nil, let point = self.point(of: event) else { return }
+                if event.type == .leftMouseUp {
+                    self.release(at: point, over: self.target(at: point))
+                } else {
+                    self.move(to: point, over: self.target(at: point))
+                }
+            }
+            return event
+        }
+    }
+
+    private func stopFollowingPointer() {
+        if let pointerMonitor { NSEvent.removeMonitor(pointerMonitor) }
+        pointerMonitor = nil
+        followedWindow = nil
+    }
+
+    /// Where `event` happened in the editor, if in its window.
+    private func point(of event: NSEvent) -> CGPoint? {
+        guard let window = event.window, window === followedWindow, let view = window.contentView else { return nil }
+        let point = view.convert(event.locationInWindow, from: nil)
+        let y = view.isFlipped ? point.y : view.bounds.height - point.y
+        return CGPoint(x: point.x - origin.x, y: y - origin.y)
     }
 
     /// Ends the drag where it began, as Escape does. A drag cancelled with
     /// the button still down stays cancelled until it is released.
     func cancelDrag() {
+        stopFollowingPointer()
         guard let drag else { return }
         self.drag = nil
+        aim = nil
+        slot = nil
         cancelledPress = drag.press
     }
 
