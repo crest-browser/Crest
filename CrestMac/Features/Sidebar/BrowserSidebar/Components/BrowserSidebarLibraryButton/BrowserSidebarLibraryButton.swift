@@ -34,6 +34,8 @@ struct BrowserSidebarLibraryButton: View {
     let flyout: BrowserSidebarLibraryFlyoutPresentation
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The layout editor's picture of the button lists nothing.
+    @Environment(\.browserLayoutIsPicture) private var isPicture
     @Environment(BrowserMacDownloadFeedbackState.self) private var downloadFeedback: BrowserMacDownloadFeedbackState?
 
     // MARK: - Initializers
@@ -92,12 +94,14 @@ struct BrowserSidebarLibraryButton: View {
             }
             .accessibilityValue(accessibilityValue)
             .accessibilityIdentifier("library-button")
-            .onHover { flyout.pointerOnButton($0, hasDownloads: listsDownloads) }
+            .onHover { flyout.pointerOnButton($0 && !isPicture, hasDownloads: listsDownloads) }
             .anchorPreference(key: BrowserSidebarLibraryFlyout.CornerAnchor.self, value: .bounds) { $0 }
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .global)
             } action: { frame in
-                recordFrame(frame)
+                // A finished download flies to the real button, never to a
+                // picture of it.
+                if !isPicture { recordFrame(frame) }
             }
     }
 

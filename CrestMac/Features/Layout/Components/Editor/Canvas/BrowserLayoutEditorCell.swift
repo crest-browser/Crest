@@ -12,6 +12,20 @@ import SwiftUI
 /// it moves.
 @MainActor
 final class BrowserLayoutEditorCell<Content: View>: NSView {
+    // MARK: - Types
+
+    /// A hosting view the pointer passes over: what it draws stands for a
+    /// control rather than being one, so nothing in it hovers or presses.
+    private final class Host: NSHostingView<Content> {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func addTrackingArea(_ trackingArea: NSTrackingArea) {}
+        override func updateTrackingAreas() {}
+        override func mouseEntered(with event: NSEvent) {}
+        override func mouseExited(with event: NSEvent) {}
+        override func mouseMoved(with event: NSEvent) {}
+        override func cursorUpdate(with event: NSEvent) {}
+    }
+
     // MARK: - Static Variables
 
     private static var glideKey: String { "layout-editor-glide" }
@@ -23,7 +37,7 @@ final class BrowserLayoutEditorCell<Content: View>: NSView {
 
     /// What the content rests on, which clips it to the plate's corners.
     let plate = NSView()
-    private let host: NSHostingView<Content>
+    private let host: Host
     /// Which way the layer's y runs against the canvas's.
     var direction: CGFloat = 1
     /// The glide under way: how far from where the cell lies it began, how
@@ -40,7 +54,7 @@ final class BrowserLayoutEditorCell<Content: View>: NSView {
     // MARK: - Initializers
 
     init(content: Content) {
-        host = NSHostingView(rootView: content)
+        host = Host(rootView: content)
         super.init(frame: .zero)
         wantsLayer = true
         plate.wantsLayer = true
@@ -130,13 +144,12 @@ final class BrowserLayoutEditorCell<Content: View>: NSView {
             step: step)
     }
 
-    /// Moves the cell to `origin` at once, carrying on with any glide.
+    /// Moves the cell to `origin` at once, carrying on with any glide. The
+    /// view's own layer never animates the move, and the window draws it
+    /// with the frame, so no transaction forces a pass of its own.
     func follow(to origin: CGPoint) {
         guard frame.origin != origin else { return }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
         setFrameOrigin(origin)
-        CATransaction.commit()
     }
 
     /// Fades the cell in from nothing, grown from `CrestMotion.entranceScale`

@@ -22,6 +22,7 @@ struct BrowserLayoutEditorPieceContent: View {
         BrowserLayoutPieceView(piece: piece, form: form, context: context)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .allowsHitTesting(false)
+            .environment(\.browserLayoutIsPicture, true)
             .modifier(
                 SpaceForegroundBlend(
                     spaces: context.sidebar.availableSpaces, selectedSpaceID: context.model.browser.selectedSpaceID)

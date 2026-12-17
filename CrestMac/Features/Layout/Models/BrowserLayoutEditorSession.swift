@@ -79,6 +79,9 @@ final class BrowserLayoutEditorSession {
     private var cancelledPress: CGPoint?
     /// Where the editor last drew each piece and row.
     @ObservationIgnored var frames = BrowserLayoutEditorFrames()
+    /// The layout and the editor's frame the editor last drew, which a
+    /// piece lifted out of the tray aims by.
+    @ObservationIgnored var drawn: (plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame)?
     /// Where the pointer carrying the piece is, which the editor follows
     /// itself, so carrying it lays nothing out again until it would land
     /// somewhere else.

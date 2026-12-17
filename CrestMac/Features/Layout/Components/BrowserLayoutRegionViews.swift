@@ -468,6 +468,9 @@ struct BrowserLayoutSpaceItem: View {
 
 extension EnvironmentValues {
     @Entry var browserLayoutSpaceParts: BrowserLayoutSpaceParts?
+    /// Whether what draws here is the layout editor's picture of a piece,
+    /// which stands for it and answers no pointer.
+    @Entry var browserLayoutIsPicture = false
 }
 
 /// Gives a region of a customized layout what its pieces draw from, and

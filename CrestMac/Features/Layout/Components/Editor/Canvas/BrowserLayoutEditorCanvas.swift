@@ -136,6 +136,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         self.painter = painter
         appearance = NSAppearance(named: painter.isDark ? .darkAqua : .aqua)
         session.frames = scene.frames
+        session.drawn = (scene.plan, scene.frame)
         session.follower = { [weak self] point in self?.follow(point) }
         let revision = session.shown?.revision
         let redraws = drawnRevision != revision
@@ -322,10 +323,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private func positionCaption() {
         guard let caption, !caption.isHidden, let id = floating, let cell = cells[id] else { return }
         let frame = cell.frame
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
         caption.frame = CGRect(x: frame.midX - 200, y: frame.maxY + 8, width: 400, height: Self.captionHeight)
-        CATransaction.commit()
     }
 
     // MARK: - Actions - Input

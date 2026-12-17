@@ -86,6 +86,7 @@ struct BrowserLayoutEditorComponentTile: View {
                     .frame(width: 60, height: 24)
             } else {
                 BrowserLayoutPieceView(piece: sample, form: .bar, context: pieces.lifted)
+                    .environment(\.browserLayoutIsPicture, true)
                     .frame(width: Self.pictureWidth, height: BrowserLayoutPlan.rowHeight)
                     .scaleEffect(Self.pictureScale)
                     .frame(

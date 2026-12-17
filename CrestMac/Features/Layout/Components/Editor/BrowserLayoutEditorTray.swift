@@ -28,15 +28,8 @@ struct BrowserLayoutEditorTray: View {
     /// takes no changes.
     let editor: BrowserLayoutEditorContext?
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: CrestRadius.panel, style: .continuous)
-    }
-
-    /// Whether a piece of the layout is held over the tray, which takes it out.
-    private var takesDraggedPiece: Bool {
-        session.drag?.target == .tray && session.drag.map { placesPiece($0.piece) } == true
     }
 
     // MARK: - Actions - Presentation
@@ -58,24 +51,15 @@ struct BrowserLayoutEditorTray: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            footer
+            BrowserLayoutEditorTrayFooter(session: session)
         }
         .padding(20)
         .background {
             CrestSurfaceLayer(shape: shape)
                 .overlay { shape.strokeBorder(CrestBrandTheme.line, lineWidth: CrestLayout.hairline) }
         }
-        .overlay {
-            if takesDraggedPiece {
-                shape
-                    .fill(CrestColor.hover)
-                    .overlay { shape.strokeBorder(CrestColor.selectedBorder, lineWidth: 1.5) }
-                    .allowsHitTesting(false)
-            }
-        }
+        .overlay { BrowserLayoutEditorTrayWash(session: session, shape: shape) }
         .crestElevation(.panel)
-        .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: takesDraggedPiece)
-        .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: session.message)
     }
 
     private var sections: some View {
@@ -179,22 +163,81 @@ struct BrowserLayoutEditorTray: View {
     }
 
     private var components: some View {
-        LazyVGrid(columns: Self.columns, spacing: Self.tileSpacing) {
+        let placed = session.shown.map { BrowserLayoutPlan(editing: $0) }
+        return LazyVGrid(columns: Self.columns, spacing: Self.tileSpacing) {
             ForEach(kinds, id: \.tag) { kind in
                 BrowserLayoutEditorComponentTile(
-                    kind: kind, isPlaced: places(kind), session: session, pieces: pieces, editor: editor)
+                    kind: kind, isPlaced: placed?.places(kind) ?? false, session: session, pieces: pieces,
+                    editor: editor)
             }
         }
     }
 
-    private var footer: some View {
+    // MARK: - Actions - Reading
+
+    /// Every kind a person may place, in the core's order. The window's
+    /// buttons are always placed and stay where the window keeps them.
+    private var kinds: [LayoutPieceKind] {
+        LayoutPieceKind.all.filter { $0 != .windowButtons }
+    }
+
+    private var readOnlyCaption: LocalizedStringResource {
+        if session.shown?.isReadOnly == true {
+            return "A newer version of Crest arranged this layout, so it can’t be changed here."
+        }
+        return "This layout can’t be changed any more."
+    }
+}
+
+extension BrowserLayoutEditorTray: @MainActor Equatable {
+    /// The tray is equal to one over the same session, taking changes alike,
+    /// as SwiftUI compares a view's inputs: carrying a piece, which redraws
+    /// the editor round it for each place it would land, leaves the tray's
+    /// presets and pictures alone, and what the tray reads of the session
+    /// redraws it when that changes.
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.session === rhs.session && lhs.model === rhs.model && (lhs.editor == nil) == (rhs.editor == nil)
+            && lhs.pieces.plan.primary?.edge == rhs.pieces.plan.primary?.edge
+    }
+}
+
+/// The wash over the tray while a piece of the layout is held over it,
+/// which takes the piece out.
+private struct BrowserLayoutEditorTrayWash: View {
+    let session: BrowserLayoutEditorSession
+    let shape: RoundedRectangle
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let isTaking = BrowserLayoutEditorTrayFooter.takesDraggedPiece(in: session)
+        ZStack {
+            if isTaking {
+                shape
+                    .fill(CrestColor.hover)
+                    .overlay { shape.strokeBorder(CrestColor.selectedBorder, lineWidth: 1.5) }
+            }
+        }
+        .allowsHitTesting(false)
+        .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: isTaking)
+    }
+}
+
+/// The line under the tray's sections: what a drag would do, or how to
+/// start one.
+private struct BrowserLayoutEditorTrayFooter: View {
+    let session: BrowserLayoutEditorSession
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
         Group {
             if let message = session.message {
                 Label(message, systemImage: "info.circle")
             } else if let drag = session.drag {
-                if takesDraggedPiece {
+                if Self.takesDraggedPiece(in: session) {
                     Label("Release to remove \(Text(drag.piece.kind.title))", systemImage: "tray.and.arrow.down")
-                } else if placesPiece(drag.piece) {
+                } else if Self.places(drag.piece, in: session) {
                     Label("Drop it here to remove it", systemImage: "tray.and.arrow.down")
                 } else {
                     Label("Drop it on an edge, or between pieces", systemImage: "hand.point.up.left")
@@ -208,30 +251,19 @@ struct BrowserLayoutEditorTray: View {
         .lineLimit(2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .transition(.opacity)
+        .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: session.message)
     }
 
-    // MARK: - Actions - Reading
-
-    /// Every kind a person may place, in the core's order. The window's
-    /// buttons are always placed and stay where the window keeps them.
-    private var kinds: [LayoutPieceKind] {
-        LayoutPieceKind.all.filter { $0 != .windowButtons }
-    }
-
-    private func places(_ kind: LayoutPieceKind) -> Bool {
-        session.shown.map { BrowserLayoutPlan(editing: $0).places(kind) } ?? false
+    /// Whether a piece of the layout is held over the tray, which takes it
+    /// out.
+    static func takesDraggedPiece(in session: BrowserLayoutEditorSession) -> Bool {
+        guard let drag = session.drag, drag.target == .tray else { return false }
+        return places(drag.piece, in: session)
     }
 
     /// Whether the layout the core holds places `piece` itself.
-    private func placesPiece(_ piece: LayoutPiece) -> Bool {
+    private static func places(_ piece: LayoutPiece, in session: BrowserLayoutEditorSession) -> Bool {
         guard let shown = session.shown else { return false }
         return BrowserLayoutEdit.removing(piece.id, from: shown).piece != nil
-    }
-
-    private var readOnlyCaption: LocalizedStringResource {
-        if session.shown?.isReadOnly == true {
-            return "A newer version of Crest arranged this layout, so it can’t be changed here."
-        }
-        return "This layout can’t be changed any more."
     }
 }

@@ -26,7 +26,8 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
     func updateNSView(_ canvas: BrowserLayoutEditorCanvas, context: Context) {
         let environment = context.environment
         let scene = BrowserLayoutEditorCanvas.Scene(
-            plan: plan, frame: frame, frames: BrowserLayoutEditorFrames(plan: plan, frame: frame), rendered: rendered,
+            plan: plan, frame: frame,
+            frames: BrowserLayoutEditorFrames(plan: plan, frame: frame, pinnedHeight: pinnedHeight), rendered: rendered,
             drag: drag, selection: selection, takesChanges: takesChanges,
             reduceMotion: environment.accessibilityReduceMotion)
         let (pieces, session) = (pieces, session)
@@ -40,5 +41,17 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
             caption: { BrowserLayoutEditorProblemCaption(message: $0, environment: environment) },
             isDark: environment.colorScheme == .dark)
         canvas.update(scene, painter: painter)
+    }
+
+    // MARK: - Actions - Measuring
+
+    /// How tall the shown Space's pinned tabs stand down a wide side: their
+    /// grid, with the room the sidebar leaves above and below it.
+    private var pinnedHeight: CGFloat? {
+        guard let space = pieces.model.browser.shownSpace, !space.shownPins.isEmpty else { return nil }
+        var grid = BrowserPinnedTabReorderLayout(ids: space.shownPins.map { .tab($0.id) })
+            .applyingPreferences(width: BrowserChromeLayout.sidebarIdealWidth, touch: false)
+        grid.tileSpacing = BrowserSidebarDensity.current.pinSpacing
+        return BrowserSidebarMetrics.topSectionGap + grid.height + BrowserSidebarMetrics.pinnedTabsBottomGap
     }
 }

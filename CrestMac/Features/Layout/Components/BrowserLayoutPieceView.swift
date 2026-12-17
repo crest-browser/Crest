@@ -124,6 +124,8 @@ struct BrowserLayoutPieceView: View {
             BrowserLayoutPiecePlaceholder(kind: kind, form: form)
         } else if context.isInEditor, kind == .addressField || kind == .siteControls {
             BrowserLayoutFieldStandIn(kind: kind, form: form)
+        } else if context.isInEditor, kind.controlUnits != nil, kind != .windowButtons {
+            controlPicture
         } else if kind == .windowButtons {
             windowButtons
         } else if kind == .back || kind == .forward {
@@ -494,6 +496,19 @@ struct BrowserLayoutPieceView: View {
             .frame(minHeight: form.isAcross ? nil : 8, maxHeight: form.isAcross ? nil : .infinity)
             .background { BrowserLayoutChromeSurface(isInEditor: context.isInEditor) }
             .accessibilityHidden(true)
+    }
+
+    /// A control as the editor draws it: its glyph where the button stands,
+    /// which does nothing of its own there.
+    private var controlPicture: some View {
+        let symbol =
+            kind == .sidebarButton
+            ? context.plan.primary?.edge == .trailing ? "sidebar.right" : "sidebar.left" : kind.symbol
+        return Label(String(localized: kind.title), systemImage: symbol)
+            .labelStyle(.iconOnly)
+            .font(kind == .reload ? .system(size: metrics.reloadSymbolPointSize) : nil)
+            .foregroundStyle(.primary)
+            .frame(width: metrics.controlSize.width, height: metrics.controlSize.height)
     }
 
     private func glyphButton(_ kind: LayoutPieceKind, action: @escaping () -> Void) -> some View {
