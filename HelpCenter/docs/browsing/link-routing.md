@@ -35,5 +35,5 @@ Start with the smallest meaningful domain or URL fragment, test a link from anot
 
 Routing runs before the default **Links from other apps** choice. If no rule matches, Crest uses Quick Window, Most Recent Space, or the Chosen Space according to that default.
 
-A route targeting a protected Private Space is hidden until that Space is unlocked. This prevents its URL patterns and destination identity from leaking through Settings.
+A route targeting a locked Space is hidden until that Space is unlocked. This prevents its URL patterns and destination identity from leaking through Settings.
 

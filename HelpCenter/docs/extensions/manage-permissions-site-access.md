@@ -33,4 +33,4 @@ Use the **Enabled** switch on the extension's row. The installation and its data
 
 Expand the row, select **Remove Extension**, and confirm **Remove from _Space_**. Crest removes the extension and its data from that Space, or from every Space of its Sub-Space group. Other Spaces are unchanged.
 
-Private Spaces must be unlocked before Crest shows or changes their installed extensions.
+A locked Space must be unlocked before Crest shows or changes its installed extensions.
