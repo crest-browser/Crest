@@ -273,6 +273,10 @@ struct BrowserLayoutPieceView: View {
                         model.chrome.utilityPresentation.setSiteControlContextMenuPresented($0)
                     })
             )
+            // A new page to ask for makes a new control, so the popover open
+            // for one page never shows another's.
+            .id(ObjectIdentifier(page))
+            .waitingPromptHosts(of: model.pages)
         } else {
             Image(systemName: kind.symbol)
                 .foregroundStyle(.tertiary)
@@ -309,7 +313,7 @@ struct BrowserLayoutPieceView: View {
                     horizontalInset: form.isAcross ? 0 : BrowserSidebarMetrics.layerInset,
                     // A Site Controls piece of its own takes the page's
                     // prompts; the field keeps its other buttons.
-                    showsSiteControlButton: !context.plan.places(.siteControls)
+                    showsSiteControlButton: !context.plan.showsSiteControlsAlone
                 )
                 .modifier(SurfaceToneAppearance())
                 .environment(\.guardsTitleBarInput, false)
@@ -387,9 +391,14 @@ struct BrowserLayoutPieceView: View {
         }
     }
 
+    /// Whether an action begun now in `space` may still run: asked at the
+    /// press and at a menu's choice, against the Space and profile as they
+    /// are now, not the Space model, which follows them.
     private func mayAct(in space: SpaceModel, on page: BrowserPage?) -> () -> Bool {
-        { [model, sidebar = context.sidebar] in
-            guard let shown = model.browser.shownSpace, shown.id == space.id, shown.profileID == space.profileID,
+        let spaceID = space.id
+        let profileID = space.profileID
+        return { [model, sidebar = context.sidebar] in
+            guard let shown = model.browser.shownSpace, shown.id == spaceID, shown.profileID == profileID,
                 !sidebar.spaceAccess.isLocked(shown)
             else { return false }
             return page.map { $0 === model.pages.activePage } ?? true

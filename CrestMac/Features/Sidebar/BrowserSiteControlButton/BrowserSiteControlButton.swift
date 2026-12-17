@@ -189,3 +189,14 @@ struct BrowserSiteControlButton: View {
         }
     }
 }
+
+extension View {
+    /// Hosts the requests of the window's pages that may ask, its tab and the
+    /// Peek over it, beside a control that shows one of theirs: a request
+    /// waits its turn while the other's popover is open, rather than ending
+    /// for want of a place to ask.
+    func waitingPromptHosts(of pages: BrowserPagePool) -> some View {
+        pagePermissionHost(pages.activePage?.sitePermissionRequests)
+            .pagePermissionHost(pages.peekPage?.sitePermissionRequests)
+    }
+}

@@ -24,14 +24,18 @@ struct BrowserLayoutEditorFrame {
         self.size = size
         let primaryOnLeft = plan.primary?.edge != .trailing
         // Both sides stay on show to edit: in a window too narrow for them
-        // and the page, each gives way in proportion, down to a rail's width,
-        // whether or not the window shows it.
+        // and the page, each gives way in proportion to what it has above a
+        // rail's width, whether or not the window shows it, and draws as a
+        // rail when what is left is too narrow for its rows.
         let room = max(0, size.width - BrowserLayoutPlan.minimumPageWidth)
-        let wanted = primaryWidth + secondaryWidth
-        let scale = wanted > room && wanted > 0 ? room / wanted : 1
         let floor = CGFloat(LayoutEdge.railMinimumWidth)
-        let primaryWidth = max(min(primaryWidth, floor), primaryWidth * scale)
-        let secondaryWidth = max(min(secondaryWidth, floor), secondaryWidth * scale)
+        let primaryFloor = min(primaryWidth, floor)
+        let secondaryFloor = min(secondaryWidth, floor)
+        let above = primaryWidth - primaryFloor + secondaryWidth - secondaryFloor
+        let spare = max(0, room - primaryFloor - secondaryFloor)
+        let scale = primaryWidth + secondaryWidth > room && above > 0 ? min(1, spare / above) : 1
+        let primaryWidth = primaryFloor + (primaryWidth - primaryFloor) * scale
+        let secondaryWidth = secondaryFloor + (secondaryWidth - secondaryFloor) * scale
         let left = primaryOnLeft ? primaryWidth : secondaryWidth
         let right = primaryOnLeft ? secondaryWidth : primaryWidth
         leftWidth = plan.primary == nil && plan.secondary == nil ? 0 : left

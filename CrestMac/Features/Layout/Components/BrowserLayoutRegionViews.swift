@@ -18,30 +18,47 @@ struct BrowserLayoutSideContent: View {
     @Environment(\.spacePagerPresentation) private var inheritedPagerPresentation
     @State private var standalonePagerPresentation = SpacePagerPresentation()
     @State private var sidebarBands = SpaceSidebarBands()
+    /// The width the side is given, which may be less than its own.
+    @State private var givenWidth: CGFloat?
 
     private var model: BrowserRootModel { context.model }
     private var spacePagerPresentation: SpacePagerPresentation {
         inheritedPagerPresentation ?? standalonePagerPresentation
     }
 
+    /// The side as it draws: a wide side given too little room for its
+    /// rows, as in full screen or a small window's editor, draws as a rail,
+    /// so every piece stays in reach.
+    private var shown: BrowserLayoutPlan.Side {
+        guard !side.isRail, let givenWidth, givenWidth < context.plan.leastWideWidth(of: side) - 0.5 else {
+            return side
+        }
+        return side.narrowed
+    }
+
     // MARK: - Actions - Presentation
 
     var body: some View {
-        VStack(spacing: side.isRail ? BrowserLayoutPlan.gutter : 0) {
-            ForEach(Array(side.head.enumerated()), id: \.offset) { index, item in
-                BrowserLayoutSideItem(item: item, side: side, isFirst: index == 0, context: context)
+        VStack(spacing: shown.isRail ? BrowserLayoutPlan.gutter : 0) {
+            ForEach(Array(shown.head.enumerated()), id: \.offset) { index, item in
+                BrowserLayoutSideItem(item: item, side: shown, isFirst: index == 0, context: context)
             }
             .zIndex(1)
             spacePieces
-            ForEach(Array(side.foot.enumerated()), id: \.offset) { _, item in
-                BrowserLayoutSideItem(item: item, side: side, isFirst: false, context: context)
+            ForEach(Array(shown.foot.enumerated()), id: \.offset) { _, item in
+                BrowserLayoutSideItem(item: item, side: shown, isFirst: false, context: context)
             }
         }
-        .padding(.bottom, side.isRail ? BrowserLayoutPlan.gutter : 0)
+        .padding(.bottom, shown.isRail ? BrowserLayoutPlan.gutter : 0)
         // A side that doesn't start with a row of buttons keeps clear of the
         // window's title bar, as a row would.
-        .padding(.top, side.startsWithRow ? 0 : BrowserChromeLayout.sidebarTitlebarHeight)
+        .padding(.top, shown.startsWithRow ? 0 : BrowserChromeLayout.sidebarTitlebarHeight)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            givenWidth = $0
+        }
         .modifier(SpacePagerColorScheme(spaces: context.sidebar.availableSpaces, shown: model.browser.shownSpace))
         .modifier(
             SpaceForegroundBlend(
@@ -49,15 +66,15 @@ struct BrowserLayoutSideContent: View {
         )
         .environment(\.spacePagerPresentation, spacePagerPresentation)
         .environment(\.spaceSidebarBands, sidebarBands)
-        .environment(\.browserLayoutSpaceParts, BrowserLayoutSpaceParts(pieces: side.spacePieces))
+        .environment(\.browserLayoutSpaceParts, BrowserLayoutSpaceParts(pieces: shown.spacePieces))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(side.region.edge.title))
+        .accessibilityLabel(Text(shown.region.edge.title))
     }
 
     @ViewBuilder private var spacePieces: some View {
-        if side.spacePieces.isEmpty {
+        if shown.spacePieces.isEmpty {
             Spacer(minLength: 0)
-        } else if holdsPager, !side.isRail {
+        } else if holdsPager, shown.mountsPager {
             BrowserSidebarSpacePager(context: context.sidebar) { space, isSelected in
                 BrowserSidebarSpacePage(
                     space: space,
@@ -76,10 +93,10 @@ struct BrowserLayoutSideContent: View {
             .clipped()
             .padding(.top, -BrowserTabSelectionGlow.outset)
         } else {
-            VStack(spacing: side.isRail ? BrowserLayoutPlan.gutter : 4) {
-                ForEach(side.spacePieces) { piece in
+            VStack(spacing: shown.isRail ? BrowserLayoutPlan.gutter : 4) {
+                ForEach(shown.spacePieces) { piece in
                     BrowserLayoutPieceView(
-                        piece: piece, form: side.isRail ? .rail : .column, context: context
+                        piece: piece, form: shown.isRail ? .rail : .column, context: context
                     )
                     .frame(maxHeight: piece.kind == .openTabs ? .infinity : nil)
                 }
@@ -152,13 +169,19 @@ struct BrowserLayoutRow: View {
         BrowserLayoutRowFit(spacing: BrowserLayoutPlan.gutter, folds: !context.isInEditor) {
             ForEach(pieces) { piece in
                 BrowserLayoutPieceView(piece: piece, form: form, context: context)
-                    .layoutValue(key: BrowserLayoutRowFit.FoldPriority.self, value: Int(piece.kind.foldPriority))
                     .accessibilityHidden(folded.contains(piece.id))
                     .onGeometryChange(for: Bool.self) { proxy in
                         proxy.frame(in: .named(Self.space)).minX > BrowserLayoutRowFit.foldedOffset / 2
                     } action: { isFolded in
                         if isFolded { folded.insert(piece.id) } else { folded.remove(piece.id) }
                     }
+                    // The row reads these only from each piece's outermost
+                    // modifiers.
+                    .layoutValue(key: BrowserLayoutRowFit.FoldPriority.self, value: Int(piece.kind.foldPriority))
+                    .layoutValue(key: BrowserLayoutRowFit.KeepsInView.self, value: context.plan.keepsInView(piece))
+                    .layoutValue(
+                        key: BrowserLayoutRowFit.FoldsIntoMenu.self, value: BrowserLayoutRowOverflow.offers(piece.kind)
+                    )
             }
             if !growsAcross {
                 // A row nothing in it grows across leaves its end free to

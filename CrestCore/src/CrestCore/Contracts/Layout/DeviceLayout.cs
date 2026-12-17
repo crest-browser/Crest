@@ -91,7 +91,7 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
 
     /// The highest revision a layout may reach: the largest whole number every
     /// platform's reader keeps exactly. A layout there takes no more changes.
-    internal const long MaximumRevision = 9_007_199_254_740_991;
+    public const long MaximumRevision = 9_007_199_254_740_991;
 
     #endregion
 

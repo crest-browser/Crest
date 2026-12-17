@@ -72,7 +72,11 @@ struct SpaceSidebarAddressBand: View {
                     BrowserAddressCopyURLButton(page: copyURLPage)
                 }
                 if showsSiteControlButton {
+                    // A new page to ask for makes a new control, so the
+                    // popover open for one page never shows another's.
                     BrowserSiteControlButton(configuration: siteControl)
+                        .id(ObjectIdentifier(siteControl.page))
+                        .waitingPromptHosts(of: pages)
                 }
             }
         }

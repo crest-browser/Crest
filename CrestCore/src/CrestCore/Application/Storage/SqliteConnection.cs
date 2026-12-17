@@ -761,8 +761,7 @@ internal sealed partial class SqliteConnection : IDisposable {
     /// layout of its own writes none. Each item this build does not know is
     /// written as `items` holds it.
     internal void WriteLayout(DeviceLayout? layout, DeviceLayoutItems items) {
-        if (layout is null) return;
-        string document = DeviceLayoutDocument.Write(layout, items, KeptLayout());
+        if (layout is null || DeviceLayoutDocument.Write(layout, items, KeptLayout()) is not { } document) return;
         Execute("DELETE FROM device_layout");
         Insert("INSERT INTO device_layout(id, document) VALUES(0,?)", statement => Bind(statement, 1, document));
     }

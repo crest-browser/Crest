@@ -7,12 +7,13 @@ import SwiftUI
 
 /// Lays a row of pieces side by side the way a stack does, and folds pieces
 /// away when the row is too narrow for them all: the lowest fold priority
-/// first, later pieces before earlier ones, never a piece whose priority is
-/// zero. Once one folds, the row's overflow button takes its place at the
-/// end. A piece sized in grid units that may draw narrower, as the address
-/// field may, gives up room before what is left clips; a piece never draws
-/// narrower than its least width, so what still does not fit runs past the
-/// row's end, where the row clips it.
+/// first, later pieces before earlier ones, then, when the row is still too
+/// narrow, the pieces whose priority is zero, those the More menu does
+/// first. A piece the row keeps in view, as the window's buttons and the
+/// Site Controls, never folds. Once a piece the menu does folds, the row's
+/// overflow button takes its place at the end. A piece sized in grid units
+/// that may draw narrower, as the address field may, gives up room before
+/// anything folds. The sides are kept wide enough for what never folds.
 struct BrowserLayoutRowFit: Layout {
     // MARK: - Types
 
@@ -23,6 +24,16 @@ struct BrowserLayoutRowFit: Layout {
 
     /// Marks the row's overflow button, which shows only once a piece folds.
     struct IsOverflow: LayoutValueKey {
+        static let defaultValue = false
+    }
+
+    /// Marks a piece the row keeps in view however narrow it is.
+    struct KeepsInView: LayoutValueKey {
+        static let defaultValue = false
+    }
+
+    /// Marks a piece the overflow button's menu does once it folds.
+    struct FoldsIntoMenu: LayoutValueKey {
         static let defaultValue = false
     }
 
@@ -118,14 +129,26 @@ struct BrowserLayoutRowFit: Layout {
     private func shown(in width: CGFloat, subviews: Subviews, cache: Cache) -> [Int] {
         var shown = pieces(of: subviews)
         guard folds, needed(shown: shown, cache: cache) > width else { return shown }
-        shown += subviews.indices.filter { subviews[$0][IsOverflow.self] }
-        let foldable = subviews.indices
-            .filter { subviews[$0][FoldPriority.self] > 0 }
-            .sorted { (subviews[$0][FoldPriority.self], -$0) < (subviews[$1][FoldPriority.self], -$1) }
-        for index in foldable where needed(shown: shown, cache: cache) > width {
+        let overflow = subviews.indices.filter { subviews[$0][IsOverflow.self] }
+        for index in foldOrder(of: subviews) where needed(shown: shown, cache: cache) > width {
             shown.removeAll { $0 == index }
+            if subviews[index][FoldsIntoMenu.self], !overflow.allSatisfy(shown.contains) { shown += overflow }
         }
         return shown
+    }
+
+    /// The order pieces fold in: by priority, the lowest first, then those
+    /// whose priority is zero, those the menu does first; later pieces
+    /// before earlier ones. A piece the row keeps in view never folds.
+    private func foldOrder(of subviews: Subviews) -> [Int] {
+        func rank(_ index: Int) -> Int {
+            let priority = subviews[index][FoldPriority.self]
+            if priority > 0 { return priority }
+            return subviews[index][FoldsIntoMenu.self] ? Int.max - 1 : Int.max
+        }
+        return pieces(of: subviews)
+            .filter { !subviews[$0][KeepsInView.self] }
+            .sorted { (rank($0), -$0) < (rank($1), -$1) }
     }
 
     /// Every subview but the overflow button.

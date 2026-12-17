@@ -52,14 +52,15 @@ struct BrowserLayoutEditorView: View {
         let plan = BrowserLayoutPlan(editing: layout)
         return GeometryReader { proxy in
             let frame = BrowserLayoutEditorFrame(
-                plan: plan, size: proxy.size, primaryWidth: shownWidth(of: plan.primary, isPrimary: true),
-                secondaryWidth: shownWidth(of: plan.secondary, isPrimary: false))
+                plan: plan, size: proxy.size, primaryWidth: shownWidth(of: plan.primary, isPrimary: true, in: plan),
+                secondaryWidth: shownWidth(of: plan.secondary, isPrimary: false, in: plan))
             BrowserRootSidebarContextReader(model: model) { context in
                 BrowserLayoutRegionContent(
                     model: model, context: context, plan: plan, windowControls: windowControls,
                     commandSurfaceNamespace: commandSurfaceNamespace
                 ) { pieces in
-                    let editor = layout.isReadOnly ? nil : editorContext(plan: plan, frame: frame)
+                    let editor =
+                        BrowserLayoutEditorSession.takesChanges(layout) ? editorContext(plan: plan, frame: frame) : nil
                     canvas(plan: plan, frame: frame, pieces: pieces.editing(editor))
                 }
             }
@@ -153,7 +154,10 @@ struct BrowserLayoutEditorView: View {
         .overlay(alignment: side.edge == .leading ? .trailing : .leading) {
             if pieces.editor != nil {
                 BrowserLayoutEditorWidthHandle { translation in
-                    draftWidth(of: side, by: translation, from: rect.width)
+                    // A drag starts from the side's own width, not the
+                    // narrower one a small window gives it here.
+                    draftWidth(
+                        of: side, by: translation, from: shownWidth(of: side, isPrimary: isPrimary, in: pieces.plan))
                 } end: {
                     commitWidth(of: side, isPrimary: isPrimary)
                 }
@@ -270,11 +274,12 @@ struct BrowserLayoutEditorView: View {
 
     /// The width a side draws at: a draft while its handle is dragged, each
     /// window's own for a wide sidebar, and otherwise the layout's.
-    private func shownWidth(of side: BrowserLayoutPlan.Side?, isPrimary: Bool) -> CGFloat {
+    /// The width `side` takes in the window, which the editor gives it too
+    /// while the window has room: a dragged width, or the width it draws at.
+    private func shownWidth(of side: BrowserLayoutPlan.Side?, isPrimary: Bool, in plan: BrowserLayoutPlan) -> CGFloat {
         guard let side else { return 0 }
         if let draft = widthDrafts[side.region.edge] { return draft }
-        if isPrimary, !side.isRail { return model.sidebarWidth }
-        return CGFloat(side.region.extent)
+        return isPrimary ? plan.primaryWidth(keeping: model.sidebarWidth) : plan.secondaryWidth
     }
 
     private func draftWidth(of side: BrowserLayoutPlan.Side, by translation: CGFloat, from width: CGFloat) {

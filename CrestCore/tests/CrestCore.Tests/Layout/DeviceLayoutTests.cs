@@ -128,7 +128,7 @@ public sealed partial class BrowserContractsTests {
         var later = Guid.NewGuid();
 
         // A later build adds a piece this build does not know, an edge and a member.
-        var document = JsonNode.Parse(DeviceLayoutDocument.Write(shown, DeviceLayoutItems.None, kept: null))!.AsObject();
+        var document = JsonNode.Parse(DeviceLayoutDocument.Write(shown, DeviceLayoutItems.None, kept: null)!)!.AsObject();
         var leading = document["regions"]!.AsArray().First(region => (string?)region!["edge"] == "leading")!;
         leading["items"]!.AsArray().Add(new JsonObject { ["id"] = later.ToString(), ["kind"] = "weather", ["city"] = "Lisbon" });
         document["regions"]!.AsArray().Add(new JsonObject { ["edge"] = "notch", ["items"] = new JsonArray() });
@@ -458,7 +458,10 @@ public sealed partial class BrowserContractsTests {
             // or broken off after naming its schema.
             $$"""{"schema":7,"revision":"third","regions":{{deeper}}}""",
             $$"""{"regions":{{deeper}},"schema":7,"revision":3}""",
-            """{"schema":7,"revision":3,"regions":[[["""
+            """{"schema":7,"revision":3,"regions":[[[""",
+            // A name that doesn't decode, before or after the schema.
+            """{"schema":7,"revision":8,"\uD800":0}""",
+            """{"\uD800":0,"schema":7,"revision":8}"""
         ];
         foreach (var document in later) {
             using var directory = new StorageDirectory();
@@ -505,6 +508,10 @@ public sealed partial class BrowserContractsTests {
         var reopened = Layout(relaunched.Send(new AdoptDeviceLayout()));
         Assert.True(reopened.IsCustomized);
         Assert.Equal(9_007_199_254_740_991, reopened.Revision);
+        // A revision past the last is never written, over a document or none.
+        var past = reopened with { Revision = DeviceLayout.MaximumRevision + 1 };
+        Assert.Null(DeviceLayoutDocument.Write(past, DeviceLayoutItems.None, null));
+        Assert.Equal(StoredLayout(directory), DeviceLayoutDocument.Write(past, DeviceLayoutItems.None, StoredLayout(directory)));
     }
 
     [Fact]

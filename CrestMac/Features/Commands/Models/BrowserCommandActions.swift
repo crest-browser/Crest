@@ -110,6 +110,13 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         windowAllows(command) && BrowserMacCommand.of(command)?.isAvailable(self, command) == true
     }
 
+    /// Whether a key no command claims may go on to the page in front and its
+    /// engine, as an extension's shortcut does: not while the layout editor
+    /// covers the window.
+    var passesUnclaimedKeys: Bool {
+        quickWindowPage != nil || chrome.layoutEditor == nil
+    }
+
     /// Whether what the window shows allows `command`. The core judges a
     /// browser window's contents; a Quick Window shows only its page, so only
     /// the commands on the page run there.
@@ -321,7 +328,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// Whether the window's layout has the wide sidebar History, Archive and
     /// Downloads open in.
     var layoutHasUtilityPane: Bool {
-        BrowserLayoutPlan(browser.core.state.deviceLayout).map { $0.primary.map { !$0.isRail } ?? false } ?? true
+        BrowserLayoutPlan(browser.core.state.deviceLayout).map { $0.primary?.mountsPager ?? false } ?? true
     }
 
     func toggleSidebar() {

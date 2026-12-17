@@ -17,7 +17,7 @@ struct BrowserLayoutEditorBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsGallery = false
 
-    private var isReadOnly: Bool { session.shown?.isReadOnly ?? true }
+    private var isReadOnly: Bool { !session.takesChanges }
 
     // MARK: - Actions - Presentation
 

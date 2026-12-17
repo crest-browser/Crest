@@ -17,7 +17,8 @@ struct BrowserLayoutRowOverflow: View {
 
     /// The pieces with something to do from the menu.
     private static let actingKinds: Set<LayoutPieceKind> = [
-        .back, .forward, .reload, .sidebarButton, .pinnedTabs, .spaceSwitcher, .newTab, .library, .downloads, .share,
+        .back, .forward, .reload, .sidebarButton, .addressField, .pinnedTabs, .spaceSwitcher, .newTab, .library,
+        .downloads, .share,
     ]
 
     // MARK: - Variables
@@ -65,6 +66,11 @@ struct BrowserLayoutRowOverflow: View {
 
     // MARK: - Actions - Items
 
+    /// Whether the menu has a row for a folded piece of `kind`.
+    static func offers(_ kind: LayoutPieceKind) -> Bool {
+        actingKinds.contains(kind)
+    }
+
     @ViewBuilder private func item(for kind: LayoutPieceKind) -> some View {
         let title = String(localized: kind.title)
         let port = BrowserSidebarNavigationPort(
@@ -82,6 +88,10 @@ struct BrowserLayoutRowOverflow: View {
                 systemImage: isLoading ? "xmark" : kind.symbol, action: port.reloadOrStop
             )
             .disabled(!port.hasActivePage())
+        } else if kind == .addressField {
+            Button(String(localized: "Open Location"), systemImage: kind.symbol) {
+                model.chrome.openLocation(model.address)
+            }
         } else if kind == .pinnedTabs {
             pinnedTabs(title: title, symbol: kind.symbol)
         } else if kind == .sidebarButton {
@@ -115,12 +125,22 @@ struct BrowserLayoutRowOverflow: View {
         }
     }
 
-    /// The shown Space's pinned tabs, each of which shows its page.
+    /// The shown Space's pinned tabs, each of which shows its page. A locked
+    /// Space's pins are never listed, and a pin chosen after its Space locks
+    /// or leaves the window does nothing.
     @ViewBuilder private func pinnedTabs(title: String, symbol: String) -> some View {
-        let pins = model.browser.shownSpace?.shownPins ?? []
+        let assignment = model.browser.shownSpace.map(BrowserSpaceRuntimeAssignment.init(space:))
+        let open = assignment.flatMap {
+            model.browser.presentedUnlockedSpace(matching: $0, accessController: model.spaceAccess)
+        }
+        let pins = open?.shownPins ?? []
         Menu {
             ForEach(pins) { tab in
                 Button(tab.title, systemImage: "pin") {
+                    guard let assignment,
+                        model.browser.presentedUnlockedSpace(matching: assignment, accessController: model.spaceAccess)
+                            != nil
+                    else { return }
                     model.browser.selectTab(tab.id)
                     model.pages.select()
                 }
@@ -128,6 +148,6 @@ struct BrowserLayoutRowOverflow: View {
         } label: {
             Label(title, systemImage: symbol)
         }
-        .disabled(pins.isEmpty || context.isShownSpaceLocked)
+        .disabled(pins.isEmpty)
     }
 }

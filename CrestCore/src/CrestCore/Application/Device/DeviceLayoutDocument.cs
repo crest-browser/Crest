@@ -168,14 +168,17 @@ internal static class DeviceLayoutDocument {
     /// the stored document or else from `items`, a kept item is written as
     /// `items` holds it, and edges this build does not know stay. A layout
     /// that follows today's settings changes only the schema, revision and
-    /// flag. A damaged document is kept whole under `replaced`.
-    public static string Write(DeviceLayout layout, DeviceLayoutItems items, string? kept) {
+    /// flag. A damaged document is kept whole under `replaced`. A layout whose
+    /// revision no reader keeps writes nothing new: `kept`, or null to leave
+    /// the store as it is.
+    public static string? Write(DeviceLayout layout, DeviceLayoutItems items, string? kept) {
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(items);
+        if (layout.Revision is < 0 or > DeviceLayout.MaximumRevision) return kept;
         JsonObject document = [];
         if (kept is not null) {
             var (value, stored) = Decode(kept);
-            if (stored.Layout is { IsReadOnly: true } || layout.Revision > DeviceLayout.MaximumRevision) return kept;
+            if (stored.Layout is { IsReadOnly: true }) return kept;
             document = value ?? new JsonObject { [ReplacedKey] = kept };
         }
         document[SchemaKey] = layout.Schema;
@@ -267,16 +270,27 @@ internal static class DeviceLayoutDocument {
             var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(document), new JsonReaderOptions { MaxDepth = int.MaxValue });
             if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) throw new DamagedLayoutException();
             while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName) {
-                var name = reader.GetString();
+                var isSchema = Names(ref reader, SchemaKey);
+                var isRevision = !isSchema && Names(ref reader, RevisionKey);
                 reader.Read();
                 long? number = reader.TokenType == JsonTokenType.Number && reader.TryGetInt64(out var whole) ? whole : null;
-                if (name == SchemaKey) schema = schema is { } first && number is { } next ? Math.Max(first, next) : number ?? schema;
-                else if (name == RevisionKey) revision = number;
+                if (isSchema) schema = schema is { } first && number is { } next ? Math.Max(first, next) : number ?? schema;
+                else if (isRevision) revision = number;
                 reader.Skip();
             }
-        } catch (JsonException) when (schema > DeviceLayout.CurrentSchema) {
+        } catch (Exception error) when (error is JsonException or InvalidOperationException && schema > DeviceLayout.CurrentSchema) {
         }
         return (schema, revision);
+    }
+
+    /// Whether the property name `reader` stands on is `name`, compared as
+    /// written, so a name that doesn't decode is only some other name.
+    private static bool Names(ref Utf8JsonReader reader, string name) {
+        try {
+            return reader.ValueTextEquals(name);
+        } catch (InvalidOperationException) {
+            return false;
+        }
     }
 
     /// How deep `node` nests, counting itself.

@@ -355,10 +355,11 @@ struct BrowserSplitPageSurface: View {
     }
 
     /// Whether the window draws chrome over `point`, in the card-frame space:
-    /// the layout editor, which covers the whole window, the Space manager,
-    /// the floating sidebar or a Peek.
+    /// the layout editor, which covers the whole window, a bar's flyout,
+    /// which takes every press until it goes, the Space manager, the floating
+    /// sidebar or a Peek.
     private func isCoveredByChrome(_ point: CGPoint) -> Bool {
-        model.chrome.layoutEditor != nil
+        model.chrome.layoutEditor != nil || model.chrome.isBarFlyoutShown
             || model.splitCoveringChrome.covers(
                 CGPoint(x: surfaceOrigin.x + point.x, y: surfaceOrigin.y + point.y),
                 sidebar: model.sidebarPresentation, in: model.browser)

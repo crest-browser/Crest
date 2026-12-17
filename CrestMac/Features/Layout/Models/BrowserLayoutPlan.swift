@@ -24,9 +24,20 @@ struct BrowserLayoutPlan {
         /// What stands below the Space's own pieces.
         let foot: [LayoutItem]
 
+        /// Whether the side was given less room than its rows need, so it
+        /// draws as a rail whatever width it keeps.
+        private(set) var isNarrowed = false
+
         /// Whether the side draws as a narrow rail of icons.
         var isRail: Bool {
-            region.extent <= Double(LayoutEdge.railMaximumWidth)
+            isNarrowed || region.extent <= Double(LayoutEdge.railMaximumWidth)
+        }
+
+        /// The side drawn as a rail, for room too narrow for its rows.
+        var narrowed: Side {
+            var side = self
+            side.isNarrowed = true
+            return side
         }
 
         /// Whether the side starts with a row of buttons across it.
@@ -37,6 +48,12 @@ struct BrowserLayoutPlan {
         /// Whether the side starts with the window's buttons.
         @MainActor var holdsWindowButtons: Bool {
             BrowserLayoutPlan.startsWithWindowButtons(region.items)
+        }
+
+        /// Whether the side, holding the Space pager, mounts it: wide, with
+        /// pieces of the Space's own to page. Library and Downloads open in it.
+        var mountsPager: Bool {
+            !isRail && !spacePieces.isEmpty
         }
 
         /// Whether the side holds the Space's open tabs.
@@ -167,10 +184,12 @@ struct BrowserLayoutPlan {
             pageFloor: Self.minimumPageWidth)
     }
 
-    /// The width of the side across from the sidebar.
-    var secondaryWidth: CGFloat {
+    /// The width of the side across from the sidebar: the width the layout
+    /// gives it, or a wide side's least width when its rows need more.
+    @MainActor var secondaryWidth: CGFloat {
         guard let secondary else { return 0 }
-        return CGFloat(secondary.region.extent)
+        let width = CGFloat(secondary.region.extent)
+        return secondary.isRail ? width : max(width, leastWideWidth(of: secondary))
     }
 
     /// The sidebar's width when it draws as a rail, which keeps the width
@@ -179,6 +198,60 @@ struct BrowserLayoutPlan {
     var primaryRailWidth: CGFloat? {
         guard let primary, primary.isRail else { return nil }
         return CGFloat(primary.region.extent)
+    }
+
+    /// The sidebar's width in a window that keeps `width` for it: a rail's
+    /// own, or the window's, though never narrower than its rows need.
+    @MainActor func primaryWidth(keeping width: CGFloat) -> CGFloat {
+        guard let primary else { return width }
+        return primaryRailWidth ?? max(width, leastWideWidth(of: primary))
+    }
+
+    /// The narrowest a wide side draws with every row's pieces that never
+    /// fold in view; narrower, it draws as a rail.
+    @MainActor func leastWideWidth(of side: Side) -> CGFloat {
+        let rows = side.region.items.compactMap(Self.row)
+        let least = rows.map(leastWidth(of:)).max() ?? 0
+        return least + 2 * BrowserSidebarMetrics.layerInset
+    }
+
+    /// The least width `row` needs to keep in view what never folds, and the
+    /// More button when anything it can do folds.
+    @MainActor func leastWidth(of row: LayoutRow) -> CGFloat {
+        let pieces = Self.pieces(in: .layoutRow(row))
+        let kept = pieces.filter(keepsInView)
+        let foldsIntoMenu = pieces.contains { !keepsInView($0) && BrowserLayoutRowOverflow.offers($0.kind) }
+        let widths = kept.map(Self.leastWidth(of:)) + (foldsIntoMenu ? [BrowserLayoutRowOverflow.width] : [])
+        return widths.reduce(0, +) + CGFloat(max(0, widths.count - 1)) * Self.gutter
+    }
+
+    /// The narrowest `piece` draws across a row: a control's own width, a
+    /// growing piece's least, or its units' width or least, whichever is less.
+    @MainActor static func leastWidth(of piece: LayoutPiece) -> CGFloat {
+        if let width = piece.kind.controlWidth { return CGFloat(width) }
+        let least = CGFloat(piece.kind.minimumWidth)
+        if piece.grows || piece.kind == .flexibleSpace { return least }
+        let units = CGFloat(max(1, piece.units))
+        return min(least, units * unit + (units - 1) * gutter)
+    }
+
+    /// Whether `piece` stays in view in a row however narrow: the window's
+    /// buttons, the Site Controls, and the address field while the field is
+    /// where the page's prompts ask.
+    @MainActor func keepsInView(_ piece: LayoutPiece) -> Bool {
+        piece.kind == .windowButtons || piece.kind == .siteControls
+            || (piece.kind == .addressField && !showsSiteControlsAlone)
+    }
+
+    /// Whether a Site Controls piece of its own stands where it shows, in a
+    /// side or a bar that doesn't hide, so the page's prompts ask there and
+    /// the address field drops its own button.
+    @MainActor var showsSiteControlsAlone: Bool {
+        let regions =
+            [primary?.region, secondary?.region] + [top, bottom].map { $0?.hides == false ? $0?.region : nil }
+        return regions.compactMap { $0 }.contains { region in
+            region.items.contains { Self.pieces(in: $0).contains { $0.kind == .siteControls } }
+        }
     }
 
     /// Whether the sidebar's card carries the window's buttons.
@@ -191,7 +264,7 @@ struct BrowserLayoutPlan {
     @MainActor var sidebarHoldsSiteRoute: Bool {
         guard let primary else { return false }
         let pieces = primary.region.items.flatMap(Self.pieces)
-        if places(.siteControls) { return pieces.contains { $0.kind == .siteControls } }
+        if showsSiteControlsAlone { return pieces.contains { $0.kind == .siteControls } }
         return pieces.contains { $0.kind == .addressField }
     }
 

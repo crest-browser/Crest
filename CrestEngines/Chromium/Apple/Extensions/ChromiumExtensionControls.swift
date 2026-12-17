@@ -53,7 +53,10 @@ struct BrowserPinnedExtensionStrip: View {
                     reordering: store.mayChange(space.identity)
                         ? BrowserPinnedExtensionActionList.Reordering(
                             space: space.identity,
-                            move: { store.movePin($0, before: $1, space: space.identity) })
+                            move: { [mayAct] in
+                                guard mayAct() else { return }
+                                store.movePin($0, before: $1, space: space.identity)
+                            })
                         : nil,
                     spaceID: space.id
                 )
@@ -88,7 +91,7 @@ struct BrowserPinnedExtensionStrip: View {
             action, space: space.identity, anchor: anchor,
             openSidePanel: page.flatMap {
                 BrowserExtensionSidePanelHost.opener(action, page: $0, host: sidePanel)
-            })
+            }, mayAct: mayAct)
     }
 
     private func run(

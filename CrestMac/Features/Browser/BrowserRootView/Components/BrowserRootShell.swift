@@ -223,7 +223,12 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         // A split card carried when the editor opens goes back to its place,
         // as the editor covers what it would drop onto.
         .onChange(of: model.chrome.layoutEditor != nil) { _, isEditing in
-            if isEditing { model.splitCardLift.cancel() }
+            // What the person had begun on the browsing the editor covers
+            // ends, and the sidebar's selection gives up the keyboard.
+            guard isEditing else { return }
+            model.splitCardLift.cancel()
+            model.sidebarInteraction.cancel()
+            model.browser.tabMultiSelection.ownsKeyboardFocus = false
         }
     }
 
@@ -233,7 +238,8 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
     private var pageAndSidebar: some View {
         let plan = plan
         let placement = BrowserShellStagePlacement(
-            presentation: sidebarPresentation, width: plan?.primaryRailWidth ?? model.sidebarWidth,
+            presentation: sidebarPresentation,
+            width: plan?.primaryWidth(keeping: model.sidebarWidth) ?? model.sidebarWidth,
             edge: sidebarEdge, isApproachingDock: model.isSidebarApproachingDock)
         let insets =
             plan?.stageInsets(revealingTop: model.chrome.revealsTopBar, revealingBottom: model.chrome.revealsBottomBar)
@@ -307,31 +313,34 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
     }
 
     /// The side across the window from the sidebar, on the sidebar's
-    /// surface, docked.
+    /// surface, docked, as wide as the stage lets it be.
     private func secondarySide(_ side: BrowserLayoutPlan.Side, in plan: BrowserLayoutPlan) -> some View {
-        BrowserRootSidebarSurfaceLayer(
-            presentation: .docked,
-            width: plan.secondaryWidth,
-            edge: side.edge,
-            space: model.browser.shownSpace,
-            reduceTransparency: reduceTransparency,
-            spaces: model.browser.availableSpaces,
-            isRevealedByPointer: false,
-            isResizing: false,
-            isMorphing: false,
-            hoverChanged: { _ in },
-            content: {
-                layoutRegion(plan) { pieces in
-                    BrowserLayoutSideContent(
-                        side: side, context: pieces, holdsPager: false, tabPromotionNamespace: tabPromotionNamespace)
-                }
-            })
+        GeometryReader { proxy in
+            BrowserRootSidebarSurfaceLayer(
+                presentation: .docked,
+                width: min(plan.secondaryWidth, proxy.size.width),
+                edge: side.edge,
+                space: model.browser.shownSpace,
+                reduceTransparency: reduceTransparency,
+                spaces: model.browser.availableSpaces,
+                isRevealedByPointer: false,
+                isResizing: false,
+                isMorphing: false,
+                hoverChanged: { _ in },
+                content: {
+                    layoutRegion(plan) { pieces in
+                        BrowserLayoutSideContent(
+                            side: side, context: pieces, holdsPager: false,
+                            tabPromotionNamespace: tabPromotionNamespace)
+                    }
+                })
+        }
     }
 
     private var sidebarSurface: some View {
         BrowserRootSidebarSurfaceLayer(
             presentation: sidebarPresentation,
-            width: plan?.primaryRailWidth ?? model.sidebarWidth,
+            width: plan?.primaryWidth(keeping: model.sidebarWidth) ?? model.sidebarWidth,
             edge: sidebarEdge,
             space: model.browser.shownSpace,
             reduceTransparency: reduceTransparency,

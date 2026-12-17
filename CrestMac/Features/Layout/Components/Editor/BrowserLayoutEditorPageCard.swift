@@ -43,6 +43,9 @@ struct BrowserLayoutEditorPageCard: View {
         if session.shown?.isReadOnly == true {
             return "A newer version of Crest arranged this layout, so it can’t be changed here."
         }
+        if !session.takesChanges {
+            return "This layout can’t be changed any more."
+        }
         return "Drag pieces to move them, or onto an edge of the page to start a bar or a side."
     }
 }

@@ -10,6 +10,14 @@ protocol BrowserInertCovering: NSView {
     var isInert: @MainActor () -> Bool { get }
 }
 
+extension NSView {
+    /// Whether a view this one stands on keeps it out of the pointer's and
+    /// the keyboard's way for now, as the stage does under the layout editor.
+    @MainActor var standsUnderInertCovering: Bool {
+        sequence(first: self, next: \.superview).contains { ($0 as? BrowserInertCovering)?.isInert() == true }
+    }
+}
+
 /// The native view behind ``BrowserShellStage``: the page's hosting view, and
 /// above it the sidebar's, on a carrier whose layer slides it.
 ///

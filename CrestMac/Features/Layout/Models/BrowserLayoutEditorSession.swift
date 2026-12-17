@@ -75,6 +75,11 @@ final class BrowserLayoutEditorSession {
         core.state.deviceLayout
     }
 
+    /// Whether the shown layout takes changes.
+    var takesChanges: Bool {
+        shown.map(Self.takesChanges) ?? false
+    }
+
     // MARK: - Initializers
 
     /// A session editing the layout `core` keeps.
@@ -84,6 +89,12 @@ final class BrowserLayoutEditorSession {
     }
 
     // MARK: - Actions - Following
+
+    /// Whether `layout` takes changes: not when a later build wrote it, nor
+    /// once it reached its last revision, where the core keeps it as it is.
+    static func takesChanges(_ layout: DeviceLayout) -> Bool {
+        !layout.isReadOnly && layout.revision < DeviceLayout.maximumRevision
+    }
 
     /// Takes in a change made elsewhere: another window's editor, the Layout
     /// menu or Settings. The drag ends and Undo starts over, since its steps
