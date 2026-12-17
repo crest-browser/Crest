@@ -158,7 +158,12 @@ enum BrowserLayoutEdit {
     /// `piece` sized as it starts down a side's column, or in a bar or a row.
     static func fitted(_ piece: LayoutPiece, inSideColumn: Bool) -> LayoutPiece {
         let span = (inSideColumn ? piece.kind.side : piece.kind.bar) ?? piece.kind.bar ?? piece.kind.side
-        return LayoutPiece(id: piece.id, kind: piece.kind, units: span?.standard ?? 1, grows: span?.grows ?? false)
+        guard let span else { return LayoutPiece(id: piece.id, kind: piece.kind, units: 1, grows: false) }
+        // A size the piece may keep where it lands stays, so moving a piece
+        // never undoes the size the person gave it.
+        if piece.grows, span.grows { return piece }
+        if !piece.grows, (span.minimum...span.maximum).contains(Int(piece.units)) { return piece }
+        return LayoutPiece(id: piece.id, kind: piece.kind, units: span.standard, grows: span.grows)
     }
 }
 

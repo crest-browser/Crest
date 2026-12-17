@@ -62,6 +62,9 @@ struct BrowserSplitCardView: View {
     var isLeadingCard = false
     /// A lone card in Top placement uses the window's bar.
     var usesWindowTopBar = false
+    /// Whether this card holds its page's permission requests itself, as a
+    /// customized layout's cards the layout's Site Controls don't serve do.
+    var anchorsPermissionRequests = false
 
     private var isSelectedSpace: Bool {
         browser.selectedSpaceID == space.id && !spaceAccess.isLocked(space)
@@ -90,6 +93,23 @@ struct BrowserSplitCardView: View {
                 makeCommands: makeCommands
             )
             .environment(\.windowBarHostsDeveloperToolbar, usesWindowTopBar)
+        }
+        .overlay(alignment: .topTrailing) {
+            if anchorsPermissionRequests, let page, page.sitePermissionRequests.current != nil,
+                page.live.displayURL != nil
+            {
+                // Mounted only while the page asks, so it holds the request
+                // for as long as the card shows, focused or not.
+                BrowserSiteControlButton(
+                    configuration: BrowserSiteControlConfiguration(
+                        page: page, space: space, selectedTabID: tab.id,
+                        presentationChanged: { _ in }, contextMenuPresentationChanged: { _ in })
+                )
+                .padding(6)
+                .background(Capsule().fill(.regularMaterial))
+                .padding(10)
+                .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
+            }
         }
         .overlay {
             BrowserSplitCardHoverTracker { location in

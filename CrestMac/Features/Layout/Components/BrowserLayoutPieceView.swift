@@ -27,6 +27,12 @@ struct BrowserLayoutPieceContext {
         return context
     }
 
+    /// Whether the shown Space is locked, so nothing of its browsing shows.
+    @MainActor var isShownSpaceLocked: Bool {
+        guard let space = model.browser.shownSpace else { return false }
+        return sidebar.spaceAccess.isLocked(space)
+    }
+
     /// The context for a piece lifted off the layout, which draws as it
     /// stands in the editor but is not itself editable.
     var lifted: Self {
@@ -98,6 +104,8 @@ struct BrowserLayoutPieceView: View {
     @ViewBuilder private var content: some View {
         if context.isInEditor, standsInForContent {
             BrowserLayoutPiecePlaceholder(kind: kind, form: form)
+        } else if context.isInEditor, kind == .addressField || kind == .siteControls {
+            BrowserLayoutFieldStandIn(kind: kind, form: form)
         } else if kind == .windowButtons {
             windowButtons
         } else if kind == .back || kind == .forward {
@@ -110,6 +118,8 @@ struct BrowserLayoutPieceView: View {
             siteControls
         } else if kind == .addressField {
             addressField
+        } else if kind == .pinnedTabs || kind == .openTabs, context.isInEditor || context.isShownSpaceLocked {
+            BrowserLayoutBrowsingStandIn(kind: kind, form: form, isLocked: context.isShownSpaceLocked)
         } else if kind == .pinnedTabs {
             BrowserLayoutPinStrip(model: model, form: form)
         } else if kind == .spaceTitle {
@@ -263,10 +273,7 @@ struct BrowserLayoutPieceView: View {
             } else {
                 SpaceSidebarAddressBand(
                     space: space,
-                    // A Site Controls piece of its own takes the page's
-                    // prompts, so the field offers them only without one.
-                    offersSiteControls: !model.browser.isDeleting(space.id)
-                        && !context.plan.places(.siteControls),
+                    offersSiteControls: !model.browser.isDeleting(space.id),
                     selectedTabID: model.browser.selectedTabID(in: space.id),
                     pages: model.pages,
                     spaceAccess: model.spaceAccess,
@@ -285,7 +292,10 @@ struct BrowserLayoutPieceView: View {
                     siteControlContextMenuPresentationChanged: {
                         model.chrome.utilityPresentation.setSiteControlContextMenuPresented($0)
                     },
-                    horizontalInset: form.isAcross ? 0 : BrowserSidebarMetrics.layerInset
+                    horizontalInset: form.isAcross ? 0 : BrowserSidebarMetrics.layerInset,
+                    // A Site Controls piece of its own takes the page's
+                    // prompts; the field keeps its other buttons.
+                    showsSiteControlButton: !context.plan.places(.siteControls)
                 )
                 .modifier(SurfaceToneAppearance())
                 .environment(\.guardsTitleBarInput, false)

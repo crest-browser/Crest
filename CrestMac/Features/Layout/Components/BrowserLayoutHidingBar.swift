@@ -1,0 +1,93 @@
+import SwiftUI
+
+/// A bar that hides until the pointer reaches its edge of the window, then
+/// slides in over the page and hides again once the pointer leaves it.
+struct BrowserLayoutHidingBar: View {
+    // MARK: - Static Variables
+
+    /// How long a shown bar waits after the pointer leaves before hiding,
+    /// so a pointer that strays off it for a moment keeps it.
+    private static let hideDelay = Duration.milliseconds(450)
+
+    // MARK: - Variables
+
+    let bar: BrowserLayoutPlan.Bar
+    let context: BrowserLayoutPieceContext
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hiding: Task<Void, Never>?
+
+    private var chrome: BrowserChromeState { context.model.chrome }
+    private var isTop: Bool { bar.region.edge == .top }
+
+    private var pendingRequest: UUID? {
+        context.model.pages.activePage?.sitePermissionRequests.current?.id
+    }
+
+    private var isRevealed: Bool {
+        isTop ? chrome.revealsTopBar : chrome.revealsBottomBar
+    }
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
+        ZStack(alignment: isTop ? .top : .bottom) {
+            // Along the edge while hidden, and under the whole bar while it
+            // shows, so the pointer keeps it while on it.
+            Color.clear
+                .frame(height: isRevealed ? bar.height : BrowserLayoutPlan.revealStrip)
+                .contentShape(Rectangle())
+                .onContinuousHover { phase in
+                    if case .active = phase { reveal() } else { hideSoon() }
+                }
+            BrowserLayoutBarView(bar: bar, context: context)
+                .frame(height: bar.height)
+                .background {
+                    BrowserRootBackdrop(
+                        space: context.model.browser.shownSpace, spaces: context.sidebar.availableSpaces
+                    )
+                    .shadow(color: .black.opacity(0.22), radius: 12, y: isTop ? 4 : -4)
+                }
+                .offset(y: isRevealed ? 0 : (isTop ? -bar.height : bar.height))
+                .opacity(isRevealed ? 1 : 0)
+                .allowsHitTesting(isRevealed)
+                .onHover { inside in
+                    if inside { reveal() } else { hideSoon() }
+                }
+        }
+        .frame(height: bar.height, alignment: isTop ? .top : .bottom)
+        .animation(CrestMotion.chrome.unlessReducingMotion(reduceMotion), value: isRevealed)
+        // A site's request shows the bar, which may hold where it asks, and
+        // keeps it until it is answered.
+        .onChange(of: pendingRequest, initial: true) { _, request in
+            if request != nil { reveal() } else { hideSoon() }
+        }
+        .onDisappear { setRevealed(false) }
+    }
+
+    // MARK: - Actions - Showing
+
+    private func reveal() {
+        hiding?.cancel()
+        hiding = nil
+        setRevealed(true)
+    }
+
+    private func hideSoon() {
+        guard pendingRequest == nil else { return }
+        hiding?.cancel()
+        hiding = Task { @MainActor in
+            try? await Task.sleep(for: Self.hideDelay)
+            guard !Task.isCancelled else { return }
+            setRevealed(false)
+        }
+    }
+
+    private func setRevealed(_ revealed: Bool) {
+        if isTop {
+            if chrome.revealsTopBar != revealed { chrome.revealsTopBar = revealed }
+        } else if chrome.revealsBottomBar != revealed {
+            chrome.revealsBottomBar = revealed
+        }
+    }
+}

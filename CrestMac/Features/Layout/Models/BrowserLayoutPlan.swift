@@ -75,6 +75,12 @@ struct BrowserLayoutPlan {
             rows.isEmpty ? 0 : firstRowHeight + CGFloat(rows.count - 1) * BrowserLayoutPlan.rowHeight
         }
 
+        /// How far presses reach the bar from its edge: all of it, unless
+        /// it hides until pointed at and is hidden.
+        func reach(revealed: Bool) -> CGFloat {
+            region.autoHides && !revealed ? BrowserLayoutPlan.revealStrip : height
+        }
+
         func height(ofRow index: Int) -> CGFloat {
             index == 0 ? firstRowHeight : BrowserLayoutPlan.rowHeight
         }
@@ -97,6 +103,12 @@ struct BrowserLayoutPlan {
     nonisolated static let rowHeight: CGFloat = 40
     /// The room between two pieces in a row.
     nonisolated static let gutter: CGFloat = 6
+    /// The narrowest the page gets: the side across from the sidebar gives
+    /// way to keep it, for as long as the window is that narrow.
+    nonisolated static let minimumPageWidth: CGFloat = 320
+    /// The strip along the window's edge that shows a bar hidden until
+    /// pointed at.
+    nonisolated static let revealStrip: CGFloat = 5
     /// The width of one unit of the layout's implicit grid.
     nonisolated static let unit = CGFloat(LayoutPieceKind.unitPoints)
 
@@ -135,10 +147,15 @@ struct BrowserLayoutPlan {
     // MARK: - Actions - Window
 
     /// What the bars and the side across from the sidebar take from the
-    /// page.
-    var stageInsets: BrowserShellStageInsets {
+    /// page. A bar that hides until pointed at takes none of it, and takes
+    /// presses only along the edge until it shows.
+    func stageInsets(revealingTop: Bool, revealingBottom: Bool) -> BrowserShellStageInsets {
         BrowserShellStageInsets(
-            top: top?.height ?? 0, bottom: bottom?.height ?? 0, secondaryWidth: secondaryWidth)
+            top: top.map { $0.region.autoHides ? 0 : $0.height } ?? 0,
+            bottom: bottom.map { $0.region.autoHides ? 0 : $0.height } ?? 0,
+            secondaryWidth: secondaryWidth,
+            topReach: top.map { $0.reach(revealed: revealingTop) } ?? 0,
+            bottomReach: bottom.map { $0.reach(revealed: revealingBottom) } ?? 0)
     }
 
     /// The width of the side across from the sidebar.

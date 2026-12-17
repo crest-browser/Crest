@@ -103,7 +103,10 @@ struct BrowserSplitPageSurface: View {
                         ? model.pageCardBarContext(reduceMotion: reduceMotion, layoutDirection: layoutDirection) : nil,
                     isFocused: isFocused,
                     isLeadingCard: member.id == displayMembers.first?.id,
-                    usesWindowTopBar: bandsLoneCard && displayMembers.count == 1
+                    usesWindowTopBar: bandsLoneCard && displayMembers.count == 1,
+                    // A customized layout's Site Controls serve the focused
+                    // card; every other card holds its own requests.
+                    anchorsPermissionRequests: model.layoutPlan != nil && !isFocused
                 )
             },
             panel: isSelectedSpace && model.extensionSidePanel.panel != nil

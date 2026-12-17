@@ -249,8 +249,11 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     /// Puts the page and the sidebar where they stand at `time`.
     private func arrange(at time: TimeInterval) {
         let size = bounds.size
-        // The side across from the sidebar stands at the window's other edge.
-        let secondaryWidth = min(insets.secondaryWidth, size.width)
+        // The side across from the sidebar stands at the window's other edge,
+        // giving way so the page keeps its narrowest width.
+        let sidebarReserve = leftReserve.value(at: time) + rightReserve.value(at: time)
+        let secondaryWidth = min(
+            insets.secondaryWidth, max(0, size.width - sidebarReserve - BrowserLayoutPlan.minimumPageWidth))
         let left = leftReserve.value(at: time) + (liesOnLeft ? 0 : secondaryWidth)
         let right = rightReserve.value(at: time) + (liesOnLeft ? secondaryWidth : 0)
         let area = NSRect(x: left, y: 0, width: max(0, size.width - left - right), height: size.height)
@@ -270,13 +273,14 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
             options: .alignAllEdgesNearest)
         if secondaryHost.frame != secondaryFrame { secondaryHost.frame = secondaryFrame }
         if secondaryHost.isHidden != (secondaryWidth == 0) { secondaryHost.isHidden = secondaryWidth == 0 }
-        let barHeight = min(max(pageBarHeight, top), columnFrame.height)
+        let barHeight = min(max(pageBarHeight, insets.topReach), columnFrame.height)
+        let bottomReach = min(insets.bottomReach, columnFrame.height - barHeight)
         pageBarHost.hitRegion = NSRect(
             x: 0, y: pageBarHost.isFlipped ? 0 : columnFrame.height - barHeight, width: columnFrame.width,
             height: barHeight)
         pageBarHost.lowerHitRegion = NSRect(
-            x: 0, y: pageBarHost.isFlipped ? columnFrame.height - bottom : 0, width: columnFrame.width,
-            height: bottom)
+            x: 0, y: pageBarHost.isFlipped ? columnFrame.height - bottomReach : 0, width: columnFrame.width,
+            height: bottomReach)
         if sidebarCarrier.frame != bounds { sidebarCarrier.frame = bounds }
 
         let region = placement?.region(drawnAs: drawn) ?? 0

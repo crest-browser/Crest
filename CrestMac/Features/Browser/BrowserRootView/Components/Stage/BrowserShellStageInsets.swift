@@ -16,4 +16,21 @@ struct BrowserShellStageInsets: Equatable {
     let bottom: CGFloat
     /// The width of the side across the window from the sidebar.
     let secondaryWidth: CGFloat
+    /// How far down from the page's top presses reach the bars rather than
+    /// the page: a bar that hides until pointed at takes only a strip along
+    /// the edge while it hides, and its whole height while it shows.
+    let topReach: CGFloat
+    /// How far up from the page's bottom presses reach the bars.
+    let bottomReach: CGFloat
+
+    // MARK: - Initializers
+
+    init(top: CGFloat, bottom: CGFloat, secondaryWidth: CGFloat, topReach: CGFloat? = nil, bottomReach: CGFloat? = nil)
+    {
+        self.top = top
+        self.bottom = bottom
+        self.secondaryWidth = secondaryWidth
+        self.topReach = topReach ?? top
+        self.bottomReach = bottomReach ?? bottom
+    }
 }

@@ -195,7 +195,8 @@ internal sealed partial class SqliteConnection : IDisposable {
         SiteControlExtensionOrder = ReadSiteControlExtensionOrder(),
         SiteZoom = ReadSiteZoom(),
         Appearance = ReadAppearance(),
-        Layout = DeviceLayoutDocument.Read(KeptLayout())
+        Layout = DeviceLayoutDocument.Read(KeptLayout()),
+        LayoutKeptItems = DeviceLayoutDocument.KeptItems(KeptLayout())
     };
 
     /// How Crest looks on this device, or as a device starts until the store
@@ -210,7 +211,7 @@ internal sealed partial class SqliteConnection : IDisposable {
     }
 
     /// The layout document the store holds, or null before it holds one.
-    private string? KeptLayout() {
+    internal string? KeptLayout() {
         string? document = null;
         Rows("SELECT document FROM device_layout", statement => document = Sqlite.ColumnText(statement, 0));
         return document;
@@ -754,10 +755,11 @@ internal sealed partial class SqliteConnection : IDisposable {
 
     /// How this device lays out a window's chrome, over the document the store
     /// holds, so what a later build added to it stays. A device that keeps no
-    /// layout of its own writes none.
-    internal void WriteLayout(DeviceLayout? layout) {
+    /// layout of its own writes none. Each item this build does not know is
+    /// written as `keptItems` holds it.
+    internal void WriteLayout(DeviceLayout? layout, IReadOnlyDictionary<Guid, string> keptItems) {
         if (layout is null) return;
-        string document = DeviceLayoutDocument.Write(layout, KeptLayout());
+        string document = DeviceLayoutDocument.Write(layout, keptItems, KeptLayout());
         Execute("DELETE FROM device_layout");
         Insert("INSERT INTO device_layout(id, document) VALUES(0,?)", statement => Bind(statement, 1, document));
     }

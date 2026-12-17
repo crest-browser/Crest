@@ -1,0 +1,102 @@
+//
+//  BrowserLayoutRowFit.swift
+//  CrestMac
+//
+
+import SwiftUI
+
+/// Lays a row of pieces side by side the way a stack does, and folds pieces
+/// away when the row is too narrow for them all: the lowest fold priority
+/// first, later pieces before earlier ones, never a piece whose priority is
+/// zero. A piece never draws narrower than its least width, so what still
+/// does not fit runs past the row's end, where the row clips it.
+struct BrowserLayoutRowFit: Layout {
+    // MARK: - Types
+
+    /// The fold priority a piece carries into the row; zero never folds.
+    struct FoldPriority: LayoutValueKey {
+        static let defaultValue = 0
+    }
+
+    struct Cache {
+        var widths: [CGFloat] = []
+        var grows: [Bool] = []
+    }
+
+    // MARK: - Variables
+
+    let spacing: CGFloat
+    /// Whether pieces fold; the editor keeps every piece in place to edit.
+    let folds: Bool
+
+    // MARK: - Initializers
+
+    func makeCache(subviews: Subviews) -> Cache {
+        var cache = Cache()
+        for subview in subviews {
+            let least = subview.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width
+            let most = subview.sizeThatFits(ProposedViewSize(width: .infinity, height: nil)).width
+            cache.widths.append(least)
+            cache.grows.append(most > least + 0.5)
+        }
+        return cache
+    }
+
+    func updateCache(_ cache: inout Cache, subviews: Subviews) {
+        cache = makeCache(subviews: subviews)
+    }
+
+    // MARK: - Actions - Layout
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        let height =
+            subviews.map { $0.sizeThatFits(ProposedViewSize(width: nil, height: proposal.height)).height }
+            .max() ?? 0
+        let width = proposal.width ?? needed(shown: Array(subviews.indices), cache: cache)
+        return CGSize(width: width, height: proposal.height ?? height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        let shown = shown(in: bounds.width, subviews: subviews, cache: cache)
+        let fixed = shown.filter { !cache.grows[$0] }.reduce(0) { $0 + cache.widths[$1] }
+        let growers = shown.filter { cache.grows[$0] }
+        let gaps = CGFloat(max(0, shown.count - 1)) * spacing
+        let least = growers.reduce(0) { $0 + cache.widths[$1] }
+        let spare = max(0, bounds.width - fixed - gaps - least)
+        let share = growers.isEmpty ? 0 : spare / CGFloat(growers.count)
+
+        var x = bounds.minX
+        for index in subviews.indices {
+            guard shown.contains(index) else {
+                // A folded piece sits past the row's end, where the row clips it.
+                subviews[index].place(
+                    at: CGPoint(x: bounds.maxX + 10_000, y: bounds.minY), proposal: .zero)
+                continue
+            }
+            let width = cache.grows[index] ? cache.widths[index] + share : cache.widths[index]
+            subviews[index].place(
+                at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
+                proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width + spacing
+        }
+    }
+
+    // MARK: - Actions - Folding
+
+    /// The pieces that stay in a row this wide.
+    private func shown(in width: CGFloat, subviews: Subviews, cache: Cache) -> [Int] {
+        var shown = Array(subviews.indices)
+        guard folds else { return shown }
+        let foldable = subviews.indices
+            .filter { subviews[$0][FoldPriority.self] > 0 }
+            .sorted { (subviews[$0][FoldPriority.self], -$0) < (subviews[$1][FoldPriority.self], -$1) }
+        for index in foldable where needed(shown: shown, cache: cache) > width {
+            shown.removeAll { $0 == index }
+        }
+        return shown
+    }
+
+    private func needed(shown: [Int], cache: Cache) -> CGFloat {
+        shown.reduce(0) { $0 + cache.widths[$1] } + CGFloat(max(0, shown.count - 1)) * spacing
+    }
+}

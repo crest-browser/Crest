@@ -18,6 +18,8 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var width: CGFloat = 40
+    /// How far the piece's top is below the window's, so its badge stays in it.
+    @State private var top: CGFloat = 0
     @State private var isHovering = false
 
     private var session: BrowserLayoutEditorSession { editor.session }
@@ -64,6 +66,7 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
             proxy.frame(in: .named(BrowserLayoutEditorView.space))
         } action: { frame in
             width = frame.width
+            top = frame.minY
             session.frames.pieces[piece.id] = frame
         }
         .gesture(drag)
@@ -87,7 +90,7 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
                     .background(Circle().fill(Color.primary.opacity(0.75)))
             }
             .buttonStyle(.plain)
-            .offset(x: -5, y: -5)
+            .offset(x: -5, y: max(-5, 2 - top))
             .help(Text("Remove \(Text(piece.kind.title))"))
             .accessibilityHidden(true)
             .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
@@ -100,7 +103,7 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
                 if session.drag == nil { session.lift(piece, at: value.location) }
                 session.move(to: value.location, over: editor.target(value.location))
             }
-            .onEnded { _ in session.drop() }
+            .onEnded { value in session.release(at: value.location, over: editor.target(value.location)) }
     }
 
     // MARK: - Actions - Menu

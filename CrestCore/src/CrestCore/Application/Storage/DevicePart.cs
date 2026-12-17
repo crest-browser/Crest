@@ -217,7 +217,7 @@ internal sealed class DevicePart {
     public static readonly DevicePart Layout = new(
         ["CREATE TABLE IF NOT EXISTS device_layout (id INTEGER PRIMARY KEY CHECK (id = 0), document TEXT NOT NULL)"],
         (records, other) => Equals(records.Layout, other.Layout),
-        (store, records, _) => store.WriteLayout(records.Layout));
+        (store, records, _) => store.WriteLayout(records.Layout, records.LayoutKeptItems));
 
     public static IReadOnlyList<DevicePart> All { get; } = [
         Windows, Reopening, SitePermissions, SiteEngines, DefaultEngine, Shortcuts, Links, SetupDraft, SetupCompleted, Adoptions,

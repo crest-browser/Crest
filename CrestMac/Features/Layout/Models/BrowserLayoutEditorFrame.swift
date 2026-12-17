@@ -23,6 +23,10 @@ struct BrowserLayoutEditorFrame {
     init(plan: BrowserLayoutPlan, size: CGSize, primaryWidth: CGFloat, secondaryWidth: CGFloat) {
         self.size = size
         let primaryOnLeft = plan.primary?.edge != .trailing
+        // The side across from the sidebar gives way to keep the page, as the
+        // window's stage does.
+        let secondaryWidth = min(
+            secondaryWidth, max(0, size.width - primaryWidth - BrowserLayoutPlan.minimumPageWidth))
         let left = primaryOnLeft ? primaryWidth : secondaryWidth
         let right = primaryOnLeft ? secondaryWidth : primaryWidth
         leftWidth = plan.primary == nil && plan.secondary == nil ? 0 : left

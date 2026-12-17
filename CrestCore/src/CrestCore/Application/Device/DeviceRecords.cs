@@ -100,6 +100,10 @@ internal sealed record DeviceRecords(IReadOnlyList<SavedWindow> Windows, IReadOn
     /// layout of its own.
     public DeviceLayout? Layout { get; init; }
 
+    /// What the store held for each layout item this build does not know, by
+    /// identity, as the device read it when it started.
+    public IReadOnlyDictionary<Guid, string> LayoutKeptItems { get; init; } = new Dictionary<Guid, string>();
+
     #endregion
 
     #region Actions - Adoption

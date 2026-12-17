@@ -30,6 +30,13 @@ public abstract record LayoutItem(Guid Id) {
     internal abstract IEnumerable<LayoutPiece> Pieces();
 
     #endregion
+
+    #region Actions - Contents
+
+    /// This item and every item it holds, in order.
+    internal virtual IEnumerable<LayoutItem> Descendants() => [this];
+
+    #endregion
 }
 
 /// A placed piece: its kind, the units it takes, and whether it grows into the
@@ -41,10 +48,10 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
         if (!identities.Add(Id)) return LayoutProblem.RepeatedIdentity;
         kinds.Add(Kind);
         if (place.InRail && !Kind.HasRailForm) return LayoutProblem.NoForm;
-        if (Kind.IsControl) return place.InSideColumn ? LayoutProblem.ControlOutsideRow : null;
+        if (Kind.IsControl) return place.InSideColumn ? LayoutProblem.ControlOutsideRow : Grows ? LayoutProblem.SizeOutOfRange : null;
         var span = place.InSideColumn ? Kind.Side : Kind.Bar;
         if (span is null) return place.InSideColumn ? LayoutProblem.ControlOutsideRow : LayoutProblem.NoForm;
-        return Grows && span.Grows || span.Holds(Units) ? null : LayoutProblem.SizeOutOfRange;
+        return (Grows ? span.Grows : span.Holds(Units)) ? null : LayoutProblem.SizeOutOfRange;
     }
 
     internal override LayoutItem Pruned() => this;
@@ -57,11 +64,19 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
 /// A row of pieces across a side, as a bar holds: a button row. A bar's own
 /// rows are rows too. A row holds pieces and kept items, never other rows.
 public sealed record LayoutRow(Guid Id, IReadOnlyList<LayoutItem> Items) : LayoutItem(Id) {
+    #region Static Variables
+
+    /// The most items one row holds.
+    internal const int MaximumItems = 12;
+
+    #endregion
+
     #region Actions - Checking
 
     internal override LayoutProblem? Problem(LayoutPlace place, List<LayoutPieceKind> kinds, HashSet<Guid> identities) {
         if (place.InRow) return LayoutProblem.NestedRow;
         if (!identities.Add(Id)) return LayoutProblem.RepeatedIdentity;
+        if (Items.Count > MaximumItems) return LayoutProblem.TooManyPieces;
         var inside = place with { InSideColumn = false, InRow = true };
         foreach (var item in Items)
             if (item.Problem(inside, kinds, identities) is { } problem) return problem;
@@ -71,6 +86,12 @@ public sealed record LayoutRow(Guid Id, IReadOnlyList<LayoutItem> Items) : Layou
     internal override LayoutItem? Pruned() => Items.Count == 0 ? null : this;
 
     internal override IEnumerable<LayoutPiece> Pieces() => Items.SelectMany(item => item.Pieces());
+
+    #endregion
+
+    #region Actions - Contents
+
+    internal override IEnumerable<LayoutItem> Descendants() => [this, .. Items.SelectMany(item => item.Descendants())];
 
     #endregion
 

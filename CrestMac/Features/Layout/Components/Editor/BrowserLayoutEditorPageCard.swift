@@ -15,7 +15,11 @@ struct BrowserLayoutEditorPageCard: View {
             .fill(CrestBrandTheme.surface)
             .overlay {
                 VStack(spacing: 10) {
-                    if let tab = model.browser.shownTab, let space = model.browser.shownSpace {
+                    if let space = model.browser.shownSpace, model.spaceAccess.isLocked(space) {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 28))
+                            .foregroundStyle(.secondary)
+                    } else if let tab = model.browser.shownTab, let space = model.browser.shownSpace {
                         TabStateFaviconView(
                             tab: tab, favicons: model.browser.core.state.favicons, profileID: space.profileID,
                             size: 32)

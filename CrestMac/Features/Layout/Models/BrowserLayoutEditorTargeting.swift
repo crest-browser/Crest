@@ -42,24 +42,31 @@ struct BrowserLayoutEditorTargeting {
             else { continue }
             return .row(region.edge, rowID: row.id, index: index(in: row, at: point.x))
         }
+        // Counted among the items left once the dragged one is lifted out,
+        // as the move inserts it.
         var index = 0
-        for (offset, item) in region.items.enumerated() {
+        for (position, item) in region.items.filter({ !isDragged($0) }).enumerated() {
             guard let rect = frames.item(item), point.y > rect.midY else { continue }
-            index = offset + 1
+            index = position + 1
         }
         return .column(region.edge, index: index)
     }
 
-    /// The place in `row` before the first piece whose middle lies past `x`.
+    /// The place in `row` before the first piece whose middle lies past `x`,
+    /// counted among the pieces left once the dragged one is lifted out.
     private func index(in row: LayoutRow, at x: CGFloat) -> Int {
         var index = 0
-        for (offset, item) in row.items.enumerated() {
-            guard let piece = BrowserLayoutPlan.piece(item), piece.id != dragged?.id,
-                let rect = frames.pieces[piece.id], x > rect.midX
+        for (position, item) in row.items.filter({ !isDragged($0) }).enumerated() {
+            guard let piece = BrowserLayoutPlan.piece(item), let rect = frames.pieces[piece.id], x > rect.midX
             else { continue }
-            index = offset + 1
+            index = position + 1
         }
         return index
+    }
+
+    private func isDragged(_ item: LayoutItem) -> Bool {
+        guard let dragged else { return false }
+        return BrowserLayoutPlan.piece(item)?.id == dragged.id
     }
 
     /// Where the line showing `target` is drawn.

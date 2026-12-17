@@ -143,9 +143,10 @@ struct BrowserLayoutRow: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        HStack(spacing: BrowserLayoutPlan.gutter) {
+        BrowserLayoutRowFit(spacing: BrowserLayoutPlan.gutter, folds: !context.isInEditor) {
             ForEach(BrowserLayoutPlan.pieces(in: .layoutRow(row))) { piece in
                 BrowserLayoutPieceView(piece: piece, form: form, context: context)
+                    .layoutValue(key: BrowserLayoutRowFit.FoldPriority.self, value: Int(piece.kind.foldPriority))
             }
             if !growsAcross {
                 // A row nothing in it grows across leaves its end free to
@@ -157,6 +158,8 @@ struct BrowserLayoutRow: View {
             }
         }
         .frame(maxHeight: .infinity)
+        // The editor folds nothing, and its pieces' badges reach past the row.
+        .clipShape(Rectangle().inset(by: context.isInEditor ? -60 : 0))
         .modifier(BrowserLayoutEditorRowFrame(row: row, editor: context.editor))
     }
 
@@ -196,10 +199,14 @@ struct BrowserLayoutBarsLayer: View {
         .environment(\.guardsTitleBarInput, true)
     }
 
-    private func bar(_ bar: BrowserLayoutPlan.Bar) -> some View {
-        BrowserLayoutBarView(bar: bar, context: context)
-            .frame(height: bar.height)
-            .background { BrowserWindowTitleBarSurface() }
+    @ViewBuilder private func bar(_ bar: BrowserLayoutPlan.Bar) -> some View {
+        if bar.region.autoHides {
+            BrowserLayoutHidingBar(bar: bar, context: context)
+        } else {
+            BrowserLayoutBarView(bar: bar, context: context)
+                .frame(height: bar.height)
+                .background { BrowserWindowTitleBarSurface() }
+        }
     }
 }
 

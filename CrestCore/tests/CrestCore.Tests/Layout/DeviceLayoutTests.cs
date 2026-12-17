@@ -128,7 +128,7 @@ public sealed partial class BrowserContractsTests {
         var later = Guid.NewGuid();
 
         // A later build adds a piece this build does not know, an edge and a member.
-        var document = JsonNode.Parse(DeviceLayoutDocument.Write(shown, kept: null))!.AsObject();
+        var document = JsonNode.Parse(DeviceLayoutDocument.Write(shown, new Dictionary<Guid, string>(), kept: null))!.AsObject();
         var leading = document["regions"]!.AsArray().First(region => (string?)region!["edge"] == "leading")!;
         leading["items"]!.AsArray().Add(new JsonObject { ["id"] = later.ToString(), ["kind"] = "weather", ["city"] = "Lisbon" });
         document["regions"]!.AsArray().Add(new JsonObject { ["edge"] = "notch", ["items"] = new JsonArray() });
@@ -155,7 +155,7 @@ public sealed partial class BrowserContractsTests {
                 ? region with { Items = [side.Items[0], kept, .. side.Items.Skip(1).Where(item => item.Id != later)] }
                 : region)]
         };
-        var rewritten = DeviceLayoutDocument.Write(moved, written);
+        var rewritten = DeviceLayoutDocument.Write(moved, DeviceLayoutDocument.KeptItems(written), written);
         Assert.Contains("Lisbon", rewritten, StringComparison.Ordinal);
         Assert.Contains("notch", rewritten, StringComparison.Ordinal);
         Assert.Contains("dusk", rewritten, StringComparison.Ordinal);
@@ -178,5 +178,221 @@ public sealed partial class BrowserContractsTests {
             Assert.False(future.IsCustomized);
             Assert.IsType<LayoutReadOnly>(Assert.Throws<Rejected>(() => relaunched.Send(new ResetDeviceLayout(future.Revision))).Rejection);
         }
+    }
+
+    /// The layout document the store holds.
+    private static string StoredLayout(StorageDirectory directory) {
+        using var store = SqliteConnection.Open(directory.File, Sqlite.OpenReadOnly);
+        return store.KeptLayout()!;
+    }
+
+    /// Waits until the layout document the store holds meets `saved`, having
+    /// the app save what it has not yet.
+    private static void AwaitStored(CrestApp app, StorageDirectory directory, Func<string, bool> saved) {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        app.Storage!.Expedite();
+        while (!saved(StoredLayout(directory))) {
+            Assert.True(DateTime.UtcNow < deadline, "The store never saved the layout.");
+            Thread.Sleep(20);
+        }
+    }
+
+    /// Puts `document` in the store in place of its layout.
+    private static void StoreLayout(StorageDirectory directory, string document) {
+        using var store = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite);
+        store.Execute($"INSERT OR REPLACE INTO device_layout(id, document) VALUES(0, '{document.Replace("'", "''", StringComparison.Ordinal)}')");
+    }
+
+    /// `layout` with `edit` made to its leading side.
+    private static DeviceLayout WithLeading(DeviceLayout layout, Func<LayoutRegion, LayoutRegion> edit) => layout with {
+        Regions = [.. layout.Regions.Select(region => region.Edge == LayoutEdge.Leading ? edit(region) : region)]
+    };
+
+    /// A customized layout in the store whose root, leading side, first row
+    /// and its first piece carry a member a later build added, with a piece
+    /// this build does not know in that row and an edge it does not know.
+    private static (Guid Weather, Guid Back) SeedLaterBuild(StorageDirectory directory) {
+        {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            var shown = Layout(app.Send(new AdoptDeviceLayout()));
+            app.Send(new ReviseDeviceLayout(WithTopRow(shown, new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.FlexibleSpace, 1, true)), shown.Revision));
+        }
+        var weather = Guid.NewGuid();
+        var document = JsonNode.Parse(StoredLayout(directory))!.AsObject();
+        document["theme"] = "dusk";
+        var leading = document["regions"]!.AsArray().First(region => (string?)region!["edge"] == "leading")!.AsObject();
+        leading["tint"] = "amber";
+        var row = leading["items"]!.AsArray()[0]!.AsObject();
+        row["label"] = "lights";
+        var first = row["row"]!.AsArray()[0]!.AsObject();
+        first["glow"] = true;
+        row["row"]!.AsArray().Add(new JsonObject { ["id"] = weather.ToString(), ["kind"] = "weather", ["city"] = "Lisbon" });
+        document["regions"]!.AsArray().Add(new JsonObject { ["edge"] = "notch", ["items"] = new JsonArray() });
+        StoreLayout(directory, document.ToJsonString());
+        var back = DeviceLayoutDocument.Read(StoredLayout(directory))!.Pieces().First(piece => piece.Kind == LayoutPieceKind.Back).Id;
+        return (weather, back);
+    }
+
+    private static void AssertLaterBuildKept(string stored, Guid weather) {
+        var document = JsonNode.Parse(stored)!.AsObject();
+        Assert.Equal("dusk", (string?)document["theme"]);
+        var leading = document["regions"]!.AsArray().First(region => (string?)region!["edge"] == "leading")!.AsObject();
+        Assert.Equal("amber", (string?)leading["tint"]);
+        var row = leading["items"]!.AsArray()[0]!.AsObject();
+        Assert.Equal("lights", (string?)row["label"]);
+        Assert.True((bool?)row["row"]!.AsArray()[0]!["glow"]);
+        var kept = Assert.Single(row["row"]!.AsArray(), item => (string?)item!["id"] == weather.ToString())!;
+        Assert.Equal("Lisbon", (string?)kept["city"]);
+        Assert.Contains(document["regions"]!.AsArray(), region => (string?)region!["edge"] == "notch");
+    }
+
+    [Fact]
+    public void AnEditKeepsWhatALaterBuildAddedToEveryRecordItSaves() {
+        using var directory = new StorageDirectory();
+        var (weather, _) = SeedLaterBuild(directory);
+        {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            var shown = Layout(app.Send(new AdoptDeviceLayout()));
+            Assert.True(shown.IsCustomized);
+            app.Send(new ReviseDeviceLayout(WithLeading(shown, region => region with { Extent = 300 }), shown.Revision));
+        }
+        AssertLaterBuildKept(StoredLayout(directory), weather);
+        Assert.Equal(300, DeviceLayoutDocument.Read(StoredLayout(directory))!.Region(LayoutEdge.Leading).Extent);
+    }
+
+    [Fact]
+    public void AKeptItemComesBackWholeAfterASaveLeftItOutAndNoOtherItemTakesItsPlace() {
+        using var directory = new StorageDirectory();
+        var (weather, back) = SeedLaterBuild(directory);
+        {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            var shown = Layout(app.Send(new AdoptDeviceLayout()));
+
+            // Leaving the item out saves without it; giving it back saves it whole.
+            var without = WithLeading(shown, region => region with {
+                Items = [((LayoutRow)region.Items[0]) with { Items = [.. ((LayoutRow)region.Items[0]).Items.Where(item => item.Id != weather)] },
+                    .. region.Items.Skip(1)]
+            });
+            var left = Layout(app.Send(new ReviseDeviceLayout(without, shown.Revision)));
+            AwaitStored(app, directory, stored => !stored.Contains("Lisbon", StringComparison.Ordinal));
+            var given = Layout(app.Send(new ReviseDeviceLayout(shown, left.Revision)));
+            AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored)!.Revision == given.Revision);
+            AssertLaterBuildKept(StoredLayout(directory), weather);
+
+            // An item this device never held, or a piece that takes a kept
+            // item's identity, is refused.
+            var current = Layout(app.Send(new AdoptDeviceLayout()));
+            var stranger = WithTopRow(current, new LayoutKeptItem(Guid.NewGuid()));
+            Assert.Equal(LayoutProblem.UnknownKeptItem,
+                Assert.IsType<LayoutRefused>(Assert.Throws<Rejected>(() => app.Send(new ReviseDeviceLayout(stranger, current.Revision))).Rejection).Problem);
+            var retyped = current with {
+                Regions = [.. current.Regions.Select(region => region with {
+                    Items = [.. region.Items.Select(item => item is LayoutRow row
+                        ? row with { Items = [.. row.Items.Select(inner => inner.Id == back ? new LayoutKeptItem(back) : inner.Id == weather
+                            ? new LayoutPiece(weather, LayoutPieceKind.Back, 1, false) : inner)] }
+                        : item)]
+                })]
+            };
+            Assert.Equal(LayoutProblem.UnknownKeptItem,
+                Assert.IsType<LayoutRefused>(Assert.Throws<Rejected>(() => app.Send(new ReviseDeviceLayout(retyped, current.Revision))).Rejection).Problem);
+
+            // A reset leaves the saved edges in place, so they can be taken back.
+            var reset = Layout(app.Send(new ResetDeviceLayout(current.Revision)));
+            Assert.False(reset.IsCustomized);
+            AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored)!.Revision == reset.Revision);
+            AssertLaterBuildKept(StoredLayout(directory), weather);
+        }
+        {
+            var (relaunched, _, _) = DeviceApp(directory);
+            using var disposal = relaunched;
+            var reset = Layout(relaunched.Send(new AdoptDeviceLayout()));
+            Assert.False(reset.IsCustomized);
+            var restored = DeviceLayoutDocument.Read(StoredLayout(directory))! with { IsCustomized = true };
+            relaunched.Send(new ReviseDeviceLayout(restored, reset.Revision));
+        }
+        AssertLaterBuildKept(StoredLayout(directory), weather);
+    }
+
+    [Fact]
+    public void AnEditBegunBeforeTheSettingsChangedTheLayoutIsRefusedAsOutdated() {
+        using var app = new CrestApp();
+        var sidebar = Layout(app.Send(new AdoptDeviceLayout()));
+        var onTop = Layout(app.Send(new ChooseAddressBarPlacement(AddressBarPlacement.Top)));
+        Assert.True(onTop.Revision > sidebar.Revision);
+        Assert.IsType<LayoutOutdated>(Assert.Throws<Rejected>(() => app.Send(new ReviseDeviceLayout(sidebar, sidebar.Revision))).Rejection);
+
+        // A setting the layout does not follow publishes no new layout.
+        Assert.Empty(app.Send(new SetAppearanceNumber(AppearanceNumber.CornerRadius, 14)).OfType<DeviceLayoutChanged>());
+        Assert.Equal(onTop, Layout(app.Send(new AdoptDeviceLayout())));
+    }
+
+    [Fact]
+    public void ADamagedLayoutReadsAsTodaysSettingsAndTheNextSaveKeepsItsBytes() {
+        string[] damaged = [
+            """{"schema":1,"schema":1,"revision":4,"customized":true,"regions":[]}""",
+            """{"schema":1,"revision":4,"customized":true,"regions":[]}""",
+            "{not json",
+            """{"schema":"one","revision":4}"""
+        ];
+        foreach (var document in damaged) {
+            using var directory = new StorageDirectory();
+            {
+                var (app, _, _) = DeviceApp(directory);
+                using var disposal = app;
+                app.Send(new AdoptDeviceLayout());
+            }
+            StoreLayout(directory, document);
+            {
+                var (relaunched, _, _) = DeviceApp(directory);
+                using var disposal = relaunched;
+                var shown = Layout(relaunched.Send(new AdoptDeviceLayout()));
+                Assert.False(shown.IsCustomized);
+                Assert.False(shown.IsReadOnly);
+                Assert.Null(shown.Problem());
+                relaunched.Send(new ReviseDeviceLayout(shown, shown.Revision));
+            }
+            var stored = JsonNode.Parse(StoredLayout(directory))!.AsObject();
+            Assert.Equal(document, (string?)stored["replaced"]);
+            Assert.True(DeviceLayoutDocument.Read(stored.ToJsonString())!.IsCustomized);
+        }
+
+        // A later shape is read no further than its schema and revision.
+        var later = """{"schema":7,"revision":9,"customized":true,"regions":"elsewhere"}""";
+        var future = DeviceLayoutDocument.Read(later)!;
+        Assert.True(future.IsReadOnly);
+        Assert.Equal(9, future.Revision);
+        Assert.Empty(DeviceLayoutDocument.KeptItems(later));
+    }
+
+    [Fact]
+    public void EdgesAreCheckedAsTheyComeAndEverySizeAndCountHasItsLimit() {
+        using var app = new CrestApp();
+        var shown = Layout(app.Send(new AdoptDeviceLayout()));
+
+        var twoLeading = shown with { Regions = [.. shown.Regions, new LayoutRegion(LayoutEdge.Leading, 0, false, [])] };
+        Assert.Equal(LayoutProblem.MissingEdge, app.Query(new CheckDeviceLayout(twoLeading)).Problem);
+        Assert.Equal(LayoutProblem.MissingEdge,
+            Assert.IsType<LayoutRefused>(Assert.Throws<Rejected>(() => app.Send(new ReviseDeviceLayout(twoLeading, shown.Revision))).Rejection).Problem);
+        var noBottom = shown with { Regions = [.. shown.Regions.Where(region => region.Edge != LayoutEdge.Bottom)] };
+        Assert.Equal(LayoutProblem.MissingEdge, app.Query(new CheckDeviceLayout(noBottom)).Problem);
+
+        var growingWidget = WithTopRow(shown, new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.Share, 2, true));
+        Assert.Equal(LayoutProblem.SizeOutOfRange, app.Query(new CheckDeviceLayout(growingWidget)).Problem);
+        var growingButton = WithTopRow(shown, new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.NewTab, 1, true));
+        Assert.Equal(LayoutProblem.SizeOutOfRange, app.Query(new CheckDeviceLayout(growingButton)).Problem);
+        var crowded = WithTopRow(shown, [.. Enumerable.Range(0, 13).Select(_ => new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.FlexibleSpace, 1, true))]);
+        Assert.Equal(LayoutProblem.TooManyPieces, app.Query(new CheckDeviceLayout(crowded)).Problem);
+
+        // A rail draws the address field as a search button, which shows no site's requests.
+        var rail = WithLeading(shown, region => region with { Extent = 60 });
+        var railField = WithLeading(rail, region => region with {
+            Items = [.. region.Items.Select(item => item is LayoutPiece { Kind: var kind } && kind == LayoutPieceKind.AddressField
+                ? (LayoutItem)new LayoutPiece(item.Id, kind, 1, false) : item)]
+        });
+        Assert.NotEqual(LayoutProblem.MissingSiteRoute, app.Query(new CheckDeviceLayout(shown)).Problem);
+        Assert.Contains(app.Query(new CheckDeviceLayout(railField)).Problem, new[] { LayoutProblem.MissingSiteRoute, LayoutProblem.NoForm, LayoutProblem.WindowButtonsPlace });
     }
 }

@@ -11,6 +11,12 @@ internal sealed partial class Device {
     /// left, or one a later build wrote. Null until the device first keeps one.
     private DeviceLayout? keptLayout;
 
+    /// What the store held for each layout item this build does not know, as
+    /// the device read it when it started. It is kept while the device runs,
+    /// so a layout that gives an item back after another left it out still
+    /// saves it whole.
+    private readonly IReadOnlyDictionary<Guid, string> keptLayoutItems = new Dictionary<Guid, string>();
+
     /// The layout windows show: the person's own, or until they customize it,
     /// the one today's settings describe, at the revision the device holds.
     internal DeviceLayout Layout {
@@ -27,11 +33,14 @@ internal sealed partial class Device {
     public void Handle(DeviceLayoutIntent intent, DeviceTurn turn) => intent.Apply(this, turn);
 
     /// Keeps `candidate` as the person's layout when the device holds
-    /// `expected` and the pruned candidate breaks no rule.
+    /// `expected` and the candidate breaks no rule, its edges as they come and
+    /// the rest once it is pruned. Every kept item must be one the device
+    /// holds, and nothing else may take a kept item's identity.
     internal void ReviseLayout(ChangeFeed changes, DeviceLayout candidate, long expected) {
         ArgumentNullException.ThrowIfNull(candidate);
         lock (gate) {
             var shown = Editable(expected);
+            if ((candidate.EdgeProblem() ?? KeptItemProblem(candidate)) is { } broken) throw new Rejected(new LayoutRefused(broken));
             var revised = candidate.Pruned() with {
                 Schema = DeviceLayout.CurrentSchema,
                 Revision = shown.Revision + 1,
@@ -64,12 +73,17 @@ internal sealed partial class Device {
         }
     }
 
-    /// Publishes the layout today's settings describe when the person has not
-    /// customized theirs, as their settings just changed. The caller holds the
-    /// device lock.
-    private void FollowSettingsInLayout(ChangeFeed changes) {
-        var shown = ShownLayout();
-        if (!shown.IsCustomized) changes.Publish(new DeviceLayoutChanged(shown));
+    /// Whether the layout windows show changed as the settings changed from
+    /// `before`: when the person has not customized theirs and today's
+    /// settings describe another one, which takes a new revision, so an edit
+    /// begun on the old one is refused as outdated. The caller holds the
+    /// device lock and saves the device.
+    private bool FollowSettingsInLayout(DeviceAppearance before) {
+        if (keptLayout is { IsCustomized: true, IsReadOnly: false }) return false;
+        if (DeviceLayout.Compatible(before, 0).Regions.SequenceEqual(DeviceLayout.Compatible(appearance, 0).Regions)) return false;
+        if (keptLayout is not { IsReadOnly: true })
+            keptLayout = new(DeviceLayout.CurrentSchema, (keptLayout?.Revision ?? 0) + 1, IsCustomized: false, IsReadOnly: false, []);
+        return true;
     }
 
     #endregion
@@ -88,6 +102,14 @@ internal sealed partial class Device {
         if (shown.IsReadOnly) throw new Rejected(new LayoutReadOnly());
         if (shown.Revision != expected) throw new Rejected(new LayoutOutdated(shown.Revision));
         return shown;
+    }
+
+    /// The first rule `candidate`'s kept items break: one the device does not
+    /// hold, or a piece or row that takes a kept item's identity.
+    private LayoutProblem? KeptItemProblem(DeviceLayout candidate) {
+        foreach (var item in candidate.Regions.SelectMany(region => region.Items.SelectMany(item => item.Descendants())))
+            if (item is LayoutKeptItem != keptLayoutItems.ContainsKey(item.Id)) return LayoutProblem.UnknownKeptItem;
+        return null;
     }
 
     private void KeepLayout(ChangeFeed changes, DeviceLayout kept) {

@@ -45,9 +45,16 @@ public sealed class LayoutProblem {
 
     public static readonly LayoutProblem NoForm = new(name: "noForm", message: "That piece doesn’t fit there.");
 
+    public static readonly LayoutProblem TooManyPieces = new(name: "tooManyPieces",
+        message: "That’s as many pieces as fit there: 12 in a row, 24 along an edge.");
+
+    public static readonly LayoutProblem UnknownKeptItem = new(name: "unknownKeptItem",
+        message: "That piece came from a newer version of Crest, and this version no longer has it.");
+
     public static IReadOnlyList<LayoutProblem> All { get; } = [
         MissingEdge, RepeatedPiece, RepeatedIdentity, MissingOpenTabs, MissingWindowButtons, MissingSiteRoute, WindowButtonsPlace,
-        ControlOutsideRow, BarHoldsRows, NestedRow, ClosedEdgeHoldsPieces, SizeOutOfRange, SideWidth, TooManyRows, NoForm
+        ControlOutsideRow, BarHoldsRows, NestedRow, ClosedEdgeHoldsPieces, SizeOutOfRange, SideWidth, TooManyRows, NoForm,
+        TooManyPieces, UnknownKeptItem
     ];
 
     #endregion

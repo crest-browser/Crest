@@ -80,6 +80,20 @@ final class BrowserChromeState {
         }
     }
     @ObservationIgnored private var layoutEditorStorage: BrowserLayoutEditorSession?
+    /// Whether a customized layout's top bar that hides until pointed at
+    /// shows, because the pointer reached it.
+    var revealsTopBar: Bool {
+        get { observed(\.revealsTopBarStorage, as: \.revealsTopBar) }
+        set { publish(newValue, into: \.revealsTopBarStorage, as: \.revealsTopBar) }
+    }
+    @ObservationIgnored private var revealsTopBarStorage = false
+    /// Whether a customized layout's bottom bar that hides until pointed at
+    /// shows, because the pointer reached it.
+    var revealsBottomBar: Bool {
+        get { observed(\.revealsBottomBarStorage, as: \.revealsBottomBar) }
+        set { publish(newValue, into: \.revealsBottomBarStorage, as: \.revealsBottomBar) }
+    }
+    @ObservationIgnored private var revealsBottomBarStorage = false
 
     var isCommandPalettePresented: Bool {
         commandPaletteMode != nil

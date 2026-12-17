@@ -10,10 +10,20 @@ namespace CrestCore.Contracts;
 /// match. `AutoHides` keeps the edge out of the way until the pointer reaches
 /// it or a command shows it.
 public sealed record LayoutRegion(LayoutEdge Edge, double Extent, bool AutoHides, IReadOnlyList<LayoutItem> Items) {
+    #region Static Variables
+
+    /// The most items, rows and what they hold counted alike, one edge holds.
+    internal const int MaximumItems = 24;
+
+    #endregion
+
     #region Variables
 
     /// Whether the region shows at all.
     internal bool IsOpen => Edge.IsSide ? Extent > 0 : Items.Count > 0;
+
+    /// Whether the region is a side drawn as a rail of icons.
+    internal bool IsRail => Edge.IsSide && LayoutEdge.IsRailWidth(Extent);
 
     #endregion
 
@@ -25,7 +35,8 @@ public sealed record LayoutRegion(LayoutEdge Edge, double Extent, bool AutoHides
         if (Edge.IsSide && !LayoutEdge.IsSideWidth(Extent)) return LayoutProblem.SideWidth;
         if (!Edge.IsSide && Items.Count > LayoutEdge.MaximumBarRows) return LayoutProblem.TooManyRows;
         if (Edge.IsSide && Extent == 0 && Items.Count > 0) return LayoutProblem.ClosedEdgeHoldsPieces;
-        var place = new LayoutPlace(Edge, InSideColumn: Edge.IsSide, InRail: Edge.IsSide && LayoutEdge.IsRailWidth(Extent), InRow: false);
+        if (Items.Sum(item => item.Descendants().Count()) > MaximumItems) return LayoutProblem.TooManyPieces;
+        var place = new LayoutPlace(Edge, InSideColumn: Edge.IsSide, InRail: IsRail, InRow: false);
         foreach (var item in Items) {
             if (!Edge.IsSide && item is not LayoutRow) return LayoutProblem.BarHoldsRows;
             if (item.Problem(place, kinds, identities) is { } problem) return problem;
@@ -95,7 +106,7 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
     /// The first rule this layout breaks, or null when it may be kept. The
     /// whole layout is checked, not only what changed.
     public LayoutProblem? Problem() {
-        if (LayoutEdge.All.Any(edge => Regions.Count(region => region.Edge == edge) != 1)) return LayoutProblem.MissingEdge;
+        if (EdgeProblem() is { } missing) return missing;
         List<LayoutPieceKind> kinds = [];
         HashSet<Guid> identities = [];
         foreach (var region in Regions)
@@ -103,11 +114,24 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
         if (kinds.GroupBy(kind => kind).Any(group => !group.Key.AllowsMany && group.Count() > 1)) return LayoutProblem.RepeatedPiece;
         if (!kinds.Contains(LayoutPieceKind.OpenTabs)) return LayoutProblem.MissingOpenTabs;
         if (!kinds.Contains(LayoutPieceKind.WindowButtons)) return LayoutProblem.MissingWindowButtons;
-        if (!kinds.Contains(LayoutPieceKind.AddressField) && !kinds.Contains(LayoutPieceKind.SiteControls))
-            return LayoutProblem.MissingSiteRoute;
+        // A rail draws the address field as a search button, which shows no
+        // site's requests.
+        var fieldShowsRequests = Regions.Any(region => !region.IsRail && region.Items.Any(item =>
+            item.Pieces().Any(piece => piece.Kind == LayoutPieceKind.AddressField)));
+        if (!fieldShowsRequests && !kinds.Contains(LayoutPieceKind.SiteControls)) return LayoutProblem.MissingSiteRoute;
         if (!Regions.Any(region => region.StartsWithWindowButtons())) return LayoutProblem.WindowButtonsPlace;
         return null;
     }
+
+    /// `MissingEdge` unless the layout holds each edge exactly once, as it
+    /// comes, before anything is pruned.
+    internal LayoutProblem? EdgeProblem() =>
+        Regions.Count != LayoutEdge.All.Count || LayoutEdge.All.Any(edge => Regions.Count(region => region.Edge == edge) != 1)
+            ? LayoutProblem.MissingEdge : null;
+
+    /// The first rule a layout an editor proposes breaks: its edges as they
+    /// come, the rest once its empty rows are dropped.
+    internal LayoutProblem? CandidateProblem() => EdgeProblem() ?? Pruned().Problem();
 
     /// This layout without empty rows, every bar sized to its rows and every
     /// empty side closed: what an edit keeps once it is done.
@@ -129,17 +153,21 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
         var primary = appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
         var other = primary == LayoutEdge.Leading ? LayoutEdge.Trailing : LayoutEdge.Leading;
         var onTop = appearance.AddressBarPlacement.ShowsBarInPageCards;
-        List<LayoutItem> side = onTop
-            ? [Row("lights", Piece("windowButtons"), Piece("space"), Piece("sidebarButton"))]
-            : [Row("lights", Piece("windowButtons"), Piece("space"), Piece("sidebarButton"), Piece("back"), Piece("forward"), Piece("reload"))];
-        if (!onTop) side.Add(Piece("addressField", inSideColumn: true));
+        List<LayoutItem> lights = [
+            Piece(LayoutPieceKind.WindowButtons), Piece(LayoutPieceKind.FlexibleSpace, seed: "space"), Piece(LayoutPieceKind.SidebarButton)
+        ];
+        if (!onTop) lights.AddRange([Piece(LayoutPieceKind.Back), Piece(LayoutPieceKind.Forward), Piece(LayoutPieceKind.Reload)]);
+        List<LayoutItem> side = [Row("lights", [.. lights])];
+        if (!onTop) side.Add(Piece(LayoutPieceKind.AddressField, inSideColumn: true));
         side.AddRange([
-            Piece("pinnedTabs", inSideColumn: true), Piece("spaceTitle", inSideColumn: true), Piece("openTabs", inSideColumn: true),
-            Piece("softwareUpdate", inSideColumn: true), Piece("nowPlaying", inSideColumn: true),
-            Row("foot", Piece("library"), Piece("spaceSwitcher"))
+            Piece(LayoutPieceKind.PinnedTabs, inSideColumn: true), Piece(LayoutPieceKind.SpaceTitle, inSideColumn: true),
+            Piece(LayoutPieceKind.OpenTabs, inSideColumn: true), Piece(LayoutPieceKind.SoftwareUpdate, inSideColumn: true),
+            Piece(LayoutPieceKind.NowPlaying, inSideColumn: true),
+            Row("foot", Piece(LayoutPieceKind.Library), Piece(LayoutPieceKind.SpaceSwitcher))
         ]);
         List<LayoutItem> top = onTop
-            ? [Row("bar", Piece("back"), Piece("forward"), Piece("reload"), Piece("addressField"), Piece("pinnedExtensions"))]
+            ? [Row("bar", Piece(LayoutPieceKind.Back), Piece(LayoutPieceKind.Forward), Piece(LayoutPieceKind.Reload),
+                Piece(LayoutPieceKind.AddressField), Piece(LayoutPieceKind.PinnedExtensions))]
             : [];
         return new(CurrentSchema, revision, IsCustomized: false, IsReadOnly: false, [
             new(primary, LayoutEdge.StandardSideWidth, false, side),
@@ -149,12 +177,10 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
         ]);
     }
 
-    /// A piece of the compatible layout, named by its kind, which keeps its
-    /// identity every time it is made. Flexible space is named `space`.
-    private static LayoutPiece Piece(string name, bool inSideColumn = false) {
-        var kind = LayoutPieceKind.Named(name) ?? LayoutPieceKind.FlexibleSpace;
-        return kind.Placed(CompatibleIdentity(name), inSideColumn);
-    }
+    /// A piece of the compatible layout, which keeps its identity every time
+    /// it is made: the one `seed`, its kind's name unless given, names.
+    private static LayoutPiece Piece(LayoutPieceKind kind, bool inSideColumn = false, string? seed = null) =>
+        kind.Placed(CompatibleIdentity(seed ?? kind.Name), inSideColumn);
 
     private static LayoutRow Row(string name, params LayoutItem[] items) => new(CompatibleIdentity("row." + name), items);
 

@@ -5,12 +5,18 @@ import SwiftUI
 /// and the window's own undo history.
 ///
 /// Every change is a whole candidate layout the core checks and keeps, at the
-/// revision the editor last read, so an edit from another window or from
-/// Settings is never overwritten. The core owns what is legal; the session
-/// only proposes.
+/// revision this session last read, so an edit from another window, the
+/// Layout menu or Settings is never overwritten: once the layout changes
+/// elsewhere, the session drops its drag and its history and starts over from
+/// the new layout. The core owns what is legal; the session only proposes.
 @MainActor
 @Observable
 final class BrowserLayoutEditorSession {
+    // MARK: - Static Variables
+
+    /// How many changes Undo goes back through.
+    private static let historyLimit = 50
+
     // MARK: - Types
 
     /// Where a dragged piece would land.
@@ -28,6 +34,9 @@ final class BrowserLayoutEditorSession {
     /// The piece being dragged, and where it would land now.
     struct Drag: Equatable {
         let piece: LayoutPiece
+        /// The revision the piece was picked up from; the drag ends if the
+        /// layout changes elsewhere while it moves.
+        let revision: Int64
         var location: CGPoint
         var target: Target?
         /// The layout with the piece where it would land, when the core
@@ -44,6 +53,12 @@ final class BrowserLayoutEditorSession {
     private(set) var message: String?
     private var undoStack: [DeviceLayout] = []
     private var redoStack: [DeviceLayout] = []
+    /// The revision this session last read, which every change it sends
+    /// expects.
+    private var revision: Int64?
+    /// Whether a drag was cancelled while its button is still down, so moving
+    /// on doesn't pick the piece up again until it is released.
+    private var holdsCancelledDrag = false
     /// Where the editor last drew each piece and row, which a drag reads.
     @ObservationIgnored var frames = BrowserLayoutEditorFrames()
     @ObservationIgnored private let core: CrestCore
@@ -61,20 +76,41 @@ final class BrowserLayoutEditorSession {
     /// A session editing the layout `core` keeps.
     init(core: CrestCore) {
         self.core = core
+        revision = core.state.deviceLayout?.revision
+    }
+
+    // MARK: - Actions - Following
+
+    /// Takes in a change made elsewhere: another window's editor, the Layout
+    /// menu or Settings. The drag ends and Undo starts over, since its steps
+    /// were made over a layout that no longer stands.
+    func follow() {
+        guard let shown, shown.revision != revision else { return }
+        revision = shown.revision
+        drag = nil
+        guard !undoStack.isEmpty || !redoStack.isEmpty else { return }
+        undoStack = []
+        redoStack = []
+        message = String(localized: "The layout changed in another window, so Undo starts over.")
     }
 
     // MARK: - Actions - Dragging
 
     /// Picks `piece` up at `location`.
     func lift(_ piece: LayoutPiece, at location: CGPoint) {
-        guard drag?.piece.id != piece.id else { return }
+        follow()
+        guard !holdsCancelledDrag, drag?.piece.id != piece.id, let revision else { return }
         message = nil
-        drag = Drag(piece: piece, location: location)
+        drag = Drag(piece: piece, revision: revision, location: location)
     }
 
     /// Moves the dragged piece to `location`, over `target`.
     func move(to location: CGPoint, over target: Target?) {
         guard var drag, let shown else { return }
+        guard shown.revision == drag.revision else {
+            follow()
+            return
+        }
         drag.location = location
         if drag.target != target {
             drag.target = target
@@ -91,14 +127,29 @@ final class BrowserLayoutEditorSession {
         guard let drag else { return }
         self.drag = nil
         if let candidate = drag.candidate {
-            commit(candidate)
+            send(ReviseDeviceLayout(layout: candidate, expectedRevision: drag.revision))
         } else if let problem = drag.problem {
             message = String(localized: problem.message)
         }
     }
 
+    /// The pointer let go: the drag lands at `location`, over `target`,
+    /// unless it was cancelled while the button was down.
+    func release(at location: CGPoint, over target: Target?) {
+        guard !holdsCancelledDrag else {
+            holdsCancelledDrag = false
+            return
+        }
+        move(to: location, over: target)
+        drop()
+    }
+
+    /// Ends the drag where it began, as Escape does. A drag cancelled with
+    /// the button still down stays cancelled until it is released.
     func cancelDrag() {
+        guard drag != nil else { return }
         drag = nil
+        holdsCancelledDrag = true
     }
 
     // MARK: - Actions - Changes
@@ -145,26 +196,30 @@ final class BrowserLayoutEditorSession {
     }
 
     func apply(_ preset: LayoutPreset) {
-        guard let shown else { return }
-        send(ApplyLayoutPreset(preset: preset, expectedRevision: shown.revision), undoing: shown)
+        follow()
+        guard let revision else { return }
+        send(ApplyLayoutPreset(preset: preset, expectedRevision: revision))
     }
 
     /// Returns the layout to the one the person's settings describe.
     func reset() {
-        guard let shown else { return }
-        send(ResetDeviceLayout(expectedRevision: shown.revision), undoing: shown)
+        follow()
+        guard let revision else { return }
+        send(ResetDeviceLayout(expectedRevision: revision))
     }
 
     func undo() {
-        guard let shown, let previous = undoStack.popLast() else { return }
+        follow()
+        guard let shown, let previous = undoStack.last, restore(previous) else { return }
+        undoStack.removeLast()
         redoStack.append(shown)
-        restore(previous, over: shown)
     }
 
     func redo() {
-        guard let shown, let next = redoStack.popLast() else { return }
+        follow()
+        guard let shown, let next = redoStack.last, restore(next) else { return }
+        redoStack.removeLast()
         undoStack.append(shown)
-        restore(next, over: shown)
     }
 
     // MARK: - Actions - Core
@@ -175,35 +230,52 @@ final class BrowserLayoutEditorSession {
     }
 
     private func commit(_ candidate: DeviceLayout) {
-        guard let shown else { return }
-        send(ReviseDeviceLayout(layout: candidate, expectedRevision: shown.revision), undoing: shown)
+        follow()
+        guard let revision else { return }
+        send(ReviseDeviceLayout(layout: candidate, expectedRevision: revision))
     }
 
-    private func send(_ intent: some Intent, undoing previous: DeviceLayout) {
+    /// Sends one change made over the layout this session read, which Undo
+    /// can then take back.
+    private func send(_ intent: some Intent) {
+        guard let previous = shown else { return }
         do throws(Rejection) {
             _ = try core.send(intent)
+            revision = core.state.deviceLayout?.revision
             if core.state.deviceLayout != previous {
                 undoStack.append(previous)
+                if undoStack.count > Self.historyLimit { undoStack.removeFirst() }
                 redoStack = []
             }
             message = nil
         } catch {
-            message = error.explanation
+            refuse(error)
         }
     }
 
-    /// Puts `layout` back over `shown`, the person's settings when it
-    /// followed them.
-    private func restore(_ layout: DeviceLayout, over shown: DeviceLayout) {
+    /// Puts `layout` back, the person's settings when it followed them.
+    /// Whether the core took it.
+    private func restore(_ layout: DeviceLayout) -> Bool {
+        guard let revision else { return false }
         do throws(Rejection) {
             if layout.isCustomized {
-                _ = try core.send(ReviseDeviceLayout(layout: layout, expectedRevision: shown.revision))
+                _ = try core.send(ReviseDeviceLayout(layout: layout, expectedRevision: revision))
             } else {
-                _ = try core.send(ResetDeviceLayout(expectedRevision: shown.revision))
+                _ = try core.send(ResetDeviceLayout(expectedRevision: revision))
             }
+            self.revision = core.state.deviceLayout?.revision
             message = nil
+            return true
         } catch {
-            message = error.explanation
+            refuse(error)
+            return false
         }
+    }
+
+    private func refuse(_ rejection: Rejection) {
+        message = rejection.explanation
+        // A layout changed elsewhere since this session read it: start over
+        // from the one that stands.
+        follow()
     }
 }

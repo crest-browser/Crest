@@ -39,6 +39,10 @@ struct SpaceSidebarAddressBand: View {
     /// How far the field stands in from the band's edges: the sidebar's
     /// layer inset there, none along the top of a page.
     var horizontalInset = BrowserSidebarMetrics.layerInset
+    /// Whether the field holds the Site Controls button, which a customized
+    /// layout with Site Controls of their own leaves out. The field's other
+    /// buttons stay.
+    var showsSiteControlButton = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.spacePagerPresentation) private var pagerPresentation
@@ -67,7 +71,9 @@ struct SpaceSidebarAddressBand: View {
                 if let copyURLPage {
                     BrowserAddressCopyURLButton(page: copyURLPage)
                 }
-                BrowserSiteControlButton(configuration: siteControl)
+                if showsSiteControlButton {
+                    BrowserSiteControlButton(configuration: siteControl)
+                }
             }
         }
         .contentTransition(.opacity)

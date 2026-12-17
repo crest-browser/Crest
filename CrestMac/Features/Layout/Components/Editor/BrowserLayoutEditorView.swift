@@ -72,6 +72,9 @@ struct BrowserLayoutEditorView: View {
         .focusEffectDisabled()
         .focused($isFocused)
         .onAppear { isFocused = true }
+        // A change made elsewhere, in another window's editor, the Layout
+        // menu or Settings, ends the drag and starts Undo over.
+        .onChange(of: session.shown?.revision) { session.follow() }
         .onExitCommand {
             if session.drag != nil { session.cancelDrag() } else { model.chrome.closeLayoutEditor() }
         }
