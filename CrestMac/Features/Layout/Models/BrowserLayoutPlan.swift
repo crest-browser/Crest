@@ -11,13 +11,16 @@ struct BrowserLayoutPlan {
     // MARK: - Types
 
     /// One side of the window, in the order it draws: what stands above the
-    /// Space's own pieces, the Space's own pieces that page with the Space,
-    /// and what stands below them.
+    /// Space's own pieces, the Space's own pieces with whatever stands among
+    /// them, which page with the Space, and what stands below them.
     struct Side {
         let region: LayoutRegion
         let edge: HorizontalEdge
         /// What stands above the Space's own pieces.
         let head: [LayoutItem]
+        /// The Space's own pieces and what stands among them, in order, from
+        /// the first of them to the last.
+        let spaceItems: [LayoutItem]
         /// The pieces that belong to the shown Space, in order: its pinned
         /// tabs, its title and its open tabs.
         let spacePieces: [LayoutPiece]
@@ -65,17 +68,18 @@ struct BrowserLayoutPlan {
             self.region = region
             edge = region.edge == .trailing ? .trailing : .leading
             let pieces = region.items.map(BrowserLayoutPlan.spacePiece)
-            // What stands among the Space's own pieces joins those above or
-            // below them, by which side of the open tabs it stands on.
-            let pivot = pieces.firstIndex { $0?.kind == .openTabs } ?? pieces.lastIndex { $0 != nil } ?? Int.max
-            var head: [LayoutItem] = []
-            var foot: [LayoutItem] = []
-            for (index, item) in region.items.enumerated() where pieces[index] == nil {
-                if index < pivot { head.append(item) } else { foot.append(item) }
+            // What stands among the Space's own pieces stays among them, and
+            // pages with the Space.
+            if let first = pieces.firstIndex(where: { $0 != nil }), let last = pieces.lastIndex(where: { $0 != nil }) {
+                head = Array(region.items[..<first])
+                spaceItems = Array(region.items[first...last])
+                foot = Array(region.items[(last + 1)...])
+            } else {
+                head = region.items
+                spaceItems = []
+                foot = []
             }
-            self.head = head
             spacePieces = pieces.compactMap { $0 }
-            self.foot = foot
         }
     }
 
@@ -127,6 +131,9 @@ struct BrowserLayoutPlan {
     nonisolated static let rowHeight: CGFloat = 40
     /// The room between two pieces in a row.
     nonisolated static let gutter: CGFloat = 6
+    /// How far each plate, row and card down a side stands in from the
+    /// side's edges in the layout editor.
+    nonisolated static let editorSideMargin: CGFloat = 4
     /// The narrowest the page gets: the window keeps the sides and this much
     /// between them, and in full screen, where the window can't grow, the
     /// side across from the sidebar gives way to keep it.
@@ -263,6 +270,17 @@ struct BrowserLayoutPlan {
         }
     }
 
+    /// Whether an address field stands where it carries the Site Controls:
+    /// in a bar or a wide side. A rail's field is only Open Location.
+    @MainActor var placesFieldWithSiteControls: Bool {
+        let regions =
+            [primary, secondary].compactMap { $0 }.filter { !$0.isRail }.map(\.region)
+            + [top, bottom].compactMap { $0?.region }
+        return regions.contains { region in
+            region.items.contains { Self.pieces(in: $0).contains { $0.kind == .addressField } }
+        }
+    }
+
     /// Whether the sidebar's card carries the window's buttons.
     var sidebarCarriesWindowControls: Bool {
         primary?.holdsWindowButtons ?? false
@@ -316,7 +334,61 @@ struct BrowserLayoutPlan {
         return pieces(in: lead).first?.kind == .windowButtons
     }
 
+    /// An item with the identity it keeps wherever it moves, so a list of
+    /// them animates each item to its new place.
+    struct Placed: Identifiable {
+        let item: LayoutItem
+        let id: UUID
+    }
+
+    /// A run of a side's items: one item, or widgets standing one after
+    /// another, which share one card.
+    struct Run: Identifiable {
+        let items: [LayoutItem]
+        let id: UUID
+        /// Whether the run is a stack of widgets.
+        let isStack: Bool
+    }
+
+    /// `items` in runs, each run of widgets one stack.
+    @MainActor static func runs(_ items: [LayoutItem]) -> [Run] {
+        var runs: [Run] = []
+        var stack: [LayoutItem] = []
+        func closeStack() {
+            guard let first = stack.first else { return }
+            runs.append(Run(items: stack, id: identity(first), isStack: true))
+            stack = []
+        }
+        for item in items {
+            if piece(item)?.kind.isConditional == true {
+                stack.append(item)
+                continue
+            }
+            closeStack()
+            runs.append(Run(items: [item], id: identity(item), isStack: false))
+        }
+        closeStack()
+        return runs
+    }
+
+    /// The identity `item` keeps wherever it moves.
+    @MainActor static func identity(_ item: LayoutItem) -> UUID {
+        item.visit(with: IdentityReader())
+    }
+
+    /// `items`, each with its identity.
+    @MainActor static func placed(_ items: [LayoutItem]) -> [Placed] {
+        items.map { Placed(item: $0, id: identity($0)) }
+    }
+
     // MARK: - Types - Visitors
+
+    @MainActor
+    private struct IdentityReader: LayoutItemVisitor {
+        func layoutKeptItem(_ value: LayoutKeptItem) -> UUID { value.id }
+        func layoutPiece(_ value: LayoutPiece) -> UUID { value.id }
+        func layoutRow(_ value: LayoutRow) -> UUID { value.id }
+    }
 
     @MainActor
     private struct PieceCollector: LayoutItemVisitor {

@@ -23,17 +23,18 @@ struct BrowserLayoutEditorRegionMenu: View {
             }
             .crestMenuActionLabelStyle()
         } label: {
-            Label {
-                Text(region.edge.title)
-            } icon: {
-                Image(systemName: region.autoHides ? "eye.slash" : region.edge.symbol)
-            }
-            .font(.caption.weight(.medium))
-            .padding(.horizontal, 8)
+            Image(systemName: region.autoHides ? "eye.slash" : "ellipsis")
+                .font(.system(size: 11, weight: .semibold))
+                .frame(width: 24, height: 24)
         }
+        .help(Text(region.edge.title))
+        .accessibilityLabel(Text(region.edge.title))
         .menuStyle(.button)
-        .menuIndicator(.visible)
-        .buttonStyle(CrestChromeButtonStyle(controlSize: nil, showsRestingFill: true))
+        .menuIndicator(.hidden)
+        .buttonStyle(CrestChromeButtonStyle(controlSize: CGSize(width: 24, height: 24), showsRestingFill: true))
+        .background { CrestSurfaceLayer(shape: Circle()) }
+        .clipShape(Circle())
+        .crestElevation(.control)
         .fixedSize()
     }
 }

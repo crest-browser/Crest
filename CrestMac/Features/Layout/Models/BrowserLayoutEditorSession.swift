@@ -29,6 +29,8 @@ final class BrowserLayoutEditorSession {
         case newRow(LayoutEdge, index: Int)
         /// An edge that is closed, opened to hold the piece.
         case openEdge(LayoutEdge)
+        /// The tray, which takes the piece out of the layout.
+        case tray
     }
 
     /// The piece being dragged, and where it would land now.
@@ -73,6 +75,12 @@ final class BrowserLayoutEditorSession {
     /// The layout every window wears now.
     var shown: DeviceLayout? {
         core.state.deviceLayout
+    }
+
+    /// The layout the editor draws: while a piece is dragged, with the piece
+    /// where it would land, so the pieces around it make room for it.
+    var rendered: DeviceLayout? {
+        drag?.candidate ?? shown
     }
 
     /// Whether the shown layout takes changes.
@@ -142,7 +150,7 @@ final class BrowserLayoutEditorSession {
     func drop() {
         guard let drag else { return }
         self.drag = nil
-        if let candidate = drag.candidate {
+        if let candidate = drag.candidate, candidate != shown {
             send(ReviseDeviceLayout(layout: candidate, expectedRevision: drag.revision))
         } else if let problem = drag.problem {
             message = String(localized: problem.message)
@@ -239,6 +247,12 @@ final class BrowserLayoutEditorSession {
     }
 
     // MARK: - Actions - Core
+
+    /// The layout `preset` would give this device, to draw it before it is
+    /// chosen.
+    func layout(of preset: LayoutPreset) -> DeviceLayout? {
+        try? core.query(PresetDeviceLayout(preset: preset))
+    }
 
     /// What the core says against `candidate`, or nil when it would keep it.
     func problem(in candidate: DeviceLayout) -> LayoutProblem? {

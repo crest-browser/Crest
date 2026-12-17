@@ -25,8 +25,8 @@ struct BrowserLayoutFieldStandIn: View {
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, minHeight: 30, maxHeight: 30)
                 .background {
-                    RoundedRectangle(cornerRadius: CrestRadius.compact + 2, style: .continuous)
-                        .fill(Color.primary.opacity(0.07))
+                    CrestSurfaceLayer(
+                        shape: RoundedRectangle(cornerRadius: CrestRadius.compact + 2, style: .continuous))
                 }
                 .padding(.horizontal, form.isAcross ? 0 : BrowserSidebarMetrics.layerInset)
             } else {

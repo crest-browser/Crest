@@ -1,23 +1,44 @@
 import SwiftUI
 
-/// Where a dragged piece lands for a point: the region under it, the row or
-/// the place down a column nearest it, or a closed edge it is dropped on.
+/// Where a dragged piece lands for a point: the tray, which takes it out, a
+/// closed edge's grip, which opens the edge, or the row or the place down a
+/// column nearest it.
+///
+/// The editor draws the layout with the piece already where it would land,
+/// so the frames it reads are of that layout. The places it names are of the
+/// layout the core holds, `base`, which every move is made over: a row or a
+/// side the drawn layout opened only for the piece stays the target it was.
 @MainActor
 struct BrowserLayoutEditorTargeting {
     // MARK: - Variables
 
+    /// The layout as the editor draws it.
     let plan: BrowserLayoutPlan
+    /// The layout the core holds.
+    let base: DeviceLayout
     let frame: BrowserLayoutEditorFrame
     let frames: BrowserLayoutEditorFrames
     let dragged: LayoutPiece?
+    /// Where the piece would land now.
+    let current: BrowserLayoutEditorSession.Target?
 
     // MARK: - Actions - Targeting
 
     func target(at point: CGPoint) -> BrowserLayoutEditorSession.Target? {
-        for zone in frame.closedEdges(of: plan) where zone.rect.insetBy(dx: -12, dy: -12).contains(point) {
+        // Over the slot the piece left open where it would land, it stays.
+        if let dragged, let current, let slot = frames.pieces[dragged.id], slot.insetBy(dx: -2, dy: -2).contains(point)
+        {
+            return current
+        }
+        for zone in frame.closedEdges(of: base) where zone.rect.insetBy(dx: -12, dy: -12).contains(point) {
             return .openEdge(zone.edge)
         }
+        if frame.tray.contains(point) { return .tray }
         for region in plan.layout.regions where region.extent > 0 && frame.rect(of: region.edge).contains(point) {
+            // A side or bar drawn open only for the piece is the edge it opens.
+            guard let held = base.regions.first(where: { $0.edge == region.edge }), held.extent > 0 else {
+                return .openEdge(region.edge)
+            }
             return region.edge.isSide ? sideTarget(region, at: point) : barTarget(region, at: point)
         }
         return nil
@@ -27,27 +48,31 @@ struct BrowserLayoutEditorTargeting {
         let rows = region.items.compactMap(BrowserLayoutPlan.row)
         for row in rows {
             guard let rect = frames.rows[row.id], point.y >= rect.minY, point.y <= rect.maxY else { continue }
+            // A row drawn only for the piece is the new row it stands in.
+            guard holds(row) else { return current }
             return .row(region.edge, rowID: row.id, index: index(in: row, at: point.x))
         }
-        guard rows.count < LayoutEdge.maximumBarRows else { return nil }
+        guard rows.filter(holds).count < LayoutEdge.maximumBarRows else { return nil }
         let rect = frame.rect(of: region.edge)
-        return .newRow(region.edge, index: point.y < rect.midY ? 0 : region.items.count)
+        let held = base.regions.first { $0.edge == region.edge }?.items.count ?? 0
+        return .newRow(region.edge, index: point.y < rect.midY ? 0 : held)
     }
 
-    private func sideTarget(_ region: LayoutRegion, at point: CGPoint) -> BrowserLayoutEditorSession.Target {
+    private func sideTarget(_ region: LayoutRegion, at point: CGPoint) -> BrowserLayoutEditorSession.Target? {
         let isControl = dragged?.kind.isControl ?? false
         for item in region.items {
             guard let row = BrowserLayoutPlan.row(item), let rect = frames.rows[row.id], rect.contains(point),
-                isControl
+                isControl, holds(row)
             else { continue }
             return .row(region.edge, rowID: row.id, index: index(in: row, at: point.x))
         }
-        // Counted among the items left once the dragged one is lifted out,
-        // as the move inserts it.
+        // Counted among the items the core holds once the dragged one is
+        // lifted out, as the move inserts it.
+        let held = Set(heldItems(of: region.edge).map(BrowserLayoutPlan.identity))
         var index = 0
-        for (position, item) in region.items.filter({ !isDragged($0) }).enumerated() {
+        for item in region.items.filter({ !isDragged($0) && held.contains(BrowserLayoutPlan.identity($0)) }) {
             guard let rect = frames.item(item), point.y > rect.midY else { continue }
-            index = position + 1
+            index += 1
         }
         return .column(region.edge, index: index)
     }
@@ -56,10 +81,10 @@ struct BrowserLayoutEditorTargeting {
     /// counted among the pieces left once the dragged one is lifted out.
     private func index(in row: LayoutRow, at x: CGFloat) -> Int {
         var index = 0
-        for (position, item) in row.items.filter({ !isDragged($0) }).enumerated() {
+        for item in row.items.filter({ !isDragged($0) }) {
             guard let piece = BrowserLayoutPlan.piece(item), let rect = frames.pieces[piece.id], x > rect.midX
             else { continue }
-            index = position + 1
+            index += 1
         }
         return index
     }
@@ -69,47 +94,13 @@ struct BrowserLayoutEditorTargeting {
         return BrowserLayoutPlan.piece(item)?.id == dragged.id
     }
 
-    /// Where the line showing `target` is drawn.
-    func indicator(for target: BrowserLayoutEditorSession.Target) -> CGRect? {
-        switch target {
-        case .openEdge:
-            return nil
-        case .newRow(let edge, let index):
-            let rect = frame.rect(of: edge)
-            return CGRect(
-                x: rect.minX + 8, y: index == 0 ? rect.minY : rect.maxY - 3, width: rect.width - 16, height: 3)
-        case .row(_, let rowID, let index):
-            guard let row = rowFrame(rowID) else { return nil }
-            let pieces = row.items.compactMap(BrowserLayoutPlan.piece).filter { $0.id != dragged?.id }
-            let rect = frames.rows[rowID] ?? .zero
-            let x: CGFloat
-            if index < pieces.count, let next = frames.pieces[pieces[index].id] {
-                x = next.minX - 4
-            } else if let last = pieces.last.flatMap({ frames.pieces[$0.id] }) {
-                x = last.maxX + 2
-            } else {
-                x = rect.minX + 4
-            }
-            return CGRect(x: x, y: rect.minY + 4, width: 3, height: max(0, rect.height - 8))
-        case .column(let edge, let index):
-            guard let region = plan.layout.regions.first(where: { $0.edge == edge }) else { return nil }
-            // The same items the target counted: those left once the dragged
-            // one is lifted out.
-            let items = region.items.filter { !isDragged($0) }
-            let rect = frame.rect(of: edge)
-            let y: CGFloat
-            if index < items.count, let next = frames.item(items[index]) {
-                y = next.minY - 2
-            } else if let last = items.last.flatMap(frames.item) {
-                y = last.maxY + 1
-            } else {
-                y = rect.minY + 60
-            }
-            return CGRect(x: rect.minX + 10, y: y, width: rect.width - 20, height: 3)
-        }
+    /// Whether the core holds `row`, rather than the drawn layout making it
+    /// only for the piece.
+    private func holds(_ row: LayoutRow) -> Bool {
+        base.regions.contains { $0.items.contains { BrowserLayoutPlan.row($0)?.id == row.id } }
     }
 
-    private func rowFrame(_ id: UUID) -> LayoutRow? {
-        plan.layout.regions.lazy.flatMap(\.items).compactMap(BrowserLayoutPlan.row).first { $0.id == id }
+    private func heldItems(of edge: LayoutEdge) -> [LayoutItem] {
+        base.regions.first { $0.edge == edge }?.items ?? []
     }
 }

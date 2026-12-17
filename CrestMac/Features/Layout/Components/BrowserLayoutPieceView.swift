@@ -89,7 +89,10 @@ struct BrowserLayoutPieceView: View {
 
     var body: some View {
         if let editor = context.editor {
-            BrowserLayoutEditablePiece(piece: piece, form: form, editor: editor) { sized }
+            // A widget down a side rests on the card its stack shares.
+            BrowserLayoutEditablePiece(
+                piece: piece, form: form, editor: editor, isPlated: !(kind.isConditional && form == .column)
+            ) { sized }
         } else {
             sized
         }
@@ -130,8 +133,10 @@ struct BrowserLayoutPieceView: View {
             siteControls
         } else if kind == .addressField {
             addressField
-        } else if kind == .pinnedTabs || kind == .openTabs, context.isInEditor || context.isShownSpaceLocked {
-            BrowserLayoutBrowsingStandIn(kind: kind, form: form, isLocked: context.isShownSpaceLocked)
+        } else if kind == .pinnedTabs || kind == .openTabs, context.isShownSpaceLocked {
+            BrowserLayoutBrowsingStandIn(kind: kind, form: form, isLocked: true)
+        } else if context.isInEditor, form == .column, kind.isPerSpace {
+            BrowserLayoutSpacePicture(piece: piece, context: context)
         } else if kind == .pinnedTabs {
             BrowserLayoutPinStrip(model: model, form: form)
         } else if kind == .spaceTitle {
@@ -273,8 +278,9 @@ struct BrowserLayoutPieceView: View {
                         model.chrome.utilityPresentation.setSiteControlContextMenuPresented($0)
                     },
                     // In a bar that hides, the field's own control asks
-                    // instead, when there is a field.
-                    presentsRequests: context.plan.showsSiteControlsAlone || !context.plan.places(.addressField))
+                    // instead, when a field carries one.
+                    presentsRequests: context.plan.showsSiteControlsAlone
+                        || !context.plan.placesFieldWithSiteControls)
             )
             // A new page to ask for makes a new control, so the popover open
             // for one page never shows another's.

@@ -13,11 +13,12 @@ enum BrowserLayoutEdit {
         -> DeviceLayout
     {
         var layout = removing(piece.id, from: layout).layout
+        guard let edge = target.edge else { return layout }
         let isColumn: Bool
         if case .column = target { isColumn = true } else { isColumn = false }
         let placed = fitted(piece, inSideColumn: isColumn && !piece.kind.isControl)
         layout.regions = layout.regions.map { region in
-            guard region.edge == target.edge else { return region }
+            guard region.edge == edge else { return region }
             var region = region
             switch target {
             case .column(_, let index):
@@ -36,6 +37,8 @@ enum BrowserLayoutEdit {
                 let row = LayoutItem.layoutRow(LayoutRow(id: UUID(), items: [.layoutPiece(placed)]))
                 region.items.insert(row, at: min(max(0, index), region.items.count))
                 region.extent = Double(region.items.count)
+            case .tray:
+                break
             case .openEdge(let edge):
                 let alone = edge.isSide && !piece.kind.isControl
                 region.items = [
@@ -168,10 +171,11 @@ enum BrowserLayoutEdit {
 }
 
 extension BrowserLayoutEditorSession.Target {
-    /// The edge the target lies along.
-    var edge: LayoutEdge {
+    /// The edge the target lies along, or nil for the tray.
+    var edge: LayoutEdge? {
         switch self {
         case .column(let edge, _), .row(let edge, _, _), .newRow(let edge, _), .openEdge(let edge): edge
+        case .tray: nil
         }
     }
 }

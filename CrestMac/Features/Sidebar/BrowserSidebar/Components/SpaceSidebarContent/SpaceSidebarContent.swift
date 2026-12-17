@@ -279,7 +279,12 @@ private struct SpaceSidebarStrip: Layout {
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        proposal.replacingUnspecifiedDimensions()
+        // Asked for the height it needs, as the layout editor's pictures of
+        // one piece ask, the strip is as tall as its tallest pane.
+        guard proposal.height == nil else { return proposal.replacingUnspecifiedDimensions() }
+        let lane = ProposedViewSize(width: proposal.width, height: nil)
+        let height = subviews.map { $0.sizeThatFits(lane).height }.max() ?? 0
+        return CGSize(width: proposal.width ?? 10, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

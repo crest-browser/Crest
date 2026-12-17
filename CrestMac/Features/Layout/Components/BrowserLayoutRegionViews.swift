@@ -40,13 +40,15 @@ struct BrowserLayoutSideContent: View {
 
     var body: some View {
         VStack(spacing: shown.isRail ? BrowserLayoutPlan.gutter : 0) {
-            ForEach(Array(shown.head.enumerated()), id: \.offset) { index, item in
-                BrowserLayoutSideItem(item: item, side: shown, isFirst: index == 0, context: context)
+            ForEach(BrowserLayoutPlan.runs(shown.head)) { run in
+                BrowserLayoutSideRun(
+                    run: run, side: shown, isFirst: run.id == shown.head.first.map(BrowserLayoutPlan.identity),
+                    context: context)
             }
             .zIndex(1)
             spacePieces
-            ForEach(Array(shown.foot.enumerated()), id: \.offset) { _, item in
-                BrowserLayoutSideItem(item: item, side: shown, isFirst: false, context: context)
+            ForEach(BrowserLayoutPlan.runs(shown.foot)) { run in
+                BrowserLayoutSideRun(run: run, side: shown, isFirst: false, context: context)
             }
         }
         .padding(.bottom, shown.isRail ? BrowserLayoutPlan.gutter : 0)
@@ -66,7 +68,7 @@ struct BrowserLayoutSideContent: View {
         )
         .environment(\.spacePagerPresentation, spacePagerPresentation)
         .environment(\.spaceSidebarBands, sidebarBands)
-        .environment(\.browserLayoutSpaceParts, BrowserLayoutSpaceParts(pieces: shown.spacePieces))
+        .environment(\.browserLayoutSpaceParts, BrowserLayoutSpaceParts(side: shown, context: context))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(shown.region.edge.title))
     }
@@ -93,15 +95,56 @@ struct BrowserLayoutSideContent: View {
             .clipped()
             .padding(.top, -BrowserTabSelectionGlow.outset)
         } else {
-            VStack(spacing: shown.isRail ? BrowserLayoutPlan.gutter : 4) {
-                ForEach(shown.spacePieces) { piece in
-                    BrowserLayoutPieceView(
-                        piece: piece, form: shown.isRail ? .rail : .column, context: context
-                    )
-                    .frame(maxHeight: piece.kind == .openTabs ? .infinity : nil)
+            VStack(spacing: shown.isRail ? BrowserLayoutPlan.gutter : context.isInEditor ? 0 : 4) {
+                ForEach(BrowserLayoutPlan.placed(shown.spaceItems)) { placed in
+                    BrowserLayoutSideItem(item: placed.item, side: shown, isFirst: false, context: context)
+                        .frame(maxHeight: BrowserLayoutPlan.piece(placed.item)?.kind == .openTabs ? .infinity : nil)
                 }
             }
             .frame(maxHeight: .infinity, alignment: .top)
+        }
+    }
+}
+
+/// A run of a side's items: one item, or widgets standing together, which
+/// share one card, the sidebar's widget deck, drawn once.
+struct BrowserLayoutSideRun: View {
+    // MARK: - Variables
+
+    let run: BrowserLayoutPlan.Run
+    let side: BrowserLayoutPlan.Side
+    let isFirst: Bool
+    let context: BrowserLayoutPieceContext
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: CrestRadius.card, style: .continuous)
+    }
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
+        if !run.isStack || side.isRail {
+            ForEach(BrowserLayoutPlan.placed(run.items)) { placed in
+                BrowserLayoutSideItem(item: placed.item, side: side, isFirst: isFirst, context: context)
+            }
+        } else if context.isInEditor {
+            // Each widget a row of one card, as the deck shows them.
+            VStack(spacing: 2) {
+                ForEach(BrowserLayoutPlan.placed(run.items)) { placed in
+                    BrowserLayoutSideItem(item: placed.item, side: side, isFirst: false, context: context)
+                }
+            }
+            .padding(4)
+            .background {
+                CrestSurfaceLayer(shape: shape)
+                    .overlay { shape.stroke(CrestBrandTheme.line, lineWidth: CrestLayout.hairline) }
+            }
+            .crestElevation(.card)
+            .padding(.horizontal, BrowserLayoutPlan.editorSideMargin)
+            .padding(.vertical, BrowserLayoutPlan.gutter / 2)
+        } else if let first = run.items.first {
+            // The deck shows every widget that has something to show.
+            BrowserLayoutSideItem(item: first, side: side, isFirst: false, context: context)
         }
     }
 }
@@ -141,7 +184,10 @@ struct BrowserLayoutSideItem: View {
             .frame(maxWidth: .infinity)
         } else {
             BrowserLayoutRow(row: row, form: .row, context: context)
-                .padding(.horizontal, BrowserSidebarMetrics.layerInset)
+                .padding(
+                    .horizontal,
+                    context.isInEditor ? BrowserLayoutPlan.editorSideMargin : BrowserSidebarMetrics.layerInset
+                )
                 .frame(height: isFirst ? BrowserChromeLayout.sidebarTitlebarHeight : BrowserLayoutPlan.rowHeight)
                 .background { BrowserLayoutChromeSurface(isInEditor: context.isInEditor) }
         }
@@ -293,23 +339,72 @@ struct BrowserLayoutEditorRowFrame: ViewModifier {
     }
 }
 
-/// Which of the Space's own pieces a customized side shows in its pager,
-/// and in what order. Nil keeps today's sidebar.
-struct BrowserLayoutSpaceParts: Equatable {
+/// What a customized side shows in the Space's page, in order: the Space's
+/// own pieces and whatever stands among them. Nil keeps today's sidebar.
+struct BrowserLayoutSpaceParts {
     // MARK: - Variables
 
-    let kinds: [LayoutPieceKind]
+    /// The Space's own pieces and what stands among them.
+    let items: [LayoutItem]
+    /// The side the items stand in, which draws what stands among the
+    /// Space's own pieces.
+    let side: BrowserLayoutPlan.Side?
+    /// What the items among the Space's pieces draw from.
+    let context: BrowserLayoutPieceContext
+    /// Whether the page is the layout editor's picture of a piece, which
+    /// takes no input of its own.
+    let isPicture: Bool
 
     // MARK: - Initializers
 
-    init(pieces: [LayoutPiece]) {
-        kinds = pieces.map(\.kind)
+    /// The parts of `side`, or only `items` of it, as the editor pictures
+    /// one piece.
+    init(side: BrowserLayoutPlan.Side, context: BrowserLayoutPieceContext) {
+        self.side = side
+        self.context = context
+        items = side.spaceItems
+        isPicture = false
+    }
+
+    /// The parts of the editor's picture of `piece` alone.
+    init(picturing piece: LayoutPiece, context: BrowserLayoutPieceContext) {
+        side = nil
+        self.context = context
+        items = [.layoutPiece(piece)]
+        isPicture = true
     }
 
     // MARK: - Actions - Reading
 
-    func shows(_ kind: LayoutPieceKind) -> Bool {
-        kinds.contains(kind)
+    @MainActor func shows(_ kind: LayoutPieceKind) -> Bool {
+        items.contains { spaceKind(of: $0) == kind }
+    }
+
+    /// The kind of the Space's own piece `item` is, or nil for anything else.
+    @MainActor func spaceKind(of item: LayoutItem) -> LayoutPieceKind? {
+        BrowserLayoutPlan.piece(item).flatMap { $0.kind.isPerSpace ? $0.kind : nil }
+    }
+}
+
+/// Something a layout places among the Space's own pieces, in the Space's
+/// page: itself on the page the window shows, and a still picture of itself
+/// on a page beside it, which a swipe brings in.
+struct BrowserLayoutSpaceItem: View {
+    // MARK: - Variables
+
+    let item: LayoutItem
+    let parts: BrowserLayoutSpaceParts
+    let isShown: Bool
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
+        if let side = parts.side {
+            BrowserLayoutSideItem(
+                item: item, side: side, isFirst: false, context: isShown ? parts.context : parts.context.lifted
+            )
+            .allowsHitTesting(isShown && !parts.isPicture)
+        }
     }
 }
 

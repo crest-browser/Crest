@@ -62,6 +62,16 @@ internal sealed partial class Device {
         }
     }
 
+    /// The layout `preset` gives this device, its sidebar on the side the
+    /// person keeps it, as an editor draws it before it is chosen.
+    internal DeviceLayout PresetLayout(LayoutPreset preset) {
+        ArgumentNullException.ThrowIfNull(preset);
+        lock (gate) {
+            var primary = appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
+            return preset.Layout(primary, ShownLayout().Revision);
+        }
+    }
+
     /// The first rule `candidate` breaks as an editor proposes it: the same
     /// structural and identity checks a save makes, its edges as they come,
     /// its kept items, and the rest once it is pruned. Whether the layout

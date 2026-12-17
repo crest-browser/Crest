@@ -44,16 +44,46 @@ struct SpaceSidebarBrowsingContent: View {
     @ViewBuilder
     private func content(_ listContext: BrowserSidebarListContext) -> some View {
         let hasPinnedTabs = !listContext.space.pinSource.sidebar.section(.pinned).isEmpty
-        if shows(.pinnedTabs) {
-            pinnedSection(listContext, hasPinnedTabs: hasPinnedTabs)
-        }
-        if shows(.spaceTitle) {
-            header
-        }
-        if shows(.openTabs) {
-            list(listContext)
+        if let layoutParts {
+            // A customized layout's order, with what it places among the
+            // Space's own pieces standing between them.
+            ForEach(BrowserLayoutPlan.placed(layoutParts.items)) { placed in
+                if let kind = layoutParts.spaceKind(of: placed.item) {
+                    part(kind, listContext, hasPinnedTabs: hasPinnedTabs)
+                } else {
+                    BrowserLayoutSpaceItem(
+                        item: placed.item, parts: layoutParts, isShown: browser.shownSpace?.id == space.id)
+                }
+            }
+            if !layoutParts.shows(.openTabs) {
+                Spacer(minLength: 0)
+            }
         } else {
-            Spacer(minLength: 0)
+            if shows(.pinnedTabs) {
+                pinnedSection(listContext, hasPinnedTabs: hasPinnedTabs)
+            }
+            if shows(.spaceTitle) {
+                header
+            }
+            if shows(.openTabs) {
+                list(listContext)
+            } else {
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    /// The Space's own piece of `kind`.
+    @ViewBuilder
+    private func part(_ kind: LayoutPieceKind, _ listContext: BrowserSidebarListContext, hasPinnedTabs: Bool)
+        -> some View
+    {
+        if kind == .pinnedTabs {
+            pinnedSection(listContext, hasPinnedTabs: hasPinnedTabs)
+        } else if kind == .spaceTitle {
+            header
+        } else if kind == .openTabs {
+            list(listContext)
         }
     }
 
@@ -136,16 +166,17 @@ struct SpaceSidebarBrowsingContent: View {
                 )
             )
         }
+        // A layout editor's picture of the list takes no input of its own.
         .background {
-            BrowserSidebarSelectionReconciler(
-                context: listContext, interaction: sidebarInteraction)
+            if layoutParts?.isPicture != true {
+                BrowserSidebarSelectionReconciler(
+                    context: listContext, interaction: sidebarInteraction)
+            }
         }
         .background {
-            BrowserTabSelectionMonitor(
-                browser: browser, spaceAccess: spaceAccess,
-                assignment: BrowserSpaceRuntimeAssignment(space: space), activate: activate,
-                auxiliaryClick: { dismissTabFromAuxiliaryClick($0, in: listContext) }, actsAsShown: actsAsShown,
-                ownsFocus: browser.tabMultiSelection.isEngaged && browser.tabMultiSelection.ownsKeyboardFocus)
+            if layoutParts?.isPicture != true {
+                selectionMonitor(listContext)
+            }
         }
         // What the core refused is information, not a decision: it shows in
         // the window's notice capsule and asks nothing of the person.
@@ -154,6 +185,14 @@ struct SpaceSidebarBrowsingContent: View {
             browser.tabMultiSelection.message = nil
             BrowserNoticeCenter.shared.post(BrowserNotice(message: message, systemImage: "exclamationmark.triangle"))
         }
+    }
+
+    private func selectionMonitor(_ listContext: BrowserSidebarListContext) -> some View {
+        BrowserTabSelectionMonitor(
+            browser: browser, spaceAccess: spaceAccess,
+            assignment: BrowserSpaceRuntimeAssignment(space: space), activate: activate,
+            auxiliaryClick: { dismissTabFromAuxiliaryClick($0, in: listContext) }, actsAsShown: actsAsShown,
+            ownsFocus: browser.tabMultiSelection.isEngaged && browser.tabMultiSelection.ownsKeyboardFocus)
     }
 
     /// The Space and this window as the read model keeps them, and what the

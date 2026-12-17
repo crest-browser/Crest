@@ -1,19 +1,32 @@
 import SwiftUI
 
-/// A piece in the layout editor: it wiggles while the editor shows, drags to
-/// another place, takes a badge that removes it, and offers its sizes in its
-/// context menu. The control it stands for doesn't act while it is edited.
+/// A piece in the layout editor: it rests on a plate and rocks gently while
+/// the editor shows, drags to another place, which leaves its slot open
+/// where it would land, offers its sizes in its context menu, and on hover a
+/// badge that removes it. The control it stands for doesn't act while it is
+/// edited.
 struct BrowserLayoutEditablePiece<Content: View>: View {
     // MARK: - Static Variables
 
     /// How often a piece rocks each second.
     private static var wiggleFrequency: Double { 3.2 }
+    /// The widest a piece rocks: a wider one, as the Space's tabs are,
+    /// holds still, as a large widget does on the Home Screen.
+    private static var widestWiggling: CGFloat { 160 }
+    /// The size of the badge that removes the piece.
+    static var badgeSize: CGFloat { 18 }
+    /// The narrowest room that shows a plate; squeezed narrower, it is the
+    /// gap it keeps.
+    private static var flexiblePlateWidth: CGFloat { 24 }
 
     // MARK: - Variables
 
     let piece: LayoutPiece
     let form: BrowserLayoutPieceForm
     let editor: BrowserLayoutEditorContext
+    /// Whether the piece rests on a plate of its own, rather than on the
+    /// card of a stack it shares.
+    var isPlated = true
     @ViewBuilder let content: () -> Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -23,6 +36,7 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
     @State private var isHovering = false
 
     private var session: BrowserLayoutEditorSession { editor.session }
+    /// Whether this is the piece being dragged, which leaves its slot open.
     private var isLifted: Bool { session.drag?.piece.id == piece.id }
 
     /// The sizes the piece can take where it stands.
@@ -30,10 +44,14 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
         form.isAcross ? (piece.kind.bar ?? piece.kind.side) : (piece.kind.side ?? piece.kind.bar)
     }
 
+    private var wiggles: Bool {
+        !reduceMotion && !isLifted && width <= Self.widestWiggling
+    }
+
     /// How far the piece rocks, less the wider it is, so a long field only
     /// shivers where a button rocks.
     private var wiggleDegrees: Double {
-        min(1.3, 46 / Double(max(width, 1)))
+        min(1.1, 40 / Double(max(width, 1)))
     }
 
     /// Each piece rocks out of step with its neighbors.
@@ -41,25 +59,29 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
         Double(abs(piece.id.hashValue % 628)) / 100
     }
 
+    private var plateShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: CrestRadius.compact + 2, style: .continuous)
+    }
+
     // MARK: - Actions - Presentation
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion || isLifted)) { timeline in
+        TimelineView(.animation(paused: !wiggles)) { timeline in
             let seconds = timeline.date.timeIntervalSinceReferenceDate
             content()
                 .allowsHitTesting(false)
+                .opacity(isLifted ? 0 : 1)
                 .padding(2)
-                .background {
-                    RoundedRectangle(cornerRadius: CrestRadius.compact + 2, style: .continuous)
-                        .fill(Color.primary.opacity(isHovering ? 0.10 : 0.05))
-                }
+                .background { plate }
+                // Down a side, every plate keeps the same margin from the
+                // side's edges and from the next.
+                .padding(.horizontal, form == .column ? BrowserLayoutPlan.editorSideMargin : 0)
+                .padding(.vertical, form == .column ? BrowserLayoutPlan.gutter / 2 : 0)
                 .rotationEffect(
                     .degrees(
-                        reduceMotion || isLifted
-                            ? 0 : wiggleDegrees * sin(seconds * 2 * .pi * Self.wiggleFrequency + wigglePhase)))
+                        wiggles ? wiggleDegrees * sin(seconds * 2 * .pi * Self.wiggleFrequency + wigglePhase) : 0))
         }
-        .opacity(isLifted ? 0.28 : 1)
-        .overlay(alignment: .topLeading) { removeBadge }
+        .overlay(alignment: .topTrailing) { removeBadge }
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
         .onGeometryChange(for: CGRect.self) { proxy in
@@ -78,19 +100,35 @@ struct BrowserLayoutEditablePiece<Content: View>: View {
         .accessibilityAction(named: Text("Remove")) { session.remove(piece) }
     }
 
+    /// What the piece rests on: the slot it leaves open while it is dragged,
+    /// as a sidebar row does, or its plate, which hovering lifts.
+    @ViewBuilder private var plate: some View {
+        if isLifted {
+            plateShape.fill(.primary.opacity(CrestOpacity.dropSlot))
+        } else if isPlated, piece.kind != .flexibleSpace || width >= Self.flexiblePlateWidth {
+            plateShape.fill(isHovering ? CrestColor.hover : CrestColor.chromeSurface)
+        }
+    }
+
     @ViewBuilder private var removeBadge: some View {
-        if !piece.kind.isRequired, !isLifted {
+        if !piece.kind.isRequired, isHovering, session.drag == nil {
             Button {
                 session.remove(piece)
             } label: {
                 Image(systemName: "minus")
                     .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(CrestBrandTheme.surface)
-                    .frame(width: 16, height: 16)
-                    .background { Circle().fill(Color.primary.opacity(0.75)) }
+                    .foregroundStyle(.primary)
+                    .frame(width: Self.badgeSize, height: Self.badgeSize)
+                    .background {
+                        CrestSurfaceLayer(shape: Circle())
+                            .overlay { Circle().strokeBorder(CrestColor.subtleBorder, lineWidth: 0.5) }
+                    }
+                    .crestElevation(.control)
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .offset(x: -5, y: max(-5, 2 - top))
+            .onHover { if $0 { isHovering = true } }
+            .offset(x: 6, y: max(-6, 1 - top))
             .help(Text("Remove \(Text(piece.kind.title))"))
             .accessibilityHidden(true)
             .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
