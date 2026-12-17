@@ -30,11 +30,23 @@ final class BrowserMacDockMenu: NSObject {
     /// The pause before each Space's icon the launch draws for the menu, which
     /// leaves the frames between them free.
     private static let iconPreparationPause: Duration = .milliseconds(50)
+    /// How long the Quick Window the shortcut opened waits for Crest to come
+    /// forward before it no longer takes the key back.
+    private static let activationPatience: Duration = .milliseconds(1500)
+    /// The presses with which a person chooses a window themselves.
+    private static let choosesWindow: Set<NSEvent.EventType> = [
+        .leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown,
+    ]
 
     // MARK: - Variables
 
     private unowned let application: BrowserMacApplication
     private unowned let windows: BrowserMacWindows
+    /// The Quick Window the shortcut opened, which takes the key back as
+    /// Crest comes forward until `deadline`.
+    private var pendingKey: (windowID: UUID, deadline: ContinuousClock.Instant)?
+    /// Hear Crest come forward and a window become key.
+    private var keyObservers: [any NSObjectProtocol] = []
 
     // MARK: - Initializers
 
@@ -93,11 +105,58 @@ final class BrowserMacDockMenu: NSObject {
     /// now, as the menu's New Quick Window does, but over the window the
     /// person is in in `source`, the app in front. Crest comes forward once
     /// the Quick Window is key, so only the Quick Window comes forward with
-    /// it.
+    /// it. Should macOS hand the key to another of Crest's windows as Crest
+    /// comes forward, the Quick Window takes it back, so what the person types
+    /// next goes to its address field.
     func openQuickWindow(over source: BrowserQuickWindowSourceApp?) {
         let content = try? application.browser.core.query(DockMenu(windowIDs: application.stackedWindowIDs))
-        actions(from: content?.windowID).openQuickWindow(over: source)
+        let windowID = actions(from: content?.windowID).openQuickWindow(over: source)
         NSApp.activate(ignoringOtherApps: true)
+        if let windowID { keepKey(for: windowID) }
+    }
+
+    /// Makes the Quick Window `windowID` key again once Crest is active, if
+    /// macOS handed the key to another of Crest's windows as Crest came
+    /// forward, until `activationPatience` has passed. A window the person
+    /// clicks or picks with the keyboard meanwhile keeps the key.
+    private func keepKey(for windowID: UUID) {
+        pendingKey = (windowID, .now + Self.activationPatience)
+        if keyObservers.isEmpty {
+            let center = NotificationCenter.default
+            keyObservers = [
+                center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: NSApp, queue: .main) {
+                    [weak self] _ in
+                    // After the turn that makes Crest active, in which macOS
+                    // chooses its key window.
+                    DispatchQueue.main.async { self?.reassertKey() }
+                },
+                center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) {
+                    [weak self] _ in
+                    MainActor.assumeIsolated { self?.reassertKey() }
+                },
+            ]
+        }
+        reassertKey()
+    }
+
+    /// Gives the Quick Window the shortcut opened the key back, while Crest is
+    /// active, the wait has not run out, and no press of the person's chose
+    /// another window.
+    private func reassertKey() {
+        guard let pending = pendingKey else { return }
+        guard ContinuousClock.now < pending.deadline, let window = windows.quickWindow(pending.windowID),
+            window.isVisible
+        else {
+            pendingKey = nil
+            return
+        }
+        guard NSApp.isActive, !window.isKeyWindow else { return }
+        if let event = NSApp.currentEvent, Self.choosesWindow.contains(event.type) {
+            pendingKey = nil
+            return
+        }
+        DiagnosticLog.windows.notice("The Quick Window the shortcut opened takes the key back from another window")
+        window.makeKeyAndOrderFront(nil)
     }
 
     // MARK: - Actions - Choices

@@ -224,10 +224,11 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
 
     /// Opens a blank Quick Window in the Space this window shows, over the
     /// window, or with `source`, over the window the person is in in that
-    /// app.
-    func openQuickWindow(over source: BrowserQuickWindowSourceApp? = nil) {
-        guard let space = browser.shownSpace else { return }
-        windows?.openQuickWindow(
+    /// app, and answers its identity.
+    @discardableResult
+    func openQuickWindow(over source: BrowserQuickWindowSourceApp? = nil) -> UUID? {
+        guard let space = browser.shownSpace else { return nil }
+        return windows?.openQuickWindow(
             .empty(spaceAssignment: BrowserSpaceRuntimeAssignment(space: space), targetWindowID: targetWindowID),
             over: source)
     }
