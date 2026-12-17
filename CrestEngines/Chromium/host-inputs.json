@@ -321,15 +321,15 @@
   },
   "chrome/browser/media/webrtc/display_media_access_handler.cc": {
     "before": "90fa4d0580e537298dcea6f700bd1ce067d4c9cbd20edf22b41f58429a034088",
-    "after": "4d6fc617bf81c940648805dfdcfa8731902cd07e9edbda9115f9b830235dd9fa"
+    "after": "5dc6c20f628fd6549ddd8b7824b96e09b508be80b6249751452a09f32c3dc250"
   },
   "chrome/browser/media/webrtc/desktop_capture_devices_util.cc": {
     "before": "02861ed4412788ef37f740a534959ff23ba6c4b44c5519a8306f39f1f778e283",
-    "after": "2d190282bb6bb24afb0f776e970340cbf9b4bb7521f881bf4535583aeaff4118"
+    "after": "4da3d51ad20cc0829ed58c65e721bf017cb0890517590007da5a59c1d12d312d"
   },
   "chrome/browser/media/webrtc/desktop_capture_access_handler.cc": {
     "before": "992cb9154f2f2d1110d8a36b35d5ee228718baad8acc36cfd20759e238c18f07",
-    "after": "e27e46062f83aed78ad8536ea932e74516244fc1519d9cdda10f38fdf600e751"
+    "after": "66163ffb8d753f8d080d3228e3933d7bed9c2565ed303d17a16e38a61c24cb12"
   },
   "chrome/browser/media/webrtc/thumbnail_capturer_mac.mm": {
     "before": "295cf424309f6312dc854ea432ff9ffafa1fbcb64145842cfcb22b5490b59682",
@@ -669,18 +669,18 @@
   },
   "chrome/browser/media/webrtc/desktop_capture_devices_util.h": {
     "before": "962221d836fde4d88e2624e9b003c5da179357590fbee768d74d2292edb63606",
-    "after": "9bdbec227a12cfe8c9793d785ab266775f00e5a29b91e88f2f33700ae27121a8"
+    "after": "fce7100bb55bcc4c3673e7a2dffd04c4f7fa312994f5d716741d7f34f81aed9b"
   },
   "chrome/browser/media/capture_access_handler_base.h": {
     "before": "5a9e3b610ae44274775ca07b76ebb0eb30b4b0f8ba174d89a3b681c33baf2725",
-    "after": "bea23c59d547bbe0ef8c848ac0783908023b745c5b092257bedcff7518b06521"
+    "after": "74618db86853f4cdd4b4e123056255894407b93da583dd7dc758caa34c7513a0"
   },
   "chrome/browser/media/capture_access_handler_base.cc": {
     "before": "72cc34d3b4b15bf9943f93db5fd78f2f792fc7b1832d07b24777345eb83bd0e2",
-    "after": "5251134ae9a62c2dee460e78637d9ebbc28f22938c2f1739fdad77b02a9a7804"
+    "after": "f8ecdcc298d371049ab9335cc28fd01dd5df63fb5eff91e0e58b692b8cc286fe"
   },
   "chrome/browser/devtools/chrome_devtools_manager_delegate.cc": {
     "before": "23dfdb489196ff09f47deaa9d28833fc8e799f50dc6bb7615379b4bfe1a42cd3",
-    "after": "c543ae6c07482650b72fbba45567d7f17b937924429568eba857612f0c463948"
+    "after": "faaacd7f8fad234f99a9c83016c602447f18ee5efbe393d00d97072be7114814"
   }
 }

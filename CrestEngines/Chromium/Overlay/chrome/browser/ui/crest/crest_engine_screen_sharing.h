@@ -149,9 +149,7 @@ class TabSharingIndicator final : public MediaStreamUI {
                       const content::DesktopMediaID& media_id,
                       std::u16string application_title,
                       bool captured_surface_control_active,
-                      int requesting_process_id,
-                      int requesting_frame_id,
-                      std::string requesting_document_id,
+                      content::GlobalRenderFrameHostId requesting_frame_id,
                       url::Origin requesting_origin);
   TabSharingIndicator(const TabSharingIndicator&) = delete;
   TabSharingIndicator& operator=(const TabSharingIndicator&) = delete;
@@ -187,9 +185,7 @@ class TabSharingIndicator final : public MediaStreamUI {
   const base::WeakPtr<content::WebContents> capturer_;
   base::WeakPtr<content::WebContents> shared_;
   const std::u16string application_title_;
-  const int requesting_process_id_;
-  const int requesting_frame_id_;
-  const std::string requesting_document_id_;
+  const content::GlobalRenderFrameHostId requesting_frame_id_;
   const url::Origin requesting_origin_;
   std::string request_label_;
   uint64_t attachment_generation_ = 0;

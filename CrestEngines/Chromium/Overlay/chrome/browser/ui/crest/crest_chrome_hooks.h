@@ -8,6 +8,8 @@
 #endif
 
 #include <string>
+
+#include "content/public/browser/global_routing_id.h"
 #include <functional>
 #include <memory>
 #include <optional>
@@ -197,9 +199,7 @@ std::unique_ptr<MediaStreamUI> CreateTabSharingIndicator(content::WebContents* c
                                                          const content::DesktopMediaID& media_id,
                                                          const std::u16string& application_title,
                                                          bool captured_surface_control_active,
-                                                         int requesting_process_id,
-                                                         int requesting_frame_id,
-                                                         const std::string& requesting_document_id,
+                                                         content::GlobalRenderFrameHostId requesting_frame_id,
                                                          const url::Origin& requesting_origin);
 #ifdef __OBJC__
 // Crest's own UI, which the UI framework attaches when it starts; nil before.

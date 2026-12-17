@@ -6,15 +6,15 @@
 # refuse a source change for a page that no longer owns one. It adds
 # `OnCaptureStarted` to `MediaStreamUI` and `OnMediaStreamCaptureLifecycleEvent`
 # to `ContentBrowserClient`, and widens `GetDevicesForDesktopCapture` with the
-# requesting process, frame and document every call site passes, CDP's
-# included. `ChromeContentBrowserClient` forwards these events
+# requesting frame every call site carries, CDP's included, which the overlay
+# reads the document from. `ChromeContentBrowserClient` forwards these events
 # on the Mac (`BUILDFLAG(IS_MAC)`); the desktop shell's `desktop-host.patch`
 # widens that forward, and the capture's own surface report, to Windows and
 # Linux, while the capture registry lives in the shared overlay.
 
 --- a/content/public/browser/content_browser_client.h
 +++ b/content/public/browser/content_browser_client.h
-@@ -3196,6 +3196,18 @@
+@@ -3231,6 +3231,18 @@
        const std::string& label,
        MultiCaptureChanged state,
        base::OnceClosure stop_callback);
@@ -35,7 +35,7 @@
    // default implementation returns true for all contexts.
 --- a/content/public/browser/content_browser_client.cc
 +++ b/content/public/browser/content_browser_client.cc
-@@ -1918,6 +1918,11 @@
+@@ -1946,6 +1946,11 @@
      MultiCaptureChanged state,
      base::OnceClosure stop_callback) {}
  
@@ -72,7 +72,7 @@
  enum class StopAudioEvent {
    kStopAudioCallbackCalled = 0,
    kApplicationAudioStopped = 1,
-@@ -2619,6 +2635,9 @@
+@@ -2622,6 +2638,9 @@
  
    SendLogMessage(base::StringPrintf("DeleteRequest([label=%s])",
                                      request_it->first.c_str()));
@@ -82,7 +82,7 @@
  #if BUILDFLAG(IS_CHROMEOS)
    if (request_it->second->IsGetAllScreensMedia()) {
      GetUIThreadTaskRunner({})->PostTask(
-@@ -3350,6 +3369,10 @@
+@@ -3353,6 +3372,10 @@
                               base::Unretained(this), source));
          }
        }
@@ -93,7 +93,7 @@
        return;
      }
      default:
-@@ -3952,6 +3975,12 @@
+@@ -3957,6 +3980,12 @@
    if (!request) {
      return;
    }
@@ -108,7 +108,7 @@
             base::NotFatalUntil::M158);
 --- a/chrome/browser/chrome_content_browser_client.h
 +++ b/chrome/browser/chrome_content_browser_client.h
-@@ -1159,6 +1159,10 @@
+@@ -1171,6 +1171,10 @@
        MultiCaptureChanged state,
        base::OnceClosure stop_callback) override;
  #endif  // BUILDFLAG(IS_CHROMEOS)
@@ -121,7 +121,7 @@
    void OnBtmServiceCreated(content::BrowserContext* browser_context,
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -9558,6 +9558,38 @@
+@@ -9682,6 +9682,38 @@
    }
  }
  #endif  // BUILDFLAG(IS_CHROMEOS)
@@ -194,7 +194,7 @@
  
  #if BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
  #include "chrome/browser/enterprise/data_protection/data_protection_features.h"
-@@ -341,11 +345,24 @@
+@@ -346,11 +350,24 @@
  
      // If a custom |ui_| is specified, notify it that the stream started and let
      // it handle the |stop_callback| and |source_callback|.
@@ -225,15 +225,13 @@
    void OnDeviceStoppedForSourceChange(
 --- a/chrome/browser/media/webrtc/desktop_capture_access_handler.cc
 +++ b/chrome/browser/media/webrtc/desktop_capture_access_handler.cc
-@@ -826,7 +826,10 @@
+@@ -826,7 +826,8 @@
    auto get_devices_for_desktop_capture_callback = base::BindOnce(
        &GetDevicesForDesktopCapture, web_contents, media_id,
        pending_request->request.video_type, pending_request->request.audio_type,
 -      pending_request->request.security_origin, capture_audio,
 +      pending_request->request.security_origin,
-+      pending_request->request.render_process_id,
-+      pending_request->request.render_frame_id,
-+      pending_request->requesting_document_id, capture_audio,
++      pending_request->requesting_frame_id, capture_audio,
        pending_request->request.disable_local_echo,
        /*suppress_local_audio_playback=*/false,
        /*restrict_own_audio=*/false,
@@ -243,37 +241,30 @@
  #define CHROME_BROWSER_MEDIA_WEBRTC_DESKTOP_CAPTURE_DEVICES_UTIL_H_
  
  #include <memory>
-+#include <string>
++#include "content/public/browser/global_routing_id.h"
  
  #include "content/public/browser/desktop_media_id.h"
  #include "content/public/browser/media_stream_request.h"
-@@ -24,6 +25,9 @@
+@@ -24,6 +25,7 @@
      const blink::mojom::MediaStreamType video_type,
      const blink::mojom::MediaStreamType audio_type,
      const GURL& security_origin,
-+    int requesting_process_id,
-+    int requesting_frame_id,
-+    const std::string& requesting_document_id,
++    content::GlobalRenderFrameHostId requesting_frame_id,
      bool capture_audio,
      bool disable_local_echo,
      bool suppress_local_audio_playback,
 --- a/chrome/browser/media/webrtc/desktop_capture_devices_util.cc
 +++ b/chrome/browser/media/webrtc/desktop_capture_devices_util.cc
-@@ -354,8 +354,12 @@
-     const blink::mojom::MediaStreamType video_type,
+@@ -355,6 +355,8 @@
      bool capture_audio,
      bool display_notification,
      const std::u16string& application_title,
 +    const GURL& security_origin,
-+    int requesting_process_id,
-+    int requesting_frame_id,
-+    const std::string& requesting_document_id,
++    content::GlobalRenderFrameHostId requesting_frame_id,
      bool captured_surface_control_active,
      blink::mojom::StreamDevices devices,
      base::OnceCallback<void(blink::mojom::StreamDevices,
-                             std::unique_ptr<content::MediaStreamUI>)>
-@@ -377,10 +381,13 @@
-   // Crest shows a shared tab in its own bars, in the shared tab and in the
+@@ -378,8 +380,10 @@
    // page that captures it.
    if (display_notification && crest::IsEnabled() &&
        media_id.type == content::DesktopMediaID::TYPE_WEB_CONTENTS) {
@@ -281,81 +272,63 @@
 -                                                       application_title, captured_surface_control_active);
 +    notification_ui = crest::CreateTabSharingIndicator(
 +        web_contents, media_id, application_title,
-+        captured_surface_control_active, requesting_process_id,
-+        requesting_frame_id, requesting_document_id,
++        captured_surface_control_active, requesting_frame_id,
 +        url::Origin::Create(security_origin));
      display_notification = false;
    }
  #endif  // BUILDFLAG(IS_MAC)
-   // If required, register to display the notification for stream capture.
-@@ -421,8 +428,11 @@
-     const content::DesktopMediaID& media_id,
+@@ -422,6 +426,7 @@
      const blink::mojom::MediaStreamType video_type,
      const blink::mojom::MediaStreamType audio_type,
      const GURL& security_origin,
-+    int requesting_process_id,
-+    int requesting_frame_id,
-+    const std::string& requesting_document_id,
++    content::GlobalRenderFrameHostId requesting_frame_id,
      bool display_notification,
      const std::u16string& application_title,
      bool captured_surface_control_active,
-     blink::mojom::StreamDevices devices,
-@@ -450,9 +460,11 @@
-   }
+@@ -451,7 +456,8 @@
    CreateMediaStreamCaptureIndicatorUI(
        web_contents.get(), media_id, video_type,
        /*capture_audio=*/audio_device_id.has_value(), display_notification,
 -      application_title, captured_surface_control_active, std::move(devices),
-+      application_title, security_origin, requesting_process_id,
-+      requesting_frame_id, requesting_document_id,
++      application_title, security_origin, requesting_frame_id,
 +      captured_surface_control_active, std::move(devices),
        std::move(on_media_stream_capture_indicator_ui_created_callback));
  }
  
- #if BUILDFLAG(IS_WIN)
-@@ -564,8 +576,11 @@
-     const content::DesktopMediaID& media_id,
+@@ -565,6 +571,7 @@
      const blink::mojom::MediaStreamType video_type,
      const blink::mojom::MediaStreamType audio_type,
      const GURL& security_origin,
-+    int requesting_process_id,
-+    int requesting_frame_id,
-+    const std::string& requesting_document_id,
++    content::GlobalRenderFrameHostId requesting_frame_id,
      bool capture_audio,
      bool disable_local_echo,
      bool suppress_local_audio_playback,
-     bool restrict_own_audio,
-@@ -595,18 +610,21 @@
-         media_id, audio_type, disable_local_echo, suppress_local_audio_playback,
+@@ -596,7 +603,7 @@
          restrict_own_audio,
          base::BindOnce(
              &OnAudioDeviceIdObtained, web_contents->GetWeakPtr(), media_id,
 -            video_type, audio_type, security_origin, display_notification,
-+            video_type, audio_type, security_origin, requesting_process_id,
-+            requesting_frame_id, requesting_document_id, display_notification,
++            video_type, audio_type, security_origin, requesting_frame_id, display_notification,
              application_title, captured_surface_control_active,
              base::OwnedRef(devices),
              std::move(on_media_stream_capture_indicator_ui_created_callback)));
-     return;
-   }
+@@ -605,7 +612,8 @@
  
    CreateMediaStreamCaptureIndicatorUI(
        web_contents, media_id, video_type, capture_audio, display_notification,
 -      application_title, captured_surface_control_active, std::move(devices),
-+      application_title, security_origin, requesting_process_id,
-+      requesting_frame_id, requesting_document_id,
++      application_title, security_origin, requesting_frame_id,
 +      captured_surface_control_active, std::move(devices),
        std::move(on_media_stream_capture_indicator_ui_created_callback));
  }
  
- content::WebContents* GetWebContentsFromWindowIfCaptureHandleAllowed(
 --- a/chrome/browser/media/capture_access_handler_base.h
 +++ b/chrome/browser/media/capture_access_handler_base.h
 @@ -69,6 +69,7 @@
  
      std::unique_ptr<DesktopMediaPicker> picker;
      content::MediaStreamRequest request;
-+    std::string requesting_document_id;
++    content::GlobalRenderFrameHostId requesting_frame_id;
      content::MediaResponseCallback callback;
      std::u16string application_title;
      const bool should_display_notification;
@@ -370,23 +343,17 @@
  #include <algorithm>
  #include <string>
  #include <utility>
-@@ -96,6 +98,11 @@
+@@ -96,6 +98,7 @@
      bool is_allowlisted_extension)
      : picker(std::move(picker)),
        request(request),
-+      requesting_document_id([&request] {
-+        content::RenderFrameHostImpl* frame = content::RenderFrameHostImpl::FromID(
-+            request.render_process_id, request.render_frame_id);
-+        return frame ? frame->GetDocumentToken().ToString() : std::string();
-+      }()),
++      requesting_frame_id(request.render_process_id, request.render_frame_id),
        callback(std::move(callback)),
        application_title(std::move(application_title)),
        should_display_notification(should_display_notification),
-
 --- a/chrome/browser/media/webrtc/display_media_access_handler.cc
 +++ b/chrome/browser/media/webrtc/display_media_access_handler.cc
-@@ -30,8 +30,9 @@
- #include "components/content_settings/core/browser/host_content_settings_map.h"
+@@ -31,6 +31,7 @@
  #include "components/prefs/pref_service.h"
  #include "components/safe_browsing/buildflags.h"
  #include "components/url_formatter/elide_url.h"
@@ -394,55 +361,37 @@
  #include "content/public/browser/browser_thread.h"
  #include "content/public/browser/desktop_media_id.h"
  #include "content/public/browser/render_frame_host.h"
- #include "content/public/browser/render_process_host.h"
-@@ -405,11 +406,19 @@
-                             /*ui=*/nullptr);
-     return;
-   }
+@@ -408,7 +409,11 @@
  
-+  content::RenderFrameHostImpl* requesting_frame =
-+      content::RenderFrameHostImpl::FromID(request.render_process_id,
-+                                           request.render_frame_id);
-+  const std::string requesting_document_id =
-+      requesting_frame ? requesting_frame->GetDocumentToken().ToString()
-+                       : std::string();
    GetDevicesForDesktopCapture(
        web_contents, media_id, request.video_type, request.audio_type,
 -      request.security_origin, media_id.audio_share, request.disable_local_echo,
-+      request.security_origin, request.render_process_id,
-+      request.render_frame_id, requesting_document_id, media_id.audio_share,
++      request.security_origin,
++      content::GlobalRenderFrameHostId(request.render_process_id,
++                                       request.render_frame_id),
++      media_id.audio_share,
 +      request.disable_local_echo,
        request.suppress_local_audio_playback, request.restrict_own_audio,
        /*display_notification=*/false, GetApplicationTitle(web_contents),
        request.captured_surface_control_active,
-       base::BindOnce(
-@@ -715,9 +724,12 @@
- #endif  // BUILDFLAG(IS_MAC)
+@@ -716,7 +721,8 @@
    GetDevicesForDesktopCapture(
        web_contents, media_id, pending_request.request.video_type,
        pending_request.request.audio_type,
 -      pending_request.request.security_origin, media_id.audio_share,
 +      pending_request.request.security_origin,
-+      pending_request.request.render_process_id,
-+      pending_request.request.render_frame_id,
-+      pending_request.requesting_document_id, media_id.audio_share,
++      pending_request.requesting_frame_id, media_id.audio_share,
        disable_local_echo, pending_request.request.suppress_local_audio_playback,
        pending_request.request.restrict_own_audio, display_notification,
        GetApplicationTitle(web_contents),
-       pending_request.request.captured_surface_control_active,
-
 --- a/chrome/browser/devtools/chrome_devtools_manager_delegate.cc
 +++ b/chrome/browser/devtools/chrome_devtools_manager_delegate.cc
-@@ -579,9 +579,12 @@
-   // PageHandler relies on an answer: if the callback is dropped, the CDP
-   // client gets no response, and Page.startScreenRecording fails until the
-   // client calls Page.stopScreenRecording.
+@@ -582,6 +582,8 @@
    GetDevicesForDesktopCapture(
        tab, *media_id, blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE,
        blink::mojom::MediaStreamType::NO_SERVICE, GURL(),
-+      /*requesting_process_id=*/-1, /*requesting_frame_id=*/-1,
-+      // CDP drives the capture, so no document requests it.
-+      /*requesting_document_id=*/std::string(),
++      // CDP drives the capture, so no page document requests it.
++      content::GlobalRenderFrameHostId(),
        /*capture_audio=*/false, /*disable_local_echo=*/false,
        /*suppress_local_audio_playback=*/false, /*restrict_own_audio=*/false,
        /*display_notification=*/true,

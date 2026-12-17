@@ -149,22 +149,18 @@ class TabSharingCaptureRegistry {
   uint64_t Attach(const std::string& label,
                   content::WebContents* capturer,
                   content::WebContents* source,
-                  int requesting_process_id,
-                  int requesting_frame_id,
-                  const std::string& requesting_document_id,
+                  content::GlobalRenderFrameHostId requesting_frame_id,
                   const url::Origin& requesting_origin,
                   bool audio_share,
                   bool captured_surface_control_active,
                   const content::MediaStreamUI::SourceCallback& source_callback) {
     DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-    if (label.empty() || !capturer || !source || requesting_document_id.empty()) {
+    if (label.empty() || !capturer || !source) {
       return 0;
     }
 
-    const content::GlobalRenderFrameHostId frame_id(requesting_process_id,
-                                                     requesting_frame_id);
     content::RenderFrameHostImpl* requester =
-        content::RenderFrameHostImpl::FromID(frame_id);
+        content::RenderFrameHostImpl::FromID(requesting_frame_id);
     content::RenderFrameHostImpl* main_frame =
         capturer->GetPrimaryMainFrame()
             ? content::RenderFrameHostImpl::FromID(
@@ -172,8 +168,14 @@ class TabSharingCaptureRegistry {
             : nullptr;
     EnginePage* capturer_page = EngineBinding::Get().PageFor(capturer);
     if (!requester || !main_frame || !capturer_page ||
-        requester->GetDocumentToken().ToString() != requesting_document_id ||
         content::WebContents::FromRenderFrameHost(requester) != capturer) {
+      return 0;
+    }
+    // The document that asked is read from the frame that asked it: a session
+    // belongs to that document, not to whatever the tab shows later.
+    const std::string requesting_document_id =
+        requester->GetDocumentToken().ToString();
+    if (requesting_document_id.empty()) {
       return 0;
     }
 
@@ -184,7 +186,7 @@ class TabSharingCaptureRegistry {
     if (inserted) {
       capture.capturer_page_id = capturer_page->id();
       capture.capturer = capturer->GetWeakPtr();
-      capture.requesting_frame_id = frame_id;
+      capture.requesting_frame_id = requesting_frame_id;
       capture.requesting_document_id = requesting_document_id;
       capture.capturer_document_id = current_capturer_document;
       capture.requesting_origin = RequestingSiteOrigin(requesting_origin);
@@ -894,16 +896,12 @@ TabSharingIndicator::TabSharingIndicator(content::WebContents* capturer,
                                          const content::DesktopMediaID& media_id,
                                          std::u16string application_title,
                                          bool captured_surface_control_active,
-                                         int requesting_process_id,
-                                         int requesting_frame_id,
-                                         std::string requesting_document_id,
+                                         content::GlobalRenderFrameHostId requesting_frame_id,
                                          url::Origin requesting_origin)
     : capturer_(capturer ? capturer->GetWeakPtr() : base::WeakPtr<content::WebContents>()),
       shared_(SharedTab(media_id) ? SharedTab(media_id)->GetWeakPtr() : base::WeakPtr<content::WebContents>()),
       application_title_(std::move(application_title)),
-      requesting_process_id_(requesting_process_id),
       requesting_frame_id_(requesting_frame_id),
-      requesting_document_id_(std::move(requesting_document_id)),
       requesting_origin_(std::move(requesting_origin)),
       captured_surface_control_active_(captured_surface_control_active) {
   if (capturer_ && !captured_surface_control_active_) {
@@ -955,8 +953,7 @@ gfx::NativeViewId TabSharingIndicator::OnStarted(base::OnceClosure stop_callback
   if (!request_label_.empty() && capturer_) {
     attachment_generation_ = CaptureRegistry().Attach(
         request_label_, capturer_.get(), shared_.get(),
-        requesting_process_id_, requesting_frame_id_,
-        requesting_document_id_, requesting_origin_, audio_share,
+        requesting_frame_id_, requesting_origin_, audio_share,
         captured_surface_control_active_, source_callback_);
   }
   started_ = true;
@@ -1056,14 +1053,11 @@ std::unique_ptr<MediaStreamUI> CreateTabSharingIndicator(content::WebContents* c
                                                          const content::DesktopMediaID& media_id,
                                                          const std::u16string& application_title,
                                                          bool captured_surface_control_active,
-                                                         int requesting_process_id,
-                                                         int requesting_frame_id,
-                                                         const std::string& requesting_document_id,
+                                                         content::GlobalRenderFrameHostId requesting_frame_id,
                                                          const url::Origin& requesting_origin) {
   return std::make_unique<TabSharingIndicator>(
       capturer, media_id, application_title, captured_surface_control_active,
-      requesting_process_id, requesting_frame_id, requesting_document_id,
-      requesting_origin);
+      requesting_frame_id, requesting_origin);
 }
 
 void TabSharingCaptureLifecycleChanged(
