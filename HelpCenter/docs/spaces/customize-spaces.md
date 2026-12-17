@@ -9,7 +9,7 @@ import HelpVideo from '@site/src/components/HelpVideo';
 
 # Customize and arrange Spaces
 
-<HelpVideo id="ETY5SgcenUI" title="Walkthrough: Customize and arrange Spaces" />
+<HelpVideo id="vOuuZrlx-Zo" title="Walkthrough: Customize and arrange Spaces" />
 
 Each Space has a page of its own settings. On Mac, open the Space manager with **Settings → Spaces**, the **Show Spaces** button at the foot of the sidebar, or **Option-Command-S**, then click the gear on the Space's card to open its page beside it. You can also right-click an empty part of the sidebar and choose **Edit Space…**. On iPhone and iPad, open **Settings → Spaces** and choose the Space. A strong visual identity makes a profile boundary obvious before you type a password or open a work account.
 

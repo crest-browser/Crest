@@ -5,7 +5,11 @@ slug: /private-spaces
 keywords: [private browsing, incognito, authentication, privacy]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Browse with a Private Space
+
+<HelpVideo id="tGgq6v4wqDw" title="Walkthrough: Browse with a Private Space" />
 
 Open a private window with **New Private Window** (**Shift-Command-N**) when the browsing session should not become part of normal durable browser state.
 

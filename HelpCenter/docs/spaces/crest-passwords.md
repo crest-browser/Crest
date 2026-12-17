@@ -7,7 +7,11 @@ sidebar_position: 6
 keywords: [Crest Passwords, password settings, Space, Keychain, turn off]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Turn Crest Passwords on or off per Space
+
+<HelpVideo id="3-nFo84s8N8" title="Walkthrough: Turn Crest Passwords on or off per Space" />
 
 Crest Passwords are private to the Space that owns them. You can stop using Crest-owned suggestions, generation, and save prompts in one Space without deleting its saved passwords or changing another Space. The Spaces of a [Sub-Space](./sub-spaces.md) group share one set of passwords and these settings.
 

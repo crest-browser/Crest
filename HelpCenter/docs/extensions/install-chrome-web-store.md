@@ -7,7 +7,11 @@ sidebar_position: 1
 keywords: [Chrome Web Store, Add to Crest, CRX3, install extension, Space]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Install from the Chrome Web Store
+
+<HelpVideo id="0iM822Lstw4" title="Walkthrough: Install from the Chrome Web Store" />
 
 Crest for Mac installs extensions from the Chrome Web Store. Extensions run on Chromium pages. Pages you open in WebKit, and Crest on iPhone and iPad, run no extensions.
 

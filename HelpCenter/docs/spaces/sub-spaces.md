@@ -10,7 +10,7 @@ import HelpVideo from '@site/src/components/HelpVideo';
 
 # Share sign-ins across Spaces with Sub-Spaces
 
-<HelpVideo id="cMHjVG_dHY4" title="Walkthrough: Share sign-ins across Spaces with Sub-Spaces" />
+<HelpVideo id="c-P6pFISIEc" title="Walkthrough: Share sign-ins across Spaces with Sub-Spaces" />
 
 Every Space starts with sign-ins of its own. A Sub-Space shares another Space's instead: it browses with that Space's session while keeping its own tabs, folders and look. Use Sub-Spaces when several Spaces should be signed in to the same accounts, such as a Space for each client on one work account, or a Space for each class on one school account.
 

@@ -7,7 +7,11 @@ sidebar_position: 5
 keywords: [pin extension, extension popup, Site Controls, side panel, toolbar action]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Pin extensions and use extension popups
+
+<HelpVideo id="fJToyu4rBDI" title="Walkthrough: Pin extensions and use extension popups" />
 
 Extension actions belong to the Space. Pin the ones you use often and leave occasional tools in Site Controls.
 

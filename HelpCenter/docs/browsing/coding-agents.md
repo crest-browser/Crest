@@ -5,7 +5,11 @@ slug: /coding-agents
 keywords: [agents, AI, MCP, Model Context Protocol, coding agents, Claude Code, Codex, automation]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Let coding agents use Crest
+
+<HelpVideo id="aJ-UwTx-rjw" title="Walkthrough: Let coding agents use Crest" />
 
 On Mac, coding agents you run, such as Claude Code or Codex, can use Crest as their browser: list and open tabs, read pages, click and type, take screenshots, and read a page's console and network requests. They work in the Spaces you choose, with the sites you're already signed in to there.
 
