@@ -292,8 +292,15 @@ final class BrowserLayoutEditorSession {
 
     /// Where `event` happened in the editor, if in its window.
     private func point(of event: NSEvent) -> CGPoint? {
-        guard let window = event.window, window === followedWindow, let view = window.contentView else { return nil }
-        let point = view.convert(event.locationInWindow, from: nil)
+        guard let window = event.window, window === followedWindow else { return nil }
+        return point(event.locationInWindow, in: window)
+    }
+
+    /// Where `location`, in `window`'s own coordinates, stands in the editor
+    /// that window shows.
+    func point(_ location: CGPoint, in window: NSWindow) -> CGPoint? {
+        guard let view = window.contentView else { return nil }
+        let point = view.convert(location, from: nil)
         let y = view.isFlipped ? point.y : view.bounds.height - point.y
         return CGPoint(x: point.x - origin.x, y: y - origin.y)
     }

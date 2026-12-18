@@ -147,9 +147,8 @@ struct BrowserLayoutEditorView: View {
             BrowserLayoutEditorTray(model: model, session: session, pieces: pieces.lifted, editor: pieces.editor)
                 // Carrying a piece leaves the tray's pictures alone.
                 .equatable()
-                // As tall as it needs, in the middle of the page, which
-                // takes a piece dropped anywhere on it out of the layout.
-                .frame(maxHeight: frame.tray.height)
+                // In the page's place, which takes a piece dropped
+                // anywhere on it out of the layout.
                 .frame(width: frame.tray.width, height: frame.tray.height)
                 .offset(x: frame.tray.minX, y: frame.tray.minY)
             if let shown = session.shown, pieces.editor != nil {

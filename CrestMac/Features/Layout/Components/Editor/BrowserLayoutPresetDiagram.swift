@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// A small picture of the window a layout makes: its sides, its bars and
-/// the page between them, each in proportion, with a mark for what each
-/// holds, so the address field, the tabs and the buttons read where they
-/// stand.
+/// A small picture of the window a layout makes, on the Space's colours:
+/// its sides, its bars and the paper page between them, each in
+/// proportion, with a mark in the Space's ink for what each holds, so the
+/// address field, the tabs and the buttons read where they stand.
 struct BrowserLayoutPresetDiagram: View {
     // MARK: - Static Variables
 
@@ -18,6 +18,8 @@ struct BrowserLayoutPresetDiagram: View {
     // MARK: - Variables
 
     let layout: DeviceLayout
+    /// The Space whose colours the window wears, or nil for none.
+    let space: SpaceModel?
 
     // MARK: - Actions - Presentation
 
@@ -39,12 +41,9 @@ struct BrowserLayoutPresetDiagram: View {
                 if let trailing { side(trailing, in: size) }
             }
             .overlay(alignment: .topLeading) { lights }
-            .background(CrestColor.selection)
-            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(CrestBrandTheme.line, lineWidth: CrestLayout.hairline)
-            }
+            .background { BrowserWindowAtmosphere(space: space) }
+            .modifier(SpaceColorScheme(branding: space?.settings.look))
+            .clipShape(RoundedRectangle(cornerRadius: CrestRadius.compact - 2, style: .continuous))
         }
         .aspectRatio(16 / 10, contentMode: .fit)
         .accessibilityHidden(true)
@@ -98,17 +97,17 @@ struct BrowserLayoutPresetDiagram: View {
         } else if kind == .windowButtons {
             Color.clear.frame(width: 12, height: Self.stroke)
         } else if kind == .addressField {
-            Capsule().fill(CrestColor.selectedBorder)
+            Capsule().fill(.tertiary)
                 .frame(minWidth: 8, maxWidth: 34).frame(height: Self.stroke + 1)
         } else if kind == .openTabs {
             HStack(spacing: 1.5) {
                 ForEach(0..<3, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 1).fill(CrestColor.selectedBorder).frame(height: Self.stroke + 1)
+                    RoundedRectangle(cornerRadius: 1).fill(.tertiary).frame(height: Self.stroke + 1)
                 }
             }
             .frame(minWidth: 10, maxWidth: .infinity)
         } else {
-            Circle().fill(CrestColor.selectedBorder).frame(width: Self.stroke, height: Self.stroke)
+            Circle().fill(.tertiary).frame(width: Self.stroke, height: Self.stroke)
         }
     }
 
@@ -117,24 +116,24 @@ struct BrowserLayoutPresetDiagram: View {
     /// rail draws all of them.
     @ViewBuilder private func columnMark(_ kind: LayoutPieceKind, isRail: Bool) -> some View {
         if isRail || kind.isConditional || kind == .flexibleSpace {
-            Circle().fill(CrestColor.selectedBorder).frame(width: Self.stroke, height: Self.stroke)
+            Circle().fill(.tertiary).frame(width: Self.stroke, height: Self.stroke)
                 .frame(maxWidth: .infinity)
         } else if kind == .pinnedTabs {
             HStack(spacing: 1.5) {
                 ForEach(0..<3, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 1).fill(CrestColor.selectedBorder).frame(height: 4)
+                    RoundedRectangle(cornerRadius: 1).fill(.tertiary).frame(height: 4)
                 }
             }
         } else if kind == .openTabs {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(0..<4, id: \.self) { index in
-                    Capsule().fill(CrestColor.selectedBorder)
+                    Capsule().fill(.tertiary)
                         .frame(height: Self.stroke)
                         .padding(.trailing, index.isMultiple(of: 2) ? 1 : 5)
                 }
             }
         } else {
-            Capsule().fill(CrestColor.selectedBorder).frame(height: Self.stroke + 1)
+            Capsule().fill(.tertiary).frame(height: Self.stroke + 1)
         }
     }
 
@@ -142,7 +141,7 @@ struct BrowserLayoutPresetDiagram: View {
     private var lights: some View {
         HStack(spacing: 1.5) {
             ForEach(0..<3, id: \.self) { _ in
-                Circle().fill(CrestColor.selectedBorder).frame(width: 3, height: 3)
+                Circle().fill(.tertiary).frame(width: 3, height: 3)
             }
         }
         .padding(4)
