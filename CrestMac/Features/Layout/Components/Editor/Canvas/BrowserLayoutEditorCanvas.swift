@@ -56,12 +56,20 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     /// What draws each cell's content.
     struct Painter {
-        let piece: (LayoutPiece, BrowserLayoutPieceForm) -> BrowserLayoutEditorPieceContent
+        /// A piece as it stands in a form where a plan places it.
+        let piece: (LayoutPiece, BrowserLayoutPieceForm, BrowserLayoutPlan) -> BrowserLayoutEditorPieceContent
         let card: () -> BrowserLayoutEditorCardContent
         let badge: () -> BrowserLayoutEditorRemoveBadge
         let caption: (LocalizedStringResource?) -> BrowserLayoutEditorProblemCaption
         /// Whether the canvas draws in a dark scheme.
         let isDark: Bool
+    }
+
+    /// What a piece's cell draws.
+    private struct Drawing: Equatable {
+        let piece: LayoutPiece
+        let form: BrowserLayoutPieceForm
+        let followsPinnedTabs: Bool
     }
 
     /// A press on a piece, before it moves far enough to pick the piece up.
@@ -106,8 +114,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// The layout `measure` places.
     private var measured: DeviceLayout?
     private var cells: [UUID: PieceCell] = [:]
-    /// What each cell draws, so a cell redraws only when that changes.
-    private var drawn: [UUID: (piece: LayoutPiece, form: BrowserLayoutPieceForm)] = [:]
+    /// What each cell draws, so a cell redraws only when that changes:
+    /// the piece, its form, and for the Space's open tabs down a side,
+    /// whether its pinned tabs stand above them.
+    private var drawn: [UUID: Drawing] = [:]
     private var cards: [UUID: CardCell] = [:]
     /// Each region's section, by its edge or corner.
     private var sections: [String: SectionCell] = [:]
@@ -335,7 +345,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         for placement in measure.frames.placements {
             let id = placement.piece.id
             shown.insert(id)
-            let cell = cell(for: placement.piece, form: placement.form, painter: painter, redraws: redraws)
+            let cell = cell(
+                for: placement.piece, form: placement.form, in: measure.plan, painter: painter, redraws: redraws)
             // While a piece is carried or sized, what each piece draws keeps
             // its size, so nothing in it is laid out again as it moves.
             cell.holdsContent = holds
@@ -376,25 +387,29 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         return spares
     }
 
-    /// The cell that draws `piece` as it stands in `form`, made once, and
-    /// drawn again only when what it draws changes.
-    private func cell(for piece: LayoutPiece, form: BrowserLayoutPieceForm, painter: Painter, redraws: Bool)
-        -> PieceCell
-    {
+    /// The cell that draws `piece` as it stands in `form` where `plan`
+    /// places it, made once, and drawn again only when what it draws
+    /// changes.
+    private func cell(
+        for piece: LayoutPiece, form: BrowserLayoutPieceForm, in plan: BrowserLayoutPlan, painter: Painter,
+        redraws: Bool
+    ) -> PieceCell {
+        let drawing = Drawing(
+            piece: piece, form: form, followsPinnedTabs: piece.kind == .openTabs && plan.followsPinnedTabs(piece))
         if let cell = cells[piece.id] {
-            if redraws || drawn[piece.id]?.piece != piece || drawn[piece.id]?.form != form {
-                cell.show(painter.piece(piece, form))
-                drawn[piece.id] = (piece, form)
+            if redraws || drawn[piece.id] != drawing {
+                cell.show(painter.piece(piece, form, plan))
+                drawn[piece.id] = drawing
             }
             return cell
         }
-        let cell = PieceCell(content: painter.piece(piece, form), plateInset: Self.plateInset)
+        let cell = PieceCell(content: painter.piece(piece, form, plan), plateInset: Self.plateInset)
         // The Library's badge stands over its button's corner, as the
         // sidebar draws it.
         cell.clipsContent = piece.kind != .library
         cell.direction = layerDirection
         cells[piece.id] = cell
-        drawn[piece.id] = (piece, form)
+        drawn[piece.id] = drawing
         return cell
     }
 
@@ -408,7 +423,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         }
         let placement = measure.frames.placement(of: drag.piece.id)
         let form = drag.candidate != nil ? placement?.form ?? .bar : .bar
-        let cell = cell(for: drag.piece, form: form, painter: painter, redraws: false)
+        let cell = cell(for: drag.piece, form: form, in: measure.plan, painter: painter, redraws: false)
         cell.holdsContent = false
         let size =
             drag.candidate != nil ? placement?.frame.size ?? restingSize(of: drag.piece) : restingSize(of: drag.piece)

@@ -378,6 +378,13 @@ struct BrowserLayoutPlan {
         [primary, secondary].compactMap { $0 }.first { $0.region.edge == edge }
     }
 
+    /// Whether the Space's pinned tabs stand above `piece`, one of the
+    /// Space's own, in its side's page.
+    func followsPinnedTabs(_ piece: LayoutPiece) -> Bool {
+        let side = [primary, secondary].compactMap { $0 }.first { $0.spacePieces.contains { $0.id == piece.id } }
+        return side?.spacePieces.prefix { $0.id != piece.id }.contains { $0.kind == .pinnedTabs } == true
+    }
+
     /// The bar along `edge`, if it is open.
     func bar(along edge: LayoutEdge) -> Bar? {
         edge == .top ? top : edge == .bottom ? bottom : nil

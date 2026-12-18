@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// The shown Space's pinned tabs as a row of icons across a bar, or a column
-/// down a rail. A side's column shows them as the sidebar's grid does, in
-/// the Space's pager.
+/// down a rail. A wide side shows the sidebar's own grid of them.
 struct BrowserLayoutPinStrip: View {
     // MARK: - Static Variables
 
@@ -24,7 +23,7 @@ struct BrowserLayoutPinStrip: View {
                     HStack(spacing: 4) { tiles(pins, in: space) }
                         .frame(maxHeight: .infinity)
                 }
-            } else if form.isRail {
+            } else {
                 // A rail shows a few pins and scrolls through the rest, and
                 // in a short window gives way down to one, so the pieces
                 // below stay on show.
@@ -36,11 +35,6 @@ struct BrowserLayoutPinStrip: View {
                 .frame(
                     minHeight: shows > 0 ? 32 : 0,
                     maxHeight: CGFloat(shows) * 32 + CGFloat(max(0, shows - 1)) * 4)
-            } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 40), spacing: 4)], spacing: 4) {
-                    tiles(pins, in: space)
-                }
-                .padding(.horizontal, BrowserSidebarMetrics.layerInset)
             }
         }
     }

@@ -1,13 +1,23 @@
 import SwiftUI
 
-/// One of the Space's own pieces as the layout editor shows it down a side:
-/// the sidebar's own pinned tabs, or its title over its tabs, saved and
-/// open, drawn as they are so each reads as itself, and taking no input.
-struct BrowserLayoutSpacePicture: View {
+/// One of the Space's own pieces down a wide side, apart from the Space
+/// pager: the sidebar's own pinned tabs, or its title over its tabs, saved
+/// and open, drawn as the sidebar draws them. The layout editor's picture
+/// of one takes no input.
+struct BrowserLayoutSpacePiece: View {
+    // MARK: - Static Variables
+
+    /// How far the Space's title stands from the side's gap under the
+    /// pinned tabs: as far below them as the sidebar keeps it.
+    private static let underPinnedTabs = BrowserSidebarMetrics.pinnedTabsBottomGap - BrowserLayoutPlan.blockGap
+
     // MARK: - Variables
 
     let piece: LayoutPiece
     let context: BrowserLayoutPieceContext
+    /// Whether the piece stands in the window, rather than in the layout
+    /// editor's picture of it.
+    let takesInput: Bool
 
     @Namespace private var tabPromotion
     /// A tab preview no window hosts, so resting on a tab in the picture
@@ -20,10 +30,11 @@ struct BrowserLayoutSpacePicture: View {
         if let space = context.model.browser.shownSpace {
             if piece.kind == .openTabs {
                 // The tabs take what the side has left, the Space's title as
-                // far below the pinned tabs as the sidebar keeps it.
+                // far below the pinned tabs as the sidebar keeps it, and at
+                // the top of the page where they stand in another side.
                 page(space)
                     .frame(minHeight: 120)
-                    .padding(.top, BrowserSidebarMetrics.pinnedTabsBottomGap - BrowserLayoutPlan.blockGap)
+                    .padding(.top, context.plan.followsPinnedTabs(piece) ? Self.underPinnedTabs : 0)
                     // The page keeps its own inset from the side's edges,
                     // where the piece stands in from them.
                     .padding(.horizontal, -BrowserLayoutPlan.sideInset)
@@ -43,18 +54,25 @@ struct BrowserLayoutSpacePicture: View {
         }
     }
 
-    private func page(_ space: SpaceModel) -> some View {
-        BrowserSidebarSpacePage(
+    @ViewBuilder private func page(_ space: SpaceModel) -> some View {
+        let page = BrowserSidebarSpacePage(
             space: space,
             isSelected: true,
             context: context.sidebar,
             pages: context.model.pages,
-            openNewTab: {},
+            openNewTab: context.model.openNewTab,
             commandSurfaceNamespace: context.commandSurfaceNamespace,
             tabPromotionNamespace: tabPromotion
         )
-        .environment(\.browserLayoutSpaceParts, BrowserLayoutSpaceParts(picturing: piece, context: context))
-        .environment(\.browserTabPreviewState, quietPreview)
-        .allowsHitTesting(false)
+        .environment(
+            \.browserLayoutSpaceParts,
+            BrowserLayoutSpaceParts(alone: piece, context: context, isPicture: !takesInput))
+        if takesInput {
+            page
+        } else {
+            page
+                .environment(\.browserTabPreviewState, quietPreview)
+                .allowsHitTesting(false)
+        }
     }
 }

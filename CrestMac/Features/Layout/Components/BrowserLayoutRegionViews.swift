@@ -499,12 +499,13 @@ struct BrowserLayoutSpaceParts {
         isPicture = false
     }
 
-    /// The parts of the editor's picture of `piece` alone.
-    init(picturing piece: LayoutPiece, context: BrowserLayoutPieceContext) {
+    /// The parts of `piece` alone, in the window or, as `isPicture` says,
+    /// in the editor's picture of it.
+    init(alone piece: LayoutPiece, context: BrowserLayoutPieceContext, isPicture: Bool) {
         side = nil
         self.context = context
         items = [.layoutPiece(piece)]
-        isPicture = true
+        self.isPicture = isPicture
         followsBand = false
     }
 

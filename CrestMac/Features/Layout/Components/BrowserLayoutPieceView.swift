@@ -7,7 +7,7 @@ struct BrowserLayoutPieceContext {
 
     let model: BrowserRootModel
     let sidebar: BrowserSidebarContext
-    let plan: BrowserLayoutPlan
+    private(set) var plan: BrowserLayoutPlan
     let windowControls: BrowserWindowControlsAnchor
     let commandSurfaceNamespace: Namespace.ID
     let libraryFlyout: BrowserSidebarLibraryFlyoutPresentation
@@ -24,6 +24,14 @@ struct BrowserLayoutPieceContext {
         var context = self
         context.editor = editor
         context.isInEditor = true
+        return context
+    }
+
+    /// The context as `plan` places the pieces, where a piece stands in a
+    /// layout the editor drafts.
+    func planned(_ plan: BrowserLayoutPlan) -> Self {
+        var context = self
+        context.plan = plan
         return context
     }
 
@@ -122,7 +130,11 @@ struct BrowserLayoutPieceView: View {
     }
 
     private var leastWidth: CGFloat? {
-        growsAcross || unitsWidth != nil ? CGFloat(kind.minimumWidth) : nil
+        // The pinned extensions take only their icons' room, up to their
+        // width, and none while the Space has none pinned, as the toolbar's
+        // always have; the editor keeps their room to show where they go.
+        if kind == .pinnedExtensions, !context.isInEditor { return nil }
+        return growsAcross || unitsWidth != nil ? CGFloat(kind.minimumWidth) : nil
     }
 
     @ViewBuilder private var content: some View {
@@ -150,8 +162,9 @@ struct BrowserLayoutPieceView: View {
             addressField
         } else if kind == .pinnedTabs || kind == .openTabs, context.isShownSpaceLocked {
             BrowserLayoutBrowsingStandIn(kind: kind, form: form, isLocked: true)
-        } else if context.isInEditor, form == .column, kind.isPerSpace {
-            BrowserLayoutSpacePicture(piece: piece, context: context)
+        } else if form == .column, kind.isPerSpace {
+            // Down a wide side, as the sidebar draws them.
+            BrowserLayoutSpacePiece(piece: piece, context: context, takesInput: !context.isInEditor)
         } else if kind == .pinnedTabs {
             BrowserLayoutPinStrip(model: model, form: form)
         } else if kind == .openTabs {

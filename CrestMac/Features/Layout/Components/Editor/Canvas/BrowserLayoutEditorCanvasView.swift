@@ -31,9 +31,10 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
             reduceMotion: environment.accessibilityReduceMotion)
         let (pieces, session) = (pieces, session)
         let painter = BrowserLayoutEditorCanvas.Painter(
-            piece: { piece, form in
+            piece: { piece, form, plan in
                 BrowserLayoutEditorPieceContent(
-                    piece: piece, form: form, context: pieces, session: session, environment: environment)
+                    piece: piece, form: form, context: pieces.planned(plan), session: session,
+                    environment: environment)
             },
             card: { BrowserLayoutEditorCardContent(context: pieces, environment: environment) },
             badge: { BrowserLayoutEditorRemoveBadge() },
