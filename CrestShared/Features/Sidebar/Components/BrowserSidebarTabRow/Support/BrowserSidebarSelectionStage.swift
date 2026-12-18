@@ -28,13 +28,11 @@ final class BrowserSidebarSelectionStage {
     @MainActor
     @Observable
     fileprivate final class Tiles: BrowserStoreFirstObservable {
-        /// The tiles another Space's shown tab has selected, or nil while
-        /// the list leads no tile.
-        var shownElsewhere: Set<UUID>? {
-            get { observed(\.shownElsewhereStorage, as: \.shownElsewhere) }
-            set { publish(newValue, into: \.shownElsewhereStorage, as: \.shownElsewhere) }
+        var isLed: Bool {
+            get { observed(\.isLedStorage, as: \.isLed) }
+            set { publish(newValue, into: \.isLedStorage, as: \.isLed) }
         }
-        @ObservationIgnored private var shownElsewhereStorage: Set<UUID>?
+        @ObservationIgnored private var isLedStorage = false
     }
 
     // MARK: - Static Variables
@@ -84,8 +82,7 @@ final class BrowserSidebarSelectionStage {
     /// and whether the list leads them.
     func tileLook(of tabID: UUID) -> BrowserSidebarRowLook? {
         let look = look(of: tabID)
-        guard let shownElsewhere = tiles.shownElsewhere else { return nil }
-        return shownElsewhere.contains(tabID) ? .selected : look
+        return tiles.isLed ? look : nil
     }
 
     #if os(macOS)
@@ -110,10 +107,14 @@ final class BrowserSidebarSelectionStage {
         row(of: tabID).look = look
     }
 
-    /// Leads the pinned tiles from now on, but for those `shownElsewhere`,
-    /// which stay selected, or lets each draw its own selection for nil.
-    func leadTiles(shownElsewhere: Set<UUID>?) {
-        tiles.shownElsewhere = shownElsewhere
+    /// Leads the pinned tiles from now on.
+    func leadTiles() {
+        tiles.isLed = true
+    }
+
+    /// Lets each pinned tile draw its own selection.
+    func releaseTiles() {
+        tiles.isLed = false
     }
 
     #if os(macOS)
