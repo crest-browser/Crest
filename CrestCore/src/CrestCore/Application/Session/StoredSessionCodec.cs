@@ -189,6 +189,8 @@ internal static partial class StoredSessionCodec {
         public const string SymbolColor = "symbolColor";
         public const string SymbolColorIndex = "symbolColorIndex";
         public const string SymbolGradient = "symbolGradient";
+        public const string SyncEventId = "syncEventID";
+        public const string SyncEventIndex = "syncEventIndex";
         public const string SyncedFieldsVersion = "syncedFieldsVersion";
         public const string SyncsCrestPasswordsWithICloud = "syncsCrestPasswordsWithICloud";
         public const string Tab = "tab";
