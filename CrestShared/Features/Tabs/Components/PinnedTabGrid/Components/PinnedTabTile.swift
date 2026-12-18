@@ -27,7 +27,8 @@ struct PinnedTabTile: View {
     var body: some View {
         let runtimeAssignment = self.runtimeAssignment
         let isSelected =
-            context?.shows(tab.id) ?? grid.window?.shownTabIDs.contains(tab.id) ?? (tab.id == grid.selectedTabID)
+            context?.shows(tab.id) ?? grid.window?.showsTab(tab.id, in: assignment.spaceID)
+            ?? (tab.id == grid.selectedTabID)
         let loaded = context?.isLoaded(tab.id) ?? true
         let isShared = context?.isSharedAsTab(tab.id) ?? false
         let multiSelection = context?.browser.tabMultiSelection

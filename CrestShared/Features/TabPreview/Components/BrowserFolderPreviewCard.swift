@@ -91,7 +91,7 @@ struct BrowserFolderPreviewCard: View {
         .browserTabPreviewSurface()
         .environment(\.browserTabPreviewState, preview.inner)
         .onChange(of: query) { _, query in preview.isHeld = !query.isEmpty }
-        .onChange(of: context.window.shownTabIDs.members) { preview.dismiss() }
+        .onChange(of: context.window.shownTabID(in: context.space.id)) { preview.dismiss() }
         // A folder its menu moved to another Space, or deleted, takes its
         // card with it.
         .onChange(of: context.space.folders.contains(folder.id)) { _, isHere in
@@ -164,7 +164,7 @@ struct BrowserFolderPreviewCard: View {
     /// in for it in the sidebar's reorder layout: the folder is collapsed, and
     /// the tab is neither the one shown nor kept visible by the collapsed folder.
     private func isHiddenInSidebar(_ tab: TabStateModel) -> Bool {
-        guard folder.isCollapsed, !context.window.shownTabIDs.contains(tab.id) else { return false }
+        guard folder.isCollapsed, !context.window.showsTab(tab.id, in: context.space.id) else { return false }
         #if os(macOS)
             guard let sidebarInteraction else { return true }
             let keptTabIDs = sidebarInteraction.collapsedFolderVisibility(
