@@ -263,6 +263,12 @@ final class MobileBrowserWindowSceneModel {
             openPeek: { request in
                 privateTransientBrowsing.presentPeek(request)
             },
+            hasOpenPeek: { assignment in
+                privateTransientBrowsing.hasOpenPeek(
+                    for: assignment.tabID,
+                    in: BrowserSpaceRuntimeAssignment(spaceID: assignment.spaceID, profileID: assignment.profileID)
+                )
+            },
             stagePeek: { request in
                 privateTransientBrowsing.stagePeek(request)
             },

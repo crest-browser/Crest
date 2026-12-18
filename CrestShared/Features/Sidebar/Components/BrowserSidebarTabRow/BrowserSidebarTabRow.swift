@@ -51,7 +51,7 @@ struct BrowserSidebarTabRow: View {
                 precomputedMarks: statusMarks
             )
         )
-        .modifier(BrowserSidebarCarriedRow(tabID: tab.id))
+        .modifier(BrowserSidebarCarriedRow(tabID: tab.id, assignment: configuration.assignment))
         .onChange(of: runtimeAssignment) { _, assignment in
             // A list's cell that shows the next tab in the same place, as
             // when the tab above it closes, is still under the pointer: the

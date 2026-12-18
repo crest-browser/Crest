@@ -233,6 +233,12 @@ final class BrowserMacApplication {
                 browser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
             openPeek: { request in transientBrowsing.presentPeek(request) },
+            hasOpenPeek: { assignment in
+                transientBrowsing.hasOpenPeek(
+                    for: assignment.tabID,
+                    in: BrowserSpaceRuntimeAssignment(spaceID: assignment.spaceID, profileID: assignment.profileID)
+                )
+            },
             handleLinkDrag: { transientBrowsing.handleLinkDrag($0) },
             splitLinkHost: browser.splitLinkHost,
             linkDestinationHost: BrowserLinkDestinationHost(browser: browser, spaceAccess: spaceAccess),
@@ -250,6 +256,12 @@ final class BrowserMacApplication {
                 privateBrowser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
             openPeek: { request in privateTransientBrowsing.presentPeek(request) },
+            hasOpenPeek: { assignment in
+                privateTransientBrowsing.hasOpenPeek(
+                    for: assignment.tabID,
+                    in: BrowserSpaceRuntimeAssignment(spaceID: assignment.spaceID, profileID: assignment.profileID)
+                )
+            },
             handleLinkDrag: { privateTransientBrowsing.handleLinkDrag($0) },
             splitLinkHost: privateBrowser.splitLinkHost,
             linkDestinationHost: BrowserLinkDestinationHost(browser: privateBrowser, spaceAccess: spaceAccess)

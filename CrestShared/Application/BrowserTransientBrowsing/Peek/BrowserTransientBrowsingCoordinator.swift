@@ -87,6 +87,17 @@ final class BrowserTransientBrowsingCoordinator {
         peeks.contains { $0.request == request }
     }
 
+    /// Whether `tabID` in `assignment` has a committed Peek that is not closing
+    /// back into its source link.
+    func hasOpenPeek(for tabID: UUID, in assignment: BrowserSpaceRuntimeAssignment) -> Bool {
+        peeks.contains {
+            $0.phase == .committed
+                && $0.motion?.returnsToSource != true
+                && $0.request.sourceTabID == tabID
+                && $0.request.assignment == assignment
+        }
+    }
+
     @discardableResult
     func dismissPeek(_ request: BrowserPeekRequest) -> Bool {
         guard isPresentingPeek(request) else { return false }

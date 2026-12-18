@@ -13,6 +13,9 @@ import { TabStatusSource } from "./TabStatusSource";
 export interface TabStatusInput {
     readonly session: Session;
     readonly pageId: string | null;
+    readonly spaceId?: string;
+    readonly tabId?: string;
+    readonly onShowPeek?: () => void;
 }
 
 // #endregion
@@ -29,10 +32,12 @@ export class TabStatusPresentation {
 
     private readonly input: TabStatusInput;
 
-    /** The tab's page as its marks read it, or null for a tab without one. */
+    /** The tab's page as its marks read it, or null when neither a page nor a tab identity is given. */
     private readonly source = $derived.by(() => {
-        const { session, pageId } = this.input;
-        return pageId ? new TabStatusSource(session.core, pageId) : null;
+        const { session, pageId, spaceId, tabId, onShowPeek } = this.input;
+        return pageId || (spaceId && tabId)
+            ? new TabStatusSource(session.core, pageId, spaceId, tabId, onShowPeek)
+            : null;
     });
 
     /** The marks the tab wears now, in the order statuses list them. */
@@ -86,8 +91,17 @@ export class TabStatusPresentation {
     }
 
     /** The state of a pinned tile whose name belongs to the grid item. */
-    public static pinnedDescription(session: Session, pageId: string | null, loaded: boolean): string {
-        const marks = pageId ? TabStatus.marks(new TabStatusSource(session.core, pageId)) : [];
+    public static pinnedDescription(
+        session: Session,
+        pageId: string | null,
+        loaded: boolean,
+        spaceId?: string,
+        tabId?: string,
+    ): string {
+        const marks =
+            pageId || (spaceId && tabId)
+                ? TabStatus.marks(new TabStatusSource(session.core, pageId, spaceId, tabId))
+                : [];
         return TabStatusPresentation.describe(marks, loaded, true);
     }
 

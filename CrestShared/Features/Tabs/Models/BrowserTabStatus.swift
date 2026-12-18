@@ -46,6 +46,14 @@ struct BrowserTabStatusMark: Equatable {
         actions: [.goToSharedTab, .stopSharing]
     )
 
+    /// The tab has an open Peek.
+    static let peek = Self(
+        symbol: "eye.fill",
+        tint: .indigo,
+        title: LocalizedStringResource("Peek Open", comment: "A tab's mark while it has an open Peek."),
+        actions: [.showPeek]
+    )
+
     // MARK: - Variables
 
     let symbol: String
@@ -137,10 +145,13 @@ struct BrowserTabStatus {
         return session.isAudible ? .playing : nil
     }
 
+    /// The tab has an open Peek in this window.
+    static let peek = Self { tab in tab.hasOpenPeek ? .peek : nil }
+
     #if os(macOS)
-        static let all = [agent, shared, sharing, audio]
+        static let all = [agent, shared, sharing, audio, peek]
     #else
-        static let all = [shared, sharing, audio]
+        static let all = [shared, sharing, audio, peek]
     #endif
 
     // MARK: - Variables
@@ -164,11 +175,13 @@ struct BrowserTabStatus {
 
     /// Marks for an unloaded tab without a resident page: skips audio and
     /// tab-sharing checks that require a live page while still checking
-    /// active agent sessions when any exist.
+    /// active agent sessions and open Peeks when any exist.
     static func unloadedMarks(of tab: BrowserTabStatusSource) -> [BrowserTabStatusMark] {
+        var marks: [BrowserTabStatusMark] = []
         #if os(macOS)
-            if let mark = agent.mark(tab) { return [mark] }
+            if let mark = agent.mark(tab) { marks.append(mark) }
         #endif
-        return []
+        if let mark = peek.mark(tab) { marks.append(mark) }
+        return marks
     }
 }

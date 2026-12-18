@@ -15,7 +15,12 @@
      * page plays sound, its badge hangs off the tile's corner, or stands in
      * the icon's place, and bars show the sound.
      */
-    let props: TabIconInput = $props();
+    interface PinnedTileFaceProps extends TabIconInput {
+        readonly spaceId?: string;
+        readonly onShowPeek?: () => void;
+    }
+
+    let props: PinnedTileFaceProps = $props();
     const icon = new TabIconPresentation(untrack(() => props));
     const status = new TabStatusPresentation({
         get session() {
@@ -23,6 +28,15 @@
         },
         get pageId() {
             return props.pageId;
+        },
+        get spaceId() {
+            return props.spaceId;
+        },
+        get tabId() {
+            return props.tab.id;
+        },
+        get onShowPeek() {
+            return props.onShowPeek;
         },
     });
     const session = $derived(props.session);
