@@ -230,6 +230,11 @@ public sealed class MenuLabel {
     public static readonly MenuLabel BringAllToFront = new(name: "bringAllToFront", text: "Bring All to Front");
     public static readonly MenuLabel QuitCrest = new(name: "quitCrest", text: "Quit Crest");
 
+    public static readonly MenuLabel OnlyWebsite = new(name: "onlyWebsite", text: "Only %@");
+    public static readonly MenuLabel ExcludeWebsite = new(name: "excludeWebsite", text: "Exclude %@");
+    public static readonly MenuLabel RemoveHistoryEntry = new(name: "removeHistoryEntry", text: "Remove from History");
+    public static readonly MenuLabel RemoveArchivedTab = new(name: "removeArchivedTab", text: "Remove from Archive");
+
     public static IReadOnlyList<MenuLabel> All { get; } = [
         StopSharing, CopyLinkUrl, PinTab, PinTabs, TabsSelected, DeleteSpace,
         RenameTab, EditTab, ReplaceWithCurrentUrl, ReturnToSavedUrl, PullNewIcon, ClearIcon, ChangeIcon, UnpinTab, UnsaveTab,
@@ -257,7 +262,7 @@ public sealed class MenuLabel {
         OpenLinkInPeek, OpenLinkInSplitView, OpenLinkIn, OpenLinkInNewQuickWindow, SearchWith, BlockElement,
         Edit, Undo, Redo, Cut, Copy, Paste, PasteAndMatchStyle, Delete, SelectAll, Find, FindEllipsis, EnterFullScreen,
         ExitFullScreen, Window, Minimize, Maximize, Restore, BringAllToFront, QuitCrest, Spelling, CheckSpellingWhileTyping,
-        ShareThisTab
+        ShareThisTab, OnlyWebsite, ExcludeWebsite, RemoveHistoryEntry, RemoveArchivedTab
     ];
 
     #endregion

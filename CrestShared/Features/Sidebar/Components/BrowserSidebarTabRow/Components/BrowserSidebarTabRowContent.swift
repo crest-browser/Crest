@@ -4,28 +4,43 @@ import SwiftUI
 /// offers its page to the Space's running share while it may, and the one
 /// control that puts it away.
 struct BrowserSidebarTabRowContent: View {
+    // MARK: - Variables
+
     let configuration: BrowserSidebarTabRowConfiguration
     let interaction: BrowserSidebarTabRowInteractionContext
 
     @Environment(\.sidebarRowContentIndent) private var folderIndent
 
+    // MARK: - Actions - Drawing
+
     var body: some View {
-        HStack(spacing: configuration.metrics.contentSpacing) {
-            leadingContent
-            // The row reserves the control's width while the tab is one the
-            // share may capture, so revealing it never moves the pointer or
-            // reflows the row it is offered on.
-            if configuration.tabSharingOffersThisTab {
+        rowContent
+            .modifier(
+                BrowserSidebarTabTrailingControl(
+                    configuration: configuration,
+                    isHovering: interaction.isHovering,
+                    isRenaming: interaction.isRenaming
+                )
+            )
+            .padding(.trailing, configuration.metrics.contentTrailingInset)
+    }
+
+    /// The tab, and the control that offers its page to the Space's running
+    /// share while it may. The trailing control reserves its own width around
+    /// this, so revealing the offer never moves the pointer or reflows the row
+    /// it is offered on.
+    @ViewBuilder
+    private var rowContent: some View {
+        if configuration.tabSharingOffersThisTab {
+            HStack(spacing: configuration.metrics.contentSpacing) {
+                leadingContent
                 BrowserSidebarTabShareControl(
                     configuration: configuration,
                     isHovering: interaction.isHovering
                 )
             }
-            BrowserSidebarTabTrailingControl(
-                configuration: configuration,
-                isHovering: interaction.isHovering
-            )
-            .padding(.trailing, configuration.metrics.contentTrailingInset)
+        } else {
+            leadingContent
         }
     }
 

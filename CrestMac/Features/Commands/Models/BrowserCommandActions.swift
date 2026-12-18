@@ -53,7 +53,9 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
             shortcut: { shortcuts?.shortcut(for: $0) },
             perform: performFromPalette,
             openSettings: openSettings,
-            copy: copy
+            copy: copy,
+            externalApplicationName: externalApplicationName,
+            openExternalApplication: openExternalApplication
         )
     }
 
@@ -565,7 +567,10 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     }
 
     func selectAdjacentTab(_ direction: AdjacentDirection) {
-        guard browser.selectAdjacentTab(direction) != nil else { return }
+        guard let tabID = browser.selectAdjacentTab(direction) else { return }
+        let sidebar = browser.interactionObserver as? BrowserSidebarInteractionState
+        sidebar?.revealRequest = BrowserSidebarRevealRequest(
+            tabID: tabID, spaceID: browser.selectedSpaceID, followsSelection: true)
         pages.select()
     }
 

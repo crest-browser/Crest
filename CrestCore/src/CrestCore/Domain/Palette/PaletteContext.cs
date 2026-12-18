@@ -13,6 +13,15 @@ namespace CrestCore.Domain;
 /// and each signal to score them. It reads only immutable records, so a
 /// palette answers without holding the core's lock.
 internal sealed class PaletteContext {
+    #region Static Variables
+
+    /// Answers for the same immutable archive share its site icons. Replacing
+    /// the archive starts a fresh index and lets the old one go with the list.
+    private static readonly ConditionalWeakTable<IReadOnlyList<ArchivedTabState>, ILookup<string, (Guid Id, string Page)>>
+        ArchiveIcons = [];
+
+    #endregion
+
     #region Variables
 
     /// The Space the palette speaks for, or null when the window shows none
@@ -49,9 +58,6 @@ internal sealed class PaletteContext {
     /// Cached per-tab palette lookup tables keyed by immutable `space.Tabs`.
     internal TabPaletteIndex? Tabs { get; }
 
-    /// The Space's archived tabs by site, gathered only when a row asks for
-    /// icon tabs in a Space that has archived tabs.
-    private ILookup<string, (Guid Id, string Page)>? archivedTabsBySite;
     private (string Raw, string Folded)? foldedQuery;
 
     #endregion
@@ -145,7 +151,7 @@ internal sealed class PaletteContext {
         if (Space is not { } space || Tabs is not { } tabIndex
             || new WebAddress(url).Normalized is not { } page || Site(url) is not { } site) return [];
         var live = tabIndex.TabsForSite(site);
-        var archived = space.ArchivedTabs.Count > 0 ? ArchivedTabsBySite()[site] : [];
+        var archived = space.ArchivedTabs.Count > 0 ? ArchiveIcons.GetValue(space.ArchivedTabs, ArchivedTabsBySite)[site] : [];
         if (live.Count == 0 && !archived.Any()) return [];
         List<Guid> samePage = [];
         List<Guid> sameSite = [];
@@ -163,14 +169,12 @@ internal sealed class PaletteContext {
         return samePage;
     }
 
-    private ILookup<string, (Guid Id, string Page)> ArchivedTabsBySite() {
-        if (archivedTabsBySite is { } cached) return cached;
+    private static ILookup<string, (Guid Id, string Page)> ArchivedTabsBySite(IReadOnlyList<ArchivedTabState> archive) {
         List<(string Site, Guid Id, string Page)> found = [];
-        if (Space is { } space)
-            foreach (var archived in space.ArchivedTabs)
-                if (archived.Tab.Url is { } url && new WebAddress(url).Normalized is { } page && Site(url) is { } site)
-                    found.Add((site, archived.Tab.Id, page));
-        return archivedTabsBySite = found.ToLookup(entry => entry.Site, entry => (entry.Id, entry.Page));
+        foreach (var archived in archive)
+            if (archived.Tab.Url is { } url && new WebAddress(url).Normalized is { } page && Site(url) is { } site)
+                found.Add((site, archived.Tab.Id, page));
+        return found.ToLookup(entry => entry.Site, entry => (entry.Id, entry.Page));
     }
 
     /// The site `url` names, as rows match tabs by: its host in lower case
