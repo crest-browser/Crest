@@ -143,6 +143,8 @@ final class BrowserLayoutEditorSession {
     /// Hears each change of the layout the canvas draws while a piece is
     /// carried or sized: another landing place, a size, the drag's end.
     @ObservationIgnored var drafter: (() -> Void)?
+    /// Shakes the pieces it is given where the canvas shows them.
+    @ObservationIgnored var shaker: (([UUID]) -> Void)?
     /// The layout as the editor drew it when the drag began, which the drag
     /// aims by, so the room the pieces make for it never moves its aim.
     @ObservationIgnored private var aim: BrowserLayoutEditorTargeting?
@@ -370,9 +372,9 @@ final class BrowserLayoutEditorSession {
 
     // MARK: - Actions - Opening
 
-    /// Shows the closed region along `edge` open, holding room to drop
-    /// pieces in, while its grip is dragged inward far enough, or closed
-    /// again when it is not.
+    /// Shows the closed side along `edge` open, holding room to drop pieces
+    /// in, while its grip is dragged inward far enough, or closed again when
+    /// it is not.
     func draftOpening(_ edge: LayoutEdge, isOpen: Bool) {
         guard let shown, drag == nil, sizing == nil, isOpen != (opening != nil) else { return }
         guard isOpen else {
@@ -389,7 +391,7 @@ final class BrowserLayoutEditorSession {
         drafter?()
     }
 
-    /// Keeps the region its grip opened, `extent` deep, as a change Undo
+    /// Keeps the side its grip opened, `extent` wide, as a change Undo
     /// takes back.
     func endOpening(_ edge: LayoutEdge, extent: Double) {
         guard opening != nil, let shown else { return }
@@ -410,9 +412,10 @@ final class BrowserLayoutEditorSession {
         commit(candidate)
     }
 
-    /// Shows the bar along `edge` `rows` rows tall while its grabber is
-    /// dragged, its pieces making room for a new row or taking in the ones
-    /// of a row it gives up, or as it is when `rows` is what it has.
+    /// Shows the bar along `edge` `rows` rows tall, or closed at none, while
+    /// its grabber or its closed edge's grip is dragged: a new row holds room
+    /// to drop pieces in, and only rows of Flexible Spaces go. As it is when
+    /// `rows` is what it has.
     func draftRows(of edge: LayoutEdge, _ rows: Int) {
         guard let shown, drag == nil, sizing == nil else { return }
         let candidate = BrowserLayoutEdit.settingRows(of: edge, to: rows, in: shown)
@@ -426,13 +429,21 @@ final class BrowserLayoutEditorSession {
         drafter?()
     }
 
-    /// Keeps the rows a bar's grabber was let go at, as a change Undo takes
-    /// back.
+    /// Keeps the rows a bar's grabber, or its grip, was let go at, as a
+    /// change Undo takes back.
     func endRows() {
         guard let opening else { return }
         self.opening = nil
         commit(opening)
         drafter?()
+    }
+
+    /// Says a drag on the bar along `edge` met the rows its pieces keep:
+    /// they shake, and the trackpad taps.
+    func barHitFloor(_ edge: LayoutEdge) {
+        guard let shown else { return }
+        shaker?(BrowserLayoutEdit.keptPieces(of: edge, in: shown))
+        NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
     }
 
     /// Closes the region a grip's drag was opening, leaving the layout as

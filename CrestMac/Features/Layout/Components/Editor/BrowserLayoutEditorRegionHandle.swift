@@ -27,6 +27,8 @@ struct BrowserLayoutEditorRegionHandle: View {
     /// The columns or rows the region stands at while it is being sized,
     /// by its grabber or by the edge's as it opens.
     private var readout: Text?
+    /// Whether the drag has gone past where its region stops shrinking.
+    private var isAtLimit = false
 
     @State private var isHovering = false
     @State private var isHeld = false
@@ -38,10 +40,12 @@ struct BrowserLayoutEditorRegionHandle: View {
     // MARK: - Mutators
 
     /// The handle showing `readout`, the columns or rows its region stands
-    /// at, while the region is being sized.
-    func readout(_ readout: Text?) -> Self {
+    /// at, while the region is being sized, in red while `isAtLimit`, past
+    /// where the region stops.
+    func readout(_ readout: Text?, isAtLimit: Bool = false) -> Self {
         var handle = self
         handle.readout = readout
+        handle.isAtLimit = isAtLimit
         return handle
     }
 
@@ -50,7 +54,7 @@ struct BrowserLayoutEditorRegionHandle: View {
     var body: some View {
         BrowserLayoutEditorGrabber(
             isVertical: isSide, length: Self.length, isHovered: isHovering,
-            isHeld: isHeld || isPicked || readout != nil
+            isHeld: isHeld || isPicked || readout != nil, isAtLimit: isAtLimit
         )
         .overlay(alignment: hiddenMarkAlignment) {
             if let readout {
@@ -86,6 +90,7 @@ struct BrowserLayoutEditorRegionHandle: View {
         }
         .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: isHovering)
         .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: readout == nil)
+        .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: isAtLimit)
         .help(Text(isSide ? "Drag to resize. Click for its settings." : "Drag for rows. Click for its settings."))
         .accessibilityElement()
         .accessibilityLabel(Text(region.edge.title))
@@ -101,7 +106,7 @@ struct BrowserLayoutEditorRegionHandle: View {
         readout
             .font(.system(size: 11, weight: .semibold))
             .monospacedDigit()
-            .foregroundStyle(CrestBrandPalette.ink)
+            .foregroundStyle(isAtLimit ? BrowserLayoutEditorGrabber.limit : CrestBrandPalette.ink)
             .padding(.horizontal, 8)
             .frame(height: BrowserLayoutEditorSizeChip.height)
             .background { Capsule().fill(CrestBrandPalette.paper) }

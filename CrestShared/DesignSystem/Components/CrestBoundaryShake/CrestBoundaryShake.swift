@@ -7,10 +7,11 @@ import SwiftUI
 struct CrestBoundaryShake: ViewModifier {
     // MARK: - Static Variables
 
-    /// How far the first swing goes, in points; each after it goes less far.
-    private static let reach: CGFloat = 10
-    /// How long each of the shake's five swings takes.
-    private static var swing: TimeInterval { CrestMotion.boundaryShakeTransition / 5 }
+    /// Where each of the shake's swings ends, in points: the first goes
+    /// furthest, each after it less far, and the last comes home.
+    static let swings: [CGFloat] = [10, -8, 5, -3, 0]
+    /// How long each of the shake's swings takes.
+    static var swing: TimeInterval { CrestMotion.boundaryShakeTransition / Double(swings.count) }
 
     // MARK: - Variables
 
@@ -22,17 +23,17 @@ struct CrestBoundaryShake: ViewModifier {
     // MARK: - Actions - Presentation
 
     func body(content: Content) -> some View {
-        let reach = reduceMotion ? 0 : Self.reach
+        let swings = reduceMotion ? Self.swings.map { _ in CGFloat.zero } : Self.swings
         let swing = Self.swing
         return content.keyframeAnimator(initialValue: CGFloat.zero, trigger: hits) { content, offset in
             content.offset(x: offset)
         } keyframes: { @Sendable _ in
             KeyframeTrack {
-                CubicKeyframe(reach, duration: swing)
-                CubicKeyframe(-reach * 0.8, duration: swing)
-                CubicKeyframe(reach * 0.5, duration: swing)
-                CubicKeyframe(-reach * 0.3, duration: swing)
-                CubicKeyframe(0, duration: swing)
+                CubicKeyframe(swings[0], duration: swing)
+                CubicKeyframe(swings[1], duration: swing)
+                CubicKeyframe(swings[2], duration: swing)
+                CubicKeyframe(swings[3], duration: swing)
+                CubicKeyframe(swings[4], duration: swing)
             }
         }
     }

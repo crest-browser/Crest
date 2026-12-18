@@ -46,6 +46,7 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     private static var sizeKey: String { "layout-editor-size" }
     private static var fadeKey: String { "layout-editor-fade" }
     private static var tintKey: String { "layout-editor-tint" }
+    private static var shakeKey: String { "layout-editor-shake" }
     /// The room between the plate and the ring round it while the piece is
     /// selected, and how thick the ring is.
     static var ringGap: CGFloat { 3 }
@@ -189,6 +190,18 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     }
 
     // MARK: - Actions - Moving
+
+    /// Shakes the cell side to side where it shows, as the design system
+    /// shakes what meets a boundary: its piece keeps what a drag would take.
+    func shake() {
+        guard let layer else { return }
+        let animation = CAKeyframeAnimation(keyPath: "transform.translation.x")
+        animation.values = [CGFloat.zero] + CrestBoundaryShake.swings
+        animation.duration = CrestMotion.boundaryShakeTransition
+        animation.calculationMode = .cubic
+        animation.isAdditive = true
+        layer.add(animation, forKey: Self.shakeKey)
+    }
 
     /// Where the cell shows at `time`: its frame, away by its glide, as large
     /// as its plate shows.

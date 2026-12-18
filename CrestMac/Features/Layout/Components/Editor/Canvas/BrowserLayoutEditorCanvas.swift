@@ -180,6 +180,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     isolated deinit {
         session.follower = nil
         session.drafter = nil
+        session.shaker = nil
     }
 
     // MARK: - Actions - Updating
@@ -193,6 +194,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         appearance = NSAppearance(named: painter.isDark ? .darkAqua : .aqua)
         session.follower = { [weak self] point in self?.follow(point) }
         session.drafter = { [weak self] in self?.redraft() }
+        session.shaker = { [weak self] ids in self?.shake(ids) }
         let redraws = drawnDark != painter.isDark
         drawnDark = painter.isDark
         place(redraws: redraws)
@@ -202,6 +204,13 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         for placement in measure?.frames.placements ?? [] where placement.piece.id != scene.selection {
             addToolTip(placement.frame, owner: self, userData: nil)
         }
+    }
+
+    /// Shakes the pieces with `ids` where they show, as a drag meets what
+    /// they keep. Reduce Motion keeps them still; the session's haptic says it.
+    private func shake(_ ids: [UUID]) {
+        guard scene?.reduceMotion == false else { return }
+        for id in ids { cells[id]?.shake() }
     }
 
     /// Draws the layout as the session drafts it now: the carried piece where

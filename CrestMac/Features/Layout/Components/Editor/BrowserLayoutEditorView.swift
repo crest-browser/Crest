@@ -71,6 +71,8 @@ struct BrowserLayoutEditorView: View {
     /// growing or shrinking, which the drag sets aside, so turning back
     /// gives way at once.
     @State private var dragSlack: [LayoutEdge: CGFloat] = [:]
+    /// The bars whose drag has gone past the rows their pieces keep.
+    @State private var barsAtFloor: Set<LayoutEdge> = []
     @State private var windowControls = BrowserWindowControlsAnchor()
     @FocusState private var isFocused: Bool
 
@@ -223,7 +225,11 @@ struct BrowserLayoutEditorView: View {
         let sides = [(plan.primary, true), (plan.secondary, false)].compactMap { side, isPrimary in
             side.map { ($0, isPrimary) }
         }
-        let bars = [plan.top, plan.bottom].compactMap { $0 }
+        // A bar its grabber's drag has closed keeps the grabber, at the
+        // window's edge, so the drag can open it again.
+        let bars = LayoutEdge.all.filter { edge in
+            !edge.isSide && (plan.bar(along: edge) != nil || (rowStarts[edge] != nil && openingStarts[edge] == nil))
+        }
         return ZStack(alignment: .topLeading) {
             ForEach(sides, id: \.0.region.edge.tag) { side, isPrimary in
                 let rect = frame.side(side.edge)
@@ -244,36 +250,62 @@ struct BrowserLayoutEditorView: View {
                 .onDisappear { dropWidth(of: side.region.edge) }
                 .position(x: side.edge == .leading ? rect.maxX : rect.minX, y: rect.midY)
             }
-            ForEach(bars, id: \.region.edge.tag) { bar in
-                let rect = frame.rect(of: bar.region.edge)
-                BrowserLayoutEditorRegionHandle(session: session, region: bar.region) { growth in
-                    draftRows(of: bar, by: growth)
-                } endResize: {
-                    rowStarts[bar.region.edge] = nil
-                    dragSlack[bar.region.edge] = nil
-                    session.endRows()
+            ForEach(bars, id: \.tag) { edge in
+                let rect = frame.rect(of: edge)
+                let rows = plan.bar(along: edge)?.rows.count ?? 0
+                if let region = plan.bar(along: edge)?.region
+                    ?? session.shown?.regions.first(where: { $0.edge == edge })
+                {
+                    BrowserLayoutEditorRegionHandle(session: session, region: region) { growth in
+                        draftRows(along: edge, by: growth, from: rows)
+                    } endResize: {
+                        endRows(along: edge)
+                    }
+                    .readout(
+                        rowStarts[edge] != nil ? Text("^[\(rows) row](inflect: true)") : nil,
+                        isAtLimit: barsAtFloor.contains(edge)
+                    )
+                    .position(x: rect.midX, y: edge == .top ? rect.maxY : rect.minY)
                 }
-                .readout(
-                    rowStarts[bar.region.edge] != nil || openingStarts[bar.region.edge] != nil
-                        ? Text("^[\(bar.rows.count) row](inflect: true)") : nil
-                )
-                .position(x: rect.midX, y: bar.region.edge == .top ? rect.maxY : rect.minY)
             }
         }
         .frame(width: frame.size.width, height: frame.size.height, alignment: .topLeading)
     }
 
-    /// Gives `bar` another row, or takes one away, as its grabber is dragged
-    /// `growth` toward the page, or away from it, past half a row.
-    private func draftRows(of bar: BrowserLayoutPlan.Bar, by growth: CGFloat) {
-        let edge = bar.region.edge
-        let start = rowStarts[edge] ?? bar.rows.count
+    /// Gives the bar along `edge` rows, or takes them away down to none, as
+    /// its grabber, or its closed edge's grip, is dragged `growth` toward the
+    /// page, or away from it, from `rows`: each row once the pointer passes
+    /// half of it, as far as the rows its pieces keep, which shake when the
+    /// drag goes past half the next.
+    private func draftRows(along edge: LayoutEdge, by growth: CGFloat, from rows: Int) {
+        guard let shown = session.shown else { return }
+        let start = rowStarts[edge] ?? rows
         rowStarts[edge] = start
-        let step = BrowserLayoutPlan.fieldHeight + BrowserLayoutPlan.rowGap
-        let reach = taking(
-            growth, along: edge,
-            within: CGFloat(1 - start) * step...CGFloat(LayoutEdge.maximumBarRows - start) * step)
-        session.draftRows(of: edge, start + Int((reach / step).rounded()))
+        let least = BrowserLayoutEdit.leastRows(of: edge, in: shown)
+        let depth = { (rows: Int) in BrowserLayoutPlan.barHeight(rows: rows) }
+        let base = depth(start)
+        let reach =
+            base
+            + taking(growth, along: edge, within: depth(least) - base...depth(LayoutEdge.maximumBarRows) - base)
+        let drafted = (least...LayoutEdge.maximumBarRows).min { abs(depth($0) - reach) < abs(depth($1) - reach) }
+        let isAtFloor = least > 0 && -(dragSlack[edge] ?? 0) > (depth(least) - depth(least - 1)) / 2
+        if isAtFloor != barsAtFloor.contains(edge) {
+            if isAtFloor {
+                barsAtFloor.insert(edge)
+                session.barHitFloor(edge)
+            } else {
+                barsAtFloor.remove(edge)
+            }
+        }
+        session.draftRows(of: edge, drafted ?? start)
+    }
+
+    /// Keeps the rows the bar along `edge` was let go at.
+    private func endRows(along edge: LayoutEdge) {
+        rowStarts[edge] = nil
+        dragSlack[edge] = nil
+        barsAtFloor.remove(edge)
+        session.endRows()
     }
 
     /// `growth` less the slack the drag along `edge` has set aside, kept
@@ -288,8 +320,8 @@ struct BrowserLayoutEditorView: View {
     }
 
     /// Opens the closed region along `edge` as its grip is pulled `pull`
-    /// inward: a side as wide as the pointer reaches, or a bar once the
-    /// pointer passes half its row.
+    /// inward: a side as wide as the pointer reaches, or a bar a row for
+    /// each the pointer passes half of.
     private func pullOpen(_ edge: LayoutEdge, by pull: CGFloat) {
         // The grabber stands short of the window's edge, which the region
         // grows from.
@@ -297,7 +329,7 @@ struct BrowserLayoutEditorView: View {
         openingStarts[edge] = start
         let depth = start + pull
         guard edge.isSide else {
-            session.draftOpening(edge, isOpen: depth >= BrowserLayoutPlan.barHeight(rows: 1) / 2)
+            draftRows(along: edge, by: depth, from: 0)
             return
         }
         let isOpen = depth >= CGFloat(LayoutEdge.railMinimumWidth) / 2
@@ -306,14 +338,15 @@ struct BrowserLayoutEditorView: View {
         session.draftOpening(edge, isOpen: isOpen)
     }
 
-    /// Keeps the region a grip's pull opened, at the width it was let go at,
-    /// settled to a rail's or a side's.
+    /// Keeps the region a grip's pull opened: a bar at the rows it was let
+    /// go at, and a side at the width, settled to a rail's or a side's.
     private func releaseOpen(_ edge: LayoutEdge, by pull: CGFloat) {
-        let start = openingStarts.removeValue(forKey: edge) ?? 0
+        openingStarts[edge] = nil
+        guard edge.isSide else { return endRows(along: edge) }
         dragSlack[edge] = nil
         let width = widthDrafts.removeValue(forKey: edge) ?? CGFloat(LayoutEdge.standardSideWidth)
         guard session.opening != nil else { return }
-        session.endOpening(edge, extent: Double(edge.isSide ? width : start + pull))
+        session.endOpening(edge, extent: Double(width))
     }
 
     /// The handle at `corner`'s inner tip, which gives the corner to its
