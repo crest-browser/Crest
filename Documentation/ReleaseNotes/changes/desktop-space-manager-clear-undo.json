@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-space-manager-clear-undo",
+      "category": "fixed",
+      "message": "Undo stays available for its remaining time when you open or close the Space manager after clearing tabs.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

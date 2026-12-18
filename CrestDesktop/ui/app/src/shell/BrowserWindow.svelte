@@ -18,6 +18,7 @@
     import FullscreenDisclosure from "./FullscreenDisclosure.svelte";
     import NavigationButtons from "./NavigationButtons.svelte";
     import Notices from "./Notices.svelte";
+    import { NoticesModel } from "./NoticesModel.svelte";
     import PageColumns, { type ColumnCard } from "./PageColumns.svelte";
     import PeekLayer from "./PeekLayer.svelte";
     import ExtensionReviewLayer from "./prompts/ExtensionReview.svelte";
@@ -34,6 +35,15 @@
 
     const props: BrowserWindowSource = $props();
     const model = untrack(() => new BrowserWindowModel(props));
+    // The page overlay and Space manager take turns drawing this window's notices.
+    const notices = new NoticesModel({
+        get shell() {
+            return model.session.shell ?? model.session.engine?.shellStandIn ?? null;
+        },
+        get core() {
+            return model.session.core;
+        },
+    });
     const {
         projection,
         layout,
@@ -229,7 +239,7 @@
                                 {#if !windowPeek.peek}
                                     <QuestionSheets questions={windowQuestions} />
                                 {/if}
-                                <Notices shell={shell ?? session.engine?.shellStandIn ?? null} core={session.core} />
+                                <Notices model={notices} />
                             {/if}
                         </div>
                     {/if}
@@ -396,7 +406,7 @@
         <!-- The Space manager comes after the title bar, so its bar's buttons keep their presses where
          Chromium lays each box's drag area over those before it; the caption buttons stay above it. -->
         {#if model.spaceBoard.keepsBoard}
-            <SpaceBoard {host} />
+            <SpaceBoard {host} {notices} />
         {/if}
         <FullscreenDisclosure fullscreen={layout.fullscreen} />
     </div>
