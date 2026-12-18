@@ -51,9 +51,14 @@ struct BrowserLayoutEditorTray: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            BrowserLayoutEditorTrayFooter(session: session)
+            // The footer draws over its room, so what it says while a piece
+            // is carried never lays the tray's sections out again.
+            Color.clear.frame(height: BrowserLayoutEditorTrayFooter.height)
         }
         .padding(20)
+        .overlay(alignment: .bottom) {
+            BrowserLayoutEditorTrayFooter(session: session).padding(20)
+        }
         .background {
             CrestSurfaceLayer(shape: shape)
                 .overlay { shape.strokeBorder(CrestBrandTheme.line, lineWidth: CrestLayout.hairline) }
@@ -226,6 +231,9 @@ private struct BrowserLayoutEditorTrayWash: View {
 /// The line under the tray's sections: what a drag would do, or how to
 /// start one.
 private struct BrowserLayoutEditorTrayFooter: View {
+    /// The footer's one line.
+    static let height: CGFloat = 20
+
     let session: BrowserLayoutEditorSession
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -234,10 +242,10 @@ private struct BrowserLayoutEditorTrayFooter: View {
         Group {
             if let message = session.message {
                 Label(message, systemImage: "info.circle")
-            } else if let drag = session.drag {
+            } else if let status = session.status {
                 if Self.takesDraggedPiece(in: session) {
-                    Label("Release to remove \(Text(drag.piece.kind.title))", systemImage: "tray.and.arrow.down")
-                } else if Self.places(drag.piece, in: session) {
+                    Label("Release to remove \(Text(status.piece.kind.title))", systemImage: "tray.and.arrow.down")
+                } else if Self.places(status.piece, in: session) {
                     Label("Drop it here to remove it", systemImage: "tray.and.arrow.down")
                 } else {
                     Label("Drop it on an edge, or between pieces", systemImage: "hand.point.up.left")
@@ -248,8 +256,11 @@ private struct BrowserLayoutEditorTrayFooter: View {
         }
         .font(.callout)
         .foregroundStyle(.secondary)
-        .lineLimit(2)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .lineLimit(1)
+        .truncationMode(.tail)
+        // One height whatever it says, so a drag that changes it never lays
+        // the tray's sections out again.
+        .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
         .transition(.opacity)
         .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: session.message)
     }
@@ -257,8 +268,8 @@ private struct BrowserLayoutEditorTrayFooter: View {
     /// Whether a piece of the layout is held over the tray, which takes it
     /// out.
     static func takesDraggedPiece(in session: BrowserLayoutEditorSession) -> Bool {
-        guard let drag = session.drag, drag.target == .tray else { return false }
-        return places(drag.piece, in: session)
+        guard let status = session.status, status.target == .tray else { return false }
+        return places(status.piece, in: session)
     }
 
     /// Whether the layout the core holds places `piece` itself.

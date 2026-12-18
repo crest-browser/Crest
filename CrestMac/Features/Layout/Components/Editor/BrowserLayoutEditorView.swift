@@ -67,7 +67,7 @@ struct BrowserLayoutEditorView: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        if let layout = session.rendered {
+        if let layout = session.shown {
             editor(layout)
         }
     }
@@ -75,9 +75,7 @@ struct BrowserLayoutEditorView: View {
     private func editor(_ layout: DeviceLayout) -> some View {
         let plan = BrowserLayoutPlan(editing: layout)
         return GeometryReader { proxy in
-            let frame = BrowserLayoutEditorFrame(
-                plan: plan, size: proxy.size, primaryWidth: shownWidth(of: plan.primary, isPrimary: true, in: plan),
-                secondaryWidth: shownWidth(of: plan.secondary, isPrimary: false, in: plan))
+            let frame = editorFrame(of: plan, size: proxy.size)
             BrowserRootSidebarContextReader(model: model) { context in
                 BrowserLayoutRegionContent(
                     model: model, context: context, plan: plan, windowControls: windowControls,
@@ -141,18 +139,10 @@ struct BrowserLayoutEditorView: View {
     {
         ZStack(alignment: .topLeading) {
             if let side = plan.primary {
-                sideRegion(side, in: frame.side(side.edge), isPrimary: true)
+                sideRegion(side, in: frame.side(side.edge))
             }
             if let side = plan.secondary {
-                sideRegion(side, in: frame.side(side.edge), isPrimary: false)
-            }
-            ForEach([plan.top, plan.bottom].compactMap { $0 }, id: \.region.edge.tag) { bar in
-                regionSection(bar.region.edge, in: frame.rect(of: bar.region.edge))
-            }
-            ForEach(plan.ownCorners, id: \.corner.tag) { corner in
-                if plan.bar(along: corner.corner.bar) != nil {
-                    cornerSection(corner, in: frame.rect(of: corner.corner))
-                }
+                sideRegion(side, in: frame.side(side.edge))
             }
             BrowserLayoutEditorTray(model: model, session: session, pieces: pieces.lifted, editor: pieces.editor)
                 // Carrying a piece leaves the tray's pictures alone.
@@ -162,20 +152,16 @@ struct BrowserLayoutEditorView: View {
                 .frame(maxHeight: frame.tray.height)
                 .frame(width: frame.tray.width, height: frame.tray.height)
                 .offset(x: frame.tray.minX, y: frame.tray.minY)
-            // An edge a dragged piece is opening shows its bar instead.
-            if let rendered = session.rendered, pieces.editor != nil {
-                ForEach(frame.closedEdges(of: rendered), id: \.edge.tag) { zone in
-                    BrowserLayoutEditorEdgeGrip(
-                        edge: zone.edge, isDragging: session.drag != nil,
-                        isTargeted: session.drag?.target == .openEdge(zone.edge)
-                    )
-                    .frame(width: zone.rect.width, height: zone.rect.height)
-                    .offset(x: zone.rect.minX, y: zone.rect.minY)
+            if let shown = session.shown, pieces.editor != nil {
+                ForEach(frame.closedEdges(of: shown), id: \.edge.tag) { zone in
+                    BrowserLayoutEditorEdgeGrip(session: session, edge: zone.edge)
+                        .frame(width: zone.rect.width, height: zone.rect.height)
+                        .offset(x: zone.rect.minX, y: zone.rect.minY)
                 }
             }
             BrowserLayoutEditorCanvasView(
-                session: session, pieces: pieces.lifted, plan: plan, frame: frame, rendered: session.rendered,
-                drag: session.drag, selection: session.selection, takesChanges: pieces.editor != nil
+                session: session, pieces: pieces.lifted, layout: session.shown, measure: measure(size: frame.size),
+                selection: session.selection, takesChanges: pieces.editor != nil
             )
             .frame(width: frame.size.width, height: frame.size.height)
             if pieces.editor != nil {
@@ -190,34 +176,7 @@ struct BrowserLayoutEditorView: View {
         // Everything here stands on the Space's colours, so it wears the
         // Space's ink, as the sidebar does.
         .modifier(SpacePagerColorScheme(spaces: pieces.sidebar.availableSpaces, shown: model.browser.shownSpace))
-        .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: session.rendered)
-        .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: session.drag?.target)
-    }
-
-    /// How far a region's section stands in from the region's edges, so
-    /// two side by side stand apart.
-    private static let sectionInset: CGFloat = 2
-    /// The section's corners, round the plates inside it at the region's
-    /// padding.
-    private static let sectionShape = RoundedRectangle(
-        cornerRadius: BrowserLayoutPlan.plateRadius + BrowserLayoutPlan.padding
-            - sectionInset,
-        style: .continuous)
-
-    /// The outline of the region along `edge`, washed while the dragged
-    /// piece would land in it.
-    private func section(_ edge: LayoutEdge) -> some View {
-        let isTargeted = session.drag?.target?.edge == edge && session.drag?.problem == nil
-        return section(isTargeted: isTargeted)
-    }
-
-    private func section(isTargeted: Bool) -> some View {
-        Self.sectionShape
-            .fill(isTargeted ? CrestColor.hover : .clear)
-            .overlay { Self.sectionShape.strokeBorder(CrestBrandTheme.line, lineWidth: CrestLayout.hairline) }
-            .padding(Self.sectionInset)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: session.shown)
     }
 
     /// Each open region's menu, in the band round the tray beside it.
@@ -232,8 +191,8 @@ struct BrowserLayoutEditorView: View {
 
     // MARK: - Actions - Regions
 
-    /// A side's surface and its section; the canvas draws its pieces.
-    private func sideRegion(_ side: BrowserLayoutPlan.Side, in rect: CGRect, isPrimary: Bool) -> some View {
+    /// A side's surface; the canvas draws its section and its pieces.
+    private func sideRegion(_ side: BrowserLayoutPlan.Side, in rect: CGRect) -> some View {
         BrowserRootSidebarSurfaceLayer(
             presentation: .docked,
             width: rect.width,
@@ -247,27 +206,8 @@ struct BrowserLayoutEditorView: View {
             hoverChanged: { _ in },
             content: { Color.clear }
         )
-        .overlay { section(side.region.edge) }
         .frame(width: rect.width, height: rect.height)
         .offset(x: rect.minX, y: rect.minY)
-    }
-
-    private func regionSection(_ edge: LayoutEdge, in rect: CGRect) -> some View {
-        section(edge)
-            .frame(width: rect.width, height: rect.height)
-            .offset(x: rect.minX, y: rect.minY)
-    }
-
-    /// A corner of its own, marked off from the side and the bar it stands
-    /// between.
-    private func cornerSection(_ corner: LayoutCornerRegion, in rect: CGRect) -> some View {
-        let isTargeted: Bool = {
-            guard case .corner(corner.corner, _) = session.drag?.target else { return false }
-            return session.drag?.problem == nil
-        }()
-        return section(isTargeted: isTargeted)
-            .frame(width: rect.width, height: rect.height)
-            .offset(x: rect.minX, y: rect.minY)
     }
 
     /// The handle along each side's inner edge, which drags its width.
@@ -294,27 +234,55 @@ struct BrowserLayoutEditorView: View {
     /// The handle at `corner`'s inner tip, which gives the corner to its
     /// side, its bar or itself.
     private func cornerHandle(_ corner: LayoutCorner, frame: BrowserLayoutEditorFrame) -> some View {
-        let point = frame.handle(of: corner)
-        // A piece dropped on the handle of a corner not yet of its own.
-        let isTargeted: Bool
-        if case .corner(corner, _) = session.drag?.target, session.drag?.problem == nil {
-            isTargeted = session.shown?.corners.contains { $0.corner == corner && $0.owner.holdsPieces } == false
-        } else {
-            isTargeted = false
-        }
-        return BrowserLayoutEditorCornerHandle(
-            corner: corner, owner: frame.owners[corner] ?? .side, isDragging: session.drag != nil,
-            isTargeted: isTargeted
-        ) { owner in
+        BrowserLayoutEditorCornerHandle(session: session, corner: corner, owner: frame.owners[corner] ?? .side) {
+            owner in
             session.give(corner, to: owner)
         }
-        .position(point)
+        .position(frame.handle(of: corner))
     }
 
     // MARK: - Actions - Dragging
 
     private func editorContext(plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame) -> BrowserLayoutEditorContext {
         BrowserLayoutEditorContext(session: session, plan: plan, frame: frame)
+    }
+
+    // MARK: - Actions - Measuring
+
+    /// The editor's regions for `plan` in a window `size` large.
+    private func editorFrame(of plan: BrowserLayoutPlan, size: CGSize) -> BrowserLayoutEditorFrame {
+        BrowserLayoutEditorFrame(
+            plan: plan, size: size, primaryWidth: shownWidth(of: plan.primary, isPrimary: true, in: plan),
+            secondaryWidth: shownWidth(of: plan.secondary, isPrimary: false, in: plan))
+    }
+
+    /// Where any layout stands in the editor in a window `size` large, which
+    /// the canvas asks of each draft it draws while a piece is carried or
+    /// sized.
+    private func measure(size: CGSize) -> @MainActor (DeviceLayout) -> BrowserLayoutEditorCanvas.Measure {
+        let primary = model.sidebarWidth
+        let drafts = widthDrafts
+        let pinnedHeight = pinnedHeight
+        return { @MainActor layout in
+            let plan = BrowserLayoutPlan(editing: layout)
+            let primaryWidth = plan.primary.map { drafts[$0.region.edge] ?? plan.primaryWidth(keeping: primary) } ?? 0
+            let secondaryWidth = plan.secondary.map { drafts[$0.region.edge] ?? plan.secondaryWidth } ?? 0
+            let frame = BrowserLayoutEditorFrame(
+                plan: plan, size: size, primaryWidth: primaryWidth, secondaryWidth: secondaryWidth)
+            return .init(
+                plan: plan, frame: frame,
+                frames: BrowserLayoutEditorFrames(plan: plan, frame: frame, pinnedHeight: pinnedHeight))
+        }
+    }
+
+    /// How tall the shown Space's pinned tabs stand down a wide side: their
+    /// grid, with the room the sidebar leaves above and below it.
+    private var pinnedHeight: CGFloat? {
+        guard let space = model.browser.shownSpace, !space.shownPins.isEmpty else { return nil }
+        var grid = BrowserPinnedTabReorderLayout(ids: space.shownPins.map { .tab($0.id) })
+            .applyingPreferences(width: BrowserChromeLayout.sidebarIdealWidth, touch: false)
+        grid.tileSpacing = BrowserSidebarDensity.current.pinSpacing
+        return BrowserSidebarMetrics.topSectionGap + grid.height + BrowserSidebarMetrics.pinnedTabsBottomGap
     }
 
     // MARK: - Actions - Widths

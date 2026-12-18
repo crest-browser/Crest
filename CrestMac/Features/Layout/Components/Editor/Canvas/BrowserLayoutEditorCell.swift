@@ -48,6 +48,12 @@ final class BrowserLayoutEditorCell<Content: View>: NSView {
     private var sizing: (offset: CGSize, duration: TimeInterval, spring: Spring)?
     /// Whether the cell is fading away, to be taken out once it has.
     private(set) var isLeaving = false
+    /// Whether what the cell draws keeps the largest size it has had since
+    /// this was set, so a change of the cell's size never lays it out again
+    /// while a piece is carried or sized; the plate clips it to the cell.
+    var holdsContent = false {
+        didSet { if holdsContent != oldValue { fitHost() } }
+    }
 
     override var isFlipped: Bool { true }
 
@@ -63,17 +69,21 @@ final class BrowserLayoutEditorCell<Content: View>: NSView {
         plate.layer?.cornerRadius = BrowserLayoutPlan.plateRadius
         plate.autoresizingMask = [.width, .height]
         addSubview(plate)
-        // The canvas sizes the hosting view; nothing in it measures itself
-        // or keeps out of the window's safe area.
+        // The cell sizes the hosting view; nothing in it measures itself or
+        // keeps out of the window's safe area.
         host.sizingOptions = []
         host.safeAreaRegions = []
-        host.autoresizingMask = [.width, .height]
         plate.addSubview(host)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        fitHost()
     }
 
     // MARK: - Actions - Input
@@ -247,6 +257,20 @@ final class BrowserLayoutEditorCell<Content: View>: NSView {
     }
 
     // MARK: - Mutators
+
+    /// Sizes what the cell draws to the plate, or, while it holds its
+    /// content, to the larger of the plate and the size it has, against the
+    /// plate's top leading corner.
+    private func fitHost() {
+        let bounds = plate.bounds
+        let size =
+            holdsContent
+            ? CGSize(width: max(bounds.width, host.frame.width), height: max(bounds.height, host.frame.height))
+            : bounds.size
+        let frame = CGRect(
+            x: 0, y: plate.isFlipped ? 0 : bounds.height - size.height, width: size.width, height: size.height)
+        if host.frame != frame { host.frame = frame }
+    }
 
     /// Ends every move where the cell lies.
     func settle() {

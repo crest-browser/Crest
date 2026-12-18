@@ -6,11 +6,15 @@ import SwiftUI
 struct BrowserLayoutEditorEdgeGrip: View {
     // MARK: - Variables
 
+    let session: BrowserLayoutEditorSession
     let edge: LayoutEdge
+
     /// Whether a piece is being dragged, which shows the band.
-    let isDragging: Bool
+    private var isDragging: Bool { session.status != nil }
     /// Whether the dragged piece would land here.
-    let isTargeted: Bool
+    private var isTargeted: Bool { session.status?.target == .openEdge(edge) }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var band: RoundedRectangle {
         RoundedRectangle(cornerRadius: CrestRadius.control, style: .continuous)
@@ -19,6 +23,7 @@ struct BrowserLayoutEditorEdgeGrip: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
+        let isTargeted = isTargeted
         ZStack {
             if isDragging {
                 band
@@ -32,6 +37,7 @@ struct BrowserLayoutEditorEdgeGrip: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+        .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: session.status?.target)
     }
 
     private var grip: some View {

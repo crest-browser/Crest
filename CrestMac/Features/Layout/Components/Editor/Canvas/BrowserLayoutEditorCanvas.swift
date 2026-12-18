@@ -1,13 +1,15 @@
 import AppKit
 import SwiftUI
 
-/// The pieces of the layout editor, drawn and moved by AppKit: each piece a
-/// cell on the grid, the piece being carried floating over them, and the
-/// slot it would land in held open among them.
+/// The regions and pieces of the layout editor, drawn and moved by AppKit:
+/// each region a section, each piece a cell on the grid, and the piece being
+/// carried floating over them where it would land.
 ///
-/// The canvas lays every piece out once per layout and moves them on Core
-/// Animation, so carrying a piece follows the pointer at the display's full
-/// rate and the pieces making room for it glide on the render server. It
+/// The canvas lays every piece out itself, for the window's layout and for
+/// each draft of it while a piece is carried or sized, and moves them on Core
+/// Animation. Carrying a piece follows the pointer at the display's full rate,
+/// the pieces making room for it glide on the render server, and SwiftUI lays
+/// nothing out until the piece is put down. It
 /// takes every press over a piece itself, so a piece answers the pointer as
 /// one, and lets every other press through to the editor beneath it.
 @MainActor
@@ -16,19 +18,40 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     typealias PieceCell = BrowserLayoutEditorCell<BrowserLayoutEditorPieceContent>
     typealias CardCell = BrowserLayoutEditorCell<BrowserLayoutEditorCardContent>
+    typealias SectionCell = BrowserLayoutEditorCell<Color>
     typealias Placement = BrowserLayoutEditorFrames.Placement
 
-    /// What the canvas draws.
-    struct Scene {
+    /// Where a layout stands in the editor: its plan, its regions and its
+    /// pieces.
+    struct Measure {
         let plan: BrowserLayoutPlan
         let frame: BrowserLayoutEditorFrame
         let frames: BrowserLayoutEditorFrames
-        /// The layout the frames place, which a change of moves the pieces.
-        let rendered: DeviceLayout?
-        let drag: BrowserLayoutEditorSession.Drag?
+    }
+
+    /// What the canvas draws.
+    struct Scene {
+        /// The layout every window wears, which the canvas draws while no
+        /// piece is carried or sized.
+        let layout: DeviceLayout?
+        /// Where a layout stands in the editor at the window's size and its
+        /// sides' widths, which the canvas asks of each layout it draws.
+        let measure: @MainActor (DeviceLayout) -> Measure
         let selection: UUID?
         let takesChanges: Bool
         let reduceMotion: Bool
+    }
+
+    /// The stacking of the canvas's layers: the regions' sections, the cards
+    /// widgets share, the pieces, the piece carried, then its badge, handle
+    /// and caption. Set once per view, so nothing is moved between
+    /// superviews while a piece is carried.
+    private enum Depth {
+        static let section: CGFloat = -2
+        static let card: CGFloat = -1
+        static let piece: CGFloat = 0
+        static let carried: CGFloat = 10
+        static let chrome: CGFloat = 20
     }
 
     /// What draws each cell's content.
@@ -70,12 +93,17 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     let session: BrowserLayoutEditorSession
     private var scene: Scene?
     private var painter: Painter?
+    /// Where the layout the canvas draws stands: the window's, or the one a
+    /// piece is carried or sized in.
+    private var measure: Measure?
+    /// The layout `measure` places.
+    private var measured: DeviceLayout?
     private var cells: [UUID: PieceCell] = [:]
     /// What each cell draws, so a cell redraws only when that changes.
     private var drawn: [UUID: (piece: LayoutPiece, form: BrowserLayoutPieceForm)] = [:]
     private var cards: [UUID: CardCell] = [:]
-    /// The slot the carried piece would land in.
-    private let slot = BrowserLayoutEditorCell(content: Color.clear)
+    /// Each region's section, by its edge or corner.
+    private var sections: [String: SectionCell] = [:]
     private var badge: NSHostingView<BrowserLayoutEditorRemoveBadge>?
     private var caption: NSHostingView<BrowserLayoutEditorProblemCaption>?
     private let handle = NSView()
@@ -85,8 +113,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private var press: Press?
     /// The piece whose size its handle is dragging.
     private var resizing: Placement?
-    /// The revision each cell last drew at, so a kept change redraws them.
-    private var drawnRevision: Int64?
+    /// The scheme the cells last drew in, so a change of it redraws them.
+    private var drawnDark: Bool?
     private lazy var tracking = NSTrackingArea(
         rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
 
@@ -107,10 +135,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         self.session = session
         super.init(frame: .zero)
         wantsLayer = true
-        slot.isHidden = true
-        addSubview(slot)
         handle.wantsLayer = true
         handle.layer?.cornerRadius = Self.handleThickness / 2
+        handle.layer?.zPosition = Depth.chrome
         handle.isHidden = true
         addSubview(handle)
         addTrackingArea(tracking)
@@ -123,42 +150,121 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     isolated deinit {
         session.follower = nil
+        session.drafter = nil
     }
 
     // MARK: - Actions - Updating
 
-    /// Draws `scene`: each piece where its frames put it, gliding there from
-    /// where it showed when the layout changed, and the carried piece in the
-    /// shape of where it would land.
+    /// Draws `scene`, as SwiftUI gives it: once the editor opens, and again
+    /// only when the window's layout, its size or a side's width changes,
+    /// never while a piece is carried.
     func update(_ scene: Scene, painter: Painter) {
-        let previous = self.scene
         self.scene = scene
         self.painter = painter
         appearance = NSAppearance(named: painter.isDark ? .darkAqua : .aqua)
-        session.frames = scene.frames
-        session.drawn = (scene.plan, scene.frame)
         session.follower = { [weak self] point in self?.follow(point) }
-        let revision = session.shown?.revision
-        let redraws = drawnRevision != revision
-        drawnRevision = revision
-        // The pieces glide when the layout changes, and stand at once when
-        // only the window or a side's width does.
-        let moves = previous.map { $0.rendered != scene.rendered || $0.drag?.target != scene.drag?.target } ?? false
-        let isDragging = scene.drag != nil || previous?.drag != nil
-        let spring: Spring? =
-            scene.reduceMotion || !moves
-            ? nil : isDragging ? CrestMotion.dragReorderSpring : CrestMotion.collectionSpring
-        placeCards(scene, painter: painter, along: spring)
-        placePieces(scene, painter: painter, redraws: redraws, along: spring)
-        placeFloating(scene, painter: painter)
-        placeSlot(scene, along: spring)
-        refreshHover()
+        session.drafter = { [weak self] in self?.redraft() }
+        let redraws = drawnDark != painter.isDark
+        drawnDark = painter.isDark
+        place(redraws: redraws)
         removeAllToolTips()
-        for placement in scene.frames.placements { addToolTip(placement.frame, owner: self, userData: nil) }
+        for placement in measure?.frames.placements ?? [] { addToolTip(placement.frame, owner: self, userData: nil) }
     }
 
-    private func placeCards(_ scene: Scene, painter: Painter, along spring: Spring?) {
-        for (id, rect) in scene.frames.cards {
+    /// Draws the layout as the session drafts it now: the carried piece where
+    /// it would land, or the sized piece at its size, its neighbours parting
+    /// for it on the render server. Nothing here asks SwiftUI to lay out.
+    private func redraft() {
+        place(redraws: false)
+    }
+
+    /// Lays the session's layout out and moves every cell to where it now
+    /// stands: gliding when the layout changed, standing at once when only
+    /// the window or a side's width did.
+    private func place(redraws: Bool) {
+        guard let scene, let painter, let layout = session.rendered else { return }
+        let measure = scene.measure(layout)
+        let moves = measured.map { $0 != layout } ?? false
+        self.measure = measure
+        measured = layout
+        session.frames = measure.frames
+        session.drawn = (measure.plan, measure.frame)
+        let isEditing = session.drag != nil || session.sizing != nil
+        let spring: Spring? =
+            scene.reduceMotion || !moves
+            ? nil : isEditing ? CrestMotion.dragReorderSpring : CrestMotion.collectionSpring
+        placeSections(measure, along: spring)
+        placeCards(measure, painter: painter, along: spring)
+        placePieces(measure, scene: scene, painter: painter, redraws: redraws, holds: isEditing, along: spring)
+        placeFloating(measure, scene: scene, painter: painter)
+        refreshHover()
+    }
+
+    /// Each open region's section: a soft wash the region's plates rest on,
+    /// deeper where the carried piece would land.
+    private func placeSections(_ measure: Measure, along spring: Spring?) {
+        var shown = Set<String>()
+        let target = session.drag.flatMap { $0.problem == nil ? $0.target : nil }
+        for (id, rect, isTargeted) in Self.sections(of: measure, target: target) {
+            shown.insert(id)
+            let frame = rect.insetBy(dx: Self.sectionInset, dy: Self.sectionInset)
+            let fill = color(isTargeted ? CrestColor.hover : .primary.opacity(CrestOpacity.dropSlot))
+            if let section = sections[id] {
+                section.lie(at: frame, along: spring, step: step)
+                section.tint(fill, animated: true)
+                continue
+            }
+            let section = SectionCell(content: Color.clear)
+            section.direction = layerDirection
+            section.plate.layer?.cornerRadius = Self.sectionRadius
+            section.frame = frame
+            section.layer?.zPosition = Depth.section
+            section.tint(fill, animated: false)
+            addSubview(section)
+            sections[id] = section
+            if spring != nil { section.enter(step: step) }
+        }
+        for (id, section) in sections where !shown.contains(id) {
+            section.leave(step: step)
+            sections[id] = nil
+        }
+    }
+
+    /// How far a region's section stands in from the region's edges, so two
+    /// side by side stand apart.
+    private static let sectionInset: CGFloat = 2
+    /// The section's corners, round the plates inside it at the region's
+    /// padding.
+    private static var sectionRadius: CGFloat {
+        BrowserLayoutPlan.plateRadius + BrowserLayoutPlan.padding - sectionInset
+    }
+
+    /// The open regions of `measure`, by a name that stays while each stays
+    /// open, and whether the carried piece would land in each.
+    private static func sections(of measure: Measure, target: BrowserLayoutEditorSession.Target?)
+        -> [(String, CGRect, Bool)]
+    {
+        let plan = measure.plan
+        let frame = measure.frame
+        var sections: [(String, CGRect, Bool)] = []
+        for side in [plan.primary, plan.secondary].compactMap({ $0 }) {
+            let edge = side.region.edge
+            sections.append(("\(edge.tag)", frame.side(side.edge), target?.edge == edge))
+        }
+        for bar in [plan.top, plan.bottom].compactMap({ $0 }) {
+            let edge = bar.region.edge
+            sections.append(("\(edge.tag)", frame.rect(of: edge), target?.edge == edge))
+        }
+        for corner in plan.ownCorners where plan.bar(along: corner.corner.bar) != nil {
+            let isTargeted: Bool
+            if case .corner(corner.corner, _) = target { isTargeted = true } else { isTargeted = false }
+            sections.append(("corner-\(corner.corner.tag)", frame.rect(of: corner.corner), isTargeted))
+        }
+        return sections
+    }
+
+    private func placeCards(_ measure: Measure, painter: Painter, along spring: Spring?) {
+        for (id, rect) in measure.frames.cards {
             if let card = cards[id] {
                 card.lie(at: rect, along: spring, step: step)
                 continue
@@ -166,23 +272,29 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             let card = CardCell(content: painter.card())
             card.direction = layerDirection
             card.frame = rect
-            addSubview(card, positioned: .below, relativeTo: nil)
+            card.layer?.zPosition = Depth.card
+            addSubview(card)
             cards[id] = card
             if spring != nil { card.enter(step: step) }
         }
-        for (id, card) in cards where scene.frames.cards[id] == nil {
+        for (id, card) in cards where measure.frames.cards[id] == nil {
             card.leave(step: step)
             cards[id] = nil
         }
     }
 
-    private func placePieces(_ scene: Scene, painter: Painter, redraws: Bool, along spring: Spring?) {
-        let carried = scene.drag?.piece.id
+    private func placePieces(
+        _ measure: Measure, scene: Scene, painter: Painter, redraws: Bool, holds: Bool, along spring: Spring?
+    ) {
+        let carried = session.drag?.piece.id
         var shown = Set<UUID>()
-        for placement in scene.frames.placements {
+        for placement in measure.frames.placements {
             let id = placement.piece.id
             shown.insert(id)
             let cell = cell(for: placement.piece, form: placement.form, painter: painter, redraws: redraws)
+            // While a piece is carried or sized, what each piece draws keeps
+            // its size, so nothing in it is laid out again as it moves.
+            cell.holdsContent = holds
             guard id != carried else { continue }
             if floating == id {
                 // Put down: it settles from where it floats into its place.
@@ -190,9 +302,11 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
                 cell.elevate(false)
                 cell.lie(
                     at: placement.frame, along: scene.reduceMotion ? nil : CrestMotion.dragReorderSpring, step: step)
+                cell.layer?.zPosition = Depth.piece
             } else if cell.superview == nil {
                 cell.frame = placement.frame
-                addSubview(cell, positioned: .below, relativeTo: slot)
+                cell.layer?.zPosition = Depth.piece
+                addSubview(cell)
                 if spring != nil { cell.enter(step: step) }
             } else {
                 cell.lie(at: placement.frame, along: spring, step: step)
@@ -226,30 +340,29 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         return cell
     }
 
-    /// The carried piece: over everything, in the shape of the slot it
-    /// would land in, or as it rests across a bar while it would land
-    /// nowhere, the place it was picked up from under the pointer.
-    private func placeFloating(_ scene: Scene, painter: Painter) {
-        guard let drag = scene.drag else {
+    /// The carried piece: over everything, in the shape of the place it
+    /// would land, or as it rests across a bar while it would land nowhere,
+    /// the place it was picked up from under the pointer.
+    private func placeFloating(_ measure: Measure, scene: Scene, painter: Painter) {
+        guard let drag = session.drag else {
             caption?.isHidden = true
             return
         }
-        let placement = scene.frames.placement(of: drag.piece.id)
+        let placement = measure.frames.placement(of: drag.piece.id)
         let form = drag.candidate != nil ? placement?.form ?? .bar : .bar
         let cell = cell(for: drag.piece, form: form, painter: painter, redraws: false)
+        cell.holdsContent = false
         let size =
             drag.candidate != nil ? placement?.frame.size ?? restingSize(of: drag.piece) : restingSize(of: drag.piece)
         let frame = CGRect(origin: origin(of: size, under: session.pointer, grab: drag.grab), size: size)
+        cell.layer?.zPosition = Depth.carried
         if cell.superview == nil {
             // Out of the tray: it grows in under the pointer.
             cell.frame = frame
             addSubview(cell)
             cell.enter(step: step)
-        } else {
-            addSubview(cell, positioned: .above, relativeTo: nil)
-            if floating != drag.piece.id || cell.frame.size != size {
-                cell.lie(at: frame, along: scene.reduceMotion ? nil : CrestMotion.dragReorderSpring, step: step)
-            }
+        } else if floating != drag.piece.id || cell.frame.size != size {
+            cell.lie(at: frame, along: scene.reduceMotion ? nil : CrestMotion.dragReorderSpring, step: step)
         }
         floating = drag.piece.id
         cell.elevate(true)
@@ -258,23 +371,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             color(CrestBrandTheme.flyout), border: problem == nil ? CrestLayout.hairline : 1.5,
             borderColor: color(problem == nil ? CrestColor.subtleBorder : CrestColor.danger), animated: true)
         placeCaption(problem?.message, painter: painter)
-    }
-
-    /// The slot the carried piece leaves open where it would land, or where
-    /// it stood while it would land nowhere.
-    private func placeSlot(_ scene: Scene, along spring: Spring?) {
-        guard let drag = scene.drag, let placement = scene.frames.placement(of: drag.piece.id) else {
-            slot.isHidden = true
-            return
-        }
-        if slot.isHidden {
-            slot.isHidden = false
-            slot.lie(at: placement.frame, along: nil, step: step)
-        } else {
-            slot.lie(at: placement.frame, along: spring, step: step)
-        }
-        slot.direction = layerDirection
-        slot.tint(color(.primary.opacity(CrestOpacity.dropSlot)), animated: false)
     }
 
     private func placeCaption(_ message: LocalizedStringResource?, painter: Painter) {
@@ -288,6 +384,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             let caption = NSHostingView(rootView: painter.caption(message))
             caption.sizingOptions = []
             caption.safeAreaRegions = []
+            caption.wantsLayer = true
+            caption.layer?.zPosition = Depth.chrome
             addSubview(caption)
             self.caption = caption
         }
@@ -340,7 +438,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private func claims(_ point: CGPoint) -> Bool {
         guard let scene, scene.takesChanges, session.drag == nil else { return false }
         if badgeRect?.contains(point) == true || handleRect?.contains(point) == true { return true }
-        return scene.frames.placement(at: point) != nil
+        return measure?.frames.placement(at: point) != nil
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -349,16 +447,16 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         guard let scene, scene.takesChanges, session.drag == nil else { return }
         // A press with no move before it rests on what it presses.
         updateHover(at: point)
-        if let id = hovered, badgeRect?.contains(point) == true, let placement = scene.frames.placement(of: id) {
+        if let id = hovered, badgeRect?.contains(point) == true, let placement = measure?.frames.placement(of: id) {
             session.remove(placement.piece)
             return
         }
-        if let id = hovered, handleRect?.contains(point) == true, let placement = scene.frames.placement(of: id) {
+        if let id = hovered, handleRect?.contains(point) == true, let placement = measure?.frames.placement(of: id) {
             resizing = placement
             handle.isHidden = true
             return
         }
-        guard let placement = scene.frames.placement(at: point) else { return }
+        guard let placement = measure?.frames.placement(at: point) else { return }
         press = Press(id: placement.piece.id, point: point)
     }
 
@@ -369,15 +467,15 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             return
         }
         // Once lifted, the session follows the pointer to the release.
-        guard let press, session.drag == nil, let scene,
+        guard let press, session.drag == nil, let measure,
             hypot(point.x - press.point.x, point.y - press.point.y) >= Self.liftDistance,
-            let placement = scene.frames.placement(of: press.id)
+            let placement = measure.frames.placement(of: press.id)
         else { return }
         self.press = nil
         setHovered(nil)
         session.lift(
             placement.piece, at: point, pressedAt: press.point,
-            aim: BrowserLayoutEditorTargeting(plan: scene.plan, frame: scene.frame, frames: scene.frames))
+            aim: BrowserLayoutEditorTargeting(plan: measure.plan, frame: measure.frame, frames: measure.frames))
         session.move(to: point, over: session.target(at: point))
     }
 
@@ -401,7 +499,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// The piece's sizes, and Remove, on a secondary click.
     override func menu(for event: NSEvent) -> NSMenu? {
         guard let scene, scene.takesChanges, session.drag == nil,
-            let placement = scene.frames.placement(at: location(of: event))
+            let placement = measure?.frames.placement(at: location(of: event))
         else { return nil }
         return BrowserLayoutEditorPieceMenu(placement: placement, session: session)
     }
@@ -409,7 +507,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     func view(
         _ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?
     ) -> String {
-        guard let placement = scene?.frames.placement(at: point) else { return "" }
+        guard let placement = measure?.frames.placement(at: point) else { return "" }
         return String(localized: placement.piece.kind.title)
     }
 
@@ -457,14 +555,14 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         }
         // The badge and handle stand partly outside their piece.
         if hovered != nil, badgeRect?.contains(point) == true || handleRect?.contains(point) == true { return }
-        setHovered(scene.frames.placement(at: point)?.piece.id)
+        setHovered(measure?.frames.placement(at: point)?.piece.id)
     }
 
     private func setHovered(_ id: UUID?) {
         let changed = id != hovered
         hovered = id
-        if changed, let scene {
-            for placement in scene.frames.placements {
+        if changed, let scene, let measure {
+            for placement in measure.frames.placements {
                 if let cell = cells[placement.piece.id], placement.piece.id != floating {
                     tint(cell, for: placement, in: scene, animated: true)
                 }
@@ -476,7 +574,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     }
 
     private var hoveredPlacement: Placement? {
-        hovered.flatMap { scene?.frames.placement(of: $0) }
+        hovered.flatMap { measure?.frames.placement(of: $0) }
     }
 
     /// Where the hovered piece's badge stands: on its top trailing corner,
@@ -508,12 +606,12 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             let badge = NSHostingView(rootView: painter.badge())
             badge.sizingOptions = []
             badge.safeAreaRegions = []
+            badge.wantsLayer = true
+            badge.layer?.zPosition = Depth.chrome
             addSubview(badge)
             self.badge = badge
         }
         guard let badge else { return }
-        badge.rootView = painter.badge()
-        addSubview(badge, positioned: .above, relativeTo: nil)
         badge.frame = rect
         badge.isHidden = false
     }
@@ -536,7 +634,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         handle.frame = CGRect(
             x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
         handle.layer?.backgroundColor = color(.primary.opacity(0.45))
-        addSubview(handle, positioned: .above, relativeTo: nil)
         handle.isHidden = false
     }
 

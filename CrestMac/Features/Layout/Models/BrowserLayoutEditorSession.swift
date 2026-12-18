@@ -55,14 +55,44 @@ final class BrowserLayoutEditorSession {
         var candidate: DeviceLayout?
         /// What the core says against landing there.
         var problem: LayoutProblem?
+
+        /// What the editor's handles show of the drag.
+        var status: Status {
+            Status(piece: piece, target: target, isRefused: problem != nil)
+        }
+    }
+
+    /// What the editor's handles, grips and tray show of a drag: the piece
+    /// carried, where it would land, and whether the core refuses it there.
+    /// Only a change of these redraws them, never a move of the pointer.
+    struct Status: Equatable {
+        let piece: LayoutPiece
+        let target: Target?
+        let isRefused: Bool
+
+        /// Whether the carried piece would land at `target`, where the core
+        /// keeps it.
+        func lands(at target: Target) -> Bool {
+            !isRefused && self.target == target
+        }
     }
 
     // MARK: - Variables
 
-    var drag: Drag?
+    /// The piece carried. The editor's canvas follows it itself, so
+    /// carrying a piece lays nothing out in SwiftUI until it lands.
+    @ObservationIgnored private(set) var drag: Drag? {
+        didSet {
+            let status = drag?.status
+            if self.status != status { self.status = status }
+        }
+    }
+    /// What the editor's handles show of the drag, which they alone redraw
+    /// for.
+    private(set) var status: Status?
     /// The layout with a piece at the size its handle is dragged to, while
-    /// the core keeps it there.
-    private(set) var sizing: DeviceLayout?
+    /// the core keeps it there. The canvas draws it itself.
+    @ObservationIgnored private(set) var sizing: DeviceLayout?
     /// The piece the keyboard has picked, which the arrow keys move and
     /// Delete takes out.
     var selection: UUID?
@@ -88,6 +118,9 @@ final class BrowserLayoutEditorSession {
     @ObservationIgnored private(set) var pointer: CGPoint = .zero
     /// Hears each move of the carried piece's pointer.
     @ObservationIgnored var follower: ((CGPoint) -> Void)?
+    /// Hears each change of the layout the canvas draws while a piece is
+    /// carried or sized: another landing place, a size, the drag's end.
+    @ObservationIgnored var drafter: (() -> Void)?
     /// The layout as the editor drew it when the drag began, which the drag
     /// aims by, so the room the pieces make for it never moves its aim.
     @ObservationIgnored private var aim: BrowserLayoutEditorTargeting?
@@ -108,8 +141,9 @@ final class BrowserLayoutEditorSession {
         core.state.deviceLayout
     }
 
-    /// The layout the editor draws: while a piece is dragged, with the piece
-    /// where it would land, so the pieces around it make room for it.
+    /// The layout the editor's canvas draws: while a piece is dragged, with
+    /// the piece where it would land, so the pieces around it make room for
+    /// it, and while one is sized, at that size.
     var rendered: DeviceLayout? {
         drag?.candidate ?? sizing ?? shown
     }
@@ -142,7 +176,7 @@ final class BrowserLayoutEditorSession {
         guard let shown, shown.revision != revision else { return }
         revision = shown.revision
         cancelDrag()
-        sizing = nil
+        cancelSizing()
         guard !undoStack.isEmpty || !redoStack.isEmpty else { return }
         undoStack = []
         redoStack = []
@@ -172,6 +206,7 @@ final class BrowserLayoutEditorSession {
         }
         drag = Drag(piece: piece, revision: revision, press: press, grab: grab ?? .center)
         followPointer()
+        drafter?()
     }
 
     /// Where the dragged piece would land at `point`, aimed by the layout as
@@ -196,6 +231,7 @@ final class BrowserLayoutEditorSession {
             drag.problem = candidate.flatMap(problem(in:))
             drag.candidate = drag.problem == nil ? candidate : nil
             self.drag = drag
+            drafter?()
         }
         follower?(location)
     }
@@ -211,6 +247,9 @@ final class BrowserLayoutEditorSession {
         } else if let problem = drag.problem {
             message = String(localized: problem.message)
         }
+        // The core keeps the change at once, so the canvas settles the piece
+        // where it now stands.
+        drafter?()
     }
 
     /// The pointer let go: the drag lands at `location`, over `target`,
@@ -267,6 +306,7 @@ final class BrowserLayoutEditorSession {
         self.drag = nil
         aim = nil
         cancelledPress = drag.press
+        drafter?()
     }
 
     // MARK: - Actions - Sizing
@@ -278,7 +318,9 @@ final class BrowserLayoutEditorSession {
         let candidate = BrowserLayoutEdit.resizing(piece.id, units: units, grows: grows, in: shown)
         guard problem(in: candidate) == nil else { return }
         let draft = candidate == shown ? nil : candidate
-        if sizing != draft { sizing = draft }
+        guard sizing != draft else { return }
+        sizing = draft
+        drafter?()
     }
 
     /// Keeps the size the handle was let go at, as a change Undo takes back.
@@ -286,11 +328,14 @@ final class BrowserLayoutEditorSession {
         guard let sizing else { return }
         self.sizing = nil
         commit(sizing)
+        drafter?()
     }
 
     /// Puts the piece back at the size it had before its handle moved.
     func cancelSizing() {
+        guard sizing != nil else { return }
         sizing = nil
+        drafter?()
     }
 
     // MARK: - Actions - Keyboard

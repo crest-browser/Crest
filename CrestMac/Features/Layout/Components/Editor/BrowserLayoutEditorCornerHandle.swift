@@ -14,17 +14,27 @@ struct BrowserLayoutEditorCornerHandle: View {
 
     // MARK: - Variables
 
+    let session: BrowserLayoutEditorSession
     let corner: LayoutCorner
     let owner: LayoutCornerOwner
-    /// Whether a piece is being dragged, which shows the handle as a place
-    /// to drop it.
-    let isDragging: Bool
-    /// Whether the dragged piece would land in the corner.
-    let isTargeted: Bool
     let give: (LayoutCornerOwner) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsChoices = false
     @State private var isHovering = false
+
+    /// Whether a piece is being dragged, which shows the handle as a place
+    /// to drop it.
+    private var isDragging: Bool { session.status != nil }
+
+    /// Whether the dragged piece would land in the corner, which a piece
+    /// dropped on it makes one of its own.
+    private var isTargeted: Bool {
+        guard let status = session.status, !status.isRefused, case .corner(corner, _) = status.target else {
+            return false
+        }
+        return session.shown?.corners.contains { $0.corner == corner && $0.owner.holdsPieces } == false
+    }
 
     // MARK: - Actions - Presentation
 
@@ -48,6 +58,7 @@ struct BrowserLayoutEditorCornerHandle: View {
         .crestPopover(isPresented: $showsChoices, arrowEdge: corner.bar == .top ? .bottom : .top) {
             choices
         }
+        .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: session.status?.target)
         .help(Text("Drag along the bar or the sidebar to give it this corner"))
         .accessibilityLabel(Text("Corner"))
         .accessibilityValue(Text(title(of: owner)))
