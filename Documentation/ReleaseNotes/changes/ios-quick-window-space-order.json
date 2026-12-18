@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "ios-quick-window-space-order",
+      "category": "fixed",
+      "message": "Quick Window and Peek list destination Spaces in the same order as the Space selector.",
+      "platforms": ["ios"]
+    }
+  ]
+}

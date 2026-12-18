@@ -28,6 +28,9 @@ struct BrowserPeekDestinationMenu: View {
                 .contentShape(.rect)
         }
         .crestMenuActionLabelStyle()
+        #if os(iOS)
+            .menuOrder(.fixed)
+        #endif
         .menuIndicator(.hidden)
         .accessibilityLabel("Choose Destination Space")
         .accessibilityValue(Text(selectedSpace?.name ?? "Space"))
