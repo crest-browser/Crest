@@ -87,6 +87,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private static let gripThickness: CGFloat = 2
     /// The room between a piece and its size chip.
     private static let chipGap: CGFloat = 6
+    /// The room between the remove badge and the size handle below it.
+    private static let handleClearance: CGFloat = 2
     /// The narrowest flexible space that shows a plate; narrower, it is the
     /// gap it keeps.
     private static let flexiblePlateWidth: CGFloat = 24
@@ -709,12 +711,20 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             return
         }
         let frame = placement.frame
-        let (length, thickness) = (Self.handleLength, Self.handleThickness)
-        // A bar in the gap beyond the edge the piece grows from.
-        let center =
+        let thickness = Self.handleThickness
+        var length = Self.handleLength
+        // A bar in the gap beyond the edge the piece grows from, below the
+        // remove badge on the corner above it, shorter where a short piece
+        // leaves it less room.
+        var center =
             placement.form.isAcross
             ? CGPoint(x: frame.maxX + BrowserLayoutPlan.gutter / 2, y: frame.midY)
             : CGPoint(x: frame.midX, y: frame.maxY + BrowserLayoutPlan.gutter / 2)
+        if placement.form.isAcross, let badge = badgeRect {
+            let top = max(frame.midY - length / 2, badge.maxY + Self.handleClearance)
+            length = min(length, frame.maxY - top)
+            center.y = top + length / 2
+        }
         let size =
             placement.form.isAcross
             ? CGSize(width: thickness, height: length) : CGSize(width: length, height: thickness)
@@ -769,13 +779,15 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let frame = placement.frame
         let gap = Self.chipGap
         var origin: CGPoint
-        if placement.form.isAcross {
+        if placement.form.isAcross, !placement.form.isInSide {
             let below = frame.midY < bounds.midY
             origin = CGPoint(
                 x: frame.midX - size.width / 2, y: below ? frame.maxY + gap : frame.minY - gap - size.height)
         } else {
-            // Past the rail, clear of its width grip.
-            let reach = placement.reach
+            // Past the side, clear of its width grip, rather than over the
+            // pieces under a row.
+            let outset = placement.form.isRail ? 0 : BrowserLayoutPlan.sideInset
+            let reach = placement.reach.insetBy(dx: -outset, dy: 0)
             let after = frame.midX < bounds.midX
             origin = CGPoint(
                 x: after ? reach.maxX + 2 * gap : reach.minX - 2 * gap - size.width, y: frame.midY - size.height / 2)
