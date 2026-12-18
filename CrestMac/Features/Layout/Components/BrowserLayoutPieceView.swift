@@ -103,13 +103,14 @@ struct BrowserLayoutPieceView: View {
 
     /// The piece on the grid: a control in its cells, a piece sized in
     /// units across its row as wide as they reach, and down a rail, or a
-    /// side in the editor, as tall as they reach.
+    /// side in the editor, as tall as they reach, or shorter where its side
+    /// runs short.
     private var sized: some View {
         content
             .frame(width: unitsWidth == nil ? fixedWidth : nil, height: fixedHeight)
             .frame(
                 minWidth: leastWidth, maxWidth: growsAcross ? .infinity : unitsWidth, minHeight: leastHeight,
-                maxHeight: growsDown ? .infinity : nil)
+                idealHeight: unitsHeight, maxHeight: growsDown ? .infinity : unitsHeight)
     }
 
     /// The width a piece sized in grid units draws at while its row has room;
@@ -191,9 +192,10 @@ struct BrowserLayoutPieceView: View {
         form.isAcross && (piece.grows || kind == .flexibleSpace) && kind.controlUnits == nil
     }
 
-    /// Whether the piece takes the room its side's column or rail has left.
+    /// Whether the piece takes the room its side's column or rail has left,
+    /// as the open tabs always do down a wide side.
     private var growsDown: Bool {
-        !form.isAcross && (piece.grows || kind == .flexibleSpace)
+        !form.isAcross && (piece.grows || kind == .flexibleSpace || (form == .column && kind == .openTabs))
     }
 
     /// Whether the piece stands as tall as its units reach down its side:
@@ -217,22 +219,27 @@ struct BrowserLayoutPieceView: View {
 
     /// A control is one cell tall, as is everything across a row but a
     /// field, which is a field tall, as the address field is anywhere but a
-    /// rail. Down a rail, and down a side in the editor, a piece is as tall
-    /// as its units reach.
+    /// rail.
     private var fixedHeight: CGFloat? {
         if !form.isRail, kind == .addressField || (form.isAcross && BrowserLayoutPlan.standsAsField(kind)) {
             return BrowserLayoutPlan.fieldHeight
         }
         if kind.controlUnits != nil || form.isAcross || kind == .addressField { return BrowserLayoutPlan.unit }
-        guard standsInUnitsDown, !growsDown else { return nil }
+        return nil
+    }
+
+    /// How tall a piece down a rail, or a side in the editor, stands while
+    /// its side has room: as tall as its units reach.
+    private var unitsHeight: CGFloat? {
+        guard fixedHeight == nil, standsInUnitsDown else { return nil }
         return BrowserLayoutPlan.span(max(1, Int(piece.units)))
     }
 
-    /// The least a piece that grows down a rail, or a side in the editor,
-    /// draws at.
+    /// The least a piece down a rail, or a side in the editor, draws at
+    /// where its side runs short, as the editor shares the side.
     private var leastHeight: CGFloat? {
-        guard standsInUnitsDown, growsDown else { return nil }
-        return BrowserLayoutPlan.span(max(1, Int(piece.units)))
+        guard let unitsHeight else { return nil }
+        return BrowserLayoutPlan.leastHeight(of: piece, standing: unitsHeight, inRail: form.isRail)
     }
 
     // MARK: - Actions - Pieces

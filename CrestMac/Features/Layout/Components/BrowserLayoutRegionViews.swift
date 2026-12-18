@@ -64,10 +64,12 @@ struct BrowserLayoutSideContent: View {
     var body: some View {
         // Everything down a side stands on the grid: a row's band keeps the
         // room round its cells itself, and every other piece stands the
-        // side's gap from what it meets.
+        // side's gap from what it meets. The side shares its height as the
+        // layout editor does, so nothing leaves the window while anything
+        // can still give way.
         let blocks = blocks
         let gap = BrowserLayoutPlan.blockGap
-        VStack(spacing: 0) {
+        BrowserLayoutColumnFit {
             ForEach(BrowserLayoutPlan.runs(shown.head)) { run in
                 BrowserLayoutSideRun(
                     run: run, side: shown,
@@ -77,12 +79,12 @@ struct BrowserLayoutSideContent: View {
                 .padding(.top, Self.gap(before: run.id, in: blocks))
             }
             .zIndex(1)
-            spacePieces
-                .padding(.top, Self.gap(before: Self.spaceBlock, in: blocks))
+            spacePieces(gap: Self.gap(before: Self.spaceBlock, in: blocks))
             ForEach(BrowserLayoutPlan.runs(shown.foot)) { run in
                 BrowserLayoutSideRun(run: run, side: shown, isTitleRow: false, context: context)
                     .padding(.top, Self.gap(before: run.id, in: blocks))
             }
+            .layoutValue(key: BrowserLayoutColumnFit.StandsInFoot.self, value: true)
         }
         // A side under the window's title bar that doesn't start with a row
         // of buttons leaves that row's band empty, so the window moves by it.
@@ -106,7 +108,9 @@ struct BrowserLayoutSideContent: View {
         .accessibilityLabel(Text(shown.region.edge.title))
     }
 
-    @ViewBuilder private var spacePieces: some View {
+    /// The Space's own pieces, `gap` below what stands above them: the
+    /// pager, or each piece a block of the side's own.
+    @ViewBuilder private func spacePieces(gap: CGFloat) -> some View {
         if shown.spacePieces.isEmpty {
             Spacer(minLength: 0)
         } else if holdsPager, shown.mountsPager {
@@ -127,14 +131,15 @@ struct BrowserLayoutSideContent: View {
             .environment(\.spacePagerAddressBand, SpacePagerAddressBand(height: 0, spring: nil))
             .clipped()
             .padding(.top, -BrowserTabSelectionGlow.outset)
+            .padding(.top, gap)
         } else {
-            VStack(spacing: BrowserLayoutPlan.blockGap) {
-                ForEach(BrowserLayoutPlan.placed(shown.spaceItems)) { placed in
-                    BrowserLayoutSideItem(item: placed.item, side: shown, isTitleRow: false, context: context)
-                        .frame(maxHeight: BrowserLayoutPlan.piece(placed.item)?.kind == .openTabs ? .infinity : nil)
-                }
+            ForEach(BrowserLayoutPlan.placed(shown.spaceItems)) { placed in
+                BrowserLayoutSideItem(item: placed.item, side: shown, isTitleRow: false, context: context)
+                    .padding(
+                        .top,
+                        placed.id == shown.spaceItems.first.map(BrowserLayoutPlan.identity)
+                            ? gap : BrowserLayoutPlan.blockGap)
             }
-            .frame(maxHeight: .infinity, alignment: .top)
         }
     }
 

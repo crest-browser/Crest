@@ -174,6 +174,17 @@ struct BrowserLayoutPlan {
         CGFloat(units) * unit + CGFloat(max(0, units - 1)) * gutter
     }
 
+    /// The least `piece`, standing `height` tall down a side, shrinks to
+    /// where the side runs short: its fewest units. A control, the address
+    /// field and, down a wide side, the pinned tabs, which stand as tall as
+    /// their grid, keep their height.
+    nonisolated static func leastHeight(of piece: LayoutPiece, standing height: CGFloat, inRail: Bool) -> CGFloat {
+        guard piece.kind.controlUnits == nil, piece.kind != .addressField, inRail || piece.kind != .pinnedTabs,
+            let units = inRail ? piece.kind.side ?? piece.kind.bar : piece.kind.side
+        else { return height }
+        return min(height, span(max(1, Int(units.minimum))))
+    }
+
     /// Whether `kind` stands a field tall in its row rather than a cell.
     nonisolated static func standsAsField(_ kind: LayoutPieceKind) -> Bool {
         kind == .addressField || kind == .spaceSwitcher || kind == .nowPlaying
