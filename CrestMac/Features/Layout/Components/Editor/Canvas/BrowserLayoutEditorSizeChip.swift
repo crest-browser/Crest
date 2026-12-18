@@ -44,7 +44,9 @@ struct BrowserLayoutEditorSizeChip: View {
                     .monospacedDigit()
                     .padding(.horizontal, 8)
             } else if showsUnits, let units {
-                Text("Size \(units)")
+                // Along a row the cells are columns, down a rail rows, as
+                // the settings column counts them.
+                Text(isAcross ? "^[\(units) column](inflect: true)" : "^[\(units) row](inflect: true)")
                     .monospacedDigit()
                     .padding(.horizontal, 8)
             } else if let columns {

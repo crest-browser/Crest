@@ -22,11 +22,12 @@ struct BrowserLayoutEditorSizeCells: View {
     /// A cell's look: resting, in the size the pointer previews, pressed,
     /// or taken by the piece.
     private struct CellStyle: ButtonStyle {
+        let radius: CGFloat
         let isTaken: Bool
         let isPreviewed: Bool
 
         func makeBody(configuration: Configuration) -> some View {
-            let shape = RoundedRectangle(cornerRadius: BrowserLayoutEditorSizeCells.radius, style: .continuous)
+            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
             configuration.label
                 .background {
                     if isTaken {
@@ -46,8 +47,9 @@ struct BrowserLayoutEditorSizeCells: View {
     // MARK: - Static Variables
 
     private static let height: CGFloat = 20
-    private static let spacing: CGFloat = 4
-    private static let radius: CGFloat = 4
+    /// The most cells across that keep their full gap and corners; past it
+    /// they narrow, as a ruler's marks do, so the line still fits.
+    private static let roomyCount = 16
 
     // MARK: - Variables
 
@@ -62,12 +64,17 @@ struct BrowserLayoutEditorSizeCells: View {
 
     @State private var hovered: Cell?
 
+    /// The gap between cells, and how round their corners are: less where
+    /// many stand across.
+    private var spacing: CGFloat { across.upperBound > Self.roomyCount ? 2 : 4 }
+    private var radius: CGFloat { across.upperBound > Self.roomyCount ? 2 : 4 }
+
     // MARK: - Actions - Presentation
 
     var body: some View {
-        VStack(spacing: Self.spacing) {
+        VStack(spacing: spacing) {
             ForEach(1...down.upperBound, id: \.self) { row in
-                HStack(spacing: Self.spacing) {
+                HStack(spacing: spacing) {
                     ForEach(1...across.upperBound, id: \.self) { column in
                         cell(Cell(across: column, down: row))
                     }
@@ -76,7 +83,7 @@ struct BrowserLayoutEditorSizeCells: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Size"))
-        .accessibilityValue(Text("\(size.across) by \(size.down)"))
+        .accessibilityValue(down.upperBound > 1 ? Text("\(size.across) by \(size.down)") : Text("\(size.across)"))
         .accessibilityAdjustableAction { direction in
             let step = direction == .increment ? 1 : -1
             pick(min(max(size.across + step, across.lowerBound), across.upperBound), size.down)
@@ -96,6 +103,7 @@ struct BrowserLayoutEditorSizeCells: View {
         }
         .buttonStyle(
             CellStyle(
+                radius: radius,
                 isTaken: cell.across <= size.across && cell.down <= size.down,
                 isPreviewed: previewed.map { cell.across <= $0.across && cell.down <= $0.down } ?? false)
         )

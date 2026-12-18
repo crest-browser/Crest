@@ -121,15 +121,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
         if piece.kind.controlUnits == nil, let placement, placement.form == .column {
             columnSize(of: placement)
         } else if piece.kind.controlUnits == nil, let span, span.maximum > span.minimum {
-            section("Size", readout: piece.grows ? String(localized: "Grows") : "\(piece.units)") {
-                Picker("Size", selection: units(of: piece)) {
-                    ForEach(span.minimum...span.maximum, id: \.self) { units in
-                        Text("\(units)").tag(units)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-            }
+            runSize(of: piece, span: span, isAcross: placement?.form.isAcross ?? true)
         }
         if piece.kind.controlUnits == nil, let span, span.grows {
             option(
@@ -179,6 +171,30 @@ struct BrowserLayoutEditorSettingsColumn: View {
                 }
                 note(Text(rangeLine(columns: placement.columns, rows: rows)))
             }
+        }
+    }
+
+    /// The size of a piece along a bar's row or down a rail, as a line of
+    /// cells that narrow to fit however far it may reach.
+    private func runSize(of piece: LayoutPiece, span: LayoutSpan, isAcross: Bool) -> some View {
+        let readout =
+            piece.grows
+            ? String(localized: "Grows")
+            : isAcross
+                ? String(AttributedString(localized: "^[\(piece.units) column](inflect: true)").characters)
+                : String(AttributedString(localized: "^[\(piece.units) row](inflect: true)").characters)
+        return section("Size", readout: readout) {
+            BrowserLayoutEditorSizeCells(
+                across: span.minimum...span.maximum, down: 1...1,
+                size: (piece.grows ? span.maximum : piece.units, 1)
+            ) { units, _ in
+                session.resize(piece.sized(units: units, grows: false))
+            }
+            note(
+                Text(
+                    isAcross
+                        ? rangeLine(columns: span.minimum...span.maximum, rows: nil)
+                        : rangeLine(columns: nil, rows: span)))
         }
     }
 
@@ -374,10 +390,6 @@ struct BrowserLayoutEditorSettingsColumn: View {
         let across = columns.map { String(localized: "\($0.lowerBound)–\($0.upperBound) columns") }
         let down = rows.map { String(localized: "\($0.minimum)–\($0.maximum) rows") }
         return [across, down].compactMap { $0 }.joined(separator: " · ")
-    }
-
-    private func units(of piece: LayoutPiece) -> Binding<Int> {
-        Binding(get: { piece.units }, set: { session.resize(piece.sized(units: $0, grows: false)) })
     }
 
     private func autoHides(of region: LayoutRegion) -> Binding<Bool> {
