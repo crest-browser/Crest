@@ -260,8 +260,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
             regular: { layout in
                 MobileRegularBrowserLayout(
                     layout: layout,
-                    sidebarPresentation:
-                        navigation.regularSidebarPresentation,
+                    sidebarPresentation: navigation.visibleRegularSidebarPresentation,
                     preferredSidebarWidth: model.sidebarWidthBinding,
                     reduceTransparency: reduceTransparency,
                     layoutDirection: layoutDirection,
@@ -344,6 +343,14 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                     .environment(
                         \.browserSettingsUsesLiveSidebar,
                         navigation.regularSidebarIsDocked && layout.reservesSidebarWidth)
+                )
+                .modifier(
+                    MobileSidebarPointerReveal(
+                        navigation: navigation,
+                        sidebarWidth: layout.sidebarWidth,
+                        isAllowed: commandPaletteMode == nil && !model.showsSettings
+                            && transientBrowsing.quickWindowRequest == nil
+                    )
                 )
                 .onChange(of: layout.splitsPagesAtFold, initial: true) { _, splits in
                     navigation.adaptToFoldedSplit(splits)

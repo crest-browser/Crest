@@ -6,7 +6,10 @@ import Observation
 final class MobileBrowserNavigationState {
     private(set) var presentation: MobileBrowserPresentation = .compact
     private var compactPagePresentationPhase: MobileCompactPagePresentationPhase
-    private(set) var regularSidebarPresentation: BrowserSidebarPresentation
+    private(set) var regularSidebarPresentation: BrowserSidebarPresentation {
+        didSet { isRegularSidebarRevealedByPointer = false }
+    }
+    private(set) var isRegularSidebarRevealedByPointer = false
     private(set) var compactToolbarIsHidden = false
     let utilityPresentation = BrowserUtilityPresentationState()
 
@@ -75,7 +78,13 @@ final class MobileBrowserNavigationState {
     }
 
     var regularSidebarIsPresented: Bool {
-        regularSidebarPresentation.showsSidebar
+        visibleRegularSidebarPresentation.showsSidebar
+    }
+
+    /// A pointer preview is drawn like any floating sidebar, while the window
+    /// continues to observe its explicit presentation for restoration.
+    var visibleRegularSidebarPresentation: BrowserSidebarPresentation {
+        isRegularSidebarRevealedByPointer ? .floating : regularSidebarPresentation
     }
 
     var regularSidebarIsDocked: Bool {
@@ -210,7 +219,15 @@ final class MobileBrowserNavigationState {
     }
 
     func toggleRegularSidebar() {
-        regularSidebarPresentation.toggle(on: MobileRegularSidebarToggle(navigation: self))
+        visibleRegularSidebarPresentation.toggle(on: MobileRegularSidebarToggle(navigation: self))
+    }
+
+    func setRegularSidebarPointerRevealed(_ isRevealed: Bool) {
+        guard isRevealed != isRegularSidebarRevealedByPointer,
+            !isRevealed || (presentation == .regular && regularSidebarPresentation == .collapsed)
+        else { return }
+        isRegularSidebarRevealedByPointer = isRevealed
+        if !isRevealed { utilityPresentation.dismiss() }
     }
 
     /// Uses the same three sidebar states as regular-width windows while
@@ -231,6 +248,7 @@ final class MobileBrowserNavigationState {
     }
 
     func handleRegularPageInteraction() {
+        setRegularSidebarPointerRevealed(false)
         guard regularSidebarPresentation == .floating else { return }
         hideRegularSidebar()
     }
@@ -247,6 +265,7 @@ final class MobileBrowserNavigationState {
     }
 
     func adapt(to presentation: MobileBrowserPresentation) {
+        if presentation.presentsPageOverTabViewer { setRegularSidebarPointerRevealed(false) }
         self.presentation = presentation
         hasAdaptedPresentation = true
         presentation.adapt(self)

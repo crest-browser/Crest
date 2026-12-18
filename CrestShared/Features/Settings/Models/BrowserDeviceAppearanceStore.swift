@@ -293,8 +293,8 @@ final class BrowserDeviceAppearanceStore {
     var addressBarPlacement: BrowserAddressBarPlacement {
         didSet { saveSoon() }
     }
-    /// How wide, in points, the strip along the window's edge is that shows a
-    /// hidden sidebar when the pointer rests on it. Only the Mac has one.
+    /// The width, in points, of the hover strip that reveals the sidebar
+    /// on Mac and in regular-width iPad windows.
     var sidebarRevealWidth: Double {
         didSet { saveSoon() }
     }

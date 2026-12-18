@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "ipad-sidebar-pointer-reveal",
+      "category": "fixed",
+      "message": "On iPad, rest the pointer at the sidebar’s edge to reveal it, then move away to hide it again.",
+      "platforms": ["ios"]
+    }
+  ]
+}
