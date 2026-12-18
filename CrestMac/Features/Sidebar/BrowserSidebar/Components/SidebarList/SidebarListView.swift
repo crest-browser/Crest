@@ -325,6 +325,24 @@ final class SidebarListView: NSView {
         if let pressMonitor { NSEvent.removeMonitor(pressMonitor) }
     }
 
+    // MARK: - Actions - Picturing
+
+    /// Whether the list is the layout editor's picture of it, which stands
+    /// for the list whole: nothing in it answers the pointer.
+    private var isPicture: Bool {
+        configuration?.environment.browserLayoutIsPicture == true
+    }
+
+    /// Lets go of the pointer: the list's hover, each row's, and its wheel.
+    private func standAsPicture() {
+        if trackingAreas.contains(hoverArea) { removeTrackingArea(hoverArea) }
+        wheelScroll.detach()
+        for cell in cells.values { cell.tracksPointer = false }
+        for cell in departing { cell.tracksPointer = false }
+        for cell in spare.values.joined() { cell.tracksPointer = false }
+        gapCell.tracksPointer = false
+    }
+
     // MARK: - Actions - Configuring
 
     /// Takes what SwiftUI hands the list and draws its rows from it.
@@ -332,6 +350,7 @@ final class SidebarListView: NSView {
         let spaceChanged = self.configuration.map { $0.context.space !== configuration.context.space } ?? false
         let hostedEveryRow = hostsEveryRow
         self.configuration = configuration
+        if isPicture { standAsPicture() }
         // Before the rows are laid out, so they register under the Space
         // they belong to.
         reorder.configure()
@@ -367,7 +386,7 @@ final class SidebarListView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window != nil {
-            wheelScroll.attach(to: scrollView)
+            if !isPicture { wheelScroll.attach(to: scrollView) }
             if pressMonitor == nil {
                 pressMonitor = NSEvent.addLocalMonitorForEvents(
                     matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
@@ -404,11 +423,7 @@ final class SidebarListView: NSView {
     }
 
     override func mouseEntered(with event: NSEvent) {
-        // The layout editor's picture of the list stands for it whole, and
-        // nothing in it answers the pointer.
-        guard event.trackingArea === hoverArea, configuration?.environment.browserLayoutIsPicture != true else {
-            return
-        }
+        guard event.trackingArea === hoverArea else { return }
         configuration?.tabListHover.isHovering = true
     }
 
@@ -874,6 +889,7 @@ final class SidebarListView: NSView {
 
     private func dequeueCell(for entry: SidebarListEntry) -> SidebarListCell<SidebarListRow> {
         let cell = spare[entry.reuseKind]?.popLast() ?? SidebarListCell(drawsRow: true)
+        cell.tracksPointer = !isPicture
         if cell.superview == nil { document.addSubview(cell) }
         cell.isHidden = false
         return cell
@@ -1095,7 +1111,7 @@ final class SidebarListView: NSView {
     /// pointer, and a left press gives up address focus, which on this shell
     /// stays until something takes it away.
     private func didPress(_ event: NSEvent) {
-        guard event.window === window, window != nil else { return }
+        guard !isPicture, event.window === window, window != nil else { return }
         let point = convert(event.locationInWindow, from: nil)
         guard bounds.contains(point) else { return }
         settleClipGlide()

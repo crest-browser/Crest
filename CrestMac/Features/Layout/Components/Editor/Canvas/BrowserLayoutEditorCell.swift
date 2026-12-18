@@ -11,7 +11,7 @@ import SwiftUI
 /// the display's full rate, so nothing in it is laid out or drawn again while
 /// it moves.
 @MainActor
-final class BrowserLayoutEditorCell<Content: View>: NSView {
+final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering {
     // MARK: - Types
 
     /// A hosting view the pointer passes over: what it draws stands for a
@@ -24,6 +24,20 @@ final class BrowserLayoutEditorCell<Content: View>: NSView {
         override func mouseExited(with event: NSEvent) {}
         override func mouseMoved(with event: NSEvent) {}
         override func cursorUpdate(with event: NSEvent) {}
+        // Its tooltips are the canvas's, which names the piece: those of
+        // what it draws cover nothing. AppKit removes each by its tag, so
+        // each still gets one.
+        override func addToolTip(_ rect: NSRect, owner: Any, userData data: UnsafeMutableRawPointer?) -> ToolTipTag {
+            super.addToolTip(.zero, owner: owner, userData: data)
+        }
+        override func addTrackingRect(
+            _ rect: NSRect, owner: Any, userData data: UnsafeMutableRawPointer?, assumeInside flag: Bool
+        ) -> TrackingRectTag {
+            super.addTrackingRect(.zero, owner: owner, userData: data, assumeInside: false)
+        }
+        // Nor does the keyboard reach inside it.
+        override var acceptsFirstResponder: Bool { false }
+        override var canBecomeKeyView: Bool { false }
     }
 
     // MARK: - Static Variables
@@ -35,6 +49,9 @@ final class BrowserLayoutEditorCell<Content: View>: NSView {
 
     // MARK: - Variables
 
+    /// What the cell draws takes no pointer or key: the monitors of the
+    /// views inside it stand down, as they do under the editor.
+    let isInert: @MainActor () -> Bool = { true }
     /// What the content rests on, which clips it to the cell's corners.
     private let plate = NSView()
     /// The plate's fill and edge, `plateInset` in from the cell.

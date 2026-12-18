@@ -546,6 +546,9 @@ struct BrowserLayoutRegionContent<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var libraryFlyout = BrowserSidebarLibraryFlyoutPresentation()
 
+    /// Whether the layout editor is open over the window.
+    private var isUnderEditor: Bool { model.chrome.layoutEditor != nil }
+
     // MARK: - Actions - Presentation
 
     var body: some View {
@@ -555,7 +558,9 @@ struct BrowserLayoutRegionContent<Content: View>: View {
                 commandSurfaceNamespace: commandSurfaceNamespace, libraryFlyout: libraryFlyout)
         )
         .overlayPreferenceValue(BrowserSidebarLibraryFlyout.CornerAnchor.self) { anchor in
-            if let anchor {
+            // The layout editor draws the window's chrome for itself, the
+            // Library's corner included, over this one.
+            if let anchor, !isUnderEditor {
                 GeometryReader { proxy in
                     BrowserSidebarLibraryCornerLayer(
                         context: context, corner: proxy[anchor], space: proxy.size, presentation: libraryFlyout)
@@ -565,6 +570,9 @@ struct BrowserLayoutRegionContent<Content: View>: View {
         .animation(CrestMotion.utilityFanReveal.unlessReducingMotion(reduceMotion), value: libraryFlyout.isShown)
         .onChange(of: context.utilityPresentation.surface != nil) { _, isOpen in
             if isOpen { libraryFlyout.dismiss() }
+        }
+        .onChange(of: isUnderEditor) { _, isUnder in
+            if isUnder { libraryFlyout.dismiss() }
         }
         .onChange(of: libraryFlyout.isShown) { _, isShown in flyoutChanged?(isShown) }
         .onDisappear { if libraryFlyout.isShown { flyoutChanged?(false) } }
