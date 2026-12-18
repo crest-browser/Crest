@@ -1,4 +1,6 @@
 <script lang="ts">
+    import type { Snippet } from "svelte";
+
     import { glyphs } from "@crest/design";
 
     import { DrawnSymbol } from "./DrawnSymbols/DrawnSymbol";
@@ -15,12 +17,14 @@
         size = role.size,
         class: className = undefined,
         strokeWidth = role.strokeWidth,
+        fallback,
     }: {
         name: string | null | undefined;
         role?: typeof glyphs.toolbar;
         size?: number;
         class?: string;
         strokeWidth?: number;
+        fallback?: Snippet;
     } = $props();
 
     const drawn = $derived(DrawnSymbol.named(name));
@@ -40,4 +44,6 @@
     ></svg>
 {:else if Icon}
     <Icon {size} {strokeWidth} class={className} aria-hidden="true" />
+{:else}
+    {@render fallback?.()}
 {/if}
