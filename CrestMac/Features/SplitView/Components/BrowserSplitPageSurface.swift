@@ -102,7 +102,8 @@ struct BrowserSplitPageSurface: View {
                     cardBar: displayMembers.count > 1 && model.showsPageCardBars
                         ? model.pageCardBarContext(reduceMotion: reduceMotion, layoutDirection: layoutDirection) : nil,
                     isFocused: isFocused,
-                    isLeadingCard: member.id == displayMembers.first?.id
+                    isLeadingCard: member.id == displayMembers.first?.id,
+                    usesWindowTopBar: bandsLoneCard && displayMembers.count == 1
                 )
             },
             panel: isSelectedSpace && model.extensionSidePanel.panel != nil

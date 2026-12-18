@@ -30,7 +30,7 @@ struct MobileBrowserSidebarSpaceContent: View {
                         .items(for: space.profileID),
                     searchText: configuration.context.utilitySearchText
                         .wrappedValue,
-                    filter: configuration.context.utilityFilter.wrappedValue,
+                    filter: .everything,
                     actions: configuration.context.utilityActions,
                     dismissOnBlankSpace:
                         configuration.context.dismissUtilityOnBlankSpace,

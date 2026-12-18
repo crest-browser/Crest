@@ -23,6 +23,7 @@
 Browse Mac releases by channel: [Stable](https://github.com/crest-browser/Crest/releases?q=prerelease%3Afalse),
 [Nightly](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Nightly+builds%22), or
 [Development](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22).
+The Windows alpha comes out as [Development releases for Windows](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22for+Windows%22).
 
 <p align="center">
   <img src="Documentation/Images/hero.png" width="100%" alt="Crest on Mac: the Work Space with its pins and the Launch Atlas folder, and the command palette searching for launch">
@@ -131,7 +132,7 @@ The same Spaces, shaped for each screen. iPad keeps the sidebar beside your page
 
 Crest's browser state and rules live in a portable core written in C# and compiled with NativeAOT. The Apple apps are written in Swift and SwiftUI: shared features live in `CrestShared`, and each platform owns its windows, engine hosting, commands, and adaptive presentation. On Mac, pages render in Chromium by default or in WebKit; iPhone and iPad use WebKit.
 
-Crest for Windows and Linux is in early development and not installable yet. Its interface is TypeScript and Svelte, drawn inside Crest's own Chromium on the same core; see the [desktop shell README](CrestDesktop/README.md).
+Crest for Windows is in alpha: installers for 64-bit Windows come out as [Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22for+Windows%22). Crest for Linux is in early development and not installable yet. Their interface is TypeScript and Svelte, drawn inside Crest's own Chromium on the same core; see the [desktop shell README](CrestDesktop/README.md).
 
 ```text
 CrestCore/       Portable core: session, sync, pages, and browser rules
@@ -167,10 +168,11 @@ Xcode builds and embeds the self-contained .NET core for Mac, iOS, and Simulator
 
 ## Releases and updates
 
-The [Crest 0.11 release notes](https://crestbrowser.com/releases/mac/stable/0.11.0/) describe the
-new look, Site Controls, the new setup and Space looks made from a template,
-colors and an icon. Crest requires macOS 15 or later on Mac, on Apple silicon
-or Intel; iPhone and iPad use WebKit.
+The [Crest 0.13 release notes](https://crestbrowser.com/releases/mac/stable/0.13.0/) describe the
+Library, one timeline for a Space's history, archived tabs and downloads; the
+Space manager; the download pile; and smoother Spaces and sidebar on Mac. Crest
+requires macOS 15 or later on Mac, on Apple silicon or Intel; iPhone and iPad
+use WebKit.
 
 When updating from a WebKit-only release, your Spaces, tabs, history, and Crest
 Passwords carry over. Chromium has separate website storage, so sites may ask
