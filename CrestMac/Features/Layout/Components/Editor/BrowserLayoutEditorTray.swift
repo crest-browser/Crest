@@ -39,31 +39,14 @@ struct BrowserLayoutEditorTray: View {
         VStack(alignment: .leading, spacing: CrestSpacing.large) {
             header
             if session.takesChanges {
-                ScrollView(.vertical) {
-                    VStack(alignment: .leading, spacing: CrestSpacing.extraLarge) {
-                        section {
-                            Text("Presets").crestCapsLabel()
-                        } content: {
-                            presets
-                        }
-                        section {
-                            HStack(alignment: .firstTextBaseline, spacing: CrestSpacing.small) {
-                                Text("Components").crestCapsLabel()
-                                Text("Drag onto an edge, or back here to remove")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                        } content: {
-                            components
-                        }
-                        // Right under the components, as the place a
-                        // piece goes back to.
-                        BrowserLayoutEditorTrayFooter(session: session)
-                    }
+                // The card stands as tall as what it holds, and scrolls
+                // only where the page is shorter.
+                ViewThatFits(in: .vertical) {
+                    sections
+                    ScrollView(.vertical) { sections }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .scrollIndicators(.automatic)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .scrollIndicators(.automatic)
                 .onGeometryChange(for: Int.self) { proxy in
                     max(1, Int((proxy.size.width + Self.tileSpacing) / (Self.tileWidth + Self.tileSpacing)))
                 } action: {
@@ -80,6 +63,30 @@ struct BrowserLayoutEditorTray: View {
         .overlay { BrowserLayoutEditorTrayWash(session: session, shape: shape) }
         .crestFloatingFlyoutStyle(in: shape)
         .crestElevation(.panel)
+    }
+
+    /// The presets, the components, and the strip a piece goes back to,
+    /// right under the components.
+    private var sections: some View {
+        VStack(alignment: .leading, spacing: CrestSpacing.extraLarge) {
+            section {
+                Text("Presets").crestCapsLabel()
+            } content: {
+                presets
+            }
+            section {
+                HStack(alignment: .firstTextBaseline, spacing: CrestSpacing.small) {
+                    Text("Components").crestCapsLabel()
+                    Text("Drag onto an edge, or back here to remove")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            } content: {
+                components
+            }
+            BrowserLayoutEditorTrayFooter(session: session)
+        }
     }
 
     // MARK: - Actions - Header

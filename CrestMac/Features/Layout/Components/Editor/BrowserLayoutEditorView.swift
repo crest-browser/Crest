@@ -150,9 +150,10 @@ struct BrowserLayoutEditorView: View {
             BrowserLayoutEditorTray(model: model, session: session, pieces: pieces.lifted, editor: pieces.editor)
                 // Carrying a piece leaves the tray's pictures alone.
                 .equatable()
-                // In the page's place, which takes a piece dropped
-                // anywhere on it out of the layout.
-                .frame(width: frame.tray.width, height: frame.tray.height)
+                // In the page's place, as tall as it holds, at its top.
+                // A piece dropped anywhere on the page goes out of the
+                // layout.
+                .frame(width: frame.tray.width, height: frame.tray.height, alignment: .top)
                 .offset(x: frame.tray.minX, y: frame.tray.minY)
             if let shown = session.shown, pieces.editor != nil {
                 ForEach(frame.closedEdges(of: shown), id: \.edge.tag) { zone in
@@ -375,6 +376,11 @@ struct BrowserLayoutEditorView: View {
             return
         }
         if side.isRail { session.setWidth(of: edge, to: Double(LayoutEdge.standardSideWidth)) }
+        // A wide sidebar keeps the person's own width, as dragging its edge
+        // outside the editor does, and new windows open with it.
+        if let committed = model.commitSidebarWidth(CGFloat(settled)) {
+            BrowserRootSidebarWidthPersistence.write(Double(committed))
+        }
     }
 
     /// Lets go of a side's dragged width without settling it, when its handle

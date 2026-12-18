@@ -43,6 +43,9 @@ struct BrowserLayoutPresetDiagram: View {
                 }
                 if let trailing { side(trailing, in: size) }
             }
+            // A side holding more than the picture's height leaves the
+            // rest out, never stretching the picture.
+            .frame(width: size.width, height: size.height, alignment: .top)
             .overlay(alignment: .topLeading) { lights }
             .background { BrowserWindowAtmosphere(space: space) }
             .modifier(SpaceColorScheme(branding: space?.settings.look))
@@ -67,7 +70,8 @@ struct BrowserLayoutPresetDiagram: View {
         }
         .padding(.top, 8)
         .padding(.horizontal, 3)
-        .frame(width: width)
+        .frame(width: width, height: size.height, alignment: .top)
+        .clipped()
     }
 
     /// A bar, a band of rows across the page's top or bottom.
