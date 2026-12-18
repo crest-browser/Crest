@@ -57,6 +57,9 @@ struct BrowserLayoutEditorTray: View {
                         } content: {
                             components
                         }
+                        // Right under the components, as the place a
+                        // piece goes back to.
+                        BrowserLayoutEditorTrayFooter(session: session)
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -72,7 +75,6 @@ struct BrowserLayoutEditorTray: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            BrowserLayoutEditorTrayFooter(session: session)
         }
         .padding(Self.inset)
         .overlay { BrowserLayoutEditorTrayWash(session: session, shape: shape) }
@@ -236,10 +238,11 @@ private struct BrowserLayoutEditorPresetButton: View {
                     if let layout {
                         BrowserLayoutPresetDiagram(layout: layout, space: space)
                     } else {
-                        Color.clear.aspectRatio(16 / 10, contentMode: .fit)
+                        Color.clear
                     }
                 }
                 .padding(3)
+                .frame(height: BrowserLayoutPresetDiagram.height)
                 .background { well.fill(isHovering ? CrestColor.selection : CrestColor.chromeSurface) }
                 .overlay {
                     if isCurrent { well.strokeBorder(CrestBrandTheme.accent, lineWidth: Self.ringWidth) }

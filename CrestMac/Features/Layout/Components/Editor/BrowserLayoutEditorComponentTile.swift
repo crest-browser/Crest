@@ -25,6 +25,10 @@ struct BrowserLayoutEditorComponentTile: View {
     private static let pictureWidth: CGFloat = 210
     /// How far a wide component is scaled down into the well.
     private static let pictureScale: CGFloat = 0.56
+    /// The width the address field is drawn at, and how far it is scaled,
+    /// which keeps its words legible in the well.
+    private static let fieldWidth: CGFloat = 168
+    private static let fieldScale: CGFloat = 0.8
     /// How far a placed component fades.
     private static let placedOpacity = 0.5
 
@@ -97,6 +101,18 @@ struct BrowserLayoutEditorComponentTile: View {
             } else if kind == .flexibleSpace {
                 BrowserLayoutPiecePlaceholder(kind: kind, form: .bar)
                     .frame(width: 60, height: 24)
+            } else if kind == .addressField {
+                BrowserLayoutFieldStandIn(kind: kind, form: .bar)
+                    .frame(width: Self.fieldWidth, height: BrowserLayoutPlan.rowHeight)
+                    .scaleEffect(Self.fieldScale)
+                    .frame(
+                        width: Self.fieldWidth * Self.fieldScale, height: BrowserLayoutPlan.rowHeight * Self.fieldScale)
+            } else if kind == .siteControls {
+                BrowserLayoutFieldStandIn(kind: kind, form: .bar)
+            } else if kind.isConditional {
+                widgetRow
+            } else if kind == .pinnedExtensions {
+                extensions
             } else {
                 BrowserLayoutPieceView(piece: sample, form: .bar, context: pieces.lifted)
                     .environment(\.browserLayoutIsPicture, true)
@@ -115,6 +131,35 @@ struct BrowserLayoutEditorComponentTile: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: CrestRadius.compact, style: .continuous))
         .allowsHitTesting(false)
+    }
+
+    /// A widget as its row of the sidebar's widget card: its symbol on a
+    /// tile and its name, at the size the card draws them.
+    private var widgetRow: some View {
+        HStack(spacing: CrestSpacing.small) {
+            CrestIconTile(systemImage: kind.symbol, color: CrestBrandTheme.accent, size: 24, symbolSize: 12)
+            Text(kind.title)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        }
+        .padding(.horizontal, CrestSpacing.small)
+    }
+
+    /// The extensions the person pinned in the shown Space, as the bar
+    /// draws them, after their symbol, which stands alone where none are
+    /// pinned or the engine runs none.
+    private var extensions: some View {
+        HStack(spacing: CrestSpacing.extraSmall) {
+            Image(systemName: kind.symbol)
+                .font(.system(size: 14, weight: .medium))
+                .frame(width: 28, height: 28)
+            if let space = pieces.model.browser.shownSpace {
+                BrowserEngineToolbarAccessory(page: nil, space: space, browser: pieces.model.browser) { false }
+                    .fixedSize()
+            }
+        }
+        .padding(.horizontal, CrestSpacing.small)
     }
 
     /// The component at the size it starts at across a bar.

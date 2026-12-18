@@ -1,17 +1,20 @@
 import SwiftUI
 
-/// A small picture of the window a layout makes, on the Space's colours:
-/// its sides, its bars and the paper page between them, each in
-/// proportion, with a mark in the Space's ink for what each holds, so the
-/// address field, the tabs and the buttons read where they stand.
+/// A small picture of the window a layout makes: its sides and its bars in
+/// the Space's colours, in proportion, round the page in the canvas's, with
+/// a mark in the Space's ink for what each holds, so the address field, the
+/// tabs and the buttons read where they stand.
 struct BrowserLayoutPresetDiagram: View {
     // MARK: - Static Variables
+
+    /// How tall the picture stands in its well, which it fills across.
+    static let height: CGFloat = 40
 
     /// The window width the picture stands for, which a side's width is a
     /// share of.
     private static let windowWidth: CGFloat = 1280
     /// How tall each bar row draws, of the picture's height.
-    private static let rowShare: CGFloat = 0.12
+    private static let rowShare: CGFloat = 0.2
     /// The thickness of a mark's line.
     private static let stroke: CGFloat = 2.5
 
@@ -34,7 +37,7 @@ struct BrowserLayoutPresetDiagram: View {
                 VStack(spacing: 0) {
                     if let top = plan.top { bar(top, in: size) }
                     RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .fill(CrestBrandPalette.paper)
+                        .fill(CrestBrandTheme.canvas)
                         .padding(2.5)
                     if let bottom = plan.bottom { bar(bottom, in: size) }
                 }
@@ -45,7 +48,6 @@ struct BrowserLayoutPresetDiagram: View {
             .modifier(SpaceColorScheme(branding: space?.settings.look))
             .clipShape(RoundedRectangle(cornerRadius: CrestRadius.compact - 2, style: .continuous))
         }
-        .aspectRatio(16 / 10, contentMode: .fit)
         .accessibilityHidden(true)
     }
 
@@ -63,7 +65,7 @@ struct BrowserLayoutPresetDiagram: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.top, 10)
+        .padding(.top, 8)
         .padding(.horizontal, 3)
         .frame(width: width)
     }
