@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The window's address bar along the top of a lone page while the address
-/// bar is on top: the sidebar's own navigation strip and address field, moved
-/// here rather than repeated, with equal room above and below them.
+/// bar is on top: the sidebar's navigation strip and the page's address field,
+/// with equal room above and below them. In Developer Mode the developer
+/// toolbar takes the address field's place in this row.
 ///
 /// The sidebar draws the same two controls while the address bar is in the
 /// sidebar, and changing placement moves them from one place to the other
@@ -102,8 +103,50 @@ struct BrowserWindowAddressBar: View {
             }
             .onDisappear { model.pageBarFieldFrames.registerWindowFrame(nil) }
             .overlay {
-                addressField
+                if let developerPage {
+                    developerAddressBar(for: developerPage)
+                } else {
+                    addressField
+                }
             }
+    }
+
+    private var developerPage: BrowserPage? {
+        guard let tab = model.browser.shownTab, tab.surface == .webPage,
+            !model.pages.isMirroringPage(for: tab.id),
+            let page = model.pages.surfacePage(for: tab.id, in: space, accessController: model.spaceAccess),
+            page.isDeveloperModeEnabled
+        else { return nil }
+        return page
+    }
+
+    private func developerAddressBar(for page: BrowserPage) -> some View {
+        HStack(spacing: BrowserPageBarMetrics.pageCard.spacing) {
+            if page.live.displayURL != nil {
+                BrowserAddressSecurityButton(
+                    page: page,
+                    isSecure: PageSecurity.isSecure(page: page.live, storedAddress: model.browser.shownTab?.url)
+                )
+            }
+            BrowserDeveloperToolbar(
+                page: page, browser: model.browser, pages: model.pages,
+                permissionCenter: model.pages.permissionCenter, isInWindowBar: true
+            )
+            .id(ObjectIdentifier(page))
+            if page.credentialHeldSaveCandidate != nil {
+                BrowserAddressSavePasswordButton(page: page)
+            }
+            if !model.browser.isDeleting(space.id), page.live.displayURL != nil {
+                BrowserSiteControlButton(
+                    configuration: BrowserSiteControlConfiguration(
+                        page: page, space: space, selectedTabID: model.browser.selectedTabID(in: space.id),
+                        presentationChanged: { model.chrome.utilityPresentation.setSiteControlPresented($0) },
+                        contextMenuPresentationChanged: {
+                            model.chrome.utilityPresentation.setSiteControlContextMenuPresented($0)
+                        })
+                )
+            }
+        }
     }
 
     /// The sidebar's own address field, reporting where it lies so the

@@ -1,3 +1,5 @@
+import { tick } from "svelte";
+
 import {
     type BrandColor,
     ClearCurrentTabs,
@@ -197,6 +199,12 @@ export class WindowSidebar {
     /** Shows the sidebar temporarily after a Space shortcut, if enabled. */
     public revealForSpaceShortcut(): void {
         this.morph.current?.revealForSpaceShortcut();
+    }
+
+    /** Reveals the tab after its row has drawn, if the window still shows it. */
+    public async revealTab(spaceId: string, tabId: string): Promise<void> {
+        await tick();
+        if (this.spaceId === spaceId && this.shownTabId === tabId) this.elements.reveal(SidebarItem.tab(tabId));
     }
 
     // #endregion
