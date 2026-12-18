@@ -384,7 +384,7 @@ struct BrowserLayoutCornerView: View {
             .frame(height: BrowserLayoutPlan.fieldHeight)
             .modifier(BrowserLayoutTitleLine(isOn: isTop, band: BrowserLayoutPlan.titleBarHeight))
             .padding(.horizontal, BrowserLayoutGrid.inset)
-            .padding(.vertical, BrowserLayoutPlan.rowInset(along: corner.corner.bar))
+            .padding(.vertical, BrowserLayoutPlan.barRowInset)
             .frame(maxHeight: .infinity, alignment: isTop ? .top : .bottom)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(corner.owner.title))
@@ -409,7 +409,7 @@ struct BrowserLayoutBarView: View {
         }
         .modifier(BrowserLayoutTitleLine(isOn: bar.region.edge == .top, band: BrowserLayoutPlan.titleBarHeight))
         .padding(.horizontal, BrowserLayoutGrid.inset)
-        .padding(.vertical, BrowserLayoutPlan.rowInset(along: bar.region.edge))
+        .padding(.vertical, BrowserLayoutPlan.barRowInset)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(bar.region.edge.title))
     }

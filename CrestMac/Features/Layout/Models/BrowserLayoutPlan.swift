@@ -91,7 +91,7 @@ struct BrowserLayoutPlan {
         let rows: [LayoutRow]
 
         var height: CGFloat {
-            BrowserLayoutPlan.barHeight(rows: rows.count, along: region.edge)
+            BrowserLayoutPlan.barHeight(rows: rows.count)
         }
 
         /// Whether a corner of its own stands at one of the bar's ends.
@@ -143,10 +143,11 @@ struct BrowserLayoutPlan {
     /// the side's top and bottom: the gap today's sidebar keeps between the
     /// address field and the pinned tabs, at the person's spacing.
     static var blockGap: CGFloat { BrowserSidebarMetrics.topSectionGap }
-    /// The band of a bar's first row along the window's top: as tall as the
-    /// window's title bar, whose middle the window's own buttons stand on,
-    /// so the bar's row has as much room above it as below.
-    nonisolated static let titleBarHeight: CGFloat = 52
+    /// The band of a bar's first row: one unit deep, as tall as the window's
+    /// title bar, whose middle the window's own buttons stand on, so the
+    /// bar's row has as much room above it as below, and as deep as a rail
+    /// is wide.
+    nonisolated static let titleBarHeight = CGFloat(LayoutEdge.unitDepth)
     /// The room above and below a row's fields in its band.
     nonisolated static var rowInset: CGFloat { (rowHeight - fieldHeight) / 2 }
     /// The room between two rows' fields in a bar, which sets their cells a
@@ -191,21 +192,14 @@ struct BrowserLayoutPlan {
         kind == .addressField || kind == .spaceSwitcher || kind == .widgets
     }
 
-    /// The band of a bar's first row along `edge`: the window's title bar
-    /// along its top, a row's band along its bottom.
-    nonisolated static func firstBand(along edge: LayoutEdge) -> CGFloat {
-        edge == .top ? titleBarHeight : rowHeight
-    }
+    /// The room above and below a bar's fields in its first row's band,
+    /// along the window's top and bottom alike.
+    nonisolated static var barRowInset: CGFloat { (titleBarHeight - fieldHeight) / 2 }
 
-    /// The room above and below a bar's fields along `edge`.
-    nonisolated static func rowInset(along edge: LayoutEdge) -> CGFloat {
-        (firstBand(along: edge) - fieldHeight) / 2
-    }
-
-    /// How tall a bar of `rows` rows stands along `edge`: its first row's
-    /// band, and a field and the room between rows for each further row.
-    nonisolated static func barHeight(rows: Int, along edge: LayoutEdge) -> CGFloat {
-        rows <= 0 ? 0 : firstBand(along: edge) + CGFloat(rows - 1) * (fieldHeight + rowGap)
+    /// How tall a bar of `rows` rows stands: its first row's band, one unit
+    /// deep, and a field and the room between rows for each further row.
+    nonisolated static func barHeight(rows: Int) -> CGFloat {
+        rows <= 0 ? 0 : titleBarHeight + CGFloat(rows - 1) * (fieldHeight + rowGap)
     }
 
     // MARK: - Variables

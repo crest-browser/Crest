@@ -96,6 +96,41 @@ struct BrowserLayoutGrid: Equatable, Sendable {
         guard columns > 0 else { return 0 }
         return (2 * inset + (CGFloat(columns) - 0.5) * (designedColumn + gap) - gap).rounded(.up)
     }
+
+    // MARK: - Actions - Settling
+
+    /// How wide a side holding `columns` columns stands with `gap` between
+    /// them.
+    static func width(columns: Int, gap: CGFloat) -> CGFloat {
+        (2 * inset + CGFloat(columns) * (designedColumn + gap) - gap).rounded(.up)
+    }
+
+    /// The widths a side settles at, up to `most`, a whole number of columns
+    /// each at the person's spacing, as a bar settles at a whole number of
+    /// rows: a rail one unit wide, as deep as a bar's single row, then a
+    /// wide side at each count of columns from the narrowest a wide side
+    /// stands.
+    @MainActor static func sideWidths(upTo most: CGFloat) -> [CGFloat] {
+        let gap = spacedGap
+        let wide = (1...).lazy
+            .map { width(columns: $0, gap: gap) }
+            .prefix(while: { $0 <= most })
+            .filter { $0 >= CGFloat(LayoutEdge.wideMinimumWidth) }
+        return [CGFloat(LayoutEdge.railMinimumWidth)] + Array(wide)
+    }
+
+    /// The width a side settles at nearest `width`, up to `most`.
+    @MainActor static func settled(_ width: CGFloat, upTo most: CGFloat = CGFloat(LayoutEdge.wideMaximumWidth))
+        -> CGFloat
+    {
+        sideWidths(upTo: most).min { abs($0 - width) < abs($1 - width) } ?? width
+    }
+
+    /// How many columns a side `width` wide stands on, counting a rail as
+    /// one, at the person's spacing.
+    @MainActor static func count(ofSide width: CGFloat) -> Int {
+        width <= CGFloat(LayoutEdge.railMaximumWidth) ? 1 : BrowserLayoutGrid(width: width).count
+    }
 }
 
 // MARK: - Environment

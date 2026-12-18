@@ -4,8 +4,9 @@ import SwiftUI
 /// The grabber on an open region's inner edge: down a side's, which a drag
 /// widens or narrows into a rail, or across a bar's, which a drag gives
 /// another row or takes one away. Clicked, it picks the region, whose
-/// settings the editor's column shows. A region that hides until pointed at
-/// shows it beside the grabber.
+/// settings the editor's column shows. While it is dragged, the count of
+/// columns or rows it stands at shows beside the grabber; at rest, a region
+/// that hides until pointed at shows that there instead.
 struct BrowserLayoutEditorRegionHandle: View {
     // MARK: - Static Variables
 
@@ -23,6 +24,9 @@ struct BrowserLayoutEditorRegionHandle: View {
     /// one.
     let resize: (CGFloat) -> Void
     let endResize: () -> Void
+    /// The columns or rows the region stands at while it is being sized,
+    /// by its grabber or by the edge's as it opens.
+    private var readout: Text?
 
     @State private var isHovering = false
     @State private var isHeld = false
@@ -31,14 +35,27 @@ struct BrowserLayoutEditorRegionHandle: View {
     private var isSide: Bool { region.edge.isSide }
     private var isPicked: Bool { session.selected == .region(region.edge) }
 
+    // MARK: - Mutators
+
+    /// The handle showing `readout`, the columns or rows its region stands
+    /// at, while the region is being sized.
+    func readout(_ readout: Text?) -> Self {
+        var handle = self
+        handle.readout = readout
+        return handle
+    }
+
     // MARK: - Actions - Presentation
 
     var body: some View {
         BrowserLayoutEditorGrabber(
-            isVertical: isSide, length: Self.length, isHovered: isHovering, isHeld: isHeld || isPicked
+            isVertical: isSide, length: Self.length, isHovered: isHovering,
+            isHeld: isHeld || isPicked || readout != nil
         )
         .overlay(alignment: hiddenMarkAlignment) {
-            if region.autoHides {
+            if let readout {
+                readoutChip(readout)
+            } else if region.autoHides {
                 Image(systemName: "eye.slash")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(.secondary)
@@ -68,12 +85,54 @@ struct BrowserLayoutEditorRegionHandle: View {
             )
         }
         .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: isHovering)
+        .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: readout == nil)
         .help(Text(isSide ? "Drag to resize. Click for its settings." : "Drag for rows. Click for its settings."))
         .accessibilityElement()
         .accessibilityLabel(Text(region.edge.title))
         .accessibilityValue(region.autoHides ? Text("Hides until pointed at") : Text("Always shown"))
         .accessibilityAction(named: Text("Hide Until Pointed At")) {
             session.setAutoHides(region.edge, !region.autoHides)
+        }
+    }
+
+    /// The count, on paper like the size chip of a piece, standing clear of
+    /// the grabber on the page's side.
+    private func readoutChip(_ readout: Text) -> some View {
+        readout
+            .font(.system(size: 11, weight: .semibold))
+            .monospacedDigit()
+            .foregroundStyle(CrestBrandPalette.ink)
+            .padding(.horizontal, 8)
+            .frame(height: BrowserLayoutEditorSizeChip.height)
+            .background { Capsule().fill(CrestBrandPalette.paper) }
+            .crestElevation(.control)
+            .fixedSize()
+            // Hung from the grabber's page-side edge, it reaches onto the page.
+            .frame(width: isSide ? 0 : nil, height: isSide ? nil : 0, alignment: readoutAnchor)
+            .offset(readoutOffset)
+            .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
+            .accessibilityHidden(true)
+    }
+
+    /// Where the count hangs from the grabber's page-side edge: by its own
+    /// edge toward the region, so it reaches away from it.
+    private var readoutAnchor: Alignment {
+        switch region.edge {
+        case .leading: .leading
+        case .trailing: .trailing
+        case .top: .top
+        default: .bottom
+        }
+    }
+
+    /// How far the count stands from the handle's edge on the page's side.
+    private var readoutOffset: CGSize {
+        let gap: CGFloat = 4
+        switch region.edge {
+        case .leading: return CGSize(width: gap, height: 0)
+        case .trailing: return CGSize(width: -gap, height: 0)
+        case .top: return CGSize(width: 0, height: gap)
+        default: return CGSize(width: 0, height: -gap)
         }
     }
 

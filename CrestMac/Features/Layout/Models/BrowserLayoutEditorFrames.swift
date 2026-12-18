@@ -248,7 +248,7 @@ struct BrowserLayoutEditorFrames {
         let shift = edge == .top ? titleShift(inBand: BrowserLayoutPlan.titleBarHeight) : 0
         for (index, row) in bar.rows.enumerated() {
             let y =
-                rect.minY + BrowserLayoutPlan.rowInset(along: edge) + shift + CGFloat(index)
+                rect.minY + BrowserLayoutPlan.barRowInset + shift + CGFloat(index)
                 * (BrowserLayoutPlan.fieldHeight + BrowserLayoutPlan.rowGap)
             let frame = CGRect(
                 x: rect.minX + BrowserLayoutGrid.inset, y: y, width: rect.width - 2 * BrowserLayoutGrid.inset,
@@ -264,9 +264,9 @@ struct BrowserLayoutEditorFrames {
         let row = BrowserLayoutPlan.row(of: corner)
         let y =
             corner.corner.bar == .top
-            ? rect.minY + BrowserLayoutPlan.rowInset(along: .top)
+            ? rect.minY + BrowserLayoutPlan.barRowInset
                 + titleShift(inBand: BrowserLayoutPlan.titleBarHeight)
-            : rect.maxY - BrowserLayoutPlan.rowInset(along: .bottom) - BrowserLayoutPlan.fieldHeight
+            : rect.maxY - BrowserLayoutPlan.barRowInset - BrowserLayoutPlan.fieldHeight
         let frame = CGRect(
             x: rect.minX + BrowserLayoutGrid.inset, y: y, width: rect.width - 2 * BrowserLayoutGrid.inset,
             height: BrowserLayoutPlan.fieldHeight)

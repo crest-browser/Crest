@@ -129,10 +129,6 @@ public sealed class LayoutPieceKind {
     /// the Space switcher's capsule.
     public const double FieldPoints = 36;
 
-    /// The room from a row's first and last cell to its region's edges, in
-    /// points.
-    public const double RowEndPoints = 12;
-
     /// The room from a wide side's full-width pieces to its edges, in
     /// points. The room between them down the side follows the person's
     /// sidebar spacing, as today's sidebar does.

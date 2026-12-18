@@ -26,9 +26,15 @@ public sealed class LayoutEdge {
     /// The most rows a bar holds.
     public const int MaximumBarRows = 2;
 
+    /// How deep one unit of an edge is: as tall as the window's title bar.
+    /// A bar's single row stands this tall and a rail this wide, so one unit
+    /// reads alike down a side and across a bar.
+    public const double UnitDepth = 52;
+
     /// The narrowest and widest a rail is: a side that draws its pieces as
-    /// icons, the narrowest one cell with a row's ends either side of it.
-    public const double RailMinimumWidth = LayoutPieceKind.UnitPoints + 2 * LayoutPieceKind.RowEndPoints;
+    /// icons. A rail settles one unit wide; a wider one, up to the most, still
+    /// draws as a rail.
+    public const double RailMinimumWidth = UnitDepth;
     public const double RailMaximumWidth = 100;
 
     /// The narrowest and widest a wide side is, which draws its pieces whole.
@@ -82,14 +88,11 @@ public sealed class LayoutEdge {
         width == 0 || (width >= RailMinimumWidth && width <= RailMaximumWidth) || (width >= WideMinimumWidth && width <= WideMaximumWidth);
 
     /// The nearest width a side may keep to `width`: closed under half a rail,
-    /// a rail, or whichever end of the gap between rail and wide side is
-    /// nearer.
+    /// a rail one unit wide, or a wide side, whichever is nearer.
     public static double SettledSideWidth(double width) {
         if (!double.IsFinite(width) || width < RailMinimumWidth / 2) return 0;
-        if (width < RailMinimumWidth) return RailMinimumWidth;
-        if (width > RailMaximumWidth && width < WideMinimumWidth)
-            return width - RailMaximumWidth < WideMinimumWidth - width ? RailMaximumWidth : WideMinimumWidth;
-        return Math.Round(Math.Min(WideMaximumWidth, width));
+        if (width < (RailMinimumWidth + WideMinimumWidth) / 2) return RailMinimumWidth;
+        return Math.Round(Math.Clamp(width, WideMinimumWidth, WideMaximumWidth));
     }
 
     /// Whether a side `width` points wide draws its pieces as a rail.

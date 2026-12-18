@@ -425,15 +425,10 @@ enum BrowserLayoutEdit {
         return layout
     }
 
-    /// `width` rounded to a side's: a rail between its narrowest and widest,
-    /// or a wide side between its, whichever it is nearer.
+    /// `width` settled to a side's: a rail one unit wide, or a wide side on
+    /// a whole number of columns, whichever it is nearer.
     static func settledWidth(_ width: Double) -> Double {
-        let railMaximum = Double(LayoutEdge.railMaximumWidth)
-        let wideMinimum = Double(LayoutEdge.wideMinimumWidth)
-        if width < (railMaximum + wideMinimum) / 2 {
-            return min(railMaximum, max(Double(LayoutEdge.railMinimumWidth), width.rounded()))
-        }
-        return min(Double(LayoutEdge.wideMaximumWidth), max(wideMinimum, width.rounded()))
+        Double(BrowserLayoutGrid.settled(CGFloat(width)))
     }
 
     /// `piece` sized as it starts down a side's column, or in a bar or a row.
