@@ -156,6 +156,10 @@ final class BrowserPictureInPictureWindow: NSPanel {
     private let backdrop = NSHostingView(rootView: BrowserWindowAtmosphere(space: nil))
     /// Where the video is, which the engine reports and the controls draw.
     let playback = BrowserPictureInPicturePlayback()
+    /// The Page Subtitles the presenter reports, which the subtitle view draws
+    /// over the video and under the controls.
+    let subtitles = BrowserPictureInPictureSubtitles()
+    private lazy var subtitleView = BrowserPictureInPictureSubtitleView(subtitles: subtitles)
     private var top: NSView?
     private var transport: NSView?
     private var timeline: NSView?
@@ -239,6 +243,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
         videoContainer.layer?.backgroundColor = NSColor.black.cgColor
         videoContainer.layer?.masksToBounds = true
         surface.addSubview(videoContainer)
+        surface.addSubview(subtitleView)
         contentView = surface
 
         let actions = controlActions
@@ -367,6 +372,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
             video.frame = videoContainer.bounds
         }
         layoutControls(in: bounds.insetBy(dx: Self.controlInset + borderWidth, dy: Self.controlInset + borderWidth))
+        layoutSubtitles()
         CATransaction.commit()
     }
 
@@ -508,6 +514,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
         let shouldShow = drag?.resizes != true && (pointerIsInside || isKeyWindow)
         guard shouldShow != controlsVisible else { return }
         controlsVisible = shouldShow
+        layoutSubtitles(animated: animated)
         let targetAlpha: CGFloat = shouldShow ? 1 : 0
         if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             NSAnimationContext.runAnimationGroup { context in
@@ -517,6 +524,30 @@ final class BrowserPictureInPictureWindow: NSPanel {
             }
         } else {
             for control in controls { control.alphaValue = targetAlpha }
+        }
+    }
+
+    // MARK: - Actions - Subtitles
+
+    /// Lays the subtitle view over the video, its band lifted clear of the
+    /// timeline while the controls show, moving with the controls' fade when
+    /// `animated`.
+    private func layoutSubtitles(animated: Bool = false) {
+        if subtitleView.frame != videoContainer.frame { subtitleView.frame = videoContainer.frame }
+        let floor: CGFloat =
+            if controlsVisible, let timeline, !timeline.isHidden {
+                timeline.frame.maxY + Self.controlGap - videoContainer.frame.minY
+            } else {
+                0
+            }
+        guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            subtitleView.place(above: floor)
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Self.controlsFadeDuration
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            subtitleView.place(above: floor, animated: true)
         }
     }
 

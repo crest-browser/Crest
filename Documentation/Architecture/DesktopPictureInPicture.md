@@ -50,6 +50,9 @@ uses a typed implementation pointer, following Crest's existing inspector
 access pattern. The preference is enabled before constructing each page's
 WKWebView, including adopted popup configurations. Missing SPI fails closed.
 The iOS configuration property with a similar name is unavailable on macOS.
+A page that keeps rendering for PiP turns off occlusion detection through
+`-[WKWebView _setWindowOcclusionDetectionEnabled:]`, resolved the same way,
+and restores the earlier value when PiP ends.
 
 Crest's direct-distribution Mac app uses hardened runtime without App Sandbox.
 
@@ -68,9 +71,11 @@ The Crest host implements Chromium's video overlay window interface through the
 shared picture-in-picture presentation entry point. A dedicated compositor
 embeds the video's Viz surface and sends its Core Animation layers to the panel.
 The source tab keeps its own player and media session. Blink renders WebVTT
-outside the video surface, so the host reads the showing caption and subtitle
-cues from the active PiP document and displays their text in the floating view.
-The host stops reading cues when the presentation ends. The playback
+outside the video surface, so the host reads the Text-Track Subtitles, the
+showing caption and subtitle cues, from the active PiP document and displays
+their text in the floating view. The host stops reading cues when the
+presentation ends. Page Subtitles reach the player another way, as
+"Subtitles" below describes. The playback
 and close callbacks go through Chromium's existing video controller and window
 manager. The host reports the controller's media position to the presenter and
 carries out its skip action through the controller's seek, which uses the
@@ -84,6 +89,70 @@ content when it shows no web page, naming the site that asks, and brings the
 window forward when another window or app is in front. The picker takes the
 keyboard while it shows: Escape or its close button refuses, and closing the
 asking tab withdraws the question.
+
+## Subtitles
+
+The player shows two kinds of subtitles. Text-Track Subtitles are the video's
+own showing WebVTT cues of kind captions or subtitles, which Chromium's host
+reads and draws as above. Page Subtitles are lines a site draws as page
+elements over its video, which no engine sees as part of the video.
+
+The core-owned `page_subtitles` content bridge reads Page Subtitles on both
+engines, in every frame of a page, so a video embedded from another site is
+read in its own frame. Its table of Site Caption Readers gives each site's
+hosts, the selector of its subtitle container, the selector of each line in
+it and the selector of each separately styled segment of a line (`segment`).
+YouTube (`youtube.com`, `m.youtube.com` and `youtube-nocookie.com`, with
+their subdomains) is the only entry. The bridge acts only in the document whose
+video enters Picture in Picture. It ties the container to that video through
+the player around it, so another player's or an unrelated video's subtitles
+are never read, and watches that player for changes. Each line is a list of
+runs, one for each stretch of text in one style, which the bridge reads from
+each segment's inline style as the site renders it, the viewer's own caption
+options in the site included: its text colour, as the CSS string, and whether
+it is italic, bold or underlined. Empty segments are dropped, whitespace is
+collapsed across a line's runs, and neighbouring runs in the same style are
+joined. The message is `{"lines": [[{"text", "color", "italic", "bold",
+"underline"}, …], …]}`, with no lines for no subtitles, and carries at most
+500 UTF-16 units of text in at most 64 runs, the last run cut short. The bridge
+posts only when the lines change, and posts none when the video leaves Picture
+in Picture or the page hides. On WebKit the presentation mode can change before
+the player opens, so when the same video then enters Picture in Picture the
+bridge posts its current lines again, even unchanged. The player mirrors the
+page: subtitles show only while the site shows them, so turning them off in the
+page clears them from the player.
+
+The lines go from the bridge to the page and on to the presenter, never
+through the core. The presenter shows only the lines of the page whose video
+it presents, and clears them when the player closes. Crest applies the same
+caps when it decodes the message. It reads a colour only in the `rgb()`
+and `rgba()` forms a browser gives an inline colour in; a run in any other
+colour takes the caption style's. The player draws the lines between the video
+and its controls in the caption style from Accessibility settings: its window
+colour, opacity and corner radius as the band's box, and its background colour
+and opacity behind the text, or a dark band where it gives none. The site's
+segment background is ignored. Each run keeps the page's italic, bold and
+underline. Its text colour and opacity follow WebKit's rule for each property:
+the page's value wins unless the person chose a customized caption style with
+"Allow video to override" off for that property, which macOS reports as its
+use-value behavior. A run with no page colour takes the style's text colour and
+opacity, and for any other run each property the style wins takes the style's
+value, with white where the style gives no colour. The accessibility value
+stays the plain text. They sit at 5.5% of the
+video's height and 9% of it above the video's bottom, as Chromium's host
+places Text-Track Subtitles. While the controls show, the subtitles rise clear of the
+timeline. So that the two kinds never show together, the bridge switches each
+of the floated video's text tracks that is showing to hidden while it finds a
+caption container for that video, and hides any track the site shows or adds
+meanwhile. YouTube shows a track when its video floats on WebKit, whose player
+would otherwise draw those cues as well; Chromium's host reads only showing
+tracks. Without a container the bridge has no lines to show, so the video keeps
+its tracks and the player draws their cues. When the container goes away, the
+video leaves Picture in Picture or the page hides, the bridge shows again the
+tracks it hid that are still the video's and that the site has not switched to
+another mode meanwhile, and never changes any other track. The bridge reads the
+lines again when the captions' elements, text or inline styles change, so a
+segment whose colour changes without new text shows the new colour.
 
 ## Ownership and tab transitions
 
@@ -162,8 +231,27 @@ presentation inline. Automatic cancellation never targets an unrelated
 manually entered session.
 
 An active or pending PiP presentation protects the source page from automatic
-unloading, including when playback is paused. The original WKWebView and
-media pipeline remain alive while its view is detached. Closing, explicitly
+unloading, including when playback is paused. While a WebKit page has a video
+in PiP, or is entering it, switching away from its tab or its Space keeps its
+WKWebView in the window, out of sight below the window's content, where it
+takes no clicks or keys and assistive technologies do not see it. One rule
+places the view: it stays in the host showing it while the window draws that
+host and the host still holds its page. Otherwise it shows in the newest host
+the window draws that holds the page, or else waits in the window out of
+sight, even after no tab holds it any more. It leaves the window only when the
+window closes, and then goes to another open window that holds the page, or
+else leaves every window. A Space the window does not show stays
+hidden with its page's host in it, so the view leaves that host rather than
+stay in a hidden view, which WebKit stops drawing; the host takes it back when
+its Space shows again, as does the host of a pinned tab in another Space of a
+group. The same holds for a Space's host the window drops without hiding it
+first. The page keeps rendering, as
+Chromium's hidden-but-painting page with a PiP video does, so scripts that draw
+on animation frames, such as a site's captions, keep updating. WebKit's window
+occlusion detection is off for that view meanwhile, so a covered Crest window
+does not stop it either; a minimized window still does. When PiP ends, the
+view leaves the window unless a tab shows it again or a hidden Space still
+holds it, which takes it back as before. Closing, explicitly
 unloading, navigating, or terminating the source ends its presentation.
 Locking a protected Space also closes its video, including a Space in the
 background, as the core asks.
@@ -240,9 +328,11 @@ and is not subject to the automatic classifier.
 
 ## Validation
 
-Retained tests cover the player's resize geometry. The core's tests cover
-ending PiP when a page comes back on screen, and the return control's routing
-to the owning window, Space and tab.
+Retained tests cover the player's resize geometry, and the bridge hiding a
+floated video's text tracks only while it finds a caption container, showing
+them again when the container goes, and posting a caption segment's inline
+style change. The core's tests cover ending PiP when a page comes back on
+screen, and the return control's routing to the owning window, Space and tab.
 
 Exercise the actual macOS PiP controls in an isolated app with a disposable video
 fixture on both engines. Check each automatic trigger independently, including
@@ -261,5 +351,5 @@ page and media pipeline alive.
 
 The Chromium adapter uses the same macOS controller WebKit uses for its
 remote layer. Both engines own their live media and send the system a
-presentation surface. Text tracks follow the engine's rendering of that
-surface. See [WebKit's controller integration](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/platform/mac/VideoPresentationInterfaceMac.mm).
+presentation surface. Text-Track Subtitles follow the engine's rendering of
+that surface; Page Subtitles come from the page, as "Subtitles" describes. See [WebKit's controller integration](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/platform/mac/VideoPresentationInterfaceMac.mm).

@@ -52,4 +52,7 @@ enum CrestOpacity {
     static let prominentStatusSurface = 0.6
     /// A status colour washed under a row or tag, beneath its own text.
     static let statusFill = 0.18
+    /// The black band under subtitles drawn over a video, where the person's
+    /// caption style in Accessibility settings gives none.
+    static let subtitleBand = 0.8
 }
