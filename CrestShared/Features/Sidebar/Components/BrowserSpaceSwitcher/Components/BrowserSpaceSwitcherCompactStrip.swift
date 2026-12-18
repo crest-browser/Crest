@@ -29,6 +29,7 @@ struct BrowserSpaceSwitcherCompactStrip<OuterCorner: View, InnerCorner: View>: V
     let downloads: BrowserSpaceSwitcherDownloads
 
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.spaceSwitcherCorners) private var corners
 
     private var sidebarOnRight: Bool { BrowserDeviceAppearanceStore.shared.sidebarOnRight }
 
@@ -69,10 +70,7 @@ struct BrowserSpaceSwitcherCompactStrip<OuterCorner: View, InnerCorner: View>: V
                             BrowserSpaceSwitcherLayout.trailingUtilityAccessibilityPriority
                         )
                 }
-                .padding(
-                    .horizontal,
-                    BrowserSpaceSwitcherLayout.compactStripHorizontalInset
-                )
+                .padding(.horizontal, corners.inset)
 
                 BrowserSpaceSwitcherCompactPicker(
                     spaces: spaces,
@@ -127,13 +125,10 @@ struct BrowserSpaceSwitcherCompactStrip<OuterCorner: View, InnerCorner: View>: V
         }
     }
 
-    /// A shell's control in the square every corner of the strip keeps.
+    /// A shell's control in the room every corner of the strip keeps.
     private func cornerControl(_ control: some View) -> some View {
         control
-            .frame(
-                width: BrowserSpaceSwitcherLayout.utilityButtonSize,
-                height: BrowserSpaceSwitcherLayout.utilityButtonSize
-            )
+            .frame(width: corners.width, height: BrowserSpaceSwitcherLayout.utilityButtonSize)
     }
 
     private func utilityWidth(at edge: HorizontalEdge) -> CGFloat {
@@ -141,7 +136,7 @@ struct BrowserSpaceSwitcherCompactStrip<OuterCorner: View, InnerCorner: View>: V
             edge == sidebarEdge
             ? accessories.sidebarToggle != nil || outerCorner != nil
             : accessories.commonLists != nil || innerCorner != nil
-        return isOccupied ? BrowserSpaceSwitcherLayout.utilityButtonSize : 0
+        return isOccupied ? corners.width : 0
     }
 
     private func toggleButton(
@@ -176,4 +171,28 @@ struct BrowserSpaceSwitcherCompactStrip<OuterCorner: View, InnerCorner: View>: V
             recordFrame: commonLists.recordTriggerFrame
         )
     }
+}
+
+/// Where a compact strip's corner controls stand: how wide each is, and
+/// how far in from the strip's ends.
+struct BrowserSpaceSwitcherCorners: Equatable, Sendable {
+    // MARK: - Static Variables
+
+    /// A square a utility button wide, as far in as the rows above.
+    static let standard = BrowserSpaceSwitcherCorners(
+        width: BrowserSpaceSwitcherLayout.utilityButtonSize,
+        inset: BrowserSpaceSwitcherLayout.compactStripHorizontalInset)
+
+    // MARK: - Variables
+
+    let width: CGFloat
+    let inset: CGFloat
+}
+
+// MARK: - Environment
+
+extension EnvironmentValues {
+    /// Where the Space switcher's corner controls stand, which a shell whose
+    /// sidebar stands on columns sets to its first and last.
+    @Entry var spaceSwitcherCorners = BrowserSpaceSwitcherCorners.standard
 }

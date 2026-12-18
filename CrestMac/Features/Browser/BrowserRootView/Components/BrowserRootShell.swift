@@ -275,7 +275,8 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                     if let plan {
                         layoutRegion(plan, flyoutChanged: { model.chrome.isBarFlyoutShown = $0 }) { pieces in
                             BrowserLayoutBarsLayer(
-                                plan: plan, context: pieces, ends: barEnds(plan, placement: placement, insets: insets))
+                                plan: plan, context: pieces, ends: barEnds(plan, placement: placement, insets: insets),
+                                grid: plan.barGrid(sidebarWidth: model.sidebarWidth))
                         }
                     } else {
                         // Over the page and the sidebar alike, so the field it
@@ -386,6 +387,9 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                 plan: plan,
                 windowControls: windowControlsAnchor
             )
+            // A drag against its floor shakes what the sidebar holds, as a
+            // field refuses what it can't take; the window's buttons stay.
+            .modifier(CrestBoundaryShake(hits: model.sidebarFloorHits))
             // The window's buttons ride on the card along its top edge, or
             // in a customized layout wherever their piece stands.
             .overlay(alignment: .top) {

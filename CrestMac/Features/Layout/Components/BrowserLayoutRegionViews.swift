@@ -103,6 +103,8 @@ struct BrowserLayoutSideContent: View {
         )
         .environment(\.spacePagerPresentation, spacePagerPresentation)
         .environment(\.spaceSidebarBands, sidebarBands)
+        // Its rows stand on the columns its width holds.
+        .environment(\.browserLayoutGrid, BrowserLayoutGrid(width: givenWidth ?? CGFloat(side.region.extent)))
         .environment(
             \.browserLayoutSpaceParts,
             BrowserLayoutSpaceParts(side: shown, context: context, followsBand: spaceFollowsBand(in: blocks))
@@ -252,7 +254,7 @@ struct BrowserLayoutSideItem: View {
                 .frame(height: BrowserLayoutPlan.fieldHeight)
                 // Along the window's top, on the line of its buttons.
                 .modifier(BrowserLayoutTitleLine(isOn: isTitleRow))
-                .padding(.horizontal, BrowserLayoutPlan.rowEnd)
+                .padding(.horizontal, BrowserLayoutGrid.inset)
                 .frame(height: BrowserLayoutPlan.rowHeight)
                 // The room round the row moves the window as the row does.
                 .background { BrowserLayoutChromeSurface(isInEditor: context.isInEditor) }
@@ -271,6 +273,7 @@ struct BrowserLayoutRow: View {
 
     /// The pieces the row folded away, which its overflow button offers.
     @State private var folded: Set<UUID> = []
+    @Environment(\.browserLayoutGrid) private var grid
 
     private static let space = "browser-layout-row"
 
@@ -278,7 +281,7 @@ struct BrowserLayoutRow: View {
 
     var body: some View {
         let pieces = BrowserLayoutPlan.pieces(in: .layoutRow(row))
-        BrowserLayoutRowFit(spacing: BrowserLayoutPlan.gutter, folds: !context.isInEditor) {
+        BrowserLayoutRowFit(spacing: grid.gap, folds: !context.isInEditor) {
             ForEach(pieces) { piece in
                 BrowserLayoutPieceView(piece: piece, form: form, context: context)
                     .accessibilityHidden(folded.contains(piece.id))
@@ -294,6 +297,7 @@ struct BrowserLayoutRow: View {
                     .layoutValue(
                         key: BrowserLayoutRowFit.FoldsIntoMenu.self, value: BrowserLayoutRowOverflow.offers(piece.kind)
                     )
+                    .layoutValue(key: BrowserLayoutRowFit.IsSpace.self, value: piece.kind == .flexibleSpace)
             }
             if !growsAcross {
                 // A row nothing in it grows across leaves its end free to
@@ -342,6 +346,8 @@ struct BrowserLayoutBarsLayer: View {
     let plan: BrowserLayoutPlan
     let context: BrowserLayoutPieceContext
     var ends = Ends.none
+    /// The sidebar's columns, which the bars carry across the page.
+    var grid = BrowserLayoutGrid.standard
 
     // MARK: - Actions - Presentation
 
@@ -364,6 +370,7 @@ struct BrowserLayoutBarsLayer: View {
                 spaces: context.sidebar.availableSpaces, selectedSpaceID: context.model.browser.selectedSpaceID)
         )
         .environment(\.guardsTitleBarInput, true)
+        .environment(\.browserLayoutGrid, grid)
     }
 
     private func bar(_ bar: BrowserLayoutPlan.Bar) -> some View {
@@ -423,7 +430,7 @@ struct BrowserLayoutCornerView: View {
         BrowserLayoutRow(row: BrowserLayoutPlan.row(of: corner), form: .bar, context: context)
             .frame(height: BrowserLayoutPlan.fieldHeight)
             .modifier(BrowserLayoutTitleLine(isOn: isTop))
-            .padding(.horizontal, BrowserLayoutPlan.rowEnd)
+            .padding(.horizontal, BrowserLayoutGrid.inset)
             .padding(.vertical, BrowserLayoutPlan.rowInset)
             .frame(maxHeight: .infinity, alignment: isTop ? .top : .bottom)
             .accessibilityElement(children: .contain)
@@ -448,7 +455,7 @@ struct BrowserLayoutBarView: View {
             }
         }
         .modifier(BrowserLayoutTitleLine(isOn: bar.region.edge == .top))
-        .padding(.horizontal, BrowserLayoutPlan.rowEnd)
+        .padding(.horizontal, BrowserLayoutGrid.inset)
         .padding(.vertical, BrowserLayoutPlan.rowInset)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(bar.region.edge.title))

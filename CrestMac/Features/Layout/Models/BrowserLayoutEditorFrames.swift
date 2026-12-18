@@ -3,10 +3,11 @@ import SwiftUI
 /// Where the layout editor draws each piece of a layout, each row and each
 /// card a stack of widgets shares, in the editor's coordinates.
 ///
-/// Everything stands on the grid: a piece takes its units' cells, a control
-/// its own, and a piece that grows its share of what its row or column has
-/// left. A row's cells keep the row's ends from its region's edges, and a
-/// wide side's pieces stand a side's inset from its edges and each other. The editor lays every
+/// Everything stands on the grid: across a row, a piece takes its units'
+/// columns, a control its own, and a piece that grows its share of what its
+/// row has left; down a rail or a side, its units' cells. A row's columns
+/// keep a side's inset from its region's edges, and a wide side's pieces
+/// stand that inset from its edges and each other. The editor lays every
 /// piece out here, once per layout, and moves them itself.
 @MainActor
 struct BrowserLayoutEditorFrames {
@@ -28,6 +29,11 @@ struct BrowserLayoutEditorFrames {
         /// The room the piece's row or column spans, which a piece that
         /// grows fills.
         let reach: CGRect
+        /// How far one unit's start is from the next along the piece's row
+        /// or column, and the room between two units: a column's across a
+        /// row, a cell's down a rail.
+        var pitch = BrowserLayoutPlan.unit + BrowserLayoutPlan.gutter
+        var gap = BrowserLayoutPlan.gutter
     }
 
     /// Something down a side, as tall as its cells, or growing into what its
@@ -82,11 +88,15 @@ struct BrowserLayoutEditorFrames {
         for side in [plan.primary, plan.secondary].compactMap({ $0 }) {
             placeSide(side, in: frame.side(side.edge), plan: plan)
         }
+        // The bars carry the sidebar's columns across the page.
+        let barGrid =
+            plan.primary.flatMap { $0.isRail ? nil : BrowserLayoutGrid(width: frame.side($0.edge).width) }
+            ?? .standard
         for bar in [plan.top, plan.bottom].compactMap({ $0 }) {
-            placeBar(bar, in: frame.rect(of: bar.region.edge))
+            placeBar(bar, in: frame.rect(of: bar.region.edge), grid: barGrid)
         }
         for corner in plan.ownCorners where plan.bar(along: corner.corner.bar) != nil {
-            placeCorner(corner, in: frame.rect(of: corner.corner))
+            placeCorner(corner, in: frame.rect(of: corner.corner), grid: barGrid)
         }
     }
 
@@ -197,11 +207,12 @@ struct BrowserLayoutEditorFrames {
         if block.isRow, let row = block.items.first.flatMap(BrowserLayoutPlan.row) {
             rows[row.id] = band
             guard side.isRail else {
+                // Across the columns the side's width holds.
+                let inset = BrowserLayoutGrid.inset
                 let cells = CGRect(
-                    x: band.minX + BrowserLayoutPlan.rowEnd,
-                    y: band.minY + BrowserLayoutPlan.rowInset + (isTitleRow ? titleShift : 0),
-                    width: band.width - 2 * BrowserLayoutPlan.rowEnd, height: BrowserLayoutPlan.fieldHeight)
-                placeRow(row, in: cells, form: .row)
+                    x: band.minX + inset, y: band.minY + BrowserLayoutPlan.rowInset + (isTitleRow ? titleShift : 0),
+                    width: band.width - 2 * inset, height: BrowserLayoutPlan.fieldHeight)
+                placeRow(row, in: cells, form: .row, grid: BrowserLayoutGrid(width: band.width))
                 return
             }
             for (index, piece) in BrowserLayoutPlan.pieces(in: .layoutRow(row)).enumerated() {
@@ -255,46 +266,58 @@ struct BrowserLayoutEditorFrames {
 
     /// A bar's rows, each a field tall in its band, those along the
     /// window's top on the line of the window's buttons.
-    private mutating func placeBar(_ bar: BrowserLayoutPlan.Bar, in rect: CGRect) {
+    private mutating func placeBar(_ bar: BrowserLayoutPlan.Bar, in rect: CGRect, grid: BrowserLayoutGrid) {
         let shift = bar.region.edge == .top ? titleShift : 0
         for (index, row) in bar.rows.enumerated() {
             let y =
                 rect.minY + BrowserLayoutPlan.rowInset + shift + CGFloat(index)
                 * (BrowserLayoutPlan.fieldHeight + BrowserLayoutPlan.rowGap)
             let frame = CGRect(
-                x: rect.minX + BrowserLayoutPlan.rowEnd, y: y, width: rect.width - 2 * BrowserLayoutPlan.rowEnd,
+                x: rect.minX + BrowserLayoutGrid.inset, y: y, width: rect.width - 2 * BrowserLayoutGrid.inset,
                 height: BrowserLayoutPlan.fieldHeight)
             rows[row.id] = frame
-            placeRow(row, in: frame, form: .bar)
+            placeRow(row, in: frame, form: .bar, grid: grid)
         }
     }
 
     /// A corner of its own: its row level with its bar's row nearest the
     /// window's edge.
-    private mutating func placeCorner(_ corner: LayoutCornerRegion, in rect: CGRect) {
+    private mutating func placeCorner(_ corner: LayoutCornerRegion, in rect: CGRect, grid: BrowserLayoutGrid) {
         let row = BrowserLayoutPlan.row(of: corner)
         let y =
             corner.corner.bar == .top
             ? rect.minY + BrowserLayoutPlan.rowInset + titleShift
             : rect.maxY - BrowserLayoutPlan.rowInset - BrowserLayoutPlan.fieldHeight
         let frame = CGRect(
-            x: rect.minX + BrowserLayoutPlan.rowEnd, y: y, width: rect.width - 2 * BrowserLayoutPlan.rowEnd,
+            x: rect.minX + BrowserLayoutGrid.inset, y: y, width: rect.width - 2 * BrowserLayoutGrid.inset,
             height: BrowserLayoutPlan.fieldHeight)
         rows[row.id] = frame
-        placeRow(row, in: frame, form: .bar)
+        placeRow(row, in: frame, form: .bar, grid: grid)
     }
 
-    /// `row`'s pieces across `rect`: each its units' cells or its control's,
-    /// those that grow sharing what is left, and those sized in units giving
-    /// way toward their least width where the row is too short for them.
-    private mutating func placeRow(_ row: LayoutRow, in rect: CGRect, form: BrowserLayoutPieceForm) {
-        let pieces = BrowserLayoutPlan.pieces(in: .layoutRow(row))
+    /// `row`'s pieces across `rect`, on `grid`'s columns: each its units'
+    /// columns or its control's, those that grow sharing what is left, and
+    /// those sized in units giving way toward their least width where the
+    /// row is too short for them. Room that holds nothing gives way first,
+    /// as the window's rows let it.
+    private mutating func placeRow(
+        _ row: LayoutRow, in rect: CGRect, form: BrowserLayoutPieceForm, grid: BrowserLayoutGrid
+    ) {
+        let all = BrowserLayoutPlan.pieces(in: .layoutRow(row))
+        var pieces = all
+        func least(_ pieces: [LayoutPiece]) -> CGFloat {
+            pieces.map { Self.growsAcross($0) ? CGFloat($0.kind.minimumWidth) : Self.acrossWidth($0, grid: grid) }
+                .reduce(0, +) + CGFloat(max(0, pieces.count - 1)) * grid.gap
+        }
+        for piece in all.reversed() where piece.kind == .flexibleSpace && least(pieces) > rect.width + 0.5 {
+            pieces.removeAll { $0.id == piece.id }
+        }
         guard !pieces.isEmpty else { return }
         let grows = pieces.map(Self.growsAcross)
         var widths = pieces.map { piece in
-            Self.growsAcross(piece) ? CGFloat(piece.kind.minimumWidth) : Self.acrossWidth(piece)
+            Self.growsAcross(piece) ? CGFloat(piece.kind.minimumWidth) : Self.acrossWidth(piece, grid: grid)
         }
-        let gaps = CGFloat(pieces.count - 1) * BrowserLayoutPlan.gutter
+        let gaps = CGFloat(pieces.count - 1) * grid.gap
         let over = widths.reduce(0, +) + gaps - rect.width
         if over > 0 {
             // What each piece sized in units can give before its least width.
@@ -318,8 +341,10 @@ struct BrowserLayoutEditorFrames {
         Self.keep(&widths, of: pieces, within: rect.width - gaps)
         var x = rect.minX
         for (index, piece) in pieces.enumerated() {
-            add(piece, form: form, frame: Self.cell(of: piece, at: x, width: widths[index], in: rect), reach: rect)
-            x += widths[index] + BrowserLayoutPlan.gutter
+            add(
+                piece, form: form, frame: Self.cell(of: piece, at: x, width: widths[index], in: rect), reach: rect,
+                grid: grid)
+            x += widths[index] + grid.gap
         }
     }
 
@@ -346,16 +371,10 @@ struct BrowserLayoutEditorFrames {
     }
 
     /// Where `piece` stands in the room `width` wide at `x` its row gives it:
-    /// a field as tall as the row, anything else a cell tall in its middle,
-    /// and the window's buttons where AppKit draws them, the room after them
-    /// keeping today's sidebar button in its place.
+    /// a field as tall as the row, and anything else, the window's buttons
+    /// in their two columns too, a plate tall in its middle.
     private static func cell(of piece: LayoutPiece, at x: CGFloat, width: CGFloat, in rect: CGRect) -> CGRect {
         let unit = BrowserLayoutPlan.unit
-        if piece.kind == .windowButtons {
-            return CGRect(
-                x: x + BrowserLayoutPlan.windowButtonsStart - BrowserLayoutPlan.rowEnd, y: rect.midY - unit / 2,
-                width: BrowserLayoutPlan.span(2), height: unit)
-        }
         let height = BrowserLayoutPlan.standsAsField(piece.kind) ? rect.height : unit
         return CGRect(x: x, y: rect.midY - height / 2, width: width, height: height)
     }
@@ -364,17 +383,18 @@ struct BrowserLayoutEditorFrames {
         piece.kind.controlUnits == nil && (piece.grows || piece.kind == .flexibleSpace)
     }
 
-    /// How wide `piece` stands across a row: a control's cells, or its units'.
-    private static func acrossWidth(_ piece: LayoutPiece) -> CGFloat {
-        if piece.kind == .windowButtons { return BrowserLayoutPlan.windowButtonsSlot }
-        if let units = piece.kind.controlUnits { return BrowserLayoutPlan.span(Int(units)) }
-        return BrowserLayoutPlan.span(max(1, Int(piece.units)))
+    /// How wide `piece` stands across a row on `grid`: a control's columns,
+    /// or its units'.
+    private static func acrossWidth(_ piece: LayoutPiece, grid: BrowserLayoutGrid) -> CGFloat {
+        if let units = piece.kind.controlUnits { return grid.span(Int(units)) }
+        return grid.span(max(1, Int(piece.units)))
     }
 
     // MARK: - Mutators
 
     private mutating func add(
-        _ piece: LayoutPiece, form: BrowserLayoutPieceForm, frame: CGRect, reach: CGRect, isPlated: Bool = true
+        _ piece: LayoutPiece, form: BrowserLayoutPieceForm, frame: CGRect, reach: CGRect, isPlated: Bool = true,
+        grid: BrowserLayoutGrid? = nil
     ) {
         // Down a wide side, a piece stands as tall as the sidebar draws it,
         // so it takes no size of its own there.
@@ -382,7 +402,10 @@ struct BrowserLayoutEditorFrames {
             form == .column
             ? nil : form.isAcross ? (piece.kind.bar ?? piece.kind.side) : (piece.kind.side ?? piece.kind.bar)
         placements.append(
-            Placement(piece: piece, form: form, frame: frame, isPlated: isPlated, span: span, reach: reach))
+            Placement(
+                piece: piece, form: form, frame: frame, isPlated: isPlated, span: span, reach: reach,
+                pitch: grid?.pitch ?? BrowserLayoutPlan.unit + BrowserLayoutPlan.gutter,
+                gap: grid?.gap ?? BrowserLayoutPlan.gutter))
         pieces[piece.id] = frame
     }
 }

@@ -7,6 +7,14 @@
       "platforms": [
         "mac"
       ]
+    },
+    {
+      "id": "sidebar-buttons-on-columns",
+      "category": "improved",
+      "message": "The sidebar's buttons line up on even columns, each button's highlight filling its column: the window buttons, the sidebar button, back, forward and reload along the top, and the Library and the Space manager at the bottom. Dragging the sidebar narrower than its buttons fit now stops it with a shake, and a sidebar left narrower than that from before keeps back, forward and reload and leaves out the sidebar button.",
+      "platforms": [
+        "mac"
+      ]
     }
   ]
 }

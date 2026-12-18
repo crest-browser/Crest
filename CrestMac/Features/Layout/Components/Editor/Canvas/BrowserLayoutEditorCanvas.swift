@@ -487,8 +487,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// where it would land nowhere.
     private func restingSize(of piece: LayoutPiece) -> CGSize {
         let units = piece.kind.controlUnits ?? piece.kind.bar?.standard ?? piece.units
-        return CGSize(
-            width: min(BrowserLayoutPlan.span(max(1, Int(units))), Self.floatingWidest), height: BrowserLayoutPlan.unit)
+        let width = BrowserLayoutGrid.standard.span(max(1, Int(units)))
+        return CGSize(width: min(width, Self.floatingWidest), height: BrowserLayoutPlan.unit)
     }
 
     private func positionCaption() {
@@ -598,19 +598,19 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     // MARK: - Actions - Sizing
 
     /// Sizes `placement`'s piece to reach `point` from its leading or top
-    /// edge, in whole cells, and to grow into what is left once dragged past
-    /// its largest size or to the end of its row or column.
+    /// edge, in whole columns across a row or cells down a rail, and to grow
+    /// into what is left once dragged past its largest size or to the end
+    /// of its row or column.
     private func size(_ placement: Placement, to point: CGPoint) {
         guard let span = placement.span else { return }
         let isAcross = placement.form.isAcross
         let extent = isAcross ? point.x - placement.frame.minX : point.y - placement.frame.minY
-        let cell = BrowserLayoutPlan.unit + BrowserLayoutPlan.gutter
-        let units = min(max(Int(((extent + BrowserLayoutPlan.gutter) / cell).rounded()), span.minimum), span.maximum)
+        let (pitch, gap) = (placement.pitch, placement.gap)
+        let units = min(max(Int(((extent + gap) / pitch).rounded()), span.minimum), span.maximum)
         let end = isAcross ? placement.reach.maxX : placement.reach.maxY
         let reachesEnd = (isAcross ? point.x : point.y) >= end - BrowserLayoutPlan.unit / 2
-        let grows =
-            span.grows
-            && (extent >= BrowserLayoutPlan.span(span.maximum) + BrowserLayoutPlan.unit / 2 || reachesEnd)
+        let largest = CGFloat(span.maximum) * pitch - gap
+        let grows = span.grows && (extent >= largest + BrowserLayoutPlan.unit / 2 || reachesEnd)
         // Each new size the handle snaps to ticks once under the pointer.
         if let snapped, snapped != (units, grows) {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)

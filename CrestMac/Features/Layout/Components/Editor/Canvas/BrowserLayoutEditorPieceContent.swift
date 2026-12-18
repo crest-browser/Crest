@@ -19,23 +19,35 @@ struct BrowserLayoutEditorPieceContent: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        BrowserLayoutPieceView(piece: piece, form: form, context: context)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .allowsHitTesting(false)
-            .environment(\.browserLayoutIsPicture, true)
-            .modifier(
-                SpaceForegroundBlend(
-                    spaces: context.sidebar.availableSpaces, selectedSpaceID: context.model.browser.selectedSpaceID)
-            )
-            .modifier(
-                SpacePagerColorScheme(spaces: context.sidebar.availableSpaces, shown: context.model.browser.shownSpace)
-            )
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(piece.kind.title))
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction(named: Text("Move Earlier")) { session.step(piece, backwards: true) }
-            .accessibilityAction(named: Text("Move Later")) { session.step(piece, backwards: false) }
-            .accessibilityAction(named: Text("Remove")) { session.remove(piece) }
-            .environment(\.self, environment)
+        GeometryReader { proxy in
+            BrowserLayoutPieceView(piece: piece, form: form, context: context)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // The cell is as wide as the piece's columns where it stands.
+                .environment(\.browserLayoutGrid, grid(across: proxy.size.width))
+        }
+        .allowsHitTesting(false)
+        .environment(\.browserLayoutIsPicture, true)
+        .modifier(
+            SpaceForegroundBlend(
+                spaces: context.sidebar.availableSpaces, selectedSpaceID: context.model.browser.selectedSpaceID)
+        )
+        .modifier(
+            SpacePagerColorScheme(spaces: context.sidebar.availableSpaces, shown: context.model.browser.shownSpace)
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(piece.kind.title))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(named: Text("Move Earlier")) { session.step(piece, backwards: true) }
+        .accessibilityAction(named: Text("Move Later")) { session.step(piece, backwards: false) }
+        .accessibilityAction(named: Text("Remove")) { session.remove(piece) }
+        .environment(\.self, environment)
+    }
+
+    /// The columns a control's cell `width` wide stands on, measured from
+    /// the cell; a standard sidebar's for any other piece.
+    private func grid(across width: CGFloat) -> BrowserLayoutGrid {
+        let gap = BrowserLayoutGrid.spacedGap
+        guard form.isAcross, let units = piece.kind.controlUnits, units > 0 else { return .standard }
+        return BrowserLayoutGrid(column: (width - CGFloat(units - 1) * gap) / CGFloat(units), gap: gap)
     }
 }

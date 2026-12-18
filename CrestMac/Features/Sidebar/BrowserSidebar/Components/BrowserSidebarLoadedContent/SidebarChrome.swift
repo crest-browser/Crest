@@ -90,21 +90,20 @@ struct SidebarChrome: View {
         heading.spaceID.flatMap { id in context.availableSpaces.first { $0.id == id } } ?? selected
     }
 
-    /// The navigation strip beside the window's buttons. The buttons stand at
-    /// the strip's leading end on either side of the window, since they cross
-    /// over with a sidebar on the right.
+    /// The navigation strip beside the window's buttons, on the sidebar's
+    /// columns. The buttons stand at the strip's leading end on either side
+    /// of the window, since they cross over with a sidebar on the right.
     private func navigation(_ space: SpaceModel) -> some View {
-        BrowserSidebarNavigationControls(
+        BrowserSidebarNavigationColumns(
             port: BrowserSidebarNavigationPort(
                 pages: pages, browser: context.browser,
                 showHistory: { [actions = context.chromeActions] in
                     actions.presentHistory(BrowserSpaceRuntimeAssignment(space: space))
-                }),
-            capabilities: context.capabilities,
-            besideWindowControls: true,
-            accessories: BrowserSidebarNavigationStripAccessories(leading: true, trailing: false),
-            leadingAccessory: { sidebarToggle }
-        )
+                })
+        ) {
+            sidebarToggle
+        }
+        .frame(height: BrowserChromeLayout.sidebarTitlebarHeight)
         .modifier(BrowserWindowControlsCenterLine(bandCenterY: stripCenterY))
         .background {
             // Only the empty navigation-strip background acts as the
@@ -186,17 +185,9 @@ struct SidebarChrome: View {
     /// In Top mode the docked strip holds the toggle beside the window's buttons.
     /// The floating card starts below the page toolbar, which carries its toggle.
     private func accessoryStrip(sidebarOnRight: Bool) -> some View {
-        let metrics = context.capabilities.navigationControlMetrics
-        return HStack(spacing: 0) {
-            if isDocked {
-                sidebarToggle
-                    .padding(.leading, metrics.leadingAccessoryStart(besideWindowControls: !sidebarOnRight))
-            }
-            Spacer(minLength: 0)
+        BrowserSidebarNavigationColumns(port: nil, holdsWindowButtons: !sidebarOnRight, showsToggle: isDocked) {
+            sidebarToggle
         }
-        .labelStyle(.iconOnly)
-        .buttonStyle(CrestChromeButtonStyle(controlSize: metrics.controlSize))
-        .padding(.trailing, metrics.trailingInset)
         .frame(height: isDocked ? BrowserChromeLayout.sidebarTitlebarHeight : CrestSpacing.small)
         .modifier(BrowserWindowControlsCenterLine(bandCenterY: stripCenterY))
         .background { BrowserWindowTitleBarSurface() }

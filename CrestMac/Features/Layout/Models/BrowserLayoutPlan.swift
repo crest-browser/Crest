@@ -136,8 +136,6 @@ struct BrowserLayoutPlan {
     /// How tall a field stands in its row, its cells centred on it: the
     /// address field and the Space switcher's capsule.
     nonisolated static let fieldHeight = CGFloat(LayoutPieceKind.fieldPoints)
-    /// The room from a row's first and last cell to its region's edges.
-    nonisolated static let rowEnd = CGFloat(LayoutPieceKind.rowEndPoints)
     /// The room from a wide side's full-width pieces to its edges, and
     /// between two rows of a bar's cells.
     nonisolated static let sideInset = CGFloat(LayoutPieceKind.sideInsetPoints)
@@ -153,12 +151,6 @@ struct BrowserLayoutPlan {
     /// Where the window's own buttons stand from the window's leading edge,
     /// as AppKit lays them out.
     nonisolated static let windowButtonsStart: CGFloat = 19
-    /// Where whatever follows the window's buttons in their row starts, from
-    /// the window's leading edge, as today's sidebar button does.
-    nonisolated static let afterWindowButtons: CGFloat = 84
-    /// The room the window's buttons take in their row, from the row's end
-    /// to the gutter before what follows them.
-    nonisolated static var windowButtonsSlot: CGFloat { afterWindowButtons - rowEnd - gutter }
     /// The narrowest the page gets: the window keeps the sides and this much
     /// between them, and in full screen, where the window can't grow, the
     /// side across from the sidebar gives way to keep it.
@@ -245,11 +237,11 @@ struct BrowserLayoutPlan {
     }
 
     /// The narrowest the page gets: the layout's floor, or wider where a bar
-    /// across it needs more for what its rows keep in view.
+    /// across it needs more columns for what its rows keep in view.
     @MainActor var pageFloor: CGFloat {
         let rows = [top, bottom].compactMap { $0 }.flatMap(\.rows)
-        let least = rows.map(leastWidth(of:)).max() ?? 0
-        return max(Self.minimumPageWidth, least + 2 * Self.rowEnd)
+        let columns = rows.map(leastColumns(of:)).max() ?? 0
+        return max(Self.minimumPageWidth, BrowserLayoutGrid.standard.span(columns) + 2 * BrowserLayoutGrid.inset)
     }
 
     /// The width of the side across from the sidebar: the width the layout
@@ -275,34 +267,58 @@ struct BrowserLayoutPlan {
         return primaryRailWidth ?? max(width, leastWideWidth(of: primary))
     }
 
+    /// The columns the bars carry across the page: the sidebar's, in a
+    /// window that keeps `sidebarWidth` for it, or a standard sidebar's
+    /// where the sidebar is a rail or there is none.
+    @MainActor func barGrid(sidebarWidth: CGFloat) -> BrowserLayoutGrid {
+        guard let primary, !primary.isRail else { return .standard }
+        return BrowserLayoutGrid(width: primaryWidth(keeping: sidebarWidth))
+    }
+
     /// The narrowest a wide side draws with every row's pieces that never
-    /// fold in view; narrower, it draws as a rail.
+    /// fold in view, each on its columns; narrower, it draws as a rail.
     @MainActor func leastWideWidth(of side: Side) -> CGFloat {
         // A corner of its own beside the side is as wide as the side.
         let corners = ownCorners.filter { $0.corner.side == side.region.edge }.map(Self.row(of:))
         let rows = side.region.items.compactMap(Self.row) + corners
-        let least = rows.map(leastWidth(of:)).max() ?? 0
-        return least + 2 * Self.rowEnd
+        let columns = rows.map(leastColumns(of:)).max() ?? 0
+        return max(
+            2 * BrowserLayoutGrid.inset, BrowserLayoutGrid.floor(columns: columns, gap: BrowserLayoutGrid.spacedGap))
     }
 
-    /// The least width `row` needs to keep in view what never folds, and the
-    /// More button when anything it can do folds.
-    @MainActor func leastWidth(of row: LayoutRow) -> CGFloat {
+    /// The narrowest a person drags a wide side: as narrow as keeps every
+    /// piece of its widest row on its columns, room that holds nothing
+    /// aside.
+    @MainActor func dragFloor(of side: Side) -> CGFloat {
+        let rows = side.region.items.compactMap(Self.row)
+        let columns = rows.map { row in
+            Self.pieces(in: .layoutRow(row)).filter { $0.kind != .flexibleSpace }.map(Self.leastColumns(of:))
+                .reduce(0, +)
+        }
+        return max(
+            leastWideWidth(of: side),
+            BrowserLayoutGrid.floor(columns: columns.max() ?? 0, gap: BrowserLayoutGrid.spacedGap))
+    }
+
+    /// The fewest columns `row` needs to keep in view what never folds, and
+    /// the More button when anything it can do folds.
+    @MainActor func leastColumns(of row: LayoutRow) -> Int {
         let pieces = Self.pieces(in: .layoutRow(row))
         let kept = pieces.filter(keepsInView)
         let foldsIntoMenu = pieces.contains { !keepsInView($0) && BrowserLayoutRowOverflow.offers($0.kind) }
-        let widths = kept.map(Self.leastWidth(of:)) + (foldsIntoMenu ? [BrowserLayoutRowOverflow.width] : [])
-        return widths.reduce(0, +) + CGFloat(max(0, widths.count - 1)) * Self.gutter
+        return kept.map(Self.leastColumns(of:)).reduce(0, +) + (foldsIntoMenu ? 1 : 0)
     }
 
-    /// The narrowest `piece` draws across a row: a control's cells, a
-    /// growing piece's least, or its units' width or least, whichever is less.
-    @MainActor static func leastWidth(of piece: LayoutPiece) -> CGFloat {
-        if piece.kind == .windowButtons { return windowButtonsSlot }
-        if let units = piece.kind.controlUnits { return span(Int(units)) }
-        let least = CGFloat(piece.kind.minimumWidth)
+    /// The fewest columns `piece` takes across a row: a control's, a
+    /// growing piece's least, or its units, whichever is fewer.
+    @MainActor static func leastColumns(of piece: LayoutPiece) -> Int {
+        if let units = piece.kind.controlUnits { return Int(units) }
+        let least =
+            piece.kind.minimumWidth > 0
+            ? BrowserLayoutGrid.columns(reaching: CGFloat(piece.kind.minimumWidth), gap: BrowserLayoutGrid.spacedGap)
+            : 0
         if piece.grows || piece.kind == .flexibleSpace { return least }
-        return min(least, span(max(1, Int(piece.units))))
+        return min(least, max(1, Int(piece.units)))
     }
 
     /// Whether `piece` stays in view in a row however narrow: a piece every

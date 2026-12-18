@@ -6,7 +6,8 @@ struct BrowserLayoutWindowButtonsGlyph: View {
     // MARK: - Static Variables
 
     /// The size of each of AppKit's buttons, and the room between them, so
-    /// the lights stand where the window's own do from the cell's start.
+    /// the lights stand where the window's own do from their columns'
+    /// start.
     private static let diameter: CGFloat = 14
     private static let spacing: CGFloat = 9
 
@@ -20,6 +21,7 @@ struct BrowserLayoutWindowButtonsGlyph: View {
                     .frame(width: Self.diameter, height: Self.diameter)
             }
         }
+        .padding(.leading, BrowserLayoutPlan.windowButtonsStart - BrowserLayoutGrid.inset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityHidden(true)
     }

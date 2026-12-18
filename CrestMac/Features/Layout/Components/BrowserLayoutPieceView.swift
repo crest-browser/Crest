@@ -95,6 +95,7 @@ struct BrowserLayoutPieceView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserSidebarWidgetRuntime) private var widgetRuntime
+    @Environment(\.browserLayoutGrid) private var grid
 
     private var model: BrowserRootModel { context.model }
     private var kind: LayoutPieceKind { piece.kind }
@@ -145,7 +146,7 @@ struct BrowserLayoutPieceView: View {
         } else if context.isInEditor, kind == .addressField || kind == .siteControls {
             BrowserLayoutFieldStandIn(kind: kind, form: form)
         } else if context.isInEditor, kind == .library {
-            BrowserLayoutLibraryPicture(context: context, controlSize: metrics.controlSize)
+            BrowserLayoutLibraryPicture(context: context, controlSize: plate)
         } else if context.isInEditor, kind.controlUnits != nil, kind != .windowButtons {
             controlPicture
         } else if kind == .windowButtons {
@@ -217,17 +218,19 @@ struct BrowserLayoutPieceView: View {
         form.isRail || (context.isInEditor && form == .column)
     }
 
+    /// The plate a control's button fills: its columns across a row or a
+    /// bar, a cell tall, and a cell down a rail.
+    private var plate: CGSize {
+        CGSize(width: fixedWidth ?? BrowserLayoutPlan.unit, height: BrowserLayoutPlan.unit)
+    }
+
     private var fixedWidth: CGFloat? {
         // A rail is one cell wide.
         if form.isRail { return BrowserLayoutPlan.unit }
-        // The editor draws the buttons' own cells; a row keeps the room
-        // round them.
-        if kind == .windowButtons {
-            return context.isInEditor ? BrowserLayoutPlan.span(2) : BrowserLayoutPlan.windowButtonsSlot
-        }
-        if let units = kind.controlUnits { return BrowserLayoutPlan.span(Int(units)) }
+        // A control stands in its columns, the window's buttons in two.
+        if let units = kind.controlUnits { return grid.span(Int(units)) }
         guard form.isAcross, !growsAcross else { return nil }
-        return BrowserLayoutPlan.span(max(1, Int(piece.units)))
+        return grid.span(max(1, Int(piece.units)))
     }
 
     /// A control is one cell tall, as is everything across a row but a
@@ -291,13 +294,13 @@ struct BrowserLayoutPieceView: View {
     private static let nativeWindowButtons = (inset: BrowserLayoutPlan.windowButtonsStart, centerY: CGFloat(26))
 
     /// The marker's span in the room of `size` the buttons take: AppKit's
-    /// place for them, moved so they stand where the room puts its cells,
+    /// place for them, moved so they stand where the room puts its columns,
     /// as far in from its start as AppKit's are from the window's edge
-    /// past a row's end, centred down it. A marker at the room's start
+    /// past a side's inset, centred down it. A marker at the room's start
     /// and the window's top leaves them where AppKit puts them.
     static func windowButtonsReach(in size: CGSize) -> CGRect {
         let native = nativeWindowButtons
-        let along = -BrowserLayoutPlan.rowEnd
+        let along = -BrowserLayoutGrid.inset
         return CGRect(x: along, y: size.height / 2 - native.centerY, width: size.width - along, height: 1)
     }
 
@@ -313,25 +316,33 @@ struct BrowserLayoutPieceView: View {
     private func historyControl(_ direction: BrowserSidebarNavigationControl) -> some View {
         BrowserSidebarNavigationHistoryControl(direction: direction, port: navigationPort, metrics: metrics)
             .labelStyle(.iconOnly)
-            .buttonStyle(CrestChromeButtonStyle(controlSize: metrics.controlSize))
+            .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
+    }
+
+    /// Whether the shown page is a local one, whose reload offers a menu.
+    private var isDeveloperMode: Bool {
+        navigationPort.activeURL()?.isLocalDevelopmentAddress == true
     }
 
     private var reloadControl: some View {
         let port = navigationPort
         return BrowserReloadControl(
             isLoading: port.isLoading(),
-            isDeveloperMode: port.activeURL()?.isLocalDevelopmentAddress == true,
+            isDeveloperMode: isDeveloperMode,
             reloadOrStop: port.reloadOrStop,
             reload: port.reload,
             reloadFromOrigin: port.reloadFromOrigin,
             clearCookiesAndReload: port.clearCookiesAndReload,
             isEnabled: port.hasActivePage(),
-            reloadControlSize: metrics.controlSize,
+            // A local page's menu shares the column with the button.
+            reloadControlSize: isDeveloperMode
+                ? CGSize(width: max(0, plate.width - metrics.reloadMenuControlSize.width), height: plate.height)
+                : plate,
             menuControlSize: metrics.reloadMenuControlSize,
             symbolPointSize: metrics.reloadSymbolPointSize
         )
         .labelStyle(.iconOnly)
-        .buttonStyle(CrestChromeButtonStyle(controlSize: metrics.controlSize))
+        .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
     }
 
     private var sidebarButton: some View {
@@ -343,7 +354,7 @@ struct BrowserLayoutPieceView: View {
             model.toggleSidebar(reduceMotion: reduceMotion)
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(CrestChromeButtonStyle(controlSize: metrics.controlSize))
+        .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
         .help(Text(action.title))
         .disabled(context.plan.primary == nil)
         .accessibilityIdentifier("browser-sidebar-toggle")
@@ -513,7 +524,7 @@ struct BrowserLayoutPieceView: View {
     private var library: some View {
         BrowserSidebarLibraryButton(context: context.sidebar, flyout: context.libraryFlyout)
             .labelStyle(.iconOnly)
-            .buttonStyle(CrestChromeButtonStyle(controlSize: metrics.controlSize))
+            .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
     }
 
     /// The Space manager's button, or its glyph in the editor's picture of
@@ -524,7 +535,7 @@ struct BrowserLayoutPieceView: View {
         } else {
             BrowserSidebarSpaceManagerButton()
                 .labelStyle(.iconOnly)
-                .buttonStyle(CrestChromeButtonStyle(controlSize: metrics.controlSize))
+                .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
         }
     }
 
@@ -594,13 +605,13 @@ struct BrowserLayoutPieceView: View {
             .labelStyle(.iconOnly)
             .font(kind == .reload ? .system(size: metrics.reloadSymbolPointSize) : nil)
             .foregroundStyle(.primary)
-            .frame(width: metrics.controlSize.width, height: metrics.controlSize.height)
+            .frame(width: plate.width, height: plate.height)
     }
 
     private func glyphButton(_ kind: LayoutPieceKind, action: @escaping () -> Void) -> some View {
         Button(String(localized: kind.title), systemImage: kind.symbol, action: action)
             .labelStyle(.iconOnly)
-            .buttonStyle(CrestChromeButtonStyle(controlSize: metrics.controlSize))
+            .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
             .help(Text(kind.title))
     }
 }

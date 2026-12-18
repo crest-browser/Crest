@@ -6,7 +6,9 @@
 import SwiftUI
 
 /// Lays a row of pieces side by side the way a stack does, and folds pieces
-/// away when the row is too narrow for them all: the lowest fold priority
+/// away when the row is too narrow for them all. Room that holds nothing
+/// gives way first, so a row whose columns are all taken keeps its pieces on
+/// them. Then pieces fold: the lowest fold priority
 /// first, later pieces before earlier ones, then, when the row is still too
 /// narrow, the pieces whose priority is zero, those the More menu does
 /// first. A piece the row keeps in view, as the window's buttons and the
@@ -34,6 +36,13 @@ struct BrowserLayoutRowFit: Layout {
 
     /// Marks a piece the overflow button's menu does once it folds.
     struct FoldsIntoMenu: LayoutValueKey {
+        static let defaultValue = false
+    }
+
+    /// Marks room that holds nothing, which gives way, with the spacing
+    /// beside it, before anything folds, so a row whose columns are all
+    /// taken keeps its pieces on them.
+    struct IsSpace: LayoutValueKey {
         static let defaultValue = false
     }
 
@@ -130,9 +139,14 @@ struct BrowserLayoutRowFit: Layout {
     /// least width.
     private func shown(in width: CGFloat, subviews: Subviews, cache: Cache) -> [Int] {
         var shown = pieces(of: subviews)
-        guard folds, leastNeeded(shown: shown, cache: cache) > width else { return shown }
+        // Room that holds nothing goes first, the last first.
+        for index in shown.reversed() where subviews[index][IsSpace.self] {
+            guard leastNeeded(shown: shown, cache: cache) > width + 0.5 else { break }
+            shown.removeAll { $0 == index }
+        }
+        guard folds, leastNeeded(shown: shown, cache: cache) > width + 0.5 else { return shown }
         let overflow = subviews.indices.filter { subviews[$0][IsOverflow.self] }
-        for index in foldOrder(of: subviews) where leastNeeded(shown: shown, cache: cache) > width {
+        for index in foldOrder(of: subviews) where leastNeeded(shown: shown, cache: cache) > width + 0.5 {
             shown.removeAll { $0 == index }
             if subviews[index][FoldsIntoMenu.self], !overflow.allSatisfy(shown.contains) { shown += overflow }
         }

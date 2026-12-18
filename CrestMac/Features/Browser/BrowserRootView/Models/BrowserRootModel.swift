@@ -115,6 +115,9 @@ final class BrowserRootModel {
         !isWindowFocused || isAddressEditing || chrome.isCommandPalettePresented
     }
     var sidebarWidthTransaction: BrowserSidebarWidthTransaction
+    /// How many times a drag met the sidebar's floor; each shakes the
+    /// sidebar once.
+    var sidebarFloorHits = 0
     /// Live widths stay local until the divider drag commits.
     var splitWidthTransaction = BrowserSplitWidthTransaction(
         persistedFractions: [1]
@@ -149,8 +152,9 @@ final class BrowserRootModel {
         self.windowState = windowState
         layoutPersistence = BrowserWindowLayoutPersistence(windowState: windowState)
         self.startupBehavior = startupBehavior
+        // A sidebar narrower than the least its columns hold widens to it.
         sidebarWidthTransaction = BrowserSidebarWidthTransaction(
-            persistedWidth: persistedSidebarWidth
+            persistedWidth: max(persistedSidebarWidth, Self.leastSidebarWidth)
         )
         _ = addressBinding
         _ = isAddressEditingBinding

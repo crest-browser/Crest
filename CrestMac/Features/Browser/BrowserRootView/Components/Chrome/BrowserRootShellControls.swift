@@ -63,7 +63,9 @@ struct BrowserRootShellControls: View {
             width: model.sidebarWidthBinding,
             onResizeEnded: commitSidebarWidth,
             edge: sidebarEdge,
-            reachesIntoSidebar: (sidebarEdge == .leading) != (layoutDirection == .leftToRight)
+            reachesIntoSidebar: (sidebarEdge == .leading) != (layoutDirection == .leftToRight),
+            floor: model.sidebarFloor,
+            hitFloor: model.sidebarHitFloor
         )
         .offset(
             x: layoutDirection.leadingOffset(

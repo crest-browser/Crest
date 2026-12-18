@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Shakes the address bar side to side each time a swipe meets an end of the
-/// Space, the way a field refuses what it was given. Reduce Motion keeps the
-/// bar still and leaves the haptic to say it.
-struct MobileTabSwipeShake: ViewModifier {
+/// Shakes what it modifies side to side each time it meets a boundary, the
+/// way a field refuses what it was given: the address bar when a swipe meets
+/// an end of the Space, the sidebar when it is dragged against its least
+/// width. Reduce Motion keeps it still and leaves a haptic to say it.
+struct CrestBoundaryShake: ViewModifier {
     // MARK: - Static Variables
 
     /// How far the first swing goes, in points; each after it goes less far.
@@ -13,6 +14,7 @@ struct MobileTabSwipeShake: ViewModifier {
 
     // MARK: - Variables
 
+    /// How many times it met the boundary; each new hit shakes it once.
     let hits: Int
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

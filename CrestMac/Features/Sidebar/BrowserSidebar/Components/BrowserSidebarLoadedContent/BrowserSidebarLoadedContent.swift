@@ -36,6 +36,8 @@ struct BrowserSidebarLoadedContent: View {
     @State private var standalonePagerPresentation = SpacePagerPresentation()
     @State private var sidebarBands = SpaceSidebarBands()
     @State private var libraryFlyout = BrowserSidebarLibraryFlyoutPresentation()
+    /// The sidebar's width, which sets the columns its foot stands on.
+    @State private var width = CGFloat(LayoutEdge.standardSideWidth)
 
     private var spacePagerPresentation: SpacePagerPresentation {
         inheritedPagerPresentation ?? standalonePagerPresentation
@@ -133,6 +135,12 @@ struct BrowserSidebarLoadedContent: View {
                 outerCorner: libraryButton,
                 innerCorner: spaceManagerButton
             )
+            // The Library and the Space manager stand in the first and last
+            // columns.
+            .environment(
+                \.spaceSwitcherCorners, BrowserSpaceSwitcherCorners(width: grid.column, inset: BrowserLayoutGrid.inset)
+            )
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
             .modifier(SpacePagerColorScheme(spaces: context.availableSpaces, shown: context.browser.shownSpace))
             .modifier(
                 SpaceForegroundBlend(
@@ -180,8 +188,13 @@ struct BrowserSidebarLoadedContent: View {
             .buttonStyle(cornerButtonStyle)
     }
 
+    /// A corner button's plate, which fills its column.
     private var cornerButtonStyle: CrestChromeButtonStyle {
-        CrestChromeButtonStyle(controlSize: context.capabilities.navigationControlMetrics.controlSize)
+        CrestChromeButtonStyle(controlSize: CGSize(width: grid.column, height: BrowserLayoutGrid.plateHeight))
+    }
+
+    private var grid: BrowserLayoutGrid {
+        BrowserLayoutGrid(width: width)
     }
 
     /// A Space chosen in the switcher slides in before the window selects

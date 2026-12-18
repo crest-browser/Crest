@@ -13,8 +13,6 @@ import SwiftUI
 struct BrowserLayoutRowOverflow: View {
     // MARK: - Static Variables
 
-    static let width: CGFloat = 30
-
     /// The pieces with something to do from the menu.
     private static let actingKinds: Set<LayoutPieceKind> = [
         .back, .forward, .reload, .sidebarButton, .addressField, .pinnedTabs, .spaceSwitcher, .newTab, .library,
@@ -28,6 +26,7 @@ struct BrowserLayoutRowOverflow: View {
     let context: BrowserLayoutPieceContext
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserLayoutGrid) private var grid
 
     private var model: BrowserRootModel { context.model }
 
@@ -49,7 +48,7 @@ struct BrowserLayoutRowOverflow: View {
         } label: {
             Label("More", systemImage: "ellipsis")
                 .labelStyle(.iconOnly)
-                .frame(width: BrowserLayoutRowOverflow.width, height: 28)
+                .frame(width: grid.column, height: BrowserLayoutGrid.plateHeight)
                 .contentShape(Rectangle())
         }
         .menuStyle(.borderlessButton)
