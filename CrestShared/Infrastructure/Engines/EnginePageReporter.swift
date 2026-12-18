@@ -178,7 +178,9 @@ final class EnginePageReporter {
         stateChanged()
     }
 
-    private func reportHistory() {
+    /// Publishes the current history. A binding may call this before the end
+    /// of the turn when an input can depend on the new cursor immediately.
+    func reportHistory() {
         let interval = Self.historySignposter.beginInterval("Report Page History")
         defer { Self.historySignposter.endInterval("Report Page History", interval) }
         guard let (entries, current) = history() else { return }

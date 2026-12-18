@@ -32,6 +32,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation?) {
+        webKitPage.engine.navigationDidStart(navigation)
         invalidateFindDocument()
         translation.reset()
         sitePermissionSession.resetMediaGrants()
@@ -58,6 +59,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
         guard isCurrentNavigation(navigation) else { return }
+        let replacesStoppedHistory = webKitPage.engine.clearHistoryTraversal()
         invalidateFindDocument()
         if let reload = webKitPage.engine.reloadAfterRestoreIfNeeded() {
             activeNavigation = reload
@@ -71,6 +73,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
         // return to history keeps the entries the person may go forward to.
         navigationHistory.documentDidCommit(in: webView.backForwardList)
         refreshNavigationState()
+        if replacesStoppedHistory { reporter.reportHistory() }
         webKitPage.resetAutomaticDownloads()
     }
 
@@ -211,6 +214,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webKitPage.engine.clearHistoryTraversal()
         webKitPage.engine.cancelPendingRestoreReload()
         faviconSession.invalidate()
         invalidateFindDocument()
@@ -240,12 +244,15 @@ extension MobileBrowserPage: WKNavigationDelegate {
         didFailProvisionalNavigation navigation: WKNavigation?,
         withError error: any Error
     ) {
+        guard !webKitPage.engine.isSupersededStoppedNavigation(navigation) else { return }
         webKitPage.engine.cancelPendingRestoreReload()
+        let isCurrent = isCurrentNavigation(navigation)
         httpAuthenticationSession.authenticationFailed()
         recordNavigationFailure(
             error,
             replacedDocument: false,
             navigation: navigation
         )
+        if isCurrent { webKitPage.engine.provisionalNavigationFailed(navigation, error: error) }
     }
 }

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "webkit-back-after-stop",
+      "category": "fixed",
+      "message": "Back and Forward pick the adjacent page after you stop a slow history navigation in WebKit.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}
