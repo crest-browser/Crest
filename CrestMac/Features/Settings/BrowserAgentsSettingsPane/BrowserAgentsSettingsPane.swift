@@ -2,11 +2,35 @@ import AppKit
 import SwiftUI
 
 /// Whether agents the person runs on this Mac, such as coding agents, may use
-/// Crest; how to connect one; which of the person's Spaces agents reach;
-/// whether agents may run scripts in pages; and the agents connected now and
-/// allowed before.
+/// Crest; how to connect one; which of the person's Spaces agents reach, and
+/// whether they may run scripts in pages or sign in with saved passwords in
+/// each group of them; and the agents connected now and allowed before.
 struct BrowserAgentsSettingsPane: View {
     // MARK: - Types
+
+    /// What agents may do in a group's pages besides reading and acting on
+    /// them: nothing more, run scripts, or sign in with saved passwords, never
+    /// both.
+    private struct Access: Hashable, Identifiable {
+        let title: String
+        let symbol: String
+        let runsScripts: Bool
+        let signsIn: Bool
+
+        var id: String { symbol }
+
+        static var all: [Self] {
+            [
+                Self(title: String(localized: "None"), symbol: "minus.circle", runsScripts: false, signsIn: false),
+                Self(
+                    title: String(localized: "Run scripts in pages"), symbol: "curlybraces", runsScripts: true,
+                    signsIn: false),
+                Self(
+                    title: String(localized: "Sign in with saved passwords"), symbol: "key", runsScripts: false,
+                    signsIn: true),
+            ]
+        }
+    }
 
     /// An agent Crest knows how to connect, with the line that adds Crest to
     /// it.
@@ -48,14 +72,35 @@ struct BrowserAgentsSettingsPane: View {
     /// helper's path changes every launch.
     private var isTranslocated: Bool { helper.contains("/AppTranslocation/") }
 
+    /// The person's own session.
+    private var workspace: WorkspaceModel? {
+        core.state.workspaces.values.first { $0.kind.keepsAppPreferences }
+    }
+
     /// The Spaces of the person's own session that are not being deleted,
     /// which are the only ones agents may be allowed to reach.
     private var spaces: [SpaceModel] {
-        guard let workspace = core.state.workspaces.values.first(where: { $0.kind.keepsAppPreferences }) else {
-            return []
-        }
+        guard let workspace else { return [] }
         let deleting = Set(workspace.spaceDeletions.map(\.spaceID))
         return workspace.spaces.models.filter { !deleting.contains($0.id) }
+    }
+
+    /// The groups of Spaces agents reach, each with the Space agents reach
+    /// it through, its primary, which holds what agents may do in all of its
+    /// Spaces' pages, which come in order.
+    private var reachedGroups: [(primaryID: UUID, spaces: [SpaceModel])] {
+        guard let workspace else { return [] }
+        var groups: [(primaryID: UUID, spaces: [SpaceModel])] = []
+        for space in spaces {
+            let primaryID = workspace.recordsOwnerID(of: space)
+            guard preferences.spaceIDs.contains(primaryID) else { continue }
+            if let index = groups.firstIndex(where: { $0.primaryID == primaryID }) {
+                groups[index].spaces.append(space)
+            } else {
+                groups.append((primaryID, [space]))
+            }
+        }
+        return groups
     }
 
     // MARK: - Actions - Presentation
@@ -85,12 +130,29 @@ struct BrowserAgentsSettingsPane: View {
                 )
             }
             .disabled(!preferences.isOn)
-            Section {
-                Toggle("Let agents run scripts in pages", isOn: runsScripts)
-            } footer: {
-                CrestFormFootnote("Scripts run with the page’s own access to the site.")
+            if !reachedGroups.isEmpty {
+                Section {
+                    ForEach(reachedGroups, id: \.primaryID) { group in
+                        Picker(selection: access(of: group.primaryID)) {
+                            ForEach(Access.all) { access in
+                                Label(access.title, systemImage: access.symbol).tag(access)
+                            }
+                            .crestMenuActionLabelStyle()
+                        } label: {
+                            BrowserSpaceIdentityLabel(
+                                space: group.spaces[0],
+                                title: group.spaces.map(\.identity.name).formatted(.list(type: .and)))
+                        }
+                    }
+                } header: {
+                    Text("Scripts and Sign-In")
+                } footer: {
+                    CrestFormFootnote(
+                        "Scripts run with the page’s own access to the site. To sign an agent in, Crest asks you each time and fills the password itself, without giving it to agents."
+                    )
+                }
+                .disabled(!preferences.isOn)
             }
-            .disabled(!preferences.isOn)
             if !core.state.agentSessions.isEmpty {
                 Section {
                     ForEach(core.state.agentSessions, id: \.sessionID) { session in
@@ -173,11 +235,19 @@ struct BrowserAgentsSettingsPane: View {
         }
     }
 
-    private var runsScripts: Binding<Bool> {
+    /// What agents may do in the pages of the group whose primary
+    /// `primaryID` names, which the core sets for the whole group.
+    private func access(of primaryID: UUID) -> Binding<Access> {
         Binding {
-            preferences.runsScripts
-        } set: {
-            send(SetAgentScripts(runsScripts: $0))
+            let runsScripts = preferences.scriptSpaceIDs.contains(primaryID)
+            let signsIn = preferences.signInSpaceIDs.contains(primaryID)
+            return Access.all.first { $0.runsScripts == runsScripts && $0.signsIn == signsIn } ?? Access.all[0]
+        } set: { access in
+            // What goes off goes first, since the core never keeps both on.
+            if !access.runsScripts { send(SetAgentScripts(spaceID: primaryID, runsScripts: false)) }
+            if !access.signsIn { send(SetAgentPasswordFill(spaceID: primaryID, fillsPasswords: false)) }
+            if access.runsScripts { send(SetAgentScripts(spaceID: primaryID, runsScripts: true)) }
+            if access.signsIn { send(SetAgentPasswordFill(spaceID: primaryID, fillsPasswords: true)) }
         }
     }
 

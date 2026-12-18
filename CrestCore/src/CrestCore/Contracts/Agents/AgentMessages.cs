@@ -196,4 +196,17 @@ public sealed record AgentSessionsFull(int Maximum) : Rejection {
     #endregion
 }
 
+/// Agents may run scripts in a Space's pages or sign in there with saved
+/// passwords, never both: a page's own scripts could read a password Crest
+/// filled, and a Space's group browses with one session.
+public sealed record AgentScriptsOrSignIn : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "Agents can’t both run scripts and sign in with saved passwords in the same Space.";
+
+    #endregion
+}
+
 #endregion

@@ -287,9 +287,11 @@ final class WebKitPageAgents {
               const start = target.selectionStart ?? target.value.length;
               const end = target.selectionEnd ?? target.value.length;
               const from = start === end ? Math.max(0, start - 1) : start;
-              Object.getOwnPropertyDescriptor(target.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, "value").set
-                .call(target, target.value.slice(0, from) + target.value.slice(end));
-              target.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+              if (target.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, cancelable: true, inputType: "deleteContentBackward" }))) {
+                Object.getOwnPropertyDescriptor(target.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, "value").set
+                  .call(target, target.value.slice(0, from) + target.value.slice(end));
+                target.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+              }
             } else if (input.key === "Tab") {
               const order = [...document.querySelectorAll("input, textarea, select, button, a[href], [tabindex]:not([tabindex='-1'])")]
                 .filter((element) => !element.disabled && element.getClientRects().length);

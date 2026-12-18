@@ -94,7 +94,7 @@ struct BrowserWebContentView: View {
                 || focusWindow?.chromeOwnsFocus == true,
             pageChromeOwnsFocus:
                 page.isFindPresented
-                || page.credentialFillRequest != nil
+                || page.credentialFillRequest?.isAgentSignIn == false
                 || page.credentialSaveCandidate != nil
                 || page.autofillSaveCandidate != nil
                 || page.isRegionCapturePresented
