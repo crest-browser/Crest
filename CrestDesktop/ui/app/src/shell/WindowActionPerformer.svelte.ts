@@ -154,6 +154,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public chooseUtilityFilter(action: Actions.ChooseUtilityFilter): void {
+        if (action.website) return this.parts.utilities.filterWebsite(action.surface, action.spaceId, action.website);
         this.parts.utilities.chooseFilter(action.surface, action.filter);
     }
 

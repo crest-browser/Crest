@@ -1023,7 +1023,7 @@
  
  #include <algorithm>
  #include <iterator>
-@@ -1352,3 +1355,17 @@
+@@ -1352,3 +1355,38 @@
 +#if BUILDFLAG(IS_MAC)
 +  if (crest::IsEnabled()) {
 +    // Even allowlisted links need the source Space's consent. Reject opaque
@@ -1034,6 +1034,27 @@
 +                        policy::URLBlocklist::URLBlocklistState::URL_IN_BLOCKLIST)) {
 +      return;
 +    }
++#if BUILDFLAG(ENABLE_EXTENSIONS)
++    // tabs.update supplies the extension's origin but no frame token. Pin
++    // its target document before the async handler lookup. Only a direct
++    // top-level API navigation may borrow that lifetime, never its origin.
++    if (!initiator_document.AsRenderFrameHostIfValid() &&
++        is_primary_main_frame &&
++        ui::PageTransitionTypeIncludingQualifiersIs(
++            page_transition, ui::PAGE_TRANSITION_FROM_API) &&
++        initiating_origin->scheme() == extensions::kExtensionScheme) {
++      auto* registry = extensions::ExtensionRegistry::Get(
++          web_contents->GetBrowserContext());
++      const auto* extension = registry ? registry->enabled_extensions().GetByID(
++                                             initiating_origin->host())
++                                       : nullptr;
++      if (!extension || extension->origin() != *initiating_origin) {
++        return;
++      }
++      initiator_document =
++          web_contents->GetPrimaryMainFrame()->GetWeakDocumentPtr();
++    }
++#endif
 +    is_allowlisted = false;
 +  }
 +#endif
@@ -1041,7 +1062,7 @@
  #if BUILDFLAG(IS_CHROMEOS)
    // Never skip security checks for the intent:// scheme because
    // `ExternalProtocolHandler::LaunchUrlWithoutSecurityCheck` does not handle
-@@ -3128,6 +3145,10 @@
+@@ -3128,6 +3166,10 @@
  
    std::string process_type =
        command_line->GetSwitchValueASCII(switches::kProcessType);
@@ -1052,7 +1073,7 @@
    const base::CommandLine& browser_command_line =
        *base::CommandLine::ForCurrentProcess();
  
-@@ -5729,6 +5750,9 @@
+@@ -5729,6 +5771,9 @@
  void ChromeContentBrowserClient::CreateThrottlesForNavigation(
      content::NavigationThrottleRegistry& registry) {
    CreateAndAddChromeThrottlesForNavigation(registry);
