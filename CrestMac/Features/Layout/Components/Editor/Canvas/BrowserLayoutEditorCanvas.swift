@@ -284,6 +284,15 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     }
 
     private func placeCards(_ measure: Measure, painter: Painter, along spring: Spring?) {
+        // A stack whose first widget is a new piece of the same kind, as a
+        // preset makes, keeps its card.
+        var spare = Self.spares(
+            in: cards.keys.filter { measure.frames.cards[$0] == nil }, kinds: drawn.mapValues(\.piece.kind))
+        for id in measure.frames.cards.keys where cards[id] == nil {
+            guard let kind = measure.frames.placement(of: id)?.piece.kind, let old = spare.removeValue(forKey: kind)
+            else { continue }
+            cards[id] = cards.removeValue(forKey: old)
+        }
         for (id, rect) in measure.frames.cards {
             if let card = cards[id] {
                 card.lie(at: rect, along: spring, step: step)
@@ -307,6 +316,19 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         _ measure: Measure, scene: Scene, painter: Painter, redraws: Bool, holds: Bool, along spring: Spring?
     ) {
         let carried = session.drag?.piece.id
+        // A preset, or the default layout, gives every piece a new identity:
+        // a piece of a kind the layout holds once keeps its cell, which
+        // glides to where it now stands, rather than fading out while a
+        // twin fades in.
+        let placed = Set(measure.frames.placements.map(\.piece.id))
+        var spare = Self.spares(
+            in: cells.keys.filter { !placed.contains($0) && $0 != carried && $0 != floating },
+            kinds: drawn.mapValues(\.piece.kind))
+        for placement in measure.frames.placements where cells[placement.piece.id] == nil {
+            guard let old = spare.removeValue(forKey: placement.piece.kind) else { continue }
+            cells[placement.piece.id] = cells.removeValue(forKey: old)
+            drawn[placement.piece.id] = drawn.removeValue(forKey: old)
+        }
         var shown = Set<UUID>()
         for placement in measure.frames.placements {
             let id = placement.piece.id
@@ -339,6 +361,17 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             drawn[id] = nil
             if floating == id { floating = nil }
         }
+    }
+
+    /// Of `ids` leaving the canvas, those of a kind a layout holds once, by
+    /// their kind.
+    private static func spares(in ids: [UUID], kinds: [UUID: LayoutPieceKind]) -> [LayoutPieceKind: UUID] {
+        var spares: [LayoutPieceKind: UUID] = [:]
+        for id in ids {
+            guard let kind = kinds[id], !kind.allowsMany else { continue }
+            spares[kind] = id
+        }
+        return spares
     }
 
     /// The cell that draws `piece` as it stands in `form`, made once, and
