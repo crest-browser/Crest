@@ -3,7 +3,8 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// Shows the second of the window's recent tabs (see `RecentTabs`), the one
-/// it showed before the one on screen, recording its use as `ShowTab` does.
+/// it showed or opened behind last before the one on screen, recording its
+/// use as `ShowTab` does.
 /// A split is one item and shows the page used last. Publishes nothing when
 /// there is no other item to show.
 public sealed record ShowMostRecentTab(Guid WindowId) : WindowIntent {

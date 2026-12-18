@@ -10,6 +10,8 @@ namespace CrestCore.Tests;
 /// shown one first, a split as one item, and the most recent tab commands
 /// follow them rather than the Space's synced last-activated times.
 public sealed partial class BrowserContractsTests {
+    #region Actions - Recent Tabs
+
     private static Guid[] RecentFocus(TestDevice device, Guid window) =>
         [.. device.Query(new RecentTabs(window)).Items.Select(item => item.FocusedTabId)];
 
@@ -98,6 +100,36 @@ public sealed partial class BrowserContractsTests {
         Assert.NotEmpty(RecentFocus(device, window));
     }
 
+    /// A tab opened behind the shown one counts as used when it opened, so it
+    /// stands right after the shown tab, even before its page loads, until
+    /// the window shows a tab after it; the most recent tab command goes to it.
+    [Fact]
+    public void ATabOpenedBehindIsUsedWhenItOpens() {
+        var f = new OrderSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.C1));
+        ShowAll(device, window, f.Space, f.C2, f.C3);
+        Guid Behind(bool loads) {
+            var id = Guid.NewGuid();
+            device.Send(new OpenTab(device.Workspace, window, f.Space, id, new TabContent($"https://behind.example/{id}",
+                View: null, Title: null), TabPlacement.Current, AfterTabId: f.C3, Shows: false, PlacesAsNewTab: true));
+            if (loads) Load(device, window, f.Space, id);
+            return id;
+        }
+
+        Guid first = Behind(loads: true), second = Behind(loads: false);
+        Assert.Equal([f.C3, second, first, f.C2, f.C1], RecentFocus(device, window));
+
+        // Tabs shown after it count as used later.
+        ShowAll(device, window, f.Space, f.C2, f.C1);
+        Assert.Equal([f.C1, f.C2, second, first, f.C3], RecentFocus(device, window));
+
+        var third = Behind(loads: false);
+        device.Send(new ShowMostRecentTab(window));
+        Assert.Equal(third, device.Tab(window, f.Space));
+        Assert.Equal([third, f.C1, f.C2, second, first], RecentFocus(device, window));
+    }
+
     /// Each window keeps its own list, whatever the other showed more recently.
     [Fact]
     public void EachWindowKeepsItsOwnRecentTabs() {
@@ -143,4 +175,5 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal([f.C3, f.C1], RecentFocus(device, first));
     }
 
+    #endregion
 }

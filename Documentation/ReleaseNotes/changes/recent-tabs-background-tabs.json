@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "recent-tabs-include-background-tabs",
+      "category": "improved",
+      "message": "A tab opened in the background now counts as the most recent tab until you switch to another one, so Control-Tab goes straight to it and the recent tabs switcher lists it. Thanks to Dmitriy Markovskiy (@Markovskiy)."
+    }
+  ]
+}
