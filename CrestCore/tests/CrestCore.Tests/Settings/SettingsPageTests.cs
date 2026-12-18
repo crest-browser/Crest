@@ -35,7 +35,7 @@ public sealed partial class BrowserContractsTests {
                 SettingsItem.PictureInPicturePreview, SettingsItem.ShowsPictureInPictureBorder,
                 SettingsItem.UsesSquarePictureInPictureCorners, SettingsItem.AutomaticallyEntersPictureInPicture,
                 SettingsItem.FloatsVideoOnAppSwitch, SettingsItem.FloatsVideoOnDesktopSwitch, SettingsItem.FloatsMutedVideo,
-                SettingsItem.RedocksVideoOnFocus
+                SettingsItem.RedocksVideoOnFocus, SettingsItem.PausesVideoOnPictureInPictureClose
             ]),
             (SettingsSection.Developer, [SettingsItem.AutomaticallyShowsDeveloperToolbar]),
             (SettingsSection.Quitting, [SettingsItem.ConfirmsQuit])
