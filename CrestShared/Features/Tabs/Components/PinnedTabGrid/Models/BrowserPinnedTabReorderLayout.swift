@@ -28,6 +28,8 @@ struct BrowserPinnedTabReorderLayout: Equatable {
     var tileHeight: CGFloat = Self.cellHeight
     var tileSpacing: CGFloat = Self.spacing
     var minimumTileWidth: CGFloat = BrowserSidebarDensity(1).pinMinimumWidth(touch: false)
+    /// The line the tiles stand in, a cell each, or nil for the grid.
+    var run: BrowserPinnedTabRun?
 
     var slots: [Slot] {
         var result = ids.filter { $0 != liftedID && !liftedIDs.contains($0) }.map(Slot.tab)
@@ -38,6 +40,8 @@ struct BrowserPinnedTabReorderLayout: Equatable {
     }
 
     var columns: Int {
+        // A line across holds every tile in its one row; one down, one a row.
+        if let run { return run.isAcross ? max(slots.count, 1) : 1 }
         let automaticCapacity = Int(
             (Double(PinnedTabGridLayout.maximumColumns) / BrowserSidebarDensity(tabScale).scale).rounded())
         let requested = preferredColumns == 0 ? min(max(automaticCapacity, 1), 6) : min(max(preferredColumns, 1), 6)
@@ -49,6 +53,13 @@ struct BrowserPinnedTabReorderLayout: Equatable {
         // Only the automatic layout balances rows, which can land below it.
         guard preferredColumns == 0 else { return min(max(slots.count, 1), capacity) }
         return PinnedTabGridLayout.columnCount(for: slots.count, maximumColumns: capacity)
+    }
+
+    /// How wide a line across stands, a cell for each tile, or nil where
+    /// the tiles take the width they are given.
+    var width: CGFloat? {
+        guard let run, run.isAcross else { return nil }
+        return run.length(of: slots.count)
     }
 
     var height: CGFloat {
@@ -66,7 +77,10 @@ struct BrowserPinnedTabReorderLayout: Equatable {
         let lastRowFirstIndex = (slots.count - 1) / columns * columns
         // A short last row can share the full width instead of leaving empty cells.
         let tilesInRow = fillsLastRow && index >= lastRowFirstIndex ? slots.count - lastRowFirstIndex : columns
-        let width = max(0, (bounds.width - CGFloat(tilesInRow - 1) * tileSpacing) / CGFloat(tilesInRow))
+        // A line's tiles each take a cell; a grid's share its rows' width.
+        let width =
+            run.map { $0.isAcross ? $0.tile.width : bounds.width }
+            ?? max(0, (bounds.width - CGFloat(tilesInRow - 1) * tileSpacing) / CGFloat(tilesInRow))
         return CGRect(
             x: bounds.minX + CGFloat(index % columns) * (width + tileSpacing),
             y: bounds.minY + CGFloat(index / columns) * (tileHeight + tileSpacing),

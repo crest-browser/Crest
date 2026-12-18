@@ -20,6 +20,7 @@ struct PinnedTabSelectionButton: View {
     @Environment(\.browserSidebarSelectionStage) private var selectionStage
     @Environment(\.browserSidebarSelectionGlide) private var selectionGlide
     @Environment(\.tabFaviconIsReplaced) private var isIconReplaced
+    @Environment(\.browserPinnedTabRun) private var run
     @State private var isHovering = false
     /// The colors the pin's favicon is seen in, once read from its image.
     @State private var palette: BrowserFaviconPalette?
@@ -60,8 +61,10 @@ struct PinnedTabSelectionButton: View {
                 }
                 .anchorPreference(key: TabFaviconBoundsKey.self, value: .bounds) { $0 }
                 .frame(maxWidth: .infinity)
+                // A tile in a line is a cell of it tall; in the grid, a pin's height.
                 .frame(
-                    height: BrowserSidebarDensity(iconScale).pinHeight(touch: capabilities.supportsTouch)
+                    height: run?.tile.height
+                        ?? BrowserSidebarDensity(iconScale).pinHeight(touch: capabilities.supportsTouch)
                 )
                 .contentShape(.rect)
                 .modifier(

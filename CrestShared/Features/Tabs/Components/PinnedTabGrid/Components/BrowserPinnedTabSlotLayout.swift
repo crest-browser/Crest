@@ -8,7 +8,7 @@ struct BrowserPinnedTabSlotLayout: Layout {
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? BrowserChromeLayout.sidebarIdealWidth
         var resolved = projection
         resolved.availableWidth = width
-        return CGSize(width: width, height: resolved.height)
+        return CGSize(width: resolved.width ?? width, height: resolved.height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

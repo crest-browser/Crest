@@ -135,6 +135,11 @@ struct BrowserLayoutEditorSettingsColumn: View {
         {
             share(of: piece, with: other)
         }
+        // Pins down a side stand in rows, which the piece lays out; in a
+        // line they take a cell each.
+        if piece.kind == .pinnedTabs, placement?.form == .column {
+            pinRows
+        }
         if piece.kind.isRequired {
             note(Text("Every layout has \(Text(piece.kind.title)), so it can’t be removed."))
         } else {
@@ -147,6 +152,30 @@ struct BrowserLayoutEditorSettingsColumn: View {
             .buttonStyle(.crestDestructive(tint: CrestColor.danger))
             .fixedSize()
         }
+    }
+
+    /// How the pinned tabs fill their rows: how many a row holds, and
+    /// whether a short last row stretches across.
+    @ViewBuilder
+    private var pinRows: some View {
+        section("Pins per Row", readout: String(localized: pinLayout.wrappedValue.title)) {
+            Picker("Pins per Row", selection: pinLayout) {
+                ForEach(PinLayout.all, id: \.self) { layout in
+                    if layout.preferredColumns == 0 {
+                        Text("Auto", comment: "Pins per row: as many as balances the rows.").tag(layout)
+                    } else {
+                        Text(layout.preferredColumns, format: .number).tag(layout)
+                    }
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            // Seven choices fit the column at the small size.
+            .controlSize(.small)
+        }
+        option(
+            "Fill the Row", note: "A short last row stretches across the piece.",
+            isOn: Binding(get: { appearance.pinsFillRow }, set: { appearance.pinsFillRow = $0 }))
     }
 
     /// The size of a piece down a wide side: the columns it takes across
@@ -339,6 +368,12 @@ struct BrowserLayoutEditorSettingsColumn: View {
     }
 
     // MARK: - Actions - Reading
+
+    private var pinLayout: Binding<PinLayout> {
+        Binding(
+            get: { PinLayout.all.first { $0.preferredColumns == appearance.pinColumns } ?? .balanced },
+            set: { appearance.pinColumns = $0.preferredColumns })
+    }
 
     private var spacing: Binding<BrowserSidebarSpacing> {
         Binding(get: { appearance.sidebarSpacing }, set: { appearance.sidebarSpacing = $0 })

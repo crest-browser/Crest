@@ -39,6 +39,14 @@
       "platforms": [
         "mac"
       ]
+    },
+    {
+      "id": "layout-pins-in-a-line",
+      "category": "improved",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Pinned tabs in a bar, a row or a rail are the sidebar's own pins, one to a column: the selection glides between them, and they keep the sidebar's menu, previews and drag to reorder. Pins per Row and Fill the Row now live on the Pinned Tabs piece in Customize Layout."
     }
   ]
 }

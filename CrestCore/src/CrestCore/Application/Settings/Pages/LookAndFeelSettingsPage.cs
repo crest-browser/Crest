@@ -87,8 +87,9 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
             Segments(SettingsItem.SidebarSpacing, SidebarSpacing.All, appearance => appearance.SidebarSpacing,
                 spacing => new SettingsSidebarSpacingText(spacing), spacing => new ChooseSidebarSpacing(spacing),
                 offered: context => !context.Platform.SupportsLayoutEditor),
+            // The layout editor holds the pins' layout on their piece where it has one.
             Menu(SettingsItem.PinLayout, PinLayout.All, appearance => appearance.PinLayout, layout => new SettingsPinLayoutText(layout),
-                layout => new ChoosePinLayout(layout)),
+                layout => new ChoosePinLayout(layout), offered: context => !context.Platform.SupportsLayoutEditor),
             Switch(SettingsItem.UsesWebsitePinColor, AppearanceSwitch.UsesWebsitePinColor),
             Switch(SettingsItem.DimsUnloadedTabs, AppearanceSwitch.DimsUnloadedTabs)
         ], offersReset: true),
