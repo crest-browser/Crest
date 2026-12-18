@@ -169,7 +169,10 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         self.makeRoot = makeRoot
 
         if invalidatesMotion {
-            cancelMotion()
+            // Reconcile the hosts below before updating visibility. Hiding a
+            // removed Space here makes AppKit search for a new key view while
+            // SwiftUI is still updating the pager.
+            resetMotion()
             gesture.cancelCurrentGesture()
             presentationSpaceID = selectedSpaceID
             expectedSelection = nil
@@ -482,14 +485,18 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
     }
 
     func cancelMotion() {
+        resetMotion()
+        positionHosts()
+        updateAccessibility()
+    }
+
+    private func resetMotion() {
         stopPresentationSampling()
         generation &+= 1
         motion = nil
         jump = nil
         stopHostAnimations()
         releaseSharedBand()
-        positionHosts()
-        updateAccessibility()
     }
 
     // MARK: - Actions - Choosing
@@ -783,7 +790,7 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
 
     /// Finishes the motion once the settling animations installed now end. A
     /// slide re-aimed later replaces them, and their end no longer counts.
-    private func settlementFinish(_ transition: SpacePagerSettlement, destination: UUID) -> () -> Void {
+    private func settlementFinish(_ transition: SpacePagerSettlement, destination: UUID) -> @Sendable () -> Void {
         settlementEpoch &+= 1
         let epoch = settlementEpoch
         let token = transition.generation

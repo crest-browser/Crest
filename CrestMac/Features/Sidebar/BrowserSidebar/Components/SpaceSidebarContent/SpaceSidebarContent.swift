@@ -15,11 +15,9 @@ struct SpaceSidebarContent: View {
     let createSpace: (() -> Void)?
     let utilitySurface: BrowserUtilitySurface?
     @Binding var utilitySearchText: String
-    @Binding var utilityFilter: UtilityFilter
     let downloadCenter: BrowserDownloadCenter
     let utilityActions: BrowserUtilityListActions
     let dismissUtilityOnBlankSpace: () -> Void
-    let clearHistory: () -> Void
     let chooseUtilitySurface: (BrowserUtilitySurface) -> Void
     let openLibraryPage: (BrowserLibraryPage) -> Void
     var utilitySearchFocusRequest = 0
@@ -130,6 +128,9 @@ struct SpaceSidebarContent: View {
                 createSpace: createSpace
             )
         }
+        .backgroundPreferenceValue(BrowserSidebarTileUnderlay.self) { tiles in
+            BrowserSidebarTileUnderlay.backgrounds(tiles, reduceMotion: reduceMotion)
+        }
         .allowsHitTesting(utilitySurface == nil)
     }
 
@@ -140,12 +141,10 @@ struct SpaceSidebarContent: View {
             browser: browser,
             favicons: browser.core.state.favicons,
             searchText: $utilitySearchText,
-            filter: $utilityFilter,
             commandSurfaceNamespace: commandSurfaceNamespace,
             downloads: downloadCenter.items(for: space.profileID),
             actions: utilityActions,
             dismissOnBlankSpace: dismissUtilityOnBlankSpace,
-            clearHistory: clearHistory,
             chooseSurface: chooseUtilitySurface,
             openPage: openLibraryPage,
             showsSearch: addressBarPlacement.showsBarInPageCards,

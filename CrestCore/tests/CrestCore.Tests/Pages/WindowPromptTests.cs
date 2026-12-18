@@ -1345,9 +1345,11 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(SitePermissionDecision.DenyPersistently, desk.App.Query(new SiteDecision(desk.First, origin, SitePermission.Camera, null)).Decision);
     }
 
-    [Fact]
-    public void ExternalApplicationConsentBelongsToItsWindowSpaceOriginAndScheme() {
-        using var desk = Desk(DevicePlatform.Windows);
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("windows")]
+    public void ExternalApplicationConsentBelongsToItsWindowSpaceOriginAndScheme(string platform) {
+        using var desk = Desk(DevicePlatform.Named(platform), EngineKind.Chromium);
         var origin = new SiteOrigin("https", "example.com", 443);
         var request = new ExternalApplicationHandoff(desk.Window, desk.Shown, desk.First, origin, "mailto:test@example.com?subject=Sample",
             Choice: null);
@@ -1368,14 +1370,32 @@ public sealed partial class BrowserContractsTests {
         Assert.True(remembered.Opens);
         desk.App.Send(Assert.IsType<DecideSitePermission>(remembered.Remember));
         Assert.True(desk.App.Query(request).Opens);
-        Assert.NotNull(desk.App.Query(request with { Destination = "maps:somewhere" }).Prompt);
+        // An extension updating the tab asks as itself. Neither the tab's
+        // site nor another extension shares its grant.
+        var clipper = request with { Origin = new SiteOrigin("chrome-extension", new string('a', 32), 0) };
+        Assert.NotNull(desk.App.Query(clipper).Prompt);
+        var grant = desk.App.Query(clipper with { Choice = ExternalApplicationChoice.AlwaysAllow });
+        desk.App.Send(Assert.IsType<DecideSitePermission>(grant.Remember));
+        Assert.True(desk.App.Query(clipper).Opens);
+        Assert.NotNull(desk.App.Query(clipper with { Origin = new SiteOrigin("chrome-extension", new string('b', 32), 0) }).Prompt);
+        var meeting = request with { Destination = "zoommtg://zoom.us/join?confno=1" };
+        Assert.NotNull(desk.App.Query(meeting).Prompt);
+        desk.App.Send(new DecideSitePermission(desk.First, origin, SitePermission.ExternalApplications, null,
+            SitePermissionDecision.DenyPersistently));
+        Assert.Null(desk.App.Query(meeting).Prompt);
+        Assert.False(desk.App.Query(meeting).Opens);
+        Assert.True(desk.App.Query(request).Opens);
         Assert.NotNull(desk.App.Query(request with { Origin = new SiteOrigin("https", "other.example", 443) }).Prompt);
         desk.App.Send(new ShowSpace(desk.Window, desk.Second));
+        Assert.False(desk.App.Query(request with { Choice = ExternalApplicationChoice.Open }).Opens);
         Assert.NotNull(desk.App.Query(request with { PageId = desk.Hidden, SpaceId = desk.Second }).Prompt);
 
         desk.App.Send(new DecideSitePermission(desk.Second, origin, SitePermission.ExternalApplications, "mailto",
             SitePermissionDecision.DenyPersistently));
-        var blocked = desk.App.Query(request with { PageId = desk.Hidden, SpaceId = desk.Second, Choice = ExternalApplicationChoice.AlwaysAllow });
+        var denied = request with { PageId = desk.Hidden, SpaceId = desk.Second };
+        Assert.Null(desk.App.Query(denied).Prompt);
+        Assert.False(desk.App.Query(denied).Opens);
+        var blocked = desk.App.Query(denied with { Choice = ExternalApplicationChoice.AlwaysAllow });
         Assert.False(blocked.Opens);
         Assert.Null(blocked.Remember);
     }

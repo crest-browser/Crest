@@ -89,10 +89,13 @@
 #include "extensions/browser/extension_host_observer.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_util.h"
+#include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/manifest.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/weak_document_ptr.h"
+#include "url/origin.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -1089,6 +1092,36 @@ void CompleteBackSwipeFromFirstPage(content::WebContents* contents) {
   dispatch_async(dispatch_get_main_queue(), ^{
     if (!State().disposing) [UI() completeBackSwipeFallbackForPage:page_id];
   });
+}
+
+void RequestExternalApplication(const GURL& destination, const url::Origin& origin,
+                                content::WeakDocumentPtr initiator) {
+  if (!State().started || State().disposing || State().quitting || origin.opaque() || origin.host().empty()) return;
+  auto* frame = initiator.AsRenderFrameHostIfValid();
+  if (!frame || !frame->IsActive()) return;
+  auto* page = EngineBinding::Get().PageFor(content::WebContents::FromRenderFrameHost(frame));
+  NSURL* link = net::NSURLWithGURL(destination);
+  NSURL* source = net::NSURLWithGURL(origin.GetURL());
+  if (!page || !link || !source) return;
+
+  // A sheet may outlive its frame, or the page may have returned from the
+  // back-forward cache. Neither can spend the old document's approval.
+  const std::string key = page->key();
+  const uint64_t revision = page->navigation_revision();
+  const std::string extension_id = origin.scheme() == extensions::kExtensionScheme ? origin.host() : "";
+  [UI() requestExternalApplication:link origin:source page:UUIDFor(key) isCurrent:^BOOL {
+    if (State().disposing || State().quitting) return NO;
+    auto* document = initiator.AsRenderFrameHostIfValid();
+    if (!document || !document->IsActive()) return NO;
+    auto* contents = content::WebContents::FromRenderFrameHost(document);
+    if (!contents) return NO;
+    if (!extension_id.empty()) {
+      auto* registry = extensions::ExtensionRegistry::Get(contents->GetBrowserContext());
+      if (!registry || !registry->enabled_extensions().Contains(extension_id)) return NO;
+    }
+    auto* current = EngineBinding::Get().PageFor(contents);
+    return current && current->key() == key && current->navigation_revision() == revision;
+  }];
 }
 
 bool BeginLinkDrag(content::WebContents* contents, const content::DropData& data) {
