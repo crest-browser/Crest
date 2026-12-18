@@ -132,8 +132,9 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
         fill = new(context.PageId, context.Frame.Id, facts, target);
         string title = accounts.FillsCode ? "Crest one-time codes"
             : accounts.GeneratesPassword ? $"Strong Password for {accounts.Origin}" : $"Passwords in {accounts.SpaceLabel}";
+        string? dismissLabel = accounts.FillsCode || accounts.GeneratesPassword ? null : "Close";
         Offer = new(title, accounts.Origin, rect, accounts.Suggestions.Select(account =>
-            new HostedLoginChoice(account.Handle, account.Label, accounts.GeneratesPassword ? null : account.AccountHint)).ToArray(), null);
+            new HostedLoginChoice(account.Handle, account.Label, accounts.GeneratesPassword ? null : account.AccountHint)).ToArray(), dismissLabel);
         OfferRevision++;
         return true;
     }

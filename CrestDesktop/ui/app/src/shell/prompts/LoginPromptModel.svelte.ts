@@ -23,9 +23,12 @@ export class LoginPromptModel {
     private readonly source: { readonly current: PageLoginPrompt };
     private size = $state.raw({ width: 0, height: 0, cardWidth: 0, cardHeight: 0 });
     private panel: HTMLElement | null = null;
+    private previousFocus: HTMLElement | null = null;
 
     public readonly offer = $derived.by(() => this.source.current.offer);
     public readonly anchored = $derived(this.offer.field !== null);
+    public readonly headerDismissLabel = $derived(this.anchored ? this.offer.dismissLabel : null);
+    public readonly actionDismissLabel = $derived(this.anchored ? null : this.offer.dismissLabel);
     public readonly symbol = $derived(this.symbolForOffer());
     public readonly showsCardSettings = $derived(this.anchored && this.offer.isCard === true);
     public readonly cardSettingsTitle = "Payment Cards…";
@@ -60,6 +63,7 @@ export class LoginPromptModel {
             this.panel = panel;
             const card = panel.parentElement;
             const previous = document.activeElement;
+            this.previousFocus = previous instanceof HTMLElement ? previous : null;
             const observer = new ResizeObserver(() => this.measure());
             observer.observe(panel);
             if (card) observer.observe(card);
@@ -69,11 +73,15 @@ export class LoginPromptModel {
             return () => {
                 observer.disconnect();
                 document.removeEventListener("pointerdown", outside, true);
+                this.restoreFocus();
                 this.panel = null;
-                if (panel.contains(document.activeElement) && previous instanceof HTMLElement)
-                    previous.focus({ preventScroll: true });
+                this.previousFocus = null;
             };
         };
+    }
+
+    private restoreFocus(): void {
+        if (this.panel?.contains(document.activeElement)) this.previousFocus?.focus({ preventScroll: true });
     }
 
     private outside(event: PointerEvent): void {
@@ -141,10 +149,11 @@ export class LoginPromptModel {
 
     public dismiss(): void {
         this.prompts.dismiss();
+        this.restoreFocus();
     }
 
     public press(event: KeyboardEvent): void {
-        if (!this.panel || event.isComposing) return;
+        if (!this.panel || this.panel.inert || event.isComposing) return;
         if (SpecialKey.escape.matches(event)) {
             event.preventDefault();
             this.dismiss();
@@ -153,8 +162,9 @@ export class LoginPromptModel {
         if (!this.panel.contains(document.activeElement)) return;
         const step = SpecialKey.downArrow.matches(event) ? 1 : SpecialKey.upArrow.matches(event) ? -1 : 0;
         if (!step) return;
-        const buttons = Array.from(this.panel.querySelectorAll("button"));
+        const buttons = Array.from(this.panel.querySelectorAll<HTMLButtonElement>(".choices button"));
         const index = buttons.findIndex((button) => button === document.activeElement);
+        if (index < 0) return;
         buttons[(index + step + buttons.length) % buttons.length]?.focus();
         event.preventDefault();
     }

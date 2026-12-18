@@ -1,6 +1,8 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
+    import { glyphs } from "@crest/design";
+
     import { Presence } from "../../animation/Presence";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { LoginPromptModel } from "./LoginPromptModel.svelte";
@@ -22,6 +24,7 @@
 <div
     class="crest-popover login-prompt"
     class:anchored={model.anchored}
+    class:with-header-dismiss={model.headerDismissLabel}
     role="dialog"
     aria-label={model.offer.title}
     style:left={model.position.left === undefined ? undefined : `${model.position.left}px`}
@@ -34,46 +37,59 @@
     <header>
         <SymbolIcon name={model.symbol} />
         <strong>{model.offer.title}</strong>
-    </header>
-    <small>{model.offer.origin}</small>
-    {#if model.offer.footnote}<small>{model.offer.footnote}</small>{/if}
-    <div class="choices">
-        {#each model.offer.choices as choice (choice.handle)}
+        {#if model.headerDismissLabel}
             <button
                 type="button"
-                class={["sheet-button", !model.anchored && "primary"]}
-                class:highlighted={model.highlights(choice.handle)}
-                onclick={() => model.choose(choice.handle)}
+                class="chrome-button"
+                aria-label={model.headerDismissLabel}
+                title={model.headerDismissLabel}
+                onclick={() => model.dismiss()}
             >
-                <span>{choice.label}</span>
-                {#if choice.detail}<small>{choice.detail}</small>{/if}
-            </button>
-        {/each}
-        {#if model.showsPasswordSettings}
-            <button type="button" class="sheet-button" onclick={() => props.prompts.openSettings()}>
-                <SymbolIcon name="key" />Passwords…
+                <SymbolIcon name="xmark" size={glyphs.rowClose.size} />
             </button>
         {/if}
-        {#if model.showsCardSettings}
-            <button type="button" class="sheet-button" onclick={() => props.prompts.openPaymentCards()}>
-                <SymbolIcon name={model.symbol} />{model.cardSettingsTitle}
-            </button>
-        {/if}
-        {#if model.offer.notNow}
-            <button type="button" class="sheet-button" onclick={() => model.chooseNotNow()}>
-                {model.offer.notNow.label}
-            </button>
-        {/if}
-        {#if model.offer.never}
-            <button type="button" class="sheet-button" onclick={() => model.chooseNever()}>
-                {model.offer.never.label}
-            </button>
-        {/if}
-        {#if model.offer.dismissLabel}
-            <button type="button" class="sheet-button" onclick={() => model.dismiss()}>
-                {model.offer.dismissLabel}
-            </button>
-        {/if}
+    </header>
+    <div class="offer-body">
+        <small>{model.offer.origin}</small>
+        {#if model.offer.footnote}<small>{model.offer.footnote}</small>{/if}
+        <div class="choices">
+            {#each model.offer.choices as choice (choice.handle)}
+                <button
+                    type="button"
+                    class={["sheet-button", !model.anchored && "primary"]}
+                    class:highlighted={model.highlights(choice.handle)}
+                    onclick={() => model.choose(choice.handle)}
+                >
+                    <span>{choice.label}</span>
+                    {#if choice.detail}<small>{choice.detail}</small>{/if}
+                </button>
+            {/each}
+            {#if model.showsPasswordSettings}
+                <button type="button" class="sheet-button" onclick={() => props.prompts.openSettings()}>
+                    <SymbolIcon name="key" />Passwords…
+                </button>
+            {/if}
+            {#if model.showsCardSettings}
+                <button type="button" class="sheet-button" onclick={() => props.prompts.openPaymentCards()}>
+                    <SymbolIcon name={model.symbol} />{model.cardSettingsTitle}
+                </button>
+            {/if}
+            {#if model.offer.notNow}
+                <button type="button" class="sheet-button" onclick={() => model.chooseNotNow()}>
+                    {model.offer.notNow.label}
+                </button>
+            {/if}
+            {#if model.offer.never}
+                <button type="button" class="sheet-button" onclick={() => model.chooseNever()}>
+                    {model.offer.never.label}
+                </button>
+            {/if}
+            {#if model.actionDismissLabel}
+                <button type="button" class="sheet-button" onclick={() => model.dismiss()}>
+                    {model.actionDismissLabel}
+                </button>
+            {/if}
+        </div>
     </div>
 </div>
 
@@ -95,6 +111,34 @@
 
     .anchored {
         inset-inline-end: auto;
+    }
+
+    .with-header-dismiss {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        overflow: clip;
+    }
+
+    .offer-body {
+        display: contents;
+    }
+
+    .with-header-dismiss .offer-body {
+        display: grid;
+        align-content: start;
+        gap: var(--crest-space-small);
+        overflow: auto;
+    }
+
+    .with-header-dismiss strong {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    header .chrome-button {
+        flex: none;
+        margin-inline-start: auto;
     }
 
     header,
