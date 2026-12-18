@@ -68,8 +68,15 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
         }
         model.replaceText = { [weak field] text in
             guard let field else { return }
-            field.text = text
-            field.sendActions(for: .editingChanged)
+            if field.isFirstResponder,
+                let fullRange = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument)
+            {
+                field.selectedTextRange = fullRange
+                field.insertText(text)
+            } else {
+                field.text = text
+                field.sendActions(for: .editingChanged)
+            }
         }
         return field
     }
@@ -212,8 +219,8 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
                 command("\t", .shift, #selector(pressBacktab), nil),
                 command(UIKeyCommand.inputEscape, [], #selector(pressEscape), nil),
             ]
-            if model?.urlCompletion != nil {
-                commands.append(command(UIKeyCommand.inputRightArrow, [], #selector(acceptCompletion), nil))
+            if model?.urlCompletion != nil || model?.selectedEditableAddress != nil {
+                commands.append(command(UIKeyCommand.inputRightArrow, [], #selector(pressRightArrow), nil))
             }
             for mask in model?.openingModifiers ?? [] {
                 commands.append(
@@ -233,8 +240,9 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
             return command
         }
 
-        @objc private func acceptCompletion() {
-            model?.acceptURLCompletion()
+        @objc private func pressRightArrow() {
+            guard let model else { return }
+            _ = model.acceptURLCompletion() || model.fillSelectedRowAddress()
             refreshSuffix()
         }
 
