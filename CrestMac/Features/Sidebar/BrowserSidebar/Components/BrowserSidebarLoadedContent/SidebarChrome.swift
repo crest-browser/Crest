@@ -35,7 +35,6 @@ struct SidebarChrome: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.spacePagerPresentation) private var pagerPresentation
-    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
     @State private var heading = SpacePagerHeading()
 
     // MARK: - Actions - Presentation
@@ -170,12 +169,9 @@ struct SidebarChrome: View {
         BrowserUtilitySearchToolbar(
             surface: surface,
             searchText: context.utilitySearchText,
-            filter: context.utilityFilter,
             morphNamespace: commandSurfaceNamespace,
             morph: .utilitySearch(spaceID: space.id),
-            clearHistory: { context.confirmClearHistory(space) },
             space: space.identity,
-            layout: $appearance.libraryLayout,
             focusRequest: context.utilityPresentation.searchFocusRequest,
             consumeFocusRequest: { request, surface in
                 guard !context.spaceAccess.isLocked(space) else { return false }

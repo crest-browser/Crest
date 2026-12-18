@@ -50,6 +50,10 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
     /// The filter menu also offers to clear the Space's history.
     var clearsHistory: Bool { core.clearsHistory }
 
+    /// Whether the surface gathers the other lists, so its rows mark which
+    /// kind of record each is.
+    var mixesRecords: Bool { core.gathersLists }
+
     // MARK: - Initializers
 
     private init(core: UtilitySurface, sources: [BrowserUtilitySurface] = []) {

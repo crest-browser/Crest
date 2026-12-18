@@ -132,6 +132,16 @@ public sealed partial class Palette {
     /// completes nothing, so only a calculation may lead above the search,
     /// and Return does what the field shows.
     private PaletteAnswer Typed(PaletteQuery query, PaletteRankingInput question) {
+        // Only a registered handler gets this action. Never complete a deep
+        // link, learn it, or send its contents to a suggestion provider.
+        var name = question.ExternalApplicationName;
+        if ((!string.IsNullOrWhiteSpace(name) || AddressResolution.HasLeadingScheme(query.Text))
+            && AddressResolution.CanHandOff(query.Text)) {
+            var search = Searching(query.Text, context.Search.Search(query.Text));
+            if (string.IsNullOrWhiteSpace(name)) return Answered([new(PaletteSection.Intent, [search])]);
+            var external = PaletteRow.Of(PaletteRowKind.OpenExternalApplication, $"Open in {name}", query.Text, address: query.Text);
+            return Answered([new(PaletteSection.Intent, [external, search])]);
+        }
         var found = Intents(query);
         bool searches = found.FirstOrDefault()?.Kind == PaletteRowKind.Search;
         bool completes = question.AllowsCompletion && (!searches || query.IsName);
