@@ -13,12 +13,25 @@ const makeBridge = () => {
 
   const isLongParagraph = (paragraph) => {
     const minimumLength = 40;
-    // innerText can force layout of each offscreen item in a feed. Plain
-    // ASCII text that is already too short can't gain length from line
-    // breaks between elements or case conversion.
-    if (!paragraph.firstElementChild) {
-      const text = paragraph.textContent;
-      if (text.length < minimumLength && /^[\x00-\x7f]*$/.test(text)) return false;
+    // Reading innerText can force a separate layout for every offscreen post.
+    // Rule out short posts even allowing for case conversions that expand
+    // one letter to three, such as an uppercased ligature.
+    const text = paragraph.textContent;
+    if (text.length < minimumLength) {
+      const nonASCII = text.match(/[^\x00-\x7f]/g)?.length ?? 0;
+      let maximumLength = text.length + 2 * nonASCII;
+      if (paragraph.firstElementChild) {
+        // Markup can separate text nodes by one normalized space. A single
+        // letter can also become a two-unit math symbol under math-auto.
+        const nodes = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+        let node = nodes.nextNode();
+        while (node && maximumLength < minimumLength) {
+          if (node.length === 1) maximumLength++;
+          node = nodes.nextNode();
+          if (node) maximumLength++;
+        }
+      }
+      if (maximumLength < minimumLength) return false;
     }
     return normalizedText(paragraph).length >= minimumLength;
   };
