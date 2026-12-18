@@ -124,7 +124,9 @@ struct BrowserLayoutEditorComponentTile: View {
                         height: BrowserLayoutPlan.fieldHeight * Self.pictureScale)
             }
         }
-        .frame(maxWidth: .infinity)
+        // A picture wider than a narrow tile is cut at the well's edge,
+        // rather than widening the tile.
+        .frame(minWidth: 0, maxWidth: .infinity)
         .frame(height: Self.wellHeight)
         .background { BrowserWindowAtmosphere(space: pieces.model.browser.shownSpace) }
         // The Space's ink, as the canvas gives its pieces, in place of the

@@ -9,12 +9,24 @@ import SwiftUI
 struct BrowserLayoutEditorTray: View {
     // MARK: - Static Variables
 
-    /// The narrowest a component's tile gets.
-    private static let tileWidth: CGFloat = 132
+    /// The narrowest a component's tile gets, and the widest the tray
+    /// draws it while there's room to spare.
+    private static let tileWidth: CGFloat = 120
+    private static let widestTile: CGFloat = 176
+    /// The most components across the tray.
+    private static let mostColumns = 6
+    /// The narrowest a preset gets.
+    private static let presetWidth: CGFloat = 64
     /// The room between tiles.
     private static let tileSpacing: CGFloat = 10
-    /// The room round the tray's content, inside its edge.
-    private static let inset: CGFloat = CrestSpacing.extraLarge
+    /// The room round the tray's content, inside its edge, and inside a
+    /// tray narrower than `roomy`, where its buttons need the room.
+    private static let roomyInset: CGFloat = CrestSpacing.extraLarge
+    private static let tightInset: CGFloat = CrestSpacing.medium
+    private static let roomy: CGFloat = 300
+    /// The narrowest the tray gets while its place is wider: room for its
+    /// title and every button beside it.
+    private static let narrowest: CGFloat = 460
 
     // MARK: - Variables
 
@@ -25,9 +37,9 @@ struct BrowserLayoutEditorTray: View {
     /// The editor a component is dragged out into, or nil while the layout
     /// takes no changes.
     let editor: BrowserLayoutEditorContext?
-
-    /// How many components stand across the tray, set by its width.
-    @State private var columns = 4
+    /// The width of the page's place the tray stands in, which it never
+    /// draws past.
+    let room: CGFloat
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: CrestRadius.panel, style: .continuous)
@@ -47,11 +59,6 @@ struct BrowserLayoutEditorTray: View {
                         .scrollBounceBehavior(.basedOnSize)
                         .scrollIndicators(.automatic)
                 }
-                .onGeometryChange(for: Int.self) { proxy in
-                    max(1, Int((proxy.size.width + Self.tileSpacing) / (Self.tileWidth + Self.tileSpacing)))
-                } action: {
-                    columns = $0
-                }
             } else {
                 Text(readOnlyCaption)
                     .font(.callout)
@@ -59,7 +66,8 @@ struct BrowserLayoutEditorTray: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .padding(Self.inset)
+        .padding(inset)
+        .frame(width: width)
         .overlay { BrowserLayoutEditorTrayWash(session: session, shape: shape) }
         .crestFloatingFlyoutStyle(in: shape)
         .crestElevation(.panel)
@@ -75,12 +83,17 @@ struct BrowserLayoutEditorTray: View {
                 presets
             }
             section {
-                HStack(alignment: .firstTextBaseline, spacing: CrestSpacing.small) {
-                    Text("Components").crestCapsLabel()
-                    Text("Drag onto an edge, or back here to remove")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                // The hint stands beside the title, or under it where the
+                // tray is narrow.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: CrestSpacing.small) {
+                        Text("Components").crestCapsLabel()
+                        componentsHint
+                    }
+                    VStack(alignment: .leading, spacing: CrestSpacing.extraSmall) {
+                        Text("Components").crestCapsLabel()
+                        componentsHint
+                    }
                 }
             } content: {
                 components
@@ -89,28 +102,63 @@ struct BrowserLayoutEditorTray: View {
         }
     }
 
+    private var componentsHint: some View {
+        Text("Drag onto an edge, or back here to remove")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.9)
+    }
+
     // MARK: - Actions - Header
 
+    /// The title and the buttons beside it, the default layout's button as
+    /// its symbol where its name doesn't fit, and the buttons under the
+    /// title where neither does.
     private var header: some View {
-        HStack(spacing: 6) {
-            Text("Customize Layout")
-                .font(.title3.weight(.semibold))
-                .lineLimit(1)
-                .layoutPriority(1)
-            Spacer(minLength: 8)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                title
+                Spacer(minLength: 8)
+                buttons(defaultLabel: .titleOnly)
+            }
+            HStack(spacing: 6) {
+                title
+                Spacer(minLength: 8)
+                buttons(defaultLabel: .iconOnly)
+            }
+            VStack(alignment: .leading, spacing: CrestSpacing.medium) {
+                title
+                HStack(spacing: 4) {
+                    Spacer(minLength: 0)
+                    buttons(defaultLabel: .iconOnly, pairSpacing: 0)
+                }
+            }
+        }
+    }
+
+    private var title: some View {
+        Text("Customize Layout")
+            .font(.title3.weight(.semibold))
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    /// Undo and Redo, `pairSpacing` apart, the default layout's button
+    /// labelled `defaultLabel`, and Done.
+    @ViewBuilder
+    private func buttons(defaultLabel: some LabelStyle, pairSpacing: CGFloat = 6) -> some View {
+        HStack(spacing: pairSpacing) {
             glyph("Undo", systemImage: "arrow.uturn.backward", isEnabled: session.canUndo, action: session.undo)
                 .keyboardShortcut("z", modifiers: .command)
             glyph("Redo", systemImage: "arrow.uturn.forward", isEnabled: session.canRedo, action: session.redo)
                 .keyboardShortcut("z", modifiers: [.command, .shift])
-            ViewThatFits(in: .horizontal) {
-                defaultLayoutButton.labelStyle(.titleOnly)
-                defaultLayoutButton.labelStyle(.iconOnly)
-            }
-            Button("Done") { model.chrome.closeLayoutEditor() }
-                .buttonStyle(.crestPrimary)
-                .keyboardShortcut(.defaultAction)
-                .fixedSize()
         }
+        defaultLayoutButton.labelStyle(defaultLabel)
+        Button("Done") { model.chrome.closeLayoutEditor() }
+            .buttonStyle(.crestPrimary)
+            .keyboardShortcut(.defaultAction)
+            .fixedSize()
     }
 
     private var defaultLayoutButton: some View {
@@ -146,18 +194,26 @@ struct BrowserLayoutEditorTray: View {
         }
     }
 
-    /// Every preset in one row across the tray, the one the layout matches
-    /// ringed.
+    /// Every preset in even rows across the tray, all in one where they
+    /// fit, the one the layout matches ringed.
     private var presets: some View {
         let shown = session.shown.map(BrowserLayoutArrangement.init)
         let space = model.browser.shownSpace
-        return HStack(alignment: .top, spacing: Self.tileSpacing) {
-            ForEach(LayoutPreset.all, id: \.tag) { preset in
-                let layout = session.layout(of: preset)
-                BrowserLayoutEditorPresetButton(
-                    preset: preset, layout: layout, space: space,
-                    isCurrent: shown != nil && layout.map(BrowserLayoutArrangement.init) == shown,
-                    apply: { session.apply(preset) })
+        let presets = LayoutPreset.all
+        // In even rows, so no preset stands alone under the rest.
+        let fit = Self.columns(across: width - 2 * inset, least: Self.presetWidth, most: presets.count)
+        let columns = (1...fit).reversed().first { presets.count.isMultiple(of: $0) && 2 * $0 > fit } ?? fit
+        return Grid(horizontalSpacing: Self.tileSpacing, verticalSpacing: Self.tileSpacing) {
+            ForEach(Array(stride(from: 0, to: presets.count, by: columns)), id: \.self) { start in
+                GridRow(alignment: .top) {
+                    ForEach(presets[start..<min(start + columns, presets.count)], id: \.tag) { preset in
+                        let layout = session.layout(of: preset)
+                        BrowserLayoutEditorPresetButton(
+                            preset: preset, layout: layout, space: space,
+                            isCurrent: shown != nil && layout.map(BrowserLayoutArrangement.init) == shown,
+                            apply: { session.apply(preset) })
+                    }
+                }
             }
         }
     }
@@ -189,6 +245,30 @@ struct BrowserLayoutEditorTray: View {
 
     // MARK: - Actions - Reading
 
+    private var inset: CGFloat {
+        room < Self.roomy ? Self.tightInset : Self.roomyInset
+    }
+
+    /// How many components stand across the tray: as many as fit, so it
+    /// stands as short as it can.
+    private var columns: Int {
+        Self.columns(across: room - 2 * inset, least: Self.tileWidth, most: Self.mostColumns)
+    }
+
+    /// How wide the tray stands: its place, narrowed to its tiles at their
+    /// widest, though never so far its buttons crowd its title.
+    private var width: CGFloat {
+        let columns = CGFloat(columns)
+        let tiles = columns * Self.widestTile + (columns - 1) * Self.tileSpacing + 2 * inset
+        return min(room, max(tiles, Self.narrowest))
+    }
+
+    /// How many things at least `least` wide fit across `across` points,
+    /// up to `most`.
+    private static func columns(across: CGFloat, least: CGFloat, most: Int) -> Int {
+        max(1, min(most, Int((across + Self.tileSpacing) / (least + Self.tileSpacing))))
+    }
+
     /// Every kind a person may place, in the core's order. The window's
     /// buttons are always placed and stay where the window keeps them.
     private var kinds: [LayoutPieceKind] {
@@ -211,7 +291,7 @@ extension BrowserLayoutEditorTray: @MainActor Equatable {
     /// redraws it when that changes.
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.session === rhs.session && lhs.model === rhs.model && (lhs.editor == nil) == (rhs.editor == nil)
-            && lhs.pieces.plan.primary?.edge == rhs.pieces.plan.primary?.edge
+            && lhs.pieces.plan.primary?.edge == rhs.pieces.plan.primary?.edge && lhs.room == rhs.room
     }
 }
 

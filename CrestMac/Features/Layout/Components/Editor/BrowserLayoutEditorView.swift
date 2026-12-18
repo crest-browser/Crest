@@ -148,14 +148,15 @@ struct BrowserLayoutEditorView: View {
             if let side = plan.secondary {
                 sideRegion(side, in: frame.side(side.edge))
             }
-            BrowserLayoutEditorTray(model: model, session: session, pieces: pieces.lifted, editor: pieces.editor)
-                // Carrying a piece leaves the tray's pictures alone.
-                .equatable()
-                // In the page's place, as tall as it holds, at its top.
-                // A piece dropped anywhere on the page goes out of the
-                // layout.
-                .frame(width: frame.tray.width, height: frame.tray.height, alignment: .top)
-                .offset(x: frame.tray.minX, y: frame.tray.minY)
+            BrowserLayoutEditorTray(
+                model: model, session: session, pieces: pieces.lifted, editor: pieces.editor, room: frame.tray.width
+            )
+            // Carrying a piece leaves the tray's pictures alone.
+            .equatable()
+            // In the page's place, as tall as it holds, at its top. A piece
+            // dropped anywhere on the page goes out of the layout.
+            .frame(width: frame.tray.width, height: frame.tray.height, alignment: .top)
+            .offset(x: frame.tray.minX, y: frame.tray.minY)
             if let shown = session.shown, pieces.editor != nil {
                 ForEach(frame.closedEdges(of: shown), id: \.edge.tag) { zone in
                     BrowserLayoutEditorEdgeGrip(session: session, edge: zone.edge) { pull in
