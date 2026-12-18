@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "block-element-embedded-frames",
+      "category": "fixed",
+      "message": "Block Element can now select and hide embedded frames when you click or tap inside them."
+    }
+  ]
+}
