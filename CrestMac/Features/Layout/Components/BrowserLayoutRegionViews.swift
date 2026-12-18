@@ -103,7 +103,10 @@ struct BrowserLayoutSideContent: View {
         )
         .environment(\.spacePagerPresentation, spacePagerPresentation)
         .environment(\.spaceSidebarBands, sidebarBands)
-        .environment(\.browserLayoutSpaceParts, BrowserLayoutSpaceParts(side: shown, context: context))
+        .environment(
+            \.browserLayoutSpaceParts,
+            BrowserLayoutSpaceParts(side: shown, context: context, followsBand: spaceFollowsBand(in: blocks))
+        )
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(shown.region.edge.title))
     }
@@ -141,6 +144,14 @@ struct BrowserLayoutSideContent: View {
                             ? gap : BrowserLayoutPlan.blockGap)
             }
         }
+    }
+
+    /// Whether the Space's pages stand right under a row's band, or the
+    /// title bar's band a side leaves empty, which keeps the room above
+    /// them itself.
+    private func spaceFollowsBand(in blocks: [(id: UUID, isBand: Bool)]) -> Bool {
+        guard let index = blocks.firstIndex(where: { $0.id == Self.spaceBlock }) else { return false }
+        return index > 0 ? blocks[index - 1].isBand : clearsTitleBar
     }
 
     /// Whether `run` is a row's band across the side.
@@ -472,14 +483,18 @@ struct BrowserLayoutSpaceParts {
     /// Whether the page is the layout editor's picture of a piece, which
     /// takes no input of its own.
     let isPicture: Bool
+    /// Whether the page stands right under a row's band, which keeps the
+    /// room above the pinned tabs itself.
+    let followsBand: Bool
 
     // MARK: - Initializers
 
     /// The parts of `side`, or only `items` of it, as the editor pictures
     /// one piece.
-    init(side: BrowserLayoutPlan.Side, context: BrowserLayoutPieceContext) {
+    init(side: BrowserLayoutPlan.Side, context: BrowserLayoutPieceContext, followsBand: Bool) {
         self.side = side
         self.context = context
+        self.followsBand = followsBand
         items = side.spaceItems
         isPicture = false
     }
@@ -490,6 +505,7 @@ struct BrowserLayoutSpaceParts {
         self.context = context
         items = [.layoutPiece(piece)]
         isPicture = true
+        followsBand = false
     }
 
     // MARK: - Actions - Reading

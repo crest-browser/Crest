@@ -96,8 +96,9 @@ struct SpaceSidebarBrowsingContent: View {
             .environment(\.browserSidebarSelectionStage, selectionStage)
             .padding(.horizontal, BrowserSidebarMetrics.layerInset)
             // The selected pin's glow slides under the address field or the
-            // extension strip above rather than holding space of its own.
-            .padding(.top, hasPinnedTabs ? BrowserSidebarMetrics.topSectionGap : 0)
+            // extension strip above rather than holding space of its own. A
+            // row's band right above keeps that room itself.
+            .padding(.top, hasPinnedTabs && layoutParts?.followsBand != true ? BrowserSidebarMetrics.topSectionGap : 0)
             .padding(.bottom, hasPinnedTabs ? BrowserSidebarMetrics.pinnedTabsBottomGap : 0)
             // A short window takes its height from the tab list below, never
             // from the pinned tabs, which would ride up into the address field.
