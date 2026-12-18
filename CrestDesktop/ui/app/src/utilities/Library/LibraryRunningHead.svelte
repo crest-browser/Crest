@@ -7,10 +7,12 @@
      * in line with what it heads, with a day's room above it.
      */
     let {
+        id,
         title,
         caption,
         tiles = false,
     }: {
+        id?: string;
         title: string;
         caption: string;
         /** Whether it heads tiles, whose pictures it lines up with, rather than rows' icons. */
@@ -18,7 +20,7 @@
     } = $props();
 </script>
 
-<h3 class={["library-running-head", tiles && "over-tiles"]}>
+<h3 class={["library-running-head", tiles && "over-tiles"]} {id}>
     <span class="library-running-title">{title}</span>
     <span class="library-running-caption">{caption}</span>
 </h3>
