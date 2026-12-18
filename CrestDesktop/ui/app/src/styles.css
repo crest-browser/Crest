@@ -458,6 +458,10 @@ button {
     margin-inline-start: 4px;
 }
 
+.page-address-host.accessories-only {
+    flex: none;
+}
+
 .page-address-toolbar[inert] {
     filter: blur(6px);
 }
@@ -488,6 +492,17 @@ button {
 }
 @container (max-width: 310px) {
     .split-address-toolbar .page-bar-dock {
+        display: none;
+    }
+
+    .split-address-toolbar:has(> .developer-toolbar) {
+        gap: var(--crest-space-extraExtraSmall);
+        padding-inline: var(--crest-space-extraSmall);
+    }
+
+    /* In a narrow developer pane, Site Controls still provides the connection
+       details and the developer overflow still offers Copy Link. */
+    .split-address-toolbar .accessories-only .address-swap-slot:has(.address-security, .address-copy-url) {
         display: none;
     }
 }
