@@ -17,10 +17,8 @@ final class BrowserMacApplication {
     let transientBrowsing: BrowserTransientBrowsingCoordinator
     let windowCoordinator: BrowserMacWindowCoordinator
     private let pictureInPictureActivity: BrowserMacPictureInPictureActivity
-    let privateBrowser: BrowserStore
-    let privatePages: BrowserPagePool
-    let privateChrome: BrowserChromeState
-    let privateTransientBrowsing: BrowserTransientBrowsingCoordinator
+    private let permissionCenter: BrowserSitePermissionCenter
+    private(set) var privateWindows: [UUID: BrowserMacPrivateWindow] = [:]
     let spaceAccess: BrowserSpaceAccessController
     /// The app's one passkey controller: pages refresh it and settings show it.
     let passkeyAccess: BrowserPasskeyAccessController
@@ -35,10 +33,6 @@ final class BrowserMacApplication {
     /// Asks the core whether the app may quit, and the person about downloads
     /// in progress.
     let quitPreparation: BrowserQuitPreparation
-    /// Whether the private window may close when the person asks: closing it
-    /// ends private browsing, so the core asks every page it hosts, its Quick
-    /// Windows' too.
-    let privateWindowCloseGate: BrowserWindowCloseGate
     /// Answers the core's questions about every engine's downloads: where each
     /// file goes, and whether to keep one its engine warned about.
     let downloadPrompts: BrowserDownloadPrompts
@@ -67,11 +61,15 @@ final class BrowserMacApplication {
     /// The view an engine anchors its popups to behind Site Controls.
     let siteControlAnchor: BrowserSiteControlAnchor?
 
+    var openPrivateWindowPages: [BrowserPagePool] {
+        privateWindows.values.map(\.pages)
+    }
+
     /// The browser windows, frontmost first, by the identity each has in the
     /// core: the order AppKit stacks them in, then any it leaves out, such as
     /// a minimized one. The core's window decisions read them in this order.
     var stackedWindowIDs: [UUID] {
-        let pools = [privatePages] + windowCoordinator.openWindowPages
+        let pools = openPrivateWindowPages + windowCoordinator.openWindowPages
         let windows = pools.compactMap { pool in pool.presentationWindow.map { (window: $0, id: pool.windowID) } }
         let stacked = NSApp.orderedWindows.compactMap { window in windows.first { $0.window === window }?.id }
         return stacked + windows.map(\.id).filter { !stacked.contains($0) }
@@ -140,7 +138,6 @@ final class BrowserMacApplication {
             to: browser, legacy: LegacyAppPreferences.read(for: launchEnvironment))
         BrowserAppPreferenceStore.shared.reconcileWebKitSpellChecking()
         TabTidying.shared.follow(BrowserAppPreferenceStore.shared)
-        let privateBrowser = BrowserStore.privateBrowsing(core: core)
         let passkeyAccess = BrowserPasskeyAccessController(core: core)
         let cloudSync =
             usesIsolatedLaunch
@@ -150,13 +147,11 @@ final class BrowserMacApplication {
             Task { await cloudSync?.localChangesDidStage() }
         }
         let transientBrowsing = BrowserTransientBrowsingCoordinator()
-        let privateTransientBrowsing = BrowserTransientBrowsingCoordinator()
         let spaceAccess = BrowserSpaceAccessController()
         spaceAccess.announce = { message in
             BrowserNoticeCenter.shared.post(BrowserNotice(message: message, systemImage: "lock.fill"))
         }
         browser.attachSpaceAccess(spaceAccess)
-        privateBrowser.attachSpaceAccess(spaceAccess)
         let spaceSettingsPresentation =
             BrowserSpaceSettingsPresentationState()
         // The core keeps every Space's site permission choices and decides
@@ -241,23 +236,8 @@ final class BrowserMacApplication {
                 browser.selectTab(tabID)
             }
         )
-        let privatePages = BrowserPagePool(
-            browser: privateBrowser,
-            workspaceKind: .private,
-            permissionCenter: permissionCenter,
-            passkeyAccess: passkeyAccess,
-            openModifiedLink: { url, spaceID, selecting in
-                privateBrowser.openModifiedLink(url, in: spaceID, selecting: selecting)
-            },
-            openPeek: { request in privateTransientBrowsing.presentPeek(request) },
-            handleLinkDrag: { privateTransientBrowsing.handleLinkDrag($0) },
-            splitLinkHost: privateBrowser.splitLinkHost,
-            linkDestinationHost: BrowserLinkDestinationHost(browser: privateBrowser, spaceAccess: spaceAccess)
-        )
         browser.tabLinkProvider = pages
-        privateBrowser.tabLinkProvider = privatePages
         browser.tabCopying = pages
-        privateBrowser.tabCopying = privatePages
         let windowLayouts = BrowserWindowLayouts(defaults: sidebarDefaults)
         // The device store keeps whether setup was completed here, carried
         // once from what an older release kept in its defaults.
@@ -283,14 +263,15 @@ final class BrowserMacApplication {
         let windowCoordinator = BrowserMacWindowCoordinator(
             browser: browser, pages: pages, spaceAccess: spaceAccess, windowLayouts: windowLayouts)
         self.windowCoordinator = windowCoordinator
+        self.permissionCenter = permissionCenter
+        var resolvePrivateWindowPages: () -> [BrowserPagePool] = { [] }
         pictureInPictureActivity = BrowserMacPictureInPictureActivity(spaceAccess: spaceAccess) {
-            [weak privatePages, weak windowCoordinator] window in
-            if let privatePages, privatePages.presentationWindow === window { return privatePages }
+            [weak windowCoordinator] window in
+            if let pool = resolvePrivateWindowPages().first(where: { $0.presentationWindow === window }) {
+                return pool
+            }
             return windowCoordinator?.openWindowPages.first { $0.presentationWindow === window }
         }
-        self.privateBrowser = privateBrowser
-        self.privateChrome = BrowserChromeState()
-        self.privateTransientBrowsing = privateTransientBrowsing
         self.spaceAccess = spaceAccess
         self.spaceSettingsPresentation = spaceSettingsPresentation
         let shortcuts = BrowserShortcutStore(core: core, legacyOverrides: legacyDevice.shortcuts)
@@ -300,20 +281,20 @@ final class BrowserMacApplication {
         self.softwareUpdates = softwareUpdates
         self.sidebarWidgets = sidebarWidgets
         self.pages = pages
-        self.privatePages = privatePages
         pagePoolRegistry = BrowserPagePoolRegistry(primary: pages, spaceAccess: spaceAccess)
+        var resolvePrivateWindows: () -> [BrowserMacPrivateWindow] = { [] }
         quitPreparation = BrowserQuitPreparation(core: core) {
-            browser.family.activeSpaceDeletions.union(privateBrowser.family.activeSpaceDeletions)
-        }
-        privateWindowCloseGate = BrowserWindowCloseGate(core: core) { [windowID = privateBrowser.windowID] in
-            PrepareToCloseWindows(requestID: UUID(), windowIDs: [windowID])
+            resolvePrivateWindows().reduce(into: browser.family.activeSpaceDeletions) {
+                $0.formUnion($1.browser.family.activeSpaceDeletions)
+            }
         }
         downloadNotices = BrowserDownloadNotices(core: core, access: spaceAccess)
         engineMoveNotices = BrowserEngineMoveNotices(core: core)
         let downloadDialogs = BrowserDialogPresenter()
         downloadPrompts = BrowserDownloadPrompts(core: core) { asked, dismissal in
-            let spaceName = asked.spaceID.flatMap {
-                browser.spaceModel($0)?.settings.name ?? privateBrowser.spaceModel($0)?.settings.name
+            let spaceName = asked.spaceID.flatMap { spaceID in
+                browser.spaceModel(spaceID)?.settings.name
+                    ?? resolvePrivateWindows().compactMap { $0.browser.spaceModel(spaceID)?.settings.name }.first
             }
             return await downloadDialogs.approveDownload(asked, spaceName: spaceName, dismissal: dismissal)
         }
@@ -322,10 +303,13 @@ final class BrowserMacApplication {
         memoryPressure =
             usesIsolatedLaunch
             ? nil : BrowserMemoryPressureMonitor(core: core) { [pagePoolRegistry] in pagePoolRegistry.livePools }
+        resolvePrivateWindowPages = { [weak self] in self?.openPrivateWindowPages ?? [] }
+        resolvePrivateWindows = { [weak self] in self.map { Array($0.privateWindows.values) } ?? [] }
         BrowserPictureInPicturePresenter.configure(
             findSourcePage: { [weak self] view in
                 guard let self else { return nil }
-                return ([privatePages] + pagePoolRegistry.livePools).lazy.flatMap(\.livePages).first { page in
+                return (self.openPrivateWindowPages + self.pagePoolRegistry.livePools).lazy.flatMap(\.livePages).first {
+                    page in
                     view.isDescendant(of: page.nativeView)
                 }
             },
@@ -393,12 +377,12 @@ final class BrowserMacApplication {
         )
     }
 
-    var privateWindowContent: some View {
+    func privateWindowContent(for privateWindow: BrowserMacPrivateWindow) -> some View {
         BrowserRootView(
-            browser: privateBrowser,
-            pages: privatePages,
-            chrome: privateChrome,
-            transientBrowsing: privateTransientBrowsing,
+            browser: privateWindow.browser,
+            pages: privateWindow.pages,
+            chrome: privateWindow.chrome,
+            transientBrowsing: privateWindow.transientBrowsing,
             startupBehavior: .lastActiveTab,
             shortcuts: shortcuts
         )
@@ -406,8 +390,8 @@ final class BrowserMacApplication {
         .environment(softwareUpdates)
         .environment(passkeyAccess)
         .environment(agentEndpoint)
-        .environment(privateBrowser.core)
-        .environment(privateBrowser.core.engines)
+        .environment(privateWindow.browser.core)
+        .environment(privateWindow.browser.core.engines)
         .environment(
             \.browserSidebarWidgetRuntime,
             sidebarWidgets
@@ -418,24 +402,28 @@ final class BrowserMacApplication {
         )
         .preferredColorScheme(.dark)
         .environment(
-            \.browserSettingsTabContent, settingsTabContent(browser: privateBrowser, pages: privatePages)
+            \.browserSettingsTabContent,
+            settingsTabContent(
+                browser: privateWindow.browser, pages: privateWindow.pages,
+                presentation: privateWindow.spaceSettingsPresentation)
         )
         .environment(\.browserSiteControlAnchor, siteControlAnchor)
         .environment(\.filterListUpdater, filterLists)
         .environment(
             \.browserSoftwareUpdateReleasePage,
-            updateReleasePage(owner: privateBrowser, browser: privateBrowser, pages: privatePages)
+            updateReleasePage(
+                owner: privateWindow, browser: privateWindow.browser, pages: privateWindow.pages)
         )
         .background(
             BrowserMacWindowAttachment(
                 attach: { window in
-                    self.privatePages.bindNativeWindow(window)
-                    self.privatePages.setWindowFocused(window.isKeyWindow)
+                    privateWindow.pages.bindNativeWindow(window)
+                    privateWindow.pages.setWindowFocused(window.isKeyWindow)
                 },
-                focusChanged: { self.privatePages.setWindowFocused($0) },
+                focusChanged: { privateWindow.pages.setWindowFocused($0) },
                 close: {
-                    self.privatePages.setWindowFocused(false)
-                    self.privatePages.bindNativeWindow(nil)
+                    privateWindow.pages.setWindowFocused(false)
+                    privateWindow.pages.bindNativeWindow(nil)
                 }
             )
         )
@@ -448,12 +436,34 @@ final class BrowserMacApplication {
         _ = try? browser.core.send(RememberWindowsForLaunch(windowIDs: stackedWindowIDs))
     }
 
-    func closePrivateBrowsingWindow() {
-        privatePages.closePrivateBrowsingSession(
-            privateBrowser.spaceModels.map(BrowserSpaceRuntimeAssignment.init(space:)))
-        privateBrowser.resetPrivateBrowsingSession()
-        privateChrome.dismissCommandPalette()
-        privateTransientBrowsing.dismissPeek()
+    func privateWindow(for id: UUID) -> BrowserMacPrivateWindow? {
+        privateWindows[id]
+    }
+
+    func makePrivateWindow() -> BrowserMacPrivateWindow {
+        let usedNumbers = Set(privateWindows.values.map(\.number))
+        var number = 1
+        while usedNumbers.contains(number) { number += 1 }
+        let window = BrowserMacPrivateWindow(
+            number: number,
+            core: browser.core,
+            spaceAccess: spaceAccess,
+            permissionCenter: permissionCenter,
+            passkeyAccess: passkeyAccess
+        )
+        privateWindows[window.id] = window
+        return window
+    }
+
+    func closePrivateBrowsingWindow(_ id: UUID) {
+        guard let window = privateWindows.removeValue(forKey: id) else { return }
+        window.closeSession()
+    }
+
+    func closeAllPrivateBrowsingWindows() {
+        for id in Array(privateWindows.keys) {
+            closePrivateBrowsingWindow(id)
+        }
     }
 
 }

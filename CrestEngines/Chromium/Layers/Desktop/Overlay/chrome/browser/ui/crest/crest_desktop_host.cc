@@ -1232,25 +1232,17 @@ DesktopFrame* DesktopHost::OpenTabDropWindow(DesktopFrame& source, std::string s
 DesktopFrame* DesktopHost::OpenPrivateWindow(std::optional<std::string> url) {
   std::vector<std::string> opens;
   if (url && GURL(*url).is_valid()) opens.push_back(*url);
-  DesktopFrame* frame = PrivateFrame();
-  if (!frame) {
-    auto opening = std::make_unique<DesktopFrame>(NewWindowName(), interface_profile_.get(), WindowKind::kPrivate,
-                                                  /*launches=*/false);
-    opening->AddOpens(std::move(opens));
-    return AddFrame(std::move(opening), /*activates=*/true);
+  int number = 1;
+  while (std::any_of(frames_.begin(), frames_.end(), [number](const auto& frame) {
+    return frame->kind() == WindowKind::kPrivate && !frame->finishing() && frame->private_number() == number;
+  })) {
+    ++number;
   }
-  BringForward(frame);
-  if (opens.empty()) return frame;
-  // Keep addresses through startup recovery until the session takes them.
-  DesktopBridge* bridge = BridgeFor(frame);
-  if (bridge && bridge->IsJavascriptAllowed() && bridge->receives_addresses()) {
-    base::ListValue urls;
-    for (std::string& open : opens) urls.Append(std::move(open));
-    bridge->OpenAddresses(std::move(urls));
-  } else {
-    frame->AddOpens(std::move(opens));
-  }
-  return frame;
+  auto opening = std::make_unique<DesktopFrame>(NewWindowName(), interface_profile_.get(), WindowKind::kPrivate,
+                                                /*launches=*/false);
+  opening->SetPrivateNumber(number);
+  opening->AddOpens(std::move(opens));
+  return AddFrame(std::move(opening), /*activates=*/true);
 }
 
 DesktopFrame* DesktopHost::OpenQuickWindow(std::string request, DesktopFrame* requester, bool from_app) {
@@ -1346,13 +1338,6 @@ DesktopFrame* DesktopHost::BrowsingFrameInUse() const {
     if (!latest || frame->activation() > latest->activation()) latest = frame.get();
   }
   return latest;
-}
-
-DesktopFrame* DesktopHost::PrivateFrame() const {
-  for (const auto& frame : frames_) {
-    if (frame->kind() == WindowKind::kPrivate) return frame.get();
-  }
-  return nullptr;
 }
 
 DesktopFrame* DesktopHost::FrameForBrowser(const Browser* browser) const {
@@ -3753,14 +3738,17 @@ std::optional<EngineBinding::WindowPlacement> DesktopHost::ReserveWindow(const s
     return bridge ? bridge->SpaceFor(profile) : std::nullopt;
   };
   // An off-the-record profile is private browsing's, whose Browsers belong to
-  // the private window while one of its Spaces holds that profile, and to no
-  // window once it has closed.
+  // the private window whose Space holds that profile, and to no window once
+  // it has closed.
   if (Profile* engine_profile = EngineBinding::Get().Profiles().Find(profile);
       engine_profile && engine_profile->IsOffTheRecord()) {
-    DesktopFrame* frame = PrivateFrame();
-    const std::optional<std::string> space = space_in(frame);
-    if (!space) return std::nullopt;
-    return EngineBinding::WindowPlacement{frame->window(), *space};
+    for (const auto& frame : frames_) {
+      if (frame->kind() != WindowKind::kPrivate || frame->finishing()) continue;
+      if (const std::optional<std::string> space = space_in(frame.get())) {
+        return EngineBinding::WindowPlacement{frame->window(), *space};
+      }
+    }
+    return std::nullopt;
   }
   // Crest is one window: an engine Browser joins the browser window in use,
   // in the Space that holds its profile; every browser window shows the same

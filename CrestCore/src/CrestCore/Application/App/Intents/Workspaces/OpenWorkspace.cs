@@ -33,7 +33,10 @@ public sealed record OpenWorkspace(WorkspaceKind Kind, SessionState? Seed) : Wor
         if (!Kind.OpensDirectly) throw new Rejected(new BorrowedWorkspaceRequiresSpace(Kind));
         if (Seed is { } seed) app.OpenSeeded(Kind, seed);
         else if (Kind.KeepsFile) app.OpenStored();
-        else app.Device.Attach(new NativeSessionAuthority(Kind, app.Template(Kind)), app.Ids.Next());
+        else {
+            var workspaceId = app.Ids.Next();
+            app.Device.Attach(new NativeSessionAuthority(Kind, app.Template(Kind, workspaceId)), workspaceId);
+        }
     }
 
     #endregion

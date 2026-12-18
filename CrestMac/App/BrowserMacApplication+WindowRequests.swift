@@ -83,7 +83,7 @@ extension BrowserMacApplication {
     }
 
     func openPictureInPictureSettings(from source: BrowserPage?, in sourceWindow: NSWindow?) {
-        let pools = [privatePages] + windowCoordinator.openWindowPages
+        let pools = openPrivateWindowPages + windowCoordinator.openWindowPages
         let sourceWindowID = sourceWindow.flatMap { window in
             pools.first { $0.presentationWindow === window }?.windowID
         }
@@ -141,10 +141,10 @@ extension BrowserMacApplication {
     // MARK: - Mutators
 
     private func hostWindow(_ id: UUID) -> HostWindow? {
-        if id == privatePages.windowID {
+        if let privateWindow = privateWindows[id] {
             return HostWindow(
-                browser: privateBrowser, pages: privatePages, chrome: privateChrome,
-                settings: spaceSettingsPresentation, windowState: nil)
+                browser: privateWindow.browser, pages: privateWindow.pages, chrome: privateWindow.chrome,
+                settings: privateWindow.spaceSettingsPresentation, windowState: nil)
         }
         guard let model = windowCoordinator.existingModel(for: id) else { return nil }
         return HostWindow(
