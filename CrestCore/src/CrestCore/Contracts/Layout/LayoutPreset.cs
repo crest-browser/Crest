@@ -12,7 +12,7 @@ public sealed class LayoutPreset {
             Side(primary, LayoutEdge.StandardSideWidth, [
                 Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.FlexibleSpace), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload)),
                 Column(LayoutPieceKind.AddressField), Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.OpenTabs),
-                Column(LayoutPieceKind.SoftwareUpdate), Column(LayoutPieceKind.NowPlaying), Row(Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.SpaceSwitcher))
+                Column(LayoutPieceKind.SoftwareUpdate), Column(LayoutPieceKind.NowPlaying), Row(Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.SpaceSwitcher), Bar(LayoutPieceKind.SpaceManager))
             ])
         ]);
 
@@ -22,7 +22,7 @@ public sealed class LayoutPreset {
             Side(primary, LayoutEdge.StandardSideWidth, [
                 Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.FlexibleSpace)),
                 Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.OpenTabs),
-                Column(LayoutPieceKind.SoftwareUpdate), Column(LayoutPieceKind.NowPlaying), Row(Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.SpaceSwitcher))
+                Column(LayoutPieceKind.SoftwareUpdate), Column(LayoutPieceKind.NowPlaying), Row(Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.SpaceSwitcher), Bar(LayoutPieceKind.SpaceManager))
             ]),
             new(LayoutEdge.Top, 1, false, [
                 Row(Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload), Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.Share))

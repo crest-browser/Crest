@@ -79,6 +79,10 @@ public sealed class LayoutPieceKind {
     public static readonly LayoutPieceKind Library = new(name: "library", title: "Library", symbol: "books.vertical",
         controlUnits: 1, foldPriority: 2);
 
+    /// Lays every Space out over the window, as Show Spaces does.
+    public static readonly LayoutPieceKind SpaceManager = new(name: "spaceManager", title: "Space Manager",
+        symbol: "rectangle.split.3x1", controlUnits: 1, foldPriority: 2);
+
     public static readonly LayoutPieceKind Downloads = new(name: "downloads", title: "Downloads", symbol: "arrow.down.circle",
         controlUnits: 1, foldPriority: 2);
 
@@ -103,7 +107,7 @@ public sealed class LayoutPieceKind {
 
     public static IReadOnlyList<LayoutPieceKind> All { get; } = [
         WindowButtons, Back, Forward, Reload, SidebarButton, SiteControls, AddressField, PinnedTabs, OpenTabs, SpaceSwitcher,
-        PinnedExtensions, NewTab, Library, Downloads, Share, NowPlaying, SoftwareUpdate, FlexibleSpace
+        PinnedExtensions, NewTab, Library, SpaceManager, Downloads, Share, NowPlaying, SoftwareUpdate, FlexibleSpace
     ];
 
     /// One grid unit, in points.

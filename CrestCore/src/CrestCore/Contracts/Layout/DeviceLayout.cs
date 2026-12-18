@@ -225,8 +225,8 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
 
     /// The layout today's settings describe, at `revision`: the sidebar on
     /// its side holding the window buttons, navigation, address field, pins,
-    /// the Space's title over its tabs, the widgets and the Library and Space
-    /// switcher, or with the address bar on top, a top bar holding navigation
+    /// the Space's title over its tabs, the widgets, and the Library, Space
+    /// switcher and Space manager, or with the address bar on top, a top bar holding navigation
     /// and the field. Its pieces keep the same identities each time, so an
     /// editor's changes stay attached to them.
     public static DeviceLayout Compatible(DeviceAppearance appearance, long revision) {
@@ -243,7 +243,7 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
         side.AddRange([
             Piece(LayoutPieceKind.PinnedTabs, inSideColumn: true), Piece(LayoutPieceKind.OpenTabs, inSideColumn: true), Piece(LayoutPieceKind.SoftwareUpdate, inSideColumn: true),
             Piece(LayoutPieceKind.NowPlaying, inSideColumn: true),
-            Row("foot", Piece(LayoutPieceKind.Library), Piece(LayoutPieceKind.SpaceSwitcher))
+            Row("foot", Piece(LayoutPieceKind.Library), Piece(LayoutPieceKind.SpaceSwitcher), Piece(LayoutPieceKind.SpaceManager))
         ]);
         List<LayoutItem> top = onTop
             ? [Row("bar", Piece(LayoutPieceKind.Back), Piece(LayoutPieceKind.Forward), Piece(LayoutPieceKind.Reload),

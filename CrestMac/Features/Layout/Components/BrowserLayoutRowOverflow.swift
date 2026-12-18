@@ -18,7 +18,7 @@ struct BrowserLayoutRowOverflow: View {
     /// The pieces with something to do from the menu.
     private static let actingKinds: Set<LayoutPieceKind> = [
         .back, .forward, .reload, .sidebarButton, .addressField, .pinnedTabs, .spaceSwitcher, .newTab, .library,
-        .downloads, .share,
+        .spaceManager, .downloads, .share,
     ]
 
     // MARK: - Variables
@@ -104,6 +104,8 @@ struct BrowserLayoutRowOverflow: View {
             Button(title, systemImage: kind.symbol, action: model.openNewTab)
         } else if kind == .library {
             Button(title, systemImage: kind.symbol, action: context.sidebar.utilityPresentation.toggleLibrary)
+        } else if kind == .spaceManager {
+            BrowserSidebarSpaceManagerButton()
         } else if kind == .downloads {
             Button(title, systemImage: kind.symbol) { context.sidebar.utilityPresentation.present(.downloads) }
                 .disabled(!model.showsUtilityPane)

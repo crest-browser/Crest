@@ -154,6 +154,8 @@ struct BrowserLayoutPieceView: View {
             glyphButton(kind, action: model.openNewTab)
         } else if kind == .library {
             library
+        } else if kind == .spaceManager {
+            spaceManager
         } else if kind == .downloads {
             glyphButton(kind) { context.sidebar.utilityPresentation.present(.downloads) }
                 .disabled(!model.showsUtilityPane)
@@ -472,6 +474,18 @@ struct BrowserLayoutPieceView: View {
         BrowserSidebarLibraryButton(context: context.sidebar, flyout: context.libraryFlyout)
             .labelStyle(.iconOnly)
             .buttonStyle(CrestChromeButtonStyle(controlSize: metrics.controlSize))
+    }
+
+    /// The Space manager's button, or its glyph in the editor's picture of
+    /// it, where the window's commands don't reach.
+    @ViewBuilder private var spaceManager: some View {
+        if context.isInEditor {
+            glyphButton(kind) {}
+        } else {
+            BrowserSidebarSpaceManagerButton()
+                .labelStyle(.iconOnly)
+                .buttonStyle(CrestChromeButtonStyle(controlSize: metrics.controlSize))
+        }
     }
 
     /// Now Playing and Software Update, which show only while they have
