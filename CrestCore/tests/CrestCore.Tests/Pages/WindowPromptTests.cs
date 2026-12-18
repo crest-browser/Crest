@@ -1370,6 +1370,14 @@ public sealed partial class BrowserContractsTests {
         Assert.True(remembered.Opens);
         desk.App.Send(Assert.IsType<DecideSitePermission>(remembered.Remember));
         Assert.True(desk.App.Query(request).Opens);
+        // An extension updating the tab asks as itself. Neither the tab's
+        // site nor another extension shares its grant.
+        var clipper = request with { Origin = new SiteOrigin("chrome-extension", new string('a', 32), 0) };
+        Assert.NotNull(desk.App.Query(clipper).Prompt);
+        var grant = desk.App.Query(clipper with { Choice = ExternalApplicationChoice.AlwaysAllow });
+        desk.App.Send(Assert.IsType<DecideSitePermission>(grant.Remember));
+        Assert.True(desk.App.Query(clipper).Opens);
+        Assert.NotNull(desk.App.Query(clipper with { Origin = new SiteOrigin("chrome-extension", new string('b', 32), 0) }).Prompt);
         var meeting = request with { Destination = "zoommtg://zoom.us/join?confno=1" };
         Assert.NotNull(desk.App.Query(meeting).Prompt);
         desk.App.Send(new DecideSitePermission(desk.First, origin, SitePermission.ExternalApplications, null,

@@ -20,8 +20,8 @@
     "before": "47e1d444c0f6cc404d0caa71affb591751b5b582e99c8ab89637b0e072d31d15"
   },
   "chrome/browser/chrome_content_browser_client.cc": {
-    "after": "9b2a892dfeb7769ab06516a487d031e44aca1d1057dddb6f82af96edfd337506",
-    "before": "c9e41c79bd2f47a00064d93138e8e16fbdb8adea4f77f49e095b5c560e635d89"
+    "after": "cf496cb931ff3b7cd30a0868f536851b2d998baea43d7d65eff944b2bfb44d01",
+    "before": "bf8a24340cb708ae29ac3683c934037dc899098c73306d7b4ac4bad6ac494150"
   },
   "chrome/browser/download/download_status_updater_win.cc": {
     "after": "bf7cc99ee3c499e6367cd15aa4b0fa3f71a73d878be0676cf2c3944b6b5d5ab4",
