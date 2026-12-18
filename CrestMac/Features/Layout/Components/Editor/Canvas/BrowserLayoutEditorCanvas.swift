@@ -334,6 +334,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             return cell
         }
         let cell = PieceCell(content: painter.piece(piece, form), plateInset: Self.plateInset)
+        // The Library's badge stands over its button's corner, as the
+        // sidebar draws it.
+        cell.clipsContent = piece.kind != .library
         cell.direction = layerDirection
         cells[piece.id] = cell
         drawn[piece.id] = (piece, form)

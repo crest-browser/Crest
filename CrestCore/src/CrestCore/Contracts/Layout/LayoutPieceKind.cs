@@ -130,8 +130,9 @@ public sealed class LayoutPieceKind {
     /// points.
     public const double RowEndPoints = 12;
 
-    /// The room from a wide side's full-width pieces to its edges, and
-    /// between two of them down it, in points.
+    /// The room from a wide side's full-width pieces to its edges, in
+    /// points. The room between them down the side follows the person's
+    /// sidebar spacing, as today's sidebar does.
     public const double SideInsetPoints = 8;
 
     #endregion

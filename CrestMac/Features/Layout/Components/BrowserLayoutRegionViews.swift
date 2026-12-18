@@ -63,10 +63,10 @@ struct BrowserLayoutSideContent: View {
 
     var body: some View {
         // Everything down a side stands on the grid: a row's band keeps the
-        // room round its cells itself, and every other piece stands a side's
-        // inset from what it meets.
+        // room round its cells itself, and every other piece stands the
+        // side's gap from what it meets.
         let blocks = blocks
-        let inset = BrowserLayoutPlan.sideInset
+        let gap = BrowserLayoutPlan.blockGap
         VStack(spacing: 0) {
             ForEach(BrowserLayoutPlan.runs(shown.head)) { run in
                 BrowserLayoutSideRun(
@@ -86,8 +86,8 @@ struct BrowserLayoutSideContent: View {
         }
         // A side under the window's title bar that doesn't start with a row
         // of buttons leaves that row's band empty, so the window moves by it.
-        .padding(.top, clearsTitleBar ? BrowserLayoutPlan.rowHeight : blocks.first?.isBand == true ? 0 : inset)
-        .padding(.bottom, blocks.last?.isBand == true ? 0 : inset)
+        .padding(.top, clearsTitleBar ? BrowserLayoutPlan.rowHeight : blocks.first?.isBand == true ? 0 : gap)
+        .padding(.bottom, blocks.last?.isBand == true ? 0 : gap)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
@@ -128,7 +128,7 @@ struct BrowserLayoutSideContent: View {
             .clipped()
             .padding(.top, -BrowserTabSelectionGlow.outset)
         } else {
-            VStack(spacing: BrowserLayoutPlan.sideInset) {
+            VStack(spacing: BrowserLayoutPlan.blockGap) {
                 ForEach(BrowserLayoutPlan.placed(shown.spaceItems)) { placed in
                     BrowserLayoutSideItem(item: placed.item, side: shown, isTitleRow: false, context: context)
                         .frame(maxHeight: BrowserLayoutPlan.piece(placed.item)?.kind == .openTabs ? .infinity : nil)
@@ -143,11 +143,11 @@ struct BrowserLayoutSideContent: View {
         !shown.isRail && !run.isStack && run.items.first.flatMap(BrowserLayoutPlan.row) != nil
     }
 
-    /// The room above the block `id`: a side's inset between two pieces,
+    /// The room above the block `id`: the side's gap between two pieces,
     /// none beside a band.
     private static func gap(before id: UUID, in blocks: [(id: UUID, isBand: Bool)]) -> CGFloat {
         guard let index = blocks.firstIndex(where: { $0.id == id }), index > 0 else { return 0 }
-        return blocks[index].isBand || blocks[index - 1].isBand ? 0 : BrowserLayoutPlan.sideInset
+        return blocks[index].isBand || blocks[index - 1].isBand ? 0 : BrowserLayoutPlan.blockGap
     }
 }
 

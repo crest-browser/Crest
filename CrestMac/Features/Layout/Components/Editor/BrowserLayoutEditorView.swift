@@ -313,6 +313,7 @@ struct BrowserLayoutEditorView: View {
         let drafts = widthDrafts
         let pinnedHeight = pinnedHeight
         let titleLine = windowControlsCenterY
+        let blockGap = BrowserLayoutPlan.blockGap
         return { @MainActor layout in
             let plan = BrowserLayoutPlan(editing: layout)
             let primaryWidth = plan.primary.map { drafts[$0.region.edge] ?? plan.primaryWidth(keeping: primary) } ?? 0
@@ -322,7 +323,8 @@ struct BrowserLayoutEditorView: View {
             return .init(
                 plan: plan, frame: frame,
                 frames: BrowserLayoutEditorFrames(
-                    plan: plan, frame: frame, pinnedHeight: pinnedHeight, titleLine: titleLine))
+                    plan: plan, frame: frame, pinnedHeight: pinnedHeight, titleLine: titleLine,
+                    blockGap: blockGap))
         }
     }
 

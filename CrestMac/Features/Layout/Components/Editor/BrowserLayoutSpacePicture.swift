@@ -23,7 +23,7 @@ struct BrowserLayoutSpacePicture: View {
                 // far below the pinned tabs as the sidebar keeps it.
                 page(space)
                     .frame(minHeight: 120)
-                    .padding(.top, BrowserSidebarMetrics.pinnedTabsBottomGap - BrowserLayoutPlan.sideInset)
+                    .padding(.top, BrowserSidebarMetrics.pinnedTabsBottomGap - BrowserLayoutPlan.blockGap)
                     // The page keeps its own inset from the side's edges,
                     // where the piece stands in from them.
                     .padding(.horizontal, -BrowserLayoutPlan.sideInset)
@@ -32,6 +32,11 @@ struct BrowserLayoutSpacePicture: View {
                 // their grid.
                 page(space)
                     .fixedSize(horizontal: false, vertical: true)
+                    // The section keeps its room above and below the tiles
+                    // itself, which the side's gaps stand for here, so the
+                    // grid fills the piece rather than centring in it.
+                    .padding(.top, -BrowserSidebarMetrics.topSectionGap)
+                    .padding(.bottom, -BrowserSidebarMetrics.pinnedTabsBottomGap)
                     .padding(.horizontal, -BrowserLayoutPlan.sideInset)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }

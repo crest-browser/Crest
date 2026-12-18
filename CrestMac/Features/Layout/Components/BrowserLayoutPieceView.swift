@@ -126,6 +126,8 @@ struct BrowserLayoutPieceView: View {
             BrowserLayoutAddressPicture(context: context)
         } else if context.isInEditor, kind == .addressField || kind == .siteControls {
             BrowserLayoutFieldStandIn(kind: kind, form: form)
+        } else if context.isInEditor, kind == .library {
+            BrowserLayoutLibraryPicture(context: context, controlSize: metrics.controlSize)
         } else if context.isInEditor, kind.controlUnits != nil, kind != .windowButtons {
             controlPicture
         } else if kind == .windowButtons {

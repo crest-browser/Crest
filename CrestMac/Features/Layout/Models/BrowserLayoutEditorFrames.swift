@@ -60,6 +60,8 @@ struct BrowserLayoutEditorFrames {
     /// How far below the middle of their band the rows along the window's
     /// top stand, on the line of the window's own buttons.
     private var titleShift: CGFloat = 0
+    /// The room down a side between its pieces, at the person's spacing.
+    private var blockGap = BrowserLayoutPlan.sideInset
 
     // MARK: - Initializers
 
@@ -69,12 +71,13 @@ struct BrowserLayoutEditorFrames {
     /// puts them, with the Space's pinned tabs `pinnedHeight` tall down a
     /// wide side, and the rows along the window's top centred on
     /// `titleLine`, the window's buttons' centre, or in their band where the
-    /// window shows none.
+    /// window shows none, with `blockGap` between the pieces down a side.
     init(
         plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame, pinnedHeight: CGFloat? = nil,
-        titleLine: CGFloat? = nil
+        titleLine: CGFloat? = nil, blockGap: CGFloat = BrowserLayoutPlan.sideInset
     ) {
         if let pinnedHeight { self.pinnedHeight = max(BrowserLayoutPlan.unit, pinnedHeight) }
+        self.blockGap = blockGap
         titleShift = titleLine.map { $0 - BrowserLayoutPlan.rowHeight / 2 } ?? 0
         for side in [plan.primary, plan.secondary].compactMap({ $0 }) {
             placeSide(side, in: frame.side(side.edge), plan: plan)
@@ -112,6 +115,7 @@ struct BrowserLayoutEditorFrames {
         let shown =
             !side.isRail && rect.width < plan.leastWideWidth(of: side) - 0.5 ? side.narrowed : side
         let inset = BrowserLayoutPlan.sideInset
+        let gap = blockGap
         let reachesTop = plan.insets(of: shown).top == 0
         // Under the window's title bar, a side that doesn't start with a row
         // of buttons, and a rail, leave that row's band empty, so the window
@@ -121,9 +125,9 @@ struct BrowserLayoutEditorFrames {
         let order = groups.flatMap { $0 }
         // A row's band keeps the room round its cells itself; everything
         // else stands a side's inset from what it meets.
-        let top = clearsTitle ? BrowserLayoutPlan.rowHeight : order.first?.isBand == true ? 0 : inset
-        let bottom = order.last?.isBand == true ? 0 : inset
-        let gaps = zip(order, order.dropFirst()).map { $0.isBand || $1.isBand ? 0 : inset }
+        let top = clearsTitle ? BrowserLayoutPlan.rowHeight : order.first?.isBand == true ? 0 : gap
+        let bottom = order.last?.isBand == true ? 0 : gap
+        let gaps = zip(order, order.dropFirst()).map { $0.isBand || $1.isBand ? 0 : gap }
         let room = rect.height - top - bottom - gaps.reduce(0, +)
         Self.shrink(&groups, toFit: room)
         let all = groups.flatMap { $0 }

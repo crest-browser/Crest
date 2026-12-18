@@ -58,6 +58,13 @@ final class BrowserLayoutEditorCell<Content: View>: NSView {
         didSet { if holdsContent != oldValue { fitHost() } }
     }
 
+    /// Whether the plate clips what the cell draws to the cell. A piece
+    /// whose badge stands over its corner, as the Library's does, draws past
+    /// it.
+    var clipsContent = true {
+        didSet { plate.layer?.masksToBounds = clipsContent }
+    }
+
     override var isFlipped: Bool { true }
 
     // MARK: - Initializers

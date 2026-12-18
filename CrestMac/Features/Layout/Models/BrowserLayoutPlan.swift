@@ -138,9 +138,13 @@ struct BrowserLayoutPlan {
     nonisolated static let fieldHeight = CGFloat(LayoutPieceKind.fieldPoints)
     /// The room from a row's first and last cell to its region's edges.
     nonisolated static let rowEnd = CGFloat(LayoutPieceKind.rowEndPoints)
-    /// The room from a wide side's full-width pieces to its edges, between
-    /// two of them down it, and between two rows of a bar's cells.
+    /// The room from a wide side's full-width pieces to its edges, and
+    /// between two rows of a bar's cells.
     nonisolated static let sideInset = CGFloat(LayoutPieceKind.sideInsetPoints)
+    /// The room down a side between two of its pieces, and between them and
+    /// the side's top and bottom: the gap today's sidebar keeps between the
+    /// address field and the pinned tabs, at the person's spacing.
+    static var blockGap: CGFloat { BrowserSidebarMetrics.topSectionGap }
     /// The room above and below a row's fields in its band.
     nonisolated static var rowInset: CGFloat { (rowHeight - fieldHeight) / 2 }
     /// The room between two rows' fields in a bar, which sets their cells a
