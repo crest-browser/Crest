@@ -1,6 +1,6 @@
 // #region Types
 
-/** An image a tab's page drew, as an object URL, with the page and icon address it was drawn for. */
+/** An image a tab's page drew, with the page, address, and revision it was drawn for. */
 export interface DrawnTabIcon {
     readonly key: string;
     readonly url: string;
@@ -10,7 +10,7 @@ export interface DrawnTabIcon {
 
 /**
  * The images the window's tabs wear: the icon a page's engine last drew for
- * each tab, as an object URL, so a tab keeps its icon after its page unloads
+ * each tab, so a tab keeps its icon after its page unloads
  * for as long as the window runs (the icon store keeps it across launches),
  * and the marks bundled for tabs whose pages never load. Each window is its
  * own document, so the document keeps one.
@@ -63,12 +63,13 @@ export class TabIconImages {
     // #region Actions - Drawing
 
     /**
-     * Wears `image` for `tabId`, drawn for `key`, answering its object URL. An
-     * image another view of the same tab, such as a split's icon stack, may
-     * still show stays valid; a tab's few images live as long as the window.
+     * Wears `image` for `tabId`, drawn for `key`. A data URL stays valid in any
+     * view still drawing it and releases its bytes once no view needs it.
      */
     public adopt(tabId: string, key: string, image: Uint8Array): string {
-        const url = URL.createObjectURL(new Blob([image as Uint8Array<ArrayBuffer>], { type: "image/png" }));
+        let binary = "";
+        for (const byte of image) binary += String.fromCharCode(byte);
+        const url = `data:image/png;base64,${btoa(binary)}`;
         this.drawn.set(tabId, { key, url });
         return url;
     }
