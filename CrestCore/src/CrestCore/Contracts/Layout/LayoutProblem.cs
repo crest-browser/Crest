@@ -39,7 +39,7 @@ public sealed class LayoutProblem {
     public static readonly LayoutProblem SizeOutOfRange = new(name: "sizeOutOfRange", message: "That piece doesn’t come in that size.");
 
     public static readonly LayoutProblem SideWidth = new(name: "sideWidth",
-        message: "A sidebar is a rail from 52 to 100 points, or 164 to 480 points wide.");
+        message: "A sidebar is a rail from 54 to 100 points, or 164 to 480 points wide.");
 
     public static readonly LayoutProblem TooManyRows = new(name: "tooManyRows", message: "A bar holds up to two rows.");
 
@@ -54,10 +54,13 @@ public sealed class LayoutProblem {
     public static readonly LayoutProblem CornerPlace = new(name: "cornerPlace",
         message: "Only a corner of its own holds pieces, between an open bar and a sidebar wider than a rail.");
 
+    public static readonly LayoutProblem MissingSoftwareUpdate = new(name: "missingSoftwareUpdate",
+        message: "Every layout keeps Software Update, so a waiting update always has somewhere to show.");
+
     public static IReadOnlyList<LayoutProblem> All { get; } = [
         MissingEdge, RepeatedPiece, RepeatedIdentity, MissingOpenTabs, MissingWindowButtons, MissingSiteRoute, WindowButtonsPlace,
         ControlOutsideRow, BarHoldsRows, NestedRow, ClosedEdgeHoldsPieces, SizeOutOfRange, SideWidth, TooManyRows, NoForm,
-        TooManyPieces, UnknownKeptItem, CornerPlace
+        TooManyPieces, UnknownKeptItem, CornerPlace, MissingSoftwareUpdate
     ];
 
     #endregion

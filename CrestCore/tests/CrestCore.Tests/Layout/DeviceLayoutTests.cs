@@ -64,6 +64,8 @@ public sealed partial class BrowserContractsTests {
                 var applied = Layout(app.Send(new ApplyLayoutPreset(preset, shown.Revision)));
                 Assert.True(applied.IsCustomized);
                 Assert.Null(applied.Problem());
+                var kinds = applied.Pieces().Select(piece => piece.Kind).ToList();
+                Assert.All(LayoutPieceKind.All.Where(kind => kind.IsRequired), kind => Assert.Contains(kind, kinds));
             }
         }
     }
@@ -75,7 +77,8 @@ public sealed partial class BrowserContractsTests {
         var pieces = shown.Pieces().ToList();
         Assert.IsType<LayoutOutdated>(Assert.Throws<Rejected>(() => app.Send(new ReviseDeviceLayout(shown, shown.Revision + 3))).Rejection);
 
-        // Removing the open tabs, or placing a second address field, breaks a rule.
+        // Removing the open tabs or Software Update, or placing a second address
+        // field, breaks a rule.
         var withoutTabs = shown with {
             Regions = [.. shown.Regions.Select(region => region with {
                 Items = [.. region.Items.Where(item => item is not LayoutPiece { Kind: var kind } || kind != LayoutPieceKind.OpenTabs)]
@@ -83,6 +86,12 @@ public sealed partial class BrowserContractsTests {
         };
         var refused = Assert.Throws<Rejected>(() => app.Send(new ReviseDeviceLayout(withoutTabs, shown.Revision)));
         Assert.Equal(LayoutProblem.MissingOpenTabs, Assert.IsType<LayoutRefused>(refused.Rejection).Problem);
+        var withoutUpdate = shown with {
+            Regions = [.. shown.Regions.Select(region => region with {
+                Items = [.. region.Items.Where(item => item is not LayoutPiece { Kind: var kind } || kind != LayoutPieceKind.SoftwareUpdate)]
+            })]
+        };
+        Assert.Equal(LayoutProblem.MissingSoftwareUpdate, app.Query(new CheckDeviceLayout(withoutUpdate)).Problem);
         var twoFields = WithTopRow(shown, new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.AddressField, 6, true));
         Assert.Equal(LayoutProblem.RepeatedPiece, app.Query(new CheckDeviceLayout(twoFields)).Problem);
 
@@ -163,7 +172,7 @@ public sealed partial class BrowserContractsTests {
                 Items = [.. region.Items.Where(item => item.Id != update.Id)]
             })]
         };
-        var conditional = WithTopRow(withoutUpdate, update with { Units = 3 }, new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.FlexibleSpace, 1, true));
+        var conditional = WithTopRow(withoutUpdate, update with { Units = LayoutPieceKind.SoftwareUpdate.Bar!.Standard }, new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.FlexibleSpace, 1, true));
         var draft = conditional with {
             Regions = [.. conditional.Regions.Select(region => region.Edge == LayoutEdge.Bottom
                 ? region with { Extent = 1, Items = [new LayoutRow(Guid.NewGuid(), [])] }

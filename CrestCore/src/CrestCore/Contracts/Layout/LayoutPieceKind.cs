@@ -98,10 +98,12 @@ public sealed class LayoutPieceKind {
         side: new(1, 1, 2, false), bar: new(4, 5, 8, false), minimumWidth: 120, foldPriority: 8, isConditional: true);
 
     /// The waiting update, shown only while one waits. Across a bar or down a
-    /// rail it is a button's cell that opens its card.
+    /// rail it is a button's cell that opens its card. Every layout keeps it,
+    /// as no one can turn the update's card off, so a waiting update always
+    /// has somewhere to show.
     public static readonly LayoutPieceKind SoftwareUpdate = new(name: "softwareUpdate", title: "Software Update",
-        symbol: "arrow.down.app", side: new(1, 1, 1, false), bar: new(1, 1, 1, false), minimumWidth: Span(1), foldPriority: 9,
-        isConditional: true);
+        symbol: "arrow.down.app", isRequired: true, side: new(1, 1, 1, false), bar: new(1, 1, 1, false), minimumWidth: Span(1),
+        foldPriority: 9, isConditional: true);
 
     /// Empty room that pushes pieces apart, drawn only while editing. It is
     /// also somewhere to drag the window by.

@@ -175,6 +175,7 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
         if (kinds.GroupBy(kind => kind).Any(group => !group.Key.AllowsMany && group.Count() > 1)) return LayoutProblem.RepeatedPiece;
         if (!kinds.Contains(LayoutPieceKind.OpenTabs)) return LayoutProblem.MissingOpenTabs;
         if (!kinds.Contains(LayoutPieceKind.WindowButtons)) return LayoutProblem.MissingWindowButtons;
+        if (!kinds.Contains(LayoutPieceKind.SoftwareUpdate)) return LayoutProblem.MissingSoftwareUpdate;
         // A rail draws the address field as a search button, which shows no
         // site's requests.
         var fieldShowsRequests = Regions.Any(region => !region.IsRail && region.Items.Any(item =>
