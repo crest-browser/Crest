@@ -17,15 +17,24 @@ public sealed partial class TabMenuAction {
 
     /// Asks the Space's running share to capture this tab instead, where the
     /// platform shares tabs and the share may switch. The row carries the
-    /// capture and revision the Space offers now, so a menu left open sends the
-    /// capture the person saw; one whose offer moved on sends nothing.
+    /// capture, session and revision the Space offered when it was drawn, so a
+    /// menu left open sends the capture the person saw; one whose offer moved
+    /// on, ended, or was replaced by another meeting's sends nothing.
     public static readonly TabMenuAction ShareThisTab = new(name: "shareThisTab", MenuLabel.ShareThisTab,
         symbol: "arrow.up.square",
         offers: subject => subject.Scope.Platform.SupportsTabSharing && SwitchToShare(subject) is not null,
         allows: subject => SwitchToShare(subject) is not null,
         perform: (subject, turn) => {
             if (turn.WindowId is { } window && SwitchToShare(subject, window) is { } share) turn.Commit(share);
-        });
+        },
+        pin: subject => SwitchToShare(subject) is { } offered
+            ? new TabSharingSwitchPin(offered.CapturingPageId, offered.SessionId, offered.Revision)
+            : null,
+        stillCurrent: (subject, turn, pinned) =>
+            pinned is not null && turn.WindowId is { } window
+            && SwitchToShare(subject, window) is { } current
+            && current.CapturingPageId == pinned.CapturingPageId && current.SessionId == pinned.SessionId
+            && current.Revision == pinned.Revision);
 
     /// Copies the address of a tab that shows a web page, as Super Copy
     /// leaves it. A row runs only while it is enabled, so the tab has an

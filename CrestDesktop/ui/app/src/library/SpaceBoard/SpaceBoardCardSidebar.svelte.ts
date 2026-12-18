@@ -366,6 +366,7 @@ export class SpaceBoardCardSidebar implements SidebarPageOwner, SidebarPageHost 
                 tabId,
                 action: TabMenuAction.returnToSavedUrl,
                 isNativeResident: residentNativeTabs.has(tabId),
+                share: null,
             }),
         );
         this.show(tabId);

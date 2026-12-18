@@ -585,6 +585,7 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
                 tabId,
                 action: TabMenuAction.returnToSavedUrl,
                 isNativeResident: residentNativeTabs.has(tabId),
+                share: null,
             }),
         );
         this.input.activate(tabId);

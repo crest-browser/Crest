@@ -606,6 +606,39 @@ public sealed partial class BrowserContractsTests {
         Assert.Null(ShareRow(app, workspace, window, space, destinationTab));
     }
 
+    /// A row is drawn for the share the person saw. A menu left open sends
+    /// nothing once that share ended and another meeting's capture took the
+    /// Space's offer, so an old row never moves the capture that replaced it.
+    [Fact]
+    public void AShareRowDrawnForACaptureThatEndedSendsNothingToTheOneThatReplacedIt() {
+        var (app, engine, binding, capturer, workspace, window, space, _) = LivePage();
+        using var disposal = app;
+        var source = AnotherLiveTabbedPage(app, engine, workspace, space, window);
+        var destinationTab = AnotherLiveTabbedTab(app, engine, workspace, space, window).Tab;
+        var firstSession = Guid.NewGuid();
+        app.Report(engine, new TabSharingSessionsReported(capturer, 1, [Capture(firstSession, capturer, source)]));
+        app.Drain();
+
+        var stale = ShareRow(app, workspace, window, space, destinationTab);
+        Assert.NotNull(stale);
+        Assert.Equal(firstSession, stale!.Value.Choice.Share?.SessionId);
+
+        // The first capture ends, and another page's capture starts in the same
+        // Space offering the same tab.
+        app.Report(engine, new TabSharingSessionsReported(capturer, 2, []));
+        app.Drain();
+        var otherCapturer = AnotherLivePage(app, engine, workspace, space, window);
+        var otherSource = AnotherLivePage(app, engine, workspace, space, window);
+        app.Report(engine, new TabSharingSessionsReported(otherCapturer, 1,
+            [Capture(Guid.NewGuid(), otherCapturer, otherSource)]));
+        app.Drain();
+        Assert.NotNull(ShareRow(app, workspace, window, space, destinationTab));
+
+        int issued = binding.Commands.Count;
+        app.Send(new ChooseMenuEntry(stale.Value.Choice, WindowContext(window)));
+        Assert.Empty(binding.Commands.Skip(issued).OfType<SwitchSharedTabSource>());
+    }
+
     [Fact]
     public void ARequestedSwitchWithdrawsTheOfferUntilTheEngineReportsTheNewSource() {
         var (app, engine, _, capturer, workspace, window, space, _) = LivePage();

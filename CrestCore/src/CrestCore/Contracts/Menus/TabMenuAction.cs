@@ -38,6 +38,13 @@ public sealed partial class TabMenuAction {
     /// What choosing the row does, in the turn it was chosen in.
     private readonly Action<TabMenuSubject, MenuTurn> perform;
 
+    /// What the row was drawn for, when it must go stale rather than run
+    /// against something a person did not see.
+    private readonly Func<TabMenuSubject, TabSharingSwitchPin?>? pin;
+
+    /// Whether the row still holds for the pin it carried, in this turn.
+    private readonly Func<TabMenuSubject, MenuTurn, TabSharingSwitchPin?, bool>? stillCurrent;
+
     #endregion
 
     #region Constructors
@@ -54,7 +61,9 @@ public sealed partial class TabMenuAction {
     }
 
     private TabMenuAction(string name, MenuLabel label, string symbol, Func<TabMenuSubject, bool> offers,
-        Func<TabMenuSubject, bool> allows, Action<TabMenuSubject, MenuTurn> perform, bool isDestructive = false) {
+        Func<TabMenuSubject, bool> allows, Action<TabMenuSubject, MenuTurn> perform, bool isDestructive = false,
+        Func<TabMenuSubject, TabSharingSwitchPin?>? pin = null,
+        Func<TabMenuSubject, MenuTurn, TabSharingSwitchPin?, bool>? stillCurrent = null) {
         Name = name;
         Label = label;
         Symbol = symbol;
@@ -62,6 +71,8 @@ public sealed partial class TabMenuAction {
         this.offers = offers;
         this.allows = allows;
         this.perform = perform;
+        this.pin = pin;
+        this.stillCurrent = stillCurrent;
     }
 
     #endregion
@@ -77,14 +88,17 @@ public sealed partial class TabMenuAction {
     /// The row for `subject`, or null when its menu does not hold it.
     internal MenuRow? Row(TabMenuSubject subject) => offers(subject)
         ? new MenuActionRow(Label.Plain(), new SymbolMenuIcon(Symbol),
-            new TabMenuChoice(subject.WorkspaceId, subject.SpaceId, subject.Tab.Id, this, subject.IsNativeResident),
+            new TabMenuChoice(subject.WorkspaceId, subject.SpaceId, subject.Tab.Id, this, subject.IsNativeResident,
+                pin?.Invoke(subject)),
             allows(subject), IsDestructive)
         : null;
 
     /// Does what choosing the row asks, when `subject`'s menu still holds it
-    /// enabled.
-    internal void Run(TabMenuSubject subject, MenuTurn turn) {
-        if (offers(subject) && allows(subject)) perform(subject, turn);
+    /// enabled and the row still holds for the `share` it was drawn for.
+    internal void Run(TabMenuSubject subject, MenuTurn turn, TabSharingSwitchPin? share = null) {
+        if (!offers(subject) || !allows(subject)) return;
+        if (stillCurrent is not null && !stillCurrent(subject, turn, share)) return;
+        perform(subject, turn);
     }
 
     #endregion
