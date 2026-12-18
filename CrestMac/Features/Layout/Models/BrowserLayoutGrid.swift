@@ -105,25 +105,26 @@ struct BrowserLayoutGrid: Equatable, Sendable {
         (2 * inset + CGFloat(columns) * (designedColumn + gap) - gap).rounded(.up)
     }
 
-    /// The widths a side settles at, up to `most`, a whole number of columns
-    /// each at the person's spacing, as a bar settles at a whole number of
-    /// rows: a rail one unit wide, as deep as a bar's single row, then a
-    /// wide side at each count of columns from the narrowest a wide side
-    /// stands.
-    @MainActor static func sideWidths(upTo most: CGFloat) -> [CGFloat] {
+    /// The widths a side settles at within `range`, a whole number of
+    /// columns each at the person's spacing, as a bar settles at a whole
+    /// number of rows: a rail one unit wide, as deep as a bar's single row,
+    /// then a wide side at each count of columns from two.
+    @MainActor static func sideWidths(in range: ClosedRange<CGFloat> = wideRange) -> [CGFloat] {
         let gap = spacedGap
-        let wide = (1...).lazy
+        let wide = (2...).lazy
             .map { width(columns: $0, gap: gap) }
-            .prefix(while: { $0 <= most })
-            .filter { $0 >= CGFloat(LayoutEdge.wideMinimumWidth) }
+            .prefix(while: { $0 <= range.upperBound })
+            .filter { $0 >= range.lowerBound }
         return [CGFloat(LayoutEdge.railMinimumWidth)] + Array(wide)
     }
 
-    /// The width a side settles at nearest `width`, up to `most`.
-    @MainActor static func settled(_ width: CGFloat, upTo most: CGFloat = CGFloat(LayoutEdge.wideMaximumWidth))
-        -> CGFloat
-    {
-        sideWidths(upTo: most).min { abs($0 - width) < abs($1 - width) } ?? width
+    /// The narrowest and widest a wide side may be.
+    static let wideRange = CGFloat(LayoutEdge.wideMinimumWidth)...CGFloat(LayoutEdge.wideMaximumWidth)
+
+    /// The width a side settles at nearest `width`, a wide one within
+    /// `range`.
+    @MainActor static func settled(_ width: CGFloat, in range: ClosedRange<CGFloat> = wideRange) -> CGFloat {
+        sideWidths(in: range).min { abs($0 - width) < abs($1 - width) } ?? width
     }
 
     /// How many columns a side `width` wide stands on, counting a rail as

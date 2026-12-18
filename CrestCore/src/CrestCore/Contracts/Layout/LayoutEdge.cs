@@ -32,13 +32,14 @@ public sealed class LayoutEdge {
     public const double UnitDepth = 52;
 
     /// The narrowest and widest a rail is: a side that draws its pieces as
-    /// icons. A rail settles one unit wide; a wider one, up to the most, still
-    /// draws as a rail.
+    /// icons in its one column. A rail settles one unit wide; one a little
+    /// wider still draws as a rail.
     public const double RailMinimumWidth = UnitDepth;
-    public const double RailMaximumWidth = 100;
+    public const double RailMaximumWidth = 75;
 
-    /// The narrowest and widest a wide side is, which draws its pieces whole.
-    public const double WideMinimumWidth = 164;
+    /// The narrowest and widest a wide side is, which draws its pieces whole:
+    /// the narrowest two columns, with the least room between them.
+    public const double WideMinimumWidth = 96;
     public const double WideMaximumWidth = 480;
 
     /// The width a wide side starts at, as today's sidebar.

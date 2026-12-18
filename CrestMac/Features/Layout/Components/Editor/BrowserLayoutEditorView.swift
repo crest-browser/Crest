@@ -67,6 +67,10 @@ struct BrowserLayoutEditorView: View {
     @State private var openingStarts: [LayoutEdge: CGFloat] = [:]
     /// The rows each bar had when its grabber's drag began.
     @State private var rowStarts: [LayoutEdge: Int] = [:]
+    /// How far each region's drag has gone past where its region stops
+    /// growing or shrinking, which the drag sets aside, so turning back
+    /// gives way at once.
+    @State private var dragSlack: [LayoutEdge: CGFloat] = [:]
     @State private var windowControls = BrowserWindowControlsAnchor()
     @FocusState private var isFocused: Bool
 
@@ -246,6 +250,7 @@ struct BrowserLayoutEditorView: View {
                     draftRows(of: bar, by: growth)
                 } endResize: {
                     rowStarts[bar.region.edge] = nil
+                    dragSlack[bar.region.edge] = nil
                     session.endRows()
                 }
                 .readout(
@@ -265,7 +270,21 @@ struct BrowserLayoutEditorView: View {
         let start = rowStarts[edge] ?? bar.rows.count
         rowStarts[edge] = start
         let step = BrowserLayoutPlan.fieldHeight + BrowserLayoutPlan.rowGap
-        session.draftRows(of: edge, start + Int((growth / step).rounded()))
+        let reach = taking(
+            growth, along: edge,
+            within: CGFloat(1 - start) * step...CGFloat(LayoutEdge.maximumBarRows - start) * step)
+        session.draftRows(of: edge, start + Int((reach / step).rounded()))
+    }
+
+    /// `growth` less the slack the drag along `edge` has set aside, kept
+    /// within `range`: what the drag went past either end of it is set
+    /// aside, so the drag turns back from the end, not from where the
+    /// pointer went.
+    private func taking(_ growth: CGFloat, along edge: LayoutEdge, within range: ClosedRange<CGFloat>) -> CGFloat {
+        let reach = growth - (dragSlack[edge] ?? 0)
+        let kept = min(range.upperBound, max(range.lowerBound, reach))
+        if kept != reach { dragSlack[edge, default: 0] += reach - kept }
+        return kept
     }
 
     /// Opens the closed region along `edge` as its grip is pulled `pull`
@@ -282,7 +301,8 @@ struct BrowserLayoutEditorView: View {
             return
         }
         let isOpen = depth >= CGFloat(LayoutEdge.railMinimumWidth) / 2
-        widthDrafts[edge] = isOpen ? BrowserLayoutGrid.settled(depth) : nil
+        let width = taking(depth, along: edge, within: 0...CGFloat(LayoutEdge.wideMaximumWidth))
+        settle(edge, at: isOpen ? BrowserLayoutGrid.settled(width) : nil)
         session.draftOpening(edge, isOpen: isOpen)
     }
 
@@ -290,6 +310,7 @@ struct BrowserLayoutEditorView: View {
     /// settled to a rail's or a side's.
     private func releaseOpen(_ edge: LayoutEdge, by pull: CGFloat) {
         let start = openingStarts.removeValue(forKey: edge) ?? 0
+        dragSlack[edge] = nil
         let width = widthDrafts.removeValue(forKey: edge) ?? CGFloat(LayoutEdge.standardSideWidth)
         guard session.opening != nil else { return }
         session.endOpening(edge, extent: Double(edge.isSide ? width : start + pull))
@@ -378,10 +399,24 @@ struct BrowserLayoutEditorView: View {
         widthRevisions[edge] = revision
         let start = widthStarts[edge] ?? width
         widthStarts[edge] = start
-        // The sidebar keeps each window's own width, which goes no wider
-        // than a window lets its sidebar go.
-        let most = isPrimary ? BrowserChromeLayout.sidebarMaximumWidth : CGFloat(LayoutEdge.wideMaximumWidth)
-        widthDrafts[edge] = BrowserLayoutGrid.settled(start + growth, upTo: most)
+        // The sidebar keeps each window's own width, which goes no narrower
+        // or wider than a window lets its sidebar go.
+        let range =
+            isPrimary
+            ? BrowserChromeLayout.sidebarMinimumWidth...BrowserChromeLayout.sidebarMaximumWidth
+            : BrowserLayoutGrid.wideRange
+        let moved = taking(
+            growth, along: edge, within: CGFloat(LayoutEdge.railMinimumWidth) - start...range.upperBound - start)
+        settle(edge, at: BrowserLayoutGrid.settled(start + moved, in: range))
+    }
+
+    /// Draws the side along `edge` `width` wide while it is dragged, moving
+    /// to each new count of columns as a piece moves to its new place.
+    private func settle(_ edge: LayoutEdge, at width: CGFloat?) {
+        guard widthDrafts[edge] != width else { return }
+        withAnimation(CrestMotion.collection.unlessReducingMotion(reduceMotion)) {
+            widthDrafts[edge] = width
+        }
     }
 
     /// Settles a dragged side as a rail or a wide side, as a layout change
@@ -391,6 +426,7 @@ struct BrowserLayoutEditorView: View {
     private func commitWidth(of side: BrowserLayoutPlan.Side, isPrimary: Bool) {
         let edge = side.region.edge
         widthStarts[edge] = nil
+        dragSlack[edge] = nil
         let began = widthRevisions.removeValue(forKey: edge)
         guard let draft = widthDrafts.removeValue(forKey: edge), began == session.shown?.revision else { return }
         let settled = BrowserLayoutEdit.settledWidth(Double(draft))
@@ -411,6 +447,7 @@ struct BrowserLayoutEditorView: View {
     /// goes before the drag ends.
     private func dropWidth(of edge: LayoutEdge) {
         widthStarts[edge] = nil
+        dragSlack[edge] = nil
         widthRevisions[edge] = nil
         widthDrafts[edge] = nil
     }
