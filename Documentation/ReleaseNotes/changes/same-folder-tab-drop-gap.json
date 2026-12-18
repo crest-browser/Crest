@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "same-folder-tab-drop-gap",
+      "category": "fixed",
+      "message": "Tabs land in the gap shown when you reorder them within a sidebar folder.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}
