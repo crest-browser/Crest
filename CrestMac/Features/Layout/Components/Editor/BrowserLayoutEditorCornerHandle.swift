@@ -3,9 +3,10 @@ import SwiftUI
 
 /// The joint at a corner's inner tip, where a side and a bar meet, drawn
 /// like the editor's grips. Dragged along the bar, it gives the corner to
-/// the bar; along the side, to the side. Clicked, it offers those and a
-/// corner of its own. While a piece is dragged, it is where the piece goes
-/// into the corner, which then stands on its own.
+/// the bar; along the side, to the side; out toward the window's corner, a
+/// corner of its own. While it is dragged it shows who it would give the
+/// corner to. Clicked, it offers all three. While a piece is dragged, it is
+/// where the piece goes into the corner, which then stands on its own.
 struct BrowserLayoutEditorCornerHandle: View {
     // MARK: - Static Variables
 
@@ -15,6 +16,9 @@ struct BrowserLayoutEditorCornerHandle: View {
     private static let reach: CGFloat = 28
     /// How far the joint is dragged before the corner changes hands.
     private static let decidingDistance: CGFloat = 12
+    /// How far a drag out toward the window's corner slants, as the share
+    /// of its longer leg its shorter one is, to give the corner itself.
+    private static let slant: CGFloat = 0.5
 
     // MARK: - Variables
 
@@ -25,6 +29,8 @@ struct BrowserLayoutEditorCornerHandle: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovering = false
+    /// Who the joint, while it is dragged, would give the corner to.
+    @State private var pending: LayoutCornerOwner?
 
     /// Whether the dragged piece would land in the corner, which a piece
     /// dropped on it makes one of its own.
@@ -39,7 +45,7 @@ struct BrowserLayoutEditorCornerHandle: View {
 
     var body: some View {
         let isTargeted = isTargeted
-        let isOpen = isTargeted || isHovering
+        let isOpen = isTargeted || isHovering || pending != nil
         ZStack {
             Circle()
                 .fill(isTargeted ? CrestColor.selection : CrestColor.hover)
@@ -48,7 +54,7 @@ struct BrowserLayoutEditorCornerHandle: View {
                         isOpen ? CrestColor.selectedBorder : CrestColor.subtleBorder, lineWidth: CrestLayout.hairline)
                 }
             if isOpen {
-                Image(systemName: isTargeted ? "plus" : owner.symbol)
+                Image(systemName: isTargeted ? "plus" : (pending ?? owner).symbol)
                     .font(.system(size: 9, weight: .semibold))
                     .scaleEffect(x: isTargeted ? 1 : mirror.x, y: isTargeted ? 1 : mirror.y)
                     .foregroundStyle(.primary)
@@ -63,17 +69,16 @@ struct BrowserLayoutEditorCornerHandle: View {
             BrowserLayoutEditorPointerInput(
                 cursor: .openHand, dragDistance: Self.decidingDistance,
                 hover: { isHovering = $0 },
-                drag: { _ in },
+                drag: { pending = choice(for: $0) },
                 dragEnd: { translation in
-                    // Along the bar gives the corner to the bar; along the
-                    // side, back to the side.
-                    give(abs(translation.width) > abs(translation.height) ? .bar : .side)
+                    pending = nil
+                    give(choice(for: translation))
                 },
                 click: { showMenu(from: $0) }
             )
         }
         .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: isOpen)
-        .help(Text("Drag along the bar or the sidebar to give it this corner"))
+        .help(Text("Drag along the bar or the sidebar to give it this corner, or outward to make it its own"))
         .accessibilityElement()
         .accessibilityLabel(Text("Corner"))
         .accessibilityValue(Text(title(of: owner)))
@@ -82,6 +87,19 @@ struct BrowserLayoutEditorCornerHandle: View {
                 Button(title(of: choice)) { give(choice) }
             }
         }
+    }
+
+    // MARK: - Actions - Dragging
+
+    /// Who a drag of `translation` gives the corner to: along the bar, the
+    /// bar; along the side, the side; out toward the window's corner,
+    /// slanting between the two, the corner itself.
+    private func choice(for translation: CGSize) -> LayoutCornerOwner {
+        let across = abs(translation.width)
+        let down = abs(translation.height)
+        let outward = translation.width * mirror.x < 0 && translation.height * mirror.y < 0
+        if outward, min(across, down) > Self.slant * max(across, down) { return .own }
+        return across > down ? .bar : .side
     }
 
     // MARK: - Actions - Menu
