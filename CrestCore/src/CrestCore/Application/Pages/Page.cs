@@ -8,7 +8,7 @@ namespace CrestCore.Application;
 /// lives in the profile of the Space it opened in, so the page only ever moves
 /// between Spaces of that profile. It may move to another engine, which
 /// creates it anew in that profile.
-internal sealed class Page {
+internal sealed partial class Page {
     #region Static Variables
 
     /// How long after its document is recorded the page's visit still takes
@@ -107,7 +107,8 @@ internal sealed class Page {
     /// back to it, so the page can go back even when its history cannot.
     public PageLiveState Live => new(ShownAddress, shown.PendingUrl, shown.Title, shown.IsLoading,
         History.CanGoBack || failure is { ReplacedDocument: false } && ShownAddress is not null || OpenerTabId is not null,
-        History.CanGoForward, LeadsElsewhere ? PageSecurity.None : Security, failure, shown.Media) {
+        History.CanGoForward, LeadsElsewhere ? PageSecurity.None : Security, failure, shown.Media,
+        TabSharing) {
         RequestedUrl = RequestedAddress,
         DisplayedAddress = displayedAddress,
     };
@@ -259,6 +260,11 @@ internal sealed class Page {
     /// whatever memory pressure or cleanup would otherwise take.
     public bool RunsMedia => Phase == PagePhase.Live && shown.Media != PageMediaActivity.None;
 
+    /// Whether the page takes part in a running tab share, as either end: it
+    /// captures a tab, or another page shares it as one. Such a page stays
+    /// loaded whatever memory pressure or cleanup would otherwise take.
+    public bool HoldsTabSharing => TabSharing.Sessions.Count > 0 || TabSharing.SharedByPageIds.Count > 0;
+
     /// How many times in a row the page's renderer stopped where a window
     /// showed it, or came back once shown, since a document last finished
     /// loading or the person asked for one.
@@ -350,6 +356,7 @@ internal sealed class Page {
     /// `load` once created, as `entry` when it names one.
     private void Arrive(Engine engine, string? address, string? load, Guid? entry) {
         Documents++;
+        ResetTabSharingForRehost();
         Engine = engine;
         Phase = PagePhase.Opening;
         rehostedAddress = load;
@@ -426,6 +433,7 @@ internal sealed class Page {
             // Reaching another page renews the crash budget. Finishing a load does
             // not, or a page that stops after every reload would reload forever.
             if (DocumentAddress is { } previous && !new WebAddress(previous).IsSamePage(new WebAddress(url))) crashes = 0;
+            ClearTabSharingSessions();
             failure = null;
             httpFallback = null;
             stoppedUnseen = null;
@@ -634,6 +642,7 @@ internal sealed class Page {
     /// it comes back once it is shown.
     public bool Crash(bool isShown, string domain, long code) {
         Documents++;
+        ClearTabSharingSessions();
         if (isShown) return Stopped(domain, code);
         stoppedUnseen = (domain, code);
         CancelLoad();

@@ -17,6 +17,9 @@ public sealed record PageCrashed(Guid PageId, string Domain, long Code) : PageEv
         turn.Closing.PageStopped(page.Id, turn.Changes);
         var recovers = false;
         pages.Update(page, turn.Changes, () => recovers = page.Crash(pages.IsShown(page), Domain, Code));
+        // The crash ended the captures the page ran, so the pages it shared
+        // learn it after the page's own change.
+        pages.ForgetTabSharingPage(page.Id, turn.Changes, clearCapturer: false);
         if (recovers) turn.Issue(page.Engine, new RecoverPage(page.Id));
     }
 

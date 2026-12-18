@@ -20,6 +20,10 @@ struct BrowserSidebarListContext {
     let spaceAccess: BrowserSpaceAccessController
     let pageAccess: BrowserSidebarPageAccess
     let tabActions: BrowserSidebarTabActions
+    /// The switch the Space's running share offers now, as the core answered it
+    /// for the body pass that drew these rows. Every row and the tab menu read
+    /// the same offer, and a shell whose pages cannot be shared draws none.
+    var tabSharing: BrowserTabSharingOffer = .none
     /// What the rows answer; a copy drawn elsewhere, as in a folder's preview
     /// card, can answer less.
     var capabilities: BrowserInteractionCapabilities
@@ -129,6 +133,22 @@ struct BrowserSidebarListContext {
         pageAccess.stopTabSharing(runtimeAssignment(of: tabID))
     }
 
+    /// Whether the Space's running share may capture the tab's page instead.
+    /// Reading it observes the offer the rows were drawn from.
+    @MainActor func offersTabSharing(_ tabID: UUID) -> Bool {
+        tabSharing.page(for: tabID) != nil
+    }
+
+    /// Asks the Space's running share to capture the tab's page instead, with
+    /// the capture and revision the offer was drawn from. A row drawn before
+    /// the window left the Space, locked it, or replaced its profile asks
+    /// nothing.
+    @MainActor func shareThisTab(_ tabID: UUID) {
+        let tabAssignment = runtimeAssignment(of: tabID)
+        guard isTabCurrent(tabAssignment), let destination = tabSharing.page(for: tabID) else { return }
+        pageAccess.switchSharedTab(tabAssignment, tabSharing, destination)
+    }
+
     /// The media session the tab's page publishes. Reading it observes the
     /// published sessions.
     @MainActor func mediaSession(of tabID: UUID) -> BrowserMediaSessionSnapshot? {
@@ -183,6 +203,7 @@ extension BrowserSidebarListContext: Equatable {
     static func == (lhs: BrowserSidebarListContext, rhs: BrowserSidebarListContext) -> Bool {
         lhs.space === rhs.space && lhs.window === rhs.window && lhs.favicons === rhs.favicons
             && lhs.browser === rhs.browser && lhs.spaceAccess === rhs.spaceAccess
+            && lhs.tabSharing == rhs.tabSharing
             && lhs.capabilities == rhs.capabilities && lhs.promotionNamespaces == rhs.promotionNamespaces
             && (lhs.restoreSavedLocation == nil) == (rhs.restoreSavedLocation == nil)
             && lhs.actsAsShown == rhs.actsAsShown

@@ -85,6 +85,16 @@ export class TabRowModel {
         return this.source.sidebar?.tabControls.button(this.source.tab.id) ?? null;
     }
 
+    /**
+     * The page the tab holds, when the Space's running share may capture it
+     * instead, as the Mac's `tabSharingOffersThisTab`. The row offers the
+     * switch only for a page the core's offer names.
+     */
+    public get shareDestination(): string | null {
+        const pageId = this.source.pageId;
+        return pageId !== null && this.source.sidebar?.tabSharing.offers(pageId) === true ? pageId : null;
+    }
+
     // #endregion
 
     // #region Constructors
@@ -160,6 +170,18 @@ export class TabRowModel {
     }
 
     /** Runs the displayed action for both pointer and keyboard presses. */
+    /**
+     * Asks the Space's running share to capture the tab's page instead, with the
+     * capture and revision the row was drawn from. The press starts nothing
+     * else: it selects nothing, opens nothing, and begins no drag.
+     */
+    public share(event: MouseEvent): void {
+        event.stopPropagation();
+        event.preventDefault();
+        const destination = this.shareDestination;
+        if (destination) this.source.sidebar?.tabSharing.share(destination);
+    }
+
     public actionClick(event: MouseEvent, action: SidebarTabAction): void {
         this.stopRowGesture(event);
         const button = event.currentTarget;

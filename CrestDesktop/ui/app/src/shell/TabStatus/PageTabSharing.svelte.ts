@@ -1,21 +1,14 @@
-import { SvelteMap } from "svelte/reactivity";
-
-import {
-    EnginePresentationResponder,
-    type PageViewClosed,
-    StopTabSharing,
-    type TabSharingChanged,
-} from "@crest/contracts";
+import { StopTabSharing, type TabSharingPageFacts } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
 import type { Session } from "../../Session";
 
 /**
  * Which of the window's pages take part in tab sharing, as the Mac's
- * `BrowserPage.isSharedAsTab` and `isSharingTab` follow `TabSharingChanged`:
+ * `BrowserPage.isSharedAsTab` and `isSharingTab` follow `corePage.live.tabSharing`:
  * a page another page shares as a tab, and a page that shares another tab.
  */
-export class PageTabSharing extends EnginePresentationResponder {
+export class PageTabSharing {
     // #region Static Variables
 
     /** The tab sharing the window's pages take part in. */
@@ -23,38 +16,36 @@ export class PageTabSharing extends EnginePresentationResponder {
 
     // #endregion
 
-    // #region Variables
-
-    private readonly parts = new SvelteMap<string, TabSharingChanged>();
-
-    // #endregion
-
     // #region Actions - Reading
 
     /** Whether another page shares the page `pageId` as a tab. */
-    public isShared(pageId: string | null): boolean {
-        return !!pageId && (this.parts.get(pageId)?.shared ?? false);
+    public isShared(session: Session, pageId: string | null): boolean {
+        return !!pageId && (this.factsOf(session, pageId)?.sharedByPageIds.length ?? 0) > 0;
     }
 
     /** Whether the page `pageId` shares another tab. */
-    public isSharing(pageId: string | null): boolean {
-        return !!pageId && (this.parts.get(pageId)?.sharing ?? false);
+    public isSharing(session: Session, pageId: string | null): boolean {
+        return !!pageId && (this.factsOf(session, pageId)?.sessions.length ?? 0) > 0;
     }
 
     /** Whether the page takes part in tab sharing either way. */
-    public takesPart(pageId: string | null): boolean {
-        return this.isShared(pageId) || this.isSharing(pageId);
+    public takesPart(session: Session, pageId: string | null): boolean {
+        return this.isShared(session, pageId) || this.isSharing(session, pageId);
     }
 
     /** Whether a page of the tab `tabId` takes part in tab sharing, which its menu offers to stop. */
     public tabTakesPart(session: Session, tabId: string): boolean {
-        return this.pagesOf(session, tabId).some((pageId) => this.takesPart(pageId));
+        return this.pagesOf(session, tabId).some((pageId) => this.takesPart(session, pageId));
     }
 
     private pagesOf(session: Session, tabId: string): readonly string[] {
         return [...session.state.pages.values()]
             .filter((page) => page.tabId === tabId && page.workspaceId === session.workspaceId)
             .map((page) => page.id);
+    }
+
+    private factsOf(session: Session, pageId: string): TabSharingPageFacts | null {
+        return session.state.pages.get(pageId)?.live.tabSharing ?? null;
     }
 
     // #endregion
@@ -69,21 +60,8 @@ export class PageTabSharing extends EnginePresentationResponder {
     /** Stops the tab sharing the pages of the tab `tabId` take part in, as its menu's Stop Sharing asks. */
     public stopTab(session: Session, tabId: string): void {
         for (const pageId of this.pagesOf(session, tabId)) {
-            if (this.takesPart(pageId)) this.stop(session.core, pageId);
+            if (this.takesPart(session, pageId)) this.stop(session.core, pageId);
         }
-    }
-
-    // #endregion
-
-    // #region Actions - Engine reports
-
-    public override tabSharingChanged(report: TabSharingChanged): void {
-        if (report.shared || report.sharing) this.parts.set(report.pageId, report);
-        else this.parts.delete(report.pageId);
-    }
-
-    public override pageViewClosed(report: PageViewClosed): void {
-        this.parts.delete(report.pageId);
     }
 
     // #endregion

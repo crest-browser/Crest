@@ -253,7 +253,10 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     /// once this returns. The stored session accepts no edits afterwards, and
     /// no engine binding hears from the core again.
     public void Dispose() {
-        lock (gate) engines.Clear();
+        lock (gate) {
+            pages.ClearTabSharing();
+            engines.Clear();
+        }
         storedSync?.Stop();
         storedSession?.Close();
         storage?.Dispose();

@@ -18,14 +18,13 @@ extension BrowserPagePool {
     // MARK: - Actions - Screen Sharing
 
     /// The tab at the other end of the tab sharing `page` takes part in: the
-    /// tab it shares, or the tab sharing it. Nil when Crest does not know it,
-    /// as for a capture the picker did not start.
+    /// tab it shares, or the first page that shares it. Nil when Crest does
+    /// not know it, as for a page this Space does not hold as a tab.
     func tabSharingCounterpart(of page: BrowserPage) -> UUID? {
-        let counterpart = livePages.first { candidate in
-            (page.isSharingTab && page.sharedTabPageIDs.contains(candidate.corePage.id))
-                || (page.isSharedAsTab && candidate.isSharingTab
-                    && candidate.sharedTabPageIDs.contains(page.corePage.id))
-        }
+        let counterpart =
+            (page.tabSharing.sessions.compactMap(\.sourcePageID).first
+            ?? page.tabSharing.sharedByPageIDs.first)
+            .flatMap { pageID in livePages.first { $0.corePage.id == pageID } }
         return counterpart?.navigationContext?.tabID
     }
 

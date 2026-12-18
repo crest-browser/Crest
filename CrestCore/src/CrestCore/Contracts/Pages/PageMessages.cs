@@ -135,6 +135,43 @@ public sealed record UnknownPage(Guid PageId) : Rejection;
 
 #endregion
 
+#region Rejections - Tab sharing
+
+/// More than one capture in the Space could share another tab, so the core
+/// picks none of them.
+public sealed record AmbiguousTabSharingSessions(Guid SpaceId) : Rejection;
+
+/// The capture does not belong to the origin Meet validates, so its document
+/// never asked to share a tab of this app.
+public sealed record TabSharingNotByMeet(Guid PageId) : Rejection;
+
+/// A change to the capture already waits for the engine's report.
+public sealed record TabSharingChangePending(Guid PageId, Guid SessionId) : Rejection;
+
+/// The page is not a page this request can share: the engine no longer hosts
+/// it as a live page, or no tab holds it.
+public sealed record TabSharingDestinationUnavailable(Guid DestinationPageId) : Rejection;
+
+/// The destination is the capture itself, or the tab it already shares.
+public sealed record TabSharingDestinationIsShared(Guid DestinationPageId) : Rejection;
+
+/// The destination is not in the Space and profile the capturing page belongs
+/// to, so the capture cannot reach it.
+public sealed record TabSharingDestinationOutsideSpace(Guid DestinationPageId, Guid SpaceId) : Rejection;
+
+/// The capture cannot share another tab: Chromium reports no usable source
+/// callback, or the request left switching out.
+public sealed record TabSharingSourceFixed(Guid PageId, Guid SessionId) : Rejection;
+
+/// The capture's revision is not the one the caller saw, so the caller decides
+/// on a state that has moved on.
+public sealed record StaleTabSharingSession(Guid PageId, Guid SessionId, long Expected, long Actual) : Rejection;
+
+/// The page captures nothing now.
+public sealed record UnknownTabSharingSession(Guid PageId, Guid SessionId) : Rejection;
+
+#endregion
+
 #region Rejections - Spaces
 
 /// The Space is being deleted, so nothing new may live in its profile.

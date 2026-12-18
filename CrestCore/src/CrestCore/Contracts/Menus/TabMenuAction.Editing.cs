@@ -15,6 +15,27 @@ public sealed partial class TabMenuAction {
         symbol: "rectangle.slash", subject => new StopHostTabSharing(subject.Tab.Id),
         offers: subject => subject.Scope.Platform.SupportsTabSharing);
 
+    /// Asks the Space's running share to capture this tab instead, where the
+    /// platform shares tabs and the share may switch. The row carries the
+    /// capture, session and revision the Space offered when it was drawn, so a
+    /// menu left open sends the capture the person saw; one whose offer moved
+    /// on, ended, or was replaced by another meeting's sends nothing.
+    public static readonly TabMenuAction ShareThisTab = new(name: "shareThisTab", MenuLabel.ShareThisTab,
+        symbol: "arrow.up.square",
+        offers: subject => subject.Scope.Platform.SupportsTabSharing && SwitchToShare(subject) is not null,
+        allows: subject => SwitchToShare(subject) is not null,
+        perform: (subject, turn) => {
+            if (turn.WindowId is { } window && SwitchToShare(subject, window) is { } share) turn.Commit(share);
+        },
+        pin: subject => SwitchToShare(subject) is { } offered
+            ? new TabSharingSwitchPin(offered.CapturingPageId, offered.SessionId, offered.Revision)
+            : null,
+        stillCurrent: (subject, turn, pinned) =>
+            pinned is not null && turn.WindowId is { } window
+            && SwitchToShare(subject, window) is { } current
+            && current.CapturingPageId == pinned.CapturingPageId && current.SessionId == pinned.SessionId
+            && current.Revision == pinned.Revision);
+
     /// Copies the address of a tab that shows a web page, as Super Copy
     /// leaves it. A row runs only while it is enabled, so the tab has an
     /// address when it does.
@@ -62,6 +83,20 @@ public sealed partial class TabMenuAction {
     /// Opens the picker that chooses the tab's icon.
     public static readonly TabMenuAction ChangeIcon = Requesting(name: "changeIcon", MenuLabel.ChangeIcon, symbol: "face.smiling",
         subject => new PickTabIcon(subject.SpaceId, subject.Tab.Id));
+
+    #endregion
+
+    #region Actions - Sharing
+
+    /// The switch choosing `subject`'s row makes now, in the window the person
+    /// acted in: the capture and revision the Space's offer holds, for the page
+    /// the tab shows. Null when that offer names no such page, which leaves the
+    /// row out and sends nothing.
+    private static SwitchSharedTab? SwitchToShare(TabMenuSubject subject, Guid? windowId = null) =>
+        subject.Page is { } page
+            ? subject.Scope.App.Pages.TabShareSwitch(subject.WorkspaceId, subject.SpaceId, windowId ?? subject.WindowId,
+                page.Id)
+            : null;
 
     #endregion
 

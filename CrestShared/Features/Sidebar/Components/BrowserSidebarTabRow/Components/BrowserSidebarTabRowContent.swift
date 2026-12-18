@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// What a sidebar tab row draws inside its surface: the tab, and the one
+/// What a sidebar tab row draws inside its surface: the tab, the control that
+/// offers its page to the Space's running share while it may, and the one
 /// control that puts it away.
 struct BrowserSidebarTabRowContent: View {
     // MARK: - Variables
@@ -13,7 +14,7 @@ struct BrowserSidebarTabRowContent: View {
     // MARK: - Actions - Drawing
 
     var body: some View {
-        leadingContent
+        rowContent
             .modifier(
                 BrowserSidebarTabTrailingControl(
                     configuration: configuration,
@@ -22,6 +23,25 @@ struct BrowserSidebarTabRowContent: View {
                 )
             )
             .padding(.trailing, configuration.metrics.contentTrailingInset)
+    }
+
+    /// The tab, and the control that offers its page to the Space's running
+    /// share while it may. The trailing control reserves its own width around
+    /// this, so revealing the offer never moves the pointer or reflows the row
+    /// it is offered on.
+    @ViewBuilder
+    private var rowContent: some View {
+        if configuration.tabSharingOffersThisTab {
+            HStack(spacing: configuration.metrics.contentSpacing) {
+                leadingContent
+                BrowserSidebarTabShareControl(
+                    configuration: configuration,
+                    isHovering: interaction.isHovering
+                )
+            }
+        } else {
+            leadingContent
+        }
     }
 
     @ViewBuilder

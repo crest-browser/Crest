@@ -1594,6 +1594,7 @@ button {
     .library-view-segment,
     .utility-row,
     .row-close,
+    .row-share,
     .pinned-tile,
     .sidebar-row
 ) {
@@ -2528,6 +2529,31 @@ button.settings-icon-button:hover {
 
 .row-close:hover {
     color: var(--fg);
+}
+
+/* The offer to make the Space's running share capture this tab instead, as the
+   Mac's BrowserSidebarTabShareControl: the row holds its width while the offer
+   stands, so revealing it never reflows the row, and it shows where the
+   dismissal button does. The emblem is Meet's share-screen glyph in ink on
+   Crest's butter. */
+.row-share {
+    flex: none;
+    width: var(--crest-sidebar-pointer-target);
+    height: min(var(--crest-sidebar-pointer-target), var(--sidebar-row-height));
+    display: grid;
+    place-items: center;
+    border-radius: var(--crest-radius-compact);
+    opacity: 0;
+    pointer-events: none;
+    -webkit-app-region: no-drag;
+    transition: opacity var(--crest-row-surface-duration) var(--crest-row-surface-easing);
+}
+
+.tab-row:hover .row-share,
+.tab-row:focus-within .row-share,
+.tab-row.selected .row-share {
+    opacity: 1;
+    pointer-events: auto;
 }
 
 /* Lifting rows, as the Mac's sidebar lifts them: what the lift carries

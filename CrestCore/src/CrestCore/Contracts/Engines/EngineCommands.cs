@@ -60,6 +60,14 @@ public sealed record RecoverPage(Guid PageId) : EngineCommand;
 /// engine closes it.
 public sealed record RejectOfferedPage(Guid OfferId) : EngineCommand;
 
+/// Asks the engine to share a different tab in the capture the session
+/// `SessionId` names, which the page `PageId` captures: the page
+/// `DestinationPageId` names instead. The capture keeps the source it shows
+/// until the engine reports the new one, and a request the engine cannot
+/// carry out changes nothing. The engine keeps the capture's audio mode and
+/// what its surface control did, which the core never sees.
+public sealed record SwitchSharedTabSource(Guid PageId, Guid SessionId, Guid DestinationPageId) : EngineCommand;
+
 #endregion
 
 #region Tab Groups

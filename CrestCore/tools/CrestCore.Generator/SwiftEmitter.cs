@@ -1238,6 +1238,7 @@ internal static class SwiftEmitter {
         (PrimitiveField, double number) => DoubleLiteral(number),
         (PrimitiveField, TimeSpan duration) => DoubleLiteral(duration.TotalSeconds),
         (PrimitiveField, string text) => StringLiteral(text),
+        (PrimitiveField, Guid identifier) => $"UUID(uuidString: {StringLiteral(identifier.ToString("D"))})!",
         (SetField, SetMemberReference reference) => $"{reference.Set.Name}.{Local(reference.Member)}",
         (KindsField, Enum kind) => $".{Local(kind.ToString())}",
         (EnumField item, Enum member) => EnumLiteral(item, member),

@@ -82,16 +82,10 @@ class PageMedia final : public media_session::mojom::MediaSessionObserver {
   void VisibilityChanged(bool visible);
   // The page's video or document entered or left Picture in Picture.
   void PictureInPictureChanged(bool active);
-  // Another page began or stopped sharing this one as a tab, which counts as
-  // capture for as long as it lasts.
-  void SharedChanged(bool shared);
-  // Whether another page shares this one as a tab now.
-  bool shared() const { return shares_ > 0; }
-  // This page began or stopped sharing another tab, which counts as capture
-  // for as long as it lasts.
-  void SharingChanged(bool sharing);
-  // Whether this page shares another tab now.
-  bool sharing() const { return sharing_ > 0; }
+  // Whether the page captures a tab, or another page shares it as one, as
+  // the engine's captures say. Either counts as capture for as long as it
+  // lasts.
+  void SetTabSharing(bool capturing, bool shared);
   // Whether an ask for the page comes from its Picture in Picture window's
   // return control: the page left Picture in Picture in the task running
   // now, or its document is still there.
@@ -195,10 +189,10 @@ class PageMedia final : public media_session::mojom::MediaSessionObserver {
   base::TimeTicks picture_in_picture_deadline_;
   // The page left Picture in Picture in the task running now.
   bool leaving_picture_in_picture_ = false;
-  // How many captures share the page as a tab now.
-  int shares_ = 0;
-  // How many tabs the page shares now.
-  int sharing_ = 0;
+  // Whether another page shares this one as a tab now.
+  bool shared_as_tab_ = false;
+  // Whether this page captures another tab now.
+  bool captures_tab_ = false;
   // Listens to the page's own sound while the platform observes it.
   std::unique_ptr<AudioSpectrumTap> spectrum_;
   base::WeakPtrFactory<PageMedia> picture_in_picture_attempt_{this};

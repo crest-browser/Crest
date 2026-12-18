@@ -68,6 +68,12 @@ struct BrowserSidebarPageAccess {
     /// not know it.
     var tabSharingCounterpartID: @MainActor (BrowserTabRuntimeAssignment) -> UUID? = { _ in nil }
 
+    /// Asks the Space's running share to capture the page a tab holds instead,
+    /// with the capture, revision and destination the row was drawn from.
+    var switchSharedTab: @MainActor (BrowserTabRuntimeAssignment, BrowserTabSharingOffer, UUID) -> Void = {
+        _, _, _ in
+    }
+
     /// The media session a tab's page publishes, or nil while it publishes
     /// none, as in a shell that reports no media sessions.
     var mediaSession: @MainActor (BrowserTabRuntimeAssignment) -> BrowserMediaSessionSnapshot? = { _ in nil }

@@ -5,12 +5,21 @@ import SwiftUI
 /// What a tab wears for one status now: its symbol and tint, what it says,
 /// what pressing it offers, and how it dresses the whole tab. A mark with one
 /// action is a button that runs it; one with several opens a menu of them.
-/// Sound is blue, as a playing tab is elsewhere on the Mac; sharing is purple,
-/// as the system marks a screen being shared; an agent wears its own brand's
-/// colour.
+/// Sound is blue, as a playing tab is elsewhere on the Mac; sharing wears
+/// Crest's butter, the same colour the control that starts a share wears; an
+/// agent wears its own brand's colour.
 @MainActor
 struct BrowserTabStatusMark: Equatable {
     // MARK: - Static Variables
+
+    /// The fill both ends of a tab share wear: Crest's butter in either
+    /// appearance, bright enough to read as a screen someone put up rather
+    /// than as the warning tone.
+    private static let sharingTint = CrestBrandPalette.butter
+
+    /// The ink that reads on the sharing fill, so the glyph carries itself
+    /// rather than relying on butter's own contrast against the row.
+    private static let sharingGlyph = sharingTint.readableForeground(colorScheme: .light)
 
     /// The page plays sound someone can hear.
     static let playing = Self(
@@ -32,7 +41,8 @@ struct BrowserTabStatusMark: Equatable {
     /// Another page shows this tab.
     static let shared = Self(
         symbol: SitePermission.screenSharing.symbol,
-        tint: .purple,
+        tint: sharingTint,
+        glyph: sharingGlyph,
         title: LocalizedStringResource("Shared", comment: "A tab's mark while another page shares it."),
         actions: [.goToSharingTab, .stopSharing],
         surface: .outline
@@ -41,7 +51,8 @@ struct BrowserTabStatusMark: Equatable {
     /// The tab's page shows another tab.
     static let sharing = Self(
         symbol: "rectangle.on.rectangle",
-        tint: .purple,
+        tint: sharingTint,
+        glyph: sharingGlyph,
         title: LocalizedStringResource("Sharing a Tab", comment: "A tab's mark while its page shares another tab."),
         actions: [.goToSharedTab, .stopSharing]
     )

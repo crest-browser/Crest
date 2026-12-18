@@ -1,6 +1,6 @@
 import type { BrandColor } from "@crest/contracts";
-import type { CrestCore } from "@crest/core-client";
 
+import type { Session } from "../../Session";
 import { type PageAudio, PageMediaSessions, type SpectrumListener } from "./PageMediaSessions.svelte";
 import { PageTabSharing } from "./PageTabSharing.svelte";
 
@@ -13,7 +13,7 @@ import { PageTabSharing } from "./PageTabSharing.svelte";
 export class TabStatusSource {
     // #region Variables
 
-    private readonly core: CrestCore;
+    private readonly session: Session;
     private readonly pageId: string;
 
     /** Whether and how the tab's page is playing sound. */
@@ -23,12 +23,12 @@ export class TabStatusSource {
 
     /** Whether another page shares the tab's page. */
     public get isShared(): boolean {
-        return PageTabSharing.shared.isShared(this.pageId);
+        return PageTabSharing.shared.isShared(this.session, this.pageId);
     }
 
     /** Whether the tab's page shares another tab. */
     public get isSharing(): boolean {
-        return PageTabSharing.shared.isSharing(this.pageId);
+        return PageTabSharing.shared.isSharing(this.session, this.pageId);
     }
 
     /** The colour the tab's page declares for itself. */
@@ -40,9 +40,9 @@ export class TabStatusSource {
 
     // #region Constructors
 
-    /** The page `pageId`, whose engine `core` reaches. */
-    public constructor(core: CrestCore, pageId: string) {
-        this.core = core;
+    /** The page `pageId` of the window `session` follows. */
+    public constructor(session: Session, pageId: string) {
+        this.session = session;
         this.pageId = pageId;
     }
 
@@ -52,17 +52,17 @@ export class TabStatusSource {
 
     /** Mutes or unmutes the sound the tab's page plays. */
     public setMuted(muted: boolean): void {
-        PageMediaSessions.shared.setMuted(this.core, this.pageId, muted);
+        PageMediaSessions.shared.setMuted(this.session.core, this.pageId, muted);
     }
 
     /** Stops every tab sharing the tab's page takes part in. */
     public stopSharing(): void {
-        PageTabSharing.shared.stop(this.core, this.pageId);
+        PageTabSharing.shared.stop(this.session.core, this.pageId);
     }
 
     /** Hears the engine's measure of the page's sound until the answer is called. */
     public listen(listener: SpectrumListener): () => void {
-        return PageMediaSessions.shared.listen(this.core, this.pageId, listener);
+        return PageMediaSessions.shared.listen(this.session.core, this.pageId, listener);
     }
 
     // #endregion

@@ -21,7 +21,7 @@ extension EnginePresentation {
             .pageViewUnavailable,
             .peekRequested, .popupBlocked, .profileNotificationClosed, .profileNotificationPosted,
             .profileReleased, .screenCaptureAccessMissing, .shareSourcesOffered, .shareSourcesWithdrawn,
-            .sidePanelRequested, .storeInstallRequested, .storeRemovalRequested, .tabSharingChanged,
+            .sidePanelRequested, .storeInstallRequested, .storeRemovalRequested,
             .webNotificationClosed, .webNotificationPosted:
             // The shared page waits for none of these; its engine's own page
             // hears them.

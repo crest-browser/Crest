@@ -8,8 +8,11 @@
 #endif
 
 #include <string>
+
+#include "content/public/browser/global_routing_id.h"
 #include <functional>
 #include <memory>
+#include <optional>
 
 #include "base/functional/callback_forward.h"
 
@@ -26,6 +29,7 @@ namespace content { class VideoOverlayWindow; class VideoPictureInPictureWindowC
 namespace content { class WeakDocumentPtr; }
 namespace url { class Origin; }
 namespace net { class AuthChallengeInfo; }
+namespace url { class Origin; }
 namespace views { class Widget; }
 namespace base { class CommandLine; class FilePath; }
 
@@ -174,13 +178,29 @@ std::unique_ptr<DesktopMediaPicker> CreateScreenSharingPicker(const content::Med
 // other display or window capture does, and the engine asks the system for it
 // at most once per launch.
 bool AllowsScreenCapture(content::WebContents* contents, const content::DesktopMediaID& source);
+// Reconciles a request's confirmed desktop surface and request-level lifecycle
+// with the native tab capture registry. Chromium's label stays native-side.
+enum class TabSharingLifecycleEvent {
+  kSourceChangeStarted,
+  kSourceChangeRejected,
+  kCaptureEnded,
+};
+void TabSharingCaptureLifecycleChanged(
+    const std::string& label,
+    TabSharingLifecycleEvent event,
+    const std::optional<std::string>& requested_media_id);
+void TabSharingCaptureSurfaceStarted(const std::string& label,
+                                     bool is_tab_capture);
 // What shows that `capturer` shares the tab `media_id` names, and stops it:
 // a bar in the shared tab and one in `capturer`, which the platform shows as
 // it shows the engine's other bars. `application_title` names `capturer` as
 // the person reads it.
 std::unique_ptr<MediaStreamUI> CreateTabSharingIndicator(content::WebContents* capturer,
                                                          const content::DesktopMediaID& media_id,
-                                                         const std::u16string& application_title);
+                                                         const std::u16string& application_title,
+                                                         bool captured_surface_control_active,
+                                                         content::GlobalRenderFrameHostId requesting_frame_id,
+                                                         const url::Origin& requesting_origin);
 #ifdef __OBJC__
 // Crest's own UI, which the UI framework attaches when it starts; nil before.
 id<CrestMacUI> MacUI();

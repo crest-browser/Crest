@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "id": "share-a-tab-in-a-meeting",
+      "category": "new",
+      "message": "Share a tab in a meeting without the system's screen picker: Crest offers the tabs itself, marks both tabs taking part in the share, and keeps them loaded while it lasts.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "switch-the-tab-a-meeting-shows",
+      "category": "new",
+      "message": "A meeting can show a different tab without leaving it: Share This Tab on a tab row asks the running share to capture that tab instead.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "share-switch-on-the-desktop-shell",
+      "category": "new",
+      "message": "The desktop shell marks the tabs taking part in a shared tab and offers the same switch on its tab rows.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "tab-sharing-capture-identity",
+      "category": "internal",
+      "message": "A tab-sharing capture keeps the identity of the document that asked for it through the Chromium fork, so a delayed report cannot revive a share that ended.",
+      "platforms": ["mac", "windows", "linux"]
+    }
+  ]
+}

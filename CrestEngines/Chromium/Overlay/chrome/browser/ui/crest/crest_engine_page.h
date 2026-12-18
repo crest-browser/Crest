@@ -218,10 +218,9 @@ class EnginePage final : public content::WebContentsObserver,
   // agreed to go; the core decides whether the page closes.
   void RequestClose();
   engine::PageMediaActivity MediaActivity() const;
-  // Another page began or stopped sharing this one as a tab.
-  void SharedChanged(bool shared);
-  // This page began or stopped sharing another tab.
-  void SharingChanged(bool sharing);
+  // This page captures a tab, or another page shares it as one, as the
+  // captures the engine holds say. Only they tell the page its part.
+  void SetTabSharing(bool capturing, bool shared);
   // Ends the page's own Picture in Picture, as the core asks once a window
   // shows the page again, returning the video to its place in the page.
   bool ExitPictureInPicture();
@@ -314,8 +313,6 @@ class EnginePage final : public content::WebContentsObserver,
   void ApplyZoom();
   void NoteContentPainted();
   void Present(engine::EnginePresentation presentation);
-  // Presents the page's part in tab sharing.
-  void PresentSharing();
   // Presents what the page's view shows that changed since it last did.
   void PresentView();
   // The page's committed history, oldest first, with each entry's identity,

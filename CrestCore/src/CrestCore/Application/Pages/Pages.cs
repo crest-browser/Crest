@@ -169,9 +169,14 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
             LoadAfresh(page, entryId, turn);
             return;
         }
+        var from = page.Engine;
         var (_, restore, load) = page.History.Return(entryId);
-        if (page.Phase.HoldsEnginePage) turn.Issue(page.Engine, new ClosePage(page.Id, KeepsState: true));
+        ForgetTabSharingPage(page.Id, turn.Changes, clearCapturer: false);
+        if (page.Phase.HoldsEnginePage) turn.Issue(from, new ClosePage(page.Id, KeepsState: true));
         Update(page, turn.Changes, () => page.Return(engine, restore?.Url ?? entry.Url, load?.Id));
+        // The captures the page ran end as it leaves its engine, so the tabs
+        // it shared learn they stopped being shared.
+        ReconcileTabSharingParticipation(from, turn.Changes, [page.Id]);
         turn.Issue(engine, new CreatePage(page.Id, page.ProfileId, device.Workspace(page.WorkspaceId).IsPrivateBrowsing,
             page.NativeWindowId, restore));
     }
@@ -181,8 +186,12 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// once it has created it, then publishes the move and why it happened.
     internal void Rehost(Page page, Engine engine, string? address, RehostReason reason, PageTurn turn) {
         var from = page.Engine;
+        ForgetTabSharingPage(page.Id, turn.Changes, clearCapturer: false);
         if (page.Phase.HoldsEnginePage) turn.Issue(from, new ClosePage(page.Id, KeepsState: true));
         Update(page, turn.Changes, () => page.Rehost(engine, address, reason));
+        // The captures the page ran end as it leaves its engine, so the tabs
+        // it shared learn they stopped being shared.
+        ReconcileTabSharingParticipation(from, turn.Changes, [page.Id]);
         turn.Issue(engine, new CreatePage(page.Id, page.ProfileId, device.Workspace(page.WorkspaceId).IsPrivateBrowsing,
             page.NativeWindowId, RestoreState: null));
         turn.Changes.Publish(new PageRehosted(page.Id, page.SpaceId, address is null ? null : new WebAddress(address).Origin, from.Kind,
@@ -230,7 +239,9 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     public void Drop(Guid workspaceId, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
         ArgumentNullException.ThrowIfNull(changes);
         ArgumentNullException.ThrowIfNull(issue);
-        foreach (var page in open.Values.Where(page => page.WorkspaceId == workspaceId).ToArray()) {
+        var dropping = open.Values.Where(page => page.WorkspaceId == workspaceId).ToArray();
+        ForgetTabSharingPages(dropping.Select(page => page.Id).ToHashSet(), changes);
+        foreach (var page in dropping) {
             open.Remove(page.Id);
             changes.Publish(new PageRemoved(page.Id));
             if (page.Phase.HoldsEnginePage) issue(page.Engine, new ClosePage(page.Id, KeepsState: false));
@@ -486,6 +497,12 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         open.Values.Where(page => page.WorkspaceId == workspaceId && page.RunsMedia).Select(page => page.TabId).OfType<Guid>()
             .ToHashSet();
 
+    /// The tabs of `workspaceId` whose pages take part in a running tab
+    /// share, which stay open and loaded however long nobody looks at them.
+    internal IReadOnlySet<Guid> TabsHoldingTabSharing(Guid workspaceId) =>
+        open.Values.Where(page => page.WorkspaceId == workspaceId && page.HoldsTabSharing).Select(page => page.TabId).OfType<Guid>()
+            .ToHashSet();
+
     /// Forgets what a tab kept once both its sidebar and Archive records are gone.
     public void PruneRestoreStates() {
         PrunePaletteLoads();
@@ -677,7 +694,11 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     /// The core no longer hosts the page `pageId` names, which it answers, or
     /// null when it hosted no such page.
-    internal Page? Remove(Guid pageId) => open.Remove(pageId, out var page) ? page : null;
+    internal Page? Remove(Guid pageId, ChangeFeed changes) {
+        if (!open.ContainsKey(pageId)) return null;
+        ForgetTabSharingPages(new HashSet<Guid> { pageId }, changes);
+        return open.Remove(pageId, out var page) ? page : null;
+    }
 
     /// The page `pageId` names, refused with `UnknownPage` when the core does
     /// not host it.

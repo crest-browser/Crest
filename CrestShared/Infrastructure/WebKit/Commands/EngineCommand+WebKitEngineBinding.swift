@@ -39,6 +39,9 @@ extension EngineCommand {
         case .settlePermission(let command): command.perform(on: binding)
         case .settleScriptDialog(let command): command.perform(on: binding)
         case .stageNavigation(let command): command.perform(on: binding)
+        case .switchSharedTabSource:
+            // WebKit shares no tab, so the core never asks it to change one.
+            break
         }
     }
 }

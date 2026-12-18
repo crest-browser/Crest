@@ -50,7 +50,7 @@ public sealed record TabContextMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceI
                 foreach (var run in subject.Scope.Destinations)
                     destinations.Separator().Add(run.Select(destination => TabToSpaceChoice.Row(subject, destination)));
             });
-        return menu.Separator()
+        menu.Separator()
             .Add(TabMenuAction.SplitWithCurrentTab.Row(subject))
             .Add(TabMenuAction.MoveLeft.Row(subject))
             .Add(TabMenuAction.MoveRight.Row(subject))
@@ -65,8 +65,10 @@ public sealed record TabContextMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceI
             .Add(TabMenuAction.Delete.Row(subject))
             .Separator()
             .Add(TabMenuAction.AddToSelection.Row(subject))
-            .Add(TabMenuAction.SelectAllTabs.Row(subject))
-            .Build();
+            .Add(TabMenuAction.SelectAllTabs.Row(subject));
+        // The offer to share the Space's running capture as this tab, where the
+        // platform shares tabs, last as the Mac's menu appends it.
+        return menu.Separator().Add(TabMenuAction.ShareThisTab.Row(subject)).Build();
     }
 
     /// The saved address's rows in an Edit Tab submenu, before the icon's,

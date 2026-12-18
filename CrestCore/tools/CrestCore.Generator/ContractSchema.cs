@@ -1039,9 +1039,9 @@ internal sealed class ContractSchema {
     /// static value can, since the generator reads them from the core's instance.
     private void EnsureSpellable(FieldType type, string where, HashSet<Type> visiting, bool allowsResolved) {
         switch (type) {
-            case PrimitiveField { Kind: Primitive.Guid or Primitive.Date }:
+            case PrimitiveField { Kind: Primitive.Date }:
                 throw new ContractSchemaException($"{where}: a record held as set data cannot hold a {Describe(type)}, which Swift "
-                    + "cannot spell as a literal.");
+                    + "cannot spell as a literal. A GUID can, as `UUID(uuidString:)`.");
             case RootField:
                 throw new ContractSchemaException($"{where}: a record held as set data cannot hold a union.");
             case RecordField record:

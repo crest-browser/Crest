@@ -20,6 +20,7 @@
         data-roving-action
         class={["tab-status-badge", onTile && "on-tile", status.replacesIcon && "replaces-icon"]}
         style:--status-tint={status.mark.tint}
+        style:--status-foreground={status.mark.foreground}
         title={status.mark.title}
         aria-label={status.mark.action.title}
         data-testid="tab-status-badge"
@@ -43,7 +44,7 @@
         border: 0;
         padding: 0;
         background: var(--status-tint);
-        color: rgb(255 255 255);
+        color: var(--status-foreground);
         box-shadow: 0 0 0 1.5px var(--sidebar-glass, transparent);
         cursor: default;
         -webkit-app-region: no-drag;
