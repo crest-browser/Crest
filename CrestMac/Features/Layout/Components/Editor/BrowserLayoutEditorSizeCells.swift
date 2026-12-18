@@ -7,8 +7,9 @@ import SwiftUI
 
 /// The size of the picked piece in the layout editor's settings column, as
 /// cells: the columns it takes across, by the rows it takes down. The cells
-/// it takes stand in the Space's ink, the pointer previews the size a press
-/// would give, and a size below the least the piece takes either way gives
+/// it takes stand in the Space's ink and the pointer previews the size a
+/// press would give. A size below the least the piece takes either way is
+/// outlined in red as far as the pointer reaches, and a press on it gives
 /// the least.
 struct BrowserLayoutEditorSizeCells: View {
     // MARK: - Types
@@ -19,12 +20,13 @@ struct BrowserLayoutEditorSizeCells: View {
         let down: Int
     }
 
-    /// A cell's look: resting, in the size the pointer previews, pressed,
-    /// or taken by the piece.
+    /// A cell's look: resting, in the size the pointer previews or in one
+    /// the piece refuses, pressed, or taken by the piece.
     private struct CellStyle: ButtonStyle {
         let radius: CGFloat
         let isTaken: Bool
         let isPreviewed: Bool
+        let isRefused: Bool
 
         func makeBody(configuration: Configuration) -> some View {
             let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -38,7 +40,11 @@ struct BrowserLayoutEditorSizeCells: View {
                     }
                 }
                 .overlay {
-                    if isPreviewed { shape.strokeBorder(CrestColor.selectedBorder, lineWidth: CrestLayout.hairline) }
+                    if isRefused {
+                        shape.strokeBorder(BrowserLayoutEditorGrabber.limit, lineWidth: 1)
+                    } else if isPreviewed {
+                        shape.strokeBorder(CrestColor.selectedBorder, lineWidth: CrestLayout.hairline)
+                    }
                 }
                 .opacity(isTaken && configuration.isPressed ? 0.8 : 1)
         }
@@ -92,7 +98,10 @@ struct BrowserLayoutEditorSizeCells: View {
 
     private func cell(_ cell: Cell) -> some View {
         let shown = clamped(cell)
-        let previewed = hovered.map(clamped)
+        // A size the piece can't take is shown as the pointer has it, in
+        // red; one it can, as a press would leave it.
+        let isRefusing = hovered.map { clamped($0) != $0 } ?? false
+        let reached = hovered.map { cell.across <= $0.across && cell.down <= $0.down } ?? false
         return Button {
             pick(shown.across, shown.down)
         } label: {
@@ -105,7 +114,8 @@ struct BrowserLayoutEditorSizeCells: View {
             CellStyle(
                 radius: radius,
                 isTaken: cell.across <= size.across && cell.down <= size.down,
-                isPreviewed: previewed.map { cell.across <= $0.across && cell.down <= $0.down } ?? false)
+                isPreviewed: reached && !isRefusing,
+                isRefused: reached && isRefusing)
         )
         .onHover { isInside in
             if isInside {
