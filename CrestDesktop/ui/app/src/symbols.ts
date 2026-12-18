@@ -140,6 +140,7 @@ import {
     Mountain,
     MousePointer2,
     MousePointerClick,
+    MoveHorizontal,
     Music2,
     Navigation,
     Network,
@@ -199,6 +200,7 @@ import {
     SquareArrowRight,
     SquareArrowUpRight,
     SquareDashed,
+    SquareMenu,
     SquareMinus,
     SquarePlay,
     SquarePlus,
@@ -549,6 +551,10 @@ export const symbols: Readonly<Partial<Record<string, LucideIcon>>> = {
     "xmark.icloud.fill": CloudOff,
     "light.max": Sun,
     "square.dashed": SquareDashed,
+    "arrow.left.and.right": MoveHorizontal,
+    "circle.grid.3x1": Ellipsis,
+    "list.bullet.rectangle": SquareMenu,
+    "rectangle.dashed": SquareDashed,
 };
 
 /** The SF Symbols drawn to their own shapes, which `SymbolIcon` draws itself (`DrawnSymbol`). */
