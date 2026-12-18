@@ -47,8 +47,10 @@ jobs:
     needs: promote
     if: inputs.source_sha != ''
     runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 15
     outputs:
       ready: ${{ steps.engine.outputs.ready }}
+      reviewed: ${{ steps.source.outputs.reviewed }}
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
@@ -59,11 +61,39 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .config/mise/tasks/engine/status.py
+      # ADR 0007: a release dispatched from main can still name a branch's
+      # commit, so check the commit itself, not only the workflow's ref.
+      - name: Check that the source is reviewed
+        id: source
+        if: steps.engine.outputs.ready != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          TRUSTED_REF: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          set -euo pipefail
+          reviewed=false
+          if [[ "$TRUSTED_REF" == true ]]; then
+            status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$SOURCE_SHA...$DEFAULT_BRANCH" --jq .status)"
+            if [[ "$status" == identical || "$status" == ahead ]]; then
+              reviewed=true
+            elif grep -qx "$SOURCE_SHA" <<<"$(git ls-remote origin 'refs/tags/v*' | cut -f1)"; then
+              reviewed=true
+            fi
+          fi
+          echo "reviewed=$reviewed" >> "$GITHUB_OUTPUT"
       - name: Require an enabled builder for a missing engine
         if: steps.engine.outputs.ready != 'true'
         env:
           BUILD_ENABLED: ${{ vars.CHROMIUM_CI_ENABLED }}
+          REVIEWED: ${{ steps.source.outputs.reviewed }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
+          if [[ "$REVIEWED" != true ]]; then
+            echo "The required engine is missing, and the registered Mac builds only commits on main or a Stable tag ($GITHUB_REF at $SOURCE_SHA is neither). Publish it from a hosted build's candidate or a merge into main." >&2
+            exit 1
+          fi
           if [[ "$BUILD_ENABLED" != true ]]; then
             echo 'The required engine is missing. Enable CHROMIUM_CI_ENABLED to build it on the registered Mac.' >&2
             exit 1
@@ -72,19 +102,24 @@ jobs:
   build:
     name: Build missing engine on the Mac
     needs: inspect
-    if: needs.inspect.outputs.ready != 'true'
+    # ADR 0007: the persistent builder runs only reviewed code, a commit on main
+    # or a Stable tag; an experimental release of a branch must find its engine
+    # published.
+    if: needs.inspect.outputs.ready != 'true' && needs.inspect.outputs.reviewed == 'true'
     runs-on: [self-hosted, macOS, ARM64, crest-chromium]
     timeout-minutes: 1440
+    # ADR 0003: a release's build waits its turn; a newer run never replaces it
     concurrency:
       group: crest-chromium-maintenance
       cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
     env:
       CREST_CHROMIUM_WORKSPACE: ${{ vars.CHROMIUM_WORKSPACE }}
       CHROMIUM_SDK: ${{ vars.CHROMIUM_SDK }}
     steps:
-      # Called only by the release workflows, which never run a pull request's own code.
+      # Called only by the release workflows; inspect checked the commit is on main or a Stable tag.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}

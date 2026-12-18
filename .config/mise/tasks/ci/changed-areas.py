@@ -49,7 +49,8 @@ CI_ONLY = (
     (MAC, (".github/workflows/chromium", ".github/workflows/macos-15-smoke.yml",
            ".github/workflows/experimental-release.yml")),
     (PLATFORMS, (".github/workflows/ci.yml", ".github/workflows/release",
-                 ".github/workflows/content-filter.yml", ".config/mise/tasks/ci/changed-areas.py")),
+                 ".github/workflows/content-filter.yml", ".config/mise/tasks/ci/changed-areas.py",
+                 ".github/actions/setup-mise/")),
 )
 
 # More specific paths precede their parent directories.
@@ -81,15 +82,17 @@ CONTROL_PLANE = (
     ".config/mise/lib/content_filter", ".config/mise/tasks/build/", ".config/mise/tasks/engine/",
     ".config/mise/tasks/filter/", ".config/mise/tasks/generate/", ".config/mise/tasks/package/",
     ".config/mise/tasks/publish/", ".config/mise/tasks/catalog/ublock-resources.py",
-    ".config/mise/tasks/lint/dotnet.sh",
+    ".config/mise/tasks/lint/dotnet.sh", ".config/mise/mise.lock",
 )
 
 TESTS = (
     (MAC, ("CrestTests/",)),
     (IOS, ("CrestMobileTests/",)),
-    (DESKTOP, ("CrestDesktop/comparison/", "CrestDesktop/devhost/", "CrestDesktop/ui/app/tests/")),
+    (DESKTOP, ("CrestDesktop/comparison/", "CrestDesktop/devhost/", "CrestDesktop/ui/app/tests/",
+               ".config/mise/tasks/test/core.sh")),
     (PLATFORMS, ("CrestCore/tests/", "CrestContracts/tests/")),
-    (APPLE, (".github/actions/check-sources/", ".swift-format", ".config/mise/tasks/lint/swift.py")),
+    (APPLE, (".github/actions/check-sources/", ".swift-format", ".config/mise/tasks/lint/swift.py",
+             ".config/mise/tasks/desktop/parity.swift")),
 )
 
 
