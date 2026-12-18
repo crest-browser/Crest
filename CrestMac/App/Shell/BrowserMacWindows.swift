@@ -431,14 +431,22 @@ final class BrowserMacWindows {
     func openQuickWindow(_ request: BrowserQuickWindowRequest, over source: BrowserQuickWindowSourceApp? = nil)
         -> UUID?
     {
+        let kind = BrowserMacWindowKind.quick(
+            overFullScreenApps: application.browser.linkPreferences.preferences.opensQuickWindowsOverFullScreenApps)
+        // One the person asks for in `source` takes the keyboard, and Crest
+        // comes forward with it. One that opens behind another app, as an
+        // extension's can, leaves that app the keyboard.
+        let activation: BrowserMacWindowActivation = source == nil ? .keyWhenActive : .key
         if let existing = quickWindows.first(where: { $0.value.request.value == request }),
             let controller = controller(.quick, id: existing.key)
         {
+            // The setting may have changed since the window opened.
+            kind.reconfigure(controller.window)
             // A link another app hands Crest again opens where the person is
             // now, which may be another display or another app.
             if let source { BrowserQuickWindowGeometryHostView.move(controller.window, over: source) }
             quickWindows[existing.key]?.source = source
-            controller.present(.key)
+            controller.present(activation)
             source?.keepBehind(shellWindows(apartFrom: controller.window))
             return existing.key
         }
@@ -475,7 +483,7 @@ final class BrowserMacWindows {
             self?.quickWindow(request.id)?.isKeyWindow == true
         }
         show(
-            .quick, id: request.id, closeGate: model.closeGate,
+            kind, id: request.id, closeGate: model.closeGate,
             // Over the page it came from, or where the person is in the app
             // `source`, before it shows: a Quick Window placed once it showed
             // appeared at the screen's centre and jumped there.
@@ -484,6 +492,7 @@ final class BrowserMacWindows {
                     window, from: request.targetWindowID, over: source,
                     pagePoolRegistry: application.pagePoolRegistry)
             },
+            activation: activation,
             content: { window in
                 BrowserQuickWindowWindowSurface(
                     model: model, spaceAccess: application.spaceAccess, pagePoolRegistry: application.pagePoolRegistry,
