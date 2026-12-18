@@ -1380,6 +1380,11 @@ public sealed partial class BrowserContractsTests {
         Assert.NotNull(desk.App.Query(clipper with { Origin = new SiteOrigin("chrome-extension", new string('b', 32), 0) }).Prompt);
         var meeting = request with { Destination = "zoommtg://zoom.us/join?confno=1" };
         Assert.NotNull(desk.App.Query(meeting).Prompt);
+        // An app's link may carry a whole encoded web address where its host would be.
+        var model = request with { Destination = "bambustudioopen://https%3A%2F%2Fexample.com%2Fmodel.3mf%3Fname%3Da" };
+        Assert.NotNull(desk.App.Query(model).Prompt);
+        Assert.True(desk.App.Query(model with { Choice = ExternalApplicationChoice.Open }).Opens);
+        Assert.False(desk.App.Query(request with { Destination = @"C:\Windows\notepad.exe", Choice = ExternalApplicationChoice.Open }).Opens);
         desk.App.Send(new DecideSitePermission(desk.First, origin, SitePermission.ExternalApplications, null,
             SitePermissionDecision.DenyPersistently));
         Assert.Null(desk.App.Query(meeting).Prompt);

@@ -367,9 +367,14 @@
             _ link: BrowserCopiedLink, origin: SiteOrigin, core: CrestCore, isCurrent: @escaping () -> Bool
         ) async {
             guard let destination = link.url, let owner = pageHost,
-                let window = surface.window as? BrowserMacWindow, let windowID = window.windowID,
+                let window = surface.window as? BrowserMacWindow, let shownIn = window.windowID,
                 window.attachedSheet == nil, externalApplication == nil
             else { return }
+            // A page without a tab, as a Quick Window or Peek shows, belongs to
+            // the window that hosts it. A Quick Window's own frame is no window
+            // of the core's.
+            let state = owner.corePage.state
+            let windowID = state?.tabID == nil ? state?.windowID ?? shownIn : shownIn
 
             func plan(_ choice: ExternalApplicationChoice?) -> ExternalApplicationPlan? {
                 guard !disposed, isShown, surface.presentation == .presented, surface.window === window,

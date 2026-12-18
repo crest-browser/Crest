@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "external-app-links-in-quick-windows",
+      "category": "fixed",
+      "message": "Links on Chromium pages that open another app work in Quick Windows again, asking first unless you allowed the site, instead of doing nothing.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "external-app-links-carrying-web-addresses",
+      "category": "fixed",
+      "message": "Chromium pages can open apps whose links carry a whole web address, as some sites’ Open in app buttons do, instead of doing nothing.",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ]
+    }
+  ]
+}
