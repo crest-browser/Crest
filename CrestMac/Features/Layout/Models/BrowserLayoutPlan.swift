@@ -91,7 +91,7 @@ struct BrowserLayoutPlan {
         let rows: [LayoutRow]
 
         var height: CGFloat {
-            BrowserLayoutPlan.barHeight(rows: rows.count)
+            BrowserLayoutPlan.barHeight(rows: rows.count, along: region.edge)
         }
 
         /// Whether a corner of its own stands at one of the bar's ends.
@@ -143,6 +143,10 @@ struct BrowserLayoutPlan {
     /// the side's top and bottom: the gap today's sidebar keeps between the
     /// address field and the pinned tabs, at the person's spacing.
     static var blockGap: CGFloat { BrowserSidebarMetrics.topSectionGap }
+    /// The band of a bar's first row along the window's top: as tall as the
+    /// window's title bar, whose middle the window's own buttons stand on,
+    /// so the bar's row has as much room above it as below.
+    nonisolated static let titleBarHeight: CGFloat = 52
     /// The room above and below a row's fields in its band.
     nonisolated static var rowInset: CGFloat { (rowHeight - fieldHeight) / 2 }
     /// The room between two rows' fields in a bar, which sets their cells a
@@ -158,8 +162,10 @@ struct BrowserLayoutPlan {
     /// The strip along the window's edge that shows a bar hidden until
     /// pointed at.
     nonisolated static let revealStrip: CGFloat = 5
-    /// The corners of a piece's plate in the layout editor, and of the card
-    /// a stack of widgets shares.
+    /// How tall the Widgets piece stands down a wide side: the widget deck's
+    /// card at the sidebar's width.
+    static let widgetsHeight: CGFloat = 138
+    /// The corners of a piece's plate in the layout editor.
     static var plateRadius: CGFloat { CrestRadius.compact + 2 }
     /// How far `units` grid units reach, with the gutters between them.
     nonisolated static func span(_ units: Int) -> CGFloat {
@@ -179,13 +185,24 @@ struct BrowserLayoutPlan {
 
     /// Whether `kind` stands a field tall in its row rather than a cell.
     nonisolated static func standsAsField(_ kind: LayoutPieceKind) -> Bool {
-        kind == .addressField || kind == .spaceSwitcher || kind == .nowPlaying
+        kind == .addressField || kind == .spaceSwitcher || kind == .widgets
     }
 
-    /// How tall a bar of `rows` rows stands: a row's band, and a field and
-    /// the room between rows for each further row.
-    nonisolated static func barHeight(rows: Int) -> CGFloat {
-        rows <= 0 ? 0 : rowHeight + CGFloat(rows - 1) * (fieldHeight + rowGap)
+    /// The band of a bar's first row along `edge`: the window's title bar
+    /// along its top, a row's band along its bottom.
+    nonisolated static func firstBand(along edge: LayoutEdge) -> CGFloat {
+        edge == .top ? titleBarHeight : rowHeight
+    }
+
+    /// The room above and below a bar's fields along `edge`.
+    nonisolated static func rowInset(along edge: LayoutEdge) -> CGFloat {
+        (firstBand(along: edge) - fieldHeight) / 2
+    }
+
+    /// How tall a bar of `rows` rows stands along `edge`: its first row's
+    /// band, and a field and the room between rows for each further row.
+    nonisolated static func barHeight(rows: Int, along edge: LayoutEdge) -> CGFloat {
+        rows <= 0 ? 0 : firstBand(along: edge) + CGFloat(rows - 1) * (fieldHeight + rowGap)
     }
 
     // MARK: - Variables
@@ -498,36 +515,6 @@ struct BrowserLayoutPlan {
     struct Placed: Identifiable {
         let item: LayoutItem
         let id: UUID
-    }
-
-    /// A run of a side's items: one item, or widgets standing one after
-    /// another, which share one card.
-    struct Run: Identifiable {
-        let items: [LayoutItem]
-        let id: UUID
-        /// Whether the run is a stack of widgets.
-        let isStack: Bool
-    }
-
-    /// `items` in runs, each run of widgets one stack.
-    @MainActor static func runs(_ items: [LayoutItem]) -> [Run] {
-        var runs: [Run] = []
-        var stack: [LayoutItem] = []
-        func closeStack() {
-            guard let first = stack.first else { return }
-            runs.append(Run(items: stack, id: identity(first), isStack: true))
-            stack = []
-        }
-        for item in items {
-            if piece(item)?.kind.isConditional == true {
-                stack.append(item)
-                continue
-            }
-            closeStack()
-            runs.append(Run(items: [item], id: identity(item), isStack: false))
-        }
-        closeStack()
-        return runs
     }
 
     /// The identity `item` keeps wherever it moves.

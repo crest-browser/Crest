@@ -51,9 +51,9 @@ struct BrowserLayoutSideContent: View {
     /// whether it keeps the room round itself, as a row's band and the
     /// Space's pages do.
     private var blocks: [(id: UUID, isBand: Bool)] {
-        let head = BrowserLayoutPlan.runs(shown.head).map { ($0.id, isBand($0)) }
+        let head = BrowserLayoutPlan.placed(shown.head).map { ($0.id, isBand($0.item)) }
         let space = shown.spacePieces.isEmpty ? [] : [(Self.spaceBlock, holdsPager && shown.mountsPager)]
-        return head + space + BrowserLayoutPlan.runs(shown.foot).map { ($0.id, isBand($0)) }
+        return head + space + BrowserLayoutPlan.placed(shown.foot).map { ($0.id, isBand($0.item)) }
     }
 
     /// The Space's own pieces' place among the side's blocks.
@@ -70,19 +70,19 @@ struct BrowserLayoutSideContent: View {
         let blocks = blocks
         let gap = BrowserLayoutPlan.blockGap
         BrowserLayoutColumnFit {
-            ForEach(BrowserLayoutPlan.runs(shown.head)) { run in
-                BrowserLayoutSideRun(
-                    run: run, side: shown,
-                    isTitleRow: reachesTop && run.id == shown.head.first.map(BrowserLayoutPlan.identity),
+            ForEach(BrowserLayoutPlan.placed(shown.head)) { placed in
+                BrowserLayoutSideItem(
+                    item: placed.item, side: shown,
+                    isTitleRow: reachesTop && placed.id == shown.head.first.map(BrowserLayoutPlan.identity),
                     context: context
                 )
-                .padding(.top, Self.gap(before: run.id, in: blocks))
+                .padding(.top, Self.gap(before: placed.id, in: blocks))
             }
             .zIndex(1)
             spacePieces(gap: Self.gap(before: Self.spaceBlock, in: blocks))
-            ForEach(BrowserLayoutPlan.runs(shown.foot)) { run in
-                BrowserLayoutSideRun(run: run, side: shown, isTitleRow: false, context: context)
-                    .padding(.top, Self.gap(before: run.id, in: blocks))
+            ForEach(BrowserLayoutPlan.placed(shown.foot)) { placed in
+                BrowserLayoutSideItem(item: placed.item, side: shown, isTitleRow: false, context: context)
+                    .padding(.top, Self.gap(before: placed.id, in: blocks))
             }
             .layoutValue(key: BrowserLayoutColumnFit.StandsInFoot.self, value: true)
         }
@@ -156,9 +156,9 @@ struct BrowserLayoutSideContent: View {
         return index > 0 ? blocks[index - 1].isBand : clearsTitleBar
     }
 
-    /// Whether `run` is a row's band across the side.
-    private func isBand(_ run: BrowserLayoutPlan.Run) -> Bool {
-        !shown.isRail && !run.isStack && run.items.first.flatMap(BrowserLayoutPlan.row) != nil
+    /// Whether `item` is a row's band across the side.
+    private func isBand(_ item: LayoutItem) -> Bool {
+        !shown.isRail && BrowserLayoutPlan.row(item) != nil
     }
 
     /// The room above the block `id`: the side's gap between two pieces,
@@ -166,50 +166,6 @@ struct BrowserLayoutSideContent: View {
     private static func gap(before id: UUID, in blocks: [(id: UUID, isBand: Bool)]) -> CGFloat {
         guard let index = blocks.firstIndex(where: { $0.id == id }), index > 0 else { return 0 }
         return blocks[index].isBand || blocks[index - 1].isBand ? 0 : BrowserLayoutPlan.blockGap
-    }
-}
-
-/// A run of a side's items: one item, or widgets standing together, which
-/// share one card, the sidebar's widget deck, drawn once.
-struct BrowserLayoutSideRun: View {
-    // MARK: - Variables
-
-    let run: BrowserLayoutPlan.Run
-    let side: BrowserLayoutPlan.Side
-    /// Whether the run is the side's first row along the window's top.
-    let isTitleRow: Bool
-    let context: BrowserLayoutPieceContext
-
-    /// The card's corners, a plate's, as the card is the widgets' cells.
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: BrowserLayoutPlan.plateRadius, style: .continuous)
-    }
-
-    // MARK: - Actions - Presentation
-
-    var body: some View {
-        if !run.isStack || side.isRail {
-            ForEach(BrowserLayoutPlan.placed(run.items)) { placed in
-                BrowserLayoutSideItem(item: placed.item, side: side, isTitleRow: isTitleRow, context: context)
-            }
-        } else if context.isInEditor {
-            // Each widget a row of one card, as the deck shows them; the
-            // card is as large as their cells.
-            VStack(spacing: BrowserLayoutPlan.gutter) {
-                ForEach(BrowserLayoutPlan.placed(run.items)) { placed in
-                    BrowserLayoutSideItem(
-                        item: placed.item, side: side, isTitleRow: false, context: context, isInset: false)
-                }
-            }
-            .background {
-                CrestSurfaceLayer(shape: shape)
-                    .overlay { shape.strokeBorder(CrestBrandTheme.line, lineWidth: CrestLayout.hairline) }
-            }
-            .padding(.horizontal, BrowserLayoutPlan.sideInset)
-        } else if let first = run.items.first {
-            // The deck shows every widget that has something to show.
-            BrowserLayoutSideItem(item: first, side: side, isTitleRow: false, context: context)
-        }
     }
 }
 
@@ -224,9 +180,6 @@ struct BrowserLayoutSideItem: View {
     /// whose cells stand on the line of the window's buttons.
     let isTitleRow: Bool
     let context: BrowserLayoutPieceContext
-    /// Whether a piece down a wide side stands a side's inset in from its
-    /// edges, as one not on a card it shares does.
-    var isInset = true
 
     // MARK: - Actions - Presentation
 
@@ -236,7 +189,7 @@ struct BrowserLayoutSideItem: View {
         } else if let piece = BrowserLayoutPlan.piece(item) {
             BrowserLayoutPieceView(piece: piece, form: side.isRail ? .rail : .column, context: context)
                 .frame(maxHeight: piece.kind == .flexibleSpace ? .infinity : nil)
-                .padding(.horizontal, isInset && !side.isRail ? BrowserLayoutPlan.sideInset : 0)
+                .padding(.horizontal, side.isRail ? 0 : BrowserLayoutPlan.sideInset)
                 .frame(maxWidth: .infinity)
         }
     }
@@ -253,7 +206,7 @@ struct BrowserLayoutSideItem: View {
             BrowserLayoutRow(row: row, form: .row, context: context)
                 .frame(height: BrowserLayoutPlan.fieldHeight)
                 // Along the window's top, on the line of its buttons.
-                .modifier(BrowserLayoutTitleLine(isOn: isTitleRow))
+                .modifier(BrowserLayoutTitleLine(isOn: isTitleRow, band: BrowserLayoutPlan.rowHeight))
                 .padding(.horizontal, BrowserLayoutGrid.inset)
                 .frame(height: BrowserLayoutPlan.rowHeight)
                 // The room round the row moves the window as the row does.
@@ -429,9 +382,9 @@ struct BrowserLayoutCornerView: View {
         let isTop = corner.corner.bar == .top
         BrowserLayoutRow(row: BrowserLayoutPlan.row(of: corner), form: .bar, context: context)
             .frame(height: BrowserLayoutPlan.fieldHeight)
-            .modifier(BrowserLayoutTitleLine(isOn: isTop))
+            .modifier(BrowserLayoutTitleLine(isOn: isTop, band: BrowserLayoutPlan.titleBarHeight))
             .padding(.horizontal, BrowserLayoutGrid.inset)
-            .padding(.vertical, BrowserLayoutPlan.rowInset)
+            .padding(.vertical, BrowserLayoutPlan.rowInset(along: corner.corner.bar))
             .frame(maxHeight: .infinity, alignment: isTop ? .top : .bottom)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(corner.owner.title))
@@ -454,9 +407,9 @@ struct BrowserLayoutBarView: View {
                     .frame(height: BrowserLayoutPlan.fieldHeight)
             }
         }
-        .modifier(BrowserLayoutTitleLine(isOn: bar.region.edge == .top))
+        .modifier(BrowserLayoutTitleLine(isOn: bar.region.edge == .top, band: BrowserLayoutPlan.titleBarHeight))
         .padding(.horizontal, BrowserLayoutGrid.inset)
-        .padding(.vertical, BrowserLayoutPlan.rowInset)
+        .padding(.vertical, BrowserLayoutPlan.rowInset(along: bar.region.edge))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(bar.region.edge.title))
     }
@@ -466,12 +419,13 @@ struct BrowserLayoutBarView: View {
 /// buttons, as today's title strip does, their band staying where it is.
 struct BrowserLayoutTitleLine: ViewModifier {
     let isOn: Bool
+    /// How tall the band the rows are centred in stands.
+    let band: CGFloat
 
     @Environment(\.browserWindowControlsCenterY) private var windowControlsCenterY
 
     func body(content: Content) -> some View {
-        content.offset(
-            y: isOn ? (windowControlsCenterY ?? BrowserLayoutPlan.rowHeight / 2) - BrowserLayoutPlan.rowHeight / 2 : 0)
+        content.offset(y: isOn ? (windowControlsCenterY ?? band / 2) - band / 2 : 0)
     }
 }
 

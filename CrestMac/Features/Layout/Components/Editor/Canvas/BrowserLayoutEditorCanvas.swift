@@ -17,7 +17,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     // MARK: - Types
 
     typealias PieceCell = BrowserLayoutEditorCell<BrowserLayoutEditorPieceContent>
-    typealias CardCell = BrowserLayoutEditorCell<BrowserLayoutEditorCardContent>
     typealias SectionCell = BrowserLayoutEditorCell<Color>
     typealias Placement = BrowserLayoutEditorFrames.Placement
 
@@ -48,7 +47,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// superviews while a piece is carried.
     private enum Depth {
         static let section: CGFloat = -2
-        static let card: CGFloat = -1
         static let piece: CGFloat = 0
         static let carried: CGFloat = 10
         static let chrome: CGFloat = 20
@@ -58,11 +56,12 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     struct Painter {
         /// A piece as it stands in a form where a plan places it.
         let piece: (LayoutPiece, BrowserLayoutPieceForm, BrowserLayoutPlan) -> BrowserLayoutEditorPieceContent
-        let card: () -> BrowserLayoutEditorCardContent
         let badge: () -> BrowserLayoutEditorRemoveBadge
         let caption: (LocalizedStringResource?) -> BrowserLayoutEditorProblemCaption
         /// Whether the canvas draws in a dark scheme.
         let isDark: Bool
+        /// The Space's ink, which rings the selected piece.
+        let ink: Color
     }
 
     /// What a piece's cell draws.
@@ -87,12 +86,13 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// How far either side of a piece's growing edge its handle takes a
     /// press.
     private static let handleReach: CGFloat = 6
-    /// The length and thickness of a size handle's grip, and of the bar
-    /// down its middle.
-    private static let handleLength: CGFloat = 18
-    private static let handleThickness: CGFloat = 8
-    private static let gripLength: CGFloat = 10
-    private static let gripThickness: CGFloat = 2
+    /// The longest the selected piece's grabber runs along its edge, the
+    /// shortest it shows, and how thick it is, at rest and under the
+    /// pointer or held.
+    private static let grabberLength: CGFloat = 24
+    private static let grabberLeast: CGFloat = 10
+    private static let grabberThickness: CGFloat = 6
+    private static let grabberHoverThickness: CGFloat = 7
     /// The room between a piece and its size chip.
     private static let chipGap: CGFloat = 6
     /// The room between the remove badge and the size handle below it.
@@ -118,13 +118,14 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// the piece, its form, and for the Space's open tabs down a side,
     /// whether its pinned tabs stand above them.
     private var drawn: [UUID: Drawing] = [:]
-    private var cards: [UUID: CardCell] = [:]
     /// Each region's section, by its edge or corner.
     private var sections: [String: SectionCell] = [:]
     private var badge: NSHostingView<BrowserLayoutEditorRemoveBadge>?
     private var caption: NSHostingView<BrowserLayoutEditorProblemCaption>?
+    /// The grabber on the selected piece's growing edge.
     private let handle = NSView()
-    private let grip = CALayer()
+    /// Whether the pointer is over the grabber.
+    private var isHandleHovered = false
     private var chip: NSHostingView<BrowserLayoutEditorSizeChip>?
     /// Where Grow stands in the chip.
     private var growFrame: CGRect?
@@ -159,17 +160,15 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         self.session = session
         super.init(frame: .zero)
         wantsLayer = true
+        // A paper stroke edged in a hairline of ink, with a soft shadow.
         handle.wantsLayer = true
-        handle.layer?.cornerRadius = Self.handleThickness / 2
         handle.layer?.borderWidth = CrestLayout.hairline
-        handle.layer?.borderColor = NSColor(CrestBrandPalette.ink.opacity(0.3)).cgColor
+        handle.layer?.borderColor = NSColor(CrestBrandPalette.ink.opacity(0.32)).cgColor
         handle.layer?.shadowColor = NSColor.black.cgColor
-        handle.layer?.shadowOpacity = 0.25
-        handle.layer?.shadowRadius = 2
-        handle.layer?.shadowOffset = CGSize(width: 0, height: -1)
+        handle.layer?.shadowOpacity = 0.38
+        handle.layer?.shadowRadius = 1
+        handle.layer?.shadowOffset = CGSize(width: 0, height: -0.75)
         handle.layer?.zPosition = Depth.chrome
-        grip.cornerRadius = Self.gripThickness / 2
-        handle.layer?.addSublayer(grip)
         handle.isHidden = true
         addSubview(handle)
         addTrackingArea(tracking)
@@ -226,7 +225,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             scene.reduceMotion || !moves
             ? nil : isEditing ? CrestMotion.dragReorderSpring : CrestMotion.collectionSpring
         placeSections(measure, along: spring)
-        placeCards(measure, painter: painter, along: spring)
         placePieces(measure, scene: scene, painter: painter, redraws: redraws, holds: isEditing, along: spring)
         placeFloating(measure, scene: scene, painter: painter)
         refreshHover()
@@ -293,35 +291,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             sections.append(("corner-\(corner.corner.tag)", frame.rect(of: corner.corner), isTargeted))
         }
         return sections
-    }
-
-    private func placeCards(_ measure: Measure, painter: Painter, along spring: Spring?) {
-        // A stack whose first widget is a new piece of the same kind, as a
-        // preset makes, keeps its card.
-        var spare = Self.spares(
-            in: cards.keys.filter { measure.frames.cards[$0] == nil }, kinds: drawn.mapValues(\.piece.kind))
-        for id in measure.frames.cards.keys where cards[id] == nil {
-            guard let kind = measure.frames.placement(of: id)?.piece.kind, let old = spare.removeValue(forKey: kind)
-            else { continue }
-            cards[id] = cards.removeValue(forKey: old)
-        }
-        for (id, rect) in measure.frames.cards {
-            if let card = cards[id] {
-                card.lie(at: rect, along: spring, step: step)
-                continue
-            }
-            let card = CardCell(content: painter.card())
-            card.direction = layerDirection
-            card.frame = rect
-            card.layer?.zPosition = Depth.card
-            addSubview(card)
-            cards[id] = card
-            if spring != nil { card.enter(step: step) }
-        }
-        for (id, card) in cards where measure.frames.cards[id] == nil {
-            card.leave(step: step)
-            cards[id] = nil
-        }
     }
 
     private func placePieces(
@@ -443,6 +412,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         cell.tint(
             color(CrestBrandTheme.flyout), border: problem == nil ? CrestLayout.hairline : 1.5,
             borderColor: color(problem == nil ? CrestColor.subtleBorder : CrestColor.danger), animated: true)
+        cell.ring(nil)
         placeCaption(problem?.message, painter: painter)
     }
 
@@ -653,10 +623,21 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         // piece.
         if hovered != nil, [badgeRect, handleRect, chipRect].contains(where: { $0?.contains(point) == true }) {
             setGrowHovered(growRect?.contains(point) == true)
+            setHandleHovered(at: point)
             return
         }
         setHovered(measure?.frames.placement(at: point)?.piece.id)
         setGrowHovered(false)
+        setHandleHovered(at: point)
+    }
+
+    /// Thickens the selected piece's grabber while the pointer is over it.
+    private func setHandleHovered(at point: CGPoint) {
+        let isOver =
+            hovered != nil && hovered == grabbedPlacement?.piece.id && handleRect?.contains(point) == true
+        guard isOver != isHandleHovered else { return }
+        isHandleHovered = isOver
+        placeHandle()
     }
 
     private func setGrowHovered(_ isHovered: Bool) {
@@ -724,44 +705,53 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         badge.isHidden = false
     }
 
+    /// The piece whose grabber shows: the one being sized, or the selected
+    /// one where it takes more than one size.
+    private var grabbedPlacement: Placement? {
+        guard let id = resizing?.piece.id ?? scene?.selection,
+            let placement = measure?.frames.placement(of: id), Self.resizes(placement)
+        else { return nil }
+        return placement
+    }
+
+    /// Draws the grabber on the selected piece's growing edge: on the line
+    /// of the ring round its plate, as long as the edge's straight run and
+    /// half of each curve allow, up to `grabberLength`.
     private func placeHandle() {
-        guard let placement = hoveredPlacement, handleRect != nil else {
+        guard let placement = grabbedPlacement, session.drag == nil else {
             handle.isHidden = true
             return
         }
         let frame = placement.frame
-        let thickness = Self.handleThickness
-        var length = Self.handleLength
-        // A bar in the gap beyond the edge the piece grows from, below the
-        // remove badge on the corner above it, shorter where a short piece
-        // leaves it less room.
+        let isAcross = placement.form.isAcross
+        let isHeld = resizing != nil
+        let thickness = isHeld || isHandleHovered ? Self.grabberHoverThickness : Self.grabberThickness
+        let radius = BrowserLayoutPlan.plateRadius
+        let plate = (isAcross ? frame.height : frame.width) - 2 * Self.plateInset
+        var length = min(Self.grabberLength, plate - radius)
+        // The ring's line, past the plate's edge.
+        let line = PieceCell.ringGap + PieceCell.ringWidth / 2 - Self.plateInset
         var center =
-            placement.form.isAcross
-            ? CGPoint(x: frame.maxX + BrowserLayoutPlan.gutter / 2, y: frame.midY)
-            : CGPoint(x: frame.midX, y: frame.maxY + BrowserLayoutPlan.gutter / 2)
-        if placement.form.isAcross, let badge = badgeRect {
+            isAcross ? CGPoint(x: frame.maxX + line, y: frame.midY) : CGPoint(x: frame.midX, y: frame.maxY + line)
+        // Below the remove badge on the corner above it.
+        if isAcross, hovered == placement.piece.id, let badge = badgeRect {
             let top = max(frame.midY - length / 2, badge.maxY + Self.handleClearance)
-            length = min(length, frame.maxY - top)
+            length = min(length, frame.maxY - radius / 2 - top)
             center.y = top + length / 2
         }
-        let size =
-            placement.form.isAcross
-            ? CGSize(width: thickness, height: length) : CGSize(width: length, height: thickness)
+        guard length >= Self.grabberLeast else {
+            handle.isHidden = true
+            return
+        }
+        let size = isAcross ? CGSize(width: thickness, height: length) : CGSize(width: length, height: thickness)
         handle.frame = CGRect(
             x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
-        // Paper with a bar of ink, as the editor's badges are paper with a
-        // glyph in ink, and the accent while it is held.
-        let isHeld = resizing != nil
-        handle.layer?.backgroundColor = NSColor(isHeld ? CrestBrandPalette.crestBlue : CrestBrandPalette.paper).cgColor
-        grip.backgroundColor = NSColor(isHeld ? CrestBrandPalette.paper : CrestBrandPalette.ink.opacity(0.5)).cgColor
-        let bar =
-            placement.form.isAcross
-            ? CGSize(width: Self.gripThickness, height: Self.gripLength)
-            : CGSize(width: Self.gripLength, height: Self.gripThickness)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        grip.frame = CGRect(
-            x: (size.width - bar.width) / 2, y: (size.height - bar.height) / 2, width: bar.width, height: bar.height)
+        handle.layer?.cornerRadius = thickness / 2
+        // Crest blue while held.
+        handle.layer?.backgroundColor =
+            NSColor(isHeld ? CrestBrandPalette.crestBlue : CrestBrandPalette.paper).cgColor
         CATransaction.commit()
         handle.isHidden = false
     }
@@ -840,18 +830,19 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     // MARK: - Actions - Colors
 
     /// Tints `cell` as `placement` rests: on its plate, lifted by the
-    /// pointer, picked by the keyboard, or on its stack's card.
+    /// pointer, and ringed while selected. The widget deck down a side is a
+    /// card of its own, with no plate under it.
     private func tint(_ cell: PieceCell, for placement: Placement, in scene: Scene, animated: Bool) {
         let id = placement.piece.id
+        let kind = placement.piece.kind
         let isSelected = scene.selection == id
         let plated =
-            placement.isPlated
-            && (placement.piece.kind != .flexibleSpace || placement.frame.width >= Self.flexiblePlateWidth)
+            !(kind == .widgets && placement.form == .column)
+            && (kind != .flexibleSpace || placement.frame.width >= Self.flexiblePlateWidth)
         let fill: CGColor =
             plated ? color(hovered == id ? CrestColor.hover : CrestColor.chromeSurface) : NSColor.clear.cgColor
-        cell.tint(
-            fill, border: isSelected ? 2 : 0, borderColor: isSelected ? color(CrestBrandTheme.accent) : nil,
-            animated: animated)
+        cell.tint(fill, animated: animated)
+        cell.ring(isSelected ? color(painter?.ink ?? .primary) : nil)
     }
 
     /// `color` as the canvas's appearance draws it.

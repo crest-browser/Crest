@@ -112,8 +112,6 @@ struct BrowserLayoutEditorComponentTile: View {
                         height: BrowserLayoutPlan.fieldHeight * Self.fieldScale)
             } else if kind == .siteControls {
                 BrowserLayoutFieldStandIn(kind: kind, form: .bar)
-            } else if kind.isConditional {
-                widgetRow
             } else if kind == .pinnedExtensions {
                 extensions
             } else {
@@ -140,19 +138,6 @@ struct BrowserLayoutEditorComponentTile: View {
         )
         .clipShape(shape)
         .allowsHitTesting(false)
-    }
-
-    /// A widget as its row of the sidebar's widget card: its symbol on a
-    /// tile and its name, at the size the card draws them.
-    private var widgetRow: some View {
-        HStack(spacing: CrestSpacing.small) {
-            CrestIconTile(systemImage: kind.symbol, color: CrestBrandTheme.accent, size: 24, symbolSize: 12)
-            Text(kind.title)
-                .font(.caption.weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-        }
-        .padding(.horizontal, CrestSpacing.small)
     }
 
     /// The extensions the person pinned in the shown Space, as the bar

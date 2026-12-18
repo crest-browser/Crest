@@ -54,13 +54,13 @@ public sealed class LayoutProblem {
     public static readonly LayoutProblem CornerPlace = new(name: "cornerPlace",
         message: "Only a corner of its own holds pieces, between an open bar and a sidebar wider than a rail.");
 
-    public static readonly LayoutProblem MissingSoftwareUpdate = new(name: "missingSoftwareUpdate",
-        message: "Every layout keeps Software Update, so a waiting update always has somewhere to show.");
+    public static readonly LayoutProblem MissingWidgets = new(name: "missingWidgets",
+        message: "Every layout keeps Widgets, so a waiting update always has somewhere to show.");
 
     public static IReadOnlyList<LayoutProblem> All { get; } = [
         MissingEdge, RepeatedPiece, RepeatedIdentity, MissingOpenTabs, MissingWindowButtons, MissingSiteRoute, WindowButtonsPlace,
         ControlOutsideRow, BarHoldsRows, NestedRow, ClosedEdgeHoldsPieces, SizeOutOfRange, SideWidth, TooManyRows, NoForm,
-        TooManyPieces, UnknownKeptItem, CornerPlace, MissingSoftwareUpdate
+        TooManyPieces, UnknownKeptItem, CornerPlace, MissingWidgets
     ];
 
     #endregion

@@ -46,6 +46,10 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     private static var sizeKey: String { "layout-editor-size" }
     private static var fadeKey: String { "layout-editor-fade" }
     private static var tintKey: String { "layout-editor-tint" }
+    /// The room between the plate and the ring round it while the piece is
+    /// selected, and how thick the ring is.
+    static var ringGap: CGFloat { 3 }
+    static var ringWidth: CGFloat { 2 }
 
     // MARK: - Variables
 
@@ -57,6 +61,10 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     /// The plate's fill and edge, `plateInset` in from the cell.
     private let wash = NSView()
     private let plateInset: CGFloat
+    /// The ring round the plate while the piece is selected: outside it,
+    /// over everything the cell draws, so what the piece shows keeps its
+    /// size and nothing in it covers the ring.
+    private let ring = NSView()
     private let host: Host
     /// Which way the layer's y runs against the canvas's.
     var direction: CGFloat = 1
@@ -100,12 +108,17 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
         wash.wantsLayer = true
         wash.layer?.cornerCurve = .continuous
         plate.addSubview(wash)
-        round(BrowserLayoutPlan.plateRadius)
         // The cell sizes the hosting view; nothing in it measures itself or
         // keeps out of the window's safe area.
         host.sizingOptions = []
         host.safeAreaRegions = []
         plate.addSubview(host)
+        ring.wantsLayer = true
+        ring.layer?.cornerCurve = .continuous
+        ring.layer?.borderWidth = Self.ringWidth
+        ring.isHidden = true
+        addSubview(ring)
+        round(BrowserLayoutPlan.plateRadius)
     }
 
     @available(*, unavailable)
@@ -135,6 +148,16 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     func round(_ radius: CGFloat) {
         plate.layer?.cornerRadius = radius + plateInset
         wash.layer?.cornerRadius = radius
+        ring.layer?.cornerRadius = radius + Self.ringGap + Self.ringWidth
+    }
+
+    /// Rings the plate in `color`, or takes the ring away for nil.
+    func ring(_ color: CGColor?) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        ring.layer?.borderColor = color
+        CATransaction.commit()
+        ring.isHidden = color == nil
     }
 
     /// Tints the plate `color`, edged `border` wide in `borderColor`, fading
@@ -255,6 +278,7 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
         animation.isAdditive = true
         layer.add(animation, forKey: Self.sizeKey)
         wash.layer?.add(animation, forKey: Self.sizeKey)
+        ring.layer?.add(animation, forKey: Self.sizeKey)
     }
 
     private func fade(from start: Float, to end: Float, step: TimeInterval) {
@@ -312,6 +336,10 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
         if host.frame != frame { host.frame = frame }
         let washFrame = bounds.insetBy(dx: plateInset, dy: plateInset)
         if wash.frame != washFrame { wash.frame = washFrame }
+        let reach = Self.ringGap + Self.ringWidth
+        let ringFrame = washFrame.offsetBy(dx: plate.frame.minX, dy: plate.frame.minY)
+            .insetBy(dx: -reach, dy: -reach)
+        if ring.frame != ringFrame { ring.frame = ringFrame }
     }
 
     /// Ends every move where the cell lies.
@@ -329,5 +357,6 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
         sizing = nil
         plate.layer?.removeAnimation(forKey: Self.sizeKey)
         wash.layer?.removeAnimation(forKey: Self.sizeKey)
+        ring.layer?.removeAnimation(forKey: Self.sizeKey)
     }
 }

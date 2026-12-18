@@ -36,10 +36,9 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
                     piece: piece, form: form, context: pieces.planned(plan), session: session,
                     environment: environment)
             },
-            card: { BrowserLayoutEditorCardContent(context: pieces, environment: environment) },
             badge: { BrowserLayoutEditorRemoveBadge() },
             caption: { BrowserLayoutEditorProblemCaption(message: $0, environment: environment) },
-            isDark: environment.colorScheme == .dark)
+            isDark: environment.colorScheme == .dark, ink: environment.spaceChromeForeground ?? .primary)
         canvas.update(scene, painter: painter)
     }
 }

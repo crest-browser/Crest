@@ -91,19 +91,16 @@ public sealed class LayoutPieceKind {
     public static readonly LayoutPieceKind Share = new(name: "share", title: "Share", symbol: "square.and.arrow.up",
         controlUnits: 1, foldPriority: 2);
 
-    /// What's playing in a tab, shown while something plays. Across a bar it
-    /// is a field-tall capsule of the artwork, the title and play or pause,
-    /// which may be made wider; in a rail, a cell that opens its card.
-    public static readonly LayoutPieceKind NowPlaying = new(name: "nowPlaying", title: "Now Playing", symbol: "music.note",
-        side: new(1, 1, 2, false), bar: new(4, 5, 8, false), minimumWidth: 120, foldPriority: 8, isConditional: true);
-
-    /// The waiting update, shown only while one waits. Across a bar or down a
-    /// rail it is a button's cell that opens its card. Every layout keeps it,
-    /// as no one can turn the update's card off, so a waiting update always
-    /// has somewhere to show.
-    public static readonly LayoutPieceKind SoftwareUpdate = new(name: "softwareUpdate", title: "Software Update",
-        symbol: "arrow.down.app", isRequired: true, side: new(1, 1, 1, false), bar: new(1, 1, 1, false), minimumWidth: Span(1),
-        foldPriority: 9, isConditional: true);
+    /// The widgets that show while they have something to show, such as a
+    /// waiting update and what's playing in a tab, as one deck: newest in
+    /// front, its dots stepping between them. Down a side it is the deck's
+    /// card; across a bar, the front widget's field-tall capsule, which may
+    /// be made wider; in a rail, a cell that opens its card. Every layout
+    /// keeps it, as no one can turn the update's card off, so a waiting
+    /// update always has somewhere to show.
+    public static readonly LayoutPieceKind Widgets = new(name: "widgets", title: "Widgets", symbol: "rectangle.stack",
+        isRequired: true, side: new(1, 1, 1, false), bar: new(4, 5, 8, false), minimumWidth: 120, foldPriority: 8,
+        isConditional: true);
 
     /// Empty room that pushes pieces apart, drawn only while editing. It is
     /// also somewhere to drag the window by.
@@ -113,7 +110,7 @@ public sealed class LayoutPieceKind {
 
     public static IReadOnlyList<LayoutPieceKind> All { get; } = [
         WindowButtons, Back, Forward, Reload, SidebarButton, SiteControls, AddressField, PinnedTabs, OpenTabs, SpaceSwitcher,
-        PinnedExtensions, NewTab, Library, SpaceManager, Downloads, Share, NowPlaying, SoftwareUpdate, FlexibleSpace
+        PinnedExtensions, NewTab, Library, SpaceManager, Downloads, Share, Widgets, FlexibleSpace
     ];
 
     /// One grid unit, in points: a button's cell, as today's sidebar draws

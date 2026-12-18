@@ -88,10 +88,10 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(LayoutProblem.MissingOpenTabs, Assert.IsType<LayoutRefused>(refused.Rejection).Problem);
         var withoutUpdate = shown with {
             Regions = [.. shown.Regions.Select(region => region with {
-                Items = [.. region.Items.Where(item => item is not LayoutPiece { Kind: var kind } || kind != LayoutPieceKind.SoftwareUpdate)]
+                Items = [.. region.Items.Where(item => item is not LayoutPiece { Kind: var kind } || kind != LayoutPieceKind.Widgets)]
             })]
         };
-        Assert.Equal(LayoutProblem.MissingSoftwareUpdate, app.Query(new CheckDeviceLayout(withoutUpdate)).Problem);
+        Assert.Equal(LayoutProblem.MissingWidgets, app.Query(new CheckDeviceLayout(withoutUpdate)).Problem);
         var twoFields = WithTopRow(shown, new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.AddressField, 6, true));
         Assert.Equal(LayoutProblem.RepeatedPiece, app.Query(new CheckDeviceLayout(twoFields)).Problem);
 
@@ -166,13 +166,13 @@ public sealed partial class BrowserContractsTests {
     public void DoneDropsOnlyEmptyRowsAndKeepsAConditionalOnlyBar() {
         using var app = new CrestApp();
         var shown = Layout(app.Send(new AdoptDeviceLayout()));
-        var update = shown.Pieces().Single(piece => piece.Kind == LayoutPieceKind.SoftwareUpdate);
+        var update = shown.Pieces().Single(piece => piece.Kind == LayoutPieceKind.Widgets);
         var withoutUpdate = shown with {
             Regions = [.. shown.Regions.Select(region => region with {
                 Items = [.. region.Items.Where(item => item.Id != update.Id)]
             })]
         };
-        var conditional = WithTopRow(withoutUpdate, update with { Units = LayoutPieceKind.SoftwareUpdate.Bar!.Standard }, new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.FlexibleSpace, 1, true));
+        var conditional = WithTopRow(withoutUpdate, update with { Units = LayoutPieceKind.Widgets.Bar!.Standard }, new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.FlexibleSpace, 1, true));
         var draft = conditional with {
             Regions = [.. conditional.Regions.Select(region => region.Edge == LayoutEdge.Bottom
                 ? region with { Extent = 1, Items = [new LayoutRow(Guid.NewGuid(), [])] }

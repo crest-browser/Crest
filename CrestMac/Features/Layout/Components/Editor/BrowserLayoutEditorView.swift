@@ -252,7 +252,7 @@ struct BrowserLayoutEditorView: View {
         openingStarts[edge] = start
         let depth = start + pull
         guard edge.isSide else {
-            session.draftOpening(edge, isOpen: depth >= BrowserLayoutPlan.barHeight(rows: 1) / 2)
+            session.draftOpening(edge, isOpen: depth >= BrowserLayoutPlan.barHeight(rows: 1, along: edge) / 2)
             return
         }
         let isOpen = depth >= CGFloat(LayoutEdge.railMinimumWidth) / 2

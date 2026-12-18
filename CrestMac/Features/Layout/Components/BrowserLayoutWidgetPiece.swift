@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Now Playing or Software Update across a bar or a side's button row, or
-/// down a rail: the widget's own small form, which opens the widget's card
-/// in a flyout, where a wide side shows the card itself.
+/// The Widgets piece across a bar or a side's button row, or down a rail:
+/// the small form of the widget in front of the deck, which opens that
+/// widget's card in a flyout, where a wide side shows the deck itself.
 ///
-/// Across a row, Now Playing is a field-tall capsule of the artwork, the
+/// Across a row, what plays is a field-tall capsule of the artwork, the
 /// title and play or pause. Anywhere else the piece is a button's cell: the
 /// update's symbol with an accent dot, or what plays. The editor draws the
 /// piece with what it shows now, or with a sample while it shows nothing.
@@ -24,7 +24,8 @@ struct BrowserLayoutWidgetPiece: View {
 
     let kind: LayoutPieceKind
     let form: BrowserLayoutPieceForm
-    /// The widget the piece shows, or nil for the editor's sample.
+    /// The widget in front of the deck, the editor's sample while it shows
+    /// nothing.
     let instance: BrowserSidebarWidgetInstance?
     let tabs: BrowserSidebarWidgetTabs
     let controlSize: CGSize
@@ -49,7 +50,7 @@ struct BrowserLayoutWidgetPiece: View {
 
     var body: some View {
         Group {
-            if form.isAcross, kind == .nowPlaying {
+            if form.isAcross, session != nil {
                 capsule
             } else {
                 cell
@@ -70,7 +71,7 @@ struct BrowserLayoutWidgetPiece: View {
             } label: {
                 HStack(spacing: CrestSpacing.small) {
                     artwork(size: Self.artworkSize)
-                    (session.map { Text($0.displayTitle) } ?? Text(kind.title))
+                    (session.map { Text($0.displayTitle) } ?? Text(name))
                         .font(.callout.weight(.medium))
                         .lineLimit(1)
                     Spacer(minLength: 0)
@@ -78,7 +79,7 @@ struct BrowserLayoutWidgetPiece: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .help(session.map { Text($0.ownerDisplayTitle) } ?? Text(kind.title))
+            .help(session.map { Text($0.ownerDisplayTitle) } ?? Text(name))
             playback
         }
         .padding(.leading, Self.capsuleInset)
@@ -87,7 +88,12 @@ struct BrowserLayoutWidgetPiece: View {
         .background { CrestSurfaceLayer(shape: capsuleShape) }
         .overlay { capsuleShape.strokeBorder(CrestBrandTheme.line, lineWidth: CrestLayout.hairline) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(kind.title))
+        .accessibilityLabel(Text(name))
+    }
+
+    /// What the front widget is called, or the piece's name with none.
+    private var name: String {
+        instance?.presentation.title ?? String(localized: kind.title)
     }
 
     /// Play or pause, as the card offers it, or play in the editor's sample.
@@ -115,7 +121,7 @@ struct BrowserLayoutWidgetPiece: View {
         } label: {
             cellFace
                 .overlay(alignment: .topTrailing) {
-                    if kind == .softwareUpdate {
+                    if case .softwareUpdate = instance?.presentation {
                         Circle()
                             .fill(CrestBrandTheme.accent)
                             .frame(width: Self.dotDiameter, height: Self.dotDiameter)
@@ -125,17 +131,17 @@ struct BrowserLayoutWidgetPiece: View {
                 }
         }
         .buttonStyle(CrestChromeButtonStyle(controlSize: controlSize))
-        .help(Text(kind.title))
-        .accessibilityLabel(Text(kind.title))
+        .help(Text(name))
+        .accessibilityLabel(Text(name))
         .crestPopover(isPresented: $showsCard, arrowEdge: cardEdge) { card }
     }
 
     /// What plays, as its artwork, or the widget's symbol.
     @ViewBuilder private var cellFace: some View {
-        if kind == .nowPlaying, session?.artworkData != nil {
+        if session?.artworkData != nil {
             artwork(size: controlSize.height - 2 * Self.capsuleInset)
         } else {
-            Image(systemName: kind.symbol)
+            Image(systemName: instance?.presentation.symbol ?? kind.symbol)
         }
     }
 

@@ -175,7 +175,7 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
         if (kinds.GroupBy(kind => kind).Any(group => !group.Key.AllowsMany && group.Count() > 1)) return LayoutProblem.RepeatedPiece;
         if (!kinds.Contains(LayoutPieceKind.OpenTabs)) return LayoutProblem.MissingOpenTabs;
         if (!kinds.Contains(LayoutPieceKind.WindowButtons)) return LayoutProblem.MissingWindowButtons;
-        if (!kinds.Contains(LayoutPieceKind.SoftwareUpdate)) return LayoutProblem.MissingSoftwareUpdate;
+        if (!kinds.Contains(LayoutPieceKind.Widgets)) return LayoutProblem.MissingWidgets;
         // A rail draws the address field as a search button, which shows no
         // site's requests.
         var fieldShowsRequests = Regions.Any(region => !region.IsRail && region.Items.Any(item =>
@@ -242,8 +242,8 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
         List<LayoutItem> side = [Row("lights", [.. lights])];
         if (!onTop) side.Add(Piece(LayoutPieceKind.AddressField, inSideColumn: true));
         side.AddRange([
-            Piece(LayoutPieceKind.PinnedTabs, inSideColumn: true), Piece(LayoutPieceKind.OpenTabs, inSideColumn: true), Piece(LayoutPieceKind.SoftwareUpdate, inSideColumn: true),
-            Piece(LayoutPieceKind.NowPlaying, inSideColumn: true),
+            Piece(LayoutPieceKind.PinnedTabs, inSideColumn: true), Piece(LayoutPieceKind.OpenTabs, inSideColumn: true),
+            Piece(LayoutPieceKind.Widgets, inSideColumn: true),
             Row("foot", Piece(LayoutPieceKind.Library), Piece(LayoutPieceKind.SpaceSwitcher), Piece(LayoutPieceKind.SpaceManager))
         ]);
         List<LayoutItem> top = onTop

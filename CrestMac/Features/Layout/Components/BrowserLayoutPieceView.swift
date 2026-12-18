@@ -186,7 +186,7 @@ struct BrowserLayoutPieceView: View {
         } else if kind == .share {
             glyphButton(kind) { model.pages.activePage?.sharePage() }
                 .disabled(model.pages.activePage == nil)
-        } else if kind == .nowPlaying || kind == .softwareUpdate {
+        } else if kind == .widgets {
             widgets
         } else {
             flexibleSpace
@@ -196,7 +196,7 @@ struct BrowserLayoutPieceView: View {
     /// Whether the editor draws the piece as a placeholder: one that shows
     /// only while it has something to show, or room that holds nothing.
     private var standsInForContent: Bool {
-        (kind.isConditional && form == .column) || kind == .pinnedExtensions || kind == .flexibleSpace
+        kind == .pinnedExtensions || kind == .flexibleSpace
     }
 
     // MARK: - Actions - Size
@@ -237,6 +237,8 @@ struct BrowserLayoutPieceView: View {
     /// field, which is a field tall, as the address field is anywhere but a
     /// rail.
     private var fixedHeight: CGFloat? {
+        // The editor's widget deck down a side stands as tall as its card.
+        if context.isInEditor, form == .column, kind == .widgets { return BrowserLayoutPlan.widgetsHeight }
         if !form.isRail, kind == .addressField || (form.isAcross && BrowserLayoutPlan.standsAsField(kind)) {
             return BrowserLayoutPlan.fieldHeight
         }
@@ -539,12 +541,15 @@ struct BrowserLayoutPieceView: View {
         }
     }
 
-    /// Now Playing and Software Update, which show only while they have
-    /// something to show: down a wide side in the sidebar's widget deck, and
-    /// anywhere else in a form of their own that opens their card.
+    /// The widgets, which show only while they have something to show:
+    /// down a wide side as the sidebar's widget deck, and anywhere else as
+    /// the front widget's own form, which opens its card. The editor draws
+    /// the deck, or its front widget, with what it shows now or a sample.
     @ViewBuilder private var widgets: some View {
         let tabs = BrowserSidebarWidgetTabs(context: context.sidebar, pages: model.pages)
-        if form == .column {
+        if form == .column, context.isInEditor {
+            BrowserLayoutEditorWidgets(tabs: tabs)
+        } else if form == .column {
             if BrowserSidebarWidgetHost.isShown(
                 sidebarIsPresented: true, isPrivateBrowsing: model.browser.isPrivateBrowsing)
             {
@@ -556,8 +561,9 @@ struct BrowserLayoutPieceView: View {
             }
         } else {
             BrowserLayoutWidgetPiece(
-                kind: kind, form: form, instance: widgetInstance, tabs: tabs, controlSize: metrics.controlSize,
-                cardEdge: railCardEdge)
+                kind: kind, form: form,
+                instance: widgetInstance ?? (context.isInEditor ? BrowserLayoutEditorWidgets.sample : nil), tabs: tabs,
+                controlSize: metrics.controlSize, cardEdge: railCardEdge)
         }
     }
 
@@ -571,13 +577,12 @@ struct BrowserLayoutPieceView: View {
         return isTrailing ? .leading : .trailing
     }
 
-    /// The widget a piece of its kind shows across a bar or down a rail,
-    /// which a private window never shows.
+    /// The widget in front of the deck, which the piece shows across a bar
+    /// or down a rail, and which a private window never shows.
     private var widgetInstance: BrowserSidebarWidgetInstance? {
-        guard kind.isConditional, !model.browser.isPrivateBrowsing else { return nil }
-        let kindID: BrowserSidebarWidgetKindID = kind == .nowPlaying ? .nowPlaying : .softwareUpdate
-        return widgetRuntime?.instances(capabilities: BrowserSidebarWidgetTabs.capabilities)
-            .first { $0.id.kindID == kindID }
+        guard kind.isConditional, !model.browser.isPrivateBrowsing, let widgetRuntime else { return nil }
+        let instances = widgetRuntime.instances(capabilities: BrowserSidebarWidgetTabs.capabilities)
+        return instances.first { $0.id == widgetRuntime.carouselSelection } ?? instances.first
     }
 
     /// Whether the piece is a widget across a bar or down a rail with

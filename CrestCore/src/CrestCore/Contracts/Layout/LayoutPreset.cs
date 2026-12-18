@@ -12,7 +12,7 @@ public sealed class LayoutPreset {
             Side(primary, LayoutEdge.StandardSideWidth, [
                 Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.FlexibleSpace), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload)),
                 Column(LayoutPieceKind.AddressField), Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.OpenTabs),
-                Column(LayoutPieceKind.SoftwareUpdate), Column(LayoutPieceKind.NowPlaying), Row(Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.SpaceSwitcher), Bar(LayoutPieceKind.SpaceManager))
+                Column(LayoutPieceKind.Widgets), Row(Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.SpaceSwitcher), Bar(LayoutPieceKind.SpaceManager))
             ])
         ]);
 
@@ -22,7 +22,7 @@ public sealed class LayoutPreset {
             Side(primary, LayoutEdge.StandardSideWidth, [
                 Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.FlexibleSpace)),
                 Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.OpenTabs),
-                Column(LayoutPieceKind.SoftwareUpdate), Column(LayoutPieceKind.NowPlaying), Row(Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.SpaceSwitcher), Bar(LayoutPieceKind.SpaceManager))
+                Column(LayoutPieceKind.Widgets), Row(Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.SpaceSwitcher), Bar(LayoutPieceKind.SpaceManager))
             ]),
             new(LayoutEdge.Top, 1, false, [
                 Row(Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload), Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.Share))
@@ -34,7 +34,7 @@ public sealed class LayoutPreset {
         symbol: "rectangle.split.3x1", regions: _ => [
             new(LayoutEdge.Top, 2, false, [
                 Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload), Bar(LayoutPieceKind.AddressField),
-                    Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.SoftwareUpdate), Bar(LayoutPieceKind.SpaceSwitcher, units: 4, grows: false),
+                    Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.Widgets), Bar(LayoutPieceKind.SpaceSwitcher, units: 4, grows: false),
                     Bar(LayoutPieceKind.Library)),
                 Row(Bar(LayoutPieceKind.PinnedTabs, units: 4), Bar(LayoutPieceKind.OpenTabs))
             ])
@@ -44,7 +44,7 @@ public sealed class LayoutPreset {
     public static readonly LayoutPreset Icons = new(name: "icons", title: "Icons", note: "A rail of icons",
         symbol: "sidebar.squares.left", regions: primary => [
             Side(primary, LayoutEdge.RailMinimumWidth, [Column(LayoutPieceKind.PinnedTabs, units: 3), Column(LayoutPieceKind.OpenTabs),
-                Column(LayoutPieceKind.SoftwareUpdate), Column(LayoutPieceKind.NowPlaying), Column(LayoutPieceKind.SpaceSwitcher, units: 3)]),
+                Column(LayoutPieceKind.Widgets), Column(LayoutPieceKind.SpaceSwitcher, units: 3)]),
             new(LayoutEdge.Top, 1, false, [
                 Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload), Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.Library))
             ])
@@ -56,7 +56,7 @@ public sealed class LayoutPreset {
             Side(primary, LayoutEdge.StandardSideWidth, [
                 Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.FlexibleSpace), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload)),
                 Column(LayoutPieceKind.AddressField), Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.OpenTabs),
-                Column(LayoutPieceKind.SoftwareUpdate), Column(LayoutPieceKind.NowPlaying)
+                Column(LayoutPieceKind.Widgets)
             ]),
             new(LayoutEdge.Bottom, 1, false, [
                 Row(Bar(LayoutPieceKind.FlexibleSpace), Bar(LayoutPieceKind.NewTab), Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.Downloads), Bar(LayoutPieceKind.Share),
