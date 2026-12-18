@@ -91,7 +91,7 @@ struct BrowserFolderPreviewCard: View {
         .browserTabPreviewSurface()
         .environment(\.browserTabPreviewState, preview.inner)
         .onChange(of: query) { _, query in preview.isHeld = !query.isEmpty }
-        .onChange(of: context.window.shownTabID(in: context.space.id)) { preview.dismiss() }
+        .onChange(of: context.window.shownTabIDs.members) { preview.dismiss() }
         // A folder its menu moved to another Space, or deleted, takes its
         // card with it.
         .onChange(of: context.space.folders.contains(folder.id)) { _, isHere in

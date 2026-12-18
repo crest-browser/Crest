@@ -272,9 +272,7 @@ extension BrowserMacAgents {
 
     /// Whether a window on screen shows the tab now.
     private func isShown(_ tabID: UUID) -> Bool {
-        application.stackedWindowIDs.contains {
-            core.state.windows[$0]?.shownTabs.contains { $0.tabID == tabID } == true
-        }
+        application.stackedWindowIDs.contains { core.state.windows[$0]?.shownTabIDs.contains(tabID) == true }
     }
 
     /// The front window over `space`'s workspace, or nil with none open.

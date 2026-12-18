@@ -87,6 +87,10 @@ final class WindowStateModel: ObservedModel, Identifiable {
     }
     @ObservationIgnored private var cardsStorage: [ShownCards]
     @ObservationIgnored private var spacePresentations: [UUID: SpacePresentation] = [:]
+    /// The tabs the window shows in any Space, one per Space it has shown,
+    /// each observed on its own. A sidebar row reads `showsTab(_:in:)`
+    /// instead because a shared pin can be remembered in several Spaces.
+    let shownTabIDs: ObservedSet<UUID>
     /// The Space in which the window shows each tab, observed pair by pair.
     /// Shared pinned tabs can appear in several Spaces' sidebars, so a row
     /// reads its own pair rather than the tab alone.
@@ -133,6 +137,7 @@ final class WindowStateModel: ObservedModel, Identifiable {
         shownTabsStorage = value.shownTabs
         splitColumnSharesStorage = value.splitColumnShares
         cardsStorage = value.cards
+        shownTabIDs = ObservedSet(Set(value.shownTabs.compactMap(\.tabID)))
         shownTabKeys = ObservedSet(Set(value.shownTabs.compactMap(Self.shownTabKey)))
         unavailableCommands = ObservedSet(Set(value.unavailableCommands))
         showsSpaceManagerStorage = value.showsSpaceManager
@@ -196,6 +201,7 @@ final class WindowStateModel: ObservedModel, Identifiable {
         shownTabs = value.shownTabs
         splitColumnShares = value.splitColumnShares
         cards = value.cards
+        shownTabIDs.replace(with: Set(value.shownTabs.compactMap(\.tabID)))
         shownTabKeys.replace(with: Set(value.shownTabs.compactMap(Self.shownTabKey)))
         unavailableCommands.replace(with: Set(value.unavailableCommands))
         showsSpaceManager = value.showsSpaceManager
