@@ -1,7 +1,7 @@
 import AppKit
 
 /// A piece's menu in the layout editor: the sizes it takes where it stands,
-/// filling its row or column where it may, and Remove.
+/// Grow, which fills its row or column, where it may, and Remove.
 @MainActor
 final class BrowserLayoutEditorPieceMenu: NSMenu {
     // MARK: - Variables
@@ -26,7 +26,7 @@ final class BrowserLayoutEditorPieceMenu: NSMenu {
             if span.grows {
                 let isAcross = placement.form.isAcross
                 add(
-                    isAcross ? String(localized: "Fill Row") : String(localized: "Fill Column"),
+                    String(localized: "Grow"),
                     symbol: isAcross ? "arrow.left.and.right" : "arrow.up.and.down", isOn: piece.grows
                 ) { session.resize(piece, units: piece.units, grows: !piece.grows) }
             }

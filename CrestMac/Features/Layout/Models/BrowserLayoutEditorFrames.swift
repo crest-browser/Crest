@@ -315,11 +315,34 @@ struct BrowserLayoutEditorFrames {
                 widths[index] = max(widths[index], left / CGFloat(growing))
             }
         }
+        Self.keep(&widths, of: pieces, within: rect.width - gaps)
         var x = rect.minX
         for (index, piece) in pieces.enumerated() {
             add(piece, form: form, frame: Self.cell(of: piece, at: x, width: widths[index], in: rect), reach: rect)
             x += widths[index] + BrowserLayoutPlan.gutter
         }
+    }
+
+    /// Keeps a row's `widths` within `room` where it holds more than fits
+    /// even at every piece's least, as the window folds pieces away and the
+    /// editor, which keeps every piece in reach, can't: each piece that
+    /// isn't a control gives way to a cell, in proportion to what it may
+    /// give, then every piece evenly.
+    private static func keep(_ widths: inout [CGFloat], of pieces: [LayoutPiece], within room: CGFloat) {
+        var over = widths.reduce(0, +) - room
+        guard over > 0.5 else { return }
+        let gives = pieces.indices.map { index -> CGFloat in
+            pieces[index].kind.controlUnits == nil ? max(0, widths[index] - BrowserLayoutPlan.unit) : 0
+        }
+        let total = gives.reduce(0, +)
+        if total > 0 {
+            let ratio = min(1, over / total)
+            for index in widths.indices { widths[index] -= gives[index] * ratio }
+            over -= total * ratio
+        }
+        guard over > 0.5 else { return }
+        let scale = max(0, room) / max(1, widths.reduce(0, +))
+        for index in widths.indices { widths[index] *= scale }
     }
 
     /// Where `piece` stands in the room `width` wide at `x` its row gives it:

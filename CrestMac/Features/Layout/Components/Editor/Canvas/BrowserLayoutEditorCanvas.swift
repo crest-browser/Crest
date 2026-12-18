@@ -79,9 +79,14 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// How far either side of a piece's growing edge its handle takes a
     /// press.
     private static let handleReach: CGFloat = 6
-    /// The length and thickness of a size handle's bar.
-    private static let handleLength: CGFloat = 16
-    private static let handleThickness: CGFloat = 4
+    /// The length and thickness of a size handle's grip, and of the bar
+    /// down its middle.
+    private static let handleLength: CGFloat = 18
+    private static let handleThickness: CGFloat = 8
+    private static let gripLength: CGFloat = 10
+    private static let gripThickness: CGFloat = 2
+    /// The room between a piece and its size chip.
+    private static let chipGap: CGFloat = 6
     /// The narrowest flexible space that shows a plate; narrower, it is the
     /// gap it keeps.
     private static let flexiblePlateWidth: CGFloat = 24
@@ -107,12 +112,19 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private var badge: NSHostingView<BrowserLayoutEditorRemoveBadge>?
     private var caption: NSHostingView<BrowserLayoutEditorProblemCaption>?
     private let handle = NSView()
+    private let grip = CALayer()
+    private var chip: NSHostingView<BrowserLayoutEditorSizeChip>?
+    /// Where Grow stands in the chip.
+    private var growFrame: CGRect?
+    private var isGrowHovered = false
     /// The piece carried, or settling where it was put down.
     private var floating: UUID?
     private var hovered: UUID?
     private var press: Press?
     /// The piece whose size its handle is dragging.
     private var resizing: Placement?
+    /// The size the handle last snapped to, so each snap ticks once.
+    private var snapped: (units: Int, grows: Bool)?
     /// The scheme the cells last drew in, so a change of it redraws them.
     private var drawnDark: Bool?
     private lazy var tracking = NSTrackingArea(
@@ -137,7 +149,15 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         wantsLayer = true
         handle.wantsLayer = true
         handle.layer?.cornerRadius = Self.handleThickness / 2
+        handle.layer?.borderWidth = CrestLayout.hairline
+        handle.layer?.borderColor = NSColor(CrestBrandPalette.ink.opacity(0.3)).cgColor
+        handle.layer?.shadowColor = NSColor.black.cgColor
+        handle.layer?.shadowOpacity = 0.25
+        handle.layer?.shadowRadius = 2
+        handle.layer?.shadowOffset = CGSize(width: 0, height: -1)
         handle.layer?.zPosition = Depth.chrome
+        grip.cornerRadius = Self.gripThickness / 2
+        handle.layer?.addSublayer(grip)
         handle.isHidden = true
         addSubview(handle)
         addTrackingArea(tracking)
@@ -440,7 +460,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     private func claims(_ point: CGPoint) -> Bool {
         guard let scene, scene.takesChanges, session.drag == nil else { return false }
-        if badgeRect?.contains(point) == true || handleRect?.contains(point) == true { return true }
+        if [badgeRect, handleRect, chipRect].contains(where: { $0?.contains(point) == true }) { return true }
         return measure?.frames.placement(at: point) != nil
     }
 
@@ -454,9 +474,15 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             session.remove(placement.piece)
             return
         }
+        if let id = hovered, growRect?.contains(point) == true, let placement = measure?.frames.placement(of: id) {
+            session.resize(placement.piece, units: placement.piece.units, grows: !placement.piece.grows)
+            return
+        }
+        if chipRect?.contains(point) == true { return }
         if let id = hovered, handleRect?.contains(point) == true, let placement = measure?.frames.placement(of: id) {
             resizing = placement
-            handle.isHidden = true
+            snapped = (Int(placement.piece.units), placement.piece.grows)
+            placeHandle()
             return
         }
         guard let placement = measure?.frames.placement(at: point) else { return }
@@ -486,6 +512,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         press = nil
         guard resizing != nil else { return }
         resizing = nil
+        snapped = nil
         session.endSizing()
         refreshHover()
     }
@@ -534,6 +561,11 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let grows =
             span.grows
             && (extent >= BrowserLayoutPlan.span(span.maximum) + BrowserLayoutPlan.unit / 2 || reachesEnd)
+        // Each new size the handle snaps to ticks once under the pointer.
+        if let snapped, snapped != (units, grows) {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        }
+        snapped = (units, grows)
         session.size(placement.piece, units: units, grows: grows)
     }
 
@@ -552,13 +584,31 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     }
 
     private func updateHover(at point: CGPoint) {
-        guard let scene, scene.takesChanges, session.drag == nil, resizing == nil else {
+        guard let scene, scene.takesChanges, session.drag == nil else {
             setHovered(nil)
             return
         }
-        // The badge and handle stand partly outside their piece.
-        if hovered != nil, badgeRect?.contains(point) == true || handleRect?.contains(point) == true { return }
+        // The piece being sized keeps its handle and chip, which follow its
+        // edge as it snaps.
+        if resizing != nil {
+            placeHandle()
+            placeChip()
+            return
+        }
+        // The badge, handle and chip stand partly or wholly outside their
+        // piece.
+        if hovered != nil, [badgeRect, handleRect, chipRect].contains(where: { $0?.contains(point) == true }) {
+            setGrowHovered(growRect?.contains(point) == true)
+            return
+        }
         setHovered(measure?.frames.placement(at: point)?.piece.id)
+        setGrowHovered(false)
+    }
+
+    private func setGrowHovered(_ isHovered: Bool) {
+        guard isHovered != isGrowHovered else { return }
+        isGrowHovered = isHovered
+        placeChip()
     }
 
     private func setHovered(_ id: UUID?) {
@@ -573,6 +623,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         }
         placeBadge()
         placeHandle()
+        placeChip()
         if changed { window?.invalidateCursorRects(for: self) }
     }
 
@@ -620,7 +671,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     }
 
     private func placeHandle() {
-        guard let placement = hoveredPlacement, handleRect != nil, resizing == nil else {
+        guard let placement = hoveredPlacement, handleRect != nil else {
             handle.isHidden = true
             return
         }
@@ -636,13 +687,90 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             ? CGSize(width: thickness, height: length) : CGSize(width: length, height: thickness)
         handle.frame = CGRect(
             x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
-        handle.layer?.backgroundColor = color(.primary.opacity(0.45))
+        // Paper with a bar of ink, as the editor's badges are paper with a
+        // glyph in ink, and the accent while it is held.
+        let isHeld = resizing != nil
+        handle.layer?.backgroundColor = NSColor(isHeld ? CrestBrandPalette.crestBlue : CrestBrandPalette.paper).cgColor
+        grip.backgroundColor = NSColor(isHeld ? CrestBrandPalette.paper : CrestBrandPalette.ink.opacity(0.5)).cgColor
+        let bar =
+            placement.form.isAcross
+            ? CGSize(width: Self.gripThickness, height: Self.gripLength)
+            : CGSize(width: Self.gripLength, height: Self.gripThickness)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        grip.frame = CGRect(
+            x: (size.width - bar.width) / 2, y: (size.height - bar.height) / 2, width: bar.width, height: bar.height)
+        CATransaction.commit()
         handle.isHidden = false
     }
 
+    /// Where the hovered piece's size chip stands: past the side of the piece
+    /// that faces the page, below a piece in a bar along the window's top,
+    /// above one along its bottom, and beside one down a rail.
+    private var chipRect: CGRect? {
+        guard hoveredPlacement != nil, let chip, !chip.isHidden else { return nil }
+        return chip.frame
+    }
+
+    /// Where Grow stands on the hovered piece's chip.
+    private var growRect: CGRect? {
+        guard let chip = chipRect, let growFrame else { return nil }
+        return growFrame.offsetBy(dx: chip.minX, dy: chip.minY)
+    }
+
+    private func placeChip() {
+        guard let placement = hoveredPlacement, Self.resizes(placement), let span = placement.span else {
+            chip?.isHidden = true
+            growFrame = nil
+            return
+        }
+        // The piece at its size now, the draft's while its handle is held.
+        let content = BrowserLayoutEditorSizeChip(
+            units: span.maximum > span.minimum ? Int(placement.piece.units) : nil, canGrow: span.grows,
+            grows: placement.piece.grows, isAcross: placement.form.isAcross, isGrowHovered: isGrowHovered,
+            placesGrow: { [weak self] in self?.growFrame = $0 })
+        if !span.grows { growFrame = nil }
+        let chip = chip ?? makeChip(content)
+        chip.rootView = content
+        let size = chip.intrinsicContentSize
+        let frame = placement.frame
+        let gap = Self.chipGap
+        var origin: CGPoint
+        if placement.form.isAcross {
+            let below = frame.midY < bounds.midY
+            origin = CGPoint(
+                x: frame.midX - size.width / 2, y: below ? frame.maxY + gap : frame.minY - gap - size.height)
+        } else {
+            // Past the rail, clear of its width grip.
+            let reach = placement.reach
+            let after = frame.midX < bounds.midX
+            origin = CGPoint(
+                x: after ? reach.maxX + 2 * gap : reach.minX - 2 * gap - size.width, y: frame.midY - size.height / 2)
+        }
+        origin.x = min(max(origin.x, 4), bounds.maxX - size.width - 4)
+        origin.y = min(max(origin.y, 4), bounds.maxY - size.height - 4)
+        chip.frame = CGRect(origin: origin, size: size)
+        chip.isHidden = false
+    }
+
+    private func makeChip(_ content: BrowserLayoutEditorSizeChip) -> NSHostingView<BrowserLayoutEditorSizeChip> {
+        let chip = NSHostingView(rootView: content)
+        // It reports its size, which the canvas gives it.
+        chip.sizingOptions = [.intrinsicContentSize]
+        chip.safeAreaRegions = []
+        chip.wantsLayer = true
+        chip.layer?.zPosition = Depth.chrome
+        addSubview(chip)
+        self.chip = chip
+        return chip
+    }
+
     override func resetCursorRects() {
-        guard let rect = handleRect, let placement = hoveredPlacement else { return }
-        addCursorRect(rect, cursor: placement.form.isAcross ? .resizeLeftRight : .resizeUpDown)
+        guard let placement = hoveredPlacement else { return }
+        if let rect = handleRect {
+            addCursorRect(rect, cursor: placement.form.isAcross ? .resizeLeftRight : .resizeUpDown)
+        }
+        if let rect = growRect { addCursorRect(rect, cursor: .pointingHand) }
     }
 
     // MARK: - Actions - Colors
