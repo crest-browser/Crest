@@ -29,12 +29,7 @@
     {
       "id": "external-app-links-follow-site-controls",
       "category": "fixed",
-      "message": "A site set to Block for External Apps in Site Controls now stays blocked, even for apps you allowed it to open before, and Site Controls shows which apps a site may open without asking.",
-      "platforms": [
-        "mac",
-        "windows",
-        "linux"
-      ]
+      "message": "A site set to Block for External Apps in Site Controls now stays blocked, even for apps you allowed it to open before, and Site Controls names the apps a site may open without asking or may never open."
     }
   ]
 }

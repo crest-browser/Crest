@@ -63,35 +63,38 @@ public sealed class SitePermissionLedger {
     #region Actions - Decisions
 
     /// The choice that answers one request in a Space of the group `spaces`
-    /// names. The site's own Allow or Block answers every request; while the
-    /// site asks, the choice for the request's detail does. A locked Space,
-    /// an origin the rules cannot read and a detail that is not one answer
-    /// Ask.
+    /// names. A Block wins, the site's own over an Allow kept for the
+    /// request's detail and one kept for the detail over the site's Allow;
+    /// otherwise either Allow answers. A locked Space, an origin the rules
+    /// cannot read and a detail that is not one answer Ask.
     public SitePermissionDecision Decision(IReadOnlyList<Guid> spaces, SiteOrigin origin, SitePermission permission, string? detail,
         bool isLocked) {
         ArgumentNullException.ThrowIfNull(spaces);
         ArgumentNullException.ThrowIfNull(origin);
         ArgumentNullException.ThrowIfNull(permission);
         if (isLocked || !origin.IsValid || !IsValidDetail(detail)) return SitePermissionDecision.Ask;
-        if (Answer(spaces, new SitePermissionKey(origin, permission, Detail: null)) is { } site) return site;
-        return detail is null ? SitePermissionDecision.Ask
-            : Answer(spaces, new SitePermissionKey(origin, permission, detail)) ?? SitePermissionDecision.Ask;
+        SitePermissionDecision?[] answers = [Answer(spaces, new SitePermissionKey(origin, permission, Detail: null)),
+            detail is null ? null : Answer(spaces, new SitePermissionKey(origin, permission, detail))];
+        return SitePermissionDecision.Strongest(answers.OfType<SitePermissionDecision>());
     }
 
-    /// The details of `permission` the group `spaces` names allows at
-    /// `origin` while the site itself asks, in order: none where the site
-    /// allows or blocks, or the Space is locked.
-    public IReadOnlyList<string> AllowedDetails(IReadOnlyList<Guid> spaces, SiteOrigin origin, SitePermission permission,
-        bool isLocked) {
+    /// The details of `permission` whose own Allow (`grants`) or Block the
+    /// group `spaces` names keeps at `origin` and that decides their requests,
+    /// in order: a Block unless the site blocks, an Allow only while the site
+    /// asks, and none in a locked Space.
+    public IReadOnlyList<string> DecidingDetails(IReadOnlyList<Guid> spaces, SiteOrigin origin, SitePermission permission,
+        bool grants, bool isLocked) {
         ArgumentNullException.ThrowIfNull(spaces);
         ArgumentNullException.ThrowIfNull(origin);
         ArgumentNullException.ThrowIfNull(permission);
-        if (isLocked || !origin.IsValid || Answer(spaces, new SitePermissionKey(origin, permission, Detail: null)) is not null) return [];
+        if (isLocked || !origin.IsValid) return [];
+        var site = Answer(spaces, new SitePermissionKey(origin, permission, Detail: null));
+        if (site is { Denies: true } || grants && site is not null) return [];
         var keys = spaces.SelectMany(space => session.TryGetValue(space, out var answers) ? answers.Keys : Enumerable.Empty<SitePermissionKey>())
             .Concat(persistent.Where(record => spaces.Contains(record.Space)).Select(Key));
         return [.. keys.Where(key => key.Origin == origin && key.Permission == permission && key.Detail is not null)
             .Select(key => key.Detail!).Distinct(StringComparer.Ordinal)
-            .Where(detail => Answer(spaces, new SitePermissionKey(origin, permission, detail)) is { Grants: true })
+            .Where(detail => Answer(spaces, new SitePermissionKey(origin, permission, detail)) is { } answer && answer.Grants == grants)
             .Order(StringComparer.Ordinal)];
     }
 

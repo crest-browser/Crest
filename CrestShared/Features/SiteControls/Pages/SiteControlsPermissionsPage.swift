@@ -29,7 +29,7 @@ struct SiteControlsPermissionsPage: View {
 
     private func row(_ permission: SitePermission, _ decision: SitePermissionDecision) -> some View {
         let selection =
-            model.allowedApps(for: permission, decision: decision).map { Text($0) }
+            model.appChoices(for: permission, decision: decision).map { Text($0) }
             ?? Text(permission.title(for: decision))
         return SiteControlsRowLabel(title: Text(permission.title), symbol: permission.symbol) {
             Menu {

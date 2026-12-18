@@ -131,10 +131,11 @@
                 // and closes once the link is settled. It can reach Crest just
                 // after the link, and its tab the screen a moment later, so the
                 // link waits briefly for one, and up to a second for its tab.
+                // One whose page never comes closes back to the page, which asks.
                 var standIn: UUID?
                 for wait in 0..<20 {
                     standIn = (try? core.query(ExternalApplicationStandIn(pageID: pageID)))?.pageID
-                    if let standIn, engine.presentedPage(standIn)?.isOnScreen != false { break }
+                    if let standIn, engine.presentedPage(standIn)?.isOnScreen == true { break }
                     if standIn == nil, wait >= 3 { break }
                     try? await Task.sleep(for: .milliseconds(50))
                 }
@@ -145,6 +146,8 @@
                 }
                 guard let asker = engine.presentedPage(standIn) else {
                     _ = try? core.send(CloseExternalApplicationStandIn(pageID: standIn))
+                    await page.requestExternalApplication(
+                        link, origin: origin, core: core, closesAfter: false, isCurrent: isCurrent)
                     return
                 }
                 await asker.requestExternalApplication(

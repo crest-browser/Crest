@@ -63,17 +63,19 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
             : [];
 
     /// Composes the accessible name from the localized permission and current
-    /// decision. A site that asks names what the Space allows it without
-    /// asking, as the apps its links open.
+    /// decision. It names the details whose own choice decides beside the
+    /// site's, as the apps a site's links open without asking or never open.
     private static PanelPermissionReading Permission(CrestApp app, SiteControlTarget target, SiteOrigin origin, SitePermission permission) {
         var decision = app.Device.Answer(new SiteDecision(SpaceId: target.SpaceId, Origin: origin, Permission: permission, Detail: null)).Decision;
         SettingsText selected = decision.Asks || permission.FollowsAppSettings && decision.Grants
             ? new SiteControlPermissionAsk(Permission: permission)
             : new SiteControlDecisionTitle(Decision: decision);
-        if (decision.Asks && app.Device.AllowedDetails(target.SpaceId, origin, permission) is { Count: > 0 } allowed)
-            selected = new SettingsJoinedText(TextJoinStyle.MiddleDot, [selected, allowed.Count == 1
-                ? new SiteControlNamedText(Label: SiteControlLabel.Allowed, Argument: allowed[0])
-                : new SettingsCountText(SettingsLabel.AppsAllowed, allowed.Count)]);
+        SettingsText[] details = [
+            .. Named(app.Device.DecidingDetails(target.SpaceId, origin, permission, grants: true), SiteControlLabel.Allowed,
+                SettingsLabel.AppsAllowed),
+            .. Named(app.Device.DecidingDetails(target.SpaceId, origin, permission, grants: false), SiteControlLabel.Blocked,
+                SettingsLabel.AppsBlocked)];
+        if (details.Length > 0) selected = new SettingsJoinedText(TextJoinStyle.MiddleDot, [selected, .. details]);
         return new(
             Permission: permission,
             Selection: selected,
@@ -81,6 +83,15 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
                 First: new SiteControlPermissionTitle(Permission: permission), Second: selected),
             Menu: new SiteControlsPermissionMenu(Target: target, Permission: permission));
     }
+
+    /// How `details` read beside the site's own choice: the one detail with
+    /// `one`, several as a count with `many`, or nothing.
+    private static IEnumerable<SettingsText> Named(IReadOnlyList<string> details, SiteControlLabel one, SettingsLabel many) =>
+        details.Count switch {
+            0 => [],
+            1 => [new SiteControlNamedText(Label: one, Argument: details[0])],
+            _ => [new SettingsCountText(many, details.Count)],
+        };
 
     /// Site data is available only for a site, and uses the existing category offerings.
     private static IReadOnlyList<SiteControlDataAction> DataActions(SiteControlTarget target) =>
