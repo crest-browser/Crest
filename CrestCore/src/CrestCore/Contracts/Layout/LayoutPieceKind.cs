@@ -52,25 +52,25 @@ public sealed class LayoutPieceKind {
 
     /// The address field, which opens the command palette in place.
     public static readonly LayoutPieceKind AddressField = new(name: "addressField", title: "Address Field",
-        symbol: "magnifyingglass", side: new(1, 1, 1, false), bar: new(4, 6, 12, true), minimumWidth: 130, foldPriority: 0);
+        symbol: "magnifyingglass", side: new(1, 1, 1, false), bar: new(5, 8, 16, true), minimumWidth: 130, foldPriority: 0);
 
     /// The Space's pinned tabs, which slide with their Space.
     public static readonly LayoutPieceKind PinnedTabs = new(name: "pinnedTabs", title: "Pinned Tabs", symbol: "pin",
-        side: new(1, 2, 4, false), bar: new(2, 4, 8, false), minimumWidth: 80, foldPriority: 6, isPerSpace: true);
+        side: new(1, 2, 4, false), bar: new(3, 5, 11, false), minimumWidth: 80, foldPriority: 6, isPerSpace: true);
 
     /// The Space's open tabs, folders and Split Views: in a side, the Space's
     /// title and menu over its saved and open tabs, which the title folds
     /// away; in a bar, a strip of chips. Every layout keeps it once.
     public static readonly LayoutPieceKind OpenTabs = new(name: "openTabs", title: "Open Tabs", symbol: "list.bullet.rectangle",
-        isRequired: true, side: new(2, 4, 14, true), bar: new(4, 8, 30, true), minimumWidth: 160, foldPriority: 0,
+        isRequired: true, side: new(2, 4, 14, true), bar: new(5, 11, 40, true), minimumWidth: 160, foldPriority: 0,
         isPerSpace: true);
 
     public static readonly LayoutPieceKind SpaceSwitcher = new(name: "spaceSwitcher", title: "Space Switcher",
-        symbol: "square.stack", side: new(1, 1, 4, false), bar: new(2, 4, 12, true), minimumWidth: 80, foldPriority: 5);
+        symbol: "square.stack", side: new(1, 1, 4, false), bar: new(3, 5, 16, true), minimumWidth: 80, foldPriority: 5);
 
     /// The extensions the person pinned, where the engine runs extensions.
     public static readonly LayoutPieceKind PinnedExtensions = new(name: "pinnedExtensions", title: "Pinned Extensions",
-        symbol: "puzzlepiece.extension", side: new(1, 1, 1, false), bar: new(1, 3, 8, false), minimumWidth: 40, foldPriority: 7);
+        symbol: "puzzlepiece.extension", side: new(1, 1, 1, false), bar: new(1, 4, 11, false), minimumWidth: Span(1), foldPriority: 7);
 
     public static readonly LayoutPieceKind NewTab = new(name: "newTab", title: "New Tab", symbol: "plus", controlUnits: 1,
         foldPriority: 2);
@@ -92,17 +92,17 @@ public sealed class LayoutPieceKind {
 
     /// What's playing in a tab, shown while something plays.
     public static readonly LayoutPieceKind NowPlaying = new(name: "nowPlaying", title: "Now Playing", symbol: "music.note",
-        side: new(1, 1, 2, false), bar: new(3, 4, 6, false), minimumWidth: 120, foldPriority: 8, isConditional: true);
+        side: new(1, 1, 2, false), bar: new(4, 5, 8, false), minimumWidth: 120, foldPriority: 8, isConditional: true);
 
     /// The waiting update, shown only while one waits.
     public static readonly LayoutPieceKind SoftwareUpdate = new(name: "softwareUpdate", title: "Software Update",
-        symbol: "arrow.down.app", side: new(1, 1, 1, false), bar: new(3, 3, 3, false), minimumWidth: 120, foldPriority: 9,
+        symbol: "arrow.down.app", side: new(1, 1, 1, false), bar: new(4, 4, 4, false), minimumWidth: 120, foldPriority: 9,
         isConditional: true);
 
     /// Empty room that pushes pieces apart, drawn only while editing. It is
     /// also somewhere to drag the window by.
     public static readonly LayoutPieceKind FlexibleSpace = new(name: "flexibleSpace", title: "Flexible Space",
-        symbol: "arrow.left.and.right", allowsMany: true, side: new(1, 1, 6, true), bar: new(1, 1, 6, true), minimumWidth: 0,
+        symbol: "arrow.left.and.right", allowsMany: true, side: new(1, 1, 6, true), bar: new(1, 1, 8, true), minimumWidth: 0,
         foldPriority: 0);
 
     public static IReadOnlyList<LayoutPieceKind> All { get; } = [
@@ -110,11 +110,29 @@ public sealed class LayoutPieceKind {
         PinnedExtensions, NewTab, Library, SpaceManager, Downloads, Share, NowPlaying, SoftwareUpdate, FlexibleSpace
     ];
 
-    /// One grid unit, in points.
-    public const double UnitPoints = 40;
+    /// One grid unit, in points: a button's cell, as today's sidebar draws
+    /// its buttons.
+    public const double UnitPoints = 30;
 
-    /// The room between two grid units side by side, in points.
-    public const double GapPoints = 6;
+    /// The room between two grid units side by side, in points, as today's
+    /// sidebar sets its buttons apart.
+    public const double GapPoints = 1;
+
+    /// A row of chrome, in points: as tall as the window's title bar, its
+    /// cells on the window buttons' line.
+    public const double RowPoints = 48;
+
+    /// How tall a field stands in its row, in points: the address field and
+    /// the Space switcher's capsule.
+    public const double FieldPoints = 36;
+
+    /// The room from a row's first and last cell to its region's edges, in
+    /// points.
+    public const double RowEndPoints = 12;
+
+    /// The room from a wide side's full-width pieces to its edges, and
+    /// between two of them down it, in points.
+    public const double SideInsetPoints = 8;
 
     #endregion
 

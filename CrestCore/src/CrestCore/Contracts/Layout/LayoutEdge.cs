@@ -27,8 +27,8 @@ public sealed class LayoutEdge {
     public const int MaximumBarRows = 2;
 
     /// The narrowest and widest a rail is: a side that draws its pieces as
-    /// icons.
-    public const double RailMinimumWidth = 52;
+    /// icons, the narrowest one cell with a row's ends either side of it.
+    public const double RailMinimumWidth = LayoutPieceKind.UnitPoints + 2 * LayoutPieceKind.RowEndPoints;
     public const double RailMaximumWidth = 100;
 
     /// The narrowest and widest a wide side is, which draws its pieces whole.

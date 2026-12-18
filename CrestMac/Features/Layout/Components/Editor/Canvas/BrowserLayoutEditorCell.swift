@@ -35,8 +35,11 @@ final class BrowserLayoutEditorCell<Content: View>: NSView {
 
     // MARK: - Variables
 
-    /// What the content rests on, which clips it to the plate's corners.
-    let plate = NSView()
+    /// What the content rests on, which clips it to the cell's corners.
+    private let plate = NSView()
+    /// The plate's fill and edge, `plateInset` in from the cell.
+    private let wash = NSView()
+    private let plateInset: CGFloat
     private let host: Host
     /// Which way the layer's y runs against the canvas's.
     var direction: CGFloat = 1
@@ -59,16 +62,21 @@ final class BrowserLayoutEditorCell<Content: View>: NSView {
 
     // MARK: - Initializers
 
-    init(content: Content) {
+    /// A cell drawing `content`, its plate `plateInset` in from its edges.
+    init(content: Content, plateInset: CGFloat = 0) {
         host = Host(rootView: content)
+        self.plateInset = plateInset
         super.init(frame: .zero)
         wantsLayer = true
         plate.wantsLayer = true
         plate.layer?.masksToBounds = true
         plate.layer?.cornerCurve = .continuous
-        plate.layer?.cornerRadius = BrowserLayoutPlan.plateRadius
         plate.autoresizingMask = [.width, .height]
         addSubview(plate)
+        wash.wantsLayer = true
+        wash.layer?.cornerCurve = .continuous
+        plate.addSubview(wash)
+        round(BrowserLayoutPlan.plateRadius)
         // The cell sizes the hosting view; nothing in it measures itself or
         // keeps out of the window's safe area.
         host.sizingOptions = []
@@ -98,10 +106,17 @@ final class BrowserLayoutEditorCell<Content: View>: NSView {
         host.rootView = content
     }
 
+    /// Rounds the plate's corners `radius`, and the cell's, which clips
+    /// what it draws, the plate's inset wider.
+    func round(_ radius: CGFloat) {
+        plate.layer?.cornerRadius = radius + plateInset
+        wash.layer?.cornerRadius = radius
+    }
+
     /// Tints the plate `color`, edged `border` wide in `borderColor`, fading
     /// from the tint it shows when `animated`.
     func tint(_ color: CGColor, border: CGFloat = 0, borderColor: CGColor? = nil, animated: Bool) {
-        guard let layer = plate.layer else { return }
+        guard let layer = wash.layer else { return }
         let shown = layer.presentation()?.backgroundColor ?? layer.backgroundColor
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -215,6 +230,7 @@ final class BrowserLayoutEditorCell<Content: View>: NSView {
         }
         animation.isAdditive = true
         layer.add(animation, forKey: Self.sizeKey)
+        wash.layer?.add(animation, forKey: Self.sizeKey)
     }
 
     private func fade(from start: Float, to end: Float, step: TimeInterval) {
@@ -270,6 +286,8 @@ final class BrowserLayoutEditorCell<Content: View>: NSView {
         let frame = CGRect(
             x: 0, y: plate.isFlipped ? 0 : bounds.height - size.height, width: size.width, height: size.height)
         if host.frame != frame { host.frame = frame }
+        let washFrame = bounds.insetBy(dx: plateInset, dy: plateInset)
+        if wash.frame != washFrame { wash.frame = washFrame }
     }
 
     /// Ends every move where the cell lies.
@@ -286,5 +304,6 @@ final class BrowserLayoutEditorCell<Content: View>: NSView {
     private func settleSize() {
         sizing = nil
         plate.layer?.removeAnimation(forKey: Self.sizeKey)
+        wash.layer?.removeAnimation(forKey: Self.sizeKey)
     }
 }

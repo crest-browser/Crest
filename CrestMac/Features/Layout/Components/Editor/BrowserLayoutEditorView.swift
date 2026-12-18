@@ -56,6 +56,7 @@ struct BrowserLayoutEditorView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.browserWindowControlsCenterY) private var windowControlsCenterY
     @State private var widthDrafts: [LayoutEdge: CGFloat] = [:]
     @State private var widthStarts: [LayoutEdge: CGFloat] = [:]
     /// The layout revision each side's width drag began over. A drag the
@@ -249,7 +250,7 @@ struct BrowserLayoutEditorView: View {
         openingStarts[edge] = start
         let depth = start + pull
         guard edge.isSide else {
-            session.draftOpening(edge, isOpen: depth >= (BrowserLayoutPlan.span(1) + 2 * BrowserLayoutPlan.padding) / 2)
+            session.draftOpening(edge, isOpen: depth >= BrowserLayoutPlan.barHeight(rows: 1) / 2)
             return
         }
         let isOpen = depth >= CGFloat(LayoutEdge.railMinimumWidth) / 2
@@ -311,6 +312,7 @@ struct BrowserLayoutEditorView: View {
         let primary = model.sidebarWidth
         let drafts = widthDrafts
         let pinnedHeight = pinnedHeight
+        let titleLine = windowControlsCenterY
         return { @MainActor layout in
             let plan = BrowserLayoutPlan(editing: layout)
             let primaryWidth = plan.primary.map { drafts[$0.region.edge] ?? plan.primaryWidth(keeping: primary) } ?? 0
@@ -319,18 +321,19 @@ struct BrowserLayoutEditorView: View {
                 plan: plan, size: size, primaryWidth: primaryWidth, secondaryWidth: secondaryWidth)
             return .init(
                 plan: plan, frame: frame,
-                frames: BrowserLayoutEditorFrames(plan: plan, frame: frame, pinnedHeight: pinnedHeight))
+                frames: BrowserLayoutEditorFrames(
+                    plan: plan, frame: frame, pinnedHeight: pinnedHeight, titleLine: titleLine))
         }
     }
 
     /// How tall the shown Space's pinned tabs stand down a wide side: their
-    /// grid, with the room the sidebar leaves above and below it.
+    /// grid, as the sidebar lays it out.
     private var pinnedHeight: CGFloat? {
         guard let space = model.browser.shownSpace, !space.shownPins.isEmpty else { return nil }
         var grid = BrowserPinnedTabReorderLayout(ids: space.shownPins.map { .tab($0.id) })
             .applyingPreferences(width: BrowserChromeLayout.sidebarIdealWidth, touch: false)
         grid.tileSpacing = BrowserSidebarDensity.current.pinSpacing
-        return BrowserSidebarMetrics.topSectionGap + grid.height + BrowserSidebarMetrics.pinnedTabsBottomGap
+        return grid.height
     }
 
     // MARK: - Actions - Widths

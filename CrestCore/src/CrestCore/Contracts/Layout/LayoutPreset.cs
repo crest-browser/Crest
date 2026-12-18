@@ -34,8 +34,8 @@ public sealed class LayoutPreset {
         symbol: "rectangle.split.3x1", regions: _ => [
             new(LayoutEdge.Top, 2, false, [
                 Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload), Bar(LayoutPieceKind.AddressField),
-                    Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.SpaceSwitcher, units: 3, grows: false), Bar(LayoutPieceKind.Library)),
-                Row(Bar(LayoutPieceKind.PinnedTabs, units: 3), Bar(LayoutPieceKind.OpenTabs))
+                    Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.SpaceSwitcher, units: 4, grows: false), Bar(LayoutPieceKind.Library)),
+                Row(Bar(LayoutPieceKind.PinnedTabs, units: 4), Bar(LayoutPieceKind.OpenTabs))
             ])
         ]);
 
@@ -58,7 +58,7 @@ public sealed class LayoutPreset {
             ]),
             new(LayoutEdge.Bottom, 1, false, [
                 Row(Bar(LayoutPieceKind.FlexibleSpace), Bar(LayoutPieceKind.NewTab), Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.Downloads), Bar(LayoutPieceKind.Share),
-                    Bar(LayoutPieceKind.SpaceSwitcher, units: 4, grows: false), Bar(LayoutPieceKind.FlexibleSpace))
+                    Bar(LayoutPieceKind.SpaceSwitcher, units: 5, grows: false), Bar(LayoutPieceKind.FlexibleSpace))
             ])
         ]);
 

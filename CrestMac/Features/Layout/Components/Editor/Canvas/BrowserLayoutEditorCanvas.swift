@@ -216,7 +216,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             }
             let section = SectionCell(content: Color.clear)
             section.direction = layerDirection
-            section.plate.layer?.cornerRadius = Self.sectionRadius
+            section.round(Self.sectionRadius)
             section.frame = frame
             section.layer?.zPosition = Depth.section
             section.tint(fill, animated: false)
@@ -230,14 +230,14 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         }
     }
 
+    /// How far a piece's plate stands in from its cell, so two cells a
+    /// gutter apart read as two plates.
+    private static let plateInset: CGFloat = 1
     /// How far a region's section stands in from the region's edges, so two
     /// side by side stand apart.
     private static let sectionInset: CGFloat = 2
-    /// The section's corners, round the plates inside it at the region's
-    /// padding.
-    private static var sectionRadius: CGFloat {
-        BrowserLayoutPlan.plateRadius + BrowserLayoutPlan.padding - sectionInset
-    }
+    /// The section's corners, a card's, round the plates inside it.
+    private static var sectionRadius: CGFloat { CrestRadius.card }
 
     /// The open regions of `measure`, by a name that stays while each stays
     /// open, and whether the carried piece would land in each.
@@ -333,7 +333,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             }
             return cell
         }
-        let cell = PieceCell(content: painter.piece(piece, form))
+        let cell = PieceCell(content: painter.piece(piece, form), plateInset: Self.plateInset)
         cell.direction = layerDirection
         cells[piece.id] = cell
         drawn[piece.id] = (piece, form)

@@ -84,14 +84,14 @@ struct BrowserLayoutPlan {
         }
     }
 
-    /// A bar along the page's top or bottom: its rows, each one grid unit
-    /// tall, a gutter apart, with the region's padding all round them.
+    /// A bar along the page's top or bottom: its rows, each a field tall,
+    /// their cells a side's inset apart, in a row's band.
     struct Bar {
         let region: LayoutRegion
         let rows: [LayoutRow]
 
         var height: CGFloat {
-            rows.isEmpty ? 0 : BrowserLayoutPlan.span(rows.count) + 2 * BrowserLayoutPlan.padding
+            BrowserLayoutPlan.barHeight(rows: rows.count)
         }
 
         /// Whether a corner of its own stands at one of the bar's ends.
@@ -125,18 +125,36 @@ struct BrowserLayoutPlan {
 
     // MARK: - Static Variables
 
-    /// The width of one unit of the layout's implicit grid, and the height
-    /// of a row of chrome.
+    /// The width and height of one cell of the layout's grid: a button's,
+    /// as today's sidebar draws its buttons.
     nonisolated static let unit = CGFloat(LayoutPieceKind.unitPoints)
-    /// The height of a row of chrome: one grid unit.
-    nonisolated static let rowHeight = unit
-    /// The room between two grid units: between two pieces in a row, two
-    /// rows of a bar, and two items down a side.
+    /// The room between two cells side by side in a row, and between two
+    /// cells one above the other in a rail.
     nonisolated static let gutter = CGFloat(LayoutPieceKind.gapPoints)
-    /// How far every region keeps its grid in from its edges, so nothing in
-    /// it touches them. One row with its padding is as tall as the window's
-    /// title bar, and a rail is one unit wide with its padding.
-    nonisolated static let padding: CGFloat = 6
+    /// The band a row of chrome takes: as tall as the window's title bar.
+    nonisolated static let rowHeight = CGFloat(LayoutPieceKind.rowPoints)
+    /// How tall a field stands in its row, its cells centred on it: the
+    /// address field and the Space switcher's capsule.
+    nonisolated static let fieldHeight = CGFloat(LayoutPieceKind.fieldPoints)
+    /// The room from a row's first and last cell to its region's edges.
+    nonisolated static let rowEnd = CGFloat(LayoutPieceKind.rowEndPoints)
+    /// The room from a wide side's full-width pieces to its edges, between
+    /// two of them down it, and between two rows of a bar's cells.
+    nonisolated static let sideInset = CGFloat(LayoutPieceKind.sideInsetPoints)
+    /// The room above and below a row's fields in its band.
+    nonisolated static var rowInset: CGFloat { (rowHeight - fieldHeight) / 2 }
+    /// The room between two rows' fields in a bar, which sets their cells a
+    /// side's inset apart.
+    nonisolated static var rowGap: CGFloat { sideInset - (fieldHeight - unit) }
+    /// Where the window's own buttons stand from the window's leading edge,
+    /// as AppKit lays them out.
+    nonisolated static let windowButtonsStart: CGFloat = 19
+    /// Where whatever follows the window's buttons in their row starts, from
+    /// the window's leading edge, as today's sidebar button does.
+    nonisolated static let afterWindowButtons: CGFloat = 84
+    /// The room the window's buttons take in their row, from the row's end
+    /// to the gutter before what follows them.
+    nonisolated static var windowButtonsSlot: CGFloat { afterWindowButtons - rowEnd - gutter }
     /// The narrowest the page gets: the window keeps the sides and this much
     /// between them, and in full screen, where the window can't grow, the
     /// side across from the sidebar gives way to keep it.
@@ -150,6 +168,17 @@ struct BrowserLayoutPlan {
     /// How far `units` grid units reach, with the gutters between them.
     nonisolated static func span(_ units: Int) -> CGFloat {
         CGFloat(units) * unit + CGFloat(max(0, units - 1)) * gutter
+    }
+
+    /// Whether `kind` stands a field tall in its row rather than a cell.
+    nonisolated static func standsAsField(_ kind: LayoutPieceKind) -> Bool {
+        kind == .addressField || kind == .spaceSwitcher
+    }
+
+    /// How tall a bar of `rows` rows stands: a row's band, and a field and
+    /// the room between rows for each further row.
+    nonisolated static func barHeight(rows: Int) -> CGFloat {
+        rows <= 0 ? 0 : rowHeight + CGFloat(rows - 1) * (fieldHeight + rowGap)
     }
 
     // MARK: - Variables
@@ -205,7 +234,7 @@ struct BrowserLayoutPlan {
     @MainActor var pageFloor: CGFloat {
         let rows = [top, bottom].compactMap { $0 }.flatMap(\.rows)
         let least = rows.map(leastWidth(of:)).max() ?? 0
-        return max(Self.minimumPageWidth, least + 2 * Self.padding)
+        return max(Self.minimumPageWidth, least + 2 * Self.rowEnd)
     }
 
     /// The width of the side across from the sidebar: the width the layout
@@ -238,7 +267,7 @@ struct BrowserLayoutPlan {
         let corners = ownCorners.filter { $0.corner.side == side.region.edge }.map(Self.row(of:))
         let rows = side.region.items.compactMap(Self.row) + corners
         let least = rows.map(leastWidth(of:)).max() ?? 0
-        return least + 2 * Self.padding
+        return least + 2 * Self.rowEnd
     }
 
     /// The least width `row` needs to keep in view what never folds, and the
@@ -254,6 +283,7 @@ struct BrowserLayoutPlan {
     /// The narrowest `piece` draws across a row: a control's cells, a
     /// growing piece's least, or its units' width or least, whichever is less.
     @MainActor static func leastWidth(of piece: LayoutPiece) -> CGFloat {
+        if piece.kind == .windowButtons { return windowButtonsSlot }
         if let units = piece.kind.controlUnits { return span(Int(units)) }
         let least = CGFloat(piece.kind.minimumWidth)
         if piece.grows || piece.kind == .flexibleSpace { return least }

@@ -122,6 +122,8 @@ struct BrowserLayoutPieceView: View {
     @ViewBuilder private var content: some View {
         if context.isInEditor, standsInForContent {
             BrowserLayoutPiecePlaceholder(kind: kind, form: form)
+        } else if context.isInEditor, kind == .addressField, !form.isRail {
+            BrowserLayoutAddressPicture(context: context)
         } else if context.isInEditor, kind == .addressField || kind == .siteControls {
             BrowserLayoutFieldStandIn(kind: kind, form: form)
         } else if context.isInEditor, kind.controlUnits != nil, kind != .windowButtons {
@@ -196,15 +198,24 @@ struct BrowserLayoutPieceView: View {
     private var fixedWidth: CGFloat? {
         // A rail is one cell wide.
         if form.isRail { return BrowserLayoutPlan.unit }
+        // The editor draws the buttons' own cells; a row keeps the room
+        // round them.
+        if kind == .windowButtons {
+            return context.isInEditor ? BrowserLayoutPlan.span(2) : BrowserLayoutPlan.windowButtonsSlot
+        }
         if let units = kind.controlUnits { return BrowserLayoutPlan.span(Int(units)) }
         guard form.isAcross, !growsAcross else { return nil }
         return BrowserLayoutPlan.span(max(1, Int(piece.units)))
     }
 
-    /// A control is one cell tall, as is everything across a row and the
-    /// address field anywhere. Down a rail, and down a side in the editor,
-    /// a piece is as tall as its units reach.
+    /// A control is one cell tall, as is everything across a row but a
+    /// field, which is a field tall, as the address field is anywhere but a
+    /// rail. Down a rail, and down a side in the editor, a piece is as tall
+    /// as its units reach.
     private var fixedHeight: CGFloat? {
+        if !form.isRail, kind == .addressField || (form.isAcross && BrowserLayoutPlan.standsAsField(kind)) {
+            return BrowserLayoutPlan.fieldHeight
+        }
         if kind.controlUnits != nil || form.isAcross || kind == .addressField { return BrowserLayoutPlan.unit }
         guard standsInUnitsDown, !growsDown else { return nil }
         return BrowserLayoutPlan.span(max(1, Int(piece.units)))
@@ -248,18 +259,19 @@ struct BrowserLayoutPieceView: View {
     }
 
     /// Where the window's own buttons stand in AppKit's title bar: their
-    /// first one's distance from the window's edge, how far they reach from
-    /// it, and their centre's height.
-    private static let nativeWindowButtons = (inset: CGFloat(19), width: CGFloat(60), centerY: CGFloat(26))
+    /// first one's distance from the window's edge, and their centre's
+    /// height.
+    private static let nativeWindowButtons = (inset: BrowserLayoutPlan.windowButtonsStart, centerY: CGFloat(26))
 
-    /// The marker's span in cells of `size`: AppKit's place for the buttons,
-    /// moved so they stand centred in the cells. A marker at the cells'
-    /// leading edge and the window's top leaves them where AppKit puts them.
+    /// The marker's span in the room of `size` the buttons take: AppKit's
+    /// place for them, moved so they stand where the room puts its cells,
+    /// as far in from its start as AppKit's are from the window's edge
+    /// past a row's end, centred down it. A marker at the room's start
+    /// and the window's top leaves them where AppKit puts them.
     static func windowButtonsReach(in size: CGSize) -> CGRect {
         let native = nativeWindowButtons
-        let along = (size.width - native.width) / 2 - native.inset
-        return CGRect(
-            x: along, y: size.height / 2 - native.centerY, width: size.width - 2 * along, height: 1)
+        let along = -BrowserLayoutPlan.rowEnd
+        return CGRect(x: along, y: size.height / 2 - native.centerY, width: size.width - along, height: 1)
     }
 
     private var navigationPort: BrowserSidebarNavigationPort {
@@ -366,8 +378,9 @@ struct BrowserLayoutPieceView: View {
                     siteControlContextMenuPresentationChanged: {
                         model.chrome.utilityPresentation.setSiteControlContextMenuPresented($0)
                     },
-                    // Down a side, in line with the Space's pages.
-                    horizontalInset: form.isAcross ? 0 : BrowserSidebarMetrics.layerInset - BrowserLayoutPlan.padding,
+                    // Down a side, its piece stands in line with the
+                    // Space's pages.
+                    horizontalInset: 0,
                     // A Site Controls piece of its own takes the page's
                     // prompts; the field keeps its other buttons.
                     showsSiteControlButton: !context.plan.showsSiteControlsAlone

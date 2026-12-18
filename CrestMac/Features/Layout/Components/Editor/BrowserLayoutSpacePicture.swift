@@ -13,35 +13,27 @@ struct BrowserLayoutSpacePicture: View {
     /// A tab preview no window hosts, so resting on a tab in the picture
     /// shows no card.
     @State private var quietPreview = BrowserTabPreviewState()
-    /// How tall the picture draws at its own height, which a piece of fixed
-    /// height scales it into.
-    @State private var naturalHeight: CGFloat = 0
 
     // MARK: - Actions - Presentation
 
     var body: some View {
         if let space = context.model.browser.shownSpace {
             if piece.kind == .openTabs {
-                // The tabs take what the side has left.
+                // The tabs take what the side has left, the Space's title as
+                // far below the pinned tabs as the sidebar keeps it.
                 page(space)
                     .frame(minHeight: 120)
+                    .padding(.top, BrowserSidebarMetrics.pinnedTabsBottomGap - BrowserLayoutPlan.sideInset)
+                    // The page keeps its own inset from the side's edges,
+                    // where the piece stands in from them.
+                    .padding(.horizontal, -BrowserLayoutPlan.sideInset)
             } else {
-                // The pinned tabs keep their own height, scaled down whole
-                // where the piece is shorter, so none is cut off, and
-                // centred where it is taller.
-                GeometryReader { proxy in
-                    let scale = naturalHeight > proxy.size.height ? proxy.size.height / naturalHeight : 1
-                    page(space)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .onGeometryChange(for: CGFloat.self) {
-                            $0.size.height
-                        } action: {
-                            naturalHeight = $0
-                        }
-                        .scaleEffect(scale, anchor: .top)
-                        .frame(
-                            width: proxy.size.width, height: proxy.size.height, alignment: scale < 1 ? .top : .center)
-                }
+                // The pinned tabs at their own height, in a piece as tall as
+                // their grid.
+                page(space)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, -BrowserLayoutPlan.sideInset)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
     }

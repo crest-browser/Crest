@@ -103,10 +103,11 @@ struct BrowserLayoutEditorComponentTile: View {
                     .frame(width: 60, height: 24)
             } else if kind == .addressField {
                 BrowserLayoutFieldStandIn(kind: kind, form: .bar)
-                    .frame(width: Self.fieldWidth, height: BrowserLayoutPlan.rowHeight)
+                    .frame(width: Self.fieldWidth, height: BrowserLayoutPlan.fieldHeight)
                     .scaleEffect(Self.fieldScale)
                     .frame(
-                        width: Self.fieldWidth * Self.fieldScale, height: BrowserLayoutPlan.rowHeight * Self.fieldScale)
+                        width: Self.fieldWidth * Self.fieldScale,
+                        height: BrowserLayoutPlan.fieldHeight * Self.fieldScale)
             } else if kind == .siteControls {
                 BrowserLayoutFieldStandIn(kind: kind, form: .bar)
             } else if kind.isConditional {
@@ -116,16 +117,22 @@ struct BrowserLayoutEditorComponentTile: View {
             } else {
                 BrowserLayoutPieceView(piece: sample, form: .bar, context: pieces.lifted)
                     .environment(\.browserLayoutIsPicture, true)
-                    .frame(width: Self.pictureWidth, height: BrowserLayoutPlan.rowHeight)
+                    .frame(width: Self.pictureWidth, height: BrowserLayoutPlan.fieldHeight)
                     .scaleEffect(Self.pictureScale)
                     .frame(
                         width: Self.pictureWidth * Self.pictureScale,
-                        height: BrowserLayoutPlan.rowHeight * Self.pictureScale)
+                        height: BrowserLayoutPlan.fieldHeight * Self.pictureScale)
             }
         }
         .frame(maxWidth: .infinity)
         .frame(height: Self.wellHeight)
         .background { BrowserWindowAtmosphere(space: pieces.model.browser.shownSpace) }
+        // The Space's ink, as the canvas gives its pieces, in place of the
+        // tray's own labels.
+        .modifier(
+            SpaceForegroundBlend(
+                spaces: pieces.sidebar.availableSpaces, selectedSpaceID: pieces.model.browser.selectedSpaceID)
+        )
         .modifier(
             SpacePagerColorScheme(spaces: pieces.sidebar.availableSpaces, shown: pieces.model.browser.shownSpace)
         )
