@@ -643,8 +643,12 @@ final class BrowserCommandPaletteModel {
 
     private func selectDetachedTab(_ tabID: UUID) -> Bool {
         guard let destination = availableDestination, let space else { return false }
-        return destination.selectTab(
-            BrowserTabRuntimeAssignment(tabID: tabID, spaceID: space.id, profileID: space.profileID))
+        guard
+            destination.selectTab(
+                BrowserTabRuntimeAssignment(tabID: tabID, spaceID: space.id, profileID: space.profileID))
+        else { return false }
+        didShowTab(tabID)
+        return true
     }
 
     /// The palette's destination, when it opens into the palette's Space and
@@ -972,8 +976,16 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
             return false
         }
         didCommit()
+        if case .paletteTabTarget(let tab) = commit.target { didShowTab(tab.tabID) }
         dismiss()
         return true
+    }
+
+    /// Tells the window a pick switched to the tab `tabID`, so its sidebar
+    /// can bring the row into view, when the window now shows that tab.
+    private func didShowTab(_ tabID: UUID) {
+        guard browser.shownTab?.id == tabID else { return }
+        browser.interactionObserver?.browserDidShowTab(tabID, in: browser.selectedSpaceID)
     }
 
     private func takeDetachedPick(_ target: PalettePickTarget) -> Bool {

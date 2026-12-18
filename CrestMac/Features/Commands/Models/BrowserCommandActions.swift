@@ -553,25 +553,26 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
 
     func selectMostRecentTab() {
         guard browser.showMostRecentTab() else { return }
+        revealShownTab()
         pages.select()
     }
 
     func selectLeastRecentTab() {
         guard browser.showLeastRecentTab() else { return }
+        revealShownTab()
         pages.select()
     }
 
     /// Shows the tab or split a held Most Recent Tab shortcut chose.
     func selectRecentTab(_ item: RecentTabItem) {
         guard browser.showRecentTab(item) else { return }
+        revealShownTab()
         pages.select()
     }
 
     func selectAdjacentTab(_ direction: AdjacentDirection) {
-        guard let tabID = browser.selectAdjacentTab(direction) else { return }
-        let sidebar = browser.interactionObserver as? BrowserSidebarInteractionState
-        sidebar?.revealRequest = BrowserSidebarRevealRequest(
-            tabID: tabID, spaceID: browser.selectedSpaceID, followsSelection: true)
+        guard browser.selectAdjacentTab(direction) != nil else { return }
+        revealShownTab()
         pages.select()
     }
 
@@ -579,7 +580,15 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     func selectTab(_ tabID: UUID?, in spaceID: UUID) {
         guard let tabID, spaceID == browser.selectedSpaceID else { return }
         browser.selectTab(tabID)
+        revealShownTab()
         pages.select()
+    }
+
+    /// Has the sidebar keep the tab a command just switched to in view. A
+    /// click needs none, as its row is on screen.
+    private func revealShownTab() {
+        guard let tab = browser.shownTab else { return }
+        browser.interactionObserver?.browserDidShowTab(tab.id, in: browser.selectedSpaceID)
     }
 
     // MARK: - Split View

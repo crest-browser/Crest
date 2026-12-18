@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mac-sidebar-follows-keyboard-tab-switching",
+      "category": "fixed",
+      "message": "The sidebar also keeps the selected tab in view when you select it by number, from recent tabs or from the command palette.",
+      "platforms": ["mac"]
+    }
+  ]
+}

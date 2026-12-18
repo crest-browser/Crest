@@ -6,6 +6,7 @@ protocol BrowserStoreInteractionObserving: AnyObject {
     func browserDidMoveTab(from source: BrowserTabRuntimeAssignment, to destination: BrowserSpaceRuntimeAssignment)
     func browserDidOpenBackgroundTab()
     func browserDidOpenTab(_ tabID: UUID, in spaceID: UUID)
+    func browserDidShowTab(_ tabID: UUID, in spaceID: UUID)
 }
 
 extension BrowserStoreInteractionObserving {
@@ -14,4 +15,8 @@ extension BrowserStoreInteractionObserving {
 
     /// The desktop shell brings the tab's row into view; other observers leave their list where it is.
     func browserDidOpenTab(_ tabID: UUID, in spaceID: UUID) {}
+
+    /// The desktop shell brings the row of a tab a command switched to into view; other observers follow
+    /// the shown tab their own way.
+    func browserDidShowTab(_ tabID: UUID, in spaceID: UUID) {}
 }
