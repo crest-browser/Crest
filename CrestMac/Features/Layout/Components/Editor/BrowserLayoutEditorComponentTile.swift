@@ -62,9 +62,6 @@ struct BrowserLayoutEditorComponentTile: View {
     var body: some View {
         VStack(spacing: Self.gap) {
             picture
-                .overlay(alignment: .topTrailing) {
-                    if isUsedUp { BrowserLayoutEditorBadge(symbol: "checkmark").padding(5) }
-                }
             Text(kind.title)
                 .font(.caption.weight(.medium))
                 .lineLimit(1)
@@ -76,6 +73,15 @@ struct BrowserLayoutEditorComponentTile: View {
         .background { shape.fill(isHovering && takesMore ? CrestColor.hover : CrestColor.chromeSurface) }
         .overlay { shape.strokeBorder(CrestBrandTheme.line, lineWidth: CrestLayout.hairline) }
         .opacity(isUsedUp ? Self.placedOpacity : 1)
+        // The check stands over the tile's corner, as a piece's remove
+        // badge does, clear of what the picture shows.
+        .overlay(alignment: .topTrailing) {
+            if isUsedUp {
+                BrowserLayoutEditorBadge(symbol: "checkmark")
+                    .offset(x: BrowserLayoutEditorTray.badgeReach, y: -BrowserLayoutEditorTray.badgeReach)
+                    .allowsHitTesting(false)
+            }
+        }
         .overlay {
             BrowserLayoutEditorTileGrip(
                 kind: kind, takesMore: takesMore, session: session, editor: editor,

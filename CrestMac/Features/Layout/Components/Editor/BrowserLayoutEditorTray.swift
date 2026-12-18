@@ -27,6 +27,10 @@ struct BrowserLayoutEditorTray: View {
     /// The narrowest the tray gets while its place is wider: room for its
     /// title and every button beside it.
     private static let narrowest: CGFloat = 460
+    /// How far a component's check reaches past its tile's corner.
+    static let badgeReach: CGFloat = 6
+    /// How tall the fade is where the components scroll on.
+    private static let fade: CGFloat = 16
 
     // MARK: - Variables
 
@@ -51,13 +55,30 @@ struct BrowserLayoutEditorTray: View {
         VStack(alignment: .leading, spacing: CrestSpacing.large) {
             header
             if session.takesChanges {
-                // The card stands as tall as what it holds, and scrolls
-                // only where the page is shorter.
-                ViewThatFits(in: .vertical) {
-                    sections
-                    ScrollView(.vertical) { sections }
+                VStack(spacing: CrestSpacing.extraLarge) {
+                    // The card stands as tall as what it holds, and scrolls
+                    // only where the page is shorter, fading where it goes
+                    // on, with the strip a piece goes back to always below.
+                    ViewThatFits(in: .vertical) {
+                        sections
+                        ScrollView(.vertical) {
+                            sections
+                                // Room for the checks over the tiles' corners.
+                                .padding(Self.badgeReach)
+                        }
+                        .contentMargins(.bottom, Self.fade, for: .scrollContent)
                         .scrollBounceBehavior(.basedOnSize)
                         .scrollIndicators(.automatic)
+                        .mask {
+                            VStack(spacing: 0) {
+                                Color.black
+                                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                                    .frame(height: Self.fade)
+                            }
+                        }
+                        .padding(-Self.badgeReach)
+                    }
+                    BrowserLayoutEditorTrayFooter(session: session)
                 }
             } else {
                 Text(readOnlyCaption)
@@ -73,8 +94,7 @@ struct BrowserLayoutEditorTray: View {
         .crestElevation(.panel)
     }
 
-    /// The presets, the components, and the strip a piece goes back to,
-    /// right under the components.
+    /// The presets and the components.
     private var sections: some View {
         VStack(alignment: .leading, spacing: CrestSpacing.extraLarge) {
             section {
@@ -98,7 +118,6 @@ struct BrowserLayoutEditorTray: View {
             } content: {
                 components
             }
-            BrowserLayoutEditorTrayFooter(session: session)
         }
     }
 
@@ -112,9 +131,8 @@ struct BrowserLayoutEditorTray: View {
 
     // MARK: - Actions - Header
 
-    /// The title and the buttons beside it, the default layout's button as
-    /// its symbol where its name doesn't fit, and the buttons under the
-    /// title where neither does.
+    /// The title and the buttons beside it, or under it where they don't
+    /// fit beside it.
     private var header: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 6) {
@@ -122,10 +140,14 @@ struct BrowserLayoutEditorTray: View {
                 Spacer(minLength: 8)
                 buttons(defaultLabel: .titleOnly)
             }
-            HStack(spacing: 6) {
+            // Under the title, the default layout keeps its name, so its
+            // symbol stands beside Undo and Redo only where nothing else fits.
+            VStack(alignment: .leading, spacing: CrestSpacing.medium) {
                 title
-                Spacer(minLength: 8)
-                buttons(defaultLabel: .iconOnly)
+                HStack(spacing: 4) {
+                    Spacer(minLength: 0)
+                    buttons(defaultLabel: .titleOnly, pairSpacing: 0)
+                }
             }
             VStack(alignment: .leading, spacing: CrestSpacing.medium) {
                 title
