@@ -11,7 +11,8 @@ namespace CrestCore.Contracts;
 /// range. Durations are in milliseconds, sizes in points, and the rest are
 /// fractions of their full value. `SpaceIcons` stays null until the person
 /// chooses how the Space switcher shows Spaces. `LibraryLayout` is the list or
-/// grid the Library shows on every Space and window.
+/// grid the Library shows on every Space and window. The left-handed choices
+/// move iPhone's and iPad's buttons only while `LeftHandedLayout` is on.
 public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial SurfaceMaterial, SurfaceTone SurfaceTone,
     double DarkSpaceDimming, double WindowBorderWidth, bool SidebarOnRight, AddressBarPlacement AddressBarPlacement,
     double SidebarRevealWidth, double SidebarRevealDelay, double SidebarSlideLength, bool RevealsSidebarInFullScreen,
@@ -20,7 +21,8 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
     double SpaceIconScale, double PeekSize, double PeekOpenLength, bool ShowsPictureInPictureBorder,
     bool UsesSquarePictureInPictureCorners, bool AllowsFloatingSidebar, bool PreviewsTabsOnHover, bool PreviewsFoldersOnHover,
     TabAppearance Tabs, AddressAppearance Address, FolderAppearance Folders, GroupAppearance Groups, double SpaceManagerOpenLength,
-    LibraryLayout LibraryLayout) {
+    LibraryLayout LibraryLayout, bool LeftHandedLayout, bool LeftHandedPageBar, bool LeftHandedAddressBarButtons,
+    bool LeftHandedTabListButtons, bool LeftHandedSpacePicker) {
     #region Static Variables
 
     private const double ContentScaleResponse = 0.5;
@@ -53,7 +55,9 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
             AppearanceSwitch.FoldersTintTitle.Standard),
         new GroupAppearance(AppearanceSwitch.GroupsAlwaysVisible.Standard, AppearanceSwitch.GroupsShowTabCounts.Standard,
             AppearanceSwitch.GroupsShowBorders.Standard, AppearanceSwitch.GroupsTintTitle.Standard),
-        AppearanceNumber.SpaceManagerOpenLength.Standard, LibraryLayout.List);
+        AppearanceNumber.SpaceManagerOpenLength.Standard, LibraryLayout.List, AppearanceSwitch.LeftHandedLayout.Standard,
+        AppearanceSwitch.LeftHandedPageBar.Standard, AppearanceSwitch.LeftHandedAddressBarButtons.Standard,
+        AppearanceSwitch.LeftHandedTabListButtons.Standard, AppearanceSwitch.LeftHandedSpacePicker.Standard);
 
     #endregion
 

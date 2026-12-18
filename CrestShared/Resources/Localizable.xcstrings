@@ -2316,6 +2316,9 @@
     "Address bar" : {
 
     },
+    "Address bar buttons" : {
+
+    },
     "Address field" : {
 
     },
@@ -8370,6 +8373,9 @@
         }
       }
     },
+    "Left-handed layout" : {
+
+    },
     "Let “%@” delete history?" : {
 
     },
@@ -8555,7 +8561,7 @@
     "Long press to choose a skin tone variation." : {
 
     },
-    "look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic animate the highlight when switching tabs tab switch animation glide" : {
+    "look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic animate the highlight when switching tabs tab switch animation glide left-handed left handed thumb" : {
 
     },
     "Look for Other Browsers" : {
@@ -10185,6 +10191,9 @@
 
     },
     "Page address" : {
+
+    },
+    "Page bar" : {
 
     },
     "Page bar for %@" : {
@@ -13931,6 +13940,9 @@
         }
       }
     },
+    "Space picker" : {
+
+    },
     "Space settings section" : {
 
     },
@@ -14728,6 +14740,9 @@
 
     },
     "Tab Icon" : {
+
+    },
+    "Tab list buttons" : {
 
     },
     "Tab Name" : {

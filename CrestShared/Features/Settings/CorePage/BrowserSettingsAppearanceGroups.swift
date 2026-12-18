@@ -11,6 +11,9 @@ struct BrowserSettingsAppearanceGroups: View {
 
     @State private var primary: BrowserSettingsPagePresenter
     @State private var more: BrowserSettingsPagePresenter
+    /// Whether the areas Left-handed layout moves show under its switch,
+    /// which the page forgets once it closes, as it does More Customization.
+    @State private var showsLeftHandedAreas = false
     @Environment(\.browserSettingsUsesLiveSidebar) private var usesLiveSidebar
     @Environment(\.browserTabPreviewHosting) private var previewHosting
 
@@ -57,9 +60,11 @@ struct BrowserSettingsAppearanceGroups: View {
         }
     }
 
+    /// The groups drawn one after another. The areas Left-handed layout moves
+    /// are drawn in the Window group, under its switch.
     private var primarySections: [SettingsPageSection] {
         var sections = (primary.content?.sections ?? []).filter {
-            ![SettingsSection.lookAndFeelPreview, .lookAndFeelReset].contains($0.section)
+            ![SettingsSection.lookAndFeelPreview, .lookAndFeelReset, .leftHandedLayout].contains($0.section)
         }
         if !usesLiveSidebar,
             let pageIndex = sections.firstIndex(where: { $0.section == .page }),
@@ -108,11 +113,37 @@ struct BrowserSettingsAppearanceGroups: View {
             }
         } content: {
             ForEach(section.rows, id: \.item) { row in
-                BrowserSettingsControlView(
-                    row: row, presenter: presenter,
-                    surfaces: BrowserSettingsSurfaceViews(appearanceAccentView: accent),
-                    openDestination: { _ in }, openSpace: nil, isAppearanceRow: true
-                )
+                control(row, presenter: presenter)
+                if row.item == .leftHandedLayout, let areas = leftHandedAreas {
+                    leftHandedCustomization(areas)
+                }
+            }
+        }
+    }
+
+    private func control(_ row: SettingsRow, presenter: BrowserSettingsPagePresenter) -> some View {
+        BrowserSettingsControlView(
+            row: row, presenter: presenter,
+            surfaces: BrowserSettingsSurfaceViews(appearanceAccentView: accent),
+            openDestination: { _ in }, openSpace: nil, isAppearanceRow: true
+        )
+    }
+
+    /// The areas Left-handed layout moves, which the core offers while it is
+    /// on, each with its own switch.
+    private var leftHandedAreas: SettingsPageSection? {
+        primary.content?.sections.first { $0.section == .leftHandedLayout }
+    }
+
+    /// The row that opens the areas' switches in place, and the switches
+    /// under it while it is open.
+    @ViewBuilder
+    private func leftHandedCustomization(_ areas: SettingsPageSection) -> some View {
+        CrestFormDisclosureRow(LocalizedStringKey(areas.title ?? ""), isExpanded: $showsLeftHandedAreas)
+            .accessibilityIdentifier("left-handed-customize")
+        if showsLeftHandedAreas {
+            ForEach(areas.rows, id: \.item) { row in
+                control(row, presenter: primary)
             }
         }
     }

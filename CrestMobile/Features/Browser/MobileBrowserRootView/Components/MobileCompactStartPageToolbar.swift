@@ -3,9 +3,11 @@ import SwiftUI
 struct MobileCompactStartPageToolbar: View {
     let showTabViewer: () -> Void
 
+    @Environment(\.layoutDirection) private var layoutDirection
+
     var body: some View {
         HStack {
-            Spacer()
+            if !swapsForLeftHand { Spacer() }
 
             GlassEffectContainer(spacing: 0) {
                 MobileCompactIconButton(
@@ -15,6 +17,8 @@ struct MobileCompactStartPageToolbar: View {
                 )
                 .accessibilityIdentifier(BrowserMobileAccessibilityID.tabViewerButton)
             }
+
+            if swapsForLeftHand { Spacer() }
         }
         .padding(
             .horizontal,
@@ -24,6 +28,12 @@ struct MobileCompactStartPageToolbar: View {
             .vertical,
             MobileBrowserChromeLayout.compactToolbarVerticalPadding
         )
+    }
+
+    /// Whether Left-handed layout puts Tabs on the left, as the page's bar
+    /// does.
+    private var swapsForLeftHand: Bool {
+        BrowserLeftHandedArea.pageBar.isSwapped(in: layoutDirection)
     }
 }
 
