@@ -203,9 +203,10 @@ extension BrowserMacAgents {
     /// Whether a form that would send what it holds as `submissions` keeps
     /// a password to `page`'s own site and out of any address: each goes to
     /// the page's origin, in the body of a POST. A form without a method
-    /// sends by GET.
+    /// sends by GET. A field outside a form has no submission to check,
+    /// since only the page's script could send it, and so keeps nothing.
     private static func keepsHome(_ submissions: [Submission], on page: BrowserPage) -> Bool {
-        guard let origin = origin(of: page) else { return false }
+        guard let origin = origin(of: page), !submissions.isEmpty else { return false }
         return submissions.allSatisfy { submission in
             submission.posts && URL(string: submission.action).flatMap(CredentialOrigin.init(url:)) == origin
         }

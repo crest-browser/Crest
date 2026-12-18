@@ -107,12 +107,16 @@ final class BrowserAgentSignInTests: XCTestCase {
 
         // A form that would send the password to another site or put it in
         // an address is never filled or asked about: one without a method,
-        // one that posts elsewhere, or one whose button does either.
+        // one that posts elsewhere, or one whose button does either. Fields
+        // outside a form, which only the page's script could send, aren't
+        // either.
         let form = #"<form method="post">"#
         let button = #"<button type="button">"#
         let elsewhere = "https://elsewhere.crest.test/sign-in"
         for document in [
             Self.signInDocument.replacingOccurrences(of: form, with: "<form>"),
+            Self.signInDocument.replacingOccurrences(of: form, with: "<div>")
+                .replacingOccurrences(of: "</form>", with: "</div>"),
             Self.signInDocument.replacingOccurrences(of: form, with: #"<form method="post" action="\#(elsewhere)">"#),
             Self.signInDocument.replacingOccurrences(of: button, with: #"<button formaction="\#(elsewhere)">"#),
             Self.signInDocument.replacingOccurrences(of: button, with: #"<button formmethod="get">"#),
