@@ -22,14 +22,14 @@ struct BrowserLayoutPinStrip: View {
     @State private var stage = BrowserSidebarSelectionStage()
 
     /// The line the tiles stand in: a cell each, as the line's buttons are.
-    private var run: BrowserPinnedTabRun {
+    private var run: BrowserPinnedTabArrangement.Run {
         let unit = BrowserLayoutPlan.unit
         guard form.isAcross else {
-            return BrowserPinnedTabRun(
+            return .init(
                 isAcross: false, tile: CGSize(width: unit, height: unit),
                 spacing: BrowserLayoutPlan.span(2) - 2 * unit, cornerRadius: BrowserLayoutPlan.plateRadius)
         }
-        return BrowserPinnedTabRun(
+        return .init(
             isAcross: true, tile: CGSize(width: grid.column, height: unit), spacing: grid.gap,
             cornerRadius: BrowserLayoutPlan.plateRadius)
     }
@@ -62,7 +62,7 @@ struct BrowserLayoutPinStrip: View {
         let shownID = context.window.shownTabID(in: context.space.id)
         let run = self.run
         return BrowserPinnedTabsDropSection(context: context)
-            .environment(\.browserPinnedTabRun, run)
+            .environment(\.browserPinnedTabArrangement, BrowserPinnedTabArrangement(run: run))
             .environment(\.browserSidebarSelectionStage, stage)
             .environment(model.sidebarInteraction)
             // The tiles hand their backgrounds here, under their icons, as

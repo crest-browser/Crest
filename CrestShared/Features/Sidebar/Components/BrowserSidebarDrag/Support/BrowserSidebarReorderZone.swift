@@ -231,6 +231,8 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
     var frame: CGRect
     var minimumHeight: CGFloat = 0
     var supportsTouch = false
+    /// How the pinned tabs stand where the zone takes them.
+    var pinnedArrangement = BrowserPinnedTabArrangement.grid
     /// The Space whose page drew the zone, or nil for one outside every
     /// Space's page, such as the Space switcher's or the page area's. A lift
     /// aimed at one Space's column reaches only its zones and those of none.

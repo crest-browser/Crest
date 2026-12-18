@@ -420,11 +420,12 @@ struct BrowserLayoutEditorFrames {
         grid: BrowserLayoutGrid? = nil, across: BrowserLayoutGrid? = nil,
         over place: BrowserLayoutPlan.Line.Place? = nil
     ) {
-        // Down a wide side, a piece takes rows only where it may grow
-        // there; anything else stands as tall as the sidebar draws it.
+        // Down a wide side, a piece takes rows where it may grow there or
+        // spreads what it holds over them; anything else stands as tall as
+        // the sidebar draws it.
         let span =
             form == .column
-            ? (piece.kind.side?.grows == true ? piece.kind.side : nil)
+            ? (piece.kind.side?.grows == true || BrowserLayoutPlan.spreadsOverRows(piece.kind) ? piece.kind.side : nil)
             : form.isAcross ? (piece.kind.bar ?? piece.kind.side) : (piece.kind.side ?? piece.kind.bar)
         // Across a wide side, a piece narrows to the fewest columns its kind
         // takes and widens to the side's end.

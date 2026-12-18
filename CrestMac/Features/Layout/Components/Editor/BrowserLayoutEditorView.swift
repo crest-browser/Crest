@@ -393,7 +393,7 @@ struct BrowserLayoutEditorView: View {
     private func measure(size: CGSize) -> @MainActor (DeviceLayout) -> BrowserLayoutEditorCanvas.Measure {
         let primary = model.sidebarWidth
         let drafts = widthDrafts
-        let pinnedHeight = pinnedHeight
+        let pinnedGrid = pinnedGrid
         let titleLine = windowControlsCenterY
         let blockGap = BrowserLayoutPlan.blockGap
         return { @MainActor layout in
@@ -405,19 +405,27 @@ struct BrowserLayoutEditorView: View {
             return .init(
                 plan: plan, frame: frame,
                 frames: BrowserLayoutEditorFrames(
-                    plan: plan, frame: frame, pinnedHeight: pinnedHeight, titleLine: titleLine,
+                    plan: plan, frame: frame, pinnedHeight: pinnedGrid.map { Self.height(of: $0, in: layout) },
+                    titleLine: titleLine,
                     blockGap: blockGap))
         }
     }
 
-    /// How tall the shown Space's pinned tabs stand down a wide side: their
-    /// grid, as the sidebar lays it out.
-    private var pinnedHeight: CGFloat? {
+    /// The shown Space's pinned tabs as the sidebar lays them out, or nil
+    /// while it has none.
+    private var pinnedGrid: BrowserPinnedTabReorderLayout? {
         guard let space = model.browser.shownSpace, !space.shownPins.isEmpty else { return nil }
         var grid = BrowserPinnedTabReorderLayout(ids: space.shownPins.map { .tab($0.id) })
             .applyingPreferences(width: BrowserChromeLayout.sidebarIdealWidth, touch: false)
         grid.tileSpacing = BrowserSidebarDensity.current.pinSpacing
-        return grid.height
+        return grid
+    }
+
+    /// How tall `grid` stands down a wide side of `layout`: spread over the
+    /// rows its piece takes there.
+    private static func height(of grid: BrowserPinnedTabReorderLayout, in layout: DeviceLayout) -> CGFloat {
+        let piece = layout.regions.flatMap(\.items).flatMap(BrowserLayoutPlan.pieces).first { $0.kind == .pinnedTabs }
+        return BrowserPinnedTabArrangement(rows: piece.map { Int($0.units) }).arranging(grid).height
     }
 
     // MARK: - Actions - Widths

@@ -46,7 +46,7 @@
       "platforms": [
         "mac"
       ],
-      "message": "Pinned tabs in a bar, a row or a rail are the sidebar's own pins, one to a column: the selection glides between them, and they keep the sidebar's menu, previews and drag to reorder. Pins per Row and Fill the Row now live on the Pinned Tabs piece in Customize Layout."
+      "message": "Pinned Tabs down a side take one to four rows, and the pins spread evenly over them, so its size makes the grid. In a bar, a row or a rail they are the sidebar's own pins, one to a column: the selection glides between them, and they keep the sidebar's menu, previews and drag to reorder. Pins per Row and Fill the Row now live on the Pinned Tabs piece in Customize Layout."
     }
   ]
 }

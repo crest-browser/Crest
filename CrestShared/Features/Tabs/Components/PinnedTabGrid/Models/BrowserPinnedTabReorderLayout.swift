@@ -28,8 +28,11 @@ struct BrowserPinnedTabReorderLayout: Equatable {
     var tileHeight: CGFloat = Self.cellHeight
     var tileSpacing: CGFloat = Self.spacing
     var minimumTileWidth: CGFloat = BrowserSidebarDensity(1).pinMinimumWidth(touch: false)
-    /// The line the tiles stand in, a cell each, or nil for the grid.
-    var run: BrowserPinnedTabRun?
+    /// The line the tiles stand in, a cell each, or nil for rows.
+    var run: BrowserPinnedTabArrangement.Run?
+    /// The rows a piece spreads the tiles over, or nil for as many as the
+    /// layout makes.
+    var rows: Int?
 
     var slots: [Slot] {
         var result = ids.filter { $0 != liftedID && !liftedIDs.contains($0) }.map(Slot.tab)
@@ -49,6 +52,12 @@ struct BrowserPinnedTabReorderLayout: Equatable {
             availableWidth.isFinite ? min(max(0, availableWidth), 10_000) : BrowserChromeLayout.sidebarIdealWidth
         let fitting = max(1, Int((width + tileSpacing) / (minimumTileWidth + tileSpacing)))
         let capacity = min(requested, fitting)
+        // Over a piece's rows the tiles spread evenly, as many to a row as
+        // fit there or as a chosen count allows.
+        if let rows, rows > 0 {
+            let most = preferredColumns == 0 ? min(fitting, 6) : capacity
+            return min(max(1, (slots.count + rows - 1) / rows), max(most, 1))
+        }
         // A chosen count is what the person asked for, so rows fill to it.
         // Only the automatic layout balances rows, which can land below it.
         guard preferredColumns == 0 else { return min(max(slots.count, 1), capacity) }

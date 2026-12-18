@@ -8,7 +8,7 @@ struct PinnedTabGridContent: View {
     let grid: PinnedTabGrid
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.browserPinnedTabRun) private var run
+    @Environment(\.browserPinnedTabArrangement) private var arrangement
     @State private var renamingAssignment: BrowserTabRuntimeAssignment?
     @State private var iconRequest: BrowserTabRuntimeAssignment?
     @State private var draftTitle = ""
@@ -142,14 +142,7 @@ struct PinnedTabGridContent: View {
         value.tabScale = tabScale
         value.tileHeight = BrowserSidebarDensity(tabScale).pinHeight(touch: capabilities.supportsTouch)
         value.tileSpacing = BrowserSidebarDensity.current.pinSpacing
-        // In a line, each tile takes a cell of it.
-        if let run {
-            value.run = run
-            value.fillsLastRow = false
-            value.tileHeight = run.tile.height
-            value.tileSpacing = run.spacing
-        }
-        return value
+        return arrangement.arranging(value)
     }
 
     private var renamingAssignmentIsLive: Bool {

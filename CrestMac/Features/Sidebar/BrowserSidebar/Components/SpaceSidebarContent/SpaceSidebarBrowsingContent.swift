@@ -101,7 +101,9 @@ struct SpaceSidebarBrowsingContent: View {
         -> some View
     {
         if piece.kind == .pinnedTabs {
+            // The pins spread over the rows the piece takes.
             pinnedSection(listContext, hasPinnedTabs: hasPinnedTabs)
+                .environment(\.browserPinnedTabArrangement, BrowserPinnedTabArrangement(rows: Int(piece.units)))
         } else if piece.kind == .openTabs {
             if let height = BrowserLayoutPlan.rowsHeight(of: piece) {
                 VStack(spacing: 0) {

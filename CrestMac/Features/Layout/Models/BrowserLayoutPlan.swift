@@ -203,6 +203,13 @@ struct BrowserLayoutPlan {
         piece.kind.controlUnits == nil && piece.grows && piece.kind.side?.grows == true
     }
 
+    /// Whether a piece of `kind` down a wide side spreads what it holds
+    /// over the rows it takes, as the pinned tabs do, rather than growing
+    /// into them.
+    nonisolated static func spreadsOverRows(_ kind: LayoutPieceKind) -> Bool {
+        kind == .pinnedTabs
+    }
+
     /// How tall `piece` stands down a wide side at the rows it is given,
     /// for a piece that may grow there but doesn't; nil for one that grows
     /// or draws its own height.

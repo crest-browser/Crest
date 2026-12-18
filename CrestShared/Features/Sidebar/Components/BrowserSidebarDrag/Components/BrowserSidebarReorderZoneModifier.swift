@@ -30,6 +30,7 @@ struct BrowserSidebarReorderZoneModifier: ViewModifier {
     @Environment(\.browserSidebarDropViewportID) private var sidebarViewportID
     @Environment(\.sidebarSpaceIsSelected) private var isSelected
     @Environment(\.sidebarSpacePresentation) private var presentation
+    @Environment(\.browserPinnedTabArrangement) private var pinnedArrangement
 
     func body(content: Content) -> some View {
         let isActive =
@@ -62,7 +63,8 @@ struct BrowserSidebarReorderZoneModifier: ViewModifier {
                         scrollRegionID: scrollRegionID,
                         contentSpace: contentSpace,
                         sidebarViewportID: sidebarViewportID,
-                        space: presentation?.assignment
+                        space: presentation?.assignment,
+                        pinnedArrangement: pinnedArrangement
                     )
                 }
             }
@@ -82,6 +84,7 @@ private struct BrowserSidebarReorderZoneGeometryObserver: View {
     let contentSpace: NamedCoordinateSpace?
     let sidebarViewportID: UUID?
     let space: BrowserSpaceRuntimeAssignment?
+    let pinnedArrangement: BrowserPinnedTabArrangement
 
     /// What the zone last measured. A zone that leaves the screen and comes
     /// back in the same place measures nothing new, so it registers this again.
@@ -95,6 +98,7 @@ private struct BrowserSidebarReorderZoneGeometryObserver: View {
         let visibleRegion = visibleRegion
         let supportsTouch = supportsTouch
         let space = space
+        let pinnedArrangement = pinnedArrangement
         let contentSpace = contentSpace
         Color.clear
             .allowsHitTesting(false)
@@ -117,6 +121,7 @@ private struct BrowserSidebarReorderZoneGeometryObserver: View {
                     frame: frame,
                     minimumHeight: minimumHeight,
                     supportsTouch: supportsTouch,
+                    pinnedArrangement: pinnedArrangement,
                     space: space)
             } action: { zone in
                 measuredZone = zone

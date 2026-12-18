@@ -18,7 +18,7 @@ struct PinnedTabInteractionSurface: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sidebarSpacePresentation) private var presentation
     @Environment(\.browserPinnedTileZoom) private var zoom
-    @Environment(\.browserPinnedTabRun) private var run
+    @Environment(\.browserPinnedTabArrangement) private var arrangement
 
     #if os(macOS)
         @Environment(\.browserSidebarSelectionStage) private var stage
@@ -34,7 +34,7 @@ struct PinnedTabInteractionSurface: ViewModifier {
                     tab: statusSource,
                     style: BrowserTabStatusSurfaceStyle(
                         accent: selectionAccent,
-                        cornerRadius: run?.cornerRadius ?? BrowserSidebarMetrics.layerCornerRadius(),
+                        cornerRadius: arrangement.run?.cornerRadius ?? BrowserSidebarMetrics.layerCornerRadius(),
                         barOpacity: CrestOpacity.prominentStatusSurface)
                 )
             }
@@ -49,7 +49,7 @@ struct PinnedTabInteractionSurface: ViewModifier {
                 BrowserTabAppearanceSurface(
                     appearance: appearance, accent: resolvedAccent,
                     isPinned: true, isSelected: isSelected, isHovering: isHovering,
-                    selectionEmphasis: isMultiSelected, zoom: zoom, cornerRadius: run?.cornerRadius,
+                    selectionEmphasis: isMultiSelected, zoom: zoom, cornerRadius: arrangement.run?.cornerRadius,
                     sidebarPin: sidebarPin)
             )
             .animation(CrestMotion.palette.unlessReducingMotion(reduceMotion), value: resolvedAccent)

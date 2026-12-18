@@ -664,8 +664,9 @@ final class BrowserSidebarReorderState {
         let ordered = section.rows(from: registeredRows(in: space))
         let emptyHeight = max(zone.minimumHeight, ordered.isEmpty ? zone.frame.height : 0)
         return (
-            pinnedLayout(ids: ordered.map(\.id), in: space).applyingPreferences(
-                width: zone.frame.width, touch: zone.supportsTouch), zone.frame, emptyHeight
+            zone.pinnedArrangement.arranging(
+                pinnedLayout(ids: ordered.map(\.id), in: space).applyingPreferences(
+                    width: zone.frame.width, touch: zone.supportsTouch)), zone.frame, emptyHeight
         )
     }
 
