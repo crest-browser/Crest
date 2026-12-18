@@ -277,6 +277,7 @@ public sealed partial class BrowserContractsTests {
         Choose("tel", SitePermissionDecision.DenyPersistently);
         Assert.Equal([new SiteControlDecisionTitle(Decision: SitePermissionDecision.GrantPersistently),
             new SiteControlNamedText(Label: SiteControlLabel.Blocked, Argument: "tel")], Assert.IsType<SettingsJoinedText>(Apps()).Parts);
+        Assert.Equal("2 allowed", host.Read().Navigation.RootPages.Single(link => link.Title == SiteControlLabel.Permissions).Value);
         Choose(null, SitePermissionDecision.DenyPersistently);
         Assert.Equal(new SiteControlDecisionTitle(Decision: SitePermissionDecision.DenyPersistently), Apps());
 
