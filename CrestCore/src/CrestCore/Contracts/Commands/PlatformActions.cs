@@ -43,7 +43,7 @@ public sealed record ToggleUtility(UtilitySurface Surface) : PlatformAction;
 public sealed record PresentUtility(UtilitySurface Surface) : PlatformAction;
 
 /// Applies `Filter` to the `Surface` utility list.
-public sealed record ChooseUtilityFilter(UtilitySurface Surface, UtilityFilter Filter) : PlatformAction;
+public sealed record ChooseUtilityFilter(UtilitySurface Surface, UtilityFilter Filter, LibraryChip? Website = null, Guid? SpaceId = null) : PlatformAction;
 
 /// Opens the application's Settings surface.
 public sealed record OpenSettings() : PlatformAction;
