@@ -62,12 +62,18 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
                 .Select(permission => Permission(app, target, origin, permission))]
             : [];
 
-    /// Composes the accessible name from the localized permission and current decision.
+    /// Composes the accessible name from the localized permission and current
+    /// decision. A site that asks names what the Space allows it without
+    /// asking, as the apps its links open.
     private static PanelPermissionReading Permission(CrestApp app, SiteControlTarget target, SiteOrigin origin, SitePermission permission) {
         var decision = app.Device.Answer(new SiteDecision(SpaceId: target.SpaceId, Origin: origin, Permission: permission, Detail: null)).Decision;
         SettingsText selected = decision.Asks || permission.FollowsAppSettings && decision.Grants
             ? new SiteControlPermissionAsk(Permission: permission)
             : new SiteControlDecisionTitle(Decision: decision);
+        if (decision.Asks && app.Device.AllowedDetails(target.SpaceId, origin, permission) is { Count: > 0 } allowed)
+            selected = new SettingsJoinedText(TextJoinStyle.MiddleDot, [selected, allowed.Count == 1
+                ? new SiteControlNamedText(Label: SiteControlLabel.Allowed, Argument: allowed[0])
+                : new SettingsCountText(SettingsLabel.AppsAllowed, allowed.Count)]);
         return new(
             Permission: permission,
             Selection: selected,

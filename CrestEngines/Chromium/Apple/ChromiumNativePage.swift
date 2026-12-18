@@ -36,6 +36,8 @@
         /// host told twice, asks once.
         private var isShown = false
         private(set) var disposed = false
+        /// Whether the page shows in a window now, as asking about it needs.
+        var isOnScreen: Bool { !disposed && isShown && surface.presentation == .presented && surface.window != nil }
         @ObservationIgnored private var externalApplication: (dismissal: BrowserPromptDismissal, isCurrent: () -> Bool)?
         /// What waits for the engine: each script evaluation by its identity.
         var evaluations: [UUID: CheckedContinuation<String?, Never>] = [:]
@@ -362,10 +364,16 @@
         // MARK: - Actions - Prompts
 
         /// Ask in the source window, then recheck the document and the core's
-        /// Space and site decision before opening or saving anything.
+        /// Space and site decision before opening or saving anything. A page
+        /// that `closesAfter` asks in place of the page that opened it for the
+        /// link, and closes once the link is settled, unless it is still
+        /// asking about an earlier one, which closes it instead.
         func requestExternalApplication(
-            _ link: BrowserCopiedLink, origin: SiteOrigin, core: CrestCore, isCurrent: @escaping () -> Bool
+            _ link: BrowserCopiedLink, origin: SiteOrigin, core: CrestCore, closesAfter: Bool,
+            isCurrent: @escaping () -> Bool
         ) async {
+            let settles = closesAfter && externalApplication == nil
+            defer { if settles { _ = try? core.send(CloseExternalApplicationStandIn(pageID: pageID)) } }
             guard let destination = link.url, let owner = pageHost,
                 let window = surface.window as? BrowserMacWindow, let shownIn = window.windowID,
                 window.attachedSheet == nil, externalApplication == nil

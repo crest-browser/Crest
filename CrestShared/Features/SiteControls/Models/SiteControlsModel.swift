@@ -420,6 +420,18 @@ final class SiteControlsModel {
     func wasAsked(for permission: SitePermission, decision: SitePermissionDecision) -> Bool {
         decision.verdict != .ask || page.sitePermissionRequests.current?.permission == permission
             || (permission == .popups && page.blockedPopupNotice != nil)
+            || allowedApps(for: permission, decision: decision) != nil
+    }
+
+    /// What the row for the apps a site's links open reads while the site
+    /// asks and the Space lets it open some without asking, as the core
+    /// names them; nil otherwise.
+    func allowedApps(for permission: SitePermission, decision: SitePermissionDecision) -> String? {
+        guard permission == .externalApplications, decision.verdict == .ask,
+            let selection = prepared?.permissions.first(where: { $0.permission == permission })?.selection,
+            selection != String(localized: permission.title(for: decision))
+        else { return nil }
+        return selection
     }
 
     func setDecision(_ decision: SitePermissionDecision, for permission: SitePermission) {

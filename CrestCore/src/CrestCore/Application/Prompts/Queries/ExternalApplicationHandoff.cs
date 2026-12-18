@@ -29,7 +29,7 @@ public sealed record ExternalApplicationHandoff(Guid WindowId, Guid PageId, Guid
 
     internal override ExternalApplicationPlan Answer(CrestApp app) {
         if (!app.Device.Platform.Prompts.HandlesExternalApplications || Choice is { Grants: false } ||
-            !Origin.IsValid || DestinationScheme() is not { } scheme ||
+            !Origin.IsValid || UrlScheme.SpelledIn(Destination) is not { } scheme ||
             UrlScheme.DispositionOf(scheme, isAppInitiated: false) != ExternalSchemeDisposition.HandOff ||
             app.Prompts.Asking(PageId) is not { } page || page.SpaceId != SpaceId || !Shows(app, page) ||
             PromptContext.AccessibleSpace(app.Device, page.WorkspaceId, SpaceId) is not { } space)
@@ -44,15 +44,6 @@ public sealed record ExternalApplicationHandoff(Guid WindowId, Guid PageId, Guid
             ? new DecideSitePermission(SpaceId, Origin, permission, scheme, SitePermissionDecision.GrantPersistently)
             : null;
         return new(Opens: true, Prompt: null, remember);
-    }
-
-    /// The destination's scheme in lowercase, read from its spelling, or null
-    /// when it starts with none. An app's link need not be one `Uri` reads:
-    /// a site may put a whole encoded web address where a host would be. A
-    /// single letter is a drive, as `Uri` reads `C:\`, never an app's scheme.
-    private string? DestinationScheme() {
-        int colon = Destination.IndexOf(':', StringComparison.Ordinal);
-        return colon > 1 && Uri.CheckSchemeName(Destination[..colon]) ? Destination[..colon].ToLowerInvariant() : null;
     }
 
     /// A transient Quick Window carries its native frame ID. The browser

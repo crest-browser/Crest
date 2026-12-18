@@ -41,6 +41,14 @@ internal sealed partial class Device {
                 question.Detail, locked));
     }
 
+    /// The details of `permission` a Space allows at `origin` while the site
+    /// itself asks, as Site Controls shows them.
+    internal IReadOnlyList<string> AllowedDetails(Guid spaceId, SiteOrigin origin, SitePermission permission) {
+        var (keeps, locked) = ChoiceScope(spaceId);
+        var group = PermissionGroups()(spaceId);
+        lock (gate) return (keeps ? keptPermissions : passingPermissions).AllowedDetails(group, origin, permission, locked);
+    }
+
     public SitePermissionAnswer Answer(CaptureDecision question) {
         ArgumentNullException.ThrowIfNull(question);
         var (keeps, locked) = ChoiceScope(question.SpaceId);

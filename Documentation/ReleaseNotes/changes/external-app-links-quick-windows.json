@@ -17,6 +17,24 @@
         "windows",
         "linux"
       ]
+    },
+    {
+      "id": "external-app-links-from-new-windows",
+      "category": "fixed",
+      "message": "On Chromium, an Open in app button in a tab that opens its link in a new window now asks to open the app, or opens it as you chose for the site, instead of leaving a blank tab.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "external-app-links-follow-site-controls",
+      "category": "fixed",
+      "message": "A site set to Block for External Apps in Site Controls now stays blocked, even for apps you allowed it to open before, and Site Controls shows which apps a site may open without asking.",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ]
     }
   ]
 }

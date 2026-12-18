@@ -63,22 +63,44 @@ public sealed class SitePermissionLedger {
     #region Actions - Decisions
 
     /// The choice that answers one request in a Space of the group `spaces`
-    /// names: a session answer, the first Space's first, else the latest
-    /// choice any of them kept. A locked Space, an origin the rules cannot
-    /// read and a detail that is not one answer Ask.
+    /// names. The site's own Allow or Block answers every request; while the
+    /// site asks, the choice for the request's detail does. A locked Space,
+    /// an origin the rules cannot read and a detail that is not one answer
+    /// Ask.
     public SitePermissionDecision Decision(IReadOnlyList<Guid> spaces, SiteOrigin origin, SitePermission permission, string? detail,
         bool isLocked) {
         ArgumentNullException.ThrowIfNull(spaces);
         ArgumentNullException.ThrowIfNull(origin);
         ArgumentNullException.ThrowIfNull(permission);
         if (isLocked || !origin.IsValid || !IsValidDetail(detail)) return SitePermissionDecision.Ask;
-        var key = new SitePermissionKey(origin, permission, detail);
-        foreach (var candidate in detail is null ? [key] : new[] { key, key with { Detail = null } }) {
-            foreach (var space in spaces)
-                if (session.TryGetValue(space, out var decisions) && decisions.TryGetValue(candidate, out var decision)) return decision;
-            if (Kept(spaces, candidate) is { } saved) return saved.Decision;
-        }
-        return SitePermissionDecision.Ask;
+        if (Answer(spaces, new SitePermissionKey(origin, permission, Detail: null)) is { } site) return site;
+        return detail is null ? SitePermissionDecision.Ask
+            : Answer(spaces, new SitePermissionKey(origin, permission, detail)) ?? SitePermissionDecision.Ask;
+    }
+
+    /// The details of `permission` the group `spaces` names allows at
+    /// `origin` while the site itself asks, in order: none where the site
+    /// allows or blocks, or the Space is locked.
+    public IReadOnlyList<string> AllowedDetails(IReadOnlyList<Guid> spaces, SiteOrigin origin, SitePermission permission,
+        bool isLocked) {
+        ArgumentNullException.ThrowIfNull(spaces);
+        ArgumentNullException.ThrowIfNull(origin);
+        ArgumentNullException.ThrowIfNull(permission);
+        if (isLocked || !origin.IsValid || Answer(spaces, new SitePermissionKey(origin, permission, Detail: null)) is not null) return [];
+        var keys = spaces.SelectMany(space => session.TryGetValue(space, out var answers) ? answers.Keys : Enumerable.Empty<SitePermissionKey>())
+            .Concat(persistent.Where(record => spaces.Contains(record.Space)).Select(Key));
+        return [.. keys.Where(key => key.Origin == origin && key.Permission == permission && key.Detail is not null)
+            .Select(key => key.Detail!).Distinct(StringComparer.Ordinal)
+            .Where(detail => Answer(spaces, new SitePermissionKey(origin, permission, detail)) is { Grants: true })
+            .Order(StringComparer.Ordinal)];
+    }
+
+    /// The group's answer for `key`: a session answer, the first Space's
+    /// first, else the latest choice any of them kept; null for none.
+    private SitePermissionDecision? Answer(IReadOnlyList<Guid> spaces, SitePermissionKey key) {
+        foreach (var space in spaces)
+            if (session.TryGetValue(space, out var decisions) && decisions.TryGetValue(key, out var decision)) return decision;
+        return Kept(spaces, key)?.Decision;
     }
 
     /// The latest record any of `spaces` keeps for `key`, or null.
@@ -111,7 +133,8 @@ public sealed class SitePermissionLedger {
 
     /// Records one answer for the group `spaces` names, in its first Space,
     /// clearing the same choice from the others, so the answer is the
-    /// group's. Ask clears both the session and the saved choice; a session
+    /// group's. A site's own choice replaces its choices for each detail of
+    /// the capability. Ask clears both the session and the saved choice; a session
     /// answer overrides the saved choice without replacing it, in any Space of
     /// the group; a persistent answer replaces both and keeps an existing
     /// record's identity.
@@ -133,6 +156,7 @@ public sealed class SitePermissionLedger {
         var space = spaces[0];
         bool persistenceChanged = decision.Record(this, space, key, recordId, now);
         foreach (var other in spaces.Skip(1)) persistenceChanged |= decision.Overrule(this, other, key);
+        if (detail is null) persistenceChanged |= ForgetDetails(spaces, origin, permission);
         return new(persistenceChanged, [.. spaces.Select(member => new SitePermissionChange(member, new(origin, permission, detail,
             !decision.Grants)))]);
     }
@@ -153,6 +177,16 @@ public sealed class SitePermissionLedger {
     internal bool Forget(Guid space, SitePermissionKey key) {
         if (session.TryGetValue(space, out var cleared)) cleared.Remove(key);
         return persistent.RemoveAll(record => record.Space == space && Key(record) == key) > 0;
+    }
+
+    /// Clears every session and saved choice for a detail of `permission` at
+    /// `origin` in `spaces`, and says whether a saved one went.
+    private bool ForgetDetails(IReadOnlyList<Guid> spaces, SiteOrigin origin, SitePermission permission) {
+        bool Matches(SitePermissionKey key) => key.Detail is not null && key.Origin == origin && key.Permission == permission;
+        foreach (var space in spaces)
+            if (session.TryGetValue(space, out var answers))
+                foreach (var key in answers.Keys.Where(Matches).ToList()) answers.Remove(key);
+        return persistent.RemoveAll(record => spaces.Contains(record.Space) && Matches(Key(record))) > 0;
     }
 
     /// Clears the session answer for `key` in `space`, leaving the saved
