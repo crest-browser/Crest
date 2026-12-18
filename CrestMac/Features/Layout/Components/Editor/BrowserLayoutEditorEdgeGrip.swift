@@ -1,14 +1,15 @@
 import SwiftUI
 
-/// A closed edge in the editor: a grip naming the region it opens, dragged
-/// inward, clicked, or with a piece dropped on it, and while a piece is
-/// dragged, the band along the edge it lands in, which lights up under the
-/// piece.
+/// A closed edge in the editor: a grabber at the window's edge, which a
+/// drag inward opens the region from, as wide as the drag reaches, or a
+/// click or a piece dropped on it opens; and while a piece is dragged, the
+/// band along the edge it lands in, which lights up under the piece.
 struct BrowserLayoutEditorEdgeGrip: View {
     // MARK: - Static Variables
 
-    /// How tall the grip's pill stands, a flat pill on the Space's colours.
-    private static let gripHeight: CGFloat = 24
+    /// How far the grabber's middle stands in from the window's edge, which
+    /// the region it opens grows from. Its band starts the page's inset in.
+    static let edgeInset: CGFloat = 8
 
     // MARK: - Variables
 
@@ -20,6 +21,7 @@ struct BrowserLayoutEditorEdgeGrip: View {
     let release: (CGFloat) -> Void
 
     @State private var isHovering = false
+    @State private var isHeld = false
 
     /// Whether a piece is being dragged, which shows the band.
     private var isDragging: Bool { session.status != nil }
@@ -53,19 +55,32 @@ struct BrowserLayoutEditorEdgeGrip: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay { grip.opacity(isOpening ? 0 : 1) }
+        .overlay(alignment: gripAlignment) {
+            BrowserLayoutEditorGrabber(
+                isVertical: edge.isSide, length: BrowserLayoutEditorRegionHandle.length,
+                isHovered: isHovering || isTargeted, isHeld: isHeld
+            )
+            .padding(Self.edgeInset - BrowserLayoutEditorFrame.pageInset - BrowserLayoutEditorGrabber.thickness / 2)
+            .opacity(isOpening ? 0 : 1)
+        }
         .overlay {
             if !isDragging {
                 BrowserLayoutEditorPointerInput(
                     cursor: edge.isSide ? .resizeLeftRight : .resizeUpDown,
                     hover: { isHovering = $0 },
-                    drag: { pull(inward($0)) },
-                    dragEnd: { release(inward($0)) },
+                    drag: {
+                        isHeld = true
+                        pull(inward($0))
+                    },
+                    dragEnd: {
+                        isHeld = false
+                        release(inward($0))
+                    },
                     click: { _ in session.open(edge) }
                 )
             }
         }
-        .help(Text("Drag inward to open \(Text(edge.title)), or click"))
+        .help(Text("Drag inward to open \(Text(edge.title))"))
         .accessibilityElement()
         .accessibilityLabel(Text(edge.title))
         .accessibilityAddTraits(.isButton)
@@ -84,28 +99,13 @@ struct BrowserLayoutEditorEdgeGrip: View {
         }
     }
 
-    private var grip: some View {
-        Label {
-            Text(edge.title)
-        } icon: {
-            Image(systemName: "plus")
+    /// Where the grabber stands in the band: against the window's edge.
+    private var gripAlignment: Alignment {
+        switch edge {
+        case .leading: .leading
+        case .trailing: .trailing
+        case .top: .top
+        default: .bottom
         }
-        .labelStyle(.titleAndIcon)
-        .font(.caption.weight(.semibold))
-        .foregroundStyle(isTargeted || isHovering ? .primary : .secondary)
-        .padding(.horizontal, 10)
-        .frame(height: Self.gripHeight)
-        .background {
-            Capsule()
-                .fill(isTargeted ? CrestColor.selection : isHovering ? CrestColor.selection : CrestColor.hover)
-                .overlay {
-                    Capsule().strokeBorder(
-                        isHovering ? CrestColor.selectedBorder : CrestColor.subtleBorder,
-                        lineWidth: CrestLayout.hairline)
-                }
-        }
-        .fixedSize()
-        .rotationEffect(edge.isSide ? .degrees(edge == .leading ? -90 : 90) : .zero)
-        .scaleEffect(isTargeted ? 1.06 : 1)
     }
 }

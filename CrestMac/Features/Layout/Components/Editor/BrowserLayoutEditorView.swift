@@ -65,6 +65,8 @@ struct BrowserLayoutEditorView: View {
     /// How far from the window's edge each closed edge's grip stood when its
     /// pull began, which the region it opens grows from.
     @State private var openingStarts: [LayoutEdge: CGFloat] = [:]
+    /// The rows each bar had when its grabber's drag began.
+    @State private var rowStarts: [LayoutEdge: Int] = [:]
     @State private var windowControls = BrowserWindowControlsAnchor()
     @FocusState private var isFocused: Bool
 
@@ -162,7 +164,7 @@ struct BrowserLayoutEditorView: View {
             if let shown = session.shown, pieces.editor != nil {
                 ForEach(frame.closedEdges(of: shown), id: \.edge.tag) { zone in
                     BrowserLayoutEditorEdgeGrip(session: session, edge: zone.edge) { pull in
-                        pullOpen(zone.edge, by: pull, from: zone, in: frame)
+                        pullOpen(zone.edge, by: pull)
                     } release: { pull in
                         releaseOpen(zone.edge, by: pull)
                     }
@@ -211,7 +213,8 @@ struct BrowserLayoutEditorView: View {
     }
 
     /// The handle on each open region's inner edge: down a side's, which
-    /// drags its width, and across a bar's. Clicked, each picks its region.
+    /// drags its width, and across a bar's, which drags its rows. Clicked,
+    /// each picks its region.
     private func regionHandles(plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame) -> some View {
         let sides = [(plan.primary, true), (plan.secondary, false)].compactMap { side, isPrimary in
             side.map { ($0, isPrimary) }
@@ -220,10 +223,10 @@ struct BrowserLayoutEditorView: View {
         return ZStack(alignment: .topLeading) {
             ForEach(sides, id: \.0.region.edge.tag) { side, isPrimary in
                 let rect = frame.side(side.edge)
-                BrowserLayoutEditorRegionHandle(session: session, region: side.region) { translation in
+                BrowserLayoutEditorRegionHandle(session: session, region: side.region) { growth in
                     // A drag starts from the side's own width, not the
                     // narrower one a small window gives it here.
-                    draftWidth(of: side, by: translation, from: shownWidth(of: side, isPrimary: isPrimary, in: plan))
+                    draftWidth(of: side, by: growth, from: shownWidth(of: side, isPrimary: isPrimary, in: plan))
                 } endResize: {
                     commitWidth(of: side, isPrimary: isPrimary)
                 }
@@ -232,23 +235,35 @@ struct BrowserLayoutEditorView: View {
             }
             ForEach(bars, id: \.region.edge.tag) { bar in
                 let rect = frame.rect(of: bar.region.edge)
-                BrowserLayoutEditorRegionHandle(session: session, region: bar.region, resize: nil, endResize: {})
-                    .position(x: rect.midX, y: bar.region.edge == .top ? rect.maxY : rect.minY)
+                BrowserLayoutEditorRegionHandle(session: session, region: bar.region) { growth in
+                    draftRows(of: bar, by: growth)
+                } endResize: {
+                    rowStarts[bar.region.edge] = nil
+                    session.endRows()
+                }
+                .position(x: rect.midX, y: bar.region.edge == .top ? rect.maxY : rect.minY)
             }
         }
         .frame(width: frame.size.width, height: frame.size.height, alignment: .topLeading)
     }
 
+    /// Gives `bar` another row, or takes one away, as its grabber is dragged
+    /// `growth` toward the page, or away from it, past half a row.
+    private func draftRows(of bar: BrowserLayoutPlan.Bar, by growth: CGFloat) {
+        let edge = bar.region.edge
+        let start = rowStarts[edge] ?? bar.rows.count
+        rowStarts[edge] = start
+        let step = BrowserLayoutPlan.fieldHeight + BrowserLayoutPlan.rowGap
+        session.draftRows(of: edge, start + Int((growth / step).rounded()))
+    }
+
     /// Opens the closed region along `edge` as its grip is pulled `pull`
     /// inward: a side as wide as the pointer reaches, or a bar once the
     /// pointer passes half its row.
-    private func pullOpen(
-        _ edge: LayoutEdge, by pull: CGFloat, from zone: BrowserLayoutEditorFrame.Zone,
-        in frame: BrowserLayoutEditorFrame
-    ) {
-        // The grip stands in the band, short of the window's edge, which the
-        // region grows from.
-        let start = openingStarts[edge] ?? depth(of: zone, in: frame)
+    private func pullOpen(_ edge: LayoutEdge, by pull: CGFloat) {
+        // The grabber stands short of the window's edge, which the region
+        // grows from.
+        let start = openingStarts[edge] ?? BrowserLayoutEditorEdgeGrip.edgeInset
         openingStarts[edge] = start
         let depth = start + pull
         guard edge.isSide else {
@@ -269,17 +284,6 @@ struct BrowserLayoutEditorView: View {
         let width = widthDrafts.removeValue(forKey: edge) ?? CGFloat(LayoutEdge.standardSideWidth)
         guard session.opening != nil else { return }
         session.endOpening(edge, extent: Double(edge.isSide ? width : start + pull))
-    }
-
-    /// How far the middle of a closed edge's grip stands from the window's
-    /// edge.
-    private func depth(of zone: BrowserLayoutEditorFrame.Zone, in frame: BrowserLayoutEditorFrame) -> CGFloat {
-        switch zone.edge {
-        case .leading: zone.rect.midX
-        case .trailing: frame.size.width - zone.rect.midX
-        case .top: zone.rect.midY
-        default: frame.size.height - zone.rect.midY
-        }
     }
 
     /// The handle at `corner`'s inner tip, which gives the corner to its
@@ -352,7 +356,9 @@ struct BrowserLayoutEditorView: View {
         return isPrimary ? plan.primaryWidth(keeping: model.sidebarWidth) : plan.secondaryWidth
     }
 
-    private func draftWidth(of side: BrowserLayoutPlan.Side, by translation: CGFloat, from width: CGFloat) {
+    /// Widens `side` from `width` by `growth`, how far its handle has been
+    /// dragged toward the page, or narrows it for less than nothing.
+    private func draftWidth(of side: BrowserLayoutPlan.Side, by growth: CGFloat, from width: CGFloat) {
         let edge = side.region.edge
         let revision = session.shown?.revision
         guard widthRevisions[edge] == nil || widthRevisions[edge] == revision else {
@@ -362,7 +368,7 @@ struct BrowserLayoutEditorView: View {
         widthRevisions[edge] = revision
         let start = widthStarts[edge] ?? width
         widthStarts[edge] = start
-        let moved = start + (side.edge == .leading ? translation : -translation)
+        let moved = start + growth
         widthDrafts[edge] = min(
             CGFloat(LayoutEdge.wideMaximumWidth), max(CGFloat(LayoutEdge.railMinimumWidth), moved))
     }

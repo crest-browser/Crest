@@ -167,6 +167,9 @@ struct BrowserLayoutPlan {
     static let widgetsHeight: CGFloat = 138
     /// The corners of a piece's plate in the layout editor.
     static var plateRadius: CGFloat { CrestRadius.compact + 2 }
+    /// How far the layout editor's plate under the pinned tabs holds their
+    /// tiles in from its edge, as a container holds what it contains.
+    static var tileInset: CGFloat { BrowserSidebarMetrics.containerPadding }
     /// How far `units` grid units reach, with the gutters between them.
     nonisolated static func span(_ units: Int) -> CGFloat {
         CGFloat(units) * unit + CGFloat(max(0, units - 1)) * gutter

@@ -219,7 +219,8 @@ struct BrowserLayoutEditorFrames {
     private func columnHeight(_ piece: LayoutPiece, in side: BrowserLayoutPlan.Side) -> CGFloat {
         if piece.kind == .addressField, !side.isRail { return BrowserLayoutPlan.fieldHeight }
         if piece.kind.controlUnits != nil || piece.kind == .addressField { return BrowserLayoutPlan.unit }
-        if !side.isRail, piece.kind == .pinnedTabs { return pinnedHeight }
+        // The plate under the pinned tabs holds their grid in from its edge.
+        if !side.isRail, piece.kind == .pinnedTabs { return pinnedHeight + 2 * BrowserLayoutPlan.tileInset }
         if !side.isRail, piece.kind == .widgets { return BrowserLayoutPlan.widgetsHeight }
         if !side.isRail, piece.kind == .openTabs {
             return BrowserLayoutPlan.span(max(1, Int(piece.kind.side?.minimum ?? 1)))

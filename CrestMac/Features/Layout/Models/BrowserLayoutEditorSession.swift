@@ -103,8 +103,9 @@ final class BrowserLayoutEditorSession {
     /// The layout with a piece at the size its handle is dragged to, while
     /// the core keeps it there. The canvas draws it itself.
     @ObservationIgnored private(set) var sizing: DeviceLayout?
-    /// The layout with a closed region opened, while its grip is dragged
-    /// inward, which the editor draws in full, the page making room for it.
+    /// The layout with a region as its grabber drags it: a closed one
+    /// opened, or a bar given another row or giving one up, which the
+    /// editor draws in full, the page making room for it.
     private(set) var opening: DeviceLayout?
     /// What the editor has picked: a piece, a side or bar, or a corner.
     var selected: Selection?
@@ -407,6 +408,31 @@ final class BrowserLayoutEditorSession {
             return
         }
         commit(candidate)
+    }
+
+    /// Shows the bar along `edge` `rows` rows tall while its grabber is
+    /// dragged, its pieces making room for a new row or taking in the ones
+    /// of a row it gives up, or as it is when `rows` is what it has.
+    func draftRows(of edge: LayoutEdge, _ rows: Int) {
+        guard let shown, drag == nil, sizing == nil else { return }
+        let candidate = BrowserLayoutEdit.settingRows(of: edge, to: rows, in: shown)
+        let draft = candidate == shown ? nil : candidate
+        guard draft != opening else { return }
+        if let draft, let problem = problem(in: draft) {
+            message = String(localized: problem.message)
+            return
+        }
+        opening = draft
+        drafter?()
+    }
+
+    /// Keeps the rows a bar's grabber was let go at, as a change Undo takes
+    /// back.
+    func endRows() {
+        guard let opening else { return }
+        self.opening = nil
+        commit(opening)
+        drafter?()
     }
 
     /// Closes the region a grip's drag was opening, leaving the layout as

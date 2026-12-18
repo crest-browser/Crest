@@ -50,6 +50,8 @@ struct BrowserLayoutSpacePiece: View {
                     .padding(.bottom, -BrowserSidebarMetrics.pinnedTabsBottomGap)
                     .padding(.horizontal, -BrowserLayoutPlan.sideInset)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    // The layout editor's plate holds the tiles inside it.
+                    .padding(takesInput ? 0 : BrowserLayoutPlan.tileInset)
             }
         }
     }
