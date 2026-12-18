@@ -279,8 +279,8 @@ final class SidebarListReorder {
 
     // MARK: - Actions - Revealing
 
-    /// Brings a tab the window just opened in this Space into view, once,
-    /// unless the person is busy with the list or scrolling it.
+    /// Takes one request from this window. Like a press on the edge pill,
+    /// a tab step can bring the row back immediately after a manual scroll.
     private func takeReveal() {
         guard let list, let configuration = list.configuration, let state else { return }
         let interaction = configuration.interaction
@@ -291,8 +291,15 @@ final class SidebarListReorder {
         takenRevealID = request.id
         interaction.revealRequest = nil
         revealing?.cancel()
-        guard !isHeld(by: interaction) else { return }
         let animates = interaction.tabPreview.isSidebarShown && !configuration.environment.accessibilityReduceMotion
+        if request.followsSelection {
+            guard configuration.context.isCurrentAndUnlocked, list.shown?.id == request.tabID,
+                !isWorkedIn(by: interaction)
+            else { return }
+            returnToShownTab(animates: animates, minimally: true)
+            return
+        }
+        guard !isHeld(by: interaction) else { return }
         let regionID = list.regionID
         revealing = Task { @MainActor [weak self] in
             for attempt in 0..<Self.revealAttempts {
@@ -341,11 +348,11 @@ final class SidebarListReorder {
     /// Moves the list only as far as `row`, in global coordinates, needs to
     /// be in view, and answers whether it had to move.
     @discardableResult
-    private func reveal(_ row: CGRect, in viewport: CGRect, animates: Bool) -> Bool {
+    private func reveal(_ row: CGRect, in viewport: CGRect, animates: Bool, minimally: Bool = false) -> Bool {
         guard let list else { return false }
         let offset = list.scrollView.contentView.bounds.origin.y
-        let below = row.maxY + Self.revealBottomMargin - viewport.maxY
-        let above = viewport.minY + Self.revealTopMargin - row.minY
+        let below = row.maxY + (minimally ? 0 : Self.revealBottomMargin) - viewport.maxY
+        let above = viewport.minY + (minimally ? 0 : Self.revealTopMargin) - row.minY
         let delta: CGFloat
         if below > 0.5 {
             delta = min(below, -above)
@@ -384,11 +391,15 @@ final class SidebarListReorder {
     /// looks again as a reveal does, until it finds the row laid out in view.
     /// A scroll, a drag or an edit the person makes meanwhile, or another
     /// tab or Space shown, ends the return.
-    func returnToShownTab(animates: Bool) {
+    func returnToShownTab(animates: Bool, minimally: Bool = false) {
         cancelReveal()
         guard let list, let space = list.configuration?.context.space, let lead = list.shown,
             let entry = globalFrame(of: lead.entryID)
         else { return }
+        if lead.isEntry {
+            reveal(entry, in: list.viewportFrame, animates: animates, minimally: minimally)
+            return
+        }
         let (tab, entryID) = (lead.tab, lead.entryID)
         let closedFolderID = lead.closedFolderID(in: space)
         // The rows that can show the tab, the nearest to it first.
@@ -398,7 +409,7 @@ final class SidebarListReorder {
         let row =
             placedRow(of: rowIDs, in: entryID)
             ?? estimatedRow(of: closedFolderID ?? tab.id, in: entryID, at: entry, of: space)
-        reveal(row, in: list.viewportFrame, animates: animates)
+        reveal(row, in: list.viewportFrame, animates: animates, minimally: minimally)
         var origin = list.scrollView.contentView.bounds.origin.y
         revealing = Task { @MainActor [weak self] in
             for attempt in 0..<Self.revealAttempts {
@@ -406,14 +417,15 @@ final class SidebarListReorder {
                 // A scroll from before the press holds nothing here: only one
                 // since moves the list from where the return left it.
                 guard let self, !Task.isCancelled, let list = self.list, let configuration = list.configuration,
-                    configuration.context.space === space, let shown = list.shown, shown.tab.id == tab.id,
+                    configuration.context.space === space, configuration.context.isCurrentAndUnlocked,
+                    let shown = list.shown, shown.tab.id == tab.id,
                     shown.entryID == entryID, !isWorkedIn(by: configuration.interaction),
                     abs(list.scrollView.contentView.bounds.origin.y - origin) <= 0.5
                 else { return }
                 guard let row = placedRow(of: rowIDs, in: entryID) else { continue }
                 // A row that had to be followed is looked at once more, as
                 // its folder may still move it while it draws.
-                guard reveal(row, in: list.viewportFrame, animates: animates) else { return }
+                guard reveal(row, in: list.viewportFrame, animates: animates, minimally: minimally) else { return }
                 origin = list.scrollView.contentView.bounds.origin.y
             }
         }

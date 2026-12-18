@@ -90,9 +90,6 @@ struct SidebarListSelectorMotion {
     private var cornerRadius: BrowserShellStageSpring
     private var lead: BrowserShellStageSpring
     private var collapse: BrowserShellStageSpring
-    /// How far the row the selection carried last has given way to the one
-    /// it carries now.
-    private var exchange = BrowserShellStageSpring(1, settlesWithin: 0.005)
     /// How much of the selection each of the surfaces it goes between is. On
     /// one spring together, they come to one whole at every moment.
     private var shares: [BrowserShellStageSpring]
@@ -102,7 +99,7 @@ struct SidebarListSelectorMotion {
 
     /// When the last of the springs settles, or nil at rest.
     var settlesAt: TimeInterval? {
-        ([x, y, width, height, cornerRadius, lead, collapse, exchange] + shares).compactMap(\.settlesAt).max()
+        ([x, y, width, height, cornerRadius, lead, collapse] + shares).compactMap(\.settlesAt).max()
     }
     /// Where the selection comes to rest.
     var resting: SidebarListSelectorPose { pose(at: .infinity) }
@@ -131,12 +128,6 @@ struct SidebarListSelectorMotion {
                 height: max(1, height.value(at: time))),
             cornerRadius: max(0, cornerRadius.value(at: time)), lead: lead.value(at: time),
             collapse: min(1, max(0, collapse.value(at: time))))
-    }
-
-    /// How much of the row carried now shows at `time`, from 0 to 1, against
-    /// the one carried before.
-    func exchanged(at time: TimeInterval) -> CGFloat {
-        min(1, max(0, exchange.value(at: time)))
     }
 
     /// How much of the selection each surface is at `time`, from 0 to 1.
@@ -168,11 +159,5 @@ struct SidebarListSelectorMotion {
     /// the list under it scrolls.
     mutating func shift(by distance: CGFloat) {
         y.shift(by: distance)
-    }
-
-    /// Begins giving way from the row carried before to the one carried now.
-    mutating func exchange(at time: TimeInterval, along spring: Spring) {
-        exchange = BrowserShellStageSpring(0, settlesWithin: 0.005)
-        exchange.move(to: 1, at: time, along: spring)
     }
 }

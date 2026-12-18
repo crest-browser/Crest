@@ -3,11 +3,11 @@ import QuartzCore
 import SwiftUI
 
 /// The selection while it moves between the native sidebar list's rows, or
-/// stands at the list's edge as the pill: one surface over the rows, which
-/// carries the selected row's icon and title with it. On its way to a pinned
-/// tile above the list, and back, it shows over the header between them, and
-/// only the surface travels. It lies above the pin backgrounds and below the
-/// stationary icons.
+/// stands at the list's edge as the pill. The moving surface clips the
+/// selected appearance of each row to the part it covers. The rows stay
+/// in place unless a scroll gathers the selected row into the pill.
+/// Only a glide to or from a pinned tile crosses the header, above the
+/// pin backgrounds and below their icons.
 ///
 /// Core Animation moves it and changes its shape. The surface and the rows it
 /// carries are drawn once, at sizes that do not change, and the surface's
@@ -177,19 +177,24 @@ final class SidebarListSelector: NSView {
         let poses: [SidebarListSelectorPose]
         let duration: TimeInterval
         let step: TimeInterval
+        /// When on the media clock the move shows its first sample, or nil
+        /// for the frame that first shows it.
+        let begin: CFTimeInterval?
 
         // MARK: - Initializers
 
-        /// `motion` from `start` on its clock, for as long as `duration`.
+        /// `motion` from `start` on its clock, for as long as `duration`,
+        /// shown from `begin` on the media clock.
         init(
             _ motion: SidebarListSelectorMotion, from start: TimeInterval, lasting duration: TimeInterval,
-            step: TimeInterval
+            step: TimeInterval, begin: CFTimeInterval?
         ) {
             let count = max(1, Int((duration / step).rounded(.up)))
             times = (0...count).map { start + min(duration, Double($0) * step) }
             poses = times.map { motion.pose(at: $0) }
             self.duration = duration
             self.step = step
+            self.begin = begin
         }
 
         // MARK: - Actions - Playing
@@ -206,6 +211,7 @@ final class SidebarListSelector: NSView {
             let animation = BrowserStagePiece.motion(keyPath, on: layer, lasting: duration, step: step) { time in
                 value(min(poses.count - 1, Int((time / step - 0.001).rounded(.up))))
             }
+            if let begin { animation.beginTime = layer.convertTime(begin, from: nil) }
             animation.isAdditive = isAdditive
             layer.add(animation, forKey: key ?? keyPath)
         }
@@ -248,6 +254,7 @@ final class SidebarListSelector: NSView {
     /// large as the list whatever the surface's size.
     private let halo = Part()
     private let shadowLayer = CALayer()
+    private let shadowMask = CAShapeLayer()
     private let glowLayer = CALayer()
     private let glowMask = CAShapeLayer()
     private let body = Sheet(frame: .zero)
@@ -258,9 +265,10 @@ final class SidebarListSelector: NSView {
     private var press: NSHostingView<SidebarListHostedView<SidebarListSelectorPress>>?
 
     private var carriers = [Carrier(), Carrier()]
-    /// Whether what the selection carries stays in its row while the surface
-    /// goes by, as it does on the way to a pinned tile and back.
+    /// While switching tabs, keep both rows in place under the moving clip.
     private(set) var holdsContent = false
+    /// A glide interrupted on its way to or from a pin can still be above the list.
+    private var crossesHeader = false
     private var pill = SidebarListSelectorPose.Pill(iconSize: TabFaviconMetrics.defaultSize)
     private var isRightToLeft = false
 
@@ -301,12 +309,7 @@ final class SidebarListSelector: NSView {
     }
 
     /// The time on the motion's clock.
-    var time: TimeInterval {
-        guard let elapsed = BrowserStagePiece.elapsed(Self.travelKey, on: body.layer, at: CACurrentMediaTime()) else {
-            return playing.end
-        }
-        return min(playing.end, playing.start + elapsed)
-    }
+    var time: TimeInterval { time(at: CACurrentMediaTime()).clock }
 
     private var frameStep: TimeInterval { BrowserStagePiece.frameStep(on: window?.screen) }
 
@@ -320,7 +323,8 @@ final class SidebarListSelector: NSView {
         halo.wantsLayer = true
         addSubview(halo)
         for layer in [shadowLayer, glowLayer] { halo.layer?.addSublayer(layer) }
-        glowMask.fillRule = .evenOdd
+        for mask in [shadowMask, glowMask] { mask.fillRule = .evenOdd }
+        shadowLayer.mask = shadowMask
         glowLayer.mask = glowMask
         addSubview(body)
         for carrier in carriers { body.addSubview(carrier.view) }
@@ -411,15 +415,10 @@ final class SidebarListSelector: NSView {
         }
     }
 
-    /// Carries `row` from now on, on the surface of the list's rows. While the
-    /// selection shows and `exchanges`, the row it carried gives way to this
-    /// one on the way, or each stays in its place.
-    func carry(_ row: Cargo, exchanges: Bool) {
-        if carriers[0].tabID != row.tabID, carriers[0].tabID != nil {
-            // Midway through an exchange the row that shows more stays.
-            if !exchanges || holdsContent || (motion?.exchanged(at: time) ?? 1) >= 0.5 { carriers.swapAt(0, 1) }
-            if exchanges, !holdsContent { motion?.exchange(at: time, along: CrestMotion.selectionGlideSpring) }
-        }
+    /// Keep the departing row and the destination in their own places so
+    /// each can show its selected appearance where the surface passes.
+    func carry(_ row: Cargo) {
+        if let previous = carriers[0].tabID, previous != row.tabID { carriers.swapAt(0, 1) }
         let carrier = carriers[0]
         carrier.tabID = row.tabID
         fit(row.size, lead: row.lead, at: row.place)
@@ -448,18 +447,20 @@ final class SidebarListSelector: NSView {
 
     /// Leaves what the selection carries in its row from its next move on,
     /// until it comes to rest.
-    func holdContent() {
+    func holdContent(crossesHeader: Bool = false) {
         holdsContent = true
+        self.crossesHeader = self.crossesHeader || crossesHeader
     }
 
     /// Carries its row again, at rest on it, or nothing on a pinned tile.
     private func settleContent() {
         holdsContent = false
-        if ground != 0 { dropContent() }
+        crossesHeader = false
+        dropContent(keepingCurrent: ground == 0)
     }
 
-    private func dropContent() {
-        for carrier in carriers {
+    private func dropContent(keepingCurrent: Bool = false) {
+        for carrier in carriers.dropFirst(keepingCurrent ? 1 : 0) {
             carrier.tabID = nil
             carrier.place = nil
         }
@@ -548,6 +549,7 @@ final class SidebarListSelector: NSView {
         motion = nil
         isShown = false
         holdsContent = false
+        crossesHeader = false
         generation += 1
         setOpacity(0)
         dropContent()
@@ -571,7 +573,7 @@ final class SidebarListSelector: NSView {
 
     private func stopPlaying() {
         body.stopPlaying()
-        for layer in [layer, halo.layer, shadowLayer, glowLayer, glowMask, press?.layer] {
+        for layer in [layer, halo.layer, shadowLayer, shadowMask, glowLayer, glowMask, press?.layer] {
             layer?.removeAllAnimations()
         }
         for carrier in carriers {
@@ -579,15 +581,29 @@ final class SidebarListSelector: NSView {
         }
     }
 
+    /// The time on the motion's clock at `now` on the media clock, and
+    /// whether the motion shows then, part of the way along.
+    private func time(at now: CFTimeInterval) -> (clock: TimeInterval, isShowing: Bool) {
+        guard let elapsed = BrowserStagePiece.elapsed(Self.travelKey, on: body.layer, at: now) else {
+            return (playing.end, false)
+        }
+        let clock = min(playing.end, playing.start + elapsed)
+        return (clock, elapsed > 0 && clock < playing.end)
+    }
+
     /// Lays the selection where its motion settles, and plays the way there
     /// from where it shows now.
     private func render() {
         guard let motion else { return }
-        let start = time
+        let now = CACurrentMediaTime()
+        let (start, isShowing) = time(at: now)
         let end = max(start, motion.settlesAt ?? start)
         let plays = end > start && window != nil
         if !plays { settleContent() }
-        let reel = Reel(motion, from: start, lasting: end - start, step: frameStep)
+        // A move that takes over one on screen goes on from where that one
+        // shows, however long the main thread holds the commit that brings
+        // it. A first one waits for the frame that shows it.
+        let reel = Reel(motion, from: start, lasting: end - start, step: frameStep, begin: isShowing ? now : nil)
         generation += 1
         let current = generation
         isHidden = false
@@ -596,10 +612,10 @@ final class SidebarListSelector: NSView {
         stopPlaying()
         // The list's edges cut the selection off over its rows. On its way to
         // a pinned tile and back it shows over the header between them.
-        let reachesTile = ground != 0 || holdsContent || motion.changesSurface
+        let reachesTile = ground != 0 || crossesHeader || motion.changesSurface
         if reachesTile || !clipsToBounds { wear(restingShares) }
         clipsToBounds = !reachesTile || (motion.resting.collapse == 1 && motion.resting.frame.maxY <= 0)
-        lay(at: motion.resting, exchanged: motion.exchanged(at: .infinity))
+        lay(at: motion.resting)
         CATransaction.commit()
         playing = (start, end)
         guard plays else { return }
@@ -621,34 +637,35 @@ final class SidebarListSelector: NSView {
             settleContent()
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            lay(at: motion.resting, exchanged: motion.exchanged(at: .infinity))
+            lay(at: motion.resting)
             CATransaction.commit()
         }
         didArrive?()
     }
 
     /// Lays every part out as `pose` shows it.
-    private func lay(at pose: SidebarListSelectorPose, exchanged: CGFloat) {
+    private func lay(at pose: SidebarListSelectorPose) {
         layer?.opacity = isShown ? 1 : 0
         let room = self.room
         let groundFrame = room.insetBy(dx: -Self.groundOutset, dy: -Self.groundOutset)
         body.lay(at: pose, ground: groundFrame)
-        for (index, carrier) in carriers.enumerated() {
+        for carrier in carriers {
             let shown = contentPose(of: carrier, in: pose)
             carrier.view.frame = CGRect(origin: contentOrigin(of: carrier, in: pose), size: room.size)
             layMask(of: carrier, at: shown)
             guard let host = carrier.host else { continue }
             host.frame = CGRect(origin: origin(of: carrier, in: shown), size: carrier.size)
-            host.layer?.opacity = opacity(ofCarrier: index, exchanged: exchanged)
+            host.layer?.opacity = carrier.tabID == nil ? 0 : 1
         }
         press?.frame = CGRect(origin: pressOrigin(in: pose), size: pill.size)
         press?.layer?.opacity = pressOpacity(in: pose)
         halo.frame = CGRect(origin: pose.frame.origin, size: bounds.size)
         let haloBounds = halo.layer?.bounds ?? .zero
-        for layer in [shadowLayer, glowLayer, glowMask] { layer.frame = haloBounds }
+        for layer in [shadowLayer, shadowMask, glowLayer, glowMask] { layer.frame = haloBounds }
         shadowLayer.shadowPath = haloPath(around: pose)
         glowLayer.shadowPath = shadowLayer.shadowPath
-        glowMask.path = glowMaskPath(around: pose)
+        shadowMask.path = haloMaskPath(around: pose)
+        glowMask.path = shadowMask.path
     }
 
     /// Plays `motion` as `reel` samples it.
@@ -662,10 +679,11 @@ final class SidebarListSelector: NSView {
         if reel.changesShape(from: rest) {
             if surfaces[0]?.style.shadow != nil {
                 reel.add("shadowPath", to: shadowLayer) { haloPath(around: poses[$0]) }
+                reel.add("path", to: shadowMask) { haloMaskPath(around: poses[$0]) }
             }
             if hasGlow {
                 reel.add("shadowPath", to: glowLayer) { haloPath(around: poses[$0]) }
-                reel.add("path", to: glowMask) { glowMaskPath(around: poses[$0]) }
+                reel.add("path", to: glowMask) { haloMaskPath(around: poses[$0]) }
             }
         }
         if hasGlow, let styles = blend?.styles {
@@ -684,17 +702,12 @@ final class SidebarListSelector: NSView {
             }
             return
         }
-        let exchanges = reel.times.map { motion.exchanged(at: $0) }
-        for (index, carrier) in carriers.enumerated() {
-            guard let host = carrier.host else { continue }
-            reel.add("position.x", to: carrier.mask) { NSNumber(value: Double(contentMaskPosition(in: poses[$0]))) }
-            reel.glide(host.layer, in: carrier.view, to: origin(of: carrier, in: rest)) {
-                origin(of: carrier, in: poses[$0])
-            }
-            guard exchanges.contains(where: { $0 < 1 }) else { continue }
-            reel.add("opacity", to: host.layer) {
-                NSNumber(value: opacity(ofCarrier: index, exchanged: exchanges[$0]))
-            }
+        // Only a scroll into or out of the pill moves a row with the surface.
+        let carrier = carriers[0]
+        guard let host = carrier.host else { return }
+        reel.add("position.x", to: carrier.mask) { NSNumber(value: Double(contentMaskPosition(in: poses[$0]))) }
+        reel.glide(host.layer, in: carrier.view, to: origin(of: carrier, in: rest)) {
+            origin(of: carrier, in: poses[$0])
         }
     }
 
@@ -747,14 +760,6 @@ final class SidebarListSelector: NSView {
             y: origin.y + (shown.frame.height - pill.size.height) / 2)
     }
 
-    /// The row given way to fades in as the one before it fades out. Rows that
-    /// keep their places show wherever the surface lies over them.
-    private func opacity(ofCarrier index: Int, exchanged: CGFloat) -> Float {
-        guard carriers[index].tabID != nil else { return 0 }
-        guard !holdsContent else { return 1 }
-        return Float(index == 0 ? min(1, max(0, (exchanged - 0.2) / 0.6)) : min(1, max(0, 1 - exchanged / 0.6)))
-    }
-
     /// The arrow comes in over the last half of the way into the pill, once
     /// the title has left it room.
     private func pressOpacity(in pose: SidebarListSelectorPose) -> Float {
@@ -792,14 +797,16 @@ final class SidebarListSelector: NSView {
     /// The surface's outline in the halo, which begins where the surface does.
     private func haloPath(around pose: SidebarListSelectorPose) -> CGPath {
         let radius = min(pose.cornerRadius, pose.frame.width / 2, pose.frame.height / 2)
-        return CGPath(
-            roundedRect: halo.convertToLayer(CGRect(origin: .zero, size: pose.frame.size)), cornerWidth: radius,
-            cornerHeight: radius, transform: nil)
+        // The continuous corners the surface has.
+        return Path(
+            roundedRect: halo.convertToLayer(CGRect(origin: .zero, size: pose.frame.size)), cornerRadius: radius,
+            style: .continuous
+        ).cgPath
     }
 
-    /// All round the surface but not under it, where a glow would show
-    /// through the paper.
-    private func glowMaskPath(around pose: SidebarListSelectorPose) -> CGPath {
+    /// All round the surface but not under it, where a shadow or a glow
+    /// would show through the paper, which casts its own.
+    private func haloMaskPath(around pose: SidebarListSelectorPose) -> CGPath {
         let path = CGMutablePath()
         let outset = BrowserTabSelectionGlow.outset
         path.addRect(
