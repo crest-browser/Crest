@@ -119,22 +119,31 @@ struct BrowserLayoutEditorFrame {
         return side(edge == .trailing ? .trailing : .leading)
     }
 
-    /// The band round the tray, inside the page, that holds each edge's grip
-    /// or its region's menu: a margin, the grip, and the same margin again
-    /// before the tray.
-    static let bandMargin: CGFloat = 12
+    /// How far the page's place stands in from the regions round it, as
+    /// the window frames its page.
+    static let pageInset: CGFloat = CrestSpacing.small
+    /// How far the editor's controls stand in from the page's place, and in
+    /// a window narrower than `roomy`.
+    static let roomyInset: CGFloat = 32
+    static let tightInset: CGFloat = 24
+    static let roomy: CGFloat = 1100
     static let gripDepth: CGFloat = 28
-    static var band: CGFloat { 2 * bandMargin + gripDepth }
 
-    /// The tray, resting where the page is, clear of the band round it.
-    var tray: CGRect {
-        page.insetBy(dx: Self.band, dy: Self.band)
+    /// The band round the editor's controls, inside the page, that holds
+    /// each closed edge's grip in its middle.
+    var band: CGFloat {
+        Self.pageInset + (size.width < Self.roomy ? Self.tightInset : Self.roomyInset)
     }
 
-    /// The middle of the band along `edge`, where its grip or its region's
-    /// menu stands.
+    /// The editor's controls, standing straight on the page's place, clear
+    /// of the band round them. A piece dropped here leaves the layout.
+    var tray: CGRect {
+        page.insetBy(dx: band, dy: band)
+    }
+
+    /// The middle of the band along `edge`, where its grip stands.
     func bandCenter(along edge: LayoutEdge) -> CGPoint {
-        let inset = Self.bandMargin + Self.gripDepth / 2
+        let inset = band / 2
         if edge == .top { return CGPoint(x: page.midX, y: page.minY + inset) }
         if edge == .bottom { return CGPoint(x: page.midX, y: page.maxY - inset) }
         if edge == .leading { return CGPoint(x: page.minX + inset, y: page.midY) }

@@ -83,8 +83,10 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
         new(SettingsSection.TabsAndPins, [
             CornerRadiusPresets(),
             new NumberRowDescription(SettingsItem.TabSize, AppearanceNumber.TabSize, SettingsReadout.TabSize),
+            // The layout editor holds the spacing where it has one.
             Segments(SettingsItem.SidebarSpacing, SidebarSpacing.All, appearance => appearance.SidebarSpacing,
-                spacing => new SettingsSidebarSpacingText(spacing), spacing => new ChooseSidebarSpacing(spacing)),
+                spacing => new SettingsSidebarSpacingText(spacing), spacing => new ChooseSidebarSpacing(spacing),
+                offered: context => !context.Platform.SupportsLayoutEditor),
             Menu(SettingsItem.PinLayout, PinLayout.All, appearance => appearance.PinLayout, layout => new SettingsPinLayoutText(layout),
                 layout => new ChoosePinLayout(layout)),
             Switch(SettingsItem.UsesWebsitePinColor, AppearanceSwitch.UsesWebsitePinColor),
@@ -182,6 +184,7 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
     /// The corner radius as named presets side by side, the one within reach
     /// of the radius chosen, "Custom" beside them while none is, and a reset
     /// to the standard radius, as the Mac's `BrowserAppearancePresetPicker`.
+    /// The layout editor holds it where there is one.
     private static SettingsRowDescription CornerRadiusPresets() {
         static CornerRadiusPreset? Matching(SettingsPageContext context) => CornerRadiusPreset.All.FirstOrDefault(preset =>
             Math.Abs(preset.Radius - context.Appearance.CornerRadius) <= CornerRadiusPreset.Tolerance);
@@ -191,7 +194,7 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
             isSelected: (context, preset) => Matching(context) == preset,
             title: preset => new SettingsCornerRadiusPresetText(preset),
             choosing: (_, preset) => new ChooseCornerRadius(preset),
-            offered: context => context.Platform.Sidebar.ShapesCorners) {
+            offered: context => context.Platform.Sidebar.ShapesCorners && !context.Platform.SupportsLayoutEditor) {
             Note = context => Matching(context) is null ? new SettingsLabelText(SettingsLabel.CustomValue) : null,
             Reset = new SettingsRowReset(isDefault: context => number.Value(context.Appearance) == number.Standard,
                 restoring: _ => new SetAppearanceNumber(number, number.Standard))

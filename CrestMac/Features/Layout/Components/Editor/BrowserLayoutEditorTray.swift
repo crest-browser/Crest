@@ -1,35 +1,36 @@
 import SwiftUI
 
-/// The layout editor's tray, filling the page's place on Crest's flyout
-/// surface: Undo, Redo, the default layout and Done along its top, then the
-/// presets in one row, each drawn as the window it makes, and every
-/// component as a live picture on the Space's colours, to drag out onto an
-/// edge or click to add. Along its foot, the strip a piece is dropped on to
-/// leave the layout, which says what a drag would do.
+/// The layout editor's controls, standing straight on the page's place in
+/// the Space's colours: Undo, Redo, the default layout and Done along the
+/// top; down the left the presets, each drawn as the window it makes, and
+/// every component as a live picture, to drag out onto an edge, click to
+/// add, or drag a piece back onto to remove; past a hairline, the column
+/// that holds the settings of what is picked. Where the page's place is too
+/// narrow for both, a switch under the presets turns between the components
+/// and the settings.
 struct BrowserLayoutEditorTray: View {
     // MARK: - Static Variables
 
-    /// The narrowest a component's tile gets, and the widest the tray
-    /// draws it while there's room to spare.
-    private static let tileWidth: CGFloat = 120
-    private static let widestTile: CGFloat = 176
-    /// The most components across the tray.
+    /// The narrowest a component's tile gets.
+    private static let tileWidth: CGFloat = 140
+    /// The most components across.
     private static let mostColumns = 6
     /// The narrowest a preset gets.
     private static let presetWidth: CGFloat = 64
     /// The room between tiles.
     private static let tileSpacing: CGFloat = 10
-    /// The room round the tray's content, inside its edge, and inside a
-    /// tray narrower than `roomy`, where its buttons need the room.
-    private static let roomyInset: CGFloat = CrestSpacing.extraLarge
-    private static let tightInset: CGFloat = CrestSpacing.medium
-    private static let roomy: CGFloat = 300
-    /// The narrowest the tray gets while its place is wider: room for its
-    /// title and every button beside it.
-    private static let narrowest: CGFloat = 460
+    /// How tall the header's row stands, and the room under it.
+    private static let headerHeight: CGFloat = 36
+    private static let headerGap: CGFloat = 36
+    /// The room between the components and the settings column, the
+    /// hairline in its middle.
+    private static let columnGap: CGFloat = 32
+    /// The narrowest the left column gets beside the settings column; any
+    /// narrower and the two take turns.
+    private static let leastLeft: CGFloat = 434
     /// How far a component's check reaches past its tile's corner.
     static let badgeReach: CGFloat = 6
-    /// How tall the fade is where the components scroll on.
+    /// How tall the fade is where a column scrolls on.
     private static let fade: CGFloat = 16
 
     // MARK: - Variables
@@ -41,44 +42,44 @@ struct BrowserLayoutEditorTray: View {
     /// The editor a component is dragged out into, or nil while the layout
     /// takes no changes.
     let editor: BrowserLayoutEditorContext?
-    /// The width of the page's place the tray stands in, which it never
-    /// draws past.
-    let room: CGFloat
+    /// The room the controls stand in.
+    let room: CGSize
 
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: CrestRadius.panel, style: .continuous)
+    /// Whether the settings stand in the components' place, where the two
+    /// take turns.
+    @State private var showsSettings = false
+
+    /// Whether the page's place is too narrow for both columns.
+    private var takesTurns: Bool {
+        room.width < Self.leastLeft + Self.columnGap + BrowserLayoutEditorSettingsColumn.width
+    }
+
+    /// How wide the presets and components stand.
+    private var leftWidth: CGFloat {
+        takesTurns ? room.width : room.width - Self.columnGap - BrowserLayoutEditorSettingsColumn.width
     }
 
     // MARK: - Actions - Presentation
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CrestSpacing.large) {
+        VStack(alignment: .leading, spacing: Self.headerGap) {
             header
+                .frame(height: Self.headerHeight)
             if session.takesChanges {
-                VStack(spacing: CrestSpacing.extraLarge) {
-                    // The card stands as tall as what it holds, and scrolls
-                    // only where the page is shorter, fading where it goes
-                    // on, with the strip a piece goes back to always below.
-                    ViewThatFits(in: .vertical) {
-                        sections
-                        ScrollView(.vertical) {
-                            sections
-                                // Room for the checks over the tiles' corners.
-                                .padding(Self.badgeReach)
-                        }
-                        .contentMargins(.bottom, Self.fade, for: .scrollContent)
-                        .scrollBounceBehavior(.basedOnSize)
-                        .scrollIndicators(.automatic)
-                        .mask {
-                            VStack(spacing: 0) {
-                                Color.black
-                                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                                    .frame(height: Self.fade)
-                            }
-                        }
-                        .padding(-Self.badgeReach)
+                if takesTurns {
+                    turns
+                } else {
+                    HStack(alignment: .top, spacing: 0) {
+                        left
+                            .frame(width: leftWidth)
+                        Rectangle()
+                            .fill(CrestColor.subtleBorder)
+                            .frame(width: CrestLayout.hairline)
+                            .frame(width: Self.columnGap)
+                            .padding(.bottom, Self.fade)
+                        scrolling { BrowserLayoutEditorSettingsColumn(model: model, session: session) }
+                            .frame(width: BrowserLayoutEditorSettingsColumn.width)
                     }
-                    BrowserLayoutEditorTrayFooter(session: session)
                 }
             } else {
                 Text(readOnlyCaption)
@@ -87,15 +88,18 @@ struct BrowserLayoutEditorTray: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .padding(inset)
-        .frame(width: width)
-        .overlay { BrowserLayoutEditorTrayWash(session: session, shape: shape) }
-        .crestFloatingFlyoutStyle(in: shape)
-        .crestElevation(.panel)
+        .frame(width: room.width, height: room.height, alignment: .topLeading)
+        .background { BrowserLayoutEditorTrayWash(session: session) }
+        // Picking something turns to its settings, and clicking the empty
+        // canvas turns back.
+        .onChange(of: session.selected) { _, selected in
+            showsSettings = selected != nil
+        }
     }
 
-    /// The presets and the components.
-    private var sections: some View {
+    /// The presets and the components, the components scrolling where the
+    /// place is short.
+    private var left: some View {
         VStack(alignment: .leading, spacing: CrestSpacing.extraLarge) {
             section {
                 Text("Presets").crestCapsLabel()
@@ -104,29 +108,93 @@ struct BrowserLayoutEditorTray: View {
             }
             section {
                 // The hint stands beside the title, or under it where the
-                // tray is narrow.
+                // column is narrow.
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline, spacing: CrestSpacing.small) {
                         Text("Components").crestCapsLabel()
-                        componentsHint
+                        BrowserLayoutEditorTrayStatus(session: session)
                     }
                     VStack(alignment: .leading, spacing: CrestSpacing.extraSmall) {
                         Text("Components").crestCapsLabel()
-                        componentsHint
+                        BrowserLayoutEditorTrayStatus(session: session)
                     }
                 }
             } content: {
-                components
+                scrolling(isCanvas: true) { components }
             }
         }
     }
 
-    private var componentsHint: some View {
-        Text("Drag onto an edge, or back here to remove")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.9)
+    /// The presets, then a switch between the components and the settings,
+    /// which take turns in the place under it.
+    private var turns: some View {
+        VStack(alignment: .leading, spacing: CrestSpacing.extraLarge) {
+            section {
+                Text("Presets").crestCapsLabel()
+            } content: {
+                presets
+            }
+            VStack(alignment: .leading, spacing: CrestSpacing.small) {
+                Picker("Show", selection: $showsSettings) {
+                    Text("Components").tag(false)
+                    Text(selectionTitle).tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .controlSize(.large)
+                .fixedSize()
+                if !showsSettings {
+                    BrowserLayoutEditorTrayStatus(session: session)
+                }
+            }
+            if showsSettings {
+                scrolling { BrowserLayoutEditorSettingsColumn(model: model, session: session) }
+            } else {
+                scrolling(isCanvas: true) { components }
+            }
+        }
+    }
+
+    /// `content`, scrolling where the place is short and fading where it
+    /// goes on. Where it is part of the canvas, a click on its empty room
+    /// lets go of what is picked, as one on the rest of the canvas does.
+    private func scrolling(isCanvas: Bool = false, @ViewBuilder _ content: () -> some View) -> some View {
+        let content = content()
+        return GeometryReader { proxy in
+            ScrollView(.vertical) {
+                content
+                    // Room for the checks over the tiles' corners.
+                    .padding(Self.badgeReach)
+                    .frame(
+                        maxWidth: .infinity, minHeight: max(0, proxy.size.height - Self.fade), alignment: .topLeading
+                    )
+                    .background {
+                        if isCanvas { BrowserLayoutEditorEmptyCanvas(session: session) }
+                    }
+            }
+        }
+        .contentMargins(.bottom, Self.fade, for: .scrollContent)
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicators(.automatic)
+        .mask {
+            VStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: Self.fade)
+            }
+        }
+        .padding(-Self.badgeReach)
+    }
+
+    /// What the settings are of, in the switch where they take turns.
+    private var selectionTitle: LocalizedStringResource {
+        guard let shown = session.shown else { return "This Layout" }
+        switch session.selected {
+        case .piece(let id): return BrowserLayoutEdit.place(of: id, in: shown)?.piece.kind.title ?? "This Layout"
+        case .region(let edge): return edge.title
+        case .corner(let corner): return corner.title
+        case nil: return "This Layout"
+        }
     }
 
     // MARK: - Actions - Header
@@ -140,28 +208,17 @@ struct BrowserLayoutEditorTray: View {
                 Spacer(minLength: 8)
                 buttons(defaultLabel: .titleOnly)
             }
-            // Under the title, the default layout keeps its name, so its
-            // symbol stands beside Undo and Redo only where nothing else fits.
-            VStack(alignment: .leading, spacing: CrestSpacing.medium) {
+            HStack(spacing: 6) {
                 title
-                HStack(spacing: 4) {
-                    Spacer(minLength: 0)
-                    buttons(defaultLabel: .titleOnly, pairSpacing: 0)
-                }
-            }
-            VStack(alignment: .leading, spacing: CrestSpacing.medium) {
-                title
-                HStack(spacing: 4) {
-                    Spacer(minLength: 0)
-                    buttons(defaultLabel: .iconOnly, pairSpacing: 0)
-                }
+                Spacer(minLength: 8)
+                buttons(defaultLabel: .iconOnly, pairSpacing: 0)
             }
         }
     }
 
     private var title: some View {
         Text("Customize Layout")
-            .font(.title3.weight(.semibold))
+            .font(.title.weight(.semibold))
             .lineLimit(1)
             .fixedSize()
     }
@@ -216,14 +273,14 @@ struct BrowserLayoutEditorTray: View {
         }
     }
 
-    /// Every preset in even rows across the tray, all in one where they
-    /// fit, the one the layout matches ringed.
+    /// Every preset in even rows across the left column, all in one where
+    /// they fit, the one the layout matches ringed.
     private var presets: some View {
         let shown = session.shown.map(BrowserLayoutArrangement.init)
         let space = model.browser.shownSpace
         let presets = LayoutPreset.all
         // In even rows, so no preset stands alone under the rest.
-        let fit = Self.columns(across: width - 2 * inset, least: Self.presetWidth, most: presets.count)
+        let fit = Self.columns(across: leftWidth, least: Self.presetWidth, most: presets.count)
         let columns = (1...fit).reversed().first { presets.count.isMultiple(of: $0) && 2 * $0 > fit } ?? fit
         return Grid(horizontalSpacing: Self.tileSpacing, verticalSpacing: Self.tileSpacing) {
             ForEach(Array(stride(from: 0, to: presets.count, by: columns)), id: \.self) { start in
@@ -240,11 +297,11 @@ struct BrowserLayoutEditorTray: View {
         }
     }
 
-    /// Every component in rows of the tray's columns, each a whole tile.
+    /// Every component in rows of the column's width, each a whole tile.
     private var components: some View {
         let placed = session.shown.map { BrowserLayoutPlan(editing: $0) }
         let kinds = kinds
-        let columns = columns
+        let columns = Self.columns(across: leftWidth, least: Self.tileWidth, most: Self.mostColumns)
         return Grid(horizontalSpacing: Self.tileSpacing, verticalSpacing: Self.tileSpacing) {
             ForEach(Array(stride(from: 0, to: kinds.count, by: columns)), id: \.self) { start in
                 GridRow {
@@ -266,24 +323,6 @@ struct BrowserLayoutEditorTray: View {
     }
 
     // MARK: - Actions - Reading
-
-    private var inset: CGFloat {
-        room < Self.roomy ? Self.tightInset : Self.roomyInset
-    }
-
-    /// How many components stand across the tray: as many as fit, so it
-    /// stands as short as it can.
-    private var columns: Int {
-        Self.columns(across: room - 2 * inset, least: Self.tileWidth, most: Self.mostColumns)
-    }
-
-    /// How wide the tray stands: its place, narrowed to its tiles at their
-    /// widest, though never so far its buttons crowd its title.
-    private var width: CGFloat {
-        let columns = CGFloat(columns)
-        let tiles = columns * Self.widestTile + (columns - 1) * Self.tileSpacing + 2 * inset
-        return min(room, max(tiles, Self.narrowest))
-    }
 
     /// How many things at least `least` wide fit across `across` points,
     /// up to `most`.
@@ -374,48 +413,41 @@ private struct BrowserLayoutEditorPresetButton: View {
     }
 }
 
-/// The wash over the tray while a piece of the layout is held over it,
-/// which takes the piece out.
+/// The wash under the editor's controls while a piece of the layout is held
+/// over them, which takes the piece out.
 private struct BrowserLayoutEditorTrayWash: View {
-    let session: BrowserLayoutEditorSession
-    let shape: RoundedRectangle
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let isTaking = BrowserLayoutEditorTrayFooter.takesDraggedPiece(in: session)
-        ZStack {
-            if isTaking {
-                shape
-                    .fill(CrestColor.hover)
-                    .overlay { shape.strokeBorder(CrestBrandTheme.accent, lineWidth: 1.5) }
-            }
-        }
-        .allowsHitTesting(false)
-        .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: isTaking)
-    }
-}
-
-/// The strip along the tray's foot, a well a piece is dropped into to leave
-/// the layout, saying what a drag would do, or how to start one. It keeps
-/// one height whatever it says, so nothing above it lays out again while a
-/// piece is carried.
-private struct BrowserLayoutEditorTrayFooter: View {
-    // MARK: - Static Variables
-
-    static let height: CGFloat = 40
-
-    // MARK: - Variables
+    /// How far past the controls the wash reaches.
+    private static let reach: CGFloat = CrestSpacing.medium
 
     let session: BrowserLayoutEditorSession
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: CrestRadius.control, style: .continuous)
+        RoundedRectangle(cornerRadius: CrestRadius.panel, style: .continuous)
     }
 
-    // MARK: - Actions - Presentation
+    var body: some View {
+        let isTaking = BrowserLayoutEditorTrayStatus.takesDraggedPiece(in: session)
+        ZStack {
+            if isTaking {
+                shape
+                    .fill(CrestColor.hover)
+                    .overlay { shape.strokeBorder(CrestColor.selectedBorder, lineWidth: 1.5) }
+            }
+        }
+        .padding(-Self.reach)
+        .allowsHitTesting(false)
+        .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: isTaking)
+    }
+}
+
+/// The line beside the components that says what a drag would do, how to
+/// start one, or what the core last refused.
+private struct BrowserLayoutEditorTrayStatus: View {
+    let session: BrowserLayoutEditorSession
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let isTaking = Self.takesDraggedPiece(in: session)
@@ -431,25 +463,20 @@ private struct BrowserLayoutEditorTrayFooter: View {
                     Label("Drop it on an edge, or between pieces", systemImage: "hand.point.up.left")
                 }
             } else {
-                Label("Drop a piece here to take it out of the layout", systemImage: "tray.and.arrow.down")
+                Text("Drag onto an edge, or back here to remove")
             }
         }
-        .font(.callout)
+        .font(.caption)
         .foregroundStyle(isTaking ? .primary : .secondary)
         .lineLimit(1)
         .truncationMode(.tail)
-        .padding(.horizontal, CrestSpacing.medium)
-        .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height)
-        .background { shape.fill(isTaking ? CrestColor.selection : CrestBrandTheme.canvas) }
-        .overlay { shape.strokeBorder(CrestBrandTheme.line, lineWidth: CrestLayout.hairline) }
         .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: session.message)
-        .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: isTaking)
     }
 
     // MARK: - Actions - Reading
 
-    /// Whether a piece of the layout is held over the tray, which takes it
-    /// out.
+    /// Whether a piece of the layout is held over the editor's controls,
+    /// which take it out.
     static func takesDraggedPiece(in session: BrowserLayoutEditorSession) -> Bool {
         guard let status = session.status, status.target == .tray else { return false }
         return places(status.piece, in: session)

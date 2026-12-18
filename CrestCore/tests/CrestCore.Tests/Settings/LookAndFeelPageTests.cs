@@ -26,9 +26,10 @@ public sealed partial class BrowserContractsTests {
                 SettingsItem.AnimatesTabSelection, SettingsItem.SidebarRevealDelay, SettingsItem.SidebarSlideLength,
                 SettingsItem.RevealsSidebarInFullScreen, SettingsItem.RevealsSidebarOnSpaceShortcut
             ]),
+            // The layout editor holds the spacing and the corners.
             (SettingsSection.TabsAndPins, [
-                SettingsItem.CornerRadius, SettingsItem.TabSize, SettingsItem.SidebarSpacing, SettingsItem.PinLayout,
-                SettingsItem.UsesWebsitePinColor, SettingsItem.DimsUnloadedTabs
+                SettingsItem.TabSize, SettingsItem.PinLayout, SettingsItem.UsesWebsitePinColor,
+                SettingsItem.DimsUnloadedTabs
             ]),
             (SettingsSection.TabStatus, [SettingsItem.TabStatusStyle]),
             (SettingsSection.AddressField, [
@@ -217,7 +218,7 @@ public sealed partial class BrowserContractsTests {
     /// "Custom" while none is, and resets to the standard radius.
     [Fact]
     public void TheCornerRadiusNotesCustomBetweenPresetsAndResetsToTheStandard() {
-        using var device = SettingsDevice(DevicePlatform.Desktop);
+        using var device = SettingsDevice(DevicePlatform.Mobile);
         device.Send(new SetAppearanceNumber(AppearanceNumber.CornerRadius, 20));
 
         var custom = Row(SettingsPage(device, SettingsDestination.LookAndFeel), SettingsItem.CornerRadius);

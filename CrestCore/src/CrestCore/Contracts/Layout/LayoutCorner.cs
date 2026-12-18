@@ -8,13 +8,17 @@ namespace CrestCore.Contracts;
 public sealed class LayoutCorner {
     #region Static Variables
 
-    public static readonly LayoutCorner TopLeading = new(name: "topLeading", side: LayoutEdge.Leading, bar: LayoutEdge.Top);
+    public static readonly LayoutCorner TopLeading = new(name: "topLeading", title: "Top-Left Corner",
+        symbol: "rectangle.inset.topleft.filled", side: LayoutEdge.Leading, bar: LayoutEdge.Top);
 
-    public static readonly LayoutCorner TopTrailing = new(name: "topTrailing", side: LayoutEdge.Trailing, bar: LayoutEdge.Top);
+    public static readonly LayoutCorner TopTrailing = new(name: "topTrailing", title: "Top-Right Corner",
+        symbol: "rectangle.inset.topright.filled", side: LayoutEdge.Trailing, bar: LayoutEdge.Top);
 
-    public static readonly LayoutCorner BottomLeading = new(name: "bottomLeading", side: LayoutEdge.Leading, bar: LayoutEdge.Bottom);
+    public static readonly LayoutCorner BottomLeading = new(name: "bottomLeading", title: "Bottom-Left Corner",
+        symbol: "rectangle.inset.bottomleft.filled", side: LayoutEdge.Leading, bar: LayoutEdge.Bottom);
 
-    public static readonly LayoutCorner BottomTrailing = new(name: "bottomTrailing", side: LayoutEdge.Trailing, bar: LayoutEdge.Bottom);
+    public static readonly LayoutCorner BottomTrailing = new(name: "bottomTrailing", title: "Bottom-Right Corner",
+        symbol: "rectangle.inset.bottomright.filled", side: LayoutEdge.Trailing, bar: LayoutEdge.Bottom);
 
     public static IReadOnlyList<LayoutCorner> All { get; } = [TopLeading, TopTrailing, BottomLeading, BottomTrailing];
 
@@ -23,6 +27,13 @@ public sealed class LayoutCorner {
     #region Variables
 
     public string Name { get; }
+
+    /// What the corner is called in the editor.
+    [Localized]
+    public string Title { get; }
+
+    /// The SF Symbol that stands for the corner.
+    public string Symbol { get; }
 
     /// The side the corner closes.
     public LayoutEdge Side { get; }
@@ -34,8 +45,10 @@ public sealed class LayoutCorner {
 
     #region Constructors
 
-    private LayoutCorner(string name, LayoutEdge side, LayoutEdge bar) {
+    private LayoutCorner(string name, string title, string symbol, LayoutEdge side, LayoutEdge bar) {
         Name = name;
+        Title = title;
+        Symbol = symbol;
         Side = side;
         Bar = bar;
     }

@@ -1,7 +1,8 @@
 import AppKit
 
-/// A piece's menu in the layout editor: the sizes it takes where it stands,
-/// Grow, which fills its row or column, where it may, and Remove.
+/// A piece's menu in the layout editor: Grow, which fills its row or column,
+/// where it may, Default Size, and Remove. Its other sizes are set in the
+/// editor's settings column and by its grabbers.
 @MainActor
 final class BrowserLayoutEditorPieceMenu: NSMenu {
     // MARK: - Variables
@@ -15,20 +16,18 @@ final class BrowserLayoutEditorPieceMenu: NSMenu {
         super.init(title: "")
         let piece = placement.piece
         if piece.kind.controlUnits == nil, let span = placement.span {
-            if span.maximum > span.minimum {
-                for units in span.minimum...span.maximum {
-                    add(
-                        String(localized: "Size \(units)"), symbol: "square.resize",
-                        isOn: piece.units == units && !piece.grows
-                    ) { session.resize(piece, units: units, grows: false) }
-                }
-            }
             if span.grows {
                 let isAcross = placement.form.isAcross
                 add(
                     String(localized: "Grow"),
                     symbol: isAcross ? "arrow.left.and.right" : "arrow.up.and.down", isOn: piece.grows
                 ) { session.resize(piece, units: piece.units, grows: !piece.grows) }
+            }
+            if span.maximum > span.minimum || span.grows {
+                add(
+                    String(localized: "Default Size"), symbol: "arrow.counterclockwise", isOn: false,
+                    isEnabled: piece.units != span.standard || piece.grows
+                ) { session.resize(piece, units: span.standard, grows: false) }
             }
         }
         guard !piece.kind.isRequired else { return }
@@ -50,8 +49,10 @@ final class BrowserLayoutEditorPieceMenu: NSMenu {
 
     // MARK: - Mutators
 
-    private func add(_ title: String, symbol: String, isOn: Bool, action: @escaping () -> Void) {
-        let item = NSMenuItem(title: title, action: #selector(choose(_:)), keyEquivalent: "")
+    private func add(
+        _ title: String, symbol: String, isOn: Bool, isEnabled: Bool = true, action: @escaping () -> Void
+    ) {
+        let item = NSMenuItem(title: title, action: isEnabled ? #selector(choose(_:)) : nil, keyEquivalent: "")
         item.target = self
         item.tag = actions.count
         item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)

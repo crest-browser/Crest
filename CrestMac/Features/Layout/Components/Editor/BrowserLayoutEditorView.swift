@@ -33,8 +33,8 @@ struct BrowserLayoutEditorContext {
 }
 
 /// The window's layout in edit mode: every region drawn where it stands, its
-/// pieces ready to be dragged, removed or resized, with the tray resting
-/// where the page is.
+/// pieces ready to be picked, dragged, removed or resized, with the editor's
+/// controls standing straight on the page's place.
 ///
 /// SwiftUI draws the regions, the tray and the handles; an AppKit canvas
 /// draws the pieces and moves them on Core Animation, so carrying one keeps
@@ -128,8 +128,8 @@ struct BrowserLayoutEditorView: View {
                 session.cancelDrag()
             } else if session.sizing != nil {
                 session.cancelSizing()
-            } else if session.selection != nil {
-                session.selection = nil
+            } else if session.selected != nil {
+                session.selected = nil
             } else {
                 model.chrome.closeLayoutEditor()
             }
@@ -142,6 +142,8 @@ struct BrowserLayoutEditorView: View {
         -> some View
     {
         ZStack(alignment: .topLeading) {
+            // A click on the empty canvas lets go of what is picked.
+            BrowserLayoutEditorEmptyCanvas(session: session)
             if let side = plan.primary {
                 sideRegion(side, in: frame.side(side.edge))
             }
@@ -149,13 +151,13 @@ struct BrowserLayoutEditorView: View {
                 sideRegion(side, in: frame.side(side.edge))
             }
             BrowserLayoutEditorTray(
-                model: model, session: session, pieces: pieces.lifted, editor: pieces.editor, room: frame.tray.width
+                model: model, session: session, pieces: pieces.lifted, editor: pieces.editor, room: frame.tray.size
             )
             // Carrying a piece leaves the tray's pictures alone.
             .equatable()
-            // In the page's place, as tall as it holds, at its top. A piece
-            // dropped anywhere on the page goes out of the layout.
-            .frame(width: frame.tray.width, height: frame.tray.height, alignment: .top)
+            // In the page's place. A piece dropped anywhere on it goes out
+            // of the layout.
+            .frame(width: frame.tray.width, height: frame.tray.height, alignment: .topLeading)
             .offset(x: frame.tray.minX, y: frame.tray.minY)
             if let shown = session.shown, pieces.editor != nil {
                 ForEach(frame.closedEdges(of: shown), id: \.edge.tag) { zone in
@@ -209,8 +211,7 @@ struct BrowserLayoutEditorView: View {
     }
 
     /// The handle on each open region's inner edge: down a side's, which
-    /// drags its width, and across a bar's. Clicked, each opens its
-    /// region's menu.
+    /// drags its width, and across a bar's. Clicked, each picks its region.
     private func regionHandles(plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame) -> some View {
         let sides = [(plan.primary, true), (plan.secondary, false)].compactMap { side, isPrimary in
             side.map { ($0, isPrimary) }
@@ -282,7 +283,7 @@ struct BrowserLayoutEditorView: View {
     }
 
     /// The handle at `corner`'s inner tip, which gives the corner to its
-    /// side, its bar or itself.
+    /// side, its bar or itself, and clicked, picks it.
     private func cornerHandle(_ corner: LayoutCorner, frame: BrowserLayoutEditorFrame) -> some View {
         BrowserLayoutEditorCornerHandle(session: session, corner: corner, owner: frame.owners[corner] ?? .side) {
             owner in

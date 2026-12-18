@@ -530,6 +530,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         }
         if chipRect?.contains(point) == true { return }
         if let id = hovered, handleRect?.contains(point) == true, let placement = measure?.frames.placement(of: id) {
+            // Sizing a piece picks it.
+            session.selected = .piece(id)
             resizing = placement
             snapped = (Int(placement.piece.units), placement.piece.grows)
             placeHandle()
@@ -559,6 +561,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     }
 
     override func mouseUp(with event: NSEvent) {
+        // A press that never lifted its piece picks it.
+        if let press, session.drag == nil { session.selected = .piece(press.id) }
         press = nil
         guard resizing != nil else { return }
         resizing = nil
@@ -576,7 +580,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         setHovered(nil)
     }
 
-    /// The piece's sizes, and Remove, on a secondary click.
+    /// Grow, Default Size and Remove, on a secondary click.
     override func menu(for event: NSEvent) -> NSMenu? {
         guard let scene, scene.takesChanges, session.drag == nil,
             let placement = measure?.frames.placement(at: location(of: event))

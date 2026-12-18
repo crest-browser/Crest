@@ -3,8 +3,8 @@ import SwiftUI
 
 /// The handle on an open region's inner edge: a pill down a side's edge,
 /// which a drag widens or narrows into a rail, or across a bar's. Clicked,
-/// it opens the region's menu. A region that hides until pointed at shows
-/// it beside the pill.
+/// it picks the region, whose settings the editor's column shows. A region
+/// that hides until pointed at shows it beside the pill.
 struct BrowserLayoutEditorRegionHandle: View {
     // MARK: - Static Variables
 
@@ -30,6 +30,7 @@ struct BrowserLayoutEditorRegionHandle: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isSide: Bool { region.edge.isSide }
+    private var isPicked: Bool { session.selected == .region(region.edge) }
 
     // MARK: - Actions - Presentation
 
@@ -39,7 +40,7 @@ struct BrowserLayoutEditorRegionHandle: View {
             ? CGSize(width: Self.thickness, height: Self.length)
             : CGSize(width: Self.length, height: Self.thickness)
         Capsule()
-            .fill(isHovering ? AnyShapeStyle(CrestBrandTheme.accent) : AnyShapeStyle(.secondary))
+            .fill(isHovering || isPicked ? AnyShapeStyle(CrestBrandTheme.accent) : AnyShapeStyle(.secondary))
             .frame(width: size.width, height: size.height)
             .background {
                 Capsule().fill(CrestColor.hover).padding(-Self.halo)
@@ -65,11 +66,11 @@ struct BrowserLayoutEditorRegionHandle: View {
                     hover: { isHovering = $0 },
                     drag: resize.map { resize in { resize($0.width) } },
                     dragEnd: { _ in endResize() },
-                    click: { showMenu(from: $0) }
+                    click: { _ in session.selected = .region(region.edge) }
                 )
             }
             .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: isHovering)
-            .help(Text(resize != nil ? "Drag to resize. Click for options." : "Click for options."))
+            .help(Text(resize != nil ? "Drag to resize. Click for its settings." : "Click for its settings."))
             .accessibilityElement()
             .accessibilityLabel(Text(region.edge.title))
             .accessibilityValue(region.autoHides ? Text("Hides until pointed at") : Text("Always shown"))
@@ -97,24 +98,5 @@ struct BrowserLayoutEditorRegionHandle: View {
         case .top: return CGSize(width: 0, height: gap)
         default: return CGSize(width: 0, height: -gap)
         }
-    }
-
-    // MARK: - Actions - Menu
-
-    /// The region's menu, hung from the pill: whether it hides until the
-    /// pointer reaches its edge. A bar that starts with the window's buttons
-    /// stays on show.
-    private func showMenu(from view: NSView) {
-        let menu = NSMenu(title: String(localized: region.edge.title))
-        menu.autoenablesItems = false
-        let session = session
-        let edge = region.edge
-        let autoHides = region.autoHides
-        menu.addItem(
-            .layoutEditorItem(
-                String(localized: "Hide Until Pointed At"), symbol: "eye.slash", isOn: autoHides,
-                isEnabled: isSide || !BrowserLayoutPlan.startsWithWindowButtons(region.items)
-            ) { session.setAutoHides(edge, !autoHides) })
-        menu.popUp(positioning: nil, at: CGPoint(x: view.bounds.midX, y: view.bounds.midY), in: view)
     }
 }

@@ -1,8 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// One component in the editor's tray: a live picture of it on the Space's
-/// colours, as it looks across a bar, and its name. Dragged out, it becomes
+/// One component in the editor: a live picture of it in a well on the
+/// Space's colours, as it looks across a bar, and its name under it. Dragged
+/// out, it becomes
 /// a new piece where it lands; clicked, it goes where it first fits. One the
 /// layout already places, and may place only once, rests dimmed with a
 /// check.
@@ -10,15 +11,11 @@ struct BrowserLayoutEditorComponentTile: View {
     // MARK: - Static Variables
 
     /// How tall the well the picture lies in stands.
-    static let wellHeight: CGFloat = 56
-    /// The room round the well and the name, inside the tile.
-    static let inset: CGFloat = CrestSpacing.small
+    static let wellHeight: CGFloat = 48
     /// The room between the well and the name.
-    static let gap: CGFloat = 6
+    static let gap: CGFloat = 5
     /// How tall the name's line stands.
     static let nameHeight: CGFloat = 16
-    /// How tall a tile stands.
-    static var height: CGFloat { inset + wellHeight + gap + nameHeight + inset }
 
     /// The width a wide component is drawn at before it is scaled into the
     /// well.
@@ -62,26 +59,25 @@ struct BrowserLayoutEditorComponentTile: View {
     var body: some View {
         VStack(spacing: Self.gap) {
             picture
+                .background { shape.fill(isHovering && takesMore ? CrestColor.selection : CrestColor.chromeSurface) }
+                .opacity(isUsedUp ? Self.placedOpacity : 1)
+                // The check stands over the well's corner, as a piece's
+                // remove badge does, clear of what the picture shows.
+                .overlay(alignment: .topTrailing) {
+                    if isUsedUp {
+                        BrowserLayoutEditorBadge(symbol: "checkmark")
+                            .offset(x: BrowserLayoutEditorTray.badgeReach, y: -BrowserLayoutEditorTray.badgeReach)
+                            .allowsHitTesting(false)
+                    }
+                }
             Text(kind.title)
-                .font(.caption.weight(.medium))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(isUsedUp ? .secondary : .primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
                 .frame(height: Self.nameHeight)
         }
-        .padding(Self.inset)
         .frame(maxWidth: .infinity)
-        .background { shape.fill(isHovering && takesMore ? CrestColor.hover : CrestColor.chromeSurface) }
-        .overlay { shape.strokeBorder(CrestBrandTheme.line, lineWidth: CrestLayout.hairline) }
-        .opacity(isUsedUp ? Self.placedOpacity : 1)
-        // The check stands over the tile's corner, as a piece's remove
-        // badge does, clear of what the picture shows.
-        .overlay(alignment: .topTrailing) {
-            if isUsedUp {
-                BrowserLayoutEditorBadge(symbol: "checkmark")
-                    .offset(x: BrowserLayoutEditorTray.badgeReach, y: -BrowserLayoutEditorTray.badgeReach)
-                    .allowsHitTesting(false)
-            }
-        }
         .overlay {
             BrowserLayoutEditorTileGrip(
                 kind: kind, takesMore: takesMore, session: session, editor: editor,
@@ -134,9 +130,7 @@ struct BrowserLayoutEditorComponentTile: View {
         // rather than widening the tile.
         .frame(minWidth: 0, maxWidth: .infinity)
         .frame(height: Self.wellHeight)
-        .background { BrowserWindowAtmosphere(space: pieces.model.browser.shownSpace) }
-        // The Space's ink, as the canvas gives its pieces, in place of the
-        // tray's own labels.
+        // The Space's ink, as the canvas gives its pieces.
         .modifier(
             SpaceForegroundBlend(
                 spaces: pieces.sidebar.availableSpaces, selectedSpaceID: pieces.model.browser.selectedSpaceID)
@@ -144,7 +138,7 @@ struct BrowserLayoutEditorComponentTile: View {
         .modifier(
             SpacePagerColorScheme(spaces: pieces.sidebar.availableSpaces, shown: pieces.model.browser.shownSpace)
         )
-        .clipShape(RoundedRectangle(cornerRadius: CrestRadius.compact, style: .continuous))
+        .clipShape(shape)
         .allowsHitTesting(false)
     }
 

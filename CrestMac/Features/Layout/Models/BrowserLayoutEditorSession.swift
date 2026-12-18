@@ -37,6 +37,16 @@ final class BrowserLayoutEditorSession {
         case corner(LayoutCorner, index: Int)
     }
 
+    /// What the editor has picked, whose settings its column shows.
+    enum Selection: Equatable {
+        /// A piece, which the keyboard moves and Delete takes out.
+        case piece(UUID)
+        /// The side or bar along an edge.
+        case region(LayoutEdge)
+        /// A corner where a side and a bar meet.
+        case corner(LayoutCorner)
+    }
+
     /// The piece being dragged, and where it would land now.
     struct Drag: Equatable {
         let piece: LayoutPiece
@@ -96,9 +106,17 @@ final class BrowserLayoutEditorSession {
     /// The layout with a closed region opened, while its grip is dragged
     /// inward, which the editor draws in full, the page making room for it.
     private(set) var opening: DeviceLayout?
-    /// The piece the keyboard has picked, which the arrow keys move and
-    /// Delete takes out.
-    var selection: UUID?
+    /// What the editor has picked: a piece, a side or bar, or a corner.
+    var selected: Selection?
+    /// The piece picked, by a click or the keyboard, which the arrow keys
+    /// move and Delete takes out.
+    var selection: UUID? {
+        get {
+            guard case .piece(let id) = selected else { return nil }
+            return id
+        }
+        set { selected = newValue.map(Selection.piece) }
+    }
     /// What the core last refused, shown until the next change.
     private(set) var message: String?
     private var undoStack: [DeviceLayout] = []
@@ -499,6 +517,23 @@ final class BrowserLayoutEditorSession {
     func setAutoHides(_ edge: LayoutEdge, _ autoHides: Bool) {
         guard let shown else { return }
         commit(BrowserLayoutEdit.settingAutoHides(of: edge, to: autoHides, in: shown))
+    }
+
+    /// Turns the layout round, each side moving to the window's other side
+    /// with its corners, and keeps new layouts and presets on that side.
+    /// Today's layout follows the setting itself.
+    func mirror() {
+        guard let shown else { return }
+        let appearance = BrowserDeviceAppearanceStore.shared
+        appearance.sidebarOnRight.toggle()
+        // What is picked crosses the window with the layout.
+        switch selected {
+        case .region(let edge): selected = .region(BrowserLayoutEdit.mirrored(edge))
+        case .corner(let corner): selected = .corner(BrowserLayoutEdit.mirrored(corner))
+        case .piece, nil: break
+        }
+        guard shown.isCustomized else { return }
+        commit(BrowserLayoutEdit.mirroring(shown))
     }
 
     /// Gives `corner` to its side, its bar, or to itself.

@@ -5,7 +5,8 @@ import SwiftUI
 /// like the editor's grips. Dragged along the bar, it gives the corner to
 /// the bar; along the side, to the side; out toward the window's corner, a
 /// corner of its own. While it is dragged it shows who it would give the
-/// corner to. Clicked, it offers all three. While a piece is dragged, it is
+/// corner to. Clicked, it picks the corner, whose settings offer all three.
+/// While a piece is dragged, it is
 /// where the piece goes into the corner, which then stands on its own.
 struct BrowserLayoutEditorCornerHandle: View {
     // MARK: - Static Variables
@@ -45,7 +46,7 @@ struct BrowserLayoutEditorCornerHandle: View {
 
     var body: some View {
         let isTargeted = isTargeted
-        let isOpen = isTargeted || isHovering || pending != nil
+        let isOpen = isTargeted || isHovering || pending != nil || session.selected == .corner(corner)
         ZStack {
             Circle()
                 .fill(isTargeted ? CrestColor.selection : CrestColor.hover)
@@ -74,7 +75,7 @@ struct BrowserLayoutEditorCornerHandle: View {
                     pending = nil
                     give(choice(for: translation))
                 },
-                click: { showMenu(from: $0) }
+                click: { _ in session.selected = .corner(corner) }
             )
         }
         .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: isOpen)
@@ -102,47 +103,15 @@ struct BrowserLayoutEditorCornerHandle: View {
         return across > down ? .bar : .side
     }
 
-    // MARK: - Actions - Menu
+    // MARK: - Actions - Reading
 
-    /// The owners the corner can go to, each named for the edge it is, the
-    /// current one checked.
-    private func showMenu(from view: NSView) {
-        let menu = NSMenu(title: String(localized: "Corner"))
-        menu.autoenablesItems = false
-        for choice in LayoutCornerOwner.all {
-            let give = give
-            menu.addItem(
-                .layoutEditorItem(
-                    title(of: choice), symbol: choice.symbol,
-                    isOn: choice == owner, image: image(of: choice)
-                ) { give(choice) })
-        }
-        let below = corner.bar == .top
-        menu.popUp(
-            positioning: nil, at: CGPoint(x: view.bounds.midX, y: below ? view.bounds.minY : view.bounds.maxY),
-            in: view)
-    }
-
-    /// `owner`'s symbol turned to face this corner.
-    private func image(of owner: LayoutCornerOwner) -> NSImage? {
-        guard let symbol = NSImage(systemSymbolName: owner.symbol, accessibilityDescription: nil) else { return nil }
-        let mirror = mirror
-        guard mirror.x < 0 || mirror.y < 0 else { return symbol }
-        let image = NSImage(size: symbol.size, flipped: false) { rect in
-            let transform = NSAffineTransform()
-            transform.translateX(by: mirror.x < 0 ? rect.width : 0, yBy: mirror.y < 0 ? rect.height : 0)
-            transform.scaleX(by: mirror.x, yBy: mirror.y)
-            transform.concat()
-            symbol.draw(in: rect)
-            return true
-        }
-        image.isTemplate = true
-        return image
-    }
-
-    /// What `owner` is called at this corner: the side's and the bar's own
-    /// names, or a corner of its own.
     private func title(of owner: LayoutCornerOwner) -> String {
+        Self.title(of: owner, at: corner)
+    }
+
+    /// What `owner` is called at `corner`: the side's and the bar's own
+    /// names, or a corner of its own.
+    static func title(of owner: LayoutCornerOwner, at corner: LayoutCorner) -> String {
         if owner == .side { return String(localized: corner.side.title) }
         if owner == .bar { return String(localized: corner.bar.title) }
         return String(localized: owner.title)

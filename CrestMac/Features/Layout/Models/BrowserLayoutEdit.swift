@@ -12,6 +12,8 @@ enum BrowserLayoutEdit {
     /// that puts a piece at another place in it.
     struct Place {
         let piece: LayoutPiece
+        /// What holds it: a side, a bar or a corner.
+        let holder: LocalizedStringResource
         let index: Int
         let count: Int
         let isAcross: Bool
@@ -45,23 +47,23 @@ enum BrowserLayoutEdit {
             let pieces = held.items.compactMap(BrowserLayoutPlan.piece)
             if let index = pieces.firstIndex(where: { $0.id == id }) {
                 return Place(
-                    piece: pieces[index], index: index, count: pieces.count, isAcross: true,
-                    target: { .corner(held.corner, index: $0) })
+                    piece: pieces[index], holder: held.corner.title, index: index, count: pieces.count,
+                    isAcross: true, target: { .corner(held.corner, index: $0) })
             }
         }
         for region in layout.regions {
             for (index, item) in region.items.enumerated() {
                 if let piece = BrowserLayoutPlan.piece(item), piece.id == id {
                     return Place(
-                        piece: piece, index: index, count: region.items.count, isAcross: !region.edge.isSide,
-                        target: { .column(region.edge, index: $0) })
+                        piece: piece, holder: region.edge.title, index: index, count: region.items.count,
+                        isAcross: !region.edge.isSide, target: { .column(region.edge, index: $0) })
                 }
                 guard let row = BrowserLayoutPlan.row(item) else { continue }
                 let pieces = row.items.compactMap(BrowserLayoutPlan.piece)
                 if let inner = pieces.firstIndex(where: { $0.id == id }) {
                     return Place(
-                        piece: pieces[inner], index: inner, count: pieces.count, isAcross: true,
-                        target: { .row(region.edge, rowID: row.id, index: $0) })
+                        piece: pieces[inner], holder: region.edge.title, index: inner, count: pieces.count,
+                        isAcross: true, target: { .row(region.edge, rowID: row.id, index: $0) })
                 }
             }
         }
@@ -339,6 +341,34 @@ enum BrowserLayoutEdit {
             return region
         }
         return layout
+    }
+
+    /// `layout` turned round: each side on the window's other side, its
+    /// corners with it.
+    static func mirroring(_ layout: DeviceLayout) -> DeviceLayout {
+        var layout = layout
+        layout.regions = layout.regions.map { region in
+            var region = region
+            region.edge = mirrored(region.edge)
+            return region
+        }
+        layout.corners = layout.corners.map { held in
+            var held = held
+            held.corner = mirrored(held.corner)
+            return held
+        }
+        return layout
+    }
+
+    /// The side across the window from `edge`, or a bar itself.
+    static func mirrored(_ edge: LayoutEdge) -> LayoutEdge {
+        guard edge.isSide else { return edge }
+        return LayoutEdge.all.first { $0.isSide && $0 != edge } ?? edge
+    }
+
+    /// The corner across the window from `corner`, at the same bar.
+    static func mirrored(_ corner: LayoutCorner) -> LayoutCorner {
+        LayoutCorner.all.first { $0.bar == corner.bar && $0.side != corner.side } ?? corner
     }
 
     /// `layout` with the side along `edge` `extent` wide.

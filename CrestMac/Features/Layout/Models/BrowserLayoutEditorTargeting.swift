@@ -46,7 +46,8 @@ struct BrowserLayoutEditorTargeting {
         }
 
         private func newRowBand(of edge: LayoutEdge, in rect: CGRect) -> CGRect {
-            let reach = BrowserLayoutEditorTargeting.newRowReach
+            // The band beside it, short of the editor's controls.
+            let reach = frame.band
             return CGRect(
                 x: rect.minX, y: edge == .top ? rect.maxY : rect.minY - reach, width: rect.width, height: reach)
         }
@@ -124,12 +125,6 @@ struct BrowserLayoutEditorTargeting {
             return BrowserLayoutPlan.piece(item)?.id == dragged.id
         }
     }
-
-    // MARK: - Static Variables
-
-    /// How far into the page past a bar's inner edge a piece makes the bar
-    /// a new row: the band beside it, short of the tray.
-    static var newRowReach: CGFloat { BrowserLayoutEditorFrame.band - BrowserLayoutEditorFrame.bandMargin }
 
     // MARK: - Variables
 
