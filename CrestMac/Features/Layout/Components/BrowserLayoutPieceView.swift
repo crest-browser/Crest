@@ -206,10 +206,12 @@ struct BrowserLayoutPieceView: View {
         form.isAcross && (piece.grows || kind == .flexibleSpace) && kind.controlUnits == nil
     }
 
-    /// Whether the piece takes the room its side's column or rail has left,
-    /// as the open tabs always do down a wide side.
+    /// Whether the piece takes the room its side's column or rail has left:
+    /// down a wide side, as it is set to, and down a rail, as a flexible
+    /// space always does.
     private var growsDown: Bool {
-        !form.isAcross && (piece.grows || kind == .flexibleSpace || (form == .column && kind == .openTabs))
+        guard !form.isAcross else { return false }
+        return form == .column ? BrowserLayoutPlan.growsDownSide(piece) : piece.grows || kind == .flexibleSpace
     }
 
     /// Whether the piece stands as tall as its units reach down its side:

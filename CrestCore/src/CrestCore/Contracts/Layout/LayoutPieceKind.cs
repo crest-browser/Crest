@@ -53,25 +53,29 @@ public sealed class LayoutPieceKind {
 
     /// The address field, which opens the command palette in place.
     public static readonly LayoutPieceKind AddressField = new(name: "addressField", title: "Address Field",
-        symbol: "magnifyingglass", side: new(1, 1, 1, false), bar: new(5, 8, 16, true), minimumWidth: 130, foldPriority: 0);
+        symbol: "magnifyingglass", side: new(1, 1, 1, false), bar: new(5, 8, 16, true), sideColumns: 3, minimumWidth: 130,
+        foldPriority: 0);
 
     /// The Space's pinned tabs, which slide with their Space.
     public static readonly LayoutPieceKind PinnedTabs = new(name: "pinnedTabs", title: "Pinned Tabs", symbol: "pin",
-        side: new(1, 2, 4, false), bar: new(3, 5, 11, false), minimumWidth: 80, foldPriority: 6, isPerSpace: true);
+        side: new(1, 2, 4, false), bar: new(3, 5, 11, false), sideColumns: 2, minimumWidth: 80, foldPriority: 6,
+        isPerSpace: true);
 
     /// The Space's open tabs, folders and Split Views: in a side, the Space's
     /// title and menu over its saved and open tabs, which the title folds
     /// away; in a bar, a strip of chips. Every layout keeps it once.
     public static readonly LayoutPieceKind OpenTabs = new(name: "openTabs", title: "Open Tabs", symbol: "list.bullet.rectangle",
-        isRequired: true, side: new(2, 4, 14, true), bar: new(5, 11, 40, true), minimumWidth: 160, foldPriority: 0,
-        isPerSpace: true);
+        isRequired: true, side: new(2, 4, 14, true), bar: new(5, 11, 40, true), sideColumns: 4, minimumWidth: 160,
+        foldPriority: 0, isPerSpace: true);
 
     public static readonly LayoutPieceKind SpaceSwitcher = new(name: "spaceSwitcher", title: "Space Switcher",
-        symbol: "square.stack", side: new(1, 1, 4, false), bar: new(3, 5, 16, true), minimumWidth: 80, foldPriority: 5);
+        symbol: "square.stack", side: new(1, 1, 4, false), bar: new(3, 5, 16, true), sideColumns: 2, minimumWidth: 80,
+        foldPriority: 5);
 
     /// The extensions the person pinned, where the engine runs extensions.
     public static readonly LayoutPieceKind PinnedExtensions = new(name: "pinnedExtensions", title: "Pinned Extensions",
-        symbol: "puzzlepiece.extension", side: new(1, 1, 1, false), bar: new(1, 4, 11, false), minimumWidth: Span(1), foldPriority: 7);
+        symbol: "puzzlepiece.extension", side: new(1, 1, 1, false), bar: new(1, 4, 11, false), sideColumns: 1,
+        minimumWidth: Span(1), foldPriority: 7);
 
     public static readonly LayoutPieceKind NewTab = new(name: "newTab", title: "New Tab", symbol: "plus", controlUnits: 1,
         foldPriority: 2);
@@ -99,14 +103,14 @@ public sealed class LayoutPieceKind {
     /// keeps it, as no one can turn the update's card off, so a waiting
     /// update always has somewhere to show.
     public static readonly LayoutPieceKind Widgets = new(name: "widgets", title: "Widgets", symbol: "rectangle.stack",
-        isRequired: true, side: new(1, 1, 1, false), bar: new(4, 5, 8, false), minimumWidth: 120, foldPriority: 8,
-        isConditional: true);
+        isRequired: true, side: new(1, 1, 1, false), bar: new(4, 5, 8, false), sideColumns: 4, minimumWidth: 120,
+        foldPriority: 8, isConditional: true);
 
     /// Empty room that pushes pieces apart, drawn only while editing. It is
     /// also somewhere to drag the window by.
     public static readonly LayoutPieceKind FlexibleSpace = new(name: "flexibleSpace", title: "Flexible Space",
-        symbol: "arrow.left.and.right", allowsMany: true, side: new(1, 1, 6, true), bar: new(1, 1, 8, true), minimumWidth: 0,
-        foldPriority: 0);
+        symbol: "arrow.left.and.right", allowsMany: true, side: new(1, 1, 6, true), bar: new(1, 1, 8, true), sideColumns: 1,
+        minimumWidth: 0, foldPriority: 0);
 
     public static IReadOnlyList<LayoutPieceKind> All { get; } = [
         WindowButtons, Back, Forward, Reload, SidebarButton, SiteControls, AddressField, PinnedTabs, OpenTabs, SpaceSwitcher,
@@ -166,6 +170,11 @@ public sealed class LayoutPieceKind {
     /// How the piece sizes in a bar or a row, or null for a control.
     public LayoutSpan? Bar { get; }
 
+    /// The fewest of a wide side's columns the piece narrows to, so that
+    /// another stands beside it, or zero for a piece that always takes the
+    /// side's whole width.
+    public int SideColumns { get; }
+
     /// The narrowest the piece draws in a bar or row, in points, before its
     /// row folds it away.
     public double MinimumWidth { get; }
@@ -193,8 +202,8 @@ public sealed class LayoutPieceKind {
     #region Constructors
 
     private LayoutPieceKind(string name, string title, string symbol, bool isRequired = false, bool allowsMany = false,
-        int? controlUnits = null, LayoutSpan? side = null, LayoutSpan? bar = null, double? minimumWidth = null, int foldPriority = 0,
-        bool hasRailForm = true, bool isPerSpace = false, bool isConditional = false) {
+        int? controlUnits = null, LayoutSpan? side = null, LayoutSpan? bar = null, int sideColumns = 0, double? minimumWidth = null,
+        int foldPriority = 0, bool hasRailForm = true, bool isPerSpace = false, bool isConditional = false) {
         Name = name;
         Title = title;
         Symbol = symbol;
@@ -203,6 +212,7 @@ public sealed class LayoutPieceKind {
         ControlUnits = controlUnits;
         Side = side;
         Bar = bar;
+        SideColumns = sideColumns;
         MinimumWidth = minimumWidth ?? (controlUnits is { } units ? Span(units) : 0);
         FoldPriority = foldPriority;
         HasRailForm = hasRailForm;

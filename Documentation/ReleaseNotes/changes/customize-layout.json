@@ -31,6 +31,14 @@
       "platforms": [
         "mac"
       ]
+    },
+    {
+      "id": "layout-piece-widths-and-shares",
+      "category": "improved",
+      "message": "In Customize Layout, a piece down a sidebar can take only some of its columns, and pieces that fit stand side by side, a Flexible Space beside the open tabs for example. Drag the grabber on a piece's trailing edge to change its columns, the one on its bottom edge to change its rows, or the one on its corner for both, or click its size in the piece's settings. A grabber stops with a shake at the least a piece can be. When two pieces grow down the same side, Share sets how the room they leave is split between them, from a quarter to three quarters.",
+      "platforms": [
+        "mac"
+      ]
     }
   ]
 }

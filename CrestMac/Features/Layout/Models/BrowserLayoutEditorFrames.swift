@@ -19,9 +19,9 @@ struct BrowserLayoutEditorFrames {
         /// How the piece stands there.
         let form: BrowserLayoutPieceForm
         let frame: CGRect
-        /// The units the piece may take where it stands, along its row or
-        /// down a rail, and whether it may grow there; nil down a wide
-        /// side, where the sidebar sizes it.
+        /// The units the piece may take where it stands, along its row, down
+        /// a rail, or down a wide side for a piece that may grow there, and
+        /// whether it may grow; nil where it draws its own height.
         let span: LayoutSpan?
         /// The room the piece's row or column spans, which a piece that
         /// grows fills.
@@ -31,12 +31,22 @@ struct BrowserLayoutEditorFrames {
         /// row, a cell's down a rail.
         var pitch = BrowserLayoutPlan.unit + BrowserLayoutPlan.gutter
         var gap = BrowserLayoutPlan.gutter
+        /// Down a wide side, the columns the piece may take across it, and
+        /// the side's columns, the first it stands over counting from
+        /// zero; nil where it takes no other width.
+        var columns: ClosedRange<Int>?
+        var grid: BrowserLayoutGrid?
+        var firstColumn = 0
+        /// How many of the side's columns the piece stands over.
+        var columnCount = 0
     }
 
     /// Something down a side, as tall as its cells, or growing into what its
     /// side has left.
     private struct Block {
-        let items: [LayoutItem]
+        /// What stands in the block: a row, or the pieces of a line, each
+        /// over its columns.
+        let places: [BrowserLayoutPlan.Line.Place]
         let isRow: Bool
         let height: CGFloat
         let grows: Bool
@@ -45,6 +55,11 @@ struct BrowserLayoutEditorFrames {
         /// Whether it is a row's band across a wide side, which keeps the
         /// room round its cells itself.
         let isBand: Bool
+        /// Its share of what the side has left beside the other blocks that
+        /// grow.
+        var weight = 1
+
+        var items: [LayoutItem] { places.map(\.item) }
     }
 
     // MARK: - Variables
@@ -124,7 +139,8 @@ struct BrowserLayoutEditorFrames {
         // of buttons, and a rail, leave that row's band empty, so the window
         // moves by it.
         let clearsTitle = reachesTop && (shown.isRail || !shown.startsWithRow)
-        let groups = [shown.head, shown.spaceItems, shown.foot].map { blocks(of: $0, in: shown) }
+        let grid = BrowserLayoutGrid(width: rect.width)
+        let groups = [shown.head, shown.spaceItems, shown.foot].map { blocks(of: $0, in: shown, grid: grid) }
         let order = groups.flatMap { $0 }
         // A row's band keeps the room round its cells itself; everything
         // else stands a side's inset from what it meets.
@@ -133,7 +149,8 @@ struct BrowserLayoutEditorFrames {
         let gaps = zip(order, order.dropFirst()).map { $0.isBand || $1.isBand ? 0 : gap }
         let room = rect.height - top - bottom - gaps.reduce(0, +)
         let share = BrowserLayoutColumnShare(
-            groups.flatMap { $0 }.map { .init(height: $0.height, least: $0.least, grows: $0.grows) }, in: room)
+            groups.flatMap { $0 }.map { .init(height: $0.height, least: $0.least, grows: $0.grows, weight: $0.weight) },
+            in: room)
         let reach = CGRect(
             x: rect.minX + (shown.isRail ? 0 : inset), y: rect.minY + top,
             width: rect.width - (shown.isRail ? 0 : 2 * inset), height: max(0, rect.height - top - bottom))
@@ -148,30 +165,42 @@ struct BrowserLayoutEditorFrames {
                 let height = share.heights[index]
                 place(
                     block, in: CGRect(x: rect.minX, y: y, width: rect.width, height: height), side: shown,
-                    isTitleRow: index == 0 && reachesTop && !clearsTitle, reach: reach)
+                    isTitleRow: index == 0 && reachesTop && !clearsTitle, reach: reach, grid: grid)
                 y += height
                 index += 1
             }
         }
     }
 
-    /// `items` down `side` in blocks: rows and pieces.
-    private func blocks(of items: [LayoutItem], in side: BrowserLayoutPlan.Side) -> [Block] {
-        items.map { item in
-            if let row = BrowserLayoutPlan.row(item) {
+    /// `items` down `side` in blocks: rows, and lines of pieces, those
+    /// narrower than a wide side standing side by side over `grid`'s
+    /// columns. A line is as tall as its tallest piece, grows where one of
+    /// them does, and shrinks no shorter than the least any of them takes.
+    private func blocks(of items: [LayoutItem], in side: BrowserLayoutPlan.Side, grid: BrowserLayoutGrid) -> [Block] {
+        let lines =
+            side.isRail
+            ? BrowserLayoutPlan.placed(items).map {
+                BrowserLayoutPlan.Line(places: [.init(item: $0.item, id: $0.id, first: 0, columns: grid.count)])
+            }
+            : BrowserLayoutPlan.lines(of: items, columns: grid.count)
+        return lines.map { line in
+            if let row = BrowserLayoutPlan.row(line.places[0].item) {
                 let count = max(1, BrowserLayoutPlan.pieces(in: .layoutRow(row)).count)
                 let height = side.isRail ? BrowserLayoutPlan.span(count) : BrowserLayoutPlan.rowHeight
                 return Block(
-                    items: [item], isRow: true, height: height, grows: false, least: height, isBand: !side.isRail)
+                    places: line.places, isRow: true, height: height, grows: false, least: height,
+                    isBand: !side.isRail)
             }
-            let piece = BrowserLayoutPlan.piece(item)
-            let height = piece.map { columnHeight($0, in: side) } ?? 0
+            let pieces = line.places.compactMap { BrowserLayoutPlan.piece($0.item) }
+            let heights = pieces.map { columnHeight($0, in: side) }
+            let height = heights.max() ?? 0
+            let least = zip(pieces, heights).map {
+                BrowserLayoutPlan.leastHeight(of: $0, standing: $1, inRail: side.isRail)
+            }
             return Block(
-                items: [item], isRow: false, height: height,
-                grows: piece.map { growsDown($0, in: side) } ?? false,
-                least: piece.map { BrowserLayoutPlan.leastHeight(of: $0, standing: height, inRail: side.isRail) }
-                    ?? height,
-                isBand: false)
+                places: line.places, isRow: false, height: height,
+                grows: pieces.contains { growsDown($0, in: side) }, least: least.max() ?? height, isBand: false,
+                weight: BrowserLayoutPlan.weight(of: line.places.map(\.item)))
         }
     }
 
@@ -179,11 +208,11 @@ struct BrowserLayoutEditorFrames {
     /// edge: a row's cells along its band, a wide side's pieces a side's
     /// inset in from its edges, and a rail's cells in the middle of it.
     private mutating func place(
-        _ block: Block, in band: CGRect, side: BrowserLayoutPlan.Side, isTitleRow: Bool, reach: CGRect
+        _ block: Block, in band: CGRect, side: BrowserLayoutPlan.Side, isTitleRow: Bool, reach: CGRect,
+        grid: BrowserLayoutGrid
     ) {
         let unit = BrowserLayoutPlan.unit
         let railX = band.midX - unit / 2
-        let wide = band.insetBy(dx: BrowserLayoutPlan.sideInset, dy: 0)
         if block.isRow, let row = block.items.first.flatMap(BrowserLayoutPlan.row) {
             rows[row.id] = band
             guard side.isRail else {
@@ -202,13 +231,23 @@ struct BrowserLayoutEditorFrames {
             }
             return
         }
-        guard let piece = block.items.first.flatMap(BrowserLayoutPlan.piece) else { return }
         if side.isRail {
+            guard let piece = block.items.first.flatMap(BrowserLayoutPlan.piece) else { return }
             add(
                 piece, form: .rail, frame: CGRect(x: railX, y: band.minY, width: unit, height: band.height),
                 reach: reach)
-        } else {
-            add(piece, form: .column, frame: wide, reach: reach)
+            return
+        }
+        // Each piece over its columns, as tall as the line where it grows
+        // and as tall as itself otherwise, or shorter where the side runs
+        // short.
+        for place in block.places {
+            guard let piece = BrowserLayoutPlan.piece(place.item) else { continue }
+            let height = growsDown(piece, in: side) ? band.height : min(band.height, columnHeight(piece, in: side))
+            let frame = CGRect(
+                x: band.minX + BrowserLayoutGrid.inset + CGFloat(place.first) * grid.pitch, y: band.minY,
+                width: grid.span(place.columns), height: height)
+            add(piece, form: .column, frame: frame, reach: reach, across: grid, over: place)
         }
     }
 
@@ -217,6 +256,7 @@ struct BrowserLayoutEditorFrames {
     /// as tall as their grid, and its open tabs take the rest, as the
     /// sidebar draws them.
     private func columnHeight(_ piece: LayoutPiece, in side: BrowserLayoutPlan.Side) -> CGFloat {
+        if !side.isRail, let height = BrowserLayoutPlan.rowsHeight(of: piece) { return height }
         if piece.kind == .addressField, !side.isRail { return BrowserLayoutPlan.fieldHeight }
         if piece.kind.controlUnits != nil || piece.kind == .addressField { return BrowserLayoutPlan.unit }
         // The plate under the pinned tabs holds their grid in from its edge.
@@ -228,8 +268,10 @@ struct BrowserLayoutEditorFrames {
         return BrowserLayoutPlan.span(max(1, Int(piece.units)))
     }
 
+    /// Whether `piece` grows down `side`: down a wide side as it is set to,
+    /// and down a rail as a flexible space always does.
     private func growsDown(_ piece: LayoutPiece, in side: BrowserLayoutPlan.Side) -> Bool {
-        if !side.isRail, piece.kind == .openTabs { return true }
+        if !side.isRail { return BrowserLayoutPlan.growsDownSide(piece) }
         return piece.kind.controlUnits == nil && (piece.grows || piece.kind == .flexibleSpace)
     }
 
@@ -371,20 +413,33 @@ struct BrowserLayoutEditorFrames {
 
     // MARK: - Mutators
 
+    /// Records `piece` standing at `frame`: across `grid`'s columns in a
+    /// row, or down a wide side over `place`'s columns of `across`.
     private mutating func add(
         _ piece: LayoutPiece, form: BrowserLayoutPieceForm, frame: CGRect, reach: CGRect,
-        grid: BrowserLayoutGrid? = nil
+        grid: BrowserLayoutGrid? = nil, across: BrowserLayoutGrid? = nil,
+        over place: BrowserLayoutPlan.Line.Place? = nil
     ) {
-        // Down a wide side, a piece stands as tall as the sidebar draws it,
-        // so it takes no size of its own there.
+        // Down a wide side, a piece takes rows only where it may grow
+        // there; anything else stands as tall as the sidebar draws it.
         let span =
             form == .column
-            ? nil : form.isAcross ? (piece.kind.bar ?? piece.kind.side) : (piece.kind.side ?? piece.kind.bar)
+            ? (piece.kind.side?.grows == true ? piece.kind.side : nil)
+            : form.isAcross ? (piece.kind.bar ?? piece.kind.side) : (piece.kind.side ?? piece.kind.bar)
+        // Across a wide side, a piece narrows to the fewest columns its kind
+        // takes and widens to the side's end.
+        var columns: ClosedRange<Int>?
+        if let across, let place, piece.kind.sideColumns > 0 {
+            let most = across.count - place.first
+            let least = Int(piece.kind.sideColumns)
+            if most > least { columns = least...most }
+        }
         placements.append(
             Placement(
                 piece: piece, form: form, frame: frame, span: span, reach: reach,
                 pitch: grid?.pitch ?? BrowserLayoutPlan.unit + BrowserLayoutPlan.gutter,
-                gap: grid?.gap ?? BrowserLayoutPlan.gutter))
+                gap: grid?.gap ?? BrowserLayoutPlan.gutter, columns: columns, grid: across,
+                firstColumn: place?.first ?? 0, columnCount: place?.columns ?? 0))
         pieces[piece.id] = frame
     }
 }

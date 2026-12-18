@@ -42,7 +42,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     }
 
     /// The stacking of the canvas's layers: the regions' sections, the cards
-    /// widgets share, the pieces, the piece carried, then its badge, handle
+    /// widgets share, the pieces, the piece carried, then its badge, grabbers
     /// and caption. Set once per view, so nothing is moved between
     /// superviews while a piece is carried.
     private enum Depth {
@@ -83,17 +83,14 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private static let floatingWidest: CGFloat = 220
     /// How far a press moves before it picks its piece up.
     private static let liftDistance: CGFloat = 3
-    /// How far either side of a piece's growing edge its handle takes a
-    /// press.
-    private static let handleReach: CGFloat = 6
-    /// The longest the selected piece's grabber runs along its edge, and
-    /// the shortest it shows.
-    private static let grabberLength: CGFloat = 24
-    private static let grabberLeast: CGFloat = 10
     /// The room between a piece and its size chip.
     private static let chipGap: CGFloat = 8
-    /// The room between the remove badge and the size handle below it.
+    /// The room between the remove badge and the grabber below it.
     private static let handleClearance: CGFloat = 2
+    /// How far a grabber's drawing reaches past its line, for its shadow.
+    private static let gripOutset: CGFloat = 6
+    /// How faint the selected piece's other grabbers draw while one is held.
+    private static let restingGripOpacity: CGFloat = 0.35
     /// The narrowest flexible space that shows a plate; narrower, it is the
     /// gap it keeps.
     private static let flexiblePlateWidth: CGFloat = 24
@@ -119,10 +116,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private var sections: [String: SectionCell] = [:]
     private var badge: NSHostingView<BrowserLayoutEditorRemoveBadge>?
     private var caption: NSHostingView<BrowserLayoutEditorProblemCaption>?
-    /// The grabber on the selected piece's growing edge.
-    private let handle = NSView()
-    /// Whether the pointer is over the grabber.
-    private var isHandleHovered = false
+    /// The grabbers on the selected piece's edges and corner that move.
+    private var grips: [BrowserLayoutEditorGrip: NSHostingView<BrowserLayoutEditorGripMark>] = [:]
+    /// The grabber under the pointer.
+    private var hoveredGrip: BrowserLayoutEditorGrip?
     private var chip: NSHostingView<BrowserLayoutEditorSizeChip>?
     /// Where Grow stands in the chip.
     private var growFrame: CGRect?
@@ -131,10 +128,13 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private var floating: UUID?
     private var hovered: UUID?
     private var press: Press?
-    /// The piece whose size its handle is dragging.
+    /// The piece whose size a grabber is dragging, and that grabber.
     private var resizing: Placement?
-    /// The size the handle last snapped to, so each snap ticks once.
-    private var snapped: (units: Int, grows: Bool)?
+    private var resizingGrip = BrowserLayoutEditorGrip.run
+    /// The size the grabber last snapped to, so each snap ticks once.
+    private var snapped: LayoutPiece?
+    /// Whether the grabber held is dragged past where the piece stops.
+    private var isAtLimit = false
     /// The scheme the cells last drew in, so a change of it redraws them.
     private var drawnDark: Bool?
     private lazy var tracking = NSTrackingArea(
@@ -157,18 +157,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         self.session = session
         super.init(frame: .zero)
         wantsLayer = true
-        // The editor's grabber, drawn on a layer so it follows the piece's
-        // edge as it snaps.
-        handle.wantsLayer = true
-        handle.layer?.borderWidth = CrestLayout.hairline
-        handle.layer?.borderColor = NSColor(BrowserLayoutEditorGrabber.edge).cgColor
-        handle.layer?.shadowColor = NSColor.black.cgColor
-        handle.layer?.shadowOpacity = Float(BrowserLayoutEditorGrabber.shadowOpacity)
-        handle.layer?.shadowRadius = BrowserLayoutEditorGrabber.shadowRadius
-        handle.layer?.shadowOffset = CGSize(width: 0, height: -BrowserLayoutEditorGrabber.shadowDrop)
-        handle.layer?.zPosition = Depth.chrome
-        handle.isHidden = true
-        addSubview(handle)
         addTrackingArea(tracking)
     }
 
@@ -242,9 +230,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             measure, scene: scene, painter: painter, redraws: redraws, holds: session.drag != nil, along: spring)
         placeFloating(measure, scene: scene, painter: painter)
         refreshHover()
-        // The selected piece's grabber and chip stand by it, wherever the
+        // The selected piece's grabbers and chip stand by it, wherever the
         // pointer is.
-        placeHandle()
+        placeGrips()
         placeChip()
         window?.invalidateCursorRects(for: self)
     }
@@ -499,7 +487,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     // MARK: - Actions - Input
 
-    /// Takes presses over a piece, its badge and its handle, and lets every
+    /// Takes presses over a piece, its badge and its grabbers, and lets every
     /// other press through to the editor beneath.
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let superview, !isHidden else { return nil }
@@ -511,7 +499,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private func claims(_ point: CGPoint) -> Bool {
         guard let scene, scene.takesChanges, session.drag == nil else { return false }
         if [badgeRect, chipRect].contains(where: { $0?.contains(point) == true }) { return true }
-        if handled(at: point) != nil { return true }
+        if grip(at: point) != nil { return true }
         return measure?.frames.placement(at: point) != nil
     }
 
@@ -526,16 +514,18 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             return
         }
         if let placement = grabbedPlacement, growRect?.contains(point) == true {
-            session.resize(placement.piece, units: placement.piece.units, grows: !placement.piece.grows)
+            session.resize(placement.piece.sized(grows: !placement.piece.grows))
             return
         }
         if chipRect?.contains(point) == true { return }
-        if let placement = handled(at: point) {
+        if let (placement, grip) = grip(at: point) {
             // Sizing a piece picks it.
             session.selected = .piece(placement.piece.id)
             resizing = placement
-            snapped = (Int(placement.piece.units), placement.piece.grows)
-            placeHandle()
+            resizingGrip = grip
+            snapped = placement.piece
+            isAtLimit = false
+            placeGrips()
             return
         }
         guard let placement = measure?.frames.placement(at: point) else { return }
@@ -545,7 +535,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     override func mouseDragged(with event: NSEvent) {
         let point = location(of: event)
         if let resizing {
-            size(resizing, to: point)
+            size(resizing, by: resizingGrip, to: point)
             return
         }
         // Once lifted, the session follows the pointer to the release.
@@ -568,6 +558,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         guard resizing != nil else { return }
         resizing = nil
         snapped = nil
+        isAtLimit = false
         session.endSizing()
         refreshHover()
     }
@@ -602,33 +593,55 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     // MARK: - Actions - Sizing
 
-    /// Sizes `placement`'s piece to reach `point` from its leading or top
-    /// edge, in whole columns across a row or cells down a rail, and to grow
-    /// into what is left once dragged past its largest size or to the end
-    /// of its row or column.
-    private func size(_ placement: Placement, to point: CGPoint) {
-        guard let span = placement.span else { return }
-        let isAcross = placement.form.isAcross
-        let extent = isAcross ? point.x - placement.frame.minX : point.y - placement.frame.minY
-        let (pitch, gap) = (placement.pitch, placement.gap)
-        let units = min(max(Int(((extent + gap) / pitch).rounded()), span.minimum), span.maximum)
-        let end = isAcross ? placement.reach.maxX : placement.reach.maxY
-        let reachesEnd = (isAcross ? point.x : point.y) >= end - BrowserLayoutPlan.unit / 2
-        let largest = CGFloat(span.maximum) * pitch - gap
-        let grows = span.grows && (extent >= largest + BrowserLayoutPlan.unit / 2 || reachesEnd)
-        // Each new size the handle snaps to ticks once under the pointer.
-        if let snapped, snapped != (units, grows) {
+    /// Sizes `placement`'s piece by `grip` to reach `point` from its
+    /// leading or top edge: along its run in whole columns across a row or
+    /// cells down a side, growing into what is left once dragged past its
+    /// largest size or to the end of its row or column; and across a wide
+    /// side in whole columns, taking the width it is left once it reaches
+    /// the side's end. Dragged past its least, its grabber turns red and the
+    /// piece shakes.
+    private func size(_ placement: Placement, by grip: BrowserLayoutEditorGrip, to point: CGPoint) {
+        var piece = placement.piece
+        var atLimit = false
+        if grip.sizesRun, let span = placement.span {
+            let isAcross = placement.form.isAcross
+            let extent = isAcross ? point.x - placement.frame.minX : point.y - placement.frame.minY
+            let (pitch, gap) = (placement.pitch, placement.gap)
+            let reached = (extent + gap) / pitch
+            let units = min(max(Int(reached.rounded()), span.minimum), span.maximum)
+            let end = isAcross ? placement.reach.maxX : placement.reach.maxY
+            let reachesEnd = (isAcross ? point.x : point.y) >= end - BrowserLayoutPlan.unit / 2
+            let largest = CGFloat(span.maximum) * pitch - gap
+            let grows = span.grows && (extent >= largest + BrowserLayoutPlan.unit / 2 || reachesEnd)
+            atLimit = reached < CGFloat(span.minimum) - 0.5
+            piece = piece.sized(units: units, grows: grows)
+        }
+        if grip.sizesColumns, let columns = placement.columns, let grid = placement.grid {
+            let reached = (point.x - placement.frame.minX + grid.gap) / grid.pitch
+            let count = min(max(Int(reached.rounded()), columns.lowerBound), columns.upperBound)
+            atLimit = atLimit || reached < CGFloat(columns.lowerBound) - 0.5
+            piece = piece.sized(breadth: placement.firstColumn + count >= grid.count ? 0 : count)
+        }
+        if atLimit != isAtLimit {
+            isAtLimit = atLimit
+            if atLimit {
+                shake([piece.id])
+                NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+            }
+            placeGrips()
+        }
+        // Each new size the grabber snaps to ticks once under the pointer.
+        if let snapped, snapped != piece {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }
-        snapped = (units, grows)
-        session.size(placement.piece, units: units, grows: grows)
+        snapped = piece
+        session.size(piece)
     }
 
-    /// Whether the piece of `placement` takes more than one size where it
-    /// stands, which its handle sets.
-    private static func resizes(_ placement: Placement) -> Bool {
-        guard placement.piece.kind.controlUnits == nil, let span = placement.span else { return false }
-        return span.maximum > span.minimum || span.grows
+    /// The grabbers `placement`'s piece shows: each edge and corner of it
+    /// that moves.
+    private static func grips(of placement: Placement) -> [BrowserLayoutEditorGrip] {
+        BrowserLayoutEditorGrip.all.filter { $0.isOffered(by: placement) }
     }
 
     // MARK: - Actions - Hover
@@ -643,10 +656,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             setHovered(nil)
             return
         }
-        // The piece being sized keeps its handle and chip, which follow its
-        // edge as it snaps.
+        // The piece being sized keeps its grabbers and chip, which follow
+        // its edges as they snap.
         if resizing != nil {
-            placeHandle()
+            placeGrips()
             placeChip()
             return
         }
@@ -658,28 +671,28 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         }
         // A grabber stands on the ring's line, past its piece's edge, and
         // the badge on its corner.
-        if let placement = handled(at: point) {
+        if let (placement, _) = grip(at: point) {
             setHovered(placement.piece.id)
             setGrowHovered(false)
-            setHandleHovered(at: point)
+            setGripHovered(at: point)
             return
         }
         if hovered != nil, badgeRect?.contains(point) == true {
             setGrowHovered(false)
-            setHandleHovered(at: point)
+            setGripHovered(at: point)
             return
         }
         setHovered(measure?.frames.placement(at: point)?.piece.id)
         setGrowHovered(false)
-        setHandleHovered(at: point)
+        setGripHovered(at: point)
     }
 
-    /// Thickens the selected piece's grabber while the pointer is over it.
-    private func setHandleHovered(at point: CGPoint) {
-        let isOver = grabbedPlacement.map { handled(at: point)?.piece.id == $0.piece.id } ?? false
-        guard isOver != isHandleHovered else { return }
-        isHandleHovered = isOver
-        placeHandle()
+    /// Thickens the selected piece's grabber the pointer is over.
+    private func setGripHovered(at point: CGPoint) {
+        let over = grip(at: point).flatMap { $0.placement.piece.id == grabbedPlacement?.piece.id ? $0.grip : nil }
+        guard over != hoveredGrip else { return }
+        hoveredGrip = over
+        placeGrips()
     }
 
     private func setGrowHovered(_ isHovered: Bool) {
@@ -699,7 +712,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             }
         }
         placeBadge()
-        placeHandle()
+        placeGrips()
         placeChip()
         if changed { window?.invalidateCursorRects(for: self) }
     }
@@ -717,30 +730,36 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             x: placement.frame.maxX - size + 6, y: max(1, placement.frame.minY - 6), width: size, height: size)
     }
 
-    /// The piece whose grabber takes a press at `point`: the selected
-    /// piece's first, then that of the piece under the pointer, which
-    /// resizes without being picked first.
-    private func handled(at point: CGPoint) -> Placement? {
-        if let placement = grabbedPlacement, Self.handleRect(of: placement).contains(point) { return placement }
-        guard let placement = hoveredPlacement, Self.resizes(placement),
-            Self.handleRect(of: placement).contains(point)
-        else { return nil }
-        return placement
+    /// The grabber that takes a press at `point`, and its piece's place:
+    /// the selected piece's first, then those of the piece under the
+    /// pointer, which resizes without being picked first.
+    private func grip(at point: CGPoint) -> (placement: Placement, grip: BrowserLayoutEditorGrip)? {
+        for placement in [grabbedPlacement, hoveredPlacement].compactMap({ $0 }) {
+            let ring = Self.ring(of: placement)
+            let radius = Self.ringRadius(of: placement)
+            if let grip = Self.grips(of: placement).first(where: {
+                $0.hitRect(of: placement, around: ring, radius: radius).contains(point)
+            }) {
+                return (placement, grip)
+            }
+        }
+        return nil
     }
 
-    /// Where `placement`'s grabber takes a press: either side of the line
-    /// of the ring round the edge it grows from, along that edge.
-    private static func handleRect(of placement: Placement) -> CGRect {
-        let frame = placement.frame
-        let line = ringLine
-        let reach = handleReach
-        return placement.form.isAcross
-            ? CGRect(x: frame.maxX + line - reach, y: frame.minY, width: 2 * reach, height: frame.height)
-            : CGRect(x: frame.minX, y: frame.maxY + line - reach, width: frame.width, height: 2 * reach)
+    /// The line of the ring round `placement`'s plate, where its grabbers
+    /// stand.
+    private static func ring(of placement: Placement) -> CGRect {
+        placement.frame.insetBy(dx: -ringLine, dy: -ringLine)
+    }
+
+    /// How round the corners of the ring round `placement`'s plate are
+    /// along its line.
+    private static func ringRadius(of placement: Placement) -> CGFloat {
+        plateRadius(of: placement.piece.kind, in: placement.form) + PieceCell.ringGap + PieceCell.ringWidth / 2
     }
 
     /// How far past a piece's edge the line of the ring round its plate
-    /// runs, where its grabber stands.
+    /// runs, where its grabbers stand.
     private static var ringLine: CGFloat {
         PieceCell.ringGap + PieceCell.ringWidth / 2 - plateInset
     }
@@ -764,56 +783,70 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         badge.isHidden = false
     }
 
-    /// The piece whose grabber shows: the one being sized, or the selected
+    /// The piece whose grabbers show: the one being sized, or the selected
     /// one where it takes more than one size.
     private var grabbedPlacement: Placement? {
         guard let id = resizing?.piece.id ?? scene?.selection,
-            let placement = measure?.frames.placement(of: id), Self.resizes(placement)
+            let placement = measure?.frames.placement(of: id), !Self.grips(of: placement).isEmpty
         else { return nil }
         return placement
     }
 
-    /// Draws the grabber on the selected piece's growing edge: on the line
-    /// of the ring round its plate, as long as the edge's straight run and
-    /// half of each curve allow, up to `grabberLength`.
-    private func placeHandle() {
-        guard let placement = grabbedPlacement, session.drag == nil else {
-            handle.isHidden = true
-            return
+    /// Draws the grabbers on the selected piece's edges and corner that
+    /// move, on the line of the ring round its plate: an edge's along its
+    /// straight run, clear of the corner's, and below the remove badge on
+    /// the corner above it. While one is held, the others fade.
+    private func placeGrips() {
+        let placement = session.drag == nil ? grabbedPlacement : nil
+        let offered = placement.map(Self.grips(of:)) ?? []
+        for grip in BrowserLayoutEditorGrip.all {
+            guard let placement, offered.contains(grip),
+                let path = path(of: grip, on: placement, beside: grip != .corner && offered.contains(.corner))
+            else {
+                grips[grip]?.isHidden = true
+                continue
+            }
+            let isHeld = resizing != nil && resizingGrip == grip
+            let frame = path.boundingRect.insetBy(dx: -Self.gripOutset, dy: -Self.gripOutset)
+            let mark = BrowserLayoutEditorGripMark(
+                path: path.offsetBy(dx: -frame.minX, dy: -frame.minY), isHovered: hoveredGrip == grip,
+                isHeld: isHeld, isAtLimit: isHeld && isAtLimit)
+            let view = grips[grip] ?? makeGrip(grip, mark)
+            view.rootView = mark
+            view.frame = frame
+            view.alphaValue = resizing == nil || isHeld ? 1 : Self.restingGripOpacity
+            view.isHidden = false
         }
-        let frame = placement.frame
-        let isAcross = placement.form.isAcross
-        let isHeld = resizing != nil
-        let thickness =
-            isHeld || isHandleHovered
-            ? BrowserLayoutEditorGrabber.hoverThickness : BrowserLayoutEditorGrabber.thickness
-        let radius = BrowserLayoutPlan.plateRadius
-        let plate = (isAcross ? frame.height : frame.width) - 2 * Self.plateInset
-        var length = min(Self.grabberLength, plate - radius)
-        let line = Self.ringLine
-        var center =
-            isAcross ? CGPoint(x: frame.maxX + line, y: frame.midY) : CGPoint(x: frame.midX, y: frame.maxY + line)
-        // Below the remove badge on the corner above it.
-        if isAcross, hovered == placement.piece.id, let badge = badgeRect {
-            let top = max(frame.midY - length / 2, badge.maxY + Self.handleClearance)
-            length = min(length, frame.maxY - radius / 2 - top)
-            center.y = top + length / 2
-        }
-        guard length >= Self.grabberLeast else {
-            handle.isHidden = true
-            return
-        }
-        let size = isAcross ? CGSize(width: thickness, height: length) : CGSize(width: length, height: thickness)
-        handle.frame = CGRect(
-            x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        handle.layer?.cornerRadius = thickness / 2
-        // Crest blue while held.
-        handle.layer?.backgroundColor =
-            NSColor(isHeld ? BrowserLayoutEditorGrabber.held : BrowserLayoutEditorGrabber.rest).cgColor
-        CATransaction.commit()
-        handle.isHidden = false
+    }
+
+    /// The line `grip` draws on `placement`'s piece, an edge's kept below
+    /// the remove badge on the corner above it.
+    private func path(of grip: BrowserLayoutEditorGrip, on placement: Placement, beside: Bool) -> Path? {
+        let ring = Self.ring(of: placement)
+        guard let path = grip.path(of: placement, around: ring, radius: Self.ringRadius(of: placement), beside: beside)
+        else { return nil }
+        guard grip != .corner, grip.movesTrailing(placement), hovered == placement.piece.id, let badge = badgeRect
+        else { return path }
+        let line = path.boundingRect
+        let top = max(line.minY, badge.maxY + Self.handleClearance)
+        guard line.maxY - top >= BrowserLayoutEditorGrip.least else { return nil }
+        var kept = Path()
+        kept.move(to: CGPoint(x: line.midX, y: top))
+        kept.addLine(to: CGPoint(x: line.midX, y: line.maxY))
+        return kept
+    }
+
+    private func makeGrip(_ grip: BrowserLayoutEditorGrip, _ mark: BrowserLayoutEditorGripMark)
+        -> NSHostingView<BrowserLayoutEditorGripMark>
+    {
+        let view = NSHostingView(rootView: mark)
+        view.sizingOptions = []
+        view.safeAreaRegions = []
+        view.wantsLayer = true
+        view.layer?.zPosition = Depth.chrome
+        addSubview(view)
+        grips[grip] = view
+        return view
     }
 
     /// Where the selected piece's size chip stands: past the side of the
@@ -831,17 +864,21 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     }
 
     private func placeChip() {
-        guard let placement = grabbedPlacement, session.drag == nil, let span = placement.span else {
+        guard let placement = grabbedPlacement, session.drag == nil else {
             chip?.isHidden = true
             growFrame = nil
             return
         }
-        // The piece at its size now, the draft's while its handle is held.
+        // The piece at its size now, the draft's while a grabber is held:
+        // its columns across a wide side, and its units along its run.
+        let span = placement.span
+        let canGrow = span?.grows ?? false
         let content = BrowserLayoutEditorSizeChip(
-            units: span.maximum > span.minimum ? Int(placement.piece.units) : nil, canGrow: span.grows,
+            units: span.flatMap { $0.maximum > $0.minimum ? Int(placement.piece.units) : nil },
+            columns: placement.columns == nil ? nil : placement.columnCount, canGrow: canGrow,
             grows: placement.piece.grows, isAcross: placement.form.isAcross, isGrowHovered: isGrowHovered,
             placesGrow: { [weak self] in self?.growFrame = $0 })
-        if !span.grows { growFrame = nil }
+        if !canGrow { growFrame = nil }
         let chip = chip ?? makeChip(content)
         chip.rootView = content
         let size = chip.intrinsicContentSize
@@ -890,10 +927,14 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     override func resetCursorRects() {
         if let rect = growRect { addCursorRect(rect, cursor: .pointingHand) }
-        let grabbed = [grabbedPlacement, hoveredPlacement.flatMap { Self.resizes($0) ? $0 : nil }]
-        for placement in grabbed.compactMap({ $0 }) {
-            addCursorRect(
-                Self.handleRect(of: placement), cursor: placement.form.isAcross ? .resizeLeftRight : .resizeUpDown)
+        // The corner's last, so it wins where it meets an edge's.
+        for placement in [hoveredPlacement, grabbedPlacement].compactMap({ $0 }) {
+            let ring = Self.ring(of: placement)
+            let radius = Self.ringRadius(of: placement)
+            for grip in Self.grips(of: placement).reversed() {
+                addCursorRect(
+                    grip.hitRect(of: placement, around: ring, radius: radius), cursor: grip.cursor(for: placement))
+            }
         }
     }
 

@@ -343,11 +343,11 @@ final class BrowserLayoutEditorSession {
 
     // MARK: - Actions - Sizing
 
-    /// Shows `piece` at `units`, or growing into what its row or column has
-    /// left, while its handle is dragged, where the core keeps it so.
-    func size(_ piece: LayoutPiece, units: Int, grows: Bool) {
+    /// Shows `piece` at the size it now has, in its run and across its side,
+    /// while its handle is dragged, where the core keeps it so.
+    func size(_ piece: LayoutPiece) {
         guard let shown, drag == nil else { return }
-        let candidate = BrowserLayoutEdit.resizing(piece.id, units: units, grows: grows, in: shown)
+        let candidate = BrowserLayoutEdit.resizing(piece, in: shown)
         guard problem(in: candidate) == nil else { return }
         let draft = candidate == shown ? nil : candidate
         guard sizing != draft else { return }
@@ -536,10 +536,18 @@ final class BrowserLayoutEditorSession {
         message = String(localized: "There’s no room for \(String(localized: kind.title)).")
     }
 
-    /// Gives `piece` `units`, or lets it grow into the room its row has left.
-    func resize(_ piece: LayoutPiece, units: Int, grows: Bool) {
+    /// Keeps `piece` at the size it now has.
+    func resize(_ piece: LayoutPiece) {
         guard let shown else { return }
-        commit(BrowserLayoutEdit.resizing(piece.id, units: units, grows: grows, in: shown))
+        commit(BrowserLayoutEdit.resizing(piece, in: shown))
+    }
+
+    /// Shares what a side has left between `piece` and `other`, the two
+    /// that grow there, by `weights`, in one change.
+    func share(_ piece: LayoutPiece, with other: LayoutPiece, weights: (Int, Int)) {
+        guard let shown else { return }
+        let weighted = BrowserLayoutEdit.resizing(piece.sized(weight: weights.0), in: shown)
+        commit(BrowserLayoutEdit.resizing(other.sized(weight: weights.1), in: weighted))
     }
 
     /// Makes the side along `edge` `extent` wide, rounded to a rail or a

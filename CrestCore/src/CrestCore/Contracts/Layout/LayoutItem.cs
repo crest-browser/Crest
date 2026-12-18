@@ -39,13 +39,25 @@ public abstract record LayoutItem(Guid Id) {
     #endregion
 }
 
-/// A placed piece: its kind, the units it takes, and whether it grows into the
-/// room its region has left, ignoring `Units`.
-public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool Grows) : LayoutItem(Id) {
+/// A placed piece: its kind, the units it takes along its region, and whether
+/// it grows into the room its region has left, ignoring `Units`. Down a wide
+/// side, `Breadth` is how many of the side's columns it takes across, so
+/// pieces narrower than the side stand beside one another, or zero for the
+/// width it is left; `Weight` is its share of the room beside the other
+/// pieces that grow with it.
+public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool Grows, int Breadth = 0, int Weight = 1)
+    : LayoutItem(Id) {
     #region Static Variables
 
     /// The most units any piece is held to, whatever its kind.
     internal const int MaximumUnits = 64;
+
+    /// The most of a side's columns any piece takes across.
+    internal const int MaximumBreadth = 12;
+
+    /// The largest share a growing piece takes beside one taking the least:
+    /// three to one, three quarters of their room.
+    internal const int MaximumWeight = 3;
 
     #endregion
 
@@ -55,6 +67,9 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
         if (!identities.Add(Id)) return LayoutProblem.RepeatedIdentity;
         kinds.Add(Kind);
         if (Units is < 1 or > MaximumUnits) return LayoutProblem.SizeOutOfRange;
+        if (Weight is < 1 or > MaximumWeight) return LayoutProblem.SizeOutOfRange;
+        if (Breadth != 0 && (!place.InSideColumn || Breadth < Kind.SideColumns || Kind.SideColumns == 0 || Breadth > MaximumBreadth))
+            return LayoutProblem.SizeOutOfRange;
         if (place.InRail && !Kind.HasRailForm) return LayoutProblem.NoForm;
         if (Kind.IsControl) return place.InSideColumn ? LayoutProblem.ControlOutsideRow : Grows ? LayoutProblem.SizeOutOfRange : null;
         var span = place.InSideColumn ? Kind.Side : Kind.Bar;

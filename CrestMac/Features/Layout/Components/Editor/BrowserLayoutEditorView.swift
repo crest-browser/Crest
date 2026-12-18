@@ -218,6 +218,15 @@ struct BrowserLayoutEditorView: View {
         .offset(x: rect.minX, y: rect.minY)
     }
 
+    /// Whether the piece picked stands within `rect`, a side, and shows
+    /// the grabber on its trailing edge that sizes its columns.
+    private func sizesColumns(within rect: CGRect) -> Bool {
+        guard case .piece(let id) = session.selected, let placement = session.frames.placement(of: id) else {
+            return false
+        }
+        return placement.columns != nil && rect.contains(CGPoint(x: placement.frame.midX, y: placement.frame.midY))
+    }
+
     /// The handle on each open region's inner edge: down a side's, which
     /// drags its width, and across a bar's, which drags its rows. Clicked,
     /// each picks its region.
@@ -249,6 +258,10 @@ struct BrowserLayoutEditorView: View {
                 )
                 .onDisappear { dropWidth(of: side.region.edge) }
                 .position(x: side.edge == .leading ? rect.maxX : rect.minX, y: rect.midY)
+                // A piece picked down the side sizes its columns from its own
+                // trailing edge, a few points in, so the side's steps aside.
+                .opacity(sizesColumns(within: rect) ? 0 : 1)
+                .allowsHitTesting(!sizesColumns(within: rect))
             }
             ForEach(bars, id: \.tag) { edge in
                 let rect = frame.rect(of: edge)

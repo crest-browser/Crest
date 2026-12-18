@@ -56,6 +56,8 @@ internal static class DeviceLayoutDocument {
     private const string KindKey = "kind";
     private const string UnitsKey = "units";
     private const string GrowsKey = "grows";
+    private const string BreadthKey = "breadth";
+    private const string WeightKey = "weight";
     private const string RowKey = "row";
     private const string ReplacedKey = "replaced";
     private const string CornersKey = "corners";
@@ -178,8 +180,12 @@ internal static class DeviceLayoutDocument {
         var units = item[UnitsKey] is null ? 1 : Integer(item[UnitsKey]) ?? throw new DamagedLayoutException();
         if (units is < 1 or > LayoutPiece.MaximumUnits) throw new DamagedLayoutException();
         var grows = item[GrowsKey] is null ? false : Boolean(item[GrowsKey]) ?? throw new DamagedLayoutException();
+        var breadth = item[BreadthKey] is null ? 0 : Integer(item[BreadthKey]) ?? throw new DamagedLayoutException();
+        if (breadth is < 0 or > LayoutPiece.MaximumBreadth) throw new DamagedLayoutException();
+        var weight = item[WeightKey] is null ? 1 : Integer(item[WeightKey]) ?? throw new DamagedLayoutException();
+        if (weight is < 1 or > LayoutPiece.MaximumWeight) throw new DamagedLayoutException();
         records[id] = item.ToJsonString();
-        return new LayoutPiece(id, kind, (int)units, grows);
+        return new LayoutPiece(id, kind, (int)units, grows, (int)breadth, (int)weight);
     }
 
     #endregion
@@ -284,6 +290,8 @@ internal static class DeviceLayoutDocument {
         node[KindKey] = piece.Kind.Name;
         node[UnitsKey] = piece.Units;
         node[GrowsKey] = piece.Grows;
+        node[BreadthKey] = piece.Breadth;
+        node[WeightKey] = piece.Weight;
         return node;
     }
 

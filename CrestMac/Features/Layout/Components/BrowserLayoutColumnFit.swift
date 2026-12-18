@@ -18,6 +18,12 @@ struct BrowserLayoutColumnFit: Layout {
         static let defaultValue = false
     }
 
+    /// A growing block's share of what the side has left beside the other
+    /// blocks that grow.
+    struct Weight: LayoutValueKey {
+        static let defaultValue = 1
+    }
+
     /// The blocks as last measured, at the width they were measured at.
     struct Cache {
         var width: CGFloat?
@@ -81,7 +87,8 @@ struct BrowserLayoutColumnFit: Layout {
             let least = subview.sizeThatFits(ProposedViewSize(width: width, height: 0)).height
             let height = subview.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
             let most = subview.sizeThatFits(ProposedViewSize(width: width, height: .infinity)).height
-            return .init(height: max(least, height), least: least, grows: most >= Self.unbounded)
+            return .init(
+                height: max(least, height), least: least, grows: most >= Self.unbounded, weight: subview[Weight.self])
         }
         return cache.blocks
     }

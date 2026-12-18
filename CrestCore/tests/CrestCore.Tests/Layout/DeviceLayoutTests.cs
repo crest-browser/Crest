@@ -20,6 +20,14 @@ public sealed partial class BrowserContractsTests {
             : region)]
     };
 
+    /// `layout` with each piece down its sides that `kind` names made into what `change` makes of it.
+    private static DeviceLayout WithSidePiece(DeviceLayout layout, LayoutPieceKind kind, Func<LayoutPiece, LayoutPiece> change) =>
+        layout with {
+            Regions = [.. layout.Regions.Select(region => region with {
+                Items = [.. region.Items.Select(item => item is LayoutPiece piece && piece.Kind == kind ? change(piece) : item)]
+            })]
+        };
+
     [Fact]
     public void TheLayoutFollowsTodaysSettingsUntilItIsCustomizedAndACustomizedLayoutSurvivesARelaunch() {
         using var directory = new StorageDirectory();
@@ -37,7 +45,11 @@ public sealed partial class BrowserContractsTests {
             Assert.Null(onTop.Problem());
 
             var spacer = new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.FlexibleSpace, 1, true);
-            customized = Layout(app.Send(new ReviseDeviceLayout(WithTopRow(onTop, spacer), onTop.Revision)));
+            // Down the side, the pinned tabs take two columns and the open tabs a larger share.
+            var sized = WithSidePiece(WithSidePiece(WithTopRow(onTop, spacer), LayoutPieceKind.PinnedTabs, piece => piece with { Breadth = 2 }),
+                LayoutPieceKind.OpenTabs, piece => piece with { Weight = 3 });
+            customized = Layout(app.Send(new ReviseDeviceLayout(sized, onTop.Revision)));
+            Assert.Equal(2, customized.Pieces().Single(piece => piece.Kind == LayoutPieceKind.PinnedTabs).Breadth);
             Assert.True(customized.IsCustomized);
             Assert.Equal(onTop.Revision + 1, customized.Revision);
 
@@ -608,5 +620,12 @@ public sealed partial class BrowserContractsTests {
             app.Query(new CheckDeviceLayout(WithTopRow(shown, new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.FlexibleSpace, -5, true)))).Problem);
         Assert.Equal(LayoutProblem.UnknownKeptItem,
             app.Query(new CheckDeviceLayout(WithTopRow(shown, new LayoutKeptItem(Guid.NewGuid())))).Problem);
+        // Only a piece down a wide side takes part of its width, never fewer columns than its kind narrows to.
+        Assert.Equal(LayoutProblem.SizeOutOfRange,
+            app.Query(new CheckDeviceLayout(WithTopRow(shown, new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.FlexibleSpace, 1, true, 2)))).Problem);
+        Assert.Equal(LayoutProblem.SizeOutOfRange,
+            app.Query(new CheckDeviceLayout(WithSidePiece(shown, LayoutPieceKind.OpenTabs, piece => piece with { Breadth = 3 }))).Problem);
+        Assert.Equal(LayoutProblem.SizeOutOfRange,
+            app.Query(new CheckDeviceLayout(WithSidePiece(shown, LayoutPieceKind.OpenTabs, piece => piece with { Weight = 4 }))).Problem);
     }
 }

@@ -12,6 +12,8 @@ struct SpaceSidebarBrowsingContent: View {
     @Environment(\.sidebarSpaceActsAsShown) private var actsAsShown
     /// The Space's own pieces a customized layout shows here; nil shows all.
     @Environment(\.browserLayoutSpaceParts) private var layoutParts
+    /// The columns the side stands on, which pieces narrower than it share.
+    @Environment(\.browserLayoutGrid) private var grid
 
     let space: SpaceModel
     let browser: BrowserStore
@@ -46,16 +48,22 @@ struct SpaceSidebarBrowsingContent: View {
         let hasPinnedTabs = !listContext.space.pinSource.sidebar.section(.pinned).isEmpty
         if let layoutParts {
             // A customized layout's order, with what it places among the
-            // Space's own pieces standing between them.
-            ForEach(BrowserLayoutPlan.placed(layoutParts.items)) { placed in
-                if let kind = layoutParts.spaceKind(of: placed.item) {
-                    part(kind, listContext, hasPinnedTabs: hasPinnedTabs)
+            // Space's own pieces standing between them, and those narrower
+            // than the side side by side over their columns.
+            ForEach(layoutParts.lines(columns: grid.count)) { line in
+                if line.isWhole(of: grid.count) {
+                    item(line.places[0].item, layoutParts, listContext, hasPinnedTabs: hasPinnedTabs)
                 } else {
-                    BrowserLayoutSpaceItem(
-                        item: placed.item, parts: layoutParts, isShown: browser.shownSpace?.id == space.id)
+                    BrowserLayoutLineFit(line: line, grid: grid) {
+                        ForEach(line.places) { place in
+                            VStack(spacing: 0) {
+                                item(place.item, layoutParts, listContext, hasPinnedTabs: hasPinnedTabs)
+                            }
+                        }
+                    }
                 }
             }
-            if !layoutParts.shows(.openTabs) {
+            if !layoutParts.growsDown {
                 Spacer(minLength: 0)
             }
         } else {
@@ -72,16 +80,39 @@ struct SpaceSidebarBrowsingContent: View {
         }
     }
 
-    /// The Space's own piece of `kind`.
+    /// `item` of the layout's parts: the Space's own piece, or what the
+    /// layout places among them.
     @ViewBuilder
-    private func part(_ kind: LayoutPieceKind, _ listContext: BrowserSidebarListContext, hasPinnedTabs: Bool)
+    private func item(
+        _ item: LayoutItem, _ layoutParts: BrowserLayoutSpaceParts, _ listContext: BrowserSidebarListContext,
+        hasPinnedTabs: Bool
+    ) -> some View {
+        if let piece = layoutParts.spacePiece(item) {
+            part(piece, listContext, hasPinnedTabs: hasPinnedTabs)
+        } else {
+            BrowserLayoutSpaceItem(item: item, parts: layoutParts, isShown: browser.shownSpace?.id == space.id)
+        }
+    }
+
+    /// The Space's own `piece`. The open tabs stand as tall as their rows
+    /// where they don't grow.
+    @ViewBuilder
+    private func part(_ piece: LayoutPiece, _ listContext: BrowserSidebarListContext, hasPinnedTabs: Bool)
         -> some View
     {
-        if kind == .pinnedTabs {
+        if piece.kind == .pinnedTabs {
             pinnedSection(listContext, hasPinnedTabs: hasPinnedTabs)
-        } else if kind == .openTabs {
-            header
-            list(listContext)
+        } else if piece.kind == .openTabs {
+            if let height = BrowserLayoutPlan.rowsHeight(of: piece) {
+                VStack(spacing: 0) {
+                    header
+                    list(listContext)
+                }
+                .frame(height: height)
+            } else {
+                header
+                list(listContext)
+            }
         }
     }
 

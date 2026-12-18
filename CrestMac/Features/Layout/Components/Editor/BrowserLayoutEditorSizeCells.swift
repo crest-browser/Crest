@@ -1,0 +1,117 @@
+//
+//  BrowserLayoutEditorSizeCells.swift
+//  CrestMac
+//
+
+import SwiftUI
+
+/// The size of the picked piece in the layout editor's settings column, as
+/// cells: the columns it takes across, by the rows it takes down. The cells
+/// it takes stand in the Space's ink, the pointer previews the size a press
+/// would give, and a size below the least the piece takes either way gives
+/// the least.
+struct BrowserLayoutEditorSizeCells: View {
+    // MARK: - Types
+
+    /// A cell, counted from one across and down.
+    private struct Cell: Hashable {
+        let across: Int
+        let down: Int
+    }
+
+    /// A cell's look: resting, in the size the pointer previews, pressed,
+    /// or taken by the piece.
+    private struct CellStyle: ButtonStyle {
+        let isTaken: Bool
+        let isPreviewed: Bool
+
+        func makeBody(configuration: Configuration) -> some View {
+            let shape = RoundedRectangle(cornerRadius: BrowserLayoutEditorSizeCells.radius, style: .continuous)
+            configuration.label
+                .background {
+                    if isTaken {
+                        shape.fill(.primary)
+                    } else {
+                        shape.fill(CrestColor.chromeSurface)
+                            .overlay { if isPreviewed || configuration.isPressed { shape.fill(CrestColor.selection) } }
+                    }
+                }
+                .overlay {
+                    if isPreviewed { shape.strokeBorder(CrestColor.selectedBorder, lineWidth: CrestLayout.hairline) }
+                }
+                .opacity(isTaken && configuration.isPressed ? 0.8 : 1)
+        }
+    }
+
+    // MARK: - Static Variables
+
+    private static let height: CGFloat = 20
+    private static let spacing: CGFloat = 4
+    private static let radius: CGFloat = 4
+
+    // MARK: - Variables
+
+    /// The sizes the piece may take across and down; the cells reach the
+    /// largest of each.
+    let across: ClosedRange<Int>
+    let down: ClosedRange<Int>
+    /// The size the piece has.
+    let size: (across: Int, down: Int)
+    /// Gives the piece the size picked.
+    let pick: (_ across: Int, _ down: Int) -> Void
+
+    @State private var hovered: Cell?
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
+        VStack(spacing: Self.spacing) {
+            ForEach(1...down.upperBound, id: \.self) { row in
+                HStack(spacing: Self.spacing) {
+                    ForEach(1...across.upperBound, id: \.self) { column in
+                        cell(Cell(across: column, down: row))
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Size"))
+        .accessibilityValue(Text("\(size.across) by \(size.down)"))
+        .accessibilityAdjustableAction { direction in
+            let step = direction == .increment ? 1 : -1
+            pick(min(max(size.across + step, across.lowerBound), across.upperBound), size.down)
+        }
+    }
+
+    private func cell(_ cell: Cell) -> some View {
+        let shown = clamped(cell)
+        let previewed = hovered.map(clamped)
+        return Button {
+            pick(shown.across, shown.down)
+        } label: {
+            Color.clear
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.height)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(
+            CellStyle(
+                isTaken: cell.across <= size.across && cell.down <= size.down,
+                isPreviewed: previewed.map { cell.across <= $0.across && cell.down <= $0.down } ?? false)
+        )
+        .onHover { isInside in
+            if isInside {
+                hovered = cell
+            } else if hovered == cell {
+                hovered = nil
+            }
+        }
+    }
+
+    /// `cell` held to the sizes the piece takes.
+    private func clamped(_ cell: Cell) -> Cell {
+        Cell(
+            across: min(max(cell.across, across.lowerBound), across.upperBound),
+            down: min(max(cell.down, down.lowerBound), down.upperBound))
+    }
+}

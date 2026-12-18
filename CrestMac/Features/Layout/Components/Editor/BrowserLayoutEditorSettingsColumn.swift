@@ -12,6 +12,13 @@ struct BrowserLayoutEditorSettingsColumn: View {
     private static let plate: CGFloat = 40
     /// The room between the column's sections.
     private static let sectionSpacing: CGFloat = 20
+    /// The most rows the size cells show; a larger piece takes more by its
+    /// grabber.
+    private static let mostRowCells = 6
+    /// The shares of what a side has left two growing pieces take, as
+    /// their weights, and how each reads: a quarter to three quarters.
+    private static let shares = [(1, 3), (1, 2), (1, 1), (2, 1), (3, 1)]
+    private static let shareTitles = ["¼", "⅓", "½", "⅔", "¾"]
 
     // MARK: - Variables
 
@@ -108,9 +115,12 @@ struct BrowserLayoutEditorSettingsColumn: View {
     @ViewBuilder
     private func piece(_ place: BrowserLayoutEdit.Place) -> some View {
         let piece = place.piece
-        let span = session.frames.placement(of: piece.id)?.span
+        let placement = session.frames.placement(of: piece.id)
+        let span = placement?.span
         header(symbol: piece.kind.symbol, title: piece.kind.title, detail: Text(place.holder))
-        if piece.kind.controlUnits == nil, let span, span.maximum > span.minimum {
+        if piece.kind.controlUnits == nil, let placement, placement.form == .column {
+            columnSize(of: placement)
+        } else if piece.kind.controlUnits == nil, let span, span.maximum > span.minimum {
             section("Size", readout: piece.grows ? String(localized: "Grows") : "\(piece.units)") {
                 Picker("Size", selection: units(of: piece)) {
                     ForEach(span.minimum...span.maximum, id: \.self) { units in
@@ -126,7 +136,12 @@ struct BrowserLayoutEditorSettingsColumn: View {
                 "Grow", note: "Takes a share of the room the other pieces leave.",
                 isOn: Binding(
                     get: { piece.grows },
-                    set: { session.resize(piece, units: piece.units, grows: $0) }))
+                    set: { session.resize(piece.sized(grows: $0)) }))
+        }
+        if placement?.form == .column, BrowserLayoutPlan.growsDownSide(piece),
+            let other = sharer(of: piece, among: place.among)
+        {
+            share(of: piece, with: other)
         }
         if piece.kind.isRequired {
             note(Text("Every layout has \(Text(piece.kind.title)), so it can’t be removed."))
@@ -139,6 +154,51 @@ struct BrowserLayoutEditorSettingsColumn: View {
             }
             .buttonStyle(.crestDestructive(tint: CrestColor.danger))
             .fixedSize()
+        }
+    }
+
+    /// The size of a piece down a wide side: the columns it takes across
+    /// it by the rows it takes down, as cells, where either may change.
+    @ViewBuilder
+    private func columnSize(of placement: BrowserLayoutEditorFrames.Placement) -> some View {
+        let piece = placement.piece
+        let rows = placement.span.flatMap { $0.maximum > $0.minimum ? $0 : nil }
+        if rows != nil || placement.columns != nil {
+            let columns = placement.columns ?? placement.columnCount...placement.columnCount
+            let down = rows.map { $0.minimum...min($0.maximum, Self.mostRowCells) } ?? 1...1
+            section("Size", readout: sizeReadout(of: placement)) {
+                BrowserLayoutEditorSizeCells(
+                    across: columns, down: down,
+                    size: (placement.columnCount, piece.grows ? down.upperBound : min(piece.units, down.upperBound))
+                ) { across, down in
+                    let reachesEnd = placement.firstColumn + across >= (placement.grid?.count ?? across)
+                    session.resize(
+                        piece.sized(
+                            units: rows == nil ? nil : down, grows: rows == nil ? nil : false,
+                            breadth: placement.columns == nil ? nil : reachesEnd ? 0 : across))
+                }
+                note(Text(rangeLine(columns: placement.columns, rows: rows)))
+            }
+        }
+    }
+
+    /// How much of what a side has left `piece` takes beside `other`, the
+    /// one other piece that grows there.
+    private func share(of piece: LayoutPiece, with other: LayoutPiece) -> some View {
+        section("Share") {
+            Picker(
+                "Share",
+                selection: Binding(
+                    get: { Self.shares.firstIndex { $0 == (piece.weight, other.weight) } ?? 2 },
+                    set: { session.share(piece, with: other, weights: Self.shares[$0]) })
+            ) {
+                ForEach(Self.shareTitles.indices, id: \.self) { index in
+                    Text(verbatim: Self.shareTitles[index]).tag(index)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            note(Text("Of the room left beside \(Text(other.kind.title))."))
         }
     }
 
@@ -283,8 +343,41 @@ struct BrowserLayoutEditorSettingsColumn: View {
             })
     }
 
+    /// The one other piece that grows down the side with `piece`, which it
+    /// shares what the side has left with: on a line of its own, since
+    /// pieces side by side grow as one.
+    private func sharer(of piece: LayoutPiece, among pieces: [LayoutPiece]) -> LayoutPiece? {
+        let line = session.frames.placement(of: piece.id)?.frame.minY
+        let others = pieces.filter {
+            $0.id != piece.id && BrowserLayoutPlan.growsDownSide($0)
+                && session.frames.placement(of: $0.id)?.frame.minY != line
+        }
+        return others.count == 1 ? others[0] : nil
+    }
+
+    /// What a piece down a wide side takes: its columns, and its rows or
+    /// that it grows.
+    private func sizeReadout(of placement: BrowserLayoutEditorFrames.Placement) -> String {
+        let piece = placement.piece
+        let columns = placement.columnCount
+        guard placement.span.map({ $0.maximum > $0.minimum }) == true else {
+            return String(AttributedString(localized: "^[\(columns) column](inflect: true)").characters)
+        }
+        if piece.grows {
+            return String(AttributedString(localized: "^[\(columns) column](inflect: true), grows").characters)
+        }
+        return String(localized: "\(columns) × \(piece.units)")
+    }
+
+    /// The sizes a piece takes down a wide side, each way it may change.
+    private func rangeLine(columns: ClosedRange<Int>?, rows: LayoutSpan?) -> String {
+        let across = columns.map { String(localized: "\($0.lowerBound)–\($0.upperBound) columns") }
+        let down = rows.map { String(localized: "\($0.minimum)–\($0.maximum) rows") }
+        return [across, down].compactMap { $0 }.joined(separator: " · ")
+    }
+
     private func units(of piece: LayoutPiece) -> Binding<Int> {
-        Binding(get: { piece.units }, set: { session.resize(piece, units: $0, grows: false) })
+        Binding(get: { piece.units }, set: { session.resize(piece.sized(units: $0, grows: false)) })
     }
 
     private func autoHides(of region: LayoutRegion) -> Binding<Bool> {

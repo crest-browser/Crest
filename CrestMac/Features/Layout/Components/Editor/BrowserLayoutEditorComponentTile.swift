@@ -159,7 +159,8 @@ struct BrowserLayoutEditorComponentTile: View {
     /// The component at the size it starts at across a bar.
     private var sample: LayoutPiece {
         let span = kind.bar ?? kind.side
-        return LayoutPiece(id: UUID(uuid: UUID_NULL), kind: kind, units: span?.standard ?? 1, grows: false)
+        return LayoutPiece(
+            id: UUID(uuid: UUID_NULL), kind: kind, units: span?.standard ?? 1, grows: false, breadth: 0, weight: 1)
     }
 }
 

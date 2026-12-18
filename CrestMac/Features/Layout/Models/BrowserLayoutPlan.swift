@@ -70,8 +70,19 @@ struct BrowserLayoutPlan {
             edge = region.edge == .trailing ? .trailing : .leading
             let pieces = region.items.map(BrowserLayoutPlan.spacePiece)
             // What stands among the Space's own pieces stays among them, and
-            // pages with the Space.
-            if let first = pieces.firstIndex(where: { $0 != nil }), let last = pieces.lastIndex(where: { $0 != nil }) {
+            // pages with the Space, as does what stands beside them across
+            // a wide side.
+            if var first = pieces.firstIndex(where: { $0 != nil }), var last = pieces.lastIndex(where: { $0 != nil }) {
+                if region.extent > Double(LayoutEdge.railMaximumWidth) {
+                    let columns = BrowserLayoutGrid(width: CGFloat(region.extent)).count
+                    var start = 0
+                    for line in BrowserLayoutPlan.lines(of: region.items, columns: columns) {
+                        let end = start + line.places.count - 1
+                        if (start...end).contains(first) { first = start }
+                        if (start...end).contains(last) { last = end }
+                        start = end + 1
+                    }
+                }
                 head = Array(region.items[..<first])
                 spaceItems = Array(region.items[first...last])
                 foot = Array(region.items[(last + 1)...])
@@ -185,6 +196,26 @@ struct BrowserLayoutPlan {
             let units = inRail ? piece.kind.side ?? piece.kind.bar : piece.kind.side
         else { return height }
         return min(height, span(max(1, Int(units.minimum))))
+    }
+
+    /// Whether `piece` grows down a wide side into what the side has left.
+    nonisolated static func growsDownSide(_ piece: LayoutPiece) -> Bool {
+        piece.kind.controlUnits == nil && piece.grows && piece.kind.side?.grows == true
+    }
+
+    /// How tall `piece` stands down a wide side at the rows it is given,
+    /// for a piece that may grow there but doesn't; nil for one that grows
+    /// or draws its own height.
+    nonisolated static func rowsHeight(of piece: LayoutPiece) -> CGFloat? {
+        guard piece.kind.controlUnits == nil, !piece.grows, piece.kind.side?.grows == true else { return nil }
+        return span(max(1, Int(piece.units)))
+    }
+
+    /// The share of what a wide side has left that the pieces of `items`
+    /// take beside the other blocks that grow: the largest of those that
+    /// grow.
+    @MainActor static func weight(of items: [LayoutItem]) -> Int {
+        items.compactMap(piece).filter(growsDownSide).map { Int($0.weight) }.max() ?? 1
     }
 
     /// Whether `kind` stands a field tall in its row rather than a cell.
@@ -522,6 +553,68 @@ struct BrowserLayoutPlan {
     /// `items`, each with its identity.
     @MainActor static func placed(_ items: [LayoutItem]) -> [Placed] {
         items.map { Placed(item: $0, id: identity($0)) }
+    }
+
+    /// Items that stand side by side across a wide side, each over the
+    /// columns it takes.
+    struct Line: Identifiable {
+        /// An item of the line: the first of the side's columns it stands
+        /// over, counting from zero, and how many it takes.
+        struct Place: Identifiable {
+            let item: LayoutItem
+            let id: UUID
+            let first: Int
+            let columns: Int
+        }
+
+        let places: [Place]
+
+        var id: UUID { places[0].id }
+
+        /// Whether the line is one item across the side's whole width, as
+        /// every line was before pieces took part of it.
+        func isWhole(of columns: Int) -> Bool {
+            places.count == 1 && places[0].first == 0 && places[0].columns >= columns
+        }
+    }
+
+    /// `items` down a wide side `columns` columns across, in lines: a row,
+    /// or a piece that takes the whole width, on a line of its own; pieces
+    /// that take some of the columns beside one another while they fit;
+    /// and a piece that takes the width it is left filling the rest of the
+    /// line before it where that holds the fewest columns it narrows to.
+    @MainActor static func lines(of items: [LayoutItem], columns: Int) -> [Line] {
+        var lines: [Line] = []
+        var open: [Line.Place] = []
+        var used = 0
+        func close() {
+            guard !open.isEmpty else { return }
+            lines.append(Line(places: open))
+            open = []
+            used = 0
+        }
+        for item in items {
+            let id = identity(item)
+            guard let piece = piece(item), piece.kind.sideColumns > 0 else {
+                close()
+                lines.append(Line(places: [.init(item: item, id: id, first: 0, columns: columns)]))
+                continue
+            }
+            let least = min(columns, Int(piece.kind.sideColumns))
+            guard piece.breadth > 0 else {
+                if columns - used < least { close() }
+                open.append(.init(item: item, id: id, first: used, columns: columns - used))
+                close()
+                continue
+            }
+            let taken = min(columns, max(least, Int(piece.breadth)))
+            if used + taken > columns { close() }
+            open.append(.init(item: item, id: id, first: used, columns: taken))
+            used += taken
+            if used >= columns { close() }
+        }
+        close()
+        return lines
     }
 
     // MARK: - Types - Visitors

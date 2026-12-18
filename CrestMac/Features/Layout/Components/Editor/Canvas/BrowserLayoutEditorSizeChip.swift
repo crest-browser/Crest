@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The chip beside the piece the pointer rests on in the layout editor: the
-/// piece's size in grid cells, which its handle snaps between, and Grow,
+/// piece's size in grid cells, which its grabbers snap between (down a wide
+/// side, its columns by its rows), and Grow,
 /// which a press turns on and off. Paper in either appearance, as the
 /// editor's badges are, so it reads on a Space's colours and on the page
 /// alike. The canvas takes the presses on it.
@@ -15,8 +16,11 @@ struct BrowserLayoutEditorSizeChip: View {
 
     // MARK: - Variables
 
-    /// The cells the piece takes, shown while it doesn't grow.
+    /// The cells the piece takes along its run, shown while it doesn't grow.
     let units: Int?
+    /// The columns the piece takes across a wide side, where it may take
+    /// fewer than the side's.
+    let columns: Int?
     /// Whether the piece may grow where it stands, and whether it does.
     let canGrow: Bool
     let grows: Bool
@@ -35,12 +39,20 @@ struct BrowserLayoutEditorSizeChip: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            if showsUnits, let units {
+            if showsUnits, let units, let columns {
+                Text("\(columns) × \(units)")
+                    .monospacedDigit()
+                    .padding(.horizontal, 8)
+            } else if showsUnits, let units {
                 Text("Size \(units)")
                     .monospacedDigit()
                     .padding(.horizontal, 8)
+            } else if let columns {
+                Text("^[\(columns) column](inflect: true)")
+                    .monospacedDigit()
+                    .padding(.horizontal, 8)
             }
-            if showsUnits, canGrow {
+            if showsUnits || columns != nil, canGrow {
                 Rectangle()
                     .fill(CrestBrandPalette.ink.opacity(0.12))
                     .frame(width: CrestLayout.hairline, height: Self.height - 8)

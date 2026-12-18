@@ -51,9 +51,14 @@ struct BrowserLayoutSideContent: View {
     /// whether it keeps the room round itself, as a row's band and the
     /// Space's pages do.
     private var blocks: [(id: UUID, isBand: Bool)] {
-        let head = BrowserLayoutPlan.placed(shown.head).map { ($0.id, isBand($0.item)) }
+        let head = lines(of: shown.head).map { ($0.id, isBand($0)) }
         let space = shown.spacePieces.isEmpty ? [] : [(Self.spaceBlock, holdsPager && shown.mountsPager)]
-        return head + space + BrowserLayoutPlan.placed(shown.foot).map { ($0.id, isBand($0.item)) }
+        return head + space + lines(of: shown.foot).map { ($0.id, isBand($0)) }
+    }
+
+    /// The columns the side stands on at the width it is given.
+    private var grid: BrowserLayoutGrid {
+        BrowserLayoutGrid(width: givenWidth ?? CGFloat(side.region.extent))
     }
 
     /// The Space's own pieces' place among the side's blocks.
@@ -69,20 +74,20 @@ struct BrowserLayoutSideContent: View {
         // can still give way.
         let blocks = blocks
         let gap = BrowserLayoutPlan.blockGap
+        let grid = grid
         BrowserLayoutColumnFit {
-            ForEach(BrowserLayoutPlan.placed(shown.head)) { placed in
-                BrowserLayoutSideItem(
-                    item: placed.item, side: shown,
-                    isTitleRow: reachesTop && placed.id == shown.head.first.map(BrowserLayoutPlan.identity),
-                    context: context
+            ForEach(lines(of: shown.head)) { line in
+                lineView(
+                    line, grid: grid,
+                    isTitleRow: reachesTop && line.id == shown.head.first.map(BrowserLayoutPlan.identity)
                 )
-                .padding(.top, Self.gap(before: placed.id, in: blocks))
+                .padding(.top, Self.gap(before: line.id, in: blocks))
             }
             .zIndex(1)
-            spacePieces(gap: Self.gap(before: Self.spaceBlock, in: blocks))
-            ForEach(BrowserLayoutPlan.placed(shown.foot)) { placed in
-                BrowserLayoutSideItem(item: placed.item, side: shown, isTitleRow: false, context: context)
-                    .padding(.top, Self.gap(before: placed.id, in: blocks))
+            spacePieces(gap: Self.gap(before: Self.spaceBlock, in: blocks), grid: grid)
+            ForEach(lines(of: shown.foot)) { line in
+                lineView(line, grid: grid, isTitleRow: false)
+                    .padding(.top, Self.gap(before: line.id, in: blocks))
             }
             .layoutValue(key: BrowserLayoutColumnFit.StandsInFoot.self, value: true)
         }
@@ -104,7 +109,7 @@ struct BrowserLayoutSideContent: View {
         .environment(\.spacePagerPresentation, spacePagerPresentation)
         .environment(\.spaceSidebarBands, sidebarBands)
         // Its rows stand on the columns its width holds.
-        .environment(\.browserLayoutGrid, BrowserLayoutGrid(width: givenWidth ?? CGFloat(side.region.extent)))
+        .environment(\.browserLayoutGrid, grid)
         .environment(
             \.browserLayoutSpaceParts,
             BrowserLayoutSpaceParts(side: shown, context: context, followsBand: spaceFollowsBand(in: blocks))
@@ -113,9 +118,41 @@ struct BrowserLayoutSideContent: View {
         .accessibilityLabel(Text(shown.region.edge.title))
     }
 
+    /// `items` down the side in lines: each a line of its own down a rail,
+    /// and down a wide side, those narrower than it side by side.
+    private func lines(of items: [LayoutItem]) -> [BrowserLayoutPlan.Line] {
+        guard !shown.isRail else {
+            return BrowserLayoutPlan.placed(items).map {
+                BrowserLayoutPlan.Line(places: [.init(item: $0.item, id: $0.id, first: 0, columns: 1)])
+            }
+        }
+        return BrowserLayoutPlan.lines(of: items, columns: grid.count)
+    }
+
+    /// A line down the side: an item across the side's width, or those
+    /// that stand side by side over their columns, sharing what the side
+    /// has left by their weight where one grows.
+    @ViewBuilder private func lineView(_ line: BrowserLayoutPlan.Line, grid: BrowserLayoutGrid, isTitleRow: Bool)
+        -> some View
+    {
+        Group {
+            if shown.isRail || line.isWhole(of: grid.count) {
+                BrowserLayoutSideItem(item: line.places[0].item, side: shown, isTitleRow: isTitleRow, context: context)
+            } else {
+                BrowserLayoutLineFit(line: line, grid: grid) {
+                    ForEach(line.places) { place in
+                        BrowserLayoutSideItem(item: place.item, side: shown, isTitleRow: false, context: context)
+                    }
+                }
+            }
+        }
+        .layoutValue(
+            key: BrowserLayoutColumnFit.Weight.self, value: BrowserLayoutPlan.weight(of: line.places.map(\.item)))
+    }
+
     /// The Space's own pieces, `gap` below what stands above them: the
     /// pager, or each piece a block of the side's own.
-    @ViewBuilder private func spacePieces(gap: CGFloat) -> some View {
+    @ViewBuilder private func spacePieces(gap: CGFloat, grid: BrowserLayoutGrid) -> some View {
         if shown.spacePieces.isEmpty {
             Spacer(minLength: 0)
         } else if holdsPager, shown.mountsPager {
@@ -137,12 +174,13 @@ struct BrowserLayoutSideContent: View {
             .clipped()
             .padding(.top, -BrowserTabSelectionGlow.outset)
             .padding(.top, gap)
+            .layoutValue(key: BrowserLayoutColumnFit.Weight.self, value: BrowserLayoutPlan.weight(of: shown.spaceItems))
         } else {
-            ForEach(BrowserLayoutPlan.placed(shown.spaceItems)) { placed in
-                BrowserLayoutSideItem(item: placed.item, side: shown, isTitleRow: false, context: context)
+            ForEach(lines(of: shown.spaceItems)) { line in
+                lineView(line, grid: grid, isTitleRow: false)
                     .padding(
                         .top,
-                        placed.id == shown.spaceItems.first.map(BrowserLayoutPlan.identity)
+                        line.id == shown.spaceItems.first.map(BrowserLayoutPlan.identity)
                             ? gap : BrowserLayoutPlan.blockGap)
             }
         }
@@ -156,9 +194,9 @@ struct BrowserLayoutSideContent: View {
         return index > 0 ? blocks[index - 1].isBand : clearsTitleBar
     }
 
-    /// Whether `item` is a row's band across the side.
-    private func isBand(_ item: LayoutItem) -> Bool {
-        !shown.isRail && BrowserLayoutPlan.row(item) != nil
+    /// Whether `line` is a row's band across the side.
+    private func isBand(_ line: BrowserLayoutPlan.Line) -> Bool {
+        !shown.isRail && BrowserLayoutPlan.row(line.places[0].item) != nil
     }
 
     /// The room above the block `id`: the side's gap between two pieces,
@@ -187,8 +225,11 @@ struct BrowserLayoutSideItem: View {
         if let row = BrowserLayoutPlan.row(item) {
             rowView(row)
         } else if let piece = BrowserLayoutPlan.piece(item) {
+            // A piece that may grow down a wide side but doesn't stands as
+            // tall as its rows.
             BrowserLayoutPieceView(piece: piece, form: side.isRail ? .rail : .column, context: context)
-                .frame(maxHeight: piece.kind == .flexibleSpace ? .infinity : nil)
+                .frame(height: side.isRail ? nil : BrowserLayoutPlan.rowsHeight(of: piece))
+                .frame(maxHeight: !side.isRail && BrowserLayoutPlan.growsDownSide(piece) ? .infinity : nil)
                 .padding(.horizontal, side.isRail ? 0 : BrowserLayoutPlan.sideInset)
                 .frame(maxWidth: .infinity)
         }
@@ -473,12 +514,29 @@ struct BrowserLayoutSpaceParts {
     // MARK: - Actions - Reading
 
     @MainActor func shows(_ kind: LayoutPieceKind) -> Bool {
-        items.contains { spaceKind(of: $0) == kind }
+        items.contains { spacePiece($0)?.kind == kind }
     }
 
-    /// The kind of the Space's own piece `item` is, or nil for anything else.
-    @MainActor func spaceKind(of item: LayoutItem) -> LayoutPieceKind? {
-        BrowserLayoutPlan.piece(item).flatMap { $0.kind.isPerSpace ? $0.kind : nil }
+    /// The Space's own piece `item` is, or nil for anything else.
+    @MainActor func spacePiece(_ item: LayoutItem) -> LayoutPiece? {
+        BrowserLayoutPlan.piece(item).flatMap { $0.kind.isPerSpace ? $0 : nil }
+    }
+
+    /// Whether anything of the parts grows down the side into what it has
+    /// left.
+    @MainActor var growsDown: Bool {
+        items.compactMap(BrowserLayoutPlan.piece).contains(where: BrowserLayoutPlan.growsDownSide)
+    }
+
+    /// The items in lines across a side `columns` columns wide; each a line
+    /// of its own where they picture one piece alone.
+    @MainActor func lines(columns: Int) -> [BrowserLayoutPlan.Line] {
+        guard side != nil else {
+            return BrowserLayoutPlan.placed(items).map {
+                BrowserLayoutPlan.Line(places: [.init(item: $0.item, id: $0.id, first: 0, columns: columns)])
+            }
+        }
+        return BrowserLayoutPlan.lines(of: items, columns: columns)
     }
 }
 

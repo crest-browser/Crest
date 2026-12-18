@@ -18,6 +18,9 @@ enum BrowserLayoutEdit {
         let count: Int
         let isAcross: Bool
         let target: (Int) -> BrowserLayoutEditorSession.Target
+        /// The pieces it stands among: its corner's, its row's, or those
+        /// down its side or across its bar, itself included.
+        let among: [LayoutPiece]
     }
 
     // MARK: - Actions - Reading
@@ -48,7 +51,7 @@ enum BrowserLayoutEdit {
             if let index = pieces.firstIndex(where: { $0.id == id }) {
                 return Place(
                     piece: pieces[index], holder: held.corner.title, index: index, count: pieces.count,
-                    isAcross: true, target: { .corner(held.corner, index: $0) })
+                    isAcross: true, target: { .corner(held.corner, index: $0) }, among: pieces)
             }
         }
         for region in layout.regions {
@@ -56,14 +59,15 @@ enum BrowserLayoutEdit {
                 if let piece = BrowserLayoutPlan.piece(item), piece.id == id {
                     return Place(
                         piece: piece, holder: region.edge.title, index: index, count: region.items.count,
-                        isAcross: !region.edge.isSide, target: { .column(region.edge, index: $0) })
+                        isAcross: !region.edge.isSide, target: { .column(region.edge, index: $0) },
+                        among: region.items.compactMap(BrowserLayoutPlan.piece))
                 }
                 guard let row = BrowserLayoutPlan.row(item) else { continue }
                 let pieces = row.items.compactMap(BrowserLayoutPlan.piece)
                 if let inner = pieces.firstIndex(where: { $0.id == id }) {
                     return Place(
                         piece: pieces[inner], holder: region.edge.title, index: inner, count: pieces.count,
-                        isAcross: true, target: { .row(region.edge, rowID: row.id, index: $0) })
+                        isAcross: true, target: { .row(region.edge, rowID: row.id, index: $0) }, among: pieces)
                 }
             }
         }
@@ -298,29 +302,27 @@ enum BrowserLayoutEdit {
 
     // MARK: - Actions - Sizing
 
-    /// `layout` with the piece `id` taking `units`, or growing.
-    static func resizing(_ id: UUID, units: Int, grows: Bool, in layout: DeviceLayout) -> DeviceLayout {
+    /// `layout` with `piece` sized as it now is, where it stood.
+    static func resizing(_ piece: LayoutPiece, in layout: DeviceLayout) -> DeviceLayout {
         var layout = layout
         layout.regions = layout.regions.map { region in
             var region = region
-            region.items = region.items.map { resized($0, id: id, units: units, grows: grows) }
+            region.items = region.items.map { resized($0, to: piece) }
             return region
         }
         layout.corners = layout.corners.map { corner in
             var corner = corner
-            corner.items = corner.items.map { resized($0, id: id, units: units, grows: grows) }
+            corner.items = corner.items.map { resized($0, to: piece) }
             return corner
         }
         return layout
     }
 
-    private static func resized(_ item: LayoutItem, id: UUID, units: Int, grows: Bool) -> LayoutItem {
-        if let piece = BrowserLayoutPlan.piece(item), piece.id == id {
-            return .layoutPiece(LayoutPiece(id: piece.id, kind: piece.kind, units: units, grows: grows))
-        }
+    private static func resized(_ item: LayoutItem, to piece: LayoutPiece) -> LayoutItem {
+        if let was = BrowserLayoutPlan.piece(item), was.id == piece.id { return .layoutPiece(piece) }
         guard let row = BrowserLayoutPlan.row(item) else { return item }
         return .layoutRow(
-            LayoutRow(id: row.id, items: row.items.map { resized($0, id: id, units: units, grows: grows) }))
+            LayoutRow(id: row.id, items: row.items.map { resized($0, to: piece) }))
     }
 
     /// `layout` with the region along `edge`, closed, opened `extent` deep:
@@ -453,13 +455,18 @@ enum BrowserLayoutEdit {
 
     /// `piece` sized as it starts down a side's column, or in a bar or a row.
     static func fitted(_ piece: LayoutPiece, inSideColumn: Bool) -> LayoutPiece {
+        // Only down a side's column does a piece take part of the width.
+        let breadth =
+            inSideColumn && piece.kind.sideColumns > 0 && piece.breadth >= piece.kind.sideColumns ? piece.breadth : 0
         let span = (inSideColumn ? piece.kind.side : piece.kind.bar) ?? piece.kind.bar ?? piece.kind.side
-        guard let span else { return LayoutPiece(id: piece.id, kind: piece.kind, units: 1, grows: false) }
+        guard let span else { return piece.sized(units: 1, grows: false, breadth: 0) }
         // A size the piece may keep where it lands stays, so moving a piece
         // never undoes the size the person gave it.
-        if piece.grows, span.grows { return piece }
-        if !piece.grows, (span.minimum...span.maximum).contains(Int(piece.units)) { return piece }
-        return LayoutPiece(id: piece.id, kind: piece.kind, units: span.standard, grows: span.grows)
+        if piece.grows, span.grows { return piece.sized(breadth: breadth) }
+        if !piece.grows, (span.minimum...span.maximum).contains(Int(piece.units)) {
+            return piece.sized(breadth: breadth)
+        }
+        return piece.sized(units: span.standard, grows: span.grows, breadth: breadth)
     }
 }
 
@@ -480,6 +487,18 @@ extension LayoutPieceKind {
     /// A new piece of this kind with no size yet, a size no place allows, so
     /// wherever it lands it starts at that place's standard size.
     func unsized(id: UUID) -> LayoutPiece {
-        LayoutPiece(id: id, kind: self, units: 0, grows: false)
+        LayoutPiece(id: id, kind: self, units: 0, grows: false, breadth: 0, weight: 1)
+    }
+}
+
+extension LayoutPiece {
+    /// The piece with what it is given changed and the rest of its size
+    /// kept: its units along its region, whether it grows, the columns it
+    /// takes across a side, and its share beside other growers.
+    func sized(units: Int? = nil, grows: Bool? = nil, breadth: Int? = nil, weight: Int? = nil) -> LayoutPiece {
+        LayoutPiece(
+            id: id, kind: kind, units: units ?? self.units, grows: grows ?? self.grows,
+            breadth: breadth ?? self.breadth,
+            weight: weight ?? self.weight)
     }
 }
