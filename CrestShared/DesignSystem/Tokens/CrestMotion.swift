@@ -273,7 +273,9 @@ enum CrestMotion {
     static var collectionSpring: Spring { .snappy(duration: collectionTransition) }
     static var disclosureSpring: Spring { .snappy(duration: disclosureTransition) }
     static var dragReorderSpring: Spring { .smooth(duration: dragReorderTransition) }
-    static var selectionGlideSpring: Spring { .snappy(duration: selectionGlideTransition) }
+    /// Comes to rest without passing the row or tile it goes to, where the
+    /// selection lies still.
+    static var selectionGlideSpring: Spring { .smooth(duration: selectionGlideTransition) }
     static var spaceBoardDealSpring: Spring { Spring(duration: spaceBoardDealTransition, bounce: 0.12) }
     static var spaceManagerCrossfadeSpring: Spring { .smooth(duration: spaceManagerCrossfadeTransition) }
     static var spaceManagerFocusSpring: Spring { Spring(duration: spaceManagerFocusTransition, bounce: 0.1) }

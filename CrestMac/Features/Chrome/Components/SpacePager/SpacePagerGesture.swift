@@ -15,6 +15,9 @@ final class SpacePagerGesture<Content: View> {
     private var candidate: SpaceScrollGestureRecognizer?
     private var nativeToken: UInt?
     private var claimedGesture = false
+    /// Whether the gesture under way has moved yet, so its first move can
+    /// choose the axis.
+    private var hasMoved = false
     private var samples: [Sample] = []
     private var position: CGFloat = 0
     private let wheel = SpaceScrollGestureEventAdapter()
@@ -36,6 +39,7 @@ final class SpacePagerGesture<Content: View> {
         candidate = nil
         nativeToken = nil
         claimedGesture = false
+        hasMoved = false
         samples.removeAll(keepingCapacity: true)
         position = 0
         wheel.cancelCurrentGesture()
@@ -50,6 +54,7 @@ final class SpacePagerGesture<Content: View> {
             candidate = inside && !viewport.isInteractionLocked ? SpaceScrollGestureRecognizer() : nil
             nativeToken = nil
             claimedGesture = false
+            hasMoved = false
             position = 0
             samples = [Sample(timestamp: event.timestamp, position: 0)]
         }
@@ -84,16 +89,24 @@ final class SpacePagerGesture<Content: View> {
         guard event.phase.contains(.began) || event.phase.contains(.changed) else { return event }
         let begins = nativeToken == nil
         if begins {
-            // The first point can lean across the swipe. Let the same recognizer
-            // as Reduce Motion choose the axis before taking over the scroll.
             guard inside, candidate != nil else {
                 candidate = nil
                 return event
             }
-            let input = SpaceScrollGestureEventAdapter.input(for: event, layoutDirection: viewport.layoutDirection)
-            guard candidate?.consume(input, isInside: inside).consumesEvent == true else {
-                position += event.scrollingDeltaX
-                return event
+            // A scroll view that receives an event of a trackpad gesture keeps
+            // the rest of that gesture to itself, and this monitor never sees
+            // them. So a first move that leans sideways takes the swipe at
+            // once. Any other move goes to the same recognizer as Reduce
+            // Motion, which lets a swipe that starts with a slight vertical
+            // movement still switch Spaces where no scroll view takes it.
+            let firstMove = !hasMoved && (event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0)
+            if firstMove { hasMoved = true }
+            if !(firstMove && abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)) {
+                let input = SpaceScrollGestureEventAdapter.input(for: event, layoutDirection: viewport.layoutDirection)
+                guard candidate?.consume(input, isInside: inside).consumesEvent == true else {
+                    position += event.scrollingDeltaX
+                    return event
+                }
             }
             candidate = nil
             guard let token = viewport.beginInteractiveMotion() else { return event }

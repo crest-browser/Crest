@@ -672,7 +672,14 @@ final class SidebarListSelection {
             let tile = configuration.interaction.sidebarReorderState.registeredFrame(
                 of: lead.rowID, in: configuration.context.assignment, scrollRegionID: nil), !tile.isEmpty
         else { return nil }
-        let frame = tile.offsetBy(dx: -list.viewportFrame.minX, dy: -list.viewportFrame.minY)
+        // SwiftUI draws each edge of the tile, and places the list, on the
+        // pixel nearest it.
+        let scale = list.window?.backingScaleFactor ?? 1
+        let onPixel = { (length: CGFloat) in (length * scale).rounded() / scale }
+        let drawn = CGRect(
+            x: onPixel(tile.minX), y: onPixel(tile.minY), width: onPixel(tile.maxX) - onPixel(tile.minX),
+            height: onPixel(tile.maxY) - onPixel(tile.minY))
+        let frame = drawn.offsetBy(dx: -onPixel(list.viewportFrame.minX), dy: -onPixel(list.viewportFrame.minY))
         let pose = SidebarListSelectorPose(
             frame: frame,
             cornerRadius: min(BrowserSidebarMetrics.layerCornerRadius(), frame.width / 2, frame.height / 2),
