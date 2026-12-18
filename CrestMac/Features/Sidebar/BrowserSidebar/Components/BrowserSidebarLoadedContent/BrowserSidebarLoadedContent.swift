@@ -116,9 +116,9 @@ struct BrowserSidebarLoadedContent: View {
                 isPrivateBrowsing: context.browser.isPrivateBrowsing
             ) {
                 BrowserSidebarWidgetHost(
-                    capabilities: widgetCapabilities,
-                    activateMediaSession: activateMediaSession,
-                    ownerFaviconData: ownerFaviconData
+                    capabilities: BrowserSidebarWidgetTabs.capabilities,
+                    activateMediaSession: widgetTabs.activate,
+                    ownerFaviconData: widgetTabs.faviconData
                 )
                 .background {
                     BrowserSidebarWidgetDeckScrollMonitor(cycle: cycleWidgetDeck)
@@ -191,32 +191,8 @@ struct BrowserSidebarLoadedContent: View {
         context.selectSpace(spaceID)
     }
 
-    private func activateMediaSession(
-        _ assignment: BrowserTabRuntimeAssignment
-    ) {
-        Task { @MainActor in
-            guard
-                pages.containsResidentPage(matching: assignment),
-                let space = context.browser.spaceModel(matching: assignment.spaceAssignment),
-                space.shownTab(assignment.tabID) != nil,
-                await context.spaceAccess.unlock(space)
-            else { return }
-            context.selectSpace(assignment.spaceID)
-            context.browser.selectTab(assignment.tabID)
-            pages.select()
-        }
-    }
-
-    private var widgetCapabilities: BrowserSidebarWidgetCapabilities {
-        [.persistentSidebar, .mediaSessions, .directSoftwareUpdates]
-    }
-
-    private func ownerFaviconData(
-        _ assignment: BrowserTabRuntimeAssignment
-    ) -> Data? {
-        guard context.browser.spaceModel(matching: assignment.spaceAssignment)?.shownTab(assignment.tabID) != nil
-        else { return nil }
-        return context.browser.core.state.favicons.image(of: assignment.tabID)
+    private var widgetTabs: BrowserSidebarWidgetTabs {
+        BrowserSidebarWidgetTabs(context: context, pages: pages)
     }
 
     /// The scroll wheel flips the widget deck, so the wheel handler owns no
@@ -226,7 +202,7 @@ struct BrowserSidebarLoadedContent: View {
         _ direction: BrowserSidebarWidgetCarouselDirection
     ) {
         guard let widgetRuntime else { return }
-        let instances = widgetRuntime.instances(capabilities: widgetCapabilities)
+        let instances = widgetRuntime.instances(capabilities: BrowserSidebarWidgetTabs.capabilities)
         guard instances.count > 1,
             let nextID = direction.adjacentID(
                 to: widgetRuntime.carouselSelection,

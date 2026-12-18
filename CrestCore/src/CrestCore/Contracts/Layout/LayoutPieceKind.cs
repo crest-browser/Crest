@@ -5,7 +5,8 @@ namespace CrestCore.Contracts;
 /// How many grid units a piece may take in one form, the size it takes when
 /// placed, and whether it grows into the room its region has left. A side
 /// counts units down its column and a bar or row counts them across; one unit
-/// is 40 points, and pinned tabs count rows of tiles.
+/// is a button's cell, `LayoutPieceKind.UnitPoints`, and pinned tabs count
+/// rows of tiles.
 public sealed record LayoutSpan(int Minimum, int Standard, int Maximum, bool Grows) {
     #region Actions - Bounds
 
@@ -90,13 +91,16 @@ public sealed class LayoutPieceKind {
     public static readonly LayoutPieceKind Share = new(name: "share", title: "Share", symbol: "square.and.arrow.up",
         controlUnits: 1, foldPriority: 2);
 
-    /// What's playing in a tab, shown while something plays.
+    /// What's playing in a tab, shown while something plays. Across a bar it
+    /// is a field-tall capsule of the artwork, the title and play or pause,
+    /// which may be made wider; in a rail, a cell that opens its card.
     public static readonly LayoutPieceKind NowPlaying = new(name: "nowPlaying", title: "Now Playing", symbol: "music.note",
         side: new(1, 1, 2, false), bar: new(4, 5, 8, false), minimumWidth: 120, foldPriority: 8, isConditional: true);
 
-    /// The waiting update, shown only while one waits.
+    /// The waiting update, shown only while one waits. Across a bar or down a
+    /// rail it is a button's cell that opens its card.
     public static readonly LayoutPieceKind SoftwareUpdate = new(name: "softwareUpdate", title: "Software Update",
-        symbol: "arrow.down.app", side: new(1, 1, 1, false), bar: new(4, 4, 4, false), minimumWidth: 120, foldPriority: 9,
+        symbol: "arrow.down.app", side: new(1, 1, 1, false), bar: new(1, 1, 1, false), minimumWidth: Span(1), foldPriority: 9,
         isConditional: true);
 
     /// Empty room that pushes pieces apart, drawn only while editing. It is

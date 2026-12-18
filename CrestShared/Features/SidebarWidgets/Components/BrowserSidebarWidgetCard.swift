@@ -23,26 +23,11 @@ struct BrowserSidebarWidgetCard: View {
             .accessibilityElement(children: .contain)
     }
 
-    @ViewBuilder
     private var presentation: some View {
-        switch instance.presentation {
-        case .nowPlaying(let session):
-            BrowserNowPlayingSidebarWidget(
-                instance: instance,
-                session: session,
-                faviconData: ownerFaviconData(session.owner),
-                perform: perform,
-                activate: activateMediaSession
-            )
-        case .softwareUpdate(let update):
-            BrowserSoftwareUpdateSidebarWidget(
-                instance: instance,
-                update: update,
-                perform: perform
-            )
-        }
+        BrowserSidebarWidgetCardContent(
+            instance: instance, perform: perform, activateMediaSession: activateMediaSession,
+            ownerFaviconData: ownerFaviconData)
     }
-
 }
 
 /// Fades rear-card controls before the clipping edge.

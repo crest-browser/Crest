@@ -176,7 +176,7 @@ struct BrowserLayoutPlan {
 
     /// Whether `kind` stands a field tall in its row rather than a cell.
     nonisolated static func standsAsField(_ kind: LayoutPieceKind) -> Bool {
-        kind == .addressField || kind == .spaceSwitcher
+        kind == .addressField || kind == .spaceSwitcher || kind == .nowPlaying
     }
 
     /// How tall a bar of `rows` rows stands: a row's band, and a field and

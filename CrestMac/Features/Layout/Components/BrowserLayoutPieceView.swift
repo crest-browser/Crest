@@ -86,6 +86,7 @@ struct BrowserLayoutPieceView: View {
     let context: BrowserLayoutPieceContext
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserSidebarWidgetRuntime) private var widgetRuntime
 
     private var model: BrowserRootModel { context.model }
     private var kind: LayoutPieceKind { piece.kind }
@@ -93,7 +94,11 @@ struct BrowserLayoutPieceView: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        sized
+        // A widget across a bar or down a rail shows only while it has
+        // something to show, and keeps no room while it hasn't.
+        if !isAbsentWidget {
+            sized
+        }
     }
 
     /// The piece on the grid: a control in its cells, a piece sized in
@@ -176,7 +181,7 @@ struct BrowserLayoutPieceView: View {
     /// Whether the editor draws the piece as a placeholder: one that shows
     /// only while it has something to show, or room that holds nothing.
     private var standsInForContent: Bool {
-        kind.isConditional || kind == .pinnedExtensions || kind == .flexibleSpace
+        (kind.isConditional && form == .column) || kind == .pinnedExtensions || kind == .flexibleSpace
     }
 
     // MARK: - Actions - Size
@@ -504,18 +509,50 @@ struct BrowserLayoutPieceView: View {
     }
 
     /// Now Playing and Software Update, which show only while they have
-    /// something to show, in the sidebar's widget deck.
+    /// something to show: down a wide side in the sidebar's widget deck, and
+    /// anywhere else in a form of their own that opens their card.
     @ViewBuilder private var widgets: some View {
-        if form.isInSide, !form.isRail,
-            BrowserSidebarWidgetHost.isShown(
+        let tabs = BrowserSidebarWidgetTabs(context: context.sidebar, pages: model.pages)
+        if form == .column {
+            if BrowserSidebarWidgetHost.isShown(
                 sidebarIsPresented: true, isPrivateBrowsing: model.browser.isPrivateBrowsing)
-        {
-            BrowserSidebarWidgetHost(
-                capabilities: [.persistentSidebar, .mediaSessions, .directSoftwareUpdates],
-                activateMediaSession: { _ in },
-                ownerFaviconData: { _ in nil }
-            )
+            {
+                BrowserSidebarWidgetHost(
+                    capabilities: BrowserSidebarWidgetTabs.capabilities,
+                    activateMediaSession: tabs.activate,
+                    ownerFaviconData: tabs.faviconData
+                )
+            }
+        } else {
+            BrowserLayoutWidgetPiece(
+                kind: kind, form: form, instance: widgetInstance, tabs: tabs, controlSize: metrics.controlSize,
+                cardEdge: railCardEdge)
         }
+    }
+
+    /// Where a rail's widget opens its card: out over the page, as a rail's
+    /// folder does. A bar leaves it to the window.
+    private var railCardEdge: Edge? {
+        guard form.isRail else { return nil }
+        let isTrailing =
+            context.plan.side(along: .trailing)?.region.items
+            .contains { BrowserLayoutPlan.pieces(in: $0).contains { $0.id == piece.id } } == true
+        return isTrailing ? .leading : .trailing
+    }
+
+    /// The widget a piece of its kind shows across a bar or down a rail,
+    /// which a private window never shows.
+    private var widgetInstance: BrowserSidebarWidgetInstance? {
+        guard kind.isConditional, !model.browser.isPrivateBrowsing else { return nil }
+        let kindID: BrowserSidebarWidgetKindID = kind == .nowPlaying ? .nowPlaying : .softwareUpdate
+        return widgetRuntime?.instances(capabilities: BrowserSidebarWidgetTabs.capabilities)
+            .first { $0.id.kindID == kindID }
+    }
+
+    /// Whether the piece is a widget across a bar or down a rail with
+    /// nothing to show, outside the editor, which draws it always.
+    private var isAbsentWidget: Bool {
+        kind.isConditional && form != .column && !context.isInEditor && widgetInstance == nil
     }
 
     /// Room that moves the window, as the title bar's empty parts do.
