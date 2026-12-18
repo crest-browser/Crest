@@ -40,6 +40,15 @@ public sealed partial class BrowserContractsTests {
         return (tab, page);
     }
 
+    /// Asks the core for the switch `intent` makes, and checks it reached the
+    /// engine and published the capturer alone: its offer waits for the engine's
+    /// report, so the sidebars that drew the row ask again at once.
+    private static void RequestSwitch(CrestApp app, SwitchSharedTab intent) {
+        var changed = Assert.IsType<PageChanged>(Assert.Single(app.Send(intent))).Page;
+        Assert.Equal(intent.CapturingPageId, changed.Id);
+        Assert.Contains(intent.SessionId, changed.Live.TabSharing.AwaitsSwitch);
+    }
+
     /// The tab menu's row that shares the Space's running capture as `tabId`'s
     /// tab, with whether the menu offers it enabled, or null when the menu does
     /// not hold it.
@@ -349,7 +358,7 @@ public sealed partial class BrowserContractsTests {
         // The request publishes nothing: the capture still shares the tab the
         // engine confirmed, and only the engine's report moves it.
         int issued = binding.Commands.Count;
-        Assert.Empty(app.Send(new SwitchSharedTab(capturer, sessionId, 1, destination, window)));
+        RequestSwitch(app, new SwitchSharedTab(capturer, sessionId, 1, destination, window));
         Assert.Equal([new SwitchSharedTabSource(capturer, sessionId, destination)], binding.Commands.Skip(issued));
 
         // One request waits for the engine's report at a time.
@@ -363,14 +372,14 @@ public sealed partial class BrowserContractsTests {
         var confirmed = Assert.Single(Changed(app)[capturer].Live.TabSharing.Sessions);
         Assert.Equal(destination, confirmed.SourcePageId);
         Assert.Equal(2, confirmed.Revision);
-        Assert.Empty(app.Send(new SwitchSharedTab(capturer, sessionId, 2, source, window)));
+        RequestSwitch(app, new SwitchSharedTab(capturer, sessionId, 2, source, window));
         Assert.Equal(new SwitchSharedTabSource(capturer, sessionId, source), binding.Commands[^1]);
 
         // A report that changes nothing still ends the request the engine was
         // asked for, so the person may ask again from the same revision.
         app.Report(engine, new TabSharingSessionsReported(capturer, 3, [Capture(sessionId, capturer, destination)]));
         app.Drain();
-        Assert.Empty(app.Send(new SwitchSharedTab(capturer, sessionId, 2, source, window)));
+        RequestSwitch(app, new SwitchSharedTab(capturer, sessionId, 2, source, window));
         Assert.Equal(new SwitchSharedTabSource(capturer, sessionId, source), binding.Commands[^1]);
     }
 
@@ -477,7 +486,7 @@ public sealed partial class BrowserContractsTests {
 
         // A tab no window shows is a destination, so switching never asks the
         // person to leave the Meeting first.
-        Assert.Empty(app.Send(new SwitchSharedTab(capturer, sessionId, 1, hidden, window)));
+        RequestSwitch(app, new SwitchSharedTab(capturer, sessionId, 1, hidden, window));
         Assert.Equal([new SwitchSharedTabSource(capturer, sessionId, hidden)],
             binding.Commands.OfType<SwitchSharedTabSource>());
     }
@@ -499,7 +508,7 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(issued, binding.Commands.Count);
 
         Unlock(app.Send, workspace, space);
-        Assert.Empty(app.Send(new SwitchSharedTab(capturer, sessionId, 1, destination, window)));
+        RequestSwitch(app, new SwitchSharedTab(capturer, sessionId, 1, destination, window));
         Assert.Equal(new SwitchSharedTabSource(capturer, sessionId, destination), binding.Commands[^1]);
     }
 
@@ -531,7 +540,7 @@ public sealed partial class BrowserContractsTests {
         app.Report(engine, new TabSharingSessionsReported(childCapturer, 1, [Capture(childSession, childCapturer, childSource)]));
         app.Drain();
 
-        Assert.Empty(app.Send(new SwitchSharedTab(childCapturer, childSession, 1, childDestination, window)));
+        RequestSwitch(app, new SwitchSharedTab(childCapturer, childSession, 1, childDestination, window));
         Assert.Equal(new SwitchSharedTabSource(childCapturer, childSession, childDestination), binding.Commands[^1]);
         Assert.Equal(new AmbiguousTabSharingSessions(space),
             Refusal(app, new SwitchSharedTab(capturer, sessionId, 1, destination, window)));
@@ -651,14 +660,22 @@ public sealed partial class BrowserContractsTests {
 
         // The offer is withdrawn at once, and a request that waits for the
         // engine is refused as pending.
-        Assert.Empty(app.Send(new SwitchSharedTab(capturer, sessionId, 1, destination, window)));
+        RequestSwitch(app, new SwitchSharedTab(capturer, sessionId, 1, destination, window));
         Assert.Null(app.Query(new CanSwitchSharedTab(workspace, space)).SessionId);
         Assert.Equal(new TabSharingChangePending(capturer, sessionId),
             Refusal(app, new SwitchSharedTab(capturer, sessionId, 1, destination, window)));
 
+        // A report that refuses the change and confirms the same source still
+        // settles the request, so the offer returns without waiting for
+        // unrelated state.
+        app.Report(engine, new TabSharingSessionsReported(capturer, 2, [Capture(sessionId, capturer, source)]));
+        var settled = Assert.IsType<PageChanged>(Assert.Single(app.Drain())).Page;
+        Assert.Empty(settled.Live.TabSharing.AwaitsSwitch);
+        Assert.Equal(sessionId, app.Query(new CanSwitchSharedTab(workspace, space)).SessionId);
+
         // The engine's report of the new source makes the new offer name it,
         // and the tab it left is offered again.
-        app.Report(engine, new TabSharingSessionsReported(capturer, 2, [Capture(sessionId, capturer, destination)]));
+        app.Report(engine, new TabSharingSessionsReported(capturer, 3, [Capture(sessionId, capturer, destination)]));
         app.Drain();
         var options = app.Query(new CanSwitchSharedTab(workspace, space));
         Assert.Equal((capturer, sessionId, 2L), (options.CapturingPageId, options.SessionId, options.Revision));

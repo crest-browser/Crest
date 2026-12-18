@@ -8,12 +8,16 @@ public sealed record TabSharingAttempt(Guid Id, Guid? DestinationPageId);
 public sealed record TabSharingSession(Guid Id, Guid CapturingPageId, Guid? SourcePageId, long Revision,
     bool CanSwitchSource, TabSharingAttempt? PendingSwitch, SiteOrigin? RequestingOrigin);
 
-/// What tab sharing a page takes part in as its engine reports it: the
-/// captures it runs, and the pages that share it as a tab. Runtime only.
-public sealed record TabSharingPageFacts(IReadOnlyList<TabSharingSession> Sessions, IReadOnlyList<Guid> SharedByPageIds) {
+/// What tab sharing a page takes part in: the captures its engine reports it
+/// runs, the pages that share it as a tab, and the sessions whose switch the
+/// core asked for and the engine has not answered yet. A view reads the last
+/// one because it withdraws the Space's offer until the answer arrives.
+/// Runtime only.
+public sealed record TabSharingPageFacts(IReadOnlyList<TabSharingSession> Sessions, IReadOnlyList<Guid> SharedByPageIds,
+    IReadOnlyList<Guid> AwaitsSwitch) {
     #region Static Variables
 
-    internal static TabSharingPageFacts None { get; } = new([], []);
+    internal static TabSharingPageFacts None { get; } = new([], [], []);
 
     #endregion
 }

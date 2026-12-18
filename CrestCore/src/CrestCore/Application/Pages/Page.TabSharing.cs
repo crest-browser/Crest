@@ -30,7 +30,10 @@ internal sealed partial class Page {
     internal bool ReconcileTabSharing(long sequence, IReadOnlyList<TabSharingSessionFact> facts) {
         if (sequence <= tabSharingReportSequence) return false;
         // Whatever the report says of a requested change, the request is over:
-        // the engine started it, refused it, or the capture ended.
+        // the engine started it, refused it, or the capture ended. The offer
+        // returns even when the capture keeps the source it had, so the report
+        // publishes whenever a request was waiting.
+        var settled = requestedTabSharingSwitches.Count > 0;
         requestedTabSharingSwitches.Clear();
 
         var previous = tabSharingSessions.ToDictionary(session => session.Id);
@@ -51,7 +54,8 @@ internal sealed partial class Page {
             ApplyTabSharingSessions();
         }
         tabSharingRequestingDocuments = facts.ToDictionary(fact => fact.Id, fact => fact.RequestingDocumentId);
-        return changedState;
+        if (settled && !changedState) ApplyTabSharingFacts();
+        return changedState || settled;
     }
 
     /// The pages that capture this one as a tab now, as the pages that run
@@ -72,8 +76,12 @@ internal sealed partial class Page {
     /// Clears captures owned by this document. The report sequence remains
     /// so a delayed snapshot cannot restore a capture from the prior document.
     internal bool ClearTabSharingSessions() {
+        var settled = requestedTabSharingSwitches.Count > 0;
         requestedTabSharingSwitches.Clear();
-        if (tabSharingSessions.Length == 0) return false;
+        if (tabSharingSessions.Length == 0) {
+            if (settled) ApplyTabSharingFacts();
+            return settled;
+        }
         tabSharingSessions = [];
         ApplyTabSharingSessions();
         tabSharingRequestingDocuments.Clear();
@@ -81,8 +89,13 @@ internal sealed partial class Page {
     }
 
     /// Whether the person may ask this capture to share another tab now: one
-    /// request waits for the engine's report at a time.
-    internal bool BeginTabShareSwitch(Guid sessionId) => requestedTabSharingSwitches.Add(sessionId);
+    /// request waits for the engine's report at a time. Asking withdraws the
+    /// Space's offer until that report, so the facts a view reads change here.
+    internal bool BeginTabShareSwitch(Guid sessionId) {
+        if (!requestedTabSharingSwitches.Add(sessionId)) return false;
+        ApplyTabSharingFacts();
+        return true;
+    }
 
     /// Whether a switch this page's capture asked for waits for the engine's
     /// report, which offers no second one until it arrives.
@@ -132,12 +145,17 @@ internal sealed partial class Page {
         ApplyTabSharingFacts();
     }
 
-    /// Keeps the facts a view reads one record, rebuilt whenever either half
+    /// Keeps the facts a view reads one record, rebuilt whenever any part
     /// changes, so two reads of the same state compare equal.
-    private void ApplyTabSharingFacts() => tabSharingFacts = tabSharingSessionsView.Count == 0 && tabSharingSharedBy.Length == 0
-        ? TabSharingPageFacts.None
-        : new TabSharingPageFacts(tabSharingSessionsView,
-            tabSharingSharedBy.Length == 0 ? Array.Empty<Guid>() : Array.AsReadOnly(tabSharingSharedBy));
+    private void ApplyTabSharingFacts() {
+        IReadOnlyList<Guid> awaits = requestedTabSharingSwitches.Count == 0
+            ? Array.Empty<Guid>()
+            : Array.AsReadOnly(requestedTabSharingSwitches.OrderBy(id => id).ToArray());
+        tabSharingFacts = tabSharingSessionsView.Count == 0 && tabSharingSharedBy.Length == 0 && awaits.Count == 0
+            ? TabSharingPageFacts.None
+            : new TabSharingPageFacts(tabSharingSessionsView,
+                tabSharingSharedBy.Length == 0 ? Array.Empty<Guid>() : Array.AsReadOnly(tabSharingSharedBy), awaits);
+    }
 
     #endregion
 }

@@ -174,6 +174,9 @@ internal sealed partial class Pages {
             throw new Rejected(new AmbiguousTabSharingSessions(capturer.SpaceId));
         if (!capturer.BeginTabShareSwitch(sessionId))
             throw new Rejected(new TabSharingChangePending(capturingPageId, sessionId));
+        // The offer withdraws now rather than at the engine's next report, so
+        // the sidebars that drew it ask again.
+        turn.Changes.Publish(new PageChanged(capturer.State));
         turn.Issue(capturer.Engine, new SwitchSharedTabSource(capturer.Id, session.Id, destinationPageId));
     }
 
