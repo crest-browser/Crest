@@ -93,6 +93,9 @@ final class BrowserLayoutEditorSession {
     /// The layout with a piece at the size its handle is dragged to, while
     /// the core keeps it there. The canvas draws it itself.
     @ObservationIgnored private(set) var sizing: DeviceLayout?
+    /// The layout with a closed region opened, while its grip is dragged
+    /// inward, which the editor draws in full, the page making room for it.
+    private(set) var opening: DeviceLayout?
     /// The piece the keyboard has picked, which the arrow keys move and
     /// Delete takes out.
     var selection: UUID?
@@ -145,7 +148,7 @@ final class BrowserLayoutEditorSession {
     /// the piece where it would land, so the pieces around it make room for
     /// it, and while one is sized, at that size.
     var rendered: DeviceLayout? {
-        drag?.candidate ?? sizing ?? shown
+        drag?.candidate ?? sizing ?? opening ?? shown
     }
 
     /// Whether the shown layout takes changes.
@@ -177,6 +180,7 @@ final class BrowserLayoutEditorSession {
         revision = shown.revision
         cancelDrag()
         cancelSizing()
+        cancelOpening()
         guard !undoStack.isEmpty || !redoStack.isEmpty else { return }
         undoStack = []
         redoStack = []
@@ -342,6 +346,56 @@ final class BrowserLayoutEditorSession {
     func cancelSizing() {
         guard sizing != nil else { return }
         sizing = nil
+        drafter?()
+    }
+
+    // MARK: - Actions - Opening
+
+    /// Shows the closed region along `edge` open, holding room to drop
+    /// pieces in, while its grip is dragged inward far enough, or closed
+    /// again when it is not.
+    func draftOpening(_ edge: LayoutEdge, isOpen: Bool) {
+        guard let shown, drag == nil, sizing == nil, isOpen != (opening != nil) else { return }
+        guard isOpen else {
+            opening = nil
+            drafter?()
+            return
+        }
+        let candidate = BrowserLayoutEdit.opening(edge, extent: Double(LayoutEdge.standardSideWidth), in: shown)
+        if let problem = problem(in: candidate) {
+            message = String(localized: problem.message)
+            return
+        }
+        opening = candidate
+        drafter?()
+    }
+
+    /// Keeps the region its grip opened, `extent` deep, as a change Undo
+    /// takes back.
+    func endOpening(_ edge: LayoutEdge, extent: Double) {
+        guard opening != nil, let shown else { return }
+        opening = nil
+        commit(BrowserLayoutEdit.opening(edge, extent: BrowserLayoutEdit.settledWidth(extent), in: shown))
+        drafter?()
+    }
+
+    /// Opens the closed region along `edge` at its standard depth, as a
+    /// click on its grip does.
+    func open(_ edge: LayoutEdge) {
+        guard let shown, drag == nil else { return }
+        let candidate = BrowserLayoutEdit.opening(edge, extent: Double(LayoutEdge.standardSideWidth), in: shown)
+        if let problem = problem(in: candidate) {
+            message = String(localized: problem.message)
+            return
+        }
+        commit(candidate)
+    }
+
+    /// Closes the region a grip's drag was opening, leaving the layout as
+    /// it was.
+    func cancelOpening() {
+        guard opening != nil else { return }
+        opening = nil
         drafter?()
     }
 

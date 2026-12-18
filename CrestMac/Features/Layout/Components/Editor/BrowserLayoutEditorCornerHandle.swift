@@ -1,15 +1,19 @@
+import AppKit
 import SwiftUI
 
-/// The handle at a corner's inner tip, where a side and a bar meet. Dragged
-/// along the bar, it gives the corner to the bar; along the side, to the
-/// side. Clicked, it offers those and a corner of its own. While a piece is
-/// dragged, it is where the piece goes into the corner, which then stands on
-/// its own.
+/// The joint at a corner's inner tip, where a side and a bar meet, drawn
+/// like the editor's grips. Dragged along the bar, it gives the corner to
+/// the bar; along the side, to the side. Clicked, it offers those and a
+/// corner of its own. While a piece is dragged, it is where the piece goes
+/// into the corner, which then stands on its own.
 struct BrowserLayoutEditorCornerHandle: View {
     // MARK: - Static Variables
 
-    static let size: CGFloat = 24
-    /// How far the handle is dragged before the corner changes hands.
+    /// The joint's diameter at rest.
+    static let size: CGFloat = 14
+    /// How far round the joint the pointer finds it.
+    private static let reach: CGFloat = 28
+    /// How far the joint is dragged before the corner changes hands.
     private static let decidingDistance: CGFloat = 12
 
     // MARK: - Variables
@@ -20,12 +24,7 @@ struct BrowserLayoutEditorCornerHandle: View {
     let give: (LayoutCornerOwner) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var showsChoices = false
     @State private var isHovering = false
-
-    /// Whether a piece is being dragged, which shows the handle as a place
-    /// to drop it.
-    private var isDragging: Bool { session.status != nil }
 
     /// Whether the dragged piece would land in the corner, which a piece
     /// dropped on it makes one of its own.
@@ -39,80 +38,88 @@ struct BrowserLayoutEditorCornerHandle: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        Button {
-            showsChoices = true
-        } label: {
-            knob
-        }
-        .buttonStyle(.plain)
-        .onHover { isHovering = $0 }
-        .simultaneousGesture(
-            DragGesture(minimumDistance: Self.decidingDistance)
-                .onEnded { drag in
-                    // Along the bar gives the corner to the bar; along the
-                    // side, back to the side.
-                    let alongBar = abs(drag.translation.width) > abs(drag.translation.height)
-                    give(alongBar ? .bar : .side)
-                }
-        )
-        .crestPopover(isPresented: $showsChoices, arrowEdge: corner.bar == .top ? .bottom : .top) {
-            choices
-        }
-        .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: session.status?.target)
-        .help(Text("Drag along the bar or the sidebar to give it this corner"))
-        .accessibilityLabel(Text("Corner"))
-        .accessibilityValue(Text(title(of: owner)))
-    }
-
-    private var knob: some View {
+        let isTargeted = isTargeted
+        let isOpen = isTargeted || isHovering
         ZStack {
             Circle()
-                .fill(isTargeted ? CrestColor.selection : .clear)
-                .background { CrestSurfaceLayer(shape: Circle()) }
+                .fill(isTargeted ? CrestColor.selection : CrestColor.hover)
                 .overlay {
                     Circle().strokeBorder(
-                        isTargeted || isHovering ? CrestColor.selectedBorder : CrestBrandTheme.line,
-                        lineWidth: isTargeted ? 1 : CrestLayout.hairline)
+                        isOpen ? CrestColor.selectedBorder : CrestColor.subtleBorder, lineWidth: CrestLayout.hairline)
                 }
-            Image(systemName: isDragging ? "plus" : owner.symbol)
-                .font(.system(size: 10, weight: .semibold))
-                .scaleEffect(x: isDragging ? 1 : mirror.x, y: isDragging ? 1 : mirror.y)
-                .foregroundStyle(isTargeted || isHovering ? .primary : .secondary)
-        }
-        .frame(width: Self.size, height: Self.size)
-        .scaleEffect(isTargeted ? 1.25 : 1)
-        .crestElevation(.control)
-        .contentShape(Circle())
-    }
-
-    /// The owners the corner can go to, each named for the edge it is.
-    private var choices: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(LayoutCornerOwner.all, id: \.tag) { choice in
-                Button {
-                    showsChoices = false
-                    give(choice)
-                } label: {
-                    HStack(spacing: CrestSpacing.small) {
-                        Image(systemName: choice.symbol)
-                            .scaleEffect(x: mirror.x, y: mirror.y)
-                            .frame(width: 18)
-                        Text(title(of: choice))
-                        Spacer(minLength: CrestSpacing.medium)
-                        Image(systemName: "checkmark")
-                            .font(.caption.weight(.semibold))
-                            .opacity(choice == owner ? 1 : 0)
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .contentShape(Rectangle())
-                    .crestHoverSurface(isSelected: choice == owner)
-                }
-                .buttonStyle(.plain)
+            if isOpen {
+                Image(systemName: isTargeted ? "plus" : owner.symbol)
+                    .font(.system(size: 9, weight: .semibold))
+                    .scaleEffect(x: isTargeted ? 1 : mirror.x, y: isTargeted ? 1 : mirror.y)
+                    .foregroundStyle(.primary)
+                    .transition(.opacity)
             }
         }
-        .padding(6)
-        .frame(width: 210)
+        .frame(width: Self.size, height: Self.size)
+        .scaleEffect(isOpen ? 1.6 : 1)
+        .frame(width: Self.reach, height: Self.reach)
+        .contentShape(Circle())
+        .overlay {
+            BrowserLayoutEditorPointerInput(
+                cursor: .openHand, dragDistance: Self.decidingDistance,
+                hover: { isHovering = $0 },
+                drag: { _ in },
+                dragEnd: { translation in
+                    // Along the bar gives the corner to the bar; along the
+                    // side, back to the side.
+                    give(abs(translation.width) > abs(translation.height) ? .bar : .side)
+                },
+                click: { showMenu(from: $0) }
+            )
+        }
+        .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: isOpen)
+        .help(Text("Drag along the bar or the sidebar to give it this corner"))
+        .accessibilityElement()
+        .accessibilityLabel(Text("Corner"))
+        .accessibilityValue(Text(title(of: owner)))
+        .accessibilityActions {
+            ForEach(LayoutCornerOwner.all, id: \.tag) { choice in
+                Button(title(of: choice)) { give(choice) }
+            }
+        }
+    }
+
+    // MARK: - Actions - Menu
+
+    /// The owners the corner can go to, each named for the edge it is, the
+    /// current one checked.
+    private func showMenu(from view: NSView) {
+        let menu = NSMenu(title: String(localized: "Corner"))
+        menu.autoenablesItems = false
+        for choice in LayoutCornerOwner.all {
+            let give = give
+            menu.addItem(
+                .layoutEditorItem(
+                    title(of: choice), symbol: choice.symbol,
+                    isOn: choice == owner, image: image(of: choice)
+                ) { give(choice) })
+        }
+        let below = corner.bar == .top
+        menu.popUp(
+            positioning: nil, at: CGPoint(x: view.bounds.midX, y: below ? view.bounds.minY : view.bounds.maxY),
+            in: view)
+    }
+
+    /// `owner`'s symbol turned to face this corner.
+    private func image(of owner: LayoutCornerOwner) -> NSImage? {
+        guard let symbol = NSImage(systemSymbolName: owner.symbol, accessibilityDescription: nil) else { return nil }
+        let mirror = mirror
+        guard mirror.x < 0 || mirror.y < 0 else { return symbol }
+        let image = NSImage(size: symbol.size, flipped: false) { rect in
+            let transform = NSAffineTransform()
+            transform.translateX(by: mirror.x < 0 ? rect.width : 0, yBy: mirror.y < 0 ? rect.height : 0)
+            transform.scaleX(by: mirror.x, yBy: mirror.y)
+            transform.concat()
+            symbol.draw(in: rect)
+            return true
+        }
+        image.isTemplate = true
+        return image
     }
 
     /// What `owner` is called at this corner: the side's and the bar's own

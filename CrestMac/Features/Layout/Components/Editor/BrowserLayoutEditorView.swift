@@ -61,13 +61,16 @@ struct BrowserLayoutEditorView: View {
     /// The layout revision each side's width drag began over. A drag the
     /// layout changed under stops until its handle is let go.
     @State private var widthRevisions: [LayoutEdge: Int64?] = [:]
+    /// How far from the window's edge each closed edge's grip stood when its
+    /// pull began, which the region it opens grows from.
+    @State private var openingStarts: [LayoutEdge: CGFloat] = [:]
     @State private var windowControls = BrowserWindowControlsAnchor()
     @FocusState private var isFocused: Bool
 
     // MARK: - Actions - Presentation
 
     var body: some View {
-        if let layout = session.shown {
+        if let layout = session.opening ?? session.shown {
             editor(layout)
         }
     }
@@ -153,9 +156,13 @@ struct BrowserLayoutEditorView: View {
                 .offset(x: frame.tray.minX, y: frame.tray.minY)
             if let shown = session.shown, pieces.editor != nil {
                 ForEach(frame.closedEdges(of: shown), id: \.edge.tag) { zone in
-                    BrowserLayoutEditorEdgeGrip(session: session, edge: zone.edge)
-                        .frame(width: zone.rect.width, height: zone.rect.height)
-                        .offset(x: zone.rect.minX, y: zone.rect.minY)
+                    BrowserLayoutEditorEdgeGrip(session: session, edge: zone.edge) { pull in
+                        pullOpen(zone.edge, by: pull, from: zone, in: frame)
+                    } release: { pull in
+                        releaseOpen(zone.edge, by: pull)
+                    }
+                    .frame(width: zone.rect.width, height: zone.rect.height)
+                    .offset(x: zone.rect.minX, y: zone.rect.minY)
                 }
             }
             BrowserLayoutEditorCanvasView(
@@ -164,8 +171,7 @@ struct BrowserLayoutEditorView: View {
             )
             .frame(width: frame.size.width, height: frame.size.height)
             if pieces.editor != nil {
-                widthHandles(plan: plan, frame: frame)
-                regionMenus(plan: plan, frame: frame)
+                regionHandles(plan: plan, frame: frame)
                 ForEach(frame.handledCorners, id: \.tag) { corner in
                     cornerHandle(corner, frame: frame)
                 }
@@ -176,16 +182,6 @@ struct BrowserLayoutEditorView: View {
         // Space's ink, as the sidebar does.
         .modifier(SpacePagerColorScheme(spaces: pieces.sidebar.availableSpaces, shown: model.browser.shownSpace))
         .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: session.shown)
-    }
-
-    /// Each open region's menu, in the band round the tray beside it.
-    private func regionMenus(plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame) -> some View {
-        let regions =
-            [plan.primary?.region, plan.secondary?.region, plan.top?.region, plan.bottom?.region].compactMap { $0 }
-        return ForEach(regions, id: \.edge.tag) { region in
-            BrowserLayoutEditorRegionMenu(session: session, region: region)
-                .position(frame.bandCenter(along: region.edge))
-        }
     }
 
     // MARK: - Actions - Regions
@@ -209,24 +205,76 @@ struct BrowserLayoutEditorView: View {
         .offset(x: rect.minX, y: rect.minY)
     }
 
-    /// The handle along each side's inner edge, which drags its width.
-    private func widthHandles(plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame) -> some View {
+    /// The handle on each open region's inner edge: down a side's, which
+    /// drags its width, and across a bar's. Clicked, each opens its
+    /// region's menu.
+    private func regionHandles(plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame) -> some View {
         let sides = [(plan.primary, true), (plan.secondary, false)].compactMap { side, isPrimary in
             side.map { ($0, isPrimary) }
         }
-        return ForEach(sides, id: \.0.region.edge.tag) { side, isPrimary in
-            let rect = frame.side(side.edge)
-            BrowserLayoutEditorWidthHandle { translation in
-                // A drag starts from the side's own width, not the
-                // narrower one a small window gives it here.
-                draftWidth(of: side, by: translation, from: shownWidth(of: side, isPrimary: isPrimary, in: plan))
-            } end: {
-                commitWidth(of: side, isPrimary: isPrimary)
+        let bars = [plan.top, plan.bottom].compactMap { $0 }
+        return ZStack(alignment: .topLeading) {
+            ForEach(sides, id: \.0.region.edge.tag) { side, isPrimary in
+                let rect = frame.side(side.edge)
+                BrowserLayoutEditorRegionHandle(session: session, region: side.region) { translation in
+                    // A drag starts from the side's own width, not the
+                    // narrower one a small window gives it here.
+                    draftWidth(of: side, by: translation, from: shownWidth(of: side, isPrimary: isPrimary, in: plan))
+                } endResize: {
+                    commitWidth(of: side, isPrimary: isPrimary)
+                }
+                .onDisappear { dropWidth(of: side.region.edge) }
+                .position(x: side.edge == .leading ? rect.maxX : rect.minX, y: rect.midY)
             }
-            .onDisappear { dropWidth(of: side.region.edge) }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side.edge == .leading ? .trailing : .leading)
-            .frame(width: rect.width, height: rect.height)
-            .offset(x: rect.minX, y: rect.minY)
+            ForEach(bars, id: \.region.edge.tag) { bar in
+                let rect = frame.rect(of: bar.region.edge)
+                BrowserLayoutEditorRegionHandle(session: session, region: bar.region, resize: nil, endResize: {})
+                    .position(x: rect.midX, y: bar.region.edge == .top ? rect.maxY : rect.minY)
+            }
+        }
+        .frame(width: frame.size.width, height: frame.size.height, alignment: .topLeading)
+    }
+
+    /// Opens the closed region along `edge` as its grip is pulled `pull`
+    /// inward: a side as wide as the pointer reaches, or a bar once the
+    /// pointer passes half its row.
+    private func pullOpen(
+        _ edge: LayoutEdge, by pull: CGFloat, from zone: BrowserLayoutEditorFrame.Zone,
+        in frame: BrowserLayoutEditorFrame
+    ) {
+        // The grip stands in the band, short of the window's edge, which the
+        // region grows from.
+        let start = openingStarts[edge] ?? depth(of: zone, in: frame)
+        openingStarts[edge] = start
+        let depth = start + pull
+        guard edge.isSide else {
+            session.draftOpening(edge, isOpen: depth >= (BrowserLayoutPlan.span(1) + 2 * BrowserLayoutPlan.padding) / 2)
+            return
+        }
+        let isOpen = depth >= CGFloat(LayoutEdge.railMinimumWidth) / 2
+        widthDrafts[edge] =
+            isOpen
+            ? min(CGFloat(LayoutEdge.wideMaximumWidth), max(CGFloat(LayoutEdge.railMinimumWidth), depth)) : nil
+        session.draftOpening(edge, isOpen: isOpen)
+    }
+
+    /// Keeps the region a grip's pull opened, at the width it was let go at,
+    /// settled to a rail's or a side's.
+    private func releaseOpen(_ edge: LayoutEdge, by pull: CGFloat) {
+        let start = openingStarts.removeValue(forKey: edge) ?? 0
+        let width = widthDrafts.removeValue(forKey: edge) ?? CGFloat(LayoutEdge.standardSideWidth)
+        guard session.opening != nil else { return }
+        session.endOpening(edge, extent: Double(edge.isSide ? width : start + pull))
+    }
+
+    /// How far the middle of a closed edge's grip stands from the window's
+    /// edge.
+    private func depth(of zone: BrowserLayoutEditorFrame.Zone, in frame: BrowserLayoutEditorFrame) -> CGFloat {
+        switch zone.edge {
+        case .leading: zone.rect.midX
+        case .trailing: frame.size.width - zone.rect.midX
+        case .top: zone.rect.midY
+        default: frame.size.height - zone.rect.midY
         }
     }
 

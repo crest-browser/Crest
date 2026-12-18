@@ -321,6 +321,26 @@ enum BrowserLayoutEdit {
             LayoutRow(id: row.id, items: row.items.map { resized($0, id: id, units: units, grows: grows) }))
     }
 
+    /// `layout` with the region along `edge`, closed, opened `extent` deep:
+    /// a side `extent` wide, or a bar one row tall, holding room to drop
+    /// pieces in, which is also somewhere to drag the window by.
+    static func opening(_ edge: LayoutEdge, extent: Double, in layout: DeviceLayout) -> DeviceLayout {
+        let room = LayoutPieceKind.flexibleSpace.unsized(id: UUID())
+        var layout = layout
+        layout.regions = layout.regions.map { region in
+            guard region.edge == edge, region.items.isEmpty else { return region }
+            var region = region
+            region.items = [
+                edge.isSide
+                    ? .layoutPiece(fitted(room, inSideColumn: true))
+                    : .layoutRow(LayoutRow(id: UUID(), items: [.layoutPiece(fitted(room, inSideColumn: false))]))
+            ]
+            region.extent = edge.isSide ? extent : 1
+            return region
+        }
+        return layout
+    }
+
     /// `layout` with the side along `edge` `extent` wide.
     static func settingExtent(of edge: LayoutEdge, to extent: Double, in layout: DeviceLayout) -> DeviceLayout {
         var layout = layout
