@@ -12,11 +12,16 @@ import Observation
 /// a command acts on enables it through its own engine.
 @MainActor
 final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
+    // MARK: - Static Variables
+
+    private static let hideShortcut = BrowserShortcut(key: .character("h"), modifiers: .command)
+
     // MARK: - Variables
 
     private unowned let shell: BrowserMacShell
     private let shortcuts: BrowserShortcutStore
     private let state: CoreState
+    private weak var hideItem: NSMenuItem?
     /// Each command's item, whose chord and visibility follow the read model,
     /// with the title it was made with.
     private var commandItems: [(command: ShortcutCommand, item: NSMenuItem, title: String)] = []
@@ -82,7 +87,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         applicationItem(.stopAllAgents, in: app)
         NSApp.servicesMenu = submenu(String(localized: "Services"), in: app)
         app.addItem(.separator())
-        standard(String(localized: "Hide Crest"), #selector(NSApplication.hide(_:)), key: "h", in: app, target: NSApp)
+        hideItem = standard(String(localized: "Hide Crest"), #selector(NSApplication.hide(_:)), in: app, target: NSApp)
         standard(
             String(localized: "Hide Others"), #selector(NSApplication.hideOtherApplications(_:)), key: "h",
             modifiers: [.command, .option], in: app, target: NSApp)
@@ -238,6 +243,11 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     }
 
     private func refreshBindings() {
+        // An assigned Crest command owns Command-H. The Hide item still acts when clicked.
+        hideItem?.keyEquivalent =
+            shortcuts.commands(assignedTo: Self.hideShortcut).isEmpty
+            ? String(Self.hideShortcut.key.keyEquivalent.character) : ""
+        hideItem?.keyEquivalentModifierMask = Self.hideShortcut.modifiers.appKitModifierFlags
         for (command, item, _) in commandItems {
             let shortcut = shortcuts.shortcut(for: command)
             item.keyEquivalent = shortcut.map { String($0.key.keyEquivalent.character) } ?? ""
@@ -427,13 +437,15 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     }
 
     /// Adds an item AppKit's responder chain answers, or `target` when given.
+    @discardableResult
     private func standard(
         _ title: String, _ action: Selector, key: String = "", modifiers: NSEvent.ModifierFlags = .command,
         in menu: NSMenu, target: AnyObject? = nil
-    ) {
+    ) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
         item.target = target
         item.keyEquivalentModifierMask = modifiers
         menu.addItem(item)
+        return item
     }
 }

@@ -22,6 +22,54 @@ final class BrowserShortcutTests: XCTestCase {
         XCTAssertEqual(store.command(for: event, isEnabled: { _ in true }), .newTab)
     }
 
+    @MainActor
+    func testMenuRefreshReservesCommandHForItsLiveBinding() throws {
+        let app = NSApplication.shared
+        let mainMenu = app.mainMenu
+        let servicesMenu = app.servicesMenu
+        let windowsMenu = app.windowsMenu
+        let helpMenu = app.helpMenu
+        defer {
+            app.mainMenu = mainMenu
+            app.servicesMenu = servicesMenu
+            app.windowsMenu = windowsMenu
+            app.helpMenu = helpMenu
+        }
+
+        let core = CrestCore()
+        let store = BrowserShortcutStore(core: core)
+        let shell = BrowserMacShell(engineHost: WebKitShellHost())
+        let menuBar = BrowserMacMenuBar(shell: shell, shortcuts: store, state: core.state)
+        menuBar.install()
+
+        let menus = try XCTUnwrap(app.mainMenu).items.compactMap(\.submenu)
+        let hideAction = #selector(NSApplication.hide(_:))
+        let hide = try XCTUnwrap(menus.first?.items.first { $0.action == hideAction })
+        let hideOthers = try XCTUnwrap(
+            menus.first?.items.first { $0.action == #selector(NSApplication.hideOtherApplications(_:)) })
+        let history = try XCTUnwrap(
+            menus.flatMap(\.items).first { ($0.representedObject as? ShortcutCommand) == .showHistory })
+        let commandH = BrowserShortcut(key: .character("h"), modifiers: .command)
+        let commandY = BrowserShortcut(key: .character("y"), modifiers: .command)
+        XCTAssertEqual(BrowserShortcut(keyEquivalentOf: hide), commandH)
+        XCTAssertEqual(BrowserShortcut(keyEquivalentOf: history), commandY)
+
+        XCTAssertTrue(store.assign(commandH, to: .showHistory) is BrowserShortcutAssigned)
+        for menu in menus { menuBar.menuNeedsUpdate(menu) }
+        XCTAssertEqual(BrowserShortcut(keyEquivalentOf: history), commandH)
+        XCTAssertNil(BrowserShortcut(keyEquivalentOf: hide))
+        XCTAssertEqual(hide.action, hideAction)
+        XCTAssertTrue(hide.target === app)
+        XCTAssertEqual(
+            BrowserShortcut(keyEquivalentOf: hideOthers),
+            BrowserShortcut(key: .character("h"), modifiers: [.command, .option]))
+
+        store.reset(.showHistory)
+        for menu in menus { menuBar.menuNeedsUpdate(menu) }
+        XCTAssertEqual(BrowserShortcut(keyEquivalentOf: history), commandY)
+        XCTAssertEqual(BrowserShortcut(keyEquivalentOf: hide), commandH)
+    }
+
     private func special(
         _ key: ShortcutSpecialKey,
         _ modifiers: ShortcutModifiers

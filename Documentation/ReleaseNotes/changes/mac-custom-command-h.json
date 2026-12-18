@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mac-custom-command-h",
+      "category": "fixed",
+      "message": "Command-H keeps opening History after you assign it in Shortcuts, even after you open a menu.",
+      "platforms": ["mac"]
+    }
+  ]
+}
