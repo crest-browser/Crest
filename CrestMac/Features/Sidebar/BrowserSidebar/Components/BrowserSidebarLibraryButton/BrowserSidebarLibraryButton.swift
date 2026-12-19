@@ -32,6 +32,12 @@ struct BrowserSidebarLibraryButton: View {
     /// Reports where the button lies, so a finished download flies to it.
     let recordFrame: (CGRect) -> Void
     let flyout: BrowserSidebarLibraryFlyoutPresentation
+    /// The Library's view the button opens: the whole Library, or its
+    /// downloads, as a layout's Downloads button does.
+    var surface = BrowserUtilitySurface.library
+    /// Whether new files pile on this button and its pointer lists them,
+    /// rather than on another the layout places.
+    var carriesDownloads = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The layout editor's picture of the button lists nothing.
@@ -58,23 +64,35 @@ struct BrowserSidebarLibraryButton: View {
     }
 
     /// The Library button of the window `context` stands for, for its shown
-    /// Space. A locked Space's files stay hidden behind the plain icon.
-    init(context: BrowserSidebarContext, flyout: BrowserSidebarLibraryFlyoutPresentation) {
+    /// Space, or its Downloads button where `surface` is the downloads. A
+    /// locked Space's files stay hidden behind the plain icon, and a button
+    /// that doesn't `carriesDownloads` shows none.
+    init(
+        context: BrowserSidebarContext, flyout: BrowserSidebarLibraryFlyoutPresentation,
+        surface: BrowserUtilitySurface = .library, carriesDownloads: Bool = true
+    ) {
         let space = context.browser.shownSpace
         let downloadCenter = context.pageAccess.downloadCenter
         let corner = BrowserSidebarLibraryCorner(context: context)
+        let utility = context.utilityPresentation
+        let stacked = carriesDownloads ? corner.stacked : []
         self.init(
-            isOpen: context.utilityPresentation.surface != nil,
-            newDownloads: space.map { downloadCenter.unacknowledgedItems(for: $0.profileID) } ?? [],
-            stacked: corner.stacked,
-            listsDownloads: !corner.listed.isEmpty,
-            toggle: context.utilityPresentation.toggleLibrary,
-            open: context.utilityPresentation.present,
-            topHand: corner.stacked.first.map { corner.hand(for: $0, presentation: flyout) }
+            isOpen: surface == .library ? utility.surface != nil : utility.surface == surface,
+            newDownloads: carriesDownloads
+                ? space.map { downloadCenter.unacknowledgedItems(for: $0.profileID) } ?? [] : [],
+            stacked: stacked,
+            listsDownloads: carriesDownloads && !corner.listed.isEmpty,
+            toggle: surface == .library
+                ? utility.toggleLibrary
+                : { utility.surface == surface ? utility.dismiss(surface) : utility.present(surface) },
+            open: utility.present,
+            topHand: stacked.first.map { corner.hand(for: $0, presentation: flyout) }
                 ?? BrowserDownloadFilePickUp.Hand(),
-            recordFrame: context.utilityPresentation.recordTriggerFrame,
+            recordFrame: carriesDownloads ? utility.recordTriggerFrame : { _ in },
             flyout: flyout
         )
+        self.surface = surface
+        self.carriesDownloads = carriesDownloads
     }
 
     // MARK: - Actions - Drawing
@@ -94,8 +112,13 @@ struct BrowserSidebarLibraryButton: View {
             }
             .accessibilityValue(accessibilityValue)
             .accessibilityIdentifier("library-button")
-            .onHover { flyout.pointerOnButton($0 && !isPicture, hasDownloads: listsDownloads) }
-            .anchorPreference(key: BrowserSidebarLibraryFlyout.CornerAnchor.self, value: .bounds) { $0 }
+            .onHover { hovering in
+                guard carriesDownloads else { return }
+                flyout.pointerOnButton(hovering && !isPicture, hasDownloads: listsDownloads)
+            }
+            .anchorPreference(key: BrowserSidebarLibraryFlyout.CornerAnchor.self, value: .bounds) {
+                carriesDownloads ? $0 : nil
+            }
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .global)
             } action: { frame in
@@ -113,7 +136,7 @@ struct BrowserSidebarLibraryButton: View {
         if let top = stacked.first, let fileURL = top.finishedFileURL {
             Button(action: topHand.open) {
                 // Holds the button's size, which the icon gives it.
-                Image(systemName: "books.vertical")
+                Image(systemName: symbol)
                     .hidden()
             }
             .overlay {
@@ -131,14 +154,17 @@ struct BrowserSidebarLibraryButton: View {
             .help(Text(verbatim: top.filename))
             .accessibilityLabel(Text("Open \(top.filename)"))
         } else {
-            Button(
-                String(localized: BrowserUtilitySurface.library.title), systemImage: "books.vertical", action: toggle
-            )
-            .symbolVariant(isOpen ? .fill : .none)
-            .symbolEffect(.bounce, value: reduceMotion ? nil : downloadFeedback?.arrivalCount)
-            .help(Text(BrowserUtilitySurface.library.title))
-            .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
+            Button(String(localized: surface.title), systemImage: symbol, action: toggle)
+                .symbolVariant(isOpen ? .fill : .none)
+                .symbolEffect(.bounce, value: reduceMotion || !carriesDownloads ? nil : downloadFeedback?.arrivalCount)
+                .help(Text(surface.title))
+                .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
         }
+    }
+
+    /// The button's icon: the Library's books, or its view's own.
+    private var symbol: String {
+        surface == .library ? "books.vertical" : surface.systemImage
     }
 
     private var accessibilityValue: String {

@@ -28,6 +28,16 @@ public sealed partial class BrowserContractsTests {
             })]
         };
 
+    /// `layout` with each piece that `kind` names, in a row or not, made into what `change` makes of it.
+    private static DeviceLayout WithPiece(DeviceLayout layout, LayoutPieceKind kind, Func<LayoutPiece, LayoutPiece> change) {
+        LayoutItem Changed(LayoutItem item) => item switch {
+            LayoutPiece piece when piece.Kind == kind => change(piece),
+            LayoutRow row => row with { Items = [.. row.Items.Select(Changed)] },
+            _ => item
+        };
+        return layout with { Regions = [.. layout.Regions.Select(region => region with { Items = [.. region.Items.Select(Changed)] })] };
+    }
+
     [Fact]
     public void TheLayoutFollowsTodaysSettingsUntilItIsCustomizedAndACustomizedLayoutSurvivesARelaunch() {
         using var directory = new StorageDirectory();
@@ -48,8 +58,19 @@ public sealed partial class BrowserContractsTests {
             // Down the side, the pinned tabs take two columns and the open tabs a larger share.
             var sized = WithSidePiece(WithSidePiece(WithTopRow(onTop, spacer), LayoutPieceKind.PinnedTabs, piece => piece with { Breadth = 2 }),
                 LayoutPieceKind.OpenTabs, piece => piece with { Weight = 3 });
-            customized = Layout(app.Send(new ReviseDeviceLayout(sized, onTop.Revision)));
+            // The field holds Back at its start and, at its end, the Site Controls and Copy Link on hover.
+            LayoutHeldButton[] holds = [
+                new(Guid.NewGuid(), LayoutPieceKind.Back, Leads: true, ShowsOnHover: false),
+                new(Guid.NewGuid(), LayoutPieceKind.SiteControls, Leads: false, ShowsOnHover: false),
+                new(Guid.NewGuid(), LayoutPieceKind.CopyLink, Leads: false, ShowsOnHover: true)
+            ];
+            var holding = WithPiece(sized, LayoutPieceKind.AddressField, piece => piece with { Holds = holds });
+            // A button the field holds is placed: the layout may not place it again.
+            Assert.Equal(LayoutProblem.RepeatedPiece, holding.Problem());
+            holding = WithPiece(holding, LayoutPieceKind.Back, piece => piece with { Kind = LayoutPieceKind.Downloads });
+            customized = Layout(app.Send(new ReviseDeviceLayout(holding, onTop.Revision)));
             Assert.Equal(2, customized.Pieces().Single(piece => piece.Kind == LayoutPieceKind.PinnedTabs).Breadth);
+            Assert.Equal(holds, customized.Pieces().Single(piece => piece.Kind == LayoutPieceKind.AddressField).Holds);
             Assert.True(customized.IsCustomized);
             Assert.Equal(onTop.Revision + 1, customized.Revision);
 

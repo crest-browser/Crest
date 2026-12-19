@@ -54,7 +54,7 @@ public sealed class LayoutPieceKind {
     /// The address field, which opens the command palette in place.
     public static readonly LayoutPieceKind AddressField = new(name: "addressField", title: "Address Field",
         symbol: "magnifyingglass", side: new(1, 1, 1, false), bar: new(5, 8, 16, true), sideColumns: 3, minimumWidth: 130,
-        foldPriority: 0);
+        foldPriority: 0, holdsButtons: true);
 
     /// The Space's pinned tabs, which slide with their Space.
     public static readonly LayoutPieceKind PinnedTabs = new(name: "pinnedTabs", title: "Pinned Tabs", symbol: "pin",
@@ -124,9 +124,23 @@ public sealed class LayoutPieceKind {
         symbol: "chevron.up.chevron.down", side: new(1, 1, 1, false), rail: new(1, 1, 1, false), bar: new(1, 5, 8, true),
         sideColumns: 1, minimumWidth: Span(1), foldPriority: 5);
 
+    /// Copies the page's address as a link, cleaned of what tracks a person.
+    public static readonly LayoutPieceKind CopyLink = new(name: "copyLink", title: "Copy Link", symbol: "link", controlUnits: 1,
+        foldPriority: 2);
+
+    /// Opens the shown Space's Library on its archive of closed tabs, or
+    /// closes it.
+    public static readonly LayoutPieceKind Archive = new(name: "archive", title: "Archive", symbol: "archivebox",
+        controlUnits: 1, foldPriority: 2);
+
+    /// Opens the shown Space's Library on its history, or closes it.
+    public static readonly LayoutPieceKind History = new(name: "history", title: "History", symbol: "clock.arrow.circlepath",
+        controlUnits: 1, foldPriority: 2);
+
     public static IReadOnlyList<LayoutPieceKind> All { get; } = [
         WindowButtons, Back, Forward, Reload, SidebarButton, SiteControls, AddressField, PinnedTabs, OpenTabs, SpaceSwitcher,
-        PinnedExtensions, NewTab, Library, SpaceManager, Downloads, Share, Widgets, FlexibleSpace, SpaceSelector
+        PinnedExtensions, NewTab, Library, SpaceManager, Downloads, Share, Widgets, FlexibleSpace, SpaceSelector, CopyLink,
+        Archive, History
     ];
 
     /// One grid unit, in points: a button's cell, as today's sidebar draws
@@ -211,6 +225,13 @@ public sealed class LayoutPieceKind {
     /// media playing.
     public bool IsConditional { get; }
 
+    /// Whether the piece holds buttons at its ends, as the address field does.
+    public bool HoldsButtons { get; }
+
+    /// Whether a piece that holds buttons may hold this one: a one-cell
+    /// button.
+    public bool FitsInField => ControlUnits == 1;
+
     /// Whether the piece is a fixed-size control.
     internal bool IsControl => ControlUnits is not null;
 
@@ -221,7 +242,7 @@ public sealed class LayoutPieceKind {
     private LayoutPieceKind(string name, string title, string symbol, bool isRequired = false, bool allowsMany = false,
         int? controlUnits = null, LayoutSpan? side = null, LayoutSpan? rail = null, LayoutSpan? bar = null, int sideColumns = 0,
         double? minimumWidth = null, int foldPriority = 0, bool hasRailForm = true, bool isPerSpace = false,
-        bool isConditional = false) {
+        bool isConditional = false, bool holdsButtons = false) {
         Name = name;
         Title = title;
         Symbol = symbol;
@@ -237,6 +258,7 @@ public sealed class LayoutPieceKind {
         HasRailForm = hasRailForm;
         IsPerSpace = isPerSpace;
         IsConditional = isConditional;
+        HoldsButtons = holdsButtons;
     }
 
     #endregion

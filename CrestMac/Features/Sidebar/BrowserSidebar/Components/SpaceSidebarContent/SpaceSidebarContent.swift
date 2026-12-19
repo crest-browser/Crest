@@ -152,9 +152,10 @@ struct SpaceSidebarContent: View {
             dismissOnBlankSpace: dismissUtilityOnBlankSpace,
             chooseSurface: chooseUtilitySurface,
             openPage: openLibraryPage,
-            // A customized layout's field never swaps for the Library's
-            // search, so the Library searches in its own pane.
-            showsSearch: layoutParts != nil || addressBarPlacement.showsBarInPageCards,
+            // A customized layout's field turns into the Library's search
+            // where it stands in the Library's side; elsewhere the Library
+            // searches in its own pane.
+            showsSearch: layoutParts.map { !$0.fieldSearches } ?? addressBarPlacement.showsBarInPageCards,
             searchFocusRequest: utilitySearchFocusRequest,
             consumeSearchFocusRequest: consumeUtilitySearchFocusRequest
         )

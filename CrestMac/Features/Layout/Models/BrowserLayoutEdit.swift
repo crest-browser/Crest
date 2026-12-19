@@ -144,8 +144,14 @@ enum BrowserLayoutEdit {
         return layout
     }
 
-    /// `layout` without the piece `id`, and the piece it took.
+    /// `layout` without the piece `id`, and the piece it took: one the
+    /// address field holds comes out of the field.
     static func removing(_ id: UUID, from layout: DeviceLayout) -> (layout: DeviceLayout, piece: LayoutPiece?) {
+        if let (field, held) = holder(of: id, in: layout) {
+            let piece = LayoutPiece(
+                id: held.id, kind: held.kind, units: 1, grows: false, breadth: 0, weight: 1, holds: nil)
+            return (resizing(field.holding(field.holds?.filter { $0.id != id } ?? []), in: layout), piece)
+        }
         var taken: LayoutPiece?
         var layout = layout
         layout.corners = layout.corners.map { corner in
@@ -175,6 +181,14 @@ enum BrowserLayoutEdit {
             return region
         }
         return (layout, taken)
+    }
+
+    /// The field that names `id` among the buttons it holds, and that button.
+    static func holder(of id: UUID, in layout: DeviceLayout) -> (field: LayoutPiece, held: LayoutHeldButton)? {
+        for piece in readingOrder(of: layout) {
+            if let held = piece.holds?.first(where: { $0.id == id }) { return (piece, held) }
+        }
+        return nil
     }
 
     /// The places a new piece is tried, in order: the end of the top bar's
@@ -524,7 +538,7 @@ extension LayoutPieceKind {
     /// A new piece of this kind with no size yet, a size no place allows, so
     /// wherever it lands it starts at that place's standard size.
     func unsized(id: UUID) -> LayoutPiece {
-        LayoutPiece(id: id, kind: self, units: 0, grows: false, breadth: 0, weight: 1)
+        LayoutPiece(id: id, kind: self, units: 0, grows: false, breadth: 0, weight: 1, holds: nil)
     }
 }
 
@@ -536,6 +550,11 @@ extension LayoutPiece {
         LayoutPiece(
             id: id, kind: kind, units: units ?? self.units, grows: grows ?? self.grows,
             breadth: breadth ?? self.breadth,
-            weight: weight ?? self.weight)
+            weight: weight ?? self.weight, holds: holds)
+    }
+
+    /// The piece holding `holds`, its size kept.
+    func holding(_ holds: [LayoutHeldButton]) -> LayoutPiece {
+        LayoutPiece(id: id, kind: kind, units: units, grows: grows, breadth: breadth, weight: weight, holds: holds)
     }
 }

@@ -527,6 +527,16 @@ struct BrowserLayoutSpaceParts {
         items.contains { spacePiece($0)?.kind == kind }
     }
 
+    /// Whether the side's own address field turns into the Library's search
+    /// while the Library is open there, so the Library brings none of its
+    /// own: where the field stands in the same wide side.
+    @MainActor var fieldSearches: Bool {
+        guard let side, !side.isRail else { return false }
+        return side.region.items.contains { item in
+            BrowserLayoutPlan.pieces(in: item).contains { $0.kind == .addressField }
+        }
+    }
+
     /// The Space's own piece `item` is, or nil for anything else.
     @MainActor func spacePiece(_ item: LayoutItem) -> LayoutPiece? {
         BrowserLayoutPlan.piece(item).flatMap { $0.kind.isPerSpace ? $0 : nil }

@@ -583,6 +583,17 @@ final class BrowserLayoutEditorSession {
         message = String(localized: "There’s no room for \(String(localized: kind.title)).")
     }
 
+    /// Makes `field` hold `holds`, in order, or says why it can't.
+    func hold(_ holds: [LayoutHeldButton], in field: LayoutPiece) {
+        guard let shown else { return }
+        let candidate = BrowserLayoutEdit.resizing(field.holding(holds), in: shown)
+        if let problem = problem(in: candidate) {
+            message = String(localized: problem.message)
+            return
+        }
+        commit(candidate)
+    }
+
     /// Keeps `piece` at the size it now has.
     func resize(_ piece: LayoutPiece) {
         guard let shown else { return }

@@ -16,8 +16,8 @@ struct BrowserLayoutRowOverflow: View {
     /// The pieces with something to do from the menu.
     private static let actingKinds: Set<LayoutPieceKind> = [
         .back, .forward, .reload, .sidebarButton, .addressField, .pinnedTabs, .spaceSwitcher, .spaceSelector, .newTab,
-        .library,
-        .spaceManager, .downloads, .share,
+        .library, .archive, .history,
+        .spaceManager, .downloads, .share, .copyLink,
     ]
 
     // MARK: - Variables
@@ -104,6 +104,16 @@ struct BrowserLayoutRowOverflow: View {
             Button(title, systemImage: kind.symbol, action: model.openNewTab)
         } else if kind == .library {
             Button(title, systemImage: kind.symbol, action: context.sidebar.utilityPresentation.toggleLibrary)
+        } else if kind == .archive || kind == .history {
+            let surface = kind == .archive ? BrowserUtilitySurface.archive : .history
+            Button(title, systemImage: kind.symbol) { context.sidebar.utilityPresentation.present(surface) }
+                .disabled(!model.showsUtilityPane)
+        } else if kind == .copyLink {
+            Button(title, systemImage: kind.symbol) {
+                guard model.pages.activePage?.copyPageLink() == true else { return }
+                BrowserNoticeCenter.shared.post(.urlCopied)
+            }
+            .disabled(model.pages.activePage?.live.documentURL == nil)
         } else if kind == .spaceManager {
             BrowserSidebarSpaceManagerButton()
         } else if kind == .downloads {

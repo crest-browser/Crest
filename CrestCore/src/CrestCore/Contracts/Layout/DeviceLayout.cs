@@ -177,10 +177,11 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
         if (!kinds.Contains(LayoutPieceKind.WindowButtons)) return LayoutProblem.MissingWindowButtons;
         if (!kinds.Contains(LayoutPieceKind.Widgets)) return LayoutProblem.MissingWidgets;
         // A rail draws the address field as a search button, which shows no
-        // site's requests.
-        var fieldShowsRequests = Regions.Any(region => !region.IsRail && region.Items.Any(item =>
-            item.Pieces().Any(piece => piece.Kind == LayoutPieceKind.AddressField)))
-            || Corners.Any(corner => corner.Items.Any(item => item.Pieces().Any(piece => piece.Kind == LayoutPieceKind.AddressField)));
+        // site's requests. A field that names the buttons it holds shows
+        // them through the Site Controls it holds, which count as placed.
+        static bool CarriesRoute(LayoutPiece piece) => piece.Kind == LayoutPieceKind.AddressField && piece.Holds is null;
+        var fieldShowsRequests = Regions.Any(region => !region.IsRail && region.Items.Any(item => item.Pieces().Any(CarriesRoute)))
+            || Corners.Any(corner => corner.Items.Any(item => item.Pieces().Any(CarriesRoute)));
         if (!fieldShowsRequests && !kinds.Contains(LayoutPieceKind.SiteControls)) return LayoutProblem.MissingSiteRoute;
         if (!Regions.Any(region => region.StartsWithWindowButtons() && ReachesWindowTop(region))
             && !Corners.Any(corner => corner.StartsWithWindowButtons()))

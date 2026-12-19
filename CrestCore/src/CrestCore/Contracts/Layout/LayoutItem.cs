@@ -7,6 +7,13 @@ namespace CrestCore.Contracts;
 /// whether that side draws as a rail.
 internal sealed record LayoutPlace(LayoutEdge Edge, bool InSideColumn, bool InRail, bool InRow);
 
+/// A button the address field holds at one of its ends: at its start, before
+/// the lock, when it `Leads`, or else at its end, after the address. One that
+/// `ShowsOnHover` floats over the address while the pointer is over the
+/// field, as a tab's close button floats over its title; any other keeps its
+/// room at the field's edge.
+public sealed record LayoutHeldButton(Guid Id, LayoutPieceKind Kind, bool Leads, bool ShowsOnHover);
+
 #endregion
 
 /// One thing a region holds: a piece, a button row of pieces, or an item a
@@ -44,9 +51,11 @@ public abstract record LayoutItem(Guid Id) {
 /// side, `Breadth` is how many of the side's columns it takes across, so
 /// pieces narrower than the side stand beside one another, or zero for the
 /// width it is left; `Weight` is its share of the room beside the other
-/// pieces that grow with it.
-public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool Grows, int Breadth = 0, int Weight = 1)
-    : LayoutItem(Id) {
+/// pieces that grow with it. `Holds` is the buttons a piece that holds them
+/// carries, the address field's, in order; null leaves it today's: the Site
+/// Controls at its end, unless they stand on their own.
+public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool Grows, int Breadth = 0, int Weight = 1,
+    IReadOnlyList<LayoutHeldButton>? Holds = null) : LayoutItem(Id) {
     #region Static Variables
 
     /// The most units any piece is held to, whatever its kind.
@@ -59,6 +68,9 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
     /// three to one, three quarters of their room.
     internal const int MaximumWeight = 3;
 
+    /// The most buttons one piece holds.
+    internal const int MaximumHeld = 6;
+
     #endregion
 
     #region Actions - Checking
@@ -66,6 +78,7 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
     internal override LayoutProblem? Problem(LayoutPlace place, List<LayoutPieceKind> kinds, HashSet<Guid> identities) {
         if (!identities.Add(Id)) return LayoutProblem.RepeatedIdentity;
         kinds.Add(Kind);
+        if (HeldProblem(kinds, identities) is { } held) return held;
         if (Units is < 1 or > MaximumUnits) return LayoutProblem.SizeOutOfRange;
         if (Weight is < 1 or > MaximumWeight) return LayoutProblem.SizeOutOfRange;
         if (Breadth != 0 && (!place.InSideColumn || Breadth < Kind.SideColumns || Kind.SideColumns == 0 || Breadth > MaximumBreadth))
@@ -77,9 +90,35 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
         return (Grows ? span.Grows : span.Holds(Units)) ? null : LayoutProblem.SizeOutOfRange;
     }
 
+    /// The first rule the buttons this piece holds break, counting each
+    /// into `kinds` and `identities`: only a piece that holds buttons holds
+    /// any, no more than `MaximumHeld`, each a one-cell button.
+    private LayoutProblem? HeldProblem(List<LayoutPieceKind> kinds, HashSet<Guid> identities) {
+        if (Holds is not { Count: > 0 } holds) return null;
+        if (!Kind.HoldsButtons) return LayoutProblem.NoForm;
+        if (holds.Count > MaximumHeld) return LayoutProblem.TooManyPieces;
+        foreach (var held in holds) {
+            if (!identities.Add(held.Id)) return LayoutProblem.RepeatedIdentity;
+            if (!held.Kind.FitsInField) return LayoutProblem.NoForm;
+            kinds.Add(held.Kind);
+        }
+        return null;
+    }
+
     internal override LayoutItem Pruned() => this;
 
     internal override IEnumerable<LayoutPiece> Pieces() => [this];
+
+    #endregion
+
+    #region Actions - Equality
+
+    public bool Equals(LayoutPiece? other) =>
+        other is not null && Id == other.Id && Kind == other.Kind && Units == other.Units && Grows == other.Grows
+        && Breadth == other.Breadth && Weight == other.Weight && (Holds is null) == (other.Holds is null)
+        && (Holds is null || Holds.SequenceEqual(other.Holds!));
+
+    public override int GetHashCode() => HashCode.Combine(Id, Kind, Units, Grows, Breadth, Weight, Holds?.Count ?? -1);
 
     #endregion
 }

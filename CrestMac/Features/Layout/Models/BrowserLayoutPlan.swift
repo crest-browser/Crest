@@ -393,13 +393,39 @@ struct BrowserLayoutPlan {
         return kept.map(Self.leastColumns(of:)).reduce(0, +) + (foldsIntoMenu ? 1 : 0)
     }
 
+    /// How much wider than its kind's least a field stands for each button
+    /// it keeps at its edges past the first.
+    nonisolated static let heldButtonReach: CGFloat = 26
+
+    /// The narrowest `piece` draws across a row: its kind's least, and a
+    /// field's more for each button it keeps at its edges past the first,
+    /// rounded up to whole columns. A button shown on hover floats over the
+    /// address and takes nothing.
+    nonisolated static func leastWidth(of piece: LayoutPiece) -> CGFloat {
+        let least = CGFloat(piece.kind.minimumWidth)
+        let kept = piece.holds?.filter { !$0.showsOnHover }.count ?? 0
+        guard kept > 1 else { return least }
+        let gap = BrowserLayoutGrid.designedGap
+        let columns = BrowserLayoutGrid.columns(reaching: least + CGFloat(kept - 1) * heldButtonReach, gap: gap)
+        return CGFloat(columns) * BrowserLayoutGrid.designedColumn + CGFloat(columns - 1) * gap
+    }
+
+    /// The fewest of a wide side's columns `piece` narrows to: its kind's,
+    /// and a field's more for the buttons it keeps, as across a row.
+    nonisolated static func leastSideColumns(of piece: LayoutPiece) -> Int {
+        let least = Int(piece.kind.sideColumns)
+        guard least > 0, leastWidth(of: piece) > CGFloat(piece.kind.minimumWidth) else { return least }
+        let reach = BrowserLayoutGrid.columns(reaching: leastWidth(of: piece), gap: BrowserLayoutGrid.designedGap)
+        return max(least, reach)
+    }
+
     /// The fewest columns `piece` takes across a row: a control's, a
     /// growing piece's least, or its units, whichever is fewer.
     @MainActor static func leastColumns(of piece: LayoutPiece) -> Int {
         if let units = piece.kind.controlUnits { return Int(units) }
         let least =
             piece.kind.minimumWidth > 0
-            ? BrowserLayoutGrid.columns(reaching: CGFloat(piece.kind.minimumWidth), gap: BrowserLayoutGrid.spacedGap)
+            ? BrowserLayoutGrid.columns(reaching: leastWidth(of: piece), gap: BrowserLayoutGrid.spacedGap)
             : 0
         if piece.grows || piece.kind == .flexibleSpace { return least }
         return min(least, max(1, Int(piece.units)))
@@ -448,10 +474,15 @@ struct BrowserLayoutPlan {
         return pieces.contains { $0.kind == .addressField }
     }
 
-    /// Whether the layout places a piece of `kind` anywhere.
+    /// Whether the layout places a piece of `kind` anywhere, a button the
+    /// address field holds among them.
     @MainActor func places(_ kind: LayoutPieceKind) -> Bool {
         let items = layout.regions.flatMap(\.items) + layout.corners.flatMap(\.items)
-        return items.contains { Self.pieces(in: $0).contains { $0.kind == kind } }
+        return items.contains { item in
+            Self.pieces(in: item).contains { piece in
+                piece.kind == kind || (piece.kind.holdsButtons && heldButtons(of: piece).contains { $0.kind == kind })
+            }
+        }
     }
 
     // MARK: - Actions - Corners
@@ -539,6 +570,36 @@ struct BrowserLayoutPlan {
 
     private static let cornerRowIDs: [UUID] = (0..<4).map { index in
         UUID(uuidString: "C0A4E500-0000-4000-8000-00000000000\(index)") ?? UUID()
+    }
+
+    // MARK: - Actions - Held Buttons
+
+    /// The identities today's field gives the buttons it holds, which keep
+    /// them once the person names the field's buttons.
+    private nonisolated static let standardSiteControlsID = UUID(uuidString: "8E1B6C1A-3F0D-4C52-9A0B-5D1B2E7C4F10")!
+    private nonisolated static let standardCopyLinkID = UUID(uuidString: "8E1B6C1A-3F0D-4C52-9A0B-5D1B2E7C4F11")!
+
+    /// The buttons today's field holds at its end, from the address out:
+    /// Copy Link while the person turned it on, then the Site Controls,
+    /// unless they stand on their own.
+    nonisolated static func standardHolds(showsSiteControls: Bool, showsCopyLink: Bool) -> [LayoutHeldButton] {
+        var holds: [LayoutHeldButton] = []
+        if showsCopyLink {
+            holds.append(LayoutHeldButton(id: standardCopyLinkID, kind: .copyLink, leads: false, showsOnHover: false))
+        }
+        if showsSiteControls {
+            holds.append(
+                LayoutHeldButton(id: standardSiteControlsID, kind: .siteControls, leads: false, showsOnHover: false))
+        }
+        return holds
+    }
+
+    /// The buttons `field` holds, in order: those it names, or today's.
+    @MainActor func heldButtons(of field: LayoutPiece) -> [LayoutHeldButton] {
+        field.holds
+            ?? Self.standardHolds(
+                showsSiteControls: !showsSiteControlsAlone,
+                showsCopyLink: BrowserDeviceAppearanceStore.shared.address.showsCopyURLButton)
     }
 
     // MARK: - Actions - Items
@@ -639,7 +700,7 @@ struct BrowserLayoutPlan {
                 lines.append(Line(places: [.init(item: item, id: id, first: 0, columns: columns)]))
                 continue
             }
-            let least = min(columns, Int(piece.kind.sideColumns))
+            let least = min(columns, Self.leastSideColumns(of: piece))
             guard piece.breadth > 0 else {
                 if columns - used < least { close() }
                 open.append(.init(item: item, id: id, first: used, columns: columns - used))

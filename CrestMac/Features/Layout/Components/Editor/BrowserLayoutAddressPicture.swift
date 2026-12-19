@@ -8,6 +8,8 @@ struct BrowserLayoutAddressPicture: View {
     // MARK: - Variables
 
     let context: BrowserLayoutPieceContext
+    /// The field the picture draws, whose buttons it shows.
+    let piece: LayoutPiece
 
     /// A morph of its own, so the picture never stands in for the window's
     /// field when the command palette opens.
@@ -44,7 +46,29 @@ struct BrowserLayoutAddressPicture: View {
             morphNamespace: morph,
             spaceID: space.id,
             spaceHasAddress: tab?.url?.isEmpty == false,
-            branding: space.settings.look
+            branding: space.settings.look,
+            heldButtons: heldButtons
         )
+    }
+
+    /// The buttons the field holds, still: one shown on hover keeps its
+    /// place, faint, so the picture shows where it floats.
+    private var heldButtons: BrowserAddressHeldButtons {
+        let held = context.plan.heldButtons(of: piece)
+        func drawn(_ button: LayoutHeldButton) -> BrowserAddressHeldButtons.Button {
+            BrowserAddressHeldButtons.Button(
+                id: button.id, showsOnHover: false,
+                view: AnyView(
+                    Image(systemName: button.kind.symbol)
+                        .font(.system(size: BrowserTabTrailingControlMetrics.pointer.glyphSize, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(
+                            width: BrowserSiteControlMetrics.triggerSize.width,
+                            height: BrowserSiteControlMetrics.triggerSize.height
+                        )
+                        .opacity(button.showsOnHover ? 0.45 : 1)))
+        }
+        return BrowserAddressHeldButtons(
+            leading: held.filter(\.leads).map(drawn), trailing: held.filter { !$0.leads }.map(drawn))
     }
 }

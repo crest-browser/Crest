@@ -405,7 +405,7 @@ struct BrowserLayoutEditorFrames {
         let all = BrowserLayoutPlan.pieces(in: .layoutRow(row))
         var pieces = all
         func least(_ pieces: [LayoutPiece]) -> CGFloat {
-            pieces.map { Self.growsAcross($0) ? CGFloat($0.kind.minimumWidth) : acrossWidth($0, grid: grid) }
+            pieces.map { Self.growsAcross($0) ? BrowserLayoutPlan.leastWidth(of: $0) : acrossWidth($0, grid: grid) }
                 .reduce(0, +) + CGFloat(max(0, pieces.count - 1)) * grid.gap
         }
         for piece in all.reversed() where piece.kind == .flexibleSpace && least(pieces) > rect.width + 0.5 {
@@ -414,7 +414,7 @@ struct BrowserLayoutEditorFrames {
         guard !pieces.isEmpty else { return }
         let grows = pieces.map(Self.growsAcross)
         var widths = pieces.map { piece in
-            Self.growsAcross(piece) ? CGFloat(piece.kind.minimumWidth) : acrossWidth(piece, grid: grid)
+            Self.growsAcross(piece) ? BrowserLayoutPlan.leastWidth(of: piece) : acrossWidth(piece, grid: grid)
         }
         let gaps = CGFloat(pieces.count - 1) * grid.gap
         let over = widths.reduce(0, +) + gaps - rect.width
@@ -422,7 +422,7 @@ struct BrowserLayoutEditorFrames {
             // What each piece sized in units can give before its least width.
             let gives = pieces.indices.map { index -> CGFloat in
                 guard !grows[index], pieces[index].kind.controlUnits == nil else { return 0 }
-                return max(0, widths[index] - CGFloat(pieces[index].kind.minimumWidth))
+                return max(0, widths[index] - BrowserLayoutPlan.leastWidth(of: pieces[index]))
             }
             let total = gives.reduce(0, +)
             if total > 0 {
@@ -538,13 +538,23 @@ struct BrowserLayoutEditorFrames {
                     || piece.kind == .pinnedExtensions
                     ? piece.kind.side : nil)
                 : form.isAcross ? (piece.kind.bar ?? piece.kind.side) : (piece.kind.rail ?? piece.kind.bar),
-            of: piece, form: form, width: frame.width)
+            of: piece, form: form, width: frame.width
+        ).map { span in
+            // Along a side's row, a piece reaches no further than the side's
+            // columns.
+            guard form.isAcross, form.isInSide, let grid else { return span }
+            let most = max(1, grid.count)
+            let least = min(span.minimum, most)
+            return LayoutSpan(
+                minimum: least, standard: min(max(span.standard, least), most), maximum: min(span.maximum, most),
+                grows: span.grows)
+        }
         // Across a wide side, a piece narrows to the fewest columns its kind
         // takes and widens to the side's end.
         var columns: ClosedRange<Int>?
         if let across, let place, piece.kind.sideColumns > 0 {
             let most = across.count - place.first
-            let least = Int(piece.kind.sideColumns)
+            let least = BrowserLayoutPlan.leastSideColumns(of: piece)
             if most > least { columns = least...most }
         }
         // Down a wide side, the pinned tabs step a row of their grid at a

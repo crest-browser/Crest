@@ -63,6 +63,9 @@ internal static class DeviceLayoutDocument {
     private const string CornersKey = "corners";
     private const string CornerKey = "corner";
     private const string OwnerKey = "owner";
+    private const string HoldsKey = "holds";
+    private const string LeadsKey = "leads";
+    private const string OnHoverKey = "onHover";
 
     /// The deepest a document of this build's shape may nest.
     private const int MaximumDepth = 512;
@@ -184,8 +187,25 @@ internal static class DeviceLayoutDocument {
         if (breadth is < 0 or > LayoutPiece.MaximumBreadth) throw new DamagedLayoutException();
         var weight = item[WeightKey] is null ? 1 : Integer(item[WeightKey]) ?? throw new DamagedLayoutException();
         if (weight is < 1 or > LayoutPiece.MaximumWeight) throw new DamagedLayoutException();
+        var holds = item[HoldsKey] is null ? null : Held(item[HoldsKey], identities);
         records[id] = item.ToJsonString();
-        return new LayoutPiece(id, kind, (int)units, grows, (int)breadth, (int)weight);
+        return new LayoutPiece(id, kind, (int)units, grows, (int)breadth, (int)weight, holds);
+    }
+
+    /// The buttons a stored piece holds. A button whose kind this build does
+    /// not know is left out, and the piece's record keeps it.
+    private static List<LayoutHeldButton> Held(JsonNode? node, HashSet<Guid> identities) {
+        if (node is not JsonArray array) throw new DamagedLayoutException();
+        List<LayoutHeldButton> held = [];
+        foreach (var entry in array) {
+            if (entry is not JsonObject button || !Guid.TryParse(Text(button[IdKey]), out var id) || !identities.Add(id)
+                || Text(button[KindKey]) is not { } name)
+                throw new DamagedLayoutException();
+            var leads = button[LeadsKey] is null ? false : Boolean(button[LeadsKey]) ?? throw new DamagedLayoutException();
+            var onHover = button[OnHoverKey] is null ? false : Boolean(button[OnHoverKey]) ?? throw new DamagedLayoutException();
+            if (LayoutPieceKind.Named(name) is { } kind) held.Add(new(id, kind, leads, onHover));
+        }
+        return held;
     }
 
     #endregion
@@ -292,7 +312,33 @@ internal static class DeviceLayoutDocument {
         node[GrowsKey] = piece.Grows;
         node[BreadthKey] = piece.Breadth;
         node[WeightKey] = piece.Weight;
+        HeldNodes(node, piece.Holds);
         return node;
+    }
+
+    /// Writes the buttons a piece holds into its `node`, each over the stored
+    /// one of the same identity and kind, after which the stored buttons of
+    /// kinds this build does not know stay. A piece that names none leaves
+    /// the field as today's settings make it.
+    private static void HeldNodes(JsonObject node, IReadOnlyList<LayoutHeldButton>? holds) {
+        var stored = node[HoldsKey] is JsonArray was ? was.OfType<JsonObject>().ToList() : [];
+        if (holds is null) {
+            node.Remove(HoldsKey);
+            return;
+        }
+        JsonArray nodes = [];
+        foreach (var held in holds) {
+            var match = stored.FirstOrDefault(button => Text(button[IdKey]) == held.Id.ToString() && Text(button[KindKey]) == held.Kind.Name);
+            var button = match is null ? [] : (JsonObject)match.DeepClone();
+            button[IdKey] = held.Id.ToString();
+            button[KindKey] = held.Kind.Name;
+            button[LeadsKey] = held.Leads;
+            button[OnHoverKey] = held.ShowsOnHover;
+            nodes.Add((JsonNode)button);
+        }
+        foreach (var button in stored.Where(button => LayoutPieceKind.Named(Text(button[KindKey])) is null))
+            nodes.Add(button.DeepClone());
+        node[HoldsKey] = nodes;
     }
 
     private static JsonObject RowNode(LayoutRow row, Dictionary<Guid, JsonObject> storedItems, DeviceLayoutItems held) {

@@ -66,6 +66,9 @@ struct BrowserLayoutPieceForm: Equatable {
     static let column = BrowserLayoutPieceForm(isAcross: false, isRail: false, isInSide: true)
     /// In a narrow rail of icons.
     static let rail = BrowserLayoutPieceForm(isAcross: false, isRail: true, isInSide: true)
+    /// Held at an end of the address field, as small as the field's own
+    /// buttons.
+    static let held = BrowserLayoutPieceForm(isAcross: true, isRail: false, isInSide: false, isHeld: true)
 
     // MARK: - Variables
 
@@ -75,6 +78,8 @@ struct BrowserLayoutPieceForm: Equatable {
     let isRail: Bool
     /// Whether the piece stands in a side.
     let isInSide: Bool
+    /// Whether the piece is a button the address field holds.
+    var isHeld = false
 }
 
 /// One piece of a customized layout, drawn by the controls today's chrome
@@ -130,7 +135,8 @@ struct BrowserLayoutPieceView: View {
         // Pins across stand as long as their cells, whatever their least.
         if pinReach != nil, form.isAcross { return fixedWidth }
         if sizesToExtensions { return nil }
-        guard kind.controlUnits == nil, kind.minimumWidth > 0, let fixedWidth, CGFloat(kind.minimumWidth) < fixedWidth
+        guard kind.controlUnits == nil, kind.minimumWidth > 0, let fixedWidth,
+            BrowserLayoutPlan.leastWidth(of: piece) < fixedWidth
         else { return nil }
         return fixedWidth
     }
@@ -140,7 +146,7 @@ struct BrowserLayoutPieceView: View {
         // Pins across squeeze as far as their least, and scroll, where their
         // row runs short.
         if pinReach != nil, form.isAcross, let fixedWidth { return min(CGFloat(kind.minimumWidth), fixedWidth) }
-        return growsAcross || unitsWidth != nil ? CGFloat(kind.minimumWidth) : nil
+        return growsAcross || unitsWidth != nil ? BrowserLayoutPlan.leastWidth(of: piece) : nil
     }
 
     @ViewBuilder private var content: some View {
@@ -149,7 +155,7 @@ struct BrowserLayoutPieceView: View {
         } else if context.isInEditor, standsInForContent {
             BrowserLayoutPiecePlaceholder(kind: kind, form: form)
         } else if context.isInEditor, kind == .addressField, !form.isRail {
-            BrowserLayoutAddressPicture(context: context)
+            BrowserLayoutAddressPicture(context: context, piece: piece)
         } else if context.isInEditor, kind == .addressField || kind == .siteControls {
             BrowserLayoutFieldStandIn(kind: kind, form: form)
         } else if context.isInEditor, kind == .library {
@@ -195,11 +201,25 @@ struct BrowserLayoutPieceView: View {
         } else if kind == .spaceManager {
             spaceManager
         } else if kind == .downloads {
-            glyphButton(kind) { context.sidebar.utilityPresentation.present(.downloads) }
-                .disabled(!model.showsUtilityPane)
+            // As the Library's button: new files pile on it, and its pointer
+            // lists them.
+            BrowserSidebarLibraryButton(
+                context: context.sidebar, flyout: context.libraryFlyout, surface: .downloads, carriesDownloads: true
+            )
+            .labelStyle(.iconOnly)
+            .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
+            .disabled(!model.showsUtilityPane)
+        } else if kind == .archive || kind == .history {
+            libraryView(kind == .archive ? .archive : .history)
         } else if kind == .share {
             glyphButton(kind) { model.pages.activePage?.sharePage() }
                 .disabled(model.pages.activePage == nil)
+        } else if kind == .copyLink {
+            glyphButton(kind) {
+                guard model.pages.activePage?.copyPageLink() == true else { return }
+                BrowserNoticeCenter.shared.post(.urlCopied)
+            }
+            .disabled(model.pages.activePage?.live.documentURL == nil)
         } else if kind == .widgets {
             widgets
         } else {
@@ -245,10 +265,13 @@ struct BrowserLayoutPieceView: View {
     /// The plate a control's button fills: its columns across a row or a
     /// bar, a cell tall, and a cell down a rail.
     private var plate: CGSize {
-        CGSize(width: fixedWidth ?? BrowserLayoutPlan.unit, height: BrowserLayoutPlan.unit)
+        if form.isHeld { return BrowserSiteControlMetrics.triggerSize }
+        return CGSize(width: fixedWidth ?? BrowserLayoutPlan.unit, height: BrowserLayoutPlan.unit)
     }
 
     private var fixedWidth: CGFloat? {
+        // A button the field holds is as wide as the field's own.
+        if form.isHeld { return BrowserSiteControlMetrics.triggerSize.width }
         // A rail is one cell wide.
         if form.isRail { return BrowserLayoutPlan.unit }
         // A control stands in its columns, the window's buttons in two.
@@ -294,6 +317,7 @@ struct BrowserLayoutPieceView: View {
     /// field, which is a field tall, as the address field is anywhere but a
     /// rail.
     private var fixedHeight: CGFloat? {
+        if form.isHeld { return BrowserSiteControlMetrics.triggerSize.height }
         // The editor's widget deck down a side stands as tall as its card.
         if context.isInEditor, form == .column, kind == .widgets { return BrowserLayoutPlan.widgetsHeight }
         if !form.isRail, kind == .addressField || (form.isAcross && BrowserLayoutPlan.standsAsField(kind)) {
@@ -459,39 +483,96 @@ struct BrowserLayoutPieceView: View {
         if let space = model.browser.shownSpace {
             if form.isRail {
                 glyphButton(kind) { model.chrome.openLocation(model.address) }
+            } else if form.isInSide {
+                // In the Library's side, the field turns into the Library's
+                // search while it is open, as the sidebar's field does.
+                ZStack {
+                    if let surface = context.sidebar.utilityPresentation.surface, standsInPagerSide {
+                        librarySearch(surface, in: space)
+                            .transition(.opacity)
+                    } else {
+                        addressBand(space)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(
+                    CrestMotion.spaceSwipe.unlessReducingMotion(reduceMotion),
+                    value: context.sidebar.utilityPresentation.surface != nil)
             } else {
-                SpaceSidebarAddressBand(
-                    space: space,
-                    offersSiteControls: !model.browser.isDeleting(space.id),
-                    selectedTabID: model.browser.selectedTabID(in: space.id),
-                    pages: model.pages,
-                    spaceAccess: model.spaceAccess,
-                    capabilities: BrowserInteractionCapabilities(),
-                    address: model.addressBinding,
-                    isAddressEditing: model.isAddressEditingBinding,
-                    addressSpaceID: { model.addressSpaceID },
-                    addressFocusRequest: model.chrome.addressFocusRequest,
-                    activateAddress: { model.chrome.openLocation(model.address) },
-                    submitAddress: model.submitAddress,
-                    commandSurfaceNamespace: context.commandSurfaceNamespace,
-                    commandPaletteHandoff: model.commandPaletteHandoff(reduceMotion: reduceMotion),
-                    siteControlPresentationChanged: {
-                        model.chrome.utilityPresentation.setSiteControlPresented($0)
-                    },
-                    siteControlContextMenuPresentationChanged: {
-                        model.chrome.utilityPresentation.setSiteControlContextMenuPresented($0)
-                    },
-                    // Down a side, its piece stands in line with the
-                    // Space's pages.
-                    horizontalInset: 0,
-                    // A Site Controls piece of its own takes the page's
-                    // prompts; the field keeps its other buttons.
-                    showsSiteControlButton: !context.plan.showsSiteControlsAlone
-                )
-                .modifier(SurfaceToneAppearance())
-                .environment(\.guardsTitleBarInput, false)
+                addressBand(space)
             }
         }
+    }
+
+    /// Whether the piece stands in the side that holds the Space pager,
+    /// where the Library opens.
+    private var standsInPagerSide: Bool {
+        guard let primary = context.plan.primary, primary.mountsPager else { return false }
+        return primary.region.items.contains { item in
+            BrowserLayoutPlan.pieces(in: item).contains { $0.id == piece.id }
+        }
+    }
+
+    /// The search of the Space's Library, led by the Space's crest and
+    /// ending with the switch between rows and tiles.
+    private func librarySearch(_ surface: BrowserUtilitySurface, in space: SpaceModel) -> some View {
+        let sidebar = context.sidebar
+        return BrowserUtilitySearchToolbar(
+            surface: surface,
+            searchText: sidebar.utilitySearchText,
+            morphNamespace: context.commandSurfaceNamespace,
+            morph: .utilitySearch(spaceID: space.id),
+            space: space.identity,
+            focusRequest: sidebar.utilityPresentation.searchFocusRequest,
+            consumeFocusRequest: { request, surface in
+                guard !sidebar.spaceAccess.isLocked(space) else { return false }
+                return sidebar.utilityPresentation.consumeSearchFocusRequest(request, for: surface)
+            }
+        )
+        // In the field's own ink, as the address field is.
+        .modifier(SurfaceToneAppearance())
+    }
+
+    private func addressBand(_ space: SpaceModel) -> some View {
+        SpaceSidebarAddressBand(
+            space: space,
+            offersSiteControls: !model.browser.isDeleting(space.id),
+            selectedTabID: model.browser.selectedTabID(in: space.id),
+            pages: model.pages,
+            spaceAccess: model.spaceAccess,
+            capabilities: BrowserInteractionCapabilities(),
+            address: model.addressBinding,
+            isAddressEditing: model.isAddressEditingBinding,
+            addressSpaceID: { model.addressSpaceID },
+            addressFocusRequest: model.chrome.addressFocusRequest,
+            activateAddress: { model.chrome.openLocation(model.address) },
+            submitAddress: model.submitAddress,
+            commandSurfaceNamespace: context.commandSurfaceNamespace,
+            commandPaletteHandoff: model.commandPaletteHandoff(reduceMotion: reduceMotion),
+            siteControlPresentationChanged: {
+                model.chrome.utilityPresentation.setSiteControlPresented($0)
+            },
+            siteControlContextMenuPresentationChanged: {
+                model.chrome.utilityPresentation.setSiteControlContextMenuPresented($0)
+            },
+            // Down a side, its piece stands in line with the
+            // Space's pages.
+            horizontalInset: 0,
+            // A Site Controls piece of its own takes the page's
+            // prompts; the field keeps its other buttons.
+            showsSiteControlButton: !context.plan.showsSiteControlsAlone,
+            held: context.plan.heldButtons(of: piece),
+            heldButton: { held in
+                AnyView(
+                    BrowserLayoutPieceView(
+                        piece: LayoutPiece(
+                            id: held.id, kind: held.kind, units: 1, grows: false, breadth: 0, weight: 1,
+                            holds: nil),
+                        form: .held, context: context))
+            }
+        )
+        .modifier(SurfaceToneAppearance())
+        .environment(\.guardsTitleBarInput, false)
     }
 
     @ViewBuilder private var spaceSwitcher: some View {
@@ -623,10 +704,30 @@ struct BrowserLayoutPieceView: View {
             matching: BrowserTabRuntimeAssignment(tabID: tabID, spaceID: space.id, profileID: space.profileID))
     }
 
+    /// The Library's button. New files pile on it unless the layout places
+    /// Downloads, which takes them.
     private var library: some View {
-        BrowserSidebarLibraryButton(context: context.sidebar, flyout: context.libraryFlyout)
-            .labelStyle(.iconOnly)
-            .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
+        BrowserSidebarLibraryButton(
+            context: context.sidebar, flyout: context.libraryFlyout,
+            carriesDownloads: !context.plan.places(.downloads)
+        )
+        .labelStyle(.iconOnly)
+        .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
+    }
+
+    /// A button opening the Library on one of its lists, or closing it when
+    /// that list shows.
+    private func libraryView(_ surface: BrowserUtilitySurface) -> some View {
+        let utility = context.sidebar.utilityPresentation
+        let isOpen = utility.surface == surface
+        return Button(String(localized: surface.title), systemImage: surface.systemImage) {
+            if isOpen { utility.dismiss(surface) } else { utility.present(surface) }
+        }
+        .symbolVariant(isOpen ? .fill : .none)
+        .labelStyle(.iconOnly)
+        .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
+        .help(Text(surface.title))
+        .disabled(!model.showsUtilityPane)
     }
 
     /// The Space manager's button, or its glyph in the editor's picture of
@@ -717,6 +818,11 @@ struct BrowserLayoutPieceView: View {
     private func glyphButton(_ kind: LayoutPieceKind, action: @escaping () -> Void) -> some View {
         Button(String(localized: kind.title), systemImage: kind.symbol, action: action)
             .labelStyle(.iconOnly)
+            // Held in the field, as the field's own buttons draw.
+            .font(
+                form.isHeld ? .system(size: BrowserTabTrailingControlMetrics.pointer.glyphSize, weight: .medium) : nil
+            )
+            .foregroundStyle(form.isHeld ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
             .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
             .help(Text(kind.title))
     }

@@ -11,6 +11,19 @@ import SwiftUI
 struct BrowserLayoutEditorTray: View {
     // MARK: - Static Variables
 
+    /// The kinds a person places, each beside its kin, the Library's own
+    /// buttons together, and any kind a later core adds after them. The
+    /// window's buttons are always placed and stay where the window keeps
+    /// them.
+    static let offered: [LayoutPieceKind] = {
+        let grouped: [LayoutPieceKind] = [
+            .back, .forward, .reload, .sidebarButton, .siteControls, .addressField, .copyLink, .pinnedTabs, .openTabs,
+            .spaceSwitcher, .spaceSelector, .pinnedExtensions, .newTab, .library, .archive, .history, .downloads,
+            .spaceManager, .share, .widgets, .flexibleSpace,
+        ]
+        return grouped + LayoutPieceKind.all.filter { $0 != .windowButtons && !grouped.contains($0) }
+    }()
+
     /// The narrowest a component's tile gets.
     private static let tileWidth: CGFloat = 140
     /// The most components across.
@@ -330,10 +343,9 @@ struct BrowserLayoutEditorTray: View {
         max(1, min(most, Int((across + Self.tileSpacing) / (least + Self.tileSpacing))))
     }
 
-    /// Every kind a person may place, in the core's order. The window's
-    /// buttons are always placed and stay where the window keeps them.
+    /// Every kind a person may place, in the order the editor offers them.
     private var kinds: [LayoutPieceKind] {
-        LayoutPieceKind.all.filter { $0 != .windowButtons }
+        Self.offered
     }
 
     private var readOnlyCaption: LocalizedStringResource {
