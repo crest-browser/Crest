@@ -23,7 +23,7 @@ struct BrowserLayoutSpaceSelector: View {
 
     let browser: BrowserStore
     let form: BrowserLayoutPieceForm
-    let presentation: BrowserLayoutSpaceSelectorPresentation
+    let presentation: BrowserLayoutPlatePresentation
     /// Whether it stands for the Selector in the layout editor, where it
     /// draws but does nothing.
     var isInEditor = false

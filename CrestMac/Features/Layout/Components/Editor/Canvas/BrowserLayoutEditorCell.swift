@@ -145,6 +145,9 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
 
     // MARK: - Actions - Drawing
 
+    /// What the cell draws.
+    var content: Content { host.rootView }
+
     /// Draws `content` instead.
     func show(_ content: Content) {
         host.rootView = content

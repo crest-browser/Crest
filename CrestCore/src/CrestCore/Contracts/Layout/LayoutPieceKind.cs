@@ -137,10 +137,16 @@ public sealed class LayoutPieceKind {
     public static readonly LayoutPieceKind History = new(name: "history", title: "History", symbol: "clock.arrow.circlepath",
         controlUnits: 1, foldPriority: 2);
 
+    /// Opens the list of every extension the shown Space has, where the
+    /// engine runs extensions: each runs, pins and holds its menu there, with
+    /// Manage Extensions at its foot.
+    public static readonly LayoutPieceKind Extensions = new(name: "extensions", title: "Extensions",
+        symbol: "puzzlepiece.extension", controlUnits: 1, foldPriority: 2);
+
     public static IReadOnlyList<LayoutPieceKind> All { get; } = [
         WindowButtons, Back, Forward, Reload, SidebarButton, SiteControls, AddressField, PinnedTabs, OpenTabs, SpaceSwitcher,
         PinnedExtensions, NewTab, Library, SpaceManager, Downloads, Share, Widgets, FlexibleSpace, SpaceSelector, CopyLink,
-        Archive, History
+        Archive, History, Extensions
     ];
 
     /// One grid unit, in points: a button's cell, as today's sidebar draws

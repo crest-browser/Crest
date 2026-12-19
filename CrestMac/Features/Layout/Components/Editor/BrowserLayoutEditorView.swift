@@ -464,10 +464,13 @@ struct BrowserLayoutEditorView: View {
             let frame = BrowserLayoutEditorFrame(
                 plan: plan, size: size, primaryWidth: primaryWidth, secondaryWidth: secondaryWidth,
                 sideReaches: sideReaches, barDepths: barDepths)
+            // Where nothing else holds the pinned extensions, a bar ends with
+            // them, while the window's engine shows them.
+            let placed = extensionStrip == nil ? plan : plan.standingExtensionPins()
             return .init(
                 plan: plan, frame: frame,
                 frames: BrowserLayoutEditorFrames(
-                    plan: plan, frame: frame, pinnedHeight: pinnedGrid.map { Self.height(of: $0, in: layout) },
+                    plan: placed, frame: frame, pinnedHeight: pinnedGrid.map { Self.height(of: $0, in: layout) },
                     pinnedRows: pinnedRows, pinCount: pinnedGrid?.ids.count ?? 0, mostPins: mostPins,
                     extensionPins: extensionPins, extensionStrip: extensionStrip, titleLine: titleLine,
                     blockGap: blockGap, stretch: stretch))

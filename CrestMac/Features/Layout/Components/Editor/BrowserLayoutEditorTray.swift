@@ -18,7 +18,8 @@ struct BrowserLayoutEditorTray: View {
     static let offered: [LayoutPieceKind] = {
         let grouped: [LayoutPieceKind] = [
             .back, .forward, .reload, .sidebarButton, .siteControls, .addressField, .copyLink, .pinnedTabs, .openTabs,
-            .spaceSwitcher, .spaceSelector, .pinnedExtensions, .newTab, .library, .archive, .history, .downloads,
+            .spaceSwitcher, .spaceSelector, .pinnedExtensions, .extensions, .newTab, .library, .archive, .history,
+            .downloads,
             .spaceManager, .share, .widgets, .flexibleSpace,
         ]
         return grouped + LayoutPieceKind.all.filter { $0 != .windowButtons && !grouped.contains($0) }

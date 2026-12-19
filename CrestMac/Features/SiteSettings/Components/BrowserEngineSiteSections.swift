@@ -84,6 +84,25 @@ struct BrowserEngineLayoutExtensions: View {
     @MainActor static func pinCount(in space: SpaceModel, page: BrowserPage?, browser: BrowserStore) -> Int { 0 }
 }
 
+/// No Extensions list without extensions.
+struct BrowserEngineExtensionsList: View {
+    let space: SpaceModel
+    let page: BrowserPage?
+    let browser: BrowserStore
+    let control: CGRect
+    let growsUp: Bool
+    let showsRows: Bool
+    let close: (@escaping @MainActor () -> Void) -> Void
+
+    var body: some View { EmptyView() }
+
+    /// Whether the window's engine lists extensions: not without them.
+    @MainActor static func offers(_ space: SpaceModel, page: BrowserPage?, browser: BrowserStore) -> Bool { false }
+
+    /// How tall the list stands: nothing without extensions.
+    @MainActor static func height(of space: SpaceModel, page: BrowserPage?, browser: BrowserStore) -> CGFloat { 0 }
+}
+
 /// No pinned extension actions in a Quick Window's toolbar without extensions.
 struct BrowserEngineToolbarAccessory: View {
     let page: BrowserPage?

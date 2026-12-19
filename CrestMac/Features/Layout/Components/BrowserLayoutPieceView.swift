@@ -12,7 +12,9 @@ struct BrowserLayoutPieceContext {
     let commandSurfaceNamespace: Namespace.ID
     let libraryFlyout: BrowserSidebarLibraryFlyoutPresentation
     /// Whether the region's Space Selector stands open.
-    let spaceSelector: BrowserLayoutSpaceSelectorPresentation
+    let spaceSelector: BrowserLayoutPlatePresentation
+    /// Whether the region's Extensions list stands open.
+    let extensionsList: BrowserLayoutPlatePresentation
     /// The editor the pieces are edited in, or nil outside it.
     private(set) var editor: BrowserLayoutEditorContext?
     /// Whether the pieces are drawn in the layout editor, where they stand
@@ -218,6 +220,8 @@ struct BrowserLayoutPieceView: View {
                 isInEditor: context.isInEditor)
         } else if kind == .pinnedExtensions {
             pinnedExtensions
+        } else if kind == .extensions {
+            BrowserLayoutExtensionsButton(context: context, form: form, plate: plate)
         } else if kind == .newTab {
             glyphButton(kind, action: model.openNewTab)
         } else if kind == .library {

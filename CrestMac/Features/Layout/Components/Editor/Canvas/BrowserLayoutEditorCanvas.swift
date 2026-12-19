@@ -71,8 +71,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let piece: Piece
         let badge: () -> BrowserLayoutEditorRemoveBadge
         let caption: (LocalizedStringResource?) -> BrowserLayoutEditorProblemCaption
-        /// The pinned extensions' strip above the Space's pieces.
-        let extensionStrip: () -> BrowserLayoutEditorExtensionStrip
+        /// The pinned extensions' strip above the Space's pieces, or ending a
+        /// bar's row on its columns.
+        let extensionStrip: (BrowserLayoutGrid?) -> BrowserLayoutEditorExtensionStrip
         /// Whether the canvas draws in a dark scheme.
         let isDark: Bool
         /// The Space's ink, which rings the selected piece.
@@ -414,12 +415,13 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             extensionStrip = nil
             return
         }
+        let line = measure.frames.extensionStripLine
         if let cell = extensionStrip {
-            if redraws { cell.show(painter.extensionStrip()) }
+            if redraws || cell.content.line != line { cell.show(painter.extensionStrip(line)) }
             cell.lie(at: frame, along: spring, step: step)
             return
         }
-        let cell = StripCell(content: painter.extensionStrip())
+        let cell = StripCell(content: painter.extensionStrip(line))
         cell.direction = layerDirection
         cell.frame = frame
         cell.layer?.zPosition = Depth.piece
@@ -983,8 +985,15 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let canGrow = span?.grows ?? false
         // A piece whose edge follows its grabber names the size it keeps.
         let sized = stretch?.id == placement.piece.id ? snapped ?? placement.piece : placement.piece
+        // Pins past a piece's size stand it larger, which the chip reads;
+        // while a grabber is held it names the size the piece would keep.
+        let units = span.flatMap { span -> Int? in
+            guard span.maximum > span.minimum || placement.holdsPins else { return nil }
+            guard placement.holdsPins, resizing == nil else { return Int(sized.units) }
+            return placement.standingUnits
+        }
         let content = BrowserLayoutEditorSizeChip(
-            units: span.flatMap { $0.maximum > $0.minimum ? Int(sized.units) : nil },
+            units: units,
             columns: placement.columns == nil ? nil : placement.columnCount, canGrow: canGrow,
             grows: placement.piece.grows, isAcross: placement.form.isAcross, isGrowHovered: isGrowHovered,
             placesGrow: { [weak self] in self?.growFrame = $0 })

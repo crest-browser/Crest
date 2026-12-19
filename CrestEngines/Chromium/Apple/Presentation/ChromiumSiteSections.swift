@@ -137,6 +137,47 @@
         }
     }
 
+    /// The Extensions button's list in a customized layout: every extension
+    /// the Space has, Install on a Chrome Web Store page, and Manage
+    /// Extensions.
+    struct BrowserEngineExtensionsList: View {
+        /// The Space whose extensions these are, in the read model.
+        let space: SpaceModel
+        /// The page of the Space's shown tab, which they run on.
+        let page: BrowserPage?
+        let browser: BrowserStore
+        /// Where the button that opened the list stands in its window, which
+        /// a popup opens under.
+        let control: CGRect
+        /// Whether the list grows up from its button, so its rows come in
+        /// from the foot.
+        let growsUp: Bool
+        /// Whether the rows show, as the plate stands grown.
+        let showsRows: Bool
+        /// Folds the list, then does what a row leads to.
+        let close: (@escaping @MainActor () -> Void) -> Void
+
+        var body: some View {
+            if Self.offers(space, page: page, browser: browser) {
+                ChromiumExtensionsList(
+                    space: space, page: page?.chromiumPage, url: page?.live.documentURL, control: control,
+                    growsUp: growsUp, showsRows: showsRows, close: close)
+            }
+        }
+
+        /// Whether the window's engine lists `space`'s extensions: it runs
+        /// them by default, or runs `page`.
+        @MainActor static func offers(_ space: SpaceModel, page: BrowserPage?, browser: BrowserStore) -> Bool {
+            browser.core.state.defaultEngineSupports(.extensions) || page?.chromiumPage != nil
+        }
+
+        /// How tall the list stands with every row it holds.
+        @MainActor static func height(of space: SpaceModel, page: BrowserPage?, browser: BrowserStore) -> CGFloat {
+            guard offers(space, page: page, browser: browser) else { return 0 }
+            return ChromiumExtensionsList.height(of: space, page: page?.chromiumPage, url: page?.live.documentURL)
+        }
+    }
+
     /// The extension popups shown over Crest's windows.
     enum BrowserEngineExtensionPopups {
         /// Closes the extension popup each browser window shows, as a Space

@@ -122,11 +122,13 @@ struct BrowserLayoutEditorSettingsColumn: View {
         header(symbol: piece.kind.symbol, title: piece.kind.title, detail: Text(place.holder))
         // Pins may hold a size's floor up to the most it takes; the size
         // still shows, to say so.
-        let sizes = { (span: LayoutSpan) in span.maximum > span.minimum || piece.kind == .pinnedTabs }
+        let sizes = { (span: LayoutSpan) in span.maximum > span.minimum || placement?.holdsPins == true }
         if piece.kind.controlUnits == nil, let placement, placement.form == .column {
             columnSize(of: placement, sizes: sizes)
         } else if piece.kind.controlUnits == nil, let span, sizes(span) {
-            runSize(of: piece, span: span, isAcross: placement?.form.isAcross ?? true)
+            runSize(
+                of: piece, span: span, isAcross: placement?.form.isAcross ?? true,
+                stands: placement.map(Self.shownUnits(of:)) ?? Int(piece.units))
         }
         if piece.kind.controlUnits == nil, let span, span.grows {
             option(
@@ -464,7 +466,10 @@ struct BrowserLayoutEditorSettingsColumn: View {
             section("Size", readout: sizeReadout(of: placement)) {
                 BrowserLayoutEditorSizeCells(
                     across: columns, down: down,
-                    size: (placement.columnCount, piece.grows ? down.upperBound : min(piece.units, down.upperBound))
+                    size: (
+                        placement.columnCount,
+                        piece.grows ? down.upperBound : min(Self.shownUnits(of: placement), down.upperBound)
+                    )
                 ) { across, down in
                     let reachesEnd = placement.firstColumn + across >= (placement.grid?.count ?? across)
                     session.resize(
@@ -479,17 +484,18 @@ struct BrowserLayoutEditorSettingsColumn: View {
 
     /// The size of a piece along a bar's row or down a rail, as a line of
     /// cells that narrow to fit however far it may reach.
-    private func runSize(of piece: LayoutPiece, span: LayoutSpan, isAcross: Bool) -> some View {
+    /// `stands` is the units it stands at, which pins past its size raise.
+    private func runSize(of piece: LayoutPiece, span: LayoutSpan, isAcross: Bool, stands: Int) -> some View {
         let readout =
             piece.grows
             ? String(localized: "Grows")
             : isAcross
-                ? String(AttributedString(localized: "^[\(piece.units) column](inflect: true)").characters)
-                : String(AttributedString(localized: "^[\(piece.units) row](inflect: true)").characters)
+                ? String(AttributedString(localized: "^[\(stands) column](inflect: true)").characters)
+                : String(AttributedString(localized: "^[\(stands) row](inflect: true)").characters)
         return section("Size", readout: readout) {
             BrowserLayoutEditorSizeCells(
                 across: span.minimum...span.maximum, down: 1...1,
-                size: (piece.grows ? span.maximum : piece.units, 1)
+                size: (piece.grows ? span.maximum : min(stands, span.maximum), 1)
             ) { units, _ in
                 session.resize(piece.sized(units: units, grows: false))
             }
@@ -720,13 +726,20 @@ struct BrowserLayoutEditorSettingsColumn: View {
     private func sizeReadout(of placement: BrowserLayoutEditorFrames.Placement) -> String {
         let piece = placement.piece
         let columns = placement.columnCount
-        guard placement.span.map({ $0.maximum > $0.minimum }) == true else {
+        guard placement.span.map({ $0.maximum > $0.minimum || placement.holdsPins }) == true else {
             return String(AttributedString(localized: "^[\(columns) column](inflect: true)").characters)
         }
         if piece.grows {
             return String(AttributedString(localized: "^[\(columns) column](inflect: true), grows").characters)
         }
-        return String(localized: "\(columns) × \(piece.units)")
+        return String(localized: "\(columns) × \(Self.shownUnits(of: placement))")
+    }
+
+    /// The units the settings name for a placed piece: the size it stands
+    /// at where it holds pins, which pins past its size raise, and its size
+    /// otherwise.
+    private static func shownUnits(of placement: BrowserLayoutEditorFrames.Placement) -> Int {
+        placement.holdsPins ? placement.standingUnits : Int(placement.piece.units)
     }
 
     /// The sizes a piece takes down a wide side, each way it may change.

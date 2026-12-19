@@ -77,6 +77,18 @@ struct BrowserLayoutEditorFrames {
         func units(in length: CGFloat) -> CGFloat {
             (length - margin + gap) / pitch
         }
+
+        /// How many units the piece stands at along its run: its size, or
+        /// more where the pins it holds take more.
+        var standingUnits: Int {
+            max(Int(piece.units), Int(units(in: form.isAcross ? frame.width : frame.height).rounded()))
+        }
+
+        /// Whether the piece holds the Space's pins, which may stand it
+        /// larger than its size.
+        var holdsPins: Bool {
+            piece.kind == .pinnedTabs || piece.kind == .pinnedExtensions
+        }
     }
 
     /// A piece whose edge follows its grabber while it is sized: it stands
@@ -120,8 +132,12 @@ struct BrowserLayoutEditorFrames {
     private(set) var pieces: [UUID: CGRect] = [:]
     private(set) var rows: [UUID: CGRect] = [:]
     /// Where the pinned extensions' strip stands above the Space's pieces,
-    /// across its side, where the layout places no piece of theirs.
+    /// across its side, where the layout places no piece of theirs; or, where
+    /// no wide side holds it, where they end a bar's first row.
     private(set) var extensionStrip: CGRect?
+    /// The columns of the bar's row the pinned extensions end, nil where
+    /// their strip heads a side.
+    private(set) var extensionStripLine: BrowserLayoutGrid?
     /// How tall the Space's pinned tabs stand down a wide side, as their
     /// grid lays them out.
     private var pinnedHeight = BrowserLayoutPlan.unit
@@ -593,6 +609,13 @@ struct BrowserLayoutEditorFrames {
         grid: BrowserLayoutGrid? = nil, across: BrowserLayoutGrid? = nil,
         over place: BrowserLayoutPlan.Line.Place? = nil
     ) {
+        // The pinned extensions ending a bar stand in for a piece, which the
+        // editor neither picks nor moves.
+        if piece.id == BrowserLayoutPlan.standInExtensions.id {
+            extensionStrip = frame
+            extensionStripLine = grid
+            return
+        }
         // Down a wide side, a piece takes rows where it may grow there or
         // spreads what it holds over them; anything else stands as tall as
         // the sidebar draws it.

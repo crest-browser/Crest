@@ -2,17 +2,18 @@ import AppKit
 import Carbon.HIToolbox
 import SwiftUI
 
-/// Whether a layout's Space Selector stands open, and where its plate is in
-/// growing into the list of Spaces and folding back.
+/// Whether a layout control's list stands open, the Space Selector's or the
+/// Extensions button's, and where the control's plate is in growing into it
+/// and folding back.
 ///
 /// Opening grows the plate at once. Closing fades the rows first, then folds
 /// the plate back onto the control, and only then takes the list away, so the
-/// region keeps drawing it until it has folded. Picking a Space glides the
-/// selection to its row before the list closes, as the window switches.
+/// region keeps drawing it until it has folded. Picking a row glides the
+/// selection to it before the list closes, as the window switches Space.
 /// While the list stands open, a click anywhere else closes it, as a menu's
 /// does, and so does Escape.
 @MainActor @Observable
-final class BrowserLayoutSpaceSelectorPresentation {
+final class BrowserLayoutPlatePresentation {
     // MARK: - Types
 
     /// Where the list stands in opening and closing.
@@ -40,7 +41,7 @@ final class BrowserLayoutSpaceSelectorPresentation {
     /// the list grows out of, and how it stands there.
     private(set) var controlFrame = CGRect.zero
     private(set) var form = BrowserLayoutPieceForm.bar
-    /// The Space picked from the list, which the selection glides to.
+    /// The row picked from the list, which the selection glides to.
     private(set) var pickedID: UUID?
     /// Where the grown plate stands in the window, which the list reports.
     @ObservationIgnored var plateFrame = CGRect.zero
@@ -82,17 +83,27 @@ final class BrowserLayoutSpaceSelectorPresentation {
         }
     }
 
-    /// Glides the selection to `spaceID`'s row, then shows that Space and
-    /// folds the list as the window switches.
-    func pick(_ spaceID: UUID, select: @escaping (UUID) -> Void) {
+    /// Glides the selection to `id`'s row, then picks it, as a Space shows,
+    /// and folds the list.
+    func pick(_ id: UUID, select: @escaping (UUID) -> Void) {
         guard isOpen else { return }
-        pickedID = spaceID
+        pickedID = id
         pending?.cancel()
         pending = Task { [weak self] in
             try? await Task.sleep(for: .seconds(CrestMotion.plateSelectionTransition))
             guard !Task.isCancelled, let self else { return }
-            select(spaceID)
+            select(id)
             self.close()
+        }
+    }
+
+    /// Folds the list and then does `action`, on the next turn of the main
+    /// actor, as a row's action leads elsewhere.
+    func close(then action: @escaping @MainActor () -> Void) {
+        close()
+        Task { @MainActor in
+            await Task.yield()
+            action()
         }
     }
 

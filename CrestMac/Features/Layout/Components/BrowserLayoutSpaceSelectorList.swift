@@ -36,13 +36,11 @@ struct BrowserLayoutSpaceSelectorList: View {
     /// How tall the rows may stand across a bar, which keeps no room of its
     /// own for them: ten and a half rows, so a longer list shows it scrolls.
     static let barRowsHeight: CGFloat = rowHeight * 10.5
-    /// The plate's shade of the Space's colour, as a share of it.
-    static let plateShade = 0.62
 
     // MARK: - Variables
 
     let browser: BrowserStore
-    let presentation: BrowserLayoutSpaceSelectorPresentation
+    let presentation: BrowserLayoutPlatePresentation
     /// The closed control's frame and form, in the space the list is laid
     /// out in.
     let control: CGRect
@@ -92,7 +90,7 @@ struct BrowserLayoutSpaceSelectorList: View {
                 .offset(x: open.minX - frame.minX)
                 .frame(width: frame.width, height: frame.height, alignment: growsUp ? .bottomLeading : .topLeading)
                 .clipShape(BrowserLayoutSpaceSelector.fieldShape)
-                .background { plateSurface }
+                .background { BrowserLayoutPlateSurface(browser: browser, isGrown: isGrown) }
                 .opacity(reduceMotion && !isGrown ? 0 : 1)
                 .position(x: frame.midX, y: frame.midY)
         }
@@ -118,26 +116,6 @@ struct BrowserLayoutSpaceSelectorList: View {
 
     private var plateAnimation: Animation {
         reduceMotion ? CrestMotion.reducedMotionFade : CrestMotion.plateMorph
-    }
-
-    /// The Space's colour in shade under the plate, with its shadow, filling
-    /// in as the plate grows.
-    private var plateSurface: some View {
-        let shape = BrowserLayoutSpaceSelector.fieldShape
-        let color = browser.shownSpace?.settings.look.primaryColor ?? SpaceBranding.fallbackColor
-        return
-            shape
-            .fill(
-                BrandColor(
-                    red: color.red * Self.plateShade, green: color.green * Self.plateShade,
-                    blue: color.blue * Self.plateShade, alpha: 1
-                ).color
-            )
-            // It takes the next Space's colour as the window switches.
-            .animation(CrestMotion.spaceSwipe.unlessReducingMotion(reduceMotion), value: browser.selectedSpaceID)
-            .overlay { shape.strokeBorder(CrestColor.subtleBorder, lineWidth: 0.5) }
-            .opacity(isGrown ? 1 : 0)
-            .shadow(color: .black.opacity(isGrown ? 0.5 : 0), radius: isGrown ? 20 : 0, y: isGrown ? 14 : 0)
     }
 
     /// The header, the hairline and the rows, laid out at the list's full
