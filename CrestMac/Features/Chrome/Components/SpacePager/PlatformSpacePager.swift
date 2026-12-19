@@ -24,6 +24,7 @@ struct PlatformSpacePager<Content: View>: NSViewRepresentable {
     let isInteractionLocked: Bool
     let spaceStep: BrowserSpaceStep?
     let selectSpace: (UUID) -> UUID
+    let spaceMotion: ((_ spaceID: UUID, _ settled: Bool) -> Void)?
     @ViewBuilder let content: (SpaceModel, Bool) -> Content
 
     private var pageEnvironment = SpacePageEnvironment()
@@ -54,7 +55,8 @@ struct PlatformSpacePager<Content: View>: NSViewRepresentable {
             presentation: environment.spacePagerPresentation,
             contentTopInsets: environment.spacePagerContentTopInsets,
             bands: environment.spaceSidebarBands,
-            selectSpace: selectSpace
+            selectSpace: selectSpace,
+            spaceMotion: spaceMotion
         ) { space, isSelected in
             SpacePageRoot(
                 content: content(space, isSelected),

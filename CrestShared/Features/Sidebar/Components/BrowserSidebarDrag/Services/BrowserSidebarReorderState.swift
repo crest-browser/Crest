@@ -69,6 +69,15 @@ final class BrowserSidebarReorderState {
 
     // MARK: - Variables
 
+    private(set) var abandonedLiftSpace: BrowserSpaceRuntimeAssignment?
+    @ObservationIgnored private var pagedSpace: BrowserSpaceRuntimeAssignment?
+    @ObservationIgnored private var settlingPage = false
+
+    var carriesLiftAcrossSpaces: Bool {
+        guard let targets = lift?.plan?.targets else { return false }
+        return targets.refusal == nil && !targets.spaceIDs.isEmpty
+    }
+
     private(set) var lift: Lift?
     /// Updated at 120 Hz during a drag without invalidating SwiftUI views; the
     /// floating preview window and edge autoscroll observe pointer moves
@@ -881,9 +890,50 @@ final class BrowserSidebarReorderState {
             hasEnteredSplitContent = false
             constraintMessage = nil
             aimedSpace = nil
+            pagedSpace = nil
+            settlingPage = false
         }
         guard constraintMessage == nil, let lift, let target = resolvedTarget else { return nil }
-        return BrowserSidebarReorderDrop(item: lift.item, target: target, plan: lift.plan)
+        return BrowserSidebarReorderDrop(item: lift.item, target: target, plan: lift.plan, pagedSpace: pagedSpace)
+    }
+
+    /// Pages share a viewport. Forget the old gap and measure the new
+    /// page before aiming at its rows, even if the pointer has not moved.
+    func sidebarDidShow(
+        _ space: BrowserSpaceRuntimeAssignment, settled: Bool, lists: [ListDropTarget] = []
+    ) {
+        guard let lift, carriesLiftAcrossSpaces else { return }
+        let destination = space == lift.item.spaceAssignment ? nil : space
+        pagedSpace = destination
+        settlingPage = !settled
+        aimedSpace = destination
+        if let plan = lift.plan, destination != nil, settled,
+            plan.targets?.lists.contains(where: { $0.spaceID == space.spaceID }) == false
+        {
+            self.lift?.plan = plan.including(lists)
+        }
+        if settled {
+            geometry.unfreezeScrollOrigins()
+            geometry.registerHeld()
+            geometry.freezeScrollOrigins()
+        }
+        cachedVisibleZones = nil
+        gapTarget = nil
+        resolvedTarget = nil
+        layout.gap = nil
+        layout.grids = []
+        layout.sourceIsOffPage = destination != nil
+        resolveTarget()
+    }
+
+    func abandon() {
+        let origin = carriesLiftAcrossSpaces ? lift?.item.spaceAssignment : nil
+        cancel()
+        abandonedLiftSpace = origin
+    }
+
+    func didReturnToAbandonedLiftSpace() {
+        abandonedLiftSpace = nil
     }
 
     func cancel(session: BrowserDragSessionToken) {
@@ -908,6 +958,8 @@ final class BrowserSidebarReorderState {
         hasEnteredSplitContent = false
         constraintMessage = nil
         aimedSpace = nil
+        pagedSpace = nil
+        settlingPage = false
     }
 
     func yieldToCompetingInteraction() {
@@ -1143,13 +1195,22 @@ final class BrowserSidebarReorderState {
             resolvedTarget = nil
             return
         }
-        if let column = geometry.column(at: pointer), column != aimedSpace ?? lift.item.spaceAssignment {
+        if let pagedSpace {
+            guard geometry.sidebarViewports.values.contains(where: { $0.contains(pointer) }) else {
+                resolvedTarget = nil
+                return
+            }
+            if settlingPage {
+                resolvedTarget = BrowserSidebarReorderTarget(kind: .space(pagedSpace))
+                return
+            }
+        } else if let column = geometry.column(at: pointer), column != aimedSpace ?? lift.item.spaceAssignment {
             aimedSpace = column
         }
         let space = aimedSpace ?? lift.item.spaceAssignment
         let pinned = pinnedGeometry(in: space)
         let zones = cachedOrVisibleZones(in: space, pinned: pinned)
-        if zones.isEmpty, let previousTarget {
+        if zones.isEmpty, pagedSpace == nil, let previousTarget {
             resolvedTarget = previousTarget
             return
         }
@@ -1158,6 +1219,9 @@ final class BrowserSidebarReorderState {
             pinned: pinned, zones: zones, rows: geometry.rows(in: space),
             splitCards: Array(geometry.splitCards.values)
         ).target(previousTarget: previousTarget, gapTarget: gapTarget)
+        if let pagedSpace, resolvedTarget == nil || resolvedTarget?.kind.splitInsertion != nil {
+            resolvedTarget = BrowserSidebarReorderTarget(kind: .space(pagedSpace))
+        }
         if resolvedTarget?.kind.splitInsertion != nil { hasEnteredSplitContent = true }
     }
 
@@ -1213,7 +1277,8 @@ final class BrowserSidebarReorderState {
         // The grid a pin leaves, and the one a pin is aimed into, take their
         // new heights; any other grid keeps its own.
         let source = lift.item.spaceAssignment
-        let gridSpaces = [source] + (insertion.map { $0.space == source ? [] : [$0.space] } ?? [])
+        let gridSpaces =
+            (next.sourceIsOffPage ? [] : [source]) + (insertion.map { $0.space == source ? [] : [$0.space] } ?? [])
         next.grids = gridSpaces.compactMap { space in
             guard let pinned = pinnedGeometry(in: space) else { return nil }
             let resizes =
@@ -1288,4 +1353,6 @@ struct BrowserSidebarReorderDrop: Equatable, Sendable {
     let item: BrowserSidebarReorderItem
     let target: BrowserSidebarReorderTarget
     let plan: BrowserSidebarLiftPlan?
+    /// The page reached while holding the row, distinct from a Space manager column.
+    var pagedSpace: BrowserSpaceRuntimeAssignment? = nil
 }

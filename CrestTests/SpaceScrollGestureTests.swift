@@ -149,6 +149,66 @@ final class SpaceScrollGestureTests: XCTestCase {
         XCTAssertFalse(viewport.endInteractiveMotion(velocity: -500, cancelled: false, token: revealing))
     }
 
+    func testShortSwipeBackToShownSpaceRestoresCarriedTabInsertion() throws {
+        let store = nativeStore()
+        let spaces = store.spaceModels
+        let home = BrowserSpaceRuntimeAssignment(space: spaces[0])
+        let shown = BrowserSpaceRuntimeAssignment(space: spaces[1])
+        let state = BrowserSidebarReorderState()
+        let tabID = UUID()
+        let item = BrowserSidebarReorderItem.tab(
+            BrowserTabDragItem(tabID: tabID, spaceID: home.spaceID, profileID: home.profileID))
+        let section = BrowserSidebarReorderSection.tabs(placement: .current, folderID: nil)
+        let neighbour = BrowserSidebarReorderItemID.tab(UUID())
+        let frame = CGRect(x: 0, y: 100, width: 240, height: 36)
+        for (id, space) in [(item.id, home), (neighbour, shown)] {
+            state.register(
+                row: BrowserSidebarReorderRow(id: id, space: space, section: section, frame: frame), owner: UUID())
+        }
+        state.register(sidebarViewport: CGRect(x: 0, y: 0, width: 240, height: 500), for: UUID())
+        state.register(
+            zone: BrowserSidebarReorderZone(
+                target: .section(section), frame: CGRect(x: 0, y: 100, width: 240, height: 200), space: shown),
+            for: UUID())
+        let list = ListDropTarget(section: .current, folderID: nil, spaceID: shown.spaceID)
+        let plan = BrowserSidebarLiftPlan(
+            selection: TabSelection(tabIDs: [tabID], folderIDs: [], memberTabIDs: [tabID]),
+            targets: DropTargetList(
+                refusal: nil, lists: [], spaceIDs: [shown.spaceID], split: nil, folderAroundTabIDs: []))
+        state.begin(item: item, section: section, at: CGPoint(x: frame.midX, y: frame.midY), plan: plan)
+        state.sidebarDidShow(shown, settled: true, lists: [list])
+        XCTAssertEqual(state.resolvedTarget?.kind.insertion?.beforeID, neighbour)
+
+        let (window, viewport) = makeNativeViewport()
+        defer {
+            viewport.teardown()
+            window.contentView = nil
+            window.close()
+        }
+        var settlements: [Bool] = []
+        viewport.update(
+            spaces: spaces, selectedSpaceID: shown.spaceID, isInteractionLocked: false,
+            reduceMotion: false, layoutDirection: .leftToRight,
+            selectSpace: { id in
+                XCTFail("Returning to the shown Space must not select it again")
+                return id
+            },
+            spaceMotion: { id, settled in
+                XCTAssertEqual(id, shown.spaceID)
+                settlements.append(settled)
+                state.sidebarDidShow(shown, settled: settled, lists: [list])
+            },
+            makeRoot: { self.nativeRoot($0, $1) })
+        viewport.layoutSubtreeIfNeeded()
+        let token = try XCTUnwrap(viewport.beginInteractiveMotion())
+        XCTAssertTrue(track(viewport, deltaX: -32, token: token))
+        XCTAssertTrue(viewport.endInteractiveMotion(velocity: 0, cancelled: false, token: token))
+        viewport.finishSettling()
+        XCTAssertEqual(settlements, [false, true])
+        state.update(pointer: CGPoint(x: frame.midX, y: frame.minY + 4))
+        XCTAssertEqual(state.end()?.target.kind, .insert(section: section, beforeID: neighbour, index: 0, space: shown))
+    }
+
     // Geometry/lifecycle cases deliver enough display frames for the given
     // drag to arrive. The burst case separately tests coalescing and speed.
     private func track(_ viewport: SpacePagerViewport<Text>, deltaX: CGFloat, token: UInt) -> Bool {

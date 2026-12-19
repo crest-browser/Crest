@@ -11,6 +11,8 @@ struct BrowserSpacePager<Content: View>: View {
     /// Returns the actual selection so a refused request cannot leave native
     /// presentation waiting for a state change that will never arrive.
     let selectSpace: (UUID) -> UUID
+    /// A swipe reports both its destination and where it came to rest, even on a return.
+    var spaceMotion: ((_ spaceID: UUID, _ settled: Bool) -> Void)?
     @ViewBuilder let content: (SpaceModel, Bool) -> Content
 
     var body: some View {
@@ -40,6 +42,7 @@ struct BrowserSpacePager<Content: View>: View {
                 isInteractionLocked: isInteractionLocked,
                 spaceStep: spaceStep,
                 selectSpace: selectSpace,
+                spaceMotion: spaceMotion,
                 content: content
             )
         #else

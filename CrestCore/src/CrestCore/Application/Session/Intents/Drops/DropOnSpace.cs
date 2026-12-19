@@ -6,10 +6,17 @@ namespace CrestCore.Contracts;
 /// Drops the lift on another Space of the workspace, to the end of each tab's
 /// own section there, and the window follows it when this device's link
 /// preferences follow moved tabs. One tab moves as `MoveTabToSpace` moves it;
-/// any other lift as `MoveTabsToSpace` moves it. Refused with
+/// any other lift as `MoveTabsToSpace` moves it. The window may already show
+/// the destination, having gone there while the lift was held. Refused with
 /// `PinnedTabsStayPut` for a lift of several pinned tabs.
 public sealed record DropOnSpace(Guid WorkspaceId, Guid WindowId, Guid SpaceId, TabSelection Selection, Guid DestinationSpaceId)
     : SidebarDrop(WorkspaceId, WindowId, SpaceId, Selection) {
+    #region Variables
+
+    internal override Guid? CarriedToSpaceId => DestinationSpaceId;
+
+    #endregion
+
     #region Actions - Session
 
     internal override SessionIntent Committed(NativeSessionAuthority.Lift lift, IIdSource ids) {
@@ -18,7 +25,7 @@ public sealed record DropOnSpace(Guid WorkspaceId, Guid WindowId, Guid SpaceId, 
                 BeforeTabId: null);
         return lift.PinsOnly
             ? throw new Rejected(new PinnedTabsStayPut())
-            : new MoveTabsToSpace(WorkspaceId, WindowId, SpaceId, Selection, DestinationSpaceId);
+            : new MoveTabsToSpace(WorkspaceId, WindowId, SpaceId, Selection, DestinationSpaceId) { CarriedByLift = true };
     }
 
     #endregion

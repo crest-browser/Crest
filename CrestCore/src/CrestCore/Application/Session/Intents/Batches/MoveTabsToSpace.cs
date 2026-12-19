@@ -15,12 +15,22 @@ namespace CrestCore.Contracts;
 /// the destination cannot hold them all.
 public sealed record MoveTabsToSpace(Guid WorkspaceId, Guid WindowId, Guid SpaceId, TabSelection Selection, Guid DestinationSpaceId)
     : SessionIntent(WorkspaceId) {
+    #region Variables
+
+    /// Whether a sidebar drop commits this move for a lift the window may have
+    /// carried to the destination, which it then shows already. Only
+    /// `DropOnSpace` sets it; a move sent by itself is refused there.
+    internal bool CarriedByLift { get; init; }
+
+    #endregion
+
     #region Actions - Session
 
     /// The window gives up its shown tab when it moved, and moves to the
     /// destination when the device follows moved tabs there.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
-        var batch = workspace.Selecting(turn.Basis, WindowId, SpaceId, Selection);
+        var batch = workspace.Selecting(turn.Basis, WindowId, SpaceId, Selection,
+            carriedToSpaceId: CarriedByLift ? DestinationSpaceId : null);
         if (DestinationSpaceId == SpaceId) throw new Rejected(new AlreadyInSpace(SpaceId));
         var destination = workspace.Editable(turn.Basis, DestinationSpaceId);
         var receiving = BrowserTabCollection.Restore(destination);

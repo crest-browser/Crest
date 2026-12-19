@@ -133,6 +133,14 @@ struct BrowserTabSelectionMonitor: View {
 
         func handle(_ event: NSEvent) -> NSEvent? {
             guard let eventWindow = window, event.window === eventWindow else { return event }
+            // The destination may be locked or its selection view still mounting.
+            if event.type == .keyDown, BrowserShortcutHardwareKeyCode(rawValue: event.keyCode) == .escape,
+                let state = sidebarInteraction?.sidebarReorderState, state.hasLiftInFlight
+            {
+                state.abandon()
+                browser?.tabMultiSelection.clear()
+                return nil
+            }
             if event.type == .leftMouseDown { repeatedClose = nil }
             if let press = repeatedClose {
                 if event.type == .leftMouseDragged { return nil }
@@ -197,13 +205,6 @@ struct BrowserTabSelectionMonitor: View {
             }
             let selection = browser.tabMultiSelection
             if event.type == .keyDown {
-                if BrowserShortcutHardwareKeyCode(rawValue: event.keyCode) == .escape,
-                    sidebarInteraction.sidebarReorderState.hasLiftInFlight
-                {
-                    sidebarInteraction.sidebarReorderState.cancel()
-                    selection.clear()
-                    return nil
-                }
                 guard window?.firstResponder === self || selection.hasKeyboard(in: window) else { return event }
                 return handleKey(event, browser: browser)
             }

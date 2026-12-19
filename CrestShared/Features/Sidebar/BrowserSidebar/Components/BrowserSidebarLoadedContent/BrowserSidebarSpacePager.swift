@@ -26,6 +26,7 @@ struct BrowserSidebarSpacePager<Page: View>: View {
                     context.selectSpace(spaceID)
                     return context.browser.selectedSpaceID
                 },
+                spaceMotion: { tellLift(shows: $0, settled: $1) },
                 content: { space, isSelected in
                     page(space, isSelected)
                         .environment(\.browserSidebarDropViewportID, dropViewportID)
@@ -39,7 +40,36 @@ struct BrowserSidebarSpacePager<Page: View>: View {
             .onDisappear {
                 context.sidebarInteraction.sidebarReorderState.removeSidebarViewport(for: dropViewportID)
             }
+            .onChange(of: context.browser.selectedSpaceID) { _, spaceID in tellLift(shows: spaceID) }
+            .onChange(of: context.sidebarInteraction.sidebarReorderState.abandonedLiftSpace) { _, space in
+                guard let space else { return }
+                context.sidebarInteraction.sidebarReorderState.didReturnToAbandonedLiftSpace()
+                if context.browser.selectedSpaceID != space.spaceID,
+                    context.browser.spaceModel(matching: space) != nil
+                {
+                    context.selectSpace(space.spaceID)
+                }
+            }
         }
+    }
+
+    /// Tells a lift in flight which Space the strip shows, or is still
+    /// sliding to when it has not `settled` there.
+    private func tellLift(shows spaceID: UUID, settled: Bool = true) {
+        guard !context.capabilities.supportsTouch,
+            context.sidebarInteraction.sidebarReorderState.carriesLiftAcrossSpaces,
+            let space = context.browser.spaceModel(spaceID)
+        else { return }
+        let lists =
+            settled
+            ? TabPlacement.all.map {
+                ListDropTarget(section: $0, folderID: nil, spaceID: spaceID)
+            }
+                + space.folders.models.map {
+                    ListDropTarget(section: $0.location, folderID: $0.id, spaceID: spaceID)
+                } : []
+        context.sidebarInteraction.sidebarReorderState.sidebarDidShow(
+            BrowserSpaceRuntimeAssignment(space: space), settled: settled, lists: lists)
     }
 
     /// A drag in flight owns the horizontal axis: paging under it would move
@@ -50,9 +80,12 @@ struct BrowserSidebarSpacePager<Page: View>: View {
     /// lock was written; a touch lift runs entirely through the reorder state
     /// and leaves both of them nil, so the pager stayed live under it. Dragging
     /// a row to the edge of a touch shell then paged the strip and changed
-    /// Space mid-lift — a move no lifted tab can make, and one that swaps the
+    /// Space mid-lift — a move no touch lift can make, and one that swaps the
     /// rows its drop was aimed at for another Space's.
+    ///
+    /// A pointer shell is the exception for a lift that may change Space: its
+    /// strip pages under the held row, which then lands on the Space shown.
     private var isInteractionLocked: Bool {
-        context.sidebarInteraction.ownsHorizontalAxis
+        context.sidebarInteraction.locksSpacePager(for: context.capabilities)
     }
 }

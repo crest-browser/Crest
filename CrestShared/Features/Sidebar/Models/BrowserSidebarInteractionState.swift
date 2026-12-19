@@ -67,6 +67,23 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
         hasSidebarLift || hasTabDrag || hasFolderDrag
     }
 
+    /// Whether the Space strip of a shell with `capabilities` must hold still.
+    ///
+    /// A pointer shell pages under a lift the core would let land on another
+    /// Space: the person holds the row with the pointer and swipes to the
+    /// Space it should go to. A touch lift still owns the axis, since the
+    /// finger holding it is the one that would page.
+    func locksSpacePager(for capabilities: BrowserInteractionCapabilities) -> Bool {
+        // Cancel a pending native slide before it can commit after Escape.
+        if sidebarReorderState.abandonedLiftSpace != nil { return true }
+        if !capabilities.supportsTouch, sidebarReorderState.carriesLiftAcrossSpaces,
+            tabDragState.item == nil, folderDragState.item == nil
+        {
+            return false
+        }
+        return ownsHorizontalAxis
+    }
+
     func cancel() {
         tabDragState.end()
         folderDragState.end()

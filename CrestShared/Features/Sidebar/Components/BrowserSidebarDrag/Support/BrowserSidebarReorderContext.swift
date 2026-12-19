@@ -53,7 +53,21 @@ struct BrowserSidebarReorderContext {
     /// Commits a released lift as the core's drop intent for where it landed.
     @discardableResult
     func commit(_ drop: BrowserSidebarReorderDrop) -> BrowserSidebarDropReceipt? {
-        guard let plan = drop.plan else { return nil }
-        return BrowserSidebarDropCommit(browser: browser).commit(drop.target, for: drop.item, plan: plan)
+        guard let plan = drop.plan,
+            let receipt = BrowserSidebarDropCommit(browser: browser).commit(drop.target, for: drop.item, plan: plan)
+        else { return nil }
+
+        // A swipe takes the window along with the tab. A list drop alone
+        // keeps the previous selection, as it should in the Space manager.
+        if drop.pagedSpace == receipt.assignment, case .tab(let tab) = drop.item,
+            let space = browser.spaceModel(matching: receipt.assignment), space.tabs.contains(tab.tabID)
+        {
+            let moved = BrowserTabRuntimeAssignment(tabID: tab.tabID, in: receipt.assignment)
+            if browser.shownTabAssignment != moved {
+                _ = browser.activateSessionTab(tab.tabID, in: space.id)
+            }
+            if browser.shownTabAssignment == moved { browser.pendingMovedTabActivation = moved }
+        }
+        return receipt
     }
 }

@@ -16,7 +16,8 @@ public sealed record SidebarListGap(TabPlacement Section, Guid? FolderId, Guid? 
     internal override SidebarDrop Drop(PlaceSidebarLift placement, NativeSessionAuthority workspace, SessionTurn turn) {
         var destinationId = SpaceId ?? placement.SpaceId;
         var window = workspace.IssuingWindow(placement.WindowId);
-        if (window is null || !window.Presents(turn.Basis, placement.SpaceId) || !window.Presents(turn.Basis, destinationId))
+        if (window is null || !window.Presents(turn.Basis, destinationId)
+            || (!window.Presents(turn.Basis, placement.SpaceId) && window.ShownSpaceId != destinationId))
             throw new Rejected(new SelectionChanged());
         var space = workspace.Editable(turn.Basis, destinationId);
         var list = space.Sidebar.Lists.FirstOrDefault(candidate => candidate.Section == Section
