@@ -17,10 +17,10 @@ extension BrowserRootModel {
 
     /// Whether the window shows the pane Library and Downloads open in: the
     /// sidebar's Space pager, while a customized layout mounts it and keeps
-    /// it on show.
+    /// it on show, or the Library's own sidebar, where a layout mounts no
+    /// pager.
     var showsUtilityPane: Bool {
-        guard let plan = layoutPlan else { return true }
-        guard let primary = plan.primary, primary.mountsPager else { return false }
+        guard let plan = layoutPlan, !plan.libraryStandsAlone else { return true }
         return sidebarPresentation != .collapsed
     }
 

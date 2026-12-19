@@ -293,6 +293,15 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                         .padding(plan.insets(of: side))
                 }
             }
+            // Where no wide side holds the Space's pieces, the Library opens
+            // as a sidebar of its own over the page, between the bars.
+            if let plan, plan.libraryStandsAlone {
+                BrowserLayoutLibraryPanel(
+                    model: model, edge: plan.libraryEdge, commandSurfaceNamespace: commandSurfaceNamespace
+                )
+                .padding(.top, insets.top)
+                .padding(.bottom, insets.bottom)
+            }
             // A customized layout without a side has no sidebar to resize or
             // reveal, and a rail keeps the width its layout gives it.
             if plan == nil || (plan?.primary != nil && plan?.primaryRailWidth == nil) {

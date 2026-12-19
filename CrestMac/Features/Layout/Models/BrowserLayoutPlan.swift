@@ -485,6 +485,43 @@ struct BrowserLayoutPlan {
         }
     }
 
+    // MARK: - Actions - Library
+
+    /// The kinds of button that open the Library.
+    static let opensLibrary: Set<LayoutPieceKind> = [.library, .archive, .history, .downloads]
+
+    /// Whether the Library opens as a sidebar of its own over the page:
+    /// where no wide side holds the Space's pieces for it to cover.
+    var libraryStandsAlone: Bool {
+        primary?.mountsPager != true
+    }
+
+    /// The window's edge the Library's own sidebar slides in from: that of
+    /// the side holding a button that opens it, or of the end of the bar
+    /// the button stands toward. A button before a bar row's first piece
+    /// that grows stands toward its start, one after it toward its end.
+    @MainActor var libraryEdge: HorizontalEdge {
+        let opens = { (piece: LayoutPiece) in
+            Self.opensLibrary.contains(piece.kind)
+                || (piece.kind.holdsButtons && heldButtons(of: piece).contains { Self.opensLibrary.contains($0.kind) })
+        }
+        for side in [primary, secondary].compactMap({ $0 })
+        where side.region.items.contains(where: { Self.pieces(in: $0).contains(where: opens) }) {
+            return side.edge
+        }
+        for bar in [top, bottom].compactMap({ $0 }) {
+            for row in bar.rows {
+                let pieces = Self.pieces(in: .layoutRow(row))
+                guard let index = pieces.firstIndex(where: opens) else { continue }
+                if let growing = pieces.firstIndex(where: \.grows), growing != index {
+                    return index < growing ? .leading : .trailing
+                }
+                return index * 2 < pieces.count ? .leading : .trailing
+            }
+        }
+        return primary?.edge ?? .leading
+    }
+
     // MARK: - Actions - Corners
 
     /// The corner `corner` as the window draws it, once what is open

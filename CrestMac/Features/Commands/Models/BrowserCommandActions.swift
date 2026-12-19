@@ -325,12 +325,6 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         BrowserLayoutPlan(browser.core.state.deviceLayout).map { $0.primary != nil } ?? true
     }
 
-    /// Whether the window's layout has the wide sidebar History, Archive and
-    /// Downloads open in.
-    var layoutHasUtilityPane: Bool {
-        BrowserLayoutPlan(browser.core.state.deviceLayout).map { $0.primary?.mountsPager ?? false } ?? true
-    }
-
     func toggleSidebar() {
         if chrome.columnVisibility == .detailOnly {
             chrome.showSidebar()
