@@ -527,7 +527,7 @@ struct BrowserLayoutEditorFrames {
             form == .column
                 ? (piece.kind.side?.grows == true || BrowserLayoutPlan.spreadsOverRows(piece.kind)
                     ? piece.kind.side : nil)
-                : form.isAcross ? (piece.kind.bar ?? piece.kind.side) : (piece.kind.side ?? piece.kind.bar),
+                : form.isAcross ? (piece.kind.bar ?? piece.kind.side) : (piece.kind.rail ?? piece.kind.bar),
             of: piece, form: form, width: frame.width)
         // Across a wide side, a piece narrows to the fewest columns its kind
         // takes and widens to the side's end.

@@ -193,7 +193,7 @@ struct BrowserLayoutPlan {
     /// their grid, keep their height.
     nonisolated static func leastHeight(of piece: LayoutPiece, standing height: CGFloat, inRail: Bool) -> CGFloat {
         guard piece.kind.controlUnits == nil, piece.kind != .addressField, inRail || piece.kind != .pinnedTabs,
-            let units = inRail ? piece.kind.side ?? piece.kind.bar : piece.kind.side
+            let units = inRail ? piece.kind.rail ?? piece.kind.bar : piece.kind.side
         else { return height }
         return min(height, span(max(1, Int(units.minimum))))
     }

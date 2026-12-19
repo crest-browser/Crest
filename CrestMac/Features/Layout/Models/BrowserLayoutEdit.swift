@@ -88,7 +88,8 @@ enum BrowserLayoutEdit {
         guard let edge = target.edge else { return layout }
         let isColumn: Bool
         if case .column = target { isColumn = true } else { isColumn = false }
-        let placed = fitted(piece, inSideColumn: isColumn && !piece.kind.isControl)
+        let placed = fitted(
+            piece, inSideColumn: isColumn && !piece.kind.isControl, inRail: isColumn && isRail(edge, in: layout))
         layout.regions = layout.regions.map { region in
             guard region.edge == edge else { return region }
             var region = region
@@ -373,16 +374,43 @@ enum BrowserLayoutEdit {
         LayoutCorner.all.first { $0.bar == corner.bar && $0.side != corner.side } ?? corner
     }
 
-    /// `layout` with the side along `edge` `extent` wide.
+    /// `layout` with the side along `edge` `extent` wide: turned from a
+    /// wide side to a rail or back, the pinned tabs hold the pins they held.
     static func settingExtent(of edge: LayoutEdge, to extent: Double, in layout: DeviceLayout) -> DeviceLayout {
         var layout = layout
         layout.regions = layout.regions.map { region in
             guard region.edge == edge else { return region }
             var region = region
+            region.items = region.items.map { item in
+                guard case .layoutPiece(let piece) = item else { return item }
+                return .layoutPiece(refitted(piece, from: region.extent, to: extent))
+            }
             region.extent = extent
             return region
         }
         return layout
+    }
+
+    /// `piece` down a side turned from `old` wide to `new`, holding the pins
+    /// it held where it is the pinned tabs: each row of their grid across a
+    /// wide side is a row's tiles down a rail, and back.
+    private static func refitted(_ piece: LayoutPiece, from old: Double, to new: Double) -> LayoutPiece {
+        let railWidth = Double(LayoutEdge.railMaximumWidth)
+        let (wasRail, isRail) = (old <= railWidth, new <= railWidth)
+        guard BrowserLayoutPlan.spreadsOverRows(piece.kind), old > 0, new > 0, wasRail != isRail,
+            let span = isRail ? piece.kind.rail : piece.kind.side
+        else { return piece }
+        let wide = CGFloat(isRail ? old : new) - 2 * BrowserLayoutPlan.sideInset
+        let perRow = BrowserLayoutEditorFrames.pinsPerRow(width: wide)
+        let units = Int(piece.units)
+        let held = isRail ? units * perRow : (units + perRow - 1) / perRow
+        return piece.sized(units: min(max(held, span.minimum), span.maximum))
+    }
+
+    /// Whether the side along `edge` of `layout` stands as a rail.
+    private static func isRail(_ edge: LayoutEdge, in layout: DeviceLayout) -> Bool {
+        guard edge.isSide, let region = layout.regions.first(where: { $0.edge == edge }) else { return false }
+        return region.extent > 0 && region.extent <= Double(LayoutEdge.railMaximumWidth)
     }
 
     /// `layout` with the bar along `edge` `rows` rows tall, or closed at
@@ -453,12 +481,14 @@ enum BrowserLayoutEdit {
         Double(BrowserLayoutGrid.settled(CGFloat(width)))
     }
 
-    /// `piece` sized as it starts down a side's column, or in a bar or a row.
-    static func fitted(_ piece: LayoutPiece, inSideColumn: Bool) -> LayoutPiece {
+    /// `piece` sized as it starts down a side's column, down a rail when
+    /// `inRail`, or in a bar or a row.
+    static func fitted(_ piece: LayoutPiece, inSideColumn: Bool, inRail: Bool = false) -> LayoutPiece {
         // Only down a side's column does a piece take part of the width.
         let breadth =
             inSideColumn && piece.kind.sideColumns > 0 && piece.breadth >= piece.kind.sideColumns ? piece.breadth : 0
-        let span = (inSideColumn ? piece.kind.side : piece.kind.bar) ?? piece.kind.bar ?? piece.kind.side
+        let along = inRail ? piece.kind.rail : piece.kind.side
+        let span = (inSideColumn ? along : piece.kind.bar) ?? piece.kind.bar ?? piece.kind.side
         guard let span else { return piece.sized(units: 1, grows: false, breadth: 0) }
         // A size the piece may keep where it lands stays, so moving a piece
         // never undoes the size the person gave it.

@@ -11,8 +11,8 @@ import SwiftUI
 struct BrowserLayoutPinStrip: View {
     // MARK: - Static Variables
 
-    /// The most pins a rail shows at once.
-    static let railShows = 6
+    /// The most pins a rail shows at once: as many as its piece may hold.
+    static let railShows = TabPlacement.pinnedCapacity
 
     // MARK: - Variables
 

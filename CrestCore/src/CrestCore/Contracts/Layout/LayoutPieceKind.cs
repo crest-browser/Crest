@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 /// placed, and whether it grows into the room its region has left. A side
 /// counts units down its column and a bar or row counts them across; one unit
 /// is a button's cell, `LayoutPieceKind.UnitPoints`, and pinned tabs count
-/// rows of tiles.
+/// rows of tiles down a wide side and tiles down a rail.
 public sealed record LayoutSpan(int Minimum, int Standard, int Maximum, bool Grows) {
     #region Actions - Bounds
 
@@ -58,8 +58,8 @@ public sealed class LayoutPieceKind {
 
     /// The Space's pinned tabs, which slide with their Space.
     public static readonly LayoutPieceKind PinnedTabs = new(name: "pinnedTabs", title: "Pinned Tabs", symbol: "pin",
-        side: new(1, 2, 4, false), bar: new(3, 5, 11, false), sideColumns: 2, minimumWidth: 80, foldPriority: 6,
-        isPerSpace: true);
+        side: new(1, 2, 4, false), rail: new(1, 4, 12, false), bar: new(3, 5, 11, false), sideColumns: 2, minimumWidth: 80,
+        foldPriority: 6, isPerSpace: true);
 
     /// The Space's open tabs, folders and Split Views: in a side, the Space's
     /// title and menu over its saved and open tabs, which the title folds
@@ -167,6 +167,11 @@ public sealed class LayoutPieceKind {
     /// goes in a row there.
     public LayoutSpan? Side { get; }
 
+    /// How the piece sizes on its own down a rail: as down a wide side, but
+    /// for the pinned tabs, which count rows of tiles across a wide side and
+    /// tiles down a rail.
+    public LayoutSpan? Rail { get; }
+
     /// How the piece sizes in a bar or a row, or null for a control.
     public LayoutSpan? Bar { get; }
 
@@ -202,8 +207,9 @@ public sealed class LayoutPieceKind {
     #region Constructors
 
     private LayoutPieceKind(string name, string title, string symbol, bool isRequired = false, bool allowsMany = false,
-        int? controlUnits = null, LayoutSpan? side = null, LayoutSpan? bar = null, int sideColumns = 0, double? minimumWidth = null,
-        int foldPriority = 0, bool hasRailForm = true, bool isPerSpace = false, bool isConditional = false) {
+        int? controlUnits = null, LayoutSpan? side = null, LayoutSpan? rail = null, LayoutSpan? bar = null, int sideColumns = 0,
+        double? minimumWidth = null, int foldPriority = 0, bool hasRailForm = true, bool isPerSpace = false,
+        bool isConditional = false) {
         Name = name;
         Title = title;
         Symbol = symbol;
@@ -211,6 +217,7 @@ public sealed class LayoutPieceKind {
         AllowsMany = allowsMany;
         ControlUnits = controlUnits;
         Side = side;
+        Rail = rail ?? side;
         Bar = bar;
         SideColumns = sideColumns;
         MinimumWidth = minimumWidth ?? (controlUnits is { } units ? Span(units) : 0);
