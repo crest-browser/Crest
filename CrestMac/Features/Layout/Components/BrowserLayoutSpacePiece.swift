@@ -23,6 +23,17 @@ struct BrowserLayoutSpacePiece: View {
     /// A tab preview no window hosts, so resting on a tab in the picture
     /// shows no card.
     @State private var quietPreview = BrowserTabPreviewState()
+    /// What the picture's rows register and draw of the selection, apart
+    /// from the window's sidebar, so they never stand in for its rows.
+    @State private var pictureInteraction = BrowserSidebarInteractionState.detached()
+
+    /// What the page reads of the sidebar: the window's, or in the editor's
+    /// picture, the picture's own state over the window's store.
+    private var sidebar: BrowserSidebarContext {
+        var sidebar = context.sidebar
+        if !takesInput { sidebar.sidebarInteraction = pictureInteraction }
+        return sidebar
+    }
 
     // MARK: - Actions - Presentation
 
@@ -60,7 +71,7 @@ struct BrowserLayoutSpacePiece: View {
         let page = BrowserSidebarSpacePage(
             space: space,
             isSelected: true,
-            context: context.sidebar,
+            context: sidebar,
             pages: context.model.pages,
             openNewTab: context.model.openNewTab,
             commandSurfaceNamespace: context.commandSurfaceNamespace,
@@ -74,6 +85,7 @@ struct BrowserLayoutSpacePiece: View {
         } else {
             page
                 .environment(\.browserTabPreviewState, quietPreview)
+                .environment(pictureInteraction)
                 .allowsHitTesting(false)
         }
     }

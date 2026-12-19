@@ -58,7 +58,9 @@ struct BrowserLayoutSpaceSelector: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(isInEditor)
+            // The editor's picture draws it as the window does, never dimmed
+            // as a disabled control would be, and takes no press.
+            .allowsHitTesting(!isInEditor)
             .onHover { isHovering = $0 }
         }
         .onGeometryChange(for: CGRect.self) {

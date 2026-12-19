@@ -12,6 +12,7 @@ struct SpaceSidebarBrowsingContent: View {
     @Environment(\.sidebarSpaceActsAsShown) private var actsAsShown
     /// The Space's own pieces a customized layout shows here; nil shows all.
     @Environment(\.browserLayoutSpaceParts) private var layoutParts
+    @Environment(\.browserLayoutIsPicture) private var isPicture
     /// The columns the side stands on, which pieces narrower than it share.
     @Environment(\.browserLayoutGrid) private var grid
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -38,17 +39,25 @@ struct SpaceSidebarBrowsingContent: View {
     /// list moves between them.
     @State private var selectionStage = BrowserSidebarSelectionStage()
 
-    /// The stage the list moves the selection on: in a customized side, the
-    /// window's for the Space, which the layout's pinned tabs share wherever
-    /// they stand.
-    private var stage: BrowserSidebarSelectionStage {
-        guard layoutParts?.side != nil else { return selectionStage }
-        return sidebarInteraction.layoutSelectionStage(for: space.id)
+    /// Whether the list lends its selection to the layout's pinned tabs,
+    /// which it moves to and from them wherever they stand: in a customized
+    /// side of the window, never in the layout editor's picture of one.
+    private var lendsSelection: Bool {
+        guard let layoutParts, layoutParts.side != nil else { return false }
+        return !layoutParts.isPicture && !isPicture
     }
 
     var body: some View {
         if let listContext {
             content(listContext)
+                .onChange(of: lendsSelection, initial: true) { _, lends in
+                    if lends {
+                        sidebarInteraction.lend(selectionStage, for: space.id)
+                    } else {
+                        sidebarInteraction.takeBack(selectionStage, for: space.id)
+                    }
+                }
+                .onDisappear { sidebarInteraction.takeBack(selectionStage, for: space.id) }
         }
     }
 
@@ -145,7 +154,7 @@ struct SpaceSidebarBrowsingContent: View {
             || (!capabilities.supportsTouch && sidebarInteraction.carriesTab)
         return BrowserPinnedTabsDropSection(context: listContext)
             .equatable()
-            .environment(\.browserSidebarSelectionStage, stage)
+            .environment(\.browserSidebarSelectionStage, selectionStage)
             .padding(.horizontal, BrowserSidebarMetrics.layerInset)
             // The selected pin's glow slides under the address field or the
             // pinned extensions above rather than holding space of its own. A
@@ -193,7 +202,7 @@ struct SpaceSidebarBrowsingContent: View {
     @ViewBuilder
     private func list(_ listContext: BrowserSidebarListContext) -> some View {
         SidebarListPane(
-            context: listContext, tabListHover: tabListHover, openNewTab: openNewTab, selectionStage: stage
+            context: listContext, tabListHover: tabListHover, openNewTab: openNewTab, selectionStage: selectionStage
         ) {
             BrowserSidebarBackgroundInteractionView(
                 editSpace: editSpace,

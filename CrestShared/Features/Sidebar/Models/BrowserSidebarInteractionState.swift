@@ -22,9 +22,9 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
     /// them, each with the hold that last began. They belong to the window,
     /// not to a row, which the sidebar can build anew as its tab unloads.
     private var deleteHolds: [UUID: UUID] = [:]
-    /// The selection each Space's list shares, in a customized layout, with
-    /// the layout's pinned tabs in a bar or a rail, by Space.
-    @ObservationIgnored private var layoutSelectionStages: [UUID: BrowserSidebarSelectionStage] = [:]
+    /// The selection each Space's list in a customized side lends, while it
+    /// shows, to the layout's pinned tabs in a bar or a rail, by Space.
+    private var lentSelectionStages: [UUID: BrowserSidebarSelectionStage] = [:]
 
     // SwiftUI can evaluate a discarded root initializer while retaining the visible model.
     static func connected(to browser: BrowserStore) -> BrowserSidebarInteractionState {
@@ -65,14 +65,25 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
 
     // MARK: - Actions - Selection
 
-    /// What `spaceID`'s list in a customized layout and the layout's pinned
-    /// tabs draw of the one selection the list moves between them, wherever
-    /// the layout stands them in the window.
-    func layoutSelectionStage(for spaceID: UUID) -> BrowserSidebarSelectionStage {
-        if let stage = layoutSelectionStages[spaceID] { return stage }
-        let stage = BrowserSidebarSelectionStage()
-        layoutSelectionStages[spaceID] = stage
-        return stage
+    /// The selection `spaceID`'s list in a customized side moves between its
+    /// rows and the layout's pinned tabs wherever the layout stands them, or
+    /// nil while no such list shows. Reading it observes which list lends it.
+    func lentSelectionStage(for spaceID: UUID) -> BrowserSidebarSelectionStage? {
+        lentSelectionStages[spaceID]
+    }
+
+    /// Lends `stage`, the selection of `spaceID`'s list that now shows, to
+    /// the layout's pinned tabs, in place of any list's before it.
+    func lend(_ stage: BrowserSidebarSelectionStage, for spaceID: UUID) {
+        guard lentSelectionStages[spaceID] !== stage else { return }
+        lentSelectionStages[spaceID] = stage
+    }
+
+    /// Takes `stage` back from the pinned tabs as its list goes, unless a
+    /// list that came in its place lent its own already.
+    func takeBack(_ stage: BrowserSidebarSelectionStage, for spaceID: UUID) {
+        guard lentSelectionStages[spaceID] === stage else { return }
+        lentSelectionStages[spaceID] = nil
     }
 
     // MARK: - Actions - Paging

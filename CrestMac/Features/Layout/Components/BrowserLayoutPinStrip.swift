@@ -27,6 +27,19 @@ struct BrowserLayoutPinStrip: View {
 
     @Environment(\.browserLayoutGrid) private var grid
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Leads the tiles' selection where no list moves it, so each draws
+    /// none of its own and the strip draws it as one surface that moves
+    /// between them.
+    @State private var ownStage = BrowserSidebarSelectionStage()
+    /// What the editor's picture of the tiles registers, apart from the
+    /// window's sidebar, so they never stand in for the window's tiles.
+    @State private var pictureInteraction = BrowserSidebarInteractionState.detached()
+
+    /// The drag and the tiles' places the strip shares with the window's
+    /// sidebar, or, in the editor's picture, its own.
+    private var interaction: BrowserSidebarInteractionState {
+        showsPlaces ? pictureInteraction : model.sidebarInteraction
+    }
 
     // MARK: - Actions - Arrangement
 
@@ -76,7 +89,7 @@ struct BrowserLayoutPinStrip: View {
         let cells = Self.cells(
             pins: space.shownPins.count, form: form, grid: grid, holds: holds, showsPlaces: showsPlaces,
             isLocked: model.spaceAccess.isLocked(space),
-            carryingTab: model.sidebarInteraction.carriesTab(into: space))
+            carryingTab: interaction.carriesTab(into: space))
         return Self.reach(ofCells: cells, form: form, grid: grid)
     }
 
@@ -158,17 +171,19 @@ struct BrowserLayoutPinStrip: View {
         var arrangement = arrangement
         let pins = context.space.shownPins.count
         arrangement.opensPlace =
-            !showsPlaces && pins > 0 && pins < holds && model.sidebarInteraction.carriesTab(into: context.space)
+            !showsPlaces && pins > 0 && pins < holds && interaction.carriesTab(into: context.space)
         let cornerRadius = arrangement.run?.cornerRadius ?? BrowserLayoutPlan.plateRadius
         // The selection the Space's list moves between its rows and these
-        // tiles, over the window; without the list, the strip moves it.
-        let stage = model.sidebarInteraction.layoutSelectionStage(for: context.space.id)
-        let followsList = stage.leadsTiles
+        // tiles, over the window, while it leads them; without the list, the
+        // strip moves it.
+        let lent = interaction.lentSelectionStage(for: context.space.id)
+        let followsList = lent?.leadsTiles == true
+        let stage = followsList ? lent ?? ownStage : ownStage
         return BrowserPinnedTabsDropSection(context: context)
             .environment(\.browserPinnedTabArrangement, arrangement)
             .environment(\.browserSidebarSelectionStage, stage)
             .environment(\.browserTabPreviewStandsInBar, !form.isInSide)
-            .environment(model.sidebarInteraction)
+            .environment(interaction)
             // The tiles hand their backgrounds here, under their icons, as
             // the sidebar's hand them to the Space, so each Space's page
             // carries its own.
@@ -177,6 +192,7 @@ struct BrowserLayoutPinStrip: View {
                     tiles: tiles, selectedID: shownID, followsList: followsList, cornerRadius: cornerRadius,
                     glide: CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion))
             }
+            .onAppear { ownStage.leadTiles(shownElsewhere: []) }
     }
 
     /// The Space and this window as the read model keeps them, and what the
@@ -190,7 +206,7 @@ struct BrowserLayoutPinStrip: View {
             pageAccess: BrowserSidebarPageAccess(pages: model.pages, browser: browser, spaceAccess: model.spaceAccess),
             tabActions: BrowserSidebarTabActions(
                 assignment: assignment, browser: browser,
-                reorderState: model.sidebarInteraction.sidebarReorderState, pages: model.pages,
+                reorderState: interaction.sidebarReorderState, pages: model.pages,
                 spaceAccess: model.spaceAccess),
             capabilities: BrowserInteractionCapabilities(),
             select: { [model] tabID in
