@@ -40,6 +40,9 @@ struct BrowserLayoutEditorFrames {
         /// zero; nil where it takes no other width.
         var columns: ClosedRange<Int>?
         var grid: BrowserLayoutGrid?
+        /// Across a bar or a row, the columns it stands on, which what the
+        /// piece draws stands on too; nil anywhere else.
+        var line: BrowserLayoutGrid?
         var firstColumn = 0
         /// How many of the side's columns the piece stands over.
         var columnCount = 0
@@ -546,7 +549,7 @@ struct BrowserLayoutEditorFrames {
                 pitch: stepsByRows ? pinnedPitch : grid?.pitch ?? BrowserLayoutPlan.unit + BrowserLayoutPlan.gutter,
                 gap: stepsByRows ? pinnedGap : grid?.gap ?? BrowserLayoutPlan.gutter,
                 margin: stepsByRows ? 2 * BrowserLayoutPlan.tileInset : 0, columns: columns, grid: across,
-                firstColumn: place?.first ?? 0, columnCount: place?.columns ?? 0))
+                line: form.isAcross ? grid : nil, firstColumn: place?.first ?? 0, columnCount: place?.columns ?? 0))
         pieces[piece.id] = frame
     }
 }

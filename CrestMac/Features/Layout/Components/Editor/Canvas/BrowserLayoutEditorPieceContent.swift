@@ -10,6 +10,8 @@ struct BrowserLayoutEditorPieceContent: View {
 
     let piece: LayoutPiece
     let form: BrowserLayoutPieceForm
+    /// The columns of the row the piece stands across, nil anywhere else.
+    let line: BrowserLayoutGrid?
     /// What the piece draws from, outside the editor's own editing.
     let context: BrowserLayoutPieceContext
     let session: BrowserLayoutEditorSession
@@ -44,10 +46,12 @@ struct BrowserLayoutEditorPieceContent: View {
     }
 
     /// The columns a control's cell `width` wide stands on, measured from
-    /// the cell; a standard sidebar's for any other piece.
+    /// the cell; for any other piece across a row, the row's own, so pins
+    /// there take the cells the piece is given; a standard sidebar's
+    /// elsewhere.
     private func grid(across width: CGFloat) -> BrowserLayoutGrid {
         let gap = BrowserLayoutGrid.spacedGap
-        guard form.isAcross, let units = piece.kind.controlUnits, units > 0 else { return .standard }
+        guard form.isAcross, let units = piece.kind.controlUnits, units > 0 else { return line ?? .standard }
         return BrowserLayoutGrid(column: (width - CGFloat(units - 1) * gap) / CGFloat(units), gap: gap)
     }
 }

@@ -60,8 +60,13 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     /// What draws each cell's content.
     struct Painter {
+        /// Draws a piece in a form where a plan places it, on the columns of
+        /// the row it stands across.
+        typealias Piece = (LayoutPiece, BrowserLayoutPieceForm, BrowserLayoutGrid?, BrowserLayoutPlan) ->
+            BrowserLayoutEditorPieceContent
+
         /// A piece as it stands in a form where a plan places it.
-        let piece: (LayoutPiece, BrowserLayoutPieceForm, BrowserLayoutPlan) -> BrowserLayoutEditorPieceContent
+        let piece: Piece
         let badge: () -> BrowserLayoutEditorRemoveBadge
         let caption: (LocalizedStringResource?) -> BrowserLayoutEditorProblemCaption
         /// Whether the canvas draws in a dark scheme.
@@ -74,6 +79,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private struct Drawing: Equatable {
         let piece: LayoutPiece
         let form: BrowserLayoutPieceForm
+        let line: BrowserLayoutGrid?
         let followsPinnedTabs: Bool
     }
 
@@ -345,7 +351,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             let id = placement.piece.id
             shown.insert(id)
             let cell = cell(
-                for: placement.piece, form: placement.form, in: measure.plan, painter: painter, redraws: redraws)
+                for: placement.piece, form: placement.form, line: placement.line, in: measure.plan, painter: painter,
+                redraws: redraws)
             // While a piece is carried or sized, what each piece draws keeps
             // its size, so nothing in it is laid out again as it moves; one
             // whose edge follows its grabber lays out every row it shows,
@@ -392,23 +399,24 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     }
 
     /// The cell that draws `piece` as it stands in `form` where `plan`
-    /// places it, made once, and drawn again only when what it draws
-    /// changes.
+    /// places it, on `line`'s columns across a row, made once, and drawn
+    /// again only when what it draws changes.
     private func cell(
-        for piece: LayoutPiece, form: BrowserLayoutPieceForm, in plan: BrowserLayoutPlan, painter: Painter,
-        redraws: Bool
+        for piece: LayoutPiece, form: BrowserLayoutPieceForm, line: BrowserLayoutGrid? = nil,
+        in plan: BrowserLayoutPlan, painter: Painter, redraws: Bool
     ) -> PieceCell {
         let drawing = Drawing(
-            piece: piece, form: form, followsPinnedTabs: piece.kind == .openTabs && plan.followsPinnedTabs(piece))
+            piece: piece, form: form, line: line,
+            followsPinnedTabs: piece.kind == .openTabs && plan.followsPinnedTabs(piece))
         if let cell = cells[piece.id] {
             if redraws || drawn[piece.id] != drawing {
-                cell.show(painter.piece(piece, form, plan))
+                cell.show(painter.piece(piece, form, line, plan))
                 cell.round(Self.plateRadius(of: piece.kind, in: form))
                 drawn[piece.id] = drawing
             }
             return cell
         }
-        let cell = PieceCell(content: painter.piece(piece, form, plan), plateInset: Self.plateInset)
+        let cell = PieceCell(content: painter.piece(piece, form, line, plan), plateInset: Self.plateInset)
         cell.round(Self.plateRadius(of: piece.kind, in: form))
         // The Library's badge stands over its button's corner, as the
         // sidebar draws it.
@@ -436,7 +444,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         }
         let placement = measure.frames.placement(of: drag.piece.id)
         let form = drag.candidate != nil ? placement?.form ?? .bar : .bar
-        let cell = cell(for: drag.piece, form: form, in: measure.plan, painter: painter, redraws: false)
+        let cell = cell(
+            for: drag.piece, form: form, line: drag.candidate != nil ? placement?.line : nil, in: measure.plan,
+            painter: painter, redraws: false)
         cell.holdsContent = false
         let size =
             drag.candidate != nil ? placement?.frame.size ?? restingSize(of: drag.piece) : restingSize(of: drag.piece)

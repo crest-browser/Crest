@@ -62,6 +62,9 @@ final class BrowserLayoutSpaceSwipe {
     /// Counts the pager's moves, so a wait for the window to show the Space
     /// one came to rest on ends when another begins.
     @ObservationIgnored private var move = 0
+    /// The settling slide the sample is on its way to the end of, which
+    /// the pager's frames along it leave alone.
+    @ObservationIgnored private var settling: SpacePagerSettlement?
 
     // MARK: - Actions - Presentation
 
@@ -77,6 +80,7 @@ final class BrowserLayoutSpaceSwipe {
         presentation?.removeObserver(owner: self)
         presentation = nil
         move &+= 1
+        settling = nil
         sample = nil
     }
 
@@ -88,6 +92,10 @@ final class BrowserLayoutSpaceSwipe {
     }
 
     private func receive(_ snapshot: SpacePagerPresentation.Snapshot) {
+        if snapshot.phase == .settling, let transition = snapshot.transition, settle(along: transition, in: snapshot) {
+            return
+        }
+        settling = nil
         guard snapshot.phase != .idle,
             let interpolation = SpacePagerInterpolation(position: snapshot.position, count: snapshot.spaceIDs.count),
             interpolation.lower != interpolation.upper
@@ -108,6 +116,39 @@ final class BrowserLayoutSpaceSwipe {
             leadingID: snapshot.spaceIDs[interpolation.lower], trailingID: snapshot.spaceIDs[interpolation.upper],
             fraction: interpolation.fraction)
         if sample != next { sample = next }
+    }
+
+    /// Sets off for the end of the settling slide `transition` between two
+    /// Spaces side by side, on the slide's own curve and clock, as the
+    /// pager's pages and every other leaf do, once: frames sampled along the
+    /// slide never drive it, as the main thread may draw few of them while
+    /// the slide lands. A Space's page that comes into view with it slides in
+    /// from beside the other's. A slide that sets off from a Space the
+    /// person chose begins on that Space, where no frame yet shows the two,
+    /// so the two are the slide's own ends. False for a slide past the Space
+    /// beside, which follows the frames instead.
+    private func settle(along transition: SpacePagerSettlement, in snapshot: SpacePagerPresentation.Snapshot) -> Bool {
+        guard transition != settling else { return true }
+        let ends = (transition.startPosition + transition.endPosition) / 2
+        guard abs(transition.endPosition - transition.startPosition) <= 1,
+            let pair = SpacePagerInterpolation(position: ends, count: snapshot.spaceIDs.count),
+            pair.lower != pair.upper, let endID = snapshot.destinationID
+        else { return false }
+        let leadingID = snapshot.spaceIDs[pair.lower]
+        let trailingID = snapshot.spaceIDs[pair.upper]
+        guard endID == leadingID || endID == trailingID else { return false }
+        move &+= 1
+        settling = transition
+        // Where the slide sets off, unless a swipe already stands between
+        // the two, which the slide goes on from.
+        let startID = endID == leadingID ? trailingID : leadingID
+        let from =
+            sample.map { $0.leadingID == leadingID && $0.trailingID == trailingID } == true
+            ? sample : Sample(leadingID: leadingID, trailingID: trailingID, fraction: startID == leadingID ? 0 : 1)
+        if sample != from { sample = from }
+        let landed = Sample(leadingID: leadingID, trailingID: trailingID, fraction: endID == leadingID ? 0 : 1)
+        withAnimation(transition.animation) { sample = landed }
+        return true
     }
 
     /// Lets go of the Space `restingID` the pager came to rest on once the

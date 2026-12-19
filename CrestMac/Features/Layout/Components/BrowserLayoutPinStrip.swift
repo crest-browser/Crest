@@ -91,6 +91,9 @@ struct BrowserLayoutPinStrip: View {
         // they stand; the editor shows the shown Space's alone.
         let spaceIDs =
             showsPlaces ? shownID.map { [$0] } ?? [] : model.layoutSwipe.spaceIDs(shownID: shownID)
+        // While a swipe moves, each page stands at its own length from the
+        // piece's leading edge, however far the piece has eased.
+        let pages = !showsPlaces && form.isAcross && model.layoutSwipe.sample != nil
         ZStack(alignment: .topLeading) {
             ForEach(spaceIDs, id: \.self) { spaceID in
                 if let space = model.browser.spaceModel(spaceID) {
@@ -98,6 +101,7 @@ struct BrowserLayoutPinStrip: View {
                 }
             }
         }
+        .frame(minWidth: pages ? 0 : nil, maxWidth: pages ? .infinity : nil, alignment: .topLeading)
         .clipped()
     }
 
@@ -115,10 +119,22 @@ struct BrowserLayoutPinStrip: View {
             : BrowserLayoutPlan.unit
         let direction: CGFloat = layoutDirection == .leftToRight ? 1 : -1
         let slides = sample != nil && !reduceMotion
+        // A page that comes into view as a slide sets off starts a page
+        // away on its own side, so it slides in rather than fading in place.
+        let side: CGFloat = sample?.leadingID == space.id && sample?.trailingID != space.id ? -1 : 1
         return pins(of: space)
+            // Each page wears its own Space's ink, as the sidebar's pages do,
+            // so the one a swipe leaves keeps it as it goes.
+            .modifier(SpaceColorScheme(branding: space.settings.look))
             .frame(width: sample != nil && form.isAcross ? reach(of: space) : nil, alignment: .leading)
             .offset(x: slides ? (sample?.offset(of: space.id, step: step) ?? 0) * direction : 0)
             .opacity(reduceMotion ? sample?.opacity(of: space.id) ?? 1 : 1)
+            .transition(
+                .asymmetric(
+                    insertion: slides ? .offset(x: side * step * direction) : .opacity,
+                    removal: .identity
+                )
+            )
             .allowsHitTesting(isShown)
             .accessibilityHidden(!isShown)
     }
