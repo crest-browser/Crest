@@ -563,6 +563,7 @@ export const symbols: Readonly<Partial<Record<string, LucideIcon>>> = {
     "align.horizontal.center": AlignCenterVertical,
     "align.horizontal.right": AlignEndVertical,
     "rectangle.expand.vertical": UnfoldVertical,
+    "square.3.layers.3d": Layers,
 };
 
 /** The SF Symbols drawn to their own shapes, which `SymbolIcon` draws itself (`DrawnSymbol`). */
