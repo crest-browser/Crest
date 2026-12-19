@@ -985,6 +985,14 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
                 ? max(frame.maxY + gap, (bar?.maxY ?? 0) + clearance)
                 : min(frame.minY - gap, (bar?.minY ?? bounds.maxY) - clearance) - size.height
             origin = CGPoint(x: frame.midX - size.width / 2, y: y)
+        } else if placement.form.isRail {
+            // Under the piece, clear of its grabber, rather than beside the
+            // rail over the editor's own controls; over it where the window
+            // ends first.
+            let clearance = BrowserLayoutEditorGrabber.hoverThickness / 2 + gap
+            let below = frame.maxY + clearance
+            let y = below + size.height <= bounds.maxY - 4 ? below : frame.minY - clearance - size.height
+            origin = CGPoint(x: frame.midX - size.width / 2, y: y)
         } else {
             // Past the side, clear of its width grip, rather than over the
             // pieces under a row.

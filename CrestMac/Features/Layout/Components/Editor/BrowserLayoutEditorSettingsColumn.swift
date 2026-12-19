@@ -21,6 +21,8 @@ struct BrowserLayoutEditorSettingsColumn: View {
     private static let shareTitles = ["¼", "⅓", "½", "⅔", "¾"]
     /// The most buttons a field holds, as the core allows.
     private static let mostHeldButtons = 6
+    /// The room a fact's symbol keeps, so what each says lines up.
+    private static let factSymbolWidth: CGFloat = 18
 
     // MARK: - Variables
 
@@ -119,7 +121,9 @@ struct BrowserLayoutEditorSettingsColumn: View {
         let piece = place.piece
         let placement = session.frames.placement(of: piece.id)
         let span = placement?.span
-        header(symbol: piece.kind.symbol, title: piece.kind.title, detail: Text(place.holder))
+        header(
+            symbol: piece.kind.symbol, title: piece.kind.title, detail: Text(place.holder),
+            summary: Text(piece.kind.summary))
         // Pins may hold a size's floor up to the most it takes; the size
         // still shows, to say so.
         let sizes = { (span: LayoutSpan) in span.maximum > span.minimum || placement?.holdsPins == true }
@@ -180,12 +184,8 @@ struct BrowserLayoutEditorSettingsColumn: View {
         if piece.kind == .pinnedExtensions, placement?.form.isRail != true {
             extensionAlignment
         }
-        if let held = placement?.pinsHeld {
-            note(Text("Holds ^[\(held) pin](inflect: true).", comment: "How many pinned tabs the piece has room for."))
-        }
-        if piece.kind.isRequired {
-            note(Text("Every layout has \(Text(piece.kind.title)), so it can’t be removed."))
-        } else {
+        about(piece, at: placement)
+        if !piece.kind.isRequired {
             Button(role: .destructive) {
                 session.remove(piece)
                 session.selected = nil
@@ -195,6 +195,41 @@ struct BrowserLayoutEditorSettingsColumn: View {
             .buttonStyle(.crestDestructive(tint: CrestColor.danger))
             .fixedSize()
         }
+    }
+
+    /// What is true of the piece: how many pins it holds where it stands,
+    /// then what the core says of its kind wherever it stands. A piece with
+    /// nothing to add shows no list.
+    @ViewBuilder
+    private func about(_ piece: LayoutPiece, at placement: BrowserLayoutEditorFrames.Placement?) -> some View {
+        // A piece that grows holds every pin, so it names no count.
+        let held = piece.grows ? nil : placement?.pinsHeld
+        let traits = piece.kind.traits
+        if held != nil || !traits.isEmpty {
+            section("About") {
+                VStack(alignment: .leading, spacing: CrestSpacing.small) {
+                    if let held, let placement {
+                        fact(symbol: piece.kind.symbol, pinsHeldLine(held, at: placement))
+                    }
+                    ForEach(traits, id: \.tag) { trait in
+                        fact(symbol: trait.symbol, Text(trait.title))
+                    }
+                }
+            }
+        }
+    }
+
+    /// How many pins the piece holds, and that a larger size holds more
+    /// where one does.
+    private func pinsHeldLine(_ held: Int, at placement: BrowserLayoutEditorFrames.Placement) -> Text {
+        guard held < TabPlacement.pinnedCapacity, let span = placement.span,
+            (placement.columns?.upperBound ?? 0) > placement.columnCount || span.maximum > Int(placement.piece.units)
+        else {
+            return Text("Holds ^[\(held) pin](inflect: true).", comment: "How many pinned tabs the piece has room for.")
+        }
+        return Text(
+            "Holds ^[\(held) pin](inflect: true). Make it bigger to pin more.",
+            comment: "How many pinned tabs the piece has room for, at a size it may grow past.")
     }
 
     /// How the pinned tabs fill their rows: how many a row holds, and
@@ -620,8 +655,19 @@ struct BrowserLayoutEditorSettingsColumn: View {
     // MARK: - Actions - Parts
 
     /// The column's header: what is picked, on a plate, its name, and where
-    /// it stands.
-    private func header(symbol: String, title: LocalizedStringResource, detail: Text) -> some View {
+    /// it stands, and under them what it is.
+    private func header(symbol: String, title: LocalizedStringResource, detail: Text, summary: Text? = nil)
+        -> some View
+    {
+        VStack(alignment: .leading, spacing: CrestSpacing.medium) {
+            headline(symbol: symbol, title: title, detail: detail)
+            if let summary {
+                note(summary)
+            }
+        }
+    }
+
+    private func headline(symbol: String, title: LocalizedStringResource, detail: Text) -> some View {
         HStack(spacing: CrestSpacing.medium) {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .medium))
@@ -670,6 +716,17 @@ struct BrowserLayoutEditorSettingsColumn: View {
             }
         }
         .toggleStyle(.switch)
+    }
+
+    /// One thing true of a piece: its symbol, then what it says.
+    private func fact(symbol: String, _ text: Text) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: CrestSpacing.small) {
+            Image(systemName: symbol)
+                .frame(width: Self.factSymbolWidth)
+            text
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(.secondary)
     }
 
     private func note(_ text: LocalizedStringResource) -> some View {
