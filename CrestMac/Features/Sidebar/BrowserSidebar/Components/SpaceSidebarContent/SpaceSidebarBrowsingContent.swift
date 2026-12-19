@@ -38,6 +38,14 @@ struct SpaceSidebarBrowsingContent: View {
     /// list moves between them.
     @State private var selectionStage = BrowserSidebarSelectionStage()
 
+    /// The stage the list moves the selection on: in a customized side, the
+    /// window's for the Space, which the layout's pinned tabs share wherever
+    /// they stand.
+    private var stage: BrowserSidebarSelectionStage {
+        guard layoutParts?.side != nil else { return selectionStage }
+        return sidebarInteraction.layoutSelectionStage(for: space.id)
+    }
+
     var body: some View {
         if let listContext {
             content(listContext)
@@ -137,10 +145,10 @@ struct SpaceSidebarBrowsingContent: View {
             || (!capabilities.supportsTouch && sidebarInteraction.carriesTab)
         return BrowserPinnedTabsDropSection(context: listContext)
             .equatable()
-            .environment(\.browserSidebarSelectionStage, selectionStage)
+            .environment(\.browserSidebarSelectionStage, stage)
             .padding(.horizontal, BrowserSidebarMetrics.layerInset)
             // The selected pin's glow slides under the address field or the
-            // extension strip above rather than holding space of its own. A
+            // pinned extensions above rather than holding space of its own. A
             // row's band right above keeps that room itself.
             .padding(.top, standsOpen && layoutParts?.followsBand != true ? BrowserSidebarMetrics.topSectionGap : 0)
             .padding(.bottom, standsOpen ? BrowserSidebarMetrics.pinnedTabsBottomGap : 0)
@@ -185,7 +193,7 @@ struct SpaceSidebarBrowsingContent: View {
     @ViewBuilder
     private func list(_ listContext: BrowserSidebarListContext) -> some View {
         SidebarListPane(
-            context: listContext, tabListHover: tabListHover, openNewTab: openNewTab, selectionStage: selectionStage
+            context: listContext, tabListHover: tabListHover, openNewTab: openNewTab, selectionStage: stage
         ) {
             BrowserSidebarBackgroundInteractionView(
                 editSpace: editSpace,

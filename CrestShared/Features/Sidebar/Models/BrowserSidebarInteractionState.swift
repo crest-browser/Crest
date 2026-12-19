@@ -22,6 +22,9 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
     /// them, each with the hold that last began. They belong to the window,
     /// not to a row, which the sidebar can build anew as its tab unloads.
     private var deleteHolds: [UUID: UUID] = [:]
+    /// The selection each Space's list shares, in a customized layout, with
+    /// the layout's pinned tabs in a bar or a rail, by Space.
+    @ObservationIgnored private var layoutSelectionStages: [UUID: BrowserSidebarSelectionStage] = [:]
 
     // SwiftUI can evaluate a discarded root initializer while retaining the visible model.
     static func connected(to browser: BrowserStore) -> BrowserSidebarInteractionState {
@@ -58,6 +61,18 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
     func carriesTab(into space: SpaceModel) -> Bool {
         guard let tabID = carriedTab?.tabID else { return false }
         return !space.shownPins.contains { $0.id == tabID }
+    }
+
+    // MARK: - Actions - Selection
+
+    /// What `spaceID`'s list in a customized layout and the layout's pinned
+    /// tabs draw of the one selection the list moves between them, wherever
+    /// the layout stands them in the window.
+    func layoutSelectionStage(for spaceID: UUID) -> BrowserSidebarSelectionStage {
+        if let stage = layoutSelectionStages[spaceID] { return stage }
+        let stage = BrowserSidebarSelectionStage()
+        layoutSelectionStages[spaceID] = stage
+        return stage
     }
 
     // MARK: - Actions - Paging

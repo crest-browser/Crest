@@ -64,6 +64,10 @@ final class BrowserSidebarSelectionStage {
     var rowDidEndRenaming: ((UUID) -> Void)?
     /// The tab whose row shows its rename field, unobserved.
     private(set) var renamingTabID: UUID?
+    /// The list that last took the stage, which alone lets the tiles go: a
+    /// list that comes back for the Space can take it before the one it
+    /// replaces lets go.
+    private weak var holder: AnyObject?
 
     // MARK: - Actions - Reading
 
@@ -87,6 +91,10 @@ final class BrowserSidebarSelectionStage {
         guard let shownElsewhere = tiles.shownElsewhere else { return nil }
         return shownElsewhere.contains(tabID) ? .selected : look
     }
+
+    /// Whether a list leads the pinned tiles, moving the selection to and
+    /// from them itself. Reading it observes whether one does.
+    var leadsTiles: Bool { tiles.shownElsewhere != nil }
 
     #if os(macOS)
         func tileAccent(of tabID: UUID) -> Color? {
@@ -114,6 +122,16 @@ final class BrowserSidebarSelectionStage {
     /// which stay selected, or lets each draw its own selection for nil.
     func leadTiles(shownElsewhere: Set<UUID>?) {
         tiles.shownElsewhere = shownElsewhere
+    }
+
+    /// Has `holder` move the selection on the stage from now on.
+    func take(by holder: AnyObject) {
+        self.holder = holder
+    }
+
+    /// Whether `holder` was the last to take the stage.
+    func isHeld(by holder: AnyObject) -> Bool {
+        self.holder === holder
     }
 
     #if os(macOS)

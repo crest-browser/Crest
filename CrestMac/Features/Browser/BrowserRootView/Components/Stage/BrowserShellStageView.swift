@@ -10,6 +10,14 @@ protocol BrowserInertCovering: NSView {
     var isInert: @MainActor () -> Bool { get }
 }
 
+/// A view with a layer over everything it shows, which a moving selection
+/// rises into to cross from one part of the window to another, as the
+/// sidebar's does on its way to pinned tabs in a bar.
+@MainActor
+protocol BrowserSelectionLifting: NSView {
+    var selectionLift: NSView { get }
+}
+
 extension NSView {
     /// Whether a view this one stands on keeps it out of the pointer's and
     /// the keyboard's way for now, as the stage does under the layout editor.
@@ -29,7 +37,7 @@ extension NSView {
 /// sidebar's card, wait out the slide and come back where it lands.
 @MainActor
 final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Secondary: View>:
-    NSView, BrowserInertCovering
+    NSView, BrowserInertCovering, BrowserSelectionLifting
 {
     // MARK: - Types
 
@@ -51,6 +59,9 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     private let pageBarHost: BrowserShellStageRegionHostingView<PageBarRoot>
     /// The side across the window from the sidebar, in a customized layout.
     private let secondaryHost: BrowserShellStageRegionHostingView<Secondary>
+    /// Over the page, every side and the bars, for a selection on its way
+    /// from one to another.
+    let selectionLift: NSView = Lift()
     /// What a customized layout takes from the page besides the sidebar.
     private(set) var insets = BrowserShellStageInsets.none
     /// The room the bars and the far side take from the page, on their way to
@@ -136,6 +147,9 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         addSubview(secondaryHost)
         addSubview(sidebarCarrier)
         addSubview(pageBarHost)
+        selectionLift.wantsLayer = true
+        selectionLift.autoresizingMask = [.width, .height]
+        addSubview(selectionLift)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -465,6 +479,14 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         secondaryRoom.settle(at: time)
         arrange(at: time)
         if !isMoving { stopClock() }
+    }
+
+    /// Takes no press of its own, only through what rises into it.
+    private final class Lift: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            let hit = super.hitTest(point)
+            return hit === self ? nil : hit
+        }
     }
 
     /// Holds the sidebar's hosting view and takes no hits of its own, so the

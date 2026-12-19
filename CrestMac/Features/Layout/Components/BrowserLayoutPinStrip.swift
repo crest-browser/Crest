@@ -27,9 +27,6 @@ struct BrowserLayoutPinStrip: View {
 
     @Environment(\.browserLayoutGrid) private var grid
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Leads the tiles' selection, so each draws none of its own and the
-    /// strip draws it as one surface that moves between them.
-    @State private var stage = BrowserSidebarSelectionStage()
 
     // MARK: - Actions - Arrangement
 
@@ -163,6 +160,10 @@ struct BrowserLayoutPinStrip: View {
         arrangement.opensPlace =
             !showsPlaces && pins > 0 && pins < holds && model.sidebarInteraction.carriesTab(into: context.space)
         let cornerRadius = arrangement.run?.cornerRadius ?? BrowserLayoutPlan.plateRadius
+        // The selection the Space's list moves between its rows and these
+        // tiles, over the window; without the list, the strip moves it.
+        let stage = model.sidebarInteraction.layoutSelectionStage(for: context.space.id)
+        let followsList = stage.leadsTiles
         return BrowserPinnedTabsDropSection(context: context)
             .environment(\.browserPinnedTabArrangement, arrangement)
             .environment(\.browserSidebarSelectionStage, stage)
@@ -173,10 +174,9 @@ struct BrowserLayoutPinStrip: View {
             // carries its own.
             .backgroundPreferenceValue(BrowserSidebarTileUnderlay.self) { tiles in
                 BrowserLayoutPinSurfaces(
-                    tiles: tiles, selectedID: shownID, cornerRadius: cornerRadius,
+                    tiles: tiles, selectedID: shownID, followsList: followsList, cornerRadius: cornerRadius,
                     glide: CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion))
             }
-            .onAppear { stage.leadTiles(shownElsewhere: []) }
     }
 
     /// The Space and this window as the read model keeps them, and what the
@@ -212,13 +212,17 @@ struct BrowserLayoutPinStrip: View {
 }
 
 /// The backgrounds of a line of pinned tiles, under their icons: each tile's
-/// own, and the selection as one surface that moves from tile to tile.
+/// own, and the selection as one surface that moves from tile to tile, or
+/// where the Space's list moves it, as the tile it lands on draws it.
 private struct BrowserLayoutPinSurfaces: View {
     // MARK: - Variables
 
     let tiles: [BrowserSidebarTileUnderlay.Tile]
     /// The tab the window shows, whose tile the selection lies on.
     let selectedID: UUID?
+    /// Whether the Space's list moves the selection to and from the tiles,
+    /// over the window, so each draws what the list hands it.
+    let followsList: Bool
     let cornerRadius: CGFloat
     let glide: Animation?
 
@@ -230,9 +234,9 @@ private struct BrowserLayoutPinSurfaces: View {
         let appearance = BrowserDeviceAppearanceStore.shared.tabs
         GeometryReader { proxy in
             ForEach(tiles) { tile in
-                surface(of: tile, in: proxy, isSelected: false, appearance: appearance)
+                surface(of: tile, in: proxy, isSelected: followsList && tile.selected, appearance: appearance)
             }
-            if let selected = tiles.first(where: { $0.id == selectedID }) {
+            if !followsList, let selected = tiles.first(where: { $0.id == selectedID }) {
                 surface(of: selected, in: proxy, isSelected: true, appearance: appearance)
                     .animation(glide, value: selectedID)
                     .transition(.opacity)
