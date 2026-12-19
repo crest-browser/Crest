@@ -80,7 +80,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
         Group {
             header(
                 symbol: "rectangle.3.group", title: "This Layout",
-                detail: shown.isCustomized ? Text("Arranged by you") : Text("The default layout"))
+                detail: shown.isCustomized ? Text("Arranged by you") : Text("The default layout"), goesBack: false)
             section("Spacing") {
                 Picker("Spacing", selection: spacing) {
                     ForEach(BrowserSidebarSpacing.all) { spacing in
@@ -655,20 +655,24 @@ struct BrowserLayoutEditorSettingsColumn: View {
     // MARK: - Actions - Parts
 
     /// The column's header: what is picked, on a plate, its name, and where
-    /// it stands, and under them what it is.
-    private func header(symbol: String, title: LocalizedStringResource, detail: Text, summary: Text? = nil)
-        -> some View
-    {
+    /// it stands, and under them what it is. Anything picked has the way
+    /// back to the layout's own settings before it, as a settings page has.
+    private func header(
+        symbol: String, title: LocalizedStringResource, detail: Text, summary: Text? = nil, goesBack: Bool = true
+    ) -> some View {
         VStack(alignment: .leading, spacing: CrestSpacing.medium) {
-            headline(symbol: symbol, title: title, detail: detail)
+            headline(symbol: symbol, title: title, detail: detail, goesBack: goesBack)
             if let summary {
                 note(summary)
             }
         }
     }
 
-    private func headline(symbol: String, title: LocalizedStringResource, detail: Text) -> some View {
+    private func headline(symbol: String, title: LocalizedStringResource, detail: Text, goesBack: Bool) -> some View {
         HStack(spacing: CrestSpacing.medium) {
+            if goesBack {
+                back
+            }
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .medium))
                 .frame(width: Self.plate, height: Self.plate)
@@ -684,6 +688,20 @@ struct BrowserLayoutEditorSettingsColumn: View {
             }
             .lineLimit(1)
         }
+    }
+
+    /// Back to the layout's own settings, letting go of what is picked.
+    private var back: some View {
+        Button {
+            session.selected = nil
+        } label: {
+            Label("This Layout", systemImage: "chevron.left")
+                .labelStyle(.iconOnly)
+                .font(.system(size: 15, weight: .semibold))
+        }
+        .buttonStyle(CrestChromeButtonStyle())
+        .help("This Layout")
+        .padding(.leading, -CrestSpacing.small)
     }
 
     private func section(
