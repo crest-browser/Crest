@@ -408,7 +408,7 @@ enum BrowserLayoutEdit {
     }
 
     /// Whether the side along `edge` of `layout` stands as a rail.
-    private static func isRail(_ edge: LayoutEdge, in layout: DeviceLayout) -> Bool {
+    static func isRail(_ edge: LayoutEdge, in layout: DeviceLayout) -> Bool {
         guard edge.isSide, let region = layout.regions.first(where: { $0.edge == edge }) else { return false }
         return region.extent > 0 && region.extent <= Double(LayoutEdge.railMaximumWidth)
     }
@@ -450,6 +450,13 @@ enum BrowserLayoutEdit {
     static func keptPieces(of edge: LayoutEdge, in layout: DeviceLayout) -> [UUID] {
         rows(of: edge, in: layout).flatMap(\.items).compactMap(BrowserLayoutPlan.piece)
             .filter { $0.kind != .flexibleSpace }.map(\.id)
+    }
+
+    /// The pieces down the side along `edge` in `layout` that have no rail
+    /// form, such as the window's buttons, which keep it wide.
+    static func wideOnlyPieces(of edge: LayoutEdge, in layout: DeviceLayout) -> [UUID] {
+        (layout.regions.first { $0.edge == edge }?.items ?? []).flatMap(BrowserLayoutPlan.pieces)
+            .filter { !$0.kind.hasRailForm }.map(\.id)
     }
 
     /// The rows of the bar along `edge` in `layout`.

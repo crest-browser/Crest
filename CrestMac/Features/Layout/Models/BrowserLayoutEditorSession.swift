@@ -104,8 +104,9 @@ final class BrowserLayoutEditorSession {
     /// the core keeps it there. The canvas draws it itself.
     @ObservationIgnored private(set) var sizing: DeviceLayout?
     /// The layout with a region as its grabber drags it: a closed one
-    /// opened, or a bar given another row or giving one up, which the
-    /// editor draws in full, the page making room for it.
+    /// opened, a bar given another row or giving one up, or a side turned
+    /// from a rail to a wide side or back, which the editor draws in full,
+    /// the page making room for it.
     private(set) var opening: DeviceLayout?
     /// What the editor has picked: a piece, a side or bar, or a corner.
     var selected: Selection?
@@ -454,6 +455,52 @@ final class BrowserLayoutEditorSession {
         drafter?()
     }
 
+    // MARK: - Actions - Side Widths
+
+    /// Whether the side along `edge` may stand as a rail: not where a piece
+    /// down it has no rail form, such as the window's buttons.
+    func allowsRail(_ edge: LayoutEdge) -> Bool {
+        guard let shown else { return false }
+        if BrowserLayoutEdit.isRail(edge, in: shown) { return true }
+        let rail = BrowserLayoutEdit.settingExtent(of: edge, to: Double(LayoutEdge.railMinimumWidth), in: shown)
+        return problem(in: rail) == nil
+    }
+
+    /// Shows the side along `edge` `extent` wide while its handle is dragged:
+    /// as a rail or a wide side where that turns it from the one to the
+    /// other, its pieces taking the other form, or as it is.
+    func draftExtent(of edge: LayoutEdge, _ extent: Double) {
+        guard let shown, drag == nil, sizing == nil else { return }
+        let isRail = extent <= Double(LayoutEdge.railMaximumWidth)
+        let draft =
+            isRail == BrowserLayoutEdit.isRail(edge, in: shown)
+            ? nil : BrowserLayoutEdit.settingExtent(of: edge, to: extent, in: shown)
+        guard draft != opening else { return }
+        if let draft, let problem = problem(in: draft) {
+            message = String(localized: problem.message)
+            return
+        }
+        opening = draft
+        drafter?()
+    }
+
+    /// Lets go of the form a side's dragged handle drew it in, once the
+    /// width it was let go at is kept, or the drag ends without one.
+    func endExtent() {
+        guard opening != nil else { return }
+        opening = nil
+        drafter?()
+    }
+
+    /// Says a drag on the side along `edge` met the narrowest a wide side
+    /// stands, where a piece down it has no rail form: those pieces shake,
+    /// and the trackpad taps.
+    func sideHitFloor(_ edge: LayoutEdge) {
+        guard let shown else { return }
+        shaker?(BrowserLayoutEdit.wideOnlyPieces(of: edge, in: shown))
+        NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+    }
+
     // MARK: - Actions - Keyboard
 
     /// Picks the piece after the picked one in reading order, or before it
@@ -676,7 +723,8 @@ final class BrowserLayoutEditorSession {
     }
 
     private func refuse(_ rejection: Rejection) {
-        message = rejection.explanation
+        // A layout rule refused says which, in its own words.
+        message = rejection.layoutRefused.map { String(localized: $0.problem.message) } ?? rejection.explanation
         // A layout changed elsewhere since this session read it: start over
         // from the one that stands.
         follow()

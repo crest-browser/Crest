@@ -57,8 +57,18 @@ struct BrowserLayoutEditorView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.browserWindowControlsCenterY) private var windowControlsCenterY
+    /// The width each side whose handle is dragged lays its pieces out at:
+    /// the whole columns its edge has room for.
     @State private var widthDrafts: [LayoutEdge: CGFloat] = [:]
     @State private var widthStarts: [LayoutEdge: CGFloat] = [:]
+    /// How wide each side draws while its handle is dragged: as far as the
+    /// pointer reaches, so the handle stays under it.
+    @State private var sideReaches: [LayoutEdge: CGFloat] = [:]
+    /// The narrowest each dragged side may stand: a rail, or its narrowest
+    /// wide width where a piece down it has no rail form.
+    @State private var sideFloors: [LayoutEdge: CGFloat] = [:]
+    /// The sides whose drag has gone past the narrowest they may stand.
+    @State private var sidesAtFloor: Set<LayoutEdge> = []
     /// The layout revision each side's width drag began over. A drag the
     /// layout changed under stops until its handle is let go.
     @State private var widthRevisions: [LayoutEdge: Int64?] = [:]
@@ -183,7 +193,8 @@ struct BrowserLayoutEditorView: View {
             }
             BrowserLayoutEditorCanvasView(
                 session: session, pieces: pieces.lifted, layout: session.shown, measure: measure(size: frame.size),
-                selection: session.selection, takesChanges: pieces.editor != nil, followsBar: !barDepths.isEmpty
+                selection: session.selection, takesChanges: pieces.editor != nil,
+                followsEdge: !barDepths.isEmpty || !sideReaches.isEmpty
             )
             .frame(width: frame.size.width, height: frame.size.height)
             if pieces.editor != nil {
@@ -257,7 +268,8 @@ struct BrowserLayoutEditorView: View {
                 .readout(
                     widthDrafts[side.region.edge].map { width in
                         Text("^[\(BrowserLayoutGrid.count(ofSide: width)) column](inflect: true)")
-                    }
+                    },
+                    isAtLimit: sidesAtFloor.contains(side.region.edge)
                 )
                 .onDisappear { dropWidth(of: side.region.edge) }
                 .position(x: side.edge == .leading ? rect.maxX : rect.minX, y: rect.midY)
@@ -306,7 +318,11 @@ struct BrowserLayoutEditorView: View {
                 growth, along: edge, within: Self.depth(least) - base...Self.depth(LayoutEdge.maximumBarRows) - base)
         let drafted = (least...LayoutEdge.maximumBarRows).last { Self.depth($0) <= reach + 0.5 }
         barDepths[edge] = reach
-        let isAtFloor = least > 0 && -(dragSlack[edge] ?? 0) > (Self.depth(least) - Self.depth(least - 1)) / 2
+        // At its floor, past half the next row up: turned back, it gives way
+        // at once and stops shaking.
+        let isAtFloor =
+            least > 0 && reach <= Self.depth(least) + 0.5
+            && -(dragSlack[edge] ?? 0) > (Self.depth(least) - Self.depth(least - 1)) / 2
         if isAtFloor != barsAtFloor.contains(edge) {
             if isAtFloor {
                 barsAtFloor.insert(edge)
@@ -368,7 +384,10 @@ struct BrowserLayoutEditorView: View {
         }
         let isOpen = depth >= CGFloat(LayoutEdge.railMinimumWidth) / 2
         let width = taking(depth, along: edge, within: 0...CGFloat(LayoutEdge.wideMaximumWidth))
-        settle(edge, at: isOpen ? BrowserLayoutGrid.settled(width) : nil)
+        // The side's edge follows the pointer, its columns coming in once
+        // it has room for them.
+        sideReaches[edge] = isOpen ? max(width, CGFloat(LayoutEdge.railMinimumWidth)) : nil
+        settle(edge, at: isOpen ? BrowserLayoutGrid.fitting(width) : nil)
         session.draftOpening(edge, isOpen: isOpen)
     }
 
@@ -378,9 +397,15 @@ struct BrowserLayoutEditorView: View {
         openingStarts[edge] = nil
         guard edge.isSide else { return endRows(along: edge) }
         dragSlack[edge] = nil
-        let width = widthDrafts.removeValue(forKey: edge) ?? CGFloat(LayoutEdge.standardSideWidth)
-        guard session.opening != nil else { return }
-        session.endOpening(edge, extent: Double(width))
+        let reach = sideReaches[edge]
+        // Let go, the side glides to the width nearest its edge.
+        withAnimation(CrestMotion.collection.unlessReducingMotion(reduceMotion)) {
+            sideReaches[edge] = nil
+            widthDrafts[edge] = nil
+            guard session.opening != nil else { return }
+            let width = reach.map { BrowserLayoutGrid.settled($0) } ?? CGFloat(LayoutEdge.standardSideWidth)
+            session.endOpening(edge, extent: Double(width))
+        }
     }
 
     /// The handle at `corner`'s inner tip, which gives the corner to its
@@ -405,7 +430,8 @@ struct BrowserLayoutEditorView: View {
     private func editorFrame(of plan: BrowserLayoutPlan, size: CGSize) -> BrowserLayoutEditorFrame {
         BrowserLayoutEditorFrame(
             plan: plan, size: size, primaryWidth: shownWidth(of: plan.primary, isPrimary: true, in: plan),
-            secondaryWidth: shownWidth(of: plan.secondary, isPrimary: false, in: plan), barDepths: barDepths)
+            secondaryWidth: shownWidth(of: plan.secondary, isPrimary: false, in: plan), sideReaches: sideReaches,
+            barDepths: barDepths)
     }
 
     /// Where any layout stands in the editor in a window `size` large, which
@@ -415,6 +441,7 @@ struct BrowserLayoutEditorView: View {
     private func measure(size: CGSize) -> BrowserLayoutEditorCanvas.Measuring {
         let primary = model.sidebarWidth
         let drafts = widthDrafts
+        let sideReaches = sideReaches
         let barDepths = barDepths
         let pinnedGrid = pinnedGrid
         let pinnedRows = pinnedGrid.map { (tile: $0.tileHeight, spacing: $0.tileSpacing) }
@@ -429,7 +456,7 @@ struct BrowserLayoutEditorView: View {
             let secondaryWidth = plan.secondary.map { drafts[$0.region.edge] ?? plan.secondaryWidth } ?? 0
             let frame = BrowserLayoutEditorFrame(
                 plan: plan, size: size, primaryWidth: primaryWidth, secondaryWidth: secondaryWidth,
-                barDepths: barDepths)
+                sideReaches: sideReaches, barDepths: barDepths)
             return .init(
                 plan: plan, frame: frame,
                 frames: BrowserLayoutEditorFrames(
@@ -469,31 +496,59 @@ struct BrowserLayoutEditorView: View {
     }
 
     /// Widens `side` from `width` by `growth`, how far its handle has been
-    /// dragged toward the page, or narrows it for less than nothing, a
-    /// whole column at a time, as a bar's grabber gives it a whole row.
+    /// dragged toward the page, or narrows it for less than nothing: its
+    /// edge follows the pointer, and its pieces lay out at each count of
+    /// columns once the side has room for it, as a bar's rows come in. A
+    /// side holding a piece with no rail form stops at its narrowest wide
+    /// width, which shakes those pieces when the drag goes past half the
+    /// way to a rail.
     private func draftWidth(of side: BrowserLayoutPlan.Side, by growth: CGFloat, from width: CGFloat, isPrimary: Bool) {
         let edge = side.region.edge
         let revision = session.shown?.revision
         guard widthRevisions[edge] == nil || widthRevisions[edge] == revision else {
+            sideReaches[edge] = nil
             widthDrafts[edge] = nil
+            session.endExtent()
             return
         }
         widthRevisions[edge] = revision
         let start = widthStarts[edge] ?? width
         widthStarts[edge] = start
-        // The sidebar keeps each window's own width, which goes no narrower
-        // or wider than a window lets its sidebar go.
-        let range =
-            isPrimary
-            ? BrowserChromeLayout.sidebarMinimumWidth...BrowserChromeLayout.sidebarMaximumWidth
-            : BrowserLayoutGrid.wideRange
-        let moved = taking(
-            growth, along: edge, within: CGFloat(LayoutEdge.railMinimumWidth) - start...range.upperBound - start)
-        settle(edge, at: BrowserLayoutGrid.settled(start + moved, in: range))
+        let range = Self.widthRange(isPrimary: isPrimary)
+        let floor =
+            sideFloors[edge]
+            ?? (session.allowsRail(edge)
+                ? CGFloat(LayoutEdge.railMinimumWidth) : BrowserLayoutGrid.narrowestWide(in: range))
+        sideFloors[edge] = floor
+        let reach = start + taking(growth, along: edge, within: floor - start...range.upperBound - start)
+        sideReaches[edge] = reach
+        let rail = CGFloat(LayoutEdge.railMinimumWidth)
+        let isAtFloor = floor > rail && reach <= floor + 0.5 && -(dragSlack[edge] ?? 0) > (floor - rail) / 2
+        if isAtFloor != sidesAtFloor.contains(edge) {
+            if isAtFloor {
+                sidesAtFloor.insert(edge)
+                session.sideHitFloor(edge)
+            } else {
+                sidesAtFloor.remove(edge)
+            }
+        }
+        let fits = BrowserLayoutGrid.fitting(reach, in: range, from: floor)
+        guard fits != widthDrafts[edge] else { return }
+        session.draftExtent(of: edge, Double(fits))
+        settle(edge, at: fits)
     }
 
-    /// Draws the side along `edge` `width` wide while it is dragged, moving
-    /// to each new count of columns as a piece moves to its new place.
+    /// The widths a side may take: the sidebar's, which keeps each window's
+    /// own width, no narrower or wider than a window lets it go, or a wide
+    /// side's.
+    private static func widthRange(isPrimary: Bool) -> ClosedRange<CGFloat> {
+        isPrimary
+            ? BrowserChromeLayout.sidebarMinimumWidth...BrowserChromeLayout.sidebarMaximumWidth
+            : BrowserLayoutGrid.wideRange
+    }
+
+    /// Lays the side along `edge` out `width` wide while it is dragged,
+    /// moving to each new count of columns as a piece moves to its new place.
     private func settle(_ edge: LayoutEdge, at width: CGFloat?) {
         guard widthDrafts[edge] != width else { return }
         withAnimation(CrestMotion.collection.unlessReducingMotion(reduceMotion)) {
@@ -501,26 +556,45 @@ struct BrowserLayoutEditorView: View {
         }
     }
 
-    /// Settles a dragged side as a rail or a wide side, as a layout change
-    /// Undo takes back. A wide sidebar keeps each window's own width, which
-    /// its edge sets outside the editor, so a drag that leaves it wide snaps
-    /// back to that width.
+    /// Settles a dragged side at the width nearest where its edge was let
+    /// go, a rail or a wide side, as a layout change Undo takes back, and
+    /// glides it there. A wide sidebar keeps each window's own width, which
+    /// its edge sets outside the editor, so a drag that leaves it wide
+    /// sets that width.
     private func commitWidth(of side: BrowserLayoutPlan.Side, isPrimary: Bool) {
         let edge = side.region.edge
+        let reach = sideReaches[edge]
+        let floor = sideFloors[edge] ?? CGFloat(LayoutEdge.railMinimumWidth)
         widthStarts[edge] = nil
         dragSlack[edge] = nil
+        sideFloors[edge] = nil
+        sidesAtFloor.remove(edge)
         let began = widthRevisions.removeValue(forKey: edge)
-        guard let draft = widthDrafts.removeValue(forKey: edge), began == session.shown?.revision else { return }
-        let settled = BrowserLayoutEdit.settledWidth(Double(draft))
-        let isWide = settled >= Double(LayoutEdge.wideMinimumWidth)
-        guard isPrimary, isWide else {
-            session.setWidth(of: edge, to: settled)
+        withAnimation(CrestMotion.collection.unlessReducingMotion(reduceMotion)) {
+            sideReaches[edge] = nil
+            let draft = widthDrafts.removeValue(forKey: edge)
+            if let reach, draft != nil, began == session.shown?.revision {
+                let settled = BrowserLayoutGrid.settled(reach, in: Self.widthRange(isPrimary: isPrimary), from: floor)
+                keepWidth(of: edge, Double(settled), isPrimary: isPrimary)
+            }
+            session.endExtent()
+        }
+    }
+
+    /// Keeps the side along `edge` `width` wide. The side drawn while its
+    /// handle is dragged may wear the other form, so the layout kept says
+    /// which it has.
+    private func keepWidth(of edge: LayoutEdge, _ width: Double, isPrimary: Bool) {
+        guard isPrimary, width >= Double(LayoutEdge.wideMinimumWidth) else {
+            session.setWidth(of: edge, to: width)
             return
         }
-        if side.isRail { session.setWidth(of: edge, to: Double(LayoutEdge.standardSideWidth)) }
+        if session.shown.map({ BrowserLayoutEdit.isRail(edge, in: $0) }) == true {
+            session.setWidth(of: edge, to: Double(LayoutEdge.standardSideWidth))
+        }
         // A wide sidebar keeps the person's own width, as dragging its edge
         // outside the editor does, and new windows open with it.
-        if let committed = model.commitSidebarWidth(CGFloat(settled)) {
+        if let committed = model.commitSidebarWidth(CGFloat(width)) {
             BrowserRootSidebarWidthPersistence.write(Double(committed))
         }
     }
@@ -532,5 +606,9 @@ struct BrowserLayoutEditorView: View {
         dragSlack[edge] = nil
         widthRevisions[edge] = nil
         widthDrafts[edge] = nil
+        sideReaches[edge] = nil
+        sideFloors[edge] = nil
+        sidesAtFloor.remove(edge)
+        session.endExtent()
     }
 }

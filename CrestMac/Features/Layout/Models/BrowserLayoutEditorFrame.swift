@@ -12,8 +12,14 @@ struct BrowserLayoutEditorFrame {
     // MARK: - Variables
 
     let size: CGSize
+    /// How wide each side stands: as far as its edge reaches while its
+    /// handle is dragged.
     let leftWidth: CGFloat
     let rightWidth: CGFloat
+    /// How wide each side's pieces lay out: the whole columns its dragged
+    /// edge has room for, or the side's width.
+    let leftContent: CGFloat
+    let rightContent: CGFloat
     let topHeight: CGFloat
     let bottomHeight: CGFloat
     /// What holds each corner where its side and its bar are both open.
@@ -21,33 +27,40 @@ struct BrowserLayoutEditorFrame {
 
     // MARK: - Initializers
 
-    /// `plan`'s regions in a window `size` large, its sides `primaryWidth`
-    /// and `secondaryWidth` wide, and a bar its grabber is dragging as deep
-    /// as `barDepths` has it.
+    /// `plan`'s regions in a window `size` large, its sides' pieces laid
+    /// out `primaryWidth` and `secondaryWidth` wide, a side whose handle is
+    /// dragged as wide as `sideReaches` has it, and a bar its grabber is
+    /// dragging as deep as `barDepths` has it.
     @MainActor
     init(
         plan: BrowserLayoutPlan, size: CGSize, primaryWidth: CGFloat, secondaryWidth: CGFloat,
-        barDepths: [LayoutEdge: CGFloat] = [:]
+        sideReaches: [LayoutEdge: CGFloat] = [:], barDepths: [LayoutEdge: CGFloat] = [:]
     ) {
         self.size = size
         let primaryOnLeft = plan.primary?.edge != .trailing
+        let primaryReach = plan.primary.flatMap { sideReaches[$0.region.edge] } ?? primaryWidth
+        let secondaryReach = plan.secondary.flatMap { sideReaches[$0.region.edge] } ?? secondaryWidth
         // Both sides stay on show to edit: in a window too narrow for them
         // and the page, each gives way in proportion to what it has above a
         // rail's width, whether or not the window shows it, and draws as a
         // rail when what is left is too narrow for its rows.
         let room = max(0, size.width - BrowserLayoutPlan.minimumPageWidth)
         let floor = CGFloat(LayoutEdge.railMinimumWidth)
-        let primaryFloor = min(primaryWidth, floor)
-        let secondaryFloor = min(secondaryWidth, floor)
-        let above = primaryWidth - primaryFloor + secondaryWidth - secondaryFloor
-        let spare = max(0, room - primaryFloor - secondaryFloor)
-        let scale = primaryWidth + secondaryWidth > room && above > 0 ? min(1, spare / above) : 1
-        let primaryWidth = primaryFloor + (primaryWidth - primaryFloor) * scale
-        let secondaryWidth = secondaryFloor + (secondaryWidth - secondaryFloor) * scale
-        let left = primaryOnLeft ? primaryWidth : secondaryWidth
-        let right = primaryOnLeft ? secondaryWidth : primaryWidth
-        leftWidth = plan.primary == nil && plan.secondary == nil ? 0 : left
-        rightWidth = right
+        let above = max(0, primaryReach - floor) + max(0, secondaryReach - floor)
+        let spare = max(0, room - min(primaryReach, floor) - min(secondaryReach, floor))
+        let scale = primaryReach + secondaryReach > room && above > 0 ? min(1, spare / above) : 1
+        func given(_ width: CGFloat) -> CGFloat {
+            min(width, floor) + max(0, width - floor) * scale
+        }
+        let primary = (given(primaryReach), min(given(primaryWidth), given(primaryReach)))
+        let secondary = (given(secondaryReach), min(given(secondaryWidth), given(secondaryReach)))
+        let left = primaryOnLeft ? primary : secondary
+        let right = primaryOnLeft ? secondary : primary
+        let hasSides = plan.primary != nil || plan.secondary != nil
+        leftWidth = hasSides ? left.0 : 0
+        leftContent = hasSides ? left.1 : 0
+        rightWidth = right.0
+        rightContent = right.1
         topHeight = barDepths[.top] ?? plan.top?.height ?? 0
         bottomHeight = barDepths[.bottom] ?? plan.bottom?.height ?? 0
         var owners: [LayoutCorner: LayoutCornerOwner] = [:]
@@ -69,6 +82,15 @@ struct BrowserLayoutEditorFrame {
         return edge == .leading
             ? CGRect(x: 0, y: minY, width: leftWidth, height: maxY - minY)
             : CGRect(x: size.width - rightWidth, y: minY, width: rightWidth, height: maxY - minY)
+    }
+
+    /// Where the side along `edge` lays out its pieces: from the window's
+    /// edge, as wide as the whole columns its edge has room for.
+    func sideContent(_ edge: HorizontalEdge) -> CGRect {
+        let rect = side(edge)
+        let width = edge == .leading ? leftContent : rightContent
+        return CGRect(
+            x: edge == .leading ? rect.minX : rect.maxX - width, y: rect.minY, width: width, height: rect.height)
     }
 
     var top: CGRect { bar(.top, y: 0, height: topHeight) }

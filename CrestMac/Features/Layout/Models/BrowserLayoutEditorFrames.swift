@@ -162,11 +162,11 @@ struct BrowserLayoutEditorFrames {
         self.blockGap = blockGap
         self.titleLine = titleLine
         for side in [plan.primary, plan.secondary].compactMap({ $0 }) {
-            placeSide(side, in: frame.side(side.edge), plan: plan)
+            placeSide(side, in: frame.sideContent(side.edge), plan: plan)
         }
         // The bars carry the sidebar's columns across the page.
         let barGrid =
-            plan.primary.flatMap { $0.isRail ? nil : BrowserLayoutGrid(width: frame.side($0.edge).width) }
+            plan.primary.flatMap { $0.isRail ? nil : BrowserLayoutGrid(width: frame.sideContent($0.edge).width) }
             ?? .standard
         for bar in [plan.top, plan.bottom].compactMap({ $0 }) {
             placeBar(bar, in: frame.rect(of: bar.region.edge), grid: barGrid)

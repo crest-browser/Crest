@@ -122,9 +122,28 @@ struct BrowserLayoutGrid: Equatable, Sendable {
     static let wideRange = CGFloat(LayoutEdge.wideMinimumWidth)...CGFloat(LayoutEdge.wideMaximumWidth)
 
     /// The width a side settles at nearest `width`, a wide one within
-    /// `range`.
-    @MainActor static func settled(_ width: CGFloat, in range: ClosedRange<CGFloat> = wideRange) -> CGFloat {
-        sideWidths(in: range).min { abs($0 - width) < abs($1 - width) } ?? width
+    /// `range`, and none narrower than `floor`.
+    @MainActor static func settled(
+        _ width: CGFloat, in range: ClosedRange<CGFloat> = wideRange,
+        from floor: CGFloat = CGFloat(LayoutEdge.railMinimumWidth)
+    ) -> CGFloat {
+        sideWidths(in: range).filter { $0 >= floor }.min { abs($0 - width) < abs($1 - width) } ?? width
+    }
+
+    /// The widest a side settles at that a side `width` wide has room for,
+    /// as a dragged edge brings each column in once it has, a wide one
+    /// within `range`, and none narrower than `floor`.
+    @MainActor static func fitting(
+        _ width: CGFloat, in range: ClosedRange<CGFloat> = wideRange,
+        from floor: CGFloat = CGFloat(LayoutEdge.railMinimumWidth)
+    ) -> CGFloat {
+        let widths = sideWidths(in: range).filter { $0 >= floor }
+        return widths.last { $0 <= width + 0.5 } ?? widths.first ?? width
+    }
+
+    /// The narrowest a wide side within `range` settles at.
+    @MainActor static func narrowestWide(in range: ClosedRange<CGFloat> = wideRange) -> CGFloat {
+        sideWidths(in: range).first { $0 > CGFloat(LayoutEdge.railMaximumWidth) } ?? range.lowerBound
     }
 
     /// How many columns a side `width` wide stands on, counting a rail as

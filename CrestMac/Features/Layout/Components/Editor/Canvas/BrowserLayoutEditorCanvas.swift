@@ -42,9 +42,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let selection: UUID?
         let takesChanges: Bool
         let reduceMotion: Bool
-        /// Whether a bar's edge follows the pointer, which the canvas
-        /// follows at once; let go, the bar glides to the rows it keeps.
-        var followsBar = false
+        /// Whether a bar's or a side's edge follows the pointer, which the
+        /// canvas follows at once; let go, the region glides to the rows or
+        /// the width it keeps.
+        var followsEdge = false
     }
 
     /// The stacking of the canvas's layers: the regions' sections, the cards
@@ -121,6 +122,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private var measured: DeviceLayout?
     /// How deep the bars stood when the canvas last drew them.
     private var drawnBars: (top: CGFloat, bottom: CGFloat)?
+    /// How wide the sides laid their pieces out when the canvas last drew
+    /// them, and whether an edge followed the pointer.
+    private var drawnContent: (left: CGFloat, right: CGFloat)?
+    private var drewFollowing = false
     private var cells: [UUID: PieceCell] = [:]
     /// What each cell draws, so a cell redraws only when that changes:
     /// the piece, its form, and for the Space's open tabs down a side,
@@ -237,12 +242,18 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         guard let scene, let painter, let layout = session.rendered else { return }
         let measure = scene.measure(layout, stretch)
         let bars = (top: measure.frame.topHeight, bottom: measure.frame.bottomHeight)
-        // Let go, a bar or a piece whose edge followed the pointer glides to
-        // the size it keeps.
+        let content = (left: measure.frame.leftContent, right: measure.frame.rightContent)
+        // Let go, a region or a piece whose edge followed the pointer glides
+        // to the size it keeps; while a side's edge follows it, its pieces
+        // glide to each count of columns it comes to.
         let settles =
-            (!scene.followsBar && drawnBars.map { $0 != bars } ?? false) || (drawnStretch != nil && stretch == nil)
+            (!scene.followsEdge && (drewFollowing || drawnBars.map { $0 != bars } ?? false))
+            || (scene.followsEdge && drawnContent.map { $0 != content } ?? false)
+            || (drawnStretch != nil && stretch == nil)
         let moves = (measured.map { $0 != layout } ?? false) || settles
         drawnBars = bars
+        drawnContent = content
+        drewFollowing = scene.followsEdge
         drawnStretch = stretch
         self.measure = measure
         measured = layout
