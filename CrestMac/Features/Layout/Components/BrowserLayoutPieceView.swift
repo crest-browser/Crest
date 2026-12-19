@@ -101,6 +101,7 @@ struct BrowserLayoutPieceView: View {
     let context: BrowserLayoutPieceContext
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.browserSidebarWidgetRuntime) private var widgetRuntime
     @Environment(\.browserLayoutGrid) private var grid
     @Environment(\.browserLayoutSpansRows) private var spansRows
@@ -493,44 +494,80 @@ struct BrowserLayoutPieceView: View {
                         librarySearch(surface, in: space)
                             .transition(.opacity)
                     } else {
-                        addressBand(space)
+                        liveAddress(space)
                             .transition(.opacity)
                     }
                 }
                 .animation(
                     CrestMotion.spaceSwipe.unlessReducingMotion(reduceMotion),
                     value: context.sidebar.utilityPresentation.surface != nil)
-            } else if form.isAcross, !context.isInEditor {
-                pagedAddress(space)
             } else {
-                addressBand(space)
+                liveAddress(space)
             }
         }
     }
 
-    /// The field across a bar: each Space a swipe has in view, in a field
-    /// of its own, sliding through the piece as the swipe goes, so the
-    /// address the swipe leaves goes out and the arriving one comes in.
+    /// The field as it stands in the window, paging with a Space swipe, or
+    /// at rest in the editor's picture.
+    @ViewBuilder private func liveAddress(_ space: SpaceModel) -> some View {
+        if context.isInEditor {
+            addressBand(space)
+        } else {
+            pagedAddress(space)
+        }
+    }
+
+    /// The field as a Space swipe pages it: the field stays, and each Space
+    /// the swipe has in view draws its address and buttons in it, sliding
+    /// through as the swipe goes, so the address the swipe leaves slides out
+    /// and the arriving one slides in behind it.
     private func pagedAddress(_ space: SpaceModel) -> some View {
-        let sample = model.layoutSwipe.sample
-        let spaceIDs = model.layoutSwipe.spaceIDs(shownID: space.id)
+        let swipe = model.layoutSwipe
+        let sample = swipe.sample
+        let spaceIDs = swipe.spaceIDs(shownID: space.id)
         return GeometryReader { proxy in
-            ZStack(alignment: .topLeading) {
+            ZStack {
                 ForEach(spaceIDs, id: \.self) { spaceID in
                     if let shown = model.browser.spaceModel(spaceID) {
                         addressBand(space, showing: shown)
                             .frame(width: proxy.size.width, height: proxy.size.height)
-                            .modifier(
-                                BrowserLayoutSpacePage(
-                                    sample: sample, spaceID: spaceID, step: proxy.size.width + grid.gap)
-                            )
+                            .modifier(BrowserLayoutSpacePage(sample: sample, spaceID: spaceID, step: proxy.size.width))
                             .allowsHitTesting(spaceID == space.id)
                             .accessibilityHidden(spaceID != space.id)
                     }
                 }
             }
+            // A settling slide moves the contents on its own curve, wherever
+            // the field stands.
+            .animation(swipe.settleAnimation, value: sample)
         }
-        .modifier(BrowserLayoutSpacePageEnds(travel: model.layoutSwipe.travel, softens: sample != nil && !reduceMotion))
+        .environment(\.browserAddressFieldDrawsSurface, false)
+        .modifier(BrowserLayoutSpacePageEnds(travel: swipe.travel, softens: sample != nil && !reduceMotion))
+        .background { addressSurface(space) }
+    }
+
+    /// The field's surface under the contents a swipe pages, which stays as
+    /// they slide: the shown page loading across it, its ring while the
+    /// field is edited, and a click on it opening the field.
+    private func addressSurface(_ space: SpaceModel) -> some View {
+        let page = model.pages.activePage
+        let handoff = model.commandPaletteHandoff(reduceMotion: reduceMotion)
+        return Color.clear
+            .browserAddressFieldSurface(
+                metrics: BrowserInteractionCapabilities().addressFieldMetrics,
+                progress: 0,
+                progressProvider: { page?.estimatedProgress ?? 0 },
+                isLoading: page?.live.isLoading == true,
+                isEditing: model.isAddressEditingBinding.wrappedValue,
+                branding: space.settings.look,
+                activate: { model.chrome.openLocation(model.address) }
+            )
+            .modifier(SurfaceToneAppearance())
+            // It goes as the field turns into the command palette, as the
+            // field's own surface does.
+            .animation(handoff.fieldAnimation.unlessReducingMotion(reduceMotion)) {
+                $0.opacity(handoff.fieldOpacity)
+            }
     }
 
     /// Whether the piece stands in the side that holds the Space pager,

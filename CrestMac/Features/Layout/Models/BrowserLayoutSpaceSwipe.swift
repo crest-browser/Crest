@@ -16,6 +16,9 @@ final class BrowserLayoutSpaceSwipe {
     /// The longest a piece stands on the Space the pager came to rest on
     /// while the window shows another.
     private static let landingWait = Duration.seconds(1)
+    /// The longest the pieces stand on the Space the pager rests on while
+    /// the window shows another and the pager doesn't set off for it.
+    private static let departureWait = Duration.seconds(1)
 
     // MARK: - Types
 
@@ -67,6 +70,17 @@ final class BrowserLayoutSpaceSwipe {
     /// whole number to the next, through the halfway point between them,
     /// whichever way the slide goes.
     private(set) var travel: CGFloat = 0
+    /// The Space the pager rests on, which the pieces stand on while no
+    /// swipe moves. A Space the person chooses shows in the window a moment
+    /// before the pager sets off for it, and the pieces wait for the pager,
+    /// so they slide with it rather than jump ahead. Nil without a pager, or
+    /// once the window has shown another Space a moment and the pager
+    /// stays.
+    private(set) var restingID: UUID?
+    /// The curve the sample moves on while a slide settles, on the slide's
+    /// own clock, which the pieces that page animate along wherever they
+    /// stand in the window; nil while a finger moves it frame by frame.
+    private(set) var settleAnimation: Animation?
     @ObservationIgnored private var presentation: SpacePagerPresentation?
     /// The Space the window shows.
     @ObservationIgnored private var shownSpaceID: @MainActor () -> UUID? = { nil }
@@ -85,6 +99,7 @@ final class BrowserLayoutSpaceSwipe {
         disconnect()
         self.presentation = presentation
         presentation?.observe(owner: self) { [weak self] in self?.receive($0) }
+        watchShownSpace()
     }
 
     func disconnect() {
@@ -92,21 +107,46 @@ final class BrowserLayoutSpaceSwipe {
         presentation = nil
         move &+= 1
         settling = nil
+        restingID = nil
         show(nil)
     }
 
-    /// The Spaces the window shows now, in the order they stand: the two a
-    /// swipe has in view, or the shown Space `shownID` alone.
+    /// The Spaces the pieces show now, in the order they stand: the two a
+    /// swipe has in view, or else the one the pager rests on, or the shown
+    /// Space `shownID`.
     func spaceIDs(shownID: UUID?) -> [UUID] {
-        guard let sample else { return shownID.map { [$0] } ?? [] }
+        guard let sample else { return (restingID ?? shownID).map { [$0] } ?? [] }
         return sample.leadingID == sample.trailingID ? [sample.leadingID] : [sample.leadingID, sample.trailingID]
     }
 
+    /// Lets the pieces go to the Space the window shows where the pager
+    /// rests on another and doesn't set off for it within a moment.
+    private func watchShownSpace() {
+        let shownID = withObservationTracking {
+            shownSpaceID()
+        } onChange: {
+            Task { @MainActor [weak self] in self?.watchShownSpace() }
+        }
+        guard presentation != nil, restingID != nil, shownID != restingID else { return }
+        let move = self.move
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.departureWait)
+            guard let self, self.move == move, self.sample == nil, self.restingID != self.shownSpaceID() else { return }
+            self.restingID = nil
+        }
+    }
+
     private func receive(_ snapshot: SpacePagerPresentation.Snapshot) {
+        if snapshot.phase == .idle {
+            let index = Int(snapshot.position.rounded())
+            let id = snapshot.spaceIDs.indices.contains(index) ? snapshot.spaceIDs[index] : nil
+            if restingID != id { restingID = id }
+        }
         if snapshot.phase == .settling, let transition = snapshot.transition, settle(along: transition, in: snapshot) {
             return
         }
         settling = nil
+        if settleAnimation != nil { settleAnimation = nil }
         guard snapshot.phase != .idle,
             let interpolation = SpacePagerInterpolation(position: snapshot.position, count: snapshot.spaceIDs.count),
             interpolation.lower != interpolation.upper
@@ -150,6 +190,7 @@ final class BrowserLayoutSpaceSwipe {
         guard endID == leadingID || endID == trailingID else { return false }
         move &+= 1
         settling = transition
+        settleAnimation = transition.animation
         // Where the slide sets off, unless a swipe already stands between
         // the two, which the slide goes on from.
         let startID = endID == leadingID ? trailingID : leadingID

@@ -114,6 +114,9 @@ struct BrowserLayoutTabStrip: View {
                     }
                 }
             }
+            // A settling slide moves the pages on its own curve, wherever
+            // the piece stands.
+            .animation(pages ? model.layoutSwipe.settleAnimation : nil, value: sample)
         }
         .modifier(BrowserLayoutSpacePageEnds(travel: model.layoutSwipe.travel, softens: sample != nil && !reduceMotion))
         .accessibilityElement(children: .contain)

@@ -102,6 +102,9 @@ struct BrowserLayoutPinStrip: View {
                 }
             }
         }
+        // A settling slide moves the pages on its own curve, wherever the
+        // piece stands.
+        .animation(showsPlaces ? nil : model.layoutSwipe.settleAnimation, value: model.layoutSwipe.sample)
         .frame(minWidth: pages ? 0 : nil, maxWidth: pages ? .infinity : nil, alignment: .topLeading)
         .modifier(BrowserLayoutSpacePageEnds(travel: model.layoutSwipe.travel, softens: slides))
     }
