@@ -590,15 +590,20 @@ struct BrowserLayoutRegionContent<Content: View>: View {
     let plan: BrowserLayoutPlan
     let windowControls: BrowserWindowControlsAnchor
     let commandSurfaceNamespace: Namespace.ID
-    /// Hears when the Library's flyout shows or goes.
+    /// Hears when something of the region's comes out over the page, or goes.
     var flyoutChanged: ((Bool) -> Void)? = nil
     @ViewBuilder let content: (BrowserLayoutPieceContext) -> Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var libraryFlyout = BrowserSidebarLibraryFlyoutPresentation()
+    @State private var spaceSelector = BrowserLayoutSpaceSelectorPresentation()
 
     /// Whether the layout editor is open over the window.
     private var isUnderEditor: Bool { model.chrome.layoutEditor != nil }
+
+    /// Whether something of the region's stands out over the page: the
+    /// Library's flyout or the Space Selector's list.
+    private var showsFlyout: Bool { libraryFlyout.isShown || spaceSelector.phase.isListed }
 
     // MARK: - Actions - Presentation
 
@@ -606,8 +611,23 @@ struct BrowserLayoutRegionContent<Content: View>: View {
         content(
             BrowserLayoutPieceContext(
                 model: model, sidebar: context, plan: plan, windowControls: windowControls,
-                commandSurfaceNamespace: commandSurfaceNamespace, libraryFlyout: libraryFlyout)
+                commandSurfaceNamespace: commandSurfaceNamespace, libraryFlyout: libraryFlyout,
+                spaceSelector: spaceSelector)
         )
+        .overlay {
+            // The Space Selector's list grows out of its control over the
+            // region.
+            if spaceSelector.phase.isListed, !isUnderEditor {
+                GeometryReader { proxy in
+                    let region = proxy.frame(in: .global)
+                    BrowserLayoutSpaceSelectorList(
+                        browser: model.browser, presentation: spaceSelector,
+                        control: spaceSelector.controlFrame.offsetBy(dx: -region.minX, dy: -region.minY),
+                        form: spaceSelector.form, space: proxy.size, region: region,
+                        standsAtLeadingEdge: region.minX < proxy.size.width, selectSpace: context.selectSpace)
+                }
+            }
+        }
         .overlayPreferenceValue(BrowserSidebarLibraryFlyout.CornerAnchor.self) { anchor in
             // The layout editor draws the window's chrome for itself, the
             // Library's corner included, over this one.
@@ -623,9 +643,12 @@ struct BrowserLayoutRegionContent<Content: View>: View {
             if isOpen { libraryFlyout.dismiss() }
         }
         .onChange(of: isUnderEditor) { _, isUnder in
-            if isUnder { libraryFlyout.dismiss() }
+            if isUnder {
+                libraryFlyout.dismiss()
+                spaceSelector.dismiss()
+            }
         }
-        .onChange(of: libraryFlyout.isShown) { _, isShown in flyoutChanged?(isShown) }
-        .onDisappear { if libraryFlyout.isShown { flyoutChanged?(false) } }
+        .onChange(of: showsFlyout) { _, isShown in flyoutChanged?(isShown) }
+        .onDisappear { if showsFlyout { flyoutChanged?(false) } }
     }
 }

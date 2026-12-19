@@ -422,6 +422,14 @@ final class BrowserDeviceAppearanceStore {
     var pinsFillRow: Bool {
         didSet { saveSoon() }
     }
+    /// Where pinned extensions stand in the room their piece keeps.
+    var pinnedExtensionAlignment: PinnedExtensionAlignment {
+        didSet { saveSoon() }
+    }
+    /// How the widget deck shows its widgets: compact capsules or full cards.
+    var widgetLook: WidgetLook {
+        didSet { saveSoon() }
+    }
     /// Whether folders keep their highlight when the pointer is elsewhere and
     /// none of their tabs is selected.
     var foldersAlwaysVisible: Bool {
@@ -576,6 +584,9 @@ final class BrowserDeviceAppearanceStore {
         pinsFillRow =
             defaults.object(forKey: BrowserSidebarDensityPreference.pinsFillRowKey) as? Bool
             ?? BrowserLookAndFeelDefaults.pinsFillRow
+        // Never kept anywhere but the core, which brings in the person's choice.
+        pinnedExtensionAlignment = DeviceAppearance.default.pinnedExtensionAlignment
+        widgetLook = DeviceAppearance.default.widgetLook
         foldersAlwaysVisible =
             defaults.object(forKey: BrowserFolderAppearancePreference.alwaysVisibleKey) as? Bool
             ?? BrowserLookAndFeelDefaults.foldersAlwaysVisible
@@ -727,6 +738,8 @@ final class BrowserDeviceAppearanceStore {
         seed.peekOpenLength = peekOpenDuration
         seed.spaceManagerOpenLength = spaceManagerOpenLength
         seed.libraryLayout = libraryLayout
+        seed.pinnedExtensionAlignment = pinnedExtensionAlignment
+        seed.widgetLook = widgetLook
         seed.tabs.selectedTabOpacity = tabs.selectedTabOpacity
         seed.tabs.pinFill = tabs.pinFill
         seed.tabs.pinGlow = tabs.pinGlow
@@ -801,6 +814,8 @@ final class BrowserDeviceAppearanceStore {
         update(\.peekOpenDuration, appearance.peekOpenLength)
         update(\.spaceManagerOpenLength, appearance.spaceManagerOpenLength)
         update(\.libraryLayout, appearance.libraryLayout)
+        update(\.pinnedExtensionAlignment, appearance.pinnedExtensionAlignment)
+        update(\.widgetLook, appearance.widgetLook)
         update(\.tabs.selectedTabOpacity, appearance.tabs.selectedTabOpacity)
         update(\.tabs.pinFill, appearance.tabs.pinFill)
         update(\.tabs.pinGlow, appearance.tabs.pinGlow)
@@ -897,6 +912,8 @@ final class BrowserDeviceAppearanceStore {
         append(\.sidebarSpacing) { ChooseSidebarSpacing(spacing: $0) }
         append(\.pinLayout) { ChoosePinLayout(layout: $0) }
         append(\.libraryLayout) { ChooseLibraryLayout(layout: $0) }
+        append(\.pinnedExtensionAlignment) { ChoosePinnedExtensionAlignment(alignment: $0) }
+        append(\.widgetLook) { ChooseWidgetLook(look: $0) }
         append(\.spaceIconSizing) { ChooseSpaceIconSizing(sizing: $0) }
         append(\.spaceIcons) { display in
             if let display { return ChooseSpaceIconDisplay(display: display) }

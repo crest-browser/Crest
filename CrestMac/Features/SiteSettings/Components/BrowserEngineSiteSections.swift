@@ -66,6 +66,17 @@ enum BrowserEngineExtensionPopups {
     @MainActor static func closeAll() {}
 }
 
+/// No pinned extensions on a layout's cells without extensions.
+struct BrowserEngineLayoutExtensions: View {
+    let space: SpaceModel
+    let page: BrowserPage?
+    let browser: BrowserStore
+    let arrangement: BrowserPinnedExtensionArrangement
+    var mayAct: () -> Bool = { true }
+
+    var body: some View { EmptyView() }
+}
+
 /// No pinned extension actions in a Quick Window's toolbar without extensions.
 struct BrowserEngineToolbarAccessory: View {
     let page: BrowserPage?

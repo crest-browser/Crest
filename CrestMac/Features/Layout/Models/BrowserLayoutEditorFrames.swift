@@ -331,6 +331,12 @@ struct BrowserLayoutEditorFrames {
         // The plate under the pinned tabs holds their grid in from its edge.
         if !side.isRail, piece.kind == .pinnedTabs { return pinnedHeight + 2 * BrowserLayoutPlan.tileInset }
         if !side.isRail, piece.kind == .widgets { return BrowserLayoutPlan.widgetsHeight }
+        // Rows of extension cells stand the columns' spacing apart, as the
+        // cells beside each other do.
+        if !side.isRail, piece.kind == .pinnedExtensions {
+            let rows = max(1, Int(piece.units))
+            return CGFloat(rows) * BrowserLayoutPlan.unit + CGFloat(rows - 1) * BrowserLayoutGrid.spacedGap
+        }
         if !side.isRail, piece.kind == .openTabs {
             return BrowserLayoutPlan.span(max(1, Int(piece.kind.side?.minimum ?? 1)))
         }
@@ -529,6 +535,7 @@ struct BrowserLayoutEditorFrames {
         let span = holdingPins(
             form == .column
                 ? (piece.kind.side?.grows == true || BrowserLayoutPlan.spreadsOverRows(piece.kind)
+                    || piece.kind == .pinnedExtensions
                     ? piece.kind.side : nil)
                 : form.isAcross ? (piece.kind.bar ?? piece.kind.side) : (piece.kind.rail ?? piece.kind.bar),
             of: piece, form: form, width: frame.width)
@@ -543,11 +550,16 @@ struct BrowserLayoutEditorFrames {
         // Down a wide side, the pinned tabs step a row of their grid at a
         // time, their plate holding the grid in from its ends.
         let stepsByRows = form == .column && BrowserLayoutPlan.spreadsOverRows(piece.kind)
+        // Rows of extension cells stand the columns' spacing apart.
+        let cellRows = form == .column && piece.kind == .pinnedExtensions ? across : nil
         placements.append(
             Placement(
                 piece: piece, form: form, frame: frame, span: span, reach: reach,
-                pitch: stepsByRows ? pinnedPitch : grid?.pitch ?? BrowserLayoutPlan.unit + BrowserLayoutPlan.gutter,
-                gap: stepsByRows ? pinnedGap : grid?.gap ?? BrowserLayoutPlan.gutter,
+                pitch: stepsByRows
+                    ? pinnedPitch
+                    : cellRows.map { BrowserLayoutPlan.unit + $0.gap } ?? grid?.pitch ?? BrowserLayoutPlan.unit
+                        + BrowserLayoutPlan.gutter,
+                gap: stepsByRows ? pinnedGap : cellRows?.gap ?? grid?.gap ?? BrowserLayoutPlan.gutter,
                 margin: stepsByRows ? 2 * BrowserLayoutPlan.tileInset : 0, columns: columns, grid: across,
                 line: form.isAcross ? grid : nil, firstColumn: place?.first ?? 0, columnCount: place?.columns ?? 0))
         pieces[piece.id] = frame

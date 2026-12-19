@@ -11,6 +11,8 @@ struct BrowserLayoutPieceContext {
     let windowControls: BrowserWindowControlsAnchor
     let commandSurfaceNamespace: Namespace.ID
     let libraryFlyout: BrowserSidebarLibraryFlyoutPresentation
+    /// Whether the region's Space Selector stands open.
+    let spaceSelector: BrowserLayoutSpaceSelectorPresentation
     /// The editor the pieces are edited in, or nil outside it.
     private(set) var editor: BrowserLayoutEditorContext?
     /// Whether the pieces are drawn in the layout editor, where they stand
@@ -127,16 +129,14 @@ struct BrowserLayoutPieceView: View {
     private var unitsWidth: CGFloat? {
         // Pins across stand as long as their cells, whatever their least.
         if pinReach != nil, form.isAcross { return fixedWidth }
+        if sizesToExtensions { return nil }
         guard kind.controlUnits == nil, kind.minimumWidth > 0, let fixedWidth, CGFloat(kind.minimumWidth) < fixedWidth
         else { return nil }
         return fixedWidth
     }
 
     private var leastWidth: CGFloat? {
-        // The pinned extensions take only their icons' room, up to their
-        // width, and none while the Space has none pinned, as the toolbar's
-        // always have; the editor keeps their room to show where they go.
-        if kind == .pinnedExtensions, !context.isInEditor { return nil }
+        if sizesToExtensions { return nil }
         // Pins across squeeze as far as their least, and scroll, where their
         // row runs short.
         if pinReach != nil, form.isAcross, let fixedWidth { return min(CGFloat(kind.minimumWidth), fixedWidth) }
@@ -144,7 +144,9 @@ struct BrowserLayoutPieceView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if context.isInEditor, standsInForContent {
+        if context.isInEditor, kind == .pinnedExtensions {
+            extensionPlaces
+        } else if context.isInEditor, standsInForContent {
             BrowserLayoutPiecePlaceholder(kind: kind, form: form)
         } else if context.isInEditor, kind == .addressField, !form.isRail {
             BrowserLayoutAddressPicture(context: context)
@@ -180,6 +182,10 @@ struct BrowserLayoutPieceView: View {
             BrowserLayoutTabStrip(model: model, form: form)
         } else if kind == .spaceSwitcher {
             spaceSwitcher
+        } else if kind == .spaceSelector {
+            BrowserLayoutSpaceSelector(
+                browser: model.browser, form: form, presentation: context.spaceSelector,
+                isInEditor: context.isInEditor)
         } else if kind == .pinnedExtensions {
             pinnedExtensions
         } else if kind == .newTab {
@@ -199,6 +205,14 @@ struct BrowserLayoutPieceView: View {
         } else {
             flexibleSpace
         }
+    }
+
+    /// Whether the piece takes the room its pinned extensions take, which
+    /// they measure themselves: the room its size keeps while the Space has
+    /// any, more for more, and none while it has none. The editor keeps its
+    /// room to show where they go.
+    private var sizesToExtensions: Bool {
+        kind == .pinnedExtensions && !context.isInEditor
     }
 
     /// Whether the editor draws the piece as a placeholder: one that shows
@@ -239,7 +253,7 @@ struct BrowserLayoutPieceView: View {
         if form.isRail { return BrowserLayoutPlan.unit }
         // A control stands in its columns, the window's buttons in two.
         if let units = kind.controlUnits { return grid.span(Int(units)) }
-        guard form.isAcross, !growsAcross else { return nil }
+        guard form.isAcross, !growsAcross, !sizesToExtensions else { return nil }
         // Pins take a cell each, and none while there are none.
         if let pinReach { return pinReach }
         return grid.span(max(1, Int(piece.units)))
@@ -292,7 +306,12 @@ struct BrowserLayoutPieceView: View {
     /// How tall a piece down a rail, or a side in the editor, stands while
     /// its side has room: as tall as its units reach.
     private var unitsHeight: CGFloat? {
-        guard fixedHeight == nil, standsInUnitsDown else { return nil }
+        guard fixedHeight == nil, standsInUnitsDown, !sizesToExtensions else { return nil }
+        // Rows of extension cells stand the columns' spacing apart.
+        if kind == .pinnedExtensions, form == .column {
+            let rows = max(1, Int(piece.units))
+            return CGFloat(rows) * BrowserLayoutPlan.unit + CGFloat(rows - 1) * grid.gap
+        }
         if form.isRail, let pinReach { return max(BrowserLayoutPlan.unit, pinReach) }
         return BrowserLayoutPlan.span(max(1, Int(piece.units)))
     }
@@ -520,10 +539,8 @@ struct BrowserLayoutPieceView: View {
     }
 
     private var spaceStrip: some View {
-        BrowserSpaceSwitcher(
-            browser: model.browser,
-            downloadCenter: context.sidebar.pageAccess.downloadCenter,
-            capabilities: context.sidebar.capabilities,
+        BrowserLayoutSpaceWell(
+            browser: model.browser, metrics: context.sidebar.capabilities.spacePickerMetrics,
             selectSpace: context.sidebar.selectSpace
         )
         .modifier(SpacePagerColorScheme(spaces: context.sidebar.availableSpaces, shown: model.browser.shownSpace))
@@ -536,14 +553,53 @@ struct BrowserLayoutPieceView: View {
     @ViewBuilder private var pinnedExtensions: some View {
         if let space = model.browser.shownSpace, !context.isShownSpaceLocked {
             let page = spacePage(space)
-            if form.isAcross {
-                BrowserEngineToolbarAccessory(
-                    page: page, space: space, browser: model.browser, mayAct: mayAct(in: space, on: page))
-            } else {
-                BrowserEngineSidebarAccessory(
-                    space: space, browser: model.browser, pages: model.pages, mayAct: mayAct(in: space, on: page))
+            BrowserEngineLayoutExtensions(
+                space: space, page: page, browser: model.browser, arrangement: extensionArrangement(on: grid),
+                mayAct: mayAct(in: space, on: page))
+        }
+    }
+
+    /// The editor's picture of the pinned extensions: a place for each cell
+    /// their size holds, as the pinned tabs show theirs.
+    private var extensionPlaces: some View {
+        GeometryReader { proxy in
+            // Down a side the editor's cell is as wide as the piece's
+            // columns, which the piece measures from it.
+            let cells =
+                form == .column
+                ? BrowserLayoutGrid(width: proxy.size.width + 2 * BrowserLayoutGrid.inset, gap: grid.gap) : grid
+            let arrangement = extensionArrangement(on: cells)
+            let columns = arrangement.columns(for: Int(piece.units), width: proxy.size.width)
+            let rows = form.isAcross ? 1 : max(1, Int(piece.units))
+            let count = form.isRail ? rows : form.isAcross ? columns : columns * rows
+            ForEach(0..<count, id: \.self) { index in
+                let frame = arrangement.frame(
+                    ofSlot: index, count: count, width: proxy.size.width, from: .zero)
+                BrowserPinnedTabPlace(cornerRadius: BrowserLayoutPlan.plateRadius)
+                    .overlay {
+                        Image(systemName: kind.symbol)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .frame(width: frame.width, height: frame.height)
+                    .offset(x: frame.minX, y: frame.minY)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(kind.title))
+    }
+
+    /// How the pinned extensions stand: a cell each, as the line's buttons
+    /// are, one line across a bar or a row as long as the piece's size, and
+    /// down a side as many to a row as its columns, as many rows as they
+    /// fill; down a rail, one cell under another.
+    private func extensionArrangement(on grid: BrowserLayoutGrid) -> BrowserPinnedExtensionArrangement {
+        let unit = BrowserLayoutPlan.unit
+        return BrowserPinnedExtensionArrangement(
+            tile: CGSize(width: form.isRail ? unit : grid.column, height: unit),
+            spacing: form.isRail ? BrowserLayoutPlan.gutter : grid.gap, wraps: !form.isAcross,
+            holds: form.isAcross ? Int(piece.units) : 0,
+            alignment: BrowserDeviceAppearanceStore.shared.pinnedExtensionAlignment)
     }
 
     /// Whether an action begun now in `space` may still run: asked at the
@@ -600,7 +656,8 @@ struct BrowserLayoutPieceView: View {
                 BrowserSidebarWidgetHost(
                     capabilities: BrowserSidebarWidgetTabs.capabilities,
                     activateMediaSession: tabs.activate,
-                    ownerFaviconData: tabs.faviconData
+                    ownerFaviconData: tabs.faviconData,
+                    offersLooks: true
                 )
             }
         } else {

@@ -174,9 +174,11 @@ struct BrowserLayoutPlan {
     /// The strip along the window's edge that shows a bar hidden until
     /// pointed at.
     nonisolated static let revealStrip: CGFloat = 5
-    /// How tall the Widgets piece stands down a wide side: the widget deck's
-    /// card at the sidebar's width.
-    static let widgetsHeight: CGFloat = 138
+    /// How tall the Widgets piece stands down a wide side in the editor: the
+    /// deck's front widget in the look the person chose.
+    static var widgetsHeight: CGFloat {
+        CGFloat(BrowserDeviceAppearanceStore.shared.widgetLook.points)
+    }
     /// The corners of a piece's plate in the layout editor.
     static var plateRadius: CGFloat { CrestRadius.compact + 2 }
     /// How far the layout editor's plate under the pinned tabs holds their
@@ -227,7 +229,7 @@ struct BrowserLayoutPlan {
 
     /// Whether `kind` stands a field tall in its row rather than a cell.
     nonisolated static func standsAsField(_ kind: LayoutPieceKind) -> Bool {
-        kind == .addressField || kind == .spaceSwitcher || kind == .widgets
+        kind == .addressField || kind == .spaceSwitcher || kind == .spaceSelector || kind == .widgets
     }
 
     /// The room above and below a bar's fields in its first row's band,

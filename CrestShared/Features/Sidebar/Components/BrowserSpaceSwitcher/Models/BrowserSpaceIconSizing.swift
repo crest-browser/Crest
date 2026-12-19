@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// How the sidebar's Space switcher sizes its Spaces on this device: fitted to
 /// the strip it stands in, or at the scale the person set.
@@ -12,17 +13,17 @@ import CoreGraphics
 struct BrowserSpaceIconSizing: Hashable, Sendable {
     // MARK: - Static Variables
 
-    static let automatic = BrowserSpaceIconSizing(name: "automatic", fitsStrip: true)
-    static let manual = BrowserSpaceIconSizing(name: "manual", fitsStrip: false)
+    static let automatic = BrowserSpaceIconSizing(name: "automatic", title: "Fit", fitsStrip: true)
+    static let manual = BrowserSpaceIconSizing(name: "manual", title: "Fixed Size", fitsStrip: false)
     static let all = [automatic, manual]
     static let standard = automatic
 
     /// The scales a person can set, as fractions of the default size.
     static let scaleRange: ClosedRange<Double> = 0.3...1.5
 
-    /// The scales fitting chooses between, from its floor up to the usual
-    /// size.
-    static let fittingRange: ClosedRange<Double> = 0.3...1
+    /// The scales fitting chooses between, from its floor, half the usual
+    /// size, up to the usual size; past the floor the Spaces scroll.
+    static let fittingRange: ClosedRange<Double> = 0.5...1
 
     /// The step the slider and fitting both move in.
     static let scaleStep = 0.05
@@ -41,14 +42,18 @@ struct BrowserSpaceIconSizing: Hashable, Sendable {
     /// The persisted spelling.
     let name: String
 
+    /// What the sizing is called where the layout editor offers it.
+    let title: LocalizedStringResource
+
     /// Whether the switcher works its scale out from the strip's width,
     /// rather than keeping the one the person set.
     let fitsStrip: Bool
 
     // MARK: - Initializers
 
-    private init(name: String, fitsStrip: Bool) {
+    private init(name: String, title: LocalizedStringResource, fitsStrip: Bool) {
         self.name = name
+        self.title = title
         self.fitsStrip = fitsStrip
     }
 

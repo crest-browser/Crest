@@ -96,7 +96,7 @@ struct BrowserLayoutRowFit: Layout {
         let height =
             subviews.map { $0.sizeThatFits(ProposedViewSize(width: nil, height: proposal.height)).height }
             .max() ?? 0
-        let width = proposal.width ?? needed(shown: pieces(of: subviews), cache: cache)
+        let width = proposal.width ?? needed(shown: pieces(of: subviews, cache: cache), cache: cache)
         return CGSize(width: width, height: proposal.height ?? height)
     }
 
@@ -117,9 +117,12 @@ struct BrowserLayoutRowFit: Layout {
         var x = bounds.minX
         for index in subviews.indices {
             guard shown.contains(index) else {
-                // A folded piece sits past the row's end, where the row clips it.
+                // A piece with nothing to show stands where it is, taking no
+                // room; a folded one sits past the row's end, where the row
+                // clips it.
+                let isEmpty = !subviews[index][IsOverflow.self] && !cache.grows[index] && cache.full[index] == 0
                 subviews[index].place(
-                    at: CGPoint(x: bounds.minX + Self.foldedOffset, y: bounds.minY), proposal: .zero)
+                    at: CGPoint(x: isEmpty ? x : bounds.minX + Self.foldedOffset, y: bounds.minY), proposal: .zero)
                 continue
             }
             let full = cache.full[index]
@@ -138,7 +141,7 @@ struct BrowserLayoutRowFit: Layout {
     /// row is too narrow even with every piece that may draw narrower at its
     /// least width.
     private func shown(in width: CGFloat, subviews: Subviews, cache: Cache) -> [Int] {
-        var shown = pieces(of: subviews)
+        var shown = pieces(of: subviews, cache: cache)
         // Room that holds nothing goes first, the last first.
         for index in shown.reversed() where subviews[index][IsSpace.self] {
             guard leastNeeded(shown: shown, cache: cache) > width + 0.5 else { break }
@@ -146,7 +149,7 @@ struct BrowserLayoutRowFit: Layout {
         }
         guard folds, leastNeeded(shown: shown, cache: cache) > width + 0.5 else { return shown }
         let overflow = subviews.indices.filter { subviews[$0][IsOverflow.self] }
-        for index in foldOrder(of: subviews) where leastNeeded(shown: shown, cache: cache) > width + 0.5 {
+        for index in foldOrder(of: subviews, cache: cache) where leastNeeded(shown: shown, cache: cache) > width + 0.5 {
             shown.removeAll { $0 == index }
             if subviews[index][FoldsIntoMenu.self], !overflow.allSatisfy(shown.contains) { shown += overflow }
         }
@@ -156,20 +159,22 @@ struct BrowserLayoutRowFit: Layout {
     /// The order pieces fold in: by priority, the lowest first, then those
     /// whose priority is zero, those the menu does first; later pieces
     /// before earlier ones. A piece the row keeps in view never folds.
-    private func foldOrder(of subviews: Subviews) -> [Int] {
+    private func foldOrder(of subviews: Subviews, cache: Cache) -> [Int] {
         func rank(_ index: Int) -> Int {
             let priority = subviews[index][FoldPriority.self]
             if priority > 0 { return priority }
             return subviews[index][FoldsIntoMenu.self] ? Int.max - 1 : Int.max
         }
-        return pieces(of: subviews)
+        return pieces(of: subviews, cache: cache)
             .filter { !subviews[$0][KeepsInView.self] }
             .sorted { (rank($0), -$0) < (rank($1), -$1) }
     }
 
-    /// Every subview but the overflow button.
-    private func pieces(of subviews: Subviews) -> [Int] {
-        subviews.indices.filter { !subviews[$0][IsOverflow.self] }
+    /// Every subview but the overflow button and a piece with nothing to
+    /// show, such as pinned extensions while a Space has none, which takes
+    /// no room and no spacing.
+    private func pieces(of subviews: Subviews, cache: Cache) -> [Int] {
+        subviews.indices.filter { !subviews[$0][IsOverflow.self] && (cache.full[$0] > 0 || cache.grows[$0]) }
     }
 
     private func needed(shown: [Int], cache: Cache) -> CGFloat {

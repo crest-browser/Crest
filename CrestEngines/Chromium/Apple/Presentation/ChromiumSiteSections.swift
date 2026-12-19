@@ -91,6 +91,28 @@
         }
     }
 
+    /// A Space's pinned extensions on a layout piece's cells, run on the page
+    /// of the Space's shown tab.
+    struct BrowserEngineLayoutExtensions: View {
+        /// The Space whose extensions these are, in the read model.
+        let space: SpaceModel
+        let page: BrowserPage?
+        let browser: BrowserStore
+        let arrangement: BrowserPinnedExtensionArrangement
+        /// Whether an action may run or open its menu now, asked again at the
+        /// press, after the piece last drew.
+        var mayAct: () -> Bool = { true }
+
+        var body: some View {
+            if browser.core.state.defaultEngineSupports(.extensions) || page?.chromiumPage != nil {
+                BrowserPinnedExtensionStrip(
+                    page: page?.chromiumPage, space: space, arrangement: arrangement,
+                    preparesProfile: browser.selectedSpaceID == space.id || page?.chromiumPage != nil,
+                    mayAct: mayAct)
+            }
+        }
+    }
+
     /// The extension popups shown over Crest's windows.
     enum BrowserEngineExtensionPopups {
         /// Closes the extension popup each browser window shows, as a Space

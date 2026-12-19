@@ -10,8 +10,11 @@ struct BrowserSidebarWidgetCard: View {
     let activateMediaSession: (BrowserTabRuntimeAssignment) -> Void
     let ownerFaviconData: (BrowserTabRuntimeAssignment) -> Data?
 
+    @State private var isHovering = false
+
     var body: some View {
         presentation
+            .environment(\.browserSidebarWidgetCardIsHovered, isHovering && depth == 0)
             .padding(CrestSpacing.medium)
             .frame(maxWidth: .infinity, alignment: .top)
             .frame(height: fixedHeight, alignment: .top)
@@ -20,6 +23,7 @@ struct BrowserSidebarWidgetCard: View {
             .clipShape(BrowserSidebarWidgetDeckStyle.cardShape)
             .modifier(BrowserSidebarWidgetCardChrome(depth: depth))
             .contentShape(BrowserSidebarWidgetDeckStyle.cardShape)
+            .onHover { isHovering = $0 }
             .accessibilityElement(children: .contain)
     }
 

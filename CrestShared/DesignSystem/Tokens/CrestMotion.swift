@@ -90,6 +90,16 @@ enum CrestMotion {
     /// took, or into the pill at the list's edge and back: long enough to
     /// follow with the eye.
     static let selectionGlideTransition: TimeInterval = 0.26
+    /// A control's own plate growing into the list it opens, such as the
+    /// Space Selector's, and folding back: on the Space switch's curve.
+    static let plateMorphTransition: TimeInterval = 0.36
+    /// How long after the row before it each of a growing plate's rows comes
+    /// in, nearest the control first.
+    static let plateRowStagger: TimeInterval = 0.016
+    /// A plate's rows fading before it folds back.
+    static let plateRowsOutTransition: TimeInterval = 0.12
+    /// The selection gliding to the row picked in a plate before it folds.
+    static let plateSelectionTransition: TimeInterval = 0.24
     /// Aligning a programmatically selected item within a scrolling picker.
     static let scrollAlignmentTransition: TimeInterval = 0.2
     /// A mouse wheel's tick easing a list to where it scrolls. Ticks that come
@@ -217,6 +227,14 @@ enum CrestMotion {
     }
     /// The sidebar's selection moving between rows and pinned tabs.
     static var selectionGlide: Animation { .spring(selectionGlideSpring) }
+    /// A plate growing into its list and folding back.
+    static var plateMorph: Animation { .timingCurve(0.32, 0.72, 0, 1, duration: plateMorphTransition) }
+    /// A plate's row settling in, `index` rows from the control.
+    static func plateRowIn(_ index: Int) -> Animation {
+        .timingCurve(0.32, 0.72, 0, 1, duration: plateMorphTransition * 0.75).delay(Double(index) * plateRowStagger)
+    }
+    static var plateRowsOut: Animation { .easeOut(duration: plateRowsOutTransition) }
+    static var plateSelection: Animation { .smooth(duration: plateSelectionTransition) }
     static var contentNavigation: Animation {
         .snappy(duration: contentNavigationTransition, extraBounce: 0.04)
     }

@@ -45,17 +45,55 @@ struct BrowserLayoutEditorWidgets: View {
     var body: some View {
         let live = live
         let shown = live.isEmpty ? [Self.sample] : live
-        BrowserSidebarWidgetDeck(
-            instances: shown,
-            selectedInstanceID: live.isEmpty ? Self.sample.id : runtime?.carouselSelection ?? shown.first?.id,
-            perform: { _, _ in },
-            activateMediaSession: { _ in },
-            ownerFaviconData: tabs.faviconData,
-            cycle: { _ in }
-        )
-        .opacity(live.isEmpty ? Self.sampleOpacity : 1)
+        let selected = live.isEmpty ? Self.sample.id : runtime?.carouselSelection ?? shown.first?.id
+        let showsCards = BrowserDeviceAppearanceStore.shared.widgetLook.showsCards
+        if !showsCards, live.isEmpty {
+            // A field-tall face has no room for the note beside a sample, so
+            // the field says it in place of one.
+            emptyFace
+        } else {
+            deck(shown: shown, selected: selected, showsCards: showsCards, isSample: live.isEmpty)
+        }
+    }
+
+    /// The compact face's field while no widget has anything to show.
+    private var emptyFace: some View {
+        Label("Shows while it has something", systemImage: LayoutPieceKind.widgets.symbol)
+            .labelStyle(.titleAndIcon)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                CrestSurfaceLayer(
+                    shape: RoundedRectangle(cornerRadius: BrowserSidebarMetrics.layerCornerRadius(), style: .continuous)
+                )
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(LayoutPieceKind.widgets.title))
+    }
+
+    private func deck(
+        shown: [BrowserSidebarWidgetInstance], selected: BrowserSidebarWidgetID?, showsCards: Bool, isSample: Bool
+    ) -> some View {
+        Group {
+            if showsCards {
+                BrowserSidebarWidgetDeck(
+                    instances: shown,
+                    selectedInstanceID: selected,
+                    perform: { _, _ in },
+                    activateMediaSession: { _ in },
+                    ownerFaviconData: tabs.faviconData,
+                    cycle: { _ in }
+                )
+            } else if let front = shown.first(where: { $0.id == selected }) ?? shown.first {
+                BrowserSidebarWidgetCompactFace(instance: front, perform: { _, _ in }, activateMediaSession: { _ in })
+            }
+        }
+        .opacity(isSample ? Self.sampleOpacity : 1)
         .overlay {
-            if live.isEmpty {
+            if isSample {
                 Text("Shows while it has something")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(CrestBrandPalette.ink)

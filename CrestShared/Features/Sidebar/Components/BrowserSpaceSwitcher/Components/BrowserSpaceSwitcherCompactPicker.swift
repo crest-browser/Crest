@@ -13,10 +13,14 @@ struct BrowserSpaceSwitcherCompactPicker: View {
     var moveSpace: ((UUID, UUID) -> Void)? = nil
     /// The picker's style, before its corners take the tabs' radius.
     var style: CrestSpaceIconPickerStyle = .compact
+    /// Whether the well spans the picker's whole width, its overflow arrows
+    /// inside it, as a layout's piece does, rather than hugging its Spaces.
+    var fillsWell = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.self) private var environment
     @Environment(\.spacePagerPresentation) private var spacePagerPresentation
+    @Environment(\.colorScheme) private var colorScheme
     private let appearance = BrowserDeviceAppearanceStore.shared
     @State private var overflow = BrowserSpacePickerOverflow()
     @State private var viewport = CGRect.zero
@@ -40,6 +44,12 @@ struct BrowserSpaceSwitcherCompactPicker: View {
                 }
             }
             .frame(width: allocation.pickerViewportWidth)
+            .background {
+                if fillsWell, !appearance.spaceIcons.showsDots {
+                    CrestSpaceIconPickerShape(style: shapedStyle)
+                        .fill(CrestSpaceIconPickerTone.over(colorScheme).wellColor)
+                }
+            }
             .task(id: selectedSpaceID) {
                 await Task.yield()
                 revealSelection(reader, animated: true)
@@ -79,7 +89,8 @@ struct BrowserSpaceSwitcherCompactPicker: View {
                 reorderViewport: viewport,
                 selectionPresentation: moveSpace == nil ? spacePagerPresentation : nil,
                 segmentSize: CGSize(width: segmentWidth, height: style.segmentHeight),
-                drawsSurfaces: !showsDots
+                drawsSurfaces: !showsDots,
+                drawsWell: !fillsWell
             ) { space in
                 if let reorderState {
                     BrowserSpacePickerSegment(

@@ -19,6 +19,9 @@ struct BrowserPinnedExtensionStrip: View {
     /// The Space whose row this is, in the read model.
     let space: SpaceModel
     var placement = Placement.sidebar
+    /// How the tiles stand: the sidebar's strip, or a layout piece's cells,
+    /// which draw no band of their own.
+    var arrangement = BrowserPinnedExtensionArrangement.strip
     /// Whether mounting this strip should eagerly prepare the Space's Chromium
     /// profile; offscreen neighbor Spaces wait until selected or given a page.
     var preparesProfile = true
@@ -39,7 +42,20 @@ struct BrowserPinnedExtensionStrip: View {
         // show: hanging the preparation off the populated row alone left a
         // Space that had never opened a page with a row that never filled.
         VStack(spacing: 0) {
-            if !actions.isEmpty, placement.overflows {
+            if !actions.isEmpty, arrangement.isOnCells {
+                BrowserPinnedExtensionActionList(
+                    actions: actions,
+                    perform: run,
+                    presentMenu: presentMenu,
+                    reordering: reordering,
+                    spaceID: space.id,
+                    arrangement: arrangement
+                )
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Pinned Extensions")
+                .accessibilityIdentifier("browser-pinned-extensions")
+                .transition(.opacity)
+            } else if !actions.isEmpty, placement.overflows {
                 BrowserPinnedExtensionToolbarActions(
                     actions: actions,
                     perform: run,
@@ -50,14 +66,7 @@ struct BrowserPinnedExtensionStrip: View {
                     actions: actions,
                     perform: run,
                     presentMenu: presentMenu,
-                    reordering: store.mayChange(space.identity)
-                        ? BrowserPinnedExtensionActionList.Reordering(
-                            space: space.identity,
-                            move: { [mayAct] in
-                                guard mayAct() else { return }
-                                store.movePin($0, before: $1, space: space.identity)
-                            })
-                        : nil,
+                    reordering: reordering,
                     spaceID: space.id
                 )
                 .padding(.top, BrowserSidebarMetrics.topSectionGap)
@@ -75,6 +84,17 @@ struct BrowserPinnedExtensionStrip: View {
             guard preparesProfile else { return }
             store.prepare(space.identity)
         }
+    }
+
+    /// How the Space's tiles move, where it may change its extensions.
+    private var reordering: BrowserPinnedExtensionActionList.Reordering? {
+        guard store.mayChange(space.identity) else { return nil }
+        return BrowserPinnedExtensionActionList.Reordering(
+            space: space.identity,
+            move: { [mayAct, store, space] in
+                guard mayAct() else { return }
+                store.movePin($0, before: $1, space: space.identity)
+            })
     }
 
     /// Preparation is per Space and per engine profile, and is idempotent: the

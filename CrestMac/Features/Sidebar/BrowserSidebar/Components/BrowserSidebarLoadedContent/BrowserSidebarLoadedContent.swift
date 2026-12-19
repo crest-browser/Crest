@@ -120,7 +120,8 @@ struct BrowserSidebarLoadedContent: View {
                 BrowserSidebarWidgetHost(
                     capabilities: BrowserSidebarWidgetTabs.capabilities,
                     activateMediaSession: widgetTabs.activate,
-                    ownerFaviconData: widgetTabs.faviconData
+                    ownerFaviconData: widgetTabs.faviconData,
+                    offersLooks: true
                 )
                 .background {
                     BrowserSidebarWidgetDeckScrollMonitor(cycle: cycleWidgetDeck)

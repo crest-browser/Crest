@@ -15,7 +15,8 @@ struct BrowserLayoutRowOverflow: View {
 
     /// The pieces with something to do from the menu.
     private static let actingKinds: Set<LayoutPieceKind> = [
-        .back, .forward, .reload, .sidebarButton, .addressField, .pinnedTabs, .spaceSwitcher, .newTab, .library,
+        .back, .forward, .reload, .sidebarButton, .addressField, .pinnedTabs, .spaceSwitcher, .spaceSelector, .newTab,
+        .library,
         .spaceManager, .downloads, .share,
     ]
 
@@ -111,7 +112,7 @@ struct BrowserLayoutRowOverflow: View {
         } else if kind == .share {
             Button(title, systemImage: kind.symbol) { model.pages.activePage?.sharePage() }
                 .disabled(model.pages.activePage == nil)
-        } else if kind == .spaceSwitcher {
+        } else if kind == .spaceSwitcher || kind == .spaceSelector {
             Menu {
                 ForEach(context.sidebar.availableSpaces) { space in
                     Button {

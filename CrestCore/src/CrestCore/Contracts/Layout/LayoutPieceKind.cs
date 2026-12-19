@@ -72,10 +72,13 @@ public sealed class LayoutPieceKind {
         symbol: "square.stack", side: new(1, 1, 4, false), bar: new(3, 5, 16, true), sideColumns: 2, minimumWidth: 80,
         foldPriority: 5);
 
-    /// The extensions the person pinned, where the engine runs extensions.
+    /// The extensions the person pinned, where the engine runs extensions:
+    /// a cell each, as a button stands. Its size is how many it holds: rows
+    /// of its columns down a wide side, cells down a rail, columns across a
+    /// bar or a row.
     public static readonly LayoutPieceKind PinnedExtensions = new(name: "pinnedExtensions", title: "Pinned Extensions",
-        symbol: "puzzlepiece.extension", side: new(1, 1, 1, false), bar: new(1, 4, 11, false), sideColumns: 1,
-        minimumWidth: Span(1), foldPriority: 7);
+        symbol: "puzzlepiece.extension", side: new(1, 1, 4, false), rail: new(1, 4, 12, false), bar: new(1, 4, 11, false),
+        sideColumns: 1, minimumWidth: Span(1), foldPriority: 7);
 
     public static readonly LayoutPieceKind NewTab = new(name: "newTab", title: "New Tab", symbol: "plus", controlUnits: 1,
         foldPriority: 2);
@@ -112,9 +115,18 @@ public sealed class LayoutPieceKind {
         symbol: "arrow.left.and.right", allowsMany: true, side: new(1, 1, 6, true), bar: new(1, 1, 8, true), sideColumns: 1,
         minimumWidth: 0, foldPriority: 0);
 
+    /// The shown Space as a field, the address field's shape, that grows
+    /// into a list of every Space under its profile to pick from: one row
+    /// across a side's row, a bar or a side's column, and a crest in a cell
+    /// down a rail or under three columns. A layout may keep it beside the
+    /// Space Switcher or instead of it.
+    public static readonly LayoutPieceKind SpaceSelector = new(name: "spaceSelector", title: "Space Selector",
+        symbol: "chevron.up.chevron.down", side: new(1, 1, 1, false), rail: new(1, 1, 1, false), bar: new(1, 5, 8, true),
+        sideColumns: 1, minimumWidth: Span(1), foldPriority: 5);
+
     public static IReadOnlyList<LayoutPieceKind> All { get; } = [
         WindowButtons, Back, Forward, Reload, SidebarButton, SiteControls, AddressField, PinnedTabs, OpenTabs, SpaceSwitcher,
-        PinnedExtensions, NewTab, Library, SpaceManager, Downloads, Share, Widgets, FlexibleSpace
+        PinnedExtensions, NewTab, Library, SpaceManager, Downloads, Share, Widgets, FlexibleSpace, SpaceSelector
     ];
 
     /// One grid unit, in points: a button's cell, as today's sidebar draws

@@ -1,0 +1,157 @@
+import SwiftUI
+
+/// The Space Selector piece closed: the shown Space as a field in the address
+/// field's shape, its crest, its name and a chevron, which opens the list of
+/// Spaces its plate grows into (``BrowserLayoutSpaceSelectorList``). Under
+/// three columns, and down a rail, it is a cell with the crest alone.
+///
+/// As the shown Space changes, its crest and name roll to the new one, the
+/// way the Spaces lie.
+struct BrowserLayoutSpaceSelector: View {
+    // MARK: - Static Variables
+
+    /// How wide the control must be to show the Space's name beside its
+    /// crest: three columns.
+    static let leastLabelledWidth = BrowserLayoutPlan.span(3)
+    static let crestSize: CGFloat = 20
+    /// How far in the crest stands, and the name after it.
+    static let crestInset: CGFloat = 10
+    static let nameInset: CGFloat = 38
+    static let chevronInset: CGFloat = 11
+
+    // MARK: - Variables
+
+    let browser: BrowserStore
+    let form: BrowserLayoutPieceForm
+    let presentation: BrowserLayoutSpaceSelectorPresentation
+    /// Whether it stands for the Selector in the layout editor, where it
+    /// draws but does nothing.
+    var isInEditor = false
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovering = false
+    /// Where the control stands in the window, which its list grows out of.
+    @State private var frame = CGRect.zero
+    /// Whether the last change of Space went on along the Spaces' order.
+    @State private var rollsForward = true
+
+    private var shown: BrowserSpaceIdentity? {
+        browser.shownSpace.map(BrowserSpaceIdentity.init(space:))
+    }
+
+    // MARK: - Actions - Drawing
+
+    var body: some View {
+        GeometryReader { geometry in
+            let isLabelled = !form.isRail && geometry.size.width >= Self.leastLabelledWidth
+            Button {
+                presentation.toggle(from: frame, form: form)
+            } label: {
+                Group {
+                    if isLabelled {
+                        field
+                    } else {
+                        cell
+                    }
+                }
+                .frame(width: geometry.size.width, height: geometry.size.height)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(isInEditor)
+            .onHover { isHovering = $0 }
+        }
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .global)
+        } action: { frame in
+            self.frame = frame
+            if presentation.controlFrame.size == frame.size { presentation.controlMoved(to: frame) }
+        }
+        .frame(height: form.isRail ? BrowserLayoutPlan.unit : BrowserLayoutPlan.fieldHeight)
+        .onChange(of: browser.selectedSpaceID) { old, new in
+            let order = browser.availableSpaces.map(\.id)
+            rollsForward = (order.firstIndex(of: new) ?? 0) >= (order.firstIndex(of: old) ?? 0)
+        }
+        .accessibilityLabel(Text(LayoutPieceKind.spaceSelector.title))
+        .accessibilityValue(Text(shown?.name ?? ""))
+        .help(Text(LayoutPieceKind.spaceSelector.title))
+    }
+
+    /// The crest and name on the field's surface, with the chevron at the
+    /// end. While the list stands open its plate draws them over the field.
+    private var field: some View {
+        HStack(spacing: 0) {
+            identity
+            Image(systemName: "chevron.up.chevron.down")
+                .font(CrestTypography.compactControlGlyph)
+                .imageScale(.small)
+                .foregroundStyle(.secondary)
+                .padding(.trailing, Self.chevronInset)
+        }
+        .opacity(presentation.phase.isListed ? 0 : 1)
+        .background {
+            CrestSurfaceLayer(shape: Self.fieldShape, hoverTint: isHovering ? CrestColor.hover : nil)
+        }
+        .modifier(SurfaceToneAppearance())
+    }
+
+    /// The crest alone in a button's cell.
+    private var cell: some View {
+        Group {
+            if let shown {
+                rolling(shown) { BrowserSpaceSymbolArtwork(identity: $0, size: 18, lockSize: 5) }
+            }
+        }
+        .frame(width: BrowserLayoutPlan.unit, height: BrowserLayoutPlan.unit)
+        .background {
+            RoundedRectangle(cornerRadius: CrestRadius.compact, style: .continuous)
+                .fill(isHovering || presentation.phase.isListed ? CrestColor.hover : .clear)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// The shown Space's crest and name, rolling to the next as it changes.
+    private var identity: some View {
+        ZStack(alignment: .leading) {
+            if let shown {
+                rolling(shown) { space in
+                    HStack(spacing: Self.nameInset - Self.crestInset - Self.crestSize) {
+                        BrowserSpaceSymbolArtwork(identity: space, size: Self.crestSize, lockSize: 5)
+                            .frame(width: Self.crestSize, height: Self.crestSize)
+                        Text(space.name)
+                            .font(CrestTypography.label)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .padding(.leading, Self.crestInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .clipped()
+    }
+
+    /// `content` for `space`, sliding in the way the Spaces lie as it
+    /// replaces the one before.
+    private func rolling(_ space: BrowserSpaceIdentity, @ViewBuilder content: (BrowserSpaceIdentity) -> some View)
+        -> some View
+    {
+        ZStack {
+            content(space)
+                .id(space.id)
+                .transition(
+                    reduceMotion ? .opacity : .push(from: rollsForward ? .bottom : .top)
+                )
+        }
+        .animation(CrestMotion.spaceSwipe.unlessReducingMotion(reduceMotion), value: space.id)
+    }
+
+    // MARK: - Static Actions
+
+    /// The field's shape: the address field's, so the plate keeps one radius
+    /// as it grows.
+    static var fieldShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: BrowserSidebarMetrics.layerCornerRadius(), style: .continuous)
+    }
+}

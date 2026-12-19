@@ -143,6 +143,20 @@ struct BrowserLayoutEditorSettingsColumn: View {
         if piece.kind == .pinnedTabs, let placement, placement.form == .column {
             pinRows(of: placement)
         }
+        // Down a wide side the widgets show compact or as cards.
+        if piece.kind == .widgets, placement?.form == .column {
+            widgetLook
+        }
+        // The Space switcher shows its Spaces as icons or dots, fitted to its
+        // well or at a size of the person's.
+        if piece.kind == .spaceSwitcher {
+            spaceSwitcherLook
+        }
+        // Extensions hold to the middle of their room, or to a side; down a
+        // rail there is no side to hold to.
+        if piece.kind == .pinnedExtensions, placement?.form.isRail != true {
+            extensionAlignment
+        }
         if let held = placement?.pinsHeld {
             note(Text("Holds ^[\(held) pin](inflect: true).", comment: "How many pinned tabs the piece has room for."))
         }
@@ -189,6 +203,83 @@ struct BrowserLayoutEditorSettingsColumn: View {
         option(
             "Fill the Row", note: "A short last row stretches across the piece.",
             isOn: Binding(get: { appearance.pinsFillRow }, set: { appearance.pinsFillRow = $0 }))
+    }
+
+    /// How the widget deck shows its widgets: compact capsules or cards.
+    private var widgetLook: some View {
+        let look = Binding(
+            get: { appearance.widgetLook },
+            set: { look in withAnimation(CrestMotion.spaceSwipe) { appearance.widgetLook = look } })
+        return section("Look") {
+            Picker("Look", selection: look) {
+                ForEach(WidgetLook.all, id: \.self) { choice in
+                    Text(choice.title).tag(choice)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        }
+    }
+
+    /// How the Space switcher shows its Spaces, and whether it fits them to
+    /// its well or keeps the size the person sets, which then scrolls.
+    @ViewBuilder private var spaceSwitcherLook: some View {
+        let display = Binding(
+            get: { appearance.spaceIcons },
+            set: { display in withAnimation(CrestMotion.styleChange) { appearance.chosenSpaceIcons = display } })
+        section("Look") {
+            Picker("Look", selection: display) {
+                ForEach(BrowserSpaceIconDisplay.all) { choice in
+                    Text(choice.title).tag(choice)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        }
+        if !appearance.spaceIcons.showsDots {
+            let sizing = Binding(
+                get: { appearance.spaceIconSizing },
+                set: { sizing in withAnimation(CrestMotion.styleChange) { appearance.spaceIconSizing = sizing } })
+            let fixed = !appearance.spaceIconSizing.fitsStrip
+            section(
+                "Spaces",
+                readout: fixed ? appearance.spaceIconScale.formatted(.percent.precision(.fractionLength(0))) : nil
+            ) {
+                Picker("Spaces", selection: sizing) {
+                    ForEach(BrowserSpaceIconSizing.all, id: \.self) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                if fixed {
+                    Slider(
+                        value: Binding(get: { appearance.spaceIconScale }, set: { appearance.spaceIconScale = $0 }),
+                        in: BrowserSpaceIconSizing.scaleRange, step: BrowserSpaceIconSizing.scaleStep
+                    ) {
+                        Text("Space Size")
+                    }
+                    .labelsHidden()
+                }
+            }
+        }
+    }
+
+    /// Where pinned extensions stand in the room their piece keeps, and a
+    /// part-full last row with them.
+    private var extensionAlignment: some View {
+        let alignment = Binding(
+            get: { appearance.pinnedExtensionAlignment },
+            set: { appearance.pinnedExtensionAlignment = $0 })
+        return section("Alignment") {
+            Picker("Alignment", selection: alignment) {
+                ForEach(PinnedExtensionAlignment.all, id: \.self) { choice in
+                    Text(choice.title).tag(choice)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        }
     }
 
     /// Grows the pinned tabs' piece down a wide side to the rows the most
