@@ -81,15 +81,17 @@ enum BrowserLayoutEdit {
     static func moving(_ piece: LayoutPiece, to target: BrowserLayoutEditorSession.Target, in layout: DeviceLayout)
         -> DeviceLayout
     {
+        let cells = cells(heldBy: piece, in: layout)
         var layout = removing(piece.id, from: layout).layout
         if case .corner(let corner, let index) = target {
-            return placing(piece, inCorner: corner, at: index, in: layout)
+            return placing(piece, inCorner: corner, at: index, in: layout, cells: cells)
         }
         guard let edge = target.edge else { return layout }
         let isColumn: Bool
         if case .column = target { isColumn = true } else { isColumn = false }
         let placed = fitted(
-            piece, inSideColumn: isColumn && !piece.kind.isControl, inRail: isColumn && isRail(edge, in: layout))
+            piece, inSideColumn: isColumn && !piece.kind.isControl, inRail: isColumn && isRail(edge, in: layout),
+            holding: cells, sideWidth: layout.regions.first { $0.edge == edge }?.extent)
         layout.regions = layout.regions.map { region in
             guard region.edge == edge else { return region }
             var region = region
@@ -116,7 +118,10 @@ enum BrowserLayoutEdit {
                 let alone = edge.isSide && !piece.kind.isControl
                 region.items = [
                     alone
-                        ? .layoutPiece(fitted(piece, inSideColumn: true))
+                        ? .layoutPiece(
+                            fitted(
+                                piece, inSideColumn: true, holding: cells,
+                                sideWidth: Double(LayoutEdge.standardSideWidth)))
                         : .layoutRow(LayoutRow(id: UUID(), items: [.layoutPiece(placed)]))
                 ]
                 region.extent = edge.isSide ? Double(LayoutEdge.standardSideWidth) : 1
@@ -129,7 +134,7 @@ enum BrowserLayoutEdit {
     /// `layout` with `piece` in `corner`, before the piece at `index`: the
     /// corner made one of its own if it wasn't.
     private static func placing(
-        _ piece: LayoutPiece, inCorner corner: LayoutCorner, at index: Int, in layout: DeviceLayout
+        _ piece: LayoutPiece, inCorner corner: LayoutCorner, at index: Int, in layout: DeviceLayout, cells: Int?
     )
         -> DeviceLayout
     {
@@ -138,7 +143,8 @@ enum BrowserLayoutEdit {
             guard held.corner == corner else { return held }
             var held = held
             held.items.insert(
-                .layoutPiece(fitted(piece, inSideColumn: false)), at: min(max(0, index), held.items.count))
+                .layoutPiece(fitted(piece, inSideColumn: false, holding: cells)),
+                at: min(max(0, index), held.items.count))
             return held
         }
         return layout
@@ -565,6 +571,25 @@ enum BrowserLayoutEdit {
         return layout
     }
 
+    /// How many cells `piece` holds where it stands in `layout`, for a piece
+    /// whose size counts them, as the pinned extensions' does: a cell a unit
+    /// across a bar, a row or a corner and down a rail, and rows of its
+    /// columns down a wide side. Nil for a piece sized otherwise.
+    private static func cells(heldBy piece: LayoutPiece, in layout: DeviceLayout) -> Int? {
+        guard piece.kind == .pinnedExtensions else { return nil }
+        let side = layout.regions.first { region in
+            region.edge.isSide && region.items.contains { BrowserLayoutPlan.piece($0)?.id == piece.id }
+        }
+        guard let side, !isRail(side.edge, in: layout) else { return piece.units }
+        return piece.units * cellsPerRow(breadth: piece.breadth, sideWidth: side.extent)
+    }
+
+    /// How many cells a row holds down a side `sideWidth` wide: one for each
+    /// column the piece takes, or each of the side's when it takes them all.
+    private static func cellsPerRow(breadth: Int, sideWidth: Double) -> Int {
+        max(1, breadth > 0 ? breadth : BrowserLayoutGrid.count(ofSide: CGFloat(sideWidth)))
+    }
+
     /// `width` settled to a side's: a rail one unit wide, or a wide side on
     /// a whole number of columns, whichever it is nearer.
     static func settledWidth(_ width: Double) -> Double {
@@ -572,14 +597,26 @@ enum BrowserLayoutEdit {
     }
 
     /// `piece` sized as it starts down a side's column, down a rail when
-    /// `inRail`, or in a bar or a row.
-    static func fitted(_ piece: LayoutPiece, inSideColumn: Bool, inRail: Bool = false) -> LayoutPiece {
+    /// `inRail`, or in a bar or a row. A piece whose size counts the cells
+    /// it holds, given as `cells`, holds as many where it lands as it can,
+    /// down a side `sideWidth` wide in rows of its columns.
+    static func fitted(
+        _ piece: LayoutPiece, inSideColumn: Bool, inRail: Bool = false, holding cells: Int? = nil,
+        sideWidth: Double? = nil
+    ) -> LayoutPiece {
         // Only down a side's column does a piece take part of the width.
         let breadth =
             inSideColumn && piece.kind.sideColumns > 0 && piece.breadth >= piece.kind.sideColumns ? piece.breadth : 0
         let along = inRail ? piece.kind.rail : piece.kind.side
         let span = (inSideColumn ? along : piece.kind.bar) ?? piece.kind.bar ?? piece.kind.side
         guard let span else { return piece.sized(units: 1, grows: false, breadth: 0) }
+        if let cells, !span.grows {
+            let perRow =
+                inSideColumn && !inRail
+                ? cellsPerRow(breadth: breadth, sideWidth: sideWidth ?? Double(LayoutEdge.standardSideWidth)) : 1
+            let units = (cells + perRow - 1) / perRow
+            return piece.sized(units: min(max(units, span.minimum), span.maximum), grows: false, breadth: breadth)
+        }
         // A size the piece may keep where it lands stays, so moving a piece
         // never undoes the size the person gave it.
         if piece.grows, span.grows { return piece.sized(breadth: breadth) }
