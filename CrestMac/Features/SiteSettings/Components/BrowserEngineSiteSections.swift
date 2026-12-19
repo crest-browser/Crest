@@ -75,6 +75,9 @@ struct BrowserEngineLayoutExtensions: View {
     var mayAct: () -> Bool = { true }
 
     var body: some View { EmptyView() }
+
+    /// How many extensions `space` has pinned: none without extensions.
+    @MainActor static func pinCount(in space: SpaceModel, page: BrowserPage?, browser: BrowserStore) -> Int { 0 }
 }
 
 /// No pinned extension actions in a Quick Window's toolbar without extensions.

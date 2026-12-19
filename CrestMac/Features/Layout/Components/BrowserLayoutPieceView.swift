@@ -43,6 +43,20 @@ struct BrowserLayoutPieceContext {
         return sidebar.spaceAccess.isLocked(space)
     }
 
+    /// The page `space` shows, which its extensions run on.
+    @MainActor func page(shownIn space: SpaceModel) -> BrowserPage? {
+        guard let tabID = model.browser.selectedTabID(in: space.id) else { return nil }
+        return model.pages.activePage(
+            matching: BrowserTabRuntimeAssignment(tabID: tabID, spaceID: space.id, profileID: space.profileID))
+    }
+
+    /// How many extensions the shown Space has pinned, a cell each, and none
+    /// while it is locked.
+    @MainActor var shownExtensionPins: Int {
+        guard let space = model.browser.shownSpace, !isShownSpaceLocked else { return 0 }
+        return BrowserEngineLayoutExtensions.pinCount(in: space, page: page(shownIn: space), browser: model.browser)
+    }
+
     /// The context for a piece lifted off the layout, which draws as it
     /// stands in the editor but is not itself editable.
     var lifted: Self {
@@ -231,10 +245,10 @@ struct BrowserLayoutPieceView: View {
 
     /// Whether the piece takes the room its pinned extensions take, which
     /// they measure themselves: the room its size keeps while the Space has
-    /// any, more for more, and none while it has none. The editor keeps its
-    /// room to show where they go.
+    /// any, more for more, and none while it has none. The editor keeps the
+    /// room its size holds while there are none, to show where they go.
     private var sizesToExtensions: Bool {
-        kind == .pinnedExtensions && !context.isInEditor
+        kind == .pinnedExtensions
     }
 
     /// Whether the editor draws the piece as a placeholder: one that shows
@@ -334,11 +348,6 @@ struct BrowserLayoutPieceView: View {
     /// its side has room: as tall as its units reach.
     private var unitsHeight: CGFloat? {
         guard fixedHeight == nil, standsInUnitsDown, !sizesToExtensions else { return nil }
-        // Rows of extension cells stand the columns' spacing apart.
-        if kind == .pinnedExtensions, form == .column {
-            let rows = max(1, Int(piece.units))
-            return CGFloat(rows) * BrowserLayoutPlan.unit + CGFloat(rows - 1) * grid.gap
-        }
         if form.isRail, let pinReach { return max(BrowserLayoutPlan.unit, pinReach) }
         return BrowserLayoutPlan.span(max(1, Int(piece.units)))
     }
@@ -700,41 +709,62 @@ struct BrowserLayoutPieceView: View {
     /// front.
     @ViewBuilder private var pinnedExtensions: some View {
         if let space = model.browser.shownSpace, !context.isShownSpaceLocked {
-            let page = spacePage(space)
+            let page = context.page(shownIn: space)
             BrowserEngineLayoutExtensions(
                 space: space, page: page, browser: model.browser, arrangement: extensionArrangement(on: grid),
                 mayAct: mayAct(in: space, on: page))
         }
     }
 
-    /// The editor's picture of the pinned extensions: a place for each cell
-    /// their size holds, as the pinned tabs show theirs.
+    /// The editor's picture of the pinned extensions: the shown Space's own
+    /// where the window shows them, and a place in each cell of the room its
+    /// size keeps that none of them takes. Pins past what it holds grow it,
+    /// as they do in the window.
     private var extensionPlaces: some View {
-        GeometryReader { proxy in
-            // Down a side the editor's cell is as wide as the piece's
-            // columns, which the piece measures from it.
-            let cells =
-                form == .column
-                ? BrowserLayoutGrid(width: proxy.size.width + 2 * BrowserLayoutGrid.inset, gap: grid.gap) : grid
-            let arrangement = extensionArrangement(on: cells)
-            let columns = arrangement.columns(for: Int(piece.units), width: proxy.size.width)
-            let rows = form.isAcross ? 1 : max(1, Int(piece.units))
-            let count = form.isRail ? rows : form.isAcross ? columns : columns * rows
-            ForEach(0..<count, id: \.self) { index in
-                let frame = arrangement.frame(
-                    ofSlot: index, count: count, width: proxy.size.width, from: .zero)
-                BrowserPinnedTabPlace(cornerRadius: BrowserLayoutPlan.plateRadius)
-                    .overlay {
-                        Image(systemName: kind.symbol)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.tertiary)
+        let pins = context.shownExtensionPins
+        let room = BrowserLayoutExtensionRoom(
+            arrangement: editorExtensionArrangement, holds: Int(piece.units), pins: pins)
+        return room {
+            GeometryReader { proxy in
+                let width = proxy.size.width
+                let arrangement = editorExtensionArrangement(width)
+                let taken = (0..<pins).map {
+                    arrangement.frame(ofSlot: $0, count: pins, width: width, from: .zero).insetBy(dx: 1, dy: 1)
+                }
+                let cells = room.cells(width: width)
+                ForEach(0..<cells, id: \.self) { index in
+                    let frame = arrangement.frame(ofSlot: index, count: cells, width: width, from: .zero)
+                    if !taken.contains(where: { $0.intersects(frame) }) {
+                        BrowserPinnedTabPlace(cornerRadius: BrowserLayoutPlan.plateRadius)
+                            .overlay {
+                                Image(systemName: kind.symbol)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .frame(width: frame.width, height: frame.height)
+                            .offset(x: frame.minX, y: frame.minY)
                     }
-                    .frame(width: frame.width, height: frame.height)
-                    .offset(x: frame.minX, y: frame.minY)
+                }
+                if pins > 0, let space = model.browser.shownSpace {
+                    BrowserEngineLayoutExtensions(
+                        space: space, page: context.page(shownIn: space), browser: model.browser,
+                        arrangement: arrangement, mayAct: { false }
+                    )
+                    .frame(width: width, alignment: .topLeading)
+                    .allowsHitTesting(false)
+                }
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(kind.title))
+    }
+
+    /// How the editor stands the pinned extensions in room `width` wide.
+    /// Down a side its cell is as wide as the piece's columns, which the
+    /// piece measures from its own width.
+    private func editorExtensionArrangement(_ width: CGFloat?) -> BrowserPinnedExtensionArrangement {
+        guard form == .column, let width else { return extensionArrangement(on: grid) }
+        return extensionArrangement(on: BrowserLayoutGrid(width: width + 2 * BrowserLayoutGrid.inset, gap: grid.gap))
     }
 
     /// How the pinned extensions stand: a cell each, as the line's buttons
@@ -765,12 +795,6 @@ struct BrowserLayoutPieceView: View {
     }
 
     /// The page of `space`'s shown tab, while it is the one in front.
-    private func spacePage(_ space: SpaceModel) -> BrowserPage? {
-        guard let tabID = model.browser.selectedTabID(in: space.id) else { return nil }
-        return model.pages.activePage(
-            matching: BrowserTabRuntimeAssignment(tabID: tabID, spaceID: space.id, profileID: space.profileID))
-    }
-
     /// The Library's button. New files pile on it unless the layout places
     /// Downloads, which takes them.
     private var library: some View {

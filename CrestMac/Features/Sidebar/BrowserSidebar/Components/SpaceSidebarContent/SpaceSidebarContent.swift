@@ -105,14 +105,21 @@ struct SpaceSidebarContent: View {
         }
     }
 
+    /// Whether the Space's pinned extensions stand in their strip above its
+    /// tabs: unless the page cards' bars carry them, with the address bar
+    /// on top, or a layout places them. A layout that leaves them out keeps
+    /// the strip, which its editor, drawing only the layout's pieces, leaves
+    /// out.
+    private var showsExtensionStrip: Bool {
+        guard let layoutParts else { return !addressBarPlacement.showsBarInPageCards }
+        return !layoutParts.context.isInEditor && !layoutParts.context.plan.places(.pinnedExtensions)
+    }
+
     private var browsingContent: some View {
         VStack(spacing: 0) {
-            // With the address bar on top, the page cards' bars carry the
-            // pinned extensions instead. They act on the page the window
-            // shows, so a page standing for another Space leaves them out.
-            if layoutParts == nil, !actsAsShown, !browser.isDeleting(space.id),
-                !addressBarPlacement.showsBarInPageCards
-            {
+            // They act on the page the window shows, so a page standing for
+            // another Space leaves them out.
+            if showsExtensionStrip, !actsAsShown, !browser.isDeleting(space.id) {
                 BrowserEngineSidebarAccessory(space: space, browser: browser, pages: pages)
                     // Above the pinned tabs, so the selected pin's glow slides under it.
                     .zIndex(1)
