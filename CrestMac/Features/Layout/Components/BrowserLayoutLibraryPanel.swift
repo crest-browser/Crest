@@ -40,9 +40,7 @@ struct BrowserLayoutLibraryPanel: View {
             hoverChanged: { _ in }
         ) {
             BrowserRootSidebarContextReader(model: model) { context in
-                if let space = model.browser.shownSpace {
-                    list(in: space, context: context)
-                }
+                pages(context: context)
             }
             .modifier(SpacePagerColorScheme(spaces: model.browser.availableSpaces, shown: model.browser.shownSpace))
         }
@@ -50,8 +48,36 @@ struct BrowserLayoutLibraryPanel: View {
         .animation(CrestMotion.spaceSwipe.unlessReducingMotion(reduceMotion), value: isOpen)
     }
 
-    /// The shown Space's Library on the list that opened it, with its search
-    /// above its views, or the lock while the Space is locked.
+    /// Each Space a swipe has in view, its own Library in the card, sliding
+    /// across as the swipe goes, the way the Space's pages do, so an open
+    /// Library stays open and pages with its Space.
+    private func pages(context: BrowserSidebarContext) -> some View {
+        let swipe = model.layoutSwipe
+        let sample = swipe.sample
+        let shownID = model.browser.shownSpace?.id
+        return GeometryReader { proxy in
+            ZStack(alignment: .top) {
+                ForEach(swipe.spaceIDs(shownID: shownID), id: \.self) { spaceID in
+                    if let space = model.browser.spaceModel(spaceID) {
+                        list(in: space, context: context)
+                            // Each page wears its own Space's ink, so the one
+                            // a swipe leaves keeps it as it goes.
+                            .modifier(SpaceColorScheme(branding: space.settings.look))
+                            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+                            .modifier(BrowserLayoutSpacePage(sample: sample, spaceID: spaceID, step: proxy.size.width))
+                            .allowsHitTesting(spaceID == shownID)
+                            .accessibilityHidden(spaceID != shownID)
+                    }
+                }
+            }
+            // A settling slide moves the pages on its own curve.
+            .animation(swipe.settleAnimation, value: sample)
+        }
+        .clipped()
+    }
+
+    /// `space`'s Library on the list that opened it, with its search above
+    /// its views, or the lock while the Space is locked.
     @ViewBuilder private func list(in space: SpaceModel, context: BrowserSidebarContext) -> some View {
         let isLocked = context.spaceAccess.isLocked(space)
         let utility = context.utilityPresentation
