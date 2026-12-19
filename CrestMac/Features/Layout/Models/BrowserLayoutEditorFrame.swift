@@ -21,8 +21,14 @@ struct BrowserLayoutEditorFrame {
 
     // MARK: - Initializers
 
+    /// `plan`'s regions in a window `size` large, its sides `primaryWidth`
+    /// and `secondaryWidth` wide, and a bar its grabber is dragging as deep
+    /// as `barDepths` has it.
     @MainActor
-    init(plan: BrowserLayoutPlan, size: CGSize, primaryWidth: CGFloat, secondaryWidth: CGFloat) {
+    init(
+        plan: BrowserLayoutPlan, size: CGSize, primaryWidth: CGFloat, secondaryWidth: CGFloat,
+        barDepths: [LayoutEdge: CGFloat] = [:]
+    ) {
         self.size = size
         let primaryOnLeft = plan.primary?.edge != .trailing
         // Both sides stay on show to edit: in a window too narrow for them
@@ -42,8 +48,8 @@ struct BrowserLayoutEditorFrame {
         let right = primaryOnLeft ? secondaryWidth : primaryWidth
         leftWidth = plan.primary == nil && plan.secondary == nil ? 0 : left
         rightWidth = right
-        topHeight = plan.top?.height ?? 0
-        bottomHeight = plan.bottom?.height ?? 0
+        topHeight = barDepths[.top] ?? plan.top?.height ?? 0
+        bottomHeight = barDepths[.bottom] ?? plan.bottom?.height ?? 0
         var owners: [LayoutCorner: LayoutCornerOwner] = [:]
         for corner in LayoutCorner.all {
             guard plan.side(along: corner.side) != nil, plan.bar(along: corner.bar) != nil else { continue }

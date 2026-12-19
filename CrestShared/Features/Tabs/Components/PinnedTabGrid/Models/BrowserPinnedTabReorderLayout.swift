@@ -36,6 +36,9 @@ struct BrowserPinnedTabReorderLayout: Equatable {
     /// Whether the piece stands at its whole size, a place showing for each
     /// pin it has room for that no tile fills.
     var showsPlaces = false
+    /// Whether a place stands after the tiles for a tab carried from
+    /// elsewhere, which a gap for it takes.
+    var opensPlace = false
 
     var slots: [Slot] {
         var result = ids.filter { $0 != liftedID && !liftedIDs.contains($0) }.map(Slot.tab)
@@ -66,7 +69,8 @@ struct BrowserPinnedTabReorderLayout: Equatable {
     /// How many places the tiles stand in: one for each, and while the piece
     /// shows its places, one for each pin it has room for besides.
     var spots: Int {
-        showsPlaces ? max(slots.count, capacity ?? 0) : slots.count
+        if showsPlaces { return max(slots.count, capacity ?? 0) }
+        return opensPlace ? max(slots.count, ids.count + 1) : slots.count
     }
 
     var columns: Int {
@@ -104,7 +108,10 @@ struct BrowserPinnedTabReorderLayout: Equatable {
 
     /// Where the places stand that no tile fills, in order.
     func placeFrames(in bounds: CGRect) -> [CGRect] {
-        (slots.count..<max(slots.count, spots)).map { frame(at: $0, in: bounds) }
+        // The place opened for a carried tab keeps the line's last cell,
+        // which a gap opened for it gives to the tile it moves along.
+        if opensPlace { return [frame(at: ids.count, in: bounds)] }
+        return (slots.count..<max(slots.count, spots)).map { frame(at: $0, in: bounds) }
     }
 
     private func frame(at index: Int, in bounds: CGRect) -> CGRect {

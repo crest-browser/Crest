@@ -273,7 +273,7 @@ struct BrowserLayoutPieceView: View {
             pins: space?.shownPins.count ?? 0, form: form, grid: grid, holds: Int(piece.units),
             showsPlaces: context.isInEditor,
             isLocked: space.map { context.sidebar.spaceAccess.isLocked($0) } ?? false,
-            carryingTab: model.sidebarInteraction.carriesTab)
+            carryingTab: space.map(model.sidebarInteraction.carriesTab(into:)) ?? false)
     }
 
     /// A control is one cell tall, as is everything across a row but a

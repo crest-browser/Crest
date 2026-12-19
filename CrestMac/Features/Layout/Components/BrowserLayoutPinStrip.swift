@@ -79,7 +79,7 @@ struct BrowserLayoutPinStrip: View {
         let cells = Self.cells(
             pins: space.shownPins.count, form: form, grid: grid, holds: holds, showsPlaces: showsPlaces,
             isLocked: model.spaceAccess.isLocked(space),
-            carryingTab: model.sidebarInteraction.carriesTab)
+            carryingTab: model.sidebarInteraction.carriesTab(into: space))
         return Self.reach(ofCells: cells, form: form, grid: grid)
     }
 
@@ -148,11 +148,15 @@ struct BrowserLayoutPinStrip: View {
 
     private func tiles(_ context: BrowserSidebarListContext) -> some View {
         let shownID = context.window.shownTabID(in: context.space.id)
-        let arrangement = arrangement
+        var arrangement = arrangement
+        let pins = context.space.shownPins.count
+        arrangement.opensPlace =
+            !showsPlaces && pins > 0 && pins < holds && model.sidebarInteraction.carriesTab(into: context.space)
         let cornerRadius = arrangement.run?.cornerRadius ?? BrowserLayoutPlan.plateRadius
         return BrowserPinnedTabsDropSection(context: context)
             .environment(\.browserPinnedTabArrangement, arrangement)
             .environment(\.browserSidebarSelectionStage, stage)
+            .environment(\.browserTabPreviewStandsInBar, !form.isInSide)
             .environment(model.sidebarInteraction)
             // The tiles hand their backgrounds here, under their icons, as
             // the sidebar's hand them to the Space, so each Space's page

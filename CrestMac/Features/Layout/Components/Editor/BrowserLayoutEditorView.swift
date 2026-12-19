@@ -67,6 +67,9 @@ struct BrowserLayoutEditorView: View {
     @State private var openingStarts: [LayoutEdge: CGFloat] = [:]
     /// The rows each bar had when its grabber's drag began.
     @State private var rowStarts: [LayoutEdge: Int] = [:]
+    /// How deep each bar draws while its grabber is dragged: as far as the
+    /// pointer reaches, so the grabber stays under it.
+    @State private var barDepths: [LayoutEdge: CGFloat] = [:]
     /// How far each region's drag has gone past where its region stops
     /// growing or shrinking, which the drag sets aside, so turning back
     /// gives way at once.
@@ -180,7 +183,7 @@ struct BrowserLayoutEditorView: View {
             }
             BrowserLayoutEditorCanvasView(
                 session: session, pieces: pieces.lifted, layout: session.shown, measure: measure(size: frame.size),
-                selection: session.selection, takesChanges: pieces.editor != nil
+                selection: session.selection, takesChanges: pieces.editor != nil, followsBar: !barDepths.isEmpty
             )
             .frame(width: frame.size.width, height: frame.size.height)
             if pieces.editor != nil {
@@ -287,21 +290,23 @@ struct BrowserLayoutEditorView: View {
 
     /// Gives the bar along `edge` rows, or takes them away down to none, as
     /// its grabber, or its closed edge's grip, is dragged `growth` toward the
-    /// page, or away from it, from `rows`: each row once the pointer passes
-    /// half of it, as far as the rows its pieces keep, which shake when the
-    /// drag goes past half the next.
+    /// page, or away from it, from `rows`: the bar's edge follows the
+    /// pointer, and each row comes in once the bar has room for it, as far
+    /// as the rows its pieces keep, which shake when the drag goes past half
+    /// the next.
     private func draftRows(along edge: LayoutEdge, by growth: CGFloat, from rows: Int) {
         guard let shown = session.shown else { return }
         let start = rowStarts[edge] ?? rows
         rowStarts[edge] = start
         let least = BrowserLayoutEdit.leastRows(of: edge, in: shown)
-        let depth = { (rows: Int) in BrowserLayoutPlan.barHeight(rows: rows) }
-        let base = depth(start)
+        let base = Self.depth(start)
         let reach =
             base
-            + taking(growth, along: edge, within: depth(least) - base...depth(LayoutEdge.maximumBarRows) - base)
-        let drafted = (least...LayoutEdge.maximumBarRows).min { abs(depth($0) - reach) < abs(depth($1) - reach) }
-        let isAtFloor = least > 0 && -(dragSlack[edge] ?? 0) > (depth(least) - depth(least - 1)) / 2
+            + taking(
+                growth, along: edge, within: Self.depth(least) - base...Self.depth(LayoutEdge.maximumBarRows) - base)
+        let drafted = (least...LayoutEdge.maximumBarRows).last { Self.depth($0) <= reach + 0.5 }
+        barDepths[edge] = reach
+        let isAtFloor = least > 0 && -(dragSlack[edge] ?? 0) > (Self.depth(least) - Self.depth(least - 1)) / 2
         if isAtFloor != barsAtFloor.contains(edge) {
             if isAtFloor {
                 barsAtFloor.insert(edge)
@@ -313,12 +318,28 @@ struct BrowserLayoutEditorView: View {
         session.draftRows(of: edge, drafted ?? start)
     }
 
-    /// Keeps the rows the bar along `edge` was let go at.
+    /// Keeps the rows the bar along `edge` was let go at: the nearest whole
+    /// count to how deep the pointer left it, which it settles to.
     private func endRows(along edge: LayoutEdge) {
+        if let reach = barDepths[edge], let shown = session.shown {
+            let least = BrowserLayoutEdit.leastRows(of: edge, in: shown)
+            let nearest = (least...LayoutEdge.maximumBarRows).min {
+                abs(Self.depth($0) - reach) < abs(Self.depth($1) - reach)
+            }
+            if let nearest { session.draftRows(of: edge, nearest) }
+        }
         rowStarts[edge] = nil
         dragSlack[edge] = nil
         barsAtFloor.remove(edge)
-        session.endRows()
+        withAnimation(CrestMotion.collection.unlessReducingMotion(reduceMotion)) {
+            barDepths[edge] = nil
+            session.endRows()
+        }
+    }
+
+    /// How deep a bar of `rows` rows stands.
+    private static func depth(_ rows: Int) -> CGFloat {
+        BrowserLayoutPlan.barHeight(rows: rows)
     }
 
     /// `growth` less the slack the drag along `edge` has set aside, kept
@@ -384,7 +405,7 @@ struct BrowserLayoutEditorView: View {
     private func editorFrame(of plan: BrowserLayoutPlan, size: CGSize) -> BrowserLayoutEditorFrame {
         BrowserLayoutEditorFrame(
             plan: plan, size: size, primaryWidth: shownWidth(of: plan.primary, isPrimary: true, in: plan),
-            secondaryWidth: shownWidth(of: plan.secondary, isPrimary: false, in: plan))
+            secondaryWidth: shownWidth(of: plan.secondary, isPrimary: false, in: plan), barDepths: barDepths)
     }
 
     /// Where any layout stands in the editor in a window `size` large, which
@@ -393,6 +414,7 @@ struct BrowserLayoutEditorView: View {
     private func measure(size: CGSize) -> @MainActor (DeviceLayout) -> BrowserLayoutEditorCanvas.Measure {
         let primary = model.sidebarWidth
         let drafts = widthDrafts
+        let barDepths = barDepths
         let pinnedGrid = pinnedGrid
         // A piece holds every Space's pins, so no size holds fewer than the
         // most any Space has.
@@ -404,7 +426,8 @@ struct BrowserLayoutEditorView: View {
             let primaryWidth = plan.primary.map { drafts[$0.region.edge] ?? plan.primaryWidth(keeping: primary) } ?? 0
             let secondaryWidth = plan.secondary.map { drafts[$0.region.edge] ?? plan.secondaryWidth } ?? 0
             let frame = BrowserLayoutEditorFrame(
-                plan: plan, size: size, primaryWidth: primaryWidth, secondaryWidth: secondaryWidth)
+                plan: plan, size: size, primaryWidth: primaryWidth, secondaryWidth: secondaryWidth,
+                barDepths: barDepths)
             return .init(
                 plan: plan, frame: frame,
                 frames: BrowserLayoutEditorFrames(

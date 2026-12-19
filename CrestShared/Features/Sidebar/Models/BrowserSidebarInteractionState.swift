@@ -42,12 +42,22 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
 
     // MARK: - Actions - Carrying
 
-    /// Whether a tab is being carried: lifted in the sidebar, or dragged as
-    /// the system drags it.
-    var carriesTab: Bool {
-        if tabDragState.item != nil { return true }
-        guard let lift = sidebarReorderState.lift, case .tab = lift.item else { return false }
-        return true
+    /// The tab being carried: lifted in the sidebar, or dragged as the
+    /// system drags it.
+    var carriedTab: BrowserTabDragItem? {
+        if let item = tabDragState.item { return item }
+        guard let lift = sidebarReorderState.lift, case .tab(let item) = lift.item else { return nil }
+        return item
+    }
+
+    /// Whether a tab is being carried.
+    var carriesTab: Bool { carriedTab != nil }
+
+    /// Whether a tab is being carried that is not one of `space`'s pins,
+    /// which the pins make room for.
+    func carriesTab(into space: SpaceModel) -> Bool {
+        guard let tabID = carriedTab?.tabID else { return false }
+        return !space.shownPins.contains { $0.id == tabID }
     }
 
     // MARK: - Actions - Paging

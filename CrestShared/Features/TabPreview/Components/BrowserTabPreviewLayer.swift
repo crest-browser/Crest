@@ -163,15 +163,16 @@ private struct BrowserTabPreviewCardSlot: View {
     }
 
     /// Where `target`'s card sits in the layer: beside its row, or below or
-    /// above it for a held one.
+    /// above it for a held one or one in a bar.
     private func placement(of target: BrowserTabPreviewTarget) -> BrowserTabPreviewPlacement {
-        target.isHeldByTouch ? heldPlacement(of: target.frame) : placement(of: target.frame)
+        target.isHeldByTouch || target.standsInBar ? offRowPlacement(of: target.frame) : placement(of: target.frame)
     }
 
-    /// Where a held card sits in the layer: centred on `row`, below it where
-    /// it fits and above it where it doesn't, inside the layer, growing from
-    /// the row's edge it leans on.
-    private func heldPlacement(of row: CGRect) -> BrowserTabPreviewPlacement {
+    /// Where a card sits in the layer off its row: centred on `row`, below
+    /// it where it fits and above it where it doesn't, inside the layer,
+    /// growing from the row's edge it leans on. A held card sits so, and a
+    /// bar's tile's, below a top bar and above a bottom one.
+    private func offRowPlacement(of row: CGRect) -> BrowserTabPreviewPlacement {
         let row = row.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
         let fitsBelow = row.maxY + Self.gap + cardSize.height + Self.margin <= bounds.height
         let x = row.midX - cardSize.width / 2

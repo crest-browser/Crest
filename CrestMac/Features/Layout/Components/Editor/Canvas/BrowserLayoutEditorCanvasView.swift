@@ -17,6 +17,8 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
     let measure: @MainActor (DeviceLayout) -> BrowserLayoutEditorCanvas.Measure
     let selection: UUID?
     let takesChanges: Bool
+    /// Whether a bar's edge follows the pointer.
+    var followsBar = false
 
     // MARK: - Actions - Hosting
 
@@ -28,7 +30,7 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
         let environment = context.environment
         let scene = BrowserLayoutEditorCanvas.Scene(
             layout: layout, measure: measure, selection: selection, takesChanges: takesChanges,
-            reduceMotion: environment.accessibilityReduceMotion)
+            reduceMotion: environment.accessibilityReduceMotion, followsBar: followsBar)
         let (pieces, session) = (pieces, session)
         let painter = BrowserLayoutEditorCanvas.Painter(
             piece: { piece, form, plan in

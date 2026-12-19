@@ -268,6 +268,7 @@ struct BrowserLayoutRow: View {
     /// The pieces the row folded away, which its overflow button offers.
     @State private var folded: Set<UUID> = []
     @Environment(\.browserLayoutGrid) private var grid
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let space = "browser-layout-row"
 
@@ -306,12 +307,21 @@ struct BrowserLayoutRow: View {
         }
         .coordinateSpace(.named(Self.space))
         .frame(maxHeight: .infinity)
+        // Pins make room as a tab is picked up and give it back as it is
+        // let go, the row's other pieces moving with them.
+        .animation(CrestMotion.dragSource.unlessReducingMotion(reduceMotion), value: makesRoomForPins)
         // The editor folds nothing, and its pieces' badges reach past the row.
         .clipShape(Rectangle().inset(by: context.isInEditor ? -60 : 0))
     }
 
     private var growsAcross: Bool {
         BrowserLayoutPlan.pieces(in: .layoutRow(row)).contains { $0.grows || $0.kind == .flexibleSpace }
+    }
+
+    /// Whether the row's pins make room for a carried tab.
+    private var makesRoomForPins: Bool {
+        context.model.sidebarInteraction.carriesTab
+            && BrowserLayoutPlan.pieces(in: .layoutRow(row)).contains { $0.kind == .pinnedTabs }
     }
 }
 

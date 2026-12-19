@@ -46,17 +46,23 @@ struct BrowserPinnedTabArrangement: Equatable, Sendable {
     /// Whether the piece stands at its whole size, a place showing for each
     /// pin it has room for that no pin fills, as the layout editor draws it.
     var showsPlaces = false
+    /// Whether a line with room for another pin opens a place at its end
+    /// for a tab carried from elsewhere, to be dropped there or to make
+    /// room for where it is dropped.
+    var opensPlace = false
 
     // MARK: - Actions - Layout
 
     /// How many cells a line stands `pins` in: one for each, as many as it
-    /// holds besides while it shows its places, and the drop zone's while
-    /// a tab is carried to a piece with none. Pins from before the piece
-    /// was made smaller take a cell each still.
+    /// holds besides while it shows its places, and while a tab from
+    /// elsewhere is carried, the drop zone's where there are none and one
+    /// more where it has room. Pins from before the piece was made smaller
+    /// take a cell each still.
     func cells(for pins: Int, carryingTab: Bool) -> Int {
         if showsPlaces { return max(pins, holds ?? 0) }
-        if pins == 0, carryingTab { return run?.isAcross == false ? 1 : Self.dropZoneCells }
-        return pins
+        guard carryingTab else { return pins }
+        if pins == 0 { return run?.isAcross == false ? 1 : Self.dropZoneCells }
+        return pins < holds ?? .max ? pins + 1 : pins
     }
 
     /// `layout` with its tiles standing so.
@@ -64,6 +70,7 @@ struct BrowserPinnedTabArrangement: Equatable, Sendable {
         var value = layout
         value.holds = holds
         value.showsPlaces = showsPlaces
+        value.opensPlace = opensPlace
         if showsPlaces { value.fillsLastRow = false }
         if let run {
             value.run = run

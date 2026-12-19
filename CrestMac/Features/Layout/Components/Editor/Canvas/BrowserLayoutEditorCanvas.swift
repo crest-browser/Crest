@@ -39,6 +39,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let selection: UUID?
         let takesChanges: Bool
         let reduceMotion: Bool
+        /// Whether a bar's edge follows the pointer, which the canvas
+        /// follows at once; let go, the bar glides to the rows it keeps.
+        var followsBar = false
     }
 
     /// The stacking of the canvas's layers: the regions' sections, the cards
@@ -107,6 +110,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private var measure: Measure?
     /// The layout `measure` places.
     private var measured: DeviceLayout?
+    /// How deep the bars stood when the canvas last drew them.
+    private var drawnBars: (top: CGFloat, bottom: CGFloat)?
     private var cells: [UUID: PieceCell] = [:]
     /// What each cell draws, so a cell redraws only when that changes:
     /// the piece, its form, and for the Space's open tabs down a side,
@@ -214,7 +219,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private func place(redraws: Bool) {
         guard let scene, let painter, let layout = session.rendered else { return }
         let measure = scene.measure(layout)
-        let moves = measured.map { $0 != layout } ?? false
+        let bars = (top: measure.frame.topHeight, bottom: measure.frame.bottomHeight)
+        let settles = !scene.followsBar && drawnBars.map { $0 != bars } ?? false
+        let moves = (measured.map { $0 != layout } ?? false) || settles
+        drawnBars = bars
         self.measure = measure
         measured = layout
         session.frames = measure.frames

@@ -429,7 +429,11 @@ final class BrowserSidebarReorderState {
         scrollRegionID: UUID? = nil,
         isContentRelative: Bool = false
     ) {
-        guard !isDragging || geometry.zones[id] == nil else {
+        // A zone holds still while a lift moves the rows around it, except a
+        // line of pins that opens a place for the tab carried, which takes
+        // the place as it grows.
+        let grows = zone.pinnedArrangement.opensPlace
+        guard !isDragging || grows || geometry.zones[id] == nil else {
             geometry.hold(
                 zone: zone, for: id, sidebarViewportID: sidebarViewportID, scrollRegionID: scrollRegionID,
                 isContentRelative: isContentRelative)
@@ -438,6 +442,7 @@ final class BrowserSidebarReorderState {
         geometry.register(
             zone: zone, for: id, sidebarViewportID: sidebarViewportID, scrollRegionID: scrollRegionID,
             isContentRelative: isContentRelative)
+        if isDragging { cachedVisibleZones = nil }
     }
 
     func register(scrollContentOrigin origin: CGPoint, for id: UUID) {

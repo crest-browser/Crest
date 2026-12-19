@@ -716,10 +716,12 @@ final class BrowserSidebarReorderGeometry {
     ) -> BrowserSidebarReorderZone? {
         let target = BrowserSidebarReorderZone.Target.section(section)
         let matching = resolvedZones.map(\.zone).filter { zone in
-            zone.target == target && (zone.space == nil || zone.space == space) && zone.frame.maxX > frame.minX
-                && zone.frame.minX < frame.maxX
+            zone.target == target && (zone.space == nil || zone.space == space)
         }
-        return matching.min { $0.frame.height < $1.frame.height }
+        // A section a layout lays outside the column, as pins in a bar, is
+        // the Space's where the column has none of its own.
+        let inColumn = matching.filter { $0.frame.maxX > frame.minX && $0.frame.minX < frame.maxX }
+        return (inColumn.isEmpty ? matching : inColumn).min { $0.frame.height < $1.frame.height }
     }
 
     // MARK: - Columns
