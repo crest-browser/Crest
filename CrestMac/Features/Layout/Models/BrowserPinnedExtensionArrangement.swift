@@ -26,26 +26,37 @@ struct BrowserPinnedExtensionArrangement: Equatable {
     /// person gave the piece across a bar.
     let holds: Int
     let alignment: PinnedExtensionAlignment
+    /// How many rows a line that doesn't wrap stands in: both of a bar's
+    /// where the piece takes them, the tiles filling the first before the
+    /// next.
+    var lines = 1
+    /// The room between two rows where it isn't the room between two
+    /// tiles: a bar's, between its rows' cells.
+    var lineSpacing: CGFloat?
 
     /// Whether the tiles stand on a layout's cells, as its buttons do.
     var isOnCells: Bool { self != .strip }
 
     // MARK: - Actions - Geometry
 
-    /// How many tiles a row of `count` holds in room `width` wide.
+    /// How many tiles a row of `count` holds in room `width` wide: a line's
+    /// room, or as many of its rows as the most of them need.
     func columns(for count: Int, width: CGFloat?) -> Int {
-        guard wraps, let width else { return max(1, count, holds) }
+        guard wraps, let width else { return max(1, holds, (count + lines - 1) / lines) }
         return max(1, Int(((width + spacing) / (tile.width + spacing)).rounded(.down) + 0.001))
     }
 
     /// The room `count` tiles take in room `width` wide: none for none, else
-    /// the room their line keeps, or as many rows as they fill.
+    /// the room their line keeps, every row of it, or as many rows as they
+    /// fill.
     func size(of count: Int, width: CGFloat?) -> CGSize {
         guard count > 0 else { return .zero }
         let columns = columns(for: count, width: width)
-        let rows = (count + columns - 1) / columns
+        let rows = wraps ? (count + columns - 1) / columns : lines
         let across = span(wraps ? min(count, columns) : columns, of: tile.width)
-        return CGSize(width: wraps ? max(width ?? across, across) : across, height: span(rows, of: tile.height))
+        return CGSize(
+            width: wraps ? max(width ?? across, across) : across,
+            height: CGFloat(rows) * tile.height + CGFloat(max(0, rows - 1)) * rowSpacing)
     }
 
     /// The frame of the slot at `index` among `count`, in room `width` wide
@@ -59,7 +70,7 @@ struct BrowserPinnedExtensionArrangement: Equatable {
         return CGRect(
             x: origin.x + (spare * CGFloat(alignment.fraction)).rounded() + CGFloat(index % columns)
                 * (tile.width + spacing),
-            y: origin.y + CGFloat(row) * (tile.height + spacing), width: tile.width, height: tile.height)
+            y: origin.y + CGFloat(row) * (tile.height + rowSpacing), width: tile.width, height: tile.height)
     }
 
     /// The slot among `count` that a tile whose top leading corner is at
@@ -76,4 +87,7 @@ struct BrowserPinnedExtensionArrangement: Equatable {
     private func span(_ tiles: Int, of length: CGFloat) -> CGFloat {
         CGFloat(tiles) * length + CGFloat(max(0, tiles - 1)) * spacing
     }
+
+    /// The room between two rows of tiles.
+    private var rowSpacing: CGFloat { lineSpacing ?? spacing }
 }

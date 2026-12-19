@@ -245,11 +245,13 @@ struct BrowserLayoutPlan {
     /// where the side runs short: its fewest units. A control, the address
     /// field and, down a wide side, the pinned tabs, which stand as tall as
     /// their grid, keep their height.
-    nonisolated static func leastHeight(of piece: LayoutPiece, standing height: CGFloat, inRail: Bool) -> CGFloat {
+    static func leastHeight(of piece: LayoutPiece, standing height: CGFloat, inRail: Bool) -> CGFloat {
         guard piece.kind.controlUnits == nil, piece.kind != .addressField, inRail || piece.kind != .pinnedTabs,
             let units = inRail ? piece.kind.rail ?? piece.kind.bar : piece.kind.side
         else { return height }
-        return min(height, span(max(1, Int(units.minimum))))
+        let least = max(1, Int(units.minimum))
+        let pitch = inRail ? nil : rowPitch(of: piece.kind)
+        return min(height, pitch.map { CGFloat(least) * $0 } ?? span(least))
     }
 
     /// Whether `piece` grows down a wide side into what the side has left.
@@ -267,9 +269,21 @@ struct BrowserLayoutPlan {
     /// How tall `piece` stands down a wide side at the rows it is given,
     /// for a piece that may grow there but doesn't; nil for one that grows
     /// or draws its own height.
-    nonisolated static func rowsHeight(of piece: LayoutPiece) -> CGFloat? {
+    static func rowsHeight(of piece: LayoutPiece) -> CGFloat? {
         guard piece.kind.controlUnits == nil, !piece.grows, piece.kind.side?.grows == true else { return nil }
-        return span(max(1, Int(piece.units)))
+        let rows = max(1, Int(piece.units))
+        return rowPitch(of: piece.kind).map { CGFloat(rows) * $0 } ?? span(rows)
+    }
+
+    /// How far apart the rows of a piece of `kind` stand down a wide side,
+    /// where its rows are what it lists rather than grid cells: the Space's
+    /// open tabs, whose rows are tab rows, the Space's title the first, at
+    /// the person's tab size and spacing. Nil for any other kind.
+    static func rowPitch(of kind: LayoutPieceKind) -> CGFloat? {
+        guard kind == .openTabs else { return nil }
+        let density = BrowserSidebarDensity.current
+        let separation = density.rowSeparation(hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders == .all)
+        return density.rowHeight(base: CrestLayout.sidebarRowHeight, touch: false) + CGFloat(separation)
     }
 
     /// The share of what a wide side has left that the pieces of `items`
@@ -293,6 +307,11 @@ struct BrowserLayoutPlan {
     nonisolated static func barHeight(rows: Int) -> CGFloat {
         rows <= 0 ? 0 : titleBarHeight + CGFloat(rows - 1) * (fieldHeight + rowGap)
     }
+
+    /// The room between a bar's two rows of cells, which what stands in
+    /// both rows' cells keeps between its own: from one row's cells to the
+    /// next's.
+    nonisolated static var barLineSpacing: CGFloat { fieldHeight + rowGap - unit }
 
     /// How tall a piece that takes both rows of a two-row bar stands: two
     /// fields and the room between them.
@@ -423,7 +442,8 @@ struct BrowserLayoutPlan {
     /// How many pins the layout's Pinned Tabs hold in a window whose
     /// sidebar keeps `sidebarWidth`: down a wide side, as many rows of the
     /// sidebar's grid as the piece takes, and a cell each along a bar, a
-    /// row or a rail. Nil where the layout shows none.
+    /// row or a rail, in both rows of a bar it takes both of. Nil where the
+    /// layout shows none.
     @MainActor func pinsHeld(sidebarWidth: CGFloat) -> Int? {
         for side in [primary, secondary].compactMap({ $0 }) where !side.isRail {
             let width = side.edge == primary?.edge ? primaryWidth(keeping: sidebarWidth) : secondaryWidth
@@ -433,6 +453,13 @@ struct BrowserLayoutPlan {
                 let perRow = BrowserPinnedTabReorderLayout(ids: [])
                     .applyingPreferences(width: grid.span(place.columns), touch: false).rowCapacity
                 return Int(piece.units) * max(1, perRow)
+            }
+        }
+        // Beside a two-row bar's rows, a cell each in both of them.
+        for bar in [top, bottom].compactMap({ $0 }) {
+            let split = bar.split(bar.rows)
+            if let piece = (split.leading + split.trailing).first(where: { $0.kind == .pinnedTabs }) {
+                return Int(piece.units) * LayoutEdge.maximumBarRows
             }
         }
         let items = layout.regions.flatMap(\.items) + ownCorners.flatMap(\.items)

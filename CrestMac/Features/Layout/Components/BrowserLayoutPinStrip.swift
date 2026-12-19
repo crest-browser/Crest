@@ -19,11 +19,14 @@ struct BrowserLayoutPinStrip: View {
 
     let model: BrowserRootModel
     let form: BrowserLayoutPieceForm
-    /// How many cells the piece holds.
+    /// How many cells the piece holds, in all its rows.
     let holds: Int
     /// Whether the piece stands at its whole size, with a place for each pin
     /// it has room for, as the layout editor draws it.
     let showsPlaces: Bool
+    /// How many rows the line stands in: both of a bar's where it takes
+    /// them.
+    var lines = 1
 
     @Environment(\.browserLayoutGrid) private var grid
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -44,17 +47,18 @@ struct BrowserLayoutPinStrip: View {
     // MARK: - Actions - Arrangement
 
     /// How the pins stand in a line in `form`: a cell each, as the line's
-    /// buttons are, `holds` of them, at their whole size while
-    /// `showsPlaces`.
+    /// buttons are, `holds` of them over `lines` rows, at their whole size
+    /// while `showsPlaces`.
     static func arrangement(
-        form: BrowserLayoutPieceForm, grid: BrowserLayoutGrid, holds: Int, showsPlaces: Bool
+        form: BrowserLayoutPieceForm, grid: BrowserLayoutGrid, holds: Int, showsPlaces: Bool, lines: Int = 1
     ) -> BrowserPinnedTabArrangement {
         let unit = BrowserLayoutPlan.unit
         let run: BrowserPinnedTabArrangement.Run =
             form.isAcross
             ? .init(
                 isAcross: true, tile: CGSize(width: grid.column, height: unit), spacing: grid.gap,
-                cornerRadius: BrowserLayoutPlan.plateRadius)
+                cornerRadius: BrowserLayoutPlan.plateRadius, lines: max(1, lines),
+                lineSpacing: BrowserLayoutPlan.barLineSpacing)
             : .init(
                 isAcross: false, tile: CGSize(width: unit, height: unit),
                 spacing: BrowserLayoutPlan.span(2) - 2 * unit, cornerRadius: BrowserLayoutPlan.plateRadius)
@@ -62,7 +66,7 @@ struct BrowserLayoutPinStrip: View {
     }
 
     private var arrangement: BrowserPinnedTabArrangement {
-        Self.arrangement(form: form, grid: grid, holds: holds, showsPlaces: showsPlaces)
+        Self.arrangement(form: form, grid: grid, holds: holds, showsPlaces: showsPlaces, lines: lines)
     }
 
     /// How many cells a Space's pins take in `form`: one for each pin, as
@@ -71,17 +75,22 @@ struct BrowserLayoutPinStrip: View {
     /// none. A rail shows a few at once.
     static func cells(
         pins: Int, form: BrowserLayoutPieceForm, grid: BrowserLayoutGrid, holds: Int, showsPlaces: Bool,
-        isLocked: Bool, carryingTab: Bool
+        isLocked: Bool, carryingTab: Bool, lines: Int = 1
     ) -> Int {
-        let cells = arrangement(form: form, grid: grid, holds: holds, showsPlaces: showsPlaces)
+        let cells = arrangement(form: form, grid: grid, holds: holds, showsPlaces: showsPlaces, lines: lines)
             .cells(for: isLocked ? holds : pins, carryingTab: carryingTab)
         return form.isRail ? min(cells, railShows) : cells
     }
 
-    /// How far `cells` cells reach along a line in `form`.
-    static func reach(ofCells cells: Int, form: BrowserLayoutPieceForm, grid: BrowserLayoutGrid) -> CGFloat {
+    /// How far `cells` cells reach along a line in `form`, standing in
+    /// `lines` rows of a piece that holds `holds`.
+    static func reach(
+        ofCells cells: Int, form: BrowserLayoutPieceForm, grid: BrowserLayoutGrid, lines: Int = 1, holds: Int = 0
+    ) -> CGFloat {
         guard cells > 0 else { return 0 }
-        return form.isRail ? BrowserLayoutPlan.span(cells) : grid.span(cells)
+        if form.isRail { return BrowserLayoutPlan.span(cells) }
+        let columns = lines > 1 ? min(cells, (max(cells, holds) + lines - 1) / lines) : cells
+        return grid.span(columns)
     }
 
     /// How far `space`'s pins reach along the line.
@@ -89,8 +98,8 @@ struct BrowserLayoutPinStrip: View {
         let cells = Self.cells(
             pins: space.shownPins.count, form: form, grid: grid, holds: holds, showsPlaces: showsPlaces,
             isLocked: model.spaceAccess.isLocked(space),
-            carryingTab: interaction.carriesTab(into: space))
-        return Self.reach(ofCells: cells, form: form, grid: grid)
+            carryingTab: interaction.carriesTab(into: space), lines: lines)
+        return Self.reach(ofCells: cells, form: form, grid: grid, lines: lines, holds: holds)
     }
 
     // MARK: - Actions - Presentation

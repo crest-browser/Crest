@@ -133,11 +133,14 @@ struct SpaceSidebarBrowsingContent: View {
                         holds: Int(piece.units), showsPlaces: layoutParts?.context.isInEditor ?? false))
         } else if piece.kind == .openTabs {
             if let height = BrowserLayoutPlan.rowsHeight(of: piece) {
+                // The title keeps its row; the list takes the rest and
+                // scrolls under it.
                 VStack(spacing: 0) {
                     header
+                        .fixedSize(horizontal: false, vertical: true)
                     list(listContext)
                 }
-                .frame(height: height)
+                .frame(height: height, alignment: .top)
             } else {
                 header
                 list(listContext)

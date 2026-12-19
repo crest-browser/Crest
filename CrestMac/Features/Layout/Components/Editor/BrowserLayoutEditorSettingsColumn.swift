@@ -139,7 +139,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
                 "Grow", note: "Takes a share of the room the other pieces leave.",
                 isOn: Binding(
                     get: { piece.grows },
-                    set: { session.resize(piece.sized(grows: $0)) }))
+                    set: { session.resize(placement?.growing($0) ?? piece.sized(grows: $0)) }))
         }
         // In a two-row bar, a piece with a card that tall may take both
         // rows, beside the others at the bar's nearer end.

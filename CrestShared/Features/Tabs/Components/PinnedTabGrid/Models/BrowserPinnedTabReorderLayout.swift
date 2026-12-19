@@ -75,7 +75,7 @@ struct BrowserPinnedTabReorderLayout: Equatable {
 
     var columns: Int {
         // A line across holds every place in its one row; one down, one a row.
-        if let run { return run.isAcross ? max(spots, 1) : 1 }
+        if let run { return run.columns(for: spots, holds: holds) }
         let capacity = rowCapacity
         // A piece at its whole size stands every row full.
         if showsPlaces, holds != nil { return capacity }
@@ -89,14 +89,22 @@ struct BrowserPinnedTabReorderLayout: Equatable {
     /// the tiles take the width they are given.
     var width: CGFloat? {
         guard let run, run.isAcross else { return nil }
-        return run.length(of: spots)
+        return run.length(of: min(spots, columns))
     }
 
+    /// A line across both rows of a bar stands both rows tall while it has
+    /// any place, its first row on the bar's first.
     var height: CGFloat {
         let spots = spots
         guard spots > 0 else { return 0 }
-        let rows = (spots + columns - 1) / columns
-        return CGFloat(rows) * tileHeight + CGFloat(rows - 1) * tileSpacing
+        let rows = run.flatMap { $0.isAcross && $0.lines > 1 ? $0.lines : nil } ?? (spots + columns - 1) / columns
+        return CGFloat(rows) * tileHeight + CGFloat(rows - 1) * rowSpacing
+    }
+
+    /// The room between two rows of tiles: a line's across a bar's rows,
+    /// or the tiles' own.
+    private var rowSpacing: CGFloat {
+        run.map { $0.lines > 1 ? $0.lineSpacing : tileSpacing } ?? tileSpacing
     }
 
     // MARK: - Actions - Layout
@@ -126,7 +134,7 @@ struct BrowserPinnedTabReorderLayout: Equatable {
             ?? max(0, (bounds.width - CGFloat(tilesInRow - 1) * tileSpacing) / CGFloat(tilesInRow))
         return CGRect(
             x: bounds.minX + CGFloat(index % columns) * (width + tileSpacing),
-            y: bounds.minY + CGFloat(index / columns) * (tileHeight + tileSpacing),
+            y: bounds.minY + CGFloat(index / columns) * (tileHeight + rowSpacing),
             width: width, height: tileHeight)
     }
 

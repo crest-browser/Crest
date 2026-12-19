@@ -46,25 +46,40 @@ struct BrowserLayoutEditorFrames {
         var firstColumn = 0
         /// How many of the side's columns the piece stands over.
         var columnCount = 0
+        /// How many rows of a bar the piece's cells stand in: both where it
+        /// takes them.
+        var lines = 1
 
         /// How many pins the piece holds at its size, where it is the
-        /// pinned tabs: a cell each along a line, and down a wide side as
-        /// many rows of its grid as it takes, up to the most a Space pins.
+        /// pinned tabs: a cell each along a line, in each of its rows, and
+        /// down a wide side as many rows of its grid as it takes, up to the
+        /// most a Space pins.
         @MainActor var pinsHeld: Int? {
             guard piece.kind == .pinnedTabs else { return nil }
             let cells =
                 form == .column
-                ? BrowserLayoutEditorFrames.pinsPerRow(width: frame.width) * Int(piece.units) : Int(piece.units)
+                ? BrowserLayoutEditorFrames.pinsPerRow(width: frame.width) * Int(piece.units)
+                : Int(piece.units) * lines
             return min(cells, TabPlacement.pinnedCapacity)
         }
 
         /// Whether the piece's edge follows its grabber while it is sized,
         /// each row it crosses showing as far as the edge has reached,
         /// rather than standing at each size it snaps to: the pinned tabs
-        /// down a wide side, whose rows of pins stand far taller than a
-        /// unit.
-        var followsGrabber: Bool {
-            form == .column && BrowserLayoutPlan.spreadsOverRows(piece.kind)
+        /// and the open tabs down a wide side, whose rows stand far taller
+        /// than a unit.
+        @MainActor var followsGrabber: Bool {
+            form == .column
+                && (BrowserLayoutPlan.spreadsOverRows(piece.kind) || BrowserLayoutPlan.rowPitch(of: piece.kind) != nil)
+        }
+
+        /// The piece turned to grow or not. One that stops growing keeps
+        /// the size it stands at, in whole units its kind may take, so
+        /// nothing round it moves.
+        func growing(_ grows: Bool) -> LayoutPiece {
+            guard !grows, piece.grows, let span else { return piece.sized(grows: grows) }
+            let held = Int(units(in: form.isAcross ? frame.width : frame.height).rounded(.down))
+            return piece.sized(units: min(max(held, span.minimum), span.maximum), grows: false)
         }
 
         /// How long the piece stands along its run at `units`.
@@ -402,16 +417,21 @@ struct BrowserLayoutEditorFrames {
         // and the end, and the rows take what is left between.
         let split = bar.split(bar.rows)
         var start = inner.minX
+        let lines = LayoutEdge.maximumBarRows
         for piece in split.leading {
-            let width = acrossWidth(piece, grid: grid)
-            add(piece, form: .bar, frame: CGRect(x: start, y: top, width: width, height: inner.height), reach: inner)
+            let width = acrossWidth(piece, grid: grid, lines: lines)
+            add(
+                piece, form: .bar, frame: CGRect(x: start, y: top, width: width, height: inner.height), reach: inner,
+                grid: grid, lines: lines)
             start += width + grid.gap
         }
         var end = inner.maxX
         for piece in split.trailing.reversed() {
-            let width = acrossWidth(piece, grid: grid)
+            let width = acrossWidth(piece, grid: grid, lines: lines)
             end -= width
-            add(piece, form: .bar, frame: CGRect(x: end, y: top, width: width, height: inner.height), reach: inner)
+            add(
+                piece, form: .bar, frame: CGRect(x: end, y: top, width: width, height: inner.height), reach: inner,
+                grid: grid, lines: lines)
             end -= grid.gap
         }
         for (index, row) in split.rows.enumerated() {
@@ -528,9 +548,9 @@ struct BrowserLayoutEditorFrames {
 
     /// How wide `piece` stands across a row on `grid`: a control's columns,
     /// or its units'.
-    private func acrossWidth(_ piece: LayoutPiece, grid: BrowserLayoutGrid) -> CGFloat {
+    private func acrossWidth(_ piece: LayoutPiece, grid: BrowserLayoutGrid, lines: Int = 1) -> CGFloat {
         if let units = piece.kind.controlUnits { return grid.span(Int(units)) }
-        return grid.span(max(1, Int(piece.units), pinCells(of: piece)))
+        return grid.span(max(1, Int(piece.units), (pinCells(of: piece) + lines - 1) / lines))
     }
 
     /// The cells the pinned tabs or extensions take past what their piece
@@ -553,10 +573,10 @@ struct BrowserLayoutEditorFrames {
     /// The pinned extensions take any size, and stand larger while their
     /// pins outrun it.
     private func holdingPins(
-        _ span: LayoutSpan?, of piece: LayoutPiece, form: BrowserLayoutPieceForm, width: CGFloat
+        _ span: LayoutSpan?, of piece: LayoutPiece, form: BrowserLayoutPieceForm, width: CGFloat, lines: Int
     ) -> LayoutSpan? {
         guard piece.kind == .pinnedTabs, mostPins > 0, let span else { return span }
-        var least = mostPins
+        var least = (mostPins + lines - 1) / lines
         if form == .column {
             let perRow = Self.pinsPerRow(width: width)
             least = (mostPins + perRow - 1) / perRow
@@ -573,7 +593,7 @@ struct BrowserLayoutEditorFrames {
     private mutating func add(
         _ piece: LayoutPiece, form: BrowserLayoutPieceForm, frame: CGRect, reach: CGRect,
         grid: BrowserLayoutGrid? = nil, across: BrowserLayoutGrid? = nil,
-        over place: BrowserLayoutPlan.Line.Place? = nil
+        over place: BrowserLayoutPlan.Line.Place? = nil, lines: Int = 1
     ) {
         // Down a wide side, a piece takes rows where it may grow there or
         // spreads what it holds over them; anything else stands as tall as
@@ -584,7 +604,7 @@ struct BrowserLayoutEditorFrames {
                     || piece.kind == .pinnedExtensions
                     ? piece.kind.side : nil)
                 : form.isAcross ? (piece.kind.bar ?? piece.kind.side) : (piece.kind.rail ?? piece.kind.bar),
-            of: piece, form: form, width: frame.width
+            of: piece, form: form, width: frame.width, lines: lines
         ).map { span in
             // Along a side's row, a piece reaches no further than the side's
             // columns.
@@ -608,16 +628,20 @@ struct BrowserLayoutEditorFrames {
         let stepsByRows = form == .column && BrowserLayoutPlan.spreadsOverRows(piece.kind)
         // Rows of extension cells stand the columns' spacing apart.
         let cellRows = form == .column && piece.kind == .pinnedExtensions ? across : nil
+        // The open tabs step a tab row at a time, nothing between them.
+        let listRows = form == .column ? BrowserLayoutPlan.rowPitch(of: piece.kind) : nil
         placements.append(
             Placement(
                 piece: piece, form: form, frame: frame, span: span, reach: reach,
                 pitch: stepsByRows
                     ? pinnedPitch
-                    : cellRows.map { BrowserLayoutPlan.unit + $0.gap } ?? grid?.pitch ?? BrowserLayoutPlan.unit
-                        + BrowserLayoutPlan.gutter,
-                gap: stepsByRows ? pinnedGap : cellRows?.gap ?? grid?.gap ?? BrowserLayoutPlan.gutter,
+                    : listRows ?? cellRows.map { BrowserLayoutPlan.unit + $0.gap } ?? grid?.pitch
+                        ?? BrowserLayoutPlan.unit + BrowserLayoutPlan.gutter,
+                gap: stepsByRows
+                    ? pinnedGap : listRows != nil ? 0 : cellRows?.gap ?? grid?.gap ?? BrowserLayoutPlan.gutter,
                 margin: stepsByRows ? 2 * BrowserLayoutPlan.tileInset : 0, columns: columns, grid: across,
-                line: form.isAcross ? grid : nil, firstColumn: place?.first ?? 0, columnCount: place?.columns ?? 0))
+                line: form.isAcross ? grid : nil, firstColumn: place?.first ?? 0, columnCount: place?.columns ?? 0,
+                lines: lines))
         pieces[piece.id] = frame
     }
 }

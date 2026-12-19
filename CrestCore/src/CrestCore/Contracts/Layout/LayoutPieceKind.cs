@@ -71,7 +71,7 @@ public sealed class LayoutPieceKind {
     public static readonly LayoutPieceKind PinnedTabs = new(name: "pinnedTabs", title: "Pinned Tabs", symbol: "pin",
         summary: "The tabs you pin in this Space, as tiles.",
         side: new(1, 2, 4, false), rail: new(1, 4, 12, false), bar: new(3, 5, 11, false), sideColumns: 2, minimumWidth: 80,
-        foldPriority: 6, isPerSpace: true, hidesWhenEmpty: true);
+        foldPriority: 6, isPerSpace: true, spansBarRows: true, hidesWhenEmpty: true);
 
     /// The Space's open tabs, folders and Split Views: in a side, the Space's
     /// title and menu over its saved and open tabs, which the title folds
@@ -94,7 +94,7 @@ public sealed class LayoutPieceKind {
         symbol: "puzzlepiece.extension",
         summary: "The extensions you pin in this Space, a cell each.",
         side: new(1, 1, 4, false), rail: new(1, 4, 12, false), bar: new(1, 4, 11, false), sideColumns: 1, minimumWidth: Span(1),
-        foldPriority: 7, isPerSpace: true, hidesWhenEmpty: true);
+        foldPriority: 7, isPerSpace: true, spansBarRows: true, hidesWhenEmpty: true);
 
     public static readonly LayoutPieceKind NewTab = new(name: "newTab", title: "New Tab", symbol: "plus",
         summary: "Opens a new tab in this Space.",
@@ -274,8 +274,9 @@ public sealed class LayoutPieceKind {
     /// anything to show. The editor draws where it goes all the same.
     public bool HidesWhenEmpty { get; }
 
-    /// Whether the piece has a form that takes both rows of a two-row bar,
-    /// as the widgets' card does.
+    /// Whether the piece has a form that takes both rows of a two-row bar:
+    /// the widgets' card, and the pins' cells in two rows, as they may stand
+    /// in more than one row down a side.
     public bool SpansBarRows { get; }
 
     /// Whether a piece that holds buttons may hold this one: a one-cell

@@ -198,7 +198,8 @@ struct BrowserLayoutPieceView: View {
             // In a line, each Space in a swipe's view shows its own, and a
             // locked one the room they keep.
             BrowserLayoutPinStrip(
-                model: model, form: form, holds: Int(piece.units), showsPlaces: context.isInEditor)
+                model: model, form: form, holds: Int(piece.units) * lines, showsPlaces: context.isInEditor,
+                lines: lines)
         } else if kind == .pinnedExtensions {
             pinnedExtensions
         } else if kind == .pinnedTabs || kind == .openTabs, context.isShownSpaceLocked {
@@ -322,17 +323,24 @@ struct BrowserLayoutPieceView: View {
 
     /// How far `cells` pins reach along their line.
     private func reach(ofPins cells: Int) -> CGFloat {
-        BrowserLayoutPinStrip.reach(ofCells: cells, form: form, grid: grid)
+        BrowserLayoutPinStrip.reach(
+            ofCells: cells, form: form, grid: grid, lines: lines, holds: Int(piece.units) * lines)
     }
 
     /// How many cells the pinned tabs of `space` take across a bar or a
     /// row, or down a rail.
     private func pinCells(in space: SpaceModel?) -> Int {
         BrowserLayoutPinStrip.cells(
-            pins: space?.shownPins.count ?? 0, form: form, grid: grid, holds: Int(piece.units),
+            pins: space?.shownPins.count ?? 0, form: form, grid: grid, holds: Int(piece.units) * lines,
             showsPlaces: context.isInEditor,
             isLocked: space.map { context.sidebar.spaceAccess.isLocked($0) } ?? false,
-            carryingTab: space.map(model.sidebarInteraction.carriesTab(into:)) ?? false)
+            carryingTab: space.map(model.sidebarInteraction.carriesTab(into:)) ?? false, lines: lines)
+    }
+
+    /// How many rows of cells the piece's pins stand in across a bar: both
+    /// of a two-row bar's where it takes them, and one anywhere else.
+    private var lines: Int {
+        spansRows && form.isAcross ? LayoutEdge.maximumBarRows : 1
     }
 
     /// A control is one cell tall, as is everything across a row but a
@@ -351,10 +359,12 @@ struct BrowserLayoutPieceView: View {
     }
 
     /// How tall a piece down a rail, or a side in the editor, stands while
-    /// its side has room: as tall as its units reach.
+    /// its side has room: as tall as its units reach, or down a side as its
+    /// rows, as the open tabs count theirs in tab rows.
     private var unitsHeight: CGFloat? {
         guard fixedHeight == nil, standsInUnitsDown, !sizesToExtensions else { return nil }
         if form.isRail, let pinReach { return max(BrowserLayoutPlan.unit, pinReach) }
+        if form == .column, let rows = BrowserLayoutPlan.rowsHeight(of: piece) { return rows }
         return BrowserLayoutPlan.span(max(1, Int(piece.units)))
     }
 
@@ -746,7 +756,8 @@ struct BrowserLayoutPieceView: View {
         let pins = BrowserEngineLayoutExtensions.pinCount(
             in: space, page: context.page(shownIn: space), browser: model.browser)
         guard pins > 0 else { return 0 }
-        return form.isAcross ? grid.span(max(pins, Int(piece.units))) : BrowserLayoutPlan.span(pins)
+        return form.isAcross
+            ? grid.span(max((pins + lines - 1) / lines, Int(piece.units))) : BrowserLayoutPlan.span(pins)
     }
 
     /// The editor's picture of the pinned extensions: the shown Space's own
@@ -810,7 +821,8 @@ struct BrowserLayoutPieceView: View {
             tile: CGSize(width: form.isRail ? unit : grid.column, height: unit),
             spacing: form.isRail ? BrowserLayoutPlan.gutter : grid.gap, wraps: !form.isAcross,
             holds: form.isAcross ? Int(piece.units) : 0,
-            alignment: BrowserDeviceAppearanceStore.shared.pinnedExtensionAlignment)
+            alignment: BrowserDeviceAppearanceStore.shared.pinnedExtensionAlignment, lines: lines,
+            lineSpacing: lines > 1 ? BrowserLayoutPlan.barLineSpacing : nil)
     }
 
     /// Whether an action begun now in `space` may still run: asked at the

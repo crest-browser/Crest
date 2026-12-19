@@ -17,11 +17,11 @@ struct BrowserLayoutExtensionRoom: Layout {
     // MARK: - Actions - Geometry
 
     /// How many cells the room has `width` wide: a line's as many as it
-    /// holds or its pins take, and where they wrap, every cell of as many
-    /// rows as it holds or its pins fill.
+    /// holds or its pins take, in each of its rows, and where they wrap,
+    /// every cell of as many rows as it holds or its pins fill.
     func cells(width: CGFloat?) -> Int {
         let arrangement = arrangement(width)
-        guard arrangement.wraps else { return max(1, holds, pins) }
+        guard arrangement.wraps else { return arrangement.columns(for: pins, width: nil) * arrangement.lines }
         let columns = arrangement.columns(for: 1, width: width)
         return columns * max(1, holds, (pins + columns - 1) / columns)
     }

@@ -561,7 +561,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             return
         }
         if let placement = grabbedPlacement, growRect?.contains(point) == true {
-            session.resize(placement.piece.sized(grows: !placement.piece.grows))
+            session.resize(placement.growing(!placement.piece.grows))
             return
         }
         if chipRect?.contains(point) == true { return }
@@ -666,19 +666,19 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             let reached = placement.units(in: extent)
             let units = min(max(Int(reached.rounded()), span.minimum), span.maximum)
             atLimit = reached < CGFloat(span.minimum) - 0.5
-            if placement.followsGrabber {
-                let length = min(
-                    max(extent, placement.length(of: span.minimum)), placement.length(of: span.maximum))
+            let end = isAcross ? placement.reach.maxX : placement.reach.maxY
+            let reachesEnd = (isAcross ? point.x : point.y) >= end - BrowserLayoutPlan.unit / 2
+            let largest = placement.length(of: span.maximum)
+            let grows = span.grows && (extent >= largest + BrowserLayoutPlan.unit / 2 || reachesEnd)
+            if placement.followsGrabber, !grows {
+                let length = min(max(extent, placement.length(of: span.minimum)), largest)
                 let shown = min(
                     max(Int((placement.units(in: length) - 0.01).rounded(.up)), span.minimum), span.maximum)
                 stretch = .init(id: piece.id, length: length)
-                kept = piece.sized(units: units)
-                piece = piece.sized(units: shown)
+                kept = piece.sized(units: units, grows: false)
+                piece = piece.sized(units: shown, grows: false)
             } else {
-                let end = isAcross ? placement.reach.maxX : placement.reach.maxY
-                let reachesEnd = (isAcross ? point.x : point.y) >= end - BrowserLayoutPlan.unit / 2
-                let largest = placement.length(of: span.maximum)
-                let grows = span.grows && (extent >= largest + BrowserLayoutPlan.unit / 2 || reachesEnd)
+                stretch = nil
                 piece = piece.sized(units: units, grows: grows)
             }
         }
@@ -960,9 +960,12 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             guard placement.holdsPins, resizing == nil else { return Int(sized.units) }
             return placement.standingUnits
         }
+        // A piece that takes both rows of its bar reads its columns by its
+        // rows, as one down a wide side does.
+        let byRows = placement.lines > 1 && units != nil
         let content = BrowserLayoutEditorSizeChip(
-            units: units,
-            columns: placement.columns == nil ? nil : placement.columnCount, canGrow: canGrow,
+            units: byRows ? placement.lines : units,
+            columns: byRows ? units : placement.columns == nil ? nil : placement.columnCount, canGrow: canGrow,
             grows: placement.piece.grows, isAcross: placement.form.isAcross, isGrowHovered: isGrowHovered,
             placesGrow: { [weak self] in self?.growFrame = $0 })
         if !canGrow { growFrame = nil }

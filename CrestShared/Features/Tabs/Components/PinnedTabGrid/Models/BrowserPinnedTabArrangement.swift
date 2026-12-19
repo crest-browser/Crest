@@ -9,7 +9,9 @@ struct BrowserPinnedTabArrangement: Equatable, Sendable {
     // MARK: - Types
 
     /// One line of tiles: each takes a cell of it, as a button there does,
-    /// and the tiles stand a cell's gap apart, across or down.
+    /// and the tiles stand a cell's gap apart, across or down. Across both
+    /// rows of a bar, the line is as many rows as the bar has, the tiles
+    /// filling the first before the next.
     struct Run: Equatable, Sendable {
         /// Whether the tiles run across, in one row, or down, in one column.
         let isAcross: Bool
@@ -19,11 +21,25 @@ struct BrowserPinnedTabArrangement: Equatable, Sendable {
         let spacing: CGFloat
         /// How round a tile's corners are: a plate's, as the line's buttons are.
         let cornerRadius: CGFloat
+        /// How many rows the line stands in across.
+        var lines = 1
+        /// The room between two rows of the line: a bar's, between its rows'
+        /// cells.
+        var lineSpacing: CGFloat = 0
 
         /// How far `count` tiles reach along the line.
         func length(of count: Int) -> CGFloat {
             let extent = isAcross ? tile.width : tile.height
             return CGFloat(count) * extent + CGFloat(max(0, count - 1)) * spacing
+        }
+
+        /// How many tiles each row of the line takes for `spots` places in
+        /// a piece that holds `holds`: every place in one row, or across
+        /// rows as many as the most of them need. One, down.
+        func columns(for spots: Int, holds: Int?) -> Int {
+            guard isAcross else { return 1 }
+            guard lines > 1 else { return max(spots, 1) }
+            return max(1, (max(spots, holds ?? 0) + lines - 1) / lines)
         }
     }
 

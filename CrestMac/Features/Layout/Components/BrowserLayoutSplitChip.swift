@@ -11,6 +11,9 @@ struct BrowserLayoutSplitChip: View {
     let space: SpaceModel
     let row: SidebarRow
     let isRail: Bool
+    /// Whether the strip draws the focused segment's selection, gliding it
+    /// between chips, rather than the segment drawing its own.
+    var glidesSelection = false
 
     // MARK: - Actions - Presentation
 
@@ -36,7 +39,7 @@ struct BrowserLayoutSplitChip: View {
             if let tab = space.shownTab(tabID) {
                 BrowserLayoutSplitSegment(
                     model: model, space: space, tab: tab, isRail: isRail,
-                    isFocused: model.browser.selectedTabID(in: space.id) == tabID)
+                    isFocused: model.browser.selectedTabID(in: space.id) == tabID, glidesSelection: glidesSelection)
             }
         }
     }
@@ -57,6 +60,7 @@ struct BrowserLayoutSplitSegment: View {
     let tab: TabStateModel
     let isRail: Bool
     let isFocused: Bool
+    var glidesSelection = false
 
     @State private var isHovering = false
 
@@ -89,7 +93,12 @@ struct BrowserLayoutSplitSegment: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .crestInteractiveSurface(isSelected: isFocused, isHovering: isHovering)
+        .crestInteractiveSurface(
+            isSelected: isFocused && !glidesSelection, isHovering: isHovering && !(isFocused && glidesSelection)
+        )
+        .anchorPreference(key: BrowserLayoutTabStrip.ShownChip.self, value: .bounds) {
+            isFocused && glidesSelection ? $0 : nil
+        }
         .overlay(alignment: .trailing) {
             if isHovering, !isRail {
                 closeButton.padding(.trailing, 3)
