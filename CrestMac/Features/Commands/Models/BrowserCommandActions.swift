@@ -325,6 +325,10 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         BrowserLayoutPlan(browser.core.state.deviceLayout).map { $0.primary != nil } ?? true
     }
 
+    func togglePageOnly() {
+        chrome.togglePageOnly()
+    }
+
     func toggleSidebar() {
         if chrome.columnVisibility == .detailOnly {
             chrome.showSidebar()

@@ -36,6 +36,16 @@ struct BrowserShellStageInsets: Equatable {
     let bottom: CGFloat
     /// The width of the side across the window from the sidebar.
     let secondaryWidth: CGFloat
+    /// Whether that side hides until pointed at, and slides in over the
+    /// page rather than taking room from it.
+    let secondaryFloats: Bool
+    /// How far in from the window's edge presses reach that side: all of
+    /// it, unless it hides and is hidden.
+    let secondaryReach: CGFloat
+    /// The room that side takes from the page.
+    var secondaryRoom: CGFloat {
+        secondaryFloats ? 0 : secondaryWidth
+    }
     /// How far down from the page's top presses reach the bars rather than
     /// the page: a bar that hides until pointed at takes only a strip along
     /// the edge while it hides, and its whole height while it shows.
@@ -51,13 +61,16 @@ struct BrowserShellStageInsets: Equatable {
     // MARK: - Initializers
 
     init(
-        top: CGFloat, bottom: CGFloat, secondaryWidth: CGFloat, topReach: CGFloat? = nil, bottomReach: CGFloat? = nil,
+        top: CGFloat, bottom: CGFloat, secondaryWidth: CGFloat, secondaryFloats: Bool = false,
+        secondaryReach: CGFloat? = nil, topReach: CGFloat? = nil, bottomReach: CGFloat? = nil,
         pageFloor: CGFloat = 0, reach: Reach = .none
     ) {
         self.reach = reach
         self.top = top
         self.bottom = bottom
         self.secondaryWidth = secondaryWidth
+        self.secondaryFloats = secondaryFloats
+        self.secondaryReach = secondaryReach ?? secondaryWidth
         self.topReach = topReach ?? top
         self.bottomReach = bottomReach ?? bottom
         self.pageFloor = pageFloor

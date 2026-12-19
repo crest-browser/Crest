@@ -552,6 +552,19 @@ enum BrowserLayoutEdit {
         return layout
     }
 
+    /// `layout` with the region along `edge` hiding with the sidebar, or
+    /// staying when the sidebar hides.
+    static func settingHidesWithSidebar(of edge: LayoutEdge, to hides: Bool, in layout: DeviceLayout) -> DeviceLayout {
+        var layout = layout
+        layout.regions = layout.regions.map { region in
+            guard region.edge == edge else { return region }
+            var region = region
+            region.hidesWithSidebar = hides
+            return region
+        }
+        return layout
+    }
+
     /// `width` settled to a side's: a rail one unit wide, or a wide side on
     /// a whole number of columns, whichever it is nearer.
     static func settledWidth(_ width: Double) -> Double {

@@ -29,7 +29,14 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
     /// The window's customized layout, or nil for today's chrome.
     /// The window's customized layout, its bars wrapped where the window
     /// is too narrow for them.
-    private var plan: BrowserLayoutPlan? { model.layoutPlan?.wrapping(model.chrome.wrappedBars) }
+    /// The layout's plan as the window shows it now: its bars wrapped as
+    /// the window's width asks, and what hides with the sidebar, or for the
+    /// page only, hidden.
+    private var plan: BrowserLayoutPlan? {
+        model.layoutPlan?.wrapping(model.chrome.wrappedBars)
+            .concealing(
+                sidebarHidden: model.chrome.columnVisibility == .detailOnly, pageOnly: model.chrome.showsPageOnly)
+    }
 
     /// Where the sidebar shows: nowhere in a customized layout without a
     /// side.
@@ -243,8 +250,9 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             width: plan?.primaryWidth(keeping: model.sidebarWidth) ?? model.sidebarWidth,
             edge: sidebarEdge, isApproachingDock: model.isSidebarApproachingDock)
         let insets =
-            plan?.stageInsets(revealingTop: model.chrome.revealsTopBar, revealingBottom: model.chrome.revealsBottomBar)
-            ?? .none
+            plan?.stageInsets(
+                revealingTop: model.chrome.revealsTopBar, revealingBottom: model.chrome.revealsBottomBar,
+                revealingSecondary: model.chrome.revealsSecondarySide) ?? .none
         return ZStack(alignment: .leading) {
             BrowserShellStagePageBounds(placement: placement, insets: insets)
             BrowserShellStage(
@@ -291,8 +299,20 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                 }
             } secondary: {
                 if let plan, let side = plan.secondary {
-                    secondarySide(side, in: plan)
-                        .padding(plan.insets(of: side))
+                    // A side that goes with the sidebar, or for the page
+                    // only, slides off its edge as the page takes its room.
+                    ZStack {
+                        if side.hides {
+                            BrowserLayoutHidingSide(edge: side.edge, width: plan.secondaryWidth, model: model) {
+                                secondarySide(side, in: plan)
+                            }
+                        } else {
+                            secondarySide(side, in: plan)
+                                .transition(.move(edge: side.edge == .leading ? .leading : .trailing))
+                        }
+                    }
+                    .padding(plan.insets(of: side))
+                    .animation(chromeAnimation(CrestMotion.chrome), value: side.hides)
                 }
             }
             // Where no wide side holds the Space's pieces, the Library opens
@@ -326,7 +346,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
     ) -> BrowserLayoutBarsLayer.Ends {
         let primaryWidth = plan.primaryWidth(keeping: model.sidebarWidth)
         func room(_ edge: HorizontalEdge) -> CGFloat {
-            plan.primary?.edge == edge ? placement.reserve : plan.secondary?.edge == edge ? insets.secondaryWidth : 0
+            plan.primary?.edge == edge ? placement.reserve : plan.secondary?.edge == edge ? insets.secondaryRoom : 0
         }
         func corner(_ edge: HorizontalEdge) -> CGFloat {
             plan.primary?.edge == edge ? primaryWidth : plan.secondary?.edge == edge ? insets.secondaryWidth : 0

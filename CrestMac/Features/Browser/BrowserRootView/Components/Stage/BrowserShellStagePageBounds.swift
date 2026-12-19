@@ -25,10 +25,10 @@ struct BrowserShellStagePageBounds: View {
     }
 
     private var leadingWidth: CGFloat {
-        placement.edge == .leading ? placement.reserve : insets.secondaryWidth
+        placement.edge == .leading ? placement.reserve : insets.secondaryRoom
     }
 
     private var trailingWidth: CGFloat {
-        placement.edge == .trailing ? placement.reserve : insets.secondaryWidth
+        placement.edge == .trailing ? placement.reserve : insets.secondaryRoom
     }
 }

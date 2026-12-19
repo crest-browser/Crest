@@ -50,11 +50,14 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     /// The window's bar along the page's top, over the page and the sidebar.
     private let pageBarHost: BrowserShellStageRegionHostingView<PageBarRoot>
     /// The side across the window from the sidebar, in a customized layout.
-    private let secondaryHost: NSHostingView<Secondary>
+    private let secondaryHost: BrowserShellStageRegionHostingView<Secondary>
     /// What a customized layout takes from the page besides the sidebar.
-    var insets = BrowserShellStageInsets.none {
-        didSet { if insets != oldValue { needsLayout = true } }
-    }
+    private(set) var insets = BrowserShellStageInsets.none
+    /// The room the bars and the far side take from the page, on their way to
+    /// `insets` as a bar or a side hides or shows again.
+    private var topRoom = BrowserShellStageSpring(0)
+    private var bottomRoom = BrowserShellStageSpring(0)
+    private var secondaryRoom = BrowserShellStageSpring(0)
     /// Whether the sidebar's card carries the window's buttons.
     var carriesWindowControls = true {
         didSet {
@@ -114,7 +117,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         sidebarHost = BrowserShellStageRegionHostingView(
             rootView: SidebarRoot(edge: edge, presentation: .floating, look: nil, content: sidebar))
         pageBarHost = BrowserShellStageRegionHostingView(rootView: PageBarRoot(content: pageBar))
-        secondaryHost = NSHostingView(rootView: secondary)
+        secondaryHost = BrowserShellStageRegionHostingView(rootView: secondary)
         super.init(frame: .zero)
         // The stage sizes each hosting view; none measures itself or keeps
         // out of the window's safe area.
@@ -243,7 +246,21 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
 
     /// Whether the page or the sidebar is on its way somewhere.
     private var isMoving: Bool {
-        leftReserve.isMoving || rightReserve.isMoving || retreat.isMoving || crossing.isMoving
+        leftReserve.isMoving || rightReserve.isMoving || retreat.isMoving || crossing.isMoving || topRoom.isMoving
+            || bottomRoom.isMoving || secondaryRoom.isMoving
+    }
+
+    /// Takes `insets`, the page moving into the room a bar or a side gives
+    /// up, or out of what it takes, along `spring`, or at once without one.
+    func set(insets: BrowserShellStageInsets, along spring: Spring?) {
+        guard insets != self.insets else { return }
+        self.insets = insets
+        let now = CACurrentMediaTime()
+        topRoom.move(to: insets.top, at: now, along: spring)
+        bottomRoom.move(to: insets.bottom, at: now, along: spring)
+        secondaryRoom.move(to: insets.secondaryRoom, at: now, along: spring)
+        needsLayout = true
+        if isMoving { startClock() }
     }
 
     /// The left end of the sidebar's place, along the window.
@@ -310,21 +327,23 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         // narrower than a rail, so what it holds stays on show in a window
         // that can't grow, as in full screen.
         let sidebarReserve = leftReserve.value(at: time) + rightReserve.value(at: time)
-        holdPageFloor(sides: CGFloat(leftReserve.target + rightReserve.target) + insets.secondaryWidth)
+        holdPageFloor(sides: CGFloat(leftReserve.target + rightReserve.target) + insets.secondaryRoom)
         let secondaryWidth = min(
             insets.secondaryWidth,
             max(
                 CGFloat(LayoutEdge.railMinimumWidth),
                 size.width - sidebarReserve - max(BrowserLayoutPlan.minimumPageWidth, insets.pageFloor)))
-        let left = leftReserve.value(at: time) + (liesOnLeft ? 0 : secondaryWidth)
-        let right = rightReserve.value(at: time) + (liesOnLeft ? secondaryWidth : 0)
+        // A side that hides slides in over the page, which keeps its room.
+        let secondaryRoom = min(self.secondaryRoom.value(at: time), secondaryWidth)
+        let left = leftReserve.value(at: time) + (liesOnLeft ? 0 : secondaryRoom)
+        let right = rightReserve.value(at: time) + (liesOnLeft ? secondaryRoom : 0)
         let area = NSRect(x: left, y: 0, width: max(0, size.width - left - right), height: size.height)
         // A fractional sidebar width can leave the page and its bar between backing pixels.
         let columnFrame = backingAlignedRect(area, options: .alignAllEdgesNearest)
         // A customized layout's bars stand along the page's top and bottom,
         // between the sides; the page keeps out from under them.
-        let top = min(insets.top, columnFrame.height)
-        let bottom = min(insets.bottom, columnFrame.height - top)
+        let top = min(topRoom.value(at: time), columnFrame.height)
+        let bottom = min(bottomRoom.value(at: time), columnFrame.height - top)
         let pageFrame = NSRect(
             x: columnFrame.minX, y: columnFrame.minY + bottom, width: columnFrame.width,
             height: columnFrame.height - top - bottom)
@@ -349,6 +368,11 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
             options: .alignAllEdgesNearest)
         if secondaryHost.frame != secondaryFrame { secondaryHost.frame = secondaryFrame }
         if secondaryHost.isHidden != (secondaryWidth == 0) { secondaryHost.isHidden = secondaryWidth == 0 }
+        // Presses reach the side from the window's edge as far in as it
+        // shows: a strip along the edge while it hides.
+        let secondaryReach = min(insets.secondaryReach, secondaryWidth)
+        secondaryHost.hitRegion = NSRect(
+            x: liesOnLeft ? secondaryWidth - secondaryReach : 0, y: 0, width: secondaryReach, height: size.height)
         let barHeight = min(max(pageBarHeight, insets.topReach), columnFrame.height)
         let bottomReach = min(insets.bottomReach, columnFrame.height - barHeight)
         pageBarHost.hitRegion = NSRect(
@@ -436,6 +460,9 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         rightReserve.settle(at: time)
         retreat.settle(at: time)
         crossing.settle(at: time)
+        topRoom.settle(at: time)
+        bottomRoom.settle(at: time)
+        secondaryRoom.settle(at: time)
         arrange(at: time)
         if !isMoving { stopClock() }
     }

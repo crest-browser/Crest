@@ -142,13 +142,14 @@ final class BrowserNativeWindowControlsHostView: NSView {
 
     /// Shows the controls wherever they can be seen: at AppKit's place while
     /// the sidebar shows them, and on the card that carries them while any of
-    /// them lies inside the window and the card is not sliding. Fullscreen
+    /// them lies inside the window and the card is neither sliding nor
+    /// tucked away. Fullscreen
     /// shows them with its title bar.
     private func showWindowControls() {
         guard let window else { return }
         let carrier = carriesControls ? anchor?.topEdge : nil
-        let isSliding = anchor?.isSliding ?? false
-        let onCard = carrier.map { !isSliding && isInWindow(movedBy: cardOffset(of: $0, in: window).x) }
+        let isAway = anchor.map { $0.isSliding || $0.isTucked } ?? false
+        let onCard = carrier.map { !isAway && isInWindow(movedBy: cardOffset(of: $0, in: window).x) }
         let shows = window.styleMask.showsWindowControls(sidebarPresentationShowsControls: onCard ?? isVisible)
         for type in Self.buttonTypes {
             guard let button = window.standardWindowButton(type), button.isHidden == shows else { continue }

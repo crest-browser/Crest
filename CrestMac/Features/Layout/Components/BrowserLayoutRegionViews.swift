@@ -353,6 +353,8 @@ struct BrowserLayoutBarsLayer: View {
     /// The sidebar's columns, which the bars carry across the page.
     var grid = BrowserLayoutGrid.standard
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     // MARK: - Actions - Presentation
 
     var body: some View {
@@ -386,18 +388,24 @@ struct BrowserLayoutBarsLayer: View {
     }
 
     /// The bar with the corners of their own at its ends, on one surface.
-    @ViewBuilder private func band(_ bar: BrowserLayoutPlan.Bar) -> some View {
-        if bar.hides {
-            BrowserLayoutHidingBar(bar: bar, context: context)
-        } else {
-            HStack(spacing: 0) {
-                corner(of: bar, at: .leading)
-                BrowserLayoutBarView(bar: bar, context: context)
-                corner(of: bar, at: .trailing)
+    /// One that goes with the sidebar, or for the page only, slides off
+    /// its edge as the page takes its room, and back.
+    private func band(_ bar: BrowserLayoutPlan.Bar) -> some View {
+        ZStack {
+            if bar.hides {
+                BrowserLayoutHidingBar(bar: bar, context: context)
+            } else {
+                HStack(spacing: 0) {
+                    corner(of: bar, at: .leading)
+                    BrowserLayoutBarView(bar: bar, context: context)
+                    corner(of: bar, at: .trailing)
+                }
+                .frame(height: bar.height)
+                .background { BrowserWindowTitleBarSurface() }
+                .transition(.move(edge: bar.region.edge == .top ? .top : .bottom).combined(with: .opacity))
             }
-            .frame(height: bar.height)
-            .background { BrowserWindowTitleBarSurface() }
         }
+        .animation(CrestMotion.chrome.unlessReducingMotion(reduceMotion), value: bar.hides)
     }
 
     /// The room over the side at `end` that a bar running only over the

@@ -51,6 +51,7 @@ internal static class DeviceLayoutDocument {
     private const string EdgeKey = "edge";
     private const string ExtentKey = "extent";
     private const string AutoHidesKey = "autoHides";
+    private const string HidesWithSidebarKey = "hidesWithSidebar";
     private const string ItemsKey = "items";
     private const string IdKey = "id";
     private const string KindKey = "kind";
@@ -127,7 +128,10 @@ internal static class DeviceLayoutDocument {
             var extent = region[ExtentKey] is null ? 0 : Number(region[ExtentKey]) ?? throw new DamagedLayoutException();
             if (!double.IsFinite(extent) || extent < 0) throw new DamagedLayoutException();
             var autoHides = region[AutoHidesKey] is null ? false : Boolean(region[AutoHidesKey]) ?? throw new DamagedLayoutException();
-            regions.Add(new(edge, extent, autoHides, Items(region[ItemsKey], identities, kept, records)));
+            var hidesWithSidebar = region[HidesWithSidebarKey] is null
+                ? false
+                : Boolean(region[HidesWithSidebarKey]) ?? throw new DamagedLayoutException();
+            regions.Add(new(edge, extent, autoHides, Items(region[ItemsKey], identities, kept, records), hidesWithSidebar));
         }
         return regions;
     }
@@ -254,6 +258,7 @@ internal static class DeviceLayoutDocument {
             node[EdgeKey] = region.Edge.Name;
             node[ExtentKey] = region.Extent;
             node[AutoHidesKey] = region.AutoHides;
+            node[HidesWithSidebarKey] = region.HidesWithSidebar;
             node[ItemsKey] = ItemNodes(region.Items, storedItems, items);
             regions.Add((JsonNode)node);
         }

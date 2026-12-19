@@ -151,6 +151,8 @@ struct BrowserMacCommand {
         run: { $0.clearCommandPageSiteData(.cache) })
     static let toggleSidebar = BrowserMacCommand(
         .toggleSidebar, isAvailable: { $0.layoutHasSidebar }, run: { $0.toggleSidebar() })
+    static let togglePageOnly = BrowserMacCommand(
+        .togglePageOnly, isOn: { $0.chrome.showsPageOnly }, run: { $0.togglePageOnly() })
     static let collapseAllFolders = BrowserMacCommand(
         .collapseAllFolders, isAvailable: { $0.canCollapseAllFolders }, run: { $0.collapseAllFolders() })
     static let showHistory = BrowserMacCommand(.showHistory) { $0.chrome.toggleUtility(.history) }
@@ -207,7 +209,7 @@ struct BrowserMacCommand {
         copyPageLink,
         copyPageLinkAsMarkdown, copyPageTitle, showPageQRCode, openPageInPrivateWindow,
         sharePage, exportPDF, saveWebArchive, printPage, capturePage, clearSiteCookies, clearSiteCache,
-        toggleSidebar, collapseAllFolders, showHistory, showArchive, showDownloads,
+        toggleSidebar, togglePageOnly, collapseAllFolders, showHistory, showArchive, showDownloads,
         showWebInspector,
         toggleTranslationToolbar, toggleDeveloperToolbar, openNextExtension, selectNumbered, showSpaces,
         customizeLayout,

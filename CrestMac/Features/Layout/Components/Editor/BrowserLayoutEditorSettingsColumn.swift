@@ -57,7 +57,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
             if let side = plan.side(along: edge) {
                 self.side(side, plan: plan)
             } else if let bar = plan.bar(along: edge) {
-                self.bar(bar)
+                self.bar(bar, plan: plan)
             } else {
                 layout(shown, plan: plan)
             }
@@ -542,10 +542,13 @@ struct BrowserLayoutEditorSettingsColumn: View {
         option(
             "Hide Until Pointed At", note: "Slides in over the page from the window’s edge.",
             isOn: autoHides(of: side.region))
+        if plan.primary?.region.edge != edge {
+            hidesWithSidebar(side.region, in: plan)
+        }
     }
 
     @ViewBuilder
-    private func bar(_ bar: BrowserLayoutPlan.Bar) -> some View {
+    private func bar(_ bar: BrowserLayoutPlan.Bar, plan: BrowserLayoutPlan) -> some View {
         let edge = bar.region.edge
         let holdsWindowButtons = BrowserLayoutPlan.startsWithWindowButtons(bar.region.items)
         header(symbol: edge.symbol, title: edge.title, detail: Text(verbatim: readout(of: bar)))
@@ -576,6 +579,19 @@ struct BrowserLayoutEditorSettingsColumn: View {
             isOn: autoHides(of: bar.region)
         )
         .disabled(holdsWindowButtons)
+        hidesWithSidebar(bar.region, in: plan)
+    }
+
+    /// The switch that takes `region` away with the sidebar, which a layout
+    /// without one has no use for.
+    private func hidesWithSidebar(_ region: LayoutRegion, in plan: BrowserLayoutPlan) -> some View {
+        option(
+            "Hide with Sidebar",
+            note: plan.primary == nil
+                ? "This layout has no sidebar." : "Goes when the Sidebar Button or ⌘S hides the sidebar.",
+            isOn: Binding(get: { region.hidesWithSidebar }, set: { session.setHidesWithSidebar(region.edge, $0) })
+        )
+        .disabled(plan.primary == nil)
     }
 
     @ViewBuilder

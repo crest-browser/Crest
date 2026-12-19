@@ -31,6 +31,15 @@ struct BrowserLayoutPlan {
         /// Whether the side was given less room than its rows need, so it
         /// draws as a rail whatever width it keeps.
         private(set) var isNarrowed = false
+        /// Whether the side hides for now, with the sidebar or for the page
+        /// only.
+        fileprivate(set) var isConcealed = false
+
+        /// Whether the side hides until the pointer reaches its edge: as its
+        /// region says, or for now.
+        var hides: Bool {
+            isConcealed || region.autoHides
+        }
 
         /// Whether the side draws as a narrow rail of icons.
         var isRail: Bool {
@@ -111,6 +120,9 @@ struct BrowserLayoutPlan {
         /// Whether the bar's one row wraps onto a second, as the window is
         /// too narrow for its pieces at their least.
         var wraps = false
+        /// Whether the bar hides for now, with the sidebar or for the page
+        /// only.
+        fileprivate(set) var isConcealed = false
 
         /// The rows the bar stands, a wrapped row's second among them.
         var rowCount: Int {
@@ -124,12 +136,14 @@ struct BrowserLayoutPlan {
         /// Whether a corner of its own stands at one of the bar's ends.
         let holdsOwnCorner: Bool
 
-        /// Whether the bar hides until pointed at. A bar that holds the
-        /// window's buttons stays, as the buttons are the window's own and
-        /// would go on taking presses unseen, and so does one beside a
-        /// corner of its own, which would otherwise stand alone.
+        /// Whether the bar hides until pointed at. One beside a corner of
+        /// its own stays, as the corner would otherwise stand alone. A bar
+        /// that holds the window's buttons stays as its region says, as
+        /// they are the window's own, but goes for now with the sidebar or
+        /// for the page only, taking them along until it shows again.
         @MainActor var hides: Bool {
-            region.autoHides && !holdsWindowButtons && !holdsOwnCorner
+            guard !holdsOwnCorner else { return false }
+            return isConcealed || (region.autoHides && !holdsWindowButtons)
         }
 
         /// How far presses reach the bar from its edge: all of it, unless
@@ -298,7 +312,7 @@ struct BrowserLayoutPlan {
     /// tabs, or the first side open.
     let primary: Side?
     /// The side across the window from the sidebar.
-    let secondary: Side?
+    private(set) var secondary: Side?
     private(set) var top: Bar?
     private(set) var bottom: Bar?
 
@@ -321,6 +335,22 @@ struct BrowserLayoutPlan {
         secondary = sides.first { $0.edge != primary?.edge }
         top = Self.bar(in: layout, edge: .top)
         bottom = Self.bar(in: layout, edge: .bottom)
+    }
+
+    // MARK: - Actions - Hiding
+
+    /// The plan with the sides and bars marked to hide with the sidebar
+    /// hidden, while `sidebarHidden`, and every one hidden while the window
+    /// shows `pageOnly`. The sidebar's own side hides as the sidebar does.
+    func concealing(sidebarHidden: Bool, pageOnly: Bool) -> BrowserLayoutPlan {
+        func conceals(_ region: LayoutRegion) -> Bool {
+            pageOnly || (sidebarHidden && region.hidesWithSidebar)
+        }
+        var plan = self
+        if let top, conceals(top.region) { plan.top?.isConcealed = true }
+        if let bottom, conceals(bottom.region) { plan.bottom?.isConcealed = true }
+        if let secondary, conceals(secondary.region) { plan.secondary?.isConcealed = true }
+        return plan
     }
 
     // MARK: - Actions - Wrapping
@@ -362,11 +392,16 @@ struct BrowserLayoutPlan {
     /// What the bars and the side across from the sidebar take from the
     /// page. A bar that hides until pointed at takes none of it, and takes
     /// presses only along the edge until it shows.
-    @MainActor func stageInsets(revealingTop: Bool, revealingBottom: Bool) -> BrowserShellStageInsets {
-        BrowserShellStageInsets(
+    @MainActor func stageInsets(
+        revealingTop: Bool, revealingBottom: Bool, revealingSecondary: Bool
+    ) -> BrowserShellStageInsets {
+        let secondaryHides = secondary?.hides ?? false
+        return BrowserShellStageInsets(
             top: pageDepth(of: top),
             bottom: pageDepth(of: bottom),
             secondaryWidth: secondaryWidth,
+            secondaryFloats: secondaryHides,
+            secondaryReach: secondaryHides && !revealingSecondary ? Self.revealStrip : nil,
             topReach: top.map { $0.reach(revealed: revealingTop) } ?? 0,
             bottomReach: bottom.map { $0.reach(revealed: revealingBottom) } ?? 0,
             pageFloor: pageFloor,

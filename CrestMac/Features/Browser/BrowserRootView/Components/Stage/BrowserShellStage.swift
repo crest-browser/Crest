@@ -62,7 +62,7 @@ struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View, Secondary: Vi
         view.isInert = isInert
         view.barsTakePage = barsTakePage
         view.pageBarHeight = pageBarHeight
-        view.insets = insets
+        view.set(insets: insets, along: animates ? motion?.docking : nil)
         view.carriesWindowControls = carriesWindowControls
         view.show(page: page, sidebar: sidebar, pageBar: pageBar, secondary: secondary)
         view.place(placement, direction: context.environment.layoutDirection, motion: animates ? motion : nil)

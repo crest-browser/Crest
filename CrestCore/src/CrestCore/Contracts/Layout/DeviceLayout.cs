@@ -8,8 +8,10 @@ namespace CrestCore.Contracts;
 /// One edge of the window and what it holds. A side's `Extent` is its width
 /// in points, zero when closed; a bar's is its row count, which its rows
 /// match. `AutoHides` keeps the edge out of the way until the pointer reaches
-/// it or a command shows it.
-public sealed record LayoutRegion(LayoutEdge Edge, double Extent, bool AutoHides, IReadOnlyList<LayoutItem> Items) {
+/// it or a command shows it. `HidesWithSidebar` takes the edge out of the way
+/// with the sidebar too, while the sidebar is hidden.
+public sealed record LayoutRegion(LayoutEdge Edge, double Extent, bool AutoHides, IReadOnlyList<LayoutItem> Items,
+    bool HidesWithSidebar = false) {
     #region Static Variables
 
     /// The most pieces and kept items one edge holds, in its rows or not.
@@ -65,9 +67,10 @@ public sealed record LayoutRegion(LayoutEdge Edge, double Extent, bool AutoHides
     #region Actions - Equality
 
     public bool Equals(LayoutRegion? other) =>
-        other is not null && Edge == other.Edge && Extent.Equals(other.Extent) && AutoHides == other.AutoHides && Items.SequenceEqual(other.Items);
+        other is not null && Edge == other.Edge && Extent.Equals(other.Extent) && AutoHides == other.AutoHides
+        && HidesWithSidebar == other.HidesWithSidebar && Items.SequenceEqual(other.Items);
 
-    public override int GetHashCode() => HashCode.Combine(Edge, Extent, AutoHides, Items.Count);
+    public override int GetHashCode() => HashCode.Combine(Edge, Extent, AutoHides, HidesWithSidebar, Items.Count);
 
     #endregion
 }

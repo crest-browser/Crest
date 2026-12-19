@@ -38,6 +38,10 @@ public sealed record ToggleSidebar() : PlatformAction;
 /// Opens the layout editor over the window.
 public sealed record PresentLayoutEditor() : PlatformAction;
 
+/// Hides every side and bar of the window until the pointer reaches its
+/// edge, or brings them back as they were.
+public sealed record TogglePageOnly() : PlatformAction;
+
 /// Opens the `Surface` utility list, or closes it when it is already shown.
 public sealed record ToggleUtility(UtilitySurface Surface) : PlatformAction;
 

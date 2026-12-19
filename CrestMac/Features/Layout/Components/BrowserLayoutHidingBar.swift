@@ -51,8 +51,10 @@ struct BrowserLayoutHidingBar: View {
                 .offset(y: isRevealed ? 0 : (isTop ? -bar.height : bar.height))
                 .opacity(isRevealed ? 1 : 0)
                 .allowsHitTesting(isRevealed)
+                // Only the edge brings it out: a pointer resting where it hides,
+                // as the sidebar hides with it, leaves it hidden.
                 .onHover { inside in
-                    if inside { reveal() } else { hideSoon() }
+                    if !inside { hideSoon() } else if isRevealed { reveal() }
                 }
         }
         .frame(height: bar.height, alignment: isTop ? .top : .bottom)
@@ -62,7 +64,15 @@ struct BrowserLayoutHidingBar: View {
         .onChange(of: pendingRequest, initial: true) { _, request in
             if request != nil { reveal() } else { hideSoon() }
         }
-        .onDisappear { setRevealed(false) }
+        // A bar that holds the window's buttons takes them along while it
+        // hides, and they show again with it.
+        .onChange(of: isRevealed, initial: true) { _, revealed in
+            if bar.holdsWindowButtons { context.windowControls.tuck(!revealed) }
+        }
+        .onDisappear {
+            setRevealed(false)
+            context.windowControls.tuck(false)
+        }
     }
 
     // MARK: - Actions - Showing

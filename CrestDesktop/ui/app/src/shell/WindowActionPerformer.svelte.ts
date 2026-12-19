@@ -148,6 +148,9 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     /** The layout editor is the Mac's; the core offers it nowhere else. */
     public presentLayoutEditor(_action: Actions.PresentLayoutEditor): void {}
 
+    /** Page Only hides the Mac layout's sides and bars; the core offers it nowhere else. */
+    public togglePageOnly(_action: Actions.TogglePageOnly): void {}
+
     public toggleUtility(action: Actions.ToggleUtility): void {
         this.parts.utilities.toggle(action.surface);
     }

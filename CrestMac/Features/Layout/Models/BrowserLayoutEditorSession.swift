@@ -648,6 +648,13 @@ final class BrowserLayoutEditorSession {
         commit(BrowserLayoutEdit.settingAutoHides(of: edge, to: autoHides, in: shown))
     }
 
+    /// Hides the region along `edge` along with the sidebar, or keeps it
+    /// when the sidebar hides.
+    func setHidesWithSidebar(_ edge: LayoutEdge, _ hides: Bool) {
+        guard let shown else { return }
+        commit(BrowserLayoutEdit.settingHidesWithSidebar(of: edge, to: hides, in: shown))
+    }
+
     /// Turns the layout round, each side moving to the window's other side
     /// with its corners, and keeps new layouts and presets on that side.
     /// Today's layout follows the setting itself.

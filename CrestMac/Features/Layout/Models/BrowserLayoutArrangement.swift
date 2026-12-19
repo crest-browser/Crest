@@ -18,6 +18,7 @@ struct BrowserLayoutArrangement: Equatable {
         let edge: Int
         let isWide: Bool
         let autoHides: Bool
+        let hidesWithSidebar: Bool
         let items: [Item]
     }
 
@@ -38,7 +39,8 @@ struct BrowserLayoutArrangement: Equatable {
         regions = layout.regions.map { region in
             Region(
                 edge: region.edge.tag, isWide: region.extent > Double(LayoutEdge.railMaximumWidth),
-                autoHides: region.autoHides, items: region.items.map(Self.item))
+                autoHides: region.autoHides, hidesWithSidebar: region.hidesWithSidebar,
+                items: region.items.map(Self.item))
         }
         corners = layout.corners.map { corner in
             Corner(corner: corner.corner.tag, owner: corner.owner.tag, items: corner.items.map(Self.item))

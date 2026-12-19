@@ -97,6 +97,23 @@ final class BrowserChromeState {
         set { publish(newValue, into: \.revealsBottomBarStorage, as: \.revealsBottomBar) }
     }
     @ObservationIgnored private var revealsBottomBarStorage = false
+    /// Whether a customized layout's side across from the sidebar, while
+    /// it hides, shows because the pointer reached it.
+    var revealsSecondarySide: Bool {
+        get { observed(\.revealsSecondarySideStorage, as: \.revealsSecondarySide) }
+        set { publish(newValue, into: \.revealsSecondarySideStorage, as: \.revealsSecondarySide) }
+    }
+    @ObservationIgnored private var revealsSecondarySideStorage = false
+    /// Whether the window shows its page only: the sidebar and every side
+    /// and bar of a customized layout hide until the pointer reaches them.
+    private(set) var showsPageOnly: Bool {
+        get { observed(\.showsPageOnlyStorage, as: \.showsPageOnly) }
+        set { publish(newValue, into: \.showsPageOnlyStorage, as: \.showsPageOnly) }
+    }
+    @ObservationIgnored private var showsPageOnlyStorage = false
+    /// Whether the sidebar was docked when the window began showing its
+    /// page only, so it docks again when it ends.
+    @ObservationIgnored private var pageOnlyDocksSidebar = false
     /// The edges whose one-row bar in a customized layout wraps onto a
     /// second row, as the window is too narrow for its pieces.
     var wrappedBars: Set<LayoutEdge> {
@@ -131,6 +148,20 @@ final class BrowserChromeState {
 
     func showSidebar() {
         columnVisibility = .all
+    }
+
+    /// Shows the page only, hiding the sidebar and every side and bar until
+    /// the pointer reaches it, or brings them back as they were.
+    func togglePageOnly() {
+        if showsPageOnly {
+            showsPageOnly = false
+            if pageOnlyDocksSidebar { showSidebar() }
+            pageOnlyDocksSidebar = false
+        } else {
+            pageOnlyDocksSidebar = columnVisibility != .detailOnly
+            showsPageOnly = true
+            hideSidebar()
+        }
     }
 
     /// Brings `surface` up in the sidebar. Every route to History, Archive and

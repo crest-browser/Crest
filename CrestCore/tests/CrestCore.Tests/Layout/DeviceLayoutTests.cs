@@ -233,6 +233,12 @@ public sealed partial class BrowserContractsTests {
         var written = document.ToJsonString();
 
         var read = DeviceLayoutDocument.Read(written).Layout!;
+        // A region marked to hide with the sidebar keeps the mark.
+        var marked = shown with {
+            Regions = [.. shown.Regions.Select(region => region.Edge == LayoutEdge.Top ? region with { HidesWithSidebar = true } : region)]
+        };
+        Assert.True(DeviceLayoutDocument.Read(DeviceLayoutDocument.Write(marked, DeviceLayoutItems.None, kept: null)!).Layout!
+            .Region(LayoutEdge.Top).HidesWithSidebar);
         var kept = Assert.Single(read.Region(LayoutEdge.Leading).Items.OfType<LayoutKeptItem>());
         Assert.Equal(later, kept.Id);
         Assert.Null(read.Problem());

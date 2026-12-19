@@ -11,6 +11,15 @@ public sealed partial class ShortcutCommand {
         whenPageUsesKeys: ShortcutPreference.UseBoth,
         perform: run => run.Request(new ToggleSidebar()));
 
+    /// Hides every side and bar of one window until the pointer reaches its
+    /// edge, and brings them back as they were.
+    public static readonly ShortcutCommand TogglePageOnly = new(Kinds.TogglePageOnly, name: "togglePageOnly",
+        ShortcutSection.View, title: "Show Page Only", symbol: "rectangle.dashed",
+        shortcuts: ElseOnWindows(Character("p", Command | Control), null), menuTitle: "Page Only",
+        searchTerms: "page only focus hide chrome bars sidebar distraction", whenPageUsesKeys: ShortcutPreference.UseBoth,
+        supportedOn: platform => platform.SupportsLayoutEditor,
+        perform: run => run.Request(new TogglePageOnly()));
+
     // Ctrl+Y is Redo on Windows, which shows history on Ctrl+H.
     public static readonly ShortcutCommand ShowHistory = new(Kinds.ShowHistory, name: "showHistory", ShortcutSection.View,
         title: "Show History", symbol: "clock", shortcuts: ElseOnWindows(Character("y", Command), Character("h", Command)),
