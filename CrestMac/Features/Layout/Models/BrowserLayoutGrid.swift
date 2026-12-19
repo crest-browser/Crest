@@ -160,4 +160,6 @@ extension EnvironmentValues {
     /// carried across a bar.
     @Entry var browserLayoutGrid = BrowserLayoutGrid(
         width: CGFloat(LayoutEdge.standardSideWidth), gap: BrowserLayoutGrid.designedGap)
+    /// Whether the piece here takes both rows of a two-row bar.
+    @Entry var browserLayoutSpansRows = false
 }

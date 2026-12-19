@@ -103,6 +103,7 @@ struct BrowserLayoutPieceView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserSidebarWidgetRuntime) private var widgetRuntime
     @Environment(\.browserLayoutGrid) private var grid
+    @Environment(\.browserLayoutSpansRows) private var spansRows
 
     private var model: BrowserRootModel { context.model }
     private var kind: LayoutPieceKind { piece.kind }
@@ -318,6 +319,7 @@ struct BrowserLayoutPieceView: View {
     /// rail.
     private var fixedHeight: CGFloat? {
         if form.isHeld { return BrowserSiteControlMetrics.triggerSize.height }
+        if spansRows { return BrowserLayoutPlan.spanningHeight }
         // The editor's widget deck down a side stands as tall as its card.
         if context.isInEditor, form == .column, kind == .widgets { return BrowserLayoutPlan.widgetsHeight }
         if !form.isRail, kind == .addressField || (form.isAcross && BrowserLayoutPlan.standsAsField(kind)) {
@@ -765,7 +767,7 @@ struct BrowserLayoutPieceView: View {
             BrowserLayoutWidgetPiece(
                 kind: kind, form: form,
                 instance: widgetInstance ?? (context.isInEditor ? BrowserLayoutEditorWidgets.sample : nil), tabs: tabs,
-                controlSize: metrics.controlSize, cardEdge: railCardEdge)
+                controlSize: metrics.controlSize, cardEdge: railCardEdge, spansRows: spansRows)
         }
     }
 

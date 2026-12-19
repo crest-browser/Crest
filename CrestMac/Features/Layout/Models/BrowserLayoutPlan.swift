@@ -98,6 +98,14 @@ struct BrowserLayoutPlan {
     /// A bar along the page's top or bottom: its rows, each a field tall,
     /// their cells a side's inset apart, in a row's band.
     struct Bar {
+        /// A two-row bar's rows with the pieces that take both of them
+        /// standing beside the rows, at the start and the end.
+        struct Split {
+            let leading: [LayoutPiece]
+            let rows: [LayoutRow]
+            let trailing: [LayoutPiece]
+        }
+
         let region: LayoutRegion
         let rows: [LayoutRow]
         /// Whether the bar's one row wraps onto a second, as the window is
@@ -128,6 +136,27 @@ struct BrowserLayoutPlan {
         /// it hides until pointed at and is hidden.
         @MainActor func reach(revealed: Bool) -> CGFloat {
             hides && !revealed ? BrowserLayoutPlan.revealStrip : height
+        }
+
+        /// `rows`, the bar's own or as they wrap, split around the pieces
+        /// that take both rows: the run of them that starts the first row,
+        /// and the run that ends it. Only a bar of two rows of its own has
+        /// them; anywhere else they stand in their row.
+        @MainActor func split(_ rows: [LayoutRow]) -> Split {
+            guard self.rows.count == LayoutEdge.maximumBarRows, !wraps, let first = rows.first else {
+                return Split(leading: [], rows: rows, trailing: [])
+            }
+            func spanning(_ item: LayoutItem) -> Bool {
+                BrowserLayoutPlan.piece(item).map(BrowserLayoutPlan.spansRows) ?? false
+            }
+            let leading = first.items.prefix(while: spanning)
+            let rest = first.items.dropFirst(leading.count)
+            let trailing = rest.reversed().prefix(while: spanning).reversed()
+            let middle = rest.dropLast(trailing.count)
+            return Split(
+                leading: leading.compactMap(BrowserLayoutPlan.piece),
+                rows: [LayoutRow(id: first.id, items: Array(middle))] + rows.dropFirst(),
+                trailing: trailing.compactMap(BrowserLayoutPlan.piece))
         }
 
         /// Whether the bar starts with the window's buttons.
@@ -248,6 +277,18 @@ struct BrowserLayoutPlan {
     /// deep, and a field and the room between rows for each further row.
     nonisolated static func barHeight(rows: Int) -> CGFloat {
         rows <= 0 ? 0 : titleBarHeight + CGFloat(rows - 1) * (fieldHeight + rowGap)
+    }
+
+    /// How tall a piece that takes both rows of a two-row bar stands: two
+    /// fields and the room between them.
+    nonisolated static var spanningHeight: CGFloat {
+        CGFloat(LayoutEdge.maximumBarRows) * fieldHeight + CGFloat(LayoutEdge.maximumBarRows - 1) * rowGap
+    }
+
+    /// Whether `piece` takes both rows of a two-row bar, as a piece with a
+    /// form for that does at that breadth.
+    nonisolated static func spansRows(_ piece: LayoutPiece) -> Bool {
+        piece.kind.spansBarRows && piece.breadth == LayoutEdge.maximumBarRows
     }
 
     // MARK: - Variables

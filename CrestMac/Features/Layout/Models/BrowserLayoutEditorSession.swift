@@ -443,6 +443,19 @@ final class BrowserLayoutEditorSession {
         commit(candidate)
     }
 
+    /// Has the piece `id` in a two-row bar take both its rows, or its own
+    /// row again, as a change Undo takes back.
+    func setSpansRows(of id: UUID, _ spans: Bool) {
+        guard let shown else { return }
+        let candidate = BrowserLayoutEdit.spanningRows(of: id, spans, in: shown)
+        guard candidate != shown else { return }
+        if let problem = problem(in: candidate) {
+            message = String(localized: problem.message)
+            return
+        }
+        commit(candidate)
+    }
+
     /// Keeps the rows a bar's grabber, or its grip, was let go at, as a
     /// change Undo takes back.
     func endRows() {

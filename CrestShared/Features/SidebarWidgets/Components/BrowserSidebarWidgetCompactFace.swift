@@ -141,11 +141,7 @@ struct BrowserSidebarWidgetCompactFace: View {
     // MARK: - Actions - Reading
 
     private var title: String {
-        switch instance.presentation {
-        case .nowPlaying(let session): session.mediaDisplayTitle
-        case .softwareUpdate(let update):
-            update.phase.isTitledByUpdate ? update.title : String(localized: update.phase.title)
-        }
+        instance.faceTitle
     }
 
     /// The playing tab's title, or nothing for an update.
@@ -154,12 +150,8 @@ struct BrowserSidebarWidgetCompactFace: View {
         return session.ownerDisplayTitle
     }
 
-    /// The step an update waits on: its card's primary button, where it
-    /// performs rather than opening a page.
     private var updateStep: BrowserSidebarWidgetAction? {
-        instance.availableActions
-            .filter { $0.cardButton?.isProminent == true && $0.cardButton?.opensReleasePage == false }
-            .max { ($0.cardButton?.priority ?? 0) < ($1.cardButton?.priority ?? 0) }
+        instance.updateStep
     }
 
     /// The playing tab's artwork, Crest's icon for an update, or the

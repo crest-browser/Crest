@@ -107,7 +107,7 @@ public sealed class LayoutPieceKind {
     /// update always has somewhere to show.
     public static readonly LayoutPieceKind Widgets = new(name: "widgets", title: "Widgets", symbol: "rectangle.stack",
         isRequired: true, side: new(1, 1, 1, false), bar: new(4, 5, 8, false), sideColumns: 4, minimumWidth: 120,
-        foldPriority: 8, isConditional: true);
+        foldPriority: 8, isConditional: true, spansBarRows: true);
 
     /// Empty room that pushes pieces apart, drawn only while editing. It is
     /// also somewhere to drag the window by.
@@ -228,6 +228,10 @@ public sealed class LayoutPieceKind {
     /// Whether the piece holds buttons at its ends, as the address field does.
     public bool HoldsButtons { get; }
 
+    /// Whether the piece has a form that takes both rows of a two-row bar,
+    /// as the widgets' card does.
+    public bool SpansBarRows { get; }
+
     /// Whether a piece that holds buttons may hold this one: a one-cell
     /// button.
     public bool FitsInField => ControlUnits == 1;
@@ -242,7 +246,7 @@ public sealed class LayoutPieceKind {
     private LayoutPieceKind(string name, string title, string symbol, bool isRequired = false, bool allowsMany = false,
         int? controlUnits = null, LayoutSpan? side = null, LayoutSpan? rail = null, LayoutSpan? bar = null, int sideColumns = 0,
         double? minimumWidth = null, int foldPriority = 0, bool hasRailForm = true, bool isPerSpace = false,
-        bool isConditional = false, bool holdsButtons = false) {
+        bool isConditional = false, bool holdsButtons = false, bool spansBarRows = false) {
         Name = name;
         Title = title;
         Symbol = symbol;
@@ -257,6 +261,7 @@ public sealed class LayoutPieceKind {
         FoldPriority = foldPriority;
         HasRailForm = hasRailForm;
         IsPerSpace = isPerSpace;
+        SpansBarRows = spansBarRows;
         IsConditional = isConditional;
         HoldsButtons = holdsButtons;
     }

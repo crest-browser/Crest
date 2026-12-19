@@ -366,13 +366,29 @@ struct BrowserLayoutEditorFrames {
     private mutating func placeBar(_ bar: BrowserLayoutPlan.Bar, in rect: CGRect, grid: BrowserLayoutGrid) {
         let edge = bar.region.edge
         let shift = edge == .top ? titleShift(inBand: BrowserLayoutPlan.titleBarHeight) : 0
-        for (index, row) in bar.rows.enumerated() {
-            let y =
-                rect.minY + BrowserLayoutPlan.barRowInset + shift + CGFloat(index)
-                * (BrowserLayoutPlan.fieldHeight + BrowserLayoutPlan.rowGap)
-            let frame = CGRect(
-                x: rect.minX + BrowserLayoutGrid.inset, y: y, width: rect.width - 2 * BrowserLayoutGrid.inset,
-                height: BrowserLayoutPlan.fieldHeight)
+        let top = rect.minY + BrowserLayoutPlan.barRowInset + shift
+        let inner = CGRect(
+            x: rect.minX + BrowserLayoutGrid.inset, y: top, width: rect.width - 2 * BrowserLayoutGrid.inset,
+            height: BrowserLayoutPlan.spanningHeight)
+        // The pieces that take both rows stand beside them, at the start
+        // and the end, and the rows take what is left between.
+        let split = bar.split(bar.rows)
+        var start = inner.minX
+        for piece in split.leading {
+            let width = acrossWidth(piece, grid: grid)
+            add(piece, form: .bar, frame: CGRect(x: start, y: top, width: width, height: inner.height), reach: inner)
+            start += width + grid.gap
+        }
+        var end = inner.maxX
+        for piece in split.trailing.reversed() {
+            let width = acrossWidth(piece, grid: grid)
+            end -= width
+            add(piece, form: .bar, frame: CGRect(x: end, y: top, width: width, height: inner.height), reach: inner)
+            end -= grid.gap
+        }
+        for (index, row) in split.rows.enumerated() {
+            let y = top + CGFloat(index) * (BrowserLayoutPlan.fieldHeight + BrowserLayoutPlan.rowGap)
+            let frame = CGRect(x: start, y: y, width: max(0, end - start), height: BrowserLayoutPlan.fieldHeight)
             rows[row.id] = frame
             placeRow(row, in: frame, form: .bar, grid: grid)
         }

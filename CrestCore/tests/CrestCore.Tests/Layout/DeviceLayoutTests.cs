@@ -648,5 +648,14 @@ public sealed partial class BrowserContractsTests {
             app.Query(new CheckDeviceLayout(WithSidePiece(shown, LayoutPieceKind.OpenTabs, piece => piece with { Breadth = 3 }))).Problem);
         Assert.Equal(LayoutProblem.SizeOutOfRange,
             app.Query(new CheckDeviceLayout(WithSidePiece(shown, LayoutPieceKind.OpenTabs, piece => piece with { Weight = 4 }))).Problem);
+        // Along a bar, a piece with a two-row form takes both rows, and no other number of them.
+        var widgets = shown.Pieces().Single(piece => piece.Kind == LayoutPieceKind.Widgets);
+        var unplaced = shown with {
+            Regions = [.. shown.Regions.Select(region => region with { Items = [.. region.Items.Where(item => item.Id != widgets.Id)] })]
+        };
+        var spanning = widgets with { Units = 5, Breadth = LayoutEdge.MaximumBarRows };
+        Assert.Null(app.Query(new CheckDeviceLayout(WithTopRow(unplaced, spanning))).Problem);
+        Assert.Equal(LayoutProblem.SizeOutOfRange,
+            app.Query(new CheckDeviceLayout(WithTopRow(unplaced, spanning with { Breadth = 3 }))).Problem);
     }
 }

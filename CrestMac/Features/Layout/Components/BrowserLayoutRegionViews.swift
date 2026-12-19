@@ -456,11 +456,16 @@ struct BrowserLayoutBarView: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        VStack(spacing: BrowserLayoutPlan.rowGap) {
-            ForEach(rows) { row in
-                BrowserLayoutRow(row: row, form: .bar, context: context)
-                    .frame(height: BrowserLayoutPlan.fieldHeight)
+        let split = bar.split(rows)
+        HStack(spacing: grid.gap) {
+            spanning(split.leading)
+            VStack(spacing: BrowserLayoutPlan.rowGap) {
+                ForEach(split.rows) { row in
+                    BrowserLayoutRow(row: row, form: .bar, context: context)
+                        .frame(height: BrowserLayoutPlan.fieldHeight)
+                }
             }
+            spanning(split.trailing)
         }
         .modifier(BrowserLayoutTitleLine(isOn: bar.region.edge == .top, band: BrowserLayoutPlan.titleBarHeight))
         .padding(.horizontal, BrowserLayoutGrid.inset)
@@ -481,6 +486,14 @@ struct BrowserLayoutBarView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(bar.region.edge.title))
+    }
+
+    /// The pieces that stand beside the rows, taking both.
+    private func spanning(_ pieces: [LayoutPiece]) -> some View {
+        ForEach(pieces) { piece in
+            BrowserLayoutPieceView(piece: piece, form: .bar, context: context)
+                .environment(\.browserLayoutSpansRows, true)
+        }
     }
 
     /// The columns the bar's rows stand across.

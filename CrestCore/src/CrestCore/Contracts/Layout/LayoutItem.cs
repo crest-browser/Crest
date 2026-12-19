@@ -50,7 +50,8 @@ public abstract record LayoutItem(Guid Id) {
 /// it grows into the room its region has left, ignoring `Units`. Down a wide
 /// side, `Breadth` is how many of the side's columns it takes across, so
 /// pieces narrower than the side stand beside one another, or zero for the
-/// width it is left; `Weight` is its share of the room beside the other
+/// width it is left; along a bar, it is the rows it takes down, zero for its
+/// own row or both rows of a two-row bar for a piece with that form; `Weight` is its share of the room beside the other
 /// pieces that grow with it. `Holds` is the buttons a piece that holds them
 /// carries, the address field's, in order; null leaves it today's: the Site
 /// Controls at its end, unless they stand on their own.
@@ -81,13 +82,19 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
         if (HeldProblem(kinds, identities) is { } held) return held;
         if (Units is < 1 or > MaximumUnits) return LayoutProblem.SizeOutOfRange;
         if (Weight is < 1 or > MaximumWeight) return LayoutProblem.SizeOutOfRange;
-        if (Breadth != 0 && (!place.InSideColumn || Breadth < Kind.SideColumns || Kind.SideColumns == 0 || Breadth > MaximumBreadth))
-            return LayoutProblem.SizeOutOfRange;
+        if (Breadth != 0 && !BreadthFits(place)) return LayoutProblem.SizeOutOfRange;
         if (place.InRail && !Kind.HasRailForm) return LayoutProblem.NoForm;
         if (Kind.IsControl) return place.InSideColumn ? LayoutProblem.ControlOutsideRow : Grows ? LayoutProblem.SizeOutOfRange : null;
         var span = !place.InSideColumn ? Kind.Bar : place.InRail ? Kind.Rail : Kind.Side;
         if (span is null) return place.InSideColumn ? LayoutProblem.ControlOutsideRow : LayoutProblem.NoForm;
         return (Grows ? span.Grows : span.Holds(Units)) ? null : LayoutProblem.SizeOutOfRange;
+    }
+
+    /// Whether the piece's `Breadth` fits where it stands: as many of a
+    /// side's columns as it narrows to or more, or both rows of a bar.
+    private bool BreadthFits(LayoutPlace place) {
+        if (place.InSideColumn) return Kind.SideColumns > 0 && Breadth >= Kind.SideColumns && Breadth <= MaximumBreadth;
+        return place.InRow && !place.Edge.IsSide && Kind.SpansBarRows && Breadth == LayoutEdge.MaximumBarRows;
     }
 
     /// The first rule the buttons this piece holds break, counting each

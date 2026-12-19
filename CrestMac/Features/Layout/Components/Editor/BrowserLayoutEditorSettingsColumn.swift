@@ -135,6 +135,17 @@ struct BrowserLayoutEditorSettingsColumn: View {
                     get: { piece.grows },
                     set: { session.resize(piece.sized(grows: $0)) }))
         }
+        // In a two-row bar, a piece with a card that tall may take both
+        // rows, beside the others at the bar's nearer end.
+        if piece.kind.spansBarRows, let shown = session.shown,
+            BrowserLayoutEdit.rowsOfBar(holding: piece.id, in: shown) == LayoutEdge.maximumBarRows
+        {
+            option(
+                "Both Rows", note: "Stands beside the bar’s rows at its nearer end.",
+                isOn: Binding(
+                    get: { BrowserLayoutPlan.spansRows(piece) },
+                    set: { session.setSpansRows(of: piece.id, $0) }))
+        }
         if placement?.form == .column, BrowserLayoutPlan.growsDownSide(piece),
             let other = sharer(of: piece, among: place.among)
         {

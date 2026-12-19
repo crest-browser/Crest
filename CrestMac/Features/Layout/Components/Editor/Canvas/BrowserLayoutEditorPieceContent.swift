@@ -26,6 +26,11 @@ struct BrowserLayoutEditorPieceContent: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // The cell is as wide as the piece's columns where it stands.
                 .environment(\.browserLayoutGrid, grid(across: proxy.size.width))
+                // A cell taller than a row's field stands across both rows
+                // of its bar.
+                .environment(
+                    \.browserLayoutSpansRows,
+                    form.isAcross && proxy.size.height > BrowserLayoutPlan.fieldHeight + CrestLayout.hairline)
         }
         .allowsHitTesting(false)
         .environment(\.browserLayoutIsPicture, true)

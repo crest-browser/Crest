@@ -59,6 +59,11 @@ struct BrowserLayoutTabStrip: View {
     static let chipMinimumWidth: CGFloat = 92
     /// The widest a tab's chip gets.
     static let chipMaximumWidth: CGFloat = 220
+    /// How far the strip holds its entries in from its ends.
+    private static let endInset: CGFloat = 2
+    /// How far the line between saved and current tabs reaches along a
+    /// row: the line and the room either side of it.
+    private static let dividerReach: CGFloat = 1 + 2 * endInset
     /// The strip's own coordinates, which a carried chip is measured in.
     static let coordinates = NamedCoordinateSpace.named("BrowserLayoutTabStrip")
 
@@ -89,10 +94,12 @@ struct BrowserLayoutTabStrip: View {
                 ScrollView(form.isAcross ? .horizontal : .vertical, showsIndicators: false) {
                     stack(
                         saved: saved, current: current, space: space,
-                        width: chipWidth(for: shares(saved) + shares(current), in: proxy.size.width)
+                        width: chipWidth(
+                            for: shares(saved) + shares(current), divided: !saved.isEmpty && !current.isEmpty,
+                            in: proxy.size.width)
                     )
                     .coordinateSpace(Self.coordinates)
-                    .padding(form.isAcross ? .horizontal : .vertical, 2)
+                    .padding(form.isAcross ? .horizontal : .vertical, Self.endInset)
                     .padding(.horizontal, form.isAcross || isRail ? 0 : BrowserSidebarMetrics.layerInset)
                 }
                 .modifier(BrowserLayoutPlainScrollEdges())
@@ -115,7 +122,7 @@ struct BrowserLayoutTabStrip: View {
             if !saved.isEmpty, !current.isEmpty {
                 Divider()
                     .frame(width: form.isAcross ? nil : 24, height: form.isAcross ? 20 : nil)
-                    .padding(form.isAcross ? .horizontal : .vertical, 2)
+                    .padding(form.isAcross ? .horizontal : .vertical, Self.endInset)
                     .modifier(placed(BrowserLayoutStripLift.divider, shift: shifts[BrowserLayoutStripLift.divider]))
             }
             chips(current, lifting: lifting, shifts: shifts, width: width)
@@ -246,10 +253,14 @@ struct BrowserLayoutTabStrip: View {
     }
 
     /// How wide each chip draws: an equal share of the strip, between the
-    /// narrowest and widest a chip gets.
-    private func chipWidth(for count: Int, in width: CGFloat) -> CGFloat {
+    /// narrowest and widest a chip gets, once its ends, the line between
+    /// saved and current tabs where it is `divided`, New Tab and the room
+    /// between them all have theirs.
+    private func chipWidth(for count: Int, divided: Bool, in width: CGFloat) -> CGFloat {
         guard count > 0 else { return Self.chipMaximumWidth }
-        let room = width - 34 - CGFloat(count) * BrowserLayoutPlan.gutter
+        let gutter = BrowserLayoutPlan.gutter
+        let divider = divided ? Self.dividerReach + gutter : 0
+        let room = width - 2 * Self.endInset - divider - BrowserLayoutGrid.plateHeight - CGFloat(count) * gutter
         return min(Self.chipMaximumWidth, max(Self.chipMinimumWidth, room / CGFloat(count)))
     }
 }

@@ -453,6 +453,62 @@ enum BrowserLayoutEdit {
         return layout
     }
 
+    /// How many rows the bar holding the piece `id` in one of its rows
+    /// has in `layout`, or nil where no bar's row holds it.
+    static func rowsOfBar(holding id: UUID, in layout: DeviceLayout) -> Int? {
+        for region in layout.regions where !region.edge.isSide {
+            let rows = region.items.compactMap(BrowserLayoutPlan.row)
+            if rows.contains(where: { $0.items.contains { BrowserLayoutPlan.piece($0)?.id == id } }) {
+                return rows.count
+            }
+        }
+        return nil
+    }
+
+    /// `layout` with the piece `id` in a two-row bar taking both its rows,
+    /// or its own row again. Taking both, it moves to the nearer end of the
+    /// bar's first row, beside the others that do there, as the bar draws
+    /// them; a row it leaves empty keeps room to drop pieces in.
+    static func spanningRows(of id: UUID, _ spans: Bool, in layout: DeviceLayout) -> DeviceLayout {
+        var layout = layout
+        layout.regions = layout.regions.map { region in
+            guard !region.edge.isSide else { return region }
+            let rows = region.items.compactMap(BrowserLayoutPlan.row)
+            var items = rows.map(\.items)
+            guard rows.count == LayoutEdge.maximumBarRows,
+                let held = items.firstIndex(where: { $0.contains { BrowserLayoutPlan.piece($0)?.id == id } }),
+                let index = items[held].firstIndex(where: { BrowserLayoutPlan.piece($0)?.id == id }),
+                let piece = BrowserLayoutPlan.piece(items[held][index])
+            else { return region }
+            let sized = piece.sized(breadth: spans ? LayoutEdge.maximumBarRows : 0)
+            if spans {
+                let towardStart = index * 2 < items[held].count - 1
+                items[held].remove(at: index)
+                if items[held].isEmpty {
+                    let room = fitted(LayoutPieceKind.flexibleSpace.unsized(id: UUID()), inSideColumn: false)
+                    items[held] = [.layoutPiece(room)]
+                }
+                let spanning = { (item: LayoutItem) in
+                    BrowserLayoutPlan.piece(item).map(BrowserLayoutPlan.spansRows) ?? false
+                }
+                // The window's buttons keep the first row's start.
+                let first = items[0]
+                if towardStart, !BrowserLayoutPlan.startsWithWindowButtons(region.items) {
+                    items[0].insert(.layoutPiece(sized), at: first.prefix(while: spanning).count)
+                } else {
+                    items[0].insert(
+                        .layoutPiece(sized), at: first.count - first.reversed().prefix(while: spanning).count)
+                }
+            } else {
+                items[held][index] = .layoutPiece(sized)
+            }
+            var region = region
+            region.items = zip(rows, items).map { .layoutRow(LayoutRow(id: $0.id, items: $1)) }
+            return region
+        }
+        return layout
+    }
+
     /// The fewest rows a drag leaves the bar along `edge` in `layout`: one
     /// for each row holding more than Flexible Spaces.
     static func leastRows(of edge: LayoutEdge, in layout: DeviceLayout) -> Int {
