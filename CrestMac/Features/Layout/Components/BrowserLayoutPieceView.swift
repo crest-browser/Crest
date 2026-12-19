@@ -121,6 +121,8 @@ struct BrowserLayoutPieceView: View {
     @Environment(\.browserSidebarWidgetRuntime) private var widgetRuntime
     @Environment(\.browserLayoutGrid) private var grid
     @Environment(\.browserLayoutSpansRows) private var spansRows
+    /// The Space whose sidebar page the piece stands on, where it does.
+    @Environment(\.sidebarSpacePresentation) private var sidebarPage
 
     private var model: BrowserRootModel { context.model }
     private var kind: LayoutPieceKind { piece.kind }
@@ -197,6 +199,8 @@ struct BrowserLayoutPieceView: View {
             // locked one the room they keep.
             BrowserLayoutPinStrip(
                 model: model, form: form, holds: Int(piece.units), showsPlaces: context.isInEditor)
+        } else if kind == .pinnedExtensions {
+            pinnedExtensions
         } else if kind == .pinnedTabs || kind == .openTabs, context.isShownSpaceLocked {
             BrowserLayoutBrowsingStandIn(kind: kind, form: form, isLocked: true)
         } else if form == .column, kind.isPerSpace {
@@ -210,8 +214,6 @@ struct BrowserLayoutPieceView: View {
             BrowserLayoutSpaceSelector(
                 browser: model.browser, form: form, presentation: context.spaceSelector,
                 isInEditor: context.isInEditor)
-        } else if kind == .pinnedExtensions {
-            pinnedExtensions
         } else if kind == .extensions {
             BrowserLayoutExtensionsButton(context: context, form: form, plate: plate)
         } else if kind == .newTab {
@@ -707,17 +709,44 @@ struct BrowserLayoutPieceView: View {
         .modifier(SpacePagerColorScheme(spaces: context.sidebar.availableSpaces, shown: model.browser.shownSpace))
     }
 
-    /// The shown Space's pinned extensions, which a locked Space hides. Each
-    /// runs on the page of the Space's own shown tab, and only while the
-    /// Space is still shown, unlocked, in its own profile, with that page in
-    /// front.
+    /// The Space's pinned extensions, which slide with their Space: down a
+    /// wide side, those of the Space whose page the piece stands on, or the
+    /// shown Space's; across a bar or a row and down a rail, those of each
+    /// Space a swipe has in view, paging as pinned tabs do.
     @ViewBuilder private var pinnedExtensions: some View {
-        if let space = model.browser.shownSpace, !context.isShownSpaceLocked {
+        if form == .column {
+            if let space = sidebarPage.flatMap({ model.browser.spaceModel($0.assignment.spaceID) })
+                ?? model.browser.shownSpace
+            {
+                extensions(of: space)
+            }
+        } else {
+            BrowserLayoutExtensionPages(model: model, form: form, reach: extensionReach(of:), pins: extensions(of:))
+        }
+    }
+
+    /// `space`'s pinned extensions, which a locked Space hides. Each runs on
+    /// the page of the Space's own shown tab, and only while the Space is
+    /// still shown, unlocked, in its own profile, with that page in front.
+    @ViewBuilder private func extensions(of space: SpaceModel) -> some View {
+        if !context.sidebar.spaceAccess.isLocked(space) {
             let page = context.page(shownIn: space)
             BrowserEngineLayoutExtensions(
                 space: space, page: page, browser: model.browser, arrangement: extensionArrangement(on: grid),
                 mayAct: mayAct(in: space, on: page))
         }
+    }
+
+    /// How far `space`'s pinned extensions reach as they measure
+    /// themselves: across a bar or a row, the room the piece's size keeps
+    /// while it has any and a cell for each past it; down a rail, a cell
+    /// each. None while it has none or is locked.
+    private func extensionReach(of space: SpaceModel) -> CGFloat {
+        guard !context.sidebar.spaceAccess.isLocked(space) else { return 0 }
+        let pins = BrowserEngineLayoutExtensions.pinCount(
+            in: space, page: context.page(shownIn: space), browser: model.browser)
+        guard pins > 0 else { return 0 }
+        return form.isAcross ? grid.span(max(pins, Int(piece.units))) : BrowserLayoutPlan.span(pins)
     }
 
     /// The editor's picture of the pinned extensions: the shown Space's own

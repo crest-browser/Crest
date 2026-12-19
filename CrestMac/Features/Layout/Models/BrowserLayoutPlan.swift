@@ -23,7 +23,8 @@ struct BrowserLayoutPlan {
         /// the first of them to the last.
         let spaceItems: [LayoutItem]
         /// The pieces that belong to the shown Space, in order: its pinned
-        /// tabs and its open tabs, which its title heads.
+        /// extensions, its pinned tabs and its open tabs, which its title
+        /// heads.
         let spacePieces: [LayoutPiece]
         /// What stands below the Space's own pieces.
         let foot: [LayoutItem]

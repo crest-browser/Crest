@@ -105,7 +105,12 @@ struct SpaceSidebarBrowsingContent: View {
         _ item: LayoutItem, _ layoutParts: BrowserLayoutSpaceParts, _ listContext: BrowserSidebarListContext,
         hasPinnedTabs: Bool
     ) -> some View {
-        if let piece = layoutParts.spacePiece(item) {
+        if let piece = layoutParts.spacePiece(item), piece.kind == .pinnedExtensions, let side = layoutParts.side {
+            // The Space's own pins, live on every page a swipe brings in, as
+            // the layout stands them; only the shown page's take the pointer.
+            BrowserLayoutSideItem(item: item, side: side, isTitleRow: false, context: layoutParts.context)
+                .allowsHitTesting(browser.shownSpace?.id == space.id && !layoutParts.isPicture)
+        } else if let piece = layoutParts.spacePiece(item) {
             part(piece, listContext, hasPinnedTabs: hasPinnedTabs)
         } else {
             BrowserLayoutSpaceItem(item: item, parts: layoutParts, isShown: browser.shownSpace?.id == space.id)

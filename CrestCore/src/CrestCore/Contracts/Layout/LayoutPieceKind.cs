@@ -72,13 +72,13 @@ public sealed class LayoutPieceKind {
         symbol: "square.stack", side: new(1, 1, 4, false), bar: new(3, 5, 16, true), sideColumns: 2, minimumWidth: 80,
         foldPriority: 5);
 
-    /// The extensions the person pinned, where the engine runs extensions:
-    /// a cell each, as a button stands. Its size is how many it holds: rows
-    /// of its columns down a wide side, cells down a rail, columns across a
-    /// bar or a row.
+    /// The extensions the Space pinned, where the engine runs extensions,
+    /// which slide with their Space: a cell each, as a button stands. Its
+    /// size is how many it holds: rows of its columns down a wide side,
+    /// cells down a rail, columns across a bar or a row.
     public static readonly LayoutPieceKind PinnedExtensions = new(name: "pinnedExtensions", title: "Pinned Extensions",
         symbol: "puzzlepiece.extension", side: new(1, 1, 4, false), rail: new(1, 4, 12, false), bar: new(1, 4, 11, false),
-        sideColumns: 1, minimumWidth: Span(1), foldPriority: 7);
+        sideColumns: 1, minimumWidth: Span(1), foldPriority: 7, isPerSpace: true);
 
     public static readonly LayoutPieceKind NewTab = new(name: "newTab", title: "New Tab", symbol: "plus", controlUnits: 1,
         foldPriority: 2);
