@@ -59,6 +59,10 @@ struct BrowserEngineSidebarAccessory: View {
     var mayAct: () -> Bool = { true }
 
     var body: some View { EmptyView() }
+
+    @MainActor static func height(of space: SpaceModel, browser: BrowserStore, pages: BrowserPagePool) -> CGFloat? {
+        nil
+    }
 }
 
 /// No extension popups without extensions.

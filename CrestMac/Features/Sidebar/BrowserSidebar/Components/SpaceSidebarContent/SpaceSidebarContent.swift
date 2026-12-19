@@ -108,11 +108,11 @@ struct SpaceSidebarContent: View {
     /// Whether the Space's pinned extensions stand in their strip above its
     /// tabs: unless the page cards' bars carry them, with the address bar
     /// on top, or a layout places them. A layout that leaves them out keeps
-    /// the strip, which its editor, drawing only the layout's pieces, leaves
-    /// out.
+    /// the strip in the side its pieces page in, and its editor draws the
+    /// strip there itself.
     private var showsExtensionStrip: Bool {
         guard let layoutParts else { return !addressBarPlacement.showsBarInPageCards }
-        return !layoutParts.context.isInEditor && !layoutParts.context.plan.places(.pinnedExtensions)
+        return layoutParts.holdsExtensionStrip && !layoutParts.context.isInEditor
     }
 
     private var browsingContent: some View {

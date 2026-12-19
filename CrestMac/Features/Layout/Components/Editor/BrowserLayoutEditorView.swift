@@ -193,7 +193,9 @@ struct BrowserLayoutEditorView: View {
             }
             BrowserLayoutEditorCanvasView(
                 session: session, pieces: pieces.lifted, layout: session.shown,
-                measure: measure(size: frame.size, extensionPins: pieces.shownExtensionPins),
+                measure: measure(
+                    size: frame.size, extensionPins: pieces.shownExtensionPins,
+                    extensionStrip: pieces.extensionStripHeight),
                 selection: session.selection, takesChanges: pieces.editor != nil,
                 followsEdge: !barDepths.isEmpty || !sideReaches.isEmpty
             )
@@ -438,8 +440,12 @@ struct BrowserLayoutEditorView: View {
     /// Where any layout stands in the editor in a window `size` large, which
     /// the canvas asks of each draft it draws while a piece is carried or
     /// sized, with the piece whose edge follows its grabber as long as it
-    /// reaches and the pinned extensions a cell for each of `extensionPins`.
-    private func measure(size: CGSize, extensionPins: Int) -> BrowserLayoutEditorCanvas.Measuring {
+    /// reaches and the pinned extensions a cell for each of `extensionPins`,
+    /// or their strip `extensionStrip` tall where the layout places none of
+    /// theirs.
+    private func measure(size: CGSize, extensionPins: Int, extensionStrip: CGFloat?)
+        -> BrowserLayoutEditorCanvas.Measuring
+    {
         let primary = model.sidebarWidth
         let drafts = widthDrafts
         let sideReaches = sideReaches
@@ -463,7 +469,8 @@ struct BrowserLayoutEditorView: View {
                 frames: BrowserLayoutEditorFrames(
                     plan: plan, frame: frame, pinnedHeight: pinnedGrid.map { Self.height(of: $0, in: layout) },
                     pinnedRows: pinnedRows, pinCount: pinnedGrid?.ids.count ?? 0, mostPins: mostPins,
-                    extensionPins: extensionPins, titleLine: titleLine, blockGap: blockGap, stretch: stretch))
+                    extensionPins: extensionPins, extensionStrip: extensionStrip, titleLine: titleLine,
+                    blockGap: blockGap, stretch: stretch))
         }
     }
 

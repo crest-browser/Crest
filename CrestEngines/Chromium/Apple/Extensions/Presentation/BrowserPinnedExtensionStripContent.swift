@@ -3,7 +3,8 @@ import SwiftUI
 struct BrowserPinnedExtensionStripContent: View {
     // MARK: - Static Variables
 
-    private static let sectionHeight: CGFloat = 32
+    /// The band's height, which the sidebar's strip stands.
+    static let sectionHeight: CGFloat = 32
 
     // MARK: - Variables
 

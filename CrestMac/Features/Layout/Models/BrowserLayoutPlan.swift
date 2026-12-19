@@ -603,6 +603,16 @@ struct BrowserLayoutPlan {
         }
     }
 
+    /// The wide side whose Space pieces the pinned extensions' strip heads,
+    /// as it heads today's sidebar, where the layout places no piece of
+    /// theirs: the sidebar's, or the side across the window where only it
+    /// holds the Space's pieces. Nil where the layout places them, or where
+    /// no wide side holds the Space's pieces.
+    @MainActor var extensionStripSide: Side? {
+        guard !places(.pinnedExtensions) else { return nil }
+        return [primary, secondary].compactMap { $0 }.first { !$0.isRail && !$0.spacePieces.isEmpty }
+    }
+
     // MARK: - Actions - Library
 
     /// The kinds of button that open the Library.

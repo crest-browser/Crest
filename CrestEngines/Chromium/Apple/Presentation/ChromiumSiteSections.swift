@@ -83,6 +83,23 @@
         }
 
         private var pinnedActionPage: ChromiumNativePage? {
+            Self.page(of: space, browser: browser, pages: pages)
+        }
+
+        /// How tall the strip stands above `space`'s pieces while it holds
+        /// pins, or nil where the window's engine shows none.
+        @MainActor static func height(of space: SpaceModel, browser: BrowserStore, pages: BrowserPagePool) -> CGFloat? {
+            guard
+                browser.core.state.defaultEngineSupports(.extensions)
+                    || page(of: space, browser: browser, pages: pages) != nil
+            else { return nil }
+            return BrowserPinnedExtensionStrip.sidebarHeight(in: space)
+        }
+
+        /// The page of `space`'s shown tab, which its actions run on.
+        @MainActor private static func page(of space: SpaceModel, browser: BrowserStore, pages: BrowserPagePool)
+            -> ChromiumNativePage?
+        {
             guard let tabID = browser.selectedTabID(in: space.id) else { return nil }
             return pages.activePage(
                 matching: BrowserTabRuntimeAssignment(

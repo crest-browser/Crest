@@ -86,6 +86,14 @@ struct BrowserPinnedExtensionStrip: View {
         }
     }
 
+    /// How tall the sidebar's strip stands in `space` while it holds pins:
+    /// its band, the room above it, and the room below it where no pinned
+    /// tabs follow.
+    @MainActor static func sidebarHeight(in space: SpaceModel) -> CGFloat {
+        BrowserSidebarMetrics.topSectionGap + BrowserPinnedExtensionStripContent.sectionHeight
+            + (space.pinSource.sidebar.section(.pinned).isEmpty ? BrowserSidebarMetrics.topSectionGap : 0)
+    }
+
     /// How the Space's tiles move, where it may change its extensions.
     private var reordering: BrowserPinnedExtensionActionList.Reordering? {
         guard store.mayChange(space.identity) else { return nil }
