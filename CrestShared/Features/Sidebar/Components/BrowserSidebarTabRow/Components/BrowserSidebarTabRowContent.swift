@@ -57,7 +57,8 @@ struct BrowserSidebarTabRowContent: View {
                     setEmoji: interaction.setEmojiIcon,
                     reset: interaction.resetIcon
                 ),
-                select: interaction.activate
+                select: interaction.activate,
+                beginRenaming: interaction.beginRenaming
             )
             .modifier(
                 BrowserTabSelectionAccessibility(
