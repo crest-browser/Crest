@@ -118,9 +118,12 @@ struct BrowserLayoutEditorSettingsColumn: View {
         let placement = session.frames.placement(of: piece.id)
         let span = placement?.span
         header(symbol: piece.kind.symbol, title: piece.kind.title, detail: Text(place.holder))
+        // Pins may hold a size's floor up to the most it takes; the size
+        // still shows, to say so.
+        let sizes = { (span: LayoutSpan) in span.maximum > span.minimum || piece.kind == .pinnedTabs }
         if piece.kind.controlUnits == nil, let placement, placement.form == .column {
-            columnSize(of: placement)
-        } else if piece.kind.controlUnits == nil, let span, span.maximum > span.minimum {
+            columnSize(of: placement, sizes: sizes)
+        } else if piece.kind.controlUnits == nil, let span, sizes(span) {
             runSize(of: piece, span: span, isAcross: placement?.form.isAcross ?? true)
         }
         if piece.kind.controlUnits == nil, let span, span.grows {
@@ -137,8 +140,11 @@ struct BrowserLayoutEditorSettingsColumn: View {
         }
         // Pins down a side stand in rows, which the piece lays out; in a
         // line they take a cell each.
-        if piece.kind == .pinnedTabs, placement?.form == .column {
-            pinRows
+        if piece.kind == .pinnedTabs, let placement, placement.form == .column {
+            pinRows(of: placement)
+        }
+        if let held = placement?.pinsHeld {
+            note(Text("Holds ^[\(held) pin](inflect: true).", comment: "How many pinned tabs the piece has room for."))
         }
         if piece.kind.isRequired {
             note(Text("Every layout has \(Text(piece.kind.title)), so it can’t be removed."))
@@ -155,9 +161,16 @@ struct BrowserLayoutEditorSettingsColumn: View {
     }
 
     /// How the pinned tabs fill their rows: how many a row holds, and
-    /// whether a short last row stretches across.
+    /// whether a short last row stretches across. Fewer to a row, the
+    /// piece takes the rows its pins need.
     @ViewBuilder
-    private var pinRows: some View {
+    private func pinRows(of placement: BrowserLayoutEditorFrames.Placement) -> some View {
+        let pinLayout = Binding(
+            get: { self.pinLayout.wrappedValue },
+            set: { layout in
+                self.pinLayout.wrappedValue = layout
+                holdPins(in: placement)
+            })
         section("Pins per Row", readout: String(localized: pinLayout.wrappedValue.title)) {
             Picker("Pins per Row", selection: pinLayout) {
                 ForEach(PinLayout.all, id: \.self) { layout in
@@ -178,12 +191,26 @@ struct BrowserLayoutEditorSettingsColumn: View {
             isOn: Binding(get: { appearance.pinsFillRow }, set: { appearance.pinsFillRow = $0 }))
     }
 
+    /// Grows the pinned tabs' piece down a wide side to the rows the most
+    /// pins any Space has need at the count a row now holds, as far as the
+    /// side lets it.
+    private func holdPins(in placement: BrowserLayoutEditorFrames.Placement) {
+        let piece = placement.piece
+        guard !piece.grows, let span = placement.span else { return }
+        let perRow = BrowserLayoutEditorFrames.pinsPerRow(width: placement.frame.width)
+        let least = min((session.frames.mostPins + perRow - 1) / perRow, span.maximum)
+        guard Int(piece.units) < least else { return }
+        session.resize(piece.sized(units: least, grows: false))
+    }
+
     /// The size of a piece down a wide side: the columns it takes across
     /// it by the rows it takes down, as cells, where either may change.
     @ViewBuilder
-    private func columnSize(of placement: BrowserLayoutEditorFrames.Placement) -> some View {
+    private func columnSize(
+        of placement: BrowserLayoutEditorFrames.Placement, sizes: (LayoutSpan) -> Bool
+    ) -> some View {
         let piece = placement.piece
-        let rows = placement.span.flatMap { $0.maximum > $0.minimum ? $0 : nil }
+        let rows = placement.span.flatMap { sizes($0) ? $0 : nil }
         if rows != nil || placement.columns != nil {
             let columns = placement.columns ?? placement.columnCount...placement.columnCount
             let down = rows.map { $0.minimum...min($0.maximum, Self.mostRowCells) } ?? 1...1
@@ -422,8 +449,17 @@ struct BrowserLayoutEditorSettingsColumn: View {
 
     /// The sizes a piece takes down a wide side, each way it may change.
     private func rangeLine(columns: ClosedRange<Int>?, rows: LayoutSpan?) -> String {
-        let across = columns.map { String(localized: "\($0.lowerBound)–\($0.upperBound) columns") }
-        let down = rows.map { String(localized: "\($0.minimum)–\($0.maximum) rows") }
+        // A size the pins hold at its most reads as that one size.
+        let across = columns.map {
+            $0.lowerBound == $0.upperBound
+                ? String(AttributedString(localized: "^[\($0.lowerBound) column](inflect: true)").characters)
+                : String(localized: "\($0.lowerBound)–\($0.upperBound) columns")
+        }
+        let down = rows.map {
+            $0.minimum == $0.maximum
+                ? String(AttributedString(localized: "^[\($0.minimum) row](inflect: true)").characters)
+                : String(localized: "\($0.minimum)–\($0.maximum) rows")
+        }
         return [across, down].compactMap { $0 }.joined(separator: " · ")
     }
 

@@ -41,15 +41,20 @@ struct PinnedTabGridContent: View {
                     renameTab: { beginRenaming(tab) }
                 )
             }
-            RoundedRectangle(cornerRadius: BrowserSidebarMetrics.layerCornerRadius(), style: .continuous)
+            RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous)
                 .fill(.primary.opacity(CrestOpacity.dropSlot))
                 .overlay {
-                    RoundedRectangle(cornerRadius: BrowserSidebarMetrics.layerCornerRadius(), style: .continuous)
+                    RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous)
                         .strokeBorder(.primary.opacity(CrestOpacity.border), lineWidth: 0.5)
                 }
                 .opacity(projection.insertionIndex == nil ? 0 : 1)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+            // The places the piece has room for that no pin fills, after the
+            // tiles and the drop slot, as many as it could have.
+            ForEach(0..<placeCount, id: \.self) { _ in
+                BrowserPinnedTabPlace(cornerRadius: tileCornerRadius)
+            }
         }
         .animation(
             CrestMotion.dragSource.unlessReducingMotion(reduceMotion),
@@ -142,7 +147,27 @@ struct PinnedTabGridContent: View {
         value.tabScale = tabScale
         value.tileHeight = BrowserSidebarDensity(tabScale).pinHeight(touch: capabilities.supportsTouch)
         value.tileSpacing = BrowserSidebarDensity.current.pinSpacing
+        // A piece with no room for another pin opens no place for a tab
+        // carried from elsewhere; dropped there, it is refused.
+        let carriesPin = value.liftedID.map(ids.contains) ?? false
+        if value.insertionIndex != nil, !carriesPin, browser?.pinnedTabsAreFull(in: grid.context?.space) == true {
+            value.insertionIndex = nil
+        }
         return arrangement.arranging(value)
+    }
+
+    /// How round a tile's corners are: the line's plates', or the grid's.
+    private var tileCornerRadius: CGFloat {
+        arrangement.run?.cornerRadius ?? BrowserSidebarMetrics.layerCornerRadius()
+    }
+
+    /// The most places the piece could show that no tile fills, which the
+    /// slot layout stands where its width puts them, and leaves the rest
+    /// out of sight.
+    private var placeCount: Int {
+        guard arrangement.showsPlaces, let holds = arrangement.holds else { return 0 }
+        let most = arrangement.run == nil ? holds * 6 : holds
+        return max(0, most - tabs.count)
     }
 
     private var renamingAssignmentIsLive: Bool {

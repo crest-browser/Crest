@@ -456,8 +456,12 @@ struct BrowserLayoutTabChipMenu: View {
         _ title: LocalizedStringKey, systemImage: String, to placement: TabPlacement, request: BrowserCapturedSelection
     ) -> some View {
         let batch = model.browser.filing(request, placement)
-        return Button(title, systemImage: systemImage) { _ = actions.perform(batch, for: request) }
-            .disabled(!actions.isAvailable(batch))
+        // The window's pinned tabs say so where they have no room for these.
+        let isFull = model.browser.pinnedTabsAreFull(adding: batch.pins)
+        return Button(isFull ? "Pinned Tabs Is Full" : title, systemImage: systemImage) {
+            _ = actions.perform(batch, for: request)
+        }
+        .disabled(!actions.isAvailable(batch))
     }
 
     // MARK: - Actions - Closing

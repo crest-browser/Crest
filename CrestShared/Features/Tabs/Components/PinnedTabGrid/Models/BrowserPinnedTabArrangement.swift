@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// How a piece of the layout stands the pinned tabs: in the sidebar's grid,
-/// spread over the rows the piece takes down a side, or in one line, a cell
-/// each, as a bar, a row across a side or a rail holds them. The tiles are
-/// the sidebar's own however they stand, and drawing and dropping read the
-/// same arrangement.
+/// as many rows as the pins need up to the rows its size holds, or in one
+/// line, a cell each, as a bar, a row across a side or a rail holds them.
+/// The tiles are the sidebar's own however they stand, and drawing and
+/// dropping read the same arrangement.
 struct BrowserPinnedTabArrangement: Equatable, Sendable {
     // MARK: - Types
 
@@ -32,20 +32,39 @@ struct BrowserPinnedTabArrangement: Equatable, Sendable {
     /// The sidebar's own grid, its rows as the pins' layout makes them.
     static let grid = BrowserPinnedTabArrangement()
 
+    /// How many cells of a line across the drop zone takes, where a piece
+    /// with no pins opens it for a carried tab.
+    static let dropZoneCells = 3
+
     // MARK: - Variables
 
     /// The line the tiles stand in, or nil for rows.
     var run: Run?
-    /// The rows a piece down a side spreads its pins over, or nil for as
-    /// many as the pins' layout makes.
-    var rows: Int?
+    /// How much the piece holds: rows of the grid down a side, or cells of
+    /// a line; nil where it holds any number.
+    var holds: Int?
+    /// Whether the piece stands at its whole size, a place showing for each
+    /// pin it has room for that no pin fills, as the layout editor draws it.
+    var showsPlaces = false
 
     // MARK: - Actions - Layout
+
+    /// How many cells a line stands `pins` in: one for each, as many as it
+    /// holds besides while it shows its places, and the drop zone's while
+    /// a tab is carried to a piece with none. Pins from before the piece
+    /// was made smaller take a cell each still.
+    func cells(for pins: Int, carryingTab: Bool) -> Int {
+        if showsPlaces { return max(pins, holds ?? 0) }
+        if pins == 0, carryingTab { return run?.isAcross == false ? 1 : Self.dropZoneCells }
+        return pins
+    }
 
     /// `layout` with its tiles standing so.
     func arranging(_ layout: BrowserPinnedTabReorderLayout) -> BrowserPinnedTabReorderLayout {
         var value = layout
-        value.rows = rows
+        value.holds = holds
+        value.showsPlaces = showsPlaces
+        if showsPlaces { value.fillsLastRow = false }
         if let run {
             value.run = run
             value.fillsLastRow = false

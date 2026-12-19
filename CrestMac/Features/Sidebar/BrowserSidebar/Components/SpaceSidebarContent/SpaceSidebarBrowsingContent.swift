@@ -14,6 +14,7 @@ struct SpaceSidebarBrowsingContent: View {
     @Environment(\.browserLayoutSpaceParts) private var layoutParts
     /// The columns the side stands on, which pieces narrower than it share.
     @Environment(\.browserLayoutGrid) private var grid
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let space: SpaceModel
     let browser: BrowserStore
@@ -101,9 +102,13 @@ struct SpaceSidebarBrowsingContent: View {
         -> some View
     {
         if piece.kind == .pinnedTabs {
-            // The pins spread over the rows the piece takes.
+            // The pins stand in the sidebar's rows, as many as the piece's
+            // rows hold; the layout editor stands it at its whole size.
             pinnedSection(listContext, hasPinnedTabs: hasPinnedTabs)
-                .environment(\.browserPinnedTabArrangement, BrowserPinnedTabArrangement(rows: Int(piece.units)))
+                .environment(
+                    \.browserPinnedTabArrangement,
+                    BrowserPinnedTabArrangement(
+                        holds: Int(piece.units), showsPlaces: layoutParts?.context.isInEditor ?? false))
         } else if piece.kind == .openTabs {
             if let height = BrowserLayoutPlan.rowsHeight(of: piece) {
                 VStack(spacing: 0) {
@@ -124,15 +129,22 @@ struct SpaceSidebarBrowsingContent: View {
     }
 
     private func pinnedSection(_ listContext: BrowserSidebarListContext, hasPinnedTabs: Bool) -> some View {
-        BrowserPinnedTabsDropSection(context: listContext)
+        // The section keeps its room while it shows anything: its pins, the
+        // drop zone a carried tab opens where it has none, or the layout
+        // editor's places.
+        let standsOpen =
+            hasPinnedTabs || layoutParts?.context.isInEditor == true
+            || (!capabilities.supportsTouch && sidebarInteraction.carriesTab)
+        return BrowserPinnedTabsDropSection(context: listContext)
             .equatable()
             .environment(\.browserSidebarSelectionStage, selectionStage)
             .padding(.horizontal, BrowserSidebarMetrics.layerInset)
             // The selected pin's glow slides under the address field or the
             // extension strip above rather than holding space of its own. A
             // row's band right above keeps that room itself.
-            .padding(.top, hasPinnedTabs && layoutParts?.followsBand != true ? BrowserSidebarMetrics.topSectionGap : 0)
-            .padding(.bottom, hasPinnedTabs ? BrowserSidebarMetrics.pinnedTabsBottomGap : 0)
+            .padding(.top, standsOpen && layoutParts?.followsBand != true ? BrowserSidebarMetrics.topSectionGap : 0)
+            .padding(.bottom, standsOpen ? BrowserSidebarMetrics.pinnedTabsBottomGap : 0)
+            .animation(CrestMotion.dragSource.unlessReducingMotion(reduceMotion), value: standsOpen)
             // A short window takes its height from the tab list below, never
             // from the pinned tabs, which would ride up into the address field.
             .fixedSize(horizontal: false, vertical: true)

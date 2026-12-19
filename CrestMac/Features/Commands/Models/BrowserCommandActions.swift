@@ -489,6 +489,13 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
 
     // MARK: - Tabs
 
+    /// Whether the tab this window shows is open and the window's pinned
+    /// tabs have no room for it, so the command to pin it says so.
+    var pinsAreFullForShownTab: Bool {
+        guard let tab = browser.shownTab, tab.placement != .pinned else { return false }
+        return browser.pinnedTabsAreFull()
+    }
+
     /// Pins or unpins the tab this window shows, and tells the person why
     /// the core refused it, such as a full pinned section.
     func toggleSelectedTabPinned() {

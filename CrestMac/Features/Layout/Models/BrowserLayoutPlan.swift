@@ -203,9 +203,9 @@ struct BrowserLayoutPlan {
         piece.kind.controlUnits == nil && piece.grows && piece.kind.side?.grows == true
     }
 
-    /// Whether a piece of `kind` down a wide side spreads what it holds
-    /// over the rows it takes, as the pinned tabs do, rather than growing
-    /// into them.
+    /// Whether a piece of `kind` down a wide side takes rows by what it
+    /// holds, as the pinned tabs do, whose rows are how many rows of pins
+    /// it holds, rather than growing into them.
     nonisolated static func spreadsOverRows(_ kind: LayoutPieceKind) -> Bool {
         kind == .pinnedTabs
     }
@@ -279,13 +279,43 @@ struct BrowserLayoutPlan {
     /// presses only along the edge until it shows.
     @MainActor func stageInsets(revealingTop: Bool, revealingBottom: Bool) -> BrowserShellStageInsets {
         BrowserShellStageInsets(
-            top: top.map { $0.hides ? 0 : $0.height } ?? 0,
-            bottom: bottom.map { $0.hides ? 0 : $0.height } ?? 0,
+            top: pageDepth(of: top),
+            bottom: pageDepth(of: bottom),
             secondaryWidth: secondaryWidth,
             topReach: top.map { $0.reach(revealed: revealingTop) } ?? 0,
             bottomReach: bottom.map { $0.reach(revealed: revealingBottom) } ?? 0,
             pageFloor: pageFloor,
             reach: stageReach)
+    }
+
+    /// How far the page's frame stands in from the window's edge along
+    /// `bar`: the bar's depth, less the border the page draws inside its
+    /// frame, so the page stands as far from the bar's last row as the
+    /// window's edge does from its first, whatever the border.
+    @MainActor private func pageDepth(of bar: Bar?) -> CGFloat {
+        guard let bar, !bar.hides else { return 0 }
+        let border = BrowserChromeAppearance.device(windowCornerRadius: nil)
+            .pageInsets(docked: false, direction: .leftToRight).top
+        return max(0, bar.height - border)
+    }
+
+    /// How many pins the layout's Pinned Tabs hold in a window whose
+    /// sidebar keeps `sidebarWidth`: down a wide side, as many rows of the
+    /// sidebar's grid as the piece takes, and a cell each along a bar, a
+    /// row or a rail. Nil where the layout shows none.
+    @MainActor func pinsHeld(sidebarWidth: CGFloat) -> Int? {
+        for side in [primary, secondary].compactMap({ $0 }) where !side.isRail {
+            let width = side.edge == primary?.edge ? primaryWidth(keeping: sidebarWidth) : secondaryWidth
+            let grid = BrowserLayoutGrid(width: width)
+            for place in Self.lines(of: side.spaceItems, columns: grid.count).flatMap(\.places) {
+                guard let piece = Self.piece(place.item), piece.kind == .pinnedTabs else { continue }
+                let perRow = BrowserPinnedTabReorderLayout(ids: [])
+                    .applyingPreferences(width: grid.span(place.columns), touch: false).rowCapacity
+                return Int(piece.units) * max(1, perRow)
+            }
+        }
+        let items = layout.regions.flatMap(\.items) + ownCorners.flatMap(\.items)
+        return items.flatMap(Self.pieces(in:)).first { $0.kind == .pinnedTabs }.map { Int($0.units) }
     }
 
     /// The narrowest the page gets: the layout's floor, or wider where a bar

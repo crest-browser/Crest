@@ -32,6 +32,14 @@ struct BrowserSidebarDropCommit {
         guard let space = browser.spaceModel(assignment.spaceID), space.profileID == assignment.profileID,
             let drop = target.kind.drop(lifting: plan, in: space, from: browser)
         else { return nil }
+        // Pinned Tabs with no room for the tabs the lift would pin there
+        // shakes and takes none.
+        if let insertion = target.kind.insertion, insertion.section.tabPlacement == .pinned,
+            let receiving = browser.spaceModel(insertion.space.spaceID)
+        {
+            let pins = plan.selection.tabIDs.filter { receiving.shownTab($0)?.placement != .pinned }.count
+            if browser.refusesPin(adding: pins, in: receiving) { return nil }
+        }
         let intent = PlaceSidebarLift(
             workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: space.id,
             selection: plan.selection, destination: drop.landing)

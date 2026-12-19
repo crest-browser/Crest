@@ -39,6 +39,17 @@ struct BrowserLayoutEditorFrames {
         var firstColumn = 0
         /// How many of the side's columns the piece stands over.
         var columnCount = 0
+
+        /// How many pins the piece holds at its size, where it is the
+        /// pinned tabs: a cell each along a line, and down a wide side as
+        /// many rows of its grid as it takes, up to the most a Space pins.
+        @MainActor var pinsHeld: Int? {
+            guard piece.kind == .pinnedTabs else { return nil }
+            let cells =
+                form == .column
+                ? BrowserLayoutEditorFrames.pinsPerRow(width: frame.width) * Int(piece.units) : Int(piece.units)
+            return min(cells, TabPlacement.pinnedCapacity)
+        }
     }
 
     /// Something down a side, as tall as its cells, or growing into what its
@@ -71,6 +82,12 @@ struct BrowserLayoutEditorFrames {
     /// How tall the Space's pinned tabs stand down a wide side, as their
     /// grid lays them out.
     private var pinnedHeight = BrowserLayoutPlan.unit
+    /// How many pins the shown Space has, which a piece across a row or
+    /// down a rail stands a cell each for, at the least as many as it holds.
+    private var pinCount = 0
+    /// The most pins any Space has, which no size of the piece holds fewer
+    /// than, since every Space's pins stand in it.
+    private(set) var mostPins = 0
     /// The window's buttons' centre, which the rows along the window's top
     /// stand on, or nil where the window shows none.
     private var titleLine: CGFloat?
@@ -87,10 +104,12 @@ struct BrowserLayoutEditorFrames {
     /// `titleLine`, the window's buttons' centre, or in their band where the
     /// window shows none, with `blockGap` between the pieces down a side.
     init(
-        plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame, pinnedHeight: CGFloat? = nil,
-        titleLine: CGFloat? = nil, blockGap: CGFloat = BrowserLayoutPlan.sideInset
+        plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame, pinnedHeight: CGFloat? = nil, pinCount: Int = 0,
+        mostPins: Int = 0, titleLine: CGFloat? = nil, blockGap: CGFloat = BrowserLayoutPlan.sideInset
     ) {
         if let pinnedHeight { self.pinnedHeight = max(BrowserLayoutPlan.unit, pinnedHeight) }
+        self.pinCount = pinCount
+        self.mostPins = max(pinCount, mostPins)
         self.blockGap = blockGap
         self.titleLine = titleLine
         for side in [plan.primary, plan.secondary].compactMap({ $0 }) {
@@ -265,6 +284,9 @@ struct BrowserLayoutEditorFrames {
         if !side.isRail, piece.kind == .openTabs {
             return BrowserLayoutPlan.span(max(1, Int(piece.kind.side?.minimum ?? 1)))
         }
+        if side.isRail, piece.kind == .pinnedTabs {
+            return BrowserLayoutPlan.span(min(max(1, Int(piece.units), pinCount), BrowserLayoutPinStrip.railShows))
+        }
         return BrowserLayoutPlan.span(max(1, Int(piece.units)))
     }
 
@@ -327,7 +349,7 @@ struct BrowserLayoutEditorFrames {
         let all = BrowserLayoutPlan.pieces(in: .layoutRow(row))
         var pieces = all
         func least(_ pieces: [LayoutPiece]) -> CGFloat {
-            pieces.map { Self.growsAcross($0) ? CGFloat($0.kind.minimumWidth) : Self.acrossWidth($0, grid: grid) }
+            pieces.map { Self.growsAcross($0) ? CGFloat($0.kind.minimumWidth) : acrossWidth($0, grid: grid) }
                 .reduce(0, +) + CGFloat(max(0, pieces.count - 1)) * grid.gap
         }
         for piece in all.reversed() where piece.kind == .flexibleSpace && least(pieces) > rect.width + 0.5 {
@@ -336,7 +358,7 @@ struct BrowserLayoutEditorFrames {
         guard !pieces.isEmpty else { return }
         let grows = pieces.map(Self.growsAcross)
         var widths = pieces.map { piece in
-            Self.growsAcross(piece) ? CGFloat(piece.kind.minimumWidth) : Self.acrossWidth(piece, grid: grid)
+            Self.growsAcross(piece) ? CGFloat(piece.kind.minimumWidth) : acrossWidth(piece, grid: grid)
         }
         let gaps = CGFloat(pieces.count - 1) * grid.gap
         let over = widths.reduce(0, +) + gaps - rect.width
@@ -406,9 +428,40 @@ struct BrowserLayoutEditorFrames {
 
     /// How wide `piece` stands across a row on `grid`: a control's columns,
     /// or its units'.
-    private static func acrossWidth(_ piece: LayoutPiece, grid: BrowserLayoutGrid) -> CGFloat {
+    private func acrossWidth(_ piece: LayoutPiece, grid: BrowserLayoutGrid) -> CGFloat {
         if let units = piece.kind.controlUnits { return grid.span(Int(units)) }
-        return grid.span(max(1, Int(piece.units)))
+        return grid.span(max(1, Int(piece.units), pinCells(of: piece)))
+    }
+
+    /// The cells the pinned tabs take past what their piece holds, a cell
+    /// each, where pins from before outrun it; none for any other piece.
+    private func pinCells(of piece: LayoutPiece) -> Int {
+        piece.kind == .pinnedTabs ? pinCount : 0
+    }
+
+    /// How many pins a row of the grid holds in a piece `width` wide down a
+    /// wide side, its plate holding the grid in from its edges.
+    static func pinsPerRow(width: CGFloat) -> Int {
+        let grid = BrowserPinnedTabReorderLayout(ids: [])
+            .applyingPreferences(width: max(0, width - 2 * BrowserLayoutPlan.tileInset), touch: false)
+        return max(1, grid.rowCapacity)
+    }
+
+    /// `span` held to the shown Space's pins where `piece` is the pinned
+    /// tabs: no size holds fewer than there are, in cells across a row or
+    /// down a rail, or in rows of the grid down a wide side `width` wide.
+    private func holdingPins(
+        _ span: LayoutSpan?, of piece: LayoutPiece, form: BrowserLayoutPieceForm, width: CGFloat
+    ) -> LayoutSpan? {
+        guard piece.kind == .pinnedTabs, mostPins > 0, let span else { return span }
+        var least = mostPins
+        if form == .column {
+            let perRow = Self.pinsPerRow(width: width)
+            least = (mostPins + perRow - 1) / perRow
+        }
+        let minimum = min(max(span.minimum, least), span.maximum)
+        return LayoutSpan(
+            minimum: minimum, standard: max(span.standard, minimum), maximum: span.maximum, grows: span.grows)
     }
 
     // MARK: - Mutators
@@ -423,10 +476,12 @@ struct BrowserLayoutEditorFrames {
         // Down a wide side, a piece takes rows where it may grow there or
         // spreads what it holds over them; anything else stands as tall as
         // the sidebar draws it.
-        let span =
+        let span = holdingPins(
             form == .column
-            ? (piece.kind.side?.grows == true || BrowserLayoutPlan.spreadsOverRows(piece.kind) ? piece.kind.side : nil)
-            : form.isAcross ? (piece.kind.bar ?? piece.kind.side) : (piece.kind.side ?? piece.kind.bar)
+                ? (piece.kind.side?.grows == true || BrowserLayoutPlan.spreadsOverRows(piece.kind)
+                    ? piece.kind.side : nil)
+                : form.isAcross ? (piece.kind.bar ?? piece.kind.side) : (piece.kind.side ?? piece.kind.bar),
+            of: piece, form: form, width: frame.width)
         // Across a wide side, a piece narrows to the fewest columns its kind
         // takes and widens to the side's end.
         var columns: ClosedRange<Int>?

@@ -9,7 +9,24 @@ extension BrowserStore {
     @discardableResult
     func togglePin(_ id: UUID) throws(Rejection) -> Bool {
         guard let space = shownSpace else { return false }
+        if space.shownTab(id)?.placement != .pinned, refusesPin() { return false }
         try family.commit(TogglePin(workspaceID: family.workspaceID, spaceID: space.id, tabID: id), from: self)
+        return true
+    }
+
+    /// Whether the window's pinned tabs have no room for `count` more in
+    /// `space`, or the Space it shows, as its layout holds them.
+    func pinnedTabsAreFull(adding count: Int = 1, in space: SpaceModel? = nil) -> Bool {
+        guard count > 0, let room = pinnedTabsRoom?(), let space = space ?? shownSpace else { return false }
+        return space.shownPins.count + count > room
+    }
+
+    /// Refuses `count` more pins in `space`, or the Space the window shows,
+    /// where the window has no room for them, shaking the pins it has, as a
+    /// full piece does. Answers whether it refused.
+    func refusesPin(adding count: Int = 1, in space: SpaceModel? = nil) -> Bool {
+        guard pinnedTabsAreFull(adding: count, in: space) else { return false }
+        tabMultiSelection.shake(pins: (space ?? shownSpace)?.shownPins.map(\.id) ?? [])
         return true
     }
 
@@ -58,8 +75,9 @@ extension BrowserStore {
         before destinationTabID: UUID? = nil
     ) -> Bool {
         guard let space = spaceModel(matching: assignment), presentsSpace(assignment.spaceID),
-            space.shownTab(id) != nil
+            let tab = space.shownTab(id)
         else { return false }
+        if placement == .pinned, tab.placement != .pinned, refusesPin() { return false }
         return moveSessionTab(id, in: assignment.spaceID, to: placement, folderID: folderID, before: destinationTabID)
     }
 
@@ -153,6 +171,8 @@ extension BrowserStore {
         folderID: UUID?,
         before destinationTabID: UUID?
     ) -> Bool {
+        let isPinned = source == destination && spaceModel(matching: source)?.shownTab(id)?.placement == .pinned
+        if placement == .pinned, !isPinned, destination.spaceID == shownSpace?.id, refusesPin() { return false }
         let moved: Bool
         if source == destination, let placement {
             // The core takes a tab out of its split for a section that keeps none.

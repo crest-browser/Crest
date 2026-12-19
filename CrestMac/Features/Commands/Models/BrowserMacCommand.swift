@@ -43,7 +43,10 @@ struct BrowserMacCommand {
         .stopLoading, actsOnPage: true, isAvailable: { $0.commandPage?.live.isLoading == true },
         run: { $0.commandPage?.stopLoading() })
     static let reloadFromOrigin = BrowserMacCommand(.reloadFromOrigin, actsOnPage: true) { $0.reload(.fromOrigin) }
-    static let toggleSelectedTabPinned = BrowserMacCommand(.toggleSelectedTabPinned) { $0.toggleSelectedTabPinned() }
+    static let toggleSelectedTabPinned = BrowserMacCommand(
+        .toggleSelectedTabPinned, isAvailable: { !$0.pinsAreFullForShownTab },
+        title: { $0.pinsAreFullForShownTab ? "Pinned Tabs Is Full" : nil },
+        run: { $0.toggleSelectedTabPinned() })
     static let toggleSelectedTabSaved = BrowserMacCommand(.toggleSelectedTabSaved) { $0.toggleSelectedTabSaved() }
     static let returnToSavedAddress = BrowserMacCommand(
         .returnToSavedAddress, isAvailable: { $0.browser.shownTab?.isAwayFromSavedAddress == true },

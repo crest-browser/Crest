@@ -40,6 +40,16 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
 
     private init() {}
 
+    // MARK: - Actions - Carrying
+
+    /// Whether a tab is being carried: lifted in the sidebar, or dragged as
+    /// the system drags it.
+    var carriesTab: Bool {
+        if tabDragState.item != nil { return true }
+        guard let lift = sidebarReorderState.lift, case .tab = lift.item else { return false }
+        return true
+    }
+
     // MARK: - Actions - Paging
 
     /// Whether something in flight owns the horizontal axis, so the Space

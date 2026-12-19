@@ -93,6 +93,10 @@ struct BrowserTabOrganizationMenuContent: View {
                     )
                 }
             }
+        } else if browser.pinnedTabsAreFull() {
+            // The window's pinned tabs have no room for another.
+            Button("Pinned Tabs Is Full", systemImage: "pin") {}
+                .disabled(true)
         } else {
             Button("Pin Tab", systemImage: "pin") {
                 performIfCurrent {

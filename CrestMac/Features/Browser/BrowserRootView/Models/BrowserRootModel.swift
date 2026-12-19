@@ -28,6 +28,9 @@ final class BrowserRootModel {
     var spaceBoardDrag: BrowserSpaceBoardDrag?
     /// Whose settings the Space manager over the window shows beside a card.
     let spaceManager = BrowserSpaceManagerState()
+    /// Where a Space swipe stands, for the layout's pieces that slide with
+    /// it across a bar or down a rail.
+    let layoutSwipe = BrowserLayoutSpaceSwipe()
 
     var address = "" {
         didSet {
@@ -161,6 +164,12 @@ final class BrowserRootModel {
         _ = isWindowFocusedBinding
         registerForNotices()
         browser.clearUndo = self
+        layoutSwipe.connect(chrome.spacePagerPresentation) { [weak browser] in browser?.shownSpace?.id }
+        // The window's layout says how many pins it has room for.
+        browser.pinnedTabsRoom = { [weak self] in
+            guard let self else { return nil }
+            return layoutPlan?.pinsHeld(sidebarWidth: sidebarWidth)
+        }
     }
 
     private func registerForNotices() {

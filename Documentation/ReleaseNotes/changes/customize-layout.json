@@ -46,7 +46,7 @@
       "platforms": [
         "mac"
       ],
-      "message": "Pinned Tabs down a side take one to four rows, and the pins spread evenly over them, so its size makes the grid. In a bar, a row or a rail they are the sidebar's own pins, one to a column: the selection glides between them, and they keep the sidebar's menu, previews and drag to reorder. Pins per Row and Fill the Row now live on the Pinned Tabs piece in Customize Layout."
+      "message": "The size of Pinned Tabs is how many pins it holds. Down a side, each row fills up to Pins per Row before the next begins, and the pins take only the rows they need. In a bar, a row or a rail they are the sidebar's own pins, one to a column: the selection glides between them, and they keep the sidebar's menu, previews and drag to reorder. With no pins, Pinned Tabs takes no room until you pick up a tab, then opens a place to drop it. A full Pinned Tabs shakes instead of taking another pin, and Pin Tab reads Pinned Tabs Is Full. In a bar or a rail the pins slide with a Space swipe, and the room beside them follows. The pins sit evenly in a bar, as far from the page as from the window's edge. Pins per Row and Fill the Row now live on the Pinned Tabs piece in Customize Layout, and Customize Layout shows how many pins each size holds."
     }
   ]
 }
