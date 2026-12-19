@@ -538,7 +538,26 @@ struct BrowserLayoutEditorSettingsColumn: View {
         let edge = bar.region.edge
         let holdsWindowButtons = BrowserLayoutPlan.startsWithWindowButtons(bar.region.items)
         header(symbol: edge.symbol, title: edge.title, detail: Text(verbatim: readout(of: bar)))
-        note("Pieces past its end fold into More.")
+        if let shown = session.shown {
+            let least = BrowserLayoutEdit.leastRows(of: edge, in: shown)
+            section("Rows") {
+                Picker(
+                    "Rows",
+                    selection: Binding(get: { bar.rows.count }, set: { session.setRows(of: edge, $0) })
+                ) {
+                    ForEach(1...LayoutEdge.maximumBarRows, id: \.self) { rows in
+                        Text(verbatim: rows.formatted()).tag(rows)
+                            .selectionDisabled(rows < least)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                note(
+                    bar.rows.count < LayoutEdge.maximumBarRows
+                        ? "Pieces past its end wrap onto a second row while the window is narrow."
+                        : "Pieces past its end fold into More.")
+            }
+        }
         option(
             "Hide Until Pointed At",
             note: holdsWindowButtons

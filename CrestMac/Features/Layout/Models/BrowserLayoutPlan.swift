@@ -100,9 +100,17 @@ struct BrowserLayoutPlan {
     struct Bar {
         let region: LayoutRegion
         let rows: [LayoutRow]
+        /// Whether the bar's one row wraps onto a second, as the window is
+        /// too narrow for its pieces at their least.
+        var wraps = false
+
+        /// The rows the bar stands, a wrapped row's second among them.
+        var rowCount: Int {
+            rows.count == 1 && wraps ? 2 : rows.count
+        }
 
         var height: CGFloat {
-            BrowserLayoutPlan.barHeight(rows: rows.count)
+            BrowserLayoutPlan.barHeight(rows: rowCount)
         }
 
         /// Whether a corner of its own stands at one of the bar's ends.
@@ -250,8 +258,8 @@ struct BrowserLayoutPlan {
     let primary: Side?
     /// The side across the window from the sidebar.
     let secondary: Side?
-    let top: Bar?
-    let bottom: Bar?
+    private(set) var top: Bar?
+    private(set) var bottom: Bar?
 
     // MARK: - Initializers
 
@@ -272,6 +280,40 @@ struct BrowserLayoutPlan {
         secondary = sides.first { $0.edge != primary?.edge }
         top = Self.bar(in: layout, edge: .top)
         bottom = Self.bar(in: layout, edge: .bottom)
+    }
+
+    // MARK: - Actions - Wrapping
+
+    /// The second row of a bar whose one row wraps.
+    static let wrappedRowID = UUID(uuidString: "3C6A1E52-7B0D-4F8E-9A21-5D4C8B7E2F60")!
+
+    /// The plan with the one-row bars along `edges` wrapped onto a second
+    /// row.
+    func wrapping(_ edges: Set<LayoutEdge>) -> BrowserLayoutPlan {
+        var plan = self
+        if let top, edges.contains(top.region.edge) { plan.top?.wraps = true }
+        if let bottom, edges.contains(bottom.region.edge) { plan.bottom?.wraps = true }
+        return plan
+    }
+
+    /// `row` across a bar `columns` columns wide: as it is while its pieces
+    /// fit there at their least, or else in two rows, the pieces that fit
+    /// in order on the first and the rest on the second.
+    @MainActor static func wrap(_ row: LayoutRow, across columns: Int) -> [LayoutRow] {
+        var first: [LayoutItem] = []
+        var rest: [LayoutItem] = []
+        var used = 0
+        for item in row.items {
+            let needs = pieces(in: item).map(leastColumns(of:)).reduce(0, +)
+            if rest.isEmpty, first.isEmpty || used + needs <= columns {
+                first.append(item)
+                used += needs
+            } else {
+                rest.append(item)
+            }
+        }
+        guard !rest.isEmpty else { return [row] }
+        return [LayoutRow(id: row.id, items: first), LayoutRow(id: wrappedRowID, items: rest)]
     }
 
     // MARK: - Actions - Window

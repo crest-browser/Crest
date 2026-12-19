@@ -449,11 +449,15 @@ struct BrowserLayoutBarView: View {
     let bar: BrowserLayoutPlan.Bar
     let context: BrowserLayoutPieceContext
 
+    /// How wide the bar stands.
+    @State private var width: CGFloat?
+    @Environment(\.browserLayoutGrid) private var grid
+
     // MARK: - Actions - Presentation
 
     var body: some View {
         VStack(spacing: BrowserLayoutPlan.rowGap) {
-            ForEach(bar.rows) { row in
+            ForEach(rows) { row in
                 BrowserLayoutRow(row: row, form: .bar, context: context)
                     .frame(height: BrowserLayoutPlan.fieldHeight)
             }
@@ -461,8 +465,40 @@ struct BrowserLayoutBarView: View {
         .modifier(BrowserLayoutTitleLine(isOn: bar.region.edge == .top, band: BrowserLayoutPlan.titleBarHeight))
         .padding(.horizontal, BrowserLayoutGrid.inset)
         .padding(.vertical, BrowserLayoutPlan.barRowInset)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            width = $0
+        }
+        .onChange(of: needsWrap, initial: true) { _, wraps in
+            // The window gives the second row its room, and takes it back
+            // as it widens again.
+            guard !context.isInEditor else { return }
+            let edge = bar.region.edge
+            var wrapped = context.model.chrome.wrappedBars
+            if wraps { wrapped.insert(edge) } else { wrapped.remove(edge) }
+            if wrapped != context.model.chrome.wrappedBars { context.model.chrome.wrappedBars = wrapped }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(bar.region.edge.title))
+    }
+
+    /// The columns the bar's rows stand across.
+    private var columns: Int? {
+        width.map { max(1, Int(($0 - 2 * BrowserLayoutGrid.inset + grid.gap) / grid.pitch)) }
+    }
+
+    /// Whether the bar's one row needs a second for its pieces at their
+    /// least.
+    private var needsWrap: Bool {
+        guard bar.rows.count == 1, let row = bar.rows.first, let columns else { return false }
+        return BrowserLayoutPlan.wrap(row, across: columns).count > 1
+    }
+
+    /// The rows the bar draws: its own, its one row in two where it wraps.
+    private var rows: [LayoutRow] {
+        guard bar.wraps, let row = bar.rows.first, let columns else { return bar.rows }
+        return BrowserLayoutPlan.wrap(row, across: columns)
     }
 }
 

@@ -430,6 +430,19 @@ final class BrowserLayoutEditorSession {
         drafter?()
     }
 
+    /// Sets the bar along `edge` `rows` rows tall, from its settings, as a
+    /// change Undo takes back: it keeps a row for each that holds pieces.
+    func setRows(of edge: LayoutEdge, _ rows: Int) {
+        guard let shown else { return }
+        let candidate = BrowserLayoutEdit.settingRows(of: edge, to: rows, in: shown)
+        guard candidate != shown else { return }
+        if let problem = problem(in: candidate) {
+            message = String(localized: problem.message)
+            return
+        }
+        commit(candidate)
+    }
+
     /// Keeps the rows a bar's grabber, or its grip, was let go at, as a
     /// change Undo takes back.
     func endRows() {

@@ -97,6 +97,13 @@ final class BrowserChromeState {
         set { publish(newValue, into: \.revealsBottomBarStorage, as: \.revealsBottomBar) }
     }
     @ObservationIgnored private var revealsBottomBarStorage = false
+    /// The edges whose one-row bar in a customized layout wraps onto a
+    /// second row, as the window is too narrow for its pieces.
+    var wrappedBars: Set<LayoutEdge> {
+        get { observed(\.wrappedBarsStorage, as: \.wrappedBars) }
+        set { publish(newValue, into: \.wrappedBarsStorage, as: \.wrappedBars) }
+    }
+    @ObservationIgnored private var wrappedBarsStorage: Set<LayoutEdge> = []
 
     var isCommandPalettePresented: Bool {
         commandPaletteMode != nil

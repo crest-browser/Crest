@@ -27,7 +27,9 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
     }
 
     /// The window's customized layout, or nil for today's chrome.
-    private var plan: BrowserLayoutPlan? { model.layoutPlan }
+    /// The window's customized layout, its bars wrapped where the window
+    /// is too narrow for them.
+    private var plan: BrowserLayoutPlan? { model.layoutPlan?.wrapping(model.chrome.wrappedBars) }
 
     /// Where the sidebar shows: nowhere in a customized layout without a
     /// side.

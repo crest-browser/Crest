@@ -173,7 +173,10 @@ struct BrowserLayoutTabStrip: View {
     private var newTabButton: some View {
         Button(String(localized: "New Tab"), systemImage: "plus", action: model.openNewTab)
             .labelStyle(.iconOnly)
-            .buttonStyle(CrestChromeButtonStyle(controlSize: CGSize(width: 28, height: 28)))
+            .buttonStyle(
+                CrestChromeButtonStyle(
+                    controlSize: CGSize(width: BrowserLayoutGrid.plateHeight, height: BrowserLayoutGrid.plateHeight))
+            )
             .help(Text("New Tab"))
     }
 
@@ -270,7 +273,9 @@ struct BrowserLayoutTabChip: View {
             label
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, isRail ? 0 : 8)
-                .frame(height: 28)
+                // As tall as a button's plate, so a chip lines up with the
+                // buttons in its row.
+                .frame(height: BrowserLayoutGrid.plateHeight)
                 .frame(width: isRail ? 32 : nil)
                 .contentShape(Rectangle())
         }
