@@ -95,6 +95,7 @@ struct BrowserLayoutTabStrip: View {
                     .padding(form.isAcross ? .horizontal : .vertical, 2)
                     .padding(.horizontal, form.isAcross || isRail ? 0 : BrowserSidebarMetrics.layerInset)
                 }
+                .modifier(BrowserLayoutPlainScrollEdges())
             }
             .modifier(SpaceColorScheme(branding: space.settings.look))
             .accessibilityElement(children: .contain)

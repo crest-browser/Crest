@@ -48,6 +48,11 @@ final class BrowserLayoutSpaceSwipe {
         func opacity(of id: UUID) -> CGFloat {
             id == leadingID ? 1 - fraction : fraction
         }
+
+        /// Whether `other` stands between the same two Spaces.
+        func isBetween(sameSpacesAs other: Sample) -> Bool {
+            leadingID == other.leadingID && trailingID == other.trailingID
+        }
     }
 
     // MARK: - Variables
@@ -56,6 +61,12 @@ final class BrowserLayoutSpaceSwipe {
     /// the window shows it, or nil while the window shows the Space the
     /// pager rests on.
     private(set) var sample: Sample?
+    /// How many Spaces the swipes have carried the pieces across, counted
+    /// from anywhere: whole while they rest, moving as the sample's fraction
+    /// does, so a slide from one Space to the next animates it from one
+    /// whole number to the next, through the halfway point between them,
+    /// whichever way the slide goes.
+    private(set) var travel: CGFloat = 0
     @ObservationIgnored private var presentation: SpacePagerPresentation?
     /// The Space the window shows.
     @ObservationIgnored private var shownSpaceID: @MainActor () -> UUID? = { nil }
@@ -81,7 +92,7 @@ final class BrowserLayoutSpaceSwipe {
         presentation = nil
         move &+= 1
         settling = nil
-        sample = nil
+        show(nil)
     }
 
     /// The Spaces the window shows now, in the order they stand: the two a
@@ -106,7 +117,7 @@ final class BrowserLayoutSpaceSwipe {
             // shows the Space the pager left in between.
             let restingID = snapshot.destinationID ?? sample.leadingID
             let resting = Sample(leadingID: restingID, trailingID: restingID, fraction: 0)
-            if sample != resting { self.sample = resting }
+            show(resting)
             move &+= 1
             letGo(on: restingID, move: move, by: .now + Self.landingWait)
             return
@@ -115,7 +126,7 @@ final class BrowserLayoutSpaceSwipe {
         let next = Sample(
             leadingID: snapshot.spaceIDs[interpolation.lower], trailingID: snapshot.spaceIDs[interpolation.upper],
             fraction: interpolation.fraction)
-        if sample != next { sample = next }
+        show(next)
     }
 
     /// Sets off for the end of the settling slide `transition` between two
@@ -145,10 +156,24 @@ final class BrowserLayoutSpaceSwipe {
         let from =
             sample.map { $0.leadingID == leadingID && $0.trailingID == trailingID } == true
             ? sample : Sample(leadingID: leadingID, trailingID: trailingID, fraction: startID == leadingID ? 0 : 1)
-        if sample != from { sample = from }
+        show(from)
         let landed = Sample(leadingID: leadingID, trailingID: trailingID, fraction: endID == leadingID ? 0 : 1)
-        withAnimation(transition.animation) { sample = landed }
+        withAnimation(transition.animation) { show(landed) }
         return true
+    }
+
+    /// Stands the pieces at `next`, carrying `travel` on by as far as the
+    /// swipe moves between the same two Spaces; between two others it goes
+    /// on from where it stands, the nearest it can.
+    private func show(_ next: Sample?) {
+        guard sample != next else { return }
+        if let next {
+            let from = sample.flatMap { $0.isBetween(sameSpacesAs: next) ? $0.fraction : nil } ?? next.fraction
+            travel = (travel - from).rounded() + next.fraction
+        } else {
+            travel = travel.rounded()
+        }
+        sample = next
     }
 
     /// Lets go of the Space `restingID` the pager came to rest on once the
@@ -157,7 +182,7 @@ final class BrowserLayoutSpaceSwipe {
     private func letGo(on restingID: UUID, move: Int, by deadline: ContinuousClock.Instant) {
         guard move == self.move else { return }
         guard shownSpaceID() != restingID, ContinuousClock.now < deadline else {
-            sample = nil
+            show(nil)
             return
         }
         withObservationTracking {

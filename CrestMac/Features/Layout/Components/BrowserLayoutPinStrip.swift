@@ -7,7 +7,8 @@ import SwiftUI
 ///
 /// While a Space swipe moves, each Space in view has a page of its own pins
 /// that slides with it, or fades where motion is reduced, as the sidebar's
-/// pages do; only the shown Space's takes input.
+/// pages do; only the shown Space's takes input. The piece's ends soften
+/// as the pages slide through them.
 struct BrowserLayoutPinStrip: View {
     // MARK: - Static Variables
 
@@ -94,6 +95,7 @@ struct BrowserLayoutPinStrip: View {
         // While a swipe moves, each page stands at its own length from the
         // piece's leading edge, however far the piece has eased.
         let pages = !showsPlaces && form.isAcross && model.layoutSwipe.sample != nil
+        let slides = !showsPlaces && !reduceMotion && model.layoutSwipe.sample != nil
         ZStack(alignment: .topLeading) {
             ForEach(spaceIDs, id: \.self) { spaceID in
                 if let space = model.browser.spaceModel(spaceID) {
@@ -102,7 +104,7 @@ struct BrowserLayoutPinStrip: View {
             }
         }
         .frame(minWidth: pages ? 0 : nil, maxWidth: pages ? .infinity : nil, alignment: .topLeading)
-        .clipped()
+        .modifier(BrowserLayoutPinStripEnds(travel: model.layoutSwipe.travel, softens: slides))
     }
 
     /// `space`'s pins, where a swipe places them: across, each Space's at
@@ -153,11 +155,13 @@ struct BrowserLayoutPinStrip: View {
                     tiles(context)
                         .frame(maxHeight: .infinity)
                 }
+                .modifier(BrowserLayoutPlainScrollEdges())
             } else {
                 ScrollView(.vertical, showsIndicators: false) {
                     tiles(context)
                         .frame(maxWidth: .infinity)
                 }
+                .modifier(BrowserLayoutPlainScrollEdges())
             }
         }
     }
@@ -214,6 +218,49 @@ struct BrowserLayoutPinStrip: View {
                     }
                 ).perform(BrowserTabRuntimeAssignment(tabID: tabID, spaceID: space.id, profileID: space.profileID))
             })
+    }
+}
+
+/// The ends of a line of pins, which keep each Space's page in the piece:
+/// cut clean at rest, and while a swipe slides the pages through them,
+/// faded over a short reach, so a page leaves and comes into view softly.
+/// The fade grows as a slide leaves a Space and shrinks as it reaches the
+/// next, so pins at rest stand whole at the piece's ends.
+private struct BrowserLayoutPinStripEnds: ViewModifier, Animatable {
+    // MARK: - Static Variables
+
+    /// How far each end fades halfway through a slide.
+    private static let fadeWidth: CGFloat = 16
+
+    // MARK: - Variables
+
+    /// How many Spaces the swipes have carried the pins across, whole at
+    /// rest.
+    nonisolated var travel: CGFloat
+    /// Whether the pages slide, rather than rest or fade in place.
+    let softens: Bool
+
+    nonisolated var animatableData: CGFloat {
+        get { travel }
+        set { travel = newValue }
+    }
+
+    // MARK: - Actions - Drawing
+
+    func body(content: Content) -> some View {
+        // Full a sixth of the way into a slide, until a sixth before its end.
+        let fade = softens ? Self.fadeWidth * min(1, 2 * abs(sin(.pi * travel))) : 0
+        content.mask {
+            HStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: fade)
+                Rectangle()
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: fade)
+            }
+            // The ends are alike, so the mask reads the same either way.
+            .environment(\.layoutDirection, .leftToRight)
+        }
     }
 }
 
