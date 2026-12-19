@@ -196,7 +196,7 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
-    public void DoneDropsOnlyEmptyRowsAndKeepsAConditionalOnlyBar() {
+    public void ABarKeepsARowItHoldsNothingInAndAConditionalOnlyBar() {
         using var app = new CrestApp();
         var shown = Layout(app.Send(new AdoptDeviceLayout()));
         var update = shown.Pieces().Single(piece => piece.Kind == LayoutPieceKind.Widgets);
@@ -212,8 +212,9 @@ public sealed partial class BrowserContractsTests {
                 : region)]
         };
         var kept = Layout(app.Send(new ReviseDeviceLayout(draft, shown.Revision)));
-        Assert.Empty(kept.Region(LayoutEdge.Bottom).Items);
-        Assert.Equal(0, kept.Region(LayoutEdge.Bottom).Extent);
+        var empty = Assert.Single(kept.Region(LayoutEdge.Bottom).Items);
+        Assert.Empty(((LayoutRow)empty).Items);
+        Assert.Equal(1, kept.Region(LayoutEdge.Bottom).Extent);
         var bar = Assert.Single(kept.Region(LayoutEdge.Top).Items);
         Assert.Contains(((LayoutRow)bar).Items, item => item.Id == update.Id);
     }

@@ -373,9 +373,9 @@ final class BrowserLayoutEditorSession {
 
     // MARK: - Actions - Opening
 
-    /// Shows the closed side along `edge` open, holding room to drop pieces
-    /// in, while its grip is dragged inward far enough, or closed again when
-    /// it is not.
+    /// Shows the closed side along `edge` open, holding nothing yet, as room
+    /// to drop pieces in, while its grip is dragged inward far enough, or
+    /// closed again when it is not.
     func draftOpening(_ edge: LayoutEdge, isOpen: Bool) {
         guard let shown, drag == nil, sizing == nil, isOpen != (opening != nil) else { return }
         guard isOpen else {
@@ -414,9 +414,9 @@ final class BrowserLayoutEditorSession {
     }
 
     /// Shows the bar along `edge` `rows` rows tall, or closed at none, while
-    /// its grabber or its closed edge's grip is dragged: a new row holds room
-    /// to drop pieces in, and only rows of Flexible Spaces go. As it is when
-    /// `rows` is what it has.
+    /// its grabber or its closed edge's grip is dragged: a new row holds
+    /// nothing yet, and only rows of nothing or Flexible Spaces go. As it is
+    /// when `rows` is what it has.
     func draftRows(of edge: LayoutEdge, _ rows: Int) {
         guard let shown, drag == nil, sizing == nil else { return }
         let candidate = BrowserLayoutEdit.settingRows(of: edge, to: rows, in: shown)

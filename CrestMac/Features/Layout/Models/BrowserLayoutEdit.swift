@@ -347,19 +347,14 @@ enum BrowserLayoutEdit {
     }
 
     /// `layout` with the region along `edge`, closed, opened `extent` deep:
-    /// a side `extent` wide, or a bar one row tall, holding room to drop
-    /// pieces in, which is also somewhere to drag the window by.
+    /// a side `extent` wide, or a bar one row tall, holding nothing yet, as
+    /// room to drop pieces in.
     static func opening(_ edge: LayoutEdge, extent: Double, in layout: DeviceLayout) -> DeviceLayout {
-        let room = LayoutPieceKind.flexibleSpace.unsized(id: UUID())
         var layout = layout
         layout.regions = layout.regions.map { region in
             guard region.edge == edge, region.items.isEmpty else { return region }
             var region = region
-            region.items = [
-                edge.isSide
-                    ? .layoutPiece(fitted(room, inSideColumn: true))
-                    : .layoutRow(LayoutRow(id: UUID(), items: [.layoutPiece(fitted(room, inSideColumn: false))]))
-            ]
+            region.items = edge.isSide ? [] : [.layoutRow(LayoutRow(id: UUID(), items: []))]
             region.extent = edge.isSide ? extent : 1
             return region
         }
@@ -434,8 +429,8 @@ enum BrowserLayoutEdit {
     }
 
     /// `layout` with the bar along `edge` `rows` rows tall, or closed at
-    /// none: each new last row holding room to drop pieces in, and only rows
-    /// of Flexible Spaces going, the last first, so the bar keeps a row for
+    /// none: each new last row holding nothing yet, and only rows of nothing
+    /// or Flexible Spaces going, the last first, so the bar keeps a row for
     /// each that holds anything else.
     static func settingRows(of edge: LayoutEdge, to rows: Int, in layout: DeviceLayout) -> DeviceLayout {
         var layout = layout
@@ -445,8 +440,7 @@ enum BrowserLayoutEdit {
             let rows = min(max(rows, kept.filter(holdsPieces).count), LayoutEdge.maximumBarRows)
             guard kept.count != rows else { return region }
             while kept.count < rows {
-                let room = fitted(LayoutPieceKind.flexibleSpace.unsized(id: UUID()), inSideColumn: false)
-                kept.append(LayoutRow(id: UUID(), items: [.layoutPiece(room)]))
+                kept.append(LayoutRow(id: UUID(), items: []))
             }
             while kept.count > rows, let room = kept.lastIndex(where: { !holdsPieces($0) }) {
                 kept.remove(at: room)
@@ -474,7 +468,7 @@ enum BrowserLayoutEdit {
     /// `layout` with the piece `id` in a two-row bar taking both its rows,
     /// or its own row again. Taking both, it moves to the nearer end of the
     /// bar's first row, beside the others that do there, as the bar draws
-    /// them; a row it leaves empty keeps room to drop pieces in.
+    /// them; a row it leaves empty stays, as room to drop pieces in.
     static func spanningRows(of id: UUID, _ spans: Bool, in layout: DeviceLayout) -> DeviceLayout {
         var layout = layout
         layout.regions = layout.regions.map { region in
@@ -490,10 +484,6 @@ enum BrowserLayoutEdit {
             if spans {
                 let towardStart = index * 2 < items[held].count - 1
                 items[held].remove(at: index)
-                if items[held].isEmpty {
-                    let room = fitted(LayoutPieceKind.flexibleSpace.unsized(id: UUID()), inSideColumn: false)
-                    items[held] = [.layoutPiece(room)]
-                }
                 let spanning = { (item: LayoutItem) in
                     BrowserLayoutPlan.piece(item).map(BrowserLayoutPlan.spansRows) ?? false
                 }

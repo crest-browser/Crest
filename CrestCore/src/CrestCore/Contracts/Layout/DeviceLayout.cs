@@ -54,12 +54,13 @@ public sealed record LayoutRegion(LayoutEdge Edge, double Extent, bool AutoHides
         return Items.FirstOrDefault() is LayoutRow { Items: [LayoutPiece { Kind: var kind }, ..] } && kind == LayoutPieceKind.WindowButtons;
     }
 
-    /// The region without empty rows, a bar's extent its rows, and a side
-    /// that holds nothing closed. Nothing a person placed is dropped.
+    /// The region without a side's empty rows of buttons, and a bar's
+    /// extent its rows. A bar keeps a row it holds nothing in, and a side
+    /// its width while it holds nothing, as room to drop pieces in, until a
+    /// person closes them. Nothing a person placed is dropped.
     internal LayoutRegion Pruned() {
-        List<LayoutItem> items = [.. Items.Select(item => item.Pruned()).OfType<LayoutItem>()];
-        var extent = Edge.IsSide ? (items.Count == 0 ? 0 : Extent) : items.Count;
-        return this with { Extent = extent, Items = items };
+        if (!Edge.IsSide) return this with { Extent = Items.Count };
+        return this with { Items = [.. Items.Select(item => item.Pruned()).OfType<LayoutItem>()] };
     }
 
     #endregion
@@ -208,9 +209,9 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
             || LayoutCorner.All.Any(corner => Corners.Count(held => held.Corner == corner) > 1)
             ? LayoutProblem.MissingEdge : null;
 
-    /// This layout without empty rows, every bar sized to its rows, every
-    /// empty side closed, and only the corners its sides don't hold between
-    /// a side and a bar still open: what an edit keeps once it is done. A
+    /// This layout without a side's empty rows, every bar sized to its rows,
+    /// and only the corners its sides don't hold between a side and a bar
+    /// still open: what an edit keeps once it is done. A
     /// corner whose side or bar closes goes back to its side, so the bar
     /// opens again beside a side that reaches the corner; one that still
     /// holds pieces stays, for the check to refuse.
