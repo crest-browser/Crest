@@ -9,8 +9,8 @@ import CoreGraphics
 struct BrowserPinnedExtensionArrangement: Equatable {
     // MARK: - Static Variables
 
-    /// The sidebar's strip and a Quick Window's toolbar: 24 pt tiles 6 apart
-    /// in one line from the start.
+    /// A Quick Window's toolbar: 24 pt tiles 6 apart in one line from the
+    /// start.
     static let strip = BrowserPinnedExtensionArrangement(
         tile: CGSize(width: 24, height: 24), spacing: 6, wraps: false, holds: 0, alignment: .leading)
 

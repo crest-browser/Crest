@@ -12,13 +12,7 @@ extension BrowserRootModel {
     /// The window's chrome as the person customized it, or nil while it
     /// follows their settings.
     var layoutPlan: BrowserLayoutPlan? {
-        guard let plan = BrowserLayoutPlan(browser.core.state.deviceLayout) else { return nil }
-        // Where nothing else holds the pinned extensions, a bar ends with
-        // them, while the window's engine shows them.
-        guard let space = browser.shownSpace,
-            BrowserEngineSidebarAccessory.height(of: space, browser: browser, pages: pages) != nil
-        else { return plan }
-        return plan.standingExtensionPins()
+        BrowserLayoutPlan(browser.core.state.deviceLayout)
     }
 
     /// Whether the window shows the pane Library and Downloads open in: the

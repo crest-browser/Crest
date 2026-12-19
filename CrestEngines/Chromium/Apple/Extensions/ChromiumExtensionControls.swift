@@ -3,9 +3,9 @@ import SwiftUI
 struct BrowserPinnedExtensionStrip: View {
     // MARK: - Types
 
-    /// Where a Space's pinned actions are shown: in a strip above the
-    /// sidebar's tabs, or in a Quick Window's toolbar, where the actions that
-    /// do not fit go behind an overflow button.
+    /// Where a Space's pinned actions are shown: on the cells of the sidebar
+    /// or a layout, or in a Quick Window's toolbar, where the actions that do
+    /// not fit go behind an overflow button.
     struct Placement: Hashable, Sendable {
         static let sidebar = Placement(overflows: false)
         static let toolbar = Placement(overflows: true)
@@ -19,8 +19,7 @@ struct BrowserPinnedExtensionStrip: View {
     /// The Space whose row this is, in the read model.
     let space: SpaceModel
     var placement = Placement.sidebar
-    /// How the tiles stand: the sidebar's strip, or a layout piece's cells,
-    /// which draw no band of their own.
+    /// How the tiles stand on their cells, which draw no band of their own.
     var arrangement = BrowserPinnedExtensionArrangement.strip
     /// Whether mounting this strip should eagerly prepare the Space's Chromium
     /// profile; offscreen neighbor Spaces wait until selected or given a page.
@@ -61,22 +60,6 @@ struct BrowserPinnedExtensionStrip: View {
                     perform: run,
                     presentMenu: presentMenu
                 )
-            } else if !actions.isEmpty {
-                BrowserPinnedExtensionStripContent(
-                    actions: actions,
-                    perform: run,
-                    presentMenu: presentMenu,
-                    reordering: reordering,
-                    spaceID: space.id
-                )
-                .padding(.top, BrowserSidebarMetrics.topSectionGap)
-                // Pinned tabs below hold the same gap above themselves. A
-                // Sub-Space shows the ones its group shares, not its own.
-                .padding(
-                    .bottom,
-                    space.pinSource.sidebar.section(.pinned).isEmpty ? BrowserSidebarMetrics.topSectionGap : 0
-                )
-                .transition(.opacity)
             }
         }
         .animation(reduceMotion ? nil : SpacePagerSettlement.standardAnimation, value: actions.map(\.id))
@@ -84,14 +67,6 @@ struct BrowserPinnedExtensionStrip: View {
             guard preparesProfile else { return }
             store.prepare(space.identity)
         }
-    }
-
-    /// How tall the sidebar's strip stands in `space` while it holds pins:
-    /// its band, the room above it, and the room below it where no pinned
-    /// tabs follow.
-    @MainActor static func sidebarHeight(in space: SpaceModel) -> CGFloat {
-        BrowserSidebarMetrics.topSectionGap + BrowserPinnedExtensionStripContent.sectionHeight
-            + (space.pinSource.sidebar.section(.pinned).isEmpty ? BrowserSidebarMetrics.topSectionGap : 0)
     }
 
     /// How the Space's tiles move, where it may change its extensions.

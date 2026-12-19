@@ -116,7 +116,7 @@ struct BrowserLayoutPlan {
         }
 
         let region: LayoutRegion
-        fileprivate(set) var rows: [LayoutRow]
+        let rows: [LayoutRow]
         /// Whether the bar's one row wraps onto a second, as the window is
         /// too narrow for its pieces at their least.
         var wraps = false
@@ -182,22 +182,6 @@ struct BrowserLayoutPlan {
             self.region = region
             rows = region.items.compactMap(BrowserLayoutPlan.row)
             self.holdsOwnCorner = holdsOwnCorner
-        }
-
-        // MARK: - Mutators
-
-        /// Ends the bar's first row with `piece`, before the run of pieces
-        /// that take both rows of a two-row bar at its end.
-        @MainActor fileprivate mutating func end(with piece: LayoutPiece) {
-            guard let first = rows.first else { return }
-            func spans(_ item: LayoutItem) -> Bool {
-                BrowserLayoutPlan.piece(item).map(BrowserLayoutPlan.spansRows) ?? false
-            }
-            let spanning =
-                rows.count == LayoutEdge.maximumBarRows ? first.items.reversed().prefix(while: spans).count : 0
-            var items = first.items
-            items.insert(.layoutPiece(piece), at: items.count - spanning)
-            rows[0] = LayoutRow(id: first.id, items: items)
         }
     }
 
@@ -373,13 +357,6 @@ struct BrowserLayoutPlan {
 
     /// The second row of a bar whose one row wraps.
     static let wrappedRowID = UUID(uuidString: "3C6A1E52-7B0D-4F8E-9A21-5D4C8B7E2F60")!
-
-    /// The pinned extensions standing at the end of a bar where the layout
-    /// places no piece of theirs and no wide side holds their strip, as if
-    /// a piece of theirs stood there. No layout saves it.
-    static let standInExtensions = LayoutPiece(
-        id: UUID(uuidString: "8F2D4B71-3E5A-4C96-B0D8-61A7E9C42F15")!, kind: .pinnedExtensions, units: 1,
-        grows: false, breadth: 0, weight: 1, holds: nil)
 
     /// The plan with the one-row bars along `edges` wrapped onto a second
     /// row.
@@ -624,38 +601,6 @@ struct BrowserLayoutPlan {
                 piece.kind == kind || (piece.kind.holdsButtons && heldButtons(of: piece).contains { $0.kind == kind })
             }
         }
-    }
-
-    /// The wide side whose Space pieces the pinned extensions' strip heads,
-    /// as it heads today's sidebar, where the layout places no piece of
-    /// theirs: the sidebar's, or the side across the window where only it
-    /// holds the Space's pieces. Nil where the layout places them, or where
-    /// no wide side holds the Space's pieces.
-    @MainActor var extensionStripSide: Side? {
-        guard !places(.pinnedExtensions) else { return nil }
-        return [primary, secondary].compactMap { $0 }.first { !$0.isRail && !$0.spacePieces.isEmpty }
-    }
-
-    /// The bar whose first row the pinned extensions end, where the layout
-    /// places no piece of theirs and no wide side holds their strip: the
-    /// top bar, or else the bottom one.
-    @MainActor var extensionBarEdge: LayoutEdge? {
-        guard !places(.pinnedExtensions), extensionStripSide == nil else { return nil }
-        return top != nil ? .top : bottom != nil ? .bottom : nil
-    }
-
-    /// The plan with the pinned extensions standing at the end of the
-    /// first row of `extensionBarEdge`'s bar, as if a piece of theirs stood
-    /// there, for a window whose engine shows them.
-    @MainActor func standingExtensionPins() -> BrowserLayoutPlan {
-        guard let edge = extensionBarEdge else { return self }
-        var plan = self
-        if edge == .top {
-            plan.top?.end(with: Self.standInExtensions)
-        } else {
-            plan.bottom?.end(with: Self.standInExtensions)
-        }
-        return plan
     }
 
     // MARK: - Actions - Library

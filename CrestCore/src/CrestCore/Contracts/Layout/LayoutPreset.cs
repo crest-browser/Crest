@@ -11,7 +11,8 @@ public sealed class LayoutPreset {
         symbol: "sidebar.left", regions: primary => [
             Side(primary, LayoutEdge.StandardSideWidth, [
                 Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.FlexibleSpace), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload)),
-                Column(LayoutPieceKind.AddressField), Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.OpenTabs),
+                Column(LayoutPieceKind.AddressField), Column(LayoutPieceKind.PinnedExtensions), Column(LayoutPieceKind.PinnedTabs),
+                Column(LayoutPieceKind.OpenTabs),
                 Column(LayoutPieceKind.Widgets), Row(Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.SpaceSwitcher), Bar(LayoutPieceKind.SpaceManager))
             ])
         ]);
@@ -46,7 +47,8 @@ public sealed class LayoutPreset {
             Side(primary, LayoutEdge.RailMinimumWidth, [Column(LayoutPieceKind.PinnedTabs, units: 3), Column(LayoutPieceKind.OpenTabs),
                 Column(LayoutPieceKind.Widgets), Column(LayoutPieceKind.SpaceSwitcher, units: 3)]),
             new(LayoutEdge.Top, 1, false, [
-                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload), Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.Library))
+                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload), Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.PinnedExtensions),
+                    Bar(LayoutPieceKind.Library))
             ])
         ]);
 
@@ -55,7 +57,8 @@ public sealed class LayoutPreset {
         note: "Buttons along the bottom", symbol: "rectangle.bottomthird.inset.filled", regions: primary => [
             Side(primary, LayoutEdge.StandardSideWidth, [
                 Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.FlexibleSpace), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload)),
-                Column(LayoutPieceKind.AddressField), Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.OpenTabs),
+                Column(LayoutPieceKind.AddressField), Column(LayoutPieceKind.PinnedExtensions), Column(LayoutPieceKind.PinnedTabs),
+                Column(LayoutPieceKind.OpenTabs),
                 Column(LayoutPieceKind.Widgets)
             ]),
             new(LayoutEdge.Bottom, 1, false, [

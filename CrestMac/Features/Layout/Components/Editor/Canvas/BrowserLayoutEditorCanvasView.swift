@@ -40,9 +40,6 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
             },
             badge: { BrowserLayoutEditorRemoveBadge() },
             caption: { BrowserLayoutEditorProblemCaption(message: $0, environment: environment) },
-            extensionStrip: {
-                BrowserLayoutEditorExtensionStrip(context: pieces, line: $0, environment: environment)
-            },
             isDark: environment.colorScheme == .dark, ink: environment.spaceChromeForeground ?? .primary)
         canvas.update(scene, painter: painter)
     }

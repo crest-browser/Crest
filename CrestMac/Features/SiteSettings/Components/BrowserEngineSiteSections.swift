@@ -51,20 +51,6 @@ struct BrowserEngineSiteControlsExtensionsPage: View {
     var body: some View { EmptyView() }
 }
 
-/// No pinned extension actions without extensions.
-struct BrowserEngineSidebarAccessory: View {
-    let space: SpaceModel
-    let browser: BrowserStore
-    let pages: BrowserPagePool
-    var mayAct: () -> Bool = { true }
-
-    var body: some View { EmptyView() }
-
-    @MainActor static func height(of space: SpaceModel, browser: BrowserStore, pages: BrowserPagePool) -> CGFloat? {
-        nil
-    }
-}
-
 /// No extension popups without extensions.
 enum BrowserEngineExtensionPopups {
     @MainActor static func closeAll() {}

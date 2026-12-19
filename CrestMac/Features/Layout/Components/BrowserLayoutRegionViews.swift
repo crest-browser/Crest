@@ -176,31 +176,14 @@ struct BrowserLayoutSideContent: View {
             .padding(.top, gap)
             .layoutValue(key: BrowserLayoutColumnFit.Weight.self, value: BrowserLayoutPlan.weight(of: shown.spaceItems))
         } else {
-            // Without the pager, the side heads the Space's pieces with the
-            // pinned extensions' strip itself, which keeps the room round
-            // itself, as the Space's page does.
-            let strip = extensionStripSpace
-            if let strip {
-                BrowserEngineSidebarAccessory(space: strip, browser: model.browser, pages: model.pages)
-            }
             ForEach(lines(of: shown.spaceItems)) { line in
                 lineView(line, grid: grid, isTitleRow: false)
                     .padding(
                         .top,
                         line.id == shown.spaceItems.first.map(BrowserLayoutPlan.identity)
-                            ? (strip == nil ? gap : 0) : BrowserLayoutPlan.blockGap)
+                            ? gap : BrowserLayoutPlan.blockGap)
             }
         }
-    }
-
-    /// The Space whose pinned extensions' strip heads the side's Space
-    /// pieces, where the side lays them out without the pager: the shown
-    /// one, while it is unlocked, where the layout places no piece of theirs.
-    private var extensionStripSpace: SpaceModel? {
-        guard !shown.isRail, context.plan.extensionStripSide?.region.edge == shown.region.edge,
-            !context.isShownSpaceLocked
-        else { return nil }
-        return model.browser.shownSpace
     }
 
     /// Whether the Space's pages stand right under a row's band, or the
@@ -572,9 +555,6 @@ struct BrowserLayoutSpaceParts {
     /// Whether the page stands right under a row's band, which keeps the
     /// room above the pinned tabs itself.
     let followsBand: Bool
-    /// Whether the page heads its pieces with the pinned extensions' strip,
-    /// where the layout places no piece of theirs.
-    let holdsExtensionStrip: Bool
 
     // MARK: - Initializers
 
@@ -586,7 +566,6 @@ struct BrowserLayoutSpaceParts {
         self.followsBand = followsBand
         items = side.spaceItems
         isPicture = false
-        holdsExtensionStrip = context.plan.extensionStripSide?.region.edge == side.region.edge
     }
 
     /// The parts of `piece` alone, in the window or, as `isPicture` says,
@@ -597,8 +576,6 @@ struct BrowserLayoutSpaceParts {
         items = [.layoutPiece(piece)]
         self.isPicture = isPicture
         followsBand = false
-        // The side draws the strip above the first of the pieces.
-        holdsExtensionStrip = false
     }
 
     // MARK: - Actions - Reading

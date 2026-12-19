@@ -59,14 +59,6 @@ struct BrowserLayoutPieceContext {
         return BrowserEngineLayoutExtensions.pinCount(in: space, page: page(shownIn: space), browser: model.browser)
     }
 
-    /// How tall the pinned extensions' strip stands above the shown Space's
-    /// pieces, which the editor keeps room for where the layout places no
-    /// piece of theirs, or nil where the window's engine shows none.
-    @MainActor var extensionStripHeight: CGFloat? {
-        guard let space = model.browser.shownSpace else { return nil }
-        return BrowserEngineSidebarAccessory.height(of: space, browser: model.browser, pages: model.pages)
-    }
-
     /// The context for a piece lifted off the layout, which draws as it
     /// stands in the editor but is not itself editable.
     var lifted: Self {

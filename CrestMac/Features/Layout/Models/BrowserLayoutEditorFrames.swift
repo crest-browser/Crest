@@ -115,14 +115,8 @@ struct BrowserLayoutEditorFrames {
         /// Its share of what the side has left beside the other blocks that
         /// grow.
         var weight = 1
-        /// Whether it is the pinned extensions' strip, which keeps the room
-        /// below itself.
-        var isExtensionStrip = false
 
         var items: [LayoutItem] { places.map(\.item) }
-        /// Whether it keeps the room round itself, as a row's band and the
-        /// strip do.
-        var keepsRoom: Bool { isBand || isExtensionStrip }
     }
 
     // MARK: - Variables
@@ -131,13 +125,6 @@ struct BrowserLayoutEditorFrames {
     private(set) var placements: [Placement] = []
     private(set) var pieces: [UUID: CGRect] = [:]
     private(set) var rows: [UUID: CGRect] = [:]
-    /// Where the pinned extensions' strip stands above the Space's pieces,
-    /// across its side, where the layout places no piece of theirs; or, where
-    /// no wide side holds it, where they end a bar's first row.
-    private(set) var extensionStrip: CGRect?
-    /// The columns of the bar's row the pinned extensions end, nil where
-    /// their strip heads a side.
-    private(set) var extensionStripLine: BrowserLayoutGrid?
     /// How tall the Space's pinned tabs stand down a wide side, as their
     /// grid lays them out.
     private var pinnedHeight = BrowserLayoutPlan.unit
@@ -156,9 +143,6 @@ struct BrowserLayoutEditorFrames {
     /// How many extensions the shown Space has pinned, which their piece
     /// stands a cell each for, at the least as many as it holds.
     private var extensionPins = 0
-    /// How tall the pinned extensions' strip stands, or nil where the
-    /// window's engine shows none.
-    private var extensionStripHeight: CGFloat?
     /// The window's buttons' centre, which the rows along the window's top
     /// stand on, or nil where the window shows none.
     private var titleLine: CGFloat?
@@ -176,12 +160,12 @@ struct BrowserLayoutEditorFrames {
     /// window shows none, with `blockGap` between the pieces down a side.
     /// The pinned tabs' rows stand `pinnedRows` apart, the tile and the
     /// room after it, and the piece `stretch` names stands as long as it
-    /// reaches. Where the layout places no pinned extensions, their strip
-    /// stands `extensionStrip` tall above the Space's pieces.
+    /// reaches. The pinned extensions' piece stands a cell for each of
+    /// `extensionPins`, at the least.
     init(
         plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame, pinnedHeight: CGFloat? = nil,
         pinnedRows: (tile: CGFloat, spacing: CGFloat)? = nil, pinCount: Int = 0, mostPins: Int = 0,
-        extensionPins: Int = 0, extensionStrip: CGFloat? = nil, titleLine: CGFloat? = nil,
+        extensionPins: Int = 0, titleLine: CGFloat? = nil,
         blockGap: CGFloat = BrowserLayoutPlan.sideInset, stretch: Stretch? = nil
     ) {
         if let pinnedHeight { self.pinnedHeight = max(BrowserLayoutPlan.unit, pinnedHeight) }
@@ -193,7 +177,6 @@ struct BrowserLayoutEditorFrames {
         self.pinCount = pinCount
         self.mostPins = max(pinCount, mostPins)
         self.extensionPins = extensionPins
-        extensionStripHeight = extensionStrip
         self.blockGap = blockGap
         self.titleLine = titleLine
         for side in [plan.primary, plan.secondary].compactMap({ $0 }) {
@@ -243,24 +226,13 @@ struct BrowserLayoutEditorFrames {
         // moves by it.
         let clearsTitle = reachesTop && (shown.isRail || !shown.startsWithRow)
         let grid = BrowserLayoutGrid(width: rect.width)
-        var groups = [shown.head, shown.spaceItems, shown.foot].map { blocks(of: $0, in: shown, grid: grid) }
-        // The pinned extensions' strip heads the Space's pieces where the
-        // layout places none of theirs, as the window draws it.
-        if let height = extensionStripHeight, !shown.isRail, !shown.spaceItems.isEmpty,
-            plan.extensionStripSide?.region.edge == side.region.edge
-        {
-            groups[1].insert(
-                Block(
-                    places: [], isRow: false, height: height, grows: false, least: height, isBand: false,
-                    isExtensionStrip: true), at: 0)
-        }
+        let groups = [shown.head, shown.spaceItems, shown.foot].map { blocks(of: $0, in: shown, grid: grid) }
         let order = groups.flatMap { $0 }
-        // A row's band and the pinned extensions' strip keep the room round
-        // themselves, the strip as the Space's page does; everything else
-        // stands a side's inset from what it meets.
-        let top = clearsTitle ? BrowserLayoutPlan.rowHeight : order.first?.keepsRoom == true ? 0 : gap
+        // A row's band keeps the room round its cells itself; everything
+        // else stands a side's inset from what it meets.
+        let top = clearsTitle ? BrowserLayoutPlan.rowHeight : order.first?.isBand == true ? 0 : gap
         let bottom = order.last?.isBand == true ? 0 : gap
-        let gaps = zip(order, order.dropFirst()).map { $0.keepsRoom || $1.keepsRoom ? 0 : gap }
+        let gaps = zip(order, order.dropFirst()).map { $0.isBand || $1.isBand ? 0 : gap }
         let room = rect.height - top - bottom - gaps.reduce(0, +)
         let share = BrowserLayoutColumnShare(
             groups.flatMap { $0 }.map { .init(height: $0.height, least: $0.least, grows: $0.grows, weight: $0.weight) },
@@ -330,10 +302,6 @@ struct BrowserLayoutEditorFrames {
     ) {
         let unit = BrowserLayoutPlan.unit
         let railX = band.midX - unit / 2
-        if block.isExtensionStrip {
-            extensionStrip = band
-            return
-        }
         if block.isRow, let row = block.items.first.flatMap(BrowserLayoutPlan.row) {
             rows[row.id] = band
             guard side.isRail else {
@@ -580,20 +548,18 @@ struct BrowserLayoutEditorFrames {
     }
 
     /// `span` held to the shown Space's pins where `piece` is the pinned
-    /// tabs or extensions: no size holds fewer than there are, in cells
-    /// across a row or down a rail, or down a wide side in rows of the
-    /// tabs' grid `width` wide, or of the extensions' `columns`.
+    /// tabs: no size holds fewer than there are, in cells across a row or
+    /// down a rail, or in rows of the grid down a wide side `width` wide.
+    /// The pinned extensions take any size, and stand larger while their
+    /// pins outrun it.
     private func holdingPins(
-        _ span: LayoutSpan?, of piece: LayoutPiece, form: BrowserLayoutPieceForm, width: CGFloat, columns: Int
+        _ span: LayoutSpan?, of piece: LayoutPiece, form: BrowserLayoutPieceForm, width: CGFloat
     ) -> LayoutSpan? {
-        let held = piece.kind == .pinnedTabs ? mostPins : piece.kind == .pinnedExtensions ? extensionPins : 0
-        guard held > 0, let span else { return span }
-        var least = held
+        guard piece.kind == .pinnedTabs, mostPins > 0, let span else { return span }
+        var least = mostPins
         if form == .column {
-            // The pinned tabs' grid sets its own rows; extensions stand one
-            // to a column.
-            let perRow = piece.kind == .pinnedTabs ? Self.pinsPerRow(width: width) : max(1, columns)
-            least = (held + perRow - 1) / perRow
+            let perRow = Self.pinsPerRow(width: width)
+            least = (mostPins + perRow - 1) / perRow
         }
         let minimum = min(max(span.minimum, least), span.maximum)
         return LayoutSpan(
@@ -609,13 +575,6 @@ struct BrowserLayoutEditorFrames {
         grid: BrowserLayoutGrid? = nil, across: BrowserLayoutGrid? = nil,
         over place: BrowserLayoutPlan.Line.Place? = nil
     ) {
-        // The pinned extensions ending a bar stand in for a piece, which the
-        // editor neither picks nor moves.
-        if piece.id == BrowserLayoutPlan.standInExtensions.id {
-            extensionStrip = frame
-            extensionStripLine = grid
-            return
-        }
         // Down a wide side, a piece takes rows where it may grow there or
         // spreads what it holds over them; anything else stands as tall as
         // the sidebar draws it.
@@ -625,7 +584,7 @@ struct BrowserLayoutEditorFrames {
                     || piece.kind == .pinnedExtensions
                     ? piece.kind.side : nil)
                 : form.isAcross ? (piece.kind.bar ?? piece.kind.side) : (piece.kind.rail ?? piece.kind.bar),
-            of: piece, form: form, width: frame.width, columns: place?.columns ?? 0
+            of: piece, form: form, width: frame.width
         ).map { span in
             // Along a side's row, a piece reaches no further than the side's
             // columns.

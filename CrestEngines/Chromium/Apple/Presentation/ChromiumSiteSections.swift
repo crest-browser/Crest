@@ -60,54 +60,6 @@
         }
     }
 
-    /// The pinned extension actions that sit above a Space's tab list.
-    struct BrowserEngineSidebarAccessory: View {
-        /// The Space whose row this is, in the read model.
-        let space: SpaceModel
-        /// The window's own store.
-        let browser: BrowserStore
-        let pages: BrowserPagePool
-        /// Whether an action may run or open its menu now, asked again at the
-        /// press, after the strip last drew.
-        var mayAct: () -> Bool = { true }
-
-        var body: some View {
-            if browser.core.state.defaultEngineSupports(.extensions) || pinnedActionPage != nil {
-                BrowserPinnedExtensionStrip(
-                    page: pinnedActionPage,
-                    space: space,
-                    preparesProfile: browser.selectedSpaceID == space.id || pinnedActionPage != nil,
-                    mayAct: mayAct
-                )
-            }
-        }
-
-        private var pinnedActionPage: ChromiumNativePage? {
-            Self.page(of: space, browser: browser, pages: pages)
-        }
-
-        /// How tall the strip stands above `space`'s pieces while it holds
-        /// pins, or nil where the window's engine shows none.
-        @MainActor static func height(of space: SpaceModel, browser: BrowserStore, pages: BrowserPagePool) -> CGFloat? {
-            guard
-                browser.core.state.defaultEngineSupports(.extensions)
-                    || page(of: space, browser: browser, pages: pages) != nil
-            else { return nil }
-            return BrowserPinnedExtensionStrip.sidebarHeight(in: space)
-        }
-
-        /// The page of `space`'s shown tab, which its actions run on.
-        @MainActor private static func page(of space: SpaceModel, browser: BrowserStore, pages: BrowserPagePool)
-            -> ChromiumNativePage?
-        {
-            guard let tabID = browser.selectedTabID(in: space.id) else { return nil }
-            return pages.activePage(
-                matching: BrowserTabRuntimeAssignment(
-                    tabID: tabID, spaceID: space.id, profileID: space.profileID)
-            )?.chromiumPage
-        }
-    }
-
     /// A Space's pinned extensions on a layout piece's cells, run on the page
     /// of the Space's shown tab.
     struct BrowserEngineLayoutExtensions: View {

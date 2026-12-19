@@ -18,7 +18,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     typealias PieceCell = BrowserLayoutEditorCell<BrowserLayoutEditorPieceContent>
     typealias SectionCell = BrowserLayoutEditorCell<Color>
-    typealias StripCell = BrowserLayoutEditorCell<BrowserLayoutEditorExtensionStrip>
     typealias Placement = BrowserLayoutEditorFrames.Placement
     /// Where a layout stands in the editor, a piece whose edge follows its
     /// grabber standing as long as it reaches.
@@ -71,9 +70,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let piece: Piece
         let badge: () -> BrowserLayoutEditorRemoveBadge
         let caption: (LocalizedStringResource?) -> BrowserLayoutEditorProblemCaption
-        /// The pinned extensions' strip above the Space's pieces, or ending a
-        /// bar's row on its columns.
-        let extensionStrip: (BrowserLayoutGrid?) -> BrowserLayoutEditorExtensionStrip
         /// Whether the canvas draws in a dark scheme.
         let isDark: Bool
         /// The Space's ink, which rings the selected piece.
@@ -137,8 +133,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private var drawn: [UUID: Drawing] = [:]
     /// Each region's section, by its edge or corner.
     private var sections: [String: SectionCell] = [:]
-    /// The pinned extensions' strip, where the layout places none of theirs.
-    private var extensionStrip: StripCell?
     private var badge: NSHostingView<BrowserLayoutEditorRemoveBadge>?
     private var caption: NSHostingView<BrowserLayoutEditorProblemCaption>?
     /// The grabbers on the selected piece's edges and corner that move.
@@ -274,7 +268,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         // window would; only a carried piece's neighbours keep what they draw.
         placePieces(
             measure, scene: scene, painter: painter, redraws: redraws, holds: session.drag != nil, along: spring)
-        placeExtensionStrip(measure, painter: painter, redraws: redraws, along: spring)
         placeFloating(measure, scene: scene, painter: painter)
         refreshHover()
         // The selected piece's grabbers and chip stand by it, wherever the
@@ -403,31 +396,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             drawn[id] = nil
             if floating == id { floating = nil }
         }
-    }
-
-    /// The pinned extensions' strip above the Space's pieces, where the
-    /// layout places none of theirs: it glides with the pieces round it,
-    /// and fades as a piece of theirs is placed or taken out. It takes no
-    /// press, so one on it reaches the editor beneath.
-    private func placeExtensionStrip(_ measure: Measure, painter: Painter, redraws: Bool, along spring: Spring?) {
-        guard let frame = measure.frames.extensionStrip else {
-            extensionStrip?.leave(step: step)
-            extensionStrip = nil
-            return
-        }
-        let line = measure.frames.extensionStripLine
-        if let cell = extensionStrip {
-            if redraws || cell.content.line != line { cell.show(painter.extensionStrip(line)) }
-            cell.lie(at: frame, along: spring, step: step)
-            return
-        }
-        let cell = StripCell(content: painter.extensionStrip(line))
-        cell.direction = layerDirection
-        cell.frame = frame
-        cell.layer?.zPosition = Depth.piece
-        addSubview(cell)
-        extensionStrip = cell
-        if spring != nil { cell.enter(step: step) }
     }
 
     /// Of `ids` leaving the canvas, those of a kind a layout holds once, by
