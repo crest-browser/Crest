@@ -14,7 +14,7 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
     let layout: DeviceLayout?
     /// Where any layout stands in the editor, which the canvas asks of each
     /// draft it draws.
-    let measure: @MainActor (DeviceLayout) -> BrowserLayoutEditorCanvas.Measure
+    let measure: BrowserLayoutEditorCanvas.Measuring
     let selection: UUID?
     let takesChanges: Bool
     /// Whether a bar's edge follows the pointer.

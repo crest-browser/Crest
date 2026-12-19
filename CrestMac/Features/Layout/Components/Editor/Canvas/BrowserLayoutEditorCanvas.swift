@@ -19,6 +19,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     typealias PieceCell = BrowserLayoutEditorCell<BrowserLayoutEditorPieceContent>
     typealias SectionCell = BrowserLayoutEditorCell<Color>
     typealias Placement = BrowserLayoutEditorFrames.Placement
+    /// Where a layout stands in the editor, a piece whose edge follows its
+    /// grabber standing as long as it reaches.
+    typealias Measuring = @MainActor (DeviceLayout, BrowserLayoutEditorFrames.Stretch?) -> Measure
 
     /// Where a layout stands in the editor: its plan, its regions and its
     /// pieces.
@@ -35,7 +38,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let layout: DeviceLayout?
         /// Where a layout stands in the editor at the window's size and its
         /// sides' widths, which the canvas asks of each layout it draws.
-        let measure: @MainActor (DeviceLayout) -> Measure
+        let measure: Measuring
         let selection: UUID?
         let takesChanges: Bool
         let reduceMotion: Bool
@@ -136,8 +139,16 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// The piece whose size a grabber is dragging, and that grabber.
     private var resizing: Placement?
     private var resizingGrip = BrowserLayoutEditorGrip.run
-    /// The size the grabber last snapped to, so each snap ticks once.
+    /// How far past the end of its run the grabber was pressed, which it
+    /// keeps from the pointer as it is dragged.
+    private var gripOffset: CGFloat = 0
+    /// The size the grabber last snapped to, so each snap ticks once: the
+    /// size a piece whose edge follows the grabber keeps if let go.
     private var snapped: LayoutPiece?
+    /// How long the piece being sized stands while its edge follows the
+    /// grabber, and how long it stood when the canvas last drew it.
+    private var stretch: BrowserLayoutEditorFrames.Stretch?
+    private var drawnStretch: BrowserLayoutEditorFrames.Stretch?
     /// Whether the grabber held is dragged past where the piece stops.
     private var isAtLimit = false
     /// The scheme the cells last drew in, so a change of it redraws them.
@@ -218,11 +229,15 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// the window or a side's width did.
     private func place(redraws: Bool) {
         guard let scene, let painter, let layout = session.rendered else { return }
-        let measure = scene.measure(layout)
+        let measure = scene.measure(layout, stretch)
         let bars = (top: measure.frame.topHeight, bottom: measure.frame.bottomHeight)
-        let settles = !scene.followsBar && drawnBars.map { $0 != bars } ?? false
+        // Let go, a bar or a piece whose edge followed the pointer glides to
+        // the size it keeps.
+        let settles =
+            (!scene.followsBar && drawnBars.map { $0 != bars } ?? false) || (drawnStretch != nil && stretch == nil)
         let moves = (measured.map { $0 != layout } ?? false) || settles
         drawnBars = bars
+        drawnStretch = stretch
         self.measure = measure
         measured = layout
         session.frames = measure.frames
@@ -332,8 +347,11 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             let cell = cell(
                 for: placement.piece, form: placement.form, in: measure.plan, painter: painter, redraws: redraws)
             // While a piece is carried or sized, what each piece draws keeps
-            // its size, so nothing in it is laid out again as it moves.
+            // its size, so nothing in it is laid out again as it moves; one
+            // whose edge follows its grabber lays out every row it shows,
+            // the edge covering those past it.
             cell.holdsContent = holds
+            cell.heldHeight = stretch?.id == id ? placement.length(of: Int(placement.piece.units)) : nil
             guard id != carried else { continue }
             if floating == id {
                 // Put down: it settles from where it floats into its place.
@@ -531,6 +549,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             session.selected = .piece(placement.piece.id)
             resizing = placement
             resizingGrip = grip
+            gripOffset = placement.form.isAcross ? point.x - placement.frame.maxX : point.y - placement.frame.maxY
             snapped = placement.piece
             isAtLimit = false
             placeGrips()
@@ -565,8 +584,14 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         press = nil
         guard resizing != nil else { return }
         resizing = nil
-        snapped = nil
         isAtLimit = false
+        // A piece whose edge followed the grabber keeps the nearest size,
+        // and glides to it.
+        if stretch != nil {
+            stretch = nil
+            if let snapped { draft(snapped) } else { place(redraws: false) }
+        }
+        snapped = nil
         session.endSizing()
         refreshHover()
     }
@@ -607,28 +632,42 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// largest size or to the end of its row or column; and across a wide
     /// side in whole columns, taking the width it is left once it reaches
     /// the side's end. Dragged past its least, its grabber turns red and the
-    /// piece shakes.
+    /// piece shakes. A piece whose edge follows the grabber stands as long
+    /// as the pointer reaches, between its least and largest sizes, each
+    /// row it crosses showing as far as the edge has reached.
     private func size(_ placement: Placement, by grip: BrowserLayoutEditorGrip, to point: CGPoint) {
         var piece = placement.piece
+        var kept: LayoutPiece?
         var atLimit = false
         if grip.sizesRun, let span = placement.span {
             let isAcross = placement.form.isAcross
-            let extent = isAcross ? point.x - placement.frame.minX : point.y - placement.frame.minY
-            let (pitch, gap) = (placement.pitch, placement.gap)
-            let reached = (extent + gap) / pitch
+            let extent = (isAcross ? point.x - placement.frame.minX : point.y - placement.frame.minY) - gripOffset
+            let reached = placement.units(in: extent)
             let units = min(max(Int(reached.rounded()), span.minimum), span.maximum)
-            let end = isAcross ? placement.reach.maxX : placement.reach.maxY
-            let reachesEnd = (isAcross ? point.x : point.y) >= end - BrowserLayoutPlan.unit / 2
-            let largest = CGFloat(span.maximum) * pitch - gap
-            let grows = span.grows && (extent >= largest + BrowserLayoutPlan.unit / 2 || reachesEnd)
             atLimit = reached < CGFloat(span.minimum) - 0.5
-            piece = piece.sized(units: units, grows: grows)
+            if placement.followsGrabber {
+                let length = min(
+                    max(extent, placement.length(of: span.minimum)), placement.length(of: span.maximum))
+                let shown = min(
+                    max(Int((placement.units(in: length) - 0.01).rounded(.up)), span.minimum), span.maximum)
+                stretch = .init(id: piece.id, length: length)
+                kept = piece.sized(units: units)
+                piece = piece.sized(units: shown)
+            } else {
+                let end = isAcross ? placement.reach.maxX : placement.reach.maxY
+                let reachesEnd = (isAcross ? point.x : point.y) >= end - BrowserLayoutPlan.unit / 2
+                let largest = placement.length(of: span.maximum)
+                let grows = span.grows && (extent >= largest + BrowserLayoutPlan.unit / 2 || reachesEnd)
+                piece = piece.sized(units: units, grows: grows)
+            }
         }
         if grip.sizesColumns, let columns = placement.columns, let grid = placement.grid {
             let reached = (point.x - placement.frame.minX + grid.gap) / grid.pitch
             let count = min(max(Int(reached.rounded()), columns.lowerBound), columns.upperBound)
             atLimit = atLimit || reached < CGFloat(columns.lowerBound) - 0.5
-            piece = piece.sized(breadth: placement.firstColumn + count >= grid.count ? 0 : count)
+            let breadth = placement.firstColumn + count >= grid.count ? 0 : count
+            piece = piece.sized(breadth: breadth)
+            kept = kept?.sized(breadth: breadth)
         }
         if atLimit != isAtLimit {
             isAtLimit = atLimit
@@ -639,11 +678,21 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             placeGrips()
         }
         // Each new size the grabber snaps to ticks once under the pointer.
-        if let snapped, snapped != piece {
+        let settled = kept ?? piece
+        if let snapped, snapped != settled {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }
-        snapped = piece
+        snapped = settled
+        draft(piece)
+    }
+
+    /// Has the session draw `piece` at its size, and draws the piece being
+    /// sized as long as its edge stands, which the session's draft doesn't
+    /// change between sizes.
+    private func draft(_ piece: LayoutPiece) {
+        let drafted = session.sizing
         session.size(piece)
+        if session.sizing == drafted, stretch != drawnStretch { place(redraws: false) }
     }
 
     /// The grabbers `placement`'s piece shows: each edge and corner of it
@@ -881,8 +930,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         // its columns across a wide side, and its units along its run.
         let span = placement.span
         let canGrow = span?.grows ?? false
+        // A piece whose edge follows its grabber names the size it keeps.
+        let sized = stretch?.id == placement.piece.id ? snapped ?? placement.piece : placement.piece
         let content = BrowserLayoutEditorSizeChip(
-            units: span.flatMap { $0.maximum > $0.minimum ? Int(placement.piece.units) : nil },
+            units: span.flatMap { $0.maximum > $0.minimum ? Int(sized.units) : nil },
             columns: placement.columns == nil ? nil : placement.columnCount, canGrow: canGrow,
             grows: placement.piece.grows, isAcross: placement.form.isAcross, isGrowHovered: isGrowHovered,
             placesGrow: { [weak self] in self?.growFrame = $0 })

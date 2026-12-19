@@ -410,18 +410,20 @@ struct BrowserLayoutEditorView: View {
 
     /// Where any layout stands in the editor in a window `size` large, which
     /// the canvas asks of each draft it draws while a piece is carried or
-    /// sized.
-    private func measure(size: CGSize) -> @MainActor (DeviceLayout) -> BrowserLayoutEditorCanvas.Measure {
+    /// sized, with the piece whose edge follows its grabber as long as it
+    /// reaches.
+    private func measure(size: CGSize) -> BrowserLayoutEditorCanvas.Measuring {
         let primary = model.sidebarWidth
         let drafts = widthDrafts
         let barDepths = barDepths
         let pinnedGrid = pinnedGrid
+        let pinnedRows = pinnedGrid.map { (tile: $0.tileHeight, spacing: $0.tileSpacing) }
         // A piece holds every Space's pins, so no size holds fewer than the
         // most any Space has.
         let mostPins = model.browser.availableSpaces.map(\.shownPins.count).max() ?? 0
         let titleLine = windowControlsCenterY
         let blockGap = BrowserLayoutPlan.blockGap
-        return { @MainActor layout in
+        return { @MainActor layout, stretch in
             let plan = BrowserLayoutPlan(editing: layout)
             let primaryWidth = plan.primary.map { drafts[$0.region.edge] ?? plan.primaryWidth(keeping: primary) } ?? 0
             let secondaryWidth = plan.secondary.map { drafts[$0.region.edge] ?? plan.secondaryWidth } ?? 0
@@ -432,8 +434,8 @@ struct BrowserLayoutEditorView: View {
                 plan: plan, frame: frame,
                 frames: BrowserLayoutEditorFrames(
                     plan: plan, frame: frame, pinnedHeight: pinnedGrid.map { Self.height(of: $0, in: layout) },
-                    pinCount: pinnedGrid?.ids.count ?? 0, mostPins: mostPins, titleLine: titleLine,
-                    blockGap: blockGap))
+                    pinnedRows: pinnedRows, pinCount: pinnedGrid?.ids.count ?? 0, mostPins: mostPins,
+                    titleLine: titleLine, blockGap: blockGap, stretch: stretch))
         }
     }
 

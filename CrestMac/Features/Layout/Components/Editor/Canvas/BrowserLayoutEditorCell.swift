@@ -83,6 +83,12 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     var holdsContent = false {
         didSet { if holdsContent != oldValue { fitHost() } }
     }
+    /// How tall what the cell draws is laid out, against the plate's top,
+    /// while its edge follows a grabber: as tall as every row it shows, the
+    /// plate covering those past its edge. Nil, as tall as the plate.
+    var heldHeight: CGFloat? {
+        didSet { if heldHeight != oldValue { fitHost() } }
+    }
 
     /// Whether the plate clips what the cell draws to the cell. A piece
     /// whose badge stands over its corner, as the Library's does, draws past
@@ -215,8 +221,10 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
 
     /// Lays the cell at `frame`. Along `spring`, it glides there from where
     /// it shows, or from `start`, its plate growing or shrinking to the new
-    /// size; without one it lies there at once.
+    /// size; without one it lies there at once, or, already lying there,
+    /// carries on with any glide to it.
     func lie(at frame: CGRect, from start: CGRect? = nil, along spring: Spring?, step: TimeInterval) {
+        if spring == nil, start == nil, self.frame == frame { return }
         let shown = start ?? shownFrame()
         let velocity = shownGlide(at: CACurrentMediaTime()).velocity
         if self.frame != frame { self.frame = frame }
@@ -340,10 +348,11 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     /// plate's top leading corner.
     private func fitHost() {
         let bounds = plate.bounds
-        let size =
+        var size =
             holdsContent
             ? CGSize(width: max(bounds.width, host.frame.width), height: max(bounds.height, host.frame.height))
             : bounds.size
+        if let heldHeight { size.height = max(size.height, heldHeight) }
         let frame = CGRect(
             x: 0, y: plate.isFlipped ? 0 : bounds.height - size.height, width: size.width, height: size.height)
         if host.frame != frame { host.frame = frame }
