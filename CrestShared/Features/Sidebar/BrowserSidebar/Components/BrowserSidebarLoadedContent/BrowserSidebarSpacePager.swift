@@ -24,11 +24,9 @@ struct BrowserSidebarSpacePager<Page: View>: View {
                 spaceStep: context.browser.spaceStep,
                 selectSpace: { spaceID in
                     context.selectSpace(spaceID)
-                    // A refused selection leaves the lift on the Space still shown.
-                    tellLift(shows: context.browser.selectedSpaceID)
                     return context.browser.selectedSpaceID
                 },
-                spaceHeading: { tellLift(shows: $0, settled: false) },
+                spaceMotion: { tellLift(shows: $0, settled: $1) },
                 content: { space, isSelected in
                     page(space, isSelected)
                         .environment(\.browserSidebarDropViewportID, dropViewportID)

@@ -62,9 +62,8 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
     private var builtSelections: [BrowserSpaceRuntimeAssignment: Bool] = [:]
     private var makeRoot: ((SpaceModel, Bool) -> SpacePageRoot<Content>)?
     private var selectSpace: (UUID) -> UUID = { $0 }
-    /// Told the Space a slide that decides the selection settles on, as it
-    /// starts, which is before the selection changes.
-    private var spaceHeading: ((UUID) -> Void)?
+    /// Reports the destination when settling starts and the Space actually shown when it ends.
+    private var spaceMotion: ((_ spaceID: UUID, _ settled: Bool) -> Void)?
     private var lastSize = CGSize.zero
     private var presentation: SpacePagerPresentation?
     private var contentTopInsets: [UUID: CGFloat] = [:]
@@ -138,7 +137,7 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         contentTopInsets: [UUID: CGFloat] = [:],
         bands: SpaceSidebarBands? = nil,
         selectSpace: @escaping (UUID) -> UUID,
-        spaceHeading: ((UUID) -> Void)? = nil,
+        spaceMotion: ((_ spaceID: UUID, _ settled: Bool) -> Void)? = nil,
         makeRoot: @escaping (SpaceModel, Bool) -> SpacePageRoot<Content>
     ) {
         // A Space that joins or leaves a group keeps its page.
@@ -170,7 +169,7 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         self.reduceMotion = reduceMotion
         self.layoutDirection = layoutDirection
         self.selectSpace = selectSpace
-        self.spaceHeading = spaceHeading
+        self.spaceMotion = spaceMotion
         self.makeRoot = makeRoot
 
         if invalidatesMotion {
@@ -707,7 +706,7 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         let startOffset = visibleOffset(for: current.origin, during: current)
         current.offset = startOffset
         current.settledDestination = destination
-        if current.commitsSelection { spaceHeading?(destination) }
+        if current.commitsSelection { spaceMotion?(destination, false) }
         let targetOffset: CGFloat = destination == current.origin.spaceID ? 0 : current.direction * bounds.width
         motion = current
         updateAccessibility()
@@ -864,8 +863,11 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         releaseSharedBand()
         updateAccessibility()
         publishPresentation()
-        if current.commitsSelection, destination != committedSelection {
-            let actual = selectSpace(destination)
+        if current.commitsSelection {
+            // A short swipe can return to the selected Space. The lift still
+            // needs to resume aiming at rows even though no selection changed.
+            let actual = destination == committedSelection ? destination : selectSpace(destination)
+            spaceMotion?(actual, true)
             if actual != destination {
                 expectedSelection = nil
                 selectedSpaceID = actual
