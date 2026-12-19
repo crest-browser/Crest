@@ -1,6 +1,9 @@
 import type { IconProps } from "@lucide/svelte";
 import {
     ALargeSmall,
+    AlignCenterVertical,
+    AlignEndVertical,
+    AlignStartVertical,
     AppWindow,
     Archive,
     ArrowDown,
@@ -220,6 +223,7 @@ import {
     Tv,
     Type,
     Undo2,
+    UnfoldVertical,
     UserRound,
     UserX,
     Video,
@@ -555,6 +559,10 @@ export const symbols: Readonly<Partial<Record<string, LucideIcon>>> = {
     "circle.grid.3x1": Ellipsis,
     "list.bullet.rectangle": SquareMenu,
     "rectangle.dashed": SquareDashed,
+    "align.horizontal.left": AlignStartVertical,
+    "align.horizontal.center": AlignCenterVertical,
+    "align.horizontal.right": AlignEndVertical,
+    "rectangle.expand.vertical": UnfoldVertical,
 };
 
 /** The SF Symbols drawn to their own shapes, which `SymbolIcon` draws itself (`DrawnSymbol`). */
