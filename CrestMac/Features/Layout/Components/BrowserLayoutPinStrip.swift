@@ -27,7 +27,6 @@ struct BrowserLayoutPinStrip: View {
 
     @Environment(\.browserLayoutGrid) private var grid
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.layoutDirection) private var layoutDirection
     /// Leads the tiles' selection, so each draws none of its own and the
     /// strip draws it as one surface that moves between them.
     @State private var stage = BrowserSidebarSelectionStage()
@@ -104,7 +103,7 @@ struct BrowserLayoutPinStrip: View {
             }
         }
         .frame(minWidth: pages ? 0 : nil, maxWidth: pages ? .infinity : nil, alignment: .topLeading)
-        .modifier(BrowserLayoutPinStripEnds(travel: model.layoutSwipe.travel, softens: slides))
+        .modifier(BrowserLayoutSpacePageEnds(travel: model.layoutSwipe.travel, softens: slides))
     }
 
     /// `space`'s pins, where a swipe places them: across, each Space's at
@@ -119,24 +118,12 @@ struct BrowserLayoutPinStrip: View {
             form.isAcross
             ? (sample.flatMap { model.browser.spaceModel($0.leadingID) }.map(reach(of:)) ?? 0) + grid.gap
             : BrowserLayoutPlan.unit
-        let direction: CGFloat = layoutDirection == .leftToRight ? 1 : -1
-        let slides = sample != nil && !reduceMotion
-        // A page that comes into view as a slide sets off starts a page
-        // away on its own side, so it slides in rather than fading in place.
-        let side: CGFloat = sample?.leadingID == space.id && sample?.trailingID != space.id ? -1 : 1
         return pins(of: space)
             // Each page wears its own Space's ink, as the sidebar's pages do,
             // so the one a swipe leaves keeps it as it goes.
             .modifier(SpaceColorScheme(branding: space.settings.look))
             .frame(width: sample != nil && form.isAcross ? reach(of: space) : nil, alignment: .leading)
-            .offset(x: slides ? (sample?.offset(of: space.id, step: step) ?? 0) * direction : 0)
-            .opacity(reduceMotion ? sample?.opacity(of: space.id) ?? 1 : 1)
-            .transition(
-                .asymmetric(
-                    insertion: slides ? .offset(x: side * step * direction) : .opacity,
-                    removal: .identity
-                )
-            )
+            .modifier(BrowserLayoutSpacePage(sample: sample, spaceID: space.id, step: step))
             .allowsHitTesting(isShown)
             .accessibilityHidden(!isShown)
     }
@@ -218,49 +205,6 @@ struct BrowserLayoutPinStrip: View {
                     }
                 ).perform(BrowserTabRuntimeAssignment(tabID: tabID, spaceID: space.id, profileID: space.profileID))
             })
-    }
-}
-
-/// The ends of a line of pins, which keep each Space's page in the piece:
-/// cut clean at rest, and while a swipe slides the pages through them,
-/// faded over a short reach, so a page leaves and comes into view softly.
-/// The fade grows as a slide leaves a Space and shrinks as it reaches the
-/// next, so pins at rest stand whole at the piece's ends.
-private struct BrowserLayoutPinStripEnds: ViewModifier, Animatable {
-    // MARK: - Static Variables
-
-    /// How far each end fades halfway through a slide.
-    private static let fadeWidth: CGFloat = 16
-
-    // MARK: - Variables
-
-    /// How many Spaces the swipes have carried the pins across, whole at
-    /// rest.
-    nonisolated var travel: CGFloat
-    /// Whether the pages slide, rather than rest or fade in place.
-    let softens: Bool
-
-    nonisolated var animatableData: CGFloat {
-        get { travel }
-        set { travel = newValue }
-    }
-
-    // MARK: - Actions - Drawing
-
-    func body(content: Content) -> some View {
-        // Full a sixth of the way into a slide, until a sixth before its end.
-        let fade = softens ? Self.fadeWidth * min(1, 2 * abs(sin(.pi * travel))) : 0
-        content.mask {
-            HStack(spacing: 0) {
-                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: fade)
-                Rectangle()
-                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: fade)
-            }
-            // The ends are alike, so the mask reads the same either way.
-            .environment(\.layoutDirection, .leftToRight)
-        }
     }
 }
 

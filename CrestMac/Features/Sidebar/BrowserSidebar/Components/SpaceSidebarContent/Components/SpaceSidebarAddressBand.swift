@@ -49,6 +49,10 @@ struct SpaceSidebarAddressBand: View {
     var held: [LayoutHeldButton]? = nil
     /// How a held button that isn't the field's own draws.
     var heldButton: (LayoutHeldButton) -> AnyView = { _ in AnyView(EmptyView()) }
+    /// The Space the field shows whatever the pager does, as a field that
+    /// pages with a swipe draws each Space in view; nil follows the pager's
+    /// heading.
+    var showing: SpaceModel? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.spacePagerPresentation) private var pagerPresentation
@@ -164,7 +168,8 @@ struct SpaceSidebarAddressBand: View {
     /// The Space the field shows: the one the pager is on its way to while
     /// it moves, else the one the window shows.
     private var shownSpace: SpaceModel {
-        heading.spaceID.flatMap { id in pages.browser.availableSpaces.first { $0.id == id } } ?? space
+        if let showing { return showing }
+        return heading.spaceID.flatMap { id in pages.browser.availableSpaces.first { $0.id == id } } ?? space
     }
 
     /// Whether the field shows a Space the window doesn't show yet. A click

@@ -71,7 +71,11 @@ struct BrowserLayoutTabStrip: View {
 
     let model: BrowserRootModel
     let form: BrowserLayoutPieceForm
+    /// Whether each Space a swipe has in view pages through the strip, as
+    /// it does outside the editor.
+    var pages = true
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The chip the pointer carries along the strip, if any.
     @State private var lift: BrowserLayoutStripLift?
     /// The chip landing in its place, and how far it still stands from it.
@@ -87,27 +91,51 @@ struct BrowserLayoutTabStrip: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        if let space = model.browser.shownSpace {
-            let saved = space.sidebar.section(.saved).rows
-            let current = space.sidebar.section(.current).rows
-            GeometryReader { proxy in
-                ScrollView(form.isAcross ? .horizontal : .vertical, showsIndicators: false) {
-                    stack(
-                        saved: saved, current: current, space: space,
-                        width: chipWidth(
-                            for: shares(saved) + shares(current), divided: !saved.isEmpty && !current.isEmpty,
-                            in: proxy.size.width)
-                    )
-                    .coordinateSpace(Self.coordinates)
-                    .padding(form.isAcross ? .horizontal : .vertical, Self.endInset)
-                    .padding(.horizontal, form.isAcross || isRail ? 0 : BrowserSidebarMetrics.layerInset)
+        let shownID = model.browser.shownSpace?.id
+        // Each Space a swipe has in view, in the order they stand, slides
+        // through the piece; the editor shows the shown Space's alone.
+        let sample = pages ? model.layoutSwipe.sample : nil
+        let spaceIDs = pages ? model.layoutSwipe.spaceIDs(shownID: shownID) : shownID.map { [$0] } ?? []
+        GeometryReader { proxy in
+            ZStack(alignment: .topLeading) {
+                ForEach(spaceIDs, id: \.self) { spaceID in
+                    if let space = model.browser.spaceModel(spaceID) {
+                        strip(of: space, in: proxy.size)
+                            // Each page wears its own Space's ink, so the one
+                            // a swipe leaves keeps it as it goes.
+                            .modifier(SpaceColorScheme(branding: space.settings.look))
+                            .frame(width: proxy.size.width, height: proxy.size.height)
+                            .modifier(
+                                BrowserLayoutSpacePage(
+                                    sample: sample, spaceID: spaceID, step: proxy.size.width + BrowserLayoutPlan.gutter)
+                            )
+                            .allowsHitTesting(spaceID == shownID)
+                            .accessibilityHidden(spaceID != shownID)
+                    }
                 }
-                .modifier(BrowserLayoutPlainScrollEdges())
             }
-            .modifier(SpaceColorScheme(branding: space.settings.look))
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Open tabs")
         }
+        .modifier(BrowserLayoutSpacePageEnds(travel: model.layoutSwipe.travel, softens: sample != nil && !reduceMotion))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Open tabs")
+    }
+
+    /// `space`'s tabs in a strip `size` big, which scrolls past their
+    /// narrowest.
+    private func strip(of space: SpaceModel, in size: CGSize) -> some View {
+        let saved = space.sidebar.section(.saved).rows
+        let current = space.sidebar.section(.current).rows
+        return ScrollView(form.isAcross ? .horizontal : .vertical, showsIndicators: false) {
+            stack(
+                saved: saved, current: current, space: space,
+                width: chipWidth(
+                    for: shares(saved) + shares(current), divided: !saved.isEmpty && !current.isEmpty, in: size.width)
+            )
+            .coordinateSpace(Self.coordinates)
+            .padding(form.isAcross ? .horizontal : .vertical, Self.endInset)
+            .padding(.horizontal, form.isAcross || isRail ? 0 : BrowserSidebarMetrics.layerInset)
+        }
+        .modifier(BrowserLayoutPlainScrollEdges())
     }
 
     /// The saved tabs and folders, then the current tabs, as the sidebar

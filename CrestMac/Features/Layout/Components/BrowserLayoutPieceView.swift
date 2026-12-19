@@ -186,7 +186,7 @@ struct BrowserLayoutPieceView: View {
             // Down a wide side, as the sidebar draws them.
             BrowserLayoutSpacePiece(piece: piece, context: context, takesInput: !context.isInEditor)
         } else if kind == .openTabs {
-            BrowserLayoutTabStrip(model: model, form: form)
+            BrowserLayoutTabStrip(model: model, form: form, pages: !context.isInEditor)
         } else if kind == .spaceSwitcher {
             spaceSwitcher
         } else if kind == .spaceSelector {
@@ -500,10 +500,37 @@ struct BrowserLayoutPieceView: View {
                 .animation(
                     CrestMotion.spaceSwipe.unlessReducingMotion(reduceMotion),
                     value: context.sidebar.utilityPresentation.surface != nil)
+            } else if form.isAcross, !context.isInEditor {
+                pagedAddress(space)
             } else {
                 addressBand(space)
             }
         }
+    }
+
+    /// The field across a bar: each Space a swipe has in view, in a field
+    /// of its own, sliding through the piece as the swipe goes, so the
+    /// address the swipe leaves goes out and the arriving one comes in.
+    private func pagedAddress(_ space: SpaceModel) -> some View {
+        let sample = model.layoutSwipe.sample
+        let spaceIDs = model.layoutSwipe.spaceIDs(shownID: space.id)
+        return GeometryReader { proxy in
+            ZStack(alignment: .topLeading) {
+                ForEach(spaceIDs, id: \.self) { spaceID in
+                    if let shown = model.browser.spaceModel(spaceID) {
+                        addressBand(space, showing: shown)
+                            .frame(width: proxy.size.width, height: proxy.size.height)
+                            .modifier(
+                                BrowserLayoutSpacePage(
+                                    sample: sample, spaceID: spaceID, step: proxy.size.width + grid.gap)
+                            )
+                            .allowsHitTesting(spaceID == space.id)
+                            .accessibilityHidden(spaceID != space.id)
+                    }
+                }
+            }
+        }
+        .modifier(BrowserLayoutSpacePageEnds(travel: model.layoutSwipe.travel, softens: sample != nil && !reduceMotion))
     }
 
     /// Whether the piece stands in the side that holds the Space pager,
@@ -535,7 +562,7 @@ struct BrowserLayoutPieceView: View {
         .modifier(SurfaceToneAppearance())
     }
 
-    private func addressBand(_ space: SpaceModel) -> some View {
+    private func addressBand(_ space: SpaceModel, showing: SpaceModel? = nil) -> some View {
         SpaceSidebarAddressBand(
             space: space,
             offersSiteControls: !model.browser.isDeleting(space.id),
@@ -571,7 +598,8 @@ struct BrowserLayoutPieceView: View {
                             id: held.id, kind: held.kind, units: 1, grows: false, breadth: 0, weight: 1,
                             holds: nil),
                         form: .held, context: context))
-            }
+            },
+            showing: showing
         )
         .modifier(SurfaceToneAppearance())
         .environment(\.guardsTitleBarInput, false)
