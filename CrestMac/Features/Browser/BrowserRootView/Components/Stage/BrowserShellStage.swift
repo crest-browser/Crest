@@ -66,16 +66,14 @@ struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View, Secondary: Vi
         view.isInert = isInert
         view.barsTakePage = barsTakePage
         view.sideFlyouts = sideFlyouts
-        let morphs = animates && motion != nil && view.drawnLayout != nil && view.drawnLayout != layout
-        view.drawnLayout = layout
-        if morphs {
-            view.crossfadeChrome(over: CrestMotion.chromeTransition)
-            view.glide(to: insets, along: CrestMotion.chromeSpring)
-        } else {
-            view.set(insets: insets, along: animates ? motion?.docking : nil)
-        }
+        // A new layout puts the chrome in its places at once, fading it, and
+        // glides the page from where it showed.
+        let glides = view.takeLayout(layout, animated: animates && motion != nil)
+        let moves = animates && !glides ? motion : nil
+        view.set(insets: insets, along: moves?.docking)
         view.carriesWindowControls = carriesWindowControls
         view.show(page: page, sidebar: sidebar, pageBar: pageBar, secondary: secondary)
-        view.place(placement, direction: context.environment.layoutDirection, motion: animates ? motion : nil)
+        view.place(placement, direction: context.environment.layoutDirection, motion: moves)
+        if glides { view.glidePage(along: CrestMotion.chromeSpring) }
     }
 }
