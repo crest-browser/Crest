@@ -88,18 +88,22 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
-    public void TodaysSettingsKeepTheWindowButtonsWhereTheyStoodOnEitherSide() {
+    public void TodaysSettingsAndTheTopBarPresetKeepTheWindowButtonsWhereTheyStoodOnEitherSide() {
         using var app = new CrestApp();
         app.Send(new ChooseAddressBarPlacement(AddressBarPlacement.Top));
         foreach (var onRight in new[] { false, true }) {
             app.Send(new SetAppearanceSwitch(AppearanceSwitch.SidebarOnRight, onRight));
-            var layout = Layout(app.Send(new AdoptDeviceLayout()));
-            Assert.Null(layout.Problem());
-            // With the address bar on top, the buttons stay in the window's left
-            // corner: at the head of a sidebar there, or else at the top bar's start.
-            var holder = layout.Region(onRight ? LayoutEdge.Top : LayoutEdge.Leading);
-            var head = Assert.IsType<LayoutRow>(holder.Items[0]);
-            Assert.Equal(LayoutPieceKind.WindowButtons, Assert.IsType<LayoutPiece>(head.Items[0]).Kind);
+            var todays = Layout(app.Send(new AdoptDeviceLayout()));
+            var preset = Layout(app.Send(new ApplyLayoutPreset(LayoutPreset.TopBar, todays.Revision)));
+            foreach (var layout in new[] { todays, preset }) {
+                Assert.Null(layout.Problem());
+                // With the address bar on top, the buttons stay in the window's left
+                // corner: at the head of a sidebar there, or else at the top bar's start.
+                var holder = layout.Region(onRight ? LayoutEdge.Top : LayoutEdge.Leading);
+                var head = Assert.IsType<LayoutRow>(holder.Items[0]);
+                Assert.Equal(LayoutPieceKind.WindowButtons, Assert.IsType<LayoutPiece>(head.Items[0]).Kind);
+            }
+            app.Send(new ResetDeviceLayout(preset.Revision));
         }
     }
 
@@ -115,6 +119,11 @@ public sealed partial class BrowserContractsTests {
                 Assert.Null(applied.Problem());
                 var kinds = applied.Pieces().Select(piece => piece.Kind).ToList();
                 Assert.All(LayoutPieceKind.All.Where(kind => kind.IsRequired), kind => Assert.Contains(kind, kinds));
+                // A piece the preset places again stays the same piece, so a
+                // window moves it rather than making it again.
+                var before = shown.Pieces().GroupBy(piece => piece.Kind).ToDictionary(group => group.Key, group => group.First().Id);
+                Assert.All(applied.Pieces().Where(piece => before.ContainsKey(piece.Kind)).GroupBy(piece => piece.Kind),
+                    group => Assert.Equal(before[group.Key], group.First().Id));
             }
         }
     }

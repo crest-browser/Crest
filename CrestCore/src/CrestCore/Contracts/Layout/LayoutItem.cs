@@ -36,6 +36,10 @@ public abstract record LayoutItem(Guid Id) {
     /// Every piece this item is or holds, in order.
     internal abstract IEnumerable<LayoutPiece> Pieces();
 
+    /// This item, and every item it holds, with the identities `identities`
+    /// hands on from the layout it replaces.
+    internal abstract LayoutItem Identified(LayoutIdentities identities);
+
     #endregion
 
     #region Actions - Contents
@@ -116,6 +120,8 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
 
     internal override IEnumerable<LayoutPiece> Pieces() => [this];
 
+    internal override LayoutItem Identified(LayoutIdentities identities) => this with { Id = identities.Piece(this) };
+
     #endregion
 
     #region Actions - Equality
@@ -156,6 +162,11 @@ public sealed record LayoutRow(Guid Id, IReadOnlyList<LayoutItem> Items) : Layou
 
     internal override IEnumerable<LayoutPiece> Pieces() => Items.SelectMany(item => item.Pieces());
 
+    internal override LayoutItem Identified(LayoutIdentities identities) {
+        var row = this with { Items = [.. Items.Select(item => item.Identified(identities))] };
+        return row with { Id = identities.Row(row) };
+    }
+
     #endregion
 
     #region Actions - Contents
@@ -185,6 +196,8 @@ public sealed record LayoutKeptItem(Guid Id) : LayoutItem(Id) {
     internal override LayoutItem Pruned() => this;
 
     internal override IEnumerable<LayoutPiece> Pieces() => [];
+
+    internal override LayoutItem Identified(LayoutIdentities identities) => this;
 
     #endregion
 }

@@ -17,16 +17,19 @@ public sealed class LayoutPreset {
             ])
         ]);
 
-    /// The address field across the top, the tabs in the sidebar.
+    /// The address field across the top, the tabs in the sidebar. The window
+    /// buttons stay in the window's leading corner: at the head of a sidebar
+    /// there, or else at the top bar's start.
     public static readonly LayoutPreset TopBar = new(name: "topBar", title: "Top Bar", note: "Address field across the top",
         symbol: "rectangle.topthird.inset.filled", regions: primary => [
             Side(primary, LayoutEdge.StandardSideWidth, [
-                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.FlexibleSpace)),
+                Row([.. HeadButtons(primary), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.FlexibleSpace)]),
                 Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.OpenTabs),
                 Column(LayoutPieceKind.Widgets), Row(Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.SpaceSwitcher), Bar(LayoutPieceKind.SpaceManager))
             ]),
             new(LayoutEdge.Top, 1, false, [
-                Row(Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload), Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.Share))
+                Row([.. BarButtons(primary), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload), Bar(LayoutPieceKind.AddressField),
+                    Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.Share)])
             ])
         ]);
 
@@ -47,8 +50,8 @@ public sealed class LayoutPreset {
             Side(primary, LayoutEdge.RailMinimumWidth, [Column(LayoutPieceKind.PinnedTabs, units: 3), Column(LayoutPieceKind.OpenTabs),
                 Column(LayoutPieceKind.Widgets), Column(LayoutPieceKind.SpaceSwitcher, units: 3)]),
             new(LayoutEdge.Top, 1, false, [
-                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload), Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.PinnedExtensions),
-                    Bar(LayoutPieceKind.Library))
+                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload),
+                    Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.Library))
             ])
         ]);
 
@@ -112,19 +115,33 @@ public sealed class LayoutPreset {
 
     #region Actions - Laying out
 
-    /// The preset's layout, its sidebar on `primary`, at `revision`, with a
-    /// new identity for each of its items.
-    internal DeviceLayout Layout(LayoutEdge primary, long revision) {
+    /// The preset's layout to replace `shown`, its sidebar on `primary`, at
+    /// `revision`. Each piece and row takes the identity `shown` hands on to
+    /// it, and any other a new one.
+    internal DeviceLayout Layout(LayoutEdge primary, long revision, DeviceLayout shown) {
         var filled = regions(primary);
+        var identities = new LayoutIdentities(shown);
         return new(DeviceLayout.CurrentSchema, revision, IsCustomized: true, IsReadOnly: false, [
-            .. LayoutEdge.All.Select(edge => filled.FirstOrDefault(region => region.Edge == edge)
-                ?? new LayoutRegion(edge, 0, false, []))
+            .. LayoutEdge.All.Select(edge => filled.FirstOrDefault(region => region.Edge == edge) is { } region
+                ? region with { Items = [.. region.Items.Select(item => item.Identified(identities))] }
+                : new LayoutRegion(edge, 0, false, []))
         ], []);
     }
 
     private static LayoutRegion Side(LayoutEdge edge, double extent, IReadOnlyList<LayoutItem> items) => new(edge, extent, false, items);
 
     private static LayoutRow Row(params LayoutItem[] items) => new(Guid.NewGuid(), items);
+
+    /// The window buttons for the head of a side on `primary`, which holds
+    /// them while it stands in their corner, at the leading edge.
+    private static LayoutItem[] HeadButtons(LayoutEdge primary) =>
+        primary == LayoutEdge.Leading ? [Bar(LayoutPieceKind.WindowButtons)] : [];
+
+    /// The window buttons for the start of a top bar beside a side on
+    /// `primary`, which holds them while the side stands away from their
+    /// corner.
+    private static LayoutItem[] BarButtons(LayoutEdge primary) =>
+        primary == LayoutEdge.Leading ? [] : [Bar(LayoutPieceKind.WindowButtons)];
 
     /// A piece as it starts in a bar or a row.
     private static LayoutPiece Bar(LayoutPieceKind kind, int? units = null, bool? grows = null) => Placed(kind, false, units, grows);

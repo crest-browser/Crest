@@ -58,7 +58,7 @@ internal sealed partial class Device {
         ArgumentNullException.ThrowIfNull(preset);
         lock (gate) {
             var primary = appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
-            ReviseLayout(changes, preset.Layout(primary, expected), expected);
+            ReviseLayout(changes, preset.Layout(primary, expected, ShownLayout()), expected);
         }
     }
 
@@ -68,7 +68,8 @@ internal sealed partial class Device {
         ArgumentNullException.ThrowIfNull(preset);
         lock (gate) {
             var primary = appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
-            return preset.Layout(primary, ShownLayout().Revision);
+            var shown = ShownLayout();
+            return preset.Layout(primary, shown.Revision, shown);
         }
     }
 
