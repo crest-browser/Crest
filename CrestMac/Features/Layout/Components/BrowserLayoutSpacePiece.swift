@@ -39,7 +39,7 @@ struct BrowserLayoutSpacePiece: View {
 
     var body: some View {
         if let space = context.model.browser.shownSpace {
-            if piece.kind == .openTabs {
+            if piece.kind.role.countsTabRows {
                 // The tabs take what the side has left, the Space's title as
                 // far below the pinned tabs as the sidebar keeps it, and at
                 // the top of the page where they stand in another side.

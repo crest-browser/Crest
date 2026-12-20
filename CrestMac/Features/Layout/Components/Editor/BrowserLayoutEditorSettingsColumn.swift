@@ -157,32 +157,39 @@ struct BrowserLayoutEditorSettingsColumn: View {
         {
             share(of: piece, with: other)
         }
-        // Pins down a side stand in rows, which the piece lays out; in a
-        // line they take a cell each.
-        if piece.kind == .pinnedTabs, let placement, placement.form == .column {
-            pinRows(of: placement)
-        }
-        // Down a wide side the widgets show compact or as cards.
-        if piece.kind == .widgets, placement?.form == .column {
-            widgetLook
-        }
-        // The Space switcher shows its Spaces as icons or dots, fitted to its
-        // well or at a size of the person's.
-        if piece.kind == .spaceSwitcher {
-            spaceSwitcherLook
-        }
-        // The buttons the field holds at each end, then its own look, which
-        // every field of the device's wears.
+        // The buttons a field holds at each end, before the field's own look.
         if piece.kind.holdsButtons, placement?.form.isRail != true {
             fieldButtons(of: piece)
         }
-        if piece.kind == .addressField, placement?.form.isRail != true {
-            addressLook
-        }
-        // Extensions hold to the middle of their room, or to a side; down a
-        // rail there is no side to hold to.
-        if piece.kind == .pinnedExtensions, placement?.form.isRail != true {
-            extensionAlignment
+        switch BrowserLayoutRole(piece.kind.role) {
+        case .pinnedTiles:
+            // Pins down a side stand in rows, which the piece lays out; in a
+            // line they take a cell each.
+            if let placement, placement.form == .column {
+                pinRows(of: placement)
+            }
+        case .widgetDeck:
+            // Down a wide side the widgets show compact or as cards.
+            if placement?.form == .column {
+                widgetLook
+            }
+        case .spaceSwitcher:
+            // The Space switcher shows its Spaces as icons or dots, fitted to
+            // its well or at a size of the person's.
+            spaceSwitcherLook
+        case .addressField:
+            // The field's own look, which every field of the device's wears.
+            if placement?.form.isRail != true {
+                addressLook
+            }
+        case .pinnedCells:
+            // Extensions hold to the middle of their room, or to a side; down
+            // a rail there is no side to hold to.
+            if placement?.form.isRail != true {
+                extensionAlignment
+            }
+        case .windowControls, .command, .tabList, .spaceSelector, .emptyRoom:
+            EmptyView()
         }
         about(piece, at: placement)
         if !piece.kind.isRequired {

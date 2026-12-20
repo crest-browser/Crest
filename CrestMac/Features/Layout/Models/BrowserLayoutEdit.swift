@@ -412,7 +412,7 @@ enum BrowserLayoutEdit {
     private static func refitted(_ piece: LayoutPiece, from old: Double, to new: Double) -> LayoutPiece {
         let railWidth = Double(LayoutEdge.railMaximumWidth)
         let (wasRail, isRail) = (old <= railWidth, new <= railWidth)
-        guard BrowserLayoutPlan.spreadsOverRows(piece.kind), old > 0, new > 0, wasRail != isRail,
+        guard piece.kind.role.standsAsPins, old > 0, new > 0, wasRail != isRail,
             let span = isRail ? piece.kind.rail : piece.kind.side
         else { return piece }
         let wide = CGFloat(isRail ? old : new) - 2 * BrowserLayoutPlan.sideInset
@@ -515,7 +515,7 @@ enum BrowserLayoutEdit {
     /// every piece in it but its Flexible Spaces.
     static func keptPieces(of edge: LayoutEdge, in layout: DeviceLayout) -> [UUID] {
         rows(of: edge, in: layout).flatMap(\.items).compactMap(BrowserLayoutPlan.piece)
-            .filter { $0.kind != .flexibleSpace }.map(\.id)
+            .filter { !$0.kind.role.isEmptyRoom }.map(\.id)
     }
 
     /// The pieces down the side along `edge` in `layout` that have no rail
@@ -561,7 +561,7 @@ enum BrowserLayoutEdit {
     /// across a bar, a row or a corner and down a rail, and rows of its
     /// columns down a wide side. Nil for a piece sized otherwise.
     private static func cells(heldBy piece: LayoutPiece, in layout: DeviceLayout) -> Int? {
-        guard piece.kind == .pinnedExtensions else { return nil }
+        guard piece.kind.role.sizesToPins else { return nil }
         let side = layout.regions.first { region in
             region.edge.isSide && region.items.contains { BrowserLayoutPlan.piece($0)?.id == piece.id }
         }

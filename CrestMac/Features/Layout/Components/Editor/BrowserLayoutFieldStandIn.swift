@@ -14,11 +14,17 @@ struct BrowserLayoutFieldStandIn: View {
     let kind: LayoutPieceKind
     let form: BrowserLayoutPieceForm
 
+    /// Whether the piece is the address field, which stands as the field
+    /// it opens the palette from.
+    private var isAddressField: Bool {
+        BrowserLayoutRole(kind.role) == .addressField
+    }
+
     // MARK: - Actions - Presentation
 
     var body: some View {
         Group {
-            if kind == .addressField, !form.isRail {
+            if isAddressField, !form.isRail {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")
                     Text("Search or enter website")
@@ -35,7 +41,7 @@ struct BrowserLayoutFieldStandIn: View {
                 // The field stands evenly inside its plate.
                 .padding(Self.inset)
             } else {
-                Image(systemName: kind == .addressField ? "magnifyingglass" : kind.symbol)
+                Image(systemName: isAddressField ? "magnifyingglass" : kind.symbol)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(width: 30, height: 30)

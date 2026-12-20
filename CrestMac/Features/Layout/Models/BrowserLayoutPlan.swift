@@ -246,11 +246,11 @@ struct BrowserLayoutPlan {
     }
 
     /// The least `piece`, standing `height` tall down a side, shrinks to
-    /// where the side runs short: its fewest units. A control, the address
-    /// field and, down a wide side, the pinned tabs, which stand as tall as
-    /// their grid, keep their height.
+    /// where the side runs short: its fewest units. A piece whose role keeps
+    /// its height keeps it, as pins do down a wide side, which stand as tall
+    /// as their grid.
     static func leastHeight(of piece: LayoutPiece, standing height: CGFloat, inRail: Bool) -> CGFloat {
-        guard piece.kind.controlUnits == nil, piece.kind != .addressField, inRail || piece.kind != .pinnedTabs,
+        guard !piece.kind.role.keepsHeight, inRail || !piece.kind.role.standsAsPins,
             let units = inRail ? piece.kind.rail ?? piece.kind.bar : piece.kind.side
         else { return height }
         let least = max(1, Int(units.minimum))
@@ -263,13 +263,6 @@ struct BrowserLayoutPlan {
         piece.kind.controlUnits == nil && piece.grows && piece.kind.side?.grows == true
     }
 
-    /// Whether a piece of `kind` down a wide side takes rows by what it
-    /// holds, as the pinned tabs do, whose rows are how many rows of pins
-    /// it holds, rather than growing into them.
-    nonisolated static func spreadsOverRows(_ kind: LayoutPieceKind) -> Bool {
-        kind == .pinnedTabs
-    }
-
     /// How tall `piece` stands down a wide side at the rows it is given,
     /// for a piece that may grow there but doesn't; nil for one that grows
     /// or draws its own height.
@@ -280,11 +273,11 @@ struct BrowserLayoutPlan {
     }
 
     /// How far apart the rows of a piece of `kind` stand down a wide side,
-    /// where its rows are what it lists rather than grid cells: the Space's
-    /// open tabs, whose rows are tab rows, the Space's title the first, at
-    /// the person's tab size and spacing. Nil for any other kind.
+    /// where its rows are what it lists rather than grid cells: tab rows,
+    /// the Space's title the first, at the person's tab size and spacing.
+    /// Nil for a kind whose rows are grid cells.
     static func rowPitch(of kind: LayoutPieceKind) -> CGFloat? {
-        guard kind == .openTabs else { return nil }
+        guard kind.role.countsTabRows else { return nil }
         let density = BrowserSidebarDensity.current
         let separation = density.rowSeparation(hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders == .all)
         return density.rowHeight(base: CrestLayout.sidebarRowHeight, touch: false) + CGFloat(separation)
@@ -295,11 +288,6 @@ struct BrowserLayoutPlan {
     /// grow.
     @MainActor static func weight(of items: [LayoutItem]) -> Int {
         items.compactMap(piece).filter(growsDownSide).map { Int($0.weight) }.max() ?? 1
-    }
-
-    /// Whether `kind` stands a field tall in its row rather than a cell.
-    nonisolated static func standsAsField(_ kind: LayoutPieceKind) -> Bool {
-        kind == .addressField || kind == .spaceSwitcher || kind == .spaceSelector || kind == .widgets
     }
 
     /// The room above and below a bar's fields in its first row's band,
@@ -537,7 +525,7 @@ struct BrowserLayoutPlan {
             let width = side.edge == primary?.edge ? primaryWidth(keeping: sidebarWidth) : secondaryWidth
             let grid = BrowserLayoutGrid(width: width)
             for place in Self.lines(of: side.spaceItems, columns: grid.count).flatMap(\.places) {
-                guard let piece = Self.piece(place.item), piece.kind == .pinnedTabs else { continue }
+                guard let piece = Self.piece(place.item), piece.kind.role.standsAsPins else { continue }
                 let perRow = BrowserPinnedTabReorderLayout(ids: [])
                     .applyingPreferences(width: grid.span(place.columns), touch: false).rowCapacity
                 return Int(piece.units) * max(1, perRow)
@@ -546,12 +534,12 @@ struct BrowserLayoutPlan {
         // Beside a two-row bar's rows, a cell each in both of them.
         for bar in [top, bottom].compactMap({ $0 }) {
             let split = bar.split(bar.rows)
-            if let piece = (split.leading + split.trailing).first(where: { $0.kind == .pinnedTabs }) {
+            if let piece = (split.leading + split.trailing).first(where: \.kind.role.standsAsPins) {
                 return Int(piece.units) * LayoutEdge.maximumBarRows
             }
         }
         let items = layout.regions.flatMap(\.items) + ownCorners.flatMap(\.items)
-        return items.flatMap(Self.pieces(in:)).first { $0.kind == .pinnedTabs }.map { Int($0.units) }
+        return items.flatMap(Self.pieces(in:)).first(where: \.kind.role.standsAsPins).map { Int($0.units) }
     }
 
     /// The narrowest the page gets: the layout's floor, or wider where a bar
@@ -610,7 +598,7 @@ struct BrowserLayoutPlan {
     @MainActor func dragFloor(of side: Side) -> CGFloat {
         let rows = side.region.items.compactMap(Self.row)
         let columns = rows.map { row in
-            Self.pieces(in: .layoutRow(row)).filter { $0.kind != .flexibleSpace }.map(Self.leastColumns(of:))
+            Self.pieces(in: .layoutRow(row)).filter { !$0.kind.role.isEmptyRoom }.map(Self.leastColumns(of:))
                 .reduce(0, +)
         }
         return max(
@@ -623,7 +611,7 @@ struct BrowserLayoutPlan {
     @MainActor func leastColumns(of row: LayoutRow) -> Int {
         let pieces = Self.pieces(in: .layoutRow(row))
         let kept = pieces.filter(keepsInView)
-        let foldsIntoMenu = pieces.contains { !keepsInView($0) && BrowserLayoutRowOverflow.offers($0.kind) }
+        let foldsIntoMenu = pieces.contains { !keepsInView($0) && $0.kind.offersMenuRow }
         return kept.map(Self.leastColumns(of:)).reduce(0, +) + (foldsIntoMenu ? 1 : 0)
     }
 
@@ -661,7 +649,7 @@ struct BrowserLayoutPlan {
             piece.kind.minimumWidth > 0
             ? BrowserLayoutGrid.columns(reaching: leastWidth(of: piece), gap: BrowserLayoutGrid.spacedGap)
             : 0
-        if piece.grows || piece.kind == .flexibleSpace { return least }
+        if piece.grows || piece.kind.role.isEmptyRoom { return least }
         return min(least, max(1, Int(piece.units)))
     }
 
@@ -799,7 +787,7 @@ struct BrowserLayoutPlan {
     /// Space's own, in its side's page.
     func followsPinnedTabs(_ piece: LayoutPiece) -> Bool {
         let side = [primary, secondary].compactMap { $0 }.first { $0.spacePieces.contains { $0.id == piece.id } }
-        return side?.spacePieces.prefix { $0.id != piece.id }.contains { $0.kind == .pinnedTabs } == true
+        return side?.spacePieces.prefix { $0.id != piece.id }.contains(where: \.kind.role.standsAsPins) == true
     }
 
     /// The bar along `edge`, if it is open.
@@ -862,7 +850,7 @@ struct BrowserLayoutPlan {
     /// Whether `row` holds anything but Flexible Spaces, which draw nothing
     /// outside the editor.
     @MainActor static func holdsPieces(_ row: LayoutRow) -> Bool {
-        row.items.contains { piece($0)?.kind != .flexibleSpace }
+        row.items.contains { piece($0)?.kind.role.isEmptyRoom == false }
     }
 
     /// Whether `id` names a corner's row rather than one a region holds.

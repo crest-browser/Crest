@@ -101,22 +101,23 @@ struct BrowserLayoutPresetDiagram: View {
     /// A piece across a row: the field and the tabs as long marks, a gap
     /// for room, and a button as a dot.
     @ViewBuilder private func rowMark(_ kind: LayoutPieceKind) -> some View {
-        if kind == .flexibleSpace {
+        switch BrowserLayoutRole(kind.role) {
+        case .emptyRoom:
             Spacer(minLength: 2)
-        } else if kind == .windowButtons {
+        case .windowControls:
             Color.clear.frame(width: 12, height: Self.stroke)
-        } else if kind == .addressField {
+        case .addressField:
             Capsule().fill(.tertiary)
                 .frame(minWidth: 8, maxWidth: 34).frame(height: Self.stroke + 1)
-        } else if kind == .openTabs {
+        case .tabList:
             HStack(spacing: 1.5) {
                 ForEach(0..<3, id: \.self) { _ in
                     RoundedRectangle(cornerRadius: 1).fill(.tertiary).frame(height: Self.stroke + 1)
                 }
             }
             .frame(minWidth: 10, maxWidth: .infinity)
-        } else {
-            Circle().fill(.tertiary).frame(width: Self.stroke, height: Self.stroke)
+        case .command, .pinnedTiles, .pinnedCells, .spaceSwitcher, .spaceSelector, .widgetDeck:
+            dot
         }
     }
 
@@ -124,26 +125,35 @@ struct BrowserLayoutPresetDiagram: View {
     /// tabs as tiles, the tabs as a list, and anything else as a dot, as a
     /// rail draws all of them.
     @ViewBuilder private func columnMark(_ kind: LayoutPieceKind, isRail: Bool) -> some View {
-        if isRail || kind.isConditional || kind == .flexibleSpace {
-            Circle().fill(.tertiary).frame(width: Self.stroke, height: Self.stroke)
-                .frame(maxWidth: .infinity)
-        } else if kind == .pinnedTabs {
-            HStack(spacing: 1.5) {
-                ForEach(0..<3, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 1).fill(.tertiary).frame(height: 4)
-                }
-            }
-        } else if kind == .openTabs {
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(0..<4, id: \.self) { index in
-                    Capsule().fill(.tertiary)
-                        .frame(height: Self.stroke)
-                        .padding(.trailing, index.isMultiple(of: 2) ? 1 : 5)
-                }
-            }
+        if isRail || kind.isConditional {
+            dot.frame(maxWidth: .infinity)
         } else {
-            Capsule().fill(.tertiary).frame(height: Self.stroke + 1)
+            switch BrowserLayoutRole(kind.role) {
+            case .emptyRoom:
+                dot.frame(maxWidth: .infinity)
+            case .pinnedTiles:
+                HStack(spacing: 1.5) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 1).fill(.tertiary).frame(height: 4)
+                    }
+                }
+            case .tabList:
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(0..<4, id: \.self) { index in
+                        Capsule().fill(.tertiary)
+                            .frame(height: Self.stroke)
+                            .padding(.trailing, index.isMultiple(of: 2) ? 1 : 5)
+                    }
+                }
+            case .windowControls, .command, .addressField, .pinnedCells, .spaceSwitcher, .spaceSelector, .widgetDeck:
+                Capsule().fill(.tertiary).frame(height: Self.stroke + 1)
+            }
         }
+    }
+
+    /// A button as a dot.
+    private var dot: some View {
+        Circle().fill(.tertiary).frame(width: Self.stroke, height: Self.stroke)
     }
 
     /// The window's buttons in its top corner.

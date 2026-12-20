@@ -355,9 +355,9 @@ struct BrowserLayoutRow: View {
                     .layoutValue(key: BrowserLayoutRowFit.FoldPriority.self, value: Int(piece.kind.foldPriority))
                     .layoutValue(key: BrowserLayoutRowFit.KeepsInView.self, value: context.plan.keepsInView(piece))
                     .layoutValue(
-                        key: BrowserLayoutRowFit.FoldsIntoMenu.self, value: BrowserLayoutRowOverflow.offers(piece.kind)
+                        key: BrowserLayoutRowFit.FoldsIntoMenu.self, value: piece.kind.offersMenuRow
                     )
-                    .layoutValue(key: BrowserLayoutRowFit.IsSpace.self, value: piece.kind == .flexibleSpace)
+                    .layoutValue(key: BrowserLayoutRowFit.IsSpace.self, value: piece.kind.role.isEmptyRoom)
             }
             if !growsAcross {
                 // A row nothing in it grows across leaves its end free to
@@ -380,13 +380,13 @@ struct BrowserLayoutRow: View {
     }
 
     private var growsAcross: Bool {
-        BrowserLayoutPlan.pieces(in: .layoutRow(row)).contains { $0.grows || $0.kind == .flexibleSpace }
+        BrowserLayoutPlan.pieces(in: .layoutRow(row)).contains { $0.grows || $0.kind.role.isEmptyRoom }
     }
 
     /// Whether the row's pins make room for a carried tab.
     private var makesRoomForPins: Bool {
         context.model.sidebarInteraction.carriesTab
-            && BrowserLayoutPlan.pieces(in: .layoutRow(row)).contains { $0.kind == .pinnedTabs }
+            && BrowserLayoutPlan.pieces(in: .layoutRow(row)).contains(where: \.kind.role.standsAsPins)
     }
 }
 

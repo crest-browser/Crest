@@ -13,7 +13,7 @@ struct BrowserLayoutPiecePlaceholder: View {
 
     var body: some View {
         Group {
-            if kind == .flexibleSpace {
+            if kind.role.isEmptyRoom {
                 // Room squeezed narrower than its glyph shows as the gap it
                 // keeps.
                 ViewThatFits(in: .horizontal) {

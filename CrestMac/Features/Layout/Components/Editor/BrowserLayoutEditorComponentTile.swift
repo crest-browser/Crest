@@ -96,25 +96,24 @@ struct BrowserLayoutEditorComponentTile: View {
     /// scaled into the well.
     private var picture: some View {
         Group {
-            if kind.controlUnits != nil {
+            switch BrowserLayoutRole(kind.role) {
+            case .windowControls, .command:
                 Image(systemName: kind.symbol)
                     .font(.system(size: 14, weight: .medium))
                     .frame(width: 28, height: 28)
-            } else if kind == .flexibleSpace {
+            case .emptyRoom:
                 BrowserLayoutPiecePlaceholder(kind: kind, form: .bar)
                     .frame(width: 60, height: 24)
-            } else if kind == .addressField {
+            case .addressField:
                 BrowserLayoutFieldStandIn(kind: kind, form: .bar)
                     .frame(width: Self.fieldWidth, height: BrowserLayoutPlan.fieldHeight)
                     .scaleEffect(Self.fieldScale)
                     .frame(
                         width: Self.fieldWidth * Self.fieldScale,
                         height: BrowserLayoutPlan.fieldHeight * Self.fieldScale)
-            } else if kind == .siteControls {
-                BrowserLayoutFieldStandIn(kind: kind, form: .bar)
-            } else if kind == .pinnedExtensions {
+            case .pinnedCells:
                 extensions
-            } else {
+            case .pinnedTiles, .tabList, .spaceSwitcher, .spaceSelector, .widgetDeck:
                 BrowserLayoutPieceView(piece: sample, form: .bar, context: pieces.lifted)
                     .environment(\.browserLayoutIsPicture, true)
                     .frame(width: Self.pictureWidth, height: BrowserLayoutPlan.fieldHeight)

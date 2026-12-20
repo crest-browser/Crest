@@ -117,6 +117,7 @@ struct BrowserLayoutPieceView: View {
     let context: BrowserLayoutPieceContext
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserWindowCommands) private var windowCommands
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.browserSidebarWidgetRuntime) private var widgetRuntime
     @Environment(\.browserLayoutGrid) private var grid
@@ -154,7 +155,7 @@ struct BrowserLayoutPieceView: View {
     private var unitsWidth: CGFloat? {
         // Pins across stand as long as their cells, whatever their least.
         if pinReach != nil, form.isAcross { return fixedWidth }
-        if sizesToExtensions { return nil }
+        if sizesToPins { return nil }
         guard kind.controlUnits == nil, kind.minimumWidth > 0, let fixedWidth,
             BrowserLayoutPlan.leastWidth(of: piece) < fixedWidth
         else { return nil }
@@ -162,113 +163,152 @@ struct BrowserLayoutPieceView: View {
     }
 
     private var leastWidth: CGFloat? {
-        if sizesToExtensions { return nil }
+        if sizesToPins { return nil }
         // Pins across squeeze as far as their least, and scroll, where their
         // row runs short.
         if pinReach != nil, form.isAcross, let fixedWidth { return min(CGFloat(kind.minimumWidth), fixedWidth) }
         return growsAcross || unitsWidth != nil ? BrowserLayoutPlan.leastWidth(of: piece) : nil
     }
 
+    /// The piece as its role draws it, and in the editor as it stands in
+    /// for what it shows.
     @ViewBuilder private var content: some View {
-        if context.isInEditor, kind == .pinnedExtensions {
-            extensionPlaces
-        } else if context.isInEditor, standsInForContent {
-            BrowserLayoutPiecePlaceholder(kind: kind, form: form)
-        } else if context.isInEditor, kind == .addressField, !form.isRail {
-            BrowserLayoutAddressPicture(context: context, piece: piece)
-        } else if context.isInEditor, kind == .addressField || kind == .siteControls {
-            BrowserLayoutFieldStandIn(kind: kind, form: form)
-        } else if context.isInEditor, kind == .library {
-            BrowserLayoutLibraryPicture(context: context, controlSize: plate)
-        } else if context.isInEditor, kind.controlUnits != nil, kind != .windowButtons {
-            controlPicture
-        } else if kind == .windowButtons {
+        switch BrowserLayoutRole(kind.role) {
+        case .windowControls:
             windowButtons
-        } else if kind == .back || kind == .forward {
-            historyControl(kind == .back ? .back : .forward)
-        } else if kind == .reload {
-            reloadControl
-        } else if kind == .sidebarButton {
-            sidebarButton
-        } else if kind == .siteControls {
-            siteControls
-        } else if kind == .addressField {
-            addressField
-        } else if kind == .pinnedTabs, form != .column {
-            // In a line, each Space in a swipe's view shows its own, and a
-            // locked one the room they keep.
-            BrowserLayoutPinStrip(
-                model: model, form: form, holds: Int(piece.units) * lines, showsPlaces: context.isInEditor,
-                lines: lines)
-        } else if kind == .pinnedExtensions {
-            pinnedExtensions
-        } else if kind == .pinnedTabs || kind == .openTabs, context.isShownSpaceLocked {
-            BrowserLayoutBrowsingStandIn(kind: kind, form: form, isLocked: true)
-        } else if form == .column, kind.isPerSpace {
-            // Down a wide side, as the sidebar draws them.
-            BrowserLayoutSpacePiece(piece: piece, context: context, takesInput: !context.isInEditor)
-        } else if kind == .openTabs {
-            BrowserLayoutTabStrip(model: model, form: form, pages: !context.isInEditor)
-        } else if kind == .spaceSwitcher {
+        case .command:
+            if let command = kind.command {
+                commandButton(BrowserLayoutCommand(command))
+            }
+        case .addressField:
+            if context.isInEditor, !form.isRail {
+                BrowserLayoutAddressPicture(context: context, piece: piece)
+            } else if context.isInEditor {
+                BrowserLayoutFieldStandIn(kind: kind, form: form)
+            } else {
+                addressField
+            }
+        case .pinnedTiles:
+            if form != .column {
+                // In a line, each Space in a swipe's view shows its own, and
+                // a locked one the room they keep.
+                BrowserLayoutPinStrip(
+                    model: model, form: form, holds: Int(piece.units) * lines, showsPlaces: context.isInEditor,
+                    lines: lines)
+            } else {
+                spacePiece
+            }
+        case .pinnedCells:
+            if context.isInEditor {
+                extensionPlaces
+            } else {
+                pinnedExtensions
+            }
+        case .tabList:
+            if form == .column || context.isShownSpaceLocked {
+                spacePiece
+            } else {
+                BrowserLayoutTabStrip(model: model, form: form, pages: !context.isInEditor)
+            }
+        case .spaceSwitcher:
             spaceSwitcher
-        } else if kind == .spaceSelector {
+        case .spaceSelector:
             BrowserLayoutSpaceSelector(
                 browser: model.browser, form: form, presentation: context.spaceSelector,
                 isInEditor: context.isInEditor)
-        } else if kind == .extensions {
-            BrowserLayoutExtensionsButton(context: context, form: form, plate: plate)
-        } else if kind == .newTab {
-            glyphButton(kind, action: model.openNewTab)
-        } else if kind == .library {
-            library
-        } else if kind == .spaceManager {
-            spaceManager
-        } else if kind == .downloads {
-            // As the Library's button: new files pile on it, and its pointer
-            // lists them.
-            BrowserSidebarLibraryButton(
-                context: context.sidebar, flyout: context.libraryFlyout, surface: .downloads, carriesDownloads: true
-            )
-            .labelStyle(.iconOnly)
-            .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
-            .disabled(!model.showsUtilityPane)
-        } else if kind == .archive || kind == .history {
-            libraryView(kind == .archive ? .archive : .history)
-        } else if kind == .share {
-            glyphButton(kind) { model.pages.activePage?.sharePage() }
-                .disabled(model.pages.activePage == nil)
-        } else if kind == .copyLink {
-            glyphButton(kind) {
-                guard model.pages.activePage?.copyPageLink() == true else { return }
-                BrowserNoticeCenter.shared.post(.urlCopied)
-            }
-            .disabled(model.pages.activePage?.live.documentURL == nil)
-        } else if kind == .widgets {
+        case .widgetDeck:
             widgets
-        } else {
-            flexibleSpace
+        case .emptyRoom:
+            if context.isInEditor {
+                BrowserLayoutPiecePlaceholder(kind: kind, form: form)
+            } else {
+                flexibleSpace
+            }
         }
     }
 
-    /// Whether the piece takes the room its pinned extensions take, which
-    /// they measure themselves: the room its size keeps while the Space has
-    /// any, more for more, and none while it has none. The editor keeps the
-    /// room its size holds while there are none, to show where they go.
-    private var sizesToExtensions: Bool {
-        kind == .pinnedExtensions
+    /// The shown Space's own down a wide side, as the sidebar draws them,
+    /// or the room they keep while the Space is locked.
+    @ViewBuilder private var spacePiece: some View {
+        if context.isShownSpaceLocked {
+            BrowserLayoutBrowsingStandIn(kind: kind, form: form, isLocked: true)
+        } else {
+            BrowserLayoutSpacePiece(piece: piece, context: context, takesInput: !context.isInEditor)
+        }
     }
 
-    /// Whether the editor draws the piece as a placeholder: one that shows
-    /// only while it has something to show, or room that holds nothing.
-    private var standsInForContent: Bool {
-        kind == .pinnedExtensions || kind == .flexibleSpace
+    /// The button that runs `command`, some with more of their own: a
+    /// page's history behind Back and Forward, a local page's menu beside
+    /// Reload, and new files piling on Downloads and the Library.
+    @ViewBuilder private func commandButton(_ command: BrowserLayoutCommand) -> some View {
+        switch command {
+        case .goBack:
+            live { historyControl(.back) }
+        case .goForward:
+            live { historyControl(.forward) }
+        case .reloadOrStop:
+            live(glyphSize: metrics.reloadSymbolPointSize) { reloadControl }
+        case .toggleSidebar:
+            live { actionButton(command).accessibilityIdentifier("browser-sidebar-toggle") }
+        case .showSiteControls:
+            if context.isInEditor {
+                BrowserLayoutFieldStandIn(kind: kind, form: form)
+            } else {
+                siteControls
+            }
+        case .toggleLibrary:
+            if context.isInEditor {
+                BrowserLayoutLibraryPicture(context: context, controlSize: plate)
+            } else {
+                library
+            }
+        case .showSpaceManager:
+            live {
+                BrowserSidebarSpaceManagerButton()
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
+            }
+        case .showDownloads:
+            live { downloads }
+        case .listExtensions:
+            live { BrowserLayoutExtensionsButton(context: context, form: form, plate: plate) }
+        case .openNewTab, .sharePage, .copyLink, .showArchive, .showHistory:
+            live { actionButton(command) }
+        }
+    }
+
+    /// `button` outside the editor, and in it the button's glyph where it
+    /// stands, which does nothing of its own there.
+    @ViewBuilder private func live<Button: View>(
+        glyphSize: CGFloat? = nil, @ViewBuilder _ button: () -> Button
+    ) -> some View {
+        if context.isInEditor {
+            controlPicture(glyphSize: glyphSize)
+        } else {
+            button()
+        }
+    }
+
+    /// What `command` does in this window, as its button and the More
+    /// menu run it.
+    private func action(_ command: BrowserLayoutCommand) -> BrowserLayoutCommandAction {
+        BrowserLayoutCommandAction(
+            kind: kind, command: command, context: context, commands: windowCommands, reduceMotion: reduceMotion)
+    }
+
+    /// Whether the piece takes the room its pins take, which they measure
+    /// themselves: the room its size keeps while the Space has any, more
+    /// for more, and none while it has none. The editor keeps the room its
+    /// size holds while there are none, to show where they go.
+    private var sizesToPins: Bool {
+        kind.role.sizesToPins
     }
 
     // MARK: - Actions - Size
 
     /// Whether the piece takes the room its row has left.
     private var growsAcross: Bool {
-        form.isAcross && (piece.grows || kind == .flexibleSpace) && kind.controlUnits == nil
+        form.isAcross && (piece.grows || kind.role.isEmptyRoom) && kind.controlUnits == nil
     }
 
     /// Whether the piece takes the room its side's column or rail has left:
@@ -276,7 +316,7 @@ struct BrowserLayoutPieceView: View {
     /// space always does.
     private var growsDown: Bool {
         guard !form.isAcross else { return false }
-        return form == .column ? BrowserLayoutPlan.growsDownSide(piece) : piece.grows || kind == .flexibleSpace
+        return form == .column ? BrowserLayoutPlan.growsDownSide(piece) : piece.grows || kind.role.isEmptyRoom
     }
 
     /// Whether the piece stands as tall as its units reach down its side:
@@ -299,7 +339,7 @@ struct BrowserLayoutPieceView: View {
         if form.isRail { return BrowserLayoutPlan.unit }
         // A control stands in its columns, the window's buttons in two.
         if let units = kind.controlUnits { return grid.span(Int(units)) }
-        guard form.isAcross, !growsAcross, !sizesToExtensions else { return nil }
+        guard form.isAcross, !growsAcross, !sizesToPins else { return nil }
         // Pins take a cell each, and none while there are none.
         if let pinReach { return pinReach }
         return grid.span(max(1, Int(piece.units)))
@@ -311,7 +351,7 @@ struct BrowserLayoutPieceView: View {
     /// beside them gives and takes as it goes. None while there are none;
     /// nil for any other piece, or pins down a wide side.
     private var pinReach: CGFloat? {
-        guard kind == .pinnedTabs, form != .column else { return nil }
+        guard kind.role.standsAsPins, form != .column else { return nil }
         guard !context.isInEditor, let sample = model.layoutSwipe.sample,
             let leading = model.browser.spaceModel(sample.leadingID),
             let trailing = model.browser.spaceModel(sample.trailingID)
@@ -351,11 +391,11 @@ struct BrowserLayoutPieceView: View {
         if form.isHeld { return BrowserSiteControlMetrics.triggerSize.height }
         if spansRows { return BrowserLayoutPlan.spanningHeight }
         // The editor's widget deck down a side stands as tall as its card.
-        if context.isInEditor, form == .column, kind == .widgets { return BrowserLayoutPlan.widgetsHeight }
-        if !form.isRail, kind == .addressField || (form.isAcross && BrowserLayoutPlan.standsAsField(kind)) {
+        if context.isInEditor, form == .column, kind.role.standsAsCard { return BrowserLayoutPlan.widgetsHeight }
+        if !form.isRail, kind.role.standsAsFieldInColumn || (form.isAcross && kind.role.standsAsField) {
             return BrowserLayoutPlan.fieldHeight
         }
-        if kind.controlUnits != nil || form.isAcross || kind == .addressField { return BrowserLayoutPlan.unit }
+        if kind.role.keepsHeight || form.isAcross { return BrowserLayoutPlan.unit }
         return nil
     }
 
@@ -363,7 +403,7 @@ struct BrowserLayoutPieceView: View {
     /// its side has room: as tall as its units reach, or down a side as its
     /// rows, as the open tabs count theirs in tab rows.
     private var unitsHeight: CGFloat? {
-        guard fixedHeight == nil, standsInUnitsDown, !sizesToExtensions else { return nil }
+        guard fixedHeight == nil, standsInUnitsDown, !sizesToPins else { return nil }
         if form.isRail, let pinReach { return max(BrowserLayoutPlan.unit, pinReach) }
         if form == .column, let rows = BrowserLayoutPlan.rowsHeight(of: piece) { return rows }
         return BrowserLayoutPlan.span(max(1, Int(piece.units)))
@@ -463,21 +503,6 @@ struct BrowserLayoutPieceView: View {
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
     }
 
-    private var sidebarButton: some View {
-        let action = model.sidebarPresentation.sidebarToggleAction
-        return Button(
-            String(localized: action.title),
-            systemImage: context.plan.primary?.edge == .trailing ? "sidebar.right" : "sidebar.left"
-        ) {
-            model.toggleSidebar(reduceMotion: reduceMotion)
-        }
-        .labelStyle(.iconOnly)
-        .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
-        .help(Text(action.title))
-        .disabled(context.plan.primary == nil)
-        .accessibilityIdentifier("browser-sidebar-toggle")
-    }
-
     /// The Site Controls of the page a site's request waits on, or else of the
     /// page the page commands act on, standing on their own so its prompts
     /// have a place wherever the address field stands, or with none.
@@ -511,7 +536,9 @@ struct BrowserLayoutPieceView: View {
     @ViewBuilder private var addressField: some View {
         if let space = model.browser.shownSpace {
             if form.isRail {
-                glyphButton(kind) { model.chrome.openLocation(model.address) }
+                glyphButton(String(localized: kind.title), symbol: kind.symbol) {
+                    model.chrome.openLocation(model.address)
+                }
             } else if form.isInSide {
                 // In the Library's side, the field turns into the Library's
                 // search while it is open, as the sidebar's field does.
@@ -845,31 +872,15 @@ struct BrowserLayoutPieceView: View {
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
     }
 
-    /// A button opening the Library on one of its lists, or closing it when
-    /// that list shows.
-    private func libraryView(_ surface: BrowserUtilitySurface) -> some View {
-        let utility = context.sidebar.utilityPresentation
-        let isOpen = utility.surface == surface
-        return Button(String(localized: surface.title), systemImage: surface.systemImage) {
-            if isOpen { utility.dismiss(surface) } else { utility.present(surface) }
-        }
-        .symbolVariant(isOpen ? .fill : .none)
+    /// The Downloads button, as the Library's: new files pile on it, and
+    /// its pointer lists them.
+    private var downloads: some View {
+        BrowserSidebarLibraryButton(
+            context: context.sidebar, flyout: context.libraryFlyout, surface: .downloads, carriesDownloads: true
+        )
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
-        .help(Text(surface.title))
         .disabled(!model.showsUtilityPane)
-    }
-
-    /// The Space manager's button, or its glyph in the editor's picture of
-    /// it, where the window's commands don't reach.
-    @ViewBuilder private var spaceManager: some View {
-        if context.isInEditor {
-            glyphButton(kind) {}
-        } else {
-            BrowserSidebarSpaceManagerButton()
-                .labelStyle(.iconOnly)
-                .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
-        }
     }
 
     /// The widgets, which show only while they have something to show:
@@ -934,20 +945,28 @@ struct BrowserLayoutPieceView: View {
     }
 
     /// A control as the editor draws it: its glyph where the button stands,
-    /// which does nothing of its own there.
-    private var controlPicture: some View {
-        let symbol =
-            kind == .sidebarButton
-            ? context.plan.primary?.edge == .trailing ? "sidebar.right" : "sidebar.left" : kind.symbol
+    /// at `glyphSize` where its button draws it so, which does nothing of
+    /// its own there.
+    private func controlPicture(glyphSize: CGFloat?) -> some View {
+        let symbol = context.plan.primary?.edge == .trailing ? kind.trailingSymbol ?? kind.symbol : kind.symbol
         return Label(String(localized: kind.title), systemImage: symbol)
             .labelStyle(.iconOnly)
-            .font(kind == .reload ? .system(size: metrics.reloadSymbolPointSize) : nil)
+            .font(glyphSize.map { .system(size: $0) })
             .foregroundStyle(.primary)
             .frame(width: plate.width, height: plate.height)
     }
 
-    private func glyphButton(_ kind: LayoutPieceKind, action: @escaping () -> Void) -> some View {
-        Button(String(localized: kind.title), systemImage: kind.symbol, action: action)
+    /// The button running `command` as its action says, marked while what
+    /// it shows is showing.
+    private func actionButton(_ command: BrowserLayoutCommand) -> some View {
+        let action = action(command)
+        return glyphButton(action.title, symbol: action.symbol, action: action.perform)
+            .symbolVariant(action.isOn ? .fill : .none)
+            .disabled(!action.isEnabled)
+    }
+
+    private func glyphButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(title, systemImage: symbol, action: action)
             .labelStyle(.iconOnly)
             // Held in the field, as the field's own buttons draw.
             .font(
@@ -955,6 +974,6 @@ struct BrowserLayoutPieceView: View {
             )
             .foregroundStyle(form.isHeld ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
             .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
-            .help(Text(kind.title))
+            .help(Text(title))
     }
 }

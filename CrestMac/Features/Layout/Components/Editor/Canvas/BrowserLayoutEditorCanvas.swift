@@ -418,7 +418,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     ) -> PieceCell {
         let drawing = Drawing(
             piece: piece, form: form, line: line,
-            followsPinnedTabs: piece.kind == .openTabs && plan.followsPinnedTabs(piece))
+            followsPinnedTabs: piece.kind.role.countsTabRows && plan.followsPinnedTabs(piece))
         if let cell = cells[piece.id] {
             if redraws || drawn[piece.id] != drawing {
                 cell.show(painter.piece(piece, form, line, plan))
@@ -431,7 +431,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         cell.round(Self.plateRadius(of: piece.kind, in: form))
         // The Library's badge stands over its button's corner, as the
         // sidebar draws it.
-        cell.clipsContent = piece.kind != .library
+        cell.clipsContent = piece.kind.command.map(BrowserLayoutCommand.init) != .toggleLibrary
         cell.direction = layerDirection
         cells[piece.id] = cell
         drawn[piece.id] = drawing
@@ -441,7 +441,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// The corners of the plate under `kind` in `form`: round the tiles of
     /// the pinned tabs down a side, as far out as the plate holds them in.
     private static func plateRadius(of kind: LayoutPieceKind, in form: BrowserLayoutPieceForm) -> CGFloat {
-        guard kind == .pinnedTabs, form == .column else { return BrowserLayoutPlan.plateRadius }
+        guard kind.role.standsAsPins, form == .column else { return BrowserLayoutPlan.plateRadius }
         return BrowserSidebarMetrics.layerCornerRadius() + BrowserLayoutPlan.tileInset - plateInset
     }
 
@@ -1046,8 +1046,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let kind = placement.piece.kind
         let isSelected = scene.selection == id
         let plated =
-            !(kind == .widgets && placement.form == .column)
-            && (kind != .flexibleSpace || placement.frame.width >= Self.flexiblePlateWidth)
+            !(kind.role.standsAsCard && placement.form == .column)
+            && (!kind.role.isEmptyRoom || placement.frame.width >= Self.flexiblePlateWidth)
         let fill: CGColor =
             plated ? color(hovered == id ? CrestColor.hover : CrestColor.chromeSurface) : NSColor.clear.cgColor
         cell.tint(fill, animated: animated)

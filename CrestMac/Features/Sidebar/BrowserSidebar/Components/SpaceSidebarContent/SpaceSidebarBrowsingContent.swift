@@ -105,7 +105,7 @@ struct SpaceSidebarBrowsingContent: View {
         _ item: LayoutItem, _ layoutParts: BrowserLayoutSpaceParts, _ listContext: BrowserSidebarListContext,
         hasPinnedTabs: Bool
     ) -> some View {
-        if let piece = layoutParts.spacePiece(item), piece.kind == .pinnedExtensions, let side = layoutParts.side {
+        if let piece = layoutParts.spacePiece(item), piece.kind.role.sizesToPins, let side = layoutParts.side {
             // The Space's own pins, live on every page a swipe brings in, as
             // the layout stands them; only the shown page's take the pointer.
             BrowserLayoutSideItem(item: item, side: side, isTitleRow: false, context: layoutParts.context)
@@ -123,7 +123,8 @@ struct SpaceSidebarBrowsingContent: View {
     private func part(_ piece: LayoutPiece, _ listContext: BrowserSidebarListContext, hasPinnedTabs: Bool)
         -> some View
     {
-        if piece.kind == .pinnedTabs {
+        switch BrowserLayoutRole(piece.kind.role) {
+        case .pinnedTiles:
             // The pins stand in the sidebar's rows, as many as the piece's
             // rows hold; the layout editor stands it at its whole size.
             pinnedSection(listContext, hasPinnedTabs: hasPinnedTabs)
@@ -131,7 +132,7 @@ struct SpaceSidebarBrowsingContent: View {
                     \.browserPinnedTabArrangement,
                     BrowserPinnedTabArrangement(
                         holds: Int(piece.units), showsPlaces: layoutParts?.context.isInEditor ?? false))
-        } else if piece.kind == .openTabs {
+        case .tabList:
             if let height = BrowserLayoutPlan.rowsHeight(of: piece) {
                 // The title keeps its row; the list takes the rest and
                 // scrolls under it.
@@ -145,6 +146,11 @@ struct SpaceSidebarBrowsingContent: View {
                 header
                 list(listContext)
             }
+        case .windowControls, .command, .addressField, .pinnedCells, .spaceSwitcher, .spaceSelector, .widgetDeck,
+            .emptyRoom:
+            // The Space's own pins stand in the layout's side, which draws
+            // them; nothing else is the Space's own.
+            EmptyView()
         }
     }
 

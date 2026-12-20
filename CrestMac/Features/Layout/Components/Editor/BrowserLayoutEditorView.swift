@@ -480,7 +480,8 @@ struct BrowserLayoutEditorView: View {
     /// How tall `grid` stands down a wide side of `layout`: as many rows as
     /// its piece holds, or its pins need where they outrun them.
     private static func height(of grid: BrowserPinnedTabReorderLayout, in layout: DeviceLayout) -> CGFloat {
-        let piece = layout.regions.flatMap(\.items).flatMap(BrowserLayoutPlan.pieces).first { $0.kind == .pinnedTabs }
+        let piece = layout.regions.flatMap(\.items).flatMap(BrowserLayoutPlan.pieces).first(
+            where: \.kind.role.standsAsPins)
         return BrowserPinnedTabArrangement(holds: piece.map { Int($0.units) }, showsPlaces: true).arranging(grid).height
     }
 
