@@ -1,12 +1,10 @@
 import SwiftUI
 
-/// The window's chrome as the person customized it, read from the core's
-/// device layout: the side the sidebar's card holds, the side across the
-/// window from it, the bars along the page's top and bottom, and what holds
-/// each corner where a side and a bar meet.
-///
-/// There is no plan while the layout follows the person's settings: the
-/// window then draws today's chrome exactly as it always has.
+/// The window's chrome as the core's device layout gives it: the side the
+/// sidebar's card holds, the side across the window from it, the bars along
+/// the page's top and bottom, and what holds each corner where a side and a
+/// bar meet. The window draws every piece of its chrome from it, the
+/// person's own layout and the one their settings describe alike.
 @MainActor
 struct BrowserLayoutPlan {
     // MARK: - Types
@@ -330,7 +328,7 @@ struct BrowserLayoutPlan {
     let layout: DeviceLayout
     /// The side the sidebar's card holds: the one with the Space's open
     /// tabs, or the first side open.
-    let primary: Side?
+    private(set) var primary: Side?
     /// The side across the window from the sidebar.
     private(set) var secondary: Side?
     private(set) var top: Bar?
@@ -338,10 +336,9 @@ struct BrowserLayoutPlan {
 
     // MARK: - Initializers
 
-    /// The plan for `layout`, or nil while it follows the person's settings
-    /// or a later build wrote it.
+    /// The plan for `layout`, or nil before the window has one.
     @MainActor init?(_ layout: DeviceLayout?) {
-        guard let layout, layout.isCustomized, !layout.isReadOnly else { return nil }
+        guard let layout else { return nil }
         self.init(editing: layout)
     }
 
@@ -370,7 +367,36 @@ struct BrowserLayoutPlan {
         if let top, conceals(top.region) { plan.top?.isConcealed = true }
         if let bottom, conceals(bottom.region) { plan.bottom?.isConcealed = true }
         if let secondary, conceals(secondary.region) { plan.secondary?.isConcealed = true }
+        if sidebarHidden, !pageOnly { plan.lendWindowButtons() }
         return plan
+    }
+
+    /// The window's buttons, and the sidebar's button beside them, lent from
+    /// the head of the sidebar's side to the start of a top bar that stays
+    /// on show, which reaches the window's corner while the sidebar is
+    /// hidden: the window keeps its buttons where they stand, and the way
+    /// back to its sidebar beside them.
+    private mutating func lendWindowButtons() {
+        guard let primary, let top, !top.hides, let head = primary.region.items.first, let row = Self.row(head),
+            Self.startsWithWindowButtons(primary.region.items),
+            let barIndex = top.region.items.firstIndex(where: { Self.row($0) != nil }),
+            let barRow = Self.row(top.region.items[barIndex])
+        else { return }
+        let lent = row.items.prefix { item in
+            Self.piece(item).map { $0.kind == .windowButtons || $0.kind == .sidebarButton } ?? false
+        }
+        var sideRegion = primary.region
+        sideRegion.items[0] = .layoutRow(LayoutRow(id: row.id, items: Array(row.items.dropFirst(lent.count))))
+        var side = Side(region: sideRegion)
+        if primary.isNarrowed { side = side.narrowed }
+        side.isConcealed = primary.isConcealed
+        self.primary = side
+        var barRegion = top.region
+        barRegion.items[barIndex] = .layoutRow(LayoutRow(id: barRow.id, items: Array(lent) + barRow.items))
+        var bar = Bar(region: barRegion, holdsOwnCorner: top.holdsOwnCorner)
+        bar.wraps = top.wraps
+        bar.isConcealed = top.isConcealed
+        self.top = bar
     }
 
     // MARK: - Actions - Wrapping

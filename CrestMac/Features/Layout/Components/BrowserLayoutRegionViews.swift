@@ -79,7 +79,8 @@ struct BrowserLayoutSideContent: View {
             ForEach(lines(of: shown.head)) { line in
                 lineView(
                     line, grid: grid,
-                    isTitleRow: reachesTop && line.id == shown.head.first.map(BrowserLayoutPlan.identity)
+                    isTitleRow: reachesTop && line.id == shown.head.first.map(BrowserLayoutPlan.identity),
+                    blendsInk: true
                 )
                 .padding(.top, Self.gap(before: line.id, in: blocks))
             }
@@ -88,7 +89,7 @@ struct BrowserLayoutSideContent: View {
                 gap: Self.gap(before: Self.spaceBlock, in: blocks), grid: grid,
                 followsBand: spaceFollowsBand(in: blocks))
             ForEach(lines(of: shown.foot)) { line in
-                lineView(line, grid: grid, isTitleRow: false)
+                lineView(line, grid: grid, isTitleRow: false, blendsInk: true)
                     .padding(.top, Self.gap(before: line.id, in: blocks))
             }
             .layoutValue(key: BrowserLayoutColumnFit.StandsInFoot.self, value: true)
@@ -104,10 +105,6 @@ struct BrowserLayoutSideContent: View {
             givenWidth = $0
         }
         .modifier(SpacePagerColorScheme(spaces: context.sidebar.availableSpaces, shown: model.browser.shownSpace))
-        .modifier(
-            SpaceForegroundBlend(
-                spaces: context.sidebar.availableSpaces, selectedSpaceID: model.browser.selectedSpaceID)
-        )
         .environment(\.spacePagerPresentation, spacePagerPresentation)
         .environment(\.spaceSidebarBands, sidebarBands)
         // Its rows stand on the columns its width holds.
@@ -133,10 +130,12 @@ struct BrowserLayoutSideContent: View {
 
     /// A line down the side: an item across the side's width, or those
     /// that stand side by side over their columns, sharing what the side
-    /// has left by their weight where one grows.
-    @ViewBuilder private func lineView(_ line: BrowserLayoutPlan.Line, grid: BrowserLayoutGrid, isTitleRow: Bool)
-        -> some View
-    {
+    /// has left by their weight where one grows. A line around the Space's
+    /// own pieces `blendsInk`: its text and symbols take each Space's ink as
+    /// a swipe moves between them. The Space's own pieces wear their Space's.
+    @ViewBuilder private func lineView(
+        _ line: BrowserLayoutPlan.Line, grid: BrowserLayoutGrid, isTitleRow: Bool, blendsInk: Bool = false
+    ) -> some View {
         Group {
             if shown.isRail || line.isWhole(of: grid.count) {
                 BrowserLayoutSideItem(item: line.places[0].item, side: shown, isTitleRow: isTitleRow, context: context)
@@ -148,6 +147,7 @@ struct BrowserLayoutSideContent: View {
                 }
             }
         }
+        .modifier(BrowserLayoutSpaceInk(context: context, isOn: blendsInk))
         .layoutValue(
             key: BrowserLayoutColumnFit.Weight.self, value: BrowserLayoutPlan.weight(of: line.places.map(\.item)))
     }
@@ -219,6 +219,27 @@ struct BrowserLayoutSideContent: View {
     private static func gap(before id: UUID, in blocks: [(id: UUID, isBand: Bool)]) -> CGFloat {
         guard let index = blocks.firstIndex(where: { $0.id == id }), index > 0 else { return 0 }
         return blocks[index].isBand || blocks[index - 1].isBand ? 0 : BrowserLayoutPlan.blockGap
+    }
+}
+
+/// The ink of the Space a side shows over a line of its own pieces, blended
+/// between two Spaces as a swipe moves between them, while `isOn`.
+private struct BrowserLayoutSpaceInk: ViewModifier {
+    // MARK: - Variables
+
+    let context: BrowserLayoutPieceContext
+    let isOn: Bool
+
+    // MARK: - Actions - Drawing
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content.modifier(
+                SpaceForegroundBlend(
+                    spaces: context.sidebar.availableSpaces, selectedSpaceID: context.model.browser.selectedSpaceID))
+        } else {
+            content
+        }
     }
 }
 
