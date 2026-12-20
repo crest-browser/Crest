@@ -47,6 +47,103 @@
         "mac"
       ],
       "message": "The size of Pinned Tabs is how many pins it holds. Down a side, each row fills up to Pins per Row before the next begins, and the pins take only the rows they need. In a bar, a row or a rail they are the sidebar's own pins, one to a column: the selection glides between them, and they keep the sidebar's menu, previews and drag to reorder. With no pins, Pinned Tabs takes no room until you pick up a tab, then opens a place to drop it. A full Pinned Tabs shakes instead of taking another pin, and Pin Tab reads Pinned Tabs Is Full. In a bar or a rail the pins slide with a Space swipe, and the room beside them follows. The pins sit evenly in a bar, as far from the page as from the window's edge. Pins per Row and Fill the Row now live on the Pinned Tabs piece in Customize Layout, and Customize Layout shows how many pins each size holds."
+    },
+    {
+      "id": "layout-new-pieces",
+      "category": "new",
+      "message": "Customize Layout has new pieces. The Space Selector shows the Space you're in and opens into a list of every Space to pick from. The Extensions button lists the Space's extensions, offers Install on a store page and has Manage Extensions at its foot. Pinned Extensions is a piece of its own, placed under the address field by default, centred or held to the left or right. Archive and History open the Library on their list and close it when pressed again, Downloads collects new files as the Library button does, and Copy Link and Share are buttons of their own.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-address-field-buttons",
+      "category": "improved",
+      "message": "The address field can hold buttons at either end, such as Site Controls and Copy Link, each showing always or only while the pointer is over the field. The field's own settings, what the address shows, its fill and border, and how it opens the palette, are now on the Address Field piece in Customize Layout. Beside the Library, the address field becomes the Library's search while the Library is open.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-library-in-any-layout",
+      "category": "improved",
+      "message": "In a layout with no sidebar for it, the Library slides in over the page as a card of its own, from the edge nearest the button that opened it, and stays open as you switch Spaces. The Library, Archive, History and Downloads buttons and commands now work in every layout.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-tab-strip",
+      "category": "improved",
+      "message": "Open Tabs in a bar is a strip of tabs that share its room, drop their titles as it fills and then scroll, with one selection that glides between them and New Tab at the end, named in a Space with no tabs. An open folder stands as a band headed with its name in its colour, and a split as an outline led by its emoji or its tabs' icons, which collapse it. Tabs carry into and out of folders, drop into a closed folder, and offer the same split and folder choices as in the sidebar when held over another tab. A mouse wheel scrolls a bar's tabs and pins sideways.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-bars-and-sides",
+      "category": "improved",
+      "message": "In a narrow window a one-row bar carries what no longer fits onto a second row, and a row that runs out of room folds its buttons into a More menu. A bar keeps an empty row, and a side its width while empty, to drop pieces into. Pinned Tabs, Pinned Extensions and Widgets can take both rows of a two-row bar, and a rail holds up to twelve pinned tabs. A side or bar can hide with the sidebar, and View › Page Only hides every side and bar until the pointer reaches the window's edge.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-space-swipes",
+      "category": "improved",
+      "message": "Wherever a layout puts them, the pinned tabs, open tabs, pinned extensions and the Library slide with a Space swipe, and the address field stays in place while the address inside it slides.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-changes-move",
+      "category": "improved",
+      "message": "Choosing a preset, moving the address bar or resetting the layout now moves the window's bars, sides, buttons and page into their new places instead of redrawing them at once, and the window buttons stay in their corner as the sidebar slides beside a top bar.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-every-window",
+      "category": "improved",
+      "message": "Every window now draws its sidebar, bars and buttons from its layout, the one Appearance's settings describe included. With the address bar on top, the top bar serves the focused card of a split, and the command palette grows out of the address field wherever it stands.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-editor-settings-and-grabbers",
+      "category": "improved",
+      "message": "In Customize Layout, each piece's settings say what it does and what is true of it, such as each Space having its own, and a back button returns to the layout's settings. The edges of sides and bars, and of Pinned Tabs and Open Tabs down a side, follow the pointer as you drag and settle on the nearest size when you let go.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "tab-drop-split-or-folder",
+      "category": "improved",
+      "message": "Dropping a tab on another now offers a split on either side or a folder in the middle, named in a bubble under the carried tab, and a tab dropped on a split joins it at either end. Saved tabs offer the same, making the split or folder right in Saved. The rows hold still under a carried tab, so the choices stay under the pointer.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "compact-splits",
+      "category": "improved",
+      "message": "A split shows in one row, its tabs side by side, with a chevron at its edge to open it out. Compact splits, under Tabs and pins in Appearance, sets whether splits show this way, and a split's own chevron changes that split alone.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "extension-popups-inside-window",
+      "category": "fixed",
+      "message": "An extension's popup stays inside its window, so one opened from a button near the window's edge no longer hangs past it.",
+      "platforms": [
+        "mac",
+        "windows"
+      ]
     }
   ]
 }
