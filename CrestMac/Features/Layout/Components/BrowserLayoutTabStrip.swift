@@ -605,7 +605,8 @@ struct BrowserLayoutTabStrip: View {
             let items = folder.isCollapsed ? [] : space.sidebar.inside(row.id).rows.map { entry(for: $0, in: space) }
             return .folder(
                 row, items: items, isOpen: !folder.isCollapsed,
-                titledWidth: folderWidth(titled: folder.title, isOpen: !folder.isCollapsed))
+                titledWidth: folderWidth(
+                    titled: folder.title, count: space.tabIDs(inFolder: row.id).count, isOpen: !folder.isCollapsed))
         }
         if row.kind == .split {
             return .split(row, isCollapsed: space.splitGroups.first { $0.id == row.id }?.isCollapsedToIcons ?? false)
@@ -614,12 +615,18 @@ struct BrowserLayoutTabStrip: View {
     }
 
     /// How wide a folder's chip draws with its name: its symbol, its name,
-    /// and the count of its tabs while closed, as far as the widest a
-    /// folder's chip gets.
-    private func folderWidth(titled title: String, isOpen: Bool) -> CGFloat {
-        let font = NSFont.systemFont(ofSize: 12, weight: .semibold)
-        let text = (title as NSString).size(withAttributes: [.font: font]).width
-        let width = 8 + 16 + 6 + text.rounded(.up) + (isOpen ? 8 : 26)
+    /// and the `count` of its tabs while closed, each the label's spacing
+    /// apart, as far as the widest a folder's chip gets.
+    private func folderWidth(titled title: String, count: Int, isOpen: Bool) -> CGFloat {
+        let spacing: CGFloat = 6
+        let name = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold)])
+        let digits = (String(count) as NSString).size(withAttributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        ])
+        // The room after the name stands before the label's spacer even
+        // when nothing follows it.
+        let tail = spacing + (isOpen ? 0 : spacing + digits.width.rounded(.up))
+        let width = 8 + 16 + spacing + name.width.rounded(.up) + tail + 8
         return min(BrowserLayoutStripFit.folderMaximumWidth, width)
     }
 
@@ -671,6 +678,8 @@ struct BrowserLayoutTabChip: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // The chip's own name, apart from its Close button's.
+        .accessibilityLabel(Text(verbatim: title))
         .crestInteractiveSurface(
             isSelected: isSelected && !glidesSelection, isHovering: isHovering && !(isSelected && glidesSelection)
         )
@@ -695,7 +704,6 @@ struct BrowserLayoutTabChip: View {
             }
             .crestMenuActionLabelStyle()
         }
-        .accessibilityLabel(Text(verbatim: title))
     }
 
     @ViewBuilder private var label: some View {
