@@ -400,6 +400,9 @@ struct BrowserLayoutBarsLayer: View {
             band(bar)
             gap(of: bar, at: .trailing)
         }
+        // The room left over a side would otherwise take every height
+        // offered, and the bar would stand in the middle of the window.
+        .frame(height: bar.height)
     }
 
     /// The bar with the corners of their own at its ends, on one surface.
