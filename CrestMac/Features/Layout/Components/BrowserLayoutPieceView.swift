@@ -334,7 +334,8 @@ struct BrowserLayoutPieceView: View {
             pins: space?.shownPins.count ?? 0, form: form, grid: grid, holds: Int(piece.units) * lines,
             showsPlaces: context.isInEditor,
             isLocked: space.map { context.sidebar.spaceAccess.isLocked($0) } ?? false,
-            carryingTab: space.map(model.sidebarInteraction.carriesTab(into:)) ?? false, lines: lines)
+            carryingTab: space.map(model.sidebarInteraction.carriesTab(into:)) ?? false,
+            aimingTab: space.map(model.sidebarInteraction.aimsTab(into:)) ?? false, lines: lines)
     }
 
     /// How many rows of cells the piece's pins stand in across a bar: both

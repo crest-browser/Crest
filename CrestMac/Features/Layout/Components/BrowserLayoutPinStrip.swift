@@ -71,14 +71,15 @@ struct BrowserLayoutPinStrip: View {
 
     /// How many cells a Space's pins take in `form`: one for each pin, as
     /// many as the piece holds while it shows its places or the Space is
-    /// locked, and the drop zone's while a tab is carried to a Space with
-    /// none. A rail shows a few at once.
+    /// locked, the drop zone's while a tab is carried to a Space with none,
+    /// and one more while a tab is aimed into them. A rail shows a few at
+    /// once.
     static func cells(
         pins: Int, form: BrowserLayoutPieceForm, grid: BrowserLayoutGrid, holds: Int, showsPlaces: Bool,
-        isLocked: Bool, carryingTab: Bool, lines: Int = 1
+        isLocked: Bool, carryingTab: Bool, aimingTab: Bool, lines: Int = 1
     ) -> Int {
         let cells = arrangement(form: form, grid: grid, holds: holds, showsPlaces: showsPlaces, lines: lines)
-            .cells(for: isLocked ? holds : pins, carryingTab: carryingTab)
+            .cells(for: isLocked ? holds : pins, carryingTab: carryingTab, aimingTab: aimingTab)
         return form.isRail ? min(cells, railShows) : cells
     }
 
@@ -98,7 +99,8 @@ struct BrowserLayoutPinStrip: View {
         let cells = Self.cells(
             pins: space.shownPins.count, form: form, grid: grid, holds: holds, showsPlaces: showsPlaces,
             isLocked: model.spaceAccess.isLocked(space),
-            carryingTab: interaction.carriesTab(into: space), lines: lines)
+            carryingTab: interaction.carriesTab(into: space), aimingTab: interaction.aimsTab(into: space),
+            lines: lines)
         return Self.reach(ofCells: cells, form: form, grid: grid, lines: lines, holds: holds)
     }
 
@@ -180,8 +182,10 @@ struct BrowserLayoutPinStrip: View {
         let shownID = context.window.shownTabID(in: context.space.id)
         var arrangement = arrangement
         let pins = context.space.shownPins.count
+        // The pins open a place only for a tab aimed into them, never for
+        // one carried anywhere else.
         arrangement.opensPlace =
-            !showsPlaces && pins > 0 && pins < holds && interaction.carriesTab(into: context.space)
+            !showsPlaces && pins > 0 && pins < holds && interaction.aimsTab(into: context.space)
         let cornerRadius = arrangement.run?.cornerRadius ?? BrowserLayoutPlan.plateRadius
         // The selection the Space's list moves between its rows and these
         // tiles, over the window, while it leads them; without the list, the

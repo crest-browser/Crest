@@ -668,6 +668,13 @@ final class BrowserSidebarReorderState {
         return drops
     }
 
+    /// Whether the lift is aimed into `space`'s pinned tiles, where it
+    /// would be taken.
+    func aimsIntoPins(of space: BrowserSpaceRuntimeAssignment) -> Bool {
+        guard let insertion = resolvedTarget?.kind.insertion else { return false }
+        return insertion.space == space && insertion.section.usesGridOrdering && constraintMessage == nil
+    }
+
     /// How `space`'s pinned grid lays out the tiles `ids` while a lift is in
     /// flight: without the lifted tiles in the Space they leave, and with a
     /// slot open where a tile is aimed into it.

@@ -63,6 +63,12 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
         return !space.shownPins.contains { $0.id == tabID }
     }
 
+    /// Whether a tab carried from elsewhere is aimed into `space`'s pins,
+    /// which open a place for it only then.
+    func aimsTab(into space: SpaceModel) -> Bool {
+        carriesTab(into: space) && sidebarReorderState.aimsIntoPins(of: BrowserSpaceRuntimeAssignment(space: space))
+    }
+
     // MARK: - Actions - Selection
 
     /// The selection `spaceID`'s list in a customized side moves between its
