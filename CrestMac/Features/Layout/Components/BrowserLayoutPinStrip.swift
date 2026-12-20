@@ -163,6 +163,7 @@ struct BrowserLayoutPinStrip: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     tiles(context)
                         .frame(maxHeight: .infinity)
+                        .modifier(BrowserLayoutSidewaysWheel())
                 }
                 .modifier(BrowserLayoutPlainScrollEdges())
             } else {

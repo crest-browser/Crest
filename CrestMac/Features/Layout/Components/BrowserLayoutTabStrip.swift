@@ -200,6 +200,7 @@ struct BrowserLayoutTabStrip: View {
                     .coordinateSpace(Self.coordinates)
                     .padding(form.isAcross ? .horizontal : .vertical, Self.endInset)
                     .padding(.horizontal, form.isAcross || isRail ? 0 : BrowserSidebarMetrics.layerInset)
+                    .modifier(BrowserLayoutSidewaysWheel())
                 }
                 .modifier(BrowserLayoutPlainScrollEdges())
                 .modifier(BrowserLayoutStripEnds(isAcross: form.isAcross))
