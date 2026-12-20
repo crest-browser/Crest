@@ -66,14 +66,13 @@ struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View, Secondary: Vi
         view.isInert = isInert
         view.barsTakePage = barsTakePage
         view.sideFlyouts = sideFlyouts
-        // A new layout puts the chrome in its places at once, fading it, and
-        // glides the page from where it showed.
-        let glides = view.takeLayout(layout, animated: animates && motion != nil)
-        let moves = animates && !glides ? motion : nil
+        // A new layout fades the chrome into its places and moves the page to
+        // its new edges, as does what changes along with it.
+        let takesLayout = view.takeLayout(layout, placement: placement, animated: animates && motion != nil)
+        let moves = animates || takesLayout ? motion : nil
         view.set(insets: insets, along: moves?.docking)
         view.carriesWindowControls = carriesWindowControls
         view.show(page: page, sidebar: sidebar, pageBar: pageBar, secondary: secondary)
         view.place(placement, direction: context.environment.layoutDirection, motion: moves)
-        if glides { view.glidePage(along: CrestMotion.chromeSpring) }
     }
 }

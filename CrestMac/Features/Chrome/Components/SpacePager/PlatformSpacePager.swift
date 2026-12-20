@@ -23,6 +23,9 @@ struct PlatformSpacePager<Content: View>: NSViewRepresentable {
     let selectedSpaceID: UUID
     let isInteractionLocked: Bool
     let spaceStep: BrowserSpaceStep?
+    /// What every page draws beyond its own Space: as it changes, every page
+    /// takes a new root.
+    let pagesKey: Int?
     let selectSpace: (UUID) -> UUID
     @ViewBuilder let content: (SpaceModel, Bool) -> Content
 
@@ -45,6 +48,7 @@ struct PlatformSpacePager<Content: View>: NSViewRepresentable {
         let environment = context.environment
         let objects = pageEnvironment.objects
         view.follow(environment.spacePagerAddressBand)
+        view.follow(environment.browserSidebarArrangement)
         view.update(
             spaces: spaces, selectedSpaceID: selectedSpaceID,
             isInteractionLocked: isInteractionLocked,
@@ -54,6 +58,7 @@ struct PlatformSpacePager<Content: View>: NSViewRepresentable {
             presentation: environment.spacePagerPresentation,
             contentTopInsets: environment.spacePagerContentTopInsets,
             bands: environment.spaceSidebarBands,
+            pagesKey: pagesKey,
             selectSpace: selectSpace
         ) { space, isSelected in
             SpacePageRoot(

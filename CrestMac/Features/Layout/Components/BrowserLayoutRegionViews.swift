@@ -18,6 +18,7 @@ struct BrowserLayoutSideContent: View {
     @Environment(\.spacePagerPresentation) private var inheritedPagerPresentation
     @State private var standalonePagerPresentation = SpacePagerPresentation()
     @State private var sidebarBands = SpaceSidebarBands()
+    @Environment(\.browserSidebarArrangement) private var arrangement
     /// The width the side is given, which may be less than its own.
     @State private var givenWidth: CGFloat?
 
@@ -158,7 +159,7 @@ struct BrowserLayoutSideContent: View {
         if shown.spacePieces.isEmpty {
             Spacer(minLength: 0)
         } else if holdsPager, shown.mountsPager {
-            BrowserSidebarSpacePager(context: context.sidebar) { space, isSelected in
+            BrowserSidebarSpacePager(context: context.sidebar, pagesKey: pagesKey) { space, isSelected in
                 BrowserSidebarSpacePage(
                     space: space,
                     isSelected: isSelected,
@@ -180,11 +181,10 @@ struct BrowserLayoutSideContent: View {
                     BrowserLayoutSpaceParts(side: shown, context: context, followsBand: followsBand)
                 )
             }
-            // The pages beside the shown one keep their roots until a swipe
-            // brings them in, so a side whose Space pieces change builds its
-            // pager again rather than slide in pages of the old ones.
-            .id(shown.spaceItems.map(BrowserLayoutPlan.identity))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // The pager glides its pages into a new layout itself, from the
+            // frame that first shows it, so SwiftUI moves its frame at once.
+            .transaction { $0.animation = nil }
             .environment(\.spacePagerAddressBand, SpacePagerAddressBand(height: 0, spring: nil))
             .clipped()
             .padding(.top, -BrowserTabSelectionGlow.outset)
@@ -199,6 +199,17 @@ struct BrowserLayoutSideContent: View {
                             ? gap : BrowserLayoutPlan.blockGap)
             }
         }
+    }
+
+    /// What every page draws beyond its own Space: the side's Space pieces
+    /// and the layout the window stands in. As it changes, every page, those
+    /// beside the shown one too, takes a new root, so a swipe never slides in
+    /// pages of an old layout.
+    private var pagesKey: Int {
+        var key = Hasher()
+        key.combine(shown.spaceItems.map(BrowserLayoutPlan.identity))
+        key.combine(arrangement?.layout?.revision)
+        return key.finalize()
     }
 
     /// Whether the Space's pages stand right under a row's band, or the

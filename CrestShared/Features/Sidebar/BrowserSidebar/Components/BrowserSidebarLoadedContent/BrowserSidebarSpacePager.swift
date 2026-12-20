@@ -9,6 +9,8 @@ import SwiftUI
 /// lives here and the page arrives as a builder.
 struct BrowserSidebarSpacePager<Page: View>: View {
     let context: BrowserSidebarContext
+    /// What every page draws beyond its own Space; see `BrowserSpacePager`.
+    var pagesKey: Int? = nil
     @ViewBuilder let page: (SpaceModel, Bool) -> Page
 
     @State private var dropViewportID = UUID()
@@ -22,6 +24,7 @@ struct BrowserSidebarSpacePager<Page: View>: View {
                 selectedSpaceID: context.browser.selectedSpaceID,
                 isInteractionLocked: isInteractionLocked,
                 spaceStep: context.browser.spaceStep,
+                pagesKey: pagesKey,
                 selectSpace: { spaceID in
                     context.selectSpace(spaceID)
                     return context.browser.selectedSpaceID

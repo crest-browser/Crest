@@ -51,9 +51,6 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     private static var slideKey: String { "slide" }
     /// The key of a new layout's fade among the chrome layers' animations.
     private static var crossfadeKey: String { "layoutCrossfade" }
-    /// The key of the page's glide to its new top among its layer's
-    /// animations.
-    private static var pageGlideKey: String { "layoutGlide" }
 
     // MARK: - Variables
 
@@ -82,10 +79,13 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     private var secondaryRoom = BrowserShellStageSpring(0)
     /// The layout the chrome was last drawn from.
     private var drawnLayout: DeviceLayout?
-    /// Where the page's top-left corner showed before the chrome took a new
-    /// layout, while the page's glide from there waits for the frame that
-    /// first shows it.
-    private var cornerBeforeLayout: CGPoint?
+    /// The time of the last frame the stage was arranged for, while the
+    /// moves a new layout began wait for the window to lay the new chrome
+    /// out; the stage stays as that frame showed it until the next.
+    private var layoutFrameTime: TimeInterval?
+    /// How the sidebar's pieces move to their places in the layout last
+    /// taken: along the chrome's move for a sidebar that keeps its place.
+    private var sidebarRearrangement: Spring?
     /// Whether the sidebar's card carries the window's buttons.
     var carriesWindowControls = true {
         didSet {
@@ -151,7 +151,8 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         self.edge = edge
         pageHost = NSHostingView(rootView: page)
         sidebarHost = BrowserShellStageRegionHostingView(
-            rootView: SidebarRoot(edge: edge, presentation: .floating, look: nil, content: sidebar))
+            rootView: SidebarRoot(
+                edge: edge, presentation: .floating, look: nil, arrangement: nil, rearrangement: nil, content: sidebar))
         pageBarHost = BrowserShellStageRegionHostingView(rootView: PageBarRoot(content: pageBar))
         self.secondary = secondary
         secondaryHost = BrowserShellStageRegionHostingView(
@@ -212,7 +213,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
 
     override func layout() {
         super.layout()
-        arrange(at: CACurrentMediaTime())
+        arrange(at: layoutFrameTime ?? CACurrentMediaTime())
     }
 
     override func viewDidMoveToWindow() {
@@ -241,7 +242,9 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     }
 
     private func drawSidebar(look: Animation? = nil) {
-        sidebarHost.rootView = SidebarRoot(edge: edge, presentation: drawn, look: look, content: sidebar)
+        sidebarHost.rootView = SidebarRoot(
+            edge: edge, presentation: drawn, look: look, arrangement: drawnLayout,
+            rearrangement: sidebarRearrangement, content: sidebar)
     }
 
     /// The sides whose lists stand out over the page.
@@ -334,58 +337,43 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         if isMoving { startClock() }
     }
 
-    /// Takes `layout`, and says whether the page glides into its new place
-    /// rather than moving along the stage's springs: for a new layout, which
-    /// fades the bars and the sides into their new places, and for whatever
-    /// else changes before the frame that first shows it, as a side the
-    /// layout hides.
-    func takeLayout(_ layout: DeviceLayout?, animated: Bool) -> Bool {
+    /// Takes `layout`, and says whether the stage moves into it: for a new
+    /// layout, which fades the bars and the sides into their new places
+    /// while the page moves to its new edges, and for whatever else changes
+    /// before the frame that first shows it, as a side the layout hides.
+    /// The moves begin with that frame, so the time the window takes to lay
+    /// out the new chrome takes none of them away.
+    func takeLayout(_ layout: DeviceLayout?, placement: BrowserShellStagePlacement, animated: Bool) -> Bool {
         defer { drawnLayout = layout }
-        if BrowserStagePiece.elapsed(Self.pageGlideKey, on: pageHost.layer, at: CACurrentMediaTime()) != 0 {
-            cornerBeforeLayout = nil
+        guard animated, drawnLayout != nil, drawnLayout != layout else {
+            if drawnLayout != layout { sidebarRearrangement = nil }
+            return layoutFrameTime != nil
         }
-        guard animated, drawnLayout != nil, drawnLayout != layout else { return cornerBeforeLayout != nil }
-        cornerBeforeLayout = cornerBeforeLayout ?? pageCornerShown
-        crossfadeChrome(over: CrestMotion.chromeTransition)
+        // A sidebar that stays where it stood, as wide, moves its pieces to
+        // their new places; one that comes, goes or changes fades.
+        let keepsSidebar =
+            self.placement.map {
+                $0.edge == placement.edge && $0.width == placement.width && $0.presentation.showsSidebar
+                    && placement.presentation.showsSidebar
+            } ?? false
+        sidebarRearrangement = keepsSidebar ? CrestMotion.chromeSpring : nil
+        crossfadeChrome(keepingSidebar: keepsSidebar, over: CrestMotion.chromeTransition)
+        layoutFrameTime = CACurrentMediaTime() + frameInterval
+        startClock()
         return true
     }
 
-    /// Glides the page's content along `spring` from where its top-left
-    /// corner showed before the chrome took a new layout to where it now
-    /// stands. Core Animation plays the glide from the frame that first
-    /// shows it, so it keeps its pace while the window lays out the new
-    /// chrome; until then a further change glides along with it.
-    func glidePage(along spring: Spring) {
-        guard let corner = cornerBeforeLayout, let layer = pageHost.layer else { return }
-        // The page's layer is flipped: its content lies lower as y grows.
-        let offset = CGSize(width: corner.x - pageHost.frame.minX, height: pageHost.frame.maxY - corner.y)
-        let glide = BrowserStagePiece.motion(
-            "sublayerTransform", on: layer, lasting: spring.settlingDuration,
-            step: BrowserStagePiece.frameStep(on: window?.screen)
-        ) { time in
-            let left = 1 - spring.value(target: CGFloat(1), time: time)
-            return NSValue(caTransform3D: CATransform3DMakeTranslation(offset.width * left, offset.height * left, 0))
-        }
-        layer.sublayerTransform = CATransform3DIdentity
-        layer.add(glide, forKey: Self.pageGlideKey)
-    }
-
-    /// Where the page's top-left corner shows now, along the window, with
-    /// any glide still under way.
-    private var pageCornerShown: CGPoint {
-        let shown = pageHost.layer?.presentation()?.sublayerTransform
-        return CGPoint(x: pageHost.frame.minX + (shown?.m41 ?? 0), y: pageHost.frame.maxY - (shown?.m42 ?? 0))
-    }
-
-    /// Fades the bars, both sides and the window's buttons from what they
-    /// show to what the next draw gives them, over `duration`, as a new
-    /// layout moves the chrome between places. Core Animation plays the fade
-    /// from the layers as they stand, so nothing is laid out twice.
-    private func crossfadeChrome(over duration: TimeInterval) {
+    /// Fades the bars, the other side, the sidebar unless it keeps its
+    /// place, and the window's buttons from what they show to what the next
+    /// draw gives them, over `duration`, as a new layout moves the chrome
+    /// between places. Core Animation plays the fade from the layers as they
+    /// stand, so nothing is laid out twice.
+    private func crossfadeChrome(keepingSidebar: Bool, over duration: TimeInterval) {
         // The window's buttons, which the window draws apart from the stage,
         // fade into their new place with the rest of the chrome.
         let buttons = window?.standardWindowButton(.closeButton)?.superview
-        for view in [pageBarHost, sidebarCarrier, secondaryHost, buttons] {
+        let fading = [pageBarHost, secondaryHost, buttons] + (keepingSidebar ? [] : [sidebarCarrier])
+        for view in fading {
             let fade = CATransition()
             fade.type = .fade
             fade.duration = duration
@@ -592,6 +580,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
 
     fileprivate func tick(_ link: CADisplayLink) {
         let time = link.targetTimestamp
+        if let shown = layoutFrameTime { holdLayoutMoves(after: shown, until: time) }
         leftReserve.settle(at: time)
         rightReserve.settle(at: time)
         retreat.settle(at: time)
@@ -600,7 +589,28 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         bottomRoom.settle(at: time)
         secondaryRoom.settle(at: time)
         arrange(at: time)
-        if !isMoving { stopClock() }
+        if !isMoving, layoutFrameTime == nil { stopClock() }
+    }
+
+    /// Holds the moves a new layout began back by however much later than
+    /// the next frame after `shown` the frame for `time` comes, as the window
+    /// lays the new chrome out, so they go on from where they stood; the
+    /// first frame on time ends the wait.
+    private func holdLayoutMoves(after shown: TimeInterval, until time: TimeInterval) {
+        let late = time - shown - frameInterval
+        guard late > frameInterval / 2 else {
+            layoutFrameTime = nil
+            return
+        }
+        layoutFrameTime = time
+        leftReserve.hold(by: late)
+        rightReserve.hold(by: late)
+        retreat.hold(by: late)
+        crossing.hold(by: late)
+        topRoom.hold(by: late)
+        bottomRoom.hold(by: late)
+        secondaryRoom.hold(by: late)
+        if retreat.isMoving || crossing.isMoving { playSlide(from: time) }
     }
 
     /// Takes no press of its own, only through what rises into it.

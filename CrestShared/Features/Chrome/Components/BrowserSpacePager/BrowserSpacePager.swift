@@ -8,6 +8,10 @@ struct BrowserSpacePager<Content: View>: View {
     var isInteractionLocked = false
     /// The last Next or Previous Space step, which slides around the ends.
     var spaceStep: BrowserSpaceStep?
+    /// A value that changes as what every page draws beyond its own Space
+    /// changes, as a layout's pieces: every page then takes a new root, those
+    /// beside the shown one too. The Mac's pager reads it.
+    var pagesKey: Int?
     /// Returns the actual selection so a refused request cannot leave native
     /// presentation waiting for a state change that will never arrive.
     let selectSpace: (UUID) -> UUID
@@ -39,6 +43,7 @@ struct BrowserSpacePager<Content: View>: View {
                 selectedSpaceID: selectedSpaceID,
                 isInteractionLocked: isInteractionLocked,
                 spaceStep: spaceStep,
+                pagesKey: pagesKey,
                 selectSpace: selectSpace,
                 content: content
             )

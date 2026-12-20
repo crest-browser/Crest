@@ -81,6 +81,14 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
     /// The height of the address band over the pager as the pager last saw
     /// it.
     private var addressBandHeight: CGFloat?
+    /// What every page draws beyond its own Space, as the pages last took it.
+    private var shownPagesKey: Int?
+    /// The layout the pager last stood in.
+    private var shownLayout: DeviceLayout?
+    /// How far under the window's top the pager stood before a new layout
+    /// moved it, the spring its pages glide along from there, and when the
+    /// layout came, until the pager is laid out where the layout moves it.
+    private var layoutGlide: (top: CGFloat, spring: Spring, time: TimeInterval)?
     private lazy var frameObserver = SpacePagerFrameObserver { [weak self] interval in
         self?.advanceFrame(interval: interval)
     }
@@ -127,6 +135,37 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
             step: BrowserStagePiece.frameStep(on: window?.screen))
     }
 
+    /// Takes `arrangement`, the layout the sidebar stands in: in a new one,
+    /// the pages glide from where they stood once the pager is laid out.
+    func follow(_ arrangement: BrowserSidebarArrangement?) {
+        guard let arrangement, arrangement.layout != shownLayout else { return }
+        defer { shownLayout = arrangement.layout }
+        layoutGlide = nil
+        guard shownLayout != nil, let spring = arrangement.spring, let top = topInWindow else { return }
+        layoutGlide = (top, spring, CACurrentMediaTime())
+    }
+
+    /// How far under the window's top the pager stands.
+    private var topInWindow: CGFloat? {
+        window.map { $0.frame.height - convert(bounds, to: nil).maxY }
+    }
+
+    /// Glides the pages from where they stood before a new layout moved the
+    /// pager to where it now stands, once the layout has moved it. A pager
+    /// the layout leaves where it stood glides nothing.
+    private func glideIntoLayout() {
+        guard let glide = layoutGlide, let top = topInWindow else { return }
+        guard CACurrentMediaTime() - glide.time < glide.spring.settlingDuration else {
+            layoutGlide = nil
+            return
+        }
+        guard abs(top - glide.top) > 0.5 else { return }
+        layoutGlide = nil
+        layer?.glideSublayers(
+            from: CGSize(width: 0, height: glide.top - top), along: glide.spring,
+            step: BrowserStagePiece.frameStep(on: window?.screen), waitsForFrame: true)
+    }
+
     func update(
         spaces: [SpaceModel], selectedSpaceID: UUID,
         isInteractionLocked: Bool, spaceStep: BrowserSpaceStep? = nil, reduceMotion: Bool,
@@ -134,6 +173,7 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         presentation: SpacePagerPresentation? = nil,
         contentTopInsets: [UUID: CGFloat] = [:],
         bands: SpaceSidebarBands? = nil,
+        pagesKey: Int? = nil,
         selectSpace: @escaping (UUID) -> UUID,
         makeRoot: @escaping (SpaceModel, Bool) -> SpacePageRoot<Content>
     ) {
@@ -148,8 +188,9 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         let lockChanged = self.isInteractionLocked != isInteractionLocked
         let topInsetsChanged = pendingContentTopInsets != contentTopInsets
         let refreshesAllRoots =
-            assignmentsChanged || accessPoliciesChanged
+            assignmentsChanged || accessPoliciesChanged || shownPagesKey != pagesKey
             || self.reduceMotion != reduceMotion || self.layoutDirection != layoutDirection
+        shownPagesKey = pagesKey
         shownAssignments = assignments
         shownAccessPolicies = accessPolicies
         let invalidatesMotion = refreshesAllRoots || isInteractionLocked
@@ -283,6 +324,7 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
             positionHosts()
             publishPresentation()
         }
+        glideIntoLayout()
     }
 
     func finishSettling() {
