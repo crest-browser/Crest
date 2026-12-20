@@ -49,6 +49,11 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
 
     /// The key of the sidebar's slide among the carrier layer's animations.
     private static var slideKey: String { "slide" }
+    /// The key of a new layout's fade among the chrome layers' animations.
+    private static var crossfadeKey: String { "layoutCrossfade" }
+    /// The key of the page's glide to its new top among its layer's
+    /// animations.
+    private static var pageGlideKey: String { "layoutGlide" }
 
     // MARK: - Variables
 
@@ -75,6 +80,8 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     private var topRoom = BrowserShellStageSpring(0)
     private var bottomRoom = BrowserShellStageSpring(0)
     private var secondaryRoom = BrowserShellStageSpring(0)
+    /// The layout the chrome was last drawn from.
+    var drawnLayout: DeviceLayout?
     /// Whether the sidebar's card carries the window's buttons.
     var carriesWindowControls = true {
         didSet {
@@ -216,6 +223,20 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
 
     // MARK: - Actions - Content
 
+    /// Fades the bars and both sides from what they show to what the next
+    /// draw gives them, over `duration`, as a new layout moves the chrome
+    /// between places. Core Animation plays the fade from the layers as they
+    /// stand, so nothing is laid out twice.
+    func crossfadeChrome(over duration: TimeInterval) {
+        for view in [pageBarHost, sidebarCarrier, secondaryHost] as [NSView] {
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = duration
+            fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            view.layer?.add(fade, forKey: Self.crossfadeKey)
+        }
+    }
+
     /// Gives the page's, the sidebar's and the page bar's hosting views their
     /// views.
     func show(
@@ -321,6 +342,27 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         secondaryRoom.move(to: insets.secondaryRoom, at: now, along: spring)
         needsLayout = true
         if isMoving { startClock() }
+    }
+
+    /// Takes `insets` at once, and glides the page's content along `spring`
+    /// from where its top stood. Core Animation plays the glide, so it keeps
+    /// its pace while the window lays out the chrome a new layout gives it.
+    func glide(to insets: BrowserShellStageInsets, along spring: Spring) {
+        let stood = topRoom.value(at: CACurrentMediaTime())
+        set(insets: insets, along: nil)
+        guard let layer = pageHost.layer, abs(stood - insets.top) > 0.5 else { return }
+        // From where a glide still under way shows the page, it begins with
+        // the frame that first shows it, after the new chrome is laid out.
+        let start = stood - insets.top + (layer.presentation()?.sublayerTransform.m42 ?? 0)
+        let glide = BrowserStagePiece.motion(
+            "sublayerTransform", on: layer, lasting: spring.settlingDuration,
+            step: BrowserStagePiece.frameStep(on: window?.screen)
+        ) { time in
+            let left = 1 - spring.value(target: CGFloat(1), time: time)
+            return NSValue(caTransform3D: CATransform3DMakeTranslation(0, start * left, 0))
+        }
+        layer.sublayerTransform = CATransform3DIdentity
+        layer.add(glide, forKey: Self.pageGlideKey)
     }
 
     /// The left end of the sidebar's place, along the window.

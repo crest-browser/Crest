@@ -58,6 +58,9 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                     .modifier(BrowserCommandPaletteBackgroundGuard(chrome: model.chrome))
             }
             .animation(chromeAnimation(CrestMotion.collection), value: sidebarEdge)
+            // A new layout, as a setting, a preset or a reset gives one,
+            // moves the chrome and the page into their new places.
+            .animation(chromeAnimation(CrestMotion.collection), value: model.browser.core.state.deviceLayout)
             .animation(
                 model.sidebarAnimation(
                     model.isSidebarApproachingDock
@@ -258,7 +261,8 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                 barsTakePage: { [chrome = model.chrome] in chrome.isBarFlyoutShown },
                 sideFlyouts: model.chrome.sideFlyouts,
                 insets: insets,
-                carriesWindowControls: plan.sidebarCarriesWindowControls
+                carriesWindowControls: plan.sidebarCarriesWindowControls,
+                layout: model.browser.core.state.deviceLayout
             ) {
                 BrowserSpacePageSurface(
                     model: model, transientBrowsing: transientBrowsing,

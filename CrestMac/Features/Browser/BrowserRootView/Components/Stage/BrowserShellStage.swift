@@ -35,6 +35,10 @@ struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View, Secondary: Vi
     /// Whether the sidebar's card carries the window's buttons, which a
     /// customized layout can stand elsewhere.
     var carriesWindowControls = true
+    /// The layout the chrome is drawn from. A new one, as a setting, a preset
+    /// or a reset gives, fades the bars and the sides into their new places
+    /// while the page glides to its new edges.
+    var layout: DeviceLayout?
     @ViewBuilder let page: Page
     @ViewBuilder let sidebar: Sidebar
     /// The window's bar along the top of the page, over the page and the
@@ -62,7 +66,14 @@ struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View, Secondary: Vi
         view.isInert = isInert
         view.barsTakePage = barsTakePage
         view.sideFlyouts = sideFlyouts
-        view.set(insets: insets, along: animates ? motion?.docking : nil)
+        let morphs = animates && motion != nil && view.drawnLayout != nil && view.drawnLayout != layout
+        view.drawnLayout = layout
+        if morphs {
+            view.crossfadeChrome(over: CrestMotion.chromeTransition)
+            view.glide(to: insets, along: CrestMotion.chromeSpring)
+        } else {
+            view.set(insets: insets, along: animates ? motion?.docking : nil)
+        }
         view.carriesWindowControls = carriesWindowControls
         view.show(page: page, sidebar: sidebar, pageBar: pageBar, secondary: secondary)
         view.place(placement, direction: context.environment.layoutDirection, motion: animates ? motion : nil)
