@@ -437,12 +437,12 @@ enum BrowserLayoutEdit {
         layout.regions = layout.regions.map { region in
             guard region.edge == edge, !edge.isSide else { return region }
             var kept = region.items.compactMap(BrowserLayoutPlan.row)
-            let rows = min(max(rows, kept.filter(holdsPieces).count), LayoutEdge.maximumBarRows)
+            let rows = min(max(rows, kept.filter(BrowserLayoutPlan.holdsPieces).count), LayoutEdge.maximumBarRows)
             guard kept.count != rows else { return region }
             while kept.count < rows {
                 kept.append(LayoutRow(id: UUID(), items: []))
             }
-            while kept.count > rows, let room = kept.lastIndex(where: { !holdsPieces($0) }) {
+            while kept.count > rows, let room = kept.lastIndex(where: { !BrowserLayoutPlan.holdsPieces($0) }) {
                 kept.remove(at: room)
             }
             var region = region
@@ -508,7 +508,7 @@ enum BrowserLayoutEdit {
     /// The fewest rows a drag leaves the bar along `edge` in `layout`: one
     /// for each row holding more than Flexible Spaces.
     static func leastRows(of edge: LayoutEdge, in layout: DeviceLayout) -> Int {
-        rows(of: edge, in: layout).filter(holdsPieces).count
+        rows(of: edge, in: layout).filter(BrowserLayoutPlan.holdsPieces).count
     }
 
     /// The ids of what keeps the bar along `edge` in `layout` its rows:
@@ -528,11 +528,6 @@ enum BrowserLayoutEdit {
     /// The rows of the bar along `edge` in `layout`.
     private static func rows(of edge: LayoutEdge, in layout: DeviceLayout) -> [LayoutRow] {
         layout.regions.first { $0.edge == edge }?.items.compactMap(BrowserLayoutPlan.row) ?? []
-    }
-
-    /// Whether `row` holds anything but Flexible Spaces, which a drag keeps.
-    private static func holdsPieces(_ row: LayoutRow) -> Bool {
-        row.items.contains { BrowserLayoutPlan.piece($0)?.kind != .flexibleSpace }
     }
 
     /// `layout` with the region along `edge` hiding until the pointer

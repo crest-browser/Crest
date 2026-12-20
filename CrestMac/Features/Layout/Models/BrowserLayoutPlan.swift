@@ -828,6 +828,14 @@ struct BrowserLayoutPlan {
         return held.owner.takesFromSide ? held : nil
     }
 
+    /// How far below the window's top the sidebar hangs while it floats
+    /// over the page: under the top bar, which runs over the side's place
+    /// while the sidebar is hidden, so what the bar holds stays in reach;
+    /// nil while there is no top bar, or it hides until pointed at.
+    @MainActor var floatingSidebarTop: CGFloat? {
+        top.flatMap { $0.hides ? nil : $0.height }
+    }
+
     /// Whether either bar stands over the side at `end`, or the window's
     /// corner holds pieces at the top bar's start there.
     @MainActor func barsReach(toward end: HorizontalEdge) -> Bool {
@@ -849,6 +857,12 @@ struct BrowserLayoutPlan {
     /// each corner keeps.
     @MainActor static func row(of corner: LayoutCornerRegion) -> LayoutRow {
         LayoutRow(id: cornerRowIDs[corner.corner.tag % cornerRowIDs.count], items: corner.items)
+    }
+
+    /// Whether `row` holds anything but Flexible Spaces, which draw nothing
+    /// outside the editor.
+    @MainActor static func holdsPieces(_ row: LayoutRow) -> Bool {
+        row.items.contains { piece($0)?.kind != .flexibleSpace }
     }
 
     /// Whether `id` names a corner's row rather than one a region holds.

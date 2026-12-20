@@ -105,23 +105,9 @@ struct SpaceSidebarContent: View {
         }
     }
 
-    /// Whether the Space's pinned extensions stand in their strip above its
-    /// tabs: outside a layout, unless the page cards' bars carry them, with
-    /// the address bar on top. A layout shows them only where it places its
-    /// Pinned Extensions piece.
-    private var showsExtensionStrip: Bool {
-        layoutParts == nil && !addressBarPlacement.showsBarInPageCards
-    }
-
     private var browsingContent: some View {
+        // The Space's sections stand one under the other.
         VStack(spacing: 0) {
-            // They act on the page the window shows, so a page standing for
-            // another Space leaves them out.
-            if showsExtensionStrip, !actsAsShown, !browser.isDeleting(space.id) {
-                SpaceSidebarExtensionCells(space: space, browser: browser, pages: pages)
-                    // Above the pinned tabs, so the selected pin's glow slides under it.
-                    .zIndex(1)
-            }
             SpaceSidebarBrowsingContent(
                 space: space,
                 browser: browser,
@@ -157,10 +143,11 @@ struct SpaceSidebarContent: View {
             dismissOnBlankSpace: dismissUtilityOnBlankSpace,
             chooseSurface: chooseUtilitySurface,
             openPage: openLibraryPage,
-            // A customized layout's field turns into the Library's search
-            // where it stands in the Library's side; elsewhere the Library
-            // searches in its own pane.
-            showsSearch: layoutParts.map { !$0.fieldSearches } ?? addressBarPlacement.showsBarInPageCards,
+            // The layout's field turns into the Library's search where it
+            // stands in the Library's side; elsewhere, and in the Space
+            // manager's cards, which hold no field, the Library searches in
+            // its own pane.
+            showsSearch: layoutParts.map { !$0.fieldSearches } ?? true,
             searchFocusRequest: utilitySearchFocusRequest,
             consumeSearchFocusRequest: consumeUtilitySearchFocusRequest
         )
@@ -223,10 +210,6 @@ struct SpaceSidebarContent: View {
         } else {
             shownSurface = nil
         }
-    }
-
-    private var addressBarPlacement: BrowserAddressBarPlacement {
-        BrowserDeviceAppearanceStore.shared.addressBarPlacement
     }
 
     private func beginCreatingFolder() {

@@ -20,6 +20,7 @@ struct BrowserLayoutSideContent: View {
     @State private var standalonePagerPresentation = SpacePagerPresentation()
     @State private var sidebarBands = SpaceSidebarBands()
     @Environment(\.browserSidebarArrangement) private var arrangement
+    @Environment(\.browserSidebarStagedPresentation) private var stagedPresentation
     /// The width the side is given, which may be less than its own.
     @State private var givenWidth: CGFloat?
 
@@ -40,7 +41,23 @@ struct BrowserLayoutSideContent: View {
 
     /// Whether the side reaches the window's top under its title bar.
     private var reachesTop: Bool {
-        context.plan.insets(of: shown).top == 0
+        !floatsBelowBar && context.plan.insets(of: shown).top == 0
+    }
+
+    /// Whether the side floats over the page below the top bar, which runs
+    /// over its place while it is hidden.
+    private var floatsBelowBar: Bool {
+        guard let stagedPresentation, stagedPresentation.showsSidebar, !stagedPresentation.reservesSidebarWidth
+        else { return false }
+        return context.plan.floatingSidebarTop != nil
+    }
+
+    /// What the side leads with: a row the window's corner left with no
+    /// pieces, as it holds what the row held, takes no room while the side
+    /// floats below the top bar, which stands for it.
+    private var head: [LayoutItem] {
+        guard floatsBelowBar else { return shown.head }
+        return shown.head.filter { BrowserLayoutPlan.row($0).map(BrowserLayoutPlan.holdsPieces) ?? true }
     }
 
     /// Whether the side reaches the window's top and starts with no row of
@@ -53,7 +70,7 @@ struct BrowserLayoutSideContent: View {
     /// whether it keeps the room round itself, as a row's band and the
     /// Space's pages do.
     private var blocks: [(id: UUID, isBand: Bool)] {
-        let head = lines(of: shown.head).map { ($0.id, isBand($0)) }
+        let head = lines(of: head).map { ($0.id, isBand($0)) }
         let space = shown.spacePieces.isEmpty ? [] : [(Self.spaceBlock, holdsPager && shown.mountsPager)]
         return head + space + lines(of: shown.foot).map { ($0.id, isBand($0)) }
     }
@@ -78,10 +95,10 @@ struct BrowserLayoutSideContent: View {
         let gap = BrowserLayoutPlan.blockGap
         let grid = grid
         BrowserLayoutColumnFit {
-            ForEach(lines(of: shown.head)) { line in
+            ForEach(lines(of: head)) { line in
                 lineView(
                     line, grid: grid,
-                    isTitleRow: reachesTop && line.id == shown.head.first.map(BrowserLayoutPlan.identity),
+                    isTitleRow: reachesTop && line.id == head.first.map(BrowserLayoutPlan.identity),
                     blendsInk: true
                 )
                 .padding(.top, Self.gap(before: line.id, in: blocks))

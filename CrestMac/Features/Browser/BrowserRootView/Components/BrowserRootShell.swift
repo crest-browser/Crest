@@ -419,6 +419,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             isRevealedByPointer: model.isFloatingSidebarRevealedByPointer,
             isResizing: model.sidebarWidthTransaction.isResizing,
             isMorphing: model.isSidebarMorphing,
+            topBarHeight: plan.floatingSidebarTop,
             hoverChanged: { model.sidebarSurfaceHoverChanged($0, reduceMotion: reduceMotion) },
             content: {
                 content()
