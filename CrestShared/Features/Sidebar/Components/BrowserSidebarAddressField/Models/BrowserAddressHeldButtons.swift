@@ -4,16 +4,21 @@ import SwiftUI
 /// layout places them. One that keeps its room stands at the field's edge;
 /// one that shows on hover floats just inside those over the address while
 /// the pointer is over the field, as a tab's close button floats over its
-/// title, so nothing moves as it comes and goes.
+/// title, so nothing moves as it comes and goes. The field's owner draws
+/// each one.
 @MainActor
 struct BrowserAddressHeldButtons {
     // MARK: - Types
 
-    /// One button the field holds, as it draws.
+    /// One button the field holds, where it stands.
     struct Button: Identifiable {
-        let id: UUID
+        /// The layout's button this one draws.
+        let held: LayoutHeldButton
+        /// Whether it floats over the address on hover rather than keeping
+        /// its room at the edge.
         let showsOnHover: Bool
-        let view: AnyView
+
+        var id: UUID { held.id }
     }
 
     // MARK: - Static Variables

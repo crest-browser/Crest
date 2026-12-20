@@ -47,8 +47,9 @@ struct SpaceSidebarAddressBand: View {
     /// today's: Copy Link while the person turned it on, and the Site
     /// Controls at the end.
     var held: [LayoutHeldButton]? = nil
-    /// How a held button that isn't the field's own draws.
-    var heldButton: (LayoutHeldButton) -> AnyView = { _ in AnyView(EmptyView()) }
+    /// The layout whose pieces draw the held buttons that aren't the
+    /// field's own, or nil where the field holds only its own.
+    var heldPieces: BrowserLayoutPieceContext? = nil
     /// The Space the field shows whatever the pager does, as a field that
     /// pages with a swipe draws each Space in view; nil follows the pager's
     /// heading.
@@ -77,6 +78,8 @@ struct SpaceSidebarAddressBand: View {
             if siteControl != nil, let page = displayedPage, page.credentialHeldSaveCandidate != nil {
                 BrowserAddressSavePasswordButton(page: page)
             }
+        } heldButton: {
+            heldView($0.held)
         }
         .contentTransition(.opacity)
         .animation(
@@ -133,36 +136,48 @@ struct SpaceSidebarAddressBand: View {
             ?? BrowserLayoutPlan.standardHolds(
                 showsSiteControls: showsSiteControlButton,
                 showsCopyLink: BrowserDeviceAppearanceStore.shared.address.showsCopyURLButton)
-        func drawn(_ held: LayoutHeldButton) -> BrowserAddressHeldButtons.Button? {
-            guard let view = view(of: held) else { return nil }
-            return BrowserAddressHeldButtons.Button(id: held.id, showsOnHover: held.showsOnHover, view: view)
+        func placed(_ held: LayoutHeldButton) -> BrowserAddressHeldButtons.Button? {
+            shows(held) ? BrowserAddressHeldButtons.Button(held: held, showsOnHover: held.showsOnHover) : nil
         }
         return BrowserAddressHeldButtons(
-            leading: buttons.filter(\.leads).compactMap(drawn),
-            trailing: buttons.filter { !$0.leads }.compactMap(drawn))
+            leading: buttons.filter(\.leads).compactMap(placed),
+            trailing: buttons.filter { !$0.leads }.compactMap(placed))
     }
 
-    private func view(of held: LayoutHeldButton) -> AnyView? {
+    /// Whether the field shows `held` now: the site's buttons only while a
+    /// live site shows and the field isn't being edited, Copy Link kept at
+    /// the edge only where the field has room for it or the pointer is over
+    /// it, and any other where the layout draws it.
+    private func shows(_ held: LayoutHeldButton) -> Bool {
         let followsSite = held.kind == .siteControls || held.kind == .copyLink
-        if followsSite, isEditing.wrappedValue { return nil }
+        if followsSite, isEditing.wrappedValue { return false }
+        if held.kind == .siteControls { return siteControl != nil }
+        if held.kind == .copyLink {
+            return siteControl != nil && displayedPage?.live.documentURL != nil
+                && (held.showsOnHover || isHovering || hasRoomForCopyURLButton)
+        }
+        return heldPieces != nil
+    }
+
+    @ViewBuilder private func heldView(_ held: LayoutHeldButton) -> some View {
         if held.kind == .siteControls {
-            guard let siteControl else { return nil }
-            // A new page to ask for makes a new control, so the popover open
-            // for one page never shows another's.
-            return AnyView(
+            if let siteControl {
+                // A new page to ask for makes a new control, so the popover
+                // open for one page never shows another's.
                 BrowserSiteControlButton(configuration: siteControl)
                     .id(ObjectIdentifier(siteControl.page))
-                    .waitingPromptHosts(of: pages))
+                    .waitingPromptHosts(of: pages)
+            }
+        } else if held.kind == .copyLink {
+            if let page = displayedPage {
+                BrowserAddressCopyURLButton(page: page)
+            }
+        } else if let heldPieces {
+            BrowserLayoutPieceView(
+                piece: LayoutPiece(
+                    id: held.id, kind: held.kind, units: 1, grows: false, breadth: 0, weight: 1, holds: nil),
+                form: .held, context: heldPieces)
         }
-        if held.kind == .copyLink {
-            // Kept at the edge, it gives its room back to the address in a
-            // narrow field until the pointer comes.
-            guard siteControl != nil, let page = displayedPage, page.live.documentURL != nil,
-                held.showsOnHover || isHovering || hasRoomForCopyURLButton
-            else { return nil }
-            return AnyView(BrowserAddressCopyURLButton(page: page))
-        }
-        return heldButton(held)
     }
 
     /// The Space the field shows: the one the pager is on its way to while

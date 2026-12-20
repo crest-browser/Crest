@@ -19,11 +19,24 @@ struct BrowserLayoutAddressPicture: View {
 
     var body: some View {
         if let space = context.model.browser.shownSpace {
-            BrowserSidebarAddressField(configuration: configuration(in: space))
-                .modifier(SurfaceToneAppearance())
-                .allowsHitTesting(false)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(LayoutPieceKind.addressField.title))
+            BrowserSidebarAddressField(configuration: configuration(in: space)) {
+                EmptyView()
+            } trailingAccessory: {
+                EmptyView()
+            } heldButton: { button in
+                Image(systemName: button.held.kind.symbol)
+                    .font(.system(size: BrowserTabTrailingControlMetrics.pointer.glyphSize, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(
+                        width: BrowserSiteControlMetrics.triggerSize.width,
+                        height: BrowserSiteControlMetrics.triggerSize.height
+                    )
+                    .opacity(button.held.showsOnHover ? 0.45 : 1)
+            }
+            .modifier(SurfaceToneAppearance())
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(LayoutPieceKind.addressField.title))
         }
     }
 
@@ -55,20 +68,10 @@ struct BrowserLayoutAddressPicture: View {
     /// place, faint, so the picture shows where it floats.
     private var heldButtons: BrowserAddressHeldButtons {
         let held = context.plan.heldButtons(of: piece)
-        func drawn(_ button: LayoutHeldButton) -> BrowserAddressHeldButtons.Button {
-            BrowserAddressHeldButtons.Button(
-                id: button.id, showsOnHover: false,
-                view: AnyView(
-                    Image(systemName: button.kind.symbol)
-                        .font(.system(size: BrowserTabTrailingControlMetrics.pointer.glyphSize, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .frame(
-                            width: BrowserSiteControlMetrics.triggerSize.width,
-                            height: BrowserSiteControlMetrics.triggerSize.height
-                        )
-                        .opacity(button.showsOnHover ? 0.45 : 1)))
+        func placed(_ button: LayoutHeldButton) -> BrowserAddressHeldButtons.Button {
+            BrowserAddressHeldButtons.Button(held: button, showsOnHover: false)
         }
         return BrowserAddressHeldButtons(
-            leading: held.filter(\.leads).map(drawn), trailing: held.filter { !$0.leads }.map(drawn))
+            leading: held.filter(\.leads).map(placed), trailing: held.filter { !$0.leads }.map(placed))
     }
 }

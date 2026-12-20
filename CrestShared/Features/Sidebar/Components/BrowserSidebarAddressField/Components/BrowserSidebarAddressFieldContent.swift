@@ -1,14 +1,18 @@
 import SwiftUI
 
 /// The single row inside the address field: leading glyph or site control, the
-/// address itself, the clear control, and the trailing site control.
+/// address itself, the clear control, the trailing site control, and the
+/// buttons the layout puts in the field.
 struct BrowserSidebarAddressFieldContent<
     LeadingAccessory: View,
-    TrailingAccessory: View
+    TrailingAccessory: View,
+    HeldButton: View
 >: View {
     let configuration: BrowserSidebarAddressFieldConfiguration
     private let leadingAccessory: LeadingAccessory
     private let trailingAccessory: TrailingAccessory
+    /// How each button the field holds draws.
+    private let heldButton: (BrowserAddressHeldButtons.Button) -> HeldButton
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Whether the pointer is over the field, which brings out the buttons it
@@ -18,11 +22,13 @@ struct BrowserSidebarAddressFieldContent<
     init(
         configuration: BrowserSidebarAddressFieldConfiguration,
         @ViewBuilder leadingAccessory: () -> LeadingAccessory,
-        @ViewBuilder trailingAccessory: () -> TrailingAccessory
+        @ViewBuilder trailingAccessory: () -> TrailingAccessory,
+        @ViewBuilder heldButton: @escaping (BrowserAddressHeldButtons.Button) -> HeldButton
     ) {
         self.configuration = configuration
         self.leadingAccessory = leadingAccessory()
         self.trailingAccessory = trailingAccessory()
+        self.heldButton = heldButton
     }
 
     var body: some View {
@@ -122,7 +128,7 @@ struct BrowserSidebarAddressFieldContent<
 
     private func heldRow(_ buttons: [BrowserAddressHeldButtons.Button]) -> some View {
         HStack(spacing: configuration.metrics.accessorySpacing) {
-            ForEach(buttons) { $0.view }
+            ForEach(buttons) { heldButton($0) }
         }
     }
 

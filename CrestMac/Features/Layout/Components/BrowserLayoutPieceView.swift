@@ -653,14 +653,7 @@ struct BrowserLayoutPieceView: View {
             // prompts; the field keeps its other buttons.
             showsSiteControlButton: !context.plan.showsSiteControlsAlone,
             held: context.plan.heldButtons(of: piece),
-            heldButton: { held in
-                AnyView(
-                    BrowserLayoutPieceView(
-                        piece: LayoutPiece(
-                            id: held.id, kind: held.kind, units: 1, grows: false, breadth: 0, weight: 1,
-                            holds: nil),
-                        form: .held, context: context))
-            },
+            heldPieces: context,
             showing: showing
         )
         .modifier(SurfaceToneAppearance())
