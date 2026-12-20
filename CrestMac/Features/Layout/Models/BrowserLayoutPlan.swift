@@ -378,8 +378,7 @@ struct BrowserLayoutPlan {
     /// hidden: the window keeps its buttons where they stand, and the way
     /// back to its sidebar beside them.
     private mutating func lendWindowButtons() {
-        guard let primary, let top, !top.hides, let head = primary.region.items.first, let row = Self.row(head),
-            Self.startsWithWindowButtons(primary.region.items),
+        guard lendsWindowButtons, let primary, let top, let head = primary.region.items.first, let row = Self.row(head),
             let barIndex = top.region.items.firstIndex(where: { Self.row($0) != nil }),
             let barRow = Self.row(top.region.items[barIndex])
         else { return }
@@ -398,6 +397,15 @@ struct BrowserLayoutPlan {
         bar.wraps = top.wraps
         bar.isConcealed = top.isConcealed
         self.top = bar
+    }
+
+    /// Whether the sidebar lends the window's buttons to a top bar while it
+    /// is hidden: its side leads with them, and a top bar stays on show.
+    private var lendsWindowButtons: Bool {
+        guard let primary, let top, !top.hides, let head = primary.region.items.first, Self.row(head) != nil,
+            top.region.items.contains(where: { Self.row($0) != nil })
+        else { return false }
+        return Self.startsWithWindowButtons(primary.region.items)
     }
 
     // MARK: - Actions - Wrapping
@@ -645,9 +653,12 @@ struct BrowserLayoutPlan {
         }
     }
 
-    /// Whether the sidebar's card carries the window's buttons.
+    /// Whether the sidebar's card carries the window's buttons as it slides,
+    /// which wait off it until it lands. A sidebar that lends them to a top
+    /// bar while it hides leaves them where they stand instead, in the
+    /// window's corner either way.
     var sidebarCarriesWindowControls: Bool {
-        primary?.holdsWindowButtons ?? false
+        (primary?.holdsWindowButtons ?? false) && !lendsWindowButtons
     }
 
     /// Whether a page's prompts ask in the sidebar: where the sidebar holds
