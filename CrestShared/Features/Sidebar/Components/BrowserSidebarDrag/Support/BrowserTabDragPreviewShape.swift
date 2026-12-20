@@ -37,6 +37,17 @@ struct BrowserTabDragPreviewShape: Equatable, Sendable {
         resolveCornerRadius: { layerCornerRadius in layerCornerRadius }
     )
 
+    /// The favicon alone, on a small plate: the tab carried over the parts
+    /// across another tab's row, which a row would cover.
+    static let favicon = BrowserTabDragPreviewShape(
+        name: "favicon",
+        titleOpacity: 0,
+        contentCentering: 1,
+        cardContentWeight: 0,
+        resolveSize: { _, _ in BrowserTabDragPreviewLayout.faviconSize },
+        resolveCornerRadius: { layerCornerRadius in layerCornerRadius }
+    )
+
     /// A card in the split-view content area.
     static let webpageCard = BrowserTabDragPreviewShape(
         name: "webpageCard",

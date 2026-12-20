@@ -42,6 +42,9 @@ struct BrowserSidebarFloatingLift: Equatable, Sendable {
     var contentIndent: CGFloat = 0
     var landing: BrowserSidebarReorderLanding?
     var constraintMessage: String?
+    /// What letting go makes, named under the carried favicon, while the
+    /// lift lies over a part of a tab's row.
+    var dropPart: BrowserSidebarTabDrop.Part?
 
     /// The Space profile the preview resolves favicons against.
     var profileID: UUID {

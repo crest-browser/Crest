@@ -2,9 +2,9 @@ import SwiftUI
 
 /// The parts an open tab's row, or a split's one row, shows while a lift over
 /// its middle would make a split or a folder with it: each part pictures what
-/// letting go there makes, and the one under the pointer is lit and named.
-/// The parts grow in as the lift reaches the row, and the lit plate glides
-/// from part to part.
+/// letting go there makes, and the one under the pointer is lit. The bubble
+/// under the carried favicon names it. The parts grow in as the lift reaches
+/// the row, and the lit plate glides from part to part.
 ///
 /// Which parts stand, and which is lit, is resolved by
 /// `BrowserSidebarReorderState` from the core's drop targets and the measured
@@ -27,7 +27,7 @@ struct BrowserSidebarTabDropZones: View {
         ZStack {
             if let highlight = state.tabDropHighlight, highlight.rowID == rowID {
                 BrowserSidebarTabDropParts(
-                    highlight: highlight, cornerRadius: cornerRadius, glide: glide
+                    highlight: highlight, cornerRadius: cornerRadius, glide: glide, namesLitPart: false
                 )
                 .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
             }
@@ -49,7 +49,8 @@ struct BrowserSidebarTabDropZones: View {
 
 /// The ground over a row or a chip, the parts across it and the lit plate,
 /// which glides from part to part. The tab strip across a bar draws them over
-/// the chip a carried chip is held still on.
+/// the chip a carried chip is held still on, and names the lit part on it;
+/// the sidebar names it in a bubble under the carried favicon instead.
 struct BrowserSidebarTabDropParts: View {
     // MARK: - Static Variables
 
@@ -65,6 +66,8 @@ struct BrowserSidebarTabDropParts: View {
     let highlight: BrowserSidebarTabDrop.Highlight
     let cornerRadius: CGFloat
     let glide: Animation?
+    /// Whether the lit part carries its name where it has the room.
+    var namesLitPart = true
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -90,7 +93,7 @@ struct BrowserSidebarTabDropParts: View {
                     .offset(x: inset + CGFloat(highlight.lit) * (width + gap), y: inset)
                     .animation(glide, value: highlight.lit)
                 ForEach(Array(highlight.parts.enumerated()), id: \.offset) { index, part in
-                    BrowserSidebarTabDropPartLabel(part: part, isLit: index == highlight.lit)
+                    BrowserSidebarTabDropPartLabel(part: part, isLit: index == highlight.lit, isNamed: namesLitPart)
                         .frame(width: width, height: height)
                         .offset(x: inset + CGFloat(index) * (width + gap), y: inset)
                 }
@@ -101,34 +104,37 @@ struct BrowserSidebarTabDropParts: View {
     }
 }
 
-/// What a part makes: a picture of the split's tabs, the carried one filled,
-/// or a folder, named while lit where the part has the room.
+/// What a part makes, pictured, and named while lit where the part has the
+/// room and `isNamed` asks for it.
 private struct BrowserSidebarTabDropPartLabel: View {
     let part: BrowserSidebarTabDrop.Part
     let isLit: Bool
+    let isNamed: Bool
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: CrestSpacing.small) {
-                picture
-                if isLit {
-                    Text(title)
+                BrowserSidebarTabDropPartPicture(part: part)
+                if isLit && isNamed {
+                    Text(part.title)
                         .font(.callout.weight(.semibold))
                         .lineLimit(1)
                         .fixedSize()
                 }
             }
-            picture
+            BrowserSidebarTabDropPartPicture(part: part)
         }
         .foregroundStyle(.primary)
         .opacity(isLit ? 1 : 0.7)
     }
+}
 
-    private var title: LocalizedStringKey {
-        part.makesFolder ? "Folder" : part.slots > 2 ? "Add to Split" : "Split"
-    }
+/// What a part makes: a picture of the split's tabs, the carried one filled,
+/// or a folder.
+struct BrowserSidebarTabDropPartPicture: View {
+    let part: BrowserSidebarTabDrop.Part
 
-    @ViewBuilder private var picture: some View {
+    var body: some View {
         if part.makesFolder {
             Image(systemName: "folder.badge.plus")
                 .imageScale(.medium)

@@ -24,6 +24,12 @@ struct BrowserSidebarTabDrop: Hashable, Sendable {
         /// Where the lift stands among those tabs.
         let carriedSlot: Int
 
+        /// What letting go over the part makes, as the part and the bubble
+        /// under the carried tab name it.
+        var title: LocalizedStringResource {
+            makesFolder ? "New Folder" : slots > 2 ? "Add to Split" : "Split"
+        }
+
         /// Where the core lands a lift let go over this part.
         var landing: SidebarLandingPlace {
             makesFolder
@@ -43,6 +49,11 @@ struct BrowserSidebarTabDrop: Hashable, Sendable {
         let parts: [Part]
         /// The part the pointer is over.
         let lit: Int
+
+        /// What letting go where the pointer is makes.
+        var litPart: Part {
+            parts[lit]
+        }
     }
 
     // MARK: - Variables

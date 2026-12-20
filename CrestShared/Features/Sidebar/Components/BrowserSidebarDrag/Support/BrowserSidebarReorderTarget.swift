@@ -73,6 +73,13 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
         /// The parts across the row the lift lands on, lit where it is, or
         /// nil for a landing that lands on no tab's row.
         let tabDrop: BrowserSidebarTabDrop.Highlight?
+
+        /// Whether a lift let go here glides into a surface that stands
+        /// already, a folder, a Space or the part of a tab's row, and fades
+        /// there, rather than settling into a row that opens for it.
+        var landsOnSurface: Bool {
+            landingZone != nil || tabDrop != nil
+        }
         private let resolveVerdict:
             @MainActor @Sendable (BrowserSidebarLiftPlan, DropTargetList) -> BrowserSidebarDropVerdict
         private let resolveDrop:
@@ -160,7 +167,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
         /// Make a split or a folder with an open tab, as the lit part of its
         /// row says.
         static func tabRow(_ highlight: BrowserSidebarTabDrop.Highlight) -> Self {
-            let part = highlight.parts[highlight.lit]
+            let part = highlight.litPart
             let rowID = highlight.rowID
             return Self(
                 identity: .tabRow(rowID, part: highlight.lit),
@@ -175,9 +182,14 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 resolveDrop: { _, _, _ in
                     BrowserSidebarDrop(landing: part.landing)
                 },
-                resolvePreviewShape: { _ in .row },
+                resolvePreviewShape: { _ in .favicon },
                 resolveLandingFrame: { layout, _, rows in
-                    rows[rowID].flatMap { layout.frame(for: $0.row) }
+                    rows[rowID].flatMap { layout.frame(for: $0.row) }.map { frame in
+                        let width = frame.width / CGFloat(max(highlight.parts.count, 1))
+                        return CGRect(
+                            x: frame.minX + width * CGFloat(highlight.lit), y: frame.minY, width: width,
+                            height: frame.height)
+                    }
                 }
             )
         }

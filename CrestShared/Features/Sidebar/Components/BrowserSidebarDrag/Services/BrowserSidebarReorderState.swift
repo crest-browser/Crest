@@ -875,7 +875,8 @@ final class BrowserSidebarReorderState {
                 visibleZones(in: targetSpace).first { $0.target == target && $0.frame.contains(pointer) }?.frame
             }
         guard let frame, !frame.isEmpty else { return nil }
-        let landing = BrowserSidebarReorderLanding(frame: frame, joinsSurface: zone != nil)
+        let landing = BrowserSidebarReorderLanding(
+            frame: frame, joinsSurface: resolvedTarget?.kind.landsOnSurface == true)
         guard landingPresenter?.retainPreview(for: landing, of: preview.item, from: self) == true else { return nil }
         preview.landing = landing
         return preview
@@ -1082,7 +1083,8 @@ final class BrowserSidebarReorderState {
             pinnedTileSize: pinnedSize,
             sidebarBounds: pinned?.frame,
             contentIndent: contentIndent(of: lift.section, in: lift.item.spaceAssignment),
-            constraintMessage: constraintMessage
+            constraintMessage: constraintMessage,
+            dropPart: constraintMessage == nil ? resolvedTarget?.kind.tabDrop?.litPart : nil
         )
     }
 
