@@ -68,12 +68,12 @@ struct BrowserSidebarSplitGroupRowConfiguration {
     /// under its header, to its header and the tab the window shows.
     var isCollapsed: Bool { choices.isCollapsed }
 
-    /// Whether the person opened the split out in a pointer sidebar, its tabs
-    /// listed under its header rather than side by side in one row.
-    var isOpened: Bool { choices.isOpened }
+    /// Whether a pointer sidebar shows the split as one row of its tabs side by
+    /// side: as the person chose for it, or as Compact Splits says.
+    var isCompact: Bool { choices.isCompact ?? BrowserDeviceAppearanceStore.shared.compactSplits }
 
     /// Whether the sidebar shows the split as one row of its tabs side by side.
-    var showsOneRow: Bool { capabilities.showsSplitsInOneRow && !isOpened }
+    var showsOneRow: Bool { capabilities.showsSplitsInOneRow && isCompact }
 
     /// The members the split lists: every one, except in a touch sidebar while
     /// it is collapsed, which keeps only the one the window shows, as a
@@ -84,7 +84,7 @@ struct BrowserSidebarSplitGroupRowConfiguration {
 
     /// Whether the split's disclosure stands closed: one row in a pointer
     /// sidebar, and collapsed in a touch one.
-    var isClosed: Bool { capabilities.showsSplitsInOneRow ? !isOpened : isCollapsed }
+    var isClosed: Bool { capabilities.showsSplitsInOneRow ? isCompact : isCollapsed }
 
     /// The Space's look as the sidebar draws it, for the folder surface the
     /// split wears, or nil for a row drawn for a Space the sidebar no longer

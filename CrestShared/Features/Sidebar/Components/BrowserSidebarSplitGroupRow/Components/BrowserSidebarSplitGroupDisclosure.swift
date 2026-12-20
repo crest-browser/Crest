@@ -22,14 +22,14 @@ struct BrowserSidebarSplitGroupDisclosure: View {
                 Image(systemName: "chevron.right")
                     .font(.system(size: glyphSize, weight: .bold))
                     .foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(configuration.isOpened && !reduceMotion ? 90 : 0))
+                    .rotationEffect(.degrees(!configuration.isCompact && !reduceMotion ? 90 : 0))
                     .opacity(isHovering ? 1 : 0)
                     .accessibilityHidden(true)
             }
             .contentShape(.rect)
-            .onHover { isHovering = $0 }
+            .modifier(BrowserPlatformRowHoverModifier(isHovering: $isHovering))
             .animation(CrestMotion.disclosure.unlessReducingMotion(reduceMotion), value: isHovering)
-            .animation(CrestMotion.disclosure.unlessReducingMotion(reduceMotion), value: configuration.isOpened)
+            .animation(CrestMotion.disclosure.unlessReducingMotion(reduceMotion), value: configuration.isCompact)
         } else {
             CrestDisclosureIcon(isCollapsed: configuration.isCollapsed, glyphSize: glyphSize) {
                 BrowserSidebarSplitGroupIcon(configuration: configuration)

@@ -91,7 +91,9 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
             Menu(SettingsItem.PinLayout, PinLayout.All, appearance => appearance.PinLayout, layout => new SettingsPinLayoutText(layout),
                 layout => new ChoosePinLayout(layout), offered: context => !context.Platform.SupportsLayoutEditor),
             Switch(SettingsItem.UsesWebsitePinColor, AppearanceSwitch.UsesWebsitePinColor),
-            Switch(SettingsItem.DimsUnloadedTabs, AppearanceSwitch.DimsUnloadedTabs)
+            Switch(SettingsItem.DimsUnloadedTabs, AppearanceSwitch.DimsUnloadedTabs),
+            Switch(SettingsItem.CompactSplits, AppearanceSwitch.CompactSplits,
+                offered: context => context.Platform.Sidebar.ShowsSplitsInOneRow)
         ], offersReset: true),
         new(SettingsSection.TabStatus, [
             Segments(SettingsItem.TabStatusStyle, TabStatusStyle.All, appearance => appearance.Tabs.StatusStyle,

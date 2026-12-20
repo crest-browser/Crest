@@ -43,7 +43,7 @@ internal sealed class SyncWireField {
     public static readonly SyncWireField TitleModifiedAt = new(StoredSessionCodec.Key.TitleModifiedAt, Kinds.Timestamp);
     public static readonly SyncWireField SavedTabsExpansionModifiedAt = new(StoredSessionCodec.Key.SavedTabsExpansionModifiedAt, Kinds.Timestamp);
     public static readonly SyncWireField CollapseModifiedAt = new(StoredSessionCodec.Key.CollapseModifiedAt, Kinds.Timestamp);
-    public static readonly SyncWireField OpenModifiedAt = new(StoredSessionCodec.Key.OpenModifiedAt, Kinds.Timestamp);
+    public static readonly SyncWireField CompactModifiedAt = new(StoredSessionCodec.Key.CompactModifiedAt, Kinds.Timestamp);
     public static readonly SyncWireField IconCollapseModifiedAt = new(StoredSessionCodec.Key.IconCollapseModifiedAt, Kinds.Timestamp);
     public static readonly SyncWireField IconModifiedAt = new(StoredSessionCodec.Key.IconModifiedAt, Kinds.Timestamp);
     public static readonly SyncWireField TintModifiedAt = new(StoredSessionCodec.Key.TintModifiedAt, Kinds.Timestamp);
@@ -64,7 +64,7 @@ internal sealed class SyncWireField {
 
     public static IReadOnlyList<SyncWireField> All { get; } = [
         Id, RawValue, ProfileId, SpaceId, DeviceId, FolderId, ParentId, OrderAnchorTabId, SplitGroupId, LastActivatedAt,
-        PositionModifiedAt, TitleModifiedAt, SavedTabsExpansionModifiedAt, CollapseModifiedAt, OpenModifiedAt, IconCollapseModifiedAt,
+        PositionModifiedAt, TitleModifiedAt, SavedTabsExpansionModifiedAt, CollapseModifiedAt, CompactModifiedAt, IconCollapseModifiedAt,
         IconModifiedAt, TintModifiedAt, ArchivedAt, DeletedAt, FirstVisitedAt, LastVisitedAt, CredentialsEnabledModifiedAt, AccessPolicyModifiedAt, SharedProfileId,
         MembershipModifiedAt, SeparatesPinnedTabsModifiedAt, ProtectionModifiedAt, CurrentTabCleanupModifiedAt, EmptiedAt, HeldAt,
         MadeByTidy

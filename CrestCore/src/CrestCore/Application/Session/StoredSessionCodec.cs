@@ -53,7 +53,7 @@ internal static partial class StoredSessionCodec {
         public const string ChargeWeight = "chargeWeight";
         public const string ChecksSpelling = "checksSpelling";
         public const string CollapseModifiedAt = "collapseModifiedAt";
-        public const string OpenModifiedAt = "openModifiedAt";
+        public const string CompactModifiedAt = "compactModifiedAt";
         public const string IconCollapseModifiedAt = "iconCollapseModifiedAt";
         public const string Color = "color";
         public const string ColorGradients = "colorGradients";
@@ -99,7 +99,7 @@ internal static partial class StoredSessionCodec {
         public const string IconStyle = "iconStyle";
         public const string Id = "id";
         public const string IsCollapsed = "isCollapsed";
-        public const string IsOpened = "isOpened";
+        public const string IsCompact = "isCompact";
         public const string IsCollapsedToIcons = "isCollapsedToIcons";
         public const string IsEnabled = "isEnabled";
         public const string IsGroup = "isGroup";

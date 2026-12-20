@@ -137,7 +137,7 @@ internal static partial class StoredSessionCodec {
             Text(value[Key.CustomIconSymbol]), OptionalDate(value[Key.IconModifiedAt]),
             value[Key.Tint] is JsonObject tint ? DecodeColor(tint) : null, OptionalDate(value[Key.TintModifiedAt]),
             Flag(value[Key.IsCollapsed]) ?? false, OptionalDate(value[Key.CollapseModifiedAt]),
-            Flag(value[Key.IsOpened]) ?? false, OptionalDate(value[Key.OpenModifiedAt]),
+            Flag(value[Key.IsCompact]), OptionalDate(value[Key.CompactModifiedAt]),
             Flag(value[Key.IsCollapsedToIcons]) ?? false, OptionalDate(value[Key.IconCollapseModifiedAt]));
     }
 
@@ -153,9 +153,10 @@ internal static partial class StoredSessionCodec {
         // collapsed writes back as it was.
         if (group.IsCollapsed) value[Key.IsCollapsed] = true;
         PutEdit(value, Key.CollapseModifiedAt, group.CollapseModifiedAt);
-        // A split shown as one row writes no flag either.
-        if (group.IsOpened) value[Key.IsOpened] = true;
-        PutEdit(value, Key.OpenModifiedAt, group.OpenModifiedAt);
+        // A split that follows the device's Compact Splits writes no flag
+        // either.
+        if (group.IsCompact is { } compact) value[Key.IsCompact] = compact;
+        PutEdit(value, Key.CompactModifiedAt, group.CompactModifiedAt);
         // Nor does one a bar shows whole.
         if (group.IsCollapsedToIcons) value[Key.IsCollapsedToIcons] = true;
         PutEdit(value, Key.IconCollapseModifiedAt, group.IconCollapseModifiedAt);

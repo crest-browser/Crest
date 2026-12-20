@@ -448,18 +448,18 @@ extension BrowserStore {
             from: self)
     }
 
-    /// Opens the split `groupID` out in the sidebar, its tabs listed under its
-    /// header, or closes it back into one row.
+    /// Shows the split `groupID` as one row of its tabs side by side, or opens
+    /// it out, its tabs listed under its header, whatever Compact Splits says.
     @discardableResult
-    func setSplitGroupOpened(
-        _ isOpened: Bool,
+    func setSplitGroupCompact(
+        _ isCompact: Bool,
         groupID: UUID,
         matching assignment: BrowserSpaceRuntimeAssignment
     ) -> Bool {
         guard spaceModel(matching: assignment) != nil else { return false }
         return family.send(
-            OpenSplit(
-                workspaceID: family.workspaceID, spaceID: assignment.spaceID, groupID: groupID, isOpened: isOpened),
+            CompactSplit(
+                workspaceID: family.workspaceID, spaceID: assignment.spaceID, groupID: groupID, isCompact: isCompact),
             from: self)
     }
 

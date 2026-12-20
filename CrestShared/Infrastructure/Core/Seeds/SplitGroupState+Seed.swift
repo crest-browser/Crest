@@ -12,7 +12,7 @@ extension SplitGroupState.Seed {
         self.init(
             id: id, customTitle: customTitle, titleModifiedAt: titleModifiedAt, customIconSymbol: customIconSymbol,
             iconModifiedAt: iconModifiedAt, tint: tint, tintModifiedAt: nil, isCollapsed: false,
-            collapseModifiedAt: nil, isOpened: false, openModifiedAt: nil, isCollapsedToIcons: false,
+            collapseModifiedAt: nil, isCompact: nil, compactModifiedAt: nil, isCollapsedToIcons: false,
             iconCollapseModifiedAt: nil)
     }
 }

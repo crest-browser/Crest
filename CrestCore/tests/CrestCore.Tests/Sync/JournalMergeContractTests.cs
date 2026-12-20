@@ -113,14 +113,14 @@ public sealed partial class BrowserContractsTests {
         Assert.Null(later["splitGroups"]![0]!["isCollapsed"]);
     }
 
-    /// Opening a split out in the sidebar and collapsing it to icons in a bar
+    /// Showing a split compact in the sidebar and collapsing it to icons in a bar
     /// are choices of their own, each with its own clock beside the sidebar
     /// collapse's: a device that syncs one shows the split that way, and
     /// another device's undoing merges against it by that clock.
     [Fact]
-    public void ASplitOpeningMergesByItsOwnClock() => AssertSplitChoiceMergesByItsOwnClock(
-        (workspace, group) => new OpenSplit(workspace, Fixed(1_100), group, IsOpened: true), split => split.IsOpened, "isOpened",
-        "openModifiedAt");
+    public void ASplitsCompactnessMergesByItsOwnClock() => AssertSplitChoiceMergesByItsOwnClock(
+        (workspace, group) => new CompactSplit(workspace, Fixed(1_100), group, IsCompact: true), split => split.IsCompact == true,
+        "isCompact", "compactModifiedAt");
 
     [Fact]
     public void ASplitsIconCollapseMergesByItsOwnClock() => AssertSplitChoiceMergesByItsOwnClock(

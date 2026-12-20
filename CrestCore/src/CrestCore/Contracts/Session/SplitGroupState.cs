@@ -4,8 +4,9 @@ using CrestCore.Domain;
 namespace CrestCore.Contracts;
 
 /// What a person chose for a split: its name, icon, tint, whether the sidebar
-/// collapses it under its header, whether a sidebar that shows splits in one row
-/// opens it out as a list, and whether a bar collapses it to its tabs' icons,
+/// collapses it under its header, whether a sidebar that can show splits in one
+/// row shows this one so, or as the device's Compact Splits says while no one
+/// chose, and whether a bar collapses it to its tabs' icons,
 /// each with the time it last changed so devices merge the fields independently.
 /// Membership stays on the tabs, whose <see cref="TabState.SplitGroupId"/> names
 /// this group.
@@ -19,8 +20,8 @@ public sealed record SplitGroupState(
     DateTimeOffset? TintModifiedAt = null,
     bool IsCollapsed = false,
     DateTimeOffset? CollapseModifiedAt = null,
-    bool IsOpened = false,
-    DateTimeOffset? OpenModifiedAt = null,
+    bool? IsCompact = null,
+    DateTimeOffset? CompactModifiedAt = null,
     bool IsCollapsedToIcons = false,
     DateTimeOffset? IconCollapseModifiedAt = null) {
     #region Static Variables
@@ -67,7 +68,7 @@ public sealed record SplitGroupState(
                 IconModifiedAt = Normalized(group.IconModifiedAt),
                 TintModifiedAt = Normalized(group.TintModifiedAt),
                 CollapseModifiedAt = Normalized(group.CollapseModifiedAt),
-                OpenModifiedAt = Normalized(group.OpenModifiedAt),
+                CompactModifiedAt = Normalized(group.CompactModifiedAt),
                 IconCollapseModifiedAt = Normalized(group.IconCollapseModifiedAt)
             };
             int index = groups.FindIndex(candidate => candidate.Id == group.Id);
@@ -81,8 +82,8 @@ public sealed record SplitGroupState(
                 normalized = normalized with { Tint = previous.Tint, TintModifiedAt = previous.TintModifiedAt };
             if (PreviousWins(previous.CollapseModifiedAt, normalized.CollapseModifiedAt))
                 normalized = normalized with { IsCollapsed = previous.IsCollapsed, CollapseModifiedAt = previous.CollapseModifiedAt };
-            if (PreviousWins(previous.OpenModifiedAt, normalized.OpenModifiedAt))
-                normalized = normalized with { IsOpened = previous.IsOpened, OpenModifiedAt = previous.OpenModifiedAt };
+            if (PreviousWins(previous.CompactModifiedAt, normalized.CompactModifiedAt))
+                normalized = normalized with { IsCompact = previous.IsCompact, CompactModifiedAt = previous.CompactModifiedAt };
             if (PreviousWins(previous.IconCollapseModifiedAt, normalized.IconCollapseModifiedAt))
                 normalized = normalized with {
                     IsCollapsedToIcons = previous.IsCollapsedToIcons,

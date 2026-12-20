@@ -8,7 +8,7 @@ extension SplitGroupState {
     static func unchosen(_ id: UUID) -> SplitGroupState {
         SplitGroupState(
             id: id, customTitle: nil, titleModifiedAt: nil, customIconSymbol: nil, iconModifiedAt: nil, tint: nil,
-            tintModifiedAt: nil, isCollapsed: false, collapseModifiedAt: nil, isOpened: false, openModifiedAt: nil,
+            tintModifiedAt: nil, isCollapsed: false, collapseModifiedAt: nil, isCompact: nil, compactModifiedAt: nil,
             isCollapsedToIcons: false, iconCollapseModifiedAt: nil, displayTitle: nil, displayEmojiIcon: nil)
     }
 

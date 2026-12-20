@@ -104,8 +104,8 @@ struct BrowserSidebarSplitGroupRow: View {
     private func toggleCollapse() {
         guard configuration.isCurrentAndUnlocked else { return }
         if configuration.capabilities.showsSplitsInOneRow {
-            configuration.browser.setSplitGroupOpened(
-                !configuration.isOpened, groupID: groupID, matching: configuration.assignment)
+            configuration.browser.setSplitGroupCompact(
+                !configuration.isCompact, groupID: groupID, matching: configuration.assignment)
         } else {
             configuration.browser.setSplitGroupCollapsed(
                 !configuration.isCollapsed, groupID: groupID, matching: configuration.assignment)

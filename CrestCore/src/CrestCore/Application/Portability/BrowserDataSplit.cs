@@ -7,18 +7,19 @@ namespace CrestCore.Application;
 
 /// What a person chose for a split, as a Crest browser-data file keeps it. A
 /// file from before splits collapsed reads as an expanded split, one from
-/// before splits opened as a split shown as one row, and one from before bars
+/// before splits chose their own compactness as a split that follows the
+/// device, and one from before bars
 /// collapsed splits as a split shown whole there.
 internal sealed record BrowserDataSplit(Guid Id, string? CustomTitle, DateTimeOffset? TitleModifiedAt, string? CustomIconSymbol,
     DateTimeOffset? IconModifiedAt, BrandColor? Tint, DateTimeOffset? TintModifiedAt, bool IsCollapsed,
-    DateTimeOffset? CollapseModifiedAt, bool IsOpened, DateTimeOffset? OpenModifiedAt, bool IsCollapsedToIcons,
+    DateTimeOffset? CollapseModifiedAt, bool? IsCompact, DateTimeOffset? CompactModifiedAt, bool IsCollapsedToIcons,
     DateTimeOffset? IconCollapseModifiedAt) {
     #region Actions - Reading
 
     public static BrowserDataSplit Read(BrowserDataValue value) => new(value.Identity("id"), value.OptionalText("customTitle"),
         value.OptionalDate("titleModifiedAt"), value.OptionalText("customIconSymbol"), value.OptionalDate("iconModifiedAt"),
         value.OptionalColor("tint"), value.OptionalDate("tintModifiedAt"), value.OptionalFlag("isCollapsed") ?? false,
-        value.OptionalDate("collapseModifiedAt"), value.OptionalFlag("isOpened") ?? false, value.OptionalDate("openModifiedAt"),
+        value.OptionalDate("collapseModifiedAt"), value.OptionalFlag("isCompact"), value.OptionalDate("compactModifiedAt"),
         value.OptionalFlag("isCollapsedToIcons") ?? false, value.OptionalDate("iconCollapseModifiedAt"));
 
     /// The split a Space keeps, with its new identity: a blank title is none,
@@ -34,8 +35,8 @@ internal sealed record BrowserDataSplit(Guid Id, string? CustomTitle, DateTimeOf
         }
         string? title = string.IsNullOrWhiteSpace(CustomTitle) ? null : CustomTitle.Trim();
         return new(id, title, WholeMilliseconds(TitleModifiedAt), icon, WholeMilliseconds(IconModifiedAt), Tint,
-            WholeMilliseconds(TintModifiedAt), IsCollapsed, WholeMilliseconds(CollapseModifiedAt), IsOpened,
-            WholeMilliseconds(OpenModifiedAt), IsCollapsedToIcons, WholeMilliseconds(IconCollapseModifiedAt));
+            WholeMilliseconds(TintModifiedAt), IsCollapsed, WholeMilliseconds(CollapseModifiedAt), IsCompact,
+            WholeMilliseconds(CompactModifiedAt), IsCollapsedToIcons, WholeMilliseconds(IconCollapseModifiedAt));
     }
 
     private static DateTimeOffset? WholeMilliseconds(DateTimeOffset? date) =>
@@ -49,7 +50,7 @@ internal sealed record BrowserDataSplit(Guid Id, string? CustomTitle, DateTimeOf
     public static BrowserDataSplit From(SplitGroupState split) {
         ArgumentNullException.ThrowIfNull(split);
         return new(split.Id, split.CustomTitle, split.TitleModifiedAt, split.CustomIconSymbol, split.IconModifiedAt, split.Tint,
-            split.TintModifiedAt, split.IsCollapsed, split.CollapseModifiedAt, split.IsOpened, split.OpenModifiedAt,
+            split.TintModifiedAt, split.IsCollapsed, split.CollapseModifiedAt, split.IsCompact, split.CompactModifiedAt,
             split.IsCollapsedToIcons, split.IconCollapseModifiedAt);
     }
 
@@ -63,8 +64,8 @@ internal sealed record BrowserDataSplit(Guid Id, string? CustomTitle, DateTimeOf
         if (TintModifiedAt is { } tinted) value["tintModifiedAt"] = ImportDate.UnixMilliseconds(tinted);
         if (IsCollapsed) value["isCollapsed"] = true;
         if (CollapseModifiedAt is { } collapsed) value["collapseModifiedAt"] = ImportDate.UnixMilliseconds(collapsed);
-        if (IsOpened) value["isOpened"] = true;
-        if (OpenModifiedAt is { } opened) value["openModifiedAt"] = ImportDate.UnixMilliseconds(opened);
+        if (IsCompact is { } compact) value["isCompact"] = compact;
+        if (CompactModifiedAt is { } compacted) value["compactModifiedAt"] = ImportDate.UnixMilliseconds(compacted);
         if (IsCollapsedToIcons) value["isCollapsedToIcons"] = true;
         if (IconCollapseModifiedAt is { } iconCollapsed) value["iconCollapseModifiedAt"] = ImportDate.UnixMilliseconds(iconCollapsed);
         return value;

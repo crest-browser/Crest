@@ -29,7 +29,7 @@ public sealed partial class BrowserContractsTests {
             // The layout editor holds the spacing and the corners.
             (SettingsSection.TabsAndPins, [
                 SettingsItem.TabSize, SettingsItem.UsesWebsitePinColor,
-                SettingsItem.DimsUnloadedTabs
+                SettingsItem.DimsUnloadedTabs, SettingsItem.CompactSplits
             ]),
             (SettingsSection.TabStatus, [SettingsItem.TabStatusStyle]),
             (SettingsSection.AddressField, [

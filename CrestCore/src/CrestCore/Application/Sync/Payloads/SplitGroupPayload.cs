@@ -5,7 +5,7 @@ using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
-/// One split's synced metadata: its name, emoji icon, tint, collapse and opening, each
+/// One split's synced metadata: its name, emoji icon, tint, collapse and compactness, each
 /// with the clock of its last edit, so edits on different devices merge per
 /// field.
 internal sealed record SplitGroupPayload(
@@ -18,8 +18,8 @@ internal sealed record SplitGroupPayload(
     SyncTime? TintModifiedAt,
     bool IsCollapsed,
     SyncTime? CollapseModifiedAt,
-    bool IsOpened,
-    SyncTime? OpenModifiedAt,
+    bool? IsCompact,
+    SyncTime? CompactModifiedAt,
     bool IsCollapsedToIcons,
     SyncTime? IconCollapseModifiedAt) {
     #region Static Variables
@@ -30,7 +30,7 @@ internal sealed record SplitGroupPayload(
         StoredSessionCodec.Key.Id, StoredSessionCodec.Key.CustomTitle, StoredSessionCodec.Key.TitleModifiedAt,
         StoredSessionCodec.Key.CustomIconSymbol, StoredSessionCodec.Key.IconModifiedAt, StoredSessionCodec.Key.Tint,
         StoredSessionCodec.Key.TintModifiedAt, StoredSessionCodec.Key.IsCollapsed, StoredSessionCodec.Key.CollapseModifiedAt,
-        StoredSessionCodec.Key.IsOpened, StoredSessionCodec.Key.OpenModifiedAt, StoredSessionCodec.Key.IsCollapsedToIcons,
+        StoredSessionCodec.Key.IsCompact, StoredSessionCodec.Key.CompactModifiedAt, StoredSessionCodec.Key.IsCollapsedToIcons,
         StoredSessionCodec.Key.IconCollapseModifiedAt
     ];
 
@@ -68,8 +68,8 @@ internal sealed record SplitGroupPayload(
             value.OptionalTime(StoredSessionCodec.Key.TintModifiedAt)?.ToWholeMilliseconds(),
             value.OptionalFlag(StoredSessionCodec.Key.IsCollapsed) ?? false,
             value.OptionalTime(StoredSessionCodec.Key.CollapseModifiedAt)?.ToWholeMilliseconds(),
-            value.OptionalFlag(StoredSessionCodec.Key.IsOpened) ?? false,
-            value.OptionalTime(StoredSessionCodec.Key.OpenModifiedAt)?.ToWholeMilliseconds(),
+            value.OptionalFlag(StoredSessionCodec.Key.IsCompact),
+            value.OptionalTime(StoredSessionCodec.Key.CompactModifiedAt)?.ToWholeMilliseconds(),
             value.OptionalFlag(StoredSessionCodec.Key.IsCollapsedToIcons) ?? false,
             value.OptionalTime(StoredSessionCodec.Key.IconCollapseModifiedAt)?.ToWholeMilliseconds());
     }
@@ -84,8 +84,8 @@ internal sealed record SplitGroupPayload(
         if (TintModifiedAt is { } tinted) value[StoredSessionCodec.Key.TintModifiedAt] = form.Seconds(tinted);
         if (IsCollapsed) value[StoredSessionCodec.Key.IsCollapsed] = true;
         if (CollapseModifiedAt is { } collapsedAt) value[StoredSessionCodec.Key.CollapseModifiedAt] = form.Seconds(collapsedAt);
-        if (IsOpened) value[StoredSessionCodec.Key.IsOpened] = true;
-        if (OpenModifiedAt is { } openedAt) value[StoredSessionCodec.Key.OpenModifiedAt] = form.Seconds(openedAt);
+        if (IsCompact is { } compact) value[StoredSessionCodec.Key.IsCompact] = compact;
+        if (CompactModifiedAt is { } compactedAt) value[StoredSessionCodec.Key.CompactModifiedAt] = form.Seconds(compactedAt);
         if (IsCollapsedToIcons) value[StoredSessionCodec.Key.IsCollapsedToIcons] = true;
         if (IconCollapseModifiedAt is { } iconCollapsedAt)
             value[StoredSessionCodec.Key.IconCollapseModifiedAt] = form.Seconds(iconCollapsedAt);
@@ -98,7 +98,7 @@ internal sealed record SplitGroupPayload(
         var iconed = Later(IconModifiedAt, older.IconModifiedAt) ? older : this;
         var tinted = Later(TintModifiedAt, older.TintModifiedAt) ? older : this;
         var collapsed = Later(CollapseModifiedAt, older.CollapseModifiedAt) ? older : this;
-        var opened = Later(OpenModifiedAt, older.OpenModifiedAt) ? older : this;
+        var compacted = Later(CompactModifiedAt, older.CompactModifiedAt) ? older : this;
         var iconCollapsed = Later(IconCollapseModifiedAt, older.IconCollapseModifiedAt) ? older : this;
         return this with {
             CustomTitle = titled.CustomTitle,
@@ -109,8 +109,8 @@ internal sealed record SplitGroupPayload(
             TintModifiedAt = tinted.TintModifiedAt,
             IsCollapsed = collapsed.IsCollapsed,
             CollapseModifiedAt = collapsed.CollapseModifiedAt,
-            IsOpened = opened.IsOpened,
-            OpenModifiedAt = opened.OpenModifiedAt,
+            IsCompact = compacted.IsCompact,
+            CompactModifiedAt = compacted.CompactModifiedAt,
             IsCollapsedToIcons = iconCollapsed.IsCollapsedToIcons,
             IconCollapseModifiedAt = iconCollapsed.IconCollapseModifiedAt
         };

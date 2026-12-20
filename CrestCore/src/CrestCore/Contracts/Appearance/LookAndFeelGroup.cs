@@ -43,7 +43,7 @@ public sealed class LookAndFeelGroup {
         ],
         switches: [
             AppearanceSwitch.PinsFillRow, AppearanceSwitch.OutlinesSelectedTabs, AppearanceSwitch.TintsSelectedPins,
-            AppearanceSwitch.UsesWebsitePinColor, AppearanceSwitch.DimsUnloadedTabs
+            AppearanceSwitch.UsesWebsitePinColor, AppearanceSwitch.DimsUnloadedTabs, AppearanceSwitch.CompactSplits
         ],
         choices: (appearance, standard) => appearance with {
             SidebarSpacing = standard.SidebarSpacing,

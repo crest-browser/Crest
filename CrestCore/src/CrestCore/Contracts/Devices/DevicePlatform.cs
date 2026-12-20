@@ -121,7 +121,8 @@ public sealed class DevicePlatform {
             revealsOnSpaceShortcut: true,
             drawsSurfaceMaterial: true,
             shapesCorners: true,
-            holdsToPreviewTabs: false),
+            holdsToPreviewTabs: false,
+            showsSplitsInOneRow: true),
         tabs: new TabRules(
             supportsSeparatePinnedTabClose: true,
             supportsFaviconReturnToSavedUrl: true,
@@ -268,7 +269,8 @@ public sealed class DevicePlatform {
             revealsOnSpaceShortcut: false,
             drawsSurfaceMaterial: true,
             shapesCorners: true,
-            holdsToPreviewTabs: true),
+            holdsToPreviewTabs: true,
+            showsSplitsInOneRow: false),
         tabs: new TabRules(
             supportsSeparatePinnedTabClose: true,
             supportsFaviconReturnToSavedUrl: false,
@@ -413,7 +415,8 @@ public sealed class DevicePlatform {
             revealsOnSpaceShortcut: true,
             drawsSurfaceMaterial: true,
             shapesCorners: false,
-            holdsToPreviewTabs: false),
+            holdsToPreviewTabs: false,
+            showsSplitsInOneRow: false),
         tabs: new TabRules(
             supportsSeparatePinnedTabClose: true,
             supportsFaviconReturnToSavedUrl: true,
