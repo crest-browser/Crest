@@ -57,15 +57,20 @@ struct BrowserShellStageInsets: Equatable {
     let pageFloor: CGFloat
     /// The corners the bars stand over.
     let reach: Reach
+    /// How far along the top bar from the window's leading edge the pieces
+    /// the window's corner holds at its start reach, which stand there
+    /// wherever the sidebar is.
+    let topLead: CGFloat
 
     // MARK: - Initializers
 
     init(
         top: CGFloat, bottom: CGFloat, secondaryWidth: CGFloat, secondaryFloats: Bool = false,
         secondaryReach: CGFloat? = nil, topReach: CGFloat? = nil, bottomReach: CGFloat? = nil,
-        pageFloor: CGFloat = 0, reach: Reach = .none
+        pageFloor: CGFloat = 0, reach: Reach = .none, topLead: CGFloat = 0
     ) {
         self.reach = reach
+        self.topLead = topLead
         self.top = top
         self.bottom = bottom
         self.secondaryWidth = secondaryWidth

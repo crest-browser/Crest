@@ -245,7 +245,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             edge: sidebarEdge, isApproachingDock: model.isSidebarApproachingDock)
         let insets = plan.stageInsets(
             revealingTop: model.chrome.revealsTopBar, revealingBottom: model.chrome.revealsBottomBar,
-            revealingSecondary: model.chrome.revealsSecondarySide)
+            revealingSecondary: model.chrome.revealsSecondarySide, sidebarWidth: model.sidebarWidth)
         return ZStack(alignment: .leading) {
             BrowserShellStagePageBounds(placement: placement, insets: insets)
             BrowserShellStage(

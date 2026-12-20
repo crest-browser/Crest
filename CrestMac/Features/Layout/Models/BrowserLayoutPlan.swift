@@ -122,6 +122,11 @@ struct BrowserLayoutPlan {
         /// Whether the bar hides for now, with the sidebar or for the page
         /// only.
         fileprivate(set) var isConcealed = false
+        /// The window's buttons and the sidebar's button that the window's
+        /// corner holds at the bar's start, lent from the head of the sidebar
+        /// along that edge. They stand still as the sidebar comes and goes,
+        /// and the bar's own pieces move up beside them.
+        fileprivate(set) var lead: [LayoutPiece] = []
 
         /// The rows the bar stands, a wrapped row's second among them.
         var rowCount: Int {
@@ -172,9 +177,10 @@ struct BrowserLayoutPlan {
                 trailing: trailing.compactMap(BrowserLayoutPlan.piece))
         }
 
-        /// Whether the bar starts with the window's buttons.
+        /// Whether the bar starts with the window's buttons, its own or
+        /// the ones its corner holds.
         @MainActor var holdsWindowButtons: Bool {
-            BrowserLayoutPlan.startsWithWindowButtons(region.items)
+            lead.contains { $0.kind == .windowButtons } || BrowserLayoutPlan.startsWithWindowButtons(region.items)
         }
 
         @MainActor init(region: LayoutRegion, holdsOwnCorner: Bool) {
@@ -368,8 +374,26 @@ struct BrowserLayoutPlan {
         if let top, conceals(top.region) { plan.top?.isConcealed = true }
         if let bottom, conceals(bottom.region) { plan.bottom?.isConcealed = true }
         if let secondary, conceals(secondary.region) { plan.secondary?.isConcealed = true }
-        if sidebarHidden, !pageOnly { plan.lendWindowButtons() }
+        if !pageOnly, !plan.holdHeadInCorner(), sidebarHidden { plan.lendWindowButtons() }
         return plan
+    }
+
+    /// Holds the window's buttons, and the sidebar's button beside them,
+    /// from the head of a sidebar along the window's leading edge in the
+    /// window's corner, at the start of a top bar that stays on show,
+    /// whether or not the sidebar shows: they keep their place as it comes
+    /// and goes. Says whether the corner holds them; a bar that starts with
+    /// the window's buttons of its own takes the sidebar's button in its row
+    /// instead, while the sidebar is hidden.
+    private mutating func holdHeadInCorner() -> Bool {
+        let lent = lentHead
+        guard !lent.isEmpty, primary?.edge == .leading, var bar = top, let row = bar.rows.first,
+            !Self.startsWithWindowButtons(row.items)
+        else { return false }
+        dropHead(lent.count)
+        bar.lead = lent.compactMap(Self.piece)
+        top = bar
+        return true
     }
 
     /// The window's buttons, and the sidebar's button beside them, lent from
@@ -380,17 +404,11 @@ struct BrowserLayoutPlan {
     /// buttons of its own takes the sidebar's button after them.
     private mutating func lendWindowButtons() {
         let lent = lentHead
-        guard !lent.isEmpty, let primary, let top, let head = primary.region.items.first, let row = Self.row(head),
-            let barIndex = top.region.items.firstIndex(where: { Self.row($0) != nil }),
+        guard !lent.isEmpty, let top, let barIndex = top.region.items.firstIndex(where: { Self.row($0) != nil }),
             let barRow = Self.row(top.region.items[barIndex])
         else { return }
         let ownButtons = barRow.items.prefix { Self.piece($0)?.kind == .windowButtons }.count
-        var sideRegion = primary.region
-        sideRegion.items[0] = .layoutRow(LayoutRow(id: row.id, items: Array(row.items.dropFirst(lent.count))))
-        var side = Side(region: sideRegion)
-        if primary.isNarrowed { side = side.narrowed }
-        side.isConcealed = primary.isConcealed
-        self.primary = side
+        dropHead(lent.count)
         var barRegion = top.region
         var barItems = barRow.items
         barItems.insert(contentsOf: lent, at: ownButtons)
@@ -399,6 +417,18 @@ struct BrowserLayoutPlan {
         bar.wraps = top.wraps
         bar.isConcealed = top.isConcealed
         self.top = bar
+    }
+
+    /// The sidebar without the first `count` pieces of the row its side
+    /// leads with, which it lends a top bar.
+    private mutating func dropHead(_ count: Int) {
+        guard let primary, let head = primary.region.items.first, let row = Self.row(head) else { return }
+        var region = primary.region
+        region.items[0] = .layoutRow(LayoutRow(id: row.id, items: Array(row.items.dropFirst(count))))
+        var side = Side(region: region)
+        if primary.isNarrowed { side = side.narrowed }
+        side.isConcealed = primary.isConcealed
+        self.primary = side
     }
 
     /// What the sidebar lends a top bar while it is hidden: the window's
@@ -460,7 +490,7 @@ struct BrowserLayoutPlan {
     /// page. A bar that hides until pointed at takes none of it, and takes
     /// presses only along the edge until it shows.
     @MainActor func stageInsets(
-        revealingTop: Bool, revealingBottom: Bool, revealingSecondary: Bool
+        revealingTop: Bool, revealingBottom: Bool, revealingSecondary: Bool, sidebarWidth: CGFloat
     ) -> BrowserShellStageInsets {
         let secondaryHides = secondary?.hides ?? false
         return BrowserShellStageInsets(
@@ -472,7 +502,18 @@ struct BrowserLayoutPlan {
             topReach: top.map { $0.reach(revealed: revealingTop) } ?? 0,
             bottomReach: bottom.map { $0.reach(revealed: revealingBottom) } ?? 0,
             pageFloor: pageFloor,
-            reach: stageReach)
+            reach: stageReach,
+            topLead: topLeadWidth(on: barGrid(sidebarWidth: sidebarWidth)))
+    }
+
+    /// How far along the top bar from the window's leading edge the pieces
+    /// its corner holds reach, on `grid`: their columns past the bar's
+    /// inset, and the gap before the bar's own, or nothing where it holds
+    /// none.
+    @MainActor func topLeadWidth(on grid: BrowserLayoutGrid) -> CGFloat {
+        guard let lead = top?.lead, !lead.isEmpty else { return 0 }
+        let spans = lead.map { grid.span($0.kind.controlUnits ?? max(1, Int($0.units))) }
+        return BrowserLayoutGrid.inset + spans.reduce(0, +) + grid.gap * CGFloat(spans.count)
     }
 
     /// How far the page's frame stands in from the window's edge along
@@ -787,9 +828,11 @@ struct BrowserLayoutPlan {
         return held.owner.takesFromSide ? held : nil
     }
 
-    /// Whether either bar stands over the side at `end`.
+    /// Whether either bar stands over the side at `end`, or the window's
+    /// corner holds pieces at the top bar's start there.
     @MainActor func barsReach(toward end: HorizontalEdge) -> Bool {
-        [top, bottom].compactMap { $0 }.contains { reach(of: $0, toward: end) != nil }
+        let leads = end == .leading && !(top?.lead.isEmpty ?? true)
+        return leads || [top, bottom].compactMap { $0 }.contains { reach(of: $0, toward: end) != nil }
     }
 
     /// The corners where each bar reaches over a side, as the window's

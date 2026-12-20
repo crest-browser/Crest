@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// A side of a customized layout: its pieces down its column, the Space's own
@@ -432,6 +433,11 @@ struct BrowserLayoutBarsLayer: View {
             band(bar)
             gap(of: bar, at: .trailing)
         }
+        .overlay(alignment: .topLeading) {
+            if !bar.lead.isEmpty {
+                BrowserLayoutBarLead(bar: bar, context: context)
+            }
+        }
         // The room left over a side would otherwise take every height
         // offered, and the bar would stand in the middle of the window.
         .frame(height: bar.height)
@@ -459,12 +465,19 @@ struct BrowserLayoutBarsLayer: View {
     }
 
     /// The room over the side at `end` that a bar running only over the
-    /// page leaves free, where the other bar reaches over that side.
+    /// page leaves free, where the other bar reaches over that side or the
+    /// window's corner holds pieces at the top bar's start, which the top
+    /// bar's own pieces stand past.
     @ViewBuilder private func gap(of bar: BrowserLayoutPlan.Bar, at end: HorizontalEdge) -> some View {
         if plan.barsReach(toward: end), plan.reach(of: bar, toward: end) == nil {
-            Color.clear
-                .frame(width: end == .leading ? ends.leadingSide : ends.trailingSide)
-                .allowsHitTesting(false)
+            if end == .leading {
+                let lead = bar.lead.isEmpty ? 0 : plan.topLeadWidth(on: grid) - BrowserLayoutGrid.inset
+                BrowserLayoutBarLeadingRoom(standing: max(ends.leadingSide, lead), pastLead: !bar.lead.isEmpty)
+            } else {
+                Color.clear
+                    .frame(width: ends.trailingSide)
+                    .allowsHitTesting(false)
+            }
         }
     }
 
@@ -473,6 +486,65 @@ struct BrowserLayoutBarsLayer: View {
             BrowserLayoutCornerView(corner: corner, bar: bar, context: context)
                 .frame(width: end == .leading ? ends.leadingCorner : ends.trailingCorner)
         }
+    }
+}
+
+/// The room over the side at a bar's leading end that the bar leaves free:
+/// as far in as the window's stage has the page now, or the top bar's own
+/// pieces past the corner's, frame by frame as it moves the page.
+struct BrowserLayoutBarLeadingRoom: View {
+    // MARK: - Variables
+
+    /// The room where no stage moves the page.
+    let standing: CGFloat
+    /// Whether the bar's own pieces stand past pieces the window's corner
+    /// holds at its start.
+    let pastLead: Bool
+
+    @Environment(\.browserShellStageBarRoom) private var room
+    /// The room to the page and to the top bar's own pieces as the stage
+    /// last moved them.
+    @State private var moved: (page: CGFloat, top: CGFloat)?
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
+        Color.clear
+            .frame(width: (moved ?? room.map { ($0.page, $0.top) }).map { pastLead ? $0.top : $0.page } ?? standing)
+            .allowsHitTesting(false)
+            .onReceive(room?.changes.eraseToAnyPublisher() ?? Empty().eraseToAnyPublisher()) { _ in
+                moved = room.map { ($0.page, $0.top) }
+            }
+    }
+}
+
+/// The pieces the window's corner holds at a bar's start, level with its
+/// first row, which stand there whether or not the sidebar they come from
+/// shows.
+struct BrowserLayoutBarLead: View {
+    // MARK: - Variables
+
+    let bar: BrowserLayoutPlan.Bar
+    let context: BrowserLayoutPieceContext
+
+    @Environment(\.browserLayoutGrid) private var grid
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
+        HStack(spacing: grid.gap) {
+            ForEach(bar.lead) { piece in
+                BrowserLayoutPieceView(piece: piece, form: .bar, context: context)
+            }
+        }
+        .frame(height: BrowserLayoutPlan.fieldHeight)
+        .modifier(BrowserLayoutTitleLine(isOn: bar.region.edge == .top, band: BrowserLayoutPlan.titleBarHeight))
+        .padding(.leading, BrowserLayoutGrid.inset)
+        .padding(.trailing, grid.gap)
+        .padding(.vertical, BrowserLayoutPlan.barRowInset)
+        .frame(height: BrowserLayoutPlan.barHeight(rows: 1))
+        // The room round the pieces moves the window as the bar's does.
+        .background { BrowserWindowTitleBarSurface() }
     }
 }
 

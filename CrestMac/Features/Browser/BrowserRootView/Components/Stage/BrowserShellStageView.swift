@@ -79,6 +79,9 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     private var secondaryRoom = BrowserShellStageSpring(0)
     /// The layout the chrome was last drawn from.
     private var drawnLayout: DeviceLayout?
+    /// Where the page and the top bar's own pieces stand from the bars'
+    /// leading end, frame by frame.
+    private let barRoom = BrowserShellStageBarRoom()
     /// The time of the last frame the stage was arranged for, while the
     /// moves a new layout began wait for the window to lay the new chrome
     /// out; the stage stays as that frame showed it until the next.
@@ -153,7 +156,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         sidebarHost = BrowserShellStageRegionHostingView(
             rootView: SidebarRoot(
                 edge: edge, presentation: .floating, look: nil, arrangement: nil, rearrangement: nil, content: sidebar))
-        pageBarHost = BrowserShellStageRegionHostingView(rootView: PageBarRoot(content: pageBar))
+        pageBarHost = BrowserShellStageRegionHostingView(rootView: PageBarRoot(content: pageBar, room: barRoom))
         self.secondary = secondary
         secondaryHost = BrowserShellStageRegionHostingView(
             rootView: SecondaryRoot(width: 0, liesOnRight: true, content: secondary))
@@ -234,7 +237,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         page: Page, sidebar: Sidebar, pageBar: @escaping (Anchor<CGRect>?) -> PageBar, secondary: Secondary
     ) {
         pageHost.rootView = page
-        pageBarHost.rootView = PageBarRoot(content: pageBar)
+        pageBarHost.rootView = PageBarRoot(content: pageBar, room: barRoom)
         self.sidebar = sidebar
         self.secondary = secondary
         drawSidebar()
@@ -477,11 +480,25 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         let bottomSpan = span(
             of: columnFrame, left: leadingIsLeft ? reach.bottomLeading : reach.bottomTrailing,
             right: leadingIsLeft ? reach.bottomTrailing : reach.bottomLeading)
+        // The pieces the window's corner holds at the top bar's start stand
+        // there wherever the sidebar is.
+        let lead = min(insets.topLead, size.width)
+        let leadSpan = NSRect(
+            x: leadingIsLeft ? 0 : size.width - lead, y: columnFrame.minY, width: lead, height: columnFrame.height)
+        let spans = [topSpan, bottomSpan] + (lead > 0 ? [leadSpan] : [])
+        let barsMinX = spans.map(\.minX).min() ?? columnFrame.minX
         let barsFrame = NSRect(
-            x: min(topSpan.minX, bottomSpan.minX), y: columnFrame.minY,
-            width: max(topSpan.maxX, bottomSpan.maxX) - min(topSpan.minX, bottomSpan.minX),
+            x: barsMinX, y: columnFrame.minY, width: (spans.map(\.maxX).max() ?? columnFrame.maxX) - barsMinX,
             height: columnFrame.height)
         if pageBarHost.frame != barsFrame { pageBarHost.frame = barsFrame }
+        // The top bar's own pieces stand past the corner's while the sidebar
+        // is hidden, and move to the page's edge along with it as it shows.
+        let pageRoom = leadingIsLeft ? columnFrame.minX - barsFrame.minX : barsFrame.maxX - columnFrame.maxX
+        let shownRoom = placement?.width ?? 0
+        let leadRoom = max(0, lead - BrowserLayoutGrid.inset)
+        let shown = shownRoom > 0 ? min(1, pageRoom / shownRoom) : 0
+        let topRoom = lead > 0 ? max(pageRoom, leadRoom + (shownRoom - leadRoom) * shown) : pageRoom
+        barRoom.set(page: pageRoom, top: topRoom)
         // The side's hosting view fills the stage, as the sidebar's does, so
         // a list that grows out of the side can stand over the page; the side
         // draws along its edge.
@@ -505,6 +522,9 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         pageBarHost.lowerHitRegion = NSRect(
             x: bottomSpan.minX - barsFrame.minX, y: pageBarHost.isFlipped ? columnFrame.height - bottomReach : 0,
             width: bottomSpan.width, height: bottomReach)
+        pageBarHost.cornerHitRegion = NSRect(
+            x: leadSpan.minX - barsFrame.minX, y: pageBarHost.isFlipped ? 0 : columnFrame.height - barHeight,
+            width: leadSpan.width, height: barHeight)
         if sidebarCarrier.frame != bounds { sidebarCarrier.frame = bounds }
 
         let region = placement?.region(drawnAs: drawn) ?? 0
