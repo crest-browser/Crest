@@ -148,24 +148,15 @@ final class BrowserSidebarReorderGeometry {
     private var heldZones: [UUID: RegisteredZone] = [:]
     private var heldVirtualRuns: [UUID: VirtualRowRun] = [:]
 
-    /// `space`'s registration of the item, resolved into global coordinates.
+    /// `space`'s registration of the item, resolved into global coordinates:
+    /// where the run that lays it out puts it, or else the row a view
+    /// measured. A run lays out what its list shows now, while a view can
+    /// keep a row it no longer shows, such as a split's cell a list keeps for
+    /// reuse after the split came apart, and with it a frame where the item
+    /// no longer lies.
     func row(_ id: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment) -> RegisteredRow? {
-        if let registered = rows[space]?[id] {
-            return resolved(registered)
-        }
-        return runRow(id, in: space)
-    }
-
-    /// `space`'s registration of the item where `point` lies in it, resolved
-    /// into global coordinates: the row a view measured or the one a run lays
-    /// out, whichever holds the point, or else `row(_:in:)`'s. A view can
-    /// keep a row it no longer shows, such as a cell a list keeps for reuse,
-    /// and with it a frame where the item no longer lies.
-    func row(
-        _ id: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment, holding point: CGPoint
-    ) -> RegisteredRow? {
-        let candidates = [rows[space]?[id].map(resolved), runRow(id, in: space)].compactMap(\.self)
-        return candidates.first { $0.row.frame.contains(point) } ?? candidates.first
+        if let row = runRow(id, in: space) { return row }
+        return rows[space]?[id].map(resolved)
     }
 
     /// Where the run of `space` that lays out the item puts it, resolved into
@@ -187,7 +178,9 @@ final class BrowserSidebarReorderGeometry {
         return nil
     }
 
-    /// `space`'s rows, by item, resolved into global coordinates.
+    /// `space`'s rows, by item, resolved into global coordinates: a run's
+    /// for each item a run lays out, as `row(_:in:)` takes, and the rows
+    /// views measured for the rest.
     func rows(in space: BrowserSpaceRuntimeAssignment) -> [BrowserSidebarReorderItemID: RegisteredRow] {
         if frozenScrollContentOrigins != nil,
             let cached = cachedFrozenRows,
@@ -199,10 +192,12 @@ final class BrowserSidebarReorderGeometry {
         var result = (rows[space] ?? [:]).mapValues(resolved)
         if let spaceRuns = virtualRuns[space] {
             for run in spaceRuns.values where run.rowStride > 0 && !run.frame.isEmpty {
+                // A view's row for an item the run lays out is one it no
+                // longer shows.
+                for id in run.itemIDs { result[id] = nil }
                 let range = run.visibleIndices.clamped(to: 0..<run.itemIDs.count)
                 for index in range {
                     let id = run.itemIDs[index]
-                    guard result[id] == nil else { continue }
                     result[id] = resolved(
                         RegisteredRow(
                             owner: run.id,
