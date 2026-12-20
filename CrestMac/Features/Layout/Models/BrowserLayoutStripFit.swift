@@ -42,6 +42,11 @@ struct BrowserLayoutStripFit: Equatable {
             Self(row: row, items: [], isOpen: false, isCollapsed: isCollapsed, titledWidth: nil)
         }
 
+        /// Whether the entry is the chip `id` or shows it on its band.
+        func holds(_ id: UUID) -> Bool {
+            self.id == id || items.contains { $0.holds(id) }
+        }
+
         /// How many chips of the entry take a share.
         var shareCount: Int {
             if row.kind == .folder { return items.reduce(0) { $0 + $1.shareCount } }

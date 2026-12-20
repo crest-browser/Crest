@@ -26,6 +26,8 @@ struct BrowserLayoutStripEntry: View {
     /// Whether this entry or a folder holding it is carried whole, so its
     /// chips ride on its sheet rather than wear the strip's selection.
     let isInsideCarried: Bool
+    /// The chip a carried chip is held over, with its parts open, if any.
+    let hold: BrowserLayoutStripHold?
     /// The tab chip the pointer is over, if any, which wears a plate.
     let hoveredID: UUID?
     let hover: (UUID, Bool) -> Void
@@ -49,7 +51,9 @@ struct BrowserLayoutStripEntry: View {
         } else if entry.row.kind == .split {
             BrowserLayoutSplitChip(
                 model: model, space: space, row: entry.row, isRail: false, glidesSelection: glidesSelection,
-                fit: fit, willClose: willClose)
+                fit: fit, willClose: willClose
+            )
+            .overlay { parts }
         } else {
             BrowserLayoutTabChip(
                 model: model, space: space, row: entry.row, isRail: false, glidesSelection: glidesSelection,
@@ -67,6 +71,21 @@ struct BrowserLayoutStripEntry: View {
                         .accessibilityHidden(true)
                 }
             }
+            .overlay { parts }
+        }
+    }
+
+    /// The parts of this chip while a carried chip is held over it, laid
+    /// across it as wide as the hold's zone.
+    @ViewBuilder private var parts: some View {
+        if let hold, hold.rowID == entry.id {
+            BrowserSidebarTabDropParts(
+                highlight: hold.highlight, cornerRadius: CrestRadius.compact,
+                glide: CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion)
+            )
+            .frame(width: hold.zone.length, height: BrowserLayoutGrid.plateHeight)
+            .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
+            .allowsHitTesting(false)
         }
     }
 
@@ -89,8 +108,8 @@ struct BrowserLayoutStripEntry: View {
                 BrowserLayoutStripEntry(
                     model: model, space: space, entry: item, fit: fit,
                     previous: index > 0 && motion.carriedID == nil ? entry.items[index - 1].row : nil,
-                    motion: motion, isInsideCarried: isInsideCarried || isCarried, hoveredID: hoveredID,
-                    hover: hover, measured: measured, willClose: willClose
+                    motion: motion, isInsideCarried: isInsideCarried || isCarried, hold: hold,
+                    hoveredID: hoveredID, hover: hover, measured: measured, willClose: willClose
                 )
                 .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
                 .background {
@@ -101,10 +120,14 @@ struct BrowserLayoutStripEntry: View {
                     }
                 }
                 .crestElevation(isCarried ? .lifted : nil)
+                // A carried tab gives way to its favicon while a chip's
+                // parts are open.
+                .opacity(isCarried && hold != nil && item.row.kind == .tab ? 0 : 1)
                 .modifier(
                     BrowserLayoutTabStrip.Placed(
                         shift: isBand ? 0 : motion.chips[item.id] ?? 0, isAcross: true,
                         isRaised: motion.raised.contains(item.id),
+                        showsParts: hold.map { item.holds($0.rowID) } ?? false,
                         measured: { span in
                             // A band's own chip says where it stands.
                             if !isBand { measured(item.id, span) }

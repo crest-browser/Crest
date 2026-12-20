@@ -111,11 +111,14 @@ struct BrowserLayoutTabStrip: View {
 
     /// An entry or a chip of the strip measured along it and shifted by
     /// `shift`: at once while it is carried, and with the strip's motion
-    /// otherwise. A raised one draws over what it passes.
+    /// otherwise. A raised one draws over what it passes; one that shows
+    /// the parts of the chip held over draws over its neighbours, and under
+    /// the carried chip.
     struct Placed: ViewModifier {
         let shift: CGFloat
         let isAcross: Bool
         let isRaised: Bool
+        var showsParts = false
         let measured: (BrowserLayoutStripLift.Span) -> Void
 
         func body(content: Content) -> some View {
@@ -129,7 +132,7 @@ struct BrowserLayoutTabStrip: View {
                     measured($0)
                 }
                 .offset(x: isAcross ? shift : 0, y: isAcross ? 0 : shift)
-                .zIndex(isRaised ? 1 : 0)
+                .zIndex(isRaised ? 2 : showsParts ? 1 : 0)
         }
     }
 
@@ -292,19 +295,29 @@ struct BrowserLayoutTabStrip: View {
             VStack(spacing: spacing) { chips }
                 .frame(maxWidth: .infinity, alignment: isRail ? .center : .leading)
         } else {
+            // The chip a carried chip is held over draws its own parts, and
+            // a carried tab rides over them as its favicon, at the pointer,
+            // as it does over a row's parts in the sidebar.
             HStack(spacing: spacing) { chips }
                 .frame(maxHeight: .infinity)
                 .overlay(alignment: .leading) {
-                    // The parts of the chip a carried chip is held over.
-                    if let hold {
-                        BrowserSidebarTabDropParts(
-                            highlight: hold.highlight, cornerRadius: CrestRadius.compact,
-                            glide: CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion)
+                    if hold != nil, let lift, let pointer = lift.pointer, let carried = lifting.rows[lift.rowID],
+                        carried.kind == .tab
+                    {
+                        BrowserLayoutTabChip(
+                            model: model, space: space, row: carried, isRail: false, showsTitle: false,
+                            opensInRow: true
                         )
-                        .frame(width: hold.zone.length, height: BrowserLayoutGrid.plateHeight)
-                        .offset(x: hold.zone.start)
+                        .frame(width: BrowserLayoutStripFit.minimumShare)
+                        .background {
+                            CrestSurfaceLayer(
+                                shape: RoundedRectangle(cornerRadius: CrestRadius.compact, style: .continuous))
+                        }
+                        .crestElevation(.lifted)
+                        .offset(x: pointer - BrowserLayoutStripFit.minimumShare / 2)
                         .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                     }
                 }
                 .animation(CrestMotion.selection.unlessReducingMotion(reduceMotion), value: hold?.rowID)
@@ -331,7 +344,7 @@ struct BrowserLayoutTabStrip: View {
                     BrowserLayoutStripEntry(
                         model: model, space: lifting.space, entry: entry, fit: fit,
                         previous: index > 0 && lift == nil ? rows[index - 1] : nil, motion: motion,
-                        isInsideCarried: isCarried, hoveredID: hoveredID, hover: hover,
+                        isInsideCarried: isCarried, hold: hold, hoveredID: hoveredID, hover: hover,
                         measured: { chipSpans[$0] = $1 }, willClose: { heldFit = fit })
                 } else if row.kind == .split {
                     BrowserLayoutSplitChip(
@@ -350,7 +363,14 @@ struct BrowserLayoutTabStrip: View {
                 }
             }
             .crestElevation(isCarried ? .lifted : nil)
-            .modifier(placed(row.id, motion: motion, isChip: lifting.shown[row.id]?.isOpen != true))
+            // A carried tab gives way to its favicon while a chip's parts
+            // are open.
+            .opacity(isCarried && hold != nil && row.kind == .tab ? 0 : 1)
+            .modifier(
+                placed(
+                    row.id, motion: motion, isChip: lifting.shown[row.id]?.isOpen != true,
+                    showsParts: hold.map { lifting.shown[row.id]?.holds($0.rowID) ?? false } ?? false)
+            )
             .highPriorityGesture(carrying(row, lifting: lifting))
         }
     }
@@ -359,9 +379,12 @@ struct BrowserLayoutTabStrip: View {
     /// shifted by the room it makes for a carried chip, or by how far the
     /// carried chip has come. An entry that is a chip, not an open folder's
     /// band, is measured as a chip too.
-    private func placed(_ id: UUID, motion: BrowserLayoutStripLift.Motion, isChip: Bool) -> Placed {
+    private func placed(
+        _ id: UUID, motion: BrowserLayoutStripLift.Motion, isChip: Bool, showsParts: Bool = false
+    ) -> Placed {
         Placed(
             shift: motion.entries[id] ?? 0, isAcross: form.isAcross, isRaised: motion.raised.contains(id),
+            showsParts: showsParts,
             measured: { span in
                 spans[id] = span
                 if isChip { chipSpans[id] = span }
