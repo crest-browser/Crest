@@ -19,9 +19,6 @@ struct CrestSpaceIconPicker<Space: BrowserSpaceIdentifying, SegmentContent: View
     /// Whether the picker draws its track, the selection and the outline
     /// around a group. Dots go without them and show both by their shade.
     var drawsSurfaces = true
-    /// Whether the picker draws its own well behind its Spaces, or leaves it
-    /// to a well around it that is wider, such as a layout's piece.
-    var drawsWell = true
     @ViewBuilder let segmentContent: (Space) -> SegmentContent
 
     @State private var reorder = CrestSpacePickerReordering()
@@ -57,7 +54,7 @@ struct CrestSpaceIconPicker<Space: BrowserSpaceIdentifying, SegmentContent: View
         }
         .background {
             CrestSpaceIconPickerShape(style: style)
-                .fill(drawsSurfaces && drawsWell ? tone.wellColor : .clear)
+                .fill(drawsSurfaces ? tone.wellColor : .clear)
         }
         .fixedSize(horizontal: true, vertical: false)
         .background {

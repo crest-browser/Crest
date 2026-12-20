@@ -83,18 +83,13 @@ final class BrowserLayoutPlatePresentation {
         }
     }
 
-    /// Glides the selection to `id`'s row, then picks it, as a Space shows,
-    /// and folds the list.
-    func pick(_ id: UUID, select: @escaping (UUID) -> Void) {
+    /// Picks `id`'s Space at once, so the switch starts with the click, and
+    /// folds the list as its selection glides to the row.
+    func pick(_ id: UUID, select: (UUID) -> Void) {
         guard isOpen else { return }
         pickedID = id
-        pending?.cancel()
-        pending = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(CrestMotion.plateSelectionTransition))
-            guard !Task.isCancelled, let self else { return }
-            select(id)
-            self.close()
-        }
+        select(id)
+        close()
     }
 
     /// Folds the list and then does `action`, on the next turn of the main

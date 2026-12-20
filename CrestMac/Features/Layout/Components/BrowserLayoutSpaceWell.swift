@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The Space Switcher piece across a side's row or a bar: one well that is
-/// the piece, its ends on the piece's columns, with the Spaces in the middle
-/// of it.
+/// The Space Switcher piece across a side's row or a bar: the Spaces in a
+/// well that fits them, in the middle of the piece, as the sidebar's own
+/// switcher holds them.
 ///
 /// Fit, the default, keeps each Space at its usual size until the well runs
 /// out, then narrows them all together, down to half size; the well keeps
@@ -53,8 +53,7 @@ struct BrowserLayoutSpaceWell: View {
                 allocation: BrowserSpaceSwitcherCompactAllocation(
                     pickerViewportWidth: width, pickerContentWidth: style.contentWidth(spaceCount: spaces.count),
                     overflowButtonWidth: style.overflowButtonWidth),
-                style: style,
-                fillsWell: true
+                style: style
             )
             .frame(width: width, height: geometry.size.height)
         }

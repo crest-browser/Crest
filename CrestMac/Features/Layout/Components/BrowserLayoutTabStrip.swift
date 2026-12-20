@@ -96,7 +96,9 @@ struct BrowserLayoutTabStrip: View {
                     if let rect {
                         Color.clear
                             .frame(width: rect.width, height: rect.height)
-                            .crestInteractiveSurface(isSelected: true, isHovering: false)
+                            .crestInteractiveSurface(
+                                isSelected: true, isHovering: false, cornerRadius: BrowserLayoutPlan.chipRadius
+                            )
                             .offset(x: rect.minX, y: rect.minY)
                             .transition(.opacity)
                     }
@@ -327,7 +329,7 @@ struct BrowserLayoutTabStrip: View {
                         .frame(width: BrowserLayoutStripFit.minimumShare)
                         .background {
                             CrestSurfaceLayer(
-                                shape: RoundedRectangle(cornerRadius: CrestRadius.compact, style: .continuous))
+                                shape: RoundedRectangle(cornerRadius: BrowserLayoutPlan.chipRadius, style: .continuous))
                         }
                         .crestElevation(.lifted)
                         .offset(x: pointer - BrowserLayoutStripFit.minimumShare / 2)
@@ -375,7 +377,8 @@ struct BrowserLayoutTabStrip: View {
             .background {
                 // A carried chip rides on a sheet of its own over the chips it passes.
                 if isCarried {
-                    CrestSurfaceLayer(shape: RoundedRectangle(cornerRadius: CrestRadius.compact, style: .continuous))
+                    CrestSurfaceLayer(
+                        shape: RoundedRectangle(cornerRadius: BrowserLayoutPlan.chipRadius, style: .continuous))
                 }
             }
             .crestElevation(isCarried ? .lifted : nil)
@@ -716,7 +719,8 @@ struct BrowserLayoutTabChip: View {
         // The chip's own name, apart from its Close button's.
         .accessibilityLabel(Text(verbatim: title))
         .crestInteractiveSurface(
-            isSelected: isSelected && !glidesSelection, isHovering: isHovering && !(isSelected && glidesSelection)
+            isSelected: isSelected && !glidesSelection, isHovering: isHovering && !(isSelected && glidesSelection),
+            cornerRadius: BrowserLayoutPlan.chipRadius
         )
         .anchorPreference(key: BrowserLayoutTabStrip.ShownChip.self, value: .bounds) {
             isSelected && glidesSelection ? $0 : nil

@@ -42,13 +42,17 @@ struct BrowserLayoutBrowsingStandIn: View {
         .accessibilityLabel(isLocked ? Text("Locked") : Text(kind.title))
     }
 
+    /// A tab's chip, rounded as the strip's are, or a pin's tile.
     private var chip: some View {
-        RoundedRectangle(cornerRadius: CrestRadius.compact, style: .continuous)
-            .fill(Color.primary.opacity(0.08))
-            .frame(
-                width: form.isRail ? 28 : (form.isAcross ? (kind.role.standsAsPins ? 28 : 110) : nil),
-                height: form.isAcross || form.isRail ? 28 : 26
-            )
-            .frame(maxWidth: form.isAcross || form.isRail ? nil : .infinity)
+        RoundedRectangle(
+            cornerRadius: kind.role.standsAsPins ? CrestRadius.compact : BrowserLayoutPlan.chipRadius,
+            style: .continuous
+        )
+        .fill(Color.primary.opacity(0.08))
+        .frame(
+            width: form.isRail ? 28 : (form.isAcross ? (kind.role.standsAsPins ? 28 : 110) : nil),
+            height: form.isAcross || form.isRail ? 28 : 26
+        )
+        .frame(maxWidth: form.isAcross || form.isRail ? nil : .infinity)
     }
 }

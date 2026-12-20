@@ -42,7 +42,8 @@ struct BrowserLayoutSplitChip: View {
             }
             .padding(2)
             .background {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                // Round its segments, two points out.
+                RoundedRectangle(cornerRadius: BrowserLayoutPlan.chipRadius + 2, style: .continuous)
                     .strokeBorder(Color.primary.opacity(isShown ? 0.22 : 0.1), lineWidth: 1)
             }
             .accessibilityElement(children: .contain)
@@ -63,7 +64,7 @@ struct BrowserLayoutSplitChip: View {
         .padding(.horizontal, BrowserLayoutStripFit.bandPadding)
         .background {
             // Within the chips' height, as every piece keeps to its row.
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: BrowserLayoutPlan.chipRadius, style: .continuous)
                 .strokeBorder(Color.primary.opacity(isShown ? 0.22 : 0.1), lineWidth: 1.5)
         }
         .animation(.spring(CrestMotion.selectionGlideSpring).unlessReducingMotion(reduceMotion), value: isCollapsed)
@@ -155,7 +156,8 @@ struct BrowserLayoutSplitSegment: View {
         }
         .buttonStyle(.plain)
         .crestInteractiveSurface(
-            isSelected: isFocused && !glidesSelection, isHovering: isHovering && !(isFocused && glidesSelection)
+            isSelected: isFocused && !glidesSelection, isHovering: isHovering && !(isFocused && glidesSelection),
+            cornerRadius: BrowserLayoutPlan.chipRadius
         )
         .anchorPreference(key: BrowserLayoutTabStrip.ShownChip.self, value: .bounds) {
             isFocused && glidesSelection ? $0 : nil
@@ -269,7 +271,7 @@ struct BrowserLayoutSplitDeck: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .crestInteractiveSurface(isSelected: false, isHovering: isHovering)
+        .crestInteractiveSurface(isSelected: false, isHovering: isHovering, cornerRadius: BrowserLayoutPlan.chipRadius)
         .onHover { isHovering = $0 }
         .animation(CrestMotion.disclosure.unlessReducingMotion(reduceMotion), value: isHovering)
         .animation(CrestMotion.disclosure.unlessReducingMotion(reduceMotion), value: isCollapsed)

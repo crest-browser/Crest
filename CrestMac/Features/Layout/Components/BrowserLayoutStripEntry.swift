@@ -80,7 +80,7 @@ struct BrowserLayoutStripEntry: View {
     @ViewBuilder private var parts: some View {
         if let hold, hold.rowID == entry.id, hold.opensParts {
             BrowserSidebarTabDropParts(
-                highlight: hold.highlight, cornerRadius: CrestRadius.compact,
+                highlight: hold.highlight, cornerRadius: BrowserLayoutPlan.chipRadius,
                 glide: CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion)
             )
             .frame(width: hold.zone.length, height: BrowserLayoutGrid.plateHeight)
@@ -102,7 +102,7 @@ struct BrowserLayoutStripEntry: View {
                 // A closed folder a carried chip is held over, which takes
                 // it, wears the sidebar's drop outline.
                 if let hold, hold.rowID == entry.id, !hold.opensParts {
-                    BrowserFolderNestDropHighlight.Outline(cornerRadius: CrestRadius.compact)
+                    BrowserFolderNestDropHighlight.Outline(cornerRadius: BrowserLayoutPlan.chipRadius)
                         .transition(.opacity)
                 }
             }
@@ -124,7 +124,7 @@ struct BrowserLayoutStripEntry: View {
                     // A carried chip rides on a sheet of its own over the chips it passes.
                     if isCarried {
                         CrestSurfaceLayer(
-                            shape: RoundedRectangle(cornerRadius: CrestRadius.compact, style: .continuous))
+                            shape: RoundedRectangle(cornerRadius: BrowserLayoutPlan.chipRadius, style: .continuous))
                     }
                 }
                 .crestElevation(isCarried ? .lifted : nil)
@@ -144,7 +144,8 @@ struct BrowserLayoutStripEntry: View {
         }
         .padding(.horizontal, entry.isOpen ? BrowserLayoutStripFit.bandPadding : 0)
         // The band keeps to the chips' height, as every piece keeps to its
-        // row, and reaches past them only at its ends.
+        // row, and reaches past them only at its ends, so it wears their
+        // corners.
         .modifier(
             BrowserFolderHighlightSurface(
                 color: space.folders.model(entry.row.id)?.displayColor ?? .folderDefault,
@@ -152,7 +153,7 @@ struct BrowserLayoutStripEntry: View {
                 textColorMode: space.settings.look.shownTextColorMode,
                 showsFill: true,
                 showsBorders: BrowserDeviceAppearanceStore.shared[keyPath: BrowserFolderKind.folder.showsBorders],
-                insetsSurface: false, outset: reach)
+                insetsSurface: false, outset: reach, cornerRadius: BrowserLayoutPlan.chipRadius)
         )
         .animation(.spring(CrestMotion.selectionGlideSpring).unlessReducingMotion(reduceMotion), value: entry.isOpen)
     }

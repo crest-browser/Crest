@@ -28,6 +28,9 @@ struct BrowserFolderHighlightSurface: ViewModifier {
     /// How far the surface reaches past its content at each edge, as it
     /// does over the room its content makes for a chip carried into it.
     var outset = EdgeInsets()
+    /// The surface's corners, where it stands outside the sidebar's nesting,
+    /// as a bar's band does; nil rounds it for its depth.
+    var cornerRadius: CGFloat?
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var colorScheme
@@ -59,7 +62,8 @@ struct BrowserFolderHighlightSurface: ViewModifier {
     }
 
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: BrowserSidebarMetrics.layerCornerRadius(depth: depth), style: .continuous)
+        RoundedRectangle(
+            cornerRadius: cornerRadius ?? BrowserSidebarMetrics.layerCornerRadius(depth: depth), style: .continuous)
     }
 
     func body(content: Content) -> some View {
