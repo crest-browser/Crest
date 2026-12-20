@@ -137,7 +137,8 @@ internal static partial class StoredSessionCodec {
             Text(value[Key.CustomIconSymbol]), OptionalDate(value[Key.IconModifiedAt]),
             value[Key.Tint] is JsonObject tint ? DecodeColor(tint) : null, OptionalDate(value[Key.TintModifiedAt]),
             Flag(value[Key.IsCollapsed]) ?? false, OptionalDate(value[Key.CollapseModifiedAt]),
-            Flag(value[Key.IsOpened]) ?? false, OptionalDate(value[Key.OpenModifiedAt]));
+            Flag(value[Key.IsOpened]) ?? false, OptionalDate(value[Key.OpenModifiedAt]),
+            Flag(value[Key.IsCollapsedToIcons]) ?? false, OptionalDate(value[Key.IconCollapseModifiedAt]));
     }
 
     internal static JsonObject Encode(SplitGroupState group) {
@@ -155,6 +156,9 @@ internal static partial class StoredSessionCodec {
         // A split shown as one row writes no flag either.
         if (group.IsOpened) value[Key.IsOpened] = true;
         PutEdit(value, Key.OpenModifiedAt, group.OpenModifiedAt);
+        // Nor does one a bar shows whole.
+        if (group.IsCollapsedToIcons) value[Key.IsCollapsedToIcons] = true;
+        PutEdit(value, Key.IconCollapseModifiedAt, group.IconCollapseModifiedAt);
         return value;
     }
 

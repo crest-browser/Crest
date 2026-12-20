@@ -9,7 +9,7 @@ extension SplitGroupState {
         SplitGroupState(
             id: id, customTitle: nil, titleModifiedAt: nil, customIconSymbol: nil, iconModifiedAt: nil, tint: nil,
             tintModifiedAt: nil, isCollapsed: false, collapseModifiedAt: nil, isOpened: false, openModifiedAt: nil,
-            displayTitle: nil, displayEmojiIcon: nil)
+            isCollapsedToIcons: false, iconCollapseModifiedAt: nil, displayTitle: nil, displayEmojiIcon: nil)
     }
 
     /// The name the split's row shows: the one a person gave it, or the core's

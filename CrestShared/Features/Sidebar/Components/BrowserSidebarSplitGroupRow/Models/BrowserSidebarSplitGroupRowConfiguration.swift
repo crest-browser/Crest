@@ -64,8 +64,8 @@ struct BrowserSidebarSplitGroupRowConfiguration {
     var shownTitle: String { choices.shownTitle }
     var emojiIcon: String? { choices.displayEmojiIcon }
     var tint: BrandColor? { choices.tint }
-    /// Whether the split is collapsed: to its tabs' icons where a bar shows
-    /// it, and, in a touch sidebar, to its header and the tab the window shows.
+    /// Whether the person collapsed the split in a sidebar that lists its tabs
+    /// under its header, to its header and the tab the window shows.
     var isCollapsed: Bool { choices.isCollapsed }
 
     /// Whether the person opened the split out in a pointer sidebar, its tabs

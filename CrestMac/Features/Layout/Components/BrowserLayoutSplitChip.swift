@@ -87,11 +87,11 @@ struct BrowserLayoutSplitChip: View {
 
     /// Whether the person collapsed the split to its tabs' favicons.
     private var isCollapsed: Bool {
-        space.splitGroups.first { $0.id == row.id }?.isCollapsed ?? false
+        space.splitGroups.first { $0.id == row.id }?.isCollapsedToIcons ?? false
     }
 
     private func toggleCollapse() {
-        model.browser.setSplitGroupCollapsed(
+        model.browser.setSplitGroupCollapsedToIcons(
             !isCollapsed, groupID: row.id, matching: BrowserSpaceRuntimeAssignment(space: space))
     }
 

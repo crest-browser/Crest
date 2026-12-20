@@ -19,7 +19,9 @@ internal sealed record SplitGroupPayload(
     bool IsCollapsed,
     SyncTime? CollapseModifiedAt,
     bool IsOpened,
-    SyncTime? OpenModifiedAt) {
+    SyncTime? OpenModifiedAt,
+    bool IsCollapsedToIcons,
+    SyncTime? IconCollapseModifiedAt) {
     #region Static Variables
 
     /// The members a split's metadata carries; a record keeps what a newer
@@ -28,7 +30,8 @@ internal sealed record SplitGroupPayload(
         StoredSessionCodec.Key.Id, StoredSessionCodec.Key.CustomTitle, StoredSessionCodec.Key.TitleModifiedAt,
         StoredSessionCodec.Key.CustomIconSymbol, StoredSessionCodec.Key.IconModifiedAt, StoredSessionCodec.Key.Tint,
         StoredSessionCodec.Key.TintModifiedAt, StoredSessionCodec.Key.IsCollapsed, StoredSessionCodec.Key.CollapseModifiedAt,
-        StoredSessionCodec.Key.IsOpened, StoredSessionCodec.Key.OpenModifiedAt
+        StoredSessionCodec.Key.IsOpened, StoredSessionCodec.Key.OpenModifiedAt, StoredSessionCodec.Key.IsCollapsedToIcons,
+        StoredSessionCodec.Key.IconCollapseModifiedAt
     ];
 
     #endregion
@@ -66,7 +69,9 @@ internal sealed record SplitGroupPayload(
             value.OptionalFlag(StoredSessionCodec.Key.IsCollapsed) ?? false,
             value.OptionalTime(StoredSessionCodec.Key.CollapseModifiedAt)?.ToWholeMilliseconds(),
             value.OptionalFlag(StoredSessionCodec.Key.IsOpened) ?? false,
-            value.OptionalTime(StoredSessionCodec.Key.OpenModifiedAt)?.ToWholeMilliseconds());
+            value.OptionalTime(StoredSessionCodec.Key.OpenModifiedAt)?.ToWholeMilliseconds(),
+            value.OptionalFlag(StoredSessionCodec.Key.IsCollapsedToIcons) ?? false,
+            value.OptionalTime(StoredSessionCodec.Key.IconCollapseModifiedAt)?.ToWholeMilliseconds());
     }
 
     public JsonObject Encode(SyncPayloadForm form) {
@@ -81,6 +86,9 @@ internal sealed record SplitGroupPayload(
         if (CollapseModifiedAt is { } collapsedAt) value[StoredSessionCodec.Key.CollapseModifiedAt] = form.Seconds(collapsedAt);
         if (IsOpened) value[StoredSessionCodec.Key.IsOpened] = true;
         if (OpenModifiedAt is { } openedAt) value[StoredSessionCodec.Key.OpenModifiedAt] = form.Seconds(openedAt);
+        if (IsCollapsedToIcons) value[StoredSessionCodec.Key.IsCollapsedToIcons] = true;
+        if (IconCollapseModifiedAt is { } iconCollapsedAt)
+            value[StoredSessionCodec.Key.IconCollapseModifiedAt] = form.Seconds(iconCollapsedAt);
         return value;
     }
 
@@ -91,6 +99,7 @@ internal sealed record SplitGroupPayload(
         var tinted = Later(TintModifiedAt, older.TintModifiedAt) ? older : this;
         var collapsed = Later(CollapseModifiedAt, older.CollapseModifiedAt) ? older : this;
         var opened = Later(OpenModifiedAt, older.OpenModifiedAt) ? older : this;
+        var iconCollapsed = Later(IconCollapseModifiedAt, older.IconCollapseModifiedAt) ? older : this;
         return this with {
             CustomTitle = titled.CustomTitle,
             TitleModifiedAt = titled.TitleModifiedAt,
@@ -101,7 +110,9 @@ internal sealed record SplitGroupPayload(
             IsCollapsed = collapsed.IsCollapsed,
             CollapseModifiedAt = collapsed.CollapseModifiedAt,
             IsOpened = opened.IsOpened,
-            OpenModifiedAt = opened.OpenModifiedAt
+            OpenModifiedAt = opened.OpenModifiedAt,
+            IsCollapsedToIcons = iconCollapsed.IsCollapsedToIcons,
+            IconCollapseModifiedAt = iconCollapsed.IconCollapseModifiedAt
         };
     }
 

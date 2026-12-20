@@ -503,7 +503,7 @@ struct BrowserLayoutTabStrip: View {
                 titledWidth: folderWidth(titled: folder.title, isOpen: !folder.isCollapsed))
         }
         if row.kind == .split {
-            return .split(row, isCollapsed: space.splitGroups.first { $0.id == row.id }?.isCollapsed ?? false)
+            return .split(row, isCollapsed: space.splitGroups.first { $0.id == row.id }?.isCollapsedToIcons ?? false)
         }
         return .tab(row)
     }

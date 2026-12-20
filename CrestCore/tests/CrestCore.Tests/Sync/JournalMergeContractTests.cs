@@ -113,33 +113,44 @@ public sealed partial class BrowserContractsTests {
         Assert.Null(later["splitGroups"]![0]!["isCollapsed"]);
     }
 
-    /// Opening a split out in the sidebar is a choice of its own, with its own
-    /// clock beside the collapse's: a device that syncs it shows the split
-    /// opened, and another device's close merges against it by that clock.
+    /// Opening a split out in the sidebar and collapsing it to icons in a bar
+    /// are choices of their own, each with its own clock beside the sidebar
+    /// collapse's: a device that syncs one shows the split that way, and
+    /// another device's undoing merges against it by that clock.
     [Fact]
-    public void ASplitOpeningMergesByItsOwnClock() {
+    public void ASplitOpeningMergesByItsOwnClock() => AssertSplitChoiceMergesByItsOwnClock(
+        (workspace, group) => new OpenSplit(workspace, Fixed(1_100), group, IsOpened: true), split => split.IsOpened, "isOpened",
+        "openModifiedAt");
+
+    [Fact]
+    public void ASplitsIconCollapseMergesByItsOwnClock() => AssertSplitChoiceMergesByItsOwnClock(
+        (workspace, group) => new CollapseSplitToIcons(workspace, Fixed(1_100), group, IsCollapsed: true),
+        split => split.IsCollapsedToIcons, "isCollapsedToIcons", "iconCollapseModifiedAt");
+
+    private static void AssertSplitChoiceMergesByItsOwnClock(Func<Guid, Guid, SessionIntent> choose,
+        Func<SplitGroupState, bool> isChosen, string flag, string clock) {
         var group = Fixed(1_220);
         using var device = new TestDevice(SplitSession([group, group]));
-        device.Send(new OpenSplit(device.Workspace, Fixed(1_100), group, IsOpened: true));
+        device.Send(choose(device.Workspace, group));
         var split = Assert.Single(device.Authority.Current.Spaces[0].SplitGroups);
-        Assert.True(split.IsOpened);
+        Assert.True(isChosen(split));
         Assert.False(split.IsCollapsed);
         var journal = new JournalUnderTest(Fixed(1_221));
         journal.Stage(StoredSessionCodec.Encode(device.Authority.Current), at: 500);
-        var opened = journal.Record(SyncRecordKind.Space, Fixed(1_100))!;
-        double openedAt = opened["payload"]!["value"]!["splitGroups"]![0]!["openModifiedAt"]!.GetValue<double>();
-        JsonObject Closed(double at) => Edited(opened, 100, Fixed(1_222), value => {
+        var chosen = journal.Record(SyncRecordKind.Space, Fixed(1_100))!;
+        double chosenAt = chosen["payload"]!["value"]!["splitGroups"]![0]![clock]!.GetValue<double>();
+        JsonObject Undone(double at) => Edited(chosen, 100, Fixed(1_222), value => {
             var copy = value["splitGroups"]![0]!.AsObject();
-            copy.Remove("isOpened");
-            copy["openModifiedAt"] = at;
+            copy.Remove(flag);
+            copy[clock] = at;
         });
 
         var shown = journal.Materialize(SplitSession([group, group]));
-        Assert.True(FirstSpace(shown)["splitGroups"]![0]!["isOpened"]!.GetValue<bool>());
-        var earlier = ConvergedValue(SyncRecordKind.Space, Fixed(1_100), opened, Closed(openedAt - 100));
-        Assert.True(earlier["splitGroups"]![0]!["isOpened"]!.GetValue<bool>());
-        var later = ConvergedValue(SyncRecordKind.Space, Fixed(1_100), opened, Closed(openedAt + 100));
-        Assert.Null(later["splitGroups"]![0]!["isOpened"]);
+        Assert.True(FirstSpace(shown)["splitGroups"]![0]![flag]!.GetValue<bool>());
+        var earlier = ConvergedValue(SyncRecordKind.Space, Fixed(1_100), chosen, Undone(chosenAt - 100));
+        Assert.True(earlier["splitGroups"]![0]![flag]!.GetValue<bool>());
+        var later = ConvergedValue(SyncRecordKind.Space, Fixed(1_100), chosen, Undone(chosenAt + 100));
+        Assert.Null(later["splitGroups"]![0]![flag]);
     }
 
     /// A build before split view re-saves a tab it only activated: a higher

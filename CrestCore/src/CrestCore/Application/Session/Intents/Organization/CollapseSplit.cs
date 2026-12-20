@@ -2,8 +2,7 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// Collapses a split to its tabs' icons where a bar shows it, or shows its tabs
-/// whole again.
+/// Collapses a split's tabs under its header in the sidebar, or expands them.
 public sealed record CollapseSplit(Guid WorkspaceId, Guid SpaceId, Guid GroupId, bool IsCollapsed) : SessionIntent(WorkspaceId) {
     #region Actions - Session
 
