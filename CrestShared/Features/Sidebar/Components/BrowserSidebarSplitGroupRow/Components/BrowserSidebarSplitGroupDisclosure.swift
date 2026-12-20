@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// The split's disclosure in the symbol column. A pointer sidebar shows the
-/// stacked icons, and a chevron in their place while the pointer is over
-/// them, pointing at the tabs while the split stands in one row and down
-/// while it is open. A touch sidebar shows a chevron in their place while
-/// the split is collapsed.
+/// The split's disclosure in an opened split's symbol column. A pointer
+/// sidebar shows the stacked icons, and a chevron in their place while the
+/// pointer is over them, pointing down while the split is open. A touch
+/// sidebar shows a chevron in their place while the split is collapsed.
 struct BrowserSidebarSplitGroupDisclosure: View {
     // MARK: - Variables
 
