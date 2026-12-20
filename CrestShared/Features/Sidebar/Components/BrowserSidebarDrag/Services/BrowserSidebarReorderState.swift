@@ -785,7 +785,9 @@ final class BrowserSidebarReorderState {
         }
         if let id = landingPreview?.landing?.id { finishLanding(id) }
         geometry.freezeScrollOrigins()
-        let frame = frame(ofRow: item.id, in: item.spaceAssignment)
+        // The row the person pressed, which a stale registration elsewhere
+        // must not move out from under the pointer.
+        let frame = geometry.row(item.id, in: item.spaceAssignment, holding: pointer)?.row.frame
         let rowIDs = item.selectionRowIDs
         lift = Lift(
             item: item,

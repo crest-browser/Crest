@@ -153,18 +153,35 @@ final class BrowserSidebarReorderGeometry {
         if let registered = rows[space]?[id] {
             return resolved(registered)
         }
-        if let spaceRuns = virtualRuns[space] {
-            for run in spaceRuns.values {
-                if let index = run.itemIndexByID[id] {
-                    return resolved(
-                        RegisteredRow(
-                            owner: run.id,
-                            row: run.row(at: index),
-                            scrollRegionID: run.scrollRegionID,
-                            isContentRelative: true
-                        )
+        return runRow(id, in: space)
+    }
+
+    /// `space`'s registration of the item where `point` lies in it, resolved
+    /// into global coordinates: the row a view measured or the one a run lays
+    /// out, whichever holds the point, or else `row(_:in:)`'s. A view can
+    /// keep a row it no longer shows, such as a cell a list keeps for reuse,
+    /// and with it a frame where the item no longer lies.
+    func row(
+        _ id: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment, holding point: CGPoint
+    ) -> RegisteredRow? {
+        let candidates = [rows[space]?[id].map(resolved), runRow(id, in: space)].compactMap(\.self)
+        return candidates.first { $0.row.frame.contains(point) } ?? candidates.first
+    }
+
+    /// Where the run of `space` that lays out the item puts it, resolved into
+    /// global coordinates.
+    private func runRow(_ id: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment) -> RegisteredRow? {
+        guard let spaceRuns = virtualRuns[space] else { return nil }
+        for run in spaceRuns.values {
+            if let index = run.itemIndexByID[id] {
+                return resolved(
+                    RegisteredRow(
+                        owner: run.id,
+                        row: run.row(at: index),
+                        scrollRegionID: run.scrollRegionID,
+                        isContentRelative: true
                     )
-                }
+                )
             }
         }
         return nil
