@@ -192,6 +192,7 @@ internal abstract class SyncPayloadType {
                 LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.IconModifiedAt, StoredSessionCodec.Key.CustomIconSymbol);
                 LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.TintModifiedAt, StoredSessionCodec.Key.Tint);
                 LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.CollapseModifiedAt, StoredSessionCodec.Key.IsCollapsed);
+                LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.OpenModifiedAt, StoredSessionCodec.Key.IsOpened);
             }
             return (JsonNode)group;
         }).ToArray());

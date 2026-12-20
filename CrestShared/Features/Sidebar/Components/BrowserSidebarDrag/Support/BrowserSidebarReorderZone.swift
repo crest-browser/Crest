@@ -16,7 +16,7 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
         private enum Identity: Hashable, Sendable {
             case section(BrowserSidebarReorderSection)
             case folder(UUID)
-            case currentTab(UUID)
+            case tabRow(BrowserSidebarReorderItemID)
             case space(BrowserSpaceRuntimeAssignment)
             case splitContent(BrowserSpaceRuntimeAssignment)
         }
@@ -29,7 +29,7 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
         /// Higher wins when zones overlap.
         let specificity: Int
         /// Whether the target files what lands on it inside its own row: a
-        /// collapsed folder, or an open tab a folder is made around. It claims
+        /// collapsed folder, or an open tab a folder or a split is made with. It claims
         /// only the middle of its row, so the edges stay available for
         /// reordering past it, and it wins over the section behind it.
         let nests: Bool
@@ -104,21 +104,22 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
             )
         }
 
-        /// An open tab at the top level: dropping makes a folder around it.
-        static func currentTab(_ tabID: UUID) -> Self {
+        /// An open tab's row, or a split's shown as one row: across its
+        /// middle, the parts `drop` offers make a split or a folder with it.
+        static func tabRow(_ drop: BrowserSidebarTabDrop) -> Self {
             Self(
-                identity: .currentTab(tabID),
+                identity: .tabRow(drop.rowID),
                 section: nil,
                 specificity: 2,
                 nests: true,
                 outranksGap: false,
                 isContentArea: false,
                 nestingDepth: 0,
-                checkOffered: { targets, _ in targets.folderAroundTabIDs.contains(tabID) },
-                checkAccepts: { item in item.foldsAround(tabID) },
-                resolveReorderTarget: { _ in BrowserSidebarReorderTarget(kind: .createCurrentFolder(tabID)) },
+                checkOffered: { targets, _ in !drop.parts(offeredBy: targets).isEmpty },
+                checkAccepts: { item in item.foldsAround(drop.tabID) },
+                resolveReorderTarget: { aim in aim.tabDropTarget(for: drop) },
                 projectFrame: { frame, layout in
-                    guard !layout.hiddenIDs.contains(.tab(tabID)) else { return nil }
+                    guard !layout.hiddenIDs.contains(drop.rowID) else { return nil }
                     return layout.projected(frame, containsGap: false)
                 },
                 resolveAimingFrame: { $0 }

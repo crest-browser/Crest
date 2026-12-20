@@ -38,6 +38,7 @@ public sealed partial class BrowserContractsTests {
         Assert.All(targets.SpaceIds, space => Assert.Null(SpaceRefusal(device, window, f.Space, Picking(f.A), space)));
         Assert.Equal(new SplitDropTarget(f.C1, Refusal: null), targets.Split);
         Assert.Equal([f.C1, f.C2, f.C5], targets.FolderAroundTabIds);
+        Assert.Equal([f.C1, f.C2, f.C5, f.C3, f.C4], targets.SplitBesideTabIds);
 
         device.Send(new DropAroundTab(device.Workspace, window, f.Space, Picking(f.A), f.C1));
         var space = device.Authority.Current.Spaces[0];
@@ -209,6 +210,11 @@ public sealed partial class BrowserContractsTests {
         Matches(f.C1,
             (ws, w) => new PlaceSidebarLift(ws, w, f.Space, Picking(f.A), new SidebarTabCentre(f.C1)),
             (ws, w) => new DropAroundTab(ws, w, f.Space, Picking(f.A), f.C1));
+
+        // A tab's side (a split with a tab in a folder, the lift first).
+        Matches(f.C1,
+            (ws, w) => new PlaceSidebarLift(ws, w, f.Space, Picking(f.C5), new SidebarTabSide(f.C3, Index: 0)),
+            (ws, w) => new DropIntoSplit(ws, w, f.Space, Picking(f.C5), f.C3, Index: 0));
 
         // Space tile.
         Matches(f.C1,

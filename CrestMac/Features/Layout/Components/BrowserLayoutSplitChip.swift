@@ -4,6 +4,11 @@ import SwiftUI
 /// as the split shows them, or stacked down a rail. Each segment brings its
 /// own tab forward, closes it and offers its own menu; the group's menu, on
 /// any segment, separates or closes the whole split.
+///
+/// Across a bar the split leads its tabs with its stacked icons inside its
+/// outline, as its header does in the sidebar: under the pointer a chevron
+/// takes their place, which collapses the split to its tabs' favicons, and
+/// opens it again.
 struct BrowserLayoutSplitChip: View {
     // MARK: - Variables
 
@@ -14,34 +19,80 @@ struct BrowserLayoutSplitChip: View {
     /// Whether the strip draws the focused segment's selection, gliding it
     /// between chips, rather than the segment drawing its own.
     var glidesSelection = false
+    /// How the bar's open tabs share its room, for a split across a bar.
+    var fit: BrowserLayoutStripFit?
+    /// Tells the strip a tab of it is closing, so the chips keep their
+    /// widths while the pointer stays on it.
+    var willClose: () -> Void = {}
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // MARK: - Actions - Presentation
 
     var body: some View {
-        Group {
-            if isRail {
-                VStack(spacing: 2) { segments }
-            } else {
-                HStack(spacing: 2) { segments }
+        if let fit {
+            across(fit)
+        } else {
+            Group {
+                if isRail {
+                    VStack(spacing: 2) { segments(fit: nil) }
+                } else {
+                    HStack(spacing: 2) { segments(fit: nil) }
+                }
             }
+            .padding(2)
+            .background {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(isShown ? 0.22 : 0.1), lineWidth: 1)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text("Split View"))
         }
-        .padding(2)
+    }
+
+    /// The split across a bar: its stacked icons, then its tabs at the
+    /// strip's share, or as favicons while it is collapsed, in its outline.
+    private func across(_ fit: BrowserLayoutStripFit) -> some View {
+        HStack(spacing: BrowserLayoutStripFit.gap) {
+            BrowserLayoutSplitDeck(
+                model: model, space: space, row: row, isCollapsed: isCollapsed, toggle: toggleCollapse
+            )
+            .frame(width: BrowserLayoutStripFit.minimumShare)
+            segments(fit: fit)
+        }
+        .padding(.horizontal, BrowserLayoutStripFit.bandPadding)
         .background {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color.primary.opacity(isShown ? 0.22 : 0.1), lineWidth: 1)
+            // Within the chips' height, as every piece keeps to its row.
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.primary.opacity(isShown ? 0.22 : 0.1), lineWidth: 1.5)
         }
+        .animation(.spring(CrestMotion.selectionGlideSpring).unlessReducingMotion(reduceMotion), value: isCollapsed)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Split View"))
     }
 
-    private var segments: some View {
+    private func segments(fit: BrowserLayoutStripFit?) -> some View {
         ForEach(row.members, id: \.self) { tabID in
             if let tab = space.shownTab(tabID) {
                 BrowserLayoutSplitSegment(
                     model: model, space: space, tab: tab, isRail: isRail,
-                    isFocused: model.browser.selectedTabID(in: space.id) == tabID, glidesSelection: glidesSelection)
+                    isFocused: model.browser.selectedTabID(in: space.id) == tabID, glidesSelection: glidesSelection,
+                    showsTitle: fit.map { $0.showsTitles && !isCollapsed } ?? true,
+                    height: fit == nil ? nil : BrowserLayoutGrid.plateHeight, willClose: willClose
+                )
+                .frame(width: fit.map { isCollapsed ? BrowserLayoutStripFit.minimumShare : $0.share })
             }
         }
+    }
+
+    /// Whether the person collapsed the split to its tabs' favicons.
+    private var isCollapsed: Bool {
+        space.splitGroups.first { $0.id == row.id }?.isCollapsed ?? false
+    }
+
+    private func toggleCollapse() {
+        model.browser.setSplitGroupCollapsed(
+            !isCollapsed, groupID: row.id, matching: BrowserSpaceRuntimeAssignment(space: space))
     }
 
     /// Whether the window shows this split.
@@ -61,6 +112,11 @@ struct BrowserLayoutSplitSegment: View {
     let isRail: Bool
     let isFocused: Bool
     var glidesSelection = false
+    /// Whether the segment may show its title where it has the room.
+    var showsTitle = true
+    /// How tall the segment draws, or nil for its own height.
+    var height: CGFloat?
+    var willClose: () -> Void = {}
 
     @State private var isHovering = false
 
@@ -73,10 +129,15 @@ struct BrowserLayoutSplitSegment: View {
     var body: some View {
         Button(action: focus) {
             GeometryReader { proxy in
+                let isTitled = !isRail && showsTitle && proxy.size.width > 56
                 HStack(spacing: 5) {
                     TabStateFaviconView(
-                        tab: tab, favicons: model.browser.core.state.favicons, profileID: space.profileID, size: 16)
-                    if !isRail, proxy.size.width > 56 {
+                        tab: tab, favicons: model.browser.core.state.favicons, profileID: space.profileID, size: 16
+                    )
+                    // A narrow shown tab's favicon gives way to Close
+                    // under the pointer.
+                    .opacity(!isTitled && isHovering && isFocused && !isRail ? 0 : 1)
+                    if isTitled {
                         Text(verbatim: tab.title)
                             .font(.system(size: 12, weight: isFocused ? .semibold : .regular))
                             .lineLimit(1)
@@ -84,10 +145,10 @@ struct BrowserLayoutSplitSegment: View {
                             .padding(.trailing, isHovering && proxy.size.width > 80 ? 16 : 0)
                     }
                 }
-                .padding(.horizontal, isRail ? 0 : 6)
-                .frame(width: proxy.size.width, height: proxy.size.height, alignment: isRail ? .center : .leading)
+                .padding(.horizontal, isTitled ? 6 : 0)
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: isTitled ? .leading : .center)
             }
-            .frame(height: isRail ? 28 : 24)
+            .frame(height: height ?? (isRail ? 28 : 24))
             .frame(width: isRail ? 28 : nil)
             .frame(maxWidth: isRail ? nil : .infinity)
             .contentShape(Rectangle())
@@ -99,9 +160,9 @@ struct BrowserLayoutSplitSegment: View {
         .anchorPreference(key: BrowserLayoutTabStrip.ShownChip.self, value: .bounds) {
             isFocused && glidesSelection ? $0 : nil
         }
-        .overlay(alignment: .trailing) {
-            if isHovering, !isRail {
-                closeButton.padding(.trailing, 3)
+        .overlay(alignment: showsTitle ? .trailing : .center) {
+            if isHovering, !isRail, showsTitle || isFocused {
+                closeButton.padding(.trailing, showsTitle ? 3 : 0)
             }
         }
         .onHover { isHovering = $0 }
@@ -150,6 +211,55 @@ struct BrowserLayoutSplitSegment: View {
     }
 
     private func close() {
+        willClose()
         BrowserLayoutTabChipMenu.close(tab.id, in: space, of: model)
+    }
+}
+
+/// A split's stacked icons leading its tabs across a bar: the deck, and a
+/// chevron in its place under the pointer, which collapses the split to its
+/// tabs' favicons or opens it again.
+struct BrowserLayoutSplitDeck: View {
+    // MARK: - Variables
+
+    let model: BrowserRootModel
+    let space: SpaceModel
+    let row: SidebarRow
+    let isCollapsed: Bool
+    let toggle: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovering = false
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
+        Button(action: toggle) {
+            ZStack {
+                BrowserSplitDeck(
+                    members: BrowserSplitDeck.members(
+                        row.members.compactMap { space.shownTab($0) }, of: row.id,
+                        cards: model.browser.windowModel?.cards(in: space.id)),
+                    focusedID: model.browser.selectedTabID(in: space.id),
+                    favicons: model.browser.core.state.favicons, profileID: space.profileID, glyphSize: 14
+                )
+                .opacity(isHovering ? 0 : 1)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isCollapsed || reduceMotion ? 0 : 180))
+                    .opacity(isHovering ? 1 : 0)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(height: BrowserLayoutGrid.plateHeight)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .crestInteractiveSurface(isSelected: false, isHovering: isHovering)
+        .onHover { isHovering = $0 }
+        .animation(CrestMotion.disclosure.unlessReducingMotion(reduceMotion), value: isHovering)
+        .animation(CrestMotion.disclosure.unlessReducingMotion(reduceMotion), value: isCollapsed)
+        .help(Text(isCollapsed ? "Show Tabs" : "Collapse to Icons"))
+        .accessibilityLabel(Text(isCollapsed ? "Show Tabs" : "Collapse to Icons"))
     }
 }

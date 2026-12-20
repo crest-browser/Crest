@@ -84,9 +84,10 @@ final class BrowserSidebarReorderState {
     /// Folder currently targeted for dropping inside, or nil when reordering
     /// between rows, so folder surfaces stay idle during row reordering.
     private(set) var targetedFolderID: UUID?
-    /// Current tab currently targeted for creating a new folder, or nil when
-    /// reordering between rows, so tab outlines stay idle during reordering.
-    private(set) var createFolderTargetTabID: UUID?
+    /// The parts across the open tab's row the lift would make a split or a
+    /// folder with, lit where it is, or nil when reordering between rows, so
+    /// tab rows stay idle during reordering.
+    private(set) var tabDropHighlight: BrowserSidebarTabDrop.Highlight?
     /// What the person is told of the target the lift is over when the core
     /// refuses it there, whatever the lift carries; releasing there commits
     /// nothing.
@@ -300,9 +301,9 @@ final class BrowserSidebarReorderState {
         if targetedFolderID != nextFolderID {
             targetedFolderID = nextFolderID
         }
-        let nextCreateTabID = resolvedTarget?.kind.createCurrentFolderTabID
-        if createFolderTargetTabID != nextCreateTabID {
-            createFolderTargetTabID = nextCreateTabID
+        let nextTabDrop = resolvedTarget?.kind.tabDrop
+        if tabDropHighlight != nextTabDrop {
+            tabDropHighlight = nextTabDrop
         }
     }
 
@@ -599,16 +600,13 @@ final class BrowserSidebarReorderState {
             zone.frame = frame
             return zone
         }
-        // Synthesize current-tab nesting zones directly from already-measured
-        // current tab rows so rows do not need a second geometry observer.
+        // Synthesize the middle of each open tab's row, and of each split
+        // shown as one row, from the rows already measured, so rows need no
+        // second geometry observer.
         if let space {
-            for registration in geometry.rows(in: space).values {
-                let row = registration.row
-                guard row.parentItemID == nil,
-                    case .tab(let tabID) = row.id,
-                    row.section == .tabs(placement: .current, folderID: nil),
-                    let projected = layout.frame(for: row)
-                else { continue }
+            let registrations = geometry.rows(in: space)
+            for (drop, registration) in Self.tabDrops(in: registrations) {
+                guard let projected = layout.frame(for: registration.row) else { continue }
                 var frame = BrowserSidebarReorderZone.nestingFrame(for: projected)
                 if let regionID = registration.scrollRegionID {
                     guard let viewport = geometry.scrollRegions[regionID] else { continue }
@@ -617,7 +615,7 @@ final class BrowserSidebarReorderState {
                 guard !frame.isNull, !frame.isEmpty else { continue }
                 result.append(
                     BrowserSidebarReorderZone(
-                        target: .currentTab(tabID),
+                        target: .tabRow(drop),
                         frame: frame,
                         minimumHeight: 0,
                         supportsTouch: false,
@@ -627,6 +625,46 @@ final class BrowserSidebarReorderState {
             }
         }
         return result
+    }
+
+    /// The open tabs' rows among `rows` a lift may be let go over the middle
+    /// of, each with the row that measures it: a tab of its own, a tab of an
+    /// opened split, whose tabs stand one under another, and a split shown as
+    /// one row, whose tabs stand side by side and which offers its two ends.
+    private static func tabDrops(
+        in rows: [BrowserSidebarReorderItemID: BrowserSidebarReorderGeometry.RegisteredRow]
+    ) -> [(BrowserSidebarTabDrop, BrowserSidebarReorderGeometry.RegisteredRow)] {
+        var drops: [(BrowserSidebarTabDrop, BrowserSidebarReorderGeometry.RegisteredRow)] = []
+        var members: [BrowserSidebarReorderItemID: [(UUID, BrowserSidebarReorderGeometry.RegisteredRow)]] = [:]
+        for registration in rows.values {
+            let row = registration.row
+            guard case .tab(let tabID) = row.id, let placement = row.section.tabPlacement, !placement.isDurable
+            else { continue }
+            if let parent = row.parentItemID {
+                members[parent, default: []].append((tabID, registration))
+            } else {
+                drops.append((.tab(tabID, folds: row.section.parentFolderID == nil), registration))
+            }
+        }
+        for (parent, tabs) in members {
+            guard case .splitGroup(let groupID) = parent else { continue }
+            let frames = tabs.map(\.1.row.frame)
+            let sideBySide = frames.contains { frame in
+                frames.contains { $0 != frame && abs($0.midY - frame.midY) < frame.height / 2 }
+            }
+            if sideBySide {
+                guard let split = rows[parent],
+                    let first = tabs.min(by: { $0.1.row.frame.minX < $1.1.row.frame.minX })
+                else { continue }
+                drops.append((.split(groupID, firstTabID: first.0, count: tabs.count), split))
+            } else {
+                let ordered = tabs.sorted { $0.1.row.frame.minY < $1.1.row.frame.minY }
+                for (index, member) in ordered.enumerated() {
+                    drops.append((.member(member.0, at: index, of: ordered.count), member.1))
+                }
+            }
+        }
+        return drops
     }
 
     /// How `space`'s pinned grid lays out the tiles `ids` while a lift is in

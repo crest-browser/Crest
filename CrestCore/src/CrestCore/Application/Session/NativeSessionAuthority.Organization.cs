@@ -50,7 +50,7 @@ public sealed partial class NativeSessionAuthority {
 
     #region Actions - Split identity
 
-    /// A split's name, icon, tint or collapse, which only a split of two or
+    /// A split's name, icon, tint, collapse or opening, which only a split of two or
     /// more tabs has. `choose` sets the field; `stamp` records when, so each field merges
     /// on its own. A choice that is already the split's changes nothing.
     internal SessionEdit Identifying(SessionState basis, Guid spaceId, Guid groupId, DateTimeOffset now,

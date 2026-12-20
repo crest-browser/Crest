@@ -113,6 +113,35 @@ public sealed partial class BrowserContractsTests {
         Assert.Null(later["splitGroups"]![0]!["isCollapsed"]);
     }
 
+    /// Opening a split out in the sidebar is a choice of its own, with its own
+    /// clock beside the collapse's: a device that syncs it shows the split
+    /// opened, and another device's close merges against it by that clock.
+    [Fact]
+    public void ASplitOpeningMergesByItsOwnClock() {
+        var group = Fixed(1_220);
+        using var device = new TestDevice(SplitSession([group, group]));
+        device.Send(new OpenSplit(device.Workspace, Fixed(1_100), group, IsOpened: true));
+        var split = Assert.Single(device.Authority.Current.Spaces[0].SplitGroups);
+        Assert.True(split.IsOpened);
+        Assert.False(split.IsCollapsed);
+        var journal = new JournalUnderTest(Fixed(1_221));
+        journal.Stage(StoredSessionCodec.Encode(device.Authority.Current), at: 500);
+        var opened = journal.Record(SyncRecordKind.Space, Fixed(1_100))!;
+        double openedAt = opened["payload"]!["value"]!["splitGroups"]![0]!["openModifiedAt"]!.GetValue<double>();
+        JsonObject Closed(double at) => Edited(opened, 100, Fixed(1_222), value => {
+            var copy = value["splitGroups"]![0]!.AsObject();
+            copy.Remove("isOpened");
+            copy["openModifiedAt"] = at;
+        });
+
+        var shown = journal.Materialize(SplitSession([group, group]));
+        Assert.True(FirstSpace(shown)["splitGroups"]![0]!["isOpened"]!.GetValue<bool>());
+        var earlier = ConvergedValue(SyncRecordKind.Space, Fixed(1_100), opened, Closed(openedAt - 100));
+        Assert.True(earlier["splitGroups"]![0]!["isOpened"]!.GetValue<bool>());
+        var later = ConvergedValue(SyncRecordKind.Space, Fixed(1_100), opened, Closed(openedAt + 100));
+        Assert.Null(later["splitGroups"]![0]!["isOpened"]);
+    }
+
     /// A build before split view re-saves a tab it only activated: a higher
     /// clock and a later activation, but no split membership and no move.
     /// Membership rides the move's clock, so the aware copy keeps it.

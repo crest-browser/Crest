@@ -3,9 +3,10 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// What a person chose for a split: its name, icon, tint and whether the sidebar
-/// shows it collapsed, each with the time it last changed so devices merge the fields
-/// independently. Membership stays on the tabs, whose <see cref="TabState.SplitGroupId"/>
+/// What a person chose for a split: its name, icon, tint, whether a bar shows it
+/// collapsed to its tabs' icons and whether the sidebar shows it opened out as a
+/// list rather than as one row, each with the time it last changed so devices
+/// merge the fields independently. Membership stays on the tabs, whose <see cref="TabState.SplitGroupId"/>
 /// names this group.
 public sealed record SplitGroupState(
     Guid Id,
@@ -16,7 +17,9 @@ public sealed record SplitGroupState(
     BrandColor? Tint = null,
     DateTimeOffset? TintModifiedAt = null,
     bool IsCollapsed = false,
-    DateTimeOffset? CollapseModifiedAt = null) {
+    DateTimeOffset? CollapseModifiedAt = null,
+    bool IsOpened = false,
+    DateTimeOffset? OpenModifiedAt = null) {
     #region Static Variables
 
     /// The fewest tabs a split holds, and the fewest of one split a sidebar or
@@ -60,7 +63,8 @@ public sealed record SplitGroupState(
                 TitleModifiedAt = Normalized(group.TitleModifiedAt),
                 IconModifiedAt = Normalized(group.IconModifiedAt),
                 TintModifiedAt = Normalized(group.TintModifiedAt),
-                CollapseModifiedAt = Normalized(group.CollapseModifiedAt)
+                CollapseModifiedAt = Normalized(group.CollapseModifiedAt),
+                OpenModifiedAt = Normalized(group.OpenModifiedAt)
             };
             int index = groups.FindIndex(candidate => candidate.Id == group.Id);
             if (index < 0) { groups.Add(normalized); continue; }
@@ -73,6 +77,8 @@ public sealed record SplitGroupState(
                 normalized = normalized with { Tint = previous.Tint, TintModifiedAt = previous.TintModifiedAt };
             if (PreviousWins(previous.CollapseModifiedAt, normalized.CollapseModifiedAt))
                 normalized = normalized with { IsCollapsed = previous.IsCollapsed, CollapseModifiedAt = previous.CollapseModifiedAt };
+            if (PreviousWins(previous.OpenModifiedAt, normalized.OpenModifiedAt))
+                normalized = normalized with { IsOpened = previous.IsOpened, OpenModifiedAt = previous.OpenModifiedAt };
             groups[index] = normalized;
         }
         return [.. groups];

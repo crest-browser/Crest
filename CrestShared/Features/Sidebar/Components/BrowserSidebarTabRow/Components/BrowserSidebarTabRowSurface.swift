@@ -86,12 +86,11 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
                 isTabSelected: configuration.isSelected
             )
             .modifier(
-                BrowserSidebarCurrentTabNestTarget(
+                BrowserSidebarTabDropTarget(
                     tabID: configuration.tab.id,
                     state: sidebarInteraction.sidebarReorderState,
-                    isEnabled: configuration.tab.splitGroupID == nil
-                        && !configuration.tab.placement.isDurable
-                        && configuration.tab.folderID == nil
+                    inset: configuration.surfaceHorizontalInset,
+                    isEnabled: !configuration.tab.placement.isDurable
                         && configuration.isAvailableForDisplay && joinsReorder
                 )
             )
@@ -289,20 +288,24 @@ struct BrowserSidebarCarriedRow: ViewModifier {
     }
 }
 
-private struct BrowserSidebarCurrentTabNestTarget: ViewModifier {
+/// Lays the parts of a drop over an open tab's row while a lift over its
+/// middle would make a split or a folder with it.
+private struct BrowserSidebarTabDropTarget: ViewModifier {
     let tabID: UUID
     let state: BrowserSidebarReorderState
+    let inset: CGFloat
     let isEnabled: Bool
 
+    @Environment(\.sidebarLayerDepth) private var depth
+
     func body(content: Content) -> some View {
-        // Keep the overlay structurally stable around `content` and check the
-        // scoped `createFolderTargetTabID` inside it so picking up or dropping
-        // a tab never destroys and recreates every open tab row subtree.
+        // Keep the overlay structurally stable around `content`; the parts
+        // read the scoped highlight themselves, so picking up or dropping a
+        // tab never destroys and recreates every open tab row subtree.
         content
             .overlay {
-                if isEnabled, state.createFolderTargetTabID == tabID {
-                    BrowserFolderNestDropHighlight(
-                        state: state, target: .currentTab(tabID))
+                if isEnabled {
+                    BrowserSidebarTabDropZones(state: state, rowID: .tab(tabID), inset: inset, depth: depth)
                 }
             }
     }

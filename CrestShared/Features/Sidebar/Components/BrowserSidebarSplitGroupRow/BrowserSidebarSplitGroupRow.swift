@@ -103,8 +103,13 @@ struct BrowserSidebarSplitGroupRow: View {
 
     private func toggleCollapse() {
         guard configuration.isCurrentAndUnlocked else { return }
-        configuration.browser.setSplitGroupCollapsed(
-            !configuration.isCollapsed, groupID: groupID, matching: configuration.assignment)
+        if configuration.capabilities.showsSplitsInOneRow {
+            configuration.browser.setSplitGroupOpened(
+                !configuration.isOpened, groupID: groupID, matching: configuration.assignment)
+        } else {
+            configuration.browser.setSplitGroupCollapsed(
+                !configuration.isCollapsed, groupID: groupID, matching: configuration.assignment)
+        }
     }
 
     private func closeSplit() {

@@ -44,7 +44,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
         private enum Identity: Equatable, Sendable {
             case insert(Insertion)
             case intoFolder(UUID, BrowserSpaceRuntimeAssignment)
-            case createCurrentFolder(UUID)
+            case tabRow(BrowserSidebarReorderItemID, part: Int)
             case space(BrowserSpaceRuntimeAssignment)
             case splitInsert(SplitInsertion)
         }
@@ -70,9 +70,9 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
             if case .intoFolder(let folderID, _) = identity { folderID } else { nil }
         }
 
-        var createCurrentFolderTabID: UUID? {
-            if case .createCurrentFolder(let tabID) = identity { tabID } else { nil }
-        }
+        /// The parts across the row the lift lands on, lit where it is, or
+        /// nil for a landing that lands on no tab's row.
+        let tabDrop: BrowserSidebarTabDrop.Highlight?
         private let resolveVerdict:
             @MainActor @Sendable (BrowserSidebarLiftPlan, DropTargetList) -> BrowserSidebarDropVerdict
         private let resolveDrop:
@@ -99,6 +99,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 splitInsertion: nil,
                 landingZone: nil,
                 landingRowID: nil,
+                tabDrop: nil,
                 resolveVerdict: { plan, targets in
                     plan.verdict(onList: section.list(in: targets, spaceID: space.spaceID))
                 },
@@ -132,6 +133,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 splitInsertion: nil,
                 landingZone: .folder(folderID),
                 landingRowID: .folder(folderID),
+                tabDrop: nil,
                 resolveVerdict: { plan, targets in
                     plan.verdict(onList: targets.lists.first { $0.spaceID == space.spaceID && $0.folderID == folderID })
                 },
@@ -155,25 +157,27 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
             )
         }
 
-        /// Create a folder around an open tab.
-        static func createCurrentFolder(_ tabID: UUID) -> Self {
-            Self(
-                identity: .createCurrentFolder(tabID),
+        /// Make a split or a folder with an open tab, as the lit part of its
+        /// row says.
+        static func tabRow(_ highlight: BrowserSidebarTabDrop.Highlight) -> Self {
+            let part = highlight.parts[highlight.lit]
+            let rowID = highlight.rowID
+            return Self(
+                identity: .tabRow(rowID, part: highlight.lit),
                 insertion: nil,
                 splitInsertion: nil,
                 landingZone: nil,
-                landingRowID: .tab(tabID),
+                landingRowID: rowID,
+                tabDrop: highlight,
                 resolveVerdict: { _, targets in
-                    targets.folderAroundTabIDs.contains(tabID) ? .allowed : .unavailable
+                    part.isOffered(by: targets) ? .allowed : .unavailable
                 },
                 resolveDrop: { _, _, _ in
-                    BrowserSidebarDrop(
-                        landing: .sidebarTabCentre(SidebarTabCentre(tabID: tabID))
-                    )
+                    BrowserSidebarDrop(landing: part.landing)
                 },
                 resolvePreviewShape: { _ in .row },
                 resolveLandingFrame: { layout, _, rows in
-                    rows[.tab(tabID)].flatMap { layout.frame(for: $0.row) }
+                    rows[rowID].flatMap { layout.frame(for: $0.row) }
                 }
             )
         }
@@ -186,6 +190,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 splitInsertion: nil,
                 landingZone: .space(assignment),
                 landingRowID: nil,
+                tabDrop: nil,
                 resolveVerdict: { plan, targets in
                     guard targets.spaceIDs.contains(assignment.spaceID) else { return .unavailable }
                     return plan.verdict(onSpace: assignment.spaceID)
@@ -217,6 +222,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 splitInsertion: split,
                 landingZone: nil,
                 landingRowID: nil,
+                tabDrop: nil,
                 resolveVerdict: { _, targets in
                     BrowserSidebarDropVerdict(targets.split.map { $0.refusal })
                 },

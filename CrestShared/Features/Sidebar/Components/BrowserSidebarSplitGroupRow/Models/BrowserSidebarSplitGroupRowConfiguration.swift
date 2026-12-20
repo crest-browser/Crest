@@ -64,15 +64,27 @@ struct BrowserSidebarSplitGroupRowConfiguration {
     var shownTitle: String { choices.shownTitle }
     var emojiIcon: String? { choices.displayEmojiIcon }
     var tint: BrandColor? { choices.tint }
-    /// Whether the split shows only its header, and the tab the window shows.
+    /// Whether the split is collapsed: to its tabs' icons where a bar shows
+    /// it, and, in a touch sidebar, to its header and the tab the window shows.
     var isCollapsed: Bool { choices.isCollapsed }
 
-    /// The members the split lists: every one while it is open, and once it
-    /// is collapsed only the one the window shows, as a collapsed folder
-    /// keeps its shown tab.
+    /// Whether the person opened the split out in a pointer sidebar, its tabs
+    /// listed under its header rather than side by side in one row.
+    var isOpened: Bool { choices.isOpened }
+
+    /// Whether the sidebar shows the split as one row of its tabs side by side.
+    var showsOneRow: Bool { capabilities.showsSplitsInOneRow && !isOpened }
+
+    /// The members the split lists: every one, except in a touch sidebar while
+    /// it is collapsed, which keeps only the one the window shows, as a
+    /// collapsed folder keeps its shown tab.
     var shownMembers: [TabStateModel] {
-        isCollapsed ? members.filter { $0.id == focusedMemberID } : members
+        isCollapsed && !capabilities.showsSplitsInOneRow ? members.filter { $0.id == focusedMemberID } : members
     }
+
+    /// Whether the split's disclosure stands closed: one row in a pointer
+    /// sidebar, and collapsed in a touch one.
+    var isClosed: Bool { capabilities.showsSplitsInOneRow ? !isOpened : isCollapsed }
 
     /// The Space's look as the sidebar draws it, for the folder surface the
     /// split wears, or nil for a row drawn for a Space the sidebar no longer
@@ -166,7 +178,9 @@ struct BrowserSidebarSplitGroupRowInteractionContext {
     let draftTitle: Binding<String>
     let isChoosingIcon: Binding<Bool>
     let tint: Binding<BrandColor>
-    /// Opens or closes the split's tabs under its header.
+    /// Opens or closes the split's tabs under its header: in a pointer
+    /// sidebar out of and back into one row, and in a touch one under its
+    /// header.
     let toggleCollapse: () -> Void
     let closeSplit: @MainActor () -> Void
     let beginRenaming: () -> Void

@@ -21,7 +21,7 @@ public sealed record DropTargets(Guid WorkspaceId, Guid WindowId, Guid SpaceId, 
         try {
             lock (NativeSessionAuthority.Gate) basis = authority.IntentBasis();
         } catch (Rejected refused) {
-            return new(refused.Rejection, [], [], Split: null, []);
+            return new(refused.Rejection, [], [], Split: null, [], []);
         }
         return Discover(app.Device, window, authority, basis, WorkspaceId, WindowId, SpaceId, Selection, app.Clock.Now, app.Pages);
     }
@@ -33,7 +33,7 @@ public sealed record DropTargets(Guid WorkspaceId, Guid WindowId, Guid SpaceId, 
         try {
             authority.CheckLift(basis, windowId, spaceId, selection);
         } catch (Rejected refused) {
-            return new(refused.Rejection, [], [], Split: null, []);
+            return new(refused.Rejection, [], [], Split: null, [], []);
         }
         var space = basis.Viewed(basis.KnownSpace(spaceId));
         Guid[] spaces = [.. Window.Showable(basis).Where(other => other.Id != spaceId).Select(other => other.Id)];
@@ -66,7 +66,20 @@ public sealed record DropTargets(Guid WorkspaceId, Guid WindowId, Guid SpaceId, 
             && Device.Refusal(authority, basis, new DropAroundTab(workspaceId, windowId, spaceId, selection, around[0]), now,
                 pages) is not null)
             around = [];
-        return new(Refusal: null, lists, spaces, split, around);
+        // Open tabs, alone or in a split with room, at any depth of the open
+        // tabs, that the lift has none of. The first answers for the rest what
+        // the lift allows; the split each joins is checked as it lands.
+        Guid[] beside = [.. space.Sidebar.Lists.Where(list => !list.Section.IsDurable)
+            .SelectMany(list => list.Rows)
+            .Where(row => row.Kind != SidebarRowKind.Folder && row.Members.Count < SplitGroupState.MaximumMembers
+                && !row.Members.Any(lifted.Contains))
+            .SelectMany(row => row.Members)
+            .Where(id => !tabs[id].IsStartPage)];
+        if (beside.Length > 0
+            && Device.Refusal(authority, basis, new DropIntoSplit(workspaceId, windowId, spaceId, selection, beside[0], Index: null),
+                now, pages) is not null)
+            beside = [];
+        return new(Refusal: null, lists, spaces, split, around, beside);
     }
 
     #endregion

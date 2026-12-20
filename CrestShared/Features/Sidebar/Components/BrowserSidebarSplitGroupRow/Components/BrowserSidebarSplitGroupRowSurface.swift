@@ -24,6 +24,13 @@ struct BrowserSidebarSplitGroupRowSurface: ViewModifier {
                     reorder: configuration.sidebarInteraction.sidebarReorderState,
                     insetsSurface: false)
             )
+            .overlay {
+                if configuration.showsOneRow {
+                    BrowserSidebarTabDropZones(
+                        state: configuration.sidebarInteraction.sidebarReorderState,
+                        rowID: configuration.dragItem.rowID, depth: depth)
+                }
+            }
             // In the same column as every other layer, with the space it keeps
             // from its neighbours inside the row, so drag geometry includes the
             // resting separation.

@@ -95,6 +95,18 @@ struct BrowserSidebarReorderAim {
         return ancestors.count
     }
 
+    /// Where a lift aimed at the middle of `drop`'s row lands: in the part
+    /// of the row under the pointer, of those the core offers.
+    func tabDropTarget(for drop: BrowserSidebarTabDrop) -> BrowserSidebarReorderTarget? {
+        guard let targets = lift.plan?.targets, let row = rows[drop.rowID], let frame = layout.frame(for: row.row)
+        else { return nil }
+        let parts = drop.parts(offeredBy: targets)
+        guard !parts.isEmpty else { return nil }
+        let lit = BrowserSidebarTabDrop.part(at: pointer.x, across: frame, of: parts.count)
+        return BrowserSidebarReorderTarget(
+            kind: .tabRow(BrowserSidebarTabDrop.Highlight(rowID: drop.rowID, parts: parts, lit: lit)))
+    }
+
     /// Where a lift aimed at the content area for `assignment` joins the
     /// cards on show, or nil when none are measured.
     func splitInsertTarget(in assignment: BrowserSpaceRuntimeAssignment)

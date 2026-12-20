@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The outline a row wears while releasing would file the lifted item inside
-/// it: an open tab a lifted tab would make a folder with, or a collapsed
-/// folder a lifted folder would move into.
+/// The outline a collapsed folder's row wears while releasing would move the
+/// lifted folder into it. An open tab's row shows the parts of a drop on it
+/// instead; see `BrowserSidebarTabDropZones`.
 ///
 /// Whether that is what release means is resolved by
 /// `BrowserSidebarReorderState` from the measured geometry, so this view reads
@@ -15,7 +15,6 @@ struct BrowserFolderNestDropHighlight: View {
 
     /// What the outline marks.
     enum Target: Equatable {
-        case currentTab(UUID)
         case folder(UUID)
 
         /// Whether releasing the lift `state` holds would file it inside the
@@ -23,8 +22,6 @@ struct BrowserFolderNestDropHighlight: View {
         @MainActor
         func isTargeted(in state: BrowserSidebarReorderState) -> Bool {
             switch self {
-            case .currentTab(let tabID):
-                state.createFolderTargetTabID == tabID
             case .folder(let folderID):
                 state.isTargetedFolder(folderID)
                     && (state.lift?.item.showsFolderNestOutline ?? false)

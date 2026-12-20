@@ -433,7 +433,8 @@ extension BrowserStore {
             from: self)
     }
 
-    /// Collapses or expands a split's tabs under its header.
+    /// Collapses a split to its tabs' icons where a bar shows it, and in a touch
+    /// sidebar under its header; or shows its tabs again.
     @discardableResult
     func setSplitGroupCollapsed(
         _ isCollapsed: Bool,
@@ -445,6 +446,21 @@ extension BrowserStore {
             CollapseSplit(
                 workspaceID: family.workspaceID, spaceID: assignment.spaceID, groupID: groupID,
                 isCollapsed: isCollapsed),
+            from: self)
+    }
+
+    /// Opens the split `groupID` out in the sidebar, its tabs listed under its
+    /// header, or closes it back into one row.
+    @discardableResult
+    func setSplitGroupOpened(
+        _ isOpened: Bool,
+        groupID: UUID,
+        matching assignment: BrowserSpaceRuntimeAssignment
+    ) -> Bool {
+        guard spaceModel(matching: assignment) != nil else { return false }
+        return family.send(
+            OpenSplit(
+                workspaceID: family.workspaceID, spaceID: assignment.spaceID, groupID: groupID, isOpened: isOpened),
             from: self)
     }
 

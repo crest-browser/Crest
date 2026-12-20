@@ -5,7 +5,7 @@ using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
-/// One split's synced metadata: its name, emoji icon, tint and collapse, each
+/// One split's synced metadata: its name, emoji icon, tint, collapse and opening, each
 /// with the clock of its last edit, so edits on different devices merge per
 /// field.
 internal sealed record SplitGroupPayload(
@@ -17,7 +17,9 @@ internal sealed record SplitGroupPayload(
     BrandColor? Tint,
     SyncTime? TintModifiedAt,
     bool IsCollapsed,
-    SyncTime? CollapseModifiedAt) {
+    SyncTime? CollapseModifiedAt,
+    bool IsOpened,
+    SyncTime? OpenModifiedAt) {
     #region Static Variables
 
     /// The members a split's metadata carries; a record keeps what a newer
@@ -25,7 +27,8 @@ internal sealed record SplitGroupPayload(
     public static IReadOnlyList<string> Members { get; } = [
         StoredSessionCodec.Key.Id, StoredSessionCodec.Key.CustomTitle, StoredSessionCodec.Key.TitleModifiedAt,
         StoredSessionCodec.Key.CustomIconSymbol, StoredSessionCodec.Key.IconModifiedAt, StoredSessionCodec.Key.Tint,
-        StoredSessionCodec.Key.TintModifiedAt, StoredSessionCodec.Key.IsCollapsed, StoredSessionCodec.Key.CollapseModifiedAt
+        StoredSessionCodec.Key.TintModifiedAt, StoredSessionCodec.Key.IsCollapsed, StoredSessionCodec.Key.CollapseModifiedAt,
+        StoredSessionCodec.Key.IsOpened, StoredSessionCodec.Key.OpenModifiedAt
     ];
 
     #endregion
@@ -61,7 +64,9 @@ internal sealed record SplitGroupPayload(
             value.Value[StoredSessionCodec.Key.Tint] is { } tint ? SpacePayload.Color(tint) : null,
             value.OptionalTime(StoredSessionCodec.Key.TintModifiedAt)?.ToWholeMilliseconds(),
             value.OptionalFlag(StoredSessionCodec.Key.IsCollapsed) ?? false,
-            value.OptionalTime(StoredSessionCodec.Key.CollapseModifiedAt)?.ToWholeMilliseconds());
+            value.OptionalTime(StoredSessionCodec.Key.CollapseModifiedAt)?.ToWholeMilliseconds(),
+            value.OptionalFlag(StoredSessionCodec.Key.IsOpened) ?? false,
+            value.OptionalTime(StoredSessionCodec.Key.OpenModifiedAt)?.ToWholeMilliseconds());
     }
 
     public JsonObject Encode(SyncPayloadForm form) {
@@ -74,6 +79,8 @@ internal sealed record SplitGroupPayload(
         if (TintModifiedAt is { } tinted) value[StoredSessionCodec.Key.TintModifiedAt] = form.Seconds(tinted);
         if (IsCollapsed) value[StoredSessionCodec.Key.IsCollapsed] = true;
         if (CollapseModifiedAt is { } collapsedAt) value[StoredSessionCodec.Key.CollapseModifiedAt] = form.Seconds(collapsedAt);
+        if (IsOpened) value[StoredSessionCodec.Key.IsOpened] = true;
+        if (OpenModifiedAt is { } openedAt) value[StoredSessionCodec.Key.OpenModifiedAt] = form.Seconds(openedAt);
         return value;
     }
 
@@ -83,6 +90,7 @@ internal sealed record SplitGroupPayload(
         var iconed = Later(IconModifiedAt, older.IconModifiedAt) ? older : this;
         var tinted = Later(TintModifiedAt, older.TintModifiedAt) ? older : this;
         var collapsed = Later(CollapseModifiedAt, older.CollapseModifiedAt) ? older : this;
+        var opened = Later(OpenModifiedAt, older.OpenModifiedAt) ? older : this;
         return this with {
             CustomTitle = titled.CustomTitle,
             TitleModifiedAt = titled.TitleModifiedAt,
@@ -91,7 +99,9 @@ internal sealed record SplitGroupPayload(
             Tint = tinted.Tint,
             TintModifiedAt = tinted.TintModifiedAt,
             IsCollapsed = collapsed.IsCollapsed,
-            CollapseModifiedAt = collapsed.CollapseModifiedAt
+            CollapseModifiedAt = collapsed.CollapseModifiedAt,
+            IsOpened = opened.IsOpened,
+            OpenModifiedAt = opened.OpenModifiedAt
         };
     }
 
