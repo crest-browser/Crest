@@ -88,6 +88,22 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void TodaysSettingsKeepTheWindowButtonsWhereTheyStoodOnEitherSide() {
+        using var app = new CrestApp();
+        app.Send(new ChooseAddressBarPlacement(AddressBarPlacement.Top));
+        foreach (var onRight in new[] { false, true }) {
+            app.Send(new SetAppearanceSwitch(AppearanceSwitch.SidebarOnRight, onRight));
+            var layout = Layout(app.Send(new AdoptDeviceLayout()));
+            Assert.Null(layout.Problem());
+            // With the address bar on top, the buttons stay in the window's left
+            // corner: at the head of a sidebar there, or else at the top bar's start.
+            var holder = layout.Region(onRight ? LayoutEdge.Top : LayoutEdge.Leading);
+            var head = Assert.IsType<LayoutRow>(holder.Items[0]);
+            Assert.Equal(LayoutPieceKind.WindowButtons, Assert.IsType<LayoutPiece>(head.Items[0]).Kind);
+        }
+    }
+
+    [Fact]
     public void EveryPresetIsALayoutTheDeviceKeepsOnEitherSide() {
         using var app = new CrestApp();
         foreach (var onRight in new[] { false, true }) {

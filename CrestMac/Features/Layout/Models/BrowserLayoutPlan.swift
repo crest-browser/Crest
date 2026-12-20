@@ -376,15 +376,15 @@ struct BrowserLayoutPlan {
     /// the head of the sidebar's side to the start of a top bar that stays
     /// on show, which reaches the window's corner while the sidebar is
     /// hidden: the window keeps its buttons where they stand, and the way
-    /// back to its sidebar beside them.
+    /// back to its sidebar beside them. A bar that starts with the window's
+    /// buttons of its own takes the sidebar's button after them.
     private mutating func lendWindowButtons() {
-        guard lendsWindowButtons, let primary, let top, let head = primary.region.items.first, let row = Self.row(head),
+        let lent = lentHead
+        guard !lent.isEmpty, let primary, let top, let head = primary.region.items.first, let row = Self.row(head),
             let barIndex = top.region.items.firstIndex(where: { Self.row($0) != nil }),
             let barRow = Self.row(top.region.items[barIndex])
         else { return }
-        let lent = row.items.prefix { item in
-            Self.piece(item).map { $0.kind == .windowButtons || $0.kind == .sidebarButton } ?? false
-        }
+        let ownButtons = barRow.items.prefix { Self.piece($0)?.kind == .windowButtons }.count
         var sideRegion = primary.region
         sideRegion.items[0] = .layoutRow(LayoutRow(id: row.id, items: Array(row.items.dropFirst(lent.count))))
         var side = Side(region: sideRegion)
@@ -392,20 +392,32 @@ struct BrowserLayoutPlan {
         side.isConcealed = primary.isConcealed
         self.primary = side
         var barRegion = top.region
-        barRegion.items[barIndex] = .layoutRow(LayoutRow(id: barRow.id, items: Array(lent) + barRow.items))
+        var barItems = barRow.items
+        barItems.insert(contentsOf: lent, at: ownButtons)
+        barRegion.items[barIndex] = .layoutRow(LayoutRow(id: barRow.id, items: barItems))
         var bar = Bar(region: barRegion, holdsOwnCorner: top.holdsOwnCorner)
         bar.wraps = top.wraps
         bar.isConcealed = top.isConcealed
         self.top = bar
     }
 
-    /// Whether the sidebar lends the window's buttons to a top bar while it
-    /// is hidden: its side leads with them, and a top bar stays on show.
-    private var lendsWindowButtons: Bool {
-        guard let primary, let top, !top.hides, let head = primary.region.items.first, Self.row(head) != nil,
+    /// What the sidebar lends a top bar while it is hidden: the window's
+    /// buttons and its own button its side leads with, when a top bar with
+    /// a row stays on show.
+    private var lentHead: [LayoutItem] {
+        guard let primary, let top, !top.hides, let head = primary.region.items.first, let row = Self.row(head),
             top.region.items.contains(where: { Self.row($0) != nil })
-        else { return false }
-        return Self.startsWithWindowButtons(primary.region.items)
+        else { return [] }
+        return Array(
+            row.items.prefix { item in
+                Self.piece(item).map { $0.kind == .windowButtons || $0.kind == .sidebarButton } ?? false
+            })
+    }
+
+    /// Whether the sidebar lends the window's buttons to a top bar while it
+    /// is hidden.
+    private var lendsWindowButtons: Bool {
+        lentHead.contains { Self.piece($0)?.kind == .windowButtons }
     }
 
     // MARK: - Actions - Wrapping

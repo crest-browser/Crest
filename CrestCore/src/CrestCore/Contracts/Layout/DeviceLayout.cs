@@ -234,16 +234,18 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
     /// pinned extensions, pins,
     /// the Space's title over its tabs, the widgets, and the Library, Space
     /// switcher and Space manager, or with the address bar on top, a top bar holding navigation
-    /// and the field. Its pieces keep the same identities each time, so an
-    /// editor's changes stay attached to them.
+    /// and the field. A top bar beside a sidebar on the right starts with
+    /// the window buttons, which stay in the window's left corner. Its
+    /// pieces keep the same identities each time, so an editor's changes
+    /// stay attached to them.
     public static DeviceLayout Compatible(DeviceAppearance appearance, long revision) {
         ArgumentNullException.ThrowIfNull(appearance);
         var primary = appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
         var other = primary == LayoutEdge.Leading ? LayoutEdge.Trailing : LayoutEdge.Leading;
         var onTop = appearance.AddressBarPlacement.ShowsBarInPageCards;
-        List<LayoutItem> lights = [
-            Piece(LayoutPieceKind.WindowButtons), Piece(LayoutPieceKind.SidebarButton), Piece(LayoutPieceKind.FlexibleSpace, seed: "space")
-        ];
+        var barHoldsWindowButtons = onTop && appearance.SidebarOnRight;
+        List<LayoutItem> lights = barHoldsWindowButtons ? [] : [Piece(LayoutPieceKind.WindowButtons)];
+        lights.AddRange([Piece(LayoutPieceKind.SidebarButton), Piece(LayoutPieceKind.FlexibleSpace, seed: "space")]);
         if (!onTop) lights.AddRange([Piece(LayoutPieceKind.Back), Piece(LayoutPieceKind.Forward), Piece(LayoutPieceKind.Reload)]);
         List<LayoutItem> side = [Row("lights", [.. lights])];
         if (!onTop) {
@@ -256,10 +258,12 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
             Piece(LayoutPieceKind.Widgets, inSideColumn: true),
             Row("foot", Piece(LayoutPieceKind.Library), Piece(LayoutPieceKind.SpaceSwitcher), Piece(LayoutPieceKind.SpaceManager))
         ]);
-        List<LayoutItem> top = onTop
-            ? [Row("bar", Piece(LayoutPieceKind.Back), Piece(LayoutPieceKind.Forward), Piece(LayoutPieceKind.Reload),
-                Piece(LayoutPieceKind.AddressField), Piece(LayoutPieceKind.PinnedExtensions))]
-            : [];
+        List<LayoutItem> bar = barHoldsWindowButtons ? [Piece(LayoutPieceKind.WindowButtons)] : [];
+        bar.AddRange([
+            Piece(LayoutPieceKind.Back), Piece(LayoutPieceKind.Forward), Piece(LayoutPieceKind.Reload),
+            Piece(LayoutPieceKind.AddressField), Piece(LayoutPieceKind.PinnedExtensions)
+        ]);
+        List<LayoutItem> top = onTop ? [Row("bar", [.. bar])] : [];
         return new(CurrentSchema, revision, IsCustomized: false, IsReadOnly: false, [
             new(primary, LayoutEdge.StandardSideWidth, false, side),
             new(LayoutEdge.Top, top.Count, false, top),
