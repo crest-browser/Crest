@@ -25,6 +25,9 @@ struct BrowserFolderHighlightSurface: ViewModifier {
     var insetsSurface = true
     var isSelected = false
     var emphasisOpacity: Double = 0
+    /// How far the surface reaches past its content at each edge, as it
+    /// does over the room its content makes for a chip carried into it.
+    var outset = EdgeInsets()
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var colorScheme
@@ -82,6 +85,11 @@ struct BrowserFolderHighlightSurface: ViewModifier {
                         }
                         .padding(.leading, insetsSurface ? BrowserFolderLayout.surfaceLeadingInset(depth: depth) : 0)
                         .padding(.trailing, insetsSurface ? BrowserSidebarMetrics.layerInset : 0)
+                        .padding(
+                            EdgeInsets(
+                                top: -outset.top, leading: -outset.leading, bottom: -outset.bottom,
+                                trailing: -outset.trailing)
+                        )
                         .allowsHitTesting(false)
                 }
             }
