@@ -74,12 +74,11 @@ struct BrowserLayoutExtensionsList: View {
                     )
                     .frame(width: frame.width, height: frame.height, alignment: growsUp ? .bottomLeading : .topLeading)
                     .clipShape(BrowserLayoutSpaceSelector.fieldShape)
-                    .background { BrowserLayoutPlateSurface(browser: browser, isGrown: isGrown) }
+                    .modifier(BrowserLayoutPlateSurface(isGrown: isGrown))
                     .opacity(reduceMotion && !isGrown ? 0 : 1)
                     .position(x: frame.midX, y: frame.midY)
             }
             .frame(width: space.width, height: space.height, alignment: .topLeading)
-            .environment(\.colorScheme, .dark)
             .animation(plateAnimation, value: isGrown)
             .onChange(of: open, initial: true) { _, open in
                 presentation.plateFrame = open.offsetBy(dx: region.minX, dy: region.minY)

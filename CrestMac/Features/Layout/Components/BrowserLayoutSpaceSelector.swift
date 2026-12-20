@@ -5,8 +5,9 @@ import SwiftUI
 /// Spaces its plate grows into (``BrowserLayoutSpaceSelectorList``). Under
 /// three columns, and down a rail, it is a cell with the crest alone.
 ///
-/// As the shown Space changes, its crest and name roll to the new one, the
-/// way the Spaces lie.
+/// A press opens the list and may travel into it to pick the Space it lets
+/// go over, as a menu's does. As the shown Space changes, its crest and name
+/// roll to the new one, the way the Spaces lie.
 struct BrowserLayoutSpaceSelector: View {
     // MARK: - Static Variables
 
@@ -24,6 +25,7 @@ struct BrowserLayoutSpaceSelector: View {
     let browser: BrowserStore
     let form: BrowserLayoutPieceForm
     let presentation: BrowserLayoutPlatePresentation
+    let selectSpace: (UUID) -> Void
     /// Whether it stands for the Selector in the layout editor, where it
     /// draws but does nothing.
     var isInEditor = false
@@ -58,6 +60,10 @@ struct BrowserLayoutSpaceSelector: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // A press opens the list and may travel into it to pick a Space.
+            .modifier(
+                BrowserLayoutPlatePress(presentation: presentation, frame: frame, form: form, select: selectSpace)
+            )
             // The editor's picture draws it as the window does, never dimmed
             // as a disabled control would be, and takes no press.
             .allowsHitTesting(!isInEditor)

@@ -215,7 +215,7 @@ struct BrowserLayoutPieceView: View {
         case .spaceSelector:
             BrowserLayoutSpaceSelector(
                 browser: model.browser, form: form, presentation: context.spaceSelector,
-                isInEditor: context.isInEditor)
+                selectSpace: context.sidebar.selectSpace, isInEditor: context.isInEditor)
         case .widgetDeck:
             widgets
         case .emptyRoom:

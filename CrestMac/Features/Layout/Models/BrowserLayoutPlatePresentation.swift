@@ -9,9 +9,10 @@ import SwiftUI
 /// Opening grows the plate at once. Closing fades the rows first, then folds
 /// the plate back onto the control, and only then takes the list away, so the
 /// region keeps drawing it until it has folded. Picking a row glides the
-/// selection to it before the list closes, as the window switches Space.
-/// While the list stands open, a click anywhere else closes it, as a menu's
-/// does, and so does Escape.
+/// selection to it as the list closes and the window switches Space. A
+/// press on the control may also travel into the list, as a menu's does, and
+/// pick the row it lets go over. While the list stands open, a click anywhere
+/// else closes it, as a menu's does, and so does Escape.
 @MainActor @Observable
 final class BrowserLayoutPlatePresentation {
     // MARK: - Types
@@ -43,8 +44,18 @@ final class BrowserLayoutPlatePresentation {
     private(set) var form = BrowserLayoutPieceForm.bar
     /// The row picked from the list, which the selection glides to.
     private(set) var pickedID: UUID?
+    /// The row a held press is over, which letting go picks.
+    private(set) var trackedID: UUID?
     /// Where the grown plate stands in the window, which the list reports.
     @ObservationIgnored var plateFrame = CGRect.zero
+    /// Where each row of the list stands in the window, which the list
+    /// reports, so a press that travels into it finds the row it is over.
+    @ObservationIgnored var rowFrames: [UUID: CGRect] = [:]
+    /// Whether a press on the control is held, and whether the list stood
+    /// open as it began, so a click on the control closes a list it found
+    /// open and keeps one it opened.
+    @ObservationIgnored private var isPressing = false
+    @ObservationIgnored private var pressFoundOpen = false
 
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var monitor: Any?
@@ -117,9 +128,55 @@ final class BrowserLayoutPlatePresentation {
     private func finish() {
         phase = .closed
         pickedID = nil
+        trackedID = nil
+        rowFrames = [:]
         plateFrame = .zero
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+    }
+
+    // MARK: - Mutators - Pressing
+
+    /// A press on the control standing at `frame`, held at `point` in the
+    /// window: as it begins it opens the list, or notes that the list stood
+    /// open, and as it travels it marks the row it is over.
+    func press(at point: CGPoint, from frame: CGRect, form: BrowserLayoutPieceForm) {
+        if !isPressing {
+            isPressing = true
+            pressFoundOpen = isOpen
+            if !isOpen { open(from: frame, form: form) }
+        }
+        let row = row(at: point)
+        if row != trackedID { trackedID = row }
+    }
+
+    /// The press lets go at `point`, having `travelled` or stayed put. Over a
+    /// row, it picks the row's Space with `select`. A click closes a list it
+    /// found open and keeps one it opened; a press that travelled and lets go
+    /// away from the control and the list closes it.
+    func release(at point: CGPoint, travelled: Bool, select: (UUID) -> Void) {
+        let foundOpen = pressFoundOpen
+        endPress()
+        guard isOpen else { return }
+        if let row = row(at: point) {
+            pick(row, select: select)
+        } else if travelled ? !plateFrame.contains(point) && !controlFrame.contains(point) : foundOpen {
+            close()
+        }
+    }
+
+    /// The press is over, let go or taken away, and marks no row.
+    func endPress() {
+        isPressing = false
+        pressFoundOpen = false
+        if trackedID != nil { trackedID = nil }
+    }
+
+    /// The row the plate shows at `point` in the window, if any: never one
+    /// under the control's own row.
+    private func row(at point: CGPoint) -> UUID? {
+        guard isOpen, plateFrame.contains(point), !controlFrame.contains(point) else { return nil }
+        return rowFrames.first { $0.value.contains(point) }?.key
     }
 
     // MARK: - Mutators - Events

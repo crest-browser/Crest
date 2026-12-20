@@ -90,12 +90,11 @@ struct BrowserLayoutSpaceSelectorList: View {
                 .offset(x: open.minX - frame.minX)
                 .frame(width: frame.width, height: frame.height, alignment: growsUp ? .bottomLeading : .topLeading)
                 .clipShape(BrowserLayoutSpaceSelector.fieldShape)
-                .background { BrowserLayoutPlateSurface(browser: browser, isGrown: isGrown) }
+                .modifier(BrowserLayoutPlateSurface(isGrown: isGrown))
                 .opacity(reduceMotion && !isGrown ? 0 : 1)
                 .position(x: frame.midX, y: frame.midY)
         }
         .frame(width: space.width, height: space.height, alignment: .topLeading)
-        .environment(\.colorScheme, .dark)
         .animation(plateAnimation, value: isGrown)
         .onChange(of: open, initial: true) { _, open in
             presentation.plateFrame = open.offsetBy(dx: region.minX, dy: region.minY)
@@ -164,6 +163,10 @@ struct BrowserLayoutSpaceSelectorList: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // It stands over the control, so a press on it is the control's.
+        .modifier(
+            BrowserLayoutPlatePress(
+                presentation: presentation, frame: presentation.controlFrame, form: form, select: selectSpace))
     }
 
     /// Every Space, scrolling where they outgrow the room.
@@ -186,9 +189,11 @@ struct BrowserLayoutSpaceSelectorList: View {
         }
     }
 
-    /// One Space's row, coming in `order` rows from the control.
+    /// One Space's row, coming in `order` rows from the control. It lights
+    /// as the pointer is over it, and as a press from the control is.
     private func rowButton(_ row: Row, order: Int) -> some View {
         let isSelected = row.id == (presentation.pickedID ?? shown?.id)
+        let isTracked = presentation.trackedID == row.id
         return Button {
             presentation.pick(row.id, select: selectSpace)
         } label: {
@@ -205,6 +210,11 @@ struct BrowserLayoutSpaceSelectorList: View {
             .contentShape(Rectangle())
             .crestHoverSurface(cornerRadius: CrestRadius.compact)
             .background {
+                if isTracked {
+                    RoundedRectangle(cornerRadius: CrestRadius.compact, style: .continuous).fill(CrestColor.hover)
+                }
+            }
+            .background {
                 if isSelected {
                     RoundedRectangle(cornerRadius: CrestRadius.compact, style: .continuous)
                         .fill(CrestColor.selection)
@@ -213,6 +223,11 @@ struct BrowserLayoutSpaceSelectorList: View {
             }
         }
         .buttonStyle(.plain)
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .global)
+        } action: { frame in
+            presentation.rowFrames[row.id] = frame
+        }
         .id(row.id)
         .opacity(showsRows ? 1 : 0)
         .offset(y: showsRows || reduceMotion ? 0 : (growsUp ? Self.settleDistance : -Self.settleDistance))
