@@ -112,10 +112,16 @@ struct BrowserLayoutStripLift: Equatable {
     private let chips: [UUID]
     /// The folder whose band holds each chip there.
     private let folders: [UUID: UUID]
+    /// The chips the carried one takes along: what a carried folder's band
+    /// holds, which rides with it.
+    private let riders: Set<UUID>
     /// Where the carried chip stood.
     private let origin: Place
     /// The strip laid out as it stood.
     private var resting = Layout()
+    /// Where the strip's first entry starts, which every arrangement lays
+    /// out from, the carried chip's place among them however it changes.
+    private var lineStart: CGFloat = 0
 
     /// The place the strip makes for the chip while it is carried, as the
     /// sidebar does for its rows: across a bar, the pointer passing an
@@ -126,7 +132,7 @@ struct BrowserLayoutStripLift: Equatable {
     private var place: Place {
         if let heldPlace { return heldPlace }
         guard let span = spans[rowID], let lifted = chips.firstIndex(of: rowID) else { return origin }
-        let rest = chips.filter { $0 != rowID }
+        let rest = chips.filter { $0 != rowID && !riders.contains($0) }
         let index: Int
         if let pointer {
             // An entry stays before the chip until the pointer passes back
@@ -134,7 +140,7 @@ struct BrowserLayoutStripLift: Equatable {
             // passes its trailing quarter.
             index =
                 chips.enumerated().filter { position, id in
-                    guard id != rowID, let other = spans[id] else { return false }
+                    guard id != rowID, !riders.contains(id), let other = spans[id] else { return false }
                     let share = position < lifted ? 0.25 : 0.75
                     return pointer > other.start + other.length * share
                 }.count
@@ -182,7 +188,8 @@ struct BrowserLayoutStripLift: Equatable {
         let place = place
         let offset = travel - ((layout(arranged(at: place)).starts[rowID] ?? 0) - (resting.starts[rowID] ?? 0))
         var motion = Motion()
-        if place.folderID == nil {
+        // A folder with its band lands as the whole entry it is.
+        if place.folderID == nil || Self.find(rowID, in: items)?.band != nil {
             motion.entries[rowID] = offset
         } else {
             motion.chips[rowID] = offset
@@ -207,7 +214,16 @@ struct BrowserLayoutStripLift: Equatable {
         Self.flatten(items, in: nil, chips: &chips, folders: &folders)
         self.chips = chips
         self.folders = folders
+        riders = Set(
+            chips.filter { id in
+                var folderID = folders[id]
+                while let next = folderID, next != rowID { folderID = folders[next] }
+                return folderID == rowID
+            })
         self.origin = Self.place(of: rowID, in: items, folderID: nil) ?? Place(folderID: nil, beforeID: nil)
+        if let first = items.first, let span = spans[first.id] {
+            lineStart = span.start - (first.band == nil ? 0 : bandPadding)
+        }
         resting = layout(items)
     }
 
@@ -246,7 +262,7 @@ struct BrowserLayoutStripLift: Equatable {
     /// where the pointer leaves it in place, or nil where the pointer is
     /// between chips or over their ends.
     func entry(middleAt x: CGFloat) -> (id: UUID, span: Span)? {
-        for id in chips where id != rowID && id != Self.divider {
+        for id in chips where id != rowID && id != Self.divider && !riders.contains(id) {
             guard let span = spans[id] else { continue }
             if abs(x - span.centre) <= span.length / 4 { return (id, span) }
         }
@@ -298,11 +314,10 @@ struct BrowserLayoutStripLift: Equatable {
     // MARK: - Actions - Laying Out
 
     /// Where each chip and band of `items` starts when the strip lays them
-    /// out from where its first entry stood.
+    /// out from where its first entry stood, which may be the carried chip.
     private func layout(_ items: [Item]) -> Layout {
         var layout = Layout()
-        guard let first = items.first, let span = spans[first.id] else { return layout }
-        var x = span.start - (first.band == nil ? 0 : bandPadding)
+        var x = lineStart
         lay(items, from: &x, into: &layout)
         return layout
     }
@@ -333,6 +348,11 @@ struct BrowserLayoutStripLift: Equatable {
     /// `shown`.
     private func record(_ items: [Item], inBand: Bool, shown: Layout, into motion: inout Motion) {
         for item in items {
+            if item.id == rowID, item.band != nil {
+                // A folder carried from a band rides whole, its band with it.
+                motion.entries[item.id] = travel
+                continue
+            }
             let shift =
                 item.id == rowID ? travel : (shown.starts[item.id] ?? 0) - (resting.starts[item.id] ?? 0)
             if let band = item.band {

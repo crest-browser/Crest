@@ -78,7 +78,7 @@ struct BrowserLayoutStripEntry: View {
     /// The parts of this chip while a carried chip is held over it, laid
     /// across it as wide as the hold's zone.
     @ViewBuilder private var parts: some View {
-        if let hold, hold.rowID == entry.id {
+        if let hold, hold.rowID == entry.id, hold.opensParts {
             BrowserSidebarTabDropParts(
                 highlight: hold.highlight, cornerRadius: CrestRadius.compact,
                 glide: CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion)
@@ -98,6 +98,14 @@ struct BrowserLayoutStripEntry: View {
                 showsTitle: fit.showsTitles, opensInRow: true, willClose: willClose
             )
             .frame(width: fit.showsTitles ? entry.titledWidth : BrowserLayoutStripFit.minimumShare)
+            .overlay {
+                // A closed folder a carried chip is held over, which takes
+                // it, wears the sidebar's drop outline.
+                if let hold, hold.rowID == entry.id, !hold.opensParts {
+                    BrowserFolderNestDropHighlight.Outline(cornerRadius: CrestRadius.compact)
+                        .transition(.opacity)
+                }
+            }
             .modifier(
                 BrowserLayoutTabStrip.Placed(
                     shift: motion.chips[entry.id] ?? 0, isAcross: true, isRaised: false,
@@ -125,7 +133,7 @@ struct BrowserLayoutStripEntry: View {
                 .opacity(isCarried && hold != nil && item.row.kind == .tab ? 0 : 1)
                 .modifier(
                     BrowserLayoutTabStrip.Placed(
-                        shift: isBand ? 0 : motion.chips[item.id] ?? 0, isAcross: true,
+                        shift: (isBand ? motion.entries : motion.chips)[item.id] ?? 0, isAcross: true,
                         isRaised: motion.raised.contains(item.id),
                         showsParts: hold.map { item.holds($0.rowID) } ?? false,
                         measured: { span in

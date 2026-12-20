@@ -3,8 +3,9 @@ import Foundation
 
 /// A chip of the tab strip carried and held still over another for a moment:
 /// the chip it is over opens its parts, as a tab's row does in the sidebar,
-/// each making a split or a folder with it. A favicon chip widens its parts
-/// to `zoneWidth`; a split's outline offers its two ends.
+/// each making a split or a folder with it, or, a closed folder's, takes it
+/// whole at its end. A favicon chip widens its parts to `zoneWidth`; a
+/// split's outline offers its two ends.
 struct BrowserLayoutStripHold: Equatable {
     // MARK: - Static Variables
 
@@ -17,9 +18,10 @@ struct BrowserLayoutStripHold: Equatable {
 
     // MARK: - Variables
 
-    /// The row the chip is held over: a tab's or a split's.
+    /// The row the chip is held over: a tab's, a split's or a closed
+    /// folder's.
     let rowID: UUID
-    /// The parts the core offers there, in order.
+    /// The parts the core offers there, in order; none over a closed folder.
     let parts: [BrowserSidebarTabDrop.Part]
     /// Where the parts lie along the strip.
     let zone: BrowserLayoutStripLift.Span
@@ -27,6 +29,12 @@ struct BrowserLayoutStripHold: Equatable {
     let lit: Int
     /// The row's identity as the sidebar's parts know it.
     let itemID: BrowserSidebarReorderItemID
+    /// Where a closed folder takes the carried chip, which has no parts.
+    private let inside: SidebarLandingPlace?
+
+    /// Whether the chip held over opens parts, rather than taking the
+    /// carried chip whole.
+    var opensParts: Bool { !parts.isEmpty }
 
     /// The parts as the drop zones draw them.
     var highlight: BrowserSidebarTabDrop.Highlight {
@@ -34,7 +42,7 @@ struct BrowserLayoutStripHold: Equatable {
     }
 
     /// Where letting go lands the carried chip.
-    var landing: SidebarLandingPlace { parts[lit].landing }
+    var landing: SidebarLandingPlace { inside ?? parts[lit].landing }
 
     // MARK: - Initializers
 
@@ -52,17 +60,29 @@ struct BrowserLayoutStripHold: Equatable {
         self.zone = BrowserLayoutStripLift.Span(start: span.centre - width / 2, length: width)
         self.itemID = drop.rowID
         self.lit = Self.part(at: x, in: zone, of: parts.count)
+        self.inside = nil
+    }
+
+    /// A closed folder's chip lying across `span`, which takes the carried
+    /// chip at `landing` where `offers` allows it; nil where it does not.
+    init?(
+        into folderID: UUID, at landing: SidebarLandingPlace, over span: BrowserLayoutStripLift.Span,
+        offers: (SidebarLandingPlace) -> Bool
+    ) {
+        guard offers(landing) else { return nil }
+        self.init(rowID: folderID, parts: [], zone: span, lit: 0, itemID: .folder(folderID), inside: landing)
     }
 
     private init(
         rowID: UUID, parts: [BrowserSidebarTabDrop.Part], zone: BrowserLayoutStripLift.Span, lit: Int,
-        itemID: BrowserSidebarReorderItemID
+        itemID: BrowserSidebarReorderItemID, inside: SidebarLandingPlace?
     ) {
         self.rowID = rowID
         self.parts = parts
         self.zone = zone
         self.lit = lit
         self.itemID = itemID
+        self.inside = inside
     }
 
     // MARK: - Actions - Aiming
@@ -74,7 +94,10 @@ struct BrowserLayoutStripHold: Equatable {
 
     /// The hold with the part under `x` lit.
     func aimed(at x: CGFloat) -> Self {
-        Self(rowID: rowID, parts: parts, zone: zone, lit: Self.part(at: x, in: zone, of: parts.count), itemID: itemID)
+        guard opensParts else { return self }
+        return Self(
+            rowID: rowID, parts: parts, zone: zone, lit: Self.part(at: x, in: zone, of: parts.count), itemID: itemID,
+            inside: inside)
     }
 
     private static func part(at x: CGFloat, in zone: BrowserLayoutStripLift.Span, of count: Int) -> Int {

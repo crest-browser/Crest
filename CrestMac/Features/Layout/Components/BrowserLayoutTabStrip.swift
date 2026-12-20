@@ -406,7 +406,7 @@ struct BrowserLayoutTabStrip: View {
     /// goes, and it lands in the list and place it is let go in, as a drag
     /// in the sidebar does. Across a bar, held still over the middle of a
     /// tab or a split for a moment, it opens that chip's parts, and lands as
-    /// the lit one says.
+    /// the lit one says; over a closed folder's, it lands inside it.
     private func carrying(_ row: SidebarRow, lifting: Lifting) -> some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: Self.coordinates)
             .onChanged { value in
@@ -441,13 +441,13 @@ struct BrowserLayoutTabStrip: View {
             }
     }
 
-    /// The lift of what a press at `x` on `row`'s entry carries: a tab or a
-    /// split alone, into an open folder's band and out of it, even one
-    /// pressed in a band; a folder, pressed on its own chip, whole, with its
-    /// band, along the strip's own line.
+    /// The lift of what a press at `x` on `row`'s entry carries: a tab, a
+    /// split or a folder in a band, into an open folder's band and out of
+    /// it, a folder with its band; the entry's own folder, pressed on its
+    /// chip, whole, with its band, along the strip's own line.
     private func lifted(_ row: SidebarRow, at x: CGFloat, lifting: Lifting) -> BrowserLayoutStripLift {
         let pressed = form.isAcross ? lifting.chip(of: row.id, at: x, spans: chipSpans) ?? row.id : row.id
-        guard form.isAcross, lifting.rows[pressed]?.kind != .folder else {
+        guard form.isAcross, pressed != row.id || row.kind != .folder else {
             return BrowserLayoutStripLift(
                 rowID: row.id, items: lifting.entries.map(BrowserLayoutStripLift.Item.chip), spans: spans,
                 placements: lifting.placements, spacing: spacing, bandPadding: 0)
@@ -469,12 +469,28 @@ struct BrowserLayoutTabStrip: View {
             try? await Task.sleep(for: BrowserLayoutStripHold.delay)
             guard !Task.isCancelled, let lift, lift.rowID == row.id,
                 let over = lift.entry(middleAt: x), let target = lifting.rows[over.id],
-                let drop = BrowserLayoutTabStrip.tabDrop(onto: target, in: lifting.space)
+                let next = held(row, over: target, across: over.span, at: x, in: lifting.space)
             else { return }
-            let next = BrowserLayoutStripHold(drop, rowID: target.id, over: over.span, at: x) { part in
-                accepts(row, at: part.landing, in: lifting.space)
-            }
             withAnimation(CrestMotion.selection.unlessReducingMotion(reduceMotion)) { hold = next }
+        }
+    }
+
+    /// What holding `row` still at `x` over `target`'s chip opens, as far
+    /// as the core allows: a tab's or a split's parts, or a closed folder
+    /// taking it at its end.
+    private func held(
+        _ row: SidebarRow, over target: SidebarRow, across span: BrowserLayoutStripLift.Span, at x: CGFloat,
+        in space: SpaceModel
+    ) -> BrowserLayoutStripHold? {
+        if target.kind == .folder {
+            guard let folder = space.folders.model(target.id), folder.isCollapsed else { return nil }
+            let end = SidebarLandingPlace.sidebarListGap(
+                SidebarListGap(section: folder.location, folderID: folder.id, beforeRowID: nil, spaceID: nil))
+            return BrowserLayoutStripHold(into: folder.id, at: end, over: span) { accepts(row, at: $0, in: space) }
+        }
+        guard let drop = Self.tabDrop(onto: target, in: space) else { return nil }
+        return BrowserLayoutStripHold(drop, rowID: target.id, over: span, at: x) {
+            accepts(row, at: $0.landing, in: space)
         }
     }
 
@@ -498,15 +514,20 @@ struct BrowserLayoutTabStrip: View {
     /// place when it lands where it stood or the core refuses the move.
     private func land(_ row: SidebarRow, in space: SpaceModel) {
         guard let lift else { return }
-        guard let gap = lift.gap, place(row, in: gap, of: space) else {
-            withAnimation(.spring(CrestMotion.dragReorderSpring)) { self.lift = nil }
-            return
-        }
         var quiet = Transaction()
         quiet.disablesAnimations = true
-        withTransaction(quiet) {
+        // The core's move goes in the same quiet update, so a chip that
+        // changes band leaves the old one at once rather than fading out
+        // there while its neighbours wait.
+        let landed = withTransaction(quiet) {
+            guard let gap = lift.gap, place(row, in: gap, of: space) else { return false }
             landing = lift.landing
             self.lift = nil
+            return true
+        }
+        guard landed else {
+            withAnimation(.spring(CrestMotion.dragReorderSpring)) { self.lift = nil }
+            return
         }
         Task { @MainActor in
             withAnimation(CrestMotion.dragPreview) { landing = nil }
