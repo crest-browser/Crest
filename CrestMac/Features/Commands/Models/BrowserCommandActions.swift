@@ -319,10 +319,9 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
 
     // MARK: - Chrome
 
-    /// Whether the window's layout has a sidebar to show or hide: always
-    /// while it follows the person's settings.
+    /// Whether the window's layout has a sidebar to show or hide.
     var layoutHasSidebar: Bool {
-        BrowserLayoutPlan(browser.core.state.deviceLayout).map { $0.primary != nil } ?? true
+        BrowserLayoutPlan(browser.core.state.deviceLayout).primary != nil
     }
 
     func togglePageOnly() {

@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// Fixed address controls. The pager owns the changing extension-strip seam
-/// so semantic selection cannot resize the viewport during a Space transition.
-/// The same field stands along the top of a lone page while the address bar
-/// is on top (``BrowserWindowAddressBar``).
+/// The address field, wherever the layout stands it. The pager owns the
+/// changing extension-strip seam so semantic selection cannot resize the
+/// viewport during a Space transition.
 ///
 /// While the pager is on its way to another Space, the field shows that
 /// Space's page already: the one the window shows on entering it, which the

@@ -1,10 +1,5 @@
 import SwiftUI
 
-extension EnvironmentValues {
-    /// The main window's Top bar carries the toolbar for a lone page.
-    @Entry var windowBarHostsDeveloperToolbar = false
-}
-
 struct BrowserDeveloperToolbar: View {
     // MARK: - Variables
 

@@ -11,13 +11,10 @@ extension BrowserRootModel {
     }
 
     /// The narrowest a person drags the sidebar: as narrow as keeps every
-    /// piece of its widest row of buttons on its columns. Today's sidebar
-    /// keeps six, for its toggle too. Nil where the sidebar keeps the width
-    /// its layout gives it.
+    /// piece of its widest row of buttons on its columns. Nil where the
+    /// sidebar keeps the width its layout gives it.
     var sidebarFloor: CGFloat? {
-        guard let plan = layoutPlan else {
-            return BrowserLayoutGrid.floor(columns: BrowserLayoutGrid.standardCount, gap: BrowserLayoutGrid.spacedGap)
-        }
+        let plan = layoutPlan
         guard let primary = plan.primary, !primary.isRail else { return nil }
         return plan.dragFloor(of: primary)
     }

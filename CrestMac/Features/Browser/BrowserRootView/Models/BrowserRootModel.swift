@@ -134,7 +134,6 @@ final class BrowserRootModel {
     let extensionSidePanel = BrowserExtensionSidePanelHost()
     /// Where each page card's address field lies, while the address bar is
     /// on top, for the palette to drop out of.
-    let pageBarFieldFrames = BrowserPageBarFieldFrames()
 
     // MARK: - Initializers
 
@@ -168,7 +167,7 @@ final class BrowserRootModel {
         // The window's layout says how many pins it has room for.
         browser.pinnedTabsRoom = { [weak self] in
             guard let self else { return nil }
-            return layoutPlan?.pinsHeld(sidebarWidth: sidebarWidth)
+            return layoutPlan.pinsHeld(sidebarWidth: sidebarWidth)
         }
     }
 
@@ -667,13 +666,13 @@ extension BrowserRootModel {
         )
     }
 
-    /// Which side of the field-to-palette morph holds the shared identity. The
-    /// sidebar's field is on screen whenever the sidebar is, docked or
-    /// floating, unless the address bar is on top and the sidebar has none.
+    /// Which side of the field-to-palette morph holds the shared identity:
+    /// the address field, while the layout shows it, in the sidebar while
+    /// the sidebar shows, docked or floating.
     func commandPaletteHandoff(reduceMotion: Bool) -> BrowserCommandPaletteHandoff {
         .resolve(
             isPaletteShown: isCommandPaletteShown,
-            isFieldOnScreen: showsPageCardBars ? showsWindowTopBar : sidebarPresentation.showsSidebar,
+            isFieldOnScreen: layoutPlan.showsAddressField(sidebarShown: sidebarPresentation.showsSidebar),
             animates: BrowserCommandSurfaceMorph.animatesCommandPalette(reduceMotion: reduceMotion)
         )
     }

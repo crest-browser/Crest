@@ -39,15 +39,11 @@ struct BrowserSplitPageSurface: View {
     let tabPromotionNamespace: Namespace.ID
     /// The chords the window's commands show in a Start Page card's palette.
     let shortcuts: BrowserShortcutStore?
-    /// Whether a lone card stands below the window's top section, as it does
-    /// with the address bar on top.
-    var bandsLoneCard = false
 
     /// The core's app preference; an unbound preview store keeps click-to-focus.
     private var appPreferences: BrowserAppPreferenceStore { .shared }
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.browserMacWindows) private var windows
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var cardFrames = BrowserSplitCardFrameRegistry()
     /// Where the card-frame space begins in the window, so a pointer measured in
     /// one can be drawn in the other.
@@ -95,18 +91,9 @@ struct BrowserSplitPageSurface: View {
                     focusesOnHover: { focusesOnHover(member.id, at: $0) },
                     isCoveredByChrome: { isCoveredByChrome($0) },
                     onFocusRequest: { if isSelectedSpace { model.focusSplitCard(member.id) } },
-                    // A split's cards carry their own bars while the address
-                    // bar is on top, as a Quick Window does; a lone card's
-                    // address bar is the window's, and in the sidebar
-                    // placement the sidebar's serves every card.
-                    cardBar: displayMembers.count > 1 && model.showsPageCardBars
-                        ? model.pageCardBarContext(reduceMotion: reduceMotion, layoutDirection: layoutDirection) : nil,
-                    isFocused: isFocused,
-                    isLeadingCard: member.id == displayMembers.first?.id,
-                    usesWindowTopBar: bandsLoneCard && displayMembers.count == 1,
-                    // A customized layout's Site Controls serve the focused
-                    // card; every other card holds its own requests.
-                    anchorsPermissionRequests: model.layoutPlan != nil && !isFocused
+                    // The layout's Site Controls serve the focused card; every
+                    // other card holds its own requests.
+                    anchorsPermissionRequests: !isFocused
                 )
             },
             panel: isSelectedSpace && model.extensionSidePanel.panel != nil
@@ -127,9 +114,6 @@ struct BrowserSplitPageSurface: View {
             }
         )
         .environment(\.browserSplitUsesBorderlessFrame, BrowserDeviceAppearanceStore.shared.isBorderless)
-        // A lone card moves down below the window's top section, where the
-        // window's own address bar rests.
-        .environment(\.browserSplitLoneCardTopSection, bandsLoneCard ? BrowserPageBarMetrics.topSectionHeight : 0)
         .background {
             if isSelectedSpace {
                 BrowserSplitCardPointerMonitor(

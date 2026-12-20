@@ -83,10 +83,6 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
             needsLayout = true
         }
     }
-    /// The height of the bar along the page's top that takes clicks.
-    var pageBarHeight: CGFloat = 0 {
-        didSet { if pageBarHeight != oldValue { needsLayout = true } }
-    }
     /// The buttons the sidebar's card carries.
     weak var windowControls: BrowserWindowControlsAnchor?
     /// The window's own minimum content width, before a layout's page floor.
@@ -442,7 +438,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         let secondaryReach = min(insets.secondaryReach, secondaryWidth)
         secondaryHost.hitRegion = NSRect(
             x: liesOnLeft ? size.width - secondaryReach : 0, y: 0, width: secondaryReach, height: size.height)
-        let barHeight = min(max(pageBarHeight, insets.topReach), columnFrame.height)
+        let barHeight = min(insets.topReach, columnFrame.height)
         let bottomReach = min(insets.bottomReach, columnFrame.height - barHeight)
         pageBarHost.hitRegion = NSRect(
             x: topSpan.minX - barsFrame.minX, y: pageBarHost.isFlipped ? 0 : columnFrame.height - barHeight,

@@ -890,6 +890,7 @@ struct BrowserLayoutPieceView: View {
                     ownerFaviconData: tabs.faviconData,
                     offersLooks: true
                 )
+                .modifier(BrowserSidebarWidgetDeckWheel())
             }
         } else {
             BrowserLayoutWidgetPiece(

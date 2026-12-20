@@ -1,50 +1,9 @@
 import SwiftUI
 
-/// The windowed shell's sidebar adapter: it resolves what this shell can do,
-/// binds the sidebar's ports to the window's card pool, and opens a Space's
-/// settings beside its card in the Space manager.
-struct BrowserRootSidebarContent: View {
-    // MARK: - Variables
-
-    let model: BrowserRootModel
-    let commandSurfaceNamespace: Namespace.ID
-    let tabPromotionNamespace: Namespace.ID
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.browserSidebarStagedPresentation) private var stagedPresentation
-
-    // MARK: - Actions - Presentation
-
-    var body: some View {
-        let presentation = stagedPresentation ?? model.sidebarPresentation
-        BrowserRootSidebarContextReader(model: model) { context in
-            BrowserSidebarLoadedContent(
-                context: context,
-                pages: model.pages,
-                address: model.addressBinding,
-                isAddressEditing: model.isAddressEditingBinding,
-                addressSpaceID: { model.addressSpaceID },
-                addressFocusRequest: model.chrome.addressFocusRequest,
-                activateAddress: { model.chrome.openLocation(model.address) },
-                submitAddress: model.submitAddress,
-                openNewTab: model.openNewTab,
-                sidebarToggleAction: presentation.sidebarToggleAction,
-                toggleSidebar: {
-                    model.toggleSidebar(reduceMotion: reduceMotion)
-                },
-                commandSurfaceNamespace: commandSurfaceNamespace,
-                commandPaletteHandoff: model.commandPaletteHandoff(reduceMotion: reduceMotion),
-                tabPromotionNamespace: tabPromotionNamespace,
-                isDocked: presentation.reservesSidebarWidth
-            )
-        }
-    }
-}
-
 /// Hands its content the window's sidebar context: what the shell can do,
 /// the sidebar's ports bound to the window's card pool, and what opens a
 /// Space's settings beside its card in the Space manager. Every side and
-/// bar of a customized layout reads the window through one.
+/// bar of the layout reads the window through one.
 struct BrowserRootSidebarContextReader<Content: View>: View {
     // MARK: - Variables
 

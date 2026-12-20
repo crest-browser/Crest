@@ -30,9 +30,6 @@ struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View, Secondary: Vi
     /// Which side has a list out over the page, which stands over the bars
     /// and takes every press over the page until it goes.
     var sideFlyouts: BrowserShellStageSideFlyouts?
-    /// The height of the bar along the page's top that takes clicks, or zero
-    /// while the page has none.
-    let pageBarHeight: CGFloat
     /// What a customized layout takes from the page besides the sidebar.
     var insets = BrowserShellStageInsets.none
     /// Whether the sidebar's card carries the window's buttons, which a
@@ -65,7 +62,6 @@ struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View, Secondary: Vi
         view.isInert = isInert
         view.barsTakePage = barsTakePage
         view.sideFlyouts = sideFlyouts
-        view.pageBarHeight = pageBarHeight
         view.set(insets: insets, along: animates ? motion?.docking : nil)
         view.carriesWindowControls = carriesWindowControls
         view.show(page: page, sidebar: sidebar, pageBar: pageBar, secondary: secondary)

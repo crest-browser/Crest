@@ -336,14 +336,15 @@ struct BrowserLayoutPlan {
 
     // MARK: - Initializers
 
-    /// The plan for `layout`, or nil before the window has one.
-    @MainActor init?(_ layout: DeviceLayout?) {
-        guard let layout else { return nil }
-        self.init(editing: layout)
+    /// The plan for `layout`, or one with no chrome before the core gives
+    /// the window its layout, which it does before any window opens.
+    @MainActor init(_ layout: DeviceLayout?) {
+        let none = DeviceLayout(schema: 1, revision: 0, isCustomized: false, isReadOnly: true, regions: [], corners: [])
+        self.init(editing: layout ?? none)
     }
 
-    /// The plan for `layout` whatever it follows, as the layout editor draws
-    /// it: today's chrome too is a layout of regions.
+    /// The plan for `layout` whatever it follows, as the window and the
+    /// layout editor draw it.
     @MainActor init(editing layout: DeviceLayout) {
         self.layout = layout
         let sides = layout.regions.filter { $0.edge.isSide && $0.extent > 0 }.map(Side.init)
@@ -630,6 +631,18 @@ struct BrowserLayoutPlan {
             + [top, bottom].compactMap { $0?.region }
         let items = regions.flatMap(\.items) + ownCorners.flatMap(\.items)
         return items.contains { Self.pieces(in: $0).contains { $0.kind == .addressField } }
+    }
+
+    /// Whether the address field stands on screen as a field: in a bar or a
+    /// wide side that shows, the sidebar's while `sidebarShown`, or a corner
+    /// of its own.
+    @MainActor func showsAddressField(sidebarShown: Bool) -> Bool {
+        let bars = [top, bottom].compactMap { $0 }.filter { !$0.isConcealed }.map(\.region.items)
+        let sides = [sidebarShown ? primary : nil, secondary].compactMap { $0 }.filter { !$0.isRail && !$0.isConcealed }
+        let corners = layout.corners.filter(\.owner.holdsPieces).map(\.items)
+        return (bars + sides.map(\.region.items) + corners).contains { items in
+            items.contains { Self.pieces(in: $0).contains { $0.kind == .addressField } }
+        }
     }
 
     /// Whether the sidebar's card carries the window's buttons.
