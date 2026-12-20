@@ -66,6 +66,17 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
             )
             .contentShape(.rect)
             .modifier(BrowserPlatformRowHoverModifier(isHovering: interaction.isHovering))
+            // Inside the room the lift's gap makes beside the row, so the
+            // parts cover the row alone.
+            .modifier(
+                BrowserSidebarTabDropTarget(
+                    tabID: configuration.tab.id,
+                    state: sidebarInteraction.sidebarReorderState,
+                    inset: configuration.surfaceHorizontalInset,
+                    isEnabled: !configuration.tab.placement.isDurable
+                        && configuration.isAvailableForDisplay && joinsReorder
+                )
+            )
             .browserTabDraggable(
                 tab: configuration.tab,
                 favicons: configuration.favicons,
@@ -84,15 +95,6 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
                     && configuration.capabilities.supportsOrganization,
                 requiresSelectedSpace: true,
                 isTabSelected: configuration.isSelected
-            )
-            .modifier(
-                BrowserSidebarTabDropTarget(
-                    tabID: configuration.tab.id,
-                    state: sidebarInteraction.sidebarReorderState,
-                    inset: configuration.surfaceHorizontalInset,
-                    isEnabled: !configuration.tab.placement.isDurable
-                        && configuration.isAvailableForDisplay && joinsReorder
-                )
             )
             .crestCollectionItemTransition()
             .accessibilityElement(children: .contain)

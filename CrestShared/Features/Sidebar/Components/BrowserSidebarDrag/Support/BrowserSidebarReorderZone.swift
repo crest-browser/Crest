@@ -265,7 +265,13 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
     /// The middle of a row a nesting target claims, leaving its edges to the
     /// section around it.
     static func nestingFrame(for frame: CGRect) -> CGRect {
-        frame.insetBy(dx: 0, dy: frame.height * (1 - folderNestBand) / 2)
+        frame.insetBy(dx: 0, dy: edgeBand(of: frame.height))
+    }
+
+    /// How far in from its top and bottom a row of `height` reorders past it
+    /// rather than landing on it.
+    static func edgeBand(of height: CGFloat) -> CGFloat {
+        height * (1 - folderNestBand) / 2
     }
 
     /// The zone the pointer aims `item` at. Only zones the item's kind takes

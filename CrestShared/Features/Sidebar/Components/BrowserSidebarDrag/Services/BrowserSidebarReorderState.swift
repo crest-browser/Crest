@@ -1274,17 +1274,29 @@ final class BrowserSidebarReorderState {
             if next != layout { layout = next }
             return
         }
-        // The rows hold still as the pointer passes over one it may land on
-        // beside the open gap.
-        if let rowID = resolvedTarget?.kind.landingRowID, let gap = layout.gapFrame,
-            let row = geometry.row(rowID, in: aimedSpace ?? lift.item.spaceAssignment)?.row,
-            let frame = layout.frame(for: row),
-            min(abs(frame.maxY - gap.minY), abs(gap.maxY - frame.minY)) < gap.height / 2
-        {
-            next.gap = layout.gap
-            gapTarget = heldGapTarget
+        // The rows hold still while the pointer is over the middle of one it
+        // may land on: the open gap stays beside it, and one opened away from
+        // it moves beside it, on the side it is on, so the row never moves out
+        // from under the pointer and a drop there lands where it shows.
+        var gapInsertion = insertion
+        var gapInsertionTarget = resolvedTarget
+        if let rowID = resolvedTarget?.kind.landingRowID, let gap = layout.gapFrame {
+            let space = aimedSpace ?? lift.item.spaceAssignment
+            let frame = geometry.row(rowID, in: space).flatMap { layout.frame(for: $0.row) }
+            if let frame, min(abs(frame.maxY - gap.minY), abs(gap.maxY - frame.minY)) < gap.height / 2 {
+                next.gap = layout.gap
+                gapTarget = heldGapTarget
+            } else if let beside = insertionBeside(rowID, in: space, for: lift),
+                let besideInsertion = beside.kind.insertion
+            {
+                gapInsertion = besideInsertion
+                gapInsertionTarget = beside
+            } else {
+                next.gap = layout.gap
+                gapTarget = heldGapTarget
+            }
         }
-        if let insertion, !insertion.section.usesGridOrdering {
+        if let insertion = gapInsertion, !insertion.section.usesGridOrdering {
             let (section, beforeID, space) = (insertion.section, insertion.beforeID, insertion.space)
             let candidates = section.rows(from: registeredRows(in: space))
                 .filter { !next.hiddenIDs.contains($0.id) }
@@ -1313,9 +1325,30 @@ final class BrowserSidebarReorderState {
             }
             next.gap = BrowserSidebarReorderLayout.Gap(
                 section: section, anchor: anchor, frame: frame, containingFolders: parents)
-            gapTarget = resolvedTarget
+            gapTarget = gapInsertionTarget
         }
         if next != layout { layout = next }
+    }
+
+    /// Where the open gap stands beside the item `rowID` stands in, a tab of
+    /// its own or the split a tab is in, on the side the gap is on now, which
+    /// leaves the item where it is; nil when `lift` may not land there.
+    private func insertionBeside(
+        _ rowID: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment, for lift: Lift
+    ) -> BrowserSidebarReorderTarget? {
+        guard let gap = layout.gapFrame, let row = geometry.row(rowID, in: space)?.row else { return nil }
+        let item = row.parentItemID.flatMap { geometry.row($0, in: space)?.row } ?? row
+        guard !item.section.usesGridOrdering, let frame = layout.frame(for: item) else { return nil }
+        let candidates = item.section.rows(from: registeredRows(in: space))
+            .filter { $0.id != lift.item.id && !lift.item.selectionRowIDs.contains($0.id) }
+        guard let position = candidates.firstIndex(where: { $0.id == item.id }) else { return nil }
+        let index = gap.midY < frame.midY ? position : position + 1
+        let target = BrowserSidebarReorderTarget(
+            kind: .insert(
+                section: item.section, beforeID: index < candidates.count ? candidates[index].id : nil, index: index,
+                space: space))
+        guard lift.plan.map({ $0.verdict(on: target).isOffered }) != false else { return nil }
+        return target
     }
 
     private func restingZone(

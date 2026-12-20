@@ -69,11 +69,28 @@ struct BrowserSidebarReorderAim {
             })
         let candidates = ordered.filter { !lift.item.selectionRowIDs.contains($0.id) }
         let index = BrowserSidebarReorderRow.insertionIndex(
-            at: insertionPoint, orderedRows: candidates, excluding: lift.item.id)
+            at: steadyProbe(among: candidates), orderedRows: candidates, excluding: lift.item.id)
         let anchor = BrowserSidebarReorderRow.insertionAnchor(
             index: index, orderedRows: candidates, excluding: lift.item.id)
         return BrowserSidebarReorderTarget(
             kind: .insert(section: section, beforeID: anchor, index: index, space: space))
+    }
+
+    /// Where the lift probes `candidates` for its slot. Over a split opened
+    /// into a list, only the edges of its first and last rows move the gap
+    /// past it; between them the gap stays on the side it is on, so the split
+    /// never moves out from under the pointer over one of its tabs.
+    private func steadyProbe(among candidates: [BrowserSidebarReorderRow]) -> CGPoint {
+        guard let gap = layout.gapFrame,
+            let split = candidates.first(where: { row in
+                guard case .splitGroup = row.id else { return false }
+                return row.frame.height > CrestLayout.sidebarRowHeight * 1.5 && row.frame.contains(insertionPoint)
+            })
+        else { return insertionPoint }
+        let frame = split.frame
+        let edge = BrowserSidebarReorderZone.edgeBand(of: CrestLayout.sidebarRowHeight)
+        guard insertionPoint.y > frame.minY + edge, insertionPoint.y < frame.maxY - edge else { return insertionPoint }
+        return CGPoint(x: insertionPoint.x, y: gap.midY < frame.midY ? frame.minY : frame.maxY)
     }
 
     /// Horizontal movement admits deeper folder sections; vertical motion stays among siblings.
