@@ -21,8 +21,8 @@ public sealed partial class BrowserContractsTests {
         device.Query(new CanSend(new DropOnSpace(device.Workspace, window, space, selection, destination))).Refusal;
 
     /// One tab lifted alone drops everywhere dragging one tab could: among the
-    /// pinned tabs, on another Space, on the cards a window shows and around an
-    /// open tab, even from a split, which it leaves.
+    /// pinned tabs, on another Space, on the cards a window shows and around a
+    /// saved or open tab, even from a split, which it leaves.
     [Fact]
     public void ALoneTabDropsWhereDraggingOneTabCouldAndLeavesItsSplit() {
         var f = new OrderSpace();
@@ -37,8 +37,8 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal([f.Second, f.Third], targets.SpaceIds);
         Assert.All(targets.SpaceIds, space => Assert.Null(SpaceRefusal(device, window, f.Space, Picking(f.A), space)));
         Assert.Equal(new SplitDropTarget(f.C1, Refusal: null), targets.Split);
-        Assert.Equal([f.C1, f.C2, f.C5], targets.FolderAroundTabIds);
-        Assert.Equal([f.C1, f.C2, f.C5, f.C3, f.C4], targets.SplitBesideTabIds);
+        Assert.Equal([f.S2, f.C1, f.C2, f.C5], targets.FolderAroundTabIds);
+        Assert.Equal([f.S2, f.C1, f.C2, f.C5, f.S1, f.C3, f.C4], targets.SplitBesideTabIds);
 
         device.Send(new DropAroundTab(device.Workspace, window, f.Space, Picking(f.A), f.C1));
         var space = device.Authority.Current.Spaces[0];
@@ -66,7 +66,7 @@ public sealed partial class BrowserContractsTests {
             list => Assert.Null(ListRefusal(device, window, f.Space, two, list.Section, list.FolderId)));
         Assert.All(open.SpaceIds, space => Assert.Null(SpaceRefusal(device, window, f.Space, two, space)));
         Assert.Null(open.Split!.Refusal);
-        Assert.Equal([f.C5], open.FolderAroundTabIds);
+        Assert.Equal([f.S2, f.C5], open.FolderAroundTabIds);
 
         var pins = Picking(f.P1, f.P2);
         var pinned = Targets(pins);
@@ -92,6 +92,44 @@ public sealed partial class BrowserContractsTests {
         // A window that no longer shows the Space refuses the lift itself.
         device.Send(new ShowSpace(window, f.Second));
         Assert.IsType<SelectionChanged>(Targets(Picking(f.C1)).Refusal);
+    }
+
+    /// A tab let go on a saved tab's row makes the split or the folder there,
+    /// in Saved: the saved tab keeps its place, the lifted open tab is saved
+    /// beside it, and nothing is copied. Joined through the cards a window
+    /// shows instead, the saved tab stays a shortcut and an open copy joins.
+    [Fact]
+    public void ATabLetGoOnASavedTabsRowMakesItsSplitOrFolderInSaved() {
+        var f = new OrderSpace();
+        using (var device = new TestDevice(f.Session.DeepClone())) {
+            var window = device.Open(f.Space, (f.Space, f.C1));
+            var count = device.Authority.Current.Spaces[0].Tabs.Count;
+            device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, Picking(f.C1), new SidebarTabSide(f.S2, Index: null)));
+            var space = device.Authority.Current.Spaces[0];
+            var split = space.Tabs.Single(tab => tab.Id == f.S2).SplitGroupId;
+            Assert.NotNull(split);
+            Assert.Equal([f.S2, f.C1], space.Tabs.Where(tab => tab.SplitGroupId == split).Select(tab => tab.Id));
+            Assert.All(space.Tabs.Where(tab => tab.SplitGroupId == split), tab => Assert.Equal(TabPlacement.Saved, tab.Placement));
+            Assert.Equal(count, space.Tabs.Count);
+        }
+        using (var device = new TestDevice(f.Session.DeepClone())) {
+            var window = device.Open(f.Space, (f.Space, f.C1));
+            device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, Picking(f.C2), new SidebarTabCentre(f.S2)));
+            var space = device.Authority.Current.Spaces[0];
+            var folder = space.Tabs.Single(tab => tab.Id == f.S2).FolderId;
+            Assert.NotNull(folder);
+            Assert.Equal(TabPlacement.Saved, space.Folders.Single(made => made.Id == folder).Location);
+            Assert.Equal([f.S2, f.C2], space.Tabs.Where(tab => tab.FolderId == folder).Select(tab => tab.Id));
+            Assert.All(space.Tabs.Where(tab => tab.FolderId == folder), tab => Assert.Equal(TabPlacement.Saved, tab.Placement));
+        }
+        using (var device = new TestDevice(f.Session.DeepClone())) {
+            var window = device.Open(f.Space, (f.Space, f.C1));
+            var count = device.Authority.Current.Spaces[0].Tabs.Count;
+            device.Send(new DropIntoSplit(device.Workspace, window, f.Space, Picking(f.C1), f.S2, Index: null));
+            var space = device.Authority.Current.Spaces[0];
+            Assert.Null(space.Tabs.Single(tab => tab.Id == f.S2).SplitGroupId);
+            Assert.Equal(count + 1, space.Tabs.Count);
+        }
     }
 
     /// A whole split dropped on a collapsed folder's row goes to the end of its

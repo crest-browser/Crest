@@ -73,7 +73,7 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
                     tabID: configuration.tab.id,
                     state: sidebarInteraction.sidebarReorderState,
                     inset: configuration.surfaceHorizontalInset,
-                    isEnabled: !configuration.tab.placement.isDurable
+                    isEnabled: configuration.tab.placement.holdsSplits
                         && configuration.isAvailableForDisplay && joinsReorder
                 )
             )

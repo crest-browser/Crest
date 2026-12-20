@@ -1,11 +1,12 @@
 import CoreGraphics
 import Foundation
 
-/// What letting go over the middle of an open tab's row makes, part by part
-/// across the row: on its left a split with the carried tab first, in its
-/// middle a folder of the two, on its right a split with the carried tab
-/// last. A split's tabs offer only their two sides, since no folder goes in
-/// a split, and a split shown as one row offers its two ends. Which parts
+/// What letting go over the middle of a saved or open tab's row makes, part
+/// by part across the row: on its left a split with the carried tab first, in
+/// its middle a folder of the two, on its right a split with the carried tab
+/// last, made in the tab's own section. A split's tabs offer only their two
+/// sides, since no folder goes in a split, and a split shown as one row
+/// offers its two ends. Which parts
 /// stand is the core's to say, from the drop targets it listed as the lift
 /// began.
 struct BrowserSidebarTabDrop: Hashable, Sendable {
@@ -67,8 +68,8 @@ struct BrowserSidebarTabDrop: Hashable, Sendable {
     let memberIndex: Int?
     /// How many tabs the row holds.
     let memberCount: Int
-    /// Whether a folder may be made around the tab: an open tab of its own
-    /// at the top level.
+    /// Whether a folder may be made around the tab: a saved or open tab of
+    /// its own at the top level.
     let folds: Bool
 
     // MARK: - Initializers

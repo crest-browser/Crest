@@ -627,7 +627,7 @@ final class BrowserSidebarReorderState {
         return result
     }
 
-    /// The open tabs' rows among `rows` a lift may be let go over the middle
+    /// The saved and open tabs' rows among `rows` a lift may be let go over the middle
     /// of, each with the row that measures it: a tab of its own, a tab of an
     /// opened split, whose tabs stand one under another, and a split shown as
     /// one row, whose tabs stand side by side and which offers its two ends.
@@ -638,12 +638,13 @@ final class BrowserSidebarReorderState {
         var members: [BrowserSidebarReorderItemID: [(UUID, BrowserSidebarReorderGeometry.RegisteredRow)]] = [:]
         for registration in rows.values {
             let row = registration.row
-            guard case .tab(let tabID) = row.id, let placement = row.section.tabPlacement, !placement.isDurable
+            guard case .tab(let tabID) = row.id, let placement = row.section.tabPlacement, placement.holdsSplits
             else { continue }
             if let parent = row.parentItemID {
                 members[parent, default: []].append((tabID, registration))
             } else {
-                drops.append((.tab(tabID, folds: row.section.parentFolderID == nil), registration))
+                let folds = row.section.parentFolderID == nil && placement.holdsFolders
+                drops.append((.tab(tabID, folds: folds), registration))
             }
         }
         for (parent, tabs) in members {

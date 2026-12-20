@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The parts an open tab's row, or a split's one row, shows while a lift over
+/// The parts a saved or open tab's row, or a split's one row, shows while a lift over
 /// its middle would make a split or a folder with it: each part pictures what
 /// letting go there makes, and the one under the pointer is lit. The bubble
 /// under the carried favicon names it. The parts grow in as the lift reaches
