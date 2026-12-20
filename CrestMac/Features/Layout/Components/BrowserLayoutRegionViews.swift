@@ -84,7 +84,9 @@ struct BrowserLayoutSideContent: View {
                 .padding(.top, Self.gap(before: line.id, in: blocks))
             }
             .zIndex(1)
-            spacePieces(gap: Self.gap(before: Self.spaceBlock, in: blocks), grid: grid)
+            spacePieces(
+                gap: Self.gap(before: Self.spaceBlock, in: blocks), grid: grid,
+                followsBand: spaceFollowsBand(in: blocks))
             ForEach(lines(of: shown.foot)) { line in
                 lineView(line, grid: grid, isTitleRow: false)
                     .padding(.top, Self.gap(before: line.id, in: blocks))
@@ -152,7 +154,7 @@ struct BrowserLayoutSideContent: View {
 
     /// The Space's own pieces, `gap` below what stands above them: the
     /// pager, or each piece a block of the side's own.
-    @ViewBuilder private func spacePieces(gap: CGFloat, grid: BrowserLayoutGrid) -> some View {
+    @ViewBuilder private func spacePieces(gap: CGFloat, grid: BrowserLayoutGrid, followsBand: Bool) -> some View {
         if shown.spacePieces.isEmpty {
             Spacer(minLength: 0)
         } else if holdsPager, shown.mountsPager {
@@ -168,7 +170,20 @@ struct BrowserLayoutSideContent: View {
                 )
                 .padding(.top, BrowserTabSelectionGlow.outset)
                 .coordinateSpace(.named(SpaceSidebarBands.page))
+                // Each page stands in a hosting view of its own, which keeps
+                // what it inherited when it was made: the side's parts and
+                // columns go with every root, so a layout that changes them
+                // changes the pages too.
+                .environment(\.browserLayoutGrid, grid)
+                .environment(
+                    \.browserLayoutSpaceParts,
+                    BrowserLayoutSpaceParts(side: shown, context: context, followsBand: followsBand)
+                )
             }
+            // The pages beside the shown one keep their roots until a swipe
+            // brings them in, so a side whose Space pieces change builds its
+            // pager again rather than slide in pages of the old ones.
+            .id(shown.spaceItems.map(BrowserLayoutPlan.identity))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .environment(\.spacePagerAddressBand, SpacePagerAddressBand(height: 0, spring: nil))
             .clipped()
