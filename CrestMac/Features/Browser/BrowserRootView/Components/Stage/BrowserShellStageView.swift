@@ -43,6 +43,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
 
     private typealias SidebarRoot = BrowserShellStageSidebar<Sidebar>
     private typealias PageBarRoot = BrowserShellStagePageBar<PageBar>
+    private typealias SecondaryRoot = BrowserShellStageSide<Secondary>
 
     // MARK: - Static Variables
 
@@ -58,7 +59,12 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     /// The window's bar along the page's top, over the page and the sidebar.
     private let pageBarHost: BrowserShellStageRegionHostingView<PageBarRoot>
     /// The side across the window from the sidebar, in a customized layout.
-    private let secondaryHost: BrowserShellStageRegionHostingView<Secondary>
+    private let secondaryHost: BrowserShellStageRegionHostingView<SecondaryRoot>
+    private var secondary: Secondary
+    /// How wide the side across from the sidebar draws, and whether along the
+    /// stage's right edge.
+    private var secondaryDrawnWidth: CGFloat = 0
+    private var secondaryLiesOnRight = true
     /// Over the page, every side and the bars, for a selection on its way
     /// from one to another.
     let selectionLift: NSView = Lift()
@@ -96,6 +102,18 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         get { pageBarHost.takesEveryHit }
         set { pageBarHost.takesEveryHit = newValue }
     }
+    /// Which side has a list out over the page: that side stands over the
+    /// bars and takes every press over the page until the list goes.
+    var sideFlyouts: BrowserShellStageSideFlyouts? {
+        didSet {
+            guard sideFlyouts !== oldValue else { return }
+            oldValue?.changed = nil
+            sideFlyouts?.changed = { [weak self] in self?.raiseSides() }
+            sidebarHost.takesEveryHit = { [weak sideFlyouts] in sideFlyouts?.showsSidebar ?? false }
+            secondaryHost.takesEveryHit = { [weak sideFlyouts] in sideFlyouts?.showsSecondary ?? false }
+            raiseSides()
+        }
+    }
     private var placement: BrowserShellStagePlacement?
     private var liesOnLeft = true
     /// The place the sidebar draws itself in: where it shows, or last showed.
@@ -128,7 +146,9 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         sidebarHost = BrowserShellStageRegionHostingView(
             rootView: SidebarRoot(edge: edge, presentation: .floating, look: nil, content: sidebar))
         pageBarHost = BrowserShellStageRegionHostingView(rootView: PageBarRoot(content: pageBar))
-        secondaryHost = BrowserShellStageRegionHostingView(rootView: secondary)
+        self.secondary = secondary
+        secondaryHost = BrowserShellStageRegionHostingView(
+            rootView: SecondaryRoot(width: 0, liesOnRight: true, content: secondary))
         super.init(frame: .zero)
         // The stage sizes each hosting view; none measures itself or keeps
         // out of the window's safe area.
@@ -142,6 +162,8 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         secondaryHost.safeAreaRegions = []
         sidebarHost.autoresizingMask = [.width, .height]
         sidebarCarrier.wantsLayer = true
+        // A side raised over the bars stands on its layer.
+        secondaryHost.wantsLayer = true
         sidebarCarrier.addSubview(sidebarHost)
         addSubview(pageHost)
         addSubview(secondaryHost)
@@ -165,7 +187,14 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     // MARK: - Actions - Hits
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        isInert() ? nil : super.hitTest(point)
+        guard !isInert() else { return nil }
+        // A side whose list stands out over the page draws over the bars,
+        // and takes the presses before them.
+        let local = convert(point, from: superview)
+        for side in raisedSides {
+            if let hit = side.hitTest(local) { return hit }
+        }
+        return super.hitTest(point)
     }
 
     override func accessibilityChildren() -> [Any]? {
@@ -197,14 +226,35 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         page: Page, sidebar: Sidebar, pageBar: @escaping (Anchor<CGRect>?) -> PageBar, secondary: Secondary
     ) {
         pageHost.rootView = page
-        secondaryHost.rootView = secondary
         pageBarHost.rootView = PageBarRoot(content: pageBar)
         self.sidebar = sidebar
+        self.secondary = secondary
         drawSidebar()
+        drawSecondary()
     }
 
     private func drawSidebar(look: Animation? = nil) {
         sidebarHost.rootView = SidebarRoot(edge: edge, presentation: drawn, look: look, content: sidebar)
+    }
+
+    /// The sides whose lists stand out over the page.
+    private var raisedSides: [NSView] {
+        guard let sideFlyouts else { return [] }
+        return (sideFlyouts.showsSecondary ? [secondaryHost] : []) + (sideFlyouts.showsSidebar ? [sidebarCarrier] : [])
+    }
+
+    /// Raises a side whose list stands out over the page above the bars, so
+    /// the list draws over them.
+    private func raiseSides() {
+        for side in [sidebarCarrier, secondaryHost] as [NSView] {
+            let z: CGFloat = raisedSides.contains(side) ? 1 : 0
+            if let layer = side.layer, layer.zPosition != z { layer.zPosition = z }
+        }
+    }
+
+    private func drawSecondary() {
+        secondaryHost.rootView = SecondaryRoot(
+            width: secondaryDrawnWidth, liesOnRight: secondaryLiesOnRight, content: secondary)
     }
 
     /// Sends the page and the sidebar to `placement`, along `motion`'s spring
@@ -377,16 +427,21 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
             width: max(topSpan.maxX, bottomSpan.maxX) - min(topSpan.minX, bottomSpan.minX),
             height: columnFrame.height)
         if pageBarHost.frame != barsFrame { pageBarHost.frame = barsFrame }
-        let secondaryFrame = backingAlignedRect(
-            NSRect(x: liesOnLeft ? size.width - secondaryWidth : 0, y: 0, width: secondaryWidth, height: size.height),
-            options: .alignAllEdgesNearest)
-        if secondaryHost.frame != secondaryFrame { secondaryHost.frame = secondaryFrame }
+        // The side's hosting view fills the stage, as the sidebar's does, so
+        // a list that grows out of the side can stand over the page; the side
+        // draws along its edge.
+        if secondaryHost.frame != bounds { secondaryHost.frame = bounds }
+        if secondaryDrawnWidth != secondaryWidth || secondaryLiesOnRight != liesOnLeft {
+            secondaryDrawnWidth = secondaryWidth
+            secondaryLiesOnRight = liesOnLeft
+            drawSecondary()
+        }
         if secondaryHost.isHidden != (secondaryWidth == 0) { secondaryHost.isHidden = secondaryWidth == 0 }
         // Presses reach the side from the window's edge as far in as it
         // shows: a strip along the edge while it hides.
         let secondaryReach = min(insets.secondaryReach, secondaryWidth)
         secondaryHost.hitRegion = NSRect(
-            x: liesOnLeft ? secondaryWidth - secondaryReach : 0, y: 0, width: secondaryReach, height: size.height)
+            x: liesOnLeft ? size.width - secondaryReach : 0, y: 0, width: secondaryReach, height: size.height)
         let barHeight = min(max(pageBarHeight, insets.topReach), columnFrame.height)
         let bottomReach = min(insets.bottomReach, columnFrame.height - barHeight)
         pageBarHost.hitRegion = NSRect(

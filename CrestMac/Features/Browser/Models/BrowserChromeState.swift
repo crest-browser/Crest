@@ -83,6 +83,11 @@ final class BrowserChromeState {
     /// Whether the Library's flyout from a customized layout's bar stands
     /// over the page, so the bars take the presses there. Read at each hit.
     @ObservationIgnored var isBarFlyoutShown = false
+    /// Which side of a customized layout has a list out over the page.
+    @ObservationIgnored let sideFlyouts = BrowserShellStageSideFlyouts()
+    /// Whether anything of a customized layout's stands over the page and
+    /// takes the presses there. Read at each hit.
+    var isLayoutFlyoutShown: Bool { isBarFlyoutShown || sideFlyouts.isShown }
     /// Whether a customized layout's top bar that hides until pointed at
     /// shows, because the pointer reached it.
     var revealsTopBar: Bool {

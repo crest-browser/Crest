@@ -9,10 +9,6 @@ struct BrowserRootSidebarContent: View {
     let model: BrowserRootModel
     let commandSurfaceNamespace: Namespace.ID
     let tabPromotionNamespace: Namespace.ID
-    /// The window's customized layout, or nil for today's sidebar.
-    var plan: BrowserLayoutPlan?
-    /// The window's own buttons, which a customized side can carry.
-    var windowControls: BrowserWindowControlsAnchor?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserSidebarStagedPresentation) private var stagedPresentation
@@ -22,36 +18,25 @@ struct BrowserRootSidebarContent: View {
     var body: some View {
         let presentation = stagedPresentation ?? model.sidebarPresentation
         BrowserRootSidebarContextReader(model: model) { context in
-            if let plan, let side = plan.primary {
-                BrowserLayoutRegionContent(
-                    model: model, context: context, plan: plan,
-                    windowControls: windowControls ?? BrowserWindowControlsAnchor(),
-                    commandSurfaceNamespace: commandSurfaceNamespace
-                ) { pieces in
-                    BrowserLayoutSideContent(
-                        side: side, context: pieces, holdsPager: true, tabPromotionNamespace: tabPromotionNamespace)
-                }
-            } else {
-                BrowserSidebarLoadedContent(
-                    context: context,
-                    pages: model.pages,
-                    address: model.addressBinding,
-                    isAddressEditing: model.isAddressEditingBinding,
-                    addressSpaceID: { model.addressSpaceID },
-                    addressFocusRequest: model.chrome.addressFocusRequest,
-                    activateAddress: { model.chrome.openLocation(model.address) },
-                    submitAddress: model.submitAddress,
-                    openNewTab: model.openNewTab,
-                    sidebarToggleAction: presentation.sidebarToggleAction,
-                    toggleSidebar: {
-                        model.toggleSidebar(reduceMotion: reduceMotion)
-                    },
-                    commandSurfaceNamespace: commandSurfaceNamespace,
-                    commandPaletteHandoff: model.commandPaletteHandoff(reduceMotion: reduceMotion),
-                    tabPromotionNamespace: tabPromotionNamespace,
-                    isDocked: presentation.reservesSidebarWidth
-                )
-            }
+            BrowserSidebarLoadedContent(
+                context: context,
+                pages: model.pages,
+                address: model.addressBinding,
+                isAddressEditing: model.isAddressEditingBinding,
+                addressSpaceID: { model.addressSpaceID },
+                addressFocusRequest: model.chrome.addressFocusRequest,
+                activateAddress: { model.chrome.openLocation(model.address) },
+                submitAddress: model.submitAddress,
+                openNewTab: model.openNewTab,
+                sidebarToggleAction: presentation.sidebarToggleAction,
+                toggleSidebar: {
+                    model.toggleSidebar(reduceMotion: reduceMotion)
+                },
+                commandSurfaceNamespace: commandSurfaceNamespace,
+                commandPaletteHandoff: model.commandPaletteHandoff(reduceMotion: reduceMotion),
+                tabPromotionNamespace: tabPromotionNamespace,
+                isDocked: presentation.reservesSidebarWidth
+            )
         }
     }
 }

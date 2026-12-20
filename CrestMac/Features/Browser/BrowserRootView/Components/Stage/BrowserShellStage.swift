@@ -27,6 +27,9 @@ struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View, Secondary: Vi
     /// Whether the bars take every press over the page, while a flyout of
     /// theirs stands over it: asked at each hit.
     var barsTakePage: @MainActor () -> Bool = { false }
+    /// Which side has a list out over the page, which stands over the bars
+    /// and takes every press over the page until it goes.
+    var sideFlyouts: BrowserShellStageSideFlyouts?
     /// The height of the bar along the page's top that takes clicks, or zero
     /// while the page has none.
     let pageBarHeight: CGFloat
@@ -61,6 +64,7 @@ struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View, Secondary: Vi
         view.windowControls = windowControls
         view.isInert = isInert
         view.barsTakePage = barsTakePage
+        view.sideFlyouts = sideFlyouts
         view.pageBarHeight = pageBarHeight
         view.set(insets: insets, along: animates ? motion?.docking : nil)
         view.carriesWindowControls = carriesWindowControls

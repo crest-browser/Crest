@@ -266,6 +266,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                         || model.chrome.layoutEditor != nil
                 },
                 barsTakePage: { [chrome = model.chrome] in chrome.isBarFlyoutShown },
+                sideFlyouts: model.chrome.sideFlyouts,
                 pageBarHeight: model.showsWindowTopBar ? BrowserPageBarMetrics.topSectionHeight : 0,
                 insets: insets,
                 carriesWindowControls: plan?.sidebarCarriesWindowControls ?? true
@@ -372,64 +373,50 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
     /// surface, docked, as wide as the stage lets it be.
     private func secondarySide(_ side: BrowserLayoutPlan.Side, in plan: BrowserLayoutPlan) -> some View {
         GeometryReader { proxy in
-            BrowserRootSidebarSurfaceLayer(
-                presentation: .docked,
-                width: min(plan.secondaryWidth, proxy.size.width),
-                edge: side.edge,
-                space: model.browser.shownSpace,
-                reduceTransparency: reduceTransparency,
-                spaces: model.browser.availableSpaces,
-                isRevealedByPointer: false,
-                isResizing: false,
-                isMorphing: false,
-                hoverChanged: { _ in },
-                content: {
-                    layoutRegion(plan) { pieces in
+            // The region stands around the card, which clips what it holds
+            // to its shape, so a list that grows out of the side, as the
+            // Space Selector's does beside a rail, stands over the page.
+            layoutRegion(plan, flyoutChanged: { model.chrome.sideFlyouts.showsSecondary = $0 }) { pieces in
+                BrowserRootSidebarSurfaceLayer(
+                    presentation: .docked,
+                    width: min(plan.secondaryWidth, proxy.size.width),
+                    edge: side.edge,
+                    space: model.browser.shownSpace,
+                    reduceTransparency: reduceTransparency,
+                    spaces: model.browser.availableSpaces,
+                    isRevealedByPointer: false,
+                    isResizing: false,
+                    isMorphing: false,
+                    hoverChanged: { _ in },
+                    content: {
                         BrowserLayoutSideContent(
                             side: side, context: pieces, holdsPager: false,
                             tabPromotionNamespace: tabPromotionNamespace)
-                    }
-                })
+                    })
+            }
         }
     }
 
     private var sidebarSurface: some View {
-        BrowserRootSidebarSurfaceLayer(
-            presentation: sidebarPresentation,
-            width: plan?.primaryWidth(keeping: model.sidebarWidth) ?? model.sidebarWidth,
-            edge: sidebarEdge,
-            space: model.browser.shownSpace,
-            reduceTransparency: reduceTransparency,
-            spaces: model.browser.availableSpaces,
-            isRevealedByPointer: model.isFloatingSidebarRevealedByPointer,
-            isResizing: model.sidebarWidthTransaction.isResizing,
-            isMorphing: model.isSidebarMorphing,
-            hoverChanged: {
-                model.sidebarSurfaceHoverChanged(
-                    $0,
-                    reduceMotion: reduceMotion
-                )
-            }
-        ) {
-            BrowserRootSidebarContent(
-                model: model,
-                commandSurfaceNamespace: commandSurfaceNamespace,
-                tabPromotionNamespace: tabPromotionNamespace,
-                plan: plan,
-                windowControls: windowControlsAnchor
-            )
-            // A drag against its floor shakes what the sidebar holds, as a
-            // field refuses what it can't take; the window's buttons stay.
-            .modifier(CrestBoundaryShake(hits: model.sidebarFloorHits))
-            // The window's buttons ride on the card along its top edge, or
-            // in a customized layout wherever their piece stands.
-            .overlay(alignment: .top) {
-                if plan == nil {
-                    BrowserWindowControlsAnchorMarker(anchor: windowControlsAnchor)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 1)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+        Group {
+            if let plan, let side = plan.primary {
+                // The region stands around the card, which clips what it
+                // holds to its shape, so a list that grows out of the side,
+                // as the Space Selector's does beside a rail, stands over the
+                // page.
+                layoutRegion(plan, flyoutChanged: { model.chrome.sideFlyouts.showsSidebar = $0 }) { pieces in
+                    sidebarCard {
+                        BrowserLayoutSideContent(
+                            side: side, context: pieces, holdsPager: true, tabPromotionNamespace: tabPromotionNamespace)
+                    }
+                }
+            } else {
+                sidebarCard {
+                    BrowserRootSidebarContent(
+                        model: model,
+                        commandSurfaceNamespace: commandSurfaceNamespace,
+                        tabPromotionNamespace: tabPromotionNamespace
+                    )
                 }
             }
         }
@@ -443,6 +430,40 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         } action: {
             model.splitCoveringChrome.sidebarFrame = $0
         }
+    }
+
+    /// The sidebar's card around `content`.
+    private func sidebarCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        BrowserRootSidebarSurfaceLayer(
+            presentation: sidebarPresentation,
+            width: plan?.primaryWidth(keeping: model.sidebarWidth) ?? model.sidebarWidth,
+            edge: sidebarEdge,
+            space: model.browser.shownSpace,
+            reduceTransparency: reduceTransparency,
+            spaces: model.browser.availableSpaces,
+            isRevealedByPointer: model.isFloatingSidebarRevealedByPointer,
+            isResizing: model.sidebarWidthTransaction.isResizing,
+            isMorphing: model.isSidebarMorphing,
+            hoverChanged: { model.sidebarSurfaceHoverChanged($0, reduceMotion: reduceMotion) },
+            content: {
+                content()
+                    // A drag against its floor shakes what the sidebar holds,
+                    // as a field refuses what it can't take; the window's
+                    // buttons stay.
+                    .modifier(CrestBoundaryShake(hits: model.sidebarFloorHits))
+                    // The window's buttons ride on the card along its top
+                    // edge, or in a customized layout wherever their piece
+                    // stands.
+                    .overlay(alignment: .top) {
+                        if plan == nil {
+                            BrowserWindowControlsAnchorMarker(anchor: windowControlsAnchor)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 1)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                    }
+            })
     }
 
     private var shellControls: some View {
