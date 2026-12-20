@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// One entry of the open tabs across a bar, at the width the strip's fit
-/// gives it: a tab's chip; a folder's chip, which its tabs follow on a band of
-/// its colour while it stands open, a folder inside on its own band; or a
-/// split's outline. A hairline stands between two resting tabs and goes
+/// gives it: a tab's chip; a folder's heading on a band of its colour, which
+/// its tabs follow on the band while it stands open, a folder inside on its
+/// own band; or a split's outline. A hairline stands between two resting tabs and goes
 /// beside a plate. While a chip is carried, the chips in a band part for it
 /// and the band reaches over the room it makes.
 struct BrowserLayoutStripEntry: View {
@@ -89,8 +89,8 @@ struct BrowserLayoutStripEntry: View {
         }
     }
 
-    /// The folder's chip, and its tabs after it on its band while it stands
-    /// open, each growing in from 80% as it opens.
+    /// The folder's heading on its band, and its tabs after it while it
+    /// stands open, each growing in from 80% as it opens.
     private var folder: some View {
         HStack(spacing: BrowserLayoutStripFit.gap) {
             BrowserLayoutTabChip(
@@ -150,7 +150,7 @@ struct BrowserLayoutStripEntry: View {
                 color: space.folders.model(entry.row.id)?.displayColor ?? .folderDefault,
                 intensity: space.settings.look.folderColorIntensity,
                 textColorMode: space.settings.look.shownTextColorMode,
-                showsFill: entry.isOpen,
+                showsFill: true,
                 showsBorders: BrowserDeviceAppearanceStore.shared[keyPath: BrowserFolderKind.folder.showsBorders],
                 insetsSurface: false, outset: reach)
         )

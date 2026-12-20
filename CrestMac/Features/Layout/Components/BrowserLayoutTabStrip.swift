@@ -605,29 +605,17 @@ struct BrowserLayoutTabStrip: View {
             let items = folder.isCollapsed ? [] : space.sidebar.inside(row.id).rows.map { entry(for: $0, in: space) }
             return .folder(
                 row, items: items, isOpen: !folder.isCollapsed,
-                titledWidth: folderWidth(
-                    titled: folder.title, count: space.tabIDs(inFolder: row.id).count, isOpen: !folder.isCollapsed))
+                titledWidth: min(
+                    BrowserLayoutStripFit.folderMaximumWidth,
+                    BrowserLayoutTabChip.headingWidth(
+                        titled: folder.title, count: space.tabIDs(inFolder: row.id).count,
+                        holdsShownTab: BrowserLayoutTabChip.shows(row, in: space, of: model),
+                        isOpen: !folder.isCollapsed)))
         }
         if row.kind == .split {
             return .split(row, isCollapsed: space.splitGroups.first { $0.id == row.id }?.isCollapsedToIcons ?? false)
         }
         return .tab(row)
-    }
-
-    /// How wide a folder's chip draws with its name: its symbol, its name,
-    /// and the `count` of its tabs while closed, each the label's spacing
-    /// apart, as far as the widest a folder's chip gets.
-    private func folderWidth(titled title: String, count: Int, isOpen: Bool) -> CGFloat {
-        let spacing: CGFloat = 6
-        let name = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold)])
-        let digits = (String(count) as NSString).size(withAttributes: [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
-        ])
-        // The room after the name stands before the label's spacer even
-        // when nothing follows it.
-        let tail = spacing + (isOpen ? 0 : spacing + digits.width.rounded(.up))
-        let width = 8 + 16 + spacing + name.width.rounded(.up) + tail + 8
-        return min(BrowserLayoutStripFit.folderMaximumWidth, width)
     }
 
     /// The pointer came onto a tab's chip, or left it.
@@ -642,6 +630,21 @@ struct BrowserLayoutTabStrip: View {
 
 /// One chip of the tab strip: a tab, a folder or a split.
 struct BrowserLayoutTabChip: View {
+    // MARK: - Static Variables
+
+    /// A folder's heading across a bar: the size and tracking of its name in
+    /// small capitals, the room after it before its tabs while it stands
+    /// open, and how far in from that end the line before them stands.
+    private static let headingSize: CGFloat = 10.5
+    private static let headingTracking: CGFloat = 0.7
+    private static let headingOpenEnd: CGFloat = 10
+    private static let headingLineInset: CGFloat = 4
+    /// How wide the favicon that closes a closed folder's heading stands.
+    private static let headingTailWidth: CGFloat = 16
+    /// How strongly the line before an open folder's tabs wears its colour,
+    /// as the edge round its band does.
+    private static let headingLineOpacity = 0.5
+
     // MARK: - Variables
 
     let model: BrowserRootModel
@@ -670,7 +673,8 @@ struct BrowserLayoutTabChip: View {
         Button(action: activate) {
             label
                 .frame(maxWidth: .infinity, alignment: isTitled ? .leading : .center)
-                .padding(.horizontal, isTitled ? 8 : 0)
+                .padding(.leading, isTitled ? 8 : 0)
+                .padding(.trailing, isTitled ? (isOpenHeading ? Self.headingOpenEnd : 8) : 0)
                 // As tall as a button's plate, so a chip lines up with the
                 // buttons in its row.
                 .frame(height: BrowserLayoutGrid.plateHeight)
@@ -691,6 +695,18 @@ struct BrowserLayoutTabChip: View {
                 closeButton.padding(.trailing, isTitled ? 4 : 0)
             }
         }
+        .overlay(alignment: .trailing) {
+            // A line of the folder's colour stands between an open folder's
+            // heading and its tabs.
+            if isOpenHeading {
+                Rectangle()
+                    .fill(folderColor.opacity(Self.headingLineOpacity))
+                    .frame(width: 1, height: 16)
+                    .padding(.trailing, Self.headingLineInset)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .help(Text(verbatim: title))
         .crestPopover(isPresented: $showsFolder, arrowEdge: isRail ? .trailing : .bottom) {
             BrowserLayoutFolderList(model: model, space: space, folderID: row.id) { showsFolder = false }
@@ -707,6 +723,16 @@ struct BrowserLayoutTabChip: View {
     }
 
     @ViewBuilder private var label: some View {
+        if isFolderHeading {
+            folderHeading
+        } else {
+            rowLabel
+        }
+    }
+
+    /// A tab's favicon and title, or a folder's symbol and name with the
+    /// chevron of the list it opens.
+    private var rowLabel: some View {
         HStack(spacing: 6) {
             icons
                 // A narrow shown tab's favicon gives way to Close under the
@@ -720,25 +746,76 @@ struct BrowserLayoutTabChip: View {
                     .padding(.trailing, showsClose ? 16 : 0)
                 if row.kind == .folder {
                     Spacer(minLength: 0)
-                    if opensInRow {
-                        if folder?.isCollapsed == true {
-                            Text(space.tabIDs(inFolder: row.id).count, format: .number)
-                                .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
-                        }
-                    } else {
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                    }
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.secondary)
                 }
             }
         }
     }
 
+    /// A folder's heading across a bar, on its band: its symbol and its name
+    /// in small capitals, in its colour, closed by how many tabs it holds,
+    /// or by the favicon of the shown tab it holds, while it is closed; its
+    /// symbol alone while the chip has no room for its name.
+    private var folderHeading: some View {
+        HStack(spacing: 6) {
+            Image(systemName: folder?.symbol ?? "folder")
+                .symbolVariant(.fill)
+                .font(.system(size: 13))
+                .frame(width: 16, height: 16)
+                .overlay(alignment: .bottomTrailing) {
+                    // A narrow closed folder that holds the shown tab shows
+                    // whose on its symbol.
+                    if !isTitled, folder?.isCollapsed == true, let held = heldShownTab {
+                        TabStateFaviconView(
+                            tab: held, favicons: model.browser.core.state.favicons, profileID: space.profileID,
+                            size: 9
+                        )
+                        .padding(0.5)
+                        .background { CrestSurfaceLayer(shape: Circle()) }
+                        .offset(x: 4, y: 3)
+                    }
+                }
+            if isTitled {
+                Text(verbatim: title)
+                    .font(.system(size: Self.headingSize, weight: .heavy))
+                    .tracking(Self.headingTracking)
+                    .textCase(.uppercase)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if folder?.isCollapsed == true {
+                    headingTail
+                }
+            }
+        }
+        .foregroundStyle(folderColor)
+    }
+
+    /// What closes a closed folder's heading: the favicon of the shown tab
+    /// it holds, or how many tabs it holds.
+    @ViewBuilder private var headingTail: some View {
+        if let held = heldShownTab {
+            TabStateFaviconView(
+                tab: held, favicons: model.browser.core.state.favicons, profileID: space.profileID, size: 12
+            )
+            .frame(width: Self.headingTailWidth, height: Self.headingTailWidth)
+            .background { CrestSurfaceLayer(shape: Circle()) }
+        } else {
+            Text(space.tabIDs(inFolder: row.id).count, format: .number)
+                .font(.system(size: 11, weight: .bold))
+                .monospacedDigit()
+        }
+    }
+
     /// Whether the chip shows its title: across a bar with the room for it.
     private var isTitled: Bool { !isRail && showsTitle }
+
+    /// Whether the chip is a folder's heading across a bar, which opens the
+    /// folder in the row, and whether that folder stands open.
+    private var isFolderHeading: Bool { row.kind == .folder && opensInRow && !isRail }
+    private var isOpenHeading: Bool { isFolderHeading && folder?.isCollapsed == false }
 
     /// Whether the chip offers Close: a tab's under the pointer, and the
     /// shown tab's while it has its title.
@@ -752,18 +829,6 @@ struct BrowserLayoutTabChip: View {
             Image(systemName: folder?.symbol ?? "folder")
                 .font(.system(size: 13))
                 .frame(width: 16, height: 16)
-                .overlay(alignment: .bottomTrailing) {
-                    // A closed folder that holds the shown tab shows whose.
-                    if opensInRow, folder?.isCollapsed == true, let held = heldShownTab {
-                        TabStateFaviconView(
-                            tab: held, favicons: model.browser.core.state.favicons, profileID: space.profileID,
-                            size: 9
-                        )
-                        .padding(0.5)
-                        .background { CrestSurfaceLayer(shape: Circle()) }
-                        .offset(x: 4, y: 3)
-                    }
-                }
         } else {
             HStack(spacing: 2) {
                 ForEach(row.members.prefix(isRail ? 1 : 3), id: \.self) { tabID in
@@ -790,6 +855,10 @@ struct BrowserLayoutTabChip: View {
         row.kind == .folder ? space.folders.model(row.id) : nil
     }
 
+    private var folderColor: Color {
+        (folder?.displayColor ?? .folderDefault).color
+    }
+
     /// The tab of the folder the window shows, if any.
     private var heldShownTab: TabStateModel? {
         guard let shown = model.browser.windowModel?.shownTabIDs else { return nil }
@@ -804,6 +873,21 @@ struct BrowserLayoutTabChip: View {
 
     private var isSelected: Bool {
         Self.shows(row, in: space, of: model)
+    }
+
+    /// How wide a folder's heading across a bar draws with its name: its
+    /// symbol and name, then while it is closed the favicon of the shown tab
+    /// it holds or the `count` of its tabs, and while it is open the room
+    /// before its tabs.
+    static func headingWidth(titled title: String, count: Int, holdsShownTab: Bool, isOpen: Bool) -> CGFloat {
+        let name = (title.uppercased() as NSString).size(withAttributes: [
+            .font: NSFont.systemFont(ofSize: headingSize, weight: .heavy), .kern: headingTracking,
+        ])
+        let digits = (String(count) as NSString).size(withAttributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .bold)
+        ])
+        let tail = isOpen ? 0 : 6 + (holdsShownTab ? headingTailWidth : digits.width.rounded(.up))
+        return 8 + 16 + 6 + name.width.rounded(.up) + tail + (isOpen ? headingOpenEnd : 8)
     }
 
     /// Whether the window shows a tab of `row`: one of its own, or one
