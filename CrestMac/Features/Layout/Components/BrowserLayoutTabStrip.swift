@@ -230,43 +230,59 @@ struct BrowserLayoutTabStrip: View {
             ?? BrowserLayoutStripFit.solve(
                 entries, room: room(in: size.width, divided: !saved.isEmpty && !current.isEmpty))
         return line {
-            ScrollViewReader { reader in
-                ScrollView(form.isAcross ? .horizontal : .vertical, showsIndicators: false) {
-                    stack(
-                        saved: saved, current: current, space: space,
-                        entries: Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) }), fit: fit
-                    )
-                    .backgroundPreferenceValue(ShownChip.self) {
-                        ChipSelection(anchor: $0, glide: CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion))
-                    }
-                    .coordinateSpace(Self.coordinates)
-                    .padding(form.isAcross ? .horizontal : .vertical, Self.endInset)
-                    .padding(.horizontal, form.isAcross || isRail ? 0 : BrowserSidebarMetrics.layerInset)
-                    .modifier(BrowserLayoutSidewaysWheel())
+            if form.isAcross, saved.isEmpty, current.isEmpty {
+                // An empty Space's strip offers a tab at its start, named, as
+                // the sidebar's New Tab row does.
+                namedNewTabButton
+                    .padding(.horizontal, Self.endInset)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                tabs(of: space, saved: saved, current: current, entries: entries, fit: fit, shownRowID: shownRowID)
+            }
+        }
+    }
+
+    /// The strip's chips, which scroll past their narrowest, then New Tab.
+    @ViewBuilder private func tabs(
+        of space: SpaceModel, saved: [SidebarRow], current: [SidebarRow], entries: [BrowserLayoutStripFit.Entry],
+        fit: BrowserLayoutStripFit, shownRowID: UUID?
+    ) -> some View {
+        ScrollViewReader { reader in
+            ScrollView(form.isAcross ? .horizontal : .vertical, showsIndicators: false) {
+                stack(
+                    saved: saved, current: current, space: space,
+                    entries: Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) }), fit: fit
+                )
+                .backgroundPreferenceValue(ShownChip.self) {
+                    ChipSelection(anchor: $0, glide: CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion))
                 }
-                .modifier(BrowserLayoutPlainScrollEdges())
-                .modifier(BrowserLayoutStripEnds(isAcross: form.isAcross))
-                .onHover { isOver in
-                    // The chips keep their widths after a Close until the
-                    // pointer leaves the strip.
-                    guard !isOver, heldFit != nil else { return }
-                    withAnimation(.spring(CrestMotion.selectionGlideSpring).unlessReducingMotion(reduceMotion)) {
-                        heldFit = nil
-                    }
-                }
-                .onAppear { if let shownRowID { reader.scrollTo(shownRowID) } }
-                .onChange(of: shownRowID) { _, shownRowID in
-                    guard let shownRowID else { return }
-                    withAnimation(CrestMotion.scrollAlignment.unlessReducingMotion(reduceMotion)) {
-                        reader.scrollTo(shownRowID)
-                    }
+                .coordinateSpace(Self.coordinates)
+                .padding(form.isAcross ? .horizontal : .vertical, Self.endInset)
+                .padding(.horizontal, form.isAcross || isRail ? 0 : BrowserSidebarMetrics.layerInset)
+                .modifier(BrowserLayoutSidewaysWheel())
+            }
+            .modifier(BrowserLayoutPlainScrollEdges())
+            .modifier(BrowserLayoutStripEnds(isAcross: form.isAcross))
+            .onHover { isOver in
+                // The chips keep their widths after a Close until the
+                // pointer leaves the strip.
+                guard !isOver, heldFit != nil else { return }
+                withAnimation(.spring(CrestMotion.selectionGlideSpring).unlessReducingMotion(reduceMotion)) {
+                    heldFit = nil
                 }
             }
-            newTabButton
-                .padding(form.isAcross ? .trailing : .bottom, Self.endInset)
-                .frame(maxWidth: form.isAcross ? nil : .infinity, alignment: isRail ? .center : .leading)
-                .padding(.horizontal, form.isAcross || isRail ? 0 : BrowserSidebarMetrics.layerInset)
+            .onAppear { if let shownRowID { reader.scrollTo(shownRowID) } }
+            .onChange(of: shownRowID) { _, shownRowID in
+                guard let shownRowID else { return }
+                withAnimation(CrestMotion.scrollAlignment.unlessReducingMotion(reduceMotion)) {
+                    reader.scrollTo(shownRowID)
+                }
+            }
         }
+        newTabButton
+            .padding(form.isAcross ? .trailing : .bottom, Self.endInset)
+            .frame(maxWidth: form.isAcross ? nil : .infinity, alignment: isRail ? .center : .leading)
+            .padding(.horizontal, form.isAcross || isRail ? 0 : BrowserSidebarMetrics.layerInset)
     }
 
     /// The saved tabs and folders, then the current tabs, as the sidebar
@@ -398,6 +414,21 @@ struct BrowserLayoutTabStrip: View {
                     controlSize: CGSize(width: BrowserLayoutGrid.plateHeight, height: BrowserLayoutGrid.plateHeight))
             )
             .help(Text("New Tab"))
+    }
+
+    /// New Tab with its name, as tall as a chip.
+    private var namedNewTabButton: some View {
+        Button(action: model.openNewTab) {
+            Label("New Tab", systemImage: "plus")
+                .labelStyle(.titleAndIcon)
+                .font(.system(size: 12))
+                .padding(.horizontal, 10)
+                .frame(height: BrowserLayoutGrid.plateHeight)
+                .contentShape(.rect)
+        }
+        .buttonStyle(CrestChromeButtonStyle(controlSize: nil))
+        .foregroundStyle(.secondary)
+        .help(Text("New Tab"))
     }
 
     // MARK: - Actions - Carrying
