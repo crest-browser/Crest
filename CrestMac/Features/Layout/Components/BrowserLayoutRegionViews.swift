@@ -133,10 +133,17 @@ struct BrowserLayoutSideContent: View {
             givenWidth = $0
         }
         .modifier(SpacePagerColorScheme(spaces: context.sidebar.availableSpaces, shown: model.browser.shownSpace))
+        // The side holding the Space's open tabs is where the window's
+        // sidebar list stands, whose narrow rows float their parts inward.
+        .onChange(of: shown.holdsOpenTabs && !context.isInEditor ? side.region.edge : nil, initial: true) { _, edge in
+            guard let edge else { return }
+            model.sidebarInteraction.sidebarReorderState.register(holder: nil, edge: edge)
+        }
         .environment(\.spacePagerPresentation, spacePagerPresentation)
         .environment(\.spaceSidebarBands, sidebarBands)
         // Its rows stand on the columns its width holds.
         .environment(\.browserLayoutGrid, grid)
+        .environment(\.browserLayoutEdge, side.region.edge)
         .environment(
             \.browserLayoutSpaceParts,
             BrowserLayoutSpaceParts(side: shown, context: context, followsBand: spaceFollowsBand(in: blocks))
@@ -199,6 +206,7 @@ struct BrowserLayoutSideContent: View {
                 // columns go with every root, so a layout that changes them
                 // changes the pages too.
                 .environment(\.browserLayoutGrid, grid)
+                .environment(\.browserLayoutEdge, side.region.edge)
                 .environment(
                     \.browserLayoutSpaceParts,
                     BrowserLayoutSpaceParts(side: shown, context: context, followsBand: followsBand)
@@ -458,6 +466,7 @@ struct BrowserLayoutBarsLayer: View {
         // The room left over a side would otherwise take every height
         // offered, and the bar would stand in the middle of the window.
         .frame(height: bar.height)
+        .environment(\.browserLayoutEdge, bar.region.edge)
     }
 
     /// The bar with the corners of their own at its ends, on one surface.

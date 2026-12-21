@@ -34,6 +34,10 @@ struct BrowserLayoutStripHolder {
     /// Whether the strip takes part in the carry: the shown Space's page,
     /// outside the editor.
     let isActive: Bool
+    /// The edge of the window the strip's bar or side stands along, from
+    /// which the parts of a chip too short for them float inward, or nil
+    /// outside one.
+    let edge: LayoutEdge?
 
     var state: BrowserSidebarReorderState { reorder.state }
 
@@ -152,4 +156,7 @@ extension EnvironmentValues {
     /// The strip of open tabs a chip is drawn in, which registers it in the
     /// window's shared carry, or nil outside one.
     @Entry var browserLayoutStripHolder: BrowserLayoutStripHolder? = nil
+    /// The edge of the window the bar or side a piece is drawn in stands
+    /// along, or nil outside one.
+    @Entry var browserLayoutEdge: LayoutEdge? = nil
 }

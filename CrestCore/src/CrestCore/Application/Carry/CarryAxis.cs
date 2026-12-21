@@ -27,6 +27,9 @@ internal sealed class CarryAxis {
 
     internal string Name { get; }
 
+    /// The axis across this one.
+    internal CarryAxis Cross => All.First(axis => axis != this);
+
     private readonly Func<CarryPoint, double> along;
     private readonly Func<CarryPoint, double> crossAlong;
     private readonly Func<LayoutFrame, double> start;

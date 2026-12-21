@@ -67,10 +67,12 @@ internal sealed record CarryTabDrop(CarryRowId Row, Guid TabId, int? MemberIndex
     /// The parts `targets` offers a lift, in order across the row.
     internal IReadOnlyList<CarryTabPart> Parts(DropTargetList targets) => [.. Candidates.Where(part => part.IsOfferedBy(targets))];
 
-    /// The part of `count` the pointer at `x` lights across a row at `frame`.
-    internal static int PartAt(double x, LayoutFrame frame, int count) {
-        if (count <= 1 || frame.Width <= 0) return 0;
-        return (int)Math.Clamp(Math.Truncate((x - frame.X) / frame.Width * count), 0, count - 1);
+    /// The part of `count`, lying one after another along a line from
+    /// `start` for `length`, the pointer at `at` along it lights: the one it
+    /// stands level with, the nearer end's beyond them.
+    internal static int PartAt(double at, double start, double length, int count) {
+        if (count <= 1 || length <= 0) return 0;
+        return (int)Math.Clamp(Math.Floor((at - start) / length * count), 0, count - 1);
     }
 
     #endregion

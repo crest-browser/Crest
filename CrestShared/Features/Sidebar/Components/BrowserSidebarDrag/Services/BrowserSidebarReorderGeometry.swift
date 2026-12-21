@@ -161,6 +161,11 @@ final class BrowserSidebarReorderGeometry {
     /// while a lift held them still.
     private var marks: [UUID: RegisteredMark] = [:]
     private var heldMarks: [UUID: RegisteredMark] = [:]
+    /// The edge of the window each holder of rows stands along, by holder,
+    /// nil for the window's sidebar.
+    private var holderEdges: [UUID?: LayoutEdge] = [:]
+    /// Where the window shows what a lift floats over, once measured.
+    private var bounds: CGRect?
 
     /// `space`'s registration of the item, resolved into global coordinates:
     /// where the run that lays it out puts it, or else the row a view
@@ -478,6 +483,12 @@ final class BrowserSidebarReorderGeometry {
         heldMarks[key] = nil
     }
 
+    func register(holder id: UUID?, edge: LayoutEdge) { holderEdges[id] = edge }
+
+    func removeHolder(_ id: UUID) { holderEdges[id] = nil }
+
+    func register(bounds: CGRect) { self.bounds = bounds }
+
     func register(
         selectionTarget itemID: BrowserSelectionItemID,
         in space: BrowserSpaceRuntimeAssignment,
@@ -780,6 +791,8 @@ final class BrowserSidebarReorderGeometry {
             viewports: sidebarViewports.map { CarryClip(id: $0.key, frame: LayoutFrame($0.value)) },
             scrollRegions: scrollRegions.map { CarryClip(id: $0.key, frame: LayoutFrame($0.value)) },
             cards: splitCards.values.map { CarryCard(spaceID: $0.space.spaceID, frame: LayoutFrame($0.frame)) },
+            holders: holderEdges.map { CarryHolder(id: $0.key, edge: $0.value) },
+            bounds: bounds.map(LayoutFrame.init),
             metrics: metrics)
     }
 

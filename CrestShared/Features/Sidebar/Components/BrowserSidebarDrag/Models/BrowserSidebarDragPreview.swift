@@ -53,6 +53,9 @@ struct BrowserSidebarFloatingLift: Equatable, Sendable {
     /// What letting go makes, named under the carried favicon, while the
     /// lift lies over a part of a tab's row.
     var dropPart: BrowserSidebarTabDrop.Part?
+    /// The parts of a tab's row too short for them, floated out of it, which
+    /// stand still in the window while the lift moves over them.
+    var floatingParts: BrowserSidebarTabDrop.Highlight?
 
     /// The Space profile the preview resolves favicons against.
     var profileID: UUID {

@@ -9,7 +9,8 @@ internal sealed partial class CarryPass {
     /// enters take their new heights, and a list it would land in opens a gap
     /// there. While the pointer is over the middle of a row it may land on,
     /// the gap stays beside that row, on the side the gap is on, so the row
-    /// never moves out from under the pointer.
+    /// never moves out from under the pointer; a tab reached where its row
+    /// rests closes the gap instead, which brings the row back under it.
     private void RefreshLayout() {
         if (layout is null) return;
         var next = layout.Holding(scene.Row(lift.Item.Row, lift.SpaceId)?.Frame ?? layout.SourceFrame);
@@ -32,7 +33,7 @@ internal sealed partial class CarryPass {
         }
         var gapInsertion = insertion;
         var gapInsertionTarget = target;
-        if (target?.LandingRow is { } rowId && layout.GapFrame is { } gap) {
+        if (target?.LandingRow is { } rowId && layout.GapFrame is { } gap && target.TabDrop?.ClosesRoom != true) {
             var spaceId = aimedSpaceId ?? lift.SpaceId;
             var row = scene.Row(rowId, spaceId);
             var frame = row is null ? null : Placed(row);

@@ -83,7 +83,7 @@
     {
       "id": "layout-tabs-move-anywhere",
       "category": "improved",
-      "message": "Tabs move freely between a bar's tab strip, the pinned tabs and the sidebar, wherever the layout puts each: drag a tab from the strip into the pins or the sidebar's list, or back, and the tabs step aside to make room for it as they do in the sidebar. Held over a tab in the strip for a moment, a carried tab offers the same split and folder choices as in the sidebar.",
+      "message": "Tabs move freely between a bar's tab strip, the pinned tabs and the sidebar, wherever the layout puts each: drag a tab from the strip into the pins or the sidebar's list, or back, and the tabs step aside to make room for it as they do in the sidebar. Held over a tab in the strip for a moment, a carried tab offers the same split and folder choices as in the sidebar. Over a tab too narrow for them, such as one showing only its icon, the choices come out of it in a small panel beside it, with the name of the one under the pointer.",
       "platforms": [
         "mac"
       ]

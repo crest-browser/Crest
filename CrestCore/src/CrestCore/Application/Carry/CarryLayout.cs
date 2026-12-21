@@ -63,6 +63,11 @@ public sealed record CarryLayout(CarryRowId SourceId, LayoutFrame SourceFrame, G
             containsGap: row.Key.Kind.OpensList && Gap?.ContainingFolders.Contains(row.Key.Id) == true);
     }
 
+    /// Where `row` stands with no room open: once the rows the carry lifted
+    /// close up and the tile layouts settle, or null where the carry hides
+    /// it.
+    internal LayoutFrame? Resting(CarryRow row) => (this with { Gap = null }).Frame(row);
+
     /// Whether a list `section` at `frame`, drawn by `holder`, holds the
     /// open room: it is the room's list, it stands in a folder around it, or
     /// it reaches over it along its line.

@@ -11,8 +11,12 @@ internal sealed partial class CarryPass {
     /// reaching past its sidebar's trailing edge, and the middle of each tab
     /// row in view whose holder offers its parts, a chip's reaching over all
     /// of its parts while the carry aims at them. Where the holder's parts
-    /// wait for the pointer to rest, a tab's middle takes the carry only once
-    /// the pointer rests over it, or while the carry already aims at its parts.
+    /// wait for the pointer to rest, as parts that float out of a row too
+    /// short for them always do, a tab's middle takes the carry only once the
+    /// pointer rests over it, where the row is drawn or, where the open room
+    /// now stands, where it rested before stepping aside, or while the carry
+    /// already aims at its parts; floated parts then hold the carry over the
+    /// whole row, and over their cluster and the gap between.
     private List<CarryZone> VisibleZones(Guid spaceId, CarryTileLayout? tiles) {
         List<CarryZone> result = [];
         foreach (var zone in scene.Zones) {
@@ -37,19 +41,45 @@ internal sealed partial class CarryPass {
         }
         foreach (var (drop, row) in CarryTabDrop.In(scene.Shown(spaceId))) {
             if (!row.Arrangement.OffersTabParts || Placed(row) is not { } placed) continue;
-            if (row.Arrangement.PartsAwaitRest && !rests && target?.TabDrop?.Row != drop.Row) continue;
-            LayoutFrame? frame = target?.TabDrop?.Row == drop.Row && row.Arrangement.RunsAcross
-                ? CarryAim.PartsFrame(placed, row.Arrangement, Metrics.PartsReach)
-                : CarryAim.NestingFrame(placed, row.Arrangement);
+            bool aimed = target?.TabDrop?.Row == drop.Row;
+            var floats = scene.Float(row);
+            var floating = floats.Parts(placed, drop.Parts(lift.Targets).Count);
+            bool awaitsRest = floating is not null || row.Arrangement.PartsAwaitRest;
+            if (awaitsRest && !rests && !aimed) continue;
+            LayoutFrame? region = null;
             if (row.ScrollRegionId is { } regionId) {
-                if (scene.ScrollRegion(regionId) is not { } region) continue;
-                frame = frame.Intersection(region);
+                if (scene.ScrollRegion(regionId) is not { } shown) continue;
+                region = shown;
             }
-            if (frame is null || frame.IsEmpty) continue;
-            result.Add(new CarryZone(new CarryTabRowZone(drop), frame, MinimumHeight: 0, spaceId, ScrollRegionId: null,
-                ViewportId: null, row.Holder, row.Arrangement, Tiles: null, ArrivingLength: null));
+            bool open = aimed && floating is not null;
+            LayoutFrame frame = !aimed ? CarryAim.NestingFrame(placed, row.Arrangement)
+                : open ? placed
+                : row.Arrangement.RunsAcross ? CarryAim.PartsFrame(placed, row.Arrangement, Metrics.PartsReach)
+                : CarryAim.NestingFrame(placed, row.Arrangement);
+            AddTabRowZone(result, new(drop, open ? CarryTabReach.Open : CarryTabReach.Drawn), row, frame, region, spaceId);
+            if (open) AddTabRowZone(result, new(drop, CarryTabReach.Open), row, floats.Bridge(floating!), region: null, spaceId);
+            if (awaitsRest && !aimed && RestingBand(row) is { } band)
+                AddTabRowZone(result, new(drop, CarryTabReach.Resting), row, band, region, spaceId);
         }
         return result;
+    }
+
+    /// The middle of `row` where it rests, where the open room now stands
+    /// since the row stepped aside for it, or null where the room stands
+    /// elsewhere.
+    private LayoutFrame? RestingBand(CarryRow row) {
+        if (layout?.GapFrame is not { } room || layout.Resting(row) is not { } resting) return null;
+        return CarryAim.NestingFrame(resting, row.Arrangement).Intersection(room);
+    }
+
+    /// Adds to `zones` the zone at `frame`, within `region` where one clips
+    /// it, that takes a carry around a tab as `target` offers it, as the row
+    /// `row` of `spaceId`.
+    private static void AddTabRowZone(List<CarryZone> zones, CarryTabRowZone target, CarryRow row, LayoutFrame frame,
+        LayoutFrame? region, Guid spaceId) {
+        if ((region is null ? frame : frame.Intersection(region)) is not { IsEmpty: false } shown) return;
+        zones.Add(new(target, shown, MinimumHeight: 0, spaceId, ScrollRegionId: null, ViewportId: null, row.Holder, row.Arrangement,
+            Tiles: null, ArrivingLength: null));
     }
 
     #endregion

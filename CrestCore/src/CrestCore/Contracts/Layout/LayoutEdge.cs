@@ -9,17 +9,20 @@ public sealed class LayoutEdge {
     #region Static Variables
 
     /// The side where reading starts: left in a left-to-right language.
-    public static readonly LayoutEdge Leading = new(name: "leading", title: "Left Sidebar", symbol: "sidebar.left", isSide: true);
+    public static readonly LayoutEdge Leading = new(name: "leading", title: "Left Sidebar", symbol: "sidebar.left", isSide: true,
+        inward: new(1, 0));
 
     /// The bar along the top of the window, between the sides.
-    public static readonly LayoutEdge Top = new(name: "top", title: "Top Bar", symbol: "rectangle.topthird.inset.filled", isSide: false);
+    public static readonly LayoutEdge Top = new(name: "top", title: "Top Bar", symbol: "rectangle.topthird.inset.filled", isSide: false,
+        inward: new(0, 1));
 
     /// The bar along the bottom of the window, between the sides.
     public static readonly LayoutEdge Bottom = new(name: "bottom", title: "Bottom Bar", symbol: "rectangle.bottomthird.inset.filled",
-        isSide: false);
+        isSide: false, inward: new(0, -1));
 
     /// The side where reading ends: right in a left-to-right language.
-    public static readonly LayoutEdge Trailing = new(name: "trailing", title: "Right Sidebar", symbol: "sidebar.right", isSide: true);
+    public static readonly LayoutEdge Trailing = new(name: "trailing", title: "Right Sidebar", symbol: "sidebar.right", isSide: true,
+        inward: new(-1, 0));
 
     public static IReadOnlyList<LayoutEdge> All { get; } = [Leading, Top, Bottom, Trailing];
 
@@ -62,15 +65,20 @@ public sealed class LayoutEdge {
     /// which holds rows.
     public bool IsSide { get; }
 
+    /// Which way the window's middle lies from the edge, a step across and
+    /// down: what stands along the edge reaches into the window that way.
+    internal CarryPoint Inward { get; }
+
     #endregion
 
     #region Constructors
 
-    private LayoutEdge(string name, string title, string symbol, bool isSide) {
+    private LayoutEdge(string name, string title, string symbol, bool isSide, CarryPoint inward) {
         Name = name;
         Title = title;
         Symbol = symbol;
         IsSide = isSide;
+        Inward = inward;
     }
 
     #endregion

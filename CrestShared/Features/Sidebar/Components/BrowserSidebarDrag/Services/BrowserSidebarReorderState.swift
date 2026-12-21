@@ -41,15 +41,18 @@ final class BrowserSidebarReorderState {
     /// Backstop for a landing whose animation or display callback is lost.
     private static let landingExpiration: Duration = .seconds(1)
     /// How long the pointer holds still before the carry counts it as
-    /// resting, which opens a bar chip's parts.
-    private static let restDelay: Duration = .milliseconds(300)
+    /// resting, which opens the parts of a tab that wait for it: a bar
+    /// chip's, and those floated out of any row too short for them.
+    private static let restDelay: Duration = .milliseconds(500)
     /// How far the pointer may drift and still count as holding still.
     private static let restStillness: CGFloat = 4
 
     /// The measures the sidebar draws its rows by, which the core aims with.
     private static let metrics = CarryMetrics(
         rowHeight: CrestLayout.sidebarRowHeight, folderIndent: BrowserFolderLayout.contentIndent,
-        previewRowHeight: BrowserTabDragPreviewLayout.rowSize.height, partsReach: BrowserSidebarTabDrop.partsReach)
+        previewRowHeight: BrowserTabDragPreviewLayout.rowSize.height, partsReach: BrowserSidebarTabDrop.partsReach,
+        partLength: BrowserSidebarTabDrop.partLength, floatingPartSize: BrowserSidebarTabDrop.floatingPartSize,
+        floatingGap: CrestSpacing.small)
 
     /// Per-row gap state for non-virtual containers (folders, splits) so
     /// moving a drag gap between rows invalidates only the 1–2 rows whose
@@ -115,6 +118,10 @@ final class BrowserSidebarReorderState {
     /// folder with, lit where it is, or nil when reordering between rows, so
     /// tab rows stay idle during reordering.
     private(set) var tabDropHighlight: BrowserSidebarTabDrop.Highlight?
+    /// The parts a row too short across for them floats out of it, lit
+    /// where the lift is, which the window's top layer draws; nil while the
+    /// lift aims at no such row.
+    private(set) var floatingTabDrop: BrowserSidebarTabDrop.Highlight?
     /// What the person is told of the target the lift is over when the core
     /// refuses it there, whatever the lift carries; releasing there commits
     /// nothing.
@@ -346,7 +353,10 @@ final class BrowserSidebarReorderState {
         if splitInsertionTarget != split { splitInsertionTarget = split }
         if targetedFolderID != next?.targetedFolderID { targetedFolderID = next?.targetedFolderID }
         let tabDrop = next?.tabDrop.map(BrowserSidebarTabDrop.Highlight.init)
-        if tabDropHighlight != tabDrop { tabDropHighlight = tabDrop }
+        let onRow = tabDrop?.floating == nil ? tabDrop : nil
+        if tabDropHighlight != onRow { tabDropHighlight = onRow }
+        let floating = tabDrop?.floating == nil ? nil : tabDrop
+        if floatingTabDrop != floating { floatingTabDrop = floating }
         let message = next?.refusal?.placementExplanation
         if constraintMessage != message { constraintMessage = message }
         let enteredPage = next?.enteredPage ?? false
@@ -452,6 +462,23 @@ final class BrowserSidebarReorderState {
 
     func removeMark(_ key: UUID) {
         geometry.removeMark(key)
+    }
+
+    /// Registers the edge of the window the holder `id` stands along, nil
+    /// for the window's sidebar, from which the parts of its rows too short
+    /// for them float in.
+    func register(holder id: UUID?, edge: LayoutEdge) {
+        geometry.register(holder: id, edge: edge)
+    }
+
+    func removeHolder(_ id: UUID) {
+        geometry.removeHolder(id)
+    }
+
+    /// Registers where the window shows what a lift floats over, which the
+    /// parts floated out of a row stay within.
+    func register(bounds: CGRect) {
+        geometry.register(bounds: bounds)
     }
 
     func register(virtualRun run: BrowserSidebarReorderGeometry.VirtualRowRun) {
@@ -818,6 +845,8 @@ final class BrowserSidebarReorderState {
         guard constraintMessage == nil, var preview = liftPreview, let frame = landingFrame, !frame.isEmpty
         else { return nil }
         let landing = BrowserSidebarReorderLanding(frame: frame, joinsSurface: resolvedTarget?.landsOnSurface == true)
+        // Floated parts go back into their row as the lift lands.
+        preview.floatingParts = nil
         guard landingPresenter?.retainPreview(for: landing, of: preview.item, from: self) == true else { return nil }
         preview.landing = landing
         return preview
@@ -998,7 +1027,8 @@ final class BrowserSidebarReorderState {
             sidebarBounds: pinned?.frame,
             contentIndent: contentIndent(of: lift.section, in: lift.item.spaceAssignment),
             constraintMessage: constraintMessage,
-            dropPart: constraintMessage == nil ? tabDropHighlight?.litPart : nil
+            dropPart: constraintMessage == nil ? tabDropHighlight?.litPart : nil,
+            floatingParts: constraintMessage == nil ? floatingTabDrop : nil
         )
     }
 

@@ -58,8 +58,6 @@ struct BrowserSidebarTabDropParts: View {
     private static let gap: CGFloat = 3
     /// How far each part stands in from the row's edge.
     private static let inset: CGFloat = 2
-    /// How strongly the lit part wears the drop indicator's color.
-    private static let litFillOpacity = 0.22
 
     // MARK: - Variables
 
@@ -80,15 +78,11 @@ struct BrowserSidebarTabDropParts: View {
             let partShape = RoundedRectangle(cornerRadius: max(0, cornerRadius - inset), style: .continuous)
             ZStack(alignment: .topLeading) {
                 ForEach(Array(highlight.parts.enumerated()), id: \.offset) { index, _ in
-                    partShape
-                        .fill(Color.primary.opacity(CrestOpacity.hover))
-                        .overlay { partShape.strokeBorder(CrestColor.subtleBorder, lineWidth: CrestLayout.hairline) }
+                    BrowserSidebarTabDropPartPlate(shape: partShape, isLit: false)
                         .frame(width: width, height: height)
                         .offset(x: inset + CGFloat(index) * (width + gap), y: inset)
                 }
-                partShape
-                    .fill(CrestColor.dropIndicator.opacity(Self.litFillOpacity))
-                    .overlay { partShape.strokeBorder(CrestColor.dropIndicator, lineWidth: 1.5) }
+                BrowserSidebarTabDropPartPlate(shape: partShape, isLit: true)
                     .frame(width: width, height: height)
                     .offset(x: inset + CGFloat(highlight.lit) * (width + gap), y: inset)
                     .animation(glide, value: highlight.lit)
@@ -104,9 +98,37 @@ struct BrowserSidebarTabDropParts: View {
     }
 }
 
+/// The plate a part stands on: faint while the pointer is elsewhere, and in
+/// the drop indicator's color where it is lit.
+struct BrowserSidebarTabDropPartPlate<PlateShape: InsettableShape>: View {
+    // MARK: - Static Variables
+
+    /// How strongly the lit part wears the drop indicator's color, and how
+    /// heavy its edge is.
+    private static var litFillOpacity: Double { 0.22 }
+    private static var litLineWidth: CGFloat { 1.5 }
+
+    // MARK: - Variables
+
+    let shape: PlateShape
+    let isLit: Bool
+
+    var body: some View {
+        if isLit {
+            shape
+                .fill(CrestColor.dropIndicator.opacity(Self.litFillOpacity))
+                .overlay { shape.strokeBorder(CrestColor.dropIndicator, lineWidth: Self.litLineWidth) }
+        } else {
+            shape
+                .fill(Color.primary.opacity(CrestOpacity.hover))
+                .overlay { shape.strokeBorder(CrestColor.subtleBorder, lineWidth: CrestLayout.hairline) }
+        }
+    }
+}
+
 /// What a part makes, pictured, and named while lit where the part has the
 /// room and `isNamed` asks for it.
-private struct BrowserSidebarTabDropPartLabel: View {
+struct BrowserSidebarTabDropPartLabel: View {
     let part: BrowserSidebarTabDrop.Part
     let isLit: Bool
     let isNamed: Bool

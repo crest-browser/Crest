@@ -49,12 +49,21 @@ public sealed record CarryClip(Guid Id, LayoutFrame Frame);
 /// A card the page shows a tab of a Space's split in.
 public sealed record CarryCard(Guid SpaceId, LayoutFrame Frame);
 
+/// A component that draws rows for a carry, named as its rows name their
+/// holder, or null for the window's sidebar, and the edge of the window it
+/// stands along, from which the parts of its narrow tab rows float inward.
+public sealed record CarryHolder(Guid? Id, LayoutEdge Edge);
+
 /// The platform's measures a carry reads: the height of one sidebar row,
 /// how far each folder indents its rows, the height a tile takes as a row
 /// in the floating lift, and the least a tab's parts reach across a chip,
 /// about its middle, so a narrow chip offers parts a pointer can pick
-/// between.
-public sealed record CarryMetrics(double RowHeight, double FolderIndent, double PreviewRowHeight, double PartsReach);
+/// between; the least each part needs across a row to lie on it, its
+/// picture and the room around it, below which a row's parts float out of
+/// it; how big each part stands floated, and how far the floated parts
+/// stand off their row.
+public sealed record CarryMetrics(double RowHeight, double FolderIndent, double PreviewRowHeight, double PartsReach,
+    double PartLength, double FloatingPartSize, double FloatingGap);
 
 /// How a list lays out its tiles: the columns the person asked for, or none
 /// for as many as fit; whether the last line's tiles fill its width; the tab
@@ -99,6 +108,13 @@ public sealed record CarryInEmptyList() : CarryAnchor;
 /// it out.
 public sealed record CarryGap(CarrySection Section, Guid SpaceId, CarryAnchor Anchor, LayoutFrame Frame,
     IReadOnlyList<Guid> ContainingFolders, Guid? Holder, CarryArrangement Arrangement);
+
+/// The parts of a tab's row too short across for them to lie on it, floated
+/// out of it as one cluster toward the window's middle and laid along the
+/// line its holder's rows run: where the cluster stands, where each part
+/// stands in it, in the order the row offers them, and where the row they
+/// come out of stands.
+public sealed record CarryFloatingParts(LayoutFrame Frame, IReadOnlyList<LayoutFrame> Parts, LayoutFrame Row);
 
 /// A tile layout the carry passes, which grows or shrinks by `HeightDelta`
 /// as it takes or gives up a tile, moving the rows below it.

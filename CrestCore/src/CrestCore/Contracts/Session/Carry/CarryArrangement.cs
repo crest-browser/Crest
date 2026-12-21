@@ -65,9 +65,11 @@ public sealed class CarryArrangement {
 
     /// Chips one under another, as a rail's open tabs. A chip is passed once
     /// the pointer is below its middle, and the chips step aside down their
-    /// line as a carried chip leaves or arrives, each where the core places it.
+    /// line as a carried chip leaves or arrives, each where the core places
+    /// it; the middle of each tab's chip takes a carry around the tab once
+    /// the pointer rests there, its parts floating out beside the chip.
     public static readonly CarryArrangement ChipsDown = new(name: "chipsDown", runsAcross: false, givesWay: true,
-        restingShape: CarryShape.Row, axis: CarryAxis.Down, stepsAside: true, offersTabParts: false, partsAwaitRest: false,
+        restingShape: CarryShape.Row, axis: CarryAxis.Down, stepsAside: true, offersTabParts: true, partsAwaitRest: true,
         reachBeside: ChipReach,
         precedes: (first, second) => first.Y < second.Y, passes: (point, frame) => point.Y > frame.MidY,
         slots: (_, lifted) => CarrySlots.Down(lifted.Height));
@@ -103,7 +105,8 @@ public sealed class CarryArrangement {
     /// split or a folder with it.
     internal bool OffersTabParts { get; }
 
-    /// A tab's parts open only once the pointer rests over its middle.
+    /// A tab's parts open only once the pointer rests over its middle, as
+    /// parts that float out of a row too short for them always do.
     internal bool PartsAwaitRest { get; }
 
     /// How far beside its line a list still takes a carry the pointer has

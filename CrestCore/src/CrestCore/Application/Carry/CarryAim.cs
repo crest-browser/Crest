@@ -96,13 +96,22 @@ internal sealed class CarryAim {
     }
 
     /// The part of the tab row `drop` the pointer lights, among those the
-    /// lift's drop targets offer, across the row, or across all the parts of
-    /// a chip in a line that runs across.
-    internal CarryTarget? TabDropTarget(CarryTabDrop drop) {
-        if (Row(drop.Row) is not { } row || Placed(row) is not { } frame) return null;
+    /// lift's drop targets offer, the row reached as `reach` says and
+    /// standing where it rests if that closes the open room: in the cluster
+    /// they float out in where the row is too short across for them, the
+    /// one level with the pointer, or else across the row, or across all
+    /// the parts of a chip in a line that runs across.
+    internal CarryTarget? TabDropTarget(CarryTabDrop drop, CarryTabReach reach) {
+        if (Row(drop.Row) is not { } row || (reach.ClosesRoom ? Resting(row) : Placed(row)) is not { } frame) return null;
         var parts = drop.Parts(Lift.Targets);
+        if (parts.Count == 0) return null;
+        var floats = scene.Float(row);
+        if (floats.Parts(frame, parts.Count) is { } floating)
+            return new CarryOnTab(drop.Row, parts, floats.Lit(floating, pointer), floating) { ClosesRoom = reach.ClosesRoom };
         var across = row.Arrangement.RunsAcross ? PartsFrame(frame, row.Arrangement, scene.Metrics.PartsReach) : frame;
-        return parts.Count == 0 ? null : new CarryOnTab(drop.Row, parts, CarryTabDrop.PartAt(pointer.X, across, parts.Count));
+        return new CarryOnTab(drop.Row, parts, CarryTabDrop.PartAt(pointer.X, across.X, across.Width, parts.Count), Floating: null) {
+            ClosesRoom = reach.ClosesRoom,
+        };
     }
 
     /// The slot among the cards the page shows for `spaceId` the pointer has
@@ -216,6 +225,10 @@ internal sealed class CarryAim {
     /// Where `row` stands once the rows make room, or null where the carry
     /// hides it.
     private LayoutFrame? Placed(CarryRow row) => layout is null ? row.Frame : layout.Frame(row);
+
+    /// Where `row` rests: where it stands once the room the carry opens
+    /// closes, or null where the carry hides it.
+    private LayoutFrame? Resting(CarryRow row) => layout is null ? row.Frame : layout.Resting(row);
 
     /// Where `row` stands among the rows a carry passes: a tile where the
     /// Space's tile layout places it, any other row where it makes room, or
