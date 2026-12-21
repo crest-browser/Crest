@@ -118,7 +118,7 @@ internal sealed partial class FilterLibrary {
     // ADR 0005: code run in pages comes only from this reviewed pin
     private const string ResourcesSHA256 = "e9cbfd34a2708f446a114dc17e8aba8e772541c0999b4a29950df0368fa3ad09";
     private const string ResourcesName = "resources";
-    internal static readonly Guid ResourcesId = new("6f0b8c52-3d1e-4f7a-9a51-7c2d4e8b1f30");
+    internal static readonly Guid ResourcesId = IdNamed(ResourcesName);
     public const string PublishedResourcesUrl =
         "https://github.com/crest-browser/Crest/releases/download/" + ResourcesRelease + "/ublock-resources.json";
 
@@ -129,7 +129,7 @@ internal sealed partial class FilterLibrary {
     /// shows among the lists, nor reaches the content rules or the engine
     /// filter.
     private const string LinkTrackingName = "link-tracking";
-    internal static readonly Guid LinkTrackingId = new("d637b5d3-f321-4f63-98ce-9632840b1af8");
+    internal static readonly Guid LinkTrackingId = IdNamed(LinkTrackingName);
     public const string LinkTrackingUrl = FilterList.AdGuard + "17.txt";
 
     private static readonly TimeSpan ShortestRefresh = TimeSpan.FromHours(12);
@@ -275,8 +275,13 @@ internal sealed partial class FilterLibrary {
         chosen.Choices.TryGetValue(list, out bool isOn) ? isOn : list.IsOnByDefault(chosen.Level, languages);
 
     /// How a catalog list is named on the wire: the same on every device.
-    internal static Guid IdOf(FilterList list) =>
-        new(SHA256.HashData(Encoding.UTF8.GetBytes("crest.filter-list:" + list.Name)).AsSpan(0, 16));
+    internal static Guid IdOf(FilterList list) => IdNamed(list.Name);
+
+    /// How the download named `name` on the device is named on the wire,
+    /// made from that name, so it is the same on every device and no
+    /// identity is written out.
+    private static Guid IdNamed(string name) =>
+        new(SHA256.HashData(Encoding.UTF8.GetBytes("crest.filter-list:" + name)).AsSpan(0, 16));
 
     /// How a list the person added is named on the device.
     private static string NameOf(CustomFilterList list) => "custom-" + list.Id.ToString("N");
