@@ -714,6 +714,13 @@ final class BrowserLayoutEditorSession {
         (try? core.query(EditDeviceLayout(layout: layout, edit: edit, facts: .current)))?.layout ?? layout
     }
 
+    /// The kinds of button `field` may still take in the shown layout, as
+    /// the core offers them: none while there is no layout to show.
+    func offers(for field: LayoutPiece) -> [LayoutPieceKind] {
+        guard let shown else { return [] }
+        return (try? core.query(OfferFieldButtons(layout: shown, fieldID: field.id)))?.kinds ?? []
+    }
+
     /// What the core says against `candidate`, or nil when it would keep it.
     func problem(in candidate: DeviceLayout) -> LayoutProblem? {
         (try? core.query(CheckDeviceLayout(layout: candidate)))?.problem

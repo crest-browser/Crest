@@ -23,8 +23,9 @@ public sealed class LayoutCommand {
     public static readonly LayoutCommand ToggleSidebar = new(name: "toggleSidebar");
 
     /// Shows the site's permissions, identity and passwords beside the
-    /// button, so it never works from a menu.
-    public static readonly LayoutCommand ShowSiteControls = new(name: "showSiteControls", worksFromMenu: false);
+    /// button, so it never works from a menu. In an address field it shows
+    /// only while the field shows a site.
+    public static readonly LayoutCommand ShowSiteControls = new(name: "showSiteControls", worksFromMenu: false, showsWithSite: true);
 
     /// Opens a new tab in the shown Space.
     public static readonly LayoutCommand OpenNewTab = new(name: "openNewTab");
@@ -41,8 +42,10 @@ public sealed class LayoutCommand {
     /// Shares the shown page's cleaned link.
     public static readonly LayoutCommand SharePage = new(name: "sharePage");
 
-    /// Copies the shown page's cleaned link.
-    public static readonly LayoutCommand CopyLink = new(name: "copyLink");
+    /// Copies the shown page's cleaned link. In an address field it shows
+    /// only while the field shows a site, and gives way to the address in a
+    /// narrow field.
+    public static readonly LayoutCommand CopyLink = new(name: "copyLink", showsWithSite: true, givesWayWhenNarrow: true);
 
     /// Opens the Library on the shown Space's archive of closed tabs.
     public static readonly LayoutCommand ShowArchive = new(name: "showArchive", opensLibrary: true);
@@ -72,14 +75,26 @@ public sealed class LayoutCommand {
     /// Whether the command opens the Library, or a part of it.
     public bool OpensLibrary { get; }
 
+    /// Whether its button in an address field shows only while the field
+    /// shows a site and isn't being edited, as the site's own buttons do.
+    public bool ShowsWithSite { get; }
+
+    /// Whether its button, kept at an address field's edge, leaves the
+    /// field to the address where the field is too narrow to keep it, and
+    /// comes back while the pointer is over the field.
+    public bool GivesWayWhenNarrow { get; }
+
     #endregion
 
     #region Constructors
 
-    private LayoutCommand(string name, bool worksFromMenu = true, bool opensLibrary = false) {
+    private LayoutCommand(string name, bool worksFromMenu = true, bool opensLibrary = false, bool showsWithSite = false,
+        bool givesWayWhenNarrow = false) {
         Name = name;
         WorksFromMenu = worksFromMenu;
         OpensLibrary = opensLibrary;
+        ShowsWithSite = showsWithSite;
+        GivesWayWhenNarrow = givesWayWhenNarrow;
     }
 
     #endregion

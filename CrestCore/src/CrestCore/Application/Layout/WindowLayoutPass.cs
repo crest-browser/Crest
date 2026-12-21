@@ -107,7 +107,24 @@ internal sealed class WindowLayoutPass {
         }
         foreach (var side in new[] { primary, secondary }.OfType<Side>()) edges.Add(PlaceSide(side, corners));
         foreach (var corner in corners.Where(corner => corner.Owner.HoldsPieces)) components.AddRange(PlaceCorner(corner, grid));
-        return new(window, edges, corners, components, Page, SiteRoute(corners), LibraryEdge);
+        var route = SiteRoute(corners);
+        return new(window, edges, corners, components, Page, route?.Id, AskingSiteControls(route), LibraryEdge, LibrarySearch);
+    }
+
+    /// The Site Controls the address field `route` holds at its end to ask
+    /// from, where it names none of its own.
+    private static LayoutHeldButton? AskingSiteControls(LayoutPiece? route) =>
+        route is { Kind.HoldsButtons: true } field && !(field.Holds ?? []).Any(held => held.Kind == LayoutPieceKind.SiteControls)
+            ? LayoutAddressField.AskingSiteControls : null;
+
+    /// The address field in the side whose pages slide with the Space,
+    /// where the Library opens: a wide side holding a piece of the Space's
+    /// own.
+    private Guid? LibrarySearch {
+        get {
+            if (primary is not { IsRail: false } side || !side.Region.Items.Any(item => item is LayoutPiece { Kind.IsPerSpace: true })) return null;
+            return side.Region.Items.SelectMany(item => item.Pieces()).FirstOrDefault(piece => piece.Kind.HoldsButtons)?.Id;
+        }
     }
 
     /// The component a page's prompts ask from: a Site Controls piece of its
@@ -115,7 +132,7 @@ internal sealed class WindowLayoutPass {
     /// of its own; else the address field where it stands as a field, which
     /// carries the Site Controls, in a bar, a wide side or a corner of its
     /// own; else a Site Controls piece wherever it stands.
-    private Guid? SiteRoute(IReadOnlyList<LayoutCornerPlacement> corners) {
+    private LayoutPiece? SiteRoute(IReadOnlyList<LayoutCornerPlacement> corners) {
         var sides = new[] { primary, secondary }.OfType<Side>().ToList();
         var bars = new[] { top, bottom }.OfType<Bar>().ToList();
         var owned = corners.Where(corner => corner.Owner.HoldsPieces).SelectMany(corner => layout.Corner(corner.Corner).Items).ToList();
@@ -123,8 +140,8 @@ internal sealed class WindowLayoutPass {
         static bool IsSiteControls(LayoutPiece piece) => piece.Kind == LayoutPieceKind.SiteControls;
         var shown = Pieces([.. sides.SelectMany(side => side.Region.Items), .. bars.Where(bar => !bar.Hides).SelectMany(bar => bar.Region.Items), .. owned]);
         var fields = Pieces([.. sides.Where(side => !side.IsRail).SelectMany(side => side.Region.Items), .. bars.SelectMany(bar => bar.Region.Items), .. owned]);
-        return (shown.FirstOrDefault(IsSiteControls) ?? fields.FirstOrDefault(piece => piece.Kind.HoldsButtons)
-            ?? layout.Pieces().FirstOrDefault(IsSiteControls))?.Id;
+        return shown.FirstOrDefault(IsSiteControls) ?? fields.FirstOrDefault(piece => piece.Kind.HoldsButtons)
+            ?? layout.Pieces().FirstOrDefault(IsSiteControls);
     }
 
     /// The window's side the Library's own sidebar slides in from: that of

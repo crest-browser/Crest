@@ -122,6 +122,36 @@ internal abstract class LayoutComponent {
 
     #endregion
 
+    #region Actions - Held Buttons
+
+    /// The piece with today's buttons named, where it holds buttons and
+    /// names none of its own, `placed` the kinds the layout places itself.
+    /// One that holds no buttons stays as it is.
+    public virtual LayoutPiece Named(IReadOnlySet<LayoutPieceKind> placed, bool showsCopyLink) => Piece;
+
+    /// The kinds of button it may still take in `layout`, in the editor's
+    /// order: none, for one that holds no buttons.
+    public virtual IReadOnlyList<LayoutPieceKind> Offers(DeviceLayout layout) => [];
+
+    /// The piece holding `held` too, `index` places in from the edge it
+    /// stands at among the buttons there, or after them. One that holds no
+    /// buttons takes none.
+    public virtual LayoutPiece Holding(LayoutHeldButton held, int index) => Piece;
+
+    /// The piece with its button `id` set as `leads` and `showsOnHover` say.
+    public virtual LayoutPiece Setting(Guid id, bool leads, bool showsOnHover) => Piece;
+
+    /// The piece without its button `id`.
+    public virtual LayoutPiece Without(Guid id) => Piece;
+
+    /// The first rule the buttons it holds break, counting each into
+    /// `identities`, and into `kinds` where it shows them: one that holds
+    /// no buttons holds none.
+    internal virtual LayoutProblem? HeldProblem(LayoutPlace place, List<LayoutPieceKind> kinds, HashSet<Guid> identities) =>
+        Piece.Holds is { Count: > 0 } ? LayoutProblem.NoForm : null;
+
+    #endregion
+
     #region Actions - Standing Down a Side
 
     /// How tall it stands down a side, over `columns` of a wide side's

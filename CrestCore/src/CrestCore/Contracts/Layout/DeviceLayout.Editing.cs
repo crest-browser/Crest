@@ -41,7 +41,7 @@ public sealed partial record DeviceLayout {
     internal (DeviceLayout Layout, LayoutPiece? Piece) Removing(Guid id) {
         if (Holder(id) is var (field, held)) {
             var piece = new LayoutPiece(held.Id, held.Kind, Units: 1, Grows: false);
-            return (Resizing(field with { Holds = [.. field.Holds!.Where(button => button.Id != id)] }), piece);
+            return (Resizing(field.Component.Without(id)), piece);
         }
         var taken = Pieces().FirstOrDefault(piece => piece.Id == id);
         IReadOnlyList<LayoutItem> Without(IReadOnlyList<LayoutItem> items) => [
@@ -67,10 +67,10 @@ public sealed partial record DeviceLayout {
         var shown = layout.Regions.Where(region => !region.IsRail).SelectMany(region => region.Items)
             .Concat(layout.Corners.SelectMany(corner => corner.Items));
         var field = shown.SelectMany(item => item.Pieces())
-            .FirstOrDefault(piece => piece.Kind.HoldsButtons && piece.Holds is { } holds && holds.Count < piece.Kind.MostHeld);
+            .FirstOrDefault(piece => piece.Component.Offers(layout).Contains(LayoutPieceKind.SiteControls));
         if (field is null) return layout;
         LayoutHeldButton held = new(taken.Id, LayoutPieceKind.SiteControls, Leads: false, ShowsOnHover: false);
-        return layout.Resizing(field with { Holds = [.. field.Holds!, held] });
+        return layout.Resizing(field.Component.Holding(held, int.MaxValue));
     }
 
     /// The field that names `id` among the buttons it holds, and that button.
@@ -223,20 +223,10 @@ public sealed partial record DeviceLayout {
     internal DeviceLayout Weighing(Guid id, int weight) =>
         Pieces().FirstOrDefault(piece => piece.Id == id) is { } piece ? Resizing(piece with { Weight = weight }) : this;
 
-    /// The layout with the button `id` an address field holds at the
-    /// field's start when `leads`, or else at its end, floating over the
-    /// address when `showsOnHover`. One moved to the field's other end goes
-    /// nearest the address: after the last at its start, or before the
-    /// first at its end.
-    internal DeviceLayout SettingHeld(Guid id, bool leads, bool showsOnHover) {
-        if (Holder(id) is not var (field, held)) return this;
-        var set = held with { Leads = leads, ShowsOnHover = showsOnHover };
-        if (held.Leads == leads) return Resizing(field with { Holds = [.. field.Holds!.Select(button => button.Id == id ? set : button)] });
-        var holds = field.Holds!.Where(button => button.Id != id).ToList();
-        var trailing = holds.FindIndex(button => !button.Leads);
-        holds.Insert(leads ? holds.FindLastIndex(button => button.Leads) + 1 : trailing >= 0 ? trailing : holds.Count, set);
-        return Resizing(field with { Holds = holds });
-    }
+    /// The layout with the button `id` an address field holds set as
+    /// `leads` and `showsOnHover` say, as the field sets it.
+    internal DeviceLayout SettingHeld(Guid id, bool leads, bool showsOnHover) =>
+        Holder(id) is var (field, _) ? Resizing(field.Component.Setting(id, leads, showsOnHover)) : this;
 
     /// The layout with the edge along `edge`, closed, opened `extent` deep:
     /// a side `extent` wide, or a bar one row tall, holding nothing yet.

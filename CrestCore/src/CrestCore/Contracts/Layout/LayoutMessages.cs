@@ -6,6 +6,10 @@ namespace CrestCore.Contracts;
 /// breaks, or none when it may be kept.
 public sealed record LayoutCheck(LayoutProblem? Problem);
 
+/// The kinds of button an address field may still take, in the editor's
+/// order.
+public sealed record FieldButtonOffers(IReadOnlyList<LayoutPieceKind> Kinds);
+
 /// What the device's layout history holds: whether there is a change to
 /// take back, and one taken back to make again.
 public sealed record LayoutHistory(bool CanUndo, bool CanRedo) {

@@ -340,6 +340,13 @@ struct BrowserLayoutPlan {
     /// The piece a page's prompts ask from, once the core places the
     /// window.
     private(set) var siteRoute: UUID?
+    /// The Site Controls the address field holds at its end while a page's
+    /// prompts ask from it though it names none, as the core places the
+    /// window.
+    private(set) var askingSiteControls: LayoutHeldButton?
+    /// The address field that turns into the Library's search while the
+    /// Library is open, as the core places the window.
+    private(set) var librarySearch: UUID?
     /// The window's edge the Library's own sidebar slides in from, as the
     /// core places the window: that of the side or the end of the bar that
     /// holds a button opening it.
@@ -437,6 +444,8 @@ struct BrowserLayoutPlan {
     @MainActor func placed(_ placement: WindowPlacement?) -> BrowserLayoutPlan {
         var plan = self
         plan.siteRoute = placement?.siteRoute
+        plan.askingSiteControls = placement?.askingSiteControls
+        plan.librarySearch = placement?.librarySearch
         plan.libraryEdge = placement.map { $0.libraryEdge == .trailing ? .trailing : .leading } ?? primary?.edge ?? .leading
         for edge in placement?.edges ?? [] {
             if plan.top?.region.edge == edge.edge {
@@ -583,6 +592,12 @@ struct BrowserLayoutPlan {
     /// does before the core places the window, as in the editor.
     func asksFrom(_ piece: LayoutPiece) -> Bool {
         piece.id == siteRoute
+    }
+
+    /// Whether `piece` turns into the Library's search while the Library is
+    /// open, as the core places the window.
+    func turnsIntoLibrarySearch(_ piece: LayoutPiece) -> Bool {
+        piece.id == librarySearch
     }
 
     /// Whether the address field stands on screen as a field: in a bar or a
@@ -736,9 +751,11 @@ struct BrowserLayoutPlan {
 
     // MARK: - Actions - Held Buttons
 
-    /// The buttons `field` holds, in order, as the core names them.
+    /// The buttons `field` holds, in order, as the core names them, with
+    /// the Site Controls it asks from at its end where it names none.
     nonisolated func heldButtons(of field: LayoutPiece) -> [LayoutHeldButton] {
-        field.holds ?? []
+        let asking = field.id == siteRoute ? askingSiteControls.map { [$0] } ?? [] : []
+        return (field.holds ?? []) + asking
     }
 
     // MARK: - Actions - Items

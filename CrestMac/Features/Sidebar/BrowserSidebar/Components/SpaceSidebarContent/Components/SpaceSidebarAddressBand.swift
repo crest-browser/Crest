@@ -10,14 +10,6 @@ import SwiftUI
 /// slides in. The address turns as the slide sets off, as the field's colors
 /// do, rather than when it lands.
 struct SpaceSidebarAddressBand: View {
-    // MARK: - Static Variables
-
-    /// The Site Controls a field holds at its end while a page's prompts ask
-    /// from it though it names none.
-    private static let askingSiteControls = LayoutHeldButton(
-        id: UUID(uuidString: "8E1B6C1A-3F0D-4C52-9A0B-5D1B2E7C4F12")!, kind: .siteControls, leads: false,
-        showsOnHover: false)
-
     // MARK: - Variables
 
     /// The Space the window shows.
@@ -48,12 +40,9 @@ struct SpaceSidebarAddressBand: View {
     /// How far the field stands in from the band's edges: the sidebar's
     /// layer inset there, none along the top of a page.
     var horizontalInset = BrowserSidebarMetrics.layerInset
-    /// Whether a page's prompts ask from the field though it holds no Site
-    /// Controls, as where the layout's own stand where they hide. The field
-    /// then holds them at its end.
-    var asksForSite = false
     /// The buttons the layout puts in the field, in order, as the core names
-    /// them.
+    /// them, with the Site Controls a page's prompts ask from where the
+    /// field names none.
     var held: [LayoutHeldButton] = []
     /// The layout whose pieces draw the held buttons that aren't the
     /// field's own, or nil where the field holds only its own.
@@ -66,12 +55,13 @@ struct SpaceSidebarAddressBand: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.spacePagerPresentation) private var pagerPresentation
     @State private var heading = SpacePagerHeading()
-    /// Whether the field is wide enough to show Copy URL beside Site Controls.
-    /// Tracking only the threshold boolean avoids mutating view state on every
-    /// animation frame during sidebar-to-top matched-geometry transitions.
+    /// Whether the field is wide enough to keep a button that gives way in a
+    /// narrow field. Tracking only the threshold boolean avoids mutating view
+    /// state on every animation frame during sidebar-to-top
+    /// matched-geometry transitions.
     @State private var hasRoomForCopyURLButton = true
-    /// Whether the pointer is over the field, which brings Copy URL back in a
-    /// field too narrow to keep it, in the address's room.
+    /// Whether the pointer is over the field, which brings a button that
+    /// gave way back, in the address's room.
     @State private var isHovering = false
 
     var body: some View {
@@ -87,7 +77,8 @@ struct SpaceSidebarAddressBand: View {
                 BrowserAddressSavePasswordButton(page: page)
             }
         } heldButton: {
-            heldView($0.held)
+            SpaceSidebarAddressHeldButton(
+                held: $0.held, siteControl: siteControl, page: displayedPage, pages: pages, pieces: heldPieces)
         }
         .contentTransition(.opacity)
         .animation(
@@ -135,57 +126,24 @@ struct SpaceSidebarAddressBand: View {
         )
     }
 
-    /// The buttons the field holds, as they draw: the Site Controls and Copy
-    /// Link while a live site shows and the field isn't being edited, and any
-    /// other as the layout draws it.
+    /// The buttons the field holds, as they show now.
     private var heldButtons: BrowserAddressHeldButtons {
-        var buttons = held
-        if asksForSite, !buttons.contains(where: { $0.kind == .siteControls }) {
-            buttons.append(Self.askingSiteControls)
-        }
         func placed(_ held: LayoutHeldButton) -> BrowserAddressHeldButtons.Button? {
             shows(held) ? BrowserAddressHeldButtons.Button(held: held, showsOnHover: held.showsOnHover) : nil
         }
         return BrowserAddressHeldButtons(
-            leading: buttons.filter(\.leads).compactMap(placed),
-            trailing: buttons.filter { !$0.leads }.compactMap(placed))
+            leading: held.filter(\.leads).compactMap(placed),
+            trailing: held.filter { !$0.leads }.compactMap(placed))
     }
 
-    /// Whether the field shows `held` now: the site's buttons only while a
-    /// live site shows and the field isn't being edited, Copy Link kept at
-    /// the edge only where the field has room for it or the pointer is over
-    /// it, and any other where the layout draws it.
+    /// Whether the field shows `held` now: one that shows with the site only
+    /// while the field shows a live site and isn't being edited, one that
+    /// gives way in a narrow field only where it has room or the pointer is
+    /// over it, and every other where the layout's pieces draw it.
     private func shows(_ held: LayoutHeldButton) -> Bool {
-        let followsSite = held.kind == .siteControls || held.kind == .copyLink
-        if followsSite, isEditing.wrappedValue { return false }
-        if held.kind == .siteControls { return siteControl != nil }
-        if held.kind == .copyLink {
-            return siteControl != nil && displayedPage?.live.documentURL != nil
-                && (held.showsOnHover || isHovering || hasRoomForCopyURLButton)
-        }
-        return heldPieces != nil
-    }
-
-    @ViewBuilder private func heldView(_ held: LayoutHeldButton) -> some View {
-        if held.kind == .siteControls {
-            if let siteControl {
-                // A new page to ask for makes a new control, so the popover
-                // open for one page never shows another's.
-                BrowserSiteControlButton(configuration: siteControl)
-                    .id(ObjectIdentifier(siteControl.page))
-                    .waitingPromptHosts(of: pages)
-            }
-        } else if held.kind == .copyLink {
-            if let page = displayedPage {
-                BrowserAddressCopyURLButton(page: page)
-            }
-        } else if let heldPieces {
-            BrowserLayoutPieceView(
-                piece: LayoutPiece(
-                    id: held.id, kind: held.kind, units: 1, grows: false, breadth: 0, weight: 1, holds: nil,
-                    lead: 0),
-                form: .held, context: heldPieces)
-        }
+        guard let command = held.kind.command, command.showsWithSite else { return heldPieces != nil }
+        guard !isEditing.wrappedValue, siteControl != nil else { return false }
+        return !command.givesWayWhenNarrow || held.showsOnHover || isHovering || hasRoomForCopyURLButton
     }
 
     /// The Space the field shows: the one the pager is on its way to while

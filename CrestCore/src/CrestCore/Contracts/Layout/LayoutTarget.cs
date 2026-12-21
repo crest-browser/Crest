@@ -145,11 +145,7 @@ public sealed record LayoutFieldTarget(Guid FieldId, bool Leads, int Index) : La
 
     internal override DeviceLayout Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, int? cells) {
         if (layout.Pieces().FirstOrDefault(placed => placed.Id == FieldId) is not { } field) return layout;
-        var holds = (field.Holds ?? []).ToList();
-        var end = holds.Select((held, at) => (held, at)).Where(entry => entry.held.Leads == Leads).Select(entry => entry.at).ToList();
-        var at = Index >= 0 && Index < end.Count ? end[Index] : end.Count > 0 ? end[^1] + 1 : Leads ? 0 : holds.Count;
-        holds.Insert(at, new LayoutHeldButton(piece.Id, piece.Kind, Leads, ShowsOnHover: false));
-        return layout.Resizing(field with { Holds = holds });
+        return layout.Resizing(field.Component.Holding(new LayoutHeldButton(piece.Id, piece.Kind, Leads, ShowsOnHover: false), Index));
     }
 
     #endregion

@@ -27,26 +27,26 @@ struct BrowserLayoutAddressFieldSettings: View {
     /// The buttons `field` holds at its start and at its end, each kept at
     /// the edge or shown on hover, and the buttons it may take.
     @ViewBuilder private func fieldButtons(of field: LayoutPiece) -> some View {
-        let plan = editing.session.shown.map { BrowserLayoutPlan(editing: $0) }
         let holds = field.holds ?? []
+        let offers = editing.session.offers(for: field)
         BrowserLayoutSettingsSection(title: "Buttons at Start") {
-            heldButtons(holds, leading: true, in: field, plan: plan)
+            heldButtons(holds, leading: true, in: field, offers: offers)
         }
         BrowserLayoutSettingsSection(title: "Buttons at End") {
-            heldButtons(holds, leading: false, in: field, plan: plan)
+            heldButtons(holds, leading: false, in: field, offers: offers)
         }
     }
-    /// The buttons at one end of `field`, and a menu adding another there.
+    /// The buttons at one end of `field`, and a menu adding one of `offers`
+    /// there, the buttons the core says it may still take.
     private func heldButtons(
-        _ holds: [LayoutHeldButton], leading: Bool, in field: LayoutPiece, plan: BrowserLayoutPlan?
+        _ holds: [LayoutHeldButton], leading: Bool, in field: LayoutPiece, offers: [LayoutPieceKind]
     ) -> some View {
-        let available = BrowserLayoutEditorTray.offered.filter { $0.fitsInField && plan?.places($0) != true }
-        return VStack(alignment: .leading, spacing: CrestSpacing.small) {
+        VStack(alignment: .leading, spacing: CrestSpacing.small) {
             ForEach(holds.filter { $0.leads == leading }) { held in
                 heldRow(held)
             }
             Menu {
-                ForEach(available, id: \.tag) { kind in
+                ForEach(offers, id: \.tag) { kind in
                     Button(String(localized: kind.title), systemImage: kind.symbol) {
                         editing.session.hold(kind, in: field, leads: leading)
                     }
@@ -57,7 +57,7 @@ struct BrowserLayoutAddressFieldSettings: View {
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
-            .disabled(available.isEmpty || holds.count >= field.kind.mostHeld)
+            .disabled(offers.isEmpty)
         }
     }
     /// One button the field holds: what it is, whether it keeps its room or

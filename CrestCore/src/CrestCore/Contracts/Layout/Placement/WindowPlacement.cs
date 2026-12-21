@@ -223,9 +223,13 @@ public sealed record LayoutCornerPlacement(LayoutCorner Corner, LayoutCornerOwne
 
 /// Where everything in a window stands for its size: each edge, each corner,
 /// each component and the page; the component a page's prompts ask from,
-/// `SiteRoute`, where any; and the window's side the Library's own sidebar
-/// slides in from, `LibraryEdge`. The core places a window's layout in one
-/// pass; every platform draws the same numbers.
+/// `SiteRoute`, where any, and the Site Controls it holds at its end to ask
+/// from, `AskingSiteControls`, where it is an address field that names
+/// none; the window's side the Library's own sidebar slides in from,
+/// `LibraryEdge`; and the address field that turns into the Library's
+/// search while the Library is open, `LibrarySearch`: one standing in the
+/// side whose pages slide with the Space. The core places a window's layout
+/// in one pass; every platform draws the same numbers.
 public sealed record WindowPlacement(
     LayoutFrame Window,
     IReadOnlyList<LayoutEdgePlacement> Edges,
@@ -233,7 +237,9 @@ public sealed record WindowPlacement(
     IReadOnlyList<LayoutPlacement> Components,
     LayoutFrame Page,
     Guid? SiteRoute,
-    LayoutEdge LibraryEdge) {
+    LayoutHeldButton? AskingSiteControls,
+    LayoutEdge LibraryEdge,
+    Guid? LibrarySearch) {
     #region Actions - Lookup
 
     /// Where `edge` stands, or null where the window has nothing along it.

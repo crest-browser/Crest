@@ -40,7 +40,9 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
                 // In the Library's side, the field turns into the Library's
                 // search while it is open, as the sidebar's field does.
                 ZStack {
-                    if let surface = context.sidebar.utilityPresentation.surface, standsInPagerSide {
+                    if let surface = context.sidebar.utilityPresentation.surface,
+                        context.plan.turnsIntoLibrarySearch(piece)
+                    {
                         librarySearch(surface, in: space)
                             .transition(.opacity)
                     } else {
@@ -120,15 +122,6 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
             }
     }
 
-    /// Whether the piece stands in the side that holds the Space pager,
-    /// where the Library opens.
-    private var standsInPagerSide: Bool {
-        guard let primary = context.plan.primary, primary.mountsPager else { return false }
-        return primary.region.items.contains { item in
-            BrowserLayoutPlan.pieces(in: item).contains { $0.id == piece.id }
-        }
-    }
-
     /// The search of the Space's Library, led by the Space's crest and
     /// ending with the switch between rows and tiles.
     private func librarySearch(_ surface: BrowserUtilitySurface, in space: SpaceModel) -> some View {
@@ -175,8 +168,7 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
             // Space's pages.
             horizontalInset: 0,
             // Where the layout's own Site Controls hide, the page's
-            // prompts ask from the field.
-            asksForSite: context.plan.asksFrom(piece),
+            // prompts ask from the field, which then holds them.
             held: context.plan.heldButtons(of: piece),
             heldPieces: context,
             showing: showing
