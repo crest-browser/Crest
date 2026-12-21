@@ -43,9 +43,13 @@ struct BrowserLayoutEditorGrip: Hashable, Sendable {
 
     // MARK: - Actions - Reading
 
-    /// Whether `placement`'s piece takes more than one size its way.
+    /// Whether `placement`'s piece takes more than one size its way. A
+    /// piece growing down a wide side takes its height from its share of
+    /// what the side leaves, which the line between growers sets, so
+    /// nothing sizes its run there.
     func isOffered(by placement: BrowserLayoutEditorFrames.Placement) -> Bool {
-        (!sizesRun || placement.sizesRun) && (!sizesColumns || placement.columns != nil)
+        let sharesRun = placement.piece.grows && placement.form == .column
+        return (!sizesRun || placement.sizesRun && !sharesRun) && (!sizesColumns || placement.columns != nil)
     }
 
     /// Whether it moves the piece's trailing edge: across a row, its run's

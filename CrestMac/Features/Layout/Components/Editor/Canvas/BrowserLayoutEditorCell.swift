@@ -199,8 +199,10 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
 
     /// Shakes the cell side to side where it shows, as the design system
     /// shakes what meets a boundary: its piece keeps what a drag would take.
-    func shake() {
-        guard let layer else { return }
+    /// Where `contents`, only what it draws shakes, its plate kept still,
+    /// as pins that hold their piece up do.
+    func shake(contents: Bool = false) {
+        guard let layer = contents ? host.layer : layer else { return }
         let animation = CAKeyframeAnimation(keyPath: "transform.translation.x")
         animation.values = [CGFloat.zero] + CrestBoundaryShake.swings
         animation.duration = CrestMotion.boundaryShakeTransition

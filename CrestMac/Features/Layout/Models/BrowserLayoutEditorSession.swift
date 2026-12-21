@@ -372,6 +372,20 @@ final class BrowserLayoutEditorSession {
         drafter?()
     }
 
+    /// Shows `piece` and `other` splitting the room they share by
+    /// `weights` while the line between them is dragged, which `endSizing`
+    /// keeps.
+    func draftShare(_ piece: LayoutPiece, with other: LayoutPiece, weights: (Int, Int)) {
+        guard let shown, drag == nil else { return }
+        let candidate = editing(
+            .shareLayoutRoom(ShareLayoutRoom(piece: piece, weight: weights.0, other: other, otherWeight: weights.1)),
+            in: shown)
+        let draft = candidate == shown ? nil : candidate
+        guard sizing != draft else { return }
+        sizing = draft
+        drafter?()
+    }
+
     /// Keeps the size the handle was let go at, as a change Undo takes back.
     func endSizing() {
         guard let sizing else { return }

@@ -28,6 +28,9 @@ struct BrowserLayoutEditorSizeChip: View {
     let isAcross: Bool
     /// Whether the pointer rests on Grow.
     let isGrowHovered: Bool
+    /// Whether its grabber is pushed past where the piece stops, which turns
+    /// its count red, as the grabber is.
+    let isAtLimit: Bool
     /// Where Grow stands in the chip, for the canvas to take its presses.
     let placesGrow: (CGRect) -> Void
 
@@ -39,21 +42,10 @@ struct BrowserLayoutEditorSizeChip: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            if showsUnits, let units, let columns {
-                Text("\(columns) × \(units)")
-                    .monospacedDigit()
-                    .padding(.horizontal, 8)
-            } else if showsUnits, let units {
-                // Along a row the cells are columns, down a rail rows, as
-                // the settings column counts them.
-                Text(isAcross ? "^[\(units) column](inflect: true)" : "^[\(units) row](inflect: true)")
-                    .monospacedDigit()
-                    .padding(.horizontal, 8)
-            } else if let columns {
-                Text("^[\(columns) column](inflect: true)")
-                    .monospacedDigit()
-                    .padding(.horizontal, 8)
-            }
+            count
+                .monospacedDigit()
+                .padding(.horizontal, 8)
+                .foregroundStyle(isAtLimit ? BrowserLayoutEditorGrabber.limit : CrestBrandPalette.ink)
             if showsUnits || columns != nil, canGrow {
                 Rectangle()
                     .fill(CrestBrandPalette.ink.opacity(0.12))
@@ -71,6 +63,20 @@ struct BrowserLayoutEditorSizeChip: View {
         .fixedSize()
         .coordinateSpace(.named(Self.space))
         .accessibilityHidden(true)
+    }
+
+    /// The cells the piece takes: down a wide side its columns by its rows,
+    /// along a row its columns and down a rail its rows, as the settings
+    /// column counts them, or its columns where it grows.
+    @ViewBuilder
+    private var count: some View {
+        if showsUnits, let units, let columns {
+            Text("\(columns) × \(units)")
+        } else if showsUnits, let units {
+            Text(isAcross ? "^[\(units) column](inflect: true)" : "^[\(units) row](inflect: true)")
+        } else if let columns {
+            Text("^[\(columns) column](inflect: true)")
+        }
     }
 
     private var grow: some View {

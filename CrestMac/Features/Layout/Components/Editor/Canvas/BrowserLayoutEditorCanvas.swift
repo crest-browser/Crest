@@ -55,6 +55,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private enum Depth {
         static let section: CGFloat = -2
         static let piece: CGFloat = 0
+        static let guides: CGFloat = 5
         static let carried: CGFloat = 10
         static let chrome: CGFloat = 20
     }
@@ -117,6 +118,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private static let flexiblePlateWidth: CGFloat = 24
     /// The caption's height under the carried piece.
     private static let captionHeight: CGFloat = 26
+    /// How far a piece's edge gives past its least before it stops, which
+    /// it springs back from on release.
+    private static let limitGive: CGFloat = 4
 
     // MARK: - Variables
 
@@ -170,6 +174,16 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private var drawnStretch: BrowserLayoutEditorFrames.Stretch?
     /// Whether the grabber held is dragged past where the piece stops.
     private var isAtLimit = false
+    /// The side's columns and the run's stops, while a grabber is held.
+    private var guides: NSHostingView<BrowserLayoutEditorGuides>?
+    /// The line between the selected piece and the piece it grows beside,
+    /// the one being dragged, the share it last snapped to, and the chip
+    /// that reads it.
+    private var shareMark: NSView?
+    private var sharing: BrowserLayoutEditorShareLine?
+    private var snappedShare: BrowserLayoutShare?
+    private var shareChip: NSHostingView<BrowserLayoutEditorShareChip>?
+    private var isShareHovered = false
     /// The scheme the cells last drew in, so a change of it redraws them.
     private var drawnDark: Bool?
     private lazy var tracking = NSTrackingArea(
@@ -230,10 +244,11 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     }
 
     /// Shakes the pieces with `ids` where they show, as a drag meets what
-    /// they keep. Reduce Motion keeps them still; the session's haptic says it.
-    private func shake(_ ids: [UUID]) {
+    /// they keep, or only what they draw where `contents`. Reduce Motion
+    /// keeps them still; the session's haptic says it.
+    private func shake(_ ids: [UUID], contents: Bool = false) {
         guard scene?.reduceMotion == false else { return }
-        for id in ids { cells[id]?.shake() }
+        for id in ids { cells[id]?.shake(contents: contents) }
     }
 
     /// Draws the layout as the session drafts it now: the carried piece where
@@ -554,7 +569,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     private func claims(_ point: CGPoint) -> Bool {
         guard let scene, scene.takesChanges, session.drag == nil else { return false }
-        if [badgeRect, chipRect].contains(where: { $0?.contains(point) == true }) { return true }
+        if [badgeRect, chipRect, shareLine?.hitRect].contains(where: { $0?.contains(point) == true }) { return true }
         if grip(at: point) != nil { return true }
         return measure?.frames.placement(at: point) != nil
     }
@@ -574,6 +589,12 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             return
         }
         if chipRect?.contains(point) == true { return }
+        if let line = shareLine, line.hitRect.contains(point) {
+            sharing = line
+            snappedShare = line.share
+            placeShareLine()
+            return
+        }
         if let (placement, grip) = grip(at: point) {
             // Sizing a piece picks it.
             session.selected = .piece(placement.piece.id)
@@ -583,6 +604,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             snapped = placement.piece
             isAtLimit = false
             placeGrips()
+            placeGuides()
             return
         }
         if let measure, let hit = measure.frames.heldButton(at: point, in: measure.plan) {
@@ -597,6 +619,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let point = location(of: event)
         if let resizing {
             size(resizing, by: resizingGrip, to: point)
+            return
+        }
+        if let sharing {
+            share(along: sharing, to: point)
             return
         }
         // Once lifted, the session follows the pointer to the release.
@@ -616,9 +642,18 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         // A press that never lifted its piece picks it.
         if let press, session.drag == nil { session.selected = .piece(press.id) }
         press = nil
+        if sharing != nil {
+            sharing = nil
+            snappedShare = nil
+            session.endSizing()
+            placeShareLine()
+            refreshHover()
+            return
+        }
         guard resizing != nil else { return }
         resizing = nil
         isAtLimit = false
+        placeGuides()
         // A piece whose edge followed the grabber keeps the nearest size,
         // and glides to it.
         if stretch != nil {
@@ -665,8 +700,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// cells down a side, growing into what is left once dragged past its
     /// largest size or to the end of its row or column; and across a wide
     /// side in whole columns, taking the width it is left once it reaches
-    /// the side's end. Dragged past its least, its grabber turns red and the
-    /// piece shakes. A piece whose edge follows the grabber stands as long
+    /// the side's end. Dragged past its least, its grabber and its chip's
+    /// count turn red and the piece shakes; pushed below the pins it holds,
+    /// the pins shake. A piece whose edge follows the grabber stands as long
     /// as the pointer reaches, between its least and largest sizes, each
     /// row it crosses showing as far as the edge has reached.
     private func size(_ placement: Placement, by grip: BrowserLayoutEditorGrip, to point: CGPoint) {
@@ -684,7 +720,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             let largest = placement.length(of: span.maximum)
             let grows = span.grows && (extent >= largest + BrowserLayoutPlan.unit / 2 || reachesEnd)
             if placement.followsGrabber, !grows {
-                let length = min(max(extent, placement.length(of: span.minimum)), largest)
+                // Below its least the edge gives a little, then stops.
+                let length = min(max(extent, placement.length(of: span.minimum) - Self.limitGive), largest)
                 let shown = min(
                     max(Int((placement.units(in: length) - 0.01).rounded(.up)), span.minimum), span.maximum)
                 stretch = .init(id: piece.id, length: length)
@@ -703,14 +740,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             piece = piece.sized(breadth: breadth)
             kept = kept?.sized(breadth: breadth)
         }
-        if atLimit != isAtLimit {
-            isAtLimit = atLimit
-            if atLimit {
-                shake([piece.id])
-                NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
-            }
-            placeGrips()
-        }
         // Each new size the grabber snaps to ticks once under the pointer.
         let settled = kept ?? piece
         if let snapped, snapped != settled {
@@ -718,6 +747,84 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         }
         snapped = settled
         draft(piece)
+        let heldByPins = !atLimit && grip.sizesRun && isHeldByPins(placement, at: point)
+        if (atLimit || heldByPins) != isAtLimit {
+            isAtLimit = atLimit || heldByPins
+            if isAtLimit {
+                shake([piece.id], contents: heldByPins)
+                NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+            }
+            placeGrips()
+            placeChip()
+        }
+    }
+
+    /// Splits the room the two pieces either side of `line` share where the
+    /// line is dragged to `point`, snapped to quarters and thirds, each new
+    /// share ticking once under the pointer.
+    private func share(along line: BrowserLayoutEditorShareLine, to point: CGPoint) {
+        let share = line.share(at: point)
+        guard share != snappedShare else { return }
+        snappedShare = share
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        session.draftShare(line.first.piece, with: line.second.piece, weights: (share.first, share.second))
+        placeShareLine()
+    }
+
+    /// While a grabber is held, the columns of the piece's side and the
+    /// sizes its run snaps to show over the room it spans.
+    private func placeGuides() {
+        guard let placement = resizing else {
+            guides?.isHidden = true
+            return
+        }
+        let room = placement.reach
+        let frame = placement.frame.offsetBy(dx: -room.minX, dy: -room.minY)
+        var bands: [CGRect] = []
+        if let grid = placement.grid {
+            let start = frame.minX - CGFloat(placement.firstColumn) * grid.pitch
+            bands = (0..<grid.count).map {
+                CGRect(x: start + CGFloat($0) * grid.pitch, y: 0, width: grid.column, height: room.height)
+            }
+        }
+        var stops: [CGRect] = []
+        if resizingGrip.sizesRun, let span = placement.span, span.maximum > span.minimum {
+            let line = CrestLayout.hairline
+            stops = (span.minimum...span.maximum).map { units in
+                let end = placement.length(of: units)
+                return placement.form.isAcross
+                    ? CGRect(x: frame.minX + end - line / 2, y: frame.minY, width: line, height: frame.height)
+                    : CGRect(x: frame.minX, y: frame.minY + end - line / 2, width: frame.width, height: line)
+            }
+        }
+        let content = BrowserLayoutEditorGuides(bands: bands, stops: stops)
+        let view = guides ?? makeGuides(content)
+        view.rootView = content
+        view.frame = room
+        view.isHidden = false
+    }
+
+    private func makeGuides(_ content: BrowserLayoutEditorGuides) -> NSHostingView<BrowserLayoutEditorGuides> {
+        let view = NSHostingView(rootView: content)
+        view.sizingOptions = []
+        view.safeAreaRegions = []
+        view.wantsLayer = true
+        view.layer?.zPosition = Depth.guides
+        addSubview(view)
+        guides = view
+        return view
+    }
+
+    /// Whether the pins `placement`'s piece holds stand it longer than its
+    /// grabber at `point` reaches, as drafted now.
+    private func isHeldByPins(_ placement: Placement, at point: CGPoint) -> Bool {
+        guard placement.holdsPins, let drafted = measure?.frames.placement(of: placement.piece.id) else {
+            return false
+        }
+        let isAcross = placement.form.isAcross
+        let reached = (isAcross ? point.x : point.y) - gripOffset
+        let end = isAcross ? drafted.frame.maxX : drafted.frame.maxY
+        return reached < end - BrowserLayoutPlan.unit / 2
     }
 
     /// Has the session draw `piece` at its size, and draws the piece being
@@ -752,6 +859,13 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         if resizing != nil {
             placeGrips()
             placeChip()
+            return
+        }
+        // The line between two growing pieces takes the pointer before
+        // either piece.
+        setShareHovered(shareLine?.hitRect.contains(point) == true)
+        if isShareHovered {
+            setHovered(nil)
             return
         }
         // The selected piece's chip stands outside it, and its own.
@@ -888,6 +1002,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// straight run, clear of the corner's, and below the remove badge on
     /// the corner above it. While one is held, the others fade.
     private func placeGrips() {
+        placeShareLine()
         let placement = session.drag == nil ? grabbedPlacement : nil
         let offered = placement.map(Self.grips(of:)) ?? []
         for grip in BrowserLayoutEditorGrip.all {
@@ -980,7 +1095,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             units: byRows ? placement.lines : units,
             columns: byRows ? units : placement.columns == nil ? nil : placement.columnCount, canGrow: canGrow,
             grows: placement.piece.grows, isAcross: placement.form.isAcross, isGrowHovered: isGrowHovered,
-            placesGrow: { [weak self] in self?.growFrame = $0 })
+            isAtLimit: resizing != nil && isAtLimit, placesGrow: { [weak self] in self?.growFrame = $0 })
         if !canGrow { growFrame = nil }
         let chip = chip ?? makeChip(content)
         chip.rootView = content
@@ -1037,6 +1152,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     }
 
     override func resetCursorRects() {
+        if let line = shareLine { addCursorRect(line.hitRect, cursor: line.cursor) }
         if let rect = growRect { addCursorRect(rect, cursor: .pointingHand) }
         // The corner's last, so it wins where it meets an edge's.
         for placement in [hoveredPlacement, grabbedPlacement].compactMap({ $0 }) {
@@ -1047,6 +1163,77 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
                     grip.hitRect(of: placement, around: ring, radius: radius), cursor: grip.cursor(for: placement))
             }
         }
+    }
+
+    // MARK: - Actions - Sharing
+
+    /// The line between the selected piece and the one it grows beside,
+    /// while nothing is carried or sized.
+    private var shareLine: BrowserLayoutEditorShareLine? {
+        guard session.drag == nil, resizing == nil, let id = sharing?.first.piece.id ?? scene?.selection,
+            let measure
+        else { return nil }
+        return BrowserLayoutEditorShareLine.line(in: measure.frames, for: id)
+    }
+
+    private func setShareHovered(_ isHovered: Bool) {
+        guard isHovered != isShareHovered else { return }
+        isShareHovered = isHovered
+        placeShareLine()
+    }
+
+    /// Draws the share line in Crest blue, thicker under the pointer or
+    /// while dragged, the chip on it reading both shares while it is.
+    private func placeShareLine() {
+        guard let line = shareLine else {
+            if shareMark?.isHidden == false { window?.invalidateCursorRects(for: self) }
+            shareMark?.isHidden = true
+            shareChip?.isHidden = true
+            return
+        }
+        let widened: CGFloat = sharing != nil || isShareHovered ? 1 : 0
+        let rect = line.rect.insetBy(dx: line.isAcross ? -widened : 0, dy: line.isAcross ? 0 : -widened)
+        let mark = shareMark ?? makeShareMark()
+        if mark.isHidden || mark.frame != rect { window?.invalidateCursorRects(for: self) }
+        mark.frame = rect
+        mark.layer?.cornerRadius = min(rect.width, rect.height) / 2
+        mark.layer?.backgroundColor = color(BrowserLayoutEditorGrabber.held)
+        mark.isHidden = false
+        guard sharing != nil else {
+            shareChip?.isHidden = true
+            return
+        }
+        let content = BrowserLayoutEditorShareChip(share: line.share)
+        let chip = shareChip ?? makeShareChip(content)
+        chip.rootView = content
+        let size = chip.intrinsicContentSize
+        var origin = CGPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2)
+        origin.x = min(max(origin.x, 4), bounds.maxX - size.width - 4)
+        origin.y = min(max(origin.y, 4), bounds.maxY - size.height - 4)
+        chip.frame = CGRect(origin: origin, size: size)
+        chip.isHidden = false
+    }
+
+    private func makeShareMark() -> NSView {
+        let mark = NSView()
+        mark.wantsLayer = true
+        mark.layer?.zPosition = Depth.chrome
+        addSubview(mark)
+        shareMark = mark
+        return mark
+    }
+
+    private func makeShareChip(_ content: BrowserLayoutEditorShareChip)
+        -> NSHostingView<BrowserLayoutEditorShareChip>
+    {
+        let chip = NSHostingView(rootView: content)
+        chip.sizingOptions = [.intrinsicContentSize]
+        chip.safeAreaRegions = []
+        chip.wantsLayer = true
+        chip.layer?.zPosition = Depth.chrome
+        addSubview(chip)
+        shareChip = chip
+        return chip
     }
 
     // MARK: - Actions - Colors

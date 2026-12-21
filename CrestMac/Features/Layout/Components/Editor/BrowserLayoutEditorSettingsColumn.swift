@@ -15,10 +15,6 @@ struct BrowserLayoutEditorSettingsColumn: View {
     /// The most rows the size cells show; a larger piece takes more by its
     /// grabber.
     private static let mostRowCells = 6
-    /// The shares of what a side has left two growing pieces take, as
-    /// their weights, and how each reads: a quarter to three quarters.
-    private static let shares = [(1, 3), (1, 2), (1, 1), (2, 1), (3, 1)]
-    private static let shareTitles = ["¼", "⅓", "½", "⅔", "¾"]
     /// The room a fact's symbol keeps, so what each says lines up.
     private static let factSymbolWidth: CGFloat = 18
 
@@ -269,11 +265,11 @@ struct BrowserLayoutEditorSettingsColumn: View {
             Picker(
                 "Share",
                 selection: Binding(
-                    get: { Self.shares.firstIndex { $0 == (piece.weight, other.weight) } ?? 2 },
-                    set: { session.share(piece, with: other, weights: Self.shares[$0]) })
+                    get: { BrowserLayoutShare.of(piece.weight, second: other.weight) ?? .half },
+                    set: { session.share(piece, with: other, weights: ($0.first, $0.second)) })
             ) {
-                ForEach(Self.shareTitles.indices, id: \.self) { index in
-                    Text(verbatim: Self.shareTitles[index]).tag(index)
+                ForEach(BrowserLayoutShare.all, id: \.title) { share in
+                    Text(verbatim: share.title).tag(share)
                 }
             }
             .pickerStyle(.segmented)
