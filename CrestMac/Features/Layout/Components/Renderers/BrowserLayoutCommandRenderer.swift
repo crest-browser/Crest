@@ -47,8 +47,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     /// at `glyphSize` where its button draws it so, which does nothing of
     /// its own there.
     private func controlPicture(glyphSize: CGFloat?) -> some View {
-        let symbol = context.plan.primary?.edge == .trailing ? kind.trailingSymbol ?? kind.symbol : kind.symbol
-        return Label(String(localized: kind.title), systemImage: symbol)
+        Label(String(localized: kind.title), systemImage: context.plan.symbol(of: kind))
             .labelStyle(.iconOnly)
             .font(glyphSize.map { .system(size: $0) })
             .foregroundStyle(.primary)
@@ -141,9 +140,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
 
     /// What `command` does in this window, as its button and the More
     /// menu run it, opening what it opens out of `origin`.
-    private func action(
-        _ command: BrowserLayoutCommand, origin: BrowserLayoutAnchor? = nil
-    ) -> BrowserLayoutCommandAction {
+    private func action(_ command: LayoutCommand, origin: BrowserLayoutAnchor? = nil) -> BrowserLayoutCommandAction {
         BrowserLayoutCommandAction(
             kind: kind, command: command, context: context, commands: windowCommands, reduceMotion: reduceMotion,
             origin: origin)
@@ -151,7 +148,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
 
     /// The button running `command` as its action says, marked while what
     /// it shows is showing.
-    private func actionButton(_ command: BrowserLayoutCommand, origin: BrowserLayoutAnchor? = nil) -> some View {
+    private func actionButton(_ command: LayoutCommand, origin: BrowserLayoutAnchor? = nil) -> some View {
         let action = action(command, origin: origin)
         return BrowserLayoutGlyphButton(title: action.title, symbol: action.symbol, slot: slot, action: action.perform)
             .symbolVariant(action.isOn ? .fill : .none)
@@ -228,12 +225,12 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         }
     }
 
-    /// The Library's button. New files pile on it unless the layout places
-    /// Downloads, which takes them.
+    /// The Library's button, which new files pile on where the core says
+    /// they do: unless the layout places Downloads, which takes them.
     private var library: some View {
         BrowserSidebarLibraryButton(
             context: context.sidebar, flyout: context.libraryFlyout,
-            carriesDownloads: !context.plan.places(.downloads), opening: flyoutOpening
+            carriesDownloads: context.plan.carriesNewFiles(slot.piece), opening: flyoutOpening
         )
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
@@ -265,7 +262,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     @ViewBuilder static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> some View {
         if let command = folded.kind.command {
             let action = BrowserLayoutCommandAction(
-                kind: folded.kind, command: BrowserLayoutCommand(command), context: folded.context,
+                kind: folded.kind, command: command, context: folded.context,
                 commands: folded.commands, reduceMotion: folded.reduceMotion)
             Button(action.title, systemImage: action.symbol, action: action.perform)
                 .disabled(!action.isEnabled)

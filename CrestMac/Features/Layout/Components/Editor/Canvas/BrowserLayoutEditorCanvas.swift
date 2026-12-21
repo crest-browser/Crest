@@ -464,9 +464,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         }
         let cell = PieceCell(content: painter.piece(drawing, plan), plateInset: Self.plateInset)
         cell.round(Self.plateRadius(of: piece.kind, in: form))
-        // The Library's badge stands over its button's corner, as the
-        // sidebar draws it.
-        cell.clipsContent = piece.kind.command.map(BrowserLayoutCommand.init) != .toggleLibrary
+        // A button new files pile on draws their count over its corner, as
+        // the sidebar draws it.
+        cell.clipsContent = piece.kind.command?.carriesNewFiles != true
         cell.direction = layerDirection
         cells[piece.id] = cell
         drawn[piece.id] = drawing

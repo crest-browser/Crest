@@ -106,7 +106,19 @@ internal sealed class WindowLayoutPass {
         foreach (var corner in corners.Where(corner => corner.Owner.HoldsPieces)) components.AddRange(PlaceCorner(corner, grid));
         var route = SiteRoute(corners);
         return new(window, edges, corners, components, Page, route?.Id, route?.Component.AskingSiteControls, LibraryEdge,
-            LibrarySearch);
+            LibrarySearch, NewFilesCarrier);
+    }
+
+    /// The button new files pile on: Downloads wherever the layout places
+    /// it, standing or held in an address field, which takes them from the
+    /// Library; else the Library's.
+    private Guid? NewFilesCarrier {
+        get {
+            var pieces = layout.Pieces().ToList();
+            return pieces.FirstOrDefault(piece => piece.Kind == LayoutPieceKind.Downloads)?.Id
+                ?? pieces.SelectMany(piece => piece.Holds ?? []).FirstOrDefault(held => held.Kind == LayoutPieceKind.Downloads)?.Id
+                ?? pieces.FirstOrDefault(piece => piece.Kind == LayoutPieceKind.Library)?.Id;
+        }
     }
 
     /// The address field in the side whose pages slide with the Space,

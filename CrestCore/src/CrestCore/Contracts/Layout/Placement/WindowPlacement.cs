@@ -226,9 +226,10 @@ public sealed record LayoutCornerPlacement(LayoutCorner Corner, LayoutCornerOwne
 /// `SiteRoute`, where any, and the Site Controls it holds at its end to ask
 /// from, `AskingSiteControls`, where it is an address field that names
 /// none; the window's side the Library's own sidebar slides in from,
-/// `LibraryEdge`; and the address field that turns into the Library's
-/// search while the Library is open, `LibrarySearch`: one standing in the
-/// side whose pages slide with the Space. The core places a window's layout
+/// `LibraryEdge`; the address field that turns into the Library's search
+/// while the Library is open, `LibrarySearch`: one standing in the side
+/// whose pages slide with the Space; and the button new files pile on,
+/// `NewFilesCarrier`. The core places a window's layout
 /// in one pass; every platform draws the same numbers.
 public sealed record WindowPlacement(
     LayoutFrame Window,
@@ -239,7 +240,8 @@ public sealed record WindowPlacement(
     Guid? SiteRoute,
     LayoutHeldButton? AskingSiteControls,
     LayoutEdge LibraryEdge,
-    Guid? LibrarySearch) {
+    Guid? LibrarySearch,
+    Guid? NewFilesCarrier) {
     #region Actions - Lookup
 
     /// Where `edge` stands, or null where the window has nothing along it.

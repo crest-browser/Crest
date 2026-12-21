@@ -347,6 +347,8 @@ struct BrowserLayoutPlan {
     /// The address field that turns into the Library's search while the
     /// Library is open, as the core places the window.
     private(set) var librarySearch: UUID?
+    /// The button new files pile on, as the core places the window.
+    private(set) var newFilesCarrier: UUID?
     /// The window's edge the Library's own sidebar slides in from, as the
     /// core places the window: that of the side or the end of the bar that
     /// holds a button opening it.
@@ -446,6 +448,7 @@ struct BrowserLayoutPlan {
         plan.siteRoute = placement?.siteRoute
         plan.askingSiteControls = placement?.askingSiteControls
         plan.librarySearch = placement?.librarySearch
+        plan.newFilesCarrier = placement?.newFilesCarrier
         plan.libraryEdge =
             placement.map { $0.libraryEdge == .trailing ? .trailing : .leading } ?? primary?.edge ?? .leading
         for edge in placement?.edges ?? [] {
@@ -601,6 +604,11 @@ struct BrowserLayoutPlan {
         piece.id == librarySearch
     }
 
+    /// Whether new files pile on `piece`, as the core places the window.
+    func carriesNewFiles(_ piece: LayoutPiece) -> Bool {
+        piece.id == newFilesCarrier
+    }
+
     /// Whether the address field stands on screen as a field: in a bar or a
     /// wide side that shows, the sidebar's while `sidebarShown`, or a corner
     /// of its own.
@@ -637,6 +645,15 @@ struct BrowserLayoutPlan {
                 piece.kind == kind || heldButtons(of: piece).contains { $0.kind == kind }
             }
         }
+    }
+
+    // MARK: - Actions - Symbols
+
+    /// The symbol a piece of `kind` draws: the one the core gives it for a
+    /// side on the window's right while the side it shows and hides stands
+    /// there, so it points at that side, and its own symbol otherwise.
+    func symbol(of kind: LayoutPieceKind) -> String {
+        primary?.edge == .trailing ? kind.trailingSymbol ?? kind.symbol : kind.symbol
     }
 
     // MARK: - Actions - Library

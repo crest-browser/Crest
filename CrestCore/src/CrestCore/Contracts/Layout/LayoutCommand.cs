@@ -31,13 +31,14 @@ public sealed class LayoutCommand {
     public static readonly LayoutCommand OpenNewTab = new(name: "openNewTab");
 
     /// Opens the shown Space's Library, or closes it.
-    public static readonly LayoutCommand ToggleLibrary = new(name: "toggleLibrary", opensLibrary: true);
+    public static readonly LayoutCommand ToggleLibrary = new(name: "toggleLibrary", opensLibrary: true, carriesNewFiles: true);
 
     /// Lays every Space out over the window, or puts them away.
     public static readonly LayoutCommand ShowSpaceManager = new(name: "showSpaceManager");
 
-    /// Opens the Library on the downloads.
-    public static readonly LayoutCommand ShowDownloads = new(name: "showDownloads", opensLibrary: true);
+    /// Opens the Library on the downloads. New files pile on its button,
+    /// taking them from the Library's.
+    public static readonly LayoutCommand ShowDownloads = new(name: "showDownloads", opensLibrary: true, carriesNewFiles: true);
 
     /// Shares the shown page's cleaned link.
     public static readonly LayoutCommand SharePage = new(name: "sharePage");
@@ -75,6 +76,10 @@ public sealed class LayoutCommand {
     /// Whether the command opens the Library, or a part of it.
     public bool OpensLibrary { get; }
 
+    /// Whether new files can pile on its button, their count drawn over its
+    /// corner.
+    public bool CarriesNewFiles { get; }
+
     /// Whether its button in an address field shows only while the field
     /// shows a site and isn't being edited, as the site's own buttons do.
     public bool ShowsWithSite { get; }
@@ -88,11 +93,12 @@ public sealed class LayoutCommand {
 
     #region Constructors
 
-    private LayoutCommand(string name, bool worksFromMenu = true, bool opensLibrary = false, bool showsWithSite = false,
-        bool givesWayWhenNarrow = false) {
+    private LayoutCommand(string name, bool worksFromMenu = true, bool opensLibrary = false, bool carriesNewFiles = false,
+        bool showsWithSite = false, bool givesWayWhenNarrow = false) {
         Name = name;
         WorksFromMenu = worksFromMenu;
         OpensLibrary = opensLibrary;
+        CarriesNewFiles = carriesNewFiles;
         ShowsWithSite = showsWithSite;
         GivesWayWhenNarrow = givesWayWhenNarrow;
     }
