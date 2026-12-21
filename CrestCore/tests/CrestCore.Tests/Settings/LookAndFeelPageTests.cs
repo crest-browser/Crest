@@ -18,11 +18,12 @@ public sealed partial class BrowserContractsTests {
         using var device = SettingsDevice(DevicePlatform.Desktop);
 
         AssertLayout([
+            // The layout editor holds where the address field and the sidebar
+            // stand, how the Space Switcher looks, and the address field's
+            // buttons.
             (SettingsSection.LookAndFeelPreview, [SettingsItem.LookAndFeelPreview]),
-            (SettingsSection.AddressBar, [SettingsItem.AddressBarPlacement]),
-            (SettingsSection.SpaceIcons, [SettingsItem.SpaceIconDisplay]),
             (SettingsSection.Window, [
-                SettingsItem.SidebarOnRight, SettingsItem.FollowsSpaceAccent, SettingsItem.AppearanceMode, SettingsItem.AnimatesSpacePages,
+                SettingsItem.FollowsSpaceAccent, SettingsItem.AppearanceMode, SettingsItem.AnimatesSpacePages,
                 SettingsItem.AnimatesTabSelection, SettingsItem.SidebarRevealDelay, SettingsItem.SidebarSlideLength,
                 SettingsItem.RevealsSidebarInFullScreen, SettingsItem.RevealsSidebarOnSpaceShortcut
             ]),
@@ -33,8 +34,7 @@ public sealed partial class BrowserContractsTests {
             ]),
             (SettingsSection.TabStatus, [SettingsItem.TabStatusStyle]),
             (SettingsSection.AddressField, [
-                SettingsItem.AddressDisplay, SettingsItem.TintsPaletteWithSpaceAccent, SettingsItem.ShowsCopyUrlButton,
-                SettingsItem.CleansCopiedLinks
+                SettingsItem.AddressDisplay, SettingsItem.TintsPaletteWithSpaceAccent, SettingsItem.CleansCopiedLinks
             ]),
             (SettingsSection.Folders, [SettingsItem.FoldersIconOnly, SettingsItem.FoldersShowTabCounts]),
             (SettingsSection.Groups, [SettingsItem.GroupsShowTabCounts]),
