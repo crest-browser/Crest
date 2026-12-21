@@ -174,12 +174,13 @@ public sealed record LayoutResizeFacts(
 /// it draws its own length; how far one unit's start stands from the next
 /// along its run and the room between two; the room its plate keeps round
 /// them; the fewest and most of a wide side's columns it may take, where it
-/// takes some; whether its edge follows its grabber, each row it crosses
-/// showing as it goes; and how many pins it holds at its size, where it
-/// holds the pinned tabs.
+/// takes some; the earliest and latest of them its leading edge may stand
+/// at, its trailing edge kept, where that edge moves; whether its edge
+/// follows its grabber, each row it crosses showing as it goes; and how many
+/// pins it holds at its size, where it holds the pinned tabs.
 public sealed record LayoutResizing(
     LayoutSpan? Span, double Pitch, double Gap, double Margin, int? LeastColumns, int? MostColumns,
-    bool FollowsGrabber, int? PinsHeld) {
+    int? EarliestColumn, int? LatestColumn, bool FollowsGrabber, int? PinsHeld) {
     #region Actions - Measuring
 
     /// How long the piece stands along its run at `units`.

@@ -700,7 +700,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// cells down a side, growing into what is left once dragged past its
     /// largest size or to the end of its row or column; and across a wide
     /// side in whole columns, taking the width it is left once it reaches
-    /// the side's end. Dragged past its least, its grabber and its chip's
+    /// the side's end, or from its trailing edge back, leaving the columns
+    /// before it empty. Dragged past its least, its grabber and its chip's
     /// count turn red and the piece shakes; pushed below the pins it holds,
     /// the pins shake. A piece whose edge follows the grabber stands as long
     /// as the pointer reaches, between its least and largest sizes, each
@@ -732,7 +733,18 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
                 piece = piece.sized(units: units, grows: grows)
             }
         }
-        if grip.sizesColumns, let columns = placement.columns, let grid = placement.grid {
+        if grip.sizesColumns, grip.isLeading, let leading = placement.leadingColumns, let grid = placement.grid {
+            // The leading edge snaps to a column's start, the trailing kept.
+            let origin = placement.frame.minX - CGFloat(placement.firstColumn) * grid.pitch
+            let reached = (point.x - origin) / grid.pitch
+            let first = min(max(Int(reached.rounded()), leading.lowerBound), leading.upperBound)
+            atLimit = atLimit || reached > CGFloat(leading.upperBound) + 0.5
+            let end = placement.firstColumn + placement.columnCount
+            let breadth = piece.breadth == 0 ? 0 : end - first
+            let lead = first - leading.lowerBound
+            piece = piece.sized(breadth: breadth, lead: lead)
+            kept = kept?.sized(breadth: breadth, lead: lead)
+        } else if grip.sizesColumns, let columns = placement.columns, let grid = placement.grid {
             let reached = (point.x - placement.frame.minX + grid.gap) / grid.pitch
             let count = min(max(Int(reached.rounded()), columns.lowerBound), columns.upperBound)
             atLimit = atLimit || reached < CGFloat(columns.lowerBound) - 0.5
@@ -1005,9 +1017,11 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         placeShareLine()
         let placement = session.drag == nil ? grabbedPlacement : nil
         let offered = placement.map(Self.grips(of:)) ?? []
+        let corners = BrowserLayoutEditorGrip.Corners(
+            leading: offered.contains(.leadingCorner), trailing: offered.contains(.corner))
         for grip in BrowserLayoutEditorGrip.all {
             guard let placement, offered.contains(grip),
-                let path = path(of: grip, on: placement, beside: grip != .corner && offered.contains(.corner))
+                let path = path(of: grip, on: placement, beside: corners)
             else {
                 grips[grip]?.isHidden = true
                 continue
@@ -1027,11 +1041,13 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     /// The line `grip` draws on `placement`'s piece, an edge's kept below
     /// the remove badge on the corner above it.
-    private func path(of grip: BrowserLayoutEditorGrip, on placement: Placement, beside: Bool) -> Path? {
+    private func path(
+        of grip: BrowserLayoutEditorGrip, on placement: Placement, beside: BrowserLayoutEditorGrip.Corners
+    ) -> Path? {
         let ring = Self.ring(of: placement)
         guard let path = grip.path(of: placement, around: ring, radius: Self.ringRadius(of: placement), beside: beside)
         else { return nil }
-        guard grip != .corner, grip.movesTrailing(placement), hovered == placement.piece.id, let badge = badgeRect
+        guard !grip.isCorner, grip.movesTrailing(placement), hovered == placement.piece.id, let badge = badgeRect
         else { return path }
         let line = path.boundingRect
         let top = max(line.minY, badge.maxY + Self.handleClearance)

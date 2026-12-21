@@ -153,23 +153,27 @@ extension LayoutPieceKind {
     /// A new piece of this kind with no size yet, a size no place allows, so
     /// wherever it lands it starts at that place's standard size.
     func unsized(id: UUID) -> LayoutPiece {
-        LayoutPiece(id: id, kind: self, units: 0, grows: false, breadth: 0, weight: 1, holds: nil)
+        LayoutPiece(id: id, kind: self, units: 0, grows: false, breadth: 0, weight: 1, holds: nil, lead: 0)
     }
 }
 
 extension LayoutPiece {
     /// The piece with what it is given changed and the rest of its size
     /// kept: its units along its region, whether it grows, the columns it
-    /// takes across a side, and its share beside other growers.
-    func sized(units: Int? = nil, grows: Bool? = nil, breadth: Int? = nil, weight: Int? = nil) -> LayoutPiece {
+    /// takes across a side and those it leaves empty before it, and its
+    /// share beside other growers.
+    func sized(
+        units: Int? = nil, grows: Bool? = nil, breadth: Int? = nil, lead: Int? = nil, weight: Int? = nil
+    ) -> LayoutPiece {
         LayoutPiece(
             id: id, kind: kind, units: units ?? self.units, grows: grows ?? self.grows,
             breadth: breadth ?? self.breadth,
-            weight: weight ?? self.weight, holds: holds)
+            weight: weight ?? self.weight, holds: holds, lead: lead ?? self.lead)
     }
 
     /// The piece holding `holds`, its size kept.
     func holding(_ holds: [LayoutHeldButton]) -> LayoutPiece {
-        LayoutPiece(id: id, kind: kind, units: units, grows: grows, breadth: breadth, weight: weight, holds: holds)
+        LayoutPiece(
+            id: id, kind: kind, units: units, grows: grows, breadth: breadth, weight: weight, holds: holds, lead: lead)
     }
 }

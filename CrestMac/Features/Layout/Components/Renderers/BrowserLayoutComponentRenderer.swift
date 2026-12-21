@@ -51,7 +51,8 @@ struct BrowserLayoutComponentPicture {
     /// never fewer than its least.
     @MainActor var sample: LayoutPiece {
         LayoutPiece(
-            id: UUID(uuid: UUID_NULL), kind: kind, units: units, grows: false, breadth: 0, weight: 1, holds: nil)
+            id: UUID(uuid: UUID_NULL), kind: kind, units: units, grows: false, breadth: 0, weight: 1, holds: nil,
+            lead: 0)
     }
 
     /// How wide the component draws across a bar before it is fitted into

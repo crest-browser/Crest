@@ -54,8 +54,9 @@ internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, int colu
 
     /// The items in lines: each alone down a rail; across a wide side, the
     /// pieces narrower than it beside one another over its columns, each
-    /// taking the columns it asks for, a piece asking for none the rest of
-    /// its line, and anything else a line of its own.
+    /// after the columns it leaves empty before it and taking the columns
+    /// it asks for, a piece asking for none the rest of its line, and
+    /// anything else a line of its own.
     private List<IReadOnlyList<Place>> Placed() {
         if (inRail) return [.. items.Select(item => (IReadOnlyList<Place>)[new Place(item, 0, columns)])];
         List<IReadOnlyList<Place>> lines = [];
@@ -74,16 +75,17 @@ internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, int colu
                 continue;
             }
             var least = Math.Min(columns, piece.Component.LeastSideColumns);
+            var lead = Math.Min(piece.Lead, columns - least);
             if (piece.Breadth <= 0) {
-                if (columns - used < least) Close();
-                open.Add(new Place(item, used, columns - used));
+                if (columns - used - lead < least) Close();
+                open.Add(new Place(item, used + lead, columns - used - lead));
                 Close();
                 continue;
             }
-            var taken = Math.Min(columns, Math.Max(least, piece.Breadth));
-            if (used + taken > columns) Close();
-            open.Add(new Place(item, used, taken));
-            used += taken;
+            var taken = Math.Min(columns - lead, Math.Max(least, piece.Breadth));
+            if (used + lead + taken > columns) Close();
+            open.Add(new Place(item, used + lead, taken));
+            used += lead + taken;
             if (used >= columns) Close();
         }
         Close();

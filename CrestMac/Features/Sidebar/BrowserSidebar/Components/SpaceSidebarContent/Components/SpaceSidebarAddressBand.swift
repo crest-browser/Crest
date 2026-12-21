@@ -174,7 +174,8 @@ struct SpaceSidebarAddressBand: View {
         } else if let heldPieces {
             BrowserLayoutPieceView(
                 piece: LayoutPiece(
-                    id: held.id, kind: held.kind, units: 1, grows: false, breadth: 0, weight: 1, holds: nil),
+                    id: held.id, kind: held.kind, units: 1, grows: false, breadth: 0, weight: 1, holds: nil,
+                    lead: 0),
                 form: .held, context: heldPieces)
         }
     }

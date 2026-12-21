@@ -81,8 +81,12 @@ internal abstract class LayoutComponent {
     /// The piece sized as it starts at `landing`: the size it has kept
     /// where that place allows it, so moving a piece never undoes the size
     /// the person gave it, else the place's standard size. Only down a
-    /// side's column does a piece take part of the width.
-    public LayoutPiece Landing(LayoutLanding landing, LayoutEditFacts facts) {
+    /// side's column does a piece take part of the width, and wherever it
+    /// lands it stands where it is dropped, leaving no columns before it.
+    public LayoutPiece Landing(LayoutLanding landing, LayoutEditFacts facts) =>
+        Sized(landing, facts) with { Lead = 0 };
+
+    private LayoutPiece Sized(LayoutLanding landing, LayoutEditFacts facts) {
         var breadth = landing.InSideColumn && Kind.SideColumns > 0 && Piece.Breadth >= Kind.SideColumns ? Piece.Breadth : 0;
         var along = landing.InRail ? Kind.Rail : Kind.Side;
         if (((landing.InSideColumn ? along : Kind.Bar) ?? Kind.Bar ?? Kind.Side) is not { } span)
@@ -280,17 +284,22 @@ internal abstract class LayoutComponent {
             var least = Math.Min(span.Minimum, most);
             span = new(least, Math.Min(Math.Max(span.Standard, least), most), Math.Min(span.Maximum, most), span.Grows);
         }
-        (int? leastColumns, int? mostColumns) = (null, null);
+        (int? leastColumns, int? mostColumns, int? earliestColumn, int? latestColumn) = (null, null, null, null);
         if (facts.Across is { } across && Kind.SideColumns > 0) {
             var (least, most) = (LeastSideColumns, across.Count - facts.FirstColumn);
             if (most > least) (leastColumns, mostColumns) = (least, most);
+            // Its leading edge reaches back over the columns it leaves
+            // empty, and on until it stands at its least.
+            var taken = Piece.Breadth > 0 ? Math.Min(Piece.Breadth, most) : most;
+            var (earliest, latest) = (Math.Max(0, facts.FirstColumn - Piece.Lead), facts.FirstColumn + taken - least);
+            if (latest > earliest) (earliestColumn, latestColumn) = (earliest, latest);
         }
         var steps = facts.Form == LayoutForm.Column && ColumnSteps(facts) is { } column
             ? column
             : facts.Line is { } run
                 ? new LayoutSteps(run.Pitch, run.Gap, 0)
                 : new LayoutSteps(LayoutPieceKind.UnitPoints + LayoutPieceKind.GapPoints, LayoutPieceKind.GapPoints, 0);
-        return new(span, steps.Pitch, steps.Gap, steps.Margin, leastColumns, mostColumns,
+        return new(span, steps.Pitch, steps.Gap, steps.Margin, leastColumns, mostColumns, earliestColumn, latestColumn,
             facts.Form == LayoutForm.Column && FollowsGrabberDown, PinsHeld(facts));
     }
 

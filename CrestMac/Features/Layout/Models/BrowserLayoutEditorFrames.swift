@@ -51,6 +51,13 @@ struct BrowserLayoutEditorFrames {
             return least...most
         }
 
+        /// Down a wide side, the columns the piece's leading edge may stand
+        /// at, its trailing edge kept; nil where that edge doesn't move.
+        var leadingColumns: ClosedRange<Int>? {
+            guard let earliest = resizing.earliestColumn, let latest = resizing.latestColumn else { return nil }
+            return earliest...latest
+        }
+
         /// How many pins the piece holds at its size, where it holds the
         /// pinned tabs.
         var pinsHeld: Int? { resizing.pinsHeld }
@@ -509,7 +516,7 @@ struct BrowserLayoutEditorFrames {
             ?? LayoutResizing(
                 span: nil, pitch: Double(BrowserLayoutPlan.unit + BrowserLayoutPlan.gutter),
                 gap: Double(BrowserLayoutPlan.gutter), margin: 0, leastColumns: nil, mostColumns: nil,
-                followsGrabber: false, pinsHeld: nil)
+                earliestColumn: nil, latestColumn: nil, followsGrabber: false, pinsHeld: nil)
         placements.append(
             Placement(
                 piece: piece, form: form, frame: frame, resizing: resizing, reach: reach, grid: across,

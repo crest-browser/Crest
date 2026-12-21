@@ -60,9 +60,11 @@ public abstract record LayoutItem(Guid Id) {
 /// own row or both rows of a two-row bar for a piece with that form; `Weight` is its share of the room beside the other
 /// pieces that grow with it. `Holds` is the buttons a piece that holds them
 /// carries, the address field's, in order; null leaves it today's: the Site
-/// Controls at its end, unless they stand on their own.
+/// Controls at its end, unless they stand on their own. `Lead` is how many
+/// of a wide side's columns it leaves empty before it in its line, so it
+/// keeps the place it was sized to.
 public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool Grows, int Breadth = 0, int Weight = 1,
-    IReadOnlyList<LayoutHeldButton>? Holds = null) : LayoutItem(Id) {
+    IReadOnlyList<LayoutHeldButton>? Holds = null, int Lead = 0) : LayoutItem(Id) {
     #region Static Variables
 
     /// The most units any piece is held to, whatever its kind.
@@ -89,6 +91,7 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
         if (Units is < 1 or > MaximumUnits) return LayoutProblem.SizeOutOfRange;
         if (Weight is < 1 or > MaximumWeight) return LayoutProblem.SizeOutOfRange;
         if (Breadth != 0 && !BreadthFits(place)) return LayoutProblem.SizeOutOfRange;
+        if (Lead != 0 && !LeadFits(place)) return LayoutProblem.SizeOutOfRange;
         if (place.InRail && !Kind.HasRailForm) return LayoutProblem.NoForm;
         if (Kind.IsControl) return place.InSideColumn ? LayoutProblem.ControlOutsideRow : Grows ? LayoutProblem.SizeOutOfRange : null;
         var span = !place.InSideColumn ? Kind.Bar : place.InRail ? Kind.Rail : Kind.Side;
@@ -102,6 +105,11 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
         if (place.InSideColumn) return Kind.SideColumns > 0 && Breadth >= Kind.SideColumns && Breadth <= MaximumBreadth;
         return place.InRow && !place.Edge.IsSide && Kind.SpansBarRows && Breadth == LayoutEdge.MaximumBarRows;
     }
+
+    /// Whether the piece's `Lead` fits where it stands: down a wide side's
+    /// column, fewer columns than a side has.
+    private bool LeadFits(LayoutPlace place) =>
+        place.InSideColumn && Kind.SideColumns > 0 && Lead is > 0 and < MaximumBreadth;
 
     /// The first rule the buttons this piece holds break, counting each
     /// into `kinds` and `identities`: only a piece that holds buttons holds

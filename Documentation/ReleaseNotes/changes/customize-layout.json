@@ -216,6 +216,14 @@
       "platforms": [
         "mac"
       ]
+    },
+    {
+      "id": "layout-left-grabbers",
+      "category": "improved",
+      "message": "In Customize Layout, a piece that takes only some of a sidebar's columns now has grabbers on its left edge and its bottom-left corner too. Dragging the left edge moves only that edge, so the piece keeps the place you leave it in its line, and the window draws it there.",
+      "platforms": [
+        "mac"
+      ]
     }
   ]
 }

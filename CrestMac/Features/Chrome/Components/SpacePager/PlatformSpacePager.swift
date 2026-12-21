@@ -23,13 +23,14 @@ struct SpacePagerAddressBand {
 
 /// SwiftUI supplies semantic state and content. AppKit owns only sidebar motion.
 struct PlatformSpacePager<Content: View>: NSViewRepresentable {
+    /// What every page draws beyond its own Space: as its key changes, every
+    /// page takes a new root. Read as the pager updates, so a new key
+    /// updates the pager.
+    let pages: BrowserSpacePagerPages?
     let spaces: [SpaceModel]
     let selectedSpaceID: UUID
     let isInteractionLocked: Bool
     let spaceStep: BrowserSpaceStep?
-    /// What every page draws beyond its own Space: as it changes, every page
-    /// takes a new root.
-    let pagesKey: Int?
     let selectSpace: (UUID) -> UUID
     @ViewBuilder let content: (SpaceModel, Bool) -> Content
 
@@ -63,7 +64,7 @@ struct PlatformSpacePager<Content: View>: NSViewRepresentable {
             presentation: environment.spacePagerPresentation,
             contentTopInsets: environment.spacePagerContentTopInsets,
             bands: environment.spaceSidebarBands,
-            pagesKey: pagesKey,
+            pagesKey: pages?.key,
             selectSpace: selectSpace
         ) { space, isSelected in
             SpacePageRoot(

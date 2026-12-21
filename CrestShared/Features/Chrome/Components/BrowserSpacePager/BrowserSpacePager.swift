@@ -1,17 +1,27 @@
 import SwiftUI
 
+// MARK: - Types
+
+/// What every page of a Space pager draws beyond its own Space, as a
+/// layout's pieces: as `key` changes, every page takes a new root, those
+/// beside the shown one too, so a swipe never slides in a page drawn for an
+/// old layout. The Mac's pager reads the key as it updates, so a new one
+/// updates it even where nothing else it is handed changes: a value handed
+/// down alone can leave it as it was.
+@Observable final class BrowserSpacePagerPages {
+    var key: Int?
+}
+
 /// Shared selection and accessibility contract; each input platform owns the
 /// viewport motion without publishing a browsing-state change for every frame.
 struct BrowserSpacePager<Content: View>: View {
+    /// What every page draws beyond its own Space.
+    var pages: BrowserSpacePagerPages?
     let spaces: [SpaceModel]
     let selectedSpaceID: UUID
     var isInteractionLocked = false
     /// The last Next or Previous Space step, which slides around the ends.
     var spaceStep: BrowserSpaceStep?
-    /// A value that changes as what every page draws beyond its own Space
-    /// changes, as a layout's pieces: every page then takes a new root, those
-    /// beside the shown one too. The Mac's pager reads it.
-    var pagesKey: Int?
     /// Returns the actual selection so a refused request cannot leave native
     /// presentation waiting for a state change that will never arrive.
     let selectSpace: (UUID) -> UUID
@@ -39,11 +49,11 @@ struct BrowserSpacePager<Content: View>: View {
     private var platformPager: PlatformSpacePager<Content> {
         #if os(macOS)
             PlatformSpacePager(
+                pages: pages,
                 spaces: spaces,
                 selectedSpaceID: selectedSpaceID,
                 isInteractionLocked: isInteractionLocked,
                 spaceStep: spaceStep,
-                pagesKey: pagesKey,
                 selectSpace: selectSpace,
                 content: content
             )
