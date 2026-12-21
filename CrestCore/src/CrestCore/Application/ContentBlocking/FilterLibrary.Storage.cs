@@ -62,15 +62,15 @@ internal sealed partial class FilterLibrary {
     /// closed. The caller holds the lock.
     private void SaveState() {
         if (folder is null || closed) return;
-        var lists = new JsonObject();
-        foreach (var (name, copy) in copies)
-            lists[name] = copy.Encoded();
         try {
+            var lists = new JsonObject();
+            foreach (var (name, copy) in copies)
+                lists[name] = copy.Encoded();
             WriteAtomically(Path.Combine(folder, "state.json"), Encoding.UTF8.GetBytes(new JsonObject { ["lists"] = lists }.ToJsonString()));
             if (publishedKey is not null)
                 WriteAtomically(Path.Combine(folder, "rules", publishedKey + ".count"),
                     Encoding.UTF8.GetBytes(published.Identifiers.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-        } catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
+        } catch (Exception error) when (IsDeviceFailure(error)) {
             // The copies stay in memory; the next save writes them.
         }
     }

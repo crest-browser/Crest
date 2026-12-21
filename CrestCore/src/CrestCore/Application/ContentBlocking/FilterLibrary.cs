@@ -400,13 +400,17 @@ internal sealed partial class FilterLibrary {
                 return true;
             }
             var refresh = Refresh(listText.Expiry());
+            string? title = listText.Title();
             var now = clock.Now;
+            // Once the new text is written, nothing here fails for the device:
+            // a state that cannot be saved stays in memory, so the copy is
+            // kept and its rules are converted.
             lock (gate) {
                 bool fromNative = nativeAddress is not null && IsCatalog(source);
                 changed = !copies.TryGetValue(source.Name, out var previous) || previous.Digest != digest
                     || previous.Native != fromNative;
                 if (changed) WriteText(source.Name, bytes, text);
-                copies[source.Name] = new(digest, entityTag, lastModified, now, Next(now, refresh), refresh, 0, listText.Title(),
+                copies[source.Name] = new(digest, entityTag, lastModified, now, Next(now, refresh), refresh, 0, title,
                     Native: fromNative);
                 leases.Remove(source.Name);
                 SaveState();
