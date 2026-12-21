@@ -66,6 +66,8 @@ struct BrowserLayoutEditorTray: View {
     @State private var showsSettings = false
     /// What the commands are narrowed to.
     @State private var commandSearch = ""
+    /// Whether the header asks before the layout goes back to the default.
+    @State private var confirmsReset = false
 
     /// Whether the page's place is too narrow for both columns.
     private var takesTurns: Bool {
@@ -251,22 +253,51 @@ struct BrowserLayoutEditorTray: View {
     /// labelled `defaultLabel`, and Done.
     @ViewBuilder
     private func buttons(defaultLabel: some LabelStyle, pairSpacing: CGFloat = 6) -> some View {
-        HStack(spacing: pairSpacing) {
-            glyph("Undo", systemImage: "arrow.uturn.backward", isEnabled: session.canUndo, action: session.undo)
-                .keyboardShortcut("z", modifiers: .command)
-            glyph("Redo", systemImage: "arrow.uturn.forward", isEnabled: session.canRedo, action: session.redo)
-                .keyboardShortcut("z", modifiers: [.command, .shift])
+        if confirmsReset {
+            resetConfirmation
+        } else {
+            undoRedo(pairSpacing: pairSpacing)
+            defaultLayoutButton.labelStyle(defaultLabel)
         }
-        defaultLayoutButton.labelStyle(defaultLabel)
         Button("Done") { model.chrome.closeLayoutEditor() }
             .buttonStyle(.crestPrimary)
             .keyboardShortcut(.defaultAction)
             .fixedSize()
     }
 
+    private func undoRedo(pairSpacing: CGFloat) -> some View {
+        HStack(spacing: pairSpacing) {
+            glyph("Undo", systemImage: "arrow.uturn.backward", isEnabled: session.canUndo, action: session.undo)
+                .keyboardShortcut("z", modifiers: .command)
+            glyph("Redo", systemImage: "arrow.uturn.forward", isEnabled: session.canRedo, action: session.redo)
+                .keyboardShortcut("z", modifiers: [.command, .shift])
+        }
+    }
+
+    /// Asks before the layout goes back to the default, in the header's
+    /// place, which Undo brings back after.
+    private var resetConfirmation: some View {
+        HStack(spacing: 6) {
+            Text("Replace it with the default layout?")
+                .font(.callout)
+                .lineLimit(1)
+                .fixedSize()
+            Button("Cancel") { withAnimation(CrestMotion.styleChange) { confirmsReset = false } }
+                .buttonStyle(.crestSecondary)
+                .keyboardShortcut(.cancelAction)
+                .fixedSize()
+            Button("Reset") {
+                session.reset()
+                withAnimation(CrestMotion.styleChange) { confirmsReset = false }
+            }
+            .buttonStyle(.crestDestructive(tint: CrestColor.danger))
+            .fixedSize()
+        }
+    }
+
     private var defaultLayoutButton: some View {
         Button {
-            session.reset()
+            withAnimation(CrestMotion.styleChange) { confirmsReset = true }
         } label: {
             Label("Default Layout", systemImage: "arrow.counterclockwise")
         }

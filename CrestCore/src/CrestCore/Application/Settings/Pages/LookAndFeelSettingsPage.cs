@@ -61,10 +61,15 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
         new(SettingsSection.LookAndFeelPreview, [
             new SurfaceRowDescription(SettingsItem.LookAndFeelPreview, SettingsSurface.LookAndFeelPreview)
         ], offered: context => context.Platform.Appearance.DrawsPreview),
-        new(SettingsSection.AddressBar, [AddressBarCards], offersReset: true),
-        new(SettingsSection.SpaceIcons, [SpaceIconCards], offersReset: true),
+        // The layout editor holds where the address field and the sidebar
+        // stand, and how the Space Switcher looks, where it has one.
+        new(SettingsSection.AddressBar, [AddressBarCards], offered: context => !context.Platform.SupportsLayoutEditor,
+            offersReset: true),
+        new(SettingsSection.SpaceIcons, [SpaceIconCards], offered: context => !context.Platform.SupportsLayoutEditor,
+            offersReset: true),
         new(SettingsSection.Window, [
-            Switch(SettingsItem.SidebarOnRight, AppearanceSwitch.SidebarOnRight),
+            Switch(SettingsItem.SidebarOnRight, AppearanceSwitch.SidebarOnRight,
+                offered: context => !context.Platform.SupportsLayoutEditor),
             AccentRow,
             Segments(SettingsItem.AppearanceMode, AppearanceMode.All, appearance => appearance.Mode,
                 mode => new SettingsAppearanceModeText(mode), mode => new ChooseAppearanceMode(mode),
@@ -106,8 +111,9 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
                 offered: context => context.Platform.Appearance.StylesAddressField),
             Switch(SettingsItem.TintsPaletteWithSpaceAccent, AppearanceSwitch.TintsPaletteWithSpaceAccent,
                 offered: context => context.Platform.Appearance.StylesAddressField),
+            // The layout editor holds the address field's buttons where it has one.
             Switch(SettingsItem.ShowsCopyUrlButton, AppearanceSwitch.ShowsCopyUrlButton,
-                offered: context => context.Platform.Appearance.OffersCopyUrlButton),
+                offered: context => context.Platform.Appearance.OffersCopyUrlButton && !context.Platform.SupportsLayoutEditor),
             new SwitchRowDescription(SettingsItem.CleansCopiedLinks, LinkBehavior.CleansCopiedLinks) {
                 Reset = new SettingsRowReset(
                     isDefault: context => LinkBehavior.CleansCopiedLinks.IsOn(context.Links)

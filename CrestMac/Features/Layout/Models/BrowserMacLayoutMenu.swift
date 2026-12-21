@@ -39,7 +39,7 @@ final class BrowserMacLayoutMenu: NSObject, NSMenuItemValidation {
         }
         layout.addItem(.separator())
         let reset = NSMenuItem(
-            title: String(localized: "Default Layout"), action: #selector(resetLayout(_:)), keyEquivalent: "")
+            title: String(localized: "Reset Layout…"), action: #selector(resetLayout(_:)), keyEquivalent: "")
         reset.image = NSImage(systemSymbolName: "arrow.counterclockwise", accessibilityDescription: nil)
         reset.target = self
         layout.addItem(reset)
@@ -63,8 +63,26 @@ final class BrowserMacLayoutMenu: NSObject, NSMenuItemValidation {
         _ = try? core.send(ApplyLayoutPreset(preset: preset, expectedRevision: layout.revision))
     }
 
+    /// Asks first, over the window in front, then puts the default layout
+    /// back.
     @objc private func resetLayout(_ item: NSMenuItem) {
-        guard let core = shell.application?.browser.core, let layout = core.state.deviceLayout else { return }
-        _ = try? core.send(ResetDeviceLayout(expectedRevision: layout.revision))
+        guard let core = shell.application?.browser.core, core.state.deviceLayout != nil else { return }
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Reset the layout?")
+        alert.informativeText = String(localized: "Every window goes back to the default layout.")
+        alert.addButton(withTitle: String(localized: "Reset Layout"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.buttons.first?.hasDestructiveAction = true
+        let reset = { [weak self] (response: NSApplication.ModalResponse) in
+            guard response == .alertFirstButtonReturn, let core = self?.shell.application?.browser.core,
+                let layout = core.state.deviceLayout
+            else { return }
+            _ = try? core.send(ResetDeviceLayout(expectedRevision: layout.revision))
+        }
+        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+            alert.beginSheetModal(for: window, completionHandler: reset)
+        } else {
+            reset(alert.runModal())
+        }
     }
 }

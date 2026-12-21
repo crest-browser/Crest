@@ -7,7 +7,8 @@ import SwiftUI
 ///
 /// A press opens the list and may travel into it to pick the Space it lets
 /// go over, as a menu's does. As the shown Space changes, its crest and name
-/// roll to the new one, the way the Spaces lie.
+/// roll to the new one, the way the Spaces lie, on the slide's own progress
+/// where the window's pages slide.
 struct BrowserLayoutSpaceSelector: View {
     // MARK: - Static Variables
 
@@ -31,7 +32,10 @@ struct BrowserLayoutSpaceSelector: View {
     var isInEditor = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.spacePagerPresentation) private var pager
     @State private var isHovering = false
+    /// Where the pages' slide stands, which the crest and name roll with.
+    @State private var roll = BrowserLayoutSpaceRoll()
     /// Where the control stands in the window, which its list grows out of.
     @State private var frame = CGRect.zero
     /// Whether the last change of Space went on along the Spaces' order.
@@ -80,6 +84,9 @@ struct BrowserLayoutSpaceSelector: View {
             let order = browser.availableSpaces.map(\.id)
             rollsForward = (order.firstIndex(of: new) ?? 0) >= (order.firstIndex(of: old) ?? 0)
         }
+        .onAppear { roll.connect(isInEditor ? nil : pager) }
+        .onChange(of: pager.map(ObjectIdentifier.init)) { roll.connect(isInEditor ? nil : pager) }
+        .onDisappear { roll.disconnect() }
         .accessibilityLabel(Text(LayoutPieceKind.spaceSelector.title))
         .accessibilityValue(Text(shown?.name ?? ""))
         .help(Text(LayoutPieceKind.spaceSelector.title))
@@ -107,7 +114,9 @@ struct BrowserLayoutSpaceSelector: View {
     private var cell: some View {
         Group {
             if let shown {
-                rolling(shown) { BrowserSpaceSymbolArtwork(identity: $0, size: 18, lockSize: 5) }
+                rolling(shown, over: BrowserLayoutPlan.unit) {
+                    BrowserSpaceSymbolArtwork(identity: $0, size: 18, lockSize: 5)
+                }
             }
         }
         .frame(width: BrowserLayoutPlan.unit, height: BrowserLayoutPlan.unit)
@@ -122,7 +131,7 @@ struct BrowserLayoutSpaceSelector: View {
     private var identity: some View {
         ZStack(alignment: .leading) {
             if let shown {
-                rolling(shown) { space in
+                rolling(shown, over: BrowserLayoutPlan.fieldHeight) { space in
                     HStack(spacing: Self.nameInset - Self.crestInset - Self.crestSize) {
                         BrowserSpaceSymbolArtwork(identity: space, size: Self.crestSize, lockSize: 5)
                             .frame(width: Self.crestSize, height: Self.crestSize)
@@ -141,18 +150,32 @@ struct BrowserLayoutSpaceSelector: View {
     }
 
     /// `content` for `space`, sliding in the way the Spaces lie as it
-    /// replaces the one before.
-    private func rolling(_ space: BrowserSpaceIdentity, @ViewBuilder content: (BrowserSpaceIdentity) -> some View)
-        -> some View
-    {
+    /// replaces the one before: `height` a Space, following the pages'
+    /// slide frame by frame where they slide, or on its own curve.
+    private func rolling(
+        _ space: BrowserSpaceIdentity, over height: CGFloat,
+        @ViewBuilder content: (BrowserSpaceIdentity) -> some View
+    ) -> some View {
         ZStack {
-            content(space)
-                .id(space.id)
-                .transition(
-                    reduceMotion ? .opacity : .push(from: rollsForward ? .bottom : .top)
-                )
+            if !reduceMotion, let between = roll.between, let first = identity(of: between.first),
+                let second = identity(of: between.second)
+            {
+                content(first).offset(y: -between.fraction * height)
+                content(second).offset(y: (1 - between.fraction) * height)
+            } else {
+                content(space)
+                    .id(space.id)
+                    .transition(
+                        reduceMotion || roll.isFollowing ? .identity : .push(from: rollsForward ? .bottom : .top))
+            }
         }
-        .animation(CrestMotion.spaceSwipe.unlessReducingMotion(reduceMotion), value: space.id)
+        .animation(
+            roll.isFollowing ? nil : CrestMotion.spaceSwipe.unlessReducingMotion(reduceMotion), value: space.id)
+    }
+
+    /// The Space with `id` as its crest and name show it.
+    private func identity(of id: UUID) -> BrowserSpaceIdentity? {
+        browser.availableSpaces.first { $0.id == id }.map(BrowserSpaceIdentity.init(space:))
     }
 
     // MARK: - Static Actions

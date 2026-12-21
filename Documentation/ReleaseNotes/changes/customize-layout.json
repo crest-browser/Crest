@@ -192,6 +192,30 @@
       "platforms": [
         "mac"
       ]
+    },
+    {
+      "id": "layout-space-switcher-rows",
+      "category": "improved",
+      "message": "Down a sidebar, the Space Switcher can take more than one row, its Spaces wrapping into them, with the selection moving across and down at once. Down a rail, one plate glides to the Space you pick, and the ends fade while it scrolls. The Space Selector's crest and name roll with the slide between Spaces.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-settings-in-editor",
+      "category": "improved",
+      "message": "Where the address field and sidebar stand, how the Space Switcher looks, and the Copy Link button are set in Customize Layout now, so Appearance no longer lists them.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-reset-asks-first",
+      "category": "improved",
+      "message": "Resetting the layout asks first, in the editor and from the View menu.",
+      "platforms": [
+        "mac"
+      ]
     }
   ]
 }

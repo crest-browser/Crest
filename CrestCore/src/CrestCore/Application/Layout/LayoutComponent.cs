@@ -299,7 +299,7 @@ internal abstract class LayoutComponent {
     /// over its rows, and none where it stands as tall as it draws; across,
     /// its bar's or else its side's; and down a rail, its rail's or else its
     /// bar's.
-    private LayoutSpan? FormSpan(LayoutResizeFacts facts) =>
+    protected virtual LayoutSpan? FormSpan(LayoutResizeFacts facts) =>
         facts.Form == LayoutForm.Column ? Kind.Side is { Grows: true } || Kind.Role.HoldsPins ? Kind.Side : null
         : facts.Form.IsAcross ? Kind.Bar ?? Kind.Side
         : Kind.Rail ?? Kind.Bar;
