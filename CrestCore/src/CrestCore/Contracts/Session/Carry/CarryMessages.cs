@@ -27,9 +27,17 @@ public sealed record CarryRow(CarryRowId Key, Guid SpaceId, CarrySection Section
 /// and the sidebar viewport clip it. `Holder` names the component that drew
 /// it, or is null for the window's sidebar, and `Arrangement` says how that
 /// holder orders the rows it shows. A list the core lays out as tiles carries
-/// its `Tiles`.
+/// its `Tiles`. `ArrivingLength` is how long a row carried in from another
+/// holder stands along the list, as long as a chip of a bar; null for a list
+/// whose rows stand as tall as the sidebar's.
 public sealed record CarryZone(CarryZoneTarget Target, LayoutFrame Frame, double MinimumHeight, Guid? SpaceId,
-    Guid? ScrollRegionId, Guid? ViewportId, Guid? Holder, CarryArrangement Arrangement, CarryTiles? Tiles);
+    Guid? ScrollRegionId, Guid? ViewportId, Guid? Holder, CarryArrangement Arrangement, CarryTiles? Tiles,
+    double? ArrivingLength);
+
+/// Something a holder draws along its line among its rows that is no row of
+/// any list, as the line between a bar's saved and open tabs, which steps
+/// aside with the rows around it. `Key` names it to the holder.
+public sealed record CarryMark(Guid Key, Guid SpaceId, LayoutFrame Frame, Guid? Holder, CarryArrangement Arrangement);
 
 /// The column a Space's sidebar shows in, which a carry moves into by
 /// passing over it, clipped by the sidebar viewport it scrolls in.
@@ -42,9 +50,11 @@ public sealed record CarryClip(Guid Id, LayoutFrame Frame);
 public sealed record CarryCard(Guid SpaceId, LayoutFrame Frame);
 
 /// The platform's measures a carry reads: the height of one sidebar row,
-/// how far each folder indents its rows, and the height a tile takes as a row
-/// in the floating lift.
-public sealed record CarryMetrics(double RowHeight, double FolderIndent, double PreviewRowHeight);
+/// how far each folder indents its rows, the height a tile takes as a row
+/// in the floating lift, and the least a tab's parts reach across a chip,
+/// about its middle, so a narrow chip offers parts a pointer can pick
+/// between.
+public sealed record CarryMetrics(double RowHeight, double FolderIndent, double PreviewRowHeight, double PartsReach);
 
 /// How a list lays out its tiles: the columns the person asked for, or none
 /// for as many as fit; whether the last line's tiles fill its width; the tab
@@ -84,10 +94,11 @@ public sealed record CarryAfterRow(CarryRowId Row) : CarryAnchor;
 public sealed record CarryInEmptyList() : CarryAnchor;
 
 /// The room a carry opens in a list of a Space where it would land, where it
-/// stands before the list makes room, and the folders around the list, which
-/// grow to hold it.
+/// stands before the list makes room, the folders around the list, which
+/// grow to hold it, and the holder that drew the list, as `Arrangement` lays
+/// it out.
 public sealed record CarryGap(CarrySection Section, Guid SpaceId, CarryAnchor Anchor, LayoutFrame Frame,
-    IReadOnlyList<Guid> ContainingFolders);
+    IReadOnlyList<Guid> ContainingFolders, Guid? Holder, CarryArrangement Arrangement);
 
 /// A tile layout the carry passes, which grows or shrinks by `HeightDelta`
 /// as it takes or gives up a tile, moving the rows below it.
@@ -98,9 +109,16 @@ public sealed record CarryGrid(LayoutFrame Frame, double HeightDelta);
 /// with.
 public sealed record CarryPinSlots(Guid SpaceId, IReadOnlyList<CarryRowId> LiftedIds, int? InsertionIndex);
 
-/// How far a row moves aside, across and down, for a carry the core cannot
-/// lay out, such as one whose row was never measured.
-public sealed record CarryRowShift(CarryRowId Row, double X, double Y);
+/// How far a row moves aside, across and down, and how much longer it grows
+/// along its line, as a folder's band does around room it opens: each row of
+/// a holder whose rows step aside, as the core lays the carry out, and the
+/// rows of the list aimed into for a carry the core cannot lay out, such as
+/// one whose row was never measured.
+public sealed record CarryRowShift(CarryRowId Row, double X, double Y, double Grows);
+
+/// How far a mark a holder draws among its rows moves aside, across and
+/// down, with them.
+public sealed record CarryMarkShift(Guid Mark, double X, double Y);
 
 /// A carry after one step, which a platform sends back with the next.
 ///
@@ -114,16 +132,17 @@ public sealed record CarryRowShift(CarryRowId Row, double X, double Y);
 ///
 /// The rest is what views read, which the core works out again on every step:
 /// the folder it aims into, the tab row it aims at, the split slot, the slots
-/// each Space's tiles open, and for a carry the core cannot lay out, how rows
-/// move aside, where the insertion line stands, and the room a list reserves
-/// for a row arriving from another; and, for a carry let go now, the
-/// `Landing` it settles in and the `Place` `PlaceSidebarLift` lands it at,
-/// null where a rule refuses it or it aims at nothing.
+/// each Space's tiles open, how the rows and marks of holders whose rows step
+/// aside move, and for a carry the core cannot lay out, how rows move aside,
+/// where the insertion line stands, and the room a list reserves for a row
+/// arriving from another; and, for a carry let go now, the `Landing` it
+/// settles in and the `Place` `PlaceSidebarLift` lands it at, null where a
+/// rule refuses it or it aims at nothing.
 public sealed record CarryState(CarryPoint Pointer, int Direction, LayoutFrame Lifted, CarryPoint Grab,
     IReadOnlyList<CarryRow> Carried, Guid? AimedSpaceId, CarryTarget? Target, CarryTarget? GapTarget,
     CarryLayout? Layout, CarryShape? Shape, CarryShape? LastShape, Rejection? Refusal, bool EnteredPage,
     Guid? TargetedFolderId, CarryOnTab? TabDrop, CarryIntoSplit? SplitInsertion, IReadOnlyList<CarryPinSlots> Pins,
-    IReadOnlyList<CarryRowShift> Shifts, CarryAnchor? Marker, double Reservation, LayoutFrame? Landing,
-    SidebarLandingPlace? Place);
+    IReadOnlyList<CarryRowShift> Shifts, IReadOnlyList<CarryMarkShift> MarkShifts, CarryAnchor? Marker,
+    double Reservation, LayoutFrame? Landing, SidebarLandingPlace? Place);
 
 #endregion

@@ -29,9 +29,26 @@ struct BrowserSidebarReorderRow: Equatable, Sendable {
     let frame: CGRect
     /// Member frames can start a lift; their container remains the insertion slot.
     var parentItemID: BrowserSidebarReorderItemID? = nil
+    /// The strip of the layout that drew the row, or nil for a sidebar's.
+    var holder: UUID? = nil
+    /// How the row's holder lays it out, or nil for as its section stands
+    /// in a sidebar.
+    var arrangement: CarryArrangement? = nil
 
     var usesGridOrdering: Bool {
         section.usesGridOrdering
+    }
+
+    /// How the row's holder lays it out.
+    var carryArrangement: CarryArrangement { arrangement ?? section.arrangement }
+
+    // MARK: - Actions - Moving
+
+    /// The same row, drawn at `frame`.
+    func placed(at frame: CGRect) -> Self {
+        Self(
+            id: id, space: space, section: section, frame: frame, parentItemID: parentItemID, holder: holder,
+            arrangement: arrangement)
     }
 
     // MARK: - Actions - Carrying
@@ -41,7 +58,7 @@ struct BrowserSidebarReorderRow: Equatable, Sendable {
     func carryRow(shown: Bool, scrollRegionID: UUID?) -> CarryRow {
         CarryRow(
             key: id.key, spaceID: space.spaceID, section: section.carrySection, frame: LayoutFrame(frame),
-            parent: parentItemID?.key, scrollRegionID: scrollRegionID, shown: shown, holder: nil,
-            arrangement: section.arrangement)
+            parent: parentItemID?.key, scrollRegionID: scrollRegionID, shown: shown, holder: holder,
+            arrangement: carryArrangement)
     }
 }

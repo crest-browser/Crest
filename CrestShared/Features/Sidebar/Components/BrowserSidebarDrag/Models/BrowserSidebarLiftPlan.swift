@@ -35,24 +35,30 @@ struct BrowserSidebarLiftPlan: Equatable, Sendable {
 
     // MARK: - Actions - Aiming
 
-    /// What the core carries lifting `item` from `section`.
-    func lift(of item: BrowserSidebarReorderItem, from section: BrowserSidebarReorderSection) -> CarryLift {
+    /// What the core carries lifting `item` from `section`, in the strip
+    /// `holder` lays out as `arrangement`, or a sidebar's for nil.
+    func lift(
+        of item: BrowserSidebarReorderItem, from section: BrowserSidebarReorderSection, holder: UUID? = nil,
+        arrangement: CarryArrangement? = nil
+    ) -> CarryLift {
         CarryLift(
-            item: item.carried, spaceID: item.spaceAssignment.spaceID, section: section.carrySection, holder: nil,
-            arrangement: section.arrangement, picks: item.selection?.selected, selection: selection, targets: targets)
+            item: item.carried, spaceID: item.spaceAssignment.spaceID, section: section.carrySection, holder: holder,
+            arrangement: arrangement ?? section.arrangement, picks: item.selection?.selected, selection: selection,
+            targets: targets)
     }
 
     /// Where the core aims `lift` over `scene` with the pointer at `pointer`,
-    /// after the content under it scrolled when `contentMoved`, from the
-    /// carry `previous`, or as it begins when that is nil; nil when the core
-    /// cannot answer.
+    /// after the content under it scrolled when `contentMoved`, held still
+    /// there a moment when `rests`, from the carry `previous`, or as it begins
+    /// when that is nil; nil when the core cannot answer.
     func aim(
-        _ lift: CarryLift, over scene: CarryScene, at pointer: CGPoint, contentMoved: Bool, from previous: CarryState?
+        _ lift: CarryLift, over scene: CarryScene, at pointer: CGPoint, contentMoved: Bool, rests: Bool,
+        from previous: CarryState?
     ) -> CarryState? {
         try? core.query(
             AimCarry(
                 workspaceID: workspaceID, windowID: windowID, lift: lift, scene: scene, pointer: CarryPoint(pointer),
-                contentMoved: contentMoved, previous: previous?.seed))
+                contentMoved: contentMoved, rests: rests, previous: previous?.seed))
     }
 
     // MARK: - Actions - Equality

@@ -48,9 +48,9 @@ struct BrowserSidebarTabDropZones: View {
 }
 
 /// The ground over a row or a chip, the parts across it and the lit plate,
-/// which glides from part to part. The tab strip across a bar draws them over
-/// the chip a carried chip is held still on, and names the lit part on it;
-/// the sidebar names it in a bubble under the carried favicon instead.
+/// which glides from part to part. The sidebar draws them over the row a lift
+/// aims at the middle of, and the tab strip across a bar over such a chip;
+/// both leave the lit part's name to the bubble under the carried favicon.
 struct BrowserSidebarTabDropParts: View {
     // MARK: - Static Variables
 
@@ -129,22 +129,33 @@ private struct BrowserSidebarTabDropPartLabel: View {
     }
 }
 
-/// What a part makes: a picture of the split's tabs, the carried one filled,
-/// or a folder.
+/// What a part makes: the carried tab, filled, where it lands beside the
+/// split's tabs, the tabs on each side of it drawn as one block so the
+/// picture shows one place to land; or a folder.
 struct BrowserSidebarTabDropPartPicture: View {
+    // MARK: - Static Variables
+
+    /// How wide one tab's pane is, and how far apart the blocks stand.
+    private static let paneWidth: CGFloat = 7
+    private static let paneGap: CGFloat = 2
+
+    // MARK: - Variables
+
     let part: BrowserSidebarTabDrop.Part
+
+    /// How many of the split's tabs stand before the carried one, and after.
+    private var before: Int { part.carriedSlot }
+    private var after: Int { max(0, part.slots - part.carriedSlot - 1) }
 
     var body: some View {
         if part.makesFolder {
             Image(systemName: "folder.badge.plus")
                 .imageScale(.medium)
         } else {
-            HStack(spacing: 2) {
-                ForEach(0..<part.slots, id: \.self) { slot in
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(Color.primary.opacity(slot == part.carriedSlot ? 1 : 0.3))
-                        .frame(width: 7, height: 8)
-                }
+            HStack(spacing: Self.paneGap) {
+                if before > 0 { block(spanning: before, isCarried: false) }
+                block(spanning: 1, isCarried: true)
+                if after > 0 { block(spanning: after, isCarried: false) }
             }
             .padding(2.5)
             .overlay {
@@ -152,5 +163,14 @@ struct BrowserSidebarTabDropPartPicture: View {
                     .strokeBorder(Color.primary.opacity(0.85), lineWidth: 1.2)
             }
         }
+    }
+
+    // MARK: - Actions - Drawing
+
+    /// A block as wide as `count` panes, filled where it is the carried tab.
+    private func block(spanning count: Int, isCarried: Bool) -> some View {
+        RoundedRectangle(cornerRadius: 2, style: .continuous)
+            .fill(Color.primary.opacity(isCarried ? 1 : 0.3))
+            .frame(width: Self.paneWidth * CGFloat(count) + Self.paneGap * CGFloat(count - 1), height: 8)
     }
 }

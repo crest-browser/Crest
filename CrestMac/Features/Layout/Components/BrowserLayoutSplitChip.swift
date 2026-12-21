@@ -82,6 +82,8 @@ struct BrowserLayoutSplitChip: View {
                     height: fit == nil ? nil : BrowserLayoutGrid.plateHeight, willClose: willClose
                 )
                 .frame(width: fit.map { isCollapsed ? BrowserLayoutStripFit.minimumShare : $0.share })
+                // Each tab stands inside the split's row, which lifts whole.
+                .modifier(BrowserLayoutStripRow.member(tabID))
             }
         }
     }
@@ -92,6 +94,8 @@ struct BrowserLayoutSplitChip: View {
     }
 
     private func toggleCollapse() {
+        // A press that lifted the split, or let go of a lift, chooses nothing.
+        guard !model.sidebarInteraction.sidebarReorderState.suppressesActivation else { return }
         model.browser.setSplitGroupCollapsedToIcons(
             !isCollapsed, groupID: row.id, matching: BrowserSpaceRuntimeAssignment(space: space))
     }
@@ -228,6 +232,8 @@ struct BrowserLayoutSplitSegment: View {
     // MARK: - Actions - Choosing
 
     private func focus() {
+        // A press that lifted the split, or let go of a lift, chooses nothing.
+        guard !model.sidebarInteraction.sidebarReorderState.suppressesActivation else { return }
         model.browser.selectTab(tab.id)
         model.pages.select()
     }

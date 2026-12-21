@@ -40,11 +40,16 @@ final class BrowserSidebarReorderState {
 
     /// Backstop for a landing whose animation or display callback is lost.
     private static let landingExpiration: Duration = .seconds(1)
+    /// How long the pointer holds still before the carry counts it as
+    /// resting, which opens a bar chip's parts.
+    private static let restDelay: Duration = .milliseconds(300)
+    /// How far the pointer may drift and still count as holding still.
+    private static let restStillness: CGFloat = 4
 
     /// The measures the sidebar draws its rows by, which the core aims with.
     private static let metrics = CarryMetrics(
         rowHeight: CrestLayout.sidebarRowHeight, folderIndent: BrowserFolderLayout.contentIndent,
-        previewRowHeight: BrowserTabDragPreviewLayout.rowSize.height)
+        previewRowHeight: BrowserTabDragPreviewLayout.rowSize.height, partsReach: BrowserSidebarTabDrop.partsReach)
 
     /// Per-row gap state for non-virtual containers (folders, splits) so
     /// moving a drag gap between rows invalidates only the 1–2 rows whose
@@ -93,6 +98,11 @@ final class BrowserSidebarReorderState {
     /// The carry as the core last aimed it, which goes back with the next
     /// step. Views read the parts of it below, each set only as it changes.
     @ObservationIgnored private var carry: CarryState?
+    /// Where the pointer began holding still, whether it has rested there,
+    /// and the wait until it does.
+    @ObservationIgnored private var restAnchor: CGPoint?
+    @ObservationIgnored private var rests = false
+    @ObservationIgnored private var restTask: Task<Void, Never>?
     /// Where the lift would land if it dropped now.
     private(set) var resolvedTarget: CarryTarget?
     /// Non-nil only while a drag hovers the page area for Split View insertion,
@@ -118,9 +128,13 @@ final class BrowserSidebarReorderState {
     /// Stable height of the lifted item/batch while a layout is active, so
     /// non-virtual containers never observe `layout` just for lifted height.
     private(set) var activeLiftHeight: CGFloat = 0
-    /// How far each row of the list aimed into steps aside, while the core
-    /// lays out no room.
-    private var shifts: [BrowserSidebarReorderItemID: CGSize] = [:]
+    /// How far each row steps aside: in the sidebar's list aimed into while
+    /// the core lays out no room, and in a strip of the layout whenever the
+    /// core moves its rows.
+    private var shifts: [BrowserSidebarReorderItemID: CarryRowShift] = [:]
+    /// How far each mark drawn among a strip's rows stands from where it was
+    /// drawn, by its key.
+    private var markShifts: [UUID: CGSize] = [:]
     /// Where the insertion line stands in the list aimed into, while the core
     /// lays out no room.
     private var marker: BrowserSidebarReorderGapAnchor?
@@ -172,12 +186,22 @@ final class BrowserSidebarReorderState {
     }
 
     func hidesSource(_ item: BrowserSidebarReorderItem) -> Bool {
-        isLifted(item.id) || (landingPreview?.landing?.isRevealing == false && receivesLanding(item))
+        hidesRow(item.id, in: item.spaceAssignment)
+    }
+
+    /// Whether the row `id` of `space` is out of sight: carried, or waiting
+    /// for the lift landing on it.
+    func hidesRow(_ id: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment) -> Bool {
+        isLifted(id) || (landingPreview?.landing?.isRevealing == false && receivesLanding(id, in: space))
     }
 
     private func receivesLanding(_ item: BrowserSidebarReorderItem) -> Bool {
-        landingPreview?.landing?.joinsSurface == false && landingDestination?.assignment == item.spaceAssignment
-            && landingDestination?.rows.contains(item.id) == true
+        receivesLanding(item.id, in: item.spaceAssignment)
+    }
+
+    private func receivesLanding(_ id: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment) -> Bool {
+        landingPreview?.landing?.joinsSurface == false && landingDestination?.assignment == space
+            && landingDestination?.rows.contains(id) == true
     }
 
     func finishLanding(_ id: UUID) {
@@ -289,7 +313,7 @@ final class BrowserSidebarReorderState {
             return existing
         }
         let slot = SectionGapSlot()
-        if activeGapKey == key {
+        if activeGapKey == key, layout?.gap?.holder == nil {
             slot.show(layout?.gap?.anchor.gapAnchor, gapHeight: gapHeight)
         }
         sectionGapSlots[key] = slot
@@ -298,12 +322,14 @@ final class BrowserSidebarReorderState {
 
     /// How tall the room the core opens stands.
     private var gapHeight: CGFloat {
-        CGFloat(layout?.gapHeight ?? 0)
+        CGFloat(layout?.gapLength ?? 0)
     }
 
-    /// The room the open gap makes above and below the row `id`.
+    /// The room the open gap makes above and below the row `id`, in the
+    /// sidebar.
     private func gapSpace(beside id: BrowserSidebarReorderItemID) -> (top: CGFloat, bottom: CGFloat) {
-        switch layout?.gap?.anchor.gapAnchor.side(of: id) {
+        guard layout?.gap?.holder == nil else { return (0, 0) }
+        return switch layout?.gap?.anchor.gapAnchor.side(of: id) {
         case .before?: (gapHeight, 0)
         case .after?: (0, gapHeight)
         case nil: (0, 0)
@@ -332,9 +358,13 @@ final class BrowserSidebarReorderState {
             syncLayoutSlots()
         }
         let shifts = Dictionary(
-            (next?.shifts ?? []).map { (BrowserSidebarReorderItemID($0.row), CGSize(width: $0.x, height: $0.y)) },
+            (next?.shifts ?? []).map { (BrowserSidebarReorderItemID($0.row), $0) },
             uniquingKeysWith: { first, _ in first })
         if self.shifts != shifts { self.shifts = shifts }
+        let markShifts = Dictionary(
+            (next?.markShifts ?? []).map { ($0.mark, CGSize(width: $0.x, height: $0.y)) },
+            uniquingKeysWith: { first, _ in first })
+        if self.markShifts != markShifts { self.markShifts = markShifts }
         let marker = next?.marker?.gapAnchor
         if self.marker != marker { self.marker = marker }
         let reservation = CGFloat(next?.reservation ?? 0)
@@ -352,7 +382,8 @@ final class BrowserSidebarReorderState {
         if activeLiftHeight != nextLiftHeight {
             activeLiftHeight = nextLiftHeight
         }
-        let gap = layout?.gap
+        // A strip of the layout opens its own room, by the rows it steps aside.
+        let gap = layout?.gap.flatMap { $0.holder == nil ? $0 : nil }
         let anchor = gap?.anchor.gapAnchor
         let nextKey = gap.map { SectionGapKey(spaceID: $0.spaceID, section: $0.section.reorderSection) }
         if let previousKey = activeGapKey, previousKey != nextKey {
@@ -406,6 +437,21 @@ final class BrowserSidebarReorderState {
 
     func removeRow(_ id: BrowserSidebarReorderItemID, owner: UUID) {
         geometry.removeRow(id, owner: owner)
+    }
+
+    /// Registers `mark`, a line drawn among a strip's rows that scroll in
+    /// the region `scrollRegionID` names, which holds still while a lift
+    /// moves the rows around it.
+    func register(mark: CarryMark, scrollRegionID: UUID?) {
+        guard !isDragging || !geometry.holdsMark(mark.key) else {
+            geometry.hold(mark: mark, scrollRegionID: scrollRegionID)
+            return
+        }
+        geometry.register(mark: mark, scrollRegionID: scrollRegionID)
+    }
+
+    func removeMark(_ key: UUID) {
+        geometry.removeMark(key)
     }
 
     func register(virtualRun run: BrowserSidebarReorderGeometry.VirtualRowRun) {
@@ -559,8 +605,15 @@ final class BrowserSidebarReorderState {
     }
 
     func scrollableContentDidMove(in id: UUID, by offsetY: CGFloat) {
-        guard isDragging, offsetY != 0 else { return }
-        geometry.scrollableContentDidMove(in: id, by: offsetY)
+        scrollableContentDidMove(in: id, by: CGSize(width: 0, height: offsetY))
+    }
+
+    /// Moves what scrolls in the region `id` by `offset` while a lift holds
+    /// it still, as a strip across scrolls sideways and a list down scrolls
+    /// down.
+    func scrollableContentDidMove(in id: UUID, by offset: CGSize) {
+        guard isDragging, offset != .zero else { return }
+        geometry.scrollableContentDidMove(in: id, by: offset)
         aim(contentMoved: true)
     }
 
@@ -568,7 +621,7 @@ final class BrowserSidebarReorderState {
     /// would be taken.
     func aimsIntoPins(of space: BrowserSpaceRuntimeAssignment) -> Bool {
         guard let insertion = resolvedTarget?.insertion else { return false }
-        return insertion.spaceID == space.spaceID && !insertion.arrangement.givesWayDown && constraintMessage == nil
+        return insertion.spaceID == space.spaceID && !insertion.arrangement.givesWay && constraintMessage == nil
     }
 
     /// How `space`'s pinned grid lays out the tiles `ids` while a lift is in
@@ -632,7 +685,6 @@ final class BrowserSidebarReorderState {
         geometry.rows(in: space).values.map(\.row)
     }
 
-
     // MARK: - Drag lifecycle
     func stage(
         item: BrowserSidebarReorderItem,
@@ -676,7 +728,8 @@ final class BrowserSidebarReorderState {
         }
         if let id = landingPreview?.landing?.id { finishLanding(id) }
         geometry.freezeScrollOrigins()
-        let frame = frame(ofRow: item.id, in: item.spaceAssignment)
+        let registered = geometry.row(item.id, in: item.spaceAssignment)?.row
+        let frame = registered?.frame
         let rowIDs = item.selectionRowIDs
         lift = Lift(
             item: item,
@@ -691,7 +744,8 @@ final class BrowserSidebarReorderState {
                 : selectionRows(in: item.spaceAssignment).filter { rowIDs.contains($0.id) },
             plan: plan,
             rowIDs: rowIDs,
-            carried: plan?.lift(of: item, from: section)
+            carried: plan?.lift(
+                of: item, from: section, holder: registered?.holder, arrangement: registered?.arrangement)
         )
         stagedLift = nil
         cancelStagedLiftExpiration()
@@ -707,9 +761,7 @@ final class BrowserSidebarReorderState {
             .filter { $0.id != item.id && frame.contains($0.frame) && $0.frame.minY > frame.minY }
             .sorted { $0.frame.minY < $1.frame.minY }
             .map { row in
-                BrowserSidebarReorderRow(
-                    id: row.id, space: row.space, section: row.section,
-                    frame: row.frame.offsetBy(dx: -frame.minX, dy: -frame.minY))
+                row.placed(at: row.frame.offsetBy(dx: -frame.minX, dy: -frame.minY))
             }
     }
 
@@ -719,8 +771,33 @@ final class BrowserSidebarReorderState {
         }
         guard lift != nil else { return }
         self.pointer = pointer
+        awaitRest()
         aim()
         notifyPointerObservers()
+    }
+
+    /// Starts waiting for the pointer to rest wherever it moved past the
+    /// stillness it is allowed, and aims again once it has.
+    private func awaitRest() {
+        if let restAnchor, hypot(pointer.x - restAnchor.x, pointer.y - restAnchor.y) <= Self.restStillness { return }
+        restAnchor = pointer
+        rests = false
+        restTask?.cancel()
+        let clock = clock
+        restTask = Task { @MainActor [weak self] in
+            try? await clock.sleep(for: Self.restDelay)
+            guard !Task.isCancelled, let self, lift != nil else { return }
+            rests = true
+            aim()
+        }
+    }
+
+    /// Stops waiting for the pointer to rest.
+    private func stopAwaitingRest() {
+        restTask?.cancel()
+        restTask = nil
+        restAnchor = nil
+        rests = false
     }
 
     /// Asks the core where the lift aims with the pointer where it is, after
@@ -731,7 +808,7 @@ final class BrowserSidebarReorderState {
         guard let lift, let plan = lift.plan, let carried = lift.carried,
             let next = plan.aim(
                 carried, over: geometry.scene(metrics: Self.metrics), at: pointer, contentMoved: contentMoved,
-                from: carry)
+                rests: rests, from: carry)
         else { return }
         show(next)
     }
@@ -783,6 +860,7 @@ final class BrowserSidebarReorderState {
             geometry.registerHeld()
             stagedLift = nil
             cancelStagedLiftExpiration()
+            stopAwaitingRest()
             show(nil)
         }
         guard constraintMessage == nil, let lift, let plan = lift.plan, let place = carry?.place else { return nil }
@@ -804,6 +882,7 @@ final class BrowserSidebarReorderState {
         geometry.registerHeld()
         stagedLift = nil
         cancelStagedLiftExpiration()
+        stopAwaitingRest()
         show(nil)
     }
 
@@ -828,8 +907,22 @@ final class BrowserSidebarReorderState {
     /// How far the row `id` of `space` steps aside for the lift, while the
     /// core lays out no room for it.
     func displacement(for id: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment) -> CGSize {
-        guard sidebarInsertion(in: space) != nil else { return .zero }
-        return shifts[id] ?? .zero
+        guard sidebarInsertion(in: space) != nil, let shift = shifts[id] else { return .zero }
+        return CGSize(width: shift.x, height: shift.y)
+    }
+
+    /// How far the row `id` of a strip of the layout stands from where it
+    /// was drawn, and how much longer it grows along the strip, as the core
+    /// moves the strip's rows for the lift; nil for one it leaves in place.
+    func step(of id: BrowserSidebarReorderItemID) -> CarryRowShift? {
+        guard isLayoutActive else { return nil }
+        return shifts[id]
+    }
+
+    /// How far the mark `key` among a strip's rows stands from where it was
+    /// drawn.
+    func markShift(of key: UUID) -> CGSize {
+        markShifts[key] ?? .zero
     }
 
     func incomingLiftReservationHeight(

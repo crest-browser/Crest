@@ -6,8 +6,8 @@ namespace CrestCore.Contracts;
 public sealed record CarrySectionZone(CarrySection List) : CarryZoneTarget {
     #region Static Variables
 
-    /// The most a list inside a folder draws its aim in from its top and
-    /// bottom, leaving the folder's own edges to the folder around it.
+    /// The most a list inside a folder draws its aim in from its ends along
+    /// its line, leaving the folder's own edges to the folder around it.
     private const double FolderListInset = 8;
 
     #endregion
@@ -31,15 +31,15 @@ public sealed record CarrySectionZone(CarrySection List) : CarryZoneTarget {
     internal override CarryTarget? Aim(CarryAim aim, CarryZone zone) => aim.InsertionTarget(List, zone);
 
     internal override LayoutFrame? Project(LayoutFrame frame, CarryZone zone, CarryLayout layout) {
-        if (!zone.Arrangement.GivesWayDown) return frame;
+        if (!zone.Arrangement.GivesWay) return frame;
         if (List.ParentFolderId is { } parent && layout.Hides(new CarryRowId(SidebarRowKind.Folder, parent))) return null;
-        return layout.Projected(frame, layout.HoldsGap(List, frame));
+        return layout.Projected(frame, zone.Holder, zone.Arrangement, layout.HoldsGap(List, frame, zone.Holder));
     }
 
-    internal override LayoutFrame AimingFrame(LayoutFrame frame) {
+    internal override LayoutFrame AimingFrame(LayoutFrame frame, CarryArrangement arrangement) {
         if (List.ParentFolderId is null) return frame;
-        double inset = Math.Min(FolderListInset, frame.Height / 4);
-        return frame.Inset(top: inset, bottom: inset);
+        var axis = arrangement.Axis;
+        return axis.Inset(frame, Math.Min(FolderListInset, axis.Length(frame) / 4));
     }
 
     #endregion

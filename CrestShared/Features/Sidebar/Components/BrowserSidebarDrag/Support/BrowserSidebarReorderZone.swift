@@ -54,9 +54,17 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
     /// Space's page, such as the Space switcher's or the page area's. A lift
     /// aimed at one Space's column reaches only its zones and those of none.
     var space: BrowserSpaceRuntimeAssignment? = nil
+    /// The strip of the layout that drew the zone, or nil for a sidebar's.
+    var holder: UUID? = nil
+    /// How the zone's holder lays its rows out, or nil for as its section
+    /// stands in a sidebar.
+    var arrangement: CarryArrangement? = nil
+    /// How long a row carried in from elsewhere stands along the zone's
+    /// line, or nil for as tall as a sidebar's row.
+    var arrivingLength: CGFloat? = nil
 
     /// Whether the zone lays its rows out as tiles: the pinned tabs.
-    private var laysOutTiles: Bool { target.section?.usesGridOrdering == true }
+    private var laysOutTiles: Bool { arrangement == nil && target.section?.usesGridOrdering == true }
 
     // MARK: - Actions - Carrying
 
@@ -67,8 +75,10 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
     func carryZone(scrollRegionID: UUID?, viewportID: UUID?) -> CarryZone {
         CarryZone(
             target: target.carry, frame: LayoutFrame(frame), minimumHeight: minimumHeight, spaceID: space?.spaceID,
-            scrollRegionID: scrollRegionID, viewportID: viewportID, holder: nil,
-            arrangement: laysOutTiles ? pinnedArrangement.carryArrangement : target.section?.arrangement ?? .listDown,
-            tiles: laysOutTiles ? pinnedArrangement.carryTiles(width: frame.width, touch: supportsTouch) : nil)
+            scrollRegionID: scrollRegionID, viewportID: viewportID, holder: holder,
+            arrangement: arrangement
+                ?? (laysOutTiles ? pinnedArrangement.carryArrangement : target.section?.arrangement ?? .listDown),
+            tiles: laysOutTiles ? pinnedArrangement.carryTiles(width: frame.width, touch: supportsTouch) : nil,
+            arrivingLength: arrivingLength.map(Double.init))
     }
 }

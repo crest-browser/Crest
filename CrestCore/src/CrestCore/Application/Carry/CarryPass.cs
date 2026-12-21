@@ -44,6 +44,9 @@ internal sealed partial class CarryPass {
     private Rejection? refusal;
     private bool enteredPage;
 
+    /// The pointer has held still where it stands for a moment.
+    private bool rests;
+
     private CarryMetrics Metrics => scene.Metrics;
 
     /// Where the lifted row stood as the layout last measured it.
@@ -82,8 +85,9 @@ internal sealed partial class CarryPass {
     #region Actions - Stepping
 
     /// The carry once the pointer stands at `at`, after the content under it
-    /// scrolled when `contentMoved`.
-    internal CarryState Step(CarryPoint at, bool contentMoved) {
+    /// scrolled when `contentMoved`, held still there a moment when `rests`.
+    internal CarryState Step(CarryPoint at, bool contentMoved, bool rests) {
+        this.rests = rests;
         if (begins) {
             Begin(at);
         } else {
@@ -110,15 +114,9 @@ internal sealed partial class CarryPass {
         shape = null;
         refusal = null;
         if (source is not null) {
-            IReadOnlyList<LayoutFrame> removed = [];
-            double? batch = null;
-            if (lift.Picks is not null) {
-                removed = [.. carried.Where(row => row.Arrangement.GivesWayDown).Select(row => row.Frame)];
-                batch = carried.Sum(row => row.Arrangement.GivesWayDown ? row.Frame.Height : Metrics.PreviewRowHeight);
-            }
-            layout = new CarryLayout(lift.Item.Row, source, [.. carried.Select(row => row.Key).Concat(hiddenRowIds).Distinct()],
-                Gap: null, ClosesSource: lift.Arrangement.GivesWayDown, Grids: [], removed, batch, GapHeight: 0)
-                .Holding(source, Metrics.RowHeight);
+            IReadOnlyList<CarryRow> removed = lift.Picks is null ? [] : [.. carried.Where(row => row.Arrangement.GivesWay)];
+            layout = new CarryLayout(lift.Item.Row, source, lift.Holder, lift.Arrangement,
+                [.. carried.Select(row => row.Key).Concat(hiddenRowIds).Distinct()], Gap: null, Grids: [], removed, GapLength: 0);
             var ordered = scene.Run(lift.Section, lift.SpaceId, lift.Holder);
             List<CarryRow> candidates = [.. ordered.Where(row => !layout.Hides(row.Key))];
             int index = ordered.TakeWhile(row => row.Key != lift.Item.Row).Count(row => !layout.Hides(row.Key));
@@ -181,9 +179,10 @@ internal sealed partial class CarryPass {
     }
 
     /// Where a carry passes rows from: the pointer, or a tall block's moving
-    /// edge while it heads up or down its own Space.
+    /// edge while it heads up or down a column of its own Space.
     private CarryPoint InsertionProbe() {
-        if (layout is null || lifted.Height <= Metrics.RowHeight * CarryAim.TallRows || direction == 0
+        if (layout is null || lift.Arrangement.Axis != CarryAxis.Down || lifted.Height <= Metrics.RowHeight * CarryAim.TallRows
+            || direction == 0
             || (aimedSpaceId is not null && aimedSpaceId != lift.SpaceId))
             return pointer;
         double top = pointer.Y - grab.Y;
@@ -201,12 +200,14 @@ internal sealed partial class CarryPass {
     }
 
     /// The rows inside a lifted folder at `source`, which ride along with it,
-    /// placed from its own corner.
+    /// after its own heading along its line, placed from its own corner.
     private IReadOnlyList<CarryRow> Contents(LayoutFrame? source) {
         if (!lift.Item.CarriesContents || source is null) return [];
+        var axis = lift.Arrangement.Axis;
         return [.. scene.Placed(lift.SpaceId)
-            .Where(row => row.Shown && row.Key != lift.Item.Row && source.Contains(row.Frame) && row.Frame.Y > source.Y)
-            .OrderBy(row => row.Frame.Y).Select(row => row with { Frame = row.Frame.Offset(-source.X, -source.Y) })];
+            .Where(row => row.Shown && row.Key != lift.Item.Row && row.Holder == lift.Holder && source.Contains(row.Frame)
+                && axis.Start(row.Frame) > axis.Start(source))
+            .OrderBy(row => axis.Start(row.Frame)).Select(row => row with { Frame = row.Frame.Offset(-source.X, -source.Y) })];
     }
 
     #endregion

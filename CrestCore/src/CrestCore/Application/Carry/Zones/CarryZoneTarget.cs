@@ -54,8 +54,9 @@ public abstract record CarryZoneTarget {
 
     #region Actions - Aiming
 
-    /// The part of `frame` the pointer aims at the zone through.
-    internal virtual LayoutFrame AimingFrame(LayoutFrame frame) => frame;
+    /// The part of `frame`, along the line `arrangement` lays it out in, the
+    /// pointer aims at the zone through.
+    internal virtual LayoutFrame AimingFrame(LayoutFrame frame, CarryArrangement arrangement) => frame;
 
     #endregion
 }

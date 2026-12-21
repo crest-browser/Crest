@@ -96,11 +96,13 @@ internal sealed class CarryAim {
     }
 
     /// The part of the tab row `drop` the pointer lights, among those the
-    /// lift's drop targets offer.
+    /// lift's drop targets offer, across the row, or across all the parts of
+    /// a chip in a line that runs across.
     internal CarryTarget? TabDropTarget(CarryTabDrop drop) {
         if (Row(drop.Row) is not { } row || Placed(row) is not { } frame) return null;
         var parts = drop.Parts(Lift.Targets);
-        return parts.Count == 0 ? null : new CarryOnTab(drop.Row, parts, CarryTabDrop.PartAt(pointer.X, frame, parts.Count));
+        var across = row.Arrangement.RunsAcross ? PartsFrame(frame, row.Arrangement, scene.Metrics.PartsReach) : frame;
+        return parts.Count == 0 ? null : new CarryOnTab(drop.Row, parts, CarryTabDrop.PartAt(pointer.X, across, parts.Count));
     }
 
     /// The slot among the cards the page shows for `spaceId` the pointer has
@@ -112,14 +114,19 @@ internal sealed class CarryAim {
         return new CarryIntoSplit(spaceId, cards.TakeWhile(frame => pointer.X > frame.MidX).Count());
     }
 
-    /// How far into a row's edges its middle starts, for a row `height` tall.
-    internal static double EdgeBand(double height) => height * (1 - NestBand) / 2;
+    /// How far into a row's edges its middle starts, for a row `length` long
+    /// along its line.
+    internal static double EdgeBand(double length) => length * (1 - NestBand) / 2;
 
-    /// The middle of a row at `frame`, which takes a carry into it.
-    internal static LayoutFrame NestingFrame(LayoutFrame frame) {
-        double band = EdgeBand(frame.Height);
-        return frame.Inset(top: band, bottom: band);
-    }
+    /// The middle of a row at `frame` along the line `arrangement` lays it
+    /// out in, which takes a carry into it.
+    internal static LayoutFrame NestingFrame(LayoutFrame frame, CarryArrangement arrangement) =>
+        arrangement.Axis.Inset(frame, EdgeBand(arrangement.Axis.Length(frame)));
+
+    /// Where the parts of a chip at `frame` lie along the line `arrangement`
+    /// lays it out in: over the chip, and at least `reach` about its middle.
+    internal static LayoutFrame PartsFrame(LayoutFrame frame, CarryArrangement arrangement, double reach) =>
+        arrangement.Axis.Reaching(frame, reach);
 
     #endregion
 
@@ -131,20 +138,24 @@ internal sealed class CarryAim {
     private CarryZone? Aimed(CarryPoint point, IReadOnlyList<CarryZone> available) {
         List<CarryZone> usable = [.. available.Where(zone => zone.Target.Accepts(Lift) && Lift.Offers(zone))];
         CarryZone? innermost = null;
-        foreach (var zone in usable.Where(zone => zone.Target.AimingFrame(zone.Frame).Contains(point.X, point.Y)))
+        foreach (var zone in usable.Where(zone => zone.Target.AimingFrame(zone.Frame, zone.Arrangement).Contains(point.X, point.Y)))
             if (innermost is null || IsLessSpecific(innermost, zone)) innermost = zone;
         if (innermost is not null && !innermost.Target.IsPage) return innermost;
         return NearestList(point, usable) ?? innermost;
     }
 
-    /// The list across from `point` nearest above or below it within reach,
-    /// the more specific of two as near.
+    /// The list beside `point` nearest before or after it along its line
+    /// within reach, the pointer no further beside the line than the list
+    /// reaches, the more specific of two as near.
     private static CarryZone? NearestList(CarryPoint point, IReadOnlyList<CarryZone> usable) {
         CarryZone? nearest = null;
         double nearestDistance = 0;
         foreach (var zone in usable) {
-            if (zone.Target.Section is null || point.X < zone.Frame.X || point.X > zone.Frame.MaxX) continue;
-            double distance = point.Y < zone.Frame.Y ? zone.Frame.Y - point.Y : point.Y > zone.Frame.MaxY ? point.Y - zone.Frame.MaxY : 0;
+            if (zone.Target.Section is null) continue;
+            var axis = zone.Arrangement.Axis;
+            double beside = axis.CrossDistance(point, zone.Frame);
+            if (beside > zone.Arrangement.ReachBeside) continue;
+            double distance = axis.Distance(point, zone.Frame) + beside;
             if (distance > Slop) continue;
             if (nearest is null || (distance == nearestDistance ? IsLessSpecific(nearest, zone) : distance < nearestDistance)) {
                 nearest = zone;
@@ -162,11 +173,13 @@ internal sealed class CarryAim {
         return zone.Frame.Width * zone.Frame.Height > other.Frame.Width * other.Frame.Height;
     }
 
-    /// Whether a folder carried in its own Space may aim at `zone`'s list: no
-    /// deeper than it stood, and a level deeper for each indent the pointer
-    /// moved past where it grabbed the folder.
+    /// Whether a folder carried down a column of its own Space may aim at
+    /// `zone`'s list there: no deeper than it stood, and a level deeper for
+    /// each indent the pointer moved past where it grabbed the folder.
     private bool AllowsNesting(CarryZone zone) {
-        if (!Lift.Item.NestsByIndent || SpaceId != Lift.SpaceId || zone.Target.Section is not { } section) return true;
+        if (!Lift.Item.NestsByIndent || SpaceId != Lift.SpaceId || zone.Target.Section is not { } section
+            || zone.Holder != Lift.Holder || Lift.Arrangement.Axis != CarryAxis.Down)
+            return true;
         double start = (layout?.SourceFrame.X ?? 0) + grab.X;
         int extraDepth = Math.Max(0, (int)Math.Truncate((pointer.X - start) / scene.Metrics.FolderIndent));
         return FolderDepth(section) <= FolderDepth(Lift.Section) + extraDepth;
@@ -186,8 +199,8 @@ internal sealed class CarryAim {
     private CarryPoint SteadyProbe(IReadOnlyList<CarryRow> candidates) {
         if (layout?.GapFrame is not { } gap) return probe;
         double rowHeight = scene.Metrics.RowHeight;
-        var split = candidates.FirstOrDefault(row => row.Key.Kind.GroupsTabs && row.Frame.Height > rowHeight * TallRows
-            && row.Frame.Contains(probe.X, probe.Y));
+        var split = candidates.FirstOrDefault(row => row.Key.Kind.GroupsTabs && row.Arrangement.Axis == CarryAxis.Down
+            && row.Frame.Height > rowHeight * TallRows && row.Frame.Contains(probe.X, probe.Y));
         if (split is null) return probe;
         double edge = EdgeBand(rowHeight);
         if (probe.Y <= split.Frame.Y + edge || probe.Y >= split.Frame.MaxY - edge) return probe;
@@ -208,7 +221,7 @@ internal sealed class CarryAim {
     /// Space's tile layout places it, any other row where it makes room, or
     /// null where the carry holds it.
     private LayoutFrame? Aligned(CarryRow row) =>
-        !row.Arrangement.GivesWayDown && tiles is not null ? tiles.Frame(row.Key) : Placed(row);
+        !row.Arrangement.GivesWay && tiles is not null ? tiles.Frame(row.Key) : Placed(row);
 
     #endregion
 }

@@ -1,13 +1,17 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 /// How the rows make room while a carry holds a measured row: the row it
-/// lifted from `SourceFrame` and the rows it hides; the room `Gap` opens,
-/// `GapHeight` tall; whether the lifted row's room closes in its column,
-/// which a tile's does not; the tile layouts that grow or shrink; the frames a
-/// lifted selection leaves; and the height of the rows a selection carries.
-public sealed record CarryLayout(CarryRowId SourceId, LayoutFrame SourceFrame, IReadOnlyList<CarryRowId> HiddenIds,
-    CarryGap? Gap, bool ClosesSource, IReadOnlyList<CarryGrid> Grids, IReadOnlyList<LayoutFrame> RemovedFrames,
-    double? BatchHeight, double GapHeight) {
+/// lifted from `SourceFrame`, drawn by `SourceHolder` as `SourceArrangement`
+/// lays it out, and the rows it hides; the room `Gap` opens, `GapLength` long
+/// along its list; the tile layouts that grow or shrink; and the rows a
+/// lifted selection takes out of its lists. A row's room closes along its
+/// line where it gives way, which a tile's does not, and the room opens along
+/// the line of the list it opens in.
+public sealed record CarryLayout(CarryRowId SourceId, LayoutFrame SourceFrame, Guid? SourceHolder,
+    CarryArrangement SourceArrangement, IReadOnlyList<CarryRowId> HiddenIds, CarryGap? Gap, IReadOnlyList<CarryGrid> Grids,
+    IReadOnlyList<CarryRow> Removed, double GapLength) {
     #region Static Variables
 
     /// How near two edges must come to count as meeting.
@@ -20,17 +24,28 @@ public sealed record CarryLayout(CarryRowId SourceId, LayoutFrame SourceFrame, I
     /// Where the open room stands once the rows around it settle, or null
     /// while it opens none.
     [Resolved]
-    public LayoutFrame? GapFrame => Gap is { } gap ? new(gap.Frame.X, Resting(gap.Frame.Y, gap.Frame), gap.Frame.Width, GapHeight) : null;
+    public LayoutFrame? GapFrame => Gap is { } gap
+        ? gap.Arrangement.Axis.Placed(gap.Frame, Resting(gap.Arrangement.Axis.Start(gap.Frame), gap.Frame, gap.Holder, gap.Arrangement.Axis),
+            GapLength)
+        : null;
+
+    /// Whether the lifted row's room closes along its line, as a row's does
+    /// and a tile's does not.
+    internal bool ClosesSource => SourceArrangement.GivesWay;
+
+    /// The rooms that close as the carry takes rows out of their lists: those
+    /// of a lifted selection's rows, or else the lifted row's where it gives
+    /// way.
+    private IEnumerable<(LayoutFrame Frame, Guid? Holder, CarryAxis Axis)> Closing =>
+        Removed.Count > 0 ? Removed.Select(row => (row.Frame, row.Holder, row.Arrangement.Axis))
+            : ClosesSource ? [(SourceFrame, SourceHolder, SourceArrangement.Axis)] : [];
 
     #endregion
 
     #region Actions - Sizing
 
-    /// The layout with the lifted row at `source`, its room `rowHeight` tall
-    /// when the row is a tile, as tall as the row otherwise, or as tall as the
-    /// selection it carries.
-    internal CarryLayout Holding(LayoutFrame source, double rowHeight) =>
-        this with { SourceFrame = source, GapHeight = BatchHeight ?? (ClosesSource ? source.Height : rowHeight) };
+    /// The layout with the lifted row at `source`.
+    internal CarryLayout Holding(LayoutFrame source) => this with { SourceFrame = source };
 
     #endregion
 
@@ -42,43 +57,55 @@ public sealed record CarryLayout(CarryRowId SourceId, LayoutFrame SourceFrame, I
     /// Where `row` stands once the rows make room, or null where the carry
     /// hides it. A tile stands where the tile layout places it.
     internal LayoutFrame? Frame(CarryRow row) {
-        if (!row.Arrangement.GivesWayDown) return row.Frame;
+        if (!row.Arrangement.GivesWay) return row.Frame;
         if (Hides(row.Key)) return null;
-        return Projected(row.Frame, containsGap: row.Key.Kind.OpensList && Gap?.ContainingFolders.Contains(row.Key.Id) == true);
+        return Projected(row.Frame, row.Holder, row.Arrangement,
+            containsGap: row.Key.Kind.OpensList && Gap?.ContainingFolders.Contains(row.Key.Id) == true);
     }
 
-    /// Whether a list `section` at `frame` holds the open room: it is the
-    /// room's list, it stands in a folder around it, or it reaches over it.
-    internal bool HoldsGap(CarrySection section, LayoutFrame frame) =>
-        Gap is { } gap && (section == gap.Section
+    /// Whether a list `section` at `frame`, drawn by `holder`, holds the
+    /// open room: it is the room's list, it stands in a folder around it, or
+    /// it reaches over it along its line.
+    internal bool HoldsGap(CarrySection section, LayoutFrame frame, Guid? holder) {
+        if (Gap is not { } gap || holder != gap.Holder) return false;
+        var axis = gap.Arrangement.Axis;
+        double at = axis.Start(gap.Frame);
+        return section == gap.Section
             || (section.ParentFolderId is { } parent && gap.ContainingFolders.Contains(parent))
-            || (frame.Y < gap.Frame.Y && frame.MaxY >= gap.Frame.Y));
-
-    /// Where `frame` stands once the rows above it settle, taller by the open
-    /// room where it holds it, or below the room where it stands under it.
-    internal LayoutFrame Projected(LayoutFrame frame, bool containsGap) {
-        double top = Resting(frame.Y, frame);
-        LayoutFrame result = new(frame.X, top, frame.Width, Math.Max(0, Resting(frame.MaxY, frame) - top));
-        if (Gap is not { } gap || GapFrame is not { } room || !SharesColumn(frame, gap.Frame)) return result;
-        if (containsGap) return result with { Height = result.Height + GapHeight };
-        return result.Y >= room.Y - EdgeTolerance ? result with { Y = result.Y + GapHeight } : result;
+            || (axis.Start(frame) < at && axis.End(frame) >= at);
     }
 
-    /// Where a point at `y` in the column of `frame` settles: up by the rows
-    /// the carry lifted above it, and down or up by the tile layouts above it
-    /// that grow or shrink.
-    private double Resting(double y, LayoutFrame frame) {
-        double result = y;
-        if (SharesColumn(frame, SourceFrame)) {
-            IReadOnlyList<LayoutFrame> intervals = RemovedFrames.Count > 0 ? RemovedFrames : ClosesSource ? [SourceFrame] : [];
-            result -= intervals.Sum(interval => Math.Min(interval.Height, Math.Max(0, y - interval.Y)));
+    /// Where `frame`, drawn by `holder` as `arrangement` lays it out, stands
+    /// once the rows before it along its line settle, longer by the open room
+    /// where it holds it, or past the room where it stands after it.
+    internal LayoutFrame Projected(LayoutFrame frame, Guid? holder, CarryArrangement arrangement, bool containsGap) {
+        var axis = arrangement.Axis;
+        double start = Resting(axis.Start(frame), frame, holder, axis);
+        var result = axis.Placed(frame, start, Resting(axis.End(frame), frame, holder, axis) - start);
+        if (Gap is not { } gap || GapFrame is not { } room || holder != gap.Holder || axis != gap.Arrangement.Axis
+            || !axis.SharesLine(frame, gap.Frame))
+            return result;
+        if (containsGap) return axis.Placed(result, axis.Start(result), axis.Length(result) + GapLength);
+        return axis.Start(result) >= axis.Start(room) - EdgeTolerance
+            ? axis.Placed(result, axis.Start(result) + GapLength, axis.Length(result))
+            : result;
+    }
+
+    /// Where a point `at` along `axis` in the line of `frame`, drawn by
+    /// `holder`, settles: back by the rows the carry lifted before it in that
+    /// line, and, down a sidebar's column, down or up by the tile layouts
+    /// above it that grow or shrink.
+    private double Resting(double at, LayoutFrame frame, Guid? holder, CarryAxis axis) {
+        double result = at;
+        foreach (var closing in Closing)
+            if (closing.Holder == holder && closing.Axis == axis && axis.SharesLine(frame, closing.Frame))
+                result -= Math.Min(axis.Length(closing.Frame), Math.Max(0, at - axis.Start(closing.Frame)));
+        if (holder is null && axis == CarryAxis.Down) {
+            foreach (var grid in Grids)
+                if (axis.SharesLine(frame, grid.Frame) && at >= grid.Frame.MaxY - EdgeTolerance) result += grid.HeightDelta;
         }
-        foreach (var grid in Grids)
-            if (SharesColumn(frame, grid.Frame) && y >= grid.Frame.MaxY - EdgeTolerance) result += grid.HeightDelta;
         return result;
     }
-
-    private static bool SharesColumn(LayoutFrame frame, LayoutFrame other) => frame.MaxX > other.X && frame.X < other.MaxX;
 
     #endregion
 }

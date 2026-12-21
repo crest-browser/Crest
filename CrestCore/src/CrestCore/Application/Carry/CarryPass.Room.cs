@@ -12,15 +12,15 @@ internal sealed partial class CarryPass {
     /// never moves out from under the pointer.
     private void RefreshLayout() {
         if (layout is null) return;
-        var next = layout.Holding(scene.Row(lift.Item.Row, lift.SpaceId)?.Frame ?? layout.SourceFrame, Metrics.RowHeight);
+        var next = layout.Holding(scene.Row(lift.Item.Row, lift.SpaceId)?.Frame ?? layout.SourceFrame);
         var insertion = refusal is null ? target?.Insertion : null;
         List<Guid> gridSpaces = [lift.SpaceId];
         if (insertion is not null && insertion.SpaceId != lift.SpaceId) gridSpaces.Add(insertion.SpaceId);
         List<CarryGrid> grids = [];
         foreach (var spaceId in gridSpaces) {
             if (TilesIn(spaceId) is not { } tiles) continue;
-            bool resizes = (spaceId == lift.SpaceId && !lift.Arrangement.GivesWayDown)
-                || (insertion?.SpaceId == spaceId && !insertion.Arrangement.GivesWayDown);
+            bool resizes = (spaceId == lift.SpaceId && !lift.Arrangement.GivesWay)
+                || (insertion?.SpaceId == spaceId && !insertion.Arrangement.GivesWay);
             grids.Add(new(tiles.Bounds, resizes ? Math.Max(tiles.EmptyHeight, tiles.Height) - tiles.Bounds.Height : 0));
         }
         next = next with { Grids = grids, Gap = null };
@@ -34,8 +34,9 @@ internal sealed partial class CarryPass {
         var gapInsertionTarget = target;
         if (target?.LandingRow is { } rowId && layout.GapFrame is { } gap) {
             var spaceId = aimedSpaceId ?? lift.SpaceId;
-            var frame = scene.Row(rowId, spaceId) is { } row ? Placed(row) : null;
-            if (frame is not null && Math.Min(Math.Abs(frame.MaxY - gap.Y), Math.Abs(gap.MaxY - frame.Y)) < gap.Height / 2) {
+            var row = scene.Row(rowId, spaceId);
+            var frame = row is null ? null : Placed(row);
+            if (frame is not null && row is not null && Beside(frame, row, gap)) {
                 next = next with { Gap = layout.Gap };
                 gapTarget = heldGapTarget;
             } else if (InsertionBeside(rowId, spaceId) is { } beside) {
@@ -46,17 +47,46 @@ internal sealed partial class CarryPass {
                 gapTarget = heldGapTarget;
             }
         }
-        if (gapInsertion is not null && gapInsertion.Arrangement.GivesWayDown && Opened(gapInsertion, next) is { } opened) {
-            next = next with { Gap = opened };
+        if (gapInsertion is not null && gapInsertion.Arrangement.GivesWay && Opened(gapInsertion, next) is { } opened) {
+            next = next with { Gap = opened, GapLength = RoomLength(gapInsertion, next.SourceFrame) };
             gapTarget = gapInsertionTarget;
         }
         layout = next;
     }
 
+    /// Whether the open room at `gap` stands against `row`, which stands at
+    /// `frame`, along their line: nearer either end of it than half the
+    /// room's length.
+    private bool Beside(LayoutFrame frame, CarryRow row, LayoutFrame gap) {
+        if (layout?.Gap is not { } open || row.Holder != open.Holder || row.Arrangement.Axis != open.Arrangement.Axis) return false;
+        var axis = open.Arrangement.Axis;
+        return Math.Min(Math.Abs(axis.End(frame) - axis.Start(gap)), Math.Abs(axis.End(gap) - axis.Start(frame))) < axis.Length(gap) / 2;
+    }
+
+    /// How long the room `insertion` opens stands along its list: as long as
+    /// the lifted row at `source`, or the rows of a lifted selection, where
+    /// the list lays them out as they stood, and otherwise as long as a row
+    /// arriving there stands, or a sidebar's row, for each row carried in.
+    private double RoomLength(CarryInsert insertion, LayoutFrame source) {
+        var axis = insertion.Arrangement.Axis;
+        double? arriving = ArrivingLength(insertion);
+        if (lift.Picks is null) return lift.Arrangement == insertion.Arrangement ? axis.Length(source) : arriving ?? Metrics.RowHeight;
+        return carried.Sum(row => row.Arrangement == insertion.Arrangement ? axis.Length(row.Frame)
+            : arriving ?? (row.Arrangement.GivesWay ? Metrics.RowHeight : Metrics.PreviewRowHeight));
+    }
+
+    /// How long a row carried in from another holder stands along the list
+    /// `insertion` lands in, as its zone says, or null where its rows stand
+    /// as tall as the sidebar's.
+    private double? ArrivingLength(CarryInsert insertion) =>
+        scene.Zones.FirstOrDefault(zone => zone.Target.Section == insertion.Section && zone.Holder == insertion.Holder
+            && (zone.SpaceId is null || zone.SpaceId == insertion.SpaceId) && zone.ArrivingLength is not null)?.ArrivingLength;
+
     /// The gap `insertion` opens in its list as `next` lays the rows out:
     /// before the row it lands before, after the list's last, or in an empty
     /// list where its zone ends, or null where the list shows nowhere.
     private CarryGap? Opened(CarryInsert insertion, CarryLayout next) {
+        var axis = insertion.Arrangement.Axis;
         List<CarryRow> candidates = [.. scene.Run(insertion.Section, insertion.SpaceId, insertion.Holder).Where(row => !next.Hides(row.Key))];
         CarryAnchor anchor;
         LayoutFrame frame;
@@ -65,11 +95,11 @@ internal sealed partial class CarryPass {
             frame = before.Frame;
         } else if (candidates.LastOrDefault() is { } last) {
             anchor = new CarryAfterRow(last.Key);
-            frame = new(last.Frame.X, last.Frame.MaxY, last.Frame.Width, 0);
-        } else if (RestingZone(zone => zone.Target.Section == insertion.Section, insertion.SpaceId,
+            frame = axis.Edge(last.Frame, axis.End(last.Frame));
+        } else if (RestingZone(zone => zone.Target.Section == insertion.Section && zone.Holder == insertion.Holder, insertion.SpaceId,
             insertion.SpaceId == lift.SpaceId ? next.SourceFrame : ColumnFrame(insertion.SpaceId)) is { } zone) {
             anchor = new CarryInEmptyList();
-            frame = new(zone.Frame.X, zone.Frame.MaxY, zone.Frame.Width, 0);
+            frame = axis.Edge(zone.Frame, axis.End(zone.Frame));
         } else {
             return null;
         }
@@ -79,7 +109,7 @@ internal sealed partial class CarryPass {
             parents.Add(id);
             parent = scene.Row(new CarryRowId(SidebarRowKind.Folder, id), insertion.SpaceId)?.Section.ParentFolderId;
         }
-        return new CarryGap(insertion.Section, insertion.SpaceId, anchor, frame, parents);
+        return new CarryGap(insertion.Section, insertion.SpaceId, anchor, frame, parents, insertion.Holder, insertion.Arrangement);
     }
 
     /// The landing beside the row `rowId` on the side the open gap is on, or
@@ -87,12 +117,14 @@ internal sealed partial class CarryPass {
     private CarryInsert? InsertionBeside(CarryRowId rowId, Guid spaceId) {
         if (layout?.GapFrame is not { } gap || scene.Row(rowId, spaceId) is not { } row) return null;
         var item = row.Parent is { } parent ? scene.Row(parent, spaceId) ?? row : row;
-        if (!item.Arrangement.GivesWayDown || Placed(item) is not { } frame) return null;
+        if (!item.Arrangement.GivesWay || Placed(item) is not { } frame) return null;
         List<CarryRow> candidates = [.. scene.Run(item.Section, spaceId, item.Holder)
             .Where(candidate => candidate.Key != lift.Item.Row && !rowIds.Contains(candidate.Key))];
         int position = candidates.FindIndex(candidate => candidate.Key == item.Key);
         if (position < 0) return null;
-        int index = gap.MidY < frame.MidY ? position : position + 1;
+        var axis = item.Arrangement.Axis;
+        bool inLine = layout.Gap is { } open && open.Holder == item.Holder && open.Arrangement.Axis == axis;
+        int index = !inLine || axis.Middle(gap) < axis.Middle(frame) ? position : position + 1;
         CarryInsert beside = new(item.Section, index < candidates.Count ? candidates[index].Key : null, index, spaceId, item.Holder,
             item.Arrangement);
         return lift.Targets.Refusal is not null || beside.IsOffered(lift) ? beside : null;
@@ -118,7 +150,7 @@ internal sealed partial class CarryPass {
     private (IReadOnlySet<CarryRowId> Lifted, int? InsertionIndex) PinSlots(Guid spaceId) {
         if (!lift.Item.TakesTileSlot) return (new HashSet<CarryRowId>(), null);
         bool leaves = lift.SpaceId == spaceId;
-        int? insertionIndex = target?.Insertion is { } insertion && insertion.SpaceId == spaceId && !insertion.Arrangement.GivesWayDown
+        int? insertionIndex = target?.Insertion is { } insertion && insertion.SpaceId == spaceId && !insertion.Arrangement.GivesWay
             && refusal is null ? insertion.Index : null;
         if (!leaves) return (new HashSet<CarryRowId>(), insertionIndex);
         return (new HashSet<CarryRowId>(rowIds) { lift.Item.Row }, insertionIndex);

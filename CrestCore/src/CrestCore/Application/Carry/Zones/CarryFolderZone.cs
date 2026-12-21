@@ -25,9 +25,11 @@ public sealed record CarryFolderZone(Guid FolderId) : CarryZoneTarget {
         aim.Lift.Item.Row == new CarryRowId(SidebarRowKind.Folder, FolderId) ? null : new CarryIntoFolder(FolderId, aim.SpaceId);
 
     internal override LayoutFrame? Project(LayoutFrame frame, CarryZone zone, CarryLayout layout) =>
-        layout.Hides(new CarryRowId(SidebarRowKind.Folder, FolderId)) ? null : layout.Projected(frame, containsGap: false);
+        layout.Hides(new CarryRowId(SidebarRowKind.Folder, FolderId)) ? null
+            : layout.Projected(frame, zone.Holder, zone.Arrangement, containsGap: false);
 
-    internal override LayoutFrame AimingFrame(LayoutFrame frame) => CarryAim.NestingFrame(frame);
+    internal override LayoutFrame AimingFrame(LayoutFrame frame, CarryArrangement arrangement) =>
+        CarryAim.NestingFrame(frame, arrangement);
 
     #endregion
 }

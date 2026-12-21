@@ -23,7 +23,7 @@ internal sealed record CarryTabRowZone(CarryTabDrop Drop) : CarryZoneTarget {
     internal override CarryTarget? Aim(CarryAim aim, CarryZone zone) => aim.TabDropTarget(Drop);
 
     internal override LayoutFrame? Project(LayoutFrame frame, CarryZone zone, CarryLayout layout) =>
-        layout.Hides(Drop.Row) ? null : layout.Projected(frame, containsGap: false);
+        layout.Hides(Drop.Row) ? null : layout.Projected(frame, zone.Holder, zone.Arrangement, containsGap: false);
 
     #endregion
 }

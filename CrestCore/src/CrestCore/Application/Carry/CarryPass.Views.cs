@@ -9,12 +9,15 @@ internal sealed partial class CarryPass {
     /// rows make room: each list of tiles over the whole of its tile layout,
     /// every zone clipped to what its scroll region and viewport show, a list
     /// reaching past its sidebar's trailing edge, and the middle of each tab
-    /// row in view.
+    /// row in view whose holder offers its parts, a chip's reaching over all
+    /// of its parts while the carry aims at them. Where the holder's parts
+    /// wait for the pointer to rest, a tab's middle takes the carry only once
+    /// the pointer rests over it, or while the carry already aims at its parts.
     private List<CarryZone> VisibleZones(Guid spaceId, CarryTileLayout? tiles) {
         List<CarryZone> result = [];
         foreach (var zone in scene.Zones) {
             if (zone.SpaceId is { } zoneSpaceId && zoneSpaceId != spaceId) continue;
-            LayoutFrame? frame = zone.Target.Section is not null && !zone.Arrangement.GivesWayDown && tiles is not null
+            LayoutFrame? frame = zone.Target.Section is not null && !zone.Arrangement.GivesWay && tiles is not null
                 && zone.Frame.Intersects(tiles.Bounds)
                 ? tiles.Bounds with { Height = Math.Max(tiles.Height, tiles.EmptyHeight) }
                 : layout is null ? zone.Frame : zone.Target.Project(zone.Frame, zone, layout);
@@ -33,15 +36,18 @@ internal sealed partial class CarryPass {
             result.Add(zone with { Frame = frame });
         }
         foreach (var (drop, row) in CarryTabDrop.In(scene.Shown(spaceId))) {
-            if (Placed(row) is not { } placed) continue;
-            LayoutFrame? frame = CarryAim.NestingFrame(placed);
+            if (!row.Arrangement.OffersTabParts || Placed(row) is not { } placed) continue;
+            if (row.Arrangement.PartsAwaitRest && !rests && target?.TabDrop?.Row != drop.Row) continue;
+            LayoutFrame? frame = target?.TabDrop?.Row == drop.Row && row.Arrangement.RunsAcross
+                ? CarryAim.PartsFrame(placed, row.Arrangement, Metrics.PartsReach)
+                : CarryAim.NestingFrame(placed, row.Arrangement);
             if (row.ScrollRegionId is { } regionId) {
                 if (scene.ScrollRegion(regionId) is not { } region) continue;
                 frame = frame.Intersection(region);
             }
             if (frame is null || frame.IsEmpty) continue;
             result.Add(new CarryZone(new CarryTabRowZone(drop), frame, MinimumHeight: 0, spaceId, ScrollRegionId: null,
-                ViewportId: null, row.Holder, row.Arrangement, Tiles: null));
+                ViewportId: null, row.Holder, row.Arrangement, Tiles: null, ArrivingLength: null));
         }
         return result;
     }
@@ -55,8 +61,8 @@ internal sealed partial class CarryPass {
         var insertion = target?.Insertion;
         return new(pointer, direction, lifted, grab, carried, aimedSpaceId, target, gapTarget, layout, shape, lastShape, refusal,
             enteredPage, target?.TargetedFolderId, target?.TabDrop, target?.SplitInsertion, Pins(insertion),
-            layout is null && insertion is not null ? Shifts(insertion) : [], layout is null ? Marker(insertion) : null,
-            Reservation(insertion), Landing(), refusal is null ? target?.Place(lift) : null);
+            layout is null ? insertion is not null ? Shifts(insertion) : [] : Steps(), MarkSteps(),
+            layout is null ? Marker(insertion) : null, Reservation(insertion), Landing(), refusal is null ? target?.Place(lift) : null);
     }
 
     /// Where a carry let go now settles: where its landing stands once the
@@ -69,9 +75,9 @@ internal sealed partial class CarryPass {
     }
 
     /// Where the room `insertion` opens stands: the gap a list that gives way
-    /// down opens, or the slot its Space's tiles open.
+    /// opens, or the slot its Space's tiles open.
     internal LayoutFrame? Room(CarryInsert insertion) =>
-        insertion.Arrangement.GivesWayDown ? layout?.GapFrame : TilesIn(insertion.SpaceId)?.GapFrame();
+        insertion.Arrangement.GivesWay ? layout?.GapFrame : TilesIn(insertion.SpaceId)?.GapFrame();
 
     /// Where the row `id` of the Space the carry aims into stands once the
     /// rows make room, or null where it shows nowhere or the carry hides it.
@@ -99,25 +105,63 @@ internal sealed partial class CarryPass {
         return (candidates, dragged < 0 ? candidates.Count : dragged, ordered);
     }
 
-    /// How the rows of a list that gives way down move aside for a carry the
-    /// core cannot lay out, slot by slot.
+    /// How the rows of a list that gives way move aside for a carry the core
+    /// cannot lay out, slot by slot.
     private IReadOnlyList<CarryRowShift> Shifts(CarryInsert insertion) {
-        if (!insertion.Arrangement.GivesWayDown) return [];
+        if (!insertion.Arrangement.GivesWay) return [];
         var (candidates, draggedSlot, ordered) = Order(insertion);
         var slots = insertion.Arrangement.Slots([.. ordered.Select(row => row.Frame)], lifted);
         List<CarryRowShift> result = [];
         for (int index = 0; index < candidates.Count; index++) {
             var moved = slots.Displacement(index, draggedSlot, insertion.Index);
-            if (moved.X != 0 || moved.Y != 0) result.Add(new(candidates[index].Key, moved.X, moved.Y));
+            if (moved.X != 0 || moved.Y != 0) result.Add(new(candidates[index].Key, moved.X, moved.Y, Grows: 0));
+        }
+        return result;
+    }
+
+    /// The Spaces whose holders the carry moves rows in: the one it left,
+    /// and the one it aims into.
+    private IReadOnlyList<Guid> MovingSpaces =>
+        aimedSpaceId is { } aimed && aimed != lift.SpaceId ? [lift.SpaceId, aimed] : [lift.SpaceId];
+
+    /// How far each row in view of a holder whose rows step aside stands from
+    /// where it was drawn once the rows make room, and how much longer it
+    /// grows along its line. A row drawn inside another moves with it.
+    private IReadOnlyList<CarryRowShift> Steps() {
+        if (layout is null) return [];
+        var spaceIds = MovingSpaces;
+        List<CarryRowShift> result = [];
+        foreach (var row in scene.Rows) {
+            if (!row.Shown || row.Parent is not null || !row.Arrangement.StepsAside || !spaceIds.Contains(row.SpaceId)
+                || layout.Frame(row) is not { } placed)
+                continue;
+            var axis = row.Arrangement.Axis;
+            double x = placed.X - row.Frame.X, y = placed.Y - row.Frame.Y, grows = axis.Length(placed) - axis.Length(row.Frame);
+            if (x != 0 || y != 0 || grows != 0) result.Add(new(row.Key, x, y, grows));
+        }
+        return result;
+    }
+
+    /// How far each mark a holder whose rows step aside draws among them
+    /// stands from where it was drawn once the rows make room.
+    private IReadOnlyList<CarryMarkShift> MarkSteps() {
+        if (layout is null) return [];
+        var spaceIds = MovingSpaces;
+        List<CarryMarkShift> result = [];
+        foreach (var mark in scene.Marks) {
+            if (!mark.Arrangement.StepsAside || !spaceIds.Contains(mark.SpaceId)) continue;
+            var placed = layout.Projected(mark.Frame, mark.Holder, mark.Arrangement, containsGap: false);
+            double x = placed.X - mark.Frame.X, y = placed.Y - mark.Frame.Y;
+            if (x != 0 || y != 0) result.Add(new(mark.Key, x, y));
         }
         return result;
     }
 
     /// Where the insertion line stands for a carry the core cannot lay out,
-    /// in a list that gives way down: before the row it lands before, after
-    /// the last, or at the top of a list with no other row.
+    /// in a list that gives way: before the row it lands before, after the
+    /// last, or at the start of a list with no other row.
     private CarryAnchor? Marker(CarryInsert? insertion) {
-        if (insertion is null || !insertion.Arrangement.GivesWayDown) return null;
+        if (insertion is null || !insertion.Arrangement.GivesWay) return null;
         var (candidates, _, _) = Order(insertion);
         if (candidates.Count == 0) return new CarryInEmptyList();
         return insertion.Index < candidates.Count ? new CarryBeforeRow(candidates[insertion.Index].Key)

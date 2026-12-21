@@ -1,11 +1,12 @@
 namespace CrestCore.Contracts;
 
 /// Everything a platform measured for a carry, in window points: the rows it
-/// shows and places, the zones a carry may aim at, each Space's sidebar
-/// column, the sidebar viewports and scroll regions that clip them, the cards
-/// the page shows, and the measures the platform draws by. A platform sends
-/// each row once, the carried row included while its list still places it.
-public sealed record CarryScene(IReadOnlyList<CarryRow> Rows, IReadOnlyList<CarryZone> Zones,
+/// shows and places, the marks drawn among them, the zones a carry may aim
+/// at, each Space's sidebar column, the sidebar viewports and scroll regions
+/// that clip them, the cards the page shows, and the measures the platform
+/// draws by. A platform sends each row once, the carried row included while
+/// its list still places it.
+public sealed record CarryScene(IReadOnlyList<CarryRow> Rows, IReadOnlyList<CarryMark> Marks, IReadOnlyList<CarryZone> Zones,
     IReadOnlyList<CarryColumn> Columns, IReadOnlyList<CarryClip> Viewports, IReadOnlyList<CarryClip> ScrollRegions,
     IReadOnlyList<CarryCard> Cards, CarryMetrics Metrics) {
     #region Actions - Rows
