@@ -531,9 +531,12 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         pageBarHost.lowerHitRegion = NSRect(
             x: bottomSpan.minX - barsFrame.minX, y: pageBarHost.isFlipped ? columnFrame.height - bottomReach : 0,
             width: bottomSpan.width, height: bottomReach)
+        // The corner's pieces stand level with the bar's first row; below
+        // it, whatever the side holds there takes its own presses.
+        let cornerHeight = min(insets.topLeadDepth, barHeight)
         pageBarHost.cornerHitRegion = NSRect(
-            x: leadSpan.minX - barsFrame.minX, y: pageBarHost.isFlipped ? 0 : columnFrame.height - barHeight,
-            width: leadSpan.width, height: barHeight)
+            x: leadSpan.minX - barsFrame.minX, y: pageBarHost.isFlipped ? 0 : columnFrame.height - cornerHeight,
+            width: leadSpan.width, height: cornerHeight)
         if sidebarCarrier.frame != bounds { sidebarCarrier.frame = bounds }
         // The lift, and what lies in it, cover the whole stage.
         if selectionLift.frame != bounds { selectionLift.frame = bounds }

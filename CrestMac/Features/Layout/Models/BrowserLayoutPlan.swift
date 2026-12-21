@@ -458,7 +458,8 @@ struct BrowserLayoutPlan {
             bottomReach: bottom.map { $0.reach(revealed: revealingBottom) } ?? 0,
             pageFloor: pageFloor,
             reach: stageReach,
-            topLead: topLeadWidth(on: barGrid(sidebarWidth: sidebarWidth)))
+            topLead: topLeadWidth(on: barGrid(sidebarWidth: sidebarWidth)),
+            topLeadDepth: Self.barHeight(rows: 1))
     }
 
     /// How far along the top bar from the window's leading edge the pieces
@@ -491,7 +492,9 @@ struct BrowserLayoutPlan {
         for side in [primary, secondary].compactMap({ $0 }) where !side.isRail {
             let width = side.edge == primary?.edge ? primaryWidth(keeping: sidebarWidth) : secondaryWidth
             let grid = BrowserLayoutGrid(width: width)
-            for place in Self.lines(of: side.spaceItems, columns: grid.count, inRail: false, core: core).flatMap(\.places) {
+            for place in Self.lines(of: side.spaceItems, columns: grid.count, inRail: false, core: core).flatMap(
+                \.places)
+            {
                 guard let piece = Self.piece(place.item), piece.kind.role.standsAsPins else { continue }
                 let perRow = BrowserPinnedTabReorderLayout(ids: [])
                     .applyingPreferences(width: grid.span(place.columns), touch: false).rowCapacity
