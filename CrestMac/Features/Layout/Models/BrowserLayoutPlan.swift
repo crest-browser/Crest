@@ -262,19 +262,6 @@ struct BrowserLayoutPlan {
         CGFloat(units) * unit + CGFloat(max(0, units - 1)) * gutter
     }
 
-    /// The least `piece`, standing `height` tall down a side, shrinks to
-    /// where the side runs short: its fewest units. A piece whose role keeps
-    /// its height keeps it, as pins do down a wide side, which stand as tall
-    /// as their grid.
-    static func leastHeight(of piece: LayoutPiece, standing height: CGFloat, inRail: Bool) -> CGFloat {
-        guard !piece.kind.role.keepsHeight, inRail || !piece.kind.role.standsAsPins,
-            let units = inRail ? piece.kind.rail ?? piece.kind.bar : piece.kind.side
-        else { return height }
-        let least = max(1, Int(units.minimum))
-        let pitch = inRail ? nil : rowPitch(of: piece.kind)
-        return min(height, pitch.map { CGFloat(least) * $0 } ?? span(least))
-    }
-
     /// Whether `piece` grows down a wide side into what the side has left.
     nonisolated static func growsDownSide(_ piece: LayoutPiece) -> Bool {
         piece.kind.controlUnits == nil && piece.grows && piece.kind.side?.grows == true

@@ -36,6 +36,13 @@ internal sealed class LayoutPinnedTabs(LayoutPiece piece) : LayoutComponent(piec
 
     #endregion
 
+    #region Actions - Measuring Across
+
+    /// A cell for each pinned tab.
+    protected override int CellsAcross(int pinCount, int extensionPins) => pinCount;
+
+    #endregion
+
     #region Actions - Sizing Where It Draws
 
     /// Across a row, as far as the shown Space's pins reach, a cell each.

@@ -32,6 +32,13 @@ internal sealed class LayoutPinnedExtensions(LayoutPiece piece) : LayoutComponen
 
     #endregion
 
+    #region Actions - Measuring Across
+
+    /// A cell for each pinned extension.
+    protected override int CellsAcross(int pinCount, int extensionPins) => extensionPins;
+
+    #endregion
+
     #region Actions - Sizing Where It Draws
 
     /// The room its pins take, which they measure themselves: the room its

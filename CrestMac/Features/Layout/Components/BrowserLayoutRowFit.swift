@@ -94,7 +94,7 @@ struct BrowserLayoutRowFit: Layout {
         let placement = try? core.query(
             PlaceRow(
                 row: row, width: bounds.width, gap: spacing, folds: folds,
-                moreWidth: overflow.map { cache.full[$0] } ?? 0, measures: measures))
+                moreWidth: overflow.map { cache.full[$0] } ?? 0, measures: measures, keepsInReach: false))
         let spots = Dictionary(
             (placement?.spots ?? []).map { ($0.componentID, $0) }, uniquingKeysWith: { first, _ in first })
         var fallback = bounds.minX

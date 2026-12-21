@@ -34,19 +34,25 @@ internal sealed class LayoutRowFit {
     private readonly bool folds;
     private readonly double more;
     private readonly Func<LayoutPiece, bool> keepsInView;
+    private readonly bool keepsInReach;
 
     #endregion
 
     #region Constructors
 
     /// A fit of `entries`, `gap` apart, that folds pieces away where `folds`
-    /// into a More menu `more` wide, never those `keepsInView` keeps.
-    public LayoutRowFit(IReadOnlyList<Entry> entries, double gap, bool folds, double more, Func<LayoutPiece, bool> keepsInView) {
+    /// into a More menu `more` wide, never those `keepsInView` keeps, and
+    /// where `keepsInReach`, as the layout editor keeps every piece in
+    /// reach, narrows a row that holds more than fits even at every piece's
+    /// least until it fits.
+    public LayoutRowFit(IReadOnlyList<Entry> entries, double gap, bool folds, double more, Func<LayoutPiece, bool> keepsInView,
+        bool keepsInReach = false) {
         this.entries = entries;
         this.gap = gap;
         this.folds = folds;
         this.more = more;
         this.keepsInView = keepsInView;
+        this.keepsInReach = keepsInReach;
     }
 
     #endregion
@@ -71,6 +77,7 @@ internal sealed class LayoutRowFit {
             showsMore |= entries[index].Component.Kind.OffersMenuRow;
         }
         var widths = Widths(shown, width - (showsMore ? more + gap : 0));
+        if (keepsInReach) Keep(widths, width - Math.Max(0, shown.Count - 1) * gap);
         var spots = new List<LayoutRowSpot>();
         var x = 0.0;
         for (var index = 0; index < entries.Count; index++) {
@@ -106,6 +113,25 @@ internal sealed class LayoutRowFit {
                 ? entry.Least + spare * Math.Max(1, entry.Component.Weight) / weights
                 : entry.Full - (entry.Full - entry.Least) * giving;
         });
+    }
+
+    /// Keeps `widths` within `room` where the row holds more than fits even
+    /// at every piece's least: each piece that isn't a control gives way to
+    /// a cell, in proportion to what it may give, then every piece evenly.
+    private void Keep(Dictionary<int, double> widths, double room) {
+        var over = widths.Values.Sum() - room;
+        if (over <= Tolerance) return;
+        var gives = widths.ToDictionary(pair => pair.Key, pair =>
+            entries[pair.Key].Component.Kind.ControlUnits is null ? Math.Max(0, pair.Value - LayoutPieceKind.UnitPoints) : 0);
+        var total = gives.Values.Sum();
+        if (total > 0) {
+            var ratio = Math.Min(1, over / total);
+            foreach (var index in gives.Keys) widths[index] -= gives[index] * ratio;
+            over -= total * ratio;
+        }
+        if (over <= Tolerance) return;
+        var scale = Math.Max(0, room) / Math.Max(1, widths.Values.Sum());
+        foreach (var index in widths.Keys.ToList()) widths[index] *= scale;
     }
 
     /// The order the row folds its pieces in: their kinds' order, then those

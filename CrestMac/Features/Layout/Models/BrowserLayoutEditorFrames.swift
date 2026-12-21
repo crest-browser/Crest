@@ -367,8 +367,9 @@ struct BrowserLayoutEditorFrames {
         let split = bar.split(bar.rows)
         var start = inner.minX
         let lines = LayoutEdge.maximumBarRows
+        let widths = acrossWidths(of: split.leading + split.trailing, grid: grid, lines: lines)
         for piece in split.leading {
-            let width = acrossWidth(piece, grid: grid, lines: lines)
+            let width = widths[piece.id] ?? grid.span(1)
             add(
                 piece, form: .bar, frame: CGRect(x: start, y: top, width: width, height: inner.height), reach: inner,
                 grid: grid, lines: lines)
@@ -376,7 +377,7 @@ struct BrowserLayoutEditorFrames {
         }
         var end = inner.maxX
         for piece in split.trailing.reversed() {
-            let width = acrossWidth(piece, grid: grid, lines: lines)
+            let width = widths[piece.id] ?? grid.span(1)
             end -= width
             add(
                 piece, form: .bar, frame: CGRect(x: end, y: top, width: width, height: inner.height), reach: inner,
@@ -407,79 +408,46 @@ struct BrowserLayoutEditorFrames {
         placeRow(row, in: frame, form: .bar, grid: grid)
     }
 
-    /// `row`'s pieces across `rect`, on `grid`'s columns: each its units'
-    /// columns or its control's, those that grow sharing what is left, and
-    /// those sized in units giving way toward their least width where the
-    /// row is too short for them. Room that holds nothing gives way first,
-    /// as the window's rows let it.
+    /// `row`'s pieces across `rect`, on `grid`'s columns, as the core fits
+    /// the row: each its units' columns or its control's, those that grow
+    /// sharing what is left, and those sized in units giving way toward
+    /// their least width where the row is too short for them. Room that
+    /// holds nothing gives way first, as the window's rows let it, and
+    /// where even every piece's least is too long, each narrows until the
+    /// row fits, as the editor keeps every piece in reach.
     private mutating func placeRow(
         _ row: LayoutRow, in rect: CGRect, form: BrowserLayoutPieceForm, grid: BrowserLayoutGrid
     ) {
-        let all = BrowserLayoutPlan.pieces(in: .layoutRow(row))
-        var pieces = all
-        func least(_ pieces: [LayoutPiece]) -> CGFloat {
-            pieces.map { Self.growsAcross($0) ? BrowserLayoutPlan.leastWidth(of: $0) : acrossWidth($0, grid: grid) }
-                .reduce(0, +) + CGFloat(max(0, pieces.count - 1)) * grid.gap
-        }
-        for piece in all.reversed() where piece.kind.role.isEmptyRoom && least(pieces) > rect.width + 0.5 {
-            pieces.removeAll { $0.id == piece.id }
-        }
-        guard !pieces.isEmpty else { return }
-        let grows = pieces.map(Self.growsAcross)
-        var widths = pieces.map { piece in
-            Self.growsAcross(piece) ? BrowserLayoutPlan.leastWidth(of: piece) : acrossWidth(piece, grid: grid)
-        }
-        let gaps = CGFloat(pieces.count - 1) * grid.gap
-        let over = widths.reduce(0, +) + gaps - rect.width
-        if over > 0 {
-            // What each piece sized in units can give before its least width.
-            let gives = pieces.indices.map { index -> CGFloat in
-                guard !grows[index], pieces[index].kind.controlUnits == nil else { return 0 }
-                return max(0, widths[index] - BrowserLayoutPlan.leastWidth(of: pieces[index]))
-            }
-            let total = gives.reduce(0, +)
-            if total > 0 {
-                let ratio = min(1, over / total)
-                for index in pieces.indices { widths[index] -= gives[index] * ratio }
-            }
-        }
-        let growing = grows.filter { $0 }.count
-        if growing > 0 {
-            let left = rect.width - gaps - pieces.indices.filter { !grows[$0] }.map { widths[$0] }.reduce(0, +)
-            for index in pieces.indices where grows[index] {
-                widths[index] = max(widths[index], left / CGFloat(growing))
-            }
-        }
-        Self.keep(&widths, of: pieces, within: rect.width - gaps)
-        var x = rect.minX
-        for (index, piece) in pieces.enumerated() {
+        let pieces = BrowserLayoutPlan.pieces(in: .layoutRow(row))
+        let measures =
+            (try? core?.query(
+                MeasureAcross(
+                    pieces: pieces, grid: Self.facts(of: grid), lines: 1, pinCount: pinCount,
+                    extensionPins: extensionPins)))?.measures ?? []
+        let placement = try? core?.query(
+            PlaceRow(
+                row: row, width: Double(rect.width), gap: Double(grid.gap), folds: false, moreWidth: 0,
+                measures: measures, keepsInReach: true))
+        let byID = Dictionary(pieces.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for spot in placement?.spots ?? [] where !spot.state.isHidden && !spot.state.isFolded {
+            guard let piece = byID[spot.componentID] else { continue }
             add(
-                piece, form: form, frame: Self.cell(of: piece, at: x, width: widths[index], in: rect), reach: rect,
-                grid: grid)
-            x += widths[index] + grid.gap
+                piece, form: form,
+                frame: Self.cell(of: piece, at: rect.minX + CGFloat(spot.x), width: CGFloat(spot.width), in: rect),
+                reach: rect, grid: grid)
         }
     }
 
-    /// Keeps a row's `widths` within `room` where it holds more than fits
-    /// even at every piece's least, as the window folds pieces away and the
-    /// editor, which keeps every piece in reach, can't: each piece that
-    /// isn't a control gives way to a cell, in proportion to what it may
-    /// give, then every piece evenly.
-    private static func keep(_ widths: inout [CGFloat], of pieces: [LayoutPiece], within room: CGFloat) {
-        var over = widths.reduce(0, +) - room
-        guard over > 0.5 else { return }
-        let gives = pieces.indices.map { index -> CGFloat in
-            pieces[index].kind.controlUnits == nil ? max(0, widths[index] - BrowserLayoutPlan.unit) : 0
-        }
-        let total = gives.reduce(0, +)
-        if total > 0 {
-            let ratio = min(1, over / total)
-            for index in widths.indices { widths[index] -= gives[index] * ratio }
-            over -= total * ratio
-        }
-        guard over > 0.5 else { return }
-        let scale = max(0, room) / max(1, widths.reduce(0, +))
-        for index in widths.indices { widths[index] *= scale }
+    /// How wide each of `pieces` stands across a bar on `grid`, their cells
+    /// in `lines` of its rows, as the core measures them.
+    private func acrossWidths(of pieces: [LayoutPiece], grid: BrowserLayoutGrid, lines: Int) -> [UUID: CGFloat] {
+        let measures = try? core?.query(
+            MeasureAcross(
+                pieces: pieces, grid: Self.facts(of: grid), lines: lines, pinCount: pinCount,
+                extensionPins: extensionPins))
+        return Dictionary(
+            (measures?.measures ?? []).map { ($0.componentID, CGFloat($0.full)) },
+            uniquingKeysWith: { first, _ in first })
     }
 
     /// Where `piece` stands in the room `width` wide at `x` its row gives it:
@@ -489,23 +457,6 @@ struct BrowserLayoutEditorFrames {
         let unit = BrowserLayoutPlan.unit
         let height = piece.kind.role.standsAsField ? rect.height : unit
         return CGRect(x: x, y: rect.midY - height / 2, width: width, height: height)
-    }
-
-    private static func growsAcross(_ piece: LayoutPiece) -> Bool {
-        piece.kind.controlUnits == nil && (piece.grows || piece.kind.role.isEmptyRoom)
-    }
-
-    /// How wide `piece` stands across a row on `grid`: a control's columns,
-    /// or its units'.
-    private func acrossWidth(_ piece: LayoutPiece, grid: BrowserLayoutGrid, lines: Int = 1) -> CGFloat {
-        if let units = piece.kind.controlUnits { return grid.span(Int(units)) }
-        return grid.span(max(1, Int(piece.units), (pinCells(of: piece) + lines - 1) / lines))
-    }
-
-    /// The cells the pinned tabs or extensions take past what their piece
-    /// holds, a cell each, where pins outrun it; none for any other piece.
-    private func pinCells(of piece: LayoutPiece) -> Int {
-        piece.kind.role.standsAsPins ? pinCount : piece.kind.role.sizesToPins ? extensionPins : 0
     }
 
     /// A grid's columns as the core reads them.

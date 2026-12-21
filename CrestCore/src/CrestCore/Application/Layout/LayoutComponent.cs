@@ -170,6 +170,27 @@ internal abstract class LayoutComponent {
 
     #endregion
 
+    #region Actions - Measuring Across
+
+    /// How wide it stands across a row on `grid` as an editor draws it, its
+    /// cells in `lines` of a bar's rows, where a Space has `pinCount` pinned
+    /// tabs and `extensionPins` pinned extensions: a control at its columns,
+    /// a piece that grows from its least, and anything else at its units or
+    /// as many cells as it holds, giving way to its least.
+    public LayoutMeasure AcrossMeasure(LayoutGridFacts grid, int lines, int pinCount, int extensionPins) {
+        if (GrowsAcrossRow) return new(Piece.Id, LeastWidth, LeastWidth, Grows: true);
+        if (Kind.ControlUnits is { } units) return new(Piece.Id, grid.Span(units), grid.Span(units), Grows: false);
+        var cells = (CellsAcross(pinCount, extensionPins) + Math.Max(1, lines) - 1) / Math.Max(1, lines);
+        var full = grid.Span(Math.Max(Math.Max(1, Piece.Units), cells));
+        return new(Piece.Id, Math.Min(LeastWidth, full), full, Grows: false);
+    }
+
+    /// The cells it takes across a row for what a Space holds, where it
+    /// stands a cell for each pin.
+    protected virtual int CellsAcross(int pinCount, int extensionPins) => 0;
+
+    #endregion
+
     #region Actions - Sizing Where It Draws
 
     /// How it sizes where `facts` say it draws: the width and height it
