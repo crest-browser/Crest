@@ -181,67 +181,25 @@ internal sealed class WindowLayoutPass {
         return PlaceRow(new LayoutRow(Guid.Empty, held.Items), 0, corner.Corner.Bar, grid, corner.Frame, line);
     }
 
-    /// Places a row's components along `line`: empty room goes first where
-    /// the row runs short, then components fold away in their kinds' order,
-    /// those that narrow give way in proportion to what they may give, and
-    /// those that grow share what is left by weight.
+    /// Places a row's components along `line`, as `LayoutRowFit` fits them
+    /// at the widths their sizing gives.
     private IEnumerable<LayoutPlacement> PlaceRow(LayoutRow row, int rowIndex, LayoutEdge edge, LayoutGrid grid,
         LayoutFrame parent, LayoutFrame line) {
-        var components = row.Items.OfType<LayoutPiece>().Select(LayoutComponent.Of).ToList();
         var form = LayoutForm.Row;
-        var least = components.Select(component => component.NarrowestWidth(grid)).ToList();
-        var full = components.Select(component => component.FullWidth(grid)).ToList();
-        var grows = components.Select(component => component.Grows(form) || component.Kind.Role.IsEmptyRoom).ToList();
-        var shown = Enumerable.Range(0, components.Count).ToList();
-        double LeastNeeded() => shown.Sum(index => least[index]) + Math.Max(0, shown.Count - 1) * grid.Gap;
-        foreach (var index in shown.Where(index => components[index].Squeeze.VanishesFirst).Reverse().ToList()) {
-            if (LeastNeeded() <= line.Width + 0.5) break;
-            shown.Remove(index);
-        }
-        var folded = new HashSet<int>();
-        foreach (var index in FoldOrder(components)) {
-            if (LeastNeeded() <= line.Width + 0.5) break;
-            shown.Remove(index);
-            folded.Add(index);
-        }
-        var fixedWidth = shown.Where(index => !grows[index]).Sum(index => full[index]);
-        var growers = shown.Where(index => grows[index]).ToList();
-        var gaps = Math.Max(0, shown.Count - 1) * grid.Gap;
-        var growersLeast = growers.Sum(index => least[index]);
-        var spare = Math.Max(0, line.Width - fixedWidth - gaps - growersLeast);
-        var weights = growers.Sum(index => components[index].Weight);
-        var shortfall = Math.Max(0, fixedWidth + gaps + growersLeast - line.Width);
-        var slack = shown.Sum(index => full[index] - least[index]);
-        var giving = slack > 0 ? Math.Min(1, shortfall / slack) : 0;
-        var x = line.X;
-        for (var index = 0; index < components.Count; index++) {
-            var component = components[index];
-            if (!shown.Contains(index)) {
-                var state = new LayoutPlacementState(IsFolded: folded.Contains(index), IsHidden: !folded.Contains(index),
-                    DropsTitles: false);
-                yield return new(component.Piece.Id, component.Kind, form, edge, line with { X = x, Width = 0 }, 0, state);
-                continue;
-            }
-            var width = grows[index]
-                ? least[index] + (weights > 0 ? spare * component.Weight / weights : 0)
-                : full[index] - (full[index] - least[index]) * giving;
-            var slot = new LayoutSlot(index, components.Count, rowIndex, edge, form, grid, parent,
-                line with { X = x, Width = width }, facts.CornerRadius);
-            yield return component.Place(slot);
-            x += width + grid.Gap;
+        var entries = row.Items.OfType<LayoutPiece>().Select(LayoutComponent.Of)
+            .Select(component => new LayoutRowFit.Entry(component, component.NarrowestWidth(grid), component.FullWidth(grid),
+                component.Grows(form) || component.Kind.Role.IsEmptyRoom))
+            .ToList();
+        var fit = new LayoutRowFit(entries, grid.Gap, folds: true, more: grid.Span(1), layout.KeepsInView).Fit(line.Width);
+        for (var index = 0; index < entries.Count; index++) {
+            var component = entries[index].Component;
+            var spot = fit.Spots[index];
+            var given = line with { X = line.X + spot.X, Width = spot.Width };
+            yield return spot.State == LayoutPlacementState.Shown
+                ? component.Place(new LayoutSlot(index, entries.Count, rowIndex, edge, form, grid, parent, given, facts.CornerRadius))
+                : new LayoutPlacement(component.Piece.Id, component.Kind, form, edge, given, 0, spot.State);
         }
     }
-
-    /// The order a row folds its components in: their kinds' order, then
-    /// those its More menu holds, from the row's end. What the window must
-    /// keep in view never folds.
-    private IEnumerable<int> FoldOrder(IReadOnlyList<LayoutComponent> components) =>
-        Enumerable.Range(0, components.Count)
-            .Where(index => components[index].Squeeze.Folds && !KeepsInView(components[index].Piece))
-            .OrderBy(index => components[index].Kind.FoldPriority > 0
-                ? components[index].Kind.FoldPriority
-                : components[index].Squeeze.OffersMenuRow ? int.MaxValue - 1 : int.MaxValue)
-            .ThenByDescending(index => index);
 
     #endregion
 
@@ -444,21 +402,10 @@ internal sealed class WindowLayoutPass {
     /// column for its More menu where anything folds into it.
     private int LeastColumns(LayoutRow row) {
         var components = row.Pieces().Select(LayoutComponent.Of).ToList();
-        var kept = components.Where(component => KeepsInView(component.Piece));
-        var foldsIntoMenu = components.Any(component => !KeepsInView(component.Piece) && component.Squeeze.OffersMenuRow);
+        var kept = components.Where(component => layout.KeepsInView(component.Piece));
+        var foldsIntoMenu = components.Any(component => !layout.KeepsInView(component.Piece) && component.Squeeze.OffersMenuRow);
         return kept.Sum(component => component.LeastColumns(facts.ColumnGap)) + (foldsIntoMenu ? 1 : 0);
     }
-
-    /// Whether the window keeps `piece` in view however little room its row
-    /// has: what every layout must keep, the site's controls, and the
-    /// address field where no site controls stand on their own.
-    private bool KeepsInView(LayoutPiece piece) =>
-        piece.Kind.IsRequired || piece.Kind == LayoutPieceKind.SiteControls
-            || (piece.Kind == LayoutPieceKind.AddressField && !ShowsSiteControlsAlone);
-
-    private bool ShowsSiteControlsAlone =>
-        layout.Regions.SelectMany(region => region.Items).Concat(layout.Corners.SelectMany(corner => corner.Items))
-            .SelectMany(item => item.Pieces()).Any(piece => piece.Kind == LayoutPieceKind.SiteControls);
 
     #endregion
 }

@@ -157,6 +157,13 @@ public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, 
         Regions.SelectMany(region => region.Items.SelectMany(item => item.Pieces()))
             .Concat(Corners.SelectMany(corner => corner.Items.SelectMany(item => item.Pieces())));
 
+    /// Whether a window keeps `piece` in view however little room its row
+    /// has: what every layout must keep, the site's controls, and the address
+    /// field where no site controls stand on their own.
+    internal bool KeepsInView(LayoutPiece piece) =>
+        piece.Kind.IsRequired || piece.Kind == LayoutPieceKind.SiteControls
+            || (piece.Kind == LayoutPieceKind.AddressField && !Pieces().Any(held => held.Kind == LayoutPieceKind.SiteControls));
+
     /// Every item the layout holds, rows' items too, its corners' among them.
     internal IEnumerable<LayoutItem> Descendants() =>
         Regions.SelectMany(region => region.Items).Concat(Corners.SelectMany(corner => corner.Items))

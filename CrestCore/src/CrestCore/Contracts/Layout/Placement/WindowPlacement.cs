@@ -74,6 +74,19 @@ public sealed record LayoutEdgePlacement(
     bool Hides,
     double Reach);
 
+/// How wide a piece of a row stands as the platform measures it: its least,
+/// its full, and whether it grows into whatever room the row leaves.
+public sealed record LayoutMeasure(Guid ComponentId, double Least, double Full, bool Grows);
+
+/// Where a piece stands along its row: how far from the row's start, how
+/// wide, and whether it shows, folded into the row's More menu, or has
+/// nothing to show and takes no room.
+public sealed record LayoutRowSpot(Guid ComponentId, double X, double Width, LayoutPlacementState State);
+
+/// Where a row's pieces stand along it, and where its More menu stands, from
+/// the row's start, while anything is folded into it.
+public sealed record LayoutRowPlacement(IReadOnlyList<LayoutRowSpot> Spots, double? MoreX);
+
 /// Where a corner of the window stands and who owns it.
 public sealed record LayoutCornerPlacement(LayoutCorner Corner, LayoutCornerOwner Owner, LayoutFrame Frame);
 

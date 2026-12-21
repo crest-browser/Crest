@@ -5,44 +5,23 @@
 
 import SwiftUI
 
-/// Lays a row of pieces side by side the way a stack does, and folds pieces
-/// away when the row is too narrow for them all. Room that holds nothing
-/// gives way first, so a row whose columns are all taken keeps its pieces on
-/// them. Then pieces fold: the lowest fold priority
-/// first, later pieces before earlier ones, then, when the row is still too
-/// narrow, the pieces whose priority is zero, those the More menu does
-/// first. A piece the row keeps in view, as the window's buttons and the
-/// Site Controls, never folds. Once a piece the menu does folds, the row's
-/// overflow button takes its place at the end. A piece sized in grid units
-/// that may draw narrower, as the address field may, gives up room before
-/// anything folds. The sides are kept wide enough for what never folds.
+/// Lays a row of pieces side by side where the core places them. The row
+/// measures how narrow each piece may draw, how wide it stands while the row
+/// has room and whether it grows, and the core answers where each stands:
+/// what gives way where the row runs short, what folds into the row's More
+/// menu, and how the rest share the room. A piece with nothing to show takes
+/// no room, and a folded one sits past the row's end, where the row clips
+/// it.
 struct BrowserLayoutRowFit: Layout {
     // MARK: - Types
 
-    /// The fold priority a piece carries into the row; zero never folds.
-    struct FoldPriority: LayoutValueKey {
-        static let defaultValue = 0
+    /// The piece a subview draws, which the core places.
+    struct PieceID: LayoutValueKey {
+        static let defaultValue: UUID? = nil
     }
 
     /// Marks the row's overflow button, which shows only once a piece folds.
     struct IsOverflow: LayoutValueKey {
-        static let defaultValue = false
-    }
-
-    /// Marks a piece the row keeps in view however narrow it is.
-    struct KeepsInView: LayoutValueKey {
-        static let defaultValue = false
-    }
-
-    /// Marks a piece the overflow button's menu does once it folds.
-    struct FoldsIntoMenu: LayoutValueKey {
-        static let defaultValue = false
-    }
-
-    /// Marks room that holds nothing, which gives way, with the spacing
-    /// beside it, before anything folds, so a row whose columns are all
-    /// taken keeps its pieces on them.
-    struct IsSpace: LayoutValueKey {
         static let defaultValue = false
     }
 
@@ -67,9 +46,11 @@ struct BrowserLayoutRowFit: Layout {
 
     // MARK: - Variables
 
+    let row: LayoutRow
     let spacing: CGFloat
     /// Whether pieces fold; the editor keeps every piece in place to edit.
     let folds: Bool
+    let core: CrestCore
 
     // MARK: - Initializers
 
@@ -96,92 +77,50 @@ struct BrowserLayoutRowFit: Layout {
         let height =
             subviews.map { $0.sizeThatFits(ProposedViewSize(width: nil, height: proposal.height)).height }
             .max() ?? 0
-        let width = proposal.width ?? needed(shown: pieces(of: subviews, cache: cache), cache: cache)
-        return CGSize(width: width, height: proposal.height ?? height)
+        let pieces = subviews.indices.filter { subviews[$0][PieceID.self] != nil }
+        let needed =
+            pieces.reduce(0) { $0 + cache.full[$1] } + CGFloat(max(0, pieces.count - 1)) * spacing
+        return CGSize(width: proposal.width ?? needed, height: proposal.height ?? height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
-        let shown = shown(in: bounds.width, subviews: subviews, cache: cache)
-        let fixed = shown.filter { !cache.grows[$0] }.reduce(0) { $0 + cache.full[$1] }
-        let growers = shown.filter { cache.grows[$0] }
-        let gaps = CGFloat(max(0, shown.count - 1)) * spacing
-        let least = growers.reduce(0) { $0 + cache.widths[$1] }
-        let spare = max(0, bounds.width - fixed - gaps - least)
-        let share = growers.isEmpty ? 0 : spare / CGFloat(growers.count)
-        // Compressible pieces give up their room in proportion to what they
-        // may give, once nothing else can.
-        let short = max(0, fixed + gaps + least - bounds.width)
-        let slack = shown.reduce(0) { $0 + cache.full[$1] - cache.widths[$1] }
-        let giving = slack > 0 ? min(1, short / slack) : 0
-
-        var x = bounds.minX
-        for index in subviews.indices {
-            guard shown.contains(index) else {
-                // A piece with nothing to show stands where it is, taking no
-                // room; a folded one sits past the row's end, where the row
-                // clips it.
-                let isEmpty = !subviews[index][IsOverflow.self] && !cache.grows[index] && cache.full[index] == 0
-                subviews[index].place(
-                    at: CGPoint(x: isEmpty ? x : bounds.minX + Self.foldedOffset, y: bounds.minY), proposal: .zero)
-                continue
+        let overflow = subviews.indices.first { subviews[$0][IsOverflow.self] }
+        let measures = subviews.indices.compactMap { index in
+            subviews[index][PieceID.self].map {
+                LayoutMeasure(
+                    componentID: $0, least: cache.widths[index], full: cache.full[index], grows: cache.grows[index])
             }
-            let full = cache.full[index]
-            let width =
-                cache.grows[index] ? cache.widths[index] + share : full - (full - cache.widths[index]) * giving
-            subviews[index].place(
-                at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
-                proposal: ProposedViewSize(width: width, height: bounds.height))
-            x += width + spacing
+        }
+        let placement = try? core.query(
+            PlaceRow(
+                row: row, width: bounds.width, gap: spacing, folds: folds,
+                moreWidth: overflow.map { cache.full[$0] } ?? 0, measures: measures))
+        let spots = Dictionary(
+            (placement?.spots ?? []).map { ($0.componentID, $0) }, uniquingKeysWith: { first, _ in first })
+        var fallback = bounds.minX
+        for index in subviews.indices {
+            if index == overflow {
+                place(subviews[index], at: placement?.moreX, width: cache.full[index], in: bounds)
+            } else if let id = subviews[index][PieceID.self], let spot = spots[id] {
+                place(subviews[index], at: spot.state.isFolded ? nil : spot.x, width: spot.width, in: bounds)
+            } else {
+                // Without the core's answer, every piece stands at its full
+                // width, one after another.
+                place(subviews[index], at: fallback - bounds.minX, width: cache.full[index], in: bounds)
+                fallback += cache.full[index] + spacing
+            }
         }
     }
 
-    // MARK: - Actions - Folding
-
-    /// The pieces that stay in a row this wide. A piece folds only when the
-    /// row is too narrow even with every piece that may draw narrower at its
-    /// least width.
-    private func shown(in width: CGFloat, subviews: Subviews, cache: Cache) -> [Int] {
-        var shown = pieces(of: subviews, cache: cache)
-        // Room that holds nothing goes first, the last first.
-        for index in shown.reversed() where subviews[index][IsSpace.self] {
-            guard leastNeeded(shown: shown, cache: cache) > width + 0.5 else { break }
-            shown.removeAll { $0 == index }
+    /// Stands `subview` `width` wide `x` from the row's start, or past the
+    /// row's end, where the row clips it, where it has no place.
+    private func place(_ subview: LayoutSubview, at x: Double?, width: CGFloat, in bounds: CGRect) {
+        guard let x else {
+            subview.place(at: CGPoint(x: bounds.minX + Self.foldedOffset, y: bounds.minY), proposal: .zero)
+            return
         }
-        guard folds, leastNeeded(shown: shown, cache: cache) > width + 0.5 else { return shown }
-        let overflow = subviews.indices.filter { subviews[$0][IsOverflow.self] }
-        for index in foldOrder(of: subviews, cache: cache) where leastNeeded(shown: shown, cache: cache) > width + 0.5 {
-            shown.removeAll { $0 == index }
-            if subviews[index][FoldsIntoMenu.self], !overflow.allSatisfy(shown.contains) { shown += overflow }
-        }
-        return shown
-    }
-
-    /// The order pieces fold in: by priority, the lowest first, then those
-    /// whose priority is zero, those the menu does first; later pieces
-    /// before earlier ones. A piece the row keeps in view never folds.
-    private func foldOrder(of subviews: Subviews, cache: Cache) -> [Int] {
-        func rank(_ index: Int) -> Int {
-            let priority = subviews[index][FoldPriority.self]
-            if priority > 0 { return priority }
-            return subviews[index][FoldsIntoMenu.self] ? Int.max - 1 : Int.max
-        }
-        return pieces(of: subviews, cache: cache)
-            .filter { !subviews[$0][KeepsInView.self] }
-            .sorted { (rank($0), -$0) < (rank($1), -$1) }
-    }
-
-    /// Every subview but the overflow button and a piece with nothing to
-    /// show, such as pinned extensions while a Space has none, which takes
-    /// no room and no spacing.
-    private func pieces(of subviews: Subviews, cache: Cache) -> [Int] {
-        subviews.indices.filter { !subviews[$0][IsOverflow.self] && (cache.full[$0] > 0 || cache.grows[$0]) }
-    }
-
-    private func needed(shown: [Int], cache: Cache) -> CGFloat {
-        shown.reduce(0) { $0 + cache.full[$1] } + CGFloat(max(0, shown.count - 1)) * spacing
-    }
-
-    private func leastNeeded(shown: [Int], cache: Cache) -> CGFloat {
-        shown.reduce(0) { $0 + cache.widths[$1] } + CGFloat(max(0, shown.count - 1)) * spacing
+        subview.place(
+            at: CGPoint(x: bounds.minX + x, y: bounds.midY), anchor: .leading,
+            proposal: ProposedViewSize(width: width, height: bounds.height))
     }
 }

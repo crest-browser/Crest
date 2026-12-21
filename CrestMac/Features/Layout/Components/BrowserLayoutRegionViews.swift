@@ -350,7 +350,9 @@ struct BrowserLayoutRow: View {
 
     var body: some View {
         let pieces = BrowserLayoutPlan.pieces(in: .layoutRow(row))
-        BrowserLayoutRowFit(spacing: grid.gap, folds: !context.isInEditor) {
+        BrowserLayoutRowFit(
+            row: row, spacing: grid.gap, folds: !context.isInEditor, core: context.model.browser.core
+        ) {
             ForEach(pieces) { piece in
                 BrowserLayoutPieceView(piece: piece, form: form, context: context)
                     .accessibilityHidden(folded.contains(piece.id))
@@ -359,28 +361,23 @@ struct BrowserLayoutRow: View {
                     } action: { isFolded in
                         if isFolded { folded.insert(piece.id) } else { folded.remove(piece.id) }
                     }
-                    // The row reads these only from each piece's outermost
+                    // The row reads it only from each piece's outermost
                     // modifiers.
-                    .layoutValue(key: BrowserLayoutRowFit.FoldPriority.self, value: Int(piece.kind.foldPriority))
-                    .layoutValue(key: BrowserLayoutRowFit.KeepsInView.self, value: context.plan.keepsInView(piece))
-                    .layoutValue(
-                        key: BrowserLayoutRowFit.FoldsIntoMenu.self, value: piece.kind.offersMenuRow
-                    )
-                    .layoutValue(key: BrowserLayoutRowFit.IsSpace.self, value: piece.kind.role.isEmptyRoom)
-            }
-            if !growsAcross {
-                // A row nothing in it grows across leaves its end free to
-                // move the window.
-                Color.clear
-                    .frame(maxWidth: .infinity)
-                    .background { BrowserLayoutChromeSurface(isInEditor: context.isInEditor) }
-                    .accessibilityHidden(true)
+                    .layoutValue(key: BrowserLayoutRowFit.PieceID.self, value: piece.id)
             }
             BrowserLayoutRowOverflow(folded: pieces.filter { folded.contains($0.id) }, context: context)
                 .layoutValue(key: BrowserLayoutRowFit.IsOverflow.self, value: true)
         }
         .coordinateSpace(.named(Self.space))
         .frame(maxHeight: .infinity)
+        // A row nothing in it grows across leaves the room past its pieces
+        // free to move the window.
+        .background {
+            if !growsAcross {
+                BrowserLayoutChromeSurface(isInEditor: context.isInEditor)
+                    .accessibilityHidden(true)
+            }
+        }
         // Pins make room as a tab is picked up and give it back as it is
         // let go, the row's other pieces moving with them.
         .animation(CrestMotion.dragSource.unlessReducingMotion(reduceMotion), value: makesRoomForPins)
