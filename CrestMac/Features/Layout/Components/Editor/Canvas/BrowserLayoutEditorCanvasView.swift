@@ -17,6 +17,9 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
     let measure: BrowserLayoutEditorCanvas.Measuring
     let selection: UUID?
     let takesChanges: Bool
+    /// How each component stands down a sidebar, which a piece carried
+    /// there or nowhere shows.
+    let samples: BrowserLayoutComponentSamples
     /// Whether a bar's or a side's edge follows the pointer.
     var followsEdge = false
 
@@ -29,14 +32,14 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
     func updateNSView(_ canvas: BrowserLayoutEditorCanvas, context: Context) {
         let environment = context.environment
         let scene = BrowserLayoutEditorCanvas.Scene(
-            layout: layout, measure: measure, selection: selection, takesChanges: takesChanges,
+            layout: layout, measure: measure, selection: selection, takesChanges: takesChanges, samples: samples,
             reduceMotion: environment.accessibilityReduceMotion, followsEdge: followsEdge)
         let (pieces, session) = (pieces, session)
         let painter = BrowserLayoutEditorCanvas.Painter(
-            piece: { piece, form, line, plan in
+            piece: { drawing, plan in
                 BrowserLayoutEditorPieceContent(
-                    piece: piece, form: form, line: line, context: pieces.planned(plan), session: session,
-                    environment: environment)
+                    piece: drawing.piece, form: drawing.form, line: drawing.line, laidOut: drawing.laidOut,
+                    carried: drawing.carried, context: pieces.planned(plan), session: session, environment: environment)
             },
             badge: { BrowserLayoutEditorRemoveBadge() },
             caption: { BrowserLayoutEditorProblemCaption(message: $0, environment: environment) },

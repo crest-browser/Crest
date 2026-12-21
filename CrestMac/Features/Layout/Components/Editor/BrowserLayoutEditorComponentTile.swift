@@ -2,8 +2,9 @@ import AppKit
 import SwiftUI
 
 /// One component in the editor: a piece of it as the canvas draws one where
-/// it starts across a bar, on the plate the canvas lays under it, at its own
-/// size where the tile holds it, and its name under it. Dragged out, it
+/// it starts down a sidebar and across a bar, each on the plate the canvas
+/// lays under it, or across a bar alone for a command's button, and its
+/// name under it. Dragged out, it
 /// becomes a new piece where it lands; clicked, it goes where it first fits.
 /// One the layout already places, and may place only once, rests dimmed with
 /// a check.
@@ -13,6 +14,9 @@ struct BrowserLayoutEditorComponentTile: View {
     /// How tall the room the picture stands in is: a bar's row, and a margin
     /// over and under it.
     static let pictureHeight: CGFloat = BrowserLayoutPlan.fieldHeight + 12
+    /// How tall the room the pictures of a component standing down a
+    /// sidebar and across a bar stand in is.
+    static let pairHeight: CGFloat = 78
     /// The room between the picture and the name.
     static let gap: CGFloat = 5
     /// How tall the name's line stands.
@@ -20,6 +24,10 @@ struct BrowserLayoutEditorComponentTile: View {
 
     /// How far a placed component fades.
     private static let placedOpacity = 0.5
+    /// How much of the tile the picture down a sidebar may take, and the
+    /// room between it and the one across a bar.
+    private static let columnShare: CGFloat = 0.42
+    private static let pairGap: CGFloat = 8
 
     // MARK: - Variables
 
@@ -30,6 +38,9 @@ struct BrowserLayoutEditorComponentTile: View {
     let editor: BrowserLayoutEditorContext?
     /// How wide the tile stands.
     let width: CGFloat
+    /// How the component stands down a sidebar, or nil where the tile shows
+    /// it across a bar alone.
+    var samples: BrowserLayoutComponentSamples?
 
     @State private var isHovering = false
 
@@ -43,6 +54,12 @@ struct BrowserLayoutEditorComponentTile: View {
     /// Whether the layout already holds the one piece of the component it
     /// may.
     private var isUsedUp: Bool { isPlaced && !kind.allowsMany }
+
+    /// Whether the tile shows the component down a sidebar beside it across
+    /// a bar.
+    private var showsPair: Bool {
+        samples != nil && BrowserLayoutComponentSamples.standsInBothForms(kind)
+    }
 
     /// The plate's shape, the canvas's.
     private var plate: RoundedRectangle {
@@ -65,7 +82,7 @@ struct BrowserLayoutEditorComponentTile: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .frame(height: Self.pictureHeight)
+                .frame(height: showsPair ? Self.pairHeight : Self.pictureHeight)
             Text(kind.title)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(isUsedUp ? .secondary : .primary)
@@ -88,14 +105,23 @@ struct BrowserLayoutEditorComponentTile: View {
         .accessibilityAction { if takesMore { session.add(kind) } }
     }
 
-    /// The component on the Space's colours, on its plate, lit as the
-    /// canvas lights a piece under the pointer.
+    /// The component on the Space's colours, down a sidebar beside across a
+    /// bar or across a bar alone, each on its plate, lit as the canvas
+    /// lights a piece under the pointer.
     private var picture: some View {
-        BrowserLayoutComponentRegistry(
-            kind, .picture(BrowserLayoutComponentPicture(kind: kind, pieces: pieces, room: width))
-        )
-        .background { plate.fill(isHovering && takesMore ? CrestColor.hover : CrestColor.chromeSurface) }
-        .clipShape(plate)
+        Group {
+            if showsPair, let samples {
+                let column = CGSize(width: (width - Self.pairGap) * Self.columnShare, height: Self.pairHeight)
+                HStack(spacing: Self.pairGap) {
+                    plated(
+                        BrowserLayoutComponentColumnSample(
+                            kind: kind, size: samples.columnSize(of: kind), room: column, pieces: pieces))
+                    plated(barPicture(room: width - column.width - Self.pairGap))
+                }
+            } else {
+                plated(barPicture(room: width))
+            }
+        }
         // The Space's ink, as the canvas gives its pieces.
         .modifier(
             SpaceForegroundBlend(
@@ -106,6 +132,19 @@ struct BrowserLayoutEditorComponentTile: View {
         )
         .allowsHitTesting(false)
     }
+
+    /// The component across a bar, in `room` points.
+    private func barPicture(room: CGFloat) -> some View {
+        BrowserLayoutComponentRegistry(
+            kind, .picture(BrowserLayoutComponentPicture(kind: kind, pieces: pieces, room: room)))
+    }
+
+    /// `content` on the plate the canvas lays under a piece.
+    private func plated(_ content: some View) -> some View {
+        content
+            .background { plate.fill(isHovering && takesMore ? CrestColor.hover : CrestColor.chromeSurface) }
+            .clipShape(plate)
+    }
 }
 
 extension BrowserLayoutEditorComponentTile: @MainActor Equatable {
@@ -114,6 +153,7 @@ extension BrowserLayoutEditorComponentTile: @MainActor Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.kind == rhs.kind && lhs.isPlaced == rhs.isPlaced && lhs.session === rhs.session
             && (lhs.editor == nil) == (rhs.editor == nil) && lhs.width == rhs.width
+            && (lhs.samples == nil) == (rhs.samples == nil)
     }
 }
 

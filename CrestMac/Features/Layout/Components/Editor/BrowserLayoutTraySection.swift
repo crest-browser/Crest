@@ -9,11 +9,11 @@ final class BrowserLayoutTraySection: Identifiable {
     // MARK: - Static Variables
 
     /// The address field and the extensions pinned beside it.
-    static let page = BrowserLayoutTraySection(title: "Page", tileWidth: 200)
-    static let tabs = BrowserLayoutTraySection(title: "Tabs", tileWidth: 200)
-    static let spaces = BrowserLayoutTraySection(title: "Spaces", tileWidth: 200)
+    static let page = BrowserLayoutTraySection(title: "Page", tileWidth: 260)
+    static let tabs = BrowserLayoutTraySection(title: "Tabs", tileWidth: 260)
+    static let spaces = BrowserLayoutTraySection(title: "Spaces", tileWidth: 260)
     /// The widgets and the room that pushes pieces apart.
-    static let extras = BrowserLayoutTraySection(title: "Extras", tileWidth: 200)
+    static let extras = BrowserLayoutTraySection(title: "Extras", tileWidth: 260)
     /// Every button that runs a command, which a search narrows as they
     /// grow in number.
     static let commands = BrowserLayoutTraySection(title: "Commands", tileWidth: 84, isSearchable: true)

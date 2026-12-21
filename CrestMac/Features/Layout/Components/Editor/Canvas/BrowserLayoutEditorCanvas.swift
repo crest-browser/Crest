@@ -41,6 +41,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let measure: Measuring
         let selection: UUID?
         let takesChanges: Bool
+        /// How each component stands down a sidebar, which a piece carried
+        /// there or nowhere shows.
+        let samples: BrowserLayoutComponentSamples
         let reduceMotion: Bool
         /// Whether a bar's or a side's edge follows the pointer, which the
         /// canvas follows at once; let go, the region glides to the rows or
@@ -55,16 +58,15 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private enum Depth {
         static let section: CGFloat = -2
         static let piece: CGFloat = 0
+        static let landing: CGFloat = 5
         static let carried: CGFloat = 10
         static let chrome: CGFloat = 20
     }
 
     /// What draws each cell's content.
     struct Painter {
-        /// Draws a piece in a form where a plan places it, on the columns of
-        /// the row it stands across.
-        typealias Piece = (LayoutPiece, BrowserLayoutPieceForm, BrowserLayoutGrid?, BrowserLayoutPlan) ->
-            BrowserLayoutEditorPieceContent
+        /// Draws what a cell draws where a plan places its piece.
+        typealias Piece = (Drawing, BrowserLayoutPlan) -> BrowserLayoutEditorPieceContent
 
         /// A piece as it stands in a form where a plan places it.
         let piece: Piece
@@ -76,11 +78,15 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let ink: Color
     }
 
-    /// What a piece's cell draws.
-    private struct Drawing: Equatable {
+    /// What a piece's cell draws: the piece in its form, on the columns of
+    /// the row it stands across.
+    struct Drawing: Equatable {
         let piece: LayoutPiece
         let form: BrowserLayoutPieceForm
         let line: BrowserLayoutGrid?
+        /// The size the piece lays itself out at, scaled down to fit the
+        /// cell, or nil for the cell's own.
+        let laidOut: CGSize?
         let followsPinnedTabs: Bool
         /// The button carried out of or into a field, which the field leaves
         /// a gap for.
@@ -102,9 +108,12 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     /// The widest and the tallest a carried piece draws under the pointer,
     /// small enough to aim between the pieces it passes whatever the size of
-    /// the place it would land, which the pieces there open at full size.
+    /// the place it would land, which the pieces there open at full size
+    /// and outline.
     private static let floatingWidest: CGFloat = 220
-    private static let floatingTallest = BrowserLayoutPlan.unit * 3
+    private static let floatingTallest = BrowserLayoutPlan.unit * 4
+    /// How thick the outline of where a carried piece would land draws.
+    private static let landingBorder: CGFloat = 1.5
     /// How far a press moves before it picks its piece up.
     private static let liftDistance: CGFloat = 3
     /// The room between a piece and its size chip.
@@ -149,6 +158,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private var sections: [String: SectionCell] = [:]
     private var badge: NSHostingView<BrowserLayoutEditorRemoveBadge>?
     private var caption: NSHostingView<BrowserLayoutEditorProblemCaption>?
+    /// The outline of where the carried piece would land.
+    private var landing: SectionCell?
     /// The grabbers on the selected piece's edges and corner that move.
     private var grips: [BrowserLayoutEditorGrip: NSHostingView<BrowserLayoutEditorGripMark>] = [:]
     /// The grabber under the pointer.
@@ -437,21 +448,21 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// again only when what it draws changes.
     private func cell(
         for piece: LayoutPiece, form: BrowserLayoutPieceForm, line: BrowserLayoutGrid? = nil,
-        in plan: BrowserLayoutPlan, painter: Painter, redraws: Bool
+        laidOut: CGSize? = nil, in plan: BrowserLayoutPlan, painter: Painter, redraws: Bool
     ) -> PieceCell {
         let drawing = Drawing(
-            piece: piece, form: form, line: line,
+            piece: piece, form: form, line: line, laidOut: laidOut,
             followsPinnedTabs: piece.kind.role.countsTabRows && plan.followsPinnedTabs(piece),
             carried: piece.kind.holdsButtons ? session.drag?.piece.id : nil)
         if let cell = cells[piece.id] {
             if redraws || drawn[piece.id] != drawing {
-                cell.show(painter.piece(piece, form, line, plan))
+                cell.show(painter.piece(drawing, plan))
                 cell.round(Self.plateRadius(of: piece.kind, in: form))
                 drawn[piece.id] = drawing
             }
             return cell
         }
-        let cell = PieceCell(content: painter.piece(piece, form, line, plan), plateInset: Self.plateInset)
+        let cell = PieceCell(content: painter.piece(drawing, plan), plateInset: Self.plateInset)
         cell.round(Self.plateRadius(of: piece.kind, in: form))
         // The Library's badge stands over its button's corner, as the
         // sidebar draws it.
@@ -469,23 +480,29 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         return BrowserSidebarMetrics.layerCornerRadius() + BrowserLayoutPlan.tileInset - plateInset
     }
 
-    /// The carried piece: over everything, in the shape of the place it
-    /// would land, or as it rests across a bar while it would land nowhere,
-    /// no larger than aiming allows, the place it was picked up from under
-    /// the pointer.
+    /// The carried piece: over everything, no larger than aiming allows,
+    /// the place it was picked up from under the pointer. A component
+    /// carried down a wide side or nowhere shows itself as it starts down a
+    /// sidebar, scaled down whole, as its tile shows it; anywhere else, and
+    /// a command's button nowhere, it takes the shape of the place it would
+    /// land, or rests across a bar.
     private func placeFloating(_ measure: Measure, scene: Scene, painter: Painter) {
         guard let drag = session.drag else {
             caption?.isHidden = true
+            placeLanding(nil, scene: scene, painter: painter)
             return
         }
-        let placement = measure.frames.placement(of: drag.piece.id)
-        let form = drag.candidate != nil ? placement?.form ?? .bar : .bar
+        let placement = drag.candidate != nil ? measure.frames.placement(of: drag.piece.id) : nil
+        let showsSample =
+            BrowserLayoutComponentSamples.standsInBothForms(drag.piece.kind) && (placement?.form ?? .column) == .column
+        let laidOut = showsSample ? scene.samples.columnSize(of: drag.piece.kind) : nil
         let cell = cell(
-            for: drag.piece, form: form, line: drag.candidate != nil ? placement?.line : nil, in: measure.plan,
-            painter: painter, redraws: false)
+            for: showsSample ? BrowserLayoutComponentSamples.columnPiece(like: drag.piece) : drag.piece,
+            form: showsSample ? .column : placement?.form ?? .bar, line: placement?.line, laidOut: laidOut,
+            in: measure.plan, painter: painter, redraws: false)
         cell.holdsContent = false
-        let landing = drag.candidate != nil ? placement?.frame.size : nil
-        let size = Self.carriedSize(landing ?? restingSize(of: drag.piece))
+        let size =
+            laidOut.map(Self.fittedSize) ?? Self.carriedSize(placement?.frame.size ?? restingSize(of: drag.piece))
         let frame = CGRect(origin: origin(of: size, under: session.pointer, grab: drag.grab), size: size)
         cell.layer?.zPosition = Depth.carried
         if cell.superview == nil {
@@ -504,6 +521,47 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             borderColor: color(problem == nil ? CrestColor.subtleBorder : CrestColor.danger), animated: true)
         cell.ring(nil)
         placeCaption(problem?.message, painter: painter)
+        placeLanding(
+            problem == nil && drag.target != nil ? landingFrame(of: drag.piece.id, in: measure) : nil, scene: scene,
+            painter: painter)
+    }
+
+    /// Where the carried piece `id` would land in `measure`: its plate, or
+    /// the gap a field opens for a button carried into it.
+    private func landingFrame(of id: UUID, in measure: Measure) -> CGRect? {
+        if let placement = measure.frames.placement(of: id) {
+            return placement.frame.insetBy(dx: Self.plateInset, dy: Self.plateInset)
+        }
+        for field in measure.frames.placements where field.piece.kind.holdsButtons {
+            if let button = measure.frames.heldButtons(of: field, in: measure.plan).first(where: { $0.held.id == id }) {
+                return button.frame
+            }
+        }
+        return nil
+    }
+
+    /// Outlines `frame`, where the carried piece would land, in the Space's
+    /// ink, gliding as the place moves; nil takes the outline away.
+    private func placeLanding(_ frame: CGRect?, scene: Scene, painter: Painter) {
+        guard let frame else {
+            landing?.leave(step: step)
+            landing = nil
+            return
+        }
+        if let landing {
+            landing.lie(at: frame, along: scene.reduceMotion ? nil : CrestMotion.dragReorderSpring, step: step)
+            return
+        }
+        let outline = SectionCell(content: Color.clear)
+        outline.direction = layerDirection
+        outline.round(BrowserLayoutPlan.plateRadius)
+        outline.frame = frame
+        outline.layer?.zPosition = Depth.landing
+        outline.tint(
+            NSColor.clear.cgColor, border: Self.landingBorder, borderColor: color(painter.ink), animated: false)
+        addSubview(outline)
+        if !scene.reduceMotion { outline.enter(step: step) }
+        landing = outline
     }
 
     private func placeCaption(_ message: LocalizedStringResource?, painter: Painter) {
@@ -550,10 +608,17 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         return CGSize(width: BrowserLayoutGrid.standard.span(max(1, Int(units))), height: BrowserLayoutPlan.unit)
     }
 
-    /// `size`, no wider or taller than a carried piece draws under the
-    /// pointer.
+    /// `size`, cut to no wider or taller than a carried piece draws under
+    /// the pointer.
     private static func carriedSize(_ size: CGSize) -> CGSize {
         CGSize(width: min(size.width, floatingWidest), height: min(size.height, floatingTallest))
+    }
+
+    /// `size` scaled down whole to no wider or taller than a carried piece
+    /// draws under the pointer.
+    private static func fittedSize(_ size: CGSize) -> CGSize {
+        let scale = min(1, floatingWidest / max(size.width, 1), floatingTallest / max(size.height, 1))
+        return CGSize(width: size.width * scale, height: size.height * scale)
     }
 
     private func positionCaption() {

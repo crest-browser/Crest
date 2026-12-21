@@ -164,7 +164,7 @@
     {
       "id": "layout-editor-component-groups",
       "category": "improved",
-      "message": "In Customize Layout, components sit in groups for the page, tabs, Spaces and extras, each drawn as it looks when you first place it, and buttons that run a command have a section of their own with a search. Presets are drawn as small windows of the layout each one makes.",
+      "message": "In Customize Layout, components sit in groups for the page, tabs, Spaces and extras, side by side across the editor, each drawn both down a sidebar and across a bar as it looks when you first place it, and buttons that run a command have a section of their own with a search. Presets are drawn as small windows of the layout each one makes.",
       "platforms": [
         "mac"
       ]
@@ -221,6 +221,14 @@
       "id": "layout-left-grabbers",
       "category": "improved",
       "message": "In Customize Layout, a piece that takes only some of a sidebar's columns now has grabbers on its left edge and its bottom-left corner too. Dragging the left edge moves only that edge, so the piece keeps the place you leave it in its line, and the window draws it there.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-drop-outline",
+      "category": "improved",
+      "message": "In Customize Layout, a piece you carry stays small under the pointer, drawn as it looks down a sidebar or across a bar wherever it would land, and an outline shows exactly where it will drop, a button's place in the address field included.",
       "platforms": [
         "mac"
       ]

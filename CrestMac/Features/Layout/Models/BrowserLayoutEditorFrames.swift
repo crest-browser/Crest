@@ -165,6 +165,24 @@ struct BrowserLayoutEditorFrames {
 
     init() {}
 
+    /// What the pieces down a side stand by, with nothing placed: the core,
+    /// the Space's pinned tabs `pinnedHeight` tall in rows `pinnedRows`
+    /// apart, and a cell for each of `pinCount` pins and `extensionPins`
+    /// extensions, which a picture of one piece measures itself by.
+    init(
+        core: CrestCore, pinnedHeight: CGFloat? = nil, pinnedRows: (tile: CGFloat, spacing: CGFloat)? = nil,
+        pinCount: Int = 0, extensionPins: Int = 0
+    ) {
+        if let pinnedHeight { self.pinnedHeight = max(BrowserLayoutPlan.unit, pinnedHeight) }
+        if let pinnedRows {
+            pinnedPitch = pinnedRows.tile + pinnedRows.spacing
+            pinnedGap = pinnedRows.spacing
+        }
+        self.core = core
+        self.pinCount = pinCount
+        self.extensionPins = extensionPins
+    }
+
     /// Where the editor draws `plan`, its regions standing where `frame`
     /// puts them, with the Space's pinned tabs `pinnedHeight` tall down a
     /// wide side, and the rows along the window's top centred on
@@ -180,16 +198,11 @@ struct BrowserLayoutEditorFrames {
         extensionPins: Int = 0, titleLine: CGFloat? = nil,
         blockGap: CGFloat = BrowserLayoutPlan.sideInset, stretch: Stretch? = nil
     ) {
-        if let pinnedHeight { self.pinnedHeight = max(BrowserLayoutPlan.unit, pinnedHeight) }
-        if let pinnedRows {
-            pinnedPitch = pinnedRows.tile + pinnedRows.spacing
-            pinnedGap = pinnedRows.spacing
-        }
+        self.init(
+            core: core, pinnedHeight: pinnedHeight, pinnedRows: pinnedRows, pinCount: pinCount,
+            extensionPins: extensionPins)
         self.stretch = stretch
-        self.core = core
-        self.pinCount = pinCount
         self.mostPins = max(pinCount, mostPins)
-        self.extensionPins = extensionPins
         self.blockGap = blockGap
         self.titleLine = titleLine
         for side in [plan.primary, plan.secondary].compactMap({ $0 }) {
@@ -222,6 +235,12 @@ struct BrowserLayoutEditorFrames {
 
     func placement(of id: UUID) -> Placement? {
         placements.first { $0.piece.id == id }
+    }
+
+    /// How tall `piece` stands on its own down a wide side `width` wide, as
+    /// the core stands it; nil before the frames know the core.
+    func standingHeight(of piece: LayoutPiece, across width: CGFloat) -> CGFloat? {
+        blocks(of: [.layoutPiece(piece)], inRail: false, width: width, gap: BrowserLayoutGrid.spacedGap).first?.height
     }
 
     // MARK: - Actions - Held Buttons
@@ -264,7 +283,7 @@ struct BrowserLayoutEditorFrames {
         let clearsTitle = reachesTop && (shown.isRail || !shown.startsWithRow)
         let grid = BrowserLayoutGrid(width: rect.width)
         let groups = [shown.head, shown.spaceItems, shown.foot].map {
-            blocks(of: $0, in: shown, width: rect.width, gap: grid.gap)
+            blocks(of: $0, inRail: shown.isRail, width: rect.width, gap: grid.gap)
         }
         let order = groups.flatMap { $0 }
         // A row's band keeps the room round its cells itself; everything
@@ -299,13 +318,12 @@ struct BrowserLayoutEditorFrames {
         }
     }
 
-    /// `items` down `side` in blocks, as the core stands them: rows, and
-    /// lines of pieces, those narrower than a wide side standing side by
-    /// side over the columns of a side `width` wide whose columns stand
-    /// `gap` apart, each as tall as its component stands there.
-    private func blocks(
-        of items: [LayoutItem], in side: BrowserLayoutPlan.Side, width: CGFloat, gap: CGFloat
-    ) -> [Block] {
+    /// `items` down a side, or a rail where `inRail`, in blocks, as the core
+    /// stands them: rows, and lines of pieces, those narrower than a wide
+    /// side standing side by side over the columns of a side `width` wide
+    /// whose columns stand `gap` apart, each as tall as its component
+    /// stands there.
+    private func blocks(of items: [LayoutItem], inRail: Bool, width: CGFloat, gap: CGFloat) -> [Block] {
         let facts = LayoutColumnFacts(
             columnGap: Double(gap), tabRowPitch: Double(BrowserLayoutPlan.rowPitch(of: .openTabs) ?? 0),
             pinnedHeight: Double(pinnedHeight), tileInset: Double(BrowserLayoutPlan.tileInset),
@@ -313,7 +331,7 @@ struct BrowserLayoutEditorFrames {
             railShows: BrowserLayoutPinStrip.railShows, stretchID: stretch?.id,
             stretchLength: Double(stretch?.length ?? 0))
         let placed = try? core?.query(
-            PlaceSideBlocks(items: items, width: Double(width), inRail: side.isRail, facts: facts))
+            PlaceSideBlocks(items: items, width: Double(width), inRail: inRail, facts: facts))
         let byID: [UUID: LayoutItem] = Dictionary(
             items.map { (BrowserLayoutPlan.identity($0), $0) }, uniquingKeysWith: { first, _ in first })
         return (placed?.blocks ?? []).map { block in

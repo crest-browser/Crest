@@ -60,6 +60,9 @@ struct BrowserLayoutEditorTray: View {
     let editor: BrowserLayoutEditorContext?
     /// The room the controls stand in.
     let room: CGSize
+    /// How each component stands down a sidebar, which its tile shows
+    /// beside it across a bar.
+    let samples: BrowserLayoutComponentSamples
 
     /// Whether the settings stand in the components' place, where the two
     /// take turns.
@@ -374,7 +377,7 @@ struct BrowserLayoutEditorTray: View {
                             Text(group.title)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.secondary)
-                            tiles(kinds, columns: min(kinds.count, columns), width: width)
+                            tiles(kinds, columns: min(kinds.count, columns), width: width, samples: samples)
                         }
                     }
                 }
@@ -397,8 +400,11 @@ struct BrowserLayoutEditorTray: View {
         }
     }
 
-    /// `kinds` in rows `columns` across, each tile `width` wide.
-    private func tiles(_ kinds: [LayoutPieceKind], columns: Int, width: CGFloat) -> some View {
+    /// `kinds` in rows `columns` across, each tile `width` wide, showing each
+    /// down a sidebar too where `samples` say how.
+    private func tiles(
+        _ kinds: [LayoutPieceKind], columns: Int, width: CGFloat, samples: BrowserLayoutComponentSamples? = nil
+    ) -> some View {
         let placed = session.shown.map { BrowserLayoutPlan(editing: $0) }
         return Grid(alignment: .topLeading, horizontalSpacing: Self.tileSpacing, verticalSpacing: Self.tileSpacing) {
             ForEach(Array(stride(from: 0, to: kinds.count, by: columns)), id: \.self) { start in
@@ -406,7 +412,7 @@ struct BrowserLayoutEditorTray: View {
                     ForEach(kinds[start..<min(start + columns, kinds.count)], id: \.tag) { kind in
                         BrowserLayoutEditorComponentTile(
                             kind: kind, isPlaced: placed?.places(kind) ?? false, session: session,
-                            pieces: pieces, editor: editor, width: width
+                            pieces: pieces, editor: editor, width: width, samples: samples
                         )
                         .equatable()
                     }

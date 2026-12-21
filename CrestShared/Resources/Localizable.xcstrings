@@ -4480,6 +4480,9 @@
     "Command-click opens a new tab, or Option-click when Command opens Peek. Hold Option to drag the link itself." : {
 
     },
+    "Commands" : {
+
+    },
     "Comments" : {
 
     },
@@ -5494,6 +5497,9 @@
 
     },
     "Customize Layout…" : {
+
+    },
+    "Customize the window’s layout" : {
 
     },
     "Customized" : {
@@ -6745,6 +6751,9 @@
     "Every Space, to switch to in one click." : {
 
     },
+    "Every window goes back to the default layout." : {
+
+    },
     "Everyday" : {
 
     },
@@ -6973,6 +6982,9 @@
           }
         }
       }
+    },
+    "Extras" : {
+
     },
     "FairPlay protected video" : {
 
@@ -9561,6 +9573,9 @@
           }
         }
       }
+    },
+    "No Commands Found" : {
+
     },
     "No Crest passwords are saved for this site in this Space." : {
       "localizations" : {
@@ -12228,6 +12243,9 @@
     "Replace Icon" : {
 
     },
+    "Replace it with the default layout?" : {
+
+    },
     "Replace the iCloud Copy?" : {
       "localizations" : {
         "ar" : {
@@ -12406,6 +12424,12 @@
     "Reset Icon" : {
 
     },
+    "Reset Layout" : {
+
+    },
+    "Reset Layout…" : {
+
+    },
     "Reset Order" : {
 
     },
@@ -12413,6 +12437,9 @@
 
     },
     "reset tab original pinned saved home address" : {
+
+    },
+    "Reset the layout?" : {
 
     },
     "Reset to Default" : {
@@ -13188,6 +13215,9 @@
           }
         }
       }
+    },
+    "Search Commands" : {
+
     },
     "Search Downloads…" : {
       "localizations" : {
