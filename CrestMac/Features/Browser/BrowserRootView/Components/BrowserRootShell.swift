@@ -297,6 +297,8 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                     .padding(plan.insets(of: side))
                     .animation(chromeAnimation(CrestMotion.chrome), value: side.hides)
                 }
+            } over: {
+                BrowserLayoutSelectionLift(model: model)
             }
             // Where no wide side holds the Space's pieces, the Library opens
             // as a sidebar of its own over the page, between the bars.

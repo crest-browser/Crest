@@ -64,7 +64,7 @@ struct BrowserSplitPageSurface: View {
             members: displayMembers,
             focusedTabID: isSelectedSpace ? model.pages.activeTabID : model.browser.selectedTabID(in: space.id),
             frameInsets: BrowserChromeAppearance.device(windowCornerRadius: nil).pageInsets(
-                docked: model.sidebarPresentation.reservesSidebarWidth, direction: layoutDirection
+                docked: model.sidebarDocksBesidePage, direction: layoutDirection
             ),
             accent: space.settings.look.primaryColor.color,
             placeholderIndex: placeholderIndex,

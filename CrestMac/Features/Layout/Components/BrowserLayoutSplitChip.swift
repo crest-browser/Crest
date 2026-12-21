@@ -16,8 +16,8 @@ struct BrowserLayoutSplitChip: View {
     let space: SpaceModel
     let row: SidebarRow
     let isRail: Bool
-    /// Whether the strip draws the focused segment's selection, gliding it
-    /// between chips, rather than the segment drawing its own.
+    /// Whether the focused segment takes the window's selection, which
+    /// glides to and from it, rather than drawing its own.
     var glidesSelection = false
     /// How the bar's open tabs share its room, for a split across a bar.
     var fit: BrowserLayoutStripFit?
@@ -119,6 +119,7 @@ struct BrowserLayoutSplitSegment: View {
     var height: CGFloat?
     var willClose: () -> Void = {}
 
+    @Environment(\.browserLayoutSelection) private var selection
     @State private var isHovering = false
 
     private var assignment: BrowserSpaceRuntimeAssignment {
@@ -140,7 +141,7 @@ struct BrowserLayoutSplitSegment: View {
                     .opacity(!isTitled && isHovering && isFocused && !isRail ? 0 : 1)
                     if isTitled {
                         Text(verbatim: tab.title)
-                            .font(.system(size: 12, weight: isFocused ? .semibold : .regular))
+                            .font(.system(size: 12, weight: look.readsSelected ? .semibold : .regular))
                             .lineLimit(1)
                             .truncationMode(.tail)
                             .padding(.trailing, isHovering && proxy.size.width > 80 ? 16 : 0)
@@ -155,23 +156,42 @@ struct BrowserLayoutSplitSegment: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .crestInteractiveSurface(
-            isSelected: isFocused && !glidesSelection, isHovering: isHovering && !(isFocused && glidesSelection),
-            cornerRadius: BrowserLayoutPlan.chipRadius
-        )
-        .anchorPreference(key: BrowserLayoutTabStrip.ShownChip.self, value: .bounds) {
-            isFocused && glidesSelection ? $0 : nil
-        }
         .overlay(alignment: showsTitle ? .trailing : .center) {
             if isHovering, !isRail, showsTitle || isFocused {
                 closeButton.padding(.trailing, showsTitle ? 3 : 0)
             }
         }
+        // The selection the sidebar's tabs wear, and the ink they read in
+        // on it.
+        .modifier(
+            BrowserTabAppearanceSurface(
+                appearance: BrowserDeviceAppearanceStore.shared.tabs, accent: accent, isPinned: false,
+                isSelected: look.readsSelected, isHovering: isHovering && !look.readsSelected,
+                drawsSelection: look.drawsSurface, cornerRadius: BrowserLayoutPlan.chipRadius)
+        )
+        .modifier(BrowserSelectedTabRowAppearance(isSelected: look.readsSelected))
+        .modifier(
+            BrowserLayoutSelectionPlace(
+                tabIDs: glidesSelection ? [tab.id] : [], cornerRadius: BrowserLayoutPlan.chipRadius, accent: accent,
+                isPinned: false)
+        )
         .onHover { isHovering = $0 }
         .help(Text(verbatim: tab.title))
         .contextMenu { menu }
         .accessibilityLabel(Text(verbatim: tab.title))
         .accessibilityAddTraits(isFocused ? .isSelected : [])
+    }
+
+    /// What the segment draws of the selection: what the window's selection
+    /// on its way says, or all of it where the segment is the split's shown
+    /// tab.
+    private var look: BrowserSidebarRowLook {
+        (glidesSelection ? selection?.look(of: [tab.id]) : nil) ?? (isFocused ? .selected : .resting)
+    }
+
+    /// The colour the selection wears, as the sidebar's tabs wear it.
+    private var accent: Color {
+        (BrowserDeviceAppearanceStore.shared.tabs.color ?? space.settings.look.primaryColor).color
     }
 
     private var closeButton: some View {

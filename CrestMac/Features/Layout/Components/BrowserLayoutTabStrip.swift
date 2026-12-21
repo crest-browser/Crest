@@ -72,45 +72,6 @@ struct BrowserLayoutTabStrip: View {
         }
     }
 
-    /// Where the chip of the tab the window shows lies, which the strip's
-    /// one selection glides to: the chip's, or the segment's of a split.
-    struct ShownChip: PreferenceKey {
-        static var defaultValue: Anchor<CGRect>? { nil }
-
-        static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
-            value = value ?? nextValue()
-        }
-    }
-
-    /// The strip's one selection, under its chips, which glides from the
-    /// chip it leaves to the chip the window shows, as the sidebar's
-    /// selection glides between its rows.
-    private struct ChipSelection: View {
-        let anchor: Anchor<CGRect>?
-        let glide: Animation?
-
-        var body: some View {
-            GeometryReader { proxy in
-                let rect = anchor.map { proxy[$0] }
-                ZStack(alignment: .topLeading) {
-                    if let rect {
-                        Color.clear
-                            .frame(width: rect.width, height: rect.height)
-                            .crestInteractiveSurface(
-                                isSelected: true, isHovering: false, cornerRadius: BrowserLayoutPlan.chipRadius
-                            )
-                            .offset(x: rect.minX, y: rect.minY)
-                            .transition(.opacity)
-                    }
-                }
-                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-                .animation(glide, value: rect)
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
-    }
-
     /// An entry or a chip of the strip measured along it and shifted by
     /// `shift`: at once while it is carried, and with the strip's motion
     /// otherwise. A raised one draws over what it passes; one that shows
@@ -199,6 +160,15 @@ struct BrowserLayoutTabStrip: View {
                             // Each page wears its own Space's ink, so the one
                             // a swipe leaves keeps it as it goes.
                             .modifier(SpaceColorScheme(branding: space.settings.look))
+                            // The shown Space's chips take the window's
+                            // selection, which glides to and from them.
+                            .environment(
+                                \.browserLayoutSelection, takesSelection(spaceID) ? model.layoutSelection : nil
+                            )
+                            .environment(
+                                \.browserSidebarSelectionGlide,
+                                takesSelection(spaceID) ? model.layoutSelection.glide : nil
+                            )
                             .frame(width: proxy.size.width, height: proxy.size.height)
                             .modifier(
                                 BrowserLayoutSpacePage(
@@ -255,13 +225,13 @@ struct BrowserLayoutTabStrip: View {
                     saved: saved, current: current, space: space,
                     entries: Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) }), fit: fit
                 )
-                .backgroundPreferenceValue(ShownChip.self) {
-                    ChipSelection(anchor: $0, glide: CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion))
-                }
+                // The window's selection on its way, under the chips.
+                .background { BrowserLayoutSelectionSlice() }
                 .coordinateSpace(Self.coordinates)
                 .padding(form.isAcross ? .horizontal : .vertical, Self.endInset)
                 .padding(.horizontal, form.isAcross || isRail ? 0 : BrowserSidebarMetrics.layerInset)
                 .modifier(BrowserLayoutSidewaysWheel())
+                .modifier(BrowserLayoutSelectionRoom())
             }
             .modifier(BrowserLayoutPlainScrollEdges())
             .modifier(BrowserLayoutStripEnds(isAcross: form.isAcross))
@@ -355,8 +325,8 @@ struct BrowserLayoutTabStrip: View {
         ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
             let isCarried = motion.carriedID == row.id
             Group {
-                // The strip draws the selection under its chips but the
-                // carried one's, which rides on its own sheet.
+                // The window's selection glides to every chip but the
+                // carried one, which rides on its own sheet.
                 let glides = !isCarried
                 if form.isAcross, let entry = lifting.shown[row.id] {
                     BrowserLayoutStripEntry(
@@ -626,6 +596,12 @@ struct BrowserLayoutTabStrip: View {
     /// The room the chips share across a strip `width` wide, once its ends,
     /// the line between saved and current tabs where it is `divided`, New
     /// Tab and the room either side of each have theirs.
+    /// Whether `spaceID`'s page takes the window's selection: the shown
+    /// Space's, outside the editor.
+    private func takesSelection(_ spaceID: UUID) -> Bool {
+        pages && spaceID == model.browser.shownSpace?.id
+    }
+
     private func room(in width: CGFloat, divided: Bool) -> CGFloat {
         let gutter = BrowserLayoutPlan.gutter
         let divider = divided ? Self.dividerReach + gutter : 0
@@ -685,8 +661,8 @@ struct BrowserLayoutTabChip: View {
     let space: SpaceModel
     let row: SidebarRow
     let isRail: Bool
-    /// Whether the strip draws the chip's selection, gliding it between
-    /// chips, rather than the chip drawing its own.
+    /// Whether the chip takes the window's selection, which glides to and
+    /// from it, rather than drawing its own.
     var glidesSelection = false
     /// Whether the chip shows its title; a chip without is its favicon,
     /// centred.
@@ -698,6 +674,7 @@ struct BrowserLayoutTabChip: View {
     /// widths while the pointer stays on it.
     var willClose: () -> Void = {}
 
+    @Environment(\.browserLayoutSelection) private var selection
     @State private var isHovering = false
     @State private var showsFolder = false
 
@@ -718,18 +695,25 @@ struct BrowserLayoutTabChip: View {
         .buttonStyle(.plain)
         // The chip's own name, apart from its Close button's.
         .accessibilityLabel(Text(verbatim: title))
-        .crestInteractiveSurface(
-            isSelected: isSelected && !glidesSelection, isHovering: isHovering && !(isSelected && glidesSelection),
-            cornerRadius: BrowserLayoutPlan.chipRadius
-        )
-        .anchorPreference(key: BrowserLayoutTabStrip.ShownChip.self, value: .bounds) {
-            isSelected && glidesSelection ? $0 : nil
-        }
         .overlay(alignment: isTitled ? .trailing : .center) {
             if showsClose {
                 closeButton.padding(.trailing, isTitled ? 4 : 0)
             }
         }
+        // The selection the sidebar's tabs wear, and the ink they read in
+        // on it.
+        .modifier(
+            BrowserTabAppearanceSurface(
+                appearance: BrowserDeviceAppearanceStore.shared.tabs, accent: accent, isPinned: false,
+                isSelected: look.readsSelected, isHovering: isHovering && !look.readsSelected,
+                drawsSelection: look.drawsSurface, cornerRadius: BrowserLayoutPlan.chipRadius)
+        )
+        .modifier(BrowserSelectedTabRowAppearance(isSelected: look.readsSelected))
+        .modifier(
+            BrowserLayoutSelectionPlace(
+                tabIDs: glidesSelection ? selectionTabIDs : [], cornerRadius: BrowserLayoutPlan.chipRadius,
+                accent: accent, isPinned: false)
+        )
         .overlay(alignment: .trailing) {
             // A line of the folder's colour stands between an open folder's
             // heading and its tabs.
@@ -775,7 +759,7 @@ struct BrowserLayoutTabChip: View {
                 .opacity(showsClose && !isTitled ? 0 : 1)
             if isTitled {
                 Text(verbatim: title)
-                    .font(.system(size: 12, weight: isSelected || folder != nil ? .semibold : .regular))
+                    .font(.system(size: 12, weight: look.readsSelected || folder != nil ? .semibold : .regular))
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .padding(.trailing, showsClose ? 16 : 0)
@@ -906,8 +890,29 @@ struct BrowserLayoutTabChip: View {
         return titles.joined(separator: " · ")
     }
 
+    /// Whether the chip shows the window's tab: one of its own, or one in
+    /// its folder while the folder stands closed.
     private var isSelected: Bool {
-        Self.shows(row, in: space, of: model)
+        !isOpenHeading && Self.shows(row, in: space, of: model)
+    }
+
+    /// The tabs the chip wears the window's selection for: its own, or a
+    /// folder's while it stands closed; an open folder's tabs wear it on
+    /// their own chips.
+    private var selectionTabIDs: [UUID] {
+        guard row.kind == .folder else { return row.members }
+        return isOpenHeading ? [] : space.tabIDs(inFolder: row.id)
+    }
+
+    /// What the chip draws of the selection: what the window's selection on
+    /// its way says, or all of it where the chip shows the window's tab.
+    private var look: BrowserSidebarRowLook {
+        (glidesSelection ? selection?.look(of: selectionTabIDs) : nil) ?? (isSelected ? .selected : .resting)
+    }
+
+    /// The colour the selection wears, as the sidebar's tabs wear it.
+    private var accent: Color {
+        (BrowserDeviceAppearanceStore.shared.tabs.color ?? space.settings.look.primaryColor).color
     }
 
     /// How wide a folder's heading across a bar draws with its name: its

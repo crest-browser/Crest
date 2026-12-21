@@ -36,7 +36,7 @@ extension NSView {
 /// fits the page to its new width. The window's buttons, which ride on the
 /// sidebar's card, wait out the slide and come back where it lands.
 @MainActor
-final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Secondary: View>:
+final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Secondary: View, Over: View>:
     NSView, BrowserInertCovering, BrowserSelectionLifting
 {
     // MARK: - Types
@@ -70,6 +70,8 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     /// Over the page, every side and the bars, for a selection on its way
     /// from one to another.
     let selectionLift: NSView = Lift()
+    /// What lies over everything, in the lift, which takes no press.
+    private let overHost: BrowserShellStageRegionHostingView<Over>
     /// What a customized layout takes from the page besides the sidebar.
     private(set) var insets = BrowserShellStageInsets.none
     /// The room the bars and the far side take from the page, on their way to
@@ -148,7 +150,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
 
     init(
         page: Page, sidebar: Sidebar, pageBar: @escaping (Anchor<CGRect>?) -> PageBar, secondary: Secondary,
-        edge: HorizontalEdge
+        over: Over, edge: HorizontalEdge
     ) {
         self.sidebar = sidebar
         self.edge = edge
@@ -160,6 +162,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         self.secondary = secondary
         secondaryHost = BrowserShellStageRegionHostingView(
             rootView: SecondaryRoot(width: 0, liesOnRight: true, content: secondary))
+        overHost = BrowserShellStageRegionHostingView(rootView: over)
         super.init(frame: .zero)
         // The stage sizes each hosting view; none measures itself or keeps
         // out of the window's safe area.
@@ -171,6 +174,8 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         pageBarHost.safeAreaRegions = []
         secondaryHost.sizingOptions = []
         secondaryHost.safeAreaRegions = []
+        overHost.sizingOptions = []
+        overHost.safeAreaRegions = []
         sidebarHost.autoresizingMask = [.width, .height]
         sidebarCarrier.wantsLayer = true
         // A side raised over the bars stands on its layer.
@@ -183,6 +188,8 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         selectionLift.wantsLayer = true
         selectionLift.autoresizingMask = [.width, .height]
         addSubview(selectionLift)
+        overHost.autoresizingMask = [.width, .height]
+        selectionLift.addSubview(overHost)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -231,12 +238,14 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
 
     // MARK: - Actions - Content
 
-    /// Gives the page's, the sidebar's and the page bar's hosting views their
-    /// views.
+    /// Gives the page's, the sidebar's, the page bar's and the lift's hosting
+    /// views their views.
     func show(
-        page: Page, sidebar: Sidebar, pageBar: @escaping (Anchor<CGRect>?) -> PageBar, secondary: Secondary
+        page: Page, sidebar: Sidebar, pageBar: @escaping (Anchor<CGRect>?) -> PageBar, secondary: Secondary,
+        over: Over
     ) {
         pageHost.rootView = page
+        overHost.rootView = over
         pageBarHost.rootView = PageBarRoot(content: pageBar, room: barRoom)
         self.sidebar = sidebar
         self.secondary = secondary
@@ -526,6 +535,9 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
             x: leadSpan.minX - barsFrame.minX, y: pageBarHost.isFlipped ? 0 : columnFrame.height - barHeight,
             width: leadSpan.width, height: barHeight)
         if sidebarCarrier.frame != bounds { sidebarCarrier.frame = bounds }
+        // The lift, and what lies in it, cover the whole stage.
+        if selectionLift.frame != bounds { selectionLift.frame = bounds }
+        if overHost.frame != selectionLift.bounds { overHost.frame = selectionLift.bounds }
 
         let region = placement?.region(drawnAs: drawn) ?? 0
         let isPutAway = retreat.target > 0

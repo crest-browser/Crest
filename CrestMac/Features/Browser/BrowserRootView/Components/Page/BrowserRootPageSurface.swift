@@ -84,13 +84,13 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
         return surface(presentation)
             // Every edge of the window's frame around this Space's pages moves
             // the window.
-            .overlay { BrowserPageFrameTitleBarSurface(docked: model.sidebarPresentation.reservesSidebarWidth) }
+            .overlay { BrowserPageFrameTitleBarSurface(docked: model.sidebarDocksBesidePage) }
             .overlay {
                 BrowserRootPeekLayer(
                     model: model,
                     transientBrowsing: transientBrowsing,
                     space: space,
-                    docked: model.sidebarPresentation.reservesSidebarWidth
+                    docked: model.sidebarDocksBesidePage
                 )
             }
             // A page of the window whose tab is not on screen asks to share
@@ -136,8 +136,7 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
             )
         } else {
             BrowserRootDetailSurface(
-                adjoinsLeadingSidebar:
-                    model.sidebarPresentation.reservesSidebarWidth,
+                adjoinsLeadingSidebar: model.sidebarDocksBesidePage,
                 usesBorderlessFrame: BrowserDeviceAppearanceStore.shared.isBorderless,
                 isStartPage: previewsStartPage || shownTab?.surface == .startPage,
                 hasActivePage: surfacePage != nil,

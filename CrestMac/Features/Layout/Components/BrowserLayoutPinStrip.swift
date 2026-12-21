@@ -142,7 +142,7 @@ struct BrowserLayoutPinStrip: View {
             form.isAcross
             ? (sample.flatMap { model.browser.spaceModel($0.leadingID) }.map(reach(of:)) ?? 0) + grid.gap
             : BrowserLayoutPlan.unit
-        return pins(of: space)
+        return pins(of: space, isShown: isShown)
             // Each page wears its own Space's ink, as the sidebar's pages do,
             // so the one a swipe leaves keeps it as it goes.
             .modifier(SpaceColorScheme(branding: space.settings.look))
@@ -154,31 +154,44 @@ struct BrowserLayoutPinStrip: View {
 
     /// `space`'s pins in their line, or, while the Space is locked, the
     /// room they keep.
-    @ViewBuilder private func pins(of space: SpaceModel) -> some View {
+    @ViewBuilder private func pins(of space: SpaceModel, isShown: Bool) -> some View {
         if model.spaceAccess.isLocked(space) {
             BrowserLayoutBrowsingStandIn(kind: .pinnedTabs, form: form, isLocked: true)
         } else if let window = model.browser.windowModel {
             let context = listContext(space: space, window: window)
+            let selection = takesSelection(context, isShown: isShown) ? model.layoutSelection : nil
             // The piece stands as long as its cells; a narrow row squeezes it
             // and the pins scroll.
-            if form.isAcross {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    tiles(context)
-                        .frame(maxHeight: .infinity)
-                        .modifier(BrowserLayoutSidewaysWheel())
+            Group {
+                if form.isAcross {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        tiles(context, selection: selection)
+                            .frame(maxHeight: .infinity)
+                            .modifier(BrowserLayoutSidewaysWheel())
+                            .modifier(BrowserLayoutSelectionRoom())
+                    }
+                    .modifier(BrowserLayoutPlainScrollEdges())
+                } else {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        tiles(context, selection: selection)
+                            .frame(maxWidth: .infinity)
+                            .modifier(BrowserLayoutSelectionRoom())
+                    }
+                    .modifier(BrowserLayoutPlainScrollEdges())
                 }
-                .modifier(BrowserLayoutPlainScrollEdges())
-            } else {
-                ScrollView(.vertical, showsIndicators: false) {
-                    tiles(context)
-                        .frame(maxWidth: .infinity)
-                }
-                .modifier(BrowserLayoutPlainScrollEdges())
             }
+            .environment(\.browserLayoutSelection, selection)
         }
     }
 
-    private func tiles(_ context: BrowserSidebarListContext) -> some View {
+    /// Whether the tiles of the shown Space take the window's selection,
+    /// which glides between them and the open tabs' chips: outside the
+    /// editor, and where the Space's list doesn't move it.
+    private func takesSelection(_ context: BrowserSidebarListContext, isShown: Bool) -> Bool {
+        isShown && !showsPlaces && interaction.lentSelectionStage(for: context.space.id)?.leadsTiles != true
+    }
+
+    private func tiles(_ context: BrowserSidebarListContext, selection: BrowserLayoutSelection?) -> some View {
         let shownID = context.window.shownTabID(in: context.space.id)
         var arrangement = arrangement
         let pins = context.space.shownPins.count
@@ -204,7 +217,9 @@ struct BrowserLayoutPinStrip: View {
             .backgroundPreferenceValue(BrowserSidebarTileUnderlay.self) { tiles in
                 BrowserLayoutPinSurfaces(
                     tiles: tiles, selectedID: shownID, followsList: followsList, cornerRadius: cornerRadius,
-                    glide: CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion))
+                    glide: CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion)
+                )
+                .environment(\.browserLayoutSelection, selection)
             }
             .onAppear { ownStage.leadTiles(shownElsewhere: []) }
     }
@@ -243,7 +258,8 @@ struct BrowserLayoutPinStrip: View {
 
 /// The backgrounds of a line of pinned tiles, under their icons: each tile's
 /// own, and the selection as one surface that moves from tile to tile, or
-/// where the Space's list moves it, as the tile it lands on draws it.
+/// where the Space's list or the window's layout selection moves it, as the
+/// tile it lands on draws it.
 private struct BrowserLayoutPinSurfaces: View {
     // MARK: - Variables
 
@@ -257,6 +273,9 @@ private struct BrowserLayoutPinSurfaces: View {
     let glide: Animation?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The window's selection, which glides between these tiles and the
+    /// open tabs' chips, if the tiles take it.
+    @Environment(\.browserLayoutSelection) private var selection
 
     // MARK: - Actions - Presentation
 
@@ -266,9 +285,14 @@ private struct BrowserLayoutPinSurfaces: View {
             ForEach(tiles) { tile in
                 surface(of: tile, in: proxy, isSelected: followsList && tile.selected, appearance: appearance)
             }
-            if !followsList, let selected = tiles.first(where: { $0.id == selectedID }) {
-                surface(of: selected, in: proxy, isSelected: true, appearance: appearance)
-                    .animation(glide, value: selectedID)
+            if followsList {
+                // The list draws the selection's way to the tiles.
+            } else if let selection, selection.glide.pose != nil {
+                // On its way, over the tiles' own surfaces.
+                BrowserSidebarSelectionGlideSlice(glide: selection.glide)
+            } else if let selected = tiles.first(where: { $0.id == selectedID }) {
+                surface(of: selected, in: proxy, isSelected: true, appearance: appearance, places: false)
+                    .animation(selection == nil ? glide : nil, value: selectedID)
                     .transition(.opacity)
             }
         }
@@ -276,9 +300,11 @@ private struct BrowserLayoutPinSurfaces: View {
         .accessibilityHidden(true)
     }
 
+    /// The surface of `tile`, which tells the window's selection where the
+    /// tile lies where it `places` it.
     private func surface(
         of tile: BrowserSidebarTileUnderlay.Tile, in proxy: GeometryProxy, isSelected: Bool,
-        appearance: BrowserTabAppearance
+        appearance: BrowserTabAppearance, places: Bool = true
     ) -> some View {
         let rect = proxy[tile.bounds]
         return Color.clear
@@ -291,6 +317,10 @@ private struct BrowserLayoutPinSurfaces: View {
             )
             .modifier(SurfaceToneAppearance())
             .animation(CrestMotion.palette.unlessReducingMotion(reduceMotion), value: tile.accent)
+            .modifier(
+                BrowserLayoutSelectionPlace(
+                    tabIDs: places ? [tile.id] : [], cornerRadius: cornerRadius, accent: tile.accent, isPinned: true)
+            )
             .position(x: rect.midX, y: rect.midY)
     }
 }

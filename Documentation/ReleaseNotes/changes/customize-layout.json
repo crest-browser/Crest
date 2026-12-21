@@ -51,7 +51,7 @@
     {
       "id": "layout-new-pieces",
       "category": "new",
-      "message": "Customize Layout has new pieces. The Space Selector shows the Space you're in and opens into a list of every Space to pick from. The Extensions button lists the Space's extensions, offers Install on a store page and has Manage Extensions at its foot. Pinned Extensions is a piece of its own, placed under the address field by default, centred or held to the left or right. Archive and History open the Library on their list and close it when pressed again, Downloads collects new files as the Library button does, and Copy Link and Share are buttons of their own.",
+      "message": "Customize Layout has new pieces. The Space Selector shows the Space you're in and opens into a list of every Space, switching as soon as one is clicked, or as you let go over one after dragging down from it. The Extensions button lists the Space's extensions, offers Install on a store page and has Manage Extensions at its foot. Pinned Extensions is a piece of its own, placed under the address field by default, centred or held to the left or right. Archive and History open the Library on their list and close it when pressed again, Downloads collects new files as the Library button does, and Copy Link and Share are buttons of their own.",
       "platforms": [
         "mac"
       ]
@@ -75,7 +75,7 @@
     {
       "id": "layout-tab-strip",
       "category": "improved",
-      "message": "Open Tabs in a bar is a strip of tabs that share its room, drop their titles as it fills and then scroll, with one selection that glides between them and New Tab at the end, named in a Space with no tabs. An open folder stands as a band headed with its name in its colour, and a split as an outline led by its emoji or its tabs' icons, which collapse it. Tabs carry into and out of folders, drop into a closed folder, and offer the same split and folder choices as in the sidebar when held over another tab. A mouse wheel scrolls a bar's tabs and pins sideways.",
+      "message": "Open Tabs in a bar is a strip of tabs that share its room, drop their titles as it fills and then scroll, with New Tab at the end. The tabs wear the sidebar's selection, which glides between them and the pinned tabs over whatever lies between, wherever the layout puts each, named in a Space with no tabs. An open folder stands as a band headed with its name in its colour, and a split as an outline led by its emoji or its tabs' icons, which collapse it. Tabs carry into and out of folders, drop into a closed folder, and offer the same split and folder choices as in the sidebar when held over another tab. A mouse wheel scrolls a bar's tabs and pins sideways.",
       "platforms": [
         "mac"
       ]
@@ -83,7 +83,7 @@
     {
       "id": "layout-bars-and-sides",
       "category": "improved",
-      "message": "In a narrow window a one-row bar carries what no longer fits onto a second row, and a row that runs out of room folds its buttons into a More menu. A bar keeps an empty row, and a side its width while empty, to drop pieces into. Pinned Tabs, Pinned Extensions and Widgets can take both rows of a two-row bar, and a rail holds up to twelve pinned tabs. A side or bar can hide with the sidebar, and View › Page Only hides every side and bar until the pointer reaches the window's edge.",
+      "message": "In a narrow window a one-row bar carries what no longer fits onto a second row, and a row that runs out of room folds its buttons into a More menu. Where no side stands beside the page, its edges match all round. A bar keeps an empty row, and a side its width while empty, to drop pieces into. Pinned Tabs, Pinned Extensions and Widgets can take both rows of a two-row bar, and a rail holds up to twelve pinned tabs. A side or bar can hide with the sidebar, and View › Page Only hides every side and bar until the pointer reaches the window's edge.",
       "platforms": [
         "mac"
       ]

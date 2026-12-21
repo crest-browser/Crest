@@ -31,6 +31,9 @@ final class BrowserRootModel {
     /// Where a Space swipe stands, for the layout's pieces that slide with
     /// it across a bar or down a rail.
     let layoutSwipe = BrowserLayoutSpaceSwipe()
+    /// The selection the layout glides between its pinned tiles and open
+    /// tabs' chips, over the window.
+    let layoutSelection = BrowserLayoutSelection()
 
     var address = "" {
         didSet {
