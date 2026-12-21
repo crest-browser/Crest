@@ -80,6 +80,29 @@ struct BrowserPinnedTabArrangement: Equatable, Sendable {
         return aimingTab && pins < holds ?? .max ? pins + 1 : pins
     }
 
+    /// How the core orders the tiles a lift passes: in a grid, or in one
+    /// line across or down.
+    var carryArrangement: CarryArrangement {
+        guard let run else { return .grid }
+        return run.isAcross ? .stripAcross : .lineDown
+    }
+
+    /// The measures the core lays the tiles out by, in a piece `width` wide,
+    /// sized for a finger where `touch`.
+    @MainActor
+    func carryTiles(width: CGFloat, touch: Bool) -> CarryTiles {
+        let layout = arranging(BrowserPinnedTabReorderLayout(ids: []).applyingPreferences(width: width, touch: touch))
+        return CarryTiles(
+            preferredColumns: layout.preferredColumns, fillsLastLine: layout.fillsLastRow,
+            scale: BrowserSidebarDensity(layout.tabScale).scale, tileHeight: layout.tileHeight,
+            tileSpacing: layout.tileSpacing, minimumTileWidth: layout.minimumTileWidth,
+            run: layout.run.map { run in
+                CarryTileRun(
+                    isAcross: run.isAcross, tileWidth: run.tile.width, tileHeight: run.tile.height,
+                    spacing: run.spacing, lines: run.lines, lineSpacing: run.lineSpacing)
+            }, holds: layout.holds, showsPlaces: layout.showsPlaces, opensPlace: layout.opensPlace)
+    }
+
     /// `layout` with its tiles standing so.
     func arranging(_ layout: BrowserPinnedTabReorderLayout) -> BrowserPinnedTabReorderLayout {
         var value = layout

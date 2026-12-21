@@ -111,7 +111,7 @@ private struct BrowserSidebarReorderZoneGeometryObserver: View {
                     } else {
                         proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
                     }
-                var frame = Self.resolvedFrame(measuredFrame, target: target, topInset: topInset)
+                var frame = Self.resolvedFrame(measuredFrame, topInset: topInset)
                 if let visibleRegion {
                     frame = frame.intersection(visibleRegion)
                     guard !frame.isNull, !frame.isEmpty else { return nil }
@@ -149,12 +149,9 @@ private struct BrowserSidebarReorderZoneGeometryObserver: View {
         )
     }
 
-    /// A nesting target claims only the middle of its row so the edges stay
-    /// available for reordering past it.
-    nonisolated private static func resolvedFrame(
-        _ frame: CGRect, target: BrowserSidebarReorderZone.Target, topInset: CGFloat
-    ) -> CGRect {
-        if target.nests { return BrowserSidebarReorderZone.nestingFrame(for: frame) }
+    /// The zone below `topInset`, which a zone leaves to what stands above
+    /// it.
+    nonisolated private static func resolvedFrame(_ frame: CGRect, topInset: CGFloat) -> CGRect {
         guard topInset > 0, frame.height > topInset else { return frame }
         return CGRect(
             x: frame.minX,

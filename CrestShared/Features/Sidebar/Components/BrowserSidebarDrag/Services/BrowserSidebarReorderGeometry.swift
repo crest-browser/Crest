@@ -141,6 +141,9 @@ final class BrowserSidebarReorderGeometry {
     /// Where each page lays out its Space's sidebar, by page.
     private var columns: [UUID: (space: BrowserSpaceRuntimeAssignment, frame: CGRect, sidebarViewportID: UUID?)] = [:]
     private(set) var splitCards: [Key<UUID>: SplitCard] = [:]
+    /// Every row as the core reads it, worked out again only once the rows
+    /// change.
+    private var carriedRows: (revision: Int, rows: [CarryRow])?
     /// What the views of registered rows and zones measured while a lift held
     /// their registrations still, by view, until the lift ends.
     private var heldRows: [UUID: HeldRow] = [:]
@@ -734,6 +737,61 @@ final class BrowserSidebarReorderGeometry {
         // the Space's where the column has none of its own.
         let inColumn = matching.filter { $0.frame.maxX > frame.minX && $0.frame.minX < frame.maxX }
         return (inColumn.isEmpty ? matching : inColumn).min { $0.frame.height < $1.frame.height }
+    }
+
+    // MARK: - Carrying
+
+    /// What the registry measured, as the core reads it to aim a lift, with
+    /// the sidebar's `metrics`.
+    func scene(metrics: CarryMetrics) -> CarryScene {
+        CarryScene(
+            rows: carryRows(),
+            zones: resolvedZones.map {
+                $0.zone.carryZone(scrollRegionID: $0.scrollRegionID, viewportID: $0.sidebarViewportID)
+            },
+            columns: columns.values.map {
+                CarryColumn(spaceID: $0.space.spaceID, frame: LayoutFrame($0.frame), viewportID: $0.sidebarViewportID)
+            },
+            viewports: sidebarViewports.map { CarryClip(id: $0.key, frame: LayoutFrame($0.value)) },
+            scrollRegions: scrollRegions.map { CarryClip(id: $0.key, frame: LayoutFrame($0.value)) },
+            cards: splitCards.values.map { CarryCard(spaceID: $0.space.spaceID, frame: LayoutFrame($0.frame)) },
+            metrics: metrics)
+    }
+
+    /// Every Space's rows, one for each item, resolved into global
+    /// coordinates: each row a run lays out, in view or not, and the rows
+    /// views measured for the rest, those drawn inside another row included.
+    /// While a lift holds the scroll origins still, they are worked out again
+    /// only once the rows change.
+    private func carryRows() -> [CarryRow] {
+        let isFrozen = frozenScrollContentOrigins != nil
+        if isFrozen, let carriedRows, carriedRows.revision == rowsRevision { return carriedRows.rows }
+        var result: [CarryRow] = []
+        for space in Set(rows.keys).union(virtualRuns.keys) {
+            var laidOut: Set<BrowserSidebarReorderItemID> = []
+            for run in (virtualRuns[space] ?? [:]).values where run.rowStride > 0 && !run.frame.isEmpty {
+                for index in run.itemIDs.indices where laidOut.insert(run.itemIDs[index]).inserted {
+                    let row = resolved(
+                        RegisteredRow(
+                            owner: run.id, row: run.row(at: index), scrollRegionID: run.scrollRegionID,
+                            isContentRelative: true))
+                    result.append(
+                        row.row.carryRow(shown: run.visibleIndices.contains(index), scrollRegionID: run.scrollRegionID))
+                }
+            }
+            for registration in (rows[space] ?? [:]).values where !laidOut.contains(registration.row.id) {
+                result.append(resolved(registration).row.carryRow(shown: true, scrollRegionID: registration.scrollRegionID))
+            }
+        }
+        carriedRows = isFrozen ? (rowsRevision, result) : nil
+        return result
+    }
+
+    /// The Space the core names `spaceID`, as a page or a row registered it.
+    func space(_ spaceID: UUID) -> BrowserSpaceRuntimeAssignment? {
+        columns.values.first { $0.space.spaceID == spaceID }?.space
+            ?? rows.keys.first { $0.spaceID == spaceID }
+            ?? virtualRuns.keys.first { $0.spaceID == spaceID }
     }
 
     // MARK: - Columns

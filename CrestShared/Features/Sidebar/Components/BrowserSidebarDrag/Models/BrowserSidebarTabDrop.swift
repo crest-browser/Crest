@@ -37,11 +37,6 @@ struct BrowserSidebarTabDrop: Hashable, Sendable {
                 ? .sidebarTabCentre(SidebarTabCentre(tabID: tabID))
                 : .sidebarTabSide(SidebarTabSide(tabID: tabID, index: index))
         }
-
-        /// Whether the core lists the drop this part makes among `targets`.
-        func isOffered(by targets: DropTargetList) -> Bool {
-            makesFolder ? targets.folderAroundTabIDs.contains(tabID) : targets.splitBesideTabIDs.contains(tabID)
-        }
     }
 
     /// The row's parts as the lift over it lights them.
@@ -91,11 +86,6 @@ struct BrowserSidebarTabDrop: Hashable, Sendable {
 
     // MARK: - Actions - Parts
 
-    /// The parts across the row, in order, of those `targets` offers.
-    func parts(offeredBy targets: DropTargetList) -> [Part] {
-        candidates.filter { $0.isOffered(by: targets) }
-    }
-
     /// Every part the row may offer, in order, before the core says which
     /// it allows.
     var candidates: [Part] {
@@ -114,5 +104,26 @@ struct BrowserSidebarTabDrop: Hashable, Sendable {
         guard count > 1, frame.width > 0 else { return 0 }
         let share = (x - frame.minX) / frame.width
         return min(count - 1, max(0, Int(share * CGFloat(count))))
+    }
+}
+
+extension BrowserSidebarTabDrop.Part {
+    // MARK: - Initializers
+
+    /// The part the core offers as `part`.
+    init(_ part: CarryTabPart) {
+        self.init(
+            tabID: part.tabID, makesFolder: part.makesFolder, index: part.index, slots: part.slots,
+            carriedSlot: part.carriedSlot)
+    }
+}
+
+extension BrowserSidebarTabDrop.Highlight {
+    // MARK: - Initializers
+
+    /// The parts across the row a carry aims at as `drop`, lit where the
+    /// core says the pointer is.
+    init(_ drop: CarryOnTab) {
+        self.init(rowID: BrowserSidebarReorderItemID(drop.row), parts: drop.parts.map(BrowserSidebarTabDrop.Part.init), lit: drop.lit)
     }
 }

@@ -40,7 +40,7 @@ final class SidebarListView: NSView {
         var gaps: [BrowserSidebarReorderSection: Gap] = [:]
 
         struct Gap: Equatable {
-            let anchor: BrowserSidebarReorderLayout.Gap.Anchor
+            let anchor: BrowserSidebarReorderGapAnchor
             let height: CGFloat
         }
     }
@@ -473,8 +473,8 @@ final class SidebarListView: NSView {
             for entry in entries {
                 guard let section = entry.section, sections.insert(section).inserted else { continue }
                 let slot = state.sectionGapSlot(for: section, in: assignment)
-                if let gap = slot.gap {
-                    layout.gaps[section] = DragLayout.Gap(anchor: gap.anchor, height: slot.gapHeight)
+                if let anchor = slot.anchor {
+                    layout.gaps[section] = DragLayout.Gap(anchor: anchor, height: slot.gapHeight)
                 }
             }
             drag = layout

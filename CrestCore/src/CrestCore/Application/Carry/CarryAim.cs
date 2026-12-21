@@ -1,0 +1,214 @@
+using CrestCore.Contracts;
+
+namespace CrestCore.Application;
+
+/// Where a carry lands from where the pointer stands, among the zones a Space
+/// shows: the zone it is over, or the nearest list within reach, and the
+/// place among that list's rows it has passed.
+internal sealed class CarryAim {
+    #region Static Variables
+
+    /// How far above or below a list a pointer still aims into it.
+    internal const double Slop = 160;
+
+    /// The share of a row's height in its middle that takes a carry into the
+    /// row rather than beside it.
+    internal const double NestBand = 0.5;
+
+    /// How many rows tall a carried block must be for its moving edge, rather
+    /// than the pointer, to pass the rows it crosses.
+    internal const double TallRows = 1.5;
+
+    #endregion
+
+    #region Variables
+
+    internal CarryLift Lift { get; }
+
+    /// The Space the carry aims into.
+    internal Guid SpaceId { get; }
+
+    private readonly CarryScene scene;
+    private readonly CarryLayout? layout;
+    private readonly CarryTileLayout? tiles;
+    private readonly IReadOnlyList<CarryZone> zones;
+    private readonly Dictionary<CarryRowId, CarryRow> shown;
+    private readonly CarryPoint pointer;
+    private readonly CarryPoint probe;
+    private readonly CarryPoint grab;
+
+    #endregion
+
+    #region Constructors
+
+    /// An aim of `lift` into `spaceId` with the pointer at `pointer`, passing
+    /// rows at `probe`, grabbed `grab` into its row, over `zones`, while
+    /// `layout` makes room and `tiles` lays out the Space's tiles.
+    internal CarryAim(CarryLift lift, CarryScene scene, Guid spaceId, CarryPoint pointer, CarryPoint probe, CarryPoint grab,
+        CarryLayout? layout, CarryTileLayout? tiles, IReadOnlyList<CarryZone> zones) {
+        Lift = lift;
+        SpaceId = spaceId;
+        this.scene = scene;
+        this.layout = layout;
+        this.tiles = tiles;
+        this.zones = zones;
+        shown = scene.Shown(spaceId).GroupBy(row => row.Key).ToDictionary(group => group.Key, group => group.First());
+        this.pointer = pointer;
+        this.probe = probe;
+        this.grab = grab;
+    }
+
+    #endregion
+
+    #region Actions - Aiming
+
+    /// Where the carry lands: a zone that outranks the open room; the room
+    /// itself while the probe is in it, held where it was laid out; the tile
+    /// slot the pointer is over, held as it was; a zone the pointer itself
+    /// nests in; or the zone the probe aims at.
+    internal CarryTarget? Target(CarryTarget? previous, CarryTarget? gapTarget) {
+        List<CarryZone> available = [.. zones.Where(zone => !zone.Frame.IsEmpty && AllowsNesting(zone))];
+        var direct = Aimed(pointer, available);
+        if (direct is not null && direct.Target.OutranksGap) return direct.Target.Aim(this, direct);
+        if (layout?.GapFrame is { } gap && gap.Contains(probe.X, probe.Y)) return gapTarget ?? previous;
+        if (tiles?.GapFrame() is { } slot && slot.Contains(pointer.X, pointer.Y)) return previous;
+        var zone = (direct is not null && direct.Target.Nests ? direct : null) ?? Aimed(probe, available);
+        return zone?.Target.Aim(this, zone);
+    }
+
+    /// The place among the rows of `section` the probe has passed, in the
+    /// list `zone` draws. A row of a split stays out of its own split's list
+    /// while the pointer is over the split.
+    internal CarryTarget? InsertionTarget(CarrySection section, CarryZone zone) {
+        if (section == Lift.Section && SpaceId == Lift.SpaceId && Row(Lift.Item.Row)?.Parent is { } parentId
+            && Row(parentId) is { } parent && Placed(parent)?.Contains(pointer.X, pointer.Y) == true)
+            return null;
+        var ordered = CarryScene.Ordered(shown.Values
+            .Where(row => row.Parent is null && row.Section == section && row.Holder == zone.Holder)
+            .Select(row => (Row: row, Frame: Aligned(row)))
+            .Where(placed => placed.Frame is not null).Select(placed => placed.Row with { Frame = placed.Frame! }));
+        var rowIds = Lift.RowIds;
+        List<CarryRow> candidates = [.. ordered.Where(row => !rowIds.Contains(row.Key))];
+        List<CarryRow> others = [.. candidates.Where(row => row.Key != Lift.Item.Row)];
+        var point = SteadyProbe(candidates);
+        int index = others.TakeWhile(row => row.Arrangement.Passes(point, row.Frame)).Count();
+        return new CarryInsert(section, index < others.Count ? others[index].Key : null, index, SpaceId, zone.Holder, zone.Arrangement);
+    }
+
+    /// The part of the tab row `drop` the pointer lights, among those the
+    /// lift's drop targets offer.
+    internal CarryTarget? TabDropTarget(CarryTabDrop drop) {
+        if (Row(drop.Row) is not { } row || Placed(row) is not { } frame) return null;
+        var parts = drop.Parts(Lift.Targets);
+        return parts.Count == 0 ? null : new CarryOnTab(drop.Row, parts, CarryTabDrop.PartAt(pointer.X, frame, parts.Count));
+    }
+
+    /// The slot among the cards the page shows for `spaceId` the pointer has
+    /// passed, left to right.
+    internal CarryTarget? SplitInsertTarget(Guid spaceId) {
+        List<LayoutFrame> cards = [.. scene.Cards.Where(card => card.SpaceId == spaceId && !card.Frame.IsEmpty)
+            .Select(card => card.Frame).OrderBy(frame => frame.X)];
+        if (cards.Count == 0) return null;
+        return new CarryIntoSplit(spaceId, cards.TakeWhile(frame => pointer.X > frame.MidX).Count());
+    }
+
+    /// How far into a row's edges its middle starts, for a row `height` tall.
+    internal static double EdgeBand(double height) => height * (1 - NestBand) / 2;
+
+    /// The middle of a row at `frame`, which takes a carry into it.
+    internal static LayoutFrame NestingFrame(LayoutFrame frame) {
+        double band = EdgeBand(frame.Height);
+        return frame.Inset(top: band, bottom: band);
+    }
+
+    #endregion
+
+    #region Actions - Ranking
+
+    /// The zone among `available` a lift aims at from `point`: the most
+    /// specific one over it that is no page, or else the nearest list within
+    /// reach, or else the page it is over.
+    private CarryZone? Aimed(CarryPoint point, IReadOnlyList<CarryZone> available) {
+        List<CarryZone> usable = [.. available.Where(zone => zone.Target.Accepts(Lift) && Lift.Offers(zone))];
+        CarryZone? innermost = null;
+        foreach (var zone in usable.Where(zone => zone.Target.AimingFrame(zone.Frame).Contains(point.X, point.Y)))
+            if (innermost is null || IsLessSpecific(innermost, zone)) innermost = zone;
+        if (innermost is not null && !innermost.Target.IsPage) return innermost;
+        return NearestList(point, usable) ?? innermost;
+    }
+
+    /// The list across from `point` nearest above or below it within reach,
+    /// the more specific of two as near.
+    private static CarryZone? NearestList(CarryPoint point, IReadOnlyList<CarryZone> usable) {
+        CarryZone? nearest = null;
+        double nearestDistance = 0;
+        foreach (var zone in usable) {
+            if (zone.Target.Section is null || point.X < zone.Frame.X || point.X > zone.Frame.MaxX) continue;
+            double distance = point.Y < zone.Frame.Y ? zone.Frame.Y - point.Y : point.Y > zone.Frame.MaxY ? point.Y - zone.Frame.MaxY : 0;
+            if (distance > Slop) continue;
+            if (nearest is null || (distance == nearestDistance ? IsLessSpecific(nearest, zone) : distance < nearestDistance)) {
+                nearest = zone;
+                nearestDistance = distance;
+            }
+        }
+        return nearest;
+    }
+
+    /// Whether `zone` yields to `other`: it is less specific, stands in fewer
+    /// folders, or covers more.
+    private static bool IsLessSpecific(CarryZone zone, CarryZone other) {
+        if (zone.Target.Specificity != other.Target.Specificity) return zone.Target.Specificity < other.Target.Specificity;
+        if (zone.Target.NestingDepth != other.Target.NestingDepth) return zone.Target.NestingDepth < other.Target.NestingDepth;
+        return zone.Frame.Width * zone.Frame.Height > other.Frame.Width * other.Frame.Height;
+    }
+
+    /// Whether a folder carried in its own Space may aim at `zone`'s list: no
+    /// deeper than it stood, and a level deeper for each indent the pointer
+    /// moved past where it grabbed the folder.
+    private bool AllowsNesting(CarryZone zone) {
+        if (!Lift.Item.NestsByIndent || SpaceId != Lift.SpaceId || zone.Target.Section is not { } section) return true;
+        double start = (layout?.SourceFrame.X ?? 0) + grab.X;
+        int extraDepth = Math.Max(0, (int)Math.Truncate((pointer.X - start) / scene.Metrics.FolderIndent));
+        return FolderDepth(section) <= FolderDepth(Lift.Section) + extraDepth;
+    }
+
+    /// How many folders `section` stands in, as the rows in view show them.
+    private int FolderDepth(CarrySection section) {
+        HashSet<Guid> ancestors = [];
+        var parent = section.ParentFolderId;
+        while (parent is { } id && ancestors.Add(id)) parent = Row(new CarryRowId(SidebarRowKind.Folder, id))?.Section.ParentFolderId;
+        return ancestors.Count;
+    }
+
+    /// The probe, held at a tall split's edge while it is in the split's
+    /// middle beside the open room, so the split does not flip back and forth
+    /// as it moves aside.
+    private CarryPoint SteadyProbe(IReadOnlyList<CarryRow> candidates) {
+        if (layout?.GapFrame is not { } gap) return probe;
+        double rowHeight = scene.Metrics.RowHeight;
+        var split = candidates.FirstOrDefault(row => row.Key.Kind.GroupsTabs && row.Frame.Height > rowHeight * TallRows
+            && row.Frame.Contains(probe.X, probe.Y));
+        if (split is null) return probe;
+        double edge = EdgeBand(rowHeight);
+        if (probe.Y <= split.Frame.Y + edge || probe.Y >= split.Frame.MaxY - edge) return probe;
+        return probe with { Y = gap.MidY < split.Frame.MidY ? split.Frame.Y : split.Frame.MaxY };
+    }
+
+    #endregion
+
+    #region Mutators
+
+    private CarryRow? Row(CarryRowId id) => shown.GetValueOrDefault(id);
+
+    /// Where `row` stands once the rows make room, or null where the carry
+    /// hides it.
+    private LayoutFrame? Placed(CarryRow row) => layout is null ? row.Frame : layout.Frame(row);
+
+    /// Where `row` stands among the rows a carry passes: a tile where the
+    /// Space's tile layout places it, any other row where it makes room, or
+    /// null where the carry holds it.
+    private LayoutFrame? Aligned(CarryRow row) =>
+        !row.Arrangement.GivesWayDown && tiles is not null ? tiles.Frame(row.Key) : Placed(row);
+
+    #endregion
+}
