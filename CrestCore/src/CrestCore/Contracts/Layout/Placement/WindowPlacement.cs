@@ -124,6 +124,17 @@ public sealed record LayoutColumnBlock(IReadOnlyList<LayoutColumnPlace> Places, 
 /// The blocks down a side, in order.
 public sealed record LayoutColumnBlocks(IReadOnlyList<LayoutColumnBlock> Blocks);
 
+/// An item of a line down a side: the first of the side's columns it stands
+/// over, counting from zero, and how many it takes.
+public sealed record LayoutLinePlace(Guid ItemId, int First, int Columns);
+
+/// A line down a side, and the share of what the side has left it takes
+/// beside the other lines that grow.
+public sealed record LayoutSideLine(IReadOnlyList<LayoutLinePlace> Places, int Weight);
+
+/// The lines down a side, in order.
+public sealed record LayoutSideLines(IReadOnlyList<LayoutSideLine> Lines);
+
 /// How tall each block down a side stands, in order, and what is left of
 /// the side that nothing grows into, which stands before the side's foot.
 public sealed record LayoutColumnPlacement(IReadOnlyList<double> Heights, double Leftover);

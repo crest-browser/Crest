@@ -148,12 +148,8 @@ struct BrowserLayoutSideContent: View {
     /// `items` down the side in lines: each a line of its own down a rail,
     /// and down a wide side, those narrower than it side by side.
     private func lines(of items: [LayoutItem]) -> [BrowserLayoutPlan.Line] {
-        guard !shown.isRail else {
-            return BrowserLayoutPlan.placed(items).map {
-                BrowserLayoutPlan.Line(places: [.init(item: $0.item, id: $0.id, first: 0, columns: 1)])
-            }
-        }
-        return BrowserLayoutPlan.lines(of: items, columns: grid.count)
+        BrowserLayoutPlan.lines(
+            of: items, columns: shown.isRail ? 1 : grid.count, inRail: shown.isRail, core: model.browser.core)
     }
 
     /// A line down the side: an item across the side's width, or those
@@ -177,7 +173,7 @@ struct BrowserLayoutSideContent: View {
         }
         .modifier(BrowserLayoutSpaceInk(context: context, isOn: blendsInk))
         .layoutValue(
-            key: BrowserLayoutColumnFit.Weight.self, value: BrowserLayoutPlan.weight(of: line.places.map(\.item)))
+            key: BrowserLayoutColumnFit.Weight.self, value: line.weight)
     }
 
     /// The Space's own pieces, `gap` below what stands above them: the
@@ -216,7 +212,8 @@ struct BrowserLayoutSideContent: View {
             .clipped()
             .padding(.top, -BrowserTabSelectionGlow.outset)
             .padding(.top, gap)
-            .layoutValue(key: BrowserLayoutColumnFit.Weight.self, value: BrowserLayoutPlan.weight(of: shown.spaceItems))
+            .layoutValue(
+                key: BrowserLayoutColumnFit.Weight.self, value: lines(of: shown.spaceItems).map(\.weight).max() ?? 1)
         } else {
             ForEach(lines(of: shown.spaceItems)) { line in
                 lineView(line, grid: grid, isTitleRow: false)
@@ -299,11 +296,8 @@ struct BrowserLayoutSideItem: View {
         if let row = BrowserLayoutPlan.row(item) {
             rowView(row)
         } else if let piece = BrowserLayoutPlan.piece(item) {
-            // A piece that may grow down a wide side but doesn't stands as
-            // tall as its rows.
+            // The piece stands as tall as its component sizes it.
             BrowserLayoutPieceView(piece: piece, form: side.isRail ? .rail : .column, context: context)
-                .frame(height: side.isRail ? nil : BrowserLayoutPlan.rowsHeight(of: piece))
-                .frame(maxHeight: !side.isRail && BrowserLayoutPlan.growsDownSide(piece) ? .infinity : nil)
                 .padding(.horizontal, side.isRail ? 0 : BrowserLayoutPlan.sideInset)
                 .frame(maxWidth: .infinity)
         }
@@ -724,7 +718,8 @@ struct BrowserLayoutSpaceParts {
                 BrowserLayoutPlan.Line(places: [.init(item: $0.item, id: $0.id, first: 0, columns: columns)])
             }
         }
-        return BrowserLayoutPlan.lines(of: items, columns: columns)
+        return BrowserLayoutPlan.lines(
+            of: items, columns: columns, inRail: side?.isRail ?? false, core: context.model.browser.core)
     }
 }
 

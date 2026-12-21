@@ -23,9 +23,9 @@ struct BrowserLayoutBrowsingStandIn: View {
         Group {
             if isLocked {
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(CrestTypography.compactControlGlyph)
                     .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: form.isAcross ? .infinity : 60)
+                    .frame(maxWidth: .infinity, maxHeight: form.isAcross ? .infinity : BrowserLayoutPlan.span(2))
             } else if form.isAcross {
                 HStack(spacing: BrowserLayoutPlan.gutter) {
                     ForEach(0..<Self.chipCount, id: \.self) { _ in chip }
@@ -42,17 +42,25 @@ struct BrowserLayoutBrowsingStandIn: View {
         .accessibilityLabel(isLocked ? Text("Locked") : Text(kind.title))
     }
 
-    /// A tab's chip, rounded as the strip's are, or a pin's tile.
+    /// A tab's chip, rounded as the strip's are, or a pin's tile: a cell
+    /// for a pin and down a rail, the row's share for a tab across it, and
+    /// a tab row's height down a side.
     private var chip: some View {
-        RoundedRectangle(
+        let isCell = form.isRail || (form.isAcross && kind.role.standsAsPins)
+        return RoundedRectangle(
             cornerRadius: kind.role.standsAsPins ? CrestRadius.compact : BrowserLayoutPlan.chipRadius,
             style: .continuous
         )
-        .fill(Color.primary.opacity(0.08))
+        .fill(Color.primary.opacity(CrestOpacity.hover))
         .frame(
-            width: form.isRail ? 28 : (form.isAcross ? (kind.role.standsAsPins ? 28 : 110) : nil),
-            height: form.isAcross || form.isRail ? 28 : 26
+            width: isCell ? BrowserLayoutPlan.unit : nil,
+            height: form.isAcross || form.isRail ? BrowserLayoutPlan.unit : Self.tabRowHeight
         )
-        .frame(maxWidth: form.isAcross || form.isRail ? nil : .infinity)
+        .frame(maxWidth: isCell ? nil : .infinity)
+    }
+
+    /// How tall a tab's row stands down a side, at the person's tab size.
+    private static var tabRowHeight: CGFloat {
+        BrowserSidebarDensity.current.rowHeight(base: CrestLayout.sidebarRowHeight, touch: false)
     }
 }

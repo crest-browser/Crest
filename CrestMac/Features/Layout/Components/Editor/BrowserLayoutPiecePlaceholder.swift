@@ -29,7 +29,7 @@ struct BrowserLayoutPiecePlaceholder: View {
                 Image(systemName: kind.symbol)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.secondary)
-                    .frame(width: 30, height: 30)
+                    .frame(width: BrowserLayoutPlan.unit, height: BrowserLayoutPlan.unit)
             } else {
                 Label {
                     Text(kind.title)

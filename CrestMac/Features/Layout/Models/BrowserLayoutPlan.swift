@@ -16,16 +16,16 @@ struct BrowserLayoutPlan {
         let region: LayoutRegion
         let edge: HorizontalEdge
         /// What stands above the Space's own pieces.
-        let head: [LayoutItem]
+        private(set) var head: [LayoutItem] = []
         /// The Space's own pieces and what stands among them, in order, from
         /// the first of them to the last.
-        let spaceItems: [LayoutItem]
+        private(set) var spaceItems: [LayoutItem] = []
         /// The pieces that belong to the shown Space, in order: its pinned
         /// extensions, its pinned tabs and its open tabs, which its title
         /// heads.
-        let spacePieces: [LayoutPiece]
+        private(set) var spacePieces: [LayoutPiece] = []
         /// What stands below the Space's own pieces.
-        let foot: [LayoutItem]
+        private(set) var foot: [LayoutItem] = []
 
         /// Whether the side was given less room than its rows need, so it
         /// draws as a rail whatever width it keeps.
@@ -76,33 +76,41 @@ struct BrowserLayoutPlan {
             spacePieces.contains { $0.kind == .openTabs }
         }
 
-        @MainActor init(region: LayoutRegion) {
+        /// The side `region` stands, with its items in lines as `core`
+        /// lines them, or each on a line of its own without one.
+        @MainActor init(region: LayoutRegion, core: CrestCore?) {
             self.region = region
             edge = region.edge == .trailing ? .trailing : .leading
+            split(by: core)
+        }
+
+        /// Splits the side's items round the Space's own pieces, as `core`
+        /// lines them: what stands among them stays among them, and pages
+        /// with the Space, as does what stands beside them across a wide
+        /// side.
+        @MainActor mutating func split(by core: CrestCore?) {
             let pieces = region.items.map(BrowserLayoutPlan.spacePiece)
-            // What stands among the Space's own pieces stays among them, and
-            // pages with the Space, as does what stands beside them across
-            // a wide side.
-            if var first = pieces.firstIndex(where: { $0 != nil }), var last = pieces.lastIndex(where: { $0 != nil }) {
-                if region.extent > Double(LayoutEdge.railMaximumWidth) {
-                    let columns = BrowserLayoutGrid(width: CGFloat(region.extent)).count
-                    var start = 0
-                    for line in BrowserLayoutPlan.lines(of: region.items, columns: columns) {
-                        let end = start + line.places.count - 1
-                        if (start...end).contains(first) { first = start }
-                        if (start...end).contains(last) { last = end }
-                        start = end + 1
-                    }
-                }
-                head = Array(region.items[..<first])
-                spaceItems = Array(region.items[first...last])
-                foot = Array(region.items[(last + 1)...])
-            } else {
+            spacePieces = pieces.compactMap { $0 }
+            guard var first = pieces.firstIndex(where: { $0 != nil }), var last = pieces.lastIndex(where: { $0 != nil })
+            else {
                 head = region.items
                 spaceItems = []
                 foot = []
+                return
             }
-            spacePieces = pieces.compactMap { $0 }
+            if !isRail {
+                let columns = BrowserLayoutGrid(width: CGFloat(region.extent)).count
+                var start = 0
+                for line in BrowserLayoutPlan.lines(of: region.items, columns: columns, inRail: false, core: core) {
+                    let end = start + line.places.count - 1
+                    if (start...end).contains(first) { first = start }
+                    if (start...end).contains(last) { last = end }
+                    start = end + 1
+                }
+            }
+            head = Array(region.items[..<first])
+            spaceItems = Array(region.items[first...last])
+            foot = Array(region.items[(last + 1)...])
         }
     }
 
@@ -287,13 +295,6 @@ struct BrowserLayoutPlan {
         return density.rowHeight(base: CrestLayout.sidebarRowHeight, touch: false) + CGFloat(separation)
     }
 
-    /// The share of what a wide side has left that the pieces of `items`
-    /// take beside the other blocks that grow: the largest of those that
-    /// grow.
-    @MainActor static func weight(of items: [LayoutItem]) -> Int {
-        items.compactMap(piece).filter(growsDownSide).map { Int($0.weight) }.max() ?? 1
-    }
-
     /// The room above and below a bar's fields in its first row's band,
     /// along the window's top and bottom alike.
     nonisolated static var barRowInset: CGFloat { (titleBarHeight - fieldHeight) / 2 }
@@ -350,7 +351,7 @@ struct BrowserLayoutPlan {
     /// layout editor draw it.
     @MainActor init(editing layout: DeviceLayout) {
         self.layout = layout
-        let sides = layout.regions.filter { $0.edge.isSide && $0.extent > 0 }.map(Side.init)
+        let sides = layout.regions.filter { $0.edge.isSide && $0.extent > 0 }.map { Side(region: $0, core: nil) }
         let primary = sides.first { $0.holdsOpenTabs } ?? sides.first
         self.primary = primary
         secondary = sides.first { $0.edge != primary?.edge }
@@ -364,6 +365,8 @@ struct BrowserLayoutPlan {
     @MainActor func measured(by core: CrestCore) -> BrowserLayoutPlan {
         var plan = self
         plan.core = core
+        plan.primary?.split(by: core)
+        plan.secondary?.split(by: core)
         plan.measure()
         return plan
     }
@@ -403,7 +406,7 @@ struct BrowserLayoutPlan {
             guard let row = Self.row(item), let placed = rows.first(where: { $0.id == row.id }) else { return item }
             return .layoutRow(placed)
         }
-        var side = Side(region: region)
+        var side = Side(region: region, core: core)
         if primary.isNarrowed { side = side.narrowed }
         side.isConcealed = primary.isConcealed
         side.lends = lends
@@ -488,7 +491,7 @@ struct BrowserLayoutPlan {
         for side in [primary, secondary].compactMap({ $0 }) where !side.isRail {
             let width = side.edge == primary?.edge ? primaryWidth(keeping: sidebarWidth) : secondaryWidth
             let grid = BrowserLayoutGrid(width: width)
-            for place in Self.lines(of: side.spaceItems, columns: grid.count).flatMap(\.places) {
+            for place in Self.lines(of: side.spaceItems, columns: grid.count, inRail: false, core: core).flatMap(\.places) {
                 guard let piece = Self.piece(place.item), piece.kind.role.standsAsPins else { continue }
                 let perRow = BrowserPinnedTabReorderLayout(ids: [])
                     .applyingPreferences(width: grid.span(place.columns), touch: false).rowCapacity
@@ -558,32 +561,6 @@ struct BrowserLayoutPlan {
         CGFloat(
             measures?.sides.first(where: { $0.edge == side.region.edge })?.dragFloor ?? Double(leastWideWidth(of: side))
         )
-    }
-
-    /// How much wider than its kind's least a field stands for each button
-    /// it keeps at its edges past the first.
-    nonisolated static let heldButtonReach: CGFloat = 26
-
-    /// The narrowest `piece` draws across a row: its kind's least, and a
-    /// field's more for each button it keeps at its edges past the first,
-    /// rounded up to whole columns. A button shown on hover floats over the
-    /// address and takes nothing.
-    nonisolated static func leastWidth(of piece: LayoutPiece) -> CGFloat {
-        let least = CGFloat(piece.kind.minimumWidth)
-        let kept = piece.holds?.filter { !$0.showsOnHover }.count ?? 0
-        guard kept > 1 else { return least }
-        let gap = BrowserLayoutGrid.designedGap
-        let columns = BrowserLayoutGrid.columns(reaching: least + CGFloat(kept - 1) * heldButtonReach, gap: gap)
-        return CGFloat(columns) * BrowserLayoutGrid.designedColumn + CGFloat(columns - 1) * gap
-    }
-
-    /// The fewest of a wide side's columns `piece` narrows to: its kind's,
-    /// and a field's more for the buttons it keeps, as across a row.
-    nonisolated static func leastSideColumns(of piece: LayoutPiece) -> Int {
-        let least = Int(piece.kind.sideColumns)
-        guard least > 0, leastWidth(of: piece) > CGFloat(piece.kind.minimumWidth) else { return least }
-        let reach = BrowserLayoutGrid.columns(reaching: leastWidth(of: piece), gap: BrowserLayoutGrid.designedGap)
-        return max(least, reach)
     }
 
     /// Whether a Site Controls piece of its own stands where it shows, in a
@@ -885,6 +862,9 @@ struct BrowserLayoutPlan {
         }
 
         let places: [Place]
+        /// The share of what a wide side has left the line takes beside the
+        /// other lines that grow.
+        var weight = 1
 
         var id: UUID { places[0].id }
 
@@ -895,43 +875,21 @@ struct BrowserLayoutPlan {
         }
     }
 
-    /// `items` down a wide side `columns` columns across, in lines: a row,
-    /// or a piece that takes the whole width, on a line of its own; pieces
-    /// that take some of the columns beside one another while they fit;
-    /// and a piece that takes the width it is left filling the rest of the
-    /// line before it where that holds the fewest columns it narrows to.
-    @MainActor static func lines(of items: [LayoutItem], columns: Int) -> [Line] {
-        var lines: [Line] = []
-        var open: [Line.Place] = []
-        var used = 0
-        func close() {
-            guard !open.isEmpty else { return }
-            lines.append(Line(places: open))
-            open = []
-            used = 0
+    /// `items` down a side `columns` columns across, in lines, as `core`
+    /// lines them: each alone down a rail, and down a wide side, the pieces
+    /// narrower than it beside one another over its columns. Without the
+    /// core, each stands on a line of its own.
+    @MainActor static func lines(of items: [LayoutItem], columns: Int, inRail: Bool, core: CrestCore?) -> [Line] {
+        let byID = Dictionary(items.map { (identity($0), $0) }, uniquingKeysWith: { first, _ in first })
+        guard let core, let lined = try? core.query(LineSide(items: items, columns: columns, inRail: inRail)) else {
+            return items.map { Line(places: [.init(item: $0, id: identity($0), first: 0, columns: columns)]) }
         }
-        for item in items {
-            let id = identity(item)
-            guard let piece = piece(item), piece.kind.sideColumns > 0 else {
-                close()
-                lines.append(Line(places: [.init(item: item, id: id, first: 0, columns: columns)]))
-                continue
+        return lined.lines.compactMap { line in
+            let places: [Line.Place] = line.places.compactMap { place in
+                byID[place.itemID].map { .init(item: $0, id: place.itemID, first: place.first, columns: place.columns) }
             }
-            let least = min(columns, Self.leastSideColumns(of: piece))
-            guard piece.breadth > 0 else {
-                if columns - used < least { close() }
-                open.append(.init(item: item, id: id, first: used, columns: columns - used))
-                close()
-                continue
-            }
-            let taken = min(columns, max(least, Int(piece.breadth)))
-            if used + taken > columns { close() }
-            open.append(.init(item: item, id: id, first: used, columns: taken))
-            used += taken
-            if used >= columns { close() }
+            return places.isEmpty ? nil : Line(places: places, weight: line.weight)
         }
-        close()
-        return lines
     }
 
     // MARK: - Types - Visitors

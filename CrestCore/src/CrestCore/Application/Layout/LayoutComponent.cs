@@ -243,11 +243,14 @@ internal abstract class LayoutComponent {
         !SizesToContent && (growsAcross || unitsWidth is not null) ? LeastWidth : null;
 
     /// The height it stands at: a held button's, across both rows of a bar,
-    /// a field's where it stands as one, and a cell's for a button and
-    /// anything across a row; nothing where its side decides.
+    /// a field's where it stands as one, a cell's for a button and anything
+    /// across a row, and down a window's wide side, as many of its rows as
+    /// it is given where it may grow there but doesn't; nothing where its
+    /// side decides.
     protected virtual double? FixedHeight(LayoutSizingFacts facts) {
         if (facts.IsHeld) return facts.HeldHeight;
         if (facts.SpansRows) return facts.SpanningHeight;
+        if (facts.Form == LayoutForm.Column && !facts.InEditor && RowsHeight(facts.TabRowPitch) is { } rows) return rows;
         if (!facts.Form.IsRail && (Kind.Role.StandsAsFieldInColumn || (facts.Form.IsAcross && Kind.Role.StandsAsField)))
             return LayoutPieceKind.FieldPoints;
         return Kind.Role.KeepsHeight || facts.Form.IsAcross ? LayoutPieceKind.UnitPoints : null;

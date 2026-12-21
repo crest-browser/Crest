@@ -2,31 +2,39 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// The items down a side in blocks: rows, and lines of pieces, those
-/// narrower than a wide side standing side by side over its columns, each
-/// as tall as its components stand.
-internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, double width, bool inRail, LayoutColumnFacts facts) {
+/// The items down a side `columns` columns across, in lines, those narrower
+/// than a wide side standing side by side over its columns, and in blocks:
+/// rows, and lines of pieces, each as tall as its components stand.
+internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, int columns, bool inRail) {
     #region Types
 
     private sealed record Place(LayoutItem Item, int First, int Columns);
 
     #endregion
 
-    #region Variables
+    #region Actions - Lining
 
-    /// How many columns the side holds.
-    private int Columns => LayoutGrid.Across(width, facts.ColumnGap).Count;
+    /// The items in lines, each with the share of what the side has left
+    /// that it takes beside the other lines that grow.
+    public LayoutSideLines Lines() => new([.. Placed().Select(line => new LayoutSideLine(
+        [.. line.Select(place => new LayoutLinePlace(place.Item.Id, place.First, place.Columns))], Weight(line)))]);
+
+    /// The share of what a wide side has left that `line` takes beside the
+    /// other lines that grow: the largest of those of its pieces that grow.
+    private static int Weight(IReadOnlyList<Place> line) =>
+        line.Select(place => (place.Item as LayoutPiece)?.Component).OfType<LayoutComponent>()
+            .Where(component => component.GrowsDown(inRail: false)).Select(component => component.Weight).DefaultIfEmpty(1).Max();
 
     #endregion
 
     #region Actions - Placing
 
-    /// The blocks down the side, in order. A line is as tall as its tallest
-    /// piece, grows where one of them does, and shrinks no shorter than the
-    /// least any of them takes.
-    public LayoutColumnBlocks Blocks() => new([.. Lines().Select(Block)]);
+    /// The blocks down the side, in order, where `facts` say how its pieces
+    /// stand. A line is as tall as its tallest piece, grows where one of
+    /// them does, and shrinks no shorter than the least any of them takes.
+    public LayoutColumnBlocks Blocks(LayoutColumnFacts facts) => new([.. Placed().Select(line => Block(line, facts))]);
 
-    private LayoutColumnBlock Block(IReadOnlyList<Place> line) {
+    private LayoutColumnBlock Block(IReadOnlyList<Place> line, LayoutColumnFacts facts) {
         if (line[0].Item is LayoutRow row) {
             var count = Math.Max(1, row.Pieces().Count());
             var height = inRail ? LayoutPieceKind.Span(count) : LayoutPieceKind.RowPoints;
@@ -40,18 +48,15 @@ internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, double w
         var least = placed.Zip(places, (entry, place) => entry.component?.LeastColumnHeight(place.Height, inRail, facts.TabRowPitch) ?? 0)
             .DefaultIfEmpty(tallest).Max();
         var components = placed.Select(entry => entry.component).OfType<LayoutComponent>().ToList();
-        var weight = components.Where(component => component.GrowsDown(inRail: false)).Select(component => component.Weight)
-            .DefaultIfEmpty(1).Max();
         return new(places, IsRow: false, tallest, least, components.Any(component => component.GrowsDown(inRail)), IsBand: false,
-            weight);
+            Weight(line));
     }
 
     /// The items in lines: each alone down a rail; across a wide side, the
     /// pieces narrower than it beside one another over its columns, each
     /// taking the columns it asks for, a piece asking for none the rest of
     /// its line, and anything else a line of its own.
-    private List<IReadOnlyList<Place>> Lines() {
-        var columns = Columns;
+    private List<IReadOnlyList<Place>> Placed() {
         if (inRail) return [.. items.Select(item => (IReadOnlyList<Place>)[new Place(item, 0, columns)])];
         List<IReadOnlyList<Place>> lines = [];
         List<Place> open = [];

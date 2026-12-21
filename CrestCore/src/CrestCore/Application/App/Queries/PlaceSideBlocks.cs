@@ -10,7 +10,8 @@ public sealed record PlaceSideBlocks(IReadOnlyList<LayoutItem> Items, double Wid
     : Query<LayoutColumnBlocks> {
     #region Actions - Answering
 
-    internal override LayoutColumnBlocks Answer(CrestApp app) => new LayoutSideColumn(Items, Width, InRail, Facts).Blocks();
+    internal override LayoutColumnBlocks Answer(CrestApp app) =>
+        new LayoutSideColumn(Items, LayoutGrid.Across(Width, Facts.ColumnGap).Count, InRail).Blocks(Facts);
 
     #endregion
 }
