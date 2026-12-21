@@ -114,10 +114,12 @@ struct BrowserLayoutPieceView: View {
         return start == end ? start : sample.ease(start, end)
     }
 
-    /// How far `cells` pins reach along their line.
+    /// How far `cells` pins reach along their line, as the core measures
+    /// them.
     private func reach(ofPins cells: Int) -> CGFloat {
-        BrowserLayoutPinStrip.reach(
-            ofCells: cells, form: form, grid: grid, lines: lines, holds: Int(piece.units) * lines)
+        let reach = try? model.browser.core.query(
+            MeasureReach(piece: piece, form: form.layoutForm, grid: grid.facts, lines: lines, cells: cells))
+        return CGFloat(reach ?? 0)
     }
 
     /// How many cells the pinned tabs of `space` take across a bar or a

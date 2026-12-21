@@ -10,17 +10,11 @@ import SwiftUI
 /// pages do; only the shown Space's takes input. The piece's ends soften
 /// as the pages slide through them.
 struct BrowserLayoutPinStrip: View {
-    // MARK: - Static Variables
-
-    /// The most pins a rail shows at once: as many as its piece may hold.
-    static let railShows = TabPlacement.pinnedCapacity
-
     // MARK: - Variables
 
     let model: BrowserRootModel
+    let piece: LayoutPiece
     let form: BrowserLayoutPieceForm
-    /// How many cells the piece holds, in all its rows.
-    let holds: Int
     /// Whether the piece stands at its whole size, with a place for each pin
     /// it has room for, as the layout editor draws it.
     let showsPlaces: Bool
@@ -37,6 +31,9 @@ struct BrowserLayoutPinStrip: View {
     /// What the editor's picture of the tiles registers, apart from the
     /// window's sidebar, so they never stand in for the window's tiles.
     @State private var pictureInteraction = BrowserSidebarInteractionState.detached()
+
+    /// How many cells the piece holds, in all its rows.
+    private var holds: Int { Int(piece.units) * lines }
 
     /// The drag and the tiles' places the strip shares with the window's
     /// sidebar, or, in the editor's picture, its own.
@@ -72,36 +69,26 @@ struct BrowserLayoutPinStrip: View {
     /// How many cells a Space's pins take in `form`: one for each pin, as
     /// many as the piece holds while it shows its places or the Space is
     /// locked, the drop zone's while a tab is carried to a Space with none,
-    /// and one more while a tab is aimed into them. A rail shows a few at
-    /// once.
+    /// and one more while a tab is aimed into them.
     static func cells(
         pins: Int, form: BrowserLayoutPieceForm, grid: BrowserLayoutGrid, holds: Int, showsPlaces: Bool,
         isLocked: Bool, carryingTab: Bool, aimingTab: Bool, lines: Int = 1
     ) -> Int {
-        let cells = arrangement(form: form, grid: grid, holds: holds, showsPlaces: showsPlaces, lines: lines)
+        arrangement(form: form, grid: grid, holds: holds, showsPlaces: showsPlaces, lines: lines)
             .cells(for: isLocked ? holds : pins, carryingTab: carryingTab, aimingTab: aimingTab)
-        return form.isRail ? min(cells, railShows) : cells
     }
 
-    /// How far `cells` cells reach along a line in `form`, standing in
-    /// `lines` rows of a piece that holds `holds`.
-    static func reach(
-        ofCells cells: Int, form: BrowserLayoutPieceForm, grid: BrowserLayoutGrid, lines: Int = 1, holds: Int = 0
-    ) -> CGFloat {
-        guard cells > 0 else { return 0 }
-        if form.isRail { return BrowserLayoutPlan.span(cells) }
-        let columns = lines > 1 ? min(cells, (max(cells, holds) + lines - 1) / lines) : cells
-        return grid.span(columns)
-    }
-
-    /// How far `space`'s pins reach along the line.
+    /// How far `space`'s pins reach along the line, as the core measures
+    /// the cells they take.
     private func reach(of space: SpaceModel) -> CGFloat {
         let cells = Self.cells(
             pins: space.shownPins.count, form: form, grid: grid, holds: holds, showsPlaces: showsPlaces,
             isLocked: model.spaceAccess.isLocked(space),
             carryingTab: interaction.carriesTab(into: space), aimingTab: interaction.aimsTab(into: space),
             lines: lines)
-        return Self.reach(ofCells: cells, form: form, grid: grid, lines: lines, holds: holds)
+        let reach = try? model.browser.core.query(
+            MeasureReach(piece: piece, form: form.layoutForm, grid: grid.facts, lines: lines, cells: cells))
+        return CGFloat(reach ?? 0)
     }
 
     // MARK: - Actions - Presentation

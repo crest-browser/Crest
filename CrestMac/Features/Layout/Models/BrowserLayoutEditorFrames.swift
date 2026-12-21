@@ -328,8 +328,7 @@ struct BrowserLayoutEditorFrames {
             columnGap: Double(gap), tabRowPitch: Double(BrowserLayoutPlan.rowPitch(of: .openTabs) ?? 0),
             pinnedHeight: Double(pinnedHeight), tileInset: Double(BrowserLayoutPlan.tileInset),
             widgetsHeight: Double(BrowserLayoutPlan.widgetsHeight), pinCount: pinCount, extensionPins: extensionPins,
-            railShows: BrowserLayoutPinStrip.railShows, stretchID: stretch?.id,
-            stretchLength: Double(stretch?.length ?? 0))
+            stretchID: stretch?.id, stretchLength: Double(stretch?.length ?? 0))
         let placed = try? core?.query(
             PlaceSideBlocks(items: items, width: Double(width), inRail: inRail, facts: facts))
         let byID: [UUID: LayoutItem] = Dictionary(

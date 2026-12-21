@@ -14,8 +14,8 @@ struct BrowserLayoutPinnedTabsRenderer: BrowserLayoutComponentRenderer {
             // In a line, each Space in a swipe's view shows its own, and
             // a locked one the room they keep.
             BrowserLayoutPinStrip(
-                model: slot.context.model, form: slot.form, holds: Int(slot.piece.units) * slot.lines,
-                showsPlaces: slot.context.isInEditor, lines: slot.lines)
+                model: slot.context.model, piece: slot.piece, form: slot.form, showsPlaces: slot.context.isInEditor,
+                lines: slot.lines)
         } else {
             BrowserLayoutShownSpacePiece(slot: slot)
         }

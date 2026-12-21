@@ -103,10 +103,10 @@ public sealed record LayoutBlockMeasure(double Height, double Least, bool Grows,
 /// the gap its columns stand apart, how far apart a list's tab rows stand,
 /// how tall the shown Space's pinned grid stands and the room round it, how
 /// tall the widget deck stands, how many pins and pinned extensions the
-/// shown Space has, the most pins a rail shows, and, while an editor sizes
-/// one, the piece `StretchId` that stands `StretchLength` long.
+/// shown Space has, and, while an editor sizes one, the piece `StretchId`
+/// that stands `StretchLength` long.
 public sealed record LayoutColumnFacts(double ColumnGap, double TabRowPitch, double PinnedHeight, double TileInset,
-    double WidgetsHeight, int PinCount, int ExtensionPins, int RailShows, Guid? StretchId, double StretchLength);
+    double WidgetsHeight, int PinCount, int ExtensionPins, Guid? StretchId, double StretchLength);
 
 /// An item down a side over the columns it takes: the first of a wide
 /// side's columns it stands over, counting from zero, and how many, how

@@ -36,8 +36,12 @@ internal sealed class LayoutPinnedTabs(LayoutPiece piece) : LayoutComponent(piec
     /// or the Space has, as many as a rail shows.
     protected override double StandingHeight(bool inRail, int columns, LayoutColumnFacts facts) =>
         inRail
-            ? LayoutPieceKind.Span(Math.Min(Math.Max(Math.Max(1, Piece.Units), facts.PinCount), facts.RailShows))
+            ? RailSpan(Math.Max(Math.Max(1, Piece.Units), facts.PinCount))
             : facts.PinnedHeight + 2 * facts.TileInset;
+
+    /// How far `cells` cells reach down a rail, which shows no more than a
+    /// Space may pin.
+    private static double RailSpan(int cells) => LayoutPieceKind.Span(Math.Min(cells, TabPlacement.PinnedCapacity));
 
     /// Down a wide side, as tall as its grid however short its side.
     public override double LeastColumnHeight(double height, bool inRail, double tabRowPitch) =>
@@ -53,6 +57,23 @@ internal sealed class LayoutPinnedTabs(LayoutPiece piece) : LayoutComponent(piec
 
     /// A cell for each pinned tab.
     protected override int CellsAcross(int pinCount, int extensionPins) => pinCount;
+
+    #endregion
+
+    #region Actions - Reaching Along Its Line
+
+    /// How far `cells` tiles reach along its line: nowhere for none; down a
+    /// rail, a cell each, as many as a rail shows; across a bar or a row, a
+    /// cell each, and where it stands in `lines` of a bar's rows, as many
+    /// columns as its tiles or the cells it holds fill across them, no more
+    /// than it has tiles.
+    public override double Reach(LayoutForm form, LayoutGridFacts grid, int lines, int cells) {
+        if (cells <= 0) return 0;
+        if (!form.IsAcross) return RailSpan(cells);
+        var rows = Math.Max(1, lines);
+        var columns = rows > 1 ? Math.Min(cells, (Math.Max(cells, Piece.Units * rows) + rows - 1) / rows) : cells;
+        return grid.Span(columns);
+    }
 
     #endregion
 

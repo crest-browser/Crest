@@ -21,7 +21,7 @@ struct BrowserLayoutPinsMenu: View {
         let pins = open?.shownPins ?? []
         Menu {
             ForEach(pins) { tab in
-                Button(tab.title, systemImage: "pin") {
+                Button(tab.title, systemImage: folded.kind.symbol) {
                     guard let assignment,
                         model.browser.presentedUnlockedSpace(matching: assignment, accessController: model.spaceAccess)
                             != nil
