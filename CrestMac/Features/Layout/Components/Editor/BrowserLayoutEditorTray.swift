@@ -353,17 +353,29 @@ struct BrowserLayoutEditorTray: View {
         }
     }
 
-    /// Every component, in its group under the group's name.
+    /// Every component, in its group under the group's name, the groups
+    /// side by side across the left column as far as their tiles fit, so
+    /// the tiles fill it as the commands do.
     private var components: some View {
-        VStack(alignment: .leading, spacing: CrestSpacing.large) {
-            ForEach(BrowserLayoutTraySection.components) { group in
-                let kinds = group.kinds(of: Self.offered)
-                if !kinds.isEmpty {
-                    VStack(alignment: .leading, spacing: CrestSpacing.small) {
-                        Text(group.title)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        tiles(kinds, least: group.tileWidth, most: Self.mostComponents)
+        let groups = BrowserLayoutTraySection.components.map { ($0, $0.kinds(of: Self.offered)) }
+            .filter { !$0.1.isEmpty }
+        let least = groups.map(\.0.tileWidth).max() ?? 0
+        let fit = Self.columns(across: leftWidth, least: least, most: Self.mostComponents)
+        // Whole groups to a row, so no row ends in an empty column.
+        let span = min(fit, groups.map(\.1.count).max() ?? 1)
+        let columns = max(span, fit - fit % span)
+        let width = Self.width(of: columns, across: leftWidth)
+        return VStack(alignment: .leading, spacing: CrestSpacing.large) {
+            ForEach(Self.rows(of: groups.map(\.1.count), across: columns), id: \.self) { row in
+                HStack(alignment: .top, spacing: Self.tileSpacing) {
+                    ForEach(row, id: \.self) { index in
+                        let (group, kinds) = groups[index]
+                        VStack(alignment: .leading, spacing: CrestSpacing.small) {
+                            Text(group.title)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            tiles(kinds, columns: min(kinds.count, columns), width: width)
+                        }
                     }
                 }
             }
@@ -380,16 +392,14 @@ struct BrowserLayoutEditorTray: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: BrowserLayoutEditorComponentTile.pictureHeight)
         } else {
-            tiles(kinds, least: commands.tileWidth, most: Self.mostCommands)
+            let columns = Self.columns(across: leftWidth, least: commands.tileWidth, most: Self.mostCommands)
+            tiles(kinds, columns: columns, width: Self.width(of: columns, across: leftWidth))
         }
     }
 
-    /// `kinds` in rows of the column's width, each tile at least `least`
-    /// wide and at most `most` across.
-    private func tiles(_ kinds: [LayoutPieceKind], least: CGFloat, most: Int) -> some View {
+    /// `kinds` in rows `columns` across, each tile `width` wide.
+    private func tiles(_ kinds: [LayoutPieceKind], columns: Int, width: CGFloat) -> some View {
         let placed = session.shown.map { BrowserLayoutPlan(editing: $0) }
-        let columns = Self.columns(across: leftWidth, least: least, most: most)
-        let width = Self.width(of: columns, across: leftWidth)
         return Grid(alignment: .topLeading, horizontalSpacing: Self.tileSpacing, verticalSpacing: Self.tileSpacing) {
             ForEach(Array(stride(from: 0, to: kinds.count, by: columns)), id: \.self) { start in
                 GridRow {
@@ -416,6 +426,24 @@ struct BrowserLayoutEditorTray: View {
     /// How wide each of `columns` things stands across `across` points.
     private static func width(of columns: Int, across: CGFloat) -> CGFloat {
         max(0, (across - CGFloat(columns - 1) * Self.tileSpacing) / CGFloat(columns))
+    }
+
+    /// Groups `counts` things large, by their order, in rows `columns`
+    /// across: each row the groups that fit it whole, a group wider than a
+    /// row on its own.
+    private static func rows(of counts: [Int], across columns: Int) -> [[Int]] {
+        var rows: [[Int]] = []
+        var used = columns
+        for (index, count) in counts.enumerated() {
+            let span = min(count, columns)
+            if used + span > columns {
+                rows.append([])
+                used = 0
+            }
+            rows[rows.count - 1].append(index)
+            used += span
+        }
+        return rows
     }
 
     private var readOnlyCaption: LocalizedStringResource {

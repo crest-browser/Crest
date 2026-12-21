@@ -55,7 +55,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private enum Depth {
         static let section: CGFloat = -2
         static let piece: CGFloat = 0
-        static let guides: CGFloat = 5
         static let carried: CGFloat = 10
         static let chrome: CGFloat = 20
     }
@@ -101,8 +100,11 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     // MARK: - Static Variables
 
-    /// The widest a carried piece draws away from anywhere it would land.
+    /// The widest and the tallest a carried piece draws under the pointer,
+    /// small enough to aim between the pieces it passes whatever the size of
+    /// the place it would land, which the pieces there open at full size.
     private static let floatingWidest: CGFloat = 220
+    private static let floatingTallest = BrowserLayoutPlan.unit * 3
     /// How far a press moves before it picks its piece up.
     private static let liftDistance: CGFloat = 3
     /// The room between a piece and its size chip.
@@ -174,8 +176,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private var drawnStretch: BrowserLayoutEditorFrames.Stretch?
     /// Whether the grabber held is dragged past where the piece stops.
     private var isAtLimit = false
-    /// The side's columns and the run's stops, while a grabber is held.
-    private var guides: NSHostingView<BrowserLayoutEditorGuides>?
     /// The line between the selected piece and the piece it grows beside,
     /// the one being dragged, the share it last snapped to, and the chip
     /// that reads it.
@@ -471,7 +471,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     /// The carried piece: over everything, in the shape of the place it
     /// would land, or as it rests across a bar while it would land nowhere,
-    /// the place it was picked up from under the pointer.
+    /// no larger than aiming allows, the place it was picked up from under
+    /// the pointer.
     private func placeFloating(_ measure: Measure, scene: Scene, painter: Painter) {
         guard let drag = session.drag else {
             caption?.isHidden = true
@@ -483,8 +484,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             for: drag.piece, form: form, line: drag.candidate != nil ? placement?.line : nil, in: measure.plan,
             painter: painter, redraws: false)
         cell.holdsContent = false
-        let size =
-            drag.candidate != nil ? placement?.frame.size ?? restingSize(of: drag.piece) : restingSize(of: drag.piece)
+        let landing = drag.candidate != nil ? placement?.frame.size : nil
+        let size = Self.carriedSize(landing ?? restingSize(of: drag.piece))
         let frame = CGRect(origin: origin(of: size, under: session.pointer, grab: drag.grab), size: size)
         cell.layer?.zPosition = Depth.carried
         if cell.superview == nil {
@@ -546,8 +547,13 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// where it would land nowhere.
     private func restingSize(of piece: LayoutPiece) -> CGSize {
         let units = piece.kind.controlUnits ?? piece.kind.bar?.standard ?? piece.units
-        let width = BrowserLayoutGrid.standard.span(max(1, Int(units)))
-        return CGSize(width: min(width, Self.floatingWidest), height: BrowserLayoutPlan.unit)
+        return CGSize(width: BrowserLayoutGrid.standard.span(max(1, Int(units))), height: BrowserLayoutPlan.unit)
+    }
+
+    /// `size`, no wider or taller than a carried piece draws under the
+    /// pointer.
+    private static func carriedSize(_ size: CGSize) -> CGSize {
+        CGSize(width: min(size.width, floatingWidest), height: min(size.height, floatingTallest))
     }
 
     private func positionCaption() {
@@ -604,7 +610,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             snapped = placement.piece
             isAtLimit = false
             placeGrips()
-            placeGuides()
             return
         }
         if let measure, let hit = measure.frames.heldButton(at: point, in: measure.plan) {
@@ -653,7 +658,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         guard resizing != nil else { return }
         resizing = nil
         isAtLimit = false
-        placeGuides()
         // A piece whose edge followed the grabber keeps the nearest size,
         // and glides to it.
         if stretch != nil {
@@ -781,50 +785,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         session.draftShare(line.first.piece, with: line.second.piece, weights: (share.first, share.second))
         placeShareLine()
-    }
-
-    /// While a grabber is held, the columns of the piece's side and the
-    /// sizes its run snaps to show over the room it spans.
-    private func placeGuides() {
-        guard let placement = resizing else {
-            guides?.isHidden = true
-            return
-        }
-        let room = placement.reach
-        let frame = placement.frame.offsetBy(dx: -room.minX, dy: -room.minY)
-        var bands: [CGRect] = []
-        if let grid = placement.grid {
-            let start = frame.minX - CGFloat(placement.firstColumn) * grid.pitch
-            bands = (0..<grid.count).map {
-                CGRect(x: start + CGFloat($0) * grid.pitch, y: 0, width: grid.column, height: room.height)
-            }
-        }
-        var stops: [CGRect] = []
-        if resizingGrip.sizesRun, let span = placement.span, span.maximum > span.minimum {
-            let line = CrestLayout.hairline
-            stops = (span.minimum...span.maximum).map { units in
-                let end = placement.length(of: units)
-                return placement.form.isAcross
-                    ? CGRect(x: frame.minX + end - line / 2, y: frame.minY, width: line, height: frame.height)
-                    : CGRect(x: frame.minX, y: frame.minY + end - line / 2, width: frame.width, height: line)
-            }
-        }
-        let content = BrowserLayoutEditorGuides(bands: bands, stops: stops)
-        let view = guides ?? makeGuides(content)
-        view.rootView = content
-        view.frame = room
-        view.isHidden = false
-    }
-
-    private func makeGuides(_ content: BrowserLayoutEditorGuides) -> NSHostingView<BrowserLayoutEditorGuides> {
-        let view = NSHostingView(rootView: content)
-        view.sizingOptions = []
-        view.safeAreaRegions = []
-        view.wantsLayer = true
-        view.layer?.zPosition = Depth.guides
-        addSubview(view)
-        guides = view
-        return view
     }
 
     /// Whether the pins `placement`'s piece holds stand it longer than its

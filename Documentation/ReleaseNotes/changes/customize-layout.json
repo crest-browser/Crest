@@ -186,9 +186,9 @@
       ]
     },
     {
-      "id": "layout-share-line-and-guides",
+      "id": "layout-share-line",
       "category": "improved",
-      "message": "In Customize Layout, drag the line between two growing pieces to set how they split their room, in quarters and thirds. While a grabber is held, the side's columns and the sizes it snaps to show, and a piece pushed below what it holds turns its size red and shakes its pins.",
+      "message": "In Customize Layout, drag the line between two growing pieces to set how they split their room, in quarters and thirds. A piece pushed below what it holds turns its size red and shakes its pins.",
       "platforms": [
         "mac"
       ]
