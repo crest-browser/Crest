@@ -1,0 +1,66 @@
+namespace CrestCore.Contracts;
+
+/// The columns a width holds, which every piece across a side or a bar stands
+/// on: as many as fit at about the designed column's width, `Inset` in from
+/// each end and `Gap` apart. A bar carries the sidebar's columns across the
+/// page, so a piece is as wide in a bar as in the side.
+public sealed record LayoutGrid(int Count, double Column, double Gap) {
+    #region Static Variables
+
+    /// How far the columns stand in from each end.
+    public const double Inset = 8;
+
+    /// The gap between columns at the standard spacing.
+    public const double DesignedGap = 8;
+
+    /// The narrowest gap the tightest spacing leaves.
+    public const double LeastGap = 2;
+
+    /// How many columns the standard side holds.
+    public const int StandardCount = 6;
+
+    /// A column's width in the standard side at the standard spacing.
+    public const double DesignedColumn =
+        (LayoutEdge.StandardSideWidth - 2 * Inset - (StandardCount - 1) * DesignedGap) / StandardCount;
+
+    #endregion
+
+    #region Variables
+
+    /// From one column's start to the next one's.
+    public double Pitch => Column + Gap;
+
+    #endregion
+
+    #region Actions - Making
+
+    /// The columns `width` holds, `gap` apart.
+    public static LayoutGrid Across(double width, double gap) {
+        var usable = Math.Max(0, width - 2 * Inset);
+        var count = Math.Max(1, (int)Math.Round((usable + gap) / (DesignedColumn + gap), MidpointRounding.AwayFromZero));
+        return new(count, Math.Max(0, (usable - (count - 1) * gap) / count), gap);
+    }
+
+    /// The standard side's columns, `gap` apart.
+    public static LayoutGrid Standard(double gap) => Across(LayoutEdge.StandardSideWidth, gap);
+
+    #endregion
+
+    #region Actions - Measuring
+
+    /// How wide `columns` columns stand, with the gaps between them.
+    public double Span(int columns) => columns <= 0 ? 0 : columns * Column + (columns - 1) * Gap;
+
+    /// The fewest designed columns that reach `width`.
+    public static int Columns(double reaching, double gap) =>
+        Math.Max(1, (int)Math.Ceiling((reaching + gap - 0.5) / (DesignedColumn + gap)));
+
+    /// The narrowest width that still holds `columns` columns.
+    public static double Floor(int columns, double gap) =>
+        columns <= 0 ? 0 : Math.Ceiling(2 * Inset + (columns - 0.5) * (DesignedColumn + gap) - gap);
+
+    /// The width that holds `columns` designed columns exactly.
+    public static double Width(int columns, double gap) => Math.Ceiling(2 * Inset + columns * (DesignedColumn + gap) - gap);
+
+    #endregion
+}
