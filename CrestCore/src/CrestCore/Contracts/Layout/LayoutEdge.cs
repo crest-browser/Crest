@@ -79,6 +79,9 @@ public sealed class LayoutEdge {
 
     public static LayoutEdge? Named(string? name) => All.FirstOrDefault(edge => edge.Name == name);
 
+    /// The side across the window from this one, or a bar itself.
+    internal LayoutEdge Across => IsSide ? All.FirstOrDefault(edge => edge.IsSide && edge != this) ?? this : this;
+
     #endregion
 
     #region Actions - Sizing

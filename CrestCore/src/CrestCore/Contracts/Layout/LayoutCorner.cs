@@ -59,5 +59,8 @@ public sealed class LayoutCorner {
 
     public static LayoutCorner? Named(string? name) => All.FirstOrDefault(corner => corner.Name == name);
 
+    /// The corner across the window from this one, at the same bar.
+    internal LayoutCorner Across => All.FirstOrDefault(corner => corner.Bar == Bar && corner.Side != Side) ?? this;
+
     #endregion
 }

@@ -36,7 +36,7 @@ struct BrowserLayoutEditorCornerHandle: View {
     /// Whether the dragged piece would land in the corner, which a piece
     /// dropped on it makes one of its own.
     private var isTargeted: Bool {
-        guard let status = session.status, !status.isRefused, case .corner(corner, _) = status.target else {
+        guard let status = session.status, !status.isRefused, status.target?.corner == corner else {
             return false
         }
         return session.shown?.corners.contains { $0.corner == corner && $0.owner.holdsPieces } == false

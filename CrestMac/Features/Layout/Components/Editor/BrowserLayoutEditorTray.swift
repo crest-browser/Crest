@@ -498,6 +498,6 @@ private struct BrowserLayoutEditorTrayStatus: View {
     /// Whether the layout the core holds places `piece` itself.
     private static func places(_ piece: LayoutPiece, in session: BrowserLayoutEditorSession) -> Bool {
         guard let shown = session.shown else { return false }
-        return BrowserLayoutEdit.removing(piece.id, from: shown).piece != nil
+        return BrowserLayoutEdit.holds(piece.id, in: shown)
     }
 }

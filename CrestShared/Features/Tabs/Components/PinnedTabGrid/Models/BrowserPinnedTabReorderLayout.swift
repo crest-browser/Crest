@@ -51,13 +51,18 @@ struct BrowserPinnedTabReorderLayout: Equatable {
     /// The most tiles a row of the grid holds: as many as the person
     /// chose, or as the automatic layout allows, as far as they fit.
     var rowCapacity: Int {
-        let automaticCapacity = Int(
-            (Double(PinnedTabGridLayout.maximumColumns) / BrowserSidebarDensity(tabScale).scale).rounded())
-        let requested = preferredColumns == 0 ? min(max(automaticCapacity, 1), 6) : min(max(preferredColumns, 1), 6)
         let width =
             availableWidth.isFinite ? min(max(0, availableWidth), 10_000) : BrowserChromeLayout.sidebarIdealWidth
         let fitting = max(1, Int((width + tileSpacing) / (minimumTileWidth + tileSpacing)))
-        return min(requested, fitting)
+        return min(requestedColumns, fitting)
+    }
+
+    /// The most tiles a row asks for, however wide: as many as the person
+    /// chose, or as the automatic layout allows.
+    var requestedColumns: Int {
+        let automaticCapacity = Int(
+            (Double(PinnedTabGridLayout.maximumColumns) / BrowserSidebarDensity(tabScale).scale).rounded())
+        return preferredColumns == 0 ? min(max(automaticCapacity, 1), 6) : min(max(preferredColumns, 1), 6)
     }
 
     /// The most pins the piece holds, or nil where it holds any number.

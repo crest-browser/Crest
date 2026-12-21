@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 #region Types
@@ -119,6 +121,9 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
     internal override LayoutItem Pruned() => this;
 
     internal override IEnumerable<LayoutPiece> Pieces() => [this];
+
+    /// The component this piece is, as its role makes it.
+    internal LayoutComponent Component => LayoutComponent.Of(this);
 
     internal override LayoutItem Identified(LayoutIdentities identities) => this with { Id = identities.Piece(this) };
 

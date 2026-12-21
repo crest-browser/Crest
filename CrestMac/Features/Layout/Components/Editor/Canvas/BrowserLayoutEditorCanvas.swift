@@ -334,7 +334,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         }
         for corner in plan.ownCorners where plan.bar(along: corner.corner.bar) != nil {
             let isTargeted: Bool
-            if case .corner(corner.corner, _) = target { isTargeted = true } else { isTargeted = false }
+            isTargeted = target?.corner == corner.corner
             sections.append(("corner-\(corner.corner.tag)", frame.rect(of: corner.corner), isTargeted))
         }
         return sections

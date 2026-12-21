@@ -129,7 +129,7 @@ public sealed record LayoutCornerRegion(LayoutCorner Corner, LayoutCornerOwner O
 /// follows them as they change. `IsReadOnly` marks a layout a later build
 /// wrote, which this build shows as today's settings describe and never
 /// overwrites. `Schema` is the version of the document's shape.
-public sealed record DeviceLayout(int Schema, long Revision, bool IsCustomized, bool IsReadOnly, IReadOnlyList<LayoutRegion> Regions,
+public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCustomized, bool IsReadOnly, IReadOnlyList<LayoutRegion> Regions,
     IReadOnlyList<LayoutCornerRegion> Corners) {
     #region Static Variables
 

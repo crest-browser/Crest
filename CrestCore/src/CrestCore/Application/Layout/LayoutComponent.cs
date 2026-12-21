@@ -78,6 +78,40 @@ internal abstract class LayoutComponent {
     public double NarrowestWidth(LayoutGrid grid) =>
         Squeeze.Narrows || Piece.Grows ? grid.Span(LeastColumns(grid.Gap)) : FullWidth(grid);
 
+    /// The piece sized as it starts at `landing`: the size it has kept
+    /// where that place allows it, so moving a piece never undoes the size
+    /// the person gave it, else the place's standard size. Only down a
+    /// side's column does a piece take part of the width.
+    public LayoutPiece Landing(LayoutLanding landing, LayoutEditFacts facts) {
+        var breadth = landing.InSideColumn && Kind.SideColumns > 0 && Piece.Breadth >= Kind.SideColumns ? Piece.Breadth : 0;
+        var along = landing.InRail ? Kind.Rail : Kind.Side;
+        if (((landing.InSideColumn ? along : Kind.Bar) ?? Kind.Bar ?? Kind.Side) is not { } span)
+            return Piece with { Units = 1, Grows = false, Breadth = 0 };
+        if (landing.Cells is { } cells && !span.Grows) {
+            var perRow = landing.InSideColumn && !landing.InRail
+                ? CellsPerRow(breadth, landing.SideWidth ?? LayoutEdge.StandardSideWidth, facts) : 1;
+            var units = (cells + perRow - 1) / perRow;
+            return Piece with { Units = Math.Clamp(units, span.Minimum, span.Maximum), Grows = false, Breadth = breadth };
+        }
+        if (Piece.Grows && span.Grows) return Piece with { Breadth = breadth };
+        if (!Piece.Grows && span.Holds(Piece.Units)) return Piece with { Breadth = breadth };
+        return Piece with { Units = span.Standard, Grows = span.Grows, Breadth = breadth };
+    }
+
+    /// How many cells it holds where it stands in `layout`, for a component
+    /// whose size counts them; null for one sized otherwise.
+    public virtual int? CellsHeld(DeviceLayout layout, LayoutEditFacts facts) => null;
+
+    /// The piece down a side turned from `oldWidth` wide to `newWidth`,
+    /// holding what it held.
+    public virtual LayoutPiece Refitted(double oldWidth, double newWidth, LayoutEditFacts facts) => Piece;
+
+    /// How many cells a row holds down a side `sideWidth` wide: one for each
+    /// column a piece `breadth` columns wide takes, or each of the side's
+    /// when it takes them all.
+    protected static int CellsPerRow(int breadth, double sideWidth, LayoutEditFacts facts) =>
+        Math.Max(1, breadth > 0 ? breadth : facts.Columns(sideWidth));
+
     #endregion
 
     #region Actions - Placing
