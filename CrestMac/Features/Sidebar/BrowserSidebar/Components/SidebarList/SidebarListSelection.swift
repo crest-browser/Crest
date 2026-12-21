@@ -686,14 +686,14 @@ final class SidebarListSelection {
             rowSize: rowSize)
     }
 
-    /// Where the pinned tile of `lead` puts the selection: over the tile,
-    /// above the list, as this Space's page last laid it out. Nil while the
-    /// page shows no such tile.
+    /// Where the pinned tile of `lead` puts the selection: over the tile, in
+    /// its shape, above the list, as this Space's page last laid it out. Nil
+    /// while the page shows no such tile.
     private func tileSeat(of lead: SidebarListLead) -> Seat? {
         guard let frame = tileFrame(of: lead.rowID) else { return nil }
+        let cornerRadius = stage.tileCornerRadius(of: lead.id) ?? BrowserSidebarMetrics.layerCornerRadius()
         let pose = SidebarListSelectorPose(
-            frame: frame,
-            cornerRadius: min(BrowserSidebarMetrics.layerCornerRadius(), frame.width / 2, frame.height / 2),
+            frame: frame, cornerRadius: min(cornerRadius, frame.width / 2, frame.height / 2),
             lead: contentLead(of: lead, width: frame.width))
         return Seat(pose: pose, edge: .top, rowSize: frame.size)
     }

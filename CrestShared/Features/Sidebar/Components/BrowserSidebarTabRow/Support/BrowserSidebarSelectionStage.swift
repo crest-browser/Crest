@@ -21,6 +21,10 @@ final class BrowserSidebarSelectionStage {
         #if os(macOS)
             /// The accent last read by the pin, including a late favicon.
             @ObservationIgnored var tileAccent: Color?
+            /// The corner radius the pin's tile wears where it wears one of
+            /// its own, as a line of pins outside the sidebar does, or nil
+            /// for the sidebar's.
+            @ObservationIgnored var tileCornerRadius: CGFloat?
         #endif
     }
 
@@ -100,6 +104,12 @@ final class BrowserSidebarSelectionStage {
         func tileAccent(of tabID: UUID) -> Color? {
             rows[tabID]?.tileAccent
         }
+
+        /// The corner radius the tile of `tabID` wears, where it wears one
+        /// of its own, so the selection lands on it in its shape.
+        func tileCornerRadius(of tabID: UUID) -> CGFloat? {
+            rows[tabID]?.tileCornerRadius
+        }
     #endif
 
     private func row(of tabID: UUID) -> Row {
@@ -140,6 +150,11 @@ final class BrowserSidebarSelectionStage {
             guard row.tileAccent != accent else { return }
             row.tileAccent = accent
             tileAccentDidChange?(tabID)
+        }
+
+        /// The tile of `tabID` wears `cornerRadius`, or the sidebar's for nil.
+        func recordCornerRadius(_ cornerRadius: CGFloat?, of tabID: UUID) {
+            row(of: tabID).tileCornerRadius = cornerRadius
         }
     #endif
 

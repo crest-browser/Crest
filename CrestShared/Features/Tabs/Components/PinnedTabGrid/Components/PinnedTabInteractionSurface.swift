@@ -42,6 +42,16 @@ struct PinnedTabInteractionSurface: ViewModifier {
                 .onChange(of: resolvedAccent, initial: true) { _, accent in
                     stage?.recordAccent(accent, of: tabID)
                 }
+                // The selection a list moves to the tile lands in its shape.
+                .onChange(of: arrangement.run?.cornerRadius, initial: true) { _, cornerRadius in
+                    stage?.recordCornerRadius(cornerRadius, of: tabID)
+                }
+                // A line of pins takes its list's stage once the list leads
+                // them, which hears what the tile wears from then on.
+                .onChange(of: stage.map(ObjectIdentifier.init)) {
+                    stage?.recordAccent(resolvedAccent, of: tabID)
+                    stage?.recordCornerRadius(arrangement.run?.cornerRadius, of: tabID)
+                }
             #else
                 .background { BrowserSidebarTileUnderlay(tabID: tabID, accent: resolvedAccent) }
             #endif

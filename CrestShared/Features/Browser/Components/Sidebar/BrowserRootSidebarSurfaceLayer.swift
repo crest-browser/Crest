@@ -144,6 +144,9 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
                     }
                 }
             )
+            // The cards of its rows and tiles lean on its edge toward the
+            // page, whichever side it stands on.
+            .browserTabPreviewColumn()
     }
 
     private var usesFloatingCardAppearance: Bool {
