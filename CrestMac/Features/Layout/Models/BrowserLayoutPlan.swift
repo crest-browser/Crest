@@ -33,6 +33,9 @@ struct BrowserLayoutPlan {
         /// Whether the side hides for now, with the sidebar or for the page
         /// only.
         fileprivate(set) var isConcealed = false
+        /// The pieces the side gives a top bar whenever it hides, as the
+        /// core places the window.
+        fileprivate(set) var lends: [LayoutPiece] = []
 
         /// Whether the side hides until the pointer reaches its edge: as its
         /// region says, or for now.
@@ -376,91 +379,46 @@ struct BrowserLayoutPlan {
         if let top, conceals(top.region) { plan.top?.isConcealed = true }
         if let bottom, conceals(bottom.region) { plan.bottom?.isConcealed = true }
         if let secondary, conceals(secondary.region) { plan.secondary?.isConcealed = true }
-        if !pageOnly, !plan.holdHeadInCorner(), sidebarHidden { plan.lendWindowButtons() }
         return plan
     }
 
-    /// Holds the window's buttons, and the sidebar's button beside them,
-    /// from the head of a sidebar along the window's leading edge in the
-    /// window's corner, at the start of a top bar that stays on show,
-    /// whether or not the sidebar shows: they keep their place as it comes
-    /// and goes. Says whether the corner holds them; a bar that starts with
-    /// the window's buttons of its own takes the sidebar's button in its row
-    /// instead, while the sidebar is hidden.
-    private mutating func holdHeadInCorner() -> Bool {
-        let lent = lentHead
-        guard !lent.isEmpty, primary?.edge == .leading, var bar = top, let row = bar.rows.first,
-            !Self.startsWithWindowButtons(row.items)
-        else { return false }
-        dropHead(lent.count)
-        bar.lead = lent.compactMap(Self.piece)
-        top = bar
-        return true
-    }
-
-    /// The window's buttons, and the sidebar's button beside them, lent from
-    /// the head of the sidebar's side to the start of a top bar that stays
-    /// on show, which reaches the window's corner while the sidebar is
-    /// hidden: the window keeps its buttons where they stand, and the way
-    /// back to its sidebar beside them. A bar that starts with the window's
-    /// buttons of its own takes the sidebar's button after them.
-    private mutating func lendWindowButtons() {
-        let lent = lentHead
-        guard !lent.isEmpty, let top, let barIndex = top.region.items.firstIndex(where: { Self.row($0) != nil }),
-            let barRow = Self.row(top.region.items[barIndex])
-        else { return }
-        let ownButtons = barRow.items.prefix { Self.piece($0)?.kind == .windowButtons }.count
-        dropHead(lent.count)
-        var barRegion = top.region
-        var barItems = barRow.items
-        barItems.insert(contentsOf: lent, at: ownButtons)
-        barRegion.items[barIndex] = .layoutRow(LayoutRow(id: barRow.id, items: barItems))
-        var bar = Bar(region: barRegion, holdsOwnCorner: top.holdsOwnCorner)
-        bar.isConcealed = top.isConcealed
-        self.top = bar
-    }
-
-    /// The sidebar without the first `count` pieces of the row its side
-    /// leads with, which it lends a top bar.
-    private mutating func dropHead(_ count: Int) {
-        guard let primary, let head = primary.region.items.first, let row = Self.row(head) else { return }
+    /// The sidebar with its rows as the core stands them, without the
+    /// pieces it gives a top bar, and with those it gives whenever it hides.
+    private mutating func placePrimary(rows: [LayoutRow], lends: [LayoutPiece]) {
+        guard let primary else { return }
         var region = primary.region
-        region.items[0] = .layoutRow(LayoutRow(id: row.id, items: Array(row.items.dropFirst(count))))
+        region.items = region.items.map { item in
+            guard let row = Self.row(item), let placed = rows.first(where: { $0.id == row.id }) else { return item }
+            return .layoutRow(placed)
+        }
         var side = Side(region: region)
         if primary.isNarrowed { side = side.narrowed }
         side.isConcealed = primary.isConcealed
+        side.lends = lends
         self.primary = side
-    }
-
-    /// What the sidebar lends a top bar while it is hidden: the window's
-    /// buttons and its own button its side leads with, when a top bar with
-    /// a row stays on show.
-    private var lentHead: [LayoutItem] {
-        guard let primary, let top, !top.hides, let head = primary.region.items.first, let row = Self.row(head),
-            top.region.items.contains(where: { Self.row($0) != nil })
-        else { return [] }
-        return Array(
-            row.items.prefix { item in
-                Self.piece(item).map { $0.kind == .windowButtons || $0.kind == .sidebarButton } ?? false
-            })
     }
 
     /// Whether the sidebar lends the window's buttons to a top bar while it
     /// is hidden.
     private var lendsWindowButtons: Bool {
-        lentHead.contains { Self.piece($0)?.kind == .windowButtons }
+        primary?.lends.contains { $0.kind == .windowButtons } ?? false
     }
 
     // MARK: - Actions - Wrapping
 
-    /// The plan with its bars' rows as `placement` stands them: a one-row
-    /// bar's in two where the window is too narrow for it. Without one, each
-    /// bar keeps its own.
-    func placed(_ placement: WindowPlacement?) -> BrowserLayoutPlan {
+    /// The plan as `placement` stands it: each bar's rows, a one-row bar's
+    /// in two where the window is too narrow for it, with what a top bar
+    /// holds in the window's corner or takes from the sidebar while it
+    /// hides, and the sidebar without them. Without one, each keeps its own.
+    @MainActor func placed(_ placement: WindowPlacement?) -> BrowserLayoutPlan {
         var plan = self
-        for edge in placement?.edges ?? [] where !edge.rows.isEmpty {
-            if plan.top?.region.edge == edge.edge { plan.top?.placedLines = edge.rows }
-            if plan.bottom?.region.edge == edge.edge { plan.bottom?.placedLines = edge.rows }
+        for edge in placement?.edges ?? [] {
+            if plan.top?.region.edge == edge.edge {
+                if !edge.rows.isEmpty { plan.top?.placedLines = edge.rows }
+                plan.top?.lead = edge.lead
+            }
+            if plan.bottom?.region.edge == edge.edge, !edge.rows.isEmpty { plan.bottom?.placedLines = edge.rows }
+            if plan.primary?.region.edge == edge.edge { plan.placePrimary(rows: edge.rows, lends: edge.lends) }
         }
         return plan
     }

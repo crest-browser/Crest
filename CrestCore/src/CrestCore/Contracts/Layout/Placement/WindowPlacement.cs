@@ -59,11 +59,13 @@ public sealed record LayoutPlacement(
     LayoutPlacementState State);
 
 /// Where an edge of the window stands: its frame less the corners it gives
-/// up, the form its pieces take, the columns they stand on, the rows a bar
-/// stands its pieces in, its one row in two where the window is too narrow
-/// for it, the pieces a top bar holds in the window's corner for the sidebar
-/// that leads with them, and whether it hides until the pointer reveals it,
-/// with how far it then reaches into the window.
+/// up, the form its pieces take, the columns they stand on, its rows as they
+/// stand (a bar's one row in two where the window is too narrow for it, the
+/// sidebar's without the pieces it gives the top bar), the pieces a top bar
+/// holds in the window's corner for the sidebar that leads with them, the
+/// pieces the sidebar gives the top bar whenever it hides, and whether it
+/// hides until the pointer reveals it, with how far it then reaches into the
+/// window.
 public sealed record LayoutEdgePlacement(
     LayoutEdge Edge,
     LayoutForm Form,
@@ -71,6 +73,7 @@ public sealed record LayoutEdgePlacement(
     LayoutGrid Grid,
     IReadOnlyList<LayoutRow> Rows,
     IReadOnlyList<LayoutPiece> Lead,
+    IReadOnlyList<LayoutPiece> Lends,
     bool Hides,
     double Reach);
 

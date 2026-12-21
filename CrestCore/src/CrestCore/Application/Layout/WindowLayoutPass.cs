@@ -29,8 +29,10 @@ internal sealed class WindowLayoutPass {
 
     /// The sidebar's side and the top bar once the bar takes the pieces the
     /// side leads with that keep the window's corner: held in the corner at
-    /// the bar's start, or lent to its row while the sidebar hides.
-    private sealed record Lending(LayoutRegion? Side, LayoutRegion Top, IReadOnlyList<LayoutPiece> Lead);
+    /// the bar's start, or lent to its row while the sidebar hides. `Lends`
+    /// holds those pieces whether or not the bar has them now.
+    private sealed record Lending(LayoutRegion? Side, LayoutRegion Top, IReadOnlyList<LayoutPiece> Lead,
+        IReadOnlyList<LayoutPiece> Lends);
 
     #endregion
 
@@ -62,6 +64,7 @@ internal sealed class WindowLayoutPass {
     private readonly DeviceLayout layout;
     private readonly WindowFacts facts;
     private readonly Side? primary;
+    private readonly IReadOnlyList<LayoutPiece> primaryLends;
     private readonly Side? secondary;
     private readonly Bar? top;
     private readonly Bar? bottom;
@@ -78,6 +81,7 @@ internal sealed class WindowLayoutPass {
         var secondaryRegion = sides.FirstOrDefault(region => region.Edge != primaryRegion?.Edge);
         var lending = Lend(primaryRegion, layout.Region(LayoutEdge.Top));
         primary = lending.Side is null ? null : PrimarySide(lending.Side);
+        primaryLends = lending.Lends;
         secondary = secondaryRegion is null ? null : SecondarySide(secondaryRegion);
         top = BarAlong(lending.Top, facts.RevealsTop, lending.Lead);
         bottom = BarAlong(layout.Region(LayoutEdge.Bottom), facts.RevealsBottom, []);
@@ -140,7 +144,7 @@ internal sealed class WindowLayoutPass {
         var trailing = Reaches(corners, bar.Region.Edge, LayoutEdge.Trailing) ? 0 : Reserve(LayoutEdge.Trailing);
         var depth = bar.Depth;
         var frame = new LayoutFrame(leading, onTop ? 0 : facts.Height - depth, Math.Max(0, facts.Width - leading - trailing), depth);
-        return new(bar.Region.Edge, LayoutForm.Row, frame, grid, bar.Lines, bar.Lead, bar.Hides, depth);
+        return new(bar.Region.Edge, LayoutForm.Row, frame, grid, bar.Lines, bar.Lead, [], bar.Hides, depth);
     }
 
     private LayoutEdgePlacement PlaceSide(Side side, IReadOnlyList<LayoutCornerPlacement> corners) {
@@ -152,7 +156,9 @@ internal sealed class WindowLayoutPass {
         var frame = new LayoutFrame(x, below, side.Width, Math.Max(0, facts.Height - below - above));
         var form = side.IsRail ? LayoutForm.Rail : LayoutForm.Column;
         var grid = side.IsRail ? new LayoutGrid(1, side.Width, 0) : LayoutGrid.Across(side.Width, facts.ColumnGap);
-        return new(side.Region.Edge, form, frame, grid, [], [], !side.Shows, side.Shows ? side.Width : 0);
+        var rows = side.Region.Items.OfType<LayoutRow>().ToList();
+        var lends = side == primary ? primaryLends : [];
+        return new(side.Region.Edge, form, frame, grid, rows, [], lends, !side.Shows, side.Shows ? side.Width : 0);
     }
 
     private IEnumerable<LayoutPlacement> PlaceRows(Bar bar, LayoutEdgePlacement placed) {
@@ -304,7 +310,7 @@ internal sealed class WindowLayoutPass {
     /// lends them to the bar's row, after its own window buttons, while it
     /// hides.
     private Lending Lend(LayoutRegion? side, LayoutRegion topRegion) {
-        var none = new Lending(side, topRegion, []);
+        var none = new Lending(side, topRegion, [], []);
         var row = topRegion.Items.OfType<LayoutRow>().FirstOrDefault();
         if (side is null || facts.PageOnly || row is null || BarHides(topRegion)
             || side.Items.FirstOrDefault() is not LayoutRow head)
@@ -312,13 +318,14 @@ internal sealed class WindowLayoutPass {
         var lent = head.Items.TakeWhile(item => item is LayoutPiece { Kind.KeepsWindowCorner: true }).ToList();
         if (lent.Count == 0) return none;
         var dropped = side with { Items = [head with { Items = [.. head.Items.Skip(lent.Count)] }, .. side.Items.Skip(1)] };
-        if (side.Edge == LayoutEdge.Leading && !StartsWithWindowButtons(row))
-            return new(dropped, topRegion, [.. lent.OfType<LayoutPiece>()]);
-        if (facts.SidebarShown) return none;
+        IReadOnlyList<LayoutPiece> lends = [.. lent.OfType<LayoutPiece>()];
+        if (side.Edge == LayoutEdge.Leading && !StartsWithWindowButtons(row)) return new(dropped, topRegion, lends, lends);
+        if (facts.SidebarShown) return none with { Lends = lends };
         var own = row.Items.TakeWhile(IsWindowButtons).Count();
         var lentRow = row with { Items = [.. row.Items.Take(own), .. lent, .. row.Items.Skip(own)] };
         var index = topRegion.Items.ToList().IndexOf(row);
-        return new(dropped, topRegion with { Items = [.. topRegion.Items.Select((item, at) => at == index ? lentRow : item)] }, []);
+        return new(dropped, topRegion with { Items = [.. topRegion.Items.Select((item, at) => at == index ? lentRow : item)] }, [],
+            lends);
     }
 
     private static bool StartsWithWindowButtons(LayoutRow? row) => row?.Items.FirstOrDefault() is { } item && IsWindowButtons(item);
