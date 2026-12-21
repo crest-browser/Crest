@@ -134,6 +134,13 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         BrowserMacCommand.of(command)?.title(self)
     }
 
+    /// What the menu bar calls `command` now: as it follows what the window
+    /// shows, or else as the command names itself in menus. A layout's
+    /// button that runs it is called the same.
+    func currentTitle(of command: ShortcutCommand) -> String {
+        menuTitle(of: command).map { String(localized: $0) } ?? String(localized: command.menuTitle ?? command.title)
+    }
+
     /// Whether what `command` shows or hides is showing, for a command the
     /// menu bar checks; nil for any other.
     func isOn(_ command: ShortcutCommand) -> Bool? {
@@ -336,6 +343,18 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         }
     }
 
+    /// What toggling the sidebar does now, which names it: docks a sidebar
+    /// put away or floating, and hides one beside the page.
+    var sidebarToggleAction: BrowserSidebarToggleAction {
+        chrome.columnVisibility == .detailOnly ? .dock : .hide
+    }
+
+    /// Whether the Library shows `surface` now, which the menu bar checks
+    /// and a layout's button for it marks.
+    func showsUtility(_ surface: BrowserUtilitySurface) -> Bool {
+        chrome.utilityPresentation.surface == surface
+    }
+
     /// Edits the shown tab's address, or puts the editor away when it is
     /// already showing, as pressing its keys again does.
     func openLocation() {
@@ -397,6 +416,13 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// follows.
     func translatePage() {
         shownPage?.translation.present()
+    }
+
+    /// Shares the command page's link, its sheet coming out of `anchor`
+    /// toward `edge`, or out of the page where nothing anchors it, as from
+    /// the menu bar.
+    func sharePage(from anchor: NSView? = nil, edge: NSRectEdge = .minY) {
+        commandPage?.sharePage(from: anchor, edge: edge)
     }
 
     func copyPageLink() {

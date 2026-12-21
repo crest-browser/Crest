@@ -129,7 +129,7 @@ struct BrowserMacCommand {
         run: { $0.openPageInPrivateWindow() })
     static let sharePage = BrowserMacCommand(
         .sharePage, actsOnPage: true, isAvailable: { $0.hasCommandPage },
-        run: { $0.commandPage?.sharePage() })
+        run: { $0.sharePage() })
     static let exportPDF = BrowserMacCommand(
         .exportPDF, actsOnPage: true, isAvailable: { $0.commandPageSupports(.pdf) },
         run: { $0.commandPage?.exportPDF() })
@@ -150,19 +150,24 @@ struct BrowserMacCommand {
         .clearSiteCache, actsOnPage: true, isAvailable: { $0.commandPageShowsSite },
         run: { $0.clearCommandPageSiteData(.cache) })
     static let toggleSidebar = BrowserMacCommand(
-        .toggleSidebar, isAvailable: { $0.layoutHasSidebar }, run: { $0.toggleSidebar() })
+        .toggleSidebar, isAvailable: { $0.layoutHasSidebar }, title: { $0.sidebarToggleAction.title },
+        run: { $0.toggleSidebar() })
     static let togglePageOnly = BrowserMacCommand(
         .togglePageOnly, isOn: { $0.chrome.showsPageOnly }, run: { $0.togglePageOnly() })
     static let collapseAllFolders = BrowserMacCommand(
         .collapseAllFolders, isAvailable: { $0.canCollapseAllFolders }, run: { $0.collapseAllFolders() })
-    static let showHistory = BrowserMacCommand(.showHistory) { $0.chrome.toggleUtility(.history) }
+    static let showHistory = BrowserMacCommand(.showHistory, isOn: { $0.showsUtility(.history) }) {
+        $0.chrome.toggleUtility(.history)
+    }
     static let showSpaces = BrowserMacCommand(.showSpaces) { $0.showSpaceManager() }
     static let customizeLayout = BrowserMacCommand(
         .customizeLayout, isOn: { $0.chrome.layoutEditor != nil }, run: { $0.toggleLayoutEditor() })
-    static let showArchive = BrowserMacCommand(.showArchive) { $0.chrome.toggleUtility(.archive) }
+    static let showArchive = BrowserMacCommand(.showArchive, isOn: { $0.showsUtility(.archive) }) {
+        $0.chrome.toggleUtility(.archive)
+    }
     static let showDownloads = BrowserMacCommand(
         .showDownloads, isAvailable: { $0.supportsEngineCapability(.downloads) },
-        run: { $0.chrome.toggleUtility(.downloads) })
+        isOn: { $0.showsUtility(.downloads) }, run: { $0.chrome.toggleUtility(.downloads) })
     static let showWebInspector = BrowserMacCommand(
         .showWebInspector, actsOnPage: true, isAvailable: { $0.supportsPageCapability(.inspector) },
         run: { _ = $0.shownPage?.showWebInspector() })

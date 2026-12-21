@@ -28,7 +28,6 @@ struct BrowserLayoutFoldedPiece {
     let kind: LayoutPieceKind
     let context: BrowserLayoutPieceContext
     let commands: BrowserWindowCommands?
-    let reduceMotion: Bool
 
     var title: String { String(localized: kind.title) }
 }

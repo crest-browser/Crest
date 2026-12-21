@@ -17,7 +17,6 @@ struct BrowserLayoutRowOverflow: View {
     let folded: [LayoutPiece]
     let context: BrowserLayoutPieceContext
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserWindowCommands) private var windowCommands
     @Environment(\.browserLayoutGrid) private var grid
 
@@ -64,6 +63,6 @@ struct BrowserLayoutRowOverflow: View {
             kind,
             .foldedItem(
                 BrowserLayoutFoldedPiece(
-                    kind: kind, context: context, commands: windowCommands, reduceMotion: reduceMotion)))
+                    kind: kind, context: context, commands: windowCommands)))
     }
 }

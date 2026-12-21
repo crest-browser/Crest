@@ -11,7 +11,6 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
 
     let slot: BrowserLayoutComponentSlot
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserWindowCommands) private var windowCommands
     /// The native view behind the Share button, which the share sheet comes
     /// out of.
@@ -141,9 +140,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     /// What `command` does in this window, as its button and the More
     /// menu run it, opening what it opens out of `origin`.
     private func action(_ command: LayoutCommand, origin: BrowserLayoutAnchor? = nil) -> BrowserLayoutCommandAction {
-        BrowserLayoutCommandAction(
-            kind: kind, command: command, context: context, commands: windowCommands, reduceMotion: reduceMotion,
-            origin: origin)
+        BrowserLayoutCommandAction(kind: kind, command: command, context: context, commands: windowCommands, origin: origin)
     }
 
     /// The button running `command` as its action says, marked while what
@@ -248,8 +245,8 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     /// its pointer lists them.
     private var downloads: some View {
         BrowserSidebarLibraryButton(
-            context: context.sidebar, flyout: context.libraryFlyout, surface: .downloads, carriesDownloads: true,
-            opening: flyoutOpening
+            context: context.sidebar, flyout: context.libraryFlyout, surface: .downloads,
+            carriesDownloads: context.plan.carriesNewFiles(slot.piece), opening: flyoutOpening
         )
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
@@ -262,8 +259,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     @ViewBuilder static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> some View {
         if let command = folded.kind.command {
             let action = BrowserLayoutCommandAction(
-                kind: folded.kind, command: command, context: folded.context,
-                commands: folded.commands, reduceMotion: folded.reduceMotion)
+                kind: folded.kind, command: command, context: folded.context, commands: folded.commands)
             Button(action.title, systemImage: action.symbol, action: action.perform)
                 .disabled(!action.isEnabled)
         }

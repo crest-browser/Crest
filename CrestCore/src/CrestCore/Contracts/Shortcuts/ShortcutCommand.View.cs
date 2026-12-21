@@ -6,7 +6,7 @@ public sealed partial class ShortcutCommand {
     #region Static Variables
 
     public static readonly ShortcutCommand ToggleSidebar = new(Kinds.ToggleSidebar, name: "toggleSidebar",
-        ShortcutSection.View, title: "Show or Hide Sidebar", symbol: "sidebar.leading",
+        ShortcutSection.View, title: "Show or Hide Sidebar", symbol: "sidebar.left",
         shortcuts: Everywhere(Character("s", Command)), menuTitle: "Toggle Sidebar", paletteRest: 5,
         whenPageUsesKeys: ShortcutPreference.UseBoth,
         perform: run => run.Request(new ToggleSidebar()));
@@ -22,7 +22,7 @@ public sealed partial class ShortcutCommand {
 
     // Ctrl+Y is Redo on Windows, which shows history on Ctrl+H.
     public static readonly ShortcutCommand ShowHistory = new(Kinds.ShowHistory, name: "showHistory", ShortcutSection.View,
-        title: "Show History", symbol: "clock", shortcuts: ElseOnWindows(Character("y", Command), Character("h", Command)),
+        title: "Show History", symbol: "clock.arrow.circlepath", shortcuts: ElseOnWindows(Character("y", Command), Character("h", Command)),
         searchTerms: "visited pages history", paletteRest: 3, whenPageUsesKeys: ShortcutPreference.UseBoth,
         perform: run => run.Request(new ToggleUtility(UtilitySurface.History)));
 

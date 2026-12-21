@@ -38,24 +38,23 @@ public sealed class LayoutPieceKind {
         role: LayoutPieceRole.WindowControls,
         isRequired: true, controlUnits: 2, foldPriority: 0, hasRailForm: false, keepsWindowCorner: true);
 
-    public static readonly LayoutPieceKind Back = new(name: "back", title: "Back", symbol: "chevron.backward",
+    public static readonly LayoutPieceKind Back = new(name: "back", title: "Back",
         summary: "Goes back to the page before.",
         role: LayoutPieceRole.Command, command: LayoutCommand.GoBack,
         controlUnits: 1, foldPriority: 11);
 
-    public static readonly LayoutPieceKind Forward = new(name: "forward", title: "Forward", symbol: "chevron.forward",
+    public static readonly LayoutPieceKind Forward = new(name: "forward", title: "Forward",
         summary: "Goes forward to the page after.",
         role: LayoutPieceRole.Command, command: LayoutCommand.GoForward,
         controlUnits: 1, foldPriority: 10);
 
-    public static readonly LayoutPieceKind Reload = new(name: "reload", title: "Reload", symbol: "arrow.clockwise",
+    public static readonly LayoutPieceKind Reload = new(name: "reload", title: "Reload",
         summary: "Loads the page again, or stops it loading.",
         role: LayoutPieceRole.Command, command: LayoutCommand.ReloadOrStop,
         controlUnits: 1, foldPriority: 3);
 
     /// Docks and hides the side that holds the open tabs.
     public static readonly LayoutPieceKind SidebarButton = new(name: "sidebarButton", title: "Sidebar Button",
-        symbol: "sidebar.left",
         summary: "Shows or hides the sidebar, as ⌘S does.",
         role: LayoutPieceRole.Command, command: LayoutCommand.ToggleSidebar, trailingSymbol: "sidebar.right",
         controlUnits: 1, foldPriority: 1, keepsWindowCorner: true);
@@ -109,7 +108,7 @@ public sealed class LayoutPieceKind {
         side: new(1, 1, 4, false), rail: new(1, 4, 12, false), bar: new(1, 4, 11, false), sideColumns: 1, minimumWidth: Span(1),
         foldPriority: 7, isPerSpace: true, spansBarRows: true, hidesWhenEmpty: true);
 
-    public static readonly LayoutPieceKind NewTab = new(name: "newTab", title: "New Tab", symbol: "plus",
+    public static readonly LayoutPieceKind NewTab = new(name: "newTab", title: "New Tab",
         summary: "Opens a new tab in this Space.",
         role: LayoutPieceRole.Command, command: LayoutCommand.OpenNewTab,
         controlUnits: 1, foldPriority: 2);
@@ -122,18 +121,17 @@ public sealed class LayoutPieceKind {
 
     /// Lays every Space out over the window, as Show Spaces does.
     public static readonly LayoutPieceKind SpaceManager = new(name: "spaceManager", title: "Space Manager",
-        symbol: "rectangle.split.3x1",
         summary: "Lays every Space out over the window.",
         role: LayoutPieceRole.Command, command: LayoutCommand.ShowSpaceManager,
         controlUnits: 1, foldPriority: 2);
 
-    public static readonly LayoutPieceKind Downloads = new(name: "downloads", title: "Downloads", symbol: "arrow.down.circle",
+    public static readonly LayoutPieceKind Downloads = new(name: "downloads", title: "Downloads",
         summary: "Opens your downloads in the Library. New files gather on it.",
         role: LayoutPieceRole.Command, command: LayoutCommand.ShowDownloads,
         controlUnits: 1, foldPriority: 2);
 
     /// Shares the shown page's cleaned link.
-    public static readonly LayoutPieceKind Share = new(name: "share", title: "Share", symbol: "square.and.arrow.up",
+    public static readonly LayoutPieceKind Share = new(name: "share", title: "Share",
         summary: "Shares the page’s link, cleaned of trackers.",
         role: LayoutPieceRole.Command, command: LayoutCommand.SharePage,
         controlUnits: 1, foldPriority: 2);
@@ -172,20 +170,20 @@ public sealed class LayoutPieceKind {
         foldPriority: 5);
 
     /// Copies the page's address as a link, cleaned of what tracks a person.
-    public static readonly LayoutPieceKind CopyLink = new(name: "copyLink", title: "Copy Link", symbol: "link",
+    public static readonly LayoutPieceKind CopyLink = new(name: "copyLink", title: "Copy Link",
         summary: "Copies the page’s link, cleaned of trackers.",
         role: LayoutPieceRole.Command, command: LayoutCommand.CopyLink,
         controlUnits: 1, foldPriority: 2);
 
     /// Opens the shown Space's Library on its archive of closed tabs, or
     /// closes it.
-    public static readonly LayoutPieceKind Archive = new(name: "archive", title: "Archive", symbol: "archivebox",
+    public static readonly LayoutPieceKind Archive = new(name: "archive", title: "Archive",
         summary: "Opens this Space’s archive of closed tabs.",
         role: LayoutPieceRole.Command, command: LayoutCommand.ShowArchive,
         controlUnits: 1, foldPriority: 2);
 
     /// Opens the shown Space's Library on its history, or closes it.
-    public static readonly LayoutPieceKind History = new(name: "history", title: "History", symbol: "clock.arrow.circlepath",
+    public static readonly LayoutPieceKind History = new(name: "history", title: "History",
         summary: "Opens this Space’s history.",
         role: LayoutPieceRole.Command, command: LayoutCommand.ShowHistory,
         controlUnits: 1, foldPriority: 2);
@@ -236,7 +234,8 @@ public sealed class LayoutPieceKind {
     [Localized]
     public string Title { get; }
 
-    /// The SF Symbol that stands for the piece, and the icon a rail draws.
+    /// The SF Symbol that stands for the piece, and the icon a rail draws:
+    /// for a button the menu bar runs too, that command's.
     public string Symbol { get; }
 
     /// What the piece is and does, which the editor shows under its name.
@@ -341,7 +340,7 @@ public sealed class LayoutPieceKind {
 
     #region Constructors
 
-    private LayoutPieceKind(string name, string title, string symbol, string summary, LayoutPieceRole role,
+    private LayoutPieceKind(string name, string title, string summary, LayoutPieceRole role, string? symbol = null,
         LayoutCommand? command = null, string? trailingSymbol = null, bool isRequired = false, bool allowsMany = false,
         int? controlUnits = null, LayoutSpan? side = null, LayoutSpan? rail = null, LayoutSpan? bar = null, int sideColumns = 0,
         double? minimumWidth = null, int foldPriority = 0, bool hasRailForm = true, bool isPerSpace = false,
@@ -350,9 +349,13 @@ public sealed class LayoutPieceKind {
         // A button runs a command; nothing else does.
         if (role == LayoutPieceRole.Command != command is not null)
             throw new InvalidOperationException($"{name}: a button names its command, and only a button does.");
+        // A button the menu bar runs too draws the menu bar's symbol; every
+        // other piece names its own.
+        if (symbol is null == command?.Shortcut is null)
+            throw new InvalidOperationException($"{name}: a piece names its symbol unless it runs a menu bar command.");
         Name = name;
         Title = title;
-        Symbol = symbol;
+        Symbol = command?.Shortcut?.Symbol ?? symbol!;
         Summary = summary;
         Role = role;
         Command = command;
