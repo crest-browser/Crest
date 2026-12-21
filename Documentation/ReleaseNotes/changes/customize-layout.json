@@ -232,6 +232,14 @@
       "platforms": [
         "mac"
       ]
+    },
+    {
+      "id": "split-name-gap-on-touch",
+      "category": "fixed",
+      "message": "On iPhone and iPad, a Split View in a short tab list no longer leaves a wide gap above and below its name.",
+      "platforms": [
+        "ios"
+      ]
     }
   ]
 }

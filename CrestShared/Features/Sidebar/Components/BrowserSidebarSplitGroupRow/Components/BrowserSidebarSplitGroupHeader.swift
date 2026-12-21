@@ -66,6 +66,11 @@ struct BrowserSidebarSplitGroupHeader: View {
             actionsMenu
         }
         .browserFolderHeaderLayout(metrics: headerMetrics, leadingInset: leadingInset)
+        // The header stands at its own height. Where that height is only a
+        // floor, as on a touch screen, the label that fills it would take
+        // all the room the list offers, such as the rest of a short list's
+        // screen.
+        .fixedSize(horizontal: false, vertical: true)
         .modifier(
             BrowserSidebarDensityFont(scale: tabScale, supportsTouch: configuration.capabilities.supportsTouch)
         )
