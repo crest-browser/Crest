@@ -1,14 +1,15 @@
 namespace CrestCore.Contracts;
 
 /// Where a piece lands in a layout: down a side's column, into a row, in a
-/// new row of a bar, on an edge that is closed, in a corner, or in the tray,
-/// which takes it out. Each target puts a piece in its place itself, so an
+/// new row of a bar, on an edge that is closed, in a corner, among the
+/// buttons the address field holds, or in the tray, which takes it out. Each target puts a piece in its place itself, so an
 /// editor names one and the layout does the rest.
 [ContractUnion(HasVisitor = true)]
 public abstract record LayoutTarget {
     #region Abstract Methods
 
-    /// The edge the target lies along, or null for the tray and a corner.
+    /// The edge the target lies along, or null for the tray, a corner and
+    /// the address field.
     internal abstract LayoutEdge? Along { get; }
 
     /// `layout` with `piece`, which stands nowhere in it, at this target,
@@ -123,6 +124,31 @@ public sealed record LayoutCornerTarget(LayoutCorner Corner, int Index) : Layout
         var placed = piece.Component.Landing(new(InSideColumn: false, InRail: false, cells, SideWidth: null), facts);
         return layout.Giving(Corner, LayoutCornerOwner.Own).Revising(Corner,
             corner => corner with { Items = DeviceLayout.Inserting(corner.Items, placed, Index) });
+    }
+
+    #endregion
+}
+
+/// Among the buttons the address field `FieldId` holds: at its start, before
+/// the lock, when `Leads`, or else at its end, before the button at `Index`
+/// of those already at that end. The button keeps its room there; a field
+/// that names no buttons of its own is given today's by the editor first.
+public sealed record LayoutFieldTarget(Guid FieldId, bool Leads, int Index) : LayoutTarget {
+    #region Variables
+
+    internal override LayoutEdge? Along => null;
+
+    #endregion
+
+    #region Actions - Placing
+
+    internal override DeviceLayout Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, int? cells) {
+        if (layout.Pieces().FirstOrDefault(placed => placed.Id == FieldId) is not { } field) return layout;
+        var holds = (field.Holds ?? []).ToList();
+        var end = holds.Select((held, at) => (held, at)).Where(entry => entry.held.Leads == Leads).Select(entry => entry.at).ToList();
+        var at = Index >= 0 && Index < end.Count ? end[Index] : end.Count > 0 ? end[^1] + 1 : Leads ? 0 : holds.Count;
+        holds.Insert(at, new LayoutHeldButton(piece.Id, piece.Kind, Leads, ShowsOnHover: false));
+        return layout.Resizing(field with { Holds = holds });
     }
 
     #endregion

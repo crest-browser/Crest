@@ -210,7 +210,7 @@ final class BrowserLayoutEditorSession {
         sizing = nil
         self.aim = aim
         pointer = location
-        let stood = frames.pieces[piece.id]
+        let stood = frames.pieces[piece.id] ?? heldFrame(of: piece.id, aim: aim)
         let grab = stood.map {
             UnitPoint(
                 x: min(max((press.x - $0.minX) / max($0.width, 1), 0), 1),
@@ -239,7 +239,11 @@ final class BrowserLayoutEditorSession {
         pointer = location
         if drag.target != target {
             drag.target = target
-            let candidate = target.map { editing(.moveLayoutPiece(MoveLayoutPiece(piece: drag.piece, target: $0)), in: shown) }
+            let candidate = target.map {
+                editing(
+                    .moveLayoutPiece(MoveLayoutPiece(piece: drag.piece, target: $0)),
+                    in: namingHeld(in: shown, for: drag.piece, target: $0))
+            }
             drag.problem = candidate.flatMap(problem(in:))
             drag.candidate = drag.problem == nil ? candidate : nil
             self.drag = drag
@@ -275,6 +279,32 @@ final class BrowserLayoutEditorSession {
         }
         move(to: location, over: target)
         drop()
+    }
+
+    /// Where the address field `aim` aims by draws the button `id`, which
+    /// a drag lifts out of the field.
+    private func heldFrame(of id: UUID, aim: BrowserLayoutEditorTargeting) -> CGRect? {
+        for field in aim.frames.placements {
+            if let held = aim.frames.heldButtons(of: field, in: aim.plan).first(where: { $0.held.id == id }) {
+                return held.frame
+            }
+        }
+        return nil
+    }
+
+    /// `layout` with each address field a drag takes `piece` out of or puts
+    /// it into naming the buttons it holds, as today's field holds them,
+    /// so the core moves the button the field shows and keeps the others.
+    private func namingHeld(in layout: DeviceLayout, for piece: LayoutPiece, target: Target) -> DeviceLayout {
+        let plan = BrowserLayoutPlan(editing: layout)
+        let fields = (layout.regions.flatMap(\.items) + layout.corners.flatMap(\.items))
+            .flatMap(BrowserLayoutPlan.pieces(in:))
+            .filter { $0.kind.holdsButtons && $0.holds == nil }
+        return fields.reduce(layout) { named, field in
+            let held = plan.heldButtons(of: field)
+            guard field.id == target.field || held.contains(where: { $0.id == piece.id }) else { return named }
+            return editing(.resizeLayoutPiece(ResizeLayoutPiece(piece: field.holding(held))), in: named)
+        }
     }
 
     // MARK: - Actions - Pointer

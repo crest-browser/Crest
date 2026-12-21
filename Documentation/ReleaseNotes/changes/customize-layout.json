@@ -168,6 +168,14 @@
       "platforms": [
         "mac"
       ]
+    },
+    {
+      "id": "layout-field-buttons-drag",
+      "category": "improved",
+      "message": "In Customize Layout, drag a button onto the address field to put it there, a gap opening where it will land, or drag one out of the field to anywhere else in the window.",
+      "platforms": [
+        "mac"
+      ]
     }
   ]
 }

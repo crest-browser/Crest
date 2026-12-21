@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// Where a dragged piece lands for a point: the tray, which takes it out, a
-/// closed edge's grip, which opens the edge, a corner, or the row or the
-/// place down a column nearest it.
+/// closed edge's grip, which opens the edge, a corner, a place among the
+/// address field's buttons, or the row or the place down a column nearest
+/// it.
 ///
 /// A drag aims by the layout as the editor drew it when the drag began, not
 /// as it draws it with the piece where it would land: the room the pieces
@@ -28,6 +29,7 @@ struct BrowserLayoutEditorTargeting {
                 return .openEdge(zone.edge)
             }
             if let corner = cornerTarget(at: point) { return corner }
+            if let field = fieldTarget(at: point) { return field }
             for region in plan.layout.regions where region.extent > 0 {
                 let rect = frame.rect(of: region.edge)
                 guard rect.width > 0, rect.height > 0 else { continue }
@@ -70,6 +72,29 @@ struct BrowserLayoutEditorTargeting {
 
         /// How near a corner's handle a dropped piece lands in the corner.
         private static let handleReach: CGFloat = 20
+
+        /// How far in from an address field's ends a button dropped there
+        /// still lands beside the field rather than in it.
+        private static let fieldEndReach: CGFloat = 14
+
+        /// A place among the buttons of the address field under `point`, for
+        /// a button that fits there: at the field's start or its end,
+        /// whichever half `point` is over, before the first button there
+        /// whose middle lies past it. Near the field's own ends the point
+        /// stays its row's, so a button still lands beside the field.
+        private func fieldTarget(at point: CGPoint) -> BrowserLayoutEditorSession.Target? {
+            guard let dragged, dragged.kind.fitsInField else { return nil }
+            let fields = frames.placements.filter { placement in
+                placement.piece.kind.holdsButtons && !placement.form.isRail && placement.piece.id != dragged.id
+            }
+            guard let field = fields.first(where: { $0.frame.insetBy(dx: Self.fieldEndReach, dy: 0).contains(point) })
+            else { return nil }
+            let leads = point.x < field.frame.midX
+            let index = frames.heldButtons(of: field, in: plan).filter { button in
+                button.held.leads == leads && button.held.id != dragged.id && point.x > button.frame.midX
+            }.count
+            return .field(field.piece.id, leads: leads, index: index)
+        }
 
         /// Whether the core holds `corner` as one of its own.
         private func holdsOwn(_ corner: LayoutCorner) -> Bool {

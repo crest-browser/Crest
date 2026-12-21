@@ -34,6 +34,7 @@ struct BrowserLayoutEditorPieceContent: View {
         }
         .allowsHitTesting(false)
         .environment(\.browserLayoutIsPicture, true)
+        .environment(\.browserLayoutCarriedPiece, session.drag?.piece.id)
         .modifier(
             SpaceForegroundBlend(
                 spaces: context.sidebar.availableSpaces, selectedSpaceID: context.model.browser.selectedSpaceID)

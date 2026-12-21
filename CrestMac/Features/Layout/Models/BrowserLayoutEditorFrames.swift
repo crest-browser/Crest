@@ -217,6 +217,30 @@ struct BrowserLayoutEditorFrames {
         placements.first { $0.piece.id == id }
     }
 
+    // MARK: - Actions - Held Buttons
+
+    /// The buttons the address field drawn at `field` holds, as `plan`
+    /// names them, each where the field draws it; none where the field is a
+    /// rail's button.
+    func heldButtons(of field: Placement, in plan: BrowserLayoutPlan) -> [(held: LayoutHeldButton, frame: CGRect)] {
+        guard field.piece.kind.holdsButtons, !field.form.isRail else { return [] }
+        let held = plan.heldButtons(of: field.piece)
+        let buttons = BrowserAddressHeldButtons(
+            leading: held.filter(\.leads).map { BrowserAddressHeldButtons.Button(held: $0, showsOnHover: false) },
+            trailing: held.filter { !$0.leads }.map { BrowserAddressHeldButtons.Button(held: $0, showsOnHover: false) })
+        let frames = buttons.keptFrames(in: field.frame, metrics: .pointer)
+        return held.compactMap { button in frames[button.id].map { (button, $0) } }
+    }
+
+    /// The button an address field drawn here holds at `point`, as `plan`
+    /// names the field's buttons, and the field.
+    func heldButton(at point: CGPoint, in plan: BrowserLayoutPlan) -> (field: Placement, held: LayoutHeldButton)? {
+        guard let field = placement(at: point),
+            let button = heldButtons(of: field, in: plan).first(where: { $0.frame.contains(point) })
+        else { return nil }
+        return (field, button.held)
+    }
+
     // MARK: - Actions - Sides
 
     private mutating func placeSide(_ side: BrowserLayoutPlan.Side, in rect: CGRect, plan: BrowserLayoutPlan) {

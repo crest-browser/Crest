@@ -759,6 +759,9 @@ extension EnvironmentValues {
     /// Whether what draws here is the layout editor's picture of a piece,
     /// which stands for it and answers no pointer.
     @Entry var browserLayoutIsPicture = false
+    /// The piece the layout editor carries, which a field it was carried out
+    /// of or into leaves a gap for.
+    @Entry var browserLayoutCarriedPiece: UUID?
 }
 
 /// Gives a region of a customized layout what its pieces draw from, and

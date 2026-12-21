@@ -3,7 +3,8 @@ import SwiftUI
 /// The address field as the layout editor draws it: the sidebar's own field
 /// showing the address the window's field shows, still, with none of the
 /// page's controls, so the editor never becomes a second place a site's
-/// prompt opens from.
+/// prompt opens from. A button carried out of the field or into it leaves a
+/// gap where it stood or would land.
 struct BrowserLayoutAddressPicture: View {
     // MARK: - Variables
 
@@ -14,6 +15,8 @@ struct BrowserLayoutAddressPicture: View {
     /// A morph of its own, so the picture never stands in for the window's
     /// field when the command palette opens.
     @Namespace private var morph
+    /// The piece the editor carries, which the field leaves a gap for.
+    @Environment(\.browserLayoutCarriedPiece) private var carried
 
     // MARK: - Actions - Presentation
 
@@ -31,7 +34,7 @@ struct BrowserLayoutAddressPicture: View {
                         width: BrowserSiteControlMetrics.triggerSize.width,
                         height: BrowserSiteControlMetrics.triggerSize.height
                     )
-                    .opacity(button.held.showsOnHover ? 0.45 : 1)
+                    .opacity(button.held.id == carried ? 0 : button.held.showsOnHover ? 0.45 : 1)
             }
             .modifier(SurfaceToneAppearance())
             .allowsHitTesting(false)

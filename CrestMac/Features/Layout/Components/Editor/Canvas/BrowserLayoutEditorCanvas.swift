@@ -82,12 +82,20 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let form: BrowserLayoutPieceForm
         let line: BrowserLayoutGrid?
         let followsPinnedTabs: Bool
+        /// The button carried out of or into a field, which the field leaves
+        /// a gap for.
+        let carried: UUID?
     }
 
     /// A press on a piece, before it moves far enough to pick the piece up.
     private struct Press {
+        /// The piece a click picks: the field, for a press on a button it
+        /// holds.
         let id: UUID
         let point: CGPoint
+        /// The button an address field holds under the press, which a drag
+        /// lifts out of the field rather than the field.
+        var held: LayoutPiece?
     }
 
     // MARK: - Static Variables
@@ -418,7 +426,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     ) -> PieceCell {
         let drawing = Drawing(
             piece: piece, form: form, line: line,
-            followsPinnedTabs: piece.kind.role.countsTabRows && plan.followsPinnedTabs(piece))
+            followsPinnedTabs: piece.kind.role.countsTabRows && plan.followsPinnedTabs(piece),
+            carried: piece.kind.holdsButtons ? session.drag?.piece.id : nil)
         if let cell = cells[piece.id] {
             if redraws || drawn[piece.id] != drawing {
                 cell.show(painter.piece(piece, form, line, plan))
@@ -576,6 +585,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             placeGrips()
             return
         }
+        if let measure, let hit = measure.frames.heldButton(at: point, in: measure.plan) {
+            press = Press(id: hit.field.piece.id, point: point, held: hit.held.kind.unsized(id: hit.held.id))
+            return
+        }
         guard let placement = measure?.frames.placement(at: point) else { return }
         press = Press(id: placement.piece.id, point: point)
     }
@@ -589,12 +602,12 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         // Once lifted, the session follows the pointer to the release.
         guard let press, session.drag == nil, let measure,
             hypot(point.x - press.point.x, point.y - press.point.y) >= Self.liftDistance,
-            let placement = measure.frames.placement(of: press.id)
+            let piece = press.held ?? measure.frames.placement(of: press.id)?.piece
         else { return }
         self.press = nil
         setHovered(nil)
         session.lift(
-            placement.piece, at: point, pressedAt: press.point,
+            piece, at: point, pressedAt: press.point,
             aim: BrowserLayoutEditorTargeting(plan: measure.plan, frame: measure.frame, frames: measure.frames))
         session.move(to: point, over: session.target(at: point))
     }

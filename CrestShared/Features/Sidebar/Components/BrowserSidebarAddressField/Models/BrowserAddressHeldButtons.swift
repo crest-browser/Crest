@@ -48,6 +48,24 @@ struct BrowserAddressHeldButtons {
 
     // MARK: - Actions - Measuring
 
+    /// Where each button that keeps its room stands in a field drawn in
+    /// `rect` with `metrics`: those at its start from its leading edge in,
+    /// those at its end out to its trailing edge, each a square down the
+    /// field's middle.
+    func keptFrames(in rect: CGRect, metrics: BrowserSidebarAddressFieldMetrics) -> [UUID: CGRect] {
+        let size = BrowserSidebarAddressFieldMetrics.securityControlSize
+        let trailingStart =
+            rect.maxX - metrics.horizontalPadding - Self.width(of: trailingKept, spacing: metrics.accessorySpacing)
+        var frames: [UUID: CGRect] = [:]
+        for (buttons, start) in [(leadingKept, rect.minX + metrics.horizontalPadding), (trailingKept, trailingStart)] {
+            for (index, button) in buttons.enumerated() {
+                let x = start + CGFloat(index) * (size + metrics.accessorySpacing)
+                frames[button.id] = CGRect(x: x, y: rect.midY - size / 2, width: size, height: size)
+            }
+        }
+        return frames
+    }
+
     /// How wide `buttons` stand side by side, `spacing` apart.
     static func width(of buttons: [Button], spacing: CGFloat) -> CGFloat {
         guard !buttons.isEmpty else { return 0 }

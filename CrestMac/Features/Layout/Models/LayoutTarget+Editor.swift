@@ -8,6 +8,7 @@ extension LayoutTarget {
     private struct EdgeReader: LayoutTargetVisitor {
         func layoutColumnTarget(_ value: LayoutColumnTarget) -> LayoutEdge? { value.edge }
         func layoutCornerTarget(_ value: LayoutCornerTarget) -> LayoutEdge? { nil }
+        func layoutFieldTarget(_ value: LayoutFieldTarget) -> LayoutEdge? { nil }
         func layoutNewRowTarget(_ value: LayoutNewRowTarget) -> LayoutEdge? { value.edge }
         func layoutOpenEdgeTarget(_ value: LayoutOpenEdgeTarget) -> LayoutEdge? { value.edge }
         func layoutRowTarget(_ value: LayoutRowTarget) -> LayoutEdge? { value.edge }
@@ -21,13 +22,20 @@ extension LayoutTarget {
 
     // MARK: - Variables
 
-    /// The edge the target lies along, or nil for the tray and a corner.
+    /// The edge the target lies along, or nil for the tray, a corner and the
+    /// address field.
     @MainActor var edge: LayoutEdge? { visit(with: EdgeReader()) }
 
     /// The corner the target is, or nil for any other.
     var corner: LayoutCorner? {
         guard case .layoutCornerTarget(let target) = self else { return nil }
         return target.corner
+    }
+
+    /// The address field the target puts a button in, or nil for any other.
+    var field: UUID? {
+        guard case .layoutFieldTarget(let target) = self else { return nil }
+        return target.fieldID
     }
 
     // MARK: - Actions - Making
@@ -56,5 +64,11 @@ extension LayoutTarget {
     /// piece at `index`.
     static func corner(_ corner: LayoutCorner, index: Int) -> LayoutTarget {
         .layoutCornerTarget(LayoutCornerTarget(corner: corner, index: index))
+    }
+
+    /// Among the buttons the address field `field` holds, at its start when
+    /// `leads` or at its end, before the button at `index` of those there.
+    static func field(_ field: UUID, leads: Bool, index: Int) -> LayoutTarget {
+        .layoutFieldTarget(LayoutFieldTarget(fieldID: field, leads: leads, index: index))
     }
 }
