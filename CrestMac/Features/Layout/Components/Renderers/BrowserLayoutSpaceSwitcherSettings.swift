@@ -28,8 +28,8 @@ struct BrowserLayoutSpaceSwitcherSettings: View {
                 get: { appearance.spaceIconSizing },
                 set: { sizing in withAnimation(CrestMotion.styleChange) { appearance.spaceIconSizing = sizing } })
             let fixed = !appearance.spaceIconSizing.fitsStrip
-            BrowserLayoutSettingsSection(title: 
-                "Spaces",
+            BrowserLayoutSettingsSection(
+                title: "Spaces",
                 readout: fixed ? appearance.spaceIconScale.formatted(.percent.precision(.fractionLength(0))) : nil
             ) {
                 Picker("Spaces", selection: sizing) {

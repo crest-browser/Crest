@@ -2,35 +2,37 @@ import SwiftUI
 
 /// The layout editor's controls, standing straight on the page's place in
 /// the Space's colours: Undo, Redo, the default layout and Done along the
-/// top; down the left the presets, each drawn as the window it makes, and
-/// every component as a live picture, to drag out onto an edge, click to
-/// add, or drag a piece back onto to remove; past a hairline, the column
-/// that holds the settings of what is picked. Where the page's place is too
-/// narrow for both, a switch under the presets turns between the components
-/// and the settings.
+/// top; down the left the presets, each drawn as a small window of the
+/// layout it makes, the components in their groups and the commands, which
+/// a search narrows, each a piece as the canvas draws it, to drag out onto
+/// an edge, click to add, or drag a piece back onto to remove; past a
+/// hairline, the column that holds the settings of what is picked. Where the
+/// page's place is too narrow for both, a switch turns between the
+/// components and the settings.
 struct BrowserLayoutEditorTray: View {
     // MARK: - Static Variables
 
     /// The kinds a person places, each beside its kin, the Library's own
-    /// buttons together, and any kind a later core adds after them. The
-    /// window's buttons are always placed and stay where the window keeps
-    /// them.
+    /// buttons together, and any kind a later core adds after them, as
+    /// their renderers group them. The window's buttons are always placed
+    /// and stay where the window keeps them.
     static let offered: [LayoutPieceKind] = {
-        let grouped: [LayoutPieceKind] = [
-            .back, .forward, .reload, .sidebarButton, .siteControls, .addressField, .copyLink, .pinnedTabs, .openTabs,
-            .spaceSwitcher, .spaceSelector, .pinnedExtensions, .extensions, .newTab, .library, .archive, .history,
-            .downloads,
-            .spaceManager, .share, .widgets, .flexibleSpace,
+        let ordered: [LayoutPieceKind] = [
+            .addressField, .pinnedExtensions, .openTabs, .pinnedTabs, .spaceSwitcher, .spaceSelector, .widgets,
+            .flexibleSpace, .back, .forward, .reload, .sidebarButton, .siteControls, .copyLink, .share, .newTab,
+            .library, .archive, .history, .downloads, .spaceManager, .extensions,
         ]
-        return grouped + LayoutPieceKind.all.filter { $0 != .windowButtons && !grouped.contains($0) }
+        let kinds = ordered + LayoutPieceKind.all.filter { !ordered.contains($0) }
+        return kinds.filter { BrowserLayoutComponentRegistry.traySection(of: $0) != nil }
     }()
 
-    /// The narrowest a component's tile gets.
-    private static let tileWidth: CGFloat = 140
-    /// The most components across.
-    private static let mostColumns = 6
-    /// The narrowest a preset gets.
-    private static let presetWidth: CGFloat = 64
+    /// The most components across, and the most commands.
+    private static let mostComponents = 4
+    private static let mostCommands = 8
+    /// The narrowest a preset gets, and how tall it stands for its width,
+    /// a window's proportions.
+    private static let presetWidth: CGFloat = 120
+    private static let presetAspect: CGFloat = 0.625
     /// The room between tiles.
     private static let tileSpacing: CGFloat = 10
     /// How tall the header's row stands, and the room under it.
@@ -62,6 +64,8 @@ struct BrowserLayoutEditorTray: View {
     /// Whether the settings stand in the components' place, where the two
     /// take turns.
     @State private var showsSettings = false
+    /// What the commands are narrowed to.
+    @State private var commandSearch = ""
 
     /// Whether the page's place is too narrow for both columns.
     private var takesTurns: Bool {
@@ -111,9 +115,35 @@ struct BrowserLayoutEditorTray: View {
         }
     }
 
-    /// The presets and the components, the components scrolling where the
+    /// The presets, the components and the commands, scrolling where the
     /// place is short.
     private var left: some View {
+        scrolling(isCanvas: true) { catalog }
+    }
+
+    /// A switch between the components and the settings, which take turns
+    /// in the place under it.
+    private var turns: some View {
+        VStack(alignment: .leading, spacing: CrestSpacing.extraLarge) {
+            Picker("Show", selection: $showsSettings) {
+                Text("Components").tag(false)
+                Text(selectionTitle).tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .controlSize(.large)
+            .fixedSize()
+            if showsSettings {
+                scrolling { BrowserLayoutEditorSettingsColumn(model: model, session: session) }
+            } else {
+                scrolling(isCanvas: true) { catalog }
+            }
+        }
+    }
+
+    /// The presets, then the components in their groups, then the
+    /// commands.
+    private var catalog: some View {
         VStack(alignment: .leading, spacing: CrestSpacing.extraLarge) {
             section {
                 Text("Presets").crestCapsLabel()
@@ -134,37 +164,17 @@ struct BrowserLayoutEditorTray: View {
                     }
                 }
             } content: {
-                scrolling(isCanvas: true) { components }
+                components
             }
-        }
-    }
-
-    /// The presets, then a switch between the components and the settings,
-    /// which take turns in the place under it.
-    private var turns: some View {
-        VStack(alignment: .leading, spacing: CrestSpacing.extraLarge) {
             section {
-                Text("Presets").crestCapsLabel()
+                HStack(spacing: CrestSpacing.medium) {
+                    Text(BrowserLayoutTraySection.commands.title).crestCapsLabel()
+                    Spacer(minLength: 0)
+                    CrestSearchField("Search Commands", text: $commandSearch)
+                        .frame(maxWidth: 220)
+                }
             } content: {
-                presets
-            }
-            VStack(alignment: .leading, spacing: CrestSpacing.small) {
-                Picker("Show", selection: $showsSettings) {
-                    Text("Components").tag(false)
-                    Text(selectionTitle).tag(true)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .controlSize(.large)
-                .fixedSize()
-                if !showsSettings {
-                    BrowserLayoutEditorTrayStatus(session: session)
-                }
-            }
-            if showsSettings {
-                scrolling { BrowserLayoutEditorSettingsColumn(model: model, session: session) }
-            } else {
-                scrolling(isCanvas: true) { components }
+                commands
             }
         }
     }
@@ -288,7 +298,7 @@ struct BrowserLayoutEditorTray: View {
     }
 
     /// Every preset in even rows across the left column, all in one where
-    /// they fit, the one the layout matches ringed.
+    /// they fit, each a small window, the one the layout matches ringed.
     private var presets: some View {
         let shown = session.shown.map(BrowserLayoutArrangement.init)
         let space = model.browser.shownSpace
@@ -296,13 +306,14 @@ struct BrowserLayoutEditorTray: View {
         // In even rows, so no preset stands alone under the rest.
         let fit = Self.columns(across: leftWidth, least: Self.presetWidth, most: presets.count)
         let columns = (1...fit).reversed().first { presets.count.isMultiple(of: $0) && 2 * $0 > fit } ?? fit
+        let width = Self.width(of: columns, across: leftWidth)
         return Grid(horizontalSpacing: Self.tileSpacing, verticalSpacing: Self.tileSpacing) {
             ForEach(Array(stride(from: 0, to: presets.count, by: columns)), id: \.self) { start in
                 GridRow(alignment: .top) {
                     ForEach(presets[start..<min(start + columns, presets.count)], id: \.tag) { preset in
                         let layout = session.layout(of: preset)
                         BrowserLayoutEditorPresetButton(
-                            preset: preset, layout: layout, space: space,
+                            preset: preset, layout: layout, space: space, height: width * Self.presetAspect,
                             isCurrent: shown != nil && layout.map(BrowserLayoutArrangement.init) == shown,
                             apply: { session.apply(preset) })
                     }
@@ -311,25 +322,52 @@ struct BrowserLayoutEditorTray: View {
         }
     }
 
-    /// Every component in rows of the column's width, each a whole tile.
+    /// Every component, in its group under the group's name.
     private var components: some View {
+        VStack(alignment: .leading, spacing: CrestSpacing.large) {
+            ForEach(BrowserLayoutTraySection.components) { group in
+                let kinds = group.kinds(of: Self.offered)
+                if !kinds.isEmpty {
+                    VStack(alignment: .leading, spacing: CrestSpacing.small) {
+                        Text(group.title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        tiles(kinds, least: group.tileWidth, most: Self.mostComponents)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The commands the search finds, each a button as the canvas draws it.
+    @ViewBuilder private var commands: some View {
+        let commands = BrowserLayoutTraySection.commands
+        let kinds = commands.kinds(of: Self.offered, matching: commandSearch)
+        if kinds.isEmpty {
+            Text("No Commands Found")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: BrowserLayoutEditorComponentTile.pictureHeight)
+        } else {
+            tiles(kinds, least: commands.tileWidth, most: Self.mostCommands)
+        }
+    }
+
+    /// `kinds` in rows of the column's width, each tile at least `least`
+    /// wide and at most `most` across.
+    private func tiles(_ kinds: [LayoutPieceKind], least: CGFloat, most: Int) -> some View {
         let placed = session.shown.map { BrowserLayoutPlan(editing: $0) }
-        let kinds = kinds
-        let columns = Self.columns(across: leftWidth, least: Self.tileWidth, most: Self.mostColumns)
-        return Grid(horizontalSpacing: Self.tileSpacing, verticalSpacing: Self.tileSpacing) {
+        let columns = Self.columns(across: leftWidth, least: least, most: most)
+        let width = Self.width(of: columns, across: leftWidth)
+        return Grid(alignment: .topLeading, horizontalSpacing: Self.tileSpacing, verticalSpacing: Self.tileSpacing) {
             ForEach(Array(stride(from: 0, to: kinds.count, by: columns)), id: \.self) { start in
                 GridRow {
                     ForEach(kinds[start..<min(start + columns, kinds.count)], id: \.tag) { kind in
                         BrowserLayoutEditorComponentTile(
                             kind: kind, isPlaced: placed?.places(kind) ?? false, session: session,
-                            pieces: pieces, editor: editor
+                            pieces: pieces, editor: editor, width: width
                         )
                         .equatable()
-                    }
-                    // A short last row keeps its tiles the width of the
-                    // rows above it.
-                    ForEach(0..<max(0, start + columns - kinds.count), id: \.self) { _ in
-                        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
                     }
                 }
             }
@@ -344,9 +382,9 @@ struct BrowserLayoutEditorTray: View {
         max(1, min(most, Int((across + Self.tileSpacing) / (least + Self.tileSpacing))))
     }
 
-    /// Every kind a person may place, in the order the editor offers them.
-    private var kinds: [LayoutPieceKind] {
-        Self.offered
+    /// How wide each of `columns` things stands across `across` points.
+    private static func width(of columns: Int, across: CGFloat) -> CGFloat {
+        max(0, (across - CGFloat(columns - 1) * Self.tileSpacing) / CGFloat(columns))
     }
 
     private var readOnlyCaption: LocalizedStringResource {
@@ -369,8 +407,9 @@ extension BrowserLayoutEditorTray: @MainActor Equatable {
     }
 }
 
-/// One preset in the tray: the window it makes, on the Space's colours,
-/// ringed in the accent while the layout matches it, and its name.
+/// One preset in the tray: the window it makes, in a window's proportions
+/// on the Space's colours, ringed in the accent while the layout matches
+/// it, and its name.
 private struct BrowserLayoutEditorPresetButton: View {
     // MARK: - Static Variables
 
@@ -381,6 +420,8 @@ private struct BrowserLayoutEditorPresetButton: View {
     let preset: LayoutPreset
     let layout: DeviceLayout?
     let space: SpaceModel?
+    /// How tall the window stands.
+    let height: CGFloat
     let isCurrent: Bool
     let apply: () -> Void
 
@@ -403,7 +444,7 @@ private struct BrowserLayoutEditorPresetButton: View {
                     }
                 }
                 .padding(3)
-                .frame(height: BrowserLayoutPresetDiagram.height)
+                .frame(height: height)
                 .background { well.fill(isHovering ? CrestColor.selection : CrestColor.chromeSurface) }
                 .overlay {
                     if isCurrent { well.strokeBorder(CrestBrandTheme.accent, lineWidth: Self.ringWidth) }

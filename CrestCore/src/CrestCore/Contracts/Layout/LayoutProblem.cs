@@ -39,7 +39,7 @@ public sealed class LayoutProblem {
     public static readonly LayoutProblem SizeOutOfRange = new(name: "sizeOutOfRange", message: "That piece doesn’t come in that size.");
 
     public static readonly LayoutProblem SideWidth = new(name: "sideWidth",
-        message: "A sidebar is a rail from 54 to 100 points, or 164 to 480 points wide.");
+        message: "A sidebar is a rail from 52 to 75 points, or 96 to 480 points wide.");
 
     public static readonly LayoutProblem TooManyRows = new(name: "tooManyRows", message: "A bar holds up to two rows.");
 

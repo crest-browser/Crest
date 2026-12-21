@@ -7,14 +7,12 @@ import SwiftUI
 struct BrowserLayoutPresetDiagram: View {
     // MARK: - Static Variables
 
-    /// How tall the picture stands in its well, which it fills across.
-    static let height: CGFloat = 40
-
     /// The window width the picture stands for, which a side's width is a
     /// share of.
     private static let windowWidth: CGFloat = 1280
-    /// How tall each bar row draws, of the picture's height.
-    private static let rowShare: CGFloat = 0.2
+    /// How tall each bar row draws, of the picture's height, and at least.
+    private static let rowShare: CGFloat = 0.1
+    private static let leastRow: CGFloat = 7
     /// The thickness of a mark's line.
     private static let stroke = BrowserLayoutDiagramDot.stroke
 
@@ -36,9 +34,9 @@ struct BrowserLayoutPresetDiagram: View {
                 if let leading { side(leading, in: size) }
                 VStack(spacing: 0) {
                     if let top = plan.top { bar(top, in: size) }
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    RoundedRectangle(cornerRadius: max(3, size.height * 0.04), style: .continuous)
                         .fill(CrestBrandTheme.canvas)
-                        .padding(2.5)
+                        .padding(max(2.5, size.height * 0.03))
                     if let bottom = plan.bottom { bar(bottom, in: size) }
                 }
                 if let trailing { side(trailing, in: size) }
@@ -46,7 +44,7 @@ struct BrowserLayoutPresetDiagram: View {
             // A side holding more than the picture's height leaves the
             // rest out, never stretching the picture.
             .frame(width: size.width, height: size.height, alignment: .top)
-            .overlay(alignment: .topLeading) { lights }
+            .overlay(alignment: .topLeading) { lights(in: size) }
             .background { BrowserWindowAtmosphere(space: space) }
             // The marks take their levels from the Space's ink, not the
             // tray's labels.
@@ -71,7 +69,7 @@ struct BrowserLayoutPresetDiagram: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.top, 8)
+        .padding(.top, max(8, size.height * 0.14))
         .padding(.horizontal, 3)
         .frame(width: width, height: size.height, alignment: .top)
         .clipped()
@@ -83,7 +81,7 @@ struct BrowserLayoutPresetDiagram: View {
             ForEach(bar.rows) { row in
                 marks(of: row)
                     .padding(.horizontal, 3)
-                    .frame(height: size.height * Self.rowShare)
+                    .frame(height: max(Self.leastRow, size.height * Self.rowShare))
             }
         }
     }
@@ -120,13 +118,15 @@ struct BrowserLayoutPresetDiagram: View {
         BrowserLayoutDiagramDot()
     }
 
-    /// The window's buttons in its top corner.
-    private var lights: some View {
-        HStack(spacing: 1.5) {
+    /// The window's buttons in its top corner, in proportion to the
+    /// picture.
+    private func lights(in size: CGSize) -> some View {
+        let light = max(3, size.height * 0.045)
+        return HStack(spacing: light / 2) {
             ForEach(0..<3, id: \.self) { _ in
-                Circle().fill(.tertiary).frame(width: 3, height: 3)
+                Circle().fill(.tertiary).frame(width: light, height: light)
             }
         }
-        .padding(4)
+        .padding(light + 1)
     }
 }

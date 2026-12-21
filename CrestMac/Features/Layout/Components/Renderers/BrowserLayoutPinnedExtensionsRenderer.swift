@@ -4,6 +4,10 @@ import SwiftUI
 /// and run on the page of its shown tab. The editor draws the shown Space's
 /// own and a place in each cell of the room the piece's size keeps.
 struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
+    // MARK: - Static Variables
+
+    static let traySection: BrowserLayoutTraySection? = .page
+
     // MARK: - Variables
 
     let slot: BrowserLayoutComponentSlot
@@ -171,19 +175,5 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
                 .labelsHidden()
             }
         }
-    }
-
-    /// The extensions the person pinned in the shown Space, as the bar draws
-    /// them, after their symbol, which stands alone where none are pinned or
-    /// the engine runs none.
-    static func picture(_ picture: BrowserLayoutComponentPicture) -> some View {
-        HStack(spacing: CrestSpacing.extraSmall) {
-            BrowserLayoutComponentGlyph(kind: picture.kind)
-            if let space = picture.pieces.model.browser.shownSpace {
-                BrowserEngineToolbarAccessory(page: nil, space: space, browser: picture.pieces.model.browser) { false }
-                    .fixedSize()
-            }
-        }
-        .padding(.horizontal, CrestSpacing.small)
     }
 }

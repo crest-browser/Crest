@@ -7,6 +7,10 @@ import SwiftUI
 /// draws its glyph where it stands, which does nothing of its own there, or
 /// a picture of what it shows.
 struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayoutCommandDrawing {
+    // MARK: - Static Variables
+
+    static let traySection: BrowserLayoutTraySection? = .commands
+
     // MARK: - Variables
 
     let slot: BrowserLayoutComponentSlot
@@ -251,9 +255,5 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
             Button(action.title, systemImage: action.symbol, action: action.perform)
                 .disabled(!action.isEnabled)
         }
-    }
-
-    static func picture(_ picture: BrowserLayoutComponentPicture) -> BrowserLayoutComponentGlyph {
-        BrowserLayoutComponentGlyph(kind: picture.kind)
     }
 }

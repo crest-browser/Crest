@@ -5,6 +5,10 @@ import SwiftUI
 /// widget's own form, which opens its card. The editor draws the deck, or its
 /// front widget, with what it shows now or a sample.
 struct BrowserLayoutWidgetsRenderer: BrowserLayoutComponentRenderer {
+    // MARK: - Static Variables
+
+    static let traySection: BrowserLayoutTraySection? = .extras
+
     // MARK: - Variables
 
     let slot: BrowserLayoutComponentSlot

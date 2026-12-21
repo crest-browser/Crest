@@ -4,6 +4,10 @@ import SwiftUI
 /// across a bar or a row, and down a wide side as the sidebar draws them.
 /// While the Space is locked, the room they keep.
 struct BrowserLayoutOpenTabsRenderer: BrowserLayoutComponentRenderer {
+    // MARK: - Static Variables
+
+    static let traySection: BrowserLayoutTraySection? = .tabs
+
     // MARK: - Variables
 
     let slot: BrowserLayoutComponentSlot

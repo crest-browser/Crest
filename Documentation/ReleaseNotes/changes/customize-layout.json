@@ -152,6 +152,22 @@
         "mac",
         "windows"
       ]
+    },
+    {
+      "id": "layout-editor-from-settings",
+      "category": "improved",
+      "message": "Settings has a Layout row beside Spaces that opens Customize Layout over the window, as Spaces opens the Space manager.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-editor-component-groups",
+      "category": "improved",
+      "message": "In Customize Layout, components sit in groups for the page, tabs, Spaces and extras, each drawn as it looks when you first place it, and buttons that run a command have a section of their own with a search. Presets are drawn as small windows of the layout each one makes.",
+      "platforms": [
+        "mac"
+      ]
     }
   ]
 }

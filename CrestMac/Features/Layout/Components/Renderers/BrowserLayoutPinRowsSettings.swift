@@ -42,8 +42,8 @@ struct BrowserLayoutPinRowsSettings: View {
             // Seven choices fit the column at the small size.
             .controlSize(.small)
         }
-        BrowserLayoutSettingsOption(title: 
-            "Fill the Row", note: "A short last row stretches across the piece.",
+        BrowserLayoutSettingsOption(
+            title: "Fill the Row", note: "A short last row stretches across the piece.",
             isOn: Binding(get: { appearance.pinsFillRow }, set: { appearance.pinsFillRow = $0 }))
     }
 }

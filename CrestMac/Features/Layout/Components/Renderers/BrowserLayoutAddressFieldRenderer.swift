@@ -6,6 +6,10 @@ import SwiftUI
 /// the field. The editor draws a picture of it, or down a rail what stands in
 /// for it.
 struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
+    // MARK: - Static Variables
+
+    static let traySection: BrowserLayoutTraySection? = .page
+
     // MARK: - Variables
 
     let slot: BrowserLayoutComponentSlot
@@ -187,11 +191,6 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
 
     // MARK: - Actions - Outside a Piece
 
-    /// The width the field is drawn at in the editor's tray, and how far it
-    /// is scaled, which keeps its words legible in the well.
-    private static let pictureWidth: CGFloat = 168
-    private static let pictureScale: CGFloat = 0.8
-
     /// The buttons the field holds, and what it shows and how it looks.
     static func settings(_ editing: BrowserLayoutPieceSettings) -> BrowserLayoutAddressFieldSettings {
         BrowserLayoutAddressFieldSettings(editing: editing)
@@ -203,14 +202,6 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
         return Button(String(localized: "Open Location"), systemImage: folded.kind.symbol) {
             model.chrome.openLocation(model.address)
         }
-    }
-
-    /// The field as it stands across a bar, scaled into the well.
-    static func picture(_ picture: BrowserLayoutComponentPicture) -> some View {
-        BrowserLayoutFieldStandIn(kind: picture.kind, form: .bar)
-            .frame(width: pictureWidth, height: BrowserLayoutPlan.fieldHeight)
-            .scaleEffect(pictureScale)
-            .frame(width: pictureWidth * pictureScale, height: BrowserLayoutPlan.fieldHeight * pictureScale)
     }
 
     /// A long mark across a row.

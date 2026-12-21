@@ -5,6 +5,9 @@ import SwiftUI
 struct BrowserLayoutWindowButtonsRenderer: BrowserLayoutComponentRenderer {
     // MARK: - Static Variables
 
+    /// The window keeps its buttons where they are, so the tray offers none.
+    static let traySection: BrowserLayoutTraySection? = nil
+
     /// Where the window's own buttons stand in AppKit's title bar: their
     /// first one's distance from the window's edge, and their centre's
     /// height.
@@ -56,10 +59,6 @@ struct BrowserLayoutWindowButtonsRenderer: BrowserLayoutComponentRenderer {
     }
 
     // MARK: - Actions - Outside a Piece
-
-    static func picture(_ picture: BrowserLayoutComponentPicture) -> BrowserLayoutComponentGlyph {
-        BrowserLayoutComponentGlyph(kind: picture.kind)
-    }
 
     /// The buttons' room in a row of a preset's picture, which the picture's
     /// own lights draw over.

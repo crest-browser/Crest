@@ -1,11 +1,15 @@
 import SwiftUI
 
 /// The Settings pane list: a search field over the platform's own sidebar list,
-/// grouped the way the macOS catalog orders it, with a row between the last
-/// two groups that opens the Space manager, where the Spaces are arranged and
-/// each one's settings open.
+/// grouped the way the macOS catalog orders it, with rows between the last two
+/// groups that open something over the window: the Space manager, where the
+/// Spaces are arranged and each one's settings open, and the layout editor,
+/// where the window's chrome is arranged.
 struct BrowserSettingsSidebar: View {
     @Environment(\.locale) private var locale
+    /// The commands of the window Settings shows in, which open its layout
+    /// editor.
+    @Environment(\.browserWindowCommands) private var windowCommands
     @Bindable var tabState: BrowserSettingsTabState
     let browser: BrowserStore
     /// The window Settings shows in, whose Space manager the Spaces row opens.
@@ -23,7 +27,7 @@ struct BrowserSettingsSidebar: View {
                 if let first = visibleGroups.first {
                     destinationSection(first)
                 }
-                spacesSection
+                overWindowSection
                 ForEach(Array(visibleGroups.dropFirst().enumerated()), id: \.offset) { _, group in
                     destinationSection(group)
                 }
@@ -68,42 +72,45 @@ struct BrowserSettingsSidebar: View {
         return [catalog.leading.filter(visible.contains), catalog.trailing.filter(visible.contains)]
     }
 
-    // MARK: - Spaces
+    // MARK: - Over the Window
 
-    /// The row that opens the Space manager over the window, where the
-    /// Spaces are arranged and each one's settings open beside its card, as
-    /// the mark at its end says. A search shows it while its name matches.
+    /// The rows that open something over the window rather than a pane, as
+    /// the mark at each one's end says: the Space manager, where the Spaces
+    /// are arranged and each one's settings open beside its card, and the
+    /// layout editor, where a window that has one arranges its chrome. A
+    /// search shows each while its name matches.
     @ViewBuilder
-    private var spacesSection: some View {
-        let title = String(localized: "Spaces")
-        if navigation.query.isEmpty || title.localizedStandardContains(navigation.query) {
+    private var overWindowSection: some View {
+        let spaces = String(localized: "Spaces")
+        let layout = String(localized: "Layout")
+        let showsSpaces = matches(spaces)
+        let layoutCommands = windowCommands.flatMap { $0.actions.canPerform(.customizeLayout) ? $0 : nil }
+        let showsLayout = layoutCommands != nil && (matches(layout) || matches(String(localized: "Customize Layout")))
+        if showsSpaces || showsLayout {
             Section {
-                Button {
-                    window.presentSpaceManager(true)
-                } label: {
-                    HStack(spacing: BrowserSettingsSidebarMetrics.spaceRowSpacing) {
-                        Label {
-                            Text(title)
-                        } icon: {
-                            Image(systemName: "rectangle.split.3x1.fill")
-                                .fontWeight(.semibold)
-                                .foregroundStyle(.tint)
-                        }
-                        Spacer(minLength: 4)
-                        Image(systemName: "arrow.up.right")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
+                if showsSpaces {
+                    SettingsSidebarOverWindowRow(
+                        title: spaces, symbol: "rectangle.split.3x1.fill", help: "Open the Space manager",
+                        identifier: "settings-spaces"
+                    ) {
+                        window.presentSpaceManager(true)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
-                .modifier(SettingsSidebarSpacesHoverModifier())
-                .help("Open the Space manager")
-                .accessibilityIdentifier("settings-spaces")
+                if showsLayout, let layoutCommands {
+                    SettingsSidebarOverWindowRow(
+                        title: layout, symbol: "rectangle.3.group.fill", help: "Customize the window’s layout",
+                        identifier: "settings-layout"
+                    ) {
+                        layoutCommands.actions.perform(.customizeLayout)
+                    }
+                }
             }
         }
+    }
+
+    /// Whether `title` shows under the search: always while it is empty.
+    private func matches(_ title: String) -> Bool {
+        navigation.query.isEmpty || title.localizedStandardContains(navigation.query)
     }
 
     // MARK: - Selection
@@ -121,7 +128,47 @@ struct BrowserSettingsSidebar: View {
     }
 }
 
-private struct SettingsSidebarSpacesHoverModifier: ViewModifier {
+/// A row that opens something over the window rather than a pane: its
+/// symbol in the tint, its title, and a mark at its end that says it leaves
+/// Settings.
+private struct SettingsSidebarOverWindowRow: View {
+    // MARK: - Variables
+
+    let title: String
+    let symbol: String
+    let help: LocalizedStringResource
+    let identifier: String
+    let action: () -> Void
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: BrowserSettingsSidebarMetrics.overWindowRowSpacing) {
+                Label {
+                    Text(title)
+                } icon: {
+                    Image(systemName: symbol)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.tint)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "arrow.up.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .modifier(SettingsSidebarOverWindowHoverModifier())
+        .help(Text(help))
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+private struct SettingsSidebarOverWindowHoverModifier: ViewModifier {
     @State private var isHovered = false
 
     func body(content: Content) -> some View {
@@ -168,5 +215,7 @@ extension View {
 private enum BrowserSettingsSidebarMetrics {
     /// Matches the inset of the sidebar's own selection highlight.
     static let rowHighlightInset: CGFloat = 10
-    static let spaceRowSpacing: CGFloat = 6
+    /// The room between a row that opens something over the window and the
+    /// mark at its end.
+    static let overWindowRowSpacing: CGFloat = 6
 }

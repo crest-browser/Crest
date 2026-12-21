@@ -33,18 +33,36 @@ struct BrowserLayoutFoldedPiece {
     var title: String { String(localized: kind.title) }
 }
 
-/// A component as the editor's tray shows it: its kind and the window it
-/// draws in.
+/// A component as the editor's tray shows it: its kind, the window it
+/// draws in and the room its tile gives it.
 struct BrowserLayoutComponentPicture {
+    // MARK: - Variables
+
     let kind: LayoutPieceKind
     let pieces: BrowserLayoutPieceContext
+    /// How wide the tile the picture stands in is.
+    let room: CGFloat
 
-    /// The component at the size it starts at across a bar.
-    var sample: LayoutPiece {
-        let span = kind.bar ?? kind.side
-        return LayoutPiece(
-            id: UUID(uuid: UUID_NULL), kind: kind, units: span?.standard ?? 1, grows: false, breadth: 0, weight: 1,
-            holds: nil)
+    /// The columns the component stands on across a bar.
+    @MainActor var grid: BrowserLayoutGrid { .standard }
+
+    /// The component across a bar as a piece starts: at the size it starts
+    /// at, or the most columns the tile holds where that is fewer, and
+    /// never fewer than its least.
+    @MainActor var sample: LayoutPiece {
+        LayoutPiece(
+            id: UUID(uuid: UUID_NULL), kind: kind, units: units, grows: false, breadth: 0, weight: 1, holds: nil)
+    }
+
+    /// How wide the component draws across a bar before it is fitted into
+    /// the tile.
+    @MainActor var width: CGFloat { grid.span(units) }
+
+    /// How many columns the sample takes.
+    @MainActor private var units: Int {
+        guard let span = kind.bar ?? kind.side else { return kind.controlUnits ?? 1 }
+        let fits = Int((room + grid.gap) / grid.pitch)
+        return min(span.standard, max(span.minimum, fits))
     }
 }
 
@@ -62,6 +80,10 @@ protocol BrowserLayoutComponentRenderer: View {
     associatedtype Picture: View = BrowserLayoutComponentSample
     associatedtype RowMark: View = BrowserLayoutDiagramDot
     associatedtype ColumnMark: View = BrowserLayoutDiagramLine
+
+    /// The group the editor's tray offers the component in, or nil for one
+    /// it doesn't offer, as the window keeps it where it is.
+    @MainActor static var traySection: BrowserLayoutTraySection? { get }
 
     /// The renderer of the piece `slot` holds.
     init(slot: BrowserLayoutComponentSlot)

@@ -136,27 +136,32 @@ struct BrowserLayoutAddressFieldSettings: View {
             .pickerStyle(.segmented)
             .labelsHidden()
         }
-        BrowserLayoutSettingsSection(title: "Fill", readout: address.fill.formatted(.percent.precision(.fractionLength(0)))) {
+        BrowserLayoutSettingsSection(
+            title: "Fill", readout: address.fill.formatted(.percent.precision(.fractionLength(0)))
+        ) {
             Slider(value: Binding(get: { address.fill }, set: { address.fill = $0 }), in: 0...1) {
                 Text("Fill")
             }
             .labelsHidden()
         }
-        BrowserLayoutSettingsSection(title: "Border", readout: address.border.formatted(.percent.precision(.fractionLength(0)))) {
+        BrowserLayoutSettingsSection(
+            title: "Border", readout: address.border.formatted(.percent.precision(.fractionLength(0)))
+        ) {
             Slider(value: Binding(get: { address.border }, set: { address.border = $0 }), in: 0...1) {
                 Text("Border")
             }
             .labelsHidden()
         }
-        BrowserLayoutSettingsOption(title: 
-            "Accent While Editing", note: "The ring around the field takes the Space’s colour as you type.",
+        BrowserLayoutSettingsOption(
+            title: "Accent While Editing", note: "The ring around the field takes the Space’s colour as you type.",
             isOn: Binding(get: { address.usesAccentWhenEditing }, set: { address.usesAccentWhenEditing = $0 }))
-        BrowserLayoutSettingsOption(title: 
-            "Grow Into the Palette", note: "The field grows into the command palette, rather than it opening in place.",
+        BrowserLayoutSettingsOption(
+            title: "Grow Into the Palette",
+            note: "The field grows into the command palette, rather than it opening in place.",
             isOn: Binding(
                 get: { address.animatesIntoCommandPalette }, set: { address.animatesIntoCommandPalette = $0 }))
-        BrowserLayoutSettingsOption(title: 
-            "Tint the Palette", note: "The palette’s selected row takes the Space’s colour.",
+        BrowserLayoutSettingsOption(
+            title: "Tint the Palette", note: "The palette’s selected row takes the Space’s colour.",
             isOn: Binding(
                 get: { address.tintsPaletteWithSpaceAccent }, set: { address.tintsPaletteWithSpaceAccent = $0 }))
     }

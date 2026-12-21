@@ -3,6 +3,10 @@ import SwiftUI
 /// The shown Space's pinned tabs: tiles in a line across a bar or a row, or
 /// down a rail, and down a wide side as the sidebar draws them.
 struct BrowserLayoutPinnedTabsRenderer: BrowserLayoutComponentRenderer {
+    // MARK: - Static Variables
+
+    static let traySection: BrowserLayoutTraySection? = .tabs
+
     // MARK: - Variables
 
     let slot: BrowserLayoutComponentSlot

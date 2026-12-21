@@ -1,18 +1,19 @@
 import AppKit
 import SwiftUI
 
-/// One component in the editor: a live picture of it in a well on the
-/// Space's colours, as it looks across a bar, and its name under it. Dragged
-/// out, it becomes
-/// a new piece where it lands; clicked, it goes where it first fits. One the
-/// layout already places, and may place only once, rests dimmed with a
-/// check.
+/// One component in the editor: a piece of it as the canvas draws one where
+/// it starts across a bar, on the plate the canvas lays under it, at its own
+/// size where the tile holds it, and its name under it. Dragged out, it
+/// becomes a new piece where it lands; clicked, it goes where it first fits.
+/// One the layout already places, and may place only once, rests dimmed with
+/// a check.
 struct BrowserLayoutEditorComponentTile: View {
     // MARK: - Static Variables
 
-    /// How tall the well the picture lies in stands.
-    static let wellHeight: CGFloat = 48
-    /// The room between the well and the name.
+    /// How tall the room the picture stands in is: a bar's row, and a margin
+    /// over and under it.
+    static let pictureHeight: CGFloat = BrowserLayoutPlan.fieldHeight + 12
+    /// The room between the picture and the name.
     static let gap: CGFloat = 5
     /// How tall the name's line stands.
     static let nameHeight: CGFloat = 16
@@ -27,6 +28,8 @@ struct BrowserLayoutEditorComponentTile: View {
     let session: BrowserLayoutEditorSession
     let pieces: BrowserLayoutPieceContext
     let editor: BrowserLayoutEditorContext?
+    /// How wide the tile stands.
+    let width: CGFloat
 
     @State private var isHovering = false
 
@@ -41,8 +44,9 @@ struct BrowserLayoutEditorComponentTile: View {
     /// may.
     private var isUsedUp: Bool { isPlaced && !kind.allowsMany }
 
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: CrestRadius.control, style: .continuous)
+    /// The plate's shape, the canvas's.
+    private var plate: RoundedRectangle {
+        RoundedRectangle(cornerRadius: BrowserLayoutPlan.plateRadius, style: .continuous)
     }
 
     // MARK: - Actions - Presentation
@@ -50,9 +54,8 @@ struct BrowserLayoutEditorComponentTile: View {
     var body: some View {
         VStack(spacing: Self.gap) {
             picture
-                .background { shape.fill(isHovering && takesMore ? CrestColor.selection : CrestColor.chromeSurface) }
                 .opacity(isUsedUp ? Self.placedOpacity : 1)
-                // The check stands over the well's corner, as a piece's
+                // The check stands over the plate's corner, as a piece's
                 // remove badge does, clear of what the picture shows.
                 .overlay(alignment: .topTrailing) {
                     if isUsedUp {
@@ -61,14 +64,17 @@ struct BrowserLayoutEditorComponentTile: View {
                             .allowsHitTesting(false)
                     }
                 }
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.pictureHeight)
             Text(kind.title)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(isUsedUp ? .secondary : .primary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.85)
+                .minimumScaleFactor(0.75)
                 .frame(height: Self.nameHeight)
         }
-        .frame(maxWidth: .infinity)
+        .frame(width: width)
+        .contentShape(Rectangle())
         .overlay {
             BrowserLayoutEditorTileGrip(
                 kind: kind, takesMore: takesMore, session: session, editor: editor,
@@ -82,15 +88,14 @@ struct BrowserLayoutEditorComponentTile: View {
         .accessibilityAction { if takesMore { session.add(kind) } }
     }
 
-    /// The component on the Space's colours: a button as its glyph, at the
-    /// size it draws in a bar, and anything wider as it draws across a bar,
-    /// scaled into the well.
+    /// The component on the Space's colours, on its plate, lit as the
+    /// canvas lights a piece under the pointer.
     private var picture: some View {
-        BrowserLayoutComponentRegistry(kind, .picture(BrowserLayoutComponentPicture(kind: kind, pieces: pieces)))
-        // A picture wider than a narrow tile is cut at the well's edge,
-        // rather than widening the tile.
-        .frame(minWidth: 0, maxWidth: .infinity)
-        .frame(height: Self.wellHeight)
+        BrowserLayoutComponentRegistry(
+            kind, .picture(BrowserLayoutComponentPicture(kind: kind, pieces: pieces, room: width))
+        )
+        .background { plate.fill(isHovering && takesMore ? CrestColor.hover : CrestColor.chromeSurface) }
+        .clipShape(plate)
         // The Space's ink, as the canvas gives its pieces.
         .modifier(
             SpaceForegroundBlend(
@@ -99,17 +104,16 @@ struct BrowserLayoutEditorComponentTile: View {
         .modifier(
             SpacePagerColorScheme(spaces: pieces.sidebar.availableSpaces, shown: pieces.model.browser.shownSpace)
         )
-        .clipShape(shape)
         .allowsHitTesting(false)
     }
 }
 
 extension BrowserLayoutEditorComponentTile: @MainActor Equatable {
-    /// A tile is equal to one of the same component, placed alike, in the
-    /// same editor: what it draws of the Space it reads itself.
+    /// A tile is equal to one of the same component, placed alike, as wide,
+    /// in the same editor: what it draws of the Space it reads itself.
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.kind == rhs.kind && lhs.isPlaced == rhs.isPlaced && lhs.session === rhs.session
-            && (lhs.editor == nil) == (rhs.editor == nil)
+            && (lhs.editor == nil) == (rhs.editor == nil) && lhs.width == rhs.width
     }
 }
 

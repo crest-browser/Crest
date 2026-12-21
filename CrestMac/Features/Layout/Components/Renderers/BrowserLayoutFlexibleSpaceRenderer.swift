@@ -3,6 +3,10 @@ import SwiftUI
 /// Room that holds nothing and moves the window, as the title bar's empty
 /// parts do. The editor draws a placeholder where it stands.
 struct BrowserLayoutFlexibleSpaceRenderer: BrowserLayoutComponentRenderer {
+    // MARK: - Static Variables
+
+    static let traySection: BrowserLayoutTraySection? = .extras
+
     // MARK: - Variables
 
     let slot: BrowserLayoutComponentSlot
@@ -28,12 +32,6 @@ struct BrowserLayoutFlexibleSpaceRenderer: BrowserLayoutComponentRenderer {
     }
 
     // MARK: - Actions - Outside a Piece
-
-    /// Its placeholder, as the editor draws it across a bar.
-    static func picture(_ picture: BrowserLayoutComponentPicture) -> some View {
-        BrowserLayoutPiecePlaceholder(kind: picture.kind, form: .bar)
-            .frame(width: 60, height: 24)
-    }
 
     /// A gap in the row.
     static func rowMark() -> some View {
