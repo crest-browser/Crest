@@ -34,9 +34,10 @@ public sealed partial class BrowserContractsTests {
             .SingleOrDefault(shown => shown.SpaceId == space)?.TabId;
 
     [Theory]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    public void ModifiedLinkOffersFollowTheNewTabPositionAndKeepTheirOpener(bool bottom, bool foreground) {
+    [InlineData("top", true)]
+    [InlineData("bottom", false)]
+    [InlineData("afterCurrent", false)]
+    public void ModifiedLinkOffersFollowTheNewTabPositionAndKeepTheirOpener(string position, bool foreground) {
         var (space, profile, otherSpace) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var (head, sourceTab, tail) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var session = SessionOf(
@@ -45,7 +46,7 @@ public sealed partial class BrowserContractsTests {
         var (app, engine, binding, workspace, window) = PageHost(session, engineKind: EngineKind.Chromium);
         using var disposal = app;
         app.Send(new SetAppPreferences(workspace, AppPreferences.Default with {
-            NewTabPosition = bottom ? NewTabPosition.Bottom : NewTabPosition.Top
+            NewTabPosition = NewTabPosition.Named(position)!
         }));
         app.Send(new ShowTab(window, space, sourceTab));
         var source = Guid.NewGuid();
@@ -63,7 +64,11 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(sourceTab, app.Pages.Hosted(adopted.PageId)?.OpenerTabId);
         Assert.Equal(foreground ? adopted.TabId : sourceTab, app.Device.Snapshot(workspace, window)?.Tab(space));
         Assert.Equal(space, app.Device.Snapshot(workspace, window)?.ShownSpaceId);
-        Guid[] expected = bottom ? [head, sourceTab, tail, adopted.TabId] : [adopted.TabId, head, sourceTab, tail];
+        Guid[] expected = new Dictionary<string, Guid[]> {
+            ["top"] = [adopted.TabId, head, sourceTab, tail],
+            ["bottom"] = [head, sourceTab, tail, adopted.TabId],
+            ["afterCurrent"] = [head, sourceTab, adopted.TabId, tail]
+        }[position];
         Assert.Equal(expected, CurrentTabs(app, workspace, space).Select(tab => tab.Id));
         Assert.Equal(otherTabs, CurrentTabs(app, workspace, otherSpace));
 

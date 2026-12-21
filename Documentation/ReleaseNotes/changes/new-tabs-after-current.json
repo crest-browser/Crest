@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "new-tabs-after-current",
+      "category": "new",
+      "message": "Choose “After current tab” in Tabs settings to keep new tabs beside the tab they were opened from."
+    }
+  ]
+}

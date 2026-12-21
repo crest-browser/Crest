@@ -7,11 +7,11 @@ namespace CrestCore.Contracts;
 /// Space: after the tab `AfterTabId` names and outside its split, or where its
 /// section puts a new tab. When `PlacesAsNewTab`, as for a tab the person
 /// opened from a link, an open tab goes where the app's preferences put a new
-/// tab instead: at the top or bottom of the open tabs, or, while they open new
-/// tabs in their folder, at the end of the folder of the open tabs the tab
-/// `AfterTabId` names sits in, and, when `SavesInSavedFolder` as well, as for
-/// an address the person typed for a new tab, at the end of its saved folder,
-/// saved there. When `Shows`, the window that
+/// tab instead: at the top or bottom of the open tabs, or after the current
+/// tab, and, while they open new tabs in their folder, at the end of the
+/// folder of the open tabs the tab `AfterTabId` names sits in, and, when
+/// `SavesInSavedFolder` as well, as for an address the person typed for a new
+/// tab, at the end of its saved folder, saved there. When `Shows`, the window that
 /// asked shows the tab and its Space; otherwise the tab opens behind the one
 /// that window shows, which a close returns to once it has walked the tabs
 /// opened behind it. Refused with `TabLimitReached` or
@@ -29,11 +29,14 @@ public sealed record OpenTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid
         var edited = BrowserTabCollection.Restore(space);
         var tab = BrowserTab.Restore(workspace.NewTab(TabId, Content, Placement, turn.Now));
         var asNewTab = PlacesAsNewTab && !Placement.IsDurable;
-        edited.InsertTab(tab, asNewTab ? workspace.PositionForNewTabs(turn.Basis).InsertionIndex
-            : AfterTabId is { } origin ? edited.InsertionIndexAfter(origin) : null);
-        if (asNewTab && AfterTabId is { } from && workspace.NewTabsJoinFolder(turn.Basis))
-            edited.JoinFolderOf(from, tab.Id, turn.Now, SavesInSavedFolder);
+        var position = workspace.PositionForNewTabs(turn.Basis);
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
+        var current = asNewTab && position.PlacesAfterCurrent ? followUp.Window?.Tab(space.Id) : null;
+        var after = AfterTabId ?? current;
+        edited.InsertTab(tab, asNewTab && !position.PlacesAfterCurrent ? position.InsertionIndex
+            : after is { } origin ? edited.InsertionIndexAfter(origin) : null);
+        if (asNewTab && after is { } from && workspace.NewTabsJoinFolder(turn.Basis))
+            edited.JoinFolderOf(from, tab.Id, turn.Now, SavesInSavedFolder);
         if (Shows) followUp.ShowTab(space.Id, tab.Id).ShowSpace(space.Id);
         else followUp.OpenBehind(space.Id, tab.Id);
         return new(turn.Basis.Replacing(edited.Capture(space)), SyncStaging.Creation, followUp,
