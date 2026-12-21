@@ -35,7 +35,7 @@ public sealed class LayoutPieceKind {
         symbol: "circle.grid.3x1",
         summary: "Close, minimize and zoom the window.",
         role: LayoutPieceRole.WindowControls,
-        isRequired: true, controlUnits: 2, foldPriority: 0, hasRailForm: false);
+        isRequired: true, controlUnits: 2, foldPriority: 0, hasRailForm: false, keepsWindowCorner: true);
 
     public static readonly LayoutPieceKind Back = new(name: "back", title: "Back", symbol: "chevron.backward",
         summary: "Goes back to the page before.",
@@ -57,7 +57,7 @@ public sealed class LayoutPieceKind {
         symbol: "sidebar.left",
         summary: "Shows or hides the sidebar, as ⌘S does.",
         role: LayoutPieceRole.Command, command: LayoutCommand.ToggleSidebar, trailingSymbol: "sidebar.right",
-        controlUnits: 1, foldPriority: 1);
+        controlUnits: 1, foldPriority: 1, keepsWindowCorner: true);
 
     /// The site's controls: its permissions, identity and passwords. A layout
     /// without an address field keeps it, so a site can always ask.
@@ -303,6 +303,12 @@ public sealed class LayoutPieceKind {
     /// in more than one row down a side.
     public bool SpansBarRows { get; }
 
+    /// Whether the piece keeps its place in the window's corner as the
+    /// sidebar that leads with it comes and goes, as the window's buttons and
+    /// the sidebar's own button do: a top bar holds it there while the
+    /// sidebar hides.
+    public bool KeepsWindowCorner { get; }
+
     /// What the piece is to the window, which says how it stands among the
     /// others and how each platform draws it.
     public LayoutPieceRole Role { get; }
@@ -338,7 +344,8 @@ public sealed class LayoutPieceKind {
         LayoutCommand? command = null, string? trailingSymbol = null, bool isRequired = false, bool allowsMany = false,
         int? controlUnits = null, LayoutSpan? side = null, LayoutSpan? rail = null, LayoutSpan? bar = null, int sideColumns = 0,
         double? minimumWidth = null, int foldPriority = 0, bool hasRailForm = true, bool isPerSpace = false,
-        bool isConditional = false, bool holdsButtons = false, bool spansBarRows = false, bool hidesWhenEmpty = false) {
+        bool isConditional = false, bool holdsButtons = false, bool spansBarRows = false, bool hidesWhenEmpty = false,
+        bool keepsWindowCorner = false) {
         // A button runs a command; nothing else does.
         if (role == LayoutPieceRole.Command != command is not null)
             throw new InvalidOperationException($"{name}: a button names its command, and only a button does.");
@@ -364,6 +371,7 @@ public sealed class LayoutPieceKind {
         IsConditional = isConditional;
         HoldsButtons = holdsButtons;
         HidesWhenEmpty = hidesWhenEmpty;
+        KeepsWindowCorner = keepsWindowCorner;
     }
 
     #endregion

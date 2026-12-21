@@ -9,6 +9,23 @@ extension BrowserRootModel {
         BrowserLayoutPlan(browser.core.state.deviceLayout)
     }
 
+    /// Where the window's layout stands at the window's size, as the core
+    /// places it: which rows each bar stands its pieces in, and what a top
+    /// bar holds in the window's corner. Nil until the window has a size.
+    var windowPlacement: WindowPlacement? {
+        let size = chrome.windowSize
+        guard size.width > 0, size.height > 0, let layout = browser.core.state.deviceLayout else { return nil }
+        let facts = WindowFacts(
+            width: size.width, height: size.height, sidebarWidth: sidebarWidth,
+            sidebarShown: chrome.columnVisibility != .detailOnly,
+            sidebarDocked: sidebarPresentation.reservesSidebarWidth, pageOnly: chrome.showsPageOnly,
+            revealsTop: chrome.revealsTopBar, revealsBottom: chrome.revealsBottomBar,
+            revealsSecondary: chrome.revealsSecondarySide, columnGap: BrowserLayoutGrid.spacedGap,
+            pageFrame: BrowserChromeAppearance.device(windowCornerRadius: nil).frameWidth, pageBesideSide: 0,
+            cornerRadius: BrowserLayoutPlan.chipRadius)
+        return try? browser.core.query(PlaceWindow(layout: layout, facts: facts))
+    }
+
     /// Whether the sidebar stands docked beside the page, so the page draws
     /// no frame of its own along that edge. A layout without a side holds
     /// no sidebar there, and the page keeps its frame all round.

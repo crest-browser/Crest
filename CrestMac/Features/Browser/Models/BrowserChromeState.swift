@@ -119,13 +119,13 @@ final class BrowserChromeState {
     /// Whether the sidebar was docked when the window began showing its
     /// page only, so it docks again when it ends.
     @ObservationIgnored private var pageOnlyDocksSidebar = false
-    /// The edges whose one-row bar in a customized layout wraps onto a
-    /// second row, as the window is too narrow for its pieces.
-    var wrappedBars: Set<LayoutEdge> {
-        get { observed(\.wrappedBarsStorage, as: \.wrappedBars) }
-        set { publish(newValue, into: \.wrappedBarsStorage, as: \.wrappedBars) }
+    /// How big the window's content stands, which the core places the
+    /// window's layout for.
+    var windowSize: CGSize {
+        get { observed(\.windowSizeStorage, as: \.windowSize) }
+        set { publish(newValue, into: \.windowSizeStorage, as: \.windowSize) }
     }
-    @ObservationIgnored private var wrappedBarsStorage: Set<LayoutEdge> = []
+    @ObservationIgnored private var windowSizeStorage = CGSize.zero
 
     var isCommandPalettePresented: Bool {
         commandPaletteMode != nil

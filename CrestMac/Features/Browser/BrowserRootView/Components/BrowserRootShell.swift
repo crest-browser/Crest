@@ -26,13 +26,16 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         return BrowserChromeAppearance.sidebarEdge(onRight: sidebarOnRight, in: layoutDirection)
     }
 
-    /// The layout's plan as the window shows it now: its bars wrapped as
-    /// the window's width asks, and what hides with the sidebar, or for the
-    /// page only, hidden. Every piece of the window's chrome comes from it.
+    /// The layout's plan as the window shows it now: what hides with the
+    /// sidebar, or for the page only, hidden, and its bars' rows as the core
+    /// places them for the window's size. Every piece of the window's
+    /// chrome comes from it.
     private var plan: BrowserLayoutPlan {
-        model.layoutPlan.wrapping(model.chrome.wrappedBars)
+        model.layoutPlan
             .concealing(
-                sidebarHidden: model.chrome.columnVisibility == .detailOnly, pageOnly: model.chrome.showsPageOnly)
+                sidebarHidden: model.chrome.columnVisibility == .detailOnly, pageOnly: model.chrome.showsPageOnly
+            )
+            .placed(model.windowPlacement)
     }
 
     /// Where the sidebar shows: nowhere in a layout without a side.
@@ -119,6 +122,12 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             // The card of the tab the sidebar is rested on shows beside the
             // sidebar and over the page, a floating sidebar's too.
             BrowserMacTabPreviewLayer(model: model)
+        }
+        // The core places the window's layout for the window's size.
+        .onGeometryChange(for: CGSize.self) {
+            $0.size
+        } action: {
+            model.chrome.windowSize = $0
         }
         // Notices stand in the top trailing corner of the page, below the
         // bars along its top, and over a fullscreen page too, so one posted

@@ -116,9 +116,9 @@ struct BrowserLayoutPlan {
 
         let region: LayoutRegion
         let rows: [LayoutRow]
-        /// Whether the bar's one row wraps onto a second, as the window is
-        /// too narrow for its pieces at their least.
-        var wraps = false
+        /// The rows the core stands the bar's pieces in, where it has placed
+        /// the window.
+        fileprivate(set) var placedLines: [LayoutRow]?
         /// Whether the bar hides for now, with the sidebar or for the page
         /// only.
         fileprivate(set) var isConcealed = false
@@ -130,7 +130,14 @@ struct BrowserLayoutPlan {
 
         /// The rows the bar stands, a wrapped row's second among them.
         var rowCount: Int {
-            rows.count == 1 && wraps ? 2 : rows.count
+            lines.count
+        }
+
+        /// The rows the bar stands its pieces in: its own, or its one row in
+        /// two where the window is too narrow for it, as the core places
+        /// them.
+        var lines: [LayoutRow] {
+            placedLines ?? rows
         }
 
         var height: CGFloat {
@@ -161,7 +168,7 @@ struct BrowserLayoutPlan {
         /// and the run that ends it. Only a bar of two rows of its own has
         /// them; anywhere else they stand in their row.
         @MainActor func split(_ rows: [LayoutRow]) -> Split {
-            guard self.rows.count == LayoutEdge.maximumBarRows, !wraps, let first = rows.first else {
+            guard self.rows.count == LayoutEdge.maximumBarRows, let first = rows.first else {
                 return Split(leading: [], rows: rows, trailing: [])
             }
             func spanning(_ item: LayoutItem) -> Bool {
@@ -409,7 +416,6 @@ struct BrowserLayoutPlan {
         barItems.insert(contentsOf: lent, at: ownButtons)
         barRegion.items[barIndex] = .layoutRow(LayoutRow(id: barRow.id, items: barItems))
         var bar = Bar(region: barRegion, holdsOwnCorner: top.holdsOwnCorner)
-        bar.wraps = top.wraps
         bar.isConcealed = top.isConcealed
         self.top = bar
     }
@@ -447,36 +453,16 @@ struct BrowserLayoutPlan {
 
     // MARK: - Actions - Wrapping
 
-    /// The second row of a bar whose one row wraps.
-    static let wrappedRowID = UUID(uuidString: "3C6A1E52-7B0D-4F8E-9A21-5D4C8B7E2F60")!
-
-    /// The plan with the one-row bars along `edges` wrapped onto a second
-    /// row.
-    func wrapping(_ edges: Set<LayoutEdge>) -> BrowserLayoutPlan {
+    /// The plan with its bars' rows as `placement` stands them: a one-row
+    /// bar's in two where the window is too narrow for it. Without one, each
+    /// bar keeps its own.
+    func placed(_ placement: WindowPlacement?) -> BrowserLayoutPlan {
         var plan = self
-        if let top, edges.contains(top.region.edge) { plan.top?.wraps = true }
-        if let bottom, edges.contains(bottom.region.edge) { plan.bottom?.wraps = true }
-        return plan
-    }
-
-    /// `row` across a bar `columns` columns wide: as it is while its pieces
-    /// fit there at their least, or else in two rows, the pieces that fit
-    /// in order on the first and the rest on the second.
-    @MainActor static func wrap(_ row: LayoutRow, across columns: Int) -> [LayoutRow] {
-        var first: [LayoutItem] = []
-        var rest: [LayoutItem] = []
-        var used = 0
-        for item in row.items {
-            let needs = pieces(in: item).map(leastColumns(of:)).reduce(0, +)
-            if rest.isEmpty, first.isEmpty || used + needs <= columns {
-                first.append(item)
-                used += needs
-            } else {
-                rest.append(item)
-            }
+        for edge in placement?.edges ?? [] where !edge.rows.isEmpty {
+            if plan.top?.region.edge == edge.edge { plan.top?.placedLines = edge.rows }
+            if plan.bottom?.region.edge == edge.edge { plan.bottom?.placedLines = edge.rows }
         }
-        guard !rest.isEmpty else { return [row] }
-        return [LayoutRow(id: row.id, items: first), LayoutRow(id: wrappedRowID, items: rest)]
+        return plan
     }
 
     // MARK: - Actions - Window
