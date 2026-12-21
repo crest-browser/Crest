@@ -41,6 +41,10 @@ public sealed class LayoutCorner {
     /// The bar the corner closes.
     public LayoutEdge Bar { get; }
 
+    /// The row the corner draws its pieces in while it is a corner of its
+    /// own.
+    public Guid RowId { get; }
+
     #endregion
 
     #region Constructors
@@ -51,6 +55,7 @@ public sealed class LayoutCorner {
         Symbol = symbol;
         Side = side;
         Bar = bar;
+        RowId = LayoutFixedIds.CornerRow(name);
     }
 
     #endregion

@@ -28,6 +28,10 @@ internal abstract class LayoutComponent {
     /// beside it.
     public int Weight => Piece.Weight;
 
+    /// The Site Controls it holds while a page's prompts ask from it though
+    /// the layout's own can't show them, or nil where it holds no buttons.
+    public virtual LayoutHeldButton? AskingSiteControls => null;
+
     #endregion
 
     #region Constructors

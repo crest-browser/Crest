@@ -13,20 +13,6 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
     /// The most buttons a field holds.
     public const int MostHeld = 6;
 
-    /// The Site Controls a field holds at its end while a page's prompts ask
-    /// from it though it names none, as where the layout's own stand in a
-    /// bar that hides.
-    public static readonly LayoutHeldButton AskingSiteControls =
-        new(new("8E1B6C1A-3F0D-4C52-9A0B-5D1B2E7C4F12"), LayoutPieceKind.SiteControls, Leads: false, ShowsOnHover: false);
-
-    /// Today's Site Controls and Copy Link, which a field that names no
-    /// buttons of its own holds at its end, the same each time, so an edit
-    /// made to one stays attached to it.
-    private static readonly LayoutHeldButton TodaysSiteControls =
-        new(new("8E1B6C1A-3F0D-4C52-9A0B-5D1B2E7C4F10"), LayoutPieceKind.SiteControls, Leads: false, ShowsOnHover: false);
-    private static readonly LayoutHeldButton TodaysCopyLink =
-        new(new("8E1B6C1A-3F0D-4C52-9A0B-5D1B2E7C4F11"), LayoutPieceKind.CopyLink, Leads: false, ShowsOnHover: false);
-
     #endregion
 
     #region Variables
@@ -34,6 +20,13 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
     /// The buttons it holds, in order: those at its start from the edge in,
     /// then those at its end from the address out.
     private IReadOnlyList<LayoutHeldButton> Held => Piece.Holds ?? [];
+
+    /// The Site Controls the field holds at its end while a page's prompts
+    /// ask from it, as where the layout's own stand in a bar that hides,
+    /// unless it holds its own.
+    public override LayoutHeldButton? AskingSiteControls =>
+        Held.Any(held => held.Kind == LayoutPieceKind.SiteControls)
+            ? null : new(LayoutFixedIds.Asking(Piece.Id), LayoutPieceKind.SiteControls, Leads: false, ShowsOnHover: false);
 
     /// The least width, widened for each button it holds in view beyond the
     /// first, in whole designed columns.
@@ -57,10 +50,15 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
     public override LayoutPiece Named(IReadOnlySet<LayoutPieceKind> placed, bool showsCopyLink) {
         if (Piece.Holds is not null) return Piece;
         List<LayoutHeldButton> holds = [];
-        if (showsCopyLink && !placed.Contains(LayoutPieceKind.CopyLink)) holds.Add(TodaysCopyLink);
-        if (!placed.Contains(LayoutPieceKind.SiteControls)) holds.Add(TodaysSiteControls);
+        if (showsCopyLink && !placed.Contains(LayoutPieceKind.CopyLink)) holds.Add(Todays(LayoutPieceKind.CopyLink));
+        if (!placed.Contains(LayoutPieceKind.SiteControls)) holds.Add(Todays(LayoutPieceKind.SiteControls));
         return Piece with { Holds = holds };
     }
+
+    /// Today's button of `kind` at the field's end, the same each time it
+    /// is named, so an edit made to it stays attached to it.
+    private LayoutHeldButton Todays(LayoutPieceKind kind) =>
+        new(LayoutFixedIds.Held(Piece.Id, kind), kind, Leads: false, ShowsOnHover: false);
 
     /// Each kind of one-cell command the layout places nowhere, standing or
     /// held, while the field has room for another, in the editor's order.

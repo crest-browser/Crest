@@ -446,7 +446,8 @@ struct BrowserLayoutPlan {
         plan.siteRoute = placement?.siteRoute
         plan.askingSiteControls = placement?.askingSiteControls
         plan.librarySearch = placement?.librarySearch
-        plan.libraryEdge = placement.map { $0.libraryEdge == .trailing ? .trailing : .leading } ?? primary?.edge ?? .leading
+        plan.libraryEdge =
+            placement.map { $0.libraryEdge == .trailing ? .trailing : .leading } ?? primary?.edge ?? .leading
         for edge in placement?.edges ?? [] {
             if plan.top?.region.edge == edge.edge {
                 if !edge.rows.isEmpty { plan.top?.placedLines = edge.rows }
@@ -728,25 +729,16 @@ struct BrowserLayoutPlan {
             bottomTrailing: bottom.map { reach(of: $0, toward: .trailing) != nil } ?? false)
     }
 
-    /// The row a corner of its own draws its pieces in, with an identity
-    /// each corner keeps.
+    /// The row a corner of its own draws its pieces in, with the identity
+    /// the core gives the corner's row.
     @MainActor static func row(of corner: LayoutCornerRegion) -> LayoutRow {
-        LayoutRow(id: cornerRowIDs[corner.corner.tag % cornerRowIDs.count], items: corner.items)
+        LayoutRow(id: corner.corner.rowID, items: corner.items)
     }
 
     /// Whether `row` holds anything but Flexible Spaces, which draw nothing
     /// outside the editor.
     @MainActor static func holdsPieces(_ row: LayoutRow) -> Bool {
         row.items.contains { piece($0)?.kind.role.isEmptyRoom == false }
-    }
-
-    /// Whether `id` names a corner's row rather than one a region holds.
-    static func isCornerRow(_ id: UUID) -> Bool {
-        cornerRowIDs.contains(id)
-    }
-
-    private static let cornerRowIDs: [UUID] = (0..<4).map { index in
-        UUID(uuidString: "C0A4E500-0000-4000-8000-00000000000\(index)") ?? UUID()
     }
 
     // MARK: - Actions - Held Buttons

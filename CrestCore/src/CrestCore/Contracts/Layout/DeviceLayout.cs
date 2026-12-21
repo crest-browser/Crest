@@ -1,6 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
-
 namespace CrestCore.Contracts;
 
 #region Types
@@ -267,9 +264,9 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
         var onTop = appearance.AddressBarPlacement.ShowsBarInPageCards;
         var barHoldsWindowButtons = onTop && appearance.SidebarOnRight;
         List<LayoutItem> lights = barHoldsWindowButtons ? [] : [Piece(LayoutPieceKind.WindowButtons)];
-        lights.AddRange([Piece(LayoutPieceKind.SidebarButton), Piece(LayoutPieceKind.FlexibleSpace, seed: "space")]);
+        lights.AddRange([Piece(LayoutPieceKind.SidebarButton), LayoutPieceKind.FlexibleSpace.Placed(LayoutFixedIds.LightsSpace, inSideColumn: false)]);
         if (!onTop) lights.AddRange([Piece(LayoutPieceKind.Back), Piece(LayoutPieceKind.Forward), Piece(LayoutPieceKind.Reload)]);
-        List<LayoutItem> side = [Row("lights", [.. lights])];
+        List<LayoutItem> side = [new LayoutRow(LayoutFixedIds.LightsRow, [.. lights])];
         if (!onTop) {
             side.AddRange([
                 Piece(LayoutPieceKind.AddressField, inSideColumn: true), Piece(LayoutPieceKind.PinnedExtensions, inSideColumn: true)
@@ -278,14 +275,14 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
         side.AddRange([
             Piece(LayoutPieceKind.PinnedTabs, inSideColumn: true), Piece(LayoutPieceKind.OpenTabs, inSideColumn: true),
             Piece(LayoutPieceKind.Widgets, inSideColumn: true),
-            Row("foot", Piece(LayoutPieceKind.Library), Piece(LayoutPieceKind.SpaceSwitcher), Piece(LayoutPieceKind.SpaceManager))
+            new LayoutRow(LayoutFixedIds.FootRow, [Piece(LayoutPieceKind.Library), Piece(LayoutPieceKind.SpaceSwitcher), Piece(LayoutPieceKind.SpaceManager)])
         ]);
         List<LayoutItem> bar = barHoldsWindowButtons ? [Piece(LayoutPieceKind.WindowButtons)] : [];
         bar.AddRange([
             Piece(LayoutPieceKind.Back), Piece(LayoutPieceKind.Forward), Piece(LayoutPieceKind.Reload),
             Piece(LayoutPieceKind.AddressField), Piece(LayoutPieceKind.PinnedExtensions)
         ]);
-        List<LayoutItem> top = onTop ? [Row("bar", [.. bar])] : [];
+        List<LayoutItem> top = onTop ? [new LayoutRow(LayoutFixedIds.BarRow, [.. bar])] : [];
         return new(CurrentSchema, revision, IsCustomized: false, IsReadOnly: false, [
             new(primary, LayoutEdge.StandardSideWidth, false, side),
             new(LayoutEdge.Top, top.Count, false, top),
@@ -294,16 +291,10 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
         ], []);
     }
 
-    /// A piece of the compatible layout, which keeps its identity every time
-    /// it is made: the one `seed`, its kind's name unless given, names.
-    private static LayoutPiece Piece(LayoutPieceKind kind, bool inSideColumn = false, string? seed = null) =>
-        kind.Placed(CompatibleIdentity(seed ?? kind.Name), inSideColumn);
-
-    private static LayoutRow Row(string name, params LayoutItem[] items) => new(CompatibleIdentity("row." + name), items);
-
-    /// The identity the compatible layout gives what it names `name`.
-    private static Guid CompatibleIdentity(string name) =>
-        new(SHA256.HashData(Encoding.UTF8.GetBytes("crest.layout.compatible." + name)).AsSpan(0, 16));
+    /// The compatible layout's piece of `kind`, which keeps its identity
+    /// every time it is made.
+    private static LayoutPiece Piece(LayoutPieceKind kind, bool inSideColumn = false) =>
+        kind.Placed(LayoutFixedIds.Compatible(kind), inSideColumn);
 
     #endregion
 

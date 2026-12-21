@@ -38,9 +38,6 @@ internal sealed class WindowLayoutPass {
 
     #region Static Variables
 
-    /// The second row of a bar whose one row wraps.
-    public static readonly Guid WrappedRowId = new("3C6A1E52-7B0D-4F8E-9A21-5D4C8B7E2F60");
-
     /// How tall a bar's first row stands, under the window's title bar.
     public const double TitleBarHeight = LayoutEdge.UnitDepth;
 
@@ -108,14 +105,9 @@ internal sealed class WindowLayoutPass {
         foreach (var side in new[] { primary, secondary }.OfType<Side>()) edges.Add(PlaceSide(side, corners));
         foreach (var corner in corners.Where(corner => corner.Owner.HoldsPieces)) components.AddRange(PlaceCorner(corner, grid));
         var route = SiteRoute(corners);
-        return new(window, edges, corners, components, Page, route?.Id, AskingSiteControls(route), LibraryEdge, LibrarySearch);
+        return new(window, edges, corners, components, Page, route?.Id, route?.Component.AskingSiteControls, LibraryEdge,
+            LibrarySearch);
     }
-
-    /// The Site Controls the address field `route` holds at its end to ask
-    /// from, where it names none of its own.
-    private static LayoutHeldButton? AskingSiteControls(LayoutPiece? route) =>
-        route is { Kind.HoldsButtons: true } field && !(field.Holds ?? []).Any(held => held.Kind == LayoutPieceKind.SiteControls)
-            ? LayoutAddressField.AskingSiteControls : null;
 
     /// The address field in the side whose pages slide with the Space,
     /// where the Library opens: a wide side holding a piece of the Space's
@@ -441,7 +433,7 @@ internal sealed class WindowLayoutPass {
                 rest.Add(item);
             }
         }
-        return rest.Count == 0 ? [row] : [row with { Items = first }, new LayoutRow(WrappedRowId, rest)];
+        return rest.Count == 0 ? [row] : [row with { Items = first }, new LayoutRow(LayoutFixedIds.WrappedRow, rest)];
     }
 
     private double PageFloor => measuring.PageFloor;
