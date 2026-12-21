@@ -5,11 +5,6 @@ import SwiftUI
 /// field shows and how it looks, the settings that were Settings ›
 /// Appearance's. Down a rail the field is a button, with none of these.
 struct BrowserLayoutAddressFieldSettings: View {
-    // MARK: - Static Variables
-
-    /// The most buttons a field holds, as the core allows.
-    private static let mostHeldButtons = 6
-
     // MARK: - Variables
 
     let editing: BrowserLayoutPieceSettings
@@ -33,7 +28,7 @@ struct BrowserLayoutAddressFieldSettings: View {
     /// the edge or shown on hover, and the buttons it may take.
     @ViewBuilder private func fieldButtons(of field: LayoutPiece) -> some View {
         let plan = editing.session.shown.map { BrowserLayoutPlan(editing: $0) }
-        let holds = plan?.heldButtons(of: field) ?? field.holds ?? []
+        let holds = field.holds ?? []
         BrowserLayoutSettingsSection(title: "Buttons at Start") {
             heldButtons(holds, leading: true, in: field, plan: plan)
         }
@@ -48,13 +43,12 @@ struct BrowserLayoutAddressFieldSettings: View {
         let available = BrowserLayoutEditorTray.offered.filter { $0.fitsInField && plan?.places($0) != true }
         return VStack(alignment: .leading, spacing: CrestSpacing.small) {
             ForEach(holds.filter { $0.leads == leading }) { held in
-                heldRow(held, holds: holds, in: field)
+                heldRow(held)
             }
             Menu {
                 ForEach(available, id: \.tag) { kind in
                     Button(String(localized: kind.title), systemImage: kind.symbol) {
-                        let added = LayoutHeldButton(id: UUID(), kind: kind, leads: leading, showsOnHover: false)
-                        editing.session.hold(holds + [added], in: field)
+                        editing.session.hold(kind, in: field, leads: leading)
                     }
                 }
                 .crestMenuActionLabelStyle()
@@ -63,21 +57,13 @@ struct BrowserLayoutAddressFieldSettings: View {
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
-            .disabled(available.isEmpty || holds.count >= Self.mostHeldButtons)
+            .disabled(available.isEmpty || holds.count >= field.kind.mostHeld)
         }
     }
     /// One button the field holds: what it is, whether it keeps its room or
     /// shows on hover, and a menu moving it to the field's other end or out.
-    private func heldRow(_ held: LayoutHeldButton, holds: [LayoutHeldButton], in field: LayoutPiece) -> some View {
-        func changed(leads: Bool? = nil, showsOnHover: Bool? = nil) -> [LayoutHeldButton] {
-            let moved = LayoutHeldButton(
-                id: held.id, kind: held.kind, leads: leads ?? held.leads,
-                showsOnHover: showsOnHover ?? held.showsOnHover)
-            // A button moved to the other end goes nearest the address.
-            guard leads != nil else { return holds.map { $0.id == held.id ? moved : $0 } }
-            return holds.filter { $0.id != held.id } + [moved]
-        }
-        return HStack(spacing: CrestSpacing.small) {
+    private func heldRow(_ held: LayoutHeldButton) -> some View {
+        HStack(spacing: CrestSpacing.small) {
             Label {
                 Text(held.kind.title)
             } icon: {
@@ -89,7 +75,8 @@ struct BrowserLayoutAddressFieldSettings: View {
             Picker(
                 "Shows",
                 selection: Binding(
-                    get: { held.showsOnHover }, set: { editing.session.hold(changed(showsOnHover: $0), in: field) })
+                    get: { held.showsOnHover },
+                    set: { editing.session.set(held, leads: held.leads, showsOnHover: $0) })
             ) {
                 Text("Always").tag(false)
                 Text("On Hover").tag(true)
@@ -104,10 +91,10 @@ struct BrowserLayoutAddressFieldSettings: View {
                         held.leads ? "Move to End" : "Move to Start",
                         systemImage: held.leads ? "arrow.right.to.line" : "arrow.left.to.line"
                     ) {
-                        editing.session.hold(changed(leads: !held.leads), in: field)
+                        editing.session.set(held, leads: !held.leads, showsOnHover: held.showsOnHover)
                     }
                     Button("Remove from Field", systemImage: "minus.circle", role: .destructive) {
-                        editing.session.hold(holds.filter { $0.id != held.id }, in: field)
+                        editing.session.remove(id: held.id)
                     }
                 }
                 .crestMenuActionLabelStyle()

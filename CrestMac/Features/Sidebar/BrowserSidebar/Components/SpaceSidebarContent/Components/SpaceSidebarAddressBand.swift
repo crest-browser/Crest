@@ -10,6 +10,16 @@ import SwiftUI
 /// slides in. The address turns as the slide sets off, as the field's colors
 /// do, rather than when it lands.
 struct SpaceSidebarAddressBand: View {
+    // MARK: - Static Variables
+
+    /// The Site Controls a field holds at its end while a page's prompts ask
+    /// from it though it names none.
+    private static let askingSiteControls = LayoutHeldButton(
+        id: UUID(uuidString: "8E1B6C1A-3F0D-4C52-9A0B-5D1B2E7C4F12")!, kind: .siteControls, leads: false,
+        showsOnHover: false)
+
+    // MARK: - Variables
+
     /// The Space the window shows.
     let space: SpaceModel
     /// Whether the site controls act for `space`; they offer nothing while it
@@ -38,14 +48,13 @@ struct SpaceSidebarAddressBand: View {
     /// How far the field stands in from the band's edges: the sidebar's
     /// layer inset there, none along the top of a page.
     var horizontalInset = BrowserSidebarMetrics.layerInset
-    /// Whether the field holds the Site Controls button, which a customized
-    /// layout with Site Controls of their own leaves out. The field's other
-    /// buttons stay.
-    var showsSiteControlButton = true
-    /// The buttons the layout puts in the field, in order, or nil for
-    /// today's: Copy Link while the person turned it on, and the Site
-    /// Controls at the end.
-    var held: [LayoutHeldButton]? = nil
+    /// Whether a page's prompts ask from the field though it holds no Site
+    /// Controls, as where the layout's own stand where they hide. The field
+    /// then holds them at its end.
+    var asksForSite = false
+    /// The buttons the layout puts in the field, in order, as the core names
+    /// them.
+    var held: [LayoutHeldButton] = []
     /// The layout whose pieces draw the held buttons that aren't the
     /// field's own, or nil where the field holds only its own.
     var heldPieces: BrowserLayoutPieceContext? = nil
@@ -130,11 +139,10 @@ struct SpaceSidebarAddressBand: View {
     /// Link while a live site shows and the field isn't being edited, and any
     /// other as the layout draws it.
     private var heldButtons: BrowserAddressHeldButtons {
-        let buttons =
-            held
-            ?? BrowserLayoutPlan.standardHolds(
-                showsSiteControls: showsSiteControlButton,
-                showsCopyLink: BrowserDeviceAppearanceStore.shared.address.showsCopyURLButton)
+        var buttons = held
+        if asksForSite, !buttons.contains(where: { $0.kind == .siteControls }) {
+            buttons.append(Self.askingSiteControls)
+        }
         func placed(_ held: LayoutHeldButton) -> BrowserAddressHeldButtons.Button? {
             shows(held) ? BrowserAddressHeldButtons.Button(held: held, showsOnHover: held.showsOnHover) : nil
         }

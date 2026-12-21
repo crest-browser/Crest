@@ -24,6 +24,9 @@ struct BrowserSiteControlButton: View {
     /// The open Site Controls, made when the popover opens and dropped when
     /// it closes, so each opening starts at the root.
     @State private var model: SiteControlsModel?
+    /// Where the button stands in the layout, which the popover opens from
+    /// toward the window's free room.
+    @State private var opening = BrowserLayoutAnchor()
     @Environment(\.browserSiteControlAnchor) private var anchor
     @Environment(\.browserWindowCommands) private var commands
 
@@ -33,7 +36,7 @@ struct BrowserSiteControlButton: View {
             blockedPopupNotice: configuration.page.blockedPopupNotice,
             waitsOnPermission: configuration.page.sitePermissionRequests.current != nil
         )
-        .crestPopover(isPresented: presentationBinding, arrowEdge: .top) {
+        .crestPopover(isPresented: presentationBinding, arrowEdge: opening.edge == nil ? .top : opening.openingEdge) {
             if let model {
                 SiteControlsView(model: model) {
                     BrowserEngineSiteControlsTiles(
@@ -55,6 +58,7 @@ struct BrowserSiteControlButton: View {
         .background {
             if let anchor { BrowserSiteControlAnchorHost(anchor: anchor) }
         }
+        .background { BrowserLayoutAnchorHost(anchor: opening) }
         .pagePermissionHost(configuration.presentsRequests ? configuration.page.sitePermissionRequests : nil)
         .onChange(of: configuration.page.sitePermissionRequests.current?.id) {
             guard configuration.presentsRequests else { return }

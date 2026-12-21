@@ -6,10 +6,6 @@ import SwiftUI
 /// the field. The editor draws a picture of it, or down a rail what stands in
 /// for it.
 struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
-    // MARK: - Static Variables
-
-    static let traySection: BrowserLayoutTraySection? = .page
-
     // MARK: - Variables
 
     let slot: BrowserLayoutComponentSlot
@@ -178,9 +174,9 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
             // Down a side, its piece stands in line with the
             // Space's pages.
             horizontalInset: 0,
-            // A Site Controls piece of its own takes the page's
-            // prompts; the field keeps its other buttons.
-            showsSiteControlButton: !context.plan.showsSiteControlsAlone,
+            // Where the layout's own Site Controls hide, the page's
+            // prompts ask from the field.
+            asksForSite: context.plan.asksFrom(piece),
             held: context.plan.heldButtons(of: piece),
             heldPieces: context,
             showing: showing

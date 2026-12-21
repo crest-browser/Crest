@@ -14,7 +14,8 @@ import SwiftUI
 /// folder, the page or another app (``BrowserDownloadFilePickUp``).
 /// Either takes it off the pile, and opening the Library clears the pile, as
 /// the person has seen the files there. Resting the pointer on the button
-/// lists the newest downloads up from it (``BrowserSidebarLibraryFlyout``).
+/// lists the newest downloads out of it, toward the window's free room
+/// (``BrowserSidebarLibraryFlyout``).
 struct BrowserSidebarLibraryButton: View {
     // MARK: - Variables
 
@@ -38,6 +39,8 @@ struct BrowserSidebarLibraryButton: View {
     /// Whether new files pile on this button and its pointer lists them,
     /// rather than on another the layout places.
     var carriesDownloads = true
+    /// How the list of downloads leaves the button, as the button stands.
+    var opening = BrowserSidebarLibraryFlyout.Opening.across
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The layout editor's picture of the button lists nothing.
@@ -66,10 +69,12 @@ struct BrowserSidebarLibraryButton: View {
     /// The Library button of the window `context` stands for, for its shown
     /// Space, or its Downloads button where `surface` is the downloads. A
     /// locked Space's files stay hidden behind the plain icon, and a button
-    /// that doesn't `carriesDownloads` shows none.
+    /// that doesn't `carriesDownloads` shows none. Its list of downloads
+    /// leaves it as `opening` says.
     init(
         context: BrowserSidebarContext, flyout: BrowserSidebarLibraryFlyoutPresentation,
-        surface: BrowserUtilitySurface = .library, carriesDownloads: Bool = true
+        surface: BrowserUtilitySurface = .library, carriesDownloads: Bool = true,
+        opening: BrowserSidebarLibraryFlyout.Opening = .across
     ) {
         let space = context.browser.shownSpace
         let downloadCenter = context.pageAccess.downloadCenter
@@ -93,6 +98,7 @@ struct BrowserSidebarLibraryButton: View {
         )
         self.surface = surface
         self.carriesDownloads = carriesDownloads
+        self.opening = opening
     }
 
     // MARK: - Actions - Drawing
@@ -117,7 +123,7 @@ struct BrowserSidebarLibraryButton: View {
                 flyout.pointerOnButton(hovering && !isPicture, hasDownloads: listsDownloads)
             }
             .anchorPreference(key: BrowserSidebarLibraryFlyout.CornerAnchor.self, value: .bounds) {
-                carriesDownloads ? $0 : nil
+                carriesDownloads ? BrowserSidebarLibraryFlyout.Corner(bounds: $0, opening: opening) : nil
             }
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .global)

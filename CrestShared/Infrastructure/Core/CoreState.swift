@@ -21,6 +21,9 @@ final class CoreState {
     /// How this device lays out a window's chrome, once the platform asked
     /// for it at launch.
     var deviceLayout: DeviceLayout?
+    /// What the device's layout history holds: a change Undo takes back, or
+    /// one Redo makes again.
+    var deviceLayoutHistory = LayoutHistory(canUndo: false, canRedo: false)
 
     /// Each workspace attached to this device, by workspace. The dictionary
     /// changes only when a workspace joins or leaves.

@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 /// The changes an editor makes to a layout, each a whole new candidate the
@@ -26,10 +28,12 @@ public sealed partial record DeviceLayout {
     #region Actions - Moving
 
     /// The layout with `piece` taken from wherever it stands and put at
-    /// `target`, sized as it starts there.
+    /// `target`, sized as it starts there: the piece as the layout holds
+    /// it, where it holds one, so a move changes nothing else of it.
     internal DeviceLayout Moving(LayoutPiece piece, LayoutTarget target, LayoutEditFacts facts) {
-        var cells = piece.Component.CellsHeld(this, facts);
-        return target.Receiving(piece, Removing(piece.Id).Layout, facts, cells);
+        var own = Pieces().FirstOrDefault(placed => placed.Id == piece.Id) ?? piece;
+        var cells = own.Component.CellsHeld(this, facts);
+        return target.Receiving(own, Removing(piece.Id).Layout, facts, cells);
     }
 
     /// The layout without the piece `id`, and the piece it took: one the
@@ -49,6 +53,24 @@ public sealed partial record DeviceLayout {
             Regions = [.. Regions.Select(region => region with { Items = Without(region.Items) })],
         };
         return (layout, taken);
+    }
+
+    /// The layout without the piece or held button `id`. The last Site
+    /// Controls standing on their own go to the end of an address field
+    /// that shows a site's requests, as today's field holds them, so a
+    /// page's prompts keep a place to ask.
+    internal DeviceLayout Without(Guid id) {
+        var standsAlone = Holder(id) is null;
+        var (layout, taken) = Removing(id);
+        if (!standsAlone || taken?.Kind != LayoutPieceKind.SiteControls || layout.Problem() != LayoutProblem.MissingSiteRoute)
+            return layout;
+        var shown = layout.Regions.Where(region => !region.IsRail).SelectMany(region => region.Items)
+            .Concat(layout.Corners.SelectMany(corner => corner.Items));
+        var field = shown.SelectMany(item => item.Pieces())
+            .FirstOrDefault(piece => piece.Kind.HoldsButtons && piece.Holds is { } holds && holds.Count < piece.Kind.MostHeld);
+        if (field is null) return layout;
+        LayoutHeldButton held = new(taken.Id, LayoutPieceKind.SiteControls, Leads: false, ShowsOnHover: false);
+        return layout.Resizing(field with { Holds = [.. field.Holds!, held] });
     }
 
     /// The field that names `id` among the buttons it holds, and that button.
@@ -171,6 +193,49 @@ public sealed partial record DeviceLayout {
             Regions = [.. Regions.Select(region => region with { Items = Resized(region.Items) })],
             Corners = [.. Corners.Select(corner => corner with { Items = Resized(corner.Items) })],
         };
+    }
+
+    /// The layout with the piece `id` sized where it stands: `units` along
+    /// its run, growing when `grows`, and down a wide side over `breadth` of
+    /// its columns after `lead` it leaves empty, a breadth that reaches the
+    /// side's end taking the width it is left.
+    internal DeviceLayout Sizing(Guid id, int units, bool grows, int breadth, int lead, LayoutEditFacts facts) {
+        if (Pieces().FirstOrDefault(piece => piece.Id == id) is not { } piece) return this;
+        // A piece that stops growing gives up its share of the room.
+        var sized = piece with { Units = units, Grows = grows, Breadth = breadth, Lead = lead, Weight = grows ? piece.Weight : 1 };
+        var layout = Resizing(sized);
+        return breadth > 0 && layout.ReachesSideEnd(id, facts) ? layout.Resizing(sized with { Breadth = 0 }) : layout;
+    }
+
+    /// Whether the piece `id`, standing down a wide side, reaches the
+    /// side's last column.
+    private bool ReachesSideEnd(Guid id, LayoutEditFacts facts) {
+        if (Regions.FirstOrDefault(region => region.Edge.IsSide && !region.IsRail && region.Items.Any(item => item.Id == id)) is not { } side)
+            return false;
+        var columns = facts.Columns(side.Extent);
+        var place = new LayoutSideColumn(side.Items, columns, inRail: false).Lines().Lines
+            .SelectMany(line => line.Places).FirstOrDefault(place => place.ItemId == id);
+        return place is not null && place.First + place.Columns >= columns;
+    }
+
+    /// The layout with the piece `id` taking `weight` of the room it grows
+    /// into beside the others that grow with it.
+    internal DeviceLayout Weighing(Guid id, int weight) =>
+        Pieces().FirstOrDefault(piece => piece.Id == id) is { } piece ? Resizing(piece with { Weight = weight }) : this;
+
+    /// The layout with the button `id` an address field holds at the
+    /// field's start when `leads`, or else at its end, floating over the
+    /// address when `showsOnHover`. One moved to the field's other end goes
+    /// nearest the address: after the last at its start, or before the
+    /// first at its end.
+    internal DeviceLayout SettingHeld(Guid id, bool leads, bool showsOnHover) {
+        if (Holder(id) is not var (field, held)) return this;
+        var set = held with { Leads = leads, ShowsOnHover = showsOnHover };
+        if (held.Leads == leads) return Resizing(field with { Holds = [.. field.Holds!.Select(button => button.Id == id ? set : button)] });
+        var holds = field.Holds!.Where(button => button.Id != id).ToList();
+        var trailing = holds.FindIndex(button => !button.Leads);
+        holds.Insert(leads ? holds.FindLastIndex(button => button.Leads) + 1 : trailing >= 0 ? trailing : holds.Count, set);
+        return Resizing(field with { Holds = holds });
     }
 
     /// The layout with the edge along `edge`, closed, opened `extent` deep:

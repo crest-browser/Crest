@@ -222,14 +222,18 @@ public sealed record LayoutCornerPlacement(LayoutCorner Corner, LayoutCornerOwne
 #endregion
 
 /// Where everything in a window stands for its size: each edge, each corner,
-/// each component and the page. The core places a window's layout in one
+/// each component and the page; the component a page's prompts ask from,
+/// `SiteRoute`, where any; and the window's side the Library's own sidebar
+/// slides in from, `LibraryEdge`. The core places a window's layout in one
 /// pass; every platform draws the same numbers.
 public sealed record WindowPlacement(
     LayoutFrame Window,
     IReadOnlyList<LayoutEdgePlacement> Edges,
     IReadOnlyList<LayoutCornerPlacement> Corners,
     IReadOnlyList<LayoutPlacement> Components,
-    LayoutFrame Page) {
+    LayoutFrame Page,
+    Guid? SiteRoute,
+    LayoutEdge LibraryEdge) {
     #region Actions - Lookup
 
     /// Where `edge` stands, or null where the window has nothing along it.

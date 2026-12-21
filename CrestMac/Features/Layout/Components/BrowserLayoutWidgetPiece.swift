@@ -38,9 +38,6 @@ struct BrowserLayoutWidgetPiece: View {
     let instance: BrowserSidebarWidgetInstance?
     let tabs: BrowserSidebarWidgetTabs
     let controlSize: CGSize
-    /// Which edge of the piece the card's flyout points from, or nil to
-    /// leave it to the window.
-    var cardEdge: Edge? = nil
     /// Whether the piece takes both rows of a two-row bar.
     var spansRows = false
 
@@ -48,6 +45,9 @@ struct BrowserLayoutWidgetPiece: View {
     @Environment(\.browserApplicationIcon) private var applicationIcon
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsCard = false
+    /// Where the piece stands, which its card opens from toward the
+    /// window's free room.
+    @State private var opening = BrowserLayoutAnchor()
 
     private var session: BrowserMediaSessionSnapshot? {
         guard case .nowPlaying(let session) = instance?.presentation else { return nil }
@@ -125,7 +125,8 @@ struct BrowserLayoutWidgetPiece: View {
                 }
                 .buttonStyle(.plain)
                 .help(Text(name))
-                .crestPopover(isPresented: $showsCard, arrowEdge: cardEdge) { card }
+                .background { BrowserLayoutAnchorHost(anchor: opening) }
+                .crestPopover(isPresented: $showsCard, arrowEdge: opening.openingEdge) { card }
             }
             if session != nil {
                 VStack(alignment: .trailing, spacing: 0) {
@@ -295,7 +296,8 @@ struct BrowserLayoutWidgetPiece: View {
         .buttonStyle(CrestChromeButtonStyle(controlSize: controlSize))
         .help(Text(name))
         .accessibilityLabel(Text(name))
-        .crestPopover(isPresented: $showsCard, arrowEdge: cardEdge) { card }
+        .background { BrowserLayoutAnchorHost(anchor: opening) }
+        .crestPopover(isPresented: $showsCard, arrowEdge: opening.openingEdge) { card }
     }
 
     /// What plays, as its artwork, or the widget's symbol.

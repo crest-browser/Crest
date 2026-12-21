@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What the Library button's corner lays over the sidebar: the list of
-/// downloads that grows up out of it while the pointer rests there
+/// What the Library button's corner lays over its region: the list of
+/// downloads that grows out of it while the pointer rests there
 /// (``BrowserSidebarLibraryFlyout``), and above it the pile of new files
 /// (``BrowserSidebarLibraryStack``), which moves between the button and the
 /// list's rows, with the badge on top.
@@ -16,8 +16,12 @@ struct BrowserSidebarLibraryCornerLayer: View {
     let context: BrowserSidebarContext
     /// The Library button's frame in the space the layer is laid out in.
     let corner: CGRect
+    /// How the list leaves the button.
+    var opening = BrowserSidebarLibraryFlyout.Opening.across
     /// The size of the space the layer is laid out in.
     let space: CGSize
+    /// Whether that space stands against the window's leading edge.
+    var standsAtLeadingEdge = true
     let presentation: BrowserSidebarLibraryFlyoutPresentation
 
     // MARK: - Actions - Drawing
@@ -27,7 +31,8 @@ struct BrowserSidebarLibraryCornerLayer: View {
         ZStack {
             if presentation.isShown {
                 BrowserSidebarLibraryFlyout(
-                    downloads: downloads, corner: corner, space: space, presentation: presentation,
+                    downloads: downloads, corner: corner, opening: opening, space: space,
+                    standsAtLeadingEdge: standsAtLeadingEdge, presentation: presentation,
                     openLibrary: {
                         presentation.dismiss()
                         context.utilityPresentation.present(.library)

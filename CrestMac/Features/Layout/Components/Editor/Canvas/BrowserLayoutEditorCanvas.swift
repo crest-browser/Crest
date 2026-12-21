@@ -192,7 +192,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// that reads it.
     private var shareMark: NSView?
     private var sharing: BrowserLayoutEditorShareLine?
-    private var snappedShare: BrowserLayoutShare?
+    private var snappedShare: LayoutShare?
     private var shareChip: NSHostingView<BrowserLayoutEditorShareChip>?
     private var isShareHovered = false
     /// The scheme the cells last drew in, so a change of it redraws them.
@@ -817,9 +817,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             let reached = (point.x - placement.frame.minX + grid.gap) / grid.pitch
             let count = min(max(Int(reached.rounded()), columns.lowerBound), columns.upperBound)
             atLimit = atLimit || reached < CGFloat(columns.lowerBound) - 0.5
-            let breadth = placement.firstColumn + count >= grid.count ? 0 : count
-            piece = piece.sized(breadth: breadth)
-            kept = kept?.sized(breadth: breadth)
+            // One that reaches the side's far end takes what it is left,
+            // as the core keeps it.
+            piece = piece.sized(breadth: count)
+            kept = kept?.sized(breadth: count)
         }
         // Each new size the grabber snaps to ticks once under the pointer.
         let settled = kept ?? piece
@@ -848,7 +849,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         guard share != snappedShare else { return }
         snappedShare = share
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-        session.draftShare(line.first.piece, with: line.second.piece, weights: (share.first, share.second))
+        session.draftShare(line.first.piece, with: line.second.piece, share: share)
         placeShareLine()
     }
 

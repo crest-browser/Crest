@@ -2,22 +2,19 @@ import AppKit
 import SwiftUI
 
 /// One window's layout editing, which lasts while the editor shows: the piece
-/// being dragged and where it would land, where each piece was last drawn,
-/// and the window's own undo history.
+/// being dragged and where it would land, and where each piece was last
+/// drawn.
 ///
-/// Every change is a whole candidate layout the core checks and keeps, at the
+/// Every change is a named edit the core makes to the layout it holds, at the
 /// revision this session last read, so an edit from another window, the
 /// Layout menu or Settings is never overwritten: once the layout changes
-/// elsewhere, the session drops its drag and its history and starts over from
-/// the new layout. The core owns what is legal; the session only proposes.
+/// elsewhere, the session drops its drag and starts over from the new layout.
+/// The core keeps the history Undo and Redo walk. The core owns what is legal
+/// and how each change is made; the session only names them, and asks the
+/// core how one would look while a piece is dragged or sized.
 @MainActor
 @Observable
 final class BrowserLayoutEditorSession {
-    // MARK: - Static Variables
-
-    /// How many changes Undo goes back through.
-    private static let historyLimit = 50
-
     // MARK: - Types
 
     /// Where a dragged piece would land.
@@ -89,11 +86,15 @@ final class BrowserLayoutEditorSession {
     /// The layout with a piece at the size its handle is dragged to, while
     /// the core keeps it there. The canvas draws it itself.
     @ObservationIgnored private(set) var sizing: DeviceLayout?
+    /// The edit that makes `sizing`, which its handle's release keeps.
+    @ObservationIgnored private var sizingEdit: LayoutEdit?
     /// The layout with a region as its grabber drags it: a closed one
     /// opened, a bar given another row or giving one up, or a side turned
     /// from a rail to a wide side or back, which the editor draws in full,
     /// the page making room for it.
     private(set) var opening: DeviceLayout?
+    /// The edit that makes `opening`, which the grabber's release keeps.
+    @ObservationIgnored private var openingEdit: LayoutEdit?
     /// What the editor has picked: a piece, a side or bar, or a corner.
     var selected: Selection?
     /// The piece picked, by a click or the keyboard, which the arrow keys
@@ -107,8 +108,6 @@ final class BrowserLayoutEditorSession {
     }
     /// What the core last refused, shown until the next change.
     private(set) var message: String?
-    private var undoStack: [DeviceLayout] = []
-    private var redoStack: [DeviceLayout] = []
     /// The revision this session last read, which every change it sends
     /// expects.
     private var revision: Int64?
@@ -144,8 +143,9 @@ final class BrowserLayoutEditorSession {
     @ObservationIgnored private weak var followedWindow: NSWindow?
     @ObservationIgnored private let core: CrestCore
 
-    var canUndo: Bool { !undoStack.isEmpty }
-    var canRedo: Bool { !redoStack.isEmpty }
+    /// Whether the core holds a change to take back, or one to make again.
+    var canUndo: Bool { core.state.deviceLayoutHistory.canUndo }
+    var canRedo: Bool { core.state.deviceLayoutHistory.canRedo }
 
     /// The layout every window wears now.
     var shown: DeviceLayout? {
@@ -181,18 +181,14 @@ final class BrowserLayoutEditorSession {
     }
 
     /// Takes in a change made elsewhere: another window's editor, the Layout
-    /// menu or Settings. The drag ends and Undo starts over, since its steps
-    /// were made over a layout that no longer stands.
+    /// menu or Settings. The drag ends, since it was aimed over a layout that
+    /// no longer stands.
     func follow() {
         guard let shown, shown.revision != revision else { return }
         revision = shown.revision
         cancelDrag()
         cancelSizing()
         cancelOpening()
-        guard !undoStack.isEmpty || !redoStack.isEmpty else { return }
-        undoStack = []
-        redoStack = []
-        message = String(localized: "The layout changed in another window, so Undo starts over.")
     }
 
     // MARK: - Actions - Dragging
@@ -239,11 +235,7 @@ final class BrowserLayoutEditorSession {
         pointer = location
         if drag.target != target {
             drag.target = target
-            let candidate = target.map {
-                editing(
-                    .moveLayoutPiece(MoveLayoutPiece(piece: drag.piece, target: $0)),
-                    in: namingHeld(in: shown, for: drag.piece, target: $0))
-            }
+            let candidate = target.map { editing(.moveLayoutPiece(MoveLayoutPiece(piece: drag.piece, target: $0)), in: shown) }
             drag.problem = candidate.flatMap(problem(in:))
             drag.candidate = drag.problem == nil ? candidate : nil
             self.drag = drag
@@ -258,8 +250,8 @@ final class BrowserLayoutEditorSession {
         guard let drag else { return }
         self.drag = nil
         aim = nil
-        if let candidate = drag.candidate, candidate != shown {
-            send(ReviseDeviceLayout(layout: candidate, expectedRevision: drag.revision))
+        if let target = drag.target, let candidate = drag.candidate, candidate != shown {
+            change(.moveLayoutPiece(MoveLayoutPiece(piece: drag.piece, target: target)), expecting: drag.revision)
         } else if let problem = drag.problem {
             message = String(localized: problem.message)
         }
@@ -290,21 +282,6 @@ final class BrowserLayoutEditorSession {
             }
         }
         return nil
-    }
-
-    /// `layout` with each address field a drag takes `piece` out of or puts
-    /// it into naming the buttons it holds, as today's field holds them,
-    /// so the core moves the button the field shows and keeps the others.
-    private func namingHeld(in layout: DeviceLayout, for piece: LayoutPiece, target: Target) -> DeviceLayout {
-        let plan = BrowserLayoutPlan(editing: layout)
-        let fields = (layout.regions.flatMap(\.items) + layout.corners.flatMap(\.items))
-            .flatMap(BrowserLayoutPlan.pieces(in:))
-            .filter { $0.kind.holdsButtons && $0.holds == nil }
-        return fields.reduce(layout) { named, field in
-            let held = plan.heldButtons(of: field)
-            guard field.id == target.field || held.contains(where: { $0.id == piece.id }) else { return named }
-            return editing(.resizeLayoutPiece(ResizeLayoutPiece(piece: field.holding(held))), in: named)
-        }
     }
 
     // MARK: - Actions - Pointer
@@ -364,33 +341,35 @@ final class BrowserLayoutEditorSession {
     /// while its handle is dragged, where the core keeps it so.
     func size(_ piece: LayoutPiece) {
         guard let shown, drag == nil else { return }
-        let candidate = editing(.resizeLayoutPiece(ResizeLayoutPiece(piece: piece)), in: shown)
+        let edit = Self.sizing(piece)
+        let candidate = editing(edit, in: shown)
         guard problem(in: candidate) == nil else { return }
-        let draft = candidate == shown ? nil : candidate
-        guard sizing != draft else { return }
-        sizing = draft
-        drafter?()
+        draftSizing(edit, candidate == shown ? nil : candidate)
     }
 
-    /// Shows `piece` and `other` splitting the room they share by
-    /// `weights` while the line between them is dragged, which `endSizing`
+    /// Shows `piece` and `other` splitting the room they share as `share`
+    /// says while the line between them is dragged, which `endSizing`
     /// keeps.
-    func draftShare(_ piece: LayoutPiece, with other: LayoutPiece, weights: (Int, Int)) {
+    func draftShare(_ piece: LayoutPiece, with other: LayoutPiece, share: LayoutShare) {
         guard let shown, drag == nil else { return }
-        let candidate = editing(
-            .shareLayoutRoom(ShareLayoutRoom(piece: piece, weight: weights.0, other: other, otherWeight: weights.1)),
-            in: shown)
-        let draft = candidate == shown ? nil : candidate
+        let edit = LayoutEdit.shareLayoutRoom(ShareLayoutRoom(id: piece.id, otherID: other.id, share: share))
+        let candidate = editing(edit, in: shown)
+        draftSizing(edit, candidate == shown ? nil : candidate)
+    }
+
+    private func draftSizing(_ edit: LayoutEdit, _ draft: DeviceLayout?) {
         guard sizing != draft else { return }
         sizing = draft
+        sizingEdit = draft == nil ? nil : edit
         drafter?()
     }
 
     /// Keeps the size the handle was let go at, as a change Undo takes back.
     func endSizing() {
-        guard let sizing else { return }
-        self.sizing = nil
-        commit(sizing)
+        guard sizing != nil, let sizingEdit else { return }
+        sizing = nil
+        self.sizingEdit = nil
+        change(sizingEdit)
         drafter?()
     }
 
@@ -398,7 +377,16 @@ final class BrowserLayoutEditorSession {
     func cancelSizing() {
         guard sizing != nil else { return }
         sizing = nil
+        sizingEdit = nil
         drafter?()
+    }
+
+    /// The edit that sizes the piece `piece` names as it now stands: its
+    /// units, whether it grows, and the columns it takes and leaves empty
+    /// before it, and nothing else of it.
+    private static func sizing(_ piece: LayoutPiece) -> LayoutEdit {
+        .sizeLayoutPiece(
+            SizeLayoutPiece(id: piece.id, units: piece.units, grows: piece.grows, breadth: piece.breadth, lead: piece.lead))
     }
 
     // MARK: - Actions - Opening
@@ -409,42 +397,39 @@ final class BrowserLayoutEditorSession {
     func draftOpening(_ edge: LayoutEdge, isOpen: Bool) {
         guard let shown, drag == nil, sizing == nil, isOpen != (opening != nil) else { return }
         guard isOpen else {
-            opening = nil
-            drafter?()
+            cancelOpening()
             return
         }
-        let candidate = editing(
-            .openLayoutEdge(OpenLayoutEdge(edge: edge, extent: Double(LayoutEdge.standardSideWidth))), in: shown)
+        let edit = LayoutEdit.openLayoutEdge(OpenLayoutEdge(edge: edge, extent: Double(LayoutEdge.standardSideWidth)))
+        let candidate = editing(edit, in: shown)
         if let problem = problem(in: candidate) {
             message = String(localized: problem.message)
             return
         }
-        opening = candidate
+        draftOpening(edit, candidate)
+    }
+
+    private func draftOpening(_ edit: LayoutEdit, _ draft: DeviceLayout?) {
+        opening = draft
+        openingEdit = draft == nil ? nil : edit
         drafter?()
     }
 
     /// Keeps the side its grip opened, `extent` wide, as a change Undo
     /// takes back.
     func endOpening(_ edge: LayoutEdge, extent: Double) {
-        guard opening != nil, let shown else { return }
+        guard opening != nil else { return }
         opening = nil
-        commit(
-            editing(
-                .openLayoutEdge(OpenLayoutEdge(edge: edge, extent: BrowserLayoutEdit.settledWidth(extent))), in: shown))
+        openingEdit = nil
+        change(.openLayoutEdge(OpenLayoutEdge(edge: edge, extent: extent)))
         drafter?()
     }
 
     /// Opens the closed region along `edge` at its standard depth, as a
     /// click on its grip does.
     func open(_ edge: LayoutEdge) {
-        guard let shown, drag == nil else { return }
-        let candidate = editing(
-            .openLayoutEdge(OpenLayoutEdge(edge: edge, extent: Double(LayoutEdge.standardSideWidth))), in: shown)
-        if let problem = problem(in: candidate) {
-            message = String(localized: problem.message)
-            return
-        }
-        commit(candidate)
+        guard drag == nil else { return }
+        change(.openLayoutEdge(OpenLayoutEdge(edge: edge, extent: Double(LayoutEdge.standardSideWidth))))
     }
 
     /// Shows the bar along `edge` `rows` rows tall, or closed at none, while
@@ -453,49 +438,36 @@ final class BrowserLayoutEditorSession {
     /// when `rows` is what it has.
     func draftRows(of edge: LayoutEdge, _ rows: Int) {
         guard let shown, drag == nil, sizing == nil else { return }
-        let candidate = editing(.setLayoutBarRows(SetLayoutBarRows(edge: edge, rows: rows)), in: shown)
+        let edit = LayoutEdit.setLayoutBarRows(SetLayoutBarRows(edge: edge, rows: rows))
+        let candidate = editing(edit, in: shown)
         let draft = candidate == shown ? nil : candidate
         guard draft != opening else { return }
         if let draft, let problem = problem(in: draft) {
             message = String(localized: problem.message)
             return
         }
-        opening = draft
-        drafter?()
+        draftOpening(edit, draft)
     }
 
     /// Sets the bar along `edge` `rows` rows tall, from its settings, as a
     /// change Undo takes back: it keeps a row for each that holds pieces.
     func setRows(of edge: LayoutEdge, _ rows: Int) {
-        guard let shown else { return }
-        let candidate = editing(.setLayoutBarRows(SetLayoutBarRows(edge: edge, rows: rows)), in: shown)
-        guard candidate != shown else { return }
-        if let problem = problem(in: candidate) {
-            message = String(localized: problem.message)
-            return
-        }
-        commit(candidate)
+        change(.setLayoutBarRows(SetLayoutBarRows(edge: edge, rows: rows)))
     }
 
     /// Has the piece `id` in a two-row bar take both its rows, or its own
     /// row again, as a change Undo takes back.
     func setSpansRows(of id: UUID, _ spans: Bool) {
-        guard let shown else { return }
-        let candidate = editing(.spanLayoutBarRows(SpanLayoutBarRows(id: id, spans: spans)), in: shown)
-        guard candidate != shown else { return }
-        if let problem = problem(in: candidate) {
-            message = String(localized: problem.message)
-            return
-        }
-        commit(candidate)
+        change(.spanLayoutBarRows(SpanLayoutBarRows(id: id, spans: spans)))
     }
 
     /// Keeps the rows a bar's grabber, or its grip, was let go at, as a
     /// change Undo takes back.
     func endRows() {
-        guard let opening else { return }
-        self.opening = nil
-        commit(opening)
+        guard opening != nil, let openingEdit else { return }
+        opening = nil
+        self.openingEdit = nil
+        change(openingEdit)
         drafter?()
     }
 
@@ -512,6 +484,7 @@ final class BrowserLayoutEditorSession {
     func cancelOpening() {
         guard opening != nil else { return }
         opening = nil
+        openingEdit = nil
         drafter?()
     }
 
@@ -541,16 +514,16 @@ final class BrowserLayoutEditorSession {
             message = String(localized: problem.message)
             return
         }
+        // The width its handle is let go at is kept by itself.
         opening = draft
+        openingEdit = nil
         drafter?()
     }
 
     /// Lets go of the form a side's dragged handle drew it in, once the
     /// width it was let go at is kept, or the drag ends without one.
     func endExtent() {
-        guard opening != nil else { return }
-        opening = nil
-        drafter?()
+        cancelOpening()
     }
 
     /// Says a drag on the side along `edge` met the narrowest a wide side
@@ -599,129 +572,105 @@ final class BrowserLayoutEditorSession {
         guard let selection, let shown, let place = BrowserLayoutEdit.place(of: selection, in: shown),
             !place.piece.kind.isRequired
         else { return }
-        let candidate = editing(.removeLayoutPiece(RemoveLayoutPiece(id: selection)), in: shown)
-        if let problem = problem(in: candidate) {
+        let edit = LayoutEdit.removeLayoutPiece(RemoveLayoutPiece(id: selection))
+        if let problem = problem(in: editing(edit, in: shown)) {
             message = String(localized: problem.message)
             return
         }
         selectNext()
         if self.selection == selection { self.selection = nil }
-        commit(candidate)
+        change(edit)
     }
 
     private func step(_ place: BrowserLayoutEdit.Place, backwards: Bool) {
-        guard let shown else { return }
         let index = place.index + (backwards ? -1 : 1)
         guard (0..<place.count).contains(index) else { return }
-        let candidate = editing(.moveLayoutPiece(MoveLayoutPiece(piece: place.piece, target: place.target(index))), in: shown)
-        if let problem = problem(in: candidate) {
-            message = String(localized: problem.message)
-            return
-        }
-        commit(candidate)
+        change(.moveLayoutPiece(MoveLayoutPiece(piece: place.piece, target: place.target(index))))
     }
 
     // MARK: - Actions - Changes
 
     /// Takes `piece` out of the layout.
     func remove(_ piece: LayoutPiece) {
-        guard let shown else { return }
-        commit(editing(.removeLayoutPiece(RemoveLayoutPiece(id: piece.id)), in: shown))
+        remove(id: piece.id)
+    }
+
+    /// Takes the piece or the button an address field holds `id` out of the
+    /// layout.
+    func remove(id: UUID) {
+        change(.removeLayoutPiece(RemoveLayoutPiece(id: id)))
     }
 
     /// Adds a piece of `kind` where it first fits: the top bar, then the
     /// sidebar, then the other edges.
     func add(_ kind: LayoutPieceKind) {
         guard let shown else { return }
-        let candidate = editing(.addLayoutPiece(AddLayoutPiece(kind: kind, id: UUID())), in: shown)
-        guard candidate == shown else {
-            commit(candidate)
+        let edit = LayoutEdit.addLayoutPiece(AddLayoutPiece(kind: kind, id: UUID()))
+        guard editing(edit, in: shown) == shown else {
+            change(edit)
             return
         }
         message = String(localized: "There’s no room for \(String(localized: kind.title)).")
     }
 
-    /// Makes `field` hold `holds`, in order, or says why it can't.
-    func hold(_ holds: [LayoutHeldButton], in field: LayoutPiece) {
-        guard let shown else { return }
-        let candidate = editing(.resizeLayoutPiece(ResizeLayoutPiece(piece: field.holding(holds))), in: shown)
-        if let problem = problem(in: candidate) {
-            message = String(localized: problem.message)
-            return
-        }
-        commit(candidate)
+    /// Has `field` hold a new button of `kind` at its start when `leads`, or
+    /// else at its end, nearest the address.
+    func hold(_ kind: LayoutPieceKind, in field: LayoutPiece, leads: Bool) {
+        change(.holdLayoutButton(HoldLayoutButton(fieldID: field.id, kind: kind, id: UUID(), leads: leads)))
+    }
+
+    /// Stands the button `held` at its field's start when `leads`, or else
+    /// at its end, floating over the address when `showsOnHover`.
+    func set(_ held: LayoutHeldButton, leads: Bool, showsOnHover: Bool) {
+        change(.setLayoutHeldButton(SetLayoutHeldButton(id: held.id, leads: leads, showsOnHover: showsOnHover)))
     }
 
     /// Keeps `piece` at the size it now has.
     func resize(_ piece: LayoutPiece) {
-        guard let shown else { return }
-        commit(editing(.resizeLayoutPiece(ResizeLayoutPiece(piece: piece)), in: shown))
+        change(Self.sizing(piece))
     }
 
     /// Shares what a side has left between `piece` and `other`, the two
-    /// that grow there, by `weights`, in one change.
-    func share(_ piece: LayoutPiece, with other: LayoutPiece, weights: (Int, Int)) {
-        guard let shown else { return }
-        commit(
-            editing(
-                .shareLayoutRoom(
-                    ShareLayoutRoom(piece: piece, weight: weights.0, other: other, otherWeight: weights.1)),
-                in: shown))
+    /// that grow there, as `share` says, in one change.
+    func share(_ piece: LayoutPiece, with other: LayoutPiece, share: LayoutShare) {
+        change(.shareLayoutRoom(ShareLayoutRoom(id: piece.id, otherID: other.id, share: share)))
     }
 
-    /// Makes the side along `edge` `extent` wide, rounded to a rail or a
-    /// wide side.
+    /// Makes the side along `edge` as wide as it settles nearest `extent`:
+    /// a rail or a wide side.
     func setWidth(of edge: LayoutEdge, to extent: Double) {
-        guard let shown else { return }
-        commit(
-            editing(
-                .setLayoutSideWidth(SetLayoutSideWidth(edge: edge, extent: BrowserLayoutEdit.settledWidth(extent))),
-                in: shown))
+        change(.setLayoutSideWidth(SetLayoutSideWidth(edge: edge, extent: extent)))
     }
 
     /// Hides the region along `edge` until the pointer reaches it, or keeps
     /// it shown.
     func setAutoHides(_ edge: LayoutEdge, _ autoHides: Bool) {
-        guard let shown else { return }
-        commit(editing(.setLayoutEdgeAutoHides(SetLayoutEdgeAutoHides(edge: edge, autoHides: autoHides)), in: shown))
+        change(.setLayoutEdgeAutoHides(SetLayoutEdgeAutoHides(edge: edge, autoHides: autoHides)))
     }
 
     /// Hides the region along `edge` along with the sidebar, or keeps it
     /// when the sidebar hides.
     func setHidesWithSidebar(_ edge: LayoutEdge, _ hides: Bool) {
-        guard let shown else { return }
-        commit(
-            editing(
-                .setLayoutEdgeHidesWithSidebar(SetLayoutEdgeHidesWithSidebar(edge: edge, hidesWithSidebar: hides)),
-                in: shown))
+        change(.setLayoutEdgeHidesWithSidebar(SetLayoutEdgeHidesWithSidebar(edge: edge, hidesWithSidebar: hides)))
     }
 
     /// Turns the layout round, each side moving to the window's other side
     /// with its corners, and keeps new layouts and presets on that side.
-    /// Today's layout follows the setting itself.
     func mirror() {
-        guard let shown else { return }
-        let appearance = BrowserDeviceAppearanceStore.shared
-        appearance.sidebarOnRight.toggle()
+        follow()
+        guard let revision else { return }
         // What is picked crosses the window with the layout.
         switch selected {
         case .region(let edge): selected = .region(BrowserLayoutEdit.mirrored(edge))
         case .corner(let corner): selected = .corner(BrowserLayoutEdit.mirrored(corner))
         case .piece, nil: break
         }
-        guard shown.isCustomized else { return }
-        commit(editing(.mirrorLayout(MirrorLayout()), in: shown))
+        send(MirrorDeviceLayout(expectedRevision: revision))
     }
 
     /// Gives `corner` to its side, its bar, or to itself.
     func give(_ corner: LayoutCorner, to owner: LayoutCornerOwner) {
-        guard let shown else { return }
-        let candidate = editing(.giveLayoutCorner(GiveLayoutCorner(corner: corner, owner: owner)), in: shown)
-        if let problem = problem(in: candidate) {
-            message = String(localized: problem.message)
-            return
-        }
-        commit(candidate)
+        change(.giveLayoutCorner(GiveLayoutCorner(corner: corner, owner: owner)))
     }
 
     func apply(_ preset: LayoutPreset) {
@@ -737,18 +686,18 @@ final class BrowserLayoutEditorSession {
         send(ResetDeviceLayout(expectedRevision: revision))
     }
 
+    /// Takes back the last change to the layout, made in any window.
     func undo() {
         follow()
-        guard let shown, let previous = undoStack.last, restore(previous) else { return }
-        undoStack.removeLast()
-        redoStack.append(shown)
+        guard let revision else { return }
+        send(UndoLayoutChange(expectedRevision: revision))
     }
 
+    /// Makes the last change Undo took back again.
     func redo() {
         follow()
-        guard let shown, let next = redoStack.last, restore(next) else { return }
-        redoStack.removeLast()
-        undoStack.append(shown)
+        guard let revision else { return }
+        send(RedoLayoutChange(expectedRevision: revision))
     }
 
     // MARK: - Actions - Core
@@ -759,56 +708,33 @@ final class BrowserLayoutEditorSession {
         try? core.query(PresetDeviceLayout(preset: preset))
     }
 
-    /// What the core says against `candidate`, or nil when it would keep it.
-    /// `layout` as `edit` leaves it, made by the core.
+    /// `layout` as `edit` leaves it, made by the core, to draw before the
+    /// change is kept.
     private func editing(_ edit: LayoutEdit, in layout: DeviceLayout) -> DeviceLayout {
         (try? core.query(EditDeviceLayout(layout: layout, edit: edit, facts: .current)))?.layout ?? layout
     }
 
+    /// What the core says against `candidate`, or nil when it would keep it.
     func problem(in candidate: DeviceLayout) -> LayoutProblem? {
-        return (try? core.query(CheckDeviceLayout(layout: candidate)))?.problem
+        (try? core.query(CheckDeviceLayout(layout: candidate)))?.problem
     }
 
-    private func commit(_ candidate: DeviceLayout) {
+    /// Has the core make `edit` to the layout this session read, or to the
+    /// one at `revision`, as a change Undo takes back.
+    private func change(_ edit: LayoutEdit, expecting revision: Int64? = nil) {
         follow()
-        guard let revision else { return }
-        send(ReviseDeviceLayout(layout: candidate, expectedRevision: revision))
+        guard let revision = revision ?? self.revision else { return }
+        send(ChangeDeviceLayout(edit: edit, facts: .current, expectedRevision: revision))
     }
 
-    /// Sends one change made over the layout this session read, which Undo
-    /// can then take back.
+    /// Sends one change made over the layout this session read.
     private func send(_ intent: some Intent) {
-        guard let previous = shown else { return }
         do throws(Rejection) {
             _ = try core.send(intent)
             revision = core.state.deviceLayout?.revision
-            if core.state.deviceLayout != previous {
-                undoStack.append(previous)
-                if undoStack.count > Self.historyLimit { undoStack.removeFirst() }
-                redoStack = []
-            }
             message = nil
         } catch {
             refuse(error)
-        }
-    }
-
-    /// Puts `layout` back, the person's settings when it followed them.
-    /// Whether the core took it.
-    private func restore(_ layout: DeviceLayout) -> Bool {
-        guard let revision else { return false }
-        do throws(Rejection) {
-            if layout.isCustomized {
-                _ = try core.send(ReviseDeviceLayout(layout: layout, expectedRevision: revision))
-            } else {
-                _ = try core.send(ResetDeviceLayout(expectedRevision: revision))
-            }
-            self.revision = core.state.deviceLayout?.revision
-            message = nil
-            return true
-        } catch {
-            refuse(error)
-            return false
         }
     }
 

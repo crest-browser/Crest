@@ -66,8 +66,10 @@ public sealed class LayoutEdge {
     public bool IsSide { get; }
 
     /// Which way the window's middle lies from the edge, a step across and
-    /// down: what stands along the edge reaches into the window that way.
-    internal CarryPoint Inward { get; }
+    /// down: what stands along the edge reaches into the window that way, as
+    /// a carried tab's drop zones float and as a list or popover opens from
+    /// a button there.
+    public CarryPoint Inward { get; }
 
     #endregion
 

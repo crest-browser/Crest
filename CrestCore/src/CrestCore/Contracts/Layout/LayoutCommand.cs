@@ -30,13 +30,13 @@ public sealed class LayoutCommand {
     public static readonly LayoutCommand OpenNewTab = new(name: "openNewTab");
 
     /// Opens the shown Space's Library, or closes it.
-    public static readonly LayoutCommand ToggleLibrary = new(name: "toggleLibrary");
+    public static readonly LayoutCommand ToggleLibrary = new(name: "toggleLibrary", opensLibrary: true);
 
     /// Lays every Space out over the window, or puts them away.
     public static readonly LayoutCommand ShowSpaceManager = new(name: "showSpaceManager");
 
     /// Opens the Library on the downloads.
-    public static readonly LayoutCommand ShowDownloads = new(name: "showDownloads");
+    public static readonly LayoutCommand ShowDownloads = new(name: "showDownloads", opensLibrary: true);
 
     /// Shares the shown page's cleaned link.
     public static readonly LayoutCommand SharePage = new(name: "sharePage");
@@ -45,10 +45,10 @@ public sealed class LayoutCommand {
     public static readonly LayoutCommand CopyLink = new(name: "copyLink");
 
     /// Opens the Library on the shown Space's archive of closed tabs.
-    public static readonly LayoutCommand ShowArchive = new(name: "showArchive");
+    public static readonly LayoutCommand ShowArchive = new(name: "showArchive", opensLibrary: true);
 
     /// Opens the Library on the shown Space's history.
-    public static readonly LayoutCommand ShowHistory = new(name: "showHistory");
+    public static readonly LayoutCommand ShowHistory = new(name: "showHistory", opensLibrary: true);
 
     /// Lists the shown Space's extensions beside the button, so it never
     /// works from a menu.
@@ -69,13 +69,17 @@ public sealed class LayoutCommand {
     /// button away. One that shows what it opens beside its button doesn't.
     public bool WorksFromMenu { get; }
 
+    /// Whether the command opens the Library, or a part of it.
+    public bool OpensLibrary { get; }
+
     #endregion
 
     #region Constructors
 
-    private LayoutCommand(string name, bool worksFromMenu = true) {
+    private LayoutCommand(string name, bool worksFromMenu = true, bool opensLibrary = false) {
         Name = name;
         WorksFromMenu = worksFromMenu;
+        OpensLibrary = opensLibrary;
     }
 
     #endregion

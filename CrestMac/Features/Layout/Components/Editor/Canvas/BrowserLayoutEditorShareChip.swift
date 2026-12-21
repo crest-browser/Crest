@@ -6,7 +6,7 @@ import SwiftUI
 struct BrowserLayoutEditorShareChip: View {
     // MARK: - Variables
 
-    let share: BrowserLayoutShare
+    let share: LayoutShare
 
     // MARK: - Actions - Presentation
 

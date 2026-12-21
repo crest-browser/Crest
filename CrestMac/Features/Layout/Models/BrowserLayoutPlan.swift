@@ -337,6 +337,13 @@ struct BrowserLayoutPlan {
     /// How narrow the page and the sides may stand, as the core measures
     /// them, once the plan is measured.
     private(set) var measures: LayoutMeasures?
+    /// The piece a page's prompts ask from, once the core places the
+    /// window.
+    private(set) var siteRoute: UUID?
+    /// The window's edge the Library's own sidebar slides in from, as the
+    /// core places the window: that of the side or the end of the bar that
+    /// holds a button opening it.
+    private(set) var libraryEdge = HorizontalEdge.leading
     /// The core that measures the plan.
     private var core: CrestCore?
 
@@ -429,6 +436,8 @@ struct BrowserLayoutPlan {
     /// hides, and the sidebar without them. Without one, each keeps its own.
     @MainActor func placed(_ placement: WindowPlacement?) -> BrowserLayoutPlan {
         var plan = self
+        plan.siteRoute = placement?.siteRoute
+        plan.libraryEdge = placement.map { $0.libraryEdge == .trailing ? .trailing : .leading } ?? primary?.edge ?? .leading
         for edge in placement?.edges ?? [] {
             if plan.top?.region.edge == edge.edge {
                 if !edge.rows.isEmpty { plan.top?.placedLines = edge.rows }
@@ -568,24 +577,12 @@ struct BrowserLayoutPlan {
         )
     }
 
-    /// Whether a Site Controls piece of its own stands where it shows, in a
-    /// side or a bar that doesn't hide, so the page's prompts ask there and
-    /// the address field drops its own button.
-    @MainActor var showsSiteControlsAlone: Bool {
-        let regions =
-            [primary?.region, secondary?.region] + [top, bottom].map { $0?.hides == false ? $0?.region : nil }
-        let items = regions.compactMap { $0 }.flatMap(\.items) + ownCorners.flatMap(\.items)
-        return items.contains { Self.pieces(in: $0).contains { $0.kind == .siteControls } }
-    }
-
-    /// Whether an address field stands where it carries the Site Controls:
-    /// in a bar or a wide side. A rail's field is only Open Location.
-    @MainActor var placesFieldWithSiteControls: Bool {
-        let regions =
-            [primary, secondary].compactMap { $0 }.filter { !$0.isRail }.map(\.region)
-            + [top, bottom].compactMap { $0?.region }
-        let items = regions.flatMap(\.items) + ownCorners.flatMap(\.items)
-        return items.contains { Self.pieces(in: $0).contains { $0.kind == .addressField } }
+    /// Whether a page's prompts ask from `piece`, as the core places the
+    /// window: a Site Controls piece of its own where it shows, else the
+    /// address field, else a Site Controls piece wherever it stands. None
+    /// does before the core places the window, as in the editor.
+    func asksFrom(_ piece: LayoutPiece) -> Bool {
+        piece.id == siteRoute
     }
 
     /// Whether the address field stands on screen as a field: in a bar or a
@@ -608,61 +605,30 @@ struct BrowserLayoutPlan {
         (primary?.holdsWindowButtons ?? false) && !lendsWindowButtons
     }
 
-    /// Whether a page's prompts ask in the sidebar: where the sidebar holds
-    /// the Site Controls, or the address field with none standing alone.
-    @MainActor var sidebarHoldsSiteRoute: Bool {
-        guard let primary else { return false }
-        let pieces = primary.region.items.flatMap(Self.pieces)
-        if showsSiteControlsAlone { return pieces.contains { $0.kind == .siteControls } }
-        return pieces.contains { $0.kind == .addressField }
+    /// Whether a page's prompts ask in the sidebar: where the piece they
+    /// ask from stands in it.
+    var sidebarHoldsSiteRoute: Bool {
+        guard let primary, let siteRoute else { return false }
+        return primary.region.items.flatMap(Self.pieces).contains { $0.id == siteRoute }
     }
 
     /// Whether the layout places a piece of `kind` anywhere, a button the
     /// address field holds among them.
-    @MainActor func places(_ kind: LayoutPieceKind) -> Bool {
+    func places(_ kind: LayoutPieceKind) -> Bool {
         let items = layout.regions.flatMap(\.items) + layout.corners.flatMap(\.items)
         return items.contains { item in
             Self.pieces(in: item).contains { piece in
-                piece.kind == kind || (piece.kind.holdsButtons && heldButtons(of: piece).contains { $0.kind == kind })
+                piece.kind == kind || heldButtons(of: piece).contains { $0.kind == kind }
             }
         }
     }
 
     // MARK: - Actions - Library
 
-    /// The kinds of button that open the Library.
-    static let opensLibrary: Set<LayoutPieceKind> = [.library, .archive, .history, .downloads]
-
     /// Whether the Library opens as a sidebar of its own over the page:
     /// where no wide side holds the Space's pieces for it to cover.
     var libraryStandsAlone: Bool {
         primary?.mountsPager != true
-    }
-
-    /// The window's edge the Library's own sidebar slides in from: that of
-    /// the side holding a button that opens it, or of the end of the bar
-    /// the button stands toward. A button before a bar row's first piece
-    /// that grows stands toward its start, one after it toward its end.
-    @MainActor var libraryEdge: HorizontalEdge {
-        let opens = { (piece: LayoutPiece) in
-            Self.opensLibrary.contains(piece.kind)
-                || (piece.kind.holdsButtons && heldButtons(of: piece).contains { Self.opensLibrary.contains($0.kind) })
-        }
-        for side in [primary, secondary].compactMap({ $0 })
-        where side.region.items.contains(where: { Self.pieces(in: $0).contains(where: opens) }) {
-            return side.edge
-        }
-        for bar in [top, bottom].compactMap({ $0 }) {
-            for row in bar.rows {
-                let pieces = Self.pieces(in: .layoutRow(row))
-                guard let index = pieces.firstIndex(where: opens) else { continue }
-                if let growing = pieces.firstIndex(where: \.grows), growing != index {
-                    return index < growing ? .leading : .trailing
-                }
-                return index * 2 < pieces.count ? .leading : .trailing
-            }
-        }
-        return primary?.edge ?? .leading
     }
 
     // MARK: - Actions - Corners
@@ -770,32 +736,9 @@ struct BrowserLayoutPlan {
 
     // MARK: - Actions - Held Buttons
 
-    /// The identities today's field gives the buttons it holds, which keep
-    /// them once the person names the field's buttons.
-    private nonisolated static let standardSiteControlsID = UUID(uuidString: "8E1B6C1A-3F0D-4C52-9A0B-5D1B2E7C4F10")!
-    private nonisolated static let standardCopyLinkID = UUID(uuidString: "8E1B6C1A-3F0D-4C52-9A0B-5D1B2E7C4F11")!
-
-    /// The buttons today's field holds at its end, from the address out:
-    /// Copy Link while the person turned it on, then the Site Controls,
-    /// unless they stand on their own.
-    nonisolated static func standardHolds(showsSiteControls: Bool, showsCopyLink: Bool) -> [LayoutHeldButton] {
-        var holds: [LayoutHeldButton] = []
-        if showsCopyLink {
-            holds.append(LayoutHeldButton(id: standardCopyLinkID, kind: .copyLink, leads: false, showsOnHover: false))
-        }
-        if showsSiteControls {
-            holds.append(
-                LayoutHeldButton(id: standardSiteControlsID, kind: .siteControls, leads: false, showsOnHover: false))
-        }
-        return holds
-    }
-
-    /// The buttons `field` holds, in order: those it names, or today's.
-    @MainActor func heldButtons(of field: LayoutPiece) -> [LayoutHeldButton] {
-        field.holds
-            ?? Self.standardHolds(
-                showsSiteControls: !showsSiteControlsAlone,
-                showsCopyLink: BrowserDeviceAppearanceStore.shared.address.showsCopyURLButton)
+    /// The buttons `field` holds, in order, as the core names them.
+    nonisolated func heldButtons(of field: LayoutPiece) -> [LayoutHeldButton] {
+        field.holds ?? []
     }
 
     // MARK: - Actions - Items

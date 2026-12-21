@@ -82,10 +82,6 @@ protocol BrowserLayoutComponentRenderer: View {
     associatedtype RowMark: View = BrowserLayoutDiagramDot
     associatedtype ColumnMark: View = BrowserLayoutDiagramLine
 
-    /// The group the editor's tray offers the component in, or nil for one
-    /// it doesn't offer, as the window keeps it where it is.
-    @MainActor static var traySection: BrowserLayoutTraySection? { get }
-
     /// The renderer of the piece `slot` holds.
     init(slot: BrowserLayoutComponentSlot)
 

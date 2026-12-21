@@ -137,13 +137,6 @@ enum BrowserLayoutEdit {
     private static func rows(of edge: LayoutEdge, in layout: DeviceLayout) -> [LayoutRow] {
         layout.regions.first { $0.edge == edge }?.items.compactMap(BrowserLayoutPlan.row) ?? []
     }
-
-    /// `width` settled to a side's: a rail one unit wide, or a wide side on
-    /// a whole number of columns, whichever it is nearer.
-    static func settledWidth(_ width: Double) -> Double {
-        Double(BrowserLayoutGrid.settled(CGFloat(width)))
-    }
-
 }
 
 extension LayoutPieceKind {
@@ -169,11 +162,5 @@ extension LayoutPiece {
             id: id, kind: kind, units: units ?? self.units, grows: grows ?? self.grows,
             breadth: breadth ?? self.breadth,
             weight: weight ?? self.weight, holds: holds, lead: lead ?? self.lead)
-    }
-
-    /// The piece holding `holds`, its size kept.
-    func holding(_ holds: [LayoutHeldButton]) -> LayoutPiece {
-        LayoutPiece(
-            id: id, kind: kind, units: units, grows: grows, breadth: breadth, weight: weight, holds: holds, lead: lead)
     }
 }

@@ -140,6 +140,12 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
     /// platform's reader keeps exactly. A layout there takes no more changes.
     public const long MaximumRevision = 9_007_199_254_740_991;
 
+    /// The identities of the Site Controls and Copy Link an address field
+    /// holds as today's, the same each time, so an edit made to one stays
+    /// attached to it. A layout holds one address field.
+    private static readonly Guid StandardSiteControls = new("8E1B6C1A-3F0D-4C52-9A0B-5D1B2E7C4F10");
+    private static readonly Guid StandardCopyLink = new("8E1B6C1A-3F0D-4C52-9A0B-5D1B2E7C4F11");
+
     #endregion
 
     #region Actions - Regions
@@ -230,6 +236,27 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
             Corners = [.. LayoutCorner.All.Select(Corner).Where(corner => corner.Items.Count > 0
                 || (corner.Owner != LayoutCornerOwner.Side && IsOpen(corner.Corner.Side) && IsOpen(corner.Corner.Bar)))]
         };
+    }
+
+    #endregion
+
+    #region Actions - Held buttons
+
+    /// This layout with each address field that names no buttons of its own
+    /// given today's, at its end: Copy Link where `showsCopyLink`, then the
+    /// Site Controls, each unless the layout places one of its own. A field
+    /// that names them keeps them, so an edit moves the button a field
+    /// shows and keeps the others.
+    internal DeviceLayout NamingHolds(bool showsCopyLink) {
+        var fields = Pieces().Where(piece => piece.Kind.HoldsButtons && piece.Holds is null).ToList();
+        if (fields.Count == 0) return this;
+        var placed = Pieces().Select(piece => piece.Kind).ToHashSet();
+        List<LayoutHeldButton> holds = [];
+        if (showsCopyLink && !placed.Contains(LayoutPieceKind.CopyLink))
+            holds.Add(new(StandardCopyLink, LayoutPieceKind.CopyLink, Leads: false, ShowsOnHover: false));
+        if (!placed.Contains(LayoutPieceKind.SiteControls))
+            holds.Add(new(StandardSiteControls, LayoutPieceKind.SiteControls, Leads: false, ShowsOnHover: false));
+        return fields.Aggregate(this, (layout, field) => layout.Resizing(field with { Holds = holds }));
     }
 
     #endregion

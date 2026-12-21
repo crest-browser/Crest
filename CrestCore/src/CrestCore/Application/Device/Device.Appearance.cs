@@ -29,11 +29,14 @@ internal sealed partial class Device {
             var revised = revise(appearance).Bounded();
             if (revised.Equals(appearance)) return;
             var before = appearance;
+            var shown = ShownLayout();
             appearance = revised;
-            var layoutChanged = FollowSettingsInLayout(before);
+            // A layout that names no buttons for its address field shows
+            // today's, which follow the settings too.
+            var layoutChanged = FollowSettingsInLayout(before) || !ShownLayout().Equals(shown);
             storage?.EnqueueDevice(Records());
             changes.Publish(new DeviceAppearanceChanged(appearance));
-            if (layoutChanged) changes.Publish(new DeviceLayoutChanged(ShownLayout()));
+            if (layoutChanged) changes.Publish(LayoutChange());
         }
     }
 

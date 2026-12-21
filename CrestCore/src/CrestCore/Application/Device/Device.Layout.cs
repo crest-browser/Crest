@@ -16,11 +16,23 @@ internal sealed partial class Device {
     /// item back after another left it out still saves it whole.
     private readonly DeviceLayoutItems keptLayoutItems = DeviceLayoutItems.None;
 
+    /// The changes made to the layout while the app runs, which Undo takes
+    /// back and Redo makes again.
+    private readonly DeviceLayoutHistory layoutHistory = new();
+
     /// The layout windows show: the person's own, or until they customize it,
     /// the one today's settings describe, at the revision the device holds.
     internal DeviceLayout Layout {
         get {
             lock (gate) return ShownLayout();
+        }
+    }
+
+    /// The layout windows show and what its history holds, as a platform
+    /// starting asks for them.
+    internal DeviceLayoutChanged LayoutChanged {
+        get {
+            lock (gate) return LayoutChange();
         }
     }
 
@@ -37,18 +49,51 @@ internal sealed partial class Device {
     /// holds, and nothing else may take a kept item's identity.
     internal void ReviseLayout(ChangeFeed changes, DeviceLayout candidate, long expected) {
         ArgumentNullException.ThrowIfNull(candidate);
+        lock (gate) Revise(changes, candidate, Editable(expected));
+    }
+
+    /// Makes `edit` to the layout windows show, where `facts` say what the
+    /// platform knows, and keeps what it leaves as the person's layout, when
+    /// the device holds `expected` and the result breaks no rule. An edit
+    /// that changes nothing keeps nothing.
+    internal void ChangeLayout(ChangeFeed changes, LayoutEdit edit, LayoutEditFacts facts, long expected) {
+        ArgumentNullException.ThrowIfNull(edit);
+        ArgumentNullException.ThrowIfNull(facts);
         lock (gate) {
             var shown = Editable(expected);
-            if ((candidate.EdgeProblem() ?? KeptItemProblem(candidate)) is { } broken) throw new Rejected(new LayoutRefused(broken));
-            var revised = candidate.Pruned() with {
-                Schema = DeviceLayout.CurrentSchema,
-                Revision = shown.Revision + 1,
-                IsCustomized = true,
-                IsReadOnly = false
-            };
-            if (revised.Problem() is { } problem) throw new Rejected(new LayoutRefused(problem));
-            if (shown.IsCustomized && revised with { Revision = shown.Revision } == shown) return;
-            KeepLayout(changes, revised);
+            var edited = edit.Applied(shown, facts, CheckLayout);
+            if (!edited.Equals(shown)) Revise(changes, edited, shown);
+        }
+    }
+
+    /// Takes back the last change to the layout, when the device holds
+    /// `expected`: the person's own layout as it stood, or the one today's
+    /// settings describe where it followed them.
+    internal void UndoLayout(ChangeFeed changes, long expected) {
+        lock (gate) {
+            var shown = Editable(expected);
+            if (layoutHistory.Undo(shown) is { } previous) Restore(changes, previous, shown);
+        }
+    }
+
+    /// Makes the last change Undo took back again, when the device holds
+    /// `expected`.
+    internal void RedoLayout(ChangeFeed changes, long expected) {
+        lock (gate) {
+            var shown = Editable(expected);
+            if (layoutHistory.Redo(shown) is { } next) Restore(changes, next, shown);
+        }
+    }
+
+    /// Turns the layout round, when the device holds `expected`: the
+    /// sidebar moves to the window's other side, where new layouts and
+    /// presets then put it too, and the person's own layout turns with it,
+    /// each side crossing the window with its corners.
+    internal void MirrorLayout(ChangeFeed changes, long expected) {
+        lock (gate) {
+            var shown = Editable(expected);
+            ReviseAppearance(changes, appearance => appearance with { SidebarOnRight = !appearance.SidebarOnRight });
+            if (shown.IsCustomized) Revise(changes, shown.Mirrored(), ShownLayout());
         }
     }
 
@@ -69,7 +114,7 @@ internal sealed partial class Device {
         lock (gate) {
             var primary = appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
             var shown = ShownLayout();
-            return preset.Layout(primary, shown.Revision, shown);
+            return preset.Layout(primary, shown.Revision, shown).NamingHolds(appearance.Address.ShowsCopyUrlButton);
         }
     }
 
@@ -88,7 +133,8 @@ internal sealed partial class Device {
         lock (gate) {
             var shown = Editable(expected);
             if (!shown.IsCustomized) return;
-            KeepLayout(changes, new(DeviceLayout.CurrentSchema, shown.Revision + 1, IsCustomized: false, IsReadOnly: false, [], []));
+            layoutHistory.Record(shown);
+            KeepLayout(changes, Following(shown.Revision + 1));
         }
     }
 
@@ -99,9 +145,9 @@ internal sealed partial class Device {
     /// device lock and saves the device.
     private bool FollowSettingsInLayout(DeviceAppearance before) {
         if (keptLayout is { IsCustomized: true, IsReadOnly: false }) return false;
-        if (DeviceLayout.Compatible(before, 0).Regions.SequenceEqual(DeviceLayout.Compatible(appearance, 0).Regions)) return false;
+        if (Described(before).Regions.SequenceEqual(Described(appearance).Regions)) return false;
         if (keptLayout is not { IsReadOnly: true } && (keptLayout?.Revision ?? 0) < DeviceLayout.MaximumRevision)
-            keptLayout = new(DeviceLayout.CurrentSchema, (keptLayout?.Revision ?? 0) + 1, IsCustomized: false, IsReadOnly: false, [], []);
+            keptLayout = Following((keptLayout?.Revision ?? 0) + 1);
         return true;
     }
 
@@ -109,11 +155,47 @@ internal sealed partial class Device {
 
     #region Actions - Support
 
-    /// The layout windows show. The caller holds the device lock.
+    /// The layout windows show, each address field naming the buttons it
+    /// holds. The caller holds the device lock.
     private DeviceLayout ShownLayout() {
-        if (keptLayout is { IsCustomized: true, IsReadOnly: false } customized) return customized;
-        return DeviceLayout.Compatible(appearance, keptLayout?.Revision ?? 0) with { IsReadOnly = keptLayout?.IsReadOnly ?? false };
+        var shown = keptLayout is { IsCustomized: true, IsReadOnly: false } customized
+            ? customized
+            : DeviceLayout.Compatible(appearance, keptLayout?.Revision ?? 0) with { IsReadOnly = keptLayout?.IsReadOnly ?? false };
+        return shown.NamingHolds(appearance.Address.ShowsCopyUrlButton);
     }
+
+    /// The layout `described` settings describe, its fields naming the
+    /// buttons they hold.
+    private static DeviceLayout Described(DeviceAppearance described) =>
+        DeviceLayout.Compatible(described, 0).NamingHolds(described.Address.ShowsCopyUrlButton);
+
+    /// A layout that follows today's settings, at `revision`.
+    private static DeviceLayout Following(long revision) =>
+        new(DeviceLayout.CurrentSchema, revision, IsCustomized: false, IsReadOnly: false, [], []);
+
+    /// Keeps `candidate` as the person's layout in place of `shown`, as a
+    /// change Undo takes back, when it breaks no rule: its edges as they
+    /// come and the rest once it is pruned. Every kept item must be one the
+    /// device holds. The caller holds the device lock.
+    private void Revise(ChangeFeed changes, DeviceLayout candidate, DeviceLayout shown) {
+        if ((candidate.EdgeProblem() ?? KeptItemProblem(candidate)) is { } broken) throw new Rejected(new LayoutRefused(broken));
+        var revised = candidate.Pruned() with {
+            Schema = DeviceLayout.CurrentSchema,
+            Revision = shown.Revision + 1,
+            IsCustomized = true,
+            IsReadOnly = false
+        };
+        if (revised.Problem() is { } problem) throw new Rejected(new LayoutRefused(problem));
+        if (shown.IsCustomized && revised with { Revision = shown.Revision } == shown) return;
+        layoutHistory.Record(shown);
+        KeepLayout(changes, revised);
+    }
+
+    /// Puts `layout` back in place of `shown`, from the history: the
+    /// person's own layout as it stood, or today's settings where it
+    /// followed them.
+    private void Restore(ChangeFeed changes, DeviceLayout layout, DeviceLayout shown) =>
+        KeepLayout(changes, layout.IsCustomized ? layout with { Revision = shown.Revision + 1, IsReadOnly = false } : Following(shown.Revision + 1));
 
     /// The shown layout, which `expected` must name and this build may change.
     private DeviceLayout Editable(long expected) {
@@ -134,8 +216,12 @@ internal sealed partial class Device {
     private void KeepLayout(ChangeFeed changes, DeviceLayout kept) {
         keptLayout = kept;
         storage?.EnqueueDevice(Records());
-        changes.Publish(new DeviceLayoutChanged(ShownLayout()));
+        changes.Publish(LayoutChange());
     }
+
+    /// The layout windows show and what its history holds. The caller holds
+    /// the device lock.
+    private DeviceLayoutChanged LayoutChange() => new(ShownLayout(), layoutHistory.State);
 
     #endregion
 }

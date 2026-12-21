@@ -87,7 +87,7 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
     internal override LayoutProblem? Problem(LayoutPlace place, List<LayoutPieceKind> kinds, HashSet<Guid> identities) {
         if (!identities.Add(Id)) return LayoutProblem.RepeatedIdentity;
         kinds.Add(Kind);
-        if (HeldProblem(kinds, identities) is { } held) return held;
+        if (HeldProblem(place, kinds, identities) is { } held) return held;
         if (Units is < 1 or > MaximumUnits) return LayoutProblem.SizeOutOfRange;
         if (Weight is < 1 or > MaximumWeight) return LayoutProblem.SizeOutOfRange;
         if (Breadth != 0 && !BreadthFits(place)) return LayoutProblem.SizeOutOfRange;
@@ -112,16 +112,17 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
         place.InSideColumn && Kind.SideColumns > 0 && Lead is > 0 and < MaximumBreadth;
 
     /// The first rule the buttons this piece holds break, counting each
-    /// into `kinds` and `identities`: only a piece that holds buttons holds
-    /// any, no more than `MaximumHeld`, each a one-cell button.
-    private LayoutProblem? HeldProblem(List<LayoutPieceKind> kinds, HashSet<Guid> identities) {
+    /// into `identities`, and into `kinds` where it shows them: only a piece
+    /// that holds buttons holds any, no more than `MaximumHeld`, each a
+    /// one-cell button. Down a rail the field is a button that shows none.
+    private LayoutProblem? HeldProblem(LayoutPlace place, List<LayoutPieceKind> kinds, HashSet<Guid> identities) {
         if (Holds is not { Count: > 0 } holds) return null;
         if (!Kind.HoldsButtons) return LayoutProblem.NoForm;
         if (holds.Count > MaximumHeld) return LayoutProblem.TooManyPieces;
         foreach (var held in holds) {
             if (!identities.Add(held.Id)) return LayoutProblem.RepeatedIdentity;
             if (!held.Kind.FitsInField) return LayoutProblem.NoForm;
-            kinds.Add(held.Kind);
+            if (!place.InRail) kinds.Add(held.Kind);
         }
         return null;
     }

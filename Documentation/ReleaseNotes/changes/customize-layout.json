@@ -240,6 +240,22 @@
       "platforms": [
         "ios"
       ]
+    },
+    {
+      "id": "layout-opens-toward-the-window",
+      "category": "improved",
+      "message": "Whatever a button opens comes out of the button toward the middle of the window, wherever the layout puts it: the share sheet, Site Controls, the Downloads and Library list, a widget's card and a folder's tabs open below a button in the top bar, above one in the bottom bar, and beside one in a narrow sidebar.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-undo-across-windows",
+      "category": "improved",
+      "message": "Undo and Redo in Customize Layout reach the last changes made to the layout in any window, rather than starting over when another window changes it, and moving the sidebar to the window's other side undoes in one step. Removing the last Site Controls puts them back in the address field.",
+      "platforms": [
+        "mac"
+      ]
     }
   ]
 }

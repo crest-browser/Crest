@@ -5,8 +5,6 @@ import SwiftUI
 struct BrowserLayoutSpaceSwitcherRenderer: BrowserLayoutComponentRenderer {
     // MARK: - Static Variables
 
-    static let traySection: BrowserLayoutTraySection? = .spaces
-
     /// The most Spaces a rail's Space switcher shows before it scrolls, the
     /// room between them, and how far its ends fade while it does.
     static let railSpacesShown = 6

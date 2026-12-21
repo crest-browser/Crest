@@ -3,10 +3,6 @@ import SwiftUI
 /// The shown Space as a field that grows into a list of every Space to pick
 /// from.
 struct BrowserLayoutSpaceSelectorRenderer: BrowserLayoutComponentRenderer {
-    // MARK: - Static Variables
-
-    static let traySection: BrowserLayoutTraySection? = .spaces
-
     // MARK: - Variables
 
     let slot: BrowserLayoutComponentSlot

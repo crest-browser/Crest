@@ -7,16 +7,15 @@ import SwiftUI
 /// draws its glyph where it stands, which does nothing of its own there, or
 /// a picture of what it shows.
 struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayoutCommandDrawing {
-    // MARK: - Static Variables
-
-    static let traySection: BrowserLayoutTraySection? = .commands
-
     // MARK: - Variables
 
     let slot: BrowserLayoutComponentSlot
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserWindowCommands) private var windowCommands
+    /// The native view behind the Share button, which the share sheet comes
+    /// out of.
+    @State private var shareAnchor = BrowserLayoutAnchor()
 
     private var model: BrowserRootModel { slot.context.model }
     private var context: BrowserLayoutPieceContext { slot.context }
@@ -113,8 +112,13 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         live { downloads }
     }
 
+    /// Share, whose sheet comes out of the button toward the window's
+    /// middle.
     func sharePage() -> some View {
-        live { actionButton(.sharePage) }
+        live {
+            actionButton(.sharePage, origin: shareAnchor)
+                .background { BrowserLayoutAnchorHost(anchor: shareAnchor) }
+        }
     }
 
     func copyLink() -> some View {
@@ -136,16 +140,19 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     // MARK: - Actions - Controls
 
     /// What `command` does in this window, as its button and the More
-    /// menu run it.
-    private func action(_ command: BrowserLayoutCommand) -> BrowserLayoutCommandAction {
+    /// menu run it, opening what it opens out of `origin`.
+    private func action(
+        _ command: BrowserLayoutCommand, origin: BrowserLayoutAnchor? = nil
+    ) -> BrowserLayoutCommandAction {
         BrowserLayoutCommandAction(
-            kind: kind, command: command, context: context, commands: windowCommands, reduceMotion: reduceMotion)
+            kind: kind, command: command, context: context, commands: windowCommands, reduceMotion: reduceMotion,
+            origin: origin)
     }
 
     /// The button running `command` as its action says, marked while what
     /// it shows is showing.
-    private func actionButton(_ command: BrowserLayoutCommand) -> some View {
-        let action = action(command)
+    private func actionButton(_ command: BrowserLayoutCommand, origin: BrowserLayoutAnchor? = nil) -> some View {
+        let action = action(command, origin: origin)
         return BrowserLayoutGlyphButton(title: action.title, symbol: action.symbol, slot: slot, action: action.perform)
             .symbolVariant(action.isOn ? .fill : .none)
             .disabled(!action.isEnabled)
@@ -206,10 +213,9 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
                     contextMenuPresentationChanged: {
                         model.chrome.utilityPresentation.setSiteControlContextMenuPresented($0)
                     },
-                    // In a bar that hides, the field's own control asks
-                    // instead, when a field carries one.
-                    presentsRequests: context.plan.showsSiteControlsAlone
-                        || !context.plan.placesFieldWithSiteControls)
+                    // In a bar that hides, the field asks instead, where
+                    // one stands to.
+                    presentsRequests: context.plan.siteRoute == nil || context.plan.asksFrom(slot.piece))
             )
             // A new page to ask for makes a new control, so the popover open
             // for one page never shows another's.
@@ -227,17 +233,26 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     private var library: some View {
         BrowserSidebarLibraryButton(
             context: context.sidebar, flyout: context.libraryFlyout,
-            carriesDownloads: !context.plan.places(.downloads)
+            carriesDownloads: !context.plan.places(.downloads), opening: flyoutOpening
         )
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
+    }
+
+    /// How the list of downloads leaves the Library or Downloads button
+    /// where it stands: beside a rail, dropping from a bar or the address
+    /// field, as the Extensions list does, or across a side.
+    private var flyoutOpening: BrowserSidebarLibraryFlyout.Opening {
+        if form.isRail { return .beside }
+        return form.isAcross && !form.isInSide ? .drop : .across
     }
 
     /// The Downloads button, as the Library's: new files pile on it, and
     /// its pointer lists them.
     private var downloads: some View {
         BrowserSidebarLibraryButton(
-            context: context.sidebar, flyout: context.libraryFlyout, surface: .downloads, carriesDownloads: true
+            context: context.sidebar, flyout: context.libraryFlyout, surface: .downloads, carriesDownloads: true,
+            opening: flyoutOpening
         )
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate))

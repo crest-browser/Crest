@@ -531,7 +531,7 @@ private struct BrowserRootPermissionObserver: ViewModifier {
     private var prompt: Prompt {
         Prompt(
             requestID: model.pages.pendingPermissionRequestID,
-            asksInSidebar: model.layoutPlan.sidebarHoldsSiteRoute)
+            asksInSidebar: model.layoutPlan.placed(model.windowPlacement).sidebarHoldsSiteRoute)
     }
 }
 

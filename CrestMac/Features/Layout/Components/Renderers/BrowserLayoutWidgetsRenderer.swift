@@ -5,10 +5,6 @@ import SwiftUI
 /// widget's own form, which opens its card. The editor draws the deck, or its
 /// front widget, with what it shows now or a sample.
 struct BrowserLayoutWidgetsRenderer: BrowserLayoutComponentRenderer {
-    // MARK: - Static Variables
-
-    static let traySection: BrowserLayoutTraySection? = .extras
-
     // MARK: - Variables
 
     let slot: BrowserLayoutComponentSlot
@@ -47,18 +43,8 @@ struct BrowserLayoutWidgetsRenderer: BrowserLayoutComponentRenderer {
             BrowserLayoutWidgetPiece(
                 kind: kind, form: form,
                 instance: widgetInstance ?? (context.isInEditor ? BrowserLayoutEditorWidgets.sample : nil), tabs: tabs,
-                controlSize: metrics.controlSize, cardEdge: railCardEdge, spansRows: slot.spansRows)
+                controlSize: metrics.controlSize, spansRows: slot.spansRows)
         }
-    }
-
-    /// Where a rail's widget opens its card: out over the page, as a rail's
-    /// folder does. A bar leaves it to the window.
-    private var railCardEdge: Edge? {
-        guard form.isRail else { return nil }
-        let isTrailing =
-            context.plan.side(along: .trailing)?.region.items
-            .contains { BrowserLayoutPlan.pieces(in: $0).contains { $0.id == piece.id } } == true
-        return isTrailing ? .leading : .trailing
     }
 
     /// The widget in front of the deck, which the piece shows across a bar

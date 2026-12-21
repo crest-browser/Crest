@@ -144,6 +144,7 @@ struct BrowserLayoutSideContent: View {
         // Its rows stand on the columns its width holds.
         .environment(\.browserLayoutGrid, grid)
         .environment(\.browserLayoutEdge, side.region.edge)
+        .environment(\.browserLayoutIsRail, side.isRail)
         .environment(
             \.browserLayoutSpaceParts,
             BrowserLayoutSpaceParts(side: shown, context: context, followsBand: spaceFollowsBand(in: blocks))
@@ -207,6 +208,7 @@ struct BrowserLayoutSideContent: View {
                 // changes the pages too.
                 .environment(\.browserLayoutGrid, grid)
                 .environment(\.browserLayoutEdge, side.region.edge)
+                .environment(\.browserLayoutIsRail, side.isRail)
                 .environment(
                     \.browserLayoutSpaceParts,
                     BrowserLayoutSpaceParts(side: shown, context: context, followsBand: followsBand)
@@ -805,13 +807,15 @@ struct BrowserLayoutRegionContent<Content: View>: View {
 
     var body: some View {
         content(pieceContext)
-            .overlayPreferenceValue(BrowserSidebarLibraryFlyout.CornerAnchor.self) { anchor in
+            .overlayPreferenceValue(BrowserSidebarLibraryFlyout.CornerAnchor.self) { corner in
                 // The layout editor draws the window's chrome for itself, the
                 // Library's corner included, over this one.
-                if let anchor, !isUnderEditor {
+                if let corner, !isUnderEditor {
                     GeometryReader { proxy in
                         BrowserSidebarLibraryCornerLayer(
-                            context: context, corner: proxy[anchor], space: proxy.size, presentation: libraryFlyout)
+                            context: context, corner: proxy[corner.bounds], opening: corner.opening,
+                            space: proxy.size, standsAtLeadingEdge: proxy.frame(in: .global).minX < proxy.size.width,
+                            presentation: libraryFlyout)
                     }
                 }
             }

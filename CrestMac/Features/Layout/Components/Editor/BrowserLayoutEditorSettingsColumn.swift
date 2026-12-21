@@ -222,11 +222,12 @@ struct BrowserLayoutEditorSettingsColumn: View {
                         piece.grows ? down.upperBound : min(Self.shownUnits(of: placement), down.upperBound)
                     )
                 ) { across, down in
-                    let reachesEnd = placement.firstColumn + across >= (placement.grid?.count ?? across)
+                    // One that reaches the side's far end takes what it is
+                    // left, as the core keeps it.
                     session.resize(
                         piece.sized(
                             units: rows == nil ? nil : down, grows: rows == nil ? nil : false,
-                            breadth: placement.columns == nil ? nil : reachesEnd ? 0 : across))
+                            breadth: placement.columns == nil ? nil : across))
                 }
                 note(Text(rangeLine(columns: placement.columns, rows: rows)))
             }
@@ -265,10 +266,10 @@ struct BrowserLayoutEditorSettingsColumn: View {
             Picker(
                 "Share",
                 selection: Binding(
-                    get: { BrowserLayoutShare.of(piece.weight, second: other.weight) ?? .half },
-                    set: { session.share(piece, with: other, weights: ($0.first, $0.second)) })
+                    get: { LayoutShare.of(piece.weight, otherWeight: other.weight) },
+                    set: { session.share(piece, with: other, share: $0) })
             ) {
-                ForEach(BrowserLayoutShare.all, id: \.title) { share in
+                ForEach(LayoutShare.all, id: \.tag) { share in
                     Text(verbatim: share.title).tag(share)
                 }
             }

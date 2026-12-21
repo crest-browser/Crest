@@ -131,8 +131,9 @@ public sealed record LayoutCornerTarget(LayoutCorner Corner, int Index) : Layout
 
 /// Among the buttons the address field `FieldId` holds: at its start, before
 /// the lock, when `Leads`, or else at its end, before the button at `Index`
-/// of those already at that end. The button keeps its room there; a field
-/// that names no buttons of its own is given today's by the editor first.
+/// of those already at that end. The button keeps its room there. The
+/// layout an edit is made to names each field's buttons, so the field keeps
+/// the others.
 public sealed record LayoutFieldTarget(Guid FieldId, bool Leads, int Index) : LayoutTarget {
     #region Variables
 

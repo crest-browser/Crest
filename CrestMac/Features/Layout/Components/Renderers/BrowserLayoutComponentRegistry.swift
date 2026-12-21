@@ -45,12 +45,6 @@ struct BrowserLayoutComponentRegistry: View {
 
     // MARK: - Actions - Reading
 
-    /// The group the editor's tray offers `kind` in, as its renderer says,
-    /// or nil for one the tray doesn't offer.
-    @MainActor static func traySection(of kind: LayoutPieceKind) -> BrowserLayoutTraySection? {
-        renderer(of: BrowserLayoutRole(kind.role)).traySection
-    }
-
     /// The renderer `role` draws with.
     private static func renderer(of role: BrowserLayoutRole) -> any BrowserLayoutComponentRenderer.Type {
         switch role {

@@ -4,10 +4,6 @@ import SwiftUI
 /// and run on the page of its shown tab. The editor draws the shown Space's
 /// own and a place in each cell of the room the piece's size keeps.
 struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
-    // MARK: - Static Variables
-
-    static let traySection: BrowserLayoutTraySection? = .page
-
     // MARK: - Variables
 
     let slot: BrowserLayoutComponentSlot

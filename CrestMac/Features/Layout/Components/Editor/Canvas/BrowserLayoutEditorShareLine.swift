@@ -24,8 +24,8 @@ struct BrowserLayoutEditorShareLine: Equatable {
     let isAcross: Bool
 
     /// How they split their room now.
-    var share: BrowserLayoutShare {
-        .of(first.piece.weight, second: second.piece.weight) ?? .half
+    var share: LayoutShare {
+        .of(first.piece.weight, otherWeight: second.piece.weight)
     }
 
     /// Where the line draws: in the middle of the room between the pieces,
@@ -71,7 +71,7 @@ struct BrowserLayoutEditorShareLine: Equatable {
 
     /// The share a drag of the line to `point` sets: the part of the two
     /// pieces' run that lies before it, snapped.
-    func share(at point: CGPoint) -> BrowserLayoutShare {
+    func share(at point: CGPoint) -> LayoutShare {
         let (start, end, at) =
             isAcross
             ? (first.frame.minX, second.frame.maxX, point.x) : (first.frame.minY, second.frame.maxY, point.y)

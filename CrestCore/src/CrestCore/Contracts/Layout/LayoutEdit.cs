@@ -41,8 +41,8 @@ public sealed record LayoutEdited(DeviceLayout Layout, LayoutProblem? Problem);
 
 #endregion
 
-/// One change an editor makes to a layout: a whole new candidate, which the
-/// core then checks. Each edit makes its change itself.
+/// One change an editor makes to a layout, by name: the core makes it to the
+/// layout it holds and checks the result. Each edit makes its change itself.
 [ContractUnion]
 public abstract record LayoutEdit {
     #region Abstract Methods
@@ -78,29 +78,49 @@ public sealed record AddLayoutPiece(LayoutPieceKind Kind, Guid Id) : LayoutEdit 
 /// comes out of the field.
 public sealed record RemoveLayoutPiece(Guid Id) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.Removing(Id).Layout;
+        layout.Without(Id);
 }
 
-/// `Piece` sized as it now is, where it stood: its units, whether it grows,
-/// its breadth, its weight and the buttons it holds.
-public sealed record ResizeLayoutPiece(LayoutPiece Piece) : LayoutEdit {
+/// The piece `Id` sized where it stands: `Units` along its run, growing
+/// into the room its run leaves when `Grows`, and down a wide side over
+/// `Breadth` of its columns after `Lead` it leaves empty, a breadth that
+/// reaches the side's end taking the width it is left. A piece that stops
+/// growing gives up its share of the room; nothing else of it changes.
+public sealed record SizeLayoutPiece(Guid Id, int Units, bool Grows, int Breadth, int Lead) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.Resizing(Piece);
+        layout.Sizing(Id, Units, Grows, Breadth, Lead, facts);
 }
 
-/// `Piece` and `Other` given the shares `Weight` and `OtherWeight` of the
-/// room they grow into side by side.
-public sealed record ShareLayoutRoom(LayoutPiece Piece, int Weight, LayoutPiece Other, int OtherWeight) : LayoutEdit {
+/// The pieces `Id` and `OtherId`, which grow side by side, splitting the
+/// room they grow into as `Share` says, `Id` taking the first part.
+public sealed record ShareLayoutRoom(Guid Id, Guid OtherId, LayoutShare Share) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.Resizing(Piece with { Weight = Weight }).Resizing(Other with { Weight = OtherWeight });
+        layout.Weighing(Id, Share.Weight).Weighing(OtherId, Share.OtherWeight);
 }
 
-/// The edge along `Edge`, closed, opened `Extent` deep: a side `Extent`
-/// wide, or a bar one row tall, holding nothing yet, as room to drop pieces
-/// in.
+/// A new button of `Kind`, identified `Id`, held by the address field
+/// `FieldId` at its start when `Leads`, or else at its end, nearest the
+/// address, where it keeps its room.
+public sealed record HoldLayoutButton(Guid FieldId, LayoutPieceKind Kind, Guid Id, bool Leads) : LayoutEdit {
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.Moving(new LayoutPiece(Id, Kind, Units: 1, Grows: false), new LayoutFieldTarget(FieldId, Leads, Leads ? int.MaxValue : 0), facts);
+}
+
+/// The button `Id` an address field holds standing at the field's start
+/// when `Leads`, or else at its end, and floating over the address while
+/// the pointer is over the field when `ShowsOnHover`, or else keeping its
+/// room. One moved to the field's other end goes nearest the address.
+public sealed record SetLayoutHeldButton(Guid Id, bool Leads, bool ShowsOnHover) : LayoutEdit {
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.SettingHeld(Id, Leads, ShowsOnHover);
+}
+
+/// The edge along `Edge`, closed, opened `Extent` deep: a side as wide as
+/// it settles nearest `Extent`, or a bar one row tall, holding nothing yet,
+/// as room to drop pieces in.
 public sealed record OpenLayoutEdge(LayoutEdge Edge, double Extent) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.Opening(Edge, Extent);
+        layout.Opening(Edge, LayoutGrid.SettledSideWidth(Extent, facts.ColumnGap));
 }
 
 /// The layout turned round: each side on the window's other side, its
@@ -110,11 +130,13 @@ public sealed record MirrorLayout : LayoutEdit {
         layout.Mirrored();
 }
 
-/// The side along `Edge` `Extent` wide: turned from a wide side to a rail
-/// or back, its pieces keep what they hold.
+/// The side along `Edge` as wide as it settles nearest `Extent`: a rail,
+/// or a wide side on a whole number of columns at the person's spacing.
+/// Turned from a wide side to a rail or back, its pieces keep what they
+/// hold.
 public sealed record SetLayoutSideWidth(LayoutEdge Edge, double Extent) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.SettingWidth(Edge, Extent, facts);
+        layout.SettingWidth(Edge, LayoutGrid.SettledSideWidth(Extent, facts.ColumnGap), facts);
 }
 
 /// The bar along `Edge` `Rows` rows tall, or closed at none: each new last

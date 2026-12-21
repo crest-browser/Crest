@@ -376,6 +376,9 @@ struct BrowserLayoutTabChip: View {
     @Environment(\.browserLayoutSelection) private var selection
     @State private var isHovering = false
     @State private var showsFolder = false
+    /// Where the chip stands, which a folder's popover opens from toward the
+    /// window's free room.
+    @State private var opening = BrowserLayoutAnchor()
 
     // MARK: - Actions - Presentation
 
@@ -426,7 +429,8 @@ struct BrowserLayoutTabChip: View {
             }
         }
         .help(Text(verbatim: title))
-        .crestPopover(isPresented: $showsFolder, arrowEdge: isRail ? .trailing : .bottom) {
+        .background { BrowserLayoutAnchorHost(anchor: opening) }
+        .crestPopover(isPresented: $showsFolder, arrowEdge: opening.openingEdge) {
             BrowserLayoutFolderList(model: model, space: space, folderID: row.id) { showsFolder = false }
         }
         .onHover { isHovering = $0 }

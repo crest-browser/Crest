@@ -62,5 +62,18 @@ public sealed record LayoutGrid(int Count, double Column, double Gap) {
     /// The width that holds `columns` designed columns exactly.
     public static double Width(int columns, double gap) => Math.Ceiling(2 * Inset + columns * (DesignedColumn + gap) - gap);
 
+    /// The widths a side settles at with its columns `gap` apart, as a bar
+    /// settles at a whole number of rows: a rail one unit deep, then a wide
+    /// side at each count of columns from two that a wide side may hold.
+    public static IReadOnlyList<double> SideWidths(double gap) => [
+        LayoutEdge.RailMinimumWidth,
+        .. Enumerable.Range(2, LayoutPiece.MaximumBreadth * 2).Select(columns => Width(columns, gap))
+            .TakeWhile(width => width <= LayoutEdge.WideMaximumWidth).Where(width => width >= LayoutEdge.WideMinimumWidth)
+    ];
+
+    /// The width a side settles at nearest `width`, its columns `gap` apart.
+    public static double SettledSideWidth(double width, double gap) =>
+        SideWidths(gap).MinBy(settled => Math.Abs(settled - width));
+
     #endregion
 }

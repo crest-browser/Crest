@@ -12,19 +12,15 @@ import SwiftUI
 struct BrowserLayoutEditorTray: View {
     // MARK: - Static Variables
 
-    /// The kinds a person places, each beside its kin, the Library's own
-    /// buttons together, and any kind a later core adds after them, as
-    /// their renderers group them. The window's buttons are always placed
-    /// and stay where the window keeps them.
-    static let offered: [LayoutPieceKind] = {
-        let ordered: [LayoutPieceKind] = [
-            .addressField, .pinnedExtensions, .openTabs, .pinnedTabs, .spaceSwitcher, .spaceSelector, .widgets,
-            .flexibleSpace, .back, .forward, .reload, .sidebarButton, .siteControls, .copyLink, .share, .newTab,
-            .library, .archive, .history, .downloads, .spaceManager, .extensions,
-        ]
-        let kinds = ordered + LayoutPieceKind.all.filter { !ordered.contains($0) }
-        return kinds.filter { BrowserLayoutComponentRegistry.traySection(of: $0) != nil }
-    }()
+    /// The kinds a person places, in the core's groups and order. The
+    /// window's buttons are always placed and stay where the window keeps
+    /// them.
+    static let offered: [LayoutPieceKind] = LayoutPieceGroup.all.flatMap(\.members)
+
+    /// The groups down the components, and the one of commands, which a
+    /// search narrows.
+    private static let componentGroups = LayoutPieceGroup.all.filter { !$0.isSearchable }
+    private static let commandGroups = LayoutPieceGroup.all.filter(\.isSearchable)
 
     /// The most components across, and the most commands.
     private static let mostComponents = 4
@@ -173,7 +169,7 @@ struct BrowserLayoutEditorTray: View {
             }
             section {
                 HStack(spacing: CrestSpacing.medium) {
-                    Text(BrowserLayoutTraySection.commands.title).crestCapsLabel()
+                    Text(String(localized: Self.commandGroups.first?.title ?? "Commands")).crestCapsLabel()
                     Spacer(minLength: 0)
                     CrestSearchField("Search Commands", text: $commandSearch)
                         .frame(maxWidth: 220)
@@ -360,8 +356,7 @@ struct BrowserLayoutEditorTray: View {
     /// side by side across the left column as far as their tiles fit, so
     /// the tiles fill it as the commands do.
     private var components: some View {
-        let groups = BrowserLayoutTraySection.components.map { ($0, $0.kinds(of: Self.offered)) }
-            .filter { !$0.1.isEmpty }
+        let groups = Self.componentGroups.map { ($0, $0.members) }.filter { !$0.1.isEmpty }
         let least = groups.map(\.0.tileWidth).max() ?? 0
         let fit = Self.columns(across: leftWidth, least: least, most: Self.mostComponents)
         // Whole groups to a row, so no row ends in an empty column.
@@ -387,15 +382,15 @@ struct BrowserLayoutEditorTray: View {
 
     /// The commands the search finds, each a button as the canvas draws it.
     @ViewBuilder private var commands: some View {
-        let commands = BrowserLayoutTraySection.commands
-        let kinds = commands.kinds(of: Self.offered, matching: commandSearch)
+        let kinds = Self.commandGroups.flatMap { $0.members(matching: commandSearch) }
+        let tileWidth = Self.commandGroups.map(\.tileWidth).max() ?? 84
         if kinds.isEmpty {
             Text("No Commands Found")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: BrowserLayoutEditorComponentTile.pictureHeight)
         } else {
-            let columns = Self.columns(across: leftWidth, least: commands.tileWidth, most: Self.mostCommands)
+            let columns = Self.columns(across: leftWidth, least: tileWidth, most: Self.mostCommands)
             tiles(kinds, columns: columns, width: Self.width(of: columns, across: leftWidth))
         }
     }

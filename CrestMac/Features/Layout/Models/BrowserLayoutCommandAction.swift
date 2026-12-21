@@ -18,10 +18,11 @@ import SwiftUI
 
     /// What the button of `kind`, which runs `command`, does in the window
     /// `context` draws, where the window runs `commands` and the person
-    /// may ask for `reduceMotion`.
+    /// may ask for `reduceMotion`. What it opens in AppKit comes out of
+    /// `origin`, the button on screen, or out of the page from a menu.
     init(
         kind: LayoutPieceKind, command: BrowserLayoutCommand, context: BrowserLayoutPieceContext,
-        commands: BrowserWindowCommands?, reduceMotion: Bool
+        commands: BrowserWindowCommands?, reduceMotion: Bool, origin: BrowserLayoutAnchor? = nil
     ) {
         let model = context.model
         let title = String(localized: kind.title)
@@ -62,7 +63,7 @@ import SwiftUI
             self.init(kind: kind, opening: .downloads, in: context)
         case .sharePage:
             self.init(title: title, symbol: kind.symbol, isEnabled: model.pages.activePage != nil) {
-                model.pages.activePage?.sharePage()
+                model.pages.activePage?.sharePage(from: origin?.view, edge: origin?.openingRectEdge ?? .minY)
             }
         case .copyLink:
             self.init(title: title, symbol: kind.symbol, isEnabled: model.pages.activePage?.live.documentURL != nil) {

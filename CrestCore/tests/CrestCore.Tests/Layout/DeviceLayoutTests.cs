@@ -562,7 +562,7 @@ public sealed partial class BrowserContractsTests {
                 Regions = [.. withoutBack.Regions.Select(region => region.Edge == LayoutEdge.Top ? region with { Extent = 0, Items = [] } : region)]
             };
             var left = Layout(app.Send(new ReviseDeviceLayout(without, shown.Revision)));
-            AwaitStored(app, directory, stored => !stored.Contains("hold", StringComparison.Ordinal));
+            AwaitStored(app, directory, stored => !stored.Contains("\"hint\"", StringComparison.Ordinal));
             var undone = Layout(app.Send(new ReviseDeviceLayout(shown, left.Revision)));
             AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored).Layout!.Revision == undone.Revision);
             AssertLaterBuildKept(StoredLayout(directory), weather);
@@ -657,7 +657,7 @@ public sealed partial class BrowserContractsTests {
             }, .. region.Items.Skip(1)]
         });
         var share = Layout(app.Send(new ReviseDeviceLayout(retyped, shown.Revision)));
-        AwaitStored(app, directory, stored => !stored.Contains("hold", StringComparison.Ordinal));
+        AwaitStored(app, directory, stored => !stored.Contains("\"hint\"", StringComparison.Ordinal));
         var restored = Layout(app.Send(new ReviseDeviceLayout(shown, share.Revision)));
         AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored).Layout!.Revision == restored.Revision);
         AssertLaterBuildKept(StoredLayout(directory), weather);

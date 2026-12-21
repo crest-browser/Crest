@@ -330,6 +330,10 @@ public sealed class LayoutPieceKind {
     /// button.
     public bool FitsInField => ControlUnits == 1;
 
+    /// The most buttons a piece of this kind holds: none unless it holds
+    /// buttons.
+    public int MostHeld => HoldsButtons ? LayoutPiece.MaximumHeld : 0;
+
     /// Whether the piece is a fixed-size control.
     internal bool IsControl => ControlUnits is not null;
 

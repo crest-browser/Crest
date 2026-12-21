@@ -20,11 +20,11 @@ struct BrowserLayoutLibraryPicture: View {
         BrowserSidebarLibraryButton(context: context.sidebar, flyout: quietFlyout)
             .labelStyle(.iconOnly)
             .buttonStyle(CrestChromeButtonStyle(controlSize: controlSize))
-            .overlayPreferenceValue(BrowserSidebarLibraryFlyout.CornerAnchor.self) { anchor in
-                if let anchor {
+            .overlayPreferenceValue(BrowserSidebarLibraryFlyout.CornerAnchor.self) { corner in
+                if let corner {
                     GeometryReader { proxy in
                         BrowserSidebarLibraryCornerLayer(
-                            context: context.sidebar, corner: proxy[anchor], space: proxy.size,
+                            context: context.sidebar, corner: proxy[corner.bounds], space: proxy.size,
                             presentation: quietFlyout)
                     }
                 }

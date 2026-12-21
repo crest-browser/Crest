@@ -6,14 +6,20 @@ namespace CrestCore.Contracts;
 /// breaks, or none when it may be kept.
 public sealed record LayoutCheck(LayoutProblem? Problem);
 
+/// What the device's layout history holds: whether there is a change to
+/// take back, and one taken back to make again.
+public sealed record LayoutHistory(bool CanUndo, bool CanRedo) {
+    public static readonly LayoutHistory None = new(CanUndo: false, CanRedo: false);
+}
+
 #endregion
 
 #region Changes
 
-/// This device's layout changed, or a platform starting asked for it. Until
-/// the person customizes it, it follows today's settings, so it changes with
-/// them too.
-public sealed record DeviceLayoutChanged(DeviceLayout Layout) : Change;
+/// This device's layout changed, or a platform starting asked for it, with
+/// what its history now holds. Until the person customizes it, it follows
+/// today's settings, so it changes with them too.
+public sealed record DeviceLayoutChanged(DeviceLayout Layout, LayoutHistory History) : Change;
 
 #endregion
 

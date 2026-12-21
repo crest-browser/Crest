@@ -107,7 +107,49 @@ internal sealed class WindowLayoutPass {
         }
         foreach (var side in new[] { primary, secondary }.OfType<Side>()) edges.Add(PlaceSide(side, corners));
         foreach (var corner in corners.Where(corner => corner.Owner.HoldsPieces)) components.AddRange(PlaceCorner(corner, grid));
-        return new(window, edges, corners, components, Page);
+        return new(window, edges, corners, components, Page, SiteRoute(corners), LibraryEdge);
+    }
+
+    /// The component a page's prompts ask from: a Site Controls piece of its
+    /// own where it shows, down a side, in a bar that shows or in a corner
+    /// of its own; else the address field where it stands as a field, which
+    /// carries the Site Controls, in a bar, a wide side or a corner of its
+    /// own; else a Site Controls piece wherever it stands.
+    private Guid? SiteRoute(IReadOnlyList<LayoutCornerPlacement> corners) {
+        var sides = new[] { primary, secondary }.OfType<Side>().ToList();
+        var bars = new[] { top, bottom }.OfType<Bar>().ToList();
+        var owned = corners.Where(corner => corner.Owner.HoldsPieces).SelectMany(corner => layout.Corner(corner.Corner).Items).ToList();
+        static IEnumerable<LayoutPiece> Pieces(IEnumerable<LayoutItem> items) => items.SelectMany(item => item.Pieces());
+        static bool IsSiteControls(LayoutPiece piece) => piece.Kind == LayoutPieceKind.SiteControls;
+        var shown = Pieces([.. sides.SelectMany(side => side.Region.Items), .. bars.Where(bar => !bar.Hides).SelectMany(bar => bar.Region.Items), .. owned]);
+        var fields = Pieces([.. sides.Where(side => !side.IsRail).SelectMany(side => side.Region.Items), .. bars.SelectMany(bar => bar.Region.Items), .. owned]);
+        return (shown.FirstOrDefault(IsSiteControls) ?? fields.FirstOrDefault(piece => piece.Kind.HoldsButtons)
+            ?? layout.Pieces().FirstOrDefault(IsSiteControls))?.Id;
+    }
+
+    /// The window's side the Library's own sidebar slides in from: that of
+    /// the side holding a button that opens it, or of the end of the bar the
+    /// button stands toward. A button before a bar row's first piece that
+    /// grows stands toward its start, one after it toward its end, and in a
+    /// row with none, toward the nearer end. Without one, the sidebar's.
+    private LayoutEdge LibraryEdge {
+        get {
+            static bool Opens(LayoutPiece piece) =>
+                piece.Kind.Command?.OpensLibrary == true || (piece.Holds ?? []).Any(held => held.Kind.Command?.OpensLibrary == true);
+            foreach (var side in new[] { primary, secondary }.OfType<Side>())
+                if (side.Region.Items.SelectMany(item => item.Pieces()).Any(Opens)) return side.Region.Edge;
+            foreach (var bar in new[] { top, bottom }.OfType<Bar>()) {
+                foreach (var row in bar.Rows) {
+                    var pieces = row.Pieces().ToList();
+                    var index = pieces.FindIndex(Opens);
+                    if (index < 0) continue;
+                    var growing = pieces.FindIndex(piece => piece.Grows);
+                    var leading = growing >= 0 && growing != index ? index < growing : index * 2 < pieces.Count;
+                    return leading ? LayoutEdge.Leading : LayoutEdge.Trailing;
+                }
+            }
+            return primary?.Region.Edge ?? LayoutEdge.Leading;
+        }
     }
 
     /// The page: what the sides that dock and the bars that stand leave of

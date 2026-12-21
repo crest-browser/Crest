@@ -159,4 +159,6 @@ extension EnvironmentValues {
     /// The edge of the window the bar or side a piece is drawn in stands
     /// along, or nil outside one.
     @Entry var browserLayoutEdge: LayoutEdge? = nil
+    /// Whether the side a piece is drawn in is a rail of icons.
+    @Entry var browserLayoutIsRail = false
 }
