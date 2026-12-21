@@ -141,6 +141,13 @@ public sealed partial class BrowserContractsTests {
                 new TabContent("https://example.com/last", View: null, Title: null), TabPlacement.Current, AfterTabId: f.Filed,
                 Shows: false, PlacesAsNewTab: true));
             Assert.Equal(last, OpenTabs()[^1]);
+
+            plain.Send(new SetAppPreferences(plain.Workspace,
+                AppPreferences.Default with { NewTabPosition = NewTabPosition.AfterCurrent }));
+            var beforeCopy = OpenTabs().ToHashSet();
+            plain.Send(new DuplicateTab(plain.Workspace, fromFiled, f.Space, f.Filed, Placement: null, Shows: false));
+            var copied = OpenTabs().Single(tab => !beforeCopy.Contains(tab));
+            Assert.Equal(OpenTabs().IndexOf(f.Filed) + 1, OpenTabs().IndexOf(copied));
         }
 
         using var device = new TestDevice(f.Session);

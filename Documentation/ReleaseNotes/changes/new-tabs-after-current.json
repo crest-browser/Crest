@@ -3,7 +3,7 @@
     {
       "id": "new-tabs-after-current",
       "category": "new",
-      "message": "Choose “After current tab” in Tabs settings to keep new tabs beside the tab they were opened from."
+      "message": "Choose “After current tab” in Tabs settings to keep opened and duplicated tabs beside the tab they came from."
     }
   ]
 }
