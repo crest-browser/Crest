@@ -90,6 +90,117 @@ public sealed record LayoutRowSpot(Guid ComponentId, double X, double Width, Lay
 /// the row's start, while anything is folded into it.
 public sealed record LayoutRowPlacement(IReadOnlyList<LayoutRowSpot> Spots, double? MoreX);
 
+/// How tall a block down a side stands as the platform measures it: while
+/// its side has room, the least it shrinks to where its side runs short,
+/// whether it grows into what its side leaves, and its share of that beside
+/// the other blocks that grow.
+public sealed record LayoutBlockMeasure(double Height, double Least, bool Grows, int Weight);
+
+/// What placing the pieces down a side needs that only the platform knows:
+/// the gap its columns stand apart, how far apart a list's tab rows stand,
+/// how tall the shown Space's pinned grid stands and the room round it, how
+/// tall the widget deck stands, how many pins and pinned extensions the
+/// shown Space has, the most pins a rail shows, and, while an editor sizes
+/// one, the piece `StretchId` that stands `StretchLength` long.
+public sealed record LayoutColumnFacts(double ColumnGap, double TabRowPitch, double PinnedHeight, double TileInset,
+    double WidgetsHeight, int PinCount, int ExtensionPins, int RailShows, Guid? StretchId, double StretchLength);
+
+/// An item down a side over the columns it takes: the first of a wide
+/// side's columns it stands over, counting from zero, and how many, how
+/// tall it stands there, and whether it grows into what its line is given.
+public sealed record LayoutColumnPlace(Guid ItemId, int First, int Columns, double Height, bool Grows);
+
+/// Something down a side: a row, or a line of pieces standing side by side,
+/// as tall as its tallest, growing where one of them does, no shorter than
+/// the least any of them takes, a row's band across a wide side keeping the
+/// room round its cells itself, and its share of what the side leaves
+/// beside the other blocks that grow.
+public sealed record LayoutColumnBlock(IReadOnlyList<LayoutColumnPlace> Places, bool IsRow, double Height, double Least,
+    bool Grows, bool IsBand, int Weight);
+
+/// The blocks down a side, in order.
+public sealed record LayoutColumnBlocks(IReadOnlyList<LayoutColumnBlock> Blocks);
+
+/// How tall each block down a side stands, in order, and what is left of
+/// the side that nothing grows into, which stands before the side's foot.
+public sealed record LayoutColumnPlacement(IReadOnlyList<double> Heights, double Leftover);
+
+/// How narrow a side may stand: the least a wide side draws at, every
+/// row's pieces that never fold in view, and the least a person drags it to,
+/// every piece of its widest row on its columns.
+public sealed record LayoutSideMeasure(LayoutEdge Edge, double LeastWideWidth, double DragFloor);
+
+/// How narrow a layout's page and sides may stand.
+public sealed record LayoutMeasures(double PageFloor, IReadOnlyList<LayoutSideMeasure> Sides);
+
+/// A run of columns or cells: how many there are, the room between two, and
+/// how far one's start stands from the next.
+public sealed record LayoutGridFacts(int Count, double Gap, double Pitch) {
+    #region Actions - Measuring
+
+    /// How far `columns` of them reach, from the first's start to the last's
+    /// end.
+    public double Span(int columns) => columns > 0 ? columns * Pitch - Gap : 0;
+
+    #endregion
+}
+
+/// What a platform knows of where a piece stands that sizing it needs: how
+/// it stands there, whether in a side, how wide it stands, in how many of a
+/// bar's rows, the columns of the row it stands across or of the wide side it
+/// stands down and the first of those it stands over, the most pins a Space
+/// has here, how far one row of the pinned grid stands from the next and the
+/// room between, the rows of the open tabs, and how the pinned grid fills
+/// its rows.
+public sealed record LayoutResizeFacts(
+    LayoutForm Form, bool InSide, double Width, int Lines, LayoutGridFacts? Line, LayoutGridFacts? Across,
+    int FirstColumn, int MostPins, double PinnedPitch, double PinnedGap, double TabRowPitch, LayoutPinRows PinRows);
+
+/// How a piece sizes where it stands: the units it may take, or none where
+/// it draws its own length; how far one unit's start stands from the next
+/// along its run and the room between two; the room its plate keeps round
+/// them; the fewest and most of a wide side's columns it may take, where it
+/// takes some; whether its edge follows its grabber, each row it crosses
+/// showing as it goes; and how many pins it holds at its size, where it
+/// holds the pinned tabs.
+public sealed record LayoutResizing(
+    LayoutSpan? Span, double Pitch, double Gap, double Margin, int? LeastColumns, int? MostColumns,
+    bool FollowsGrabber, int? PinsHeld) {
+    #region Actions - Measuring
+
+    /// How long the piece stands along its run at `units`.
+    public double Length(int units) => Margin + units * Pitch - Gap;
+
+    /// How many units, a part of one included, a run `length` long holds.
+    public double Units(double length) => (length - Margin + Gap) / Pitch;
+
+    #endregion
+}
+
+/// How far one unit's start stands from the next along a piece's run, the
+/// room between two, and the room its plate keeps round them.
+public sealed record LayoutSteps(double Pitch, double Gap, double Margin);
+
+/// What a platform knows of where a piece draws that sizing it needs: how
+/// it stands there, and whether as a button the address field holds; the
+/// columns it stands on; whether it takes both rows of a two-row bar;
+/// whether the editor draws it; how far its pins reach along a bar, a row or
+/// a rail, where it holds the pinned tabs; and the sizes the platform draws
+/// a held button, a piece across both rows of a bar, the widget deck down a
+/// side, and the open tabs' rows at.
+public sealed record LayoutSizingFacts(
+    LayoutForm Form, bool IsHeld, LayoutGridFacts Grid, bool SpansRows, bool InEditor, double? PinReach,
+    double HeldWidth, double HeldHeight, double SpanningHeight, double WidgetsHeight, double TabRowPitch);
+
+/// How a piece sizes where it draws: the width it stands at, or nothing
+/// where its row decides; the width its units reach while its row has room,
+/// and the least it narrows to; whether it takes the room its row or its
+/// column leaves; and the height it stands at, or the height its units
+/// reach while its side has room, and the least it shrinks to.
+public sealed record LayoutPieceSizing(
+    double? FixedWidth, double? UnitsWidth, double? LeastWidth, bool GrowsAcross, bool GrowsDown, double? FixedHeight,
+    double? UnitsHeight, double? LeastHeight);
+
 /// Where a corner of the window stands and who owns it.
 public sealed record LayoutCornerPlacement(LayoutCorner Corner, LayoutCornerOwner Owner, LayoutFrame Frame);
 

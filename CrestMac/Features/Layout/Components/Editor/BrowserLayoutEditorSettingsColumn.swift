@@ -47,7 +47,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
     /// picked is gone.
     @ViewBuilder
     private func content(_ shown: DeviceLayout) -> some View {
-        let plan = BrowserLayoutPlan(editing: shown)
+        let plan = BrowserLayoutPlan(editing: shown).measured(by: model.browser.core)
         switch session.selected {
         case .piece(let id):
             if let place = BrowserLayoutEdit.place(of: id, in: shown) {
@@ -487,10 +487,8 @@ struct BrowserLayoutEditorSettingsColumn: View {
     /// side lets it.
     private func holdPins(in placement: BrowserLayoutEditorFrames.Placement) {
         let piece = placement.piece
-        guard !piece.grows, let span = placement.span else { return }
-        let perRow = BrowserLayoutEditorFrames.pinsPerRow(width: placement.frame.width)
-        let least = min((session.frames.mostPins + perRow - 1) / perRow, span.maximum)
-        guard Int(piece.units) < least else { return }
+        // The core holds the piece's least to the rows those pins need.
+        guard !piece.grows, let least = placement.span?.minimum, Int(piece.units) < least else { return }
         session.resize(piece.sized(units: least, grows: false))
     }
 

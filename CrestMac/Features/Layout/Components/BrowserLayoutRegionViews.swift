@@ -94,7 +94,7 @@ struct BrowserLayoutSideContent: View {
         let blocks = blocks
         let gap = BrowserLayoutPlan.blockGap
         let grid = grid
-        BrowserLayoutColumnFit {
+        BrowserLayoutColumnFit(core: model.browser.core) {
             ForEach(lines(of: head)) { line in
                 lineView(
                     line, grid: grid,

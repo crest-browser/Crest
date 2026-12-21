@@ -344,6 +344,11 @@ struct BrowserLayoutPlan {
     private(set) var secondary: Side?
     private(set) var top: Bar?
     private(set) var bottom: Bar?
+    /// How narrow the page and the sides may stand, as the core measures
+    /// them, once the plan is measured.
+    private(set) var measures: LayoutMeasures?
+    /// The core that measures the plan.
+    private var core: CrestCore?
 
     // MARK: - Initializers
 
@@ -364,6 +369,26 @@ struct BrowserLayoutPlan {
         secondary = sides.first { $0.edge != primary?.edge }
         top = Self.bar(in: layout, edge: .top)
         bottom = Self.bar(in: layout, edge: .bottom)
+    }
+
+    // MARK: - Actions - Measuring
+
+    /// The plan measured by `core`: how narrow its page and sides may stand.
+    @MainActor func measured(by core: CrestCore) -> BrowserLayoutPlan {
+        var plan = self
+        plan.core = core
+        plan.measure()
+        return plan
+    }
+
+    /// Asks the core how narrow the page and the sides, as the plan now
+    /// stands them, may stand.
+    @MainActor private mutating func measure() {
+        guard let core else { return }
+        var standing = layout
+        let sides = [primary, secondary].compactMap { $0?.region }
+        standing.regions = layout.regions.map { region in sides.first { $0.edge == region.edge } ?? region }
+        measures = try? core.query(MeasureLayout(layout: standing, columnGap: Double(BrowserLayoutGrid.spacedGap)))
     }
 
     // MARK: - Actions - Hiding
@@ -420,6 +445,7 @@ struct BrowserLayoutPlan {
             if plan.bottom?.region.edge == edge.edge, !edge.rows.isEmpty { plan.bottom?.placedLines = edge.rows }
             if plan.primary?.region.edge == edge.edge { plan.placePrimary(rows: edge.rows, lends: edge.lends) }
         }
+        plan.measure()
         return plan
     }
 
@@ -495,10 +521,8 @@ struct BrowserLayoutPlan {
 
     /// The narrowest the page gets: the layout's floor, or wider where a bar
     /// across it needs more columns for what its rows keep in view.
-    @MainActor var pageFloor: CGFloat {
-        let rows = [top, bottom].compactMap { $0 }.flatMap(\.rows)
-        let columns = rows.map(leastColumns(of:)).max() ?? 0
-        return max(Self.minimumPageWidth, BrowserLayoutGrid.standard.span(columns) + 2 * BrowserLayoutGrid.inset)
+    var pageFloor: CGFloat {
+        CGFloat(measures?.pageFloor ?? Double(Self.minimumPageWidth))
     }
 
     /// The width of the side across from the sidebar: the width the layout
@@ -534,36 +558,19 @@ struct BrowserLayoutPlan {
 
     /// The narrowest a wide side draws with every row's pieces that never
     /// fold in view, each on its columns; narrower, it draws as a rail.
-    @MainActor func leastWideWidth(of side: Side) -> CGFloat {
-        // A corner of its own beside the side is as wide as the side.
-        let corners = ownCorners.filter { $0.corner.side == side.region.edge }.map(Self.row(of:))
-        let rows = side.region.items.compactMap(Self.row) + corners
-        let columns = rows.map(leastColumns(of:)).max() ?? 0
-        return max(
-            2 * BrowserLayoutGrid.inset, BrowserLayoutGrid.floor(columns: columns, gap: BrowserLayoutGrid.spacedGap))
+    func leastWideWidth(of side: Side) -> CGFloat {
+        CGFloat(
+            measures?.sides.first(where: { $0.edge == side.region.edge })?.leastWideWidth
+                ?? Double(2 * BrowserLayoutGrid.inset))
     }
 
     /// The narrowest a person drags a wide side: as narrow as keeps every
     /// piece of its widest row on its columns, room that holds nothing
     /// aside.
-    @MainActor func dragFloor(of side: Side) -> CGFloat {
-        let rows = side.region.items.compactMap(Self.row)
-        let columns = rows.map { row in
-            Self.pieces(in: .layoutRow(row)).filter { !$0.kind.role.isEmptyRoom }.map(Self.leastColumns(of:))
-                .reduce(0, +)
-        }
-        return max(
-            leastWideWidth(of: side),
-            BrowserLayoutGrid.floor(columns: columns.max() ?? 0, gap: BrowserLayoutGrid.spacedGap))
-    }
-
-    /// The fewest columns `row` needs to keep in view what never folds, and
-    /// the More button when anything it can do folds.
-    @MainActor func leastColumns(of row: LayoutRow) -> Int {
-        let pieces = Self.pieces(in: .layoutRow(row))
-        let kept = pieces.filter(keepsInView)
-        let foldsIntoMenu = pieces.contains { !keepsInView($0) && $0.kind.offersMenuRow }
-        return kept.map(Self.leastColumns(of:)).reduce(0, +) + (foldsIntoMenu ? 1 : 0)
+    func dragFloor(of side: Side) -> CGFloat {
+        CGFloat(
+            measures?.sides.first(where: { $0.edge == side.region.edge })?.dragFloor ?? Double(leastWideWidth(of: side))
+        )
     }
 
     /// How much wider than its kind's least a field stands for each button
@@ -590,27 +597,6 @@ struct BrowserLayoutPlan {
         guard least > 0, leastWidth(of: piece) > CGFloat(piece.kind.minimumWidth) else { return least }
         let reach = BrowserLayoutGrid.columns(reaching: leastWidth(of: piece), gap: BrowserLayoutGrid.designedGap)
         return max(least, reach)
-    }
-
-    /// The fewest columns `piece` takes across a row: a control's, a
-    /// growing piece's least, or its units, whichever is fewer.
-    @MainActor static func leastColumns(of piece: LayoutPiece) -> Int {
-        if let units = piece.kind.controlUnits { return Int(units) }
-        let least =
-            piece.kind.minimumWidth > 0
-            ? BrowserLayoutGrid.columns(reaching: leastWidth(of: piece), gap: BrowserLayoutGrid.spacedGap)
-            : 0
-        if piece.grows || piece.kind.role.isEmptyRoom { return least }
-        return min(least, max(1, Int(piece.units)))
-    }
-
-    /// Whether `piece` stays in view in a row however narrow: a piece every
-    /// layout needs, as the window's buttons and the Space's open tabs are,
-    /// the Site Controls, and the address field while the field is where the
-    /// page's prompts ask.
-    @MainActor func keepsInView(_ piece: LayoutPiece) -> Bool {
-        piece.kind.isRequired || piece.kind == .siteControls
-            || (piece.kind == .addressField && !showsSiteControlsAlone)
     }
 
     /// Whether a Site Controls piece of its own stands where it shows, in a
@@ -900,12 +886,15 @@ struct BrowserLayoutPlan {
     /// columns it takes.
     struct Line: Identifiable {
         /// An item of the line: the first of the side's columns it stands
-        /// over, counting from zero, and how many it takes.
+        /// over, counting from zero, and how many it takes, and, where the
+        /// core stood it, how tall it stands and whether it grows.
         struct Place: Identifiable {
             let item: LayoutItem
             let id: UUID
             let first: Int
             let columns: Int
+            var height: CGFloat = 0
+            var grows = false
         }
 
         let places: [Place]

@@ -6,7 +6,7 @@ extension BrowserRootModel {
     /// The window's chrome as its layout gives it: the person's own, or the
     /// one their settings describe.
     var layoutPlan: BrowserLayoutPlan {
-        BrowserLayoutPlan(browser.core.state.deviceLayout)
+        BrowserLayoutPlan(browser.core.state.deviceLayout).measured(by: browser.core)
     }
 
     /// Where the window's layout stands at the window's size, as the core

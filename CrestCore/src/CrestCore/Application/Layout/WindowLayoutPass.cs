@@ -63,6 +63,7 @@ internal sealed class WindowLayoutPass {
 
     private readonly DeviceLayout layout;
     private readonly WindowFacts facts;
+    private readonly LayoutMeasuring measuring;
     private readonly Side? primary;
     private readonly IReadOnlyList<LayoutPiece> primaryLends;
     private readonly Side? secondary;
@@ -76,6 +77,7 @@ internal sealed class WindowLayoutPass {
     public WindowLayoutPass(DeviceLayout layout, WindowFacts facts) {
         this.layout = layout;
         this.facts = facts;
+        measuring = new LayoutMeasuring(layout, facts.ColumnGap);
         var sides = layout.Regions.Where(region => region.Edge.IsSide && region.Extent > 0).ToList();
         var primaryRegion = sides.FirstOrDefault(HoldsOpenTabs) ?? sides.FirstOrDefault();
         var secondaryRegion = sides.FirstOrDefault(region => region.Edge != primaryRegion?.Edge);
@@ -262,15 +264,7 @@ internal sealed class WindowLayoutPass {
 
     private Side? SideAlong(LayoutEdge edge) => new[] { primary, secondary }.OfType<Side>().FirstOrDefault(side => side.Region.Edge == edge);
 
-    /// The narrowest a wide side stands: wide enough for the columns its
-    /// widest row, and any corner of its own beside it, needs.
-    private double LeastWideWidth(LayoutRegion region) {
-        var rows = region.Items.OfType<LayoutRow>()
-            .Concat(layout.Corners.Where(corner => corner.Owner.HoldsPieces && corner.Corner.Side == region.Edge)
-                .Select(corner => new LayoutRow(Guid.Empty, corner.Items)));
-        var columns = rows.Select(LeastColumns).DefaultIfEmpty(0).Max();
-        return Math.Max(2 * LayoutGrid.Inset, LayoutGrid.Floor(columns, facts.ColumnGap));
-    }
+    private double LeastWideWidth(LayoutRegion region) => measuring.LeastWideWidth(region);
 
     private static bool HoldsOpenTabs(LayoutRegion region) =>
         region.Items.SelectMany(item => item.Pieces()).Any(piece => piece.Kind == LayoutPieceKind.OpenTabs);
@@ -391,28 +385,7 @@ internal sealed class WindowLayoutPass {
         return rest.Count == 0 ? [row] : [row with { Items = first }, new LayoutRow(WrappedRowId, rest)];
     }
 
-    /// The narrowest the page may stand: wide enough for the widest bar
-    /// row's least columns.
-    private double PageFloor {
-        get {
-            var rows = new[] { LayoutEdge.Top, LayoutEdge.Bottom }.SelectMany(edge => layout.Region(edge).Items.OfType<LayoutRow>());
-            var columns = rows.Select(LeastColumns).DefaultIfEmpty(0).Max();
-            return Math.Max(MinimumPageWidth, LayoutGrid.Standard(facts.ColumnGap).Span(columns) + 2 * LayoutGrid.Inset);
-        }
-    }
-
-    #endregion
-
-    #region Actions - Rows
-
-    /// The fewest columns `row` takes: those of what it keeps in view, and a
-    /// column for its More menu where anything folds into it.
-    private int LeastColumns(LayoutRow row) {
-        var components = row.Pieces().Select(LayoutComponent.Of).ToList();
-        var kept = components.Where(component => layout.KeepsInView(component.Piece));
-        var foldsIntoMenu = components.Any(component => !layout.KeepsInView(component.Piece) && component.Squeeze.OffersMenuRow);
-        return kept.Sum(component => component.LeastColumns(facts.ColumnGap)) + (foldsIntoMenu ? 1 : 0);
-    }
+    private double PageFloor => measuring.PageFloor;
 
     #endregion
 }

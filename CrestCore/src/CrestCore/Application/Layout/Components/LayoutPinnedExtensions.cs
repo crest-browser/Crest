@@ -18,6 +18,36 @@ internal sealed class LayoutPinnedExtensions(LayoutPiece piece) : LayoutComponen
 
     #endregion
 
+    #region Actions - Standing Down a Side
+
+    /// A cell for each extension it holds or the Space pinned: down a rail
+    /// one above the other, and down a wide side in rows of its columns,
+    /// the columns' gap apart.
+    protected override double StandingHeight(bool inRail, int columns, LayoutColumnFacts facts) {
+        if (inRail) return LayoutPieceKind.Span(Math.Max(Math.Max(1, Piece.Units), facts.ExtensionPins));
+        var perRow = Math.Max(1, columns);
+        var rows = Math.Max(Math.Max(1, Piece.Units), (facts.ExtensionPins + perRow - 1) / perRow);
+        return rows * LayoutPieceKind.UnitPoints + (rows - 1) * facts.ColumnGap;
+    }
+
+    #endregion
+
+    #region Actions - Sizing Where It Draws
+
+    /// The room its pins take, which they measure themselves: the room its
+    /// size keeps while the Space has any, more for more.
+    protected override bool SizesToContent => true;
+
+    #endregion
+
+    #region Actions - Resizing
+
+    /// Down a wide side, its rows of cells stand the columns' spacing apart.
+    protected override LayoutSteps? ColumnSteps(LayoutResizeFacts facts) =>
+        facts.Across is { } across ? new(LayoutPieceKind.UnitPoints + across.Gap, across.Gap, 0) : null;
+
+    #endregion
+
     #region Actions - Placing
 
     public override LayoutPlacement Place(LayoutSlot slot) =>

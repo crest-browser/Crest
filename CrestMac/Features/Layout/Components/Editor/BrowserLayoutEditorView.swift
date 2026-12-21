@@ -98,7 +98,7 @@ struct BrowserLayoutEditorView: View {
     }
 
     private func editor(_ layout: DeviceLayout) -> some View {
-        let plan = BrowserLayoutPlan(editing: layout)
+        let plan = BrowserLayoutPlan(editing: layout).measured(by: model.browser.core)
         return GeometryReader { proxy in
             let frame = editorFrame(of: plan, size: proxy.size)
             BrowserRootSidebarContextReader(model: model) { context in
@@ -452,7 +452,7 @@ struct BrowserLayoutEditorView: View {
         let titleLine = windowControlsCenterY
         let blockGap = BrowserLayoutPlan.blockGap
         return { @MainActor layout, stretch in
-            let plan = BrowserLayoutPlan(editing: layout)
+            let plan = BrowserLayoutPlan(editing: layout).measured(by: model.browser.core)
             let primaryWidth = plan.primary.map { drafts[$0.region.edge] ?? plan.primaryWidth(keeping: primary) } ?? 0
             let secondaryWidth = plan.secondary.map { drafts[$0.region.edge] ?? plan.secondaryWidth } ?? 0
             let frame = BrowserLayoutEditorFrame(
@@ -461,7 +461,7 @@ struct BrowserLayoutEditorView: View {
             return .init(
                 plan: plan, frame: frame,
                 frames: BrowserLayoutEditorFrames(
-                    plan: plan, frame: frame, pinnedHeight: pinnedGrid.map { Self.height(of: $0, in: layout) },
+                    plan: plan, frame: frame, core: model.browser.core, pinnedHeight: pinnedGrid.map { Self.height(of: $0, in: layout) },
                     pinnedRows: pinnedRows, pinCount: pinnedGrid?.ids.count ?? 0, mostPins: mostPins,
                     extensionPins: extensionPins, titleLine: titleLine, blockGap: blockGap, stretch: stretch))
         }
