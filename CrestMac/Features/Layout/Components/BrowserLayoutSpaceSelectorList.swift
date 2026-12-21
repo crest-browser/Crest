@@ -26,7 +26,9 @@ struct BrowserLayoutSpaceSelectorList: View {
     static let rowHeight: CGFloat = 32
     static let rowCrestSize: CGFloat = 18
     /// How far the plate's rows stand inside it.
-    static let inset: CGFloat = 4
+    static let inset: CGFloat = 6
+    /// The room between one row and the next.
+    static let rowGap: CGFloat = CrestSpacing.extraExtraSmall
     /// How far a Sub-Space's row stands in under its primary.
     static let subSpaceIndent: CGFloat = 14
     /// How far a row comes from as it settles into place.
@@ -173,7 +175,7 @@ struct BrowserLayoutSpaceSelectorList: View {
     private func list(rows: [Row], height: CGFloat) -> some View {
         ScrollViewReader { reader in
             ScrollView(.vertical) {
-                VStack(spacing: 0) {
+                VStack(spacing: Self.rowGap) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         rowButton(row, order: growsUp ? rows.count - 1 - index : index)
                     }
@@ -205,7 +207,7 @@ struct BrowserLayoutSpaceSelectorList: View {
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
-            .padding(.leading, (row.isSubSpace ? Self.subSpaceIndent : 0) + 7)
+            .padding(.leading, (row.isSubSpace ? Self.subSpaceIndent : 0) + 5)
             .frame(height: Self.rowHeight)
             .contentShape(Rectangle())
             .crestHoverSurface(cornerRadius: CrestRadius.compact)
@@ -245,7 +247,7 @@ struct BrowserLayoutSpaceSelectorList: View {
 
     /// How tall `count` rows stand with the room inside the plate.
     private func contentHeight(for count: Int) -> CGFloat {
-        CGFloat(count) * Self.rowHeight + 2 * Self.inset
+        CGFloat(count) * Self.rowHeight + CGFloat(max(count - 1, 0)) * Self.rowGap + 2 * Self.inset
     }
 
     /// How tall the rows stand: all of them, or as many as the room the list

@@ -83,7 +83,7 @@
     {
       "id": "layout-bars-and-sides",
       "category": "improved",
-      "message": "In a narrow window a one-row bar carries what no longer fits onto a second row, and a row that runs out of room folds its buttons into a More menu. Where no side stands beside the page, its edges match all round. A bar keeps an empty row, and a side its width while empty, to drop pieces into. Pinned Tabs, Pinned Extensions and Widgets can take both rows of a two-row bar, and a rail holds up to twelve pinned tabs. A side or bar can hide with the sidebar, and View › Page Only hides every side and bar until the pointer reaches the window's edge.",
+      "message": "In a narrow window a one-row bar carries what no longer fits onto a second row, and a row that runs out of room folds its buttons into a More menu. Where no side stands beside the page, its edges match all round, and Spaces still slide as you switch. Swipe across any empty part of a bar or side to switch Spaces, or drag it to move the window, at any window size. A bar keeps an empty row, and a side its width while empty, to drop pieces into. Pinned Tabs, Pinned Extensions and Widgets can take both rows of a two-row bar, and a rail holds up to twelve pinned tabs. A side or bar can hide with the sidebar, and View › Page Only hides every side and bar until the pointer reaches the window's edge.",
       "platforms": [
         "mac"
       ]

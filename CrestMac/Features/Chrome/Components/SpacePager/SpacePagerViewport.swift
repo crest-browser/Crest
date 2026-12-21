@@ -110,7 +110,12 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
     }
 
+    /// Whether the pager only leads the Spaces' motion, with nothing of its
+    /// own to press or swipe over (`spacePagerLeadsOnly`).
+    var leadsOnly = false
+
     var gestureBounds: CGRect {
+        guard !leadsOnly else { return .null }
         let inset = max(0, presentation?.gestureTopInset ?? 0)
         return CGRect(x: bounds.minX, y: bounds.minY - inset, width: bounds.width, height: bounds.height + inset)
     }
@@ -348,7 +353,7 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
-        guard bounds.contains(local), !isHiddenOrHasHiddenAncestor else { return nil }
+        guard !leadsOnly, bounds.contains(local), !isHiddenOrHasHiddenAncestor else { return nil }
         // During settling AppKit's model frames already describe the endpoint.
         // Controls become available when their visible frames have arrived.
         guard motion == nil, expectedSelection == nil,

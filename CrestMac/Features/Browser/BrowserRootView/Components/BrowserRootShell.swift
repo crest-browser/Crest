@@ -298,7 +298,14 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                     .animation(chromeAnimation(CrestMotion.chrome), value: side.hides)
                 }
             } over: {
-                BrowserLayoutSelectionLift(model: model)
+                ZStack {
+                    // Without a wide side to show the Space pager, one that
+                    // draws nothing leads the Spaces' slide.
+                    if plan.primary?.mountsPager != true {
+                        BrowserRootSidebarContextReader(model: model) { BrowserLayoutSpaceLead(context: $0) }
+                    }
+                    BrowserLayoutSelectionLift(model: model)
+                }
             }
             // Where no wide side holds the Space's pieces, the Library opens
             // as a sidebar of its own over the page, between the bars.

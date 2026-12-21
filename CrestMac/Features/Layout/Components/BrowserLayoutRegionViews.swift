@@ -118,6 +118,15 @@ struct BrowserLayoutSideContent: View {
         .padding(.top, clearsTitleBar ? BrowserLayoutPlan.rowHeight : blocks.first?.isBand == true ? 0 : gap)
         .padding(.bottom, blocks.last?.isBand == true ? 0 : gap)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // The room between its pieces moves the window, at any size.
+        .background { BrowserLayoutChromeSurface(isInEditor: context.isInEditor) }
+        // Drawn as a rail for want of room, the side leads the Spaces' slide
+        // with a pager that draws nothing.
+        .background {
+            if holdsPager, side.mountsPager, !shown.mountsPager {
+                BrowserLayoutSpaceLead(context: context.sidebar)
+            }
+        }
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
         } action: {

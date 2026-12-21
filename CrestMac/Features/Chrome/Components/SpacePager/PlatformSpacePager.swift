@@ -6,6 +6,10 @@ extension EnvironmentValues {
     /// The address band over the sidebar's pager, or nil where none comes
     /// and goes over it.
     @Entry var spacePagerAddressBand: SpacePagerAddressBand? = nil
+    /// Whether the pager only leads the Spaces' motion where no side shows
+    /// one: it draws nothing, takes no presses, and a swipe moves it only
+    /// over the window's blank chrome.
+    @Entry var spacePagerLeadsOnly = false
 }
 
 /// The address band over the sidebar's pager, which comes and goes as the
@@ -49,6 +53,7 @@ struct PlatformSpacePager<Content: View>: NSViewRepresentable {
         let objects = pageEnvironment.objects
         view.follow(environment.spacePagerAddressBand)
         view.follow(environment.browserSidebarArrangement)
+        view.leadsOnly = environment.spacePagerLeadsOnly
         view.update(
             spaces: spaces, selectedSpaceID: selectedSpaceID,
             isInteractionLocked: isInteractionLocked,
