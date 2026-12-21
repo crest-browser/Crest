@@ -22,12 +22,89 @@ struct BrowserLayoutComponentSlot {
     let spansRows: Bool
 }
 
-/// Draws one kind of a layout's pieces: its content within the slot its host
-/// gives it, in the form it stands in there, and what that content does when
-/// it is used. The host sizes and frames the piece, so a renderer draws only
-/// what fills it. ``BrowserLayoutComponentRegistry`` names the renderer of
-/// each role.
+/// A piece a row folded into its More menu: its kind, the window its row
+/// stands in, and the window's commands a button runs.
+struct BrowserLayoutFoldedPiece {
+    let kind: LayoutPieceKind
+    let context: BrowserLayoutPieceContext
+    let commands: BrowserWindowCommands?
+    let reduceMotion: Bool
+
+    var title: String { String(localized: kind.title) }
+}
+
+/// A component as the editor's tray shows it: its kind and the window it
+/// draws in.
+struct BrowserLayoutComponentPicture {
+    let kind: LayoutPieceKind
+    let pieces: BrowserLayoutPieceContext
+
+    /// The component at the size it starts at across a bar.
+    var sample: LayoutPiece {
+        let span = kind.bar ?? kind.side
+        return LayoutPiece(
+            id: UUID(uuid: UUID_NULL), kind: kind, units: span?.standard ?? 1, grows: false, breadth: 0, weight: 1,
+            holds: nil)
+    }
+}
+
+/// One kind of a layout's pieces as the Mac draws it. The core sizes,
+/// resizes and moves every piece; a renderer draws its content within the
+/// slot its host gives it, in the form it stands in there, does what that
+/// content does when it is used, and says what the component adds outside a
+/// placed piece: its own settings, what a row's More menu does for it, its
+/// picture in the editor's tray and its mark in a preset's picture. A
+/// component with nothing of one of these leaves it to the defaults.
+/// ``BrowserLayoutComponentRegistry`` names the renderer of each role.
 protocol BrowserLayoutComponentRenderer: View {
+    associatedtype Settings: View = EmptyView
+    associatedtype FoldedItem: View = EmptyView
+    associatedtype Picture: View = BrowserLayoutComponentSample
+    associatedtype RowMark: View = BrowserLayoutDiagramDot
+    associatedtype ColumnMark: View = BrowserLayoutDiagramLine
+
     /// The renderer of the piece `slot` holds.
     init(slot: BrowserLayoutComponentSlot)
+
+    /// The piece's own settings in the editor's column, under its size.
+    @ViewBuilder static func settings(_ editing: BrowserLayoutPieceSettings) -> Settings
+
+    /// What a row's More menu does for a folded piece of the component.
+    @ViewBuilder static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> FoldedItem
+
+    /// The component in the editor's tray, as it looks across a bar.
+    @ViewBuilder static func picture(_ picture: BrowserLayoutComponentPicture) -> Picture
+
+    /// The component's mark across a row of a preset's picture.
+    @ViewBuilder static func rowMark() -> RowMark
+
+    /// The component's mark down a wide side of a preset's picture.
+    @ViewBuilder static func columnMark() -> ColumnMark
+}
+
+extension BrowserLayoutComponentRenderer where Settings == EmptyView {
+    /// No settings of its own.
+    static func settings(_ editing: BrowserLayoutPieceSettings) -> EmptyView { EmptyView() }
+}
+
+extension BrowserLayoutComponentRenderer where FoldedItem == EmptyView {
+    /// Nothing to do from a menu.
+    static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> EmptyView { EmptyView() }
+}
+
+extension BrowserLayoutComponentRenderer where Picture == BrowserLayoutComponentSample {
+    /// The component as it draws across a bar.
+    static func picture(_ picture: BrowserLayoutComponentPicture) -> BrowserLayoutComponentSample {
+        BrowserLayoutComponentSample(picture: picture)
+    }
+}
+
+extension BrowserLayoutComponentRenderer where RowMark == BrowserLayoutDiagramDot {
+    /// A dot, as a button's.
+    static func rowMark() -> BrowserLayoutDiagramDot { BrowserLayoutDiagramDot() }
+}
+
+extension BrowserLayoutComponentRenderer where ColumnMark == BrowserLayoutDiagramLine {
+    /// A line across the side.
+    static func columnMark() -> BrowserLayoutDiagramLine { BrowserLayoutDiagramLine() }
 }

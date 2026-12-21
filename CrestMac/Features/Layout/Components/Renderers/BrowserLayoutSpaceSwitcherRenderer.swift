@@ -72,4 +72,17 @@ struct BrowserLayoutSpaceSwitcherRenderer: BrowserLayoutComponentRenderer {
         )
         .modifier(SpacePagerColorScheme(spaces: context.sidebar.availableSpaces, shown: model.browser.shownSpace))
     }
+
+    // MARK: - Actions - Outside a Piece
+
+    /// How the switcher shows its Spaces, and whether it fits them to its
+    /// well or keeps the size the person sets.
+    static func settings(_ editing: BrowserLayoutPieceSettings) -> BrowserLayoutSpaceSwitcherSettings {
+        BrowserLayoutSpaceSwitcherSettings(appearance: editing.appearance)
+    }
+
+    /// Every Space, switching to the one chosen.
+    static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> BrowserLayoutSpacesMenu {
+        BrowserLayoutSpacesMenu(folded: folded)
+    }
 }

@@ -184,4 +184,38 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
         .modifier(SurfaceToneAppearance())
         .environment(\.guardsTitleBarInput, false)
     }
+
+    // MARK: - Actions - Outside a Piece
+
+    /// The width the field is drawn at in the editor's tray, and how far it
+    /// is scaled, which keeps its words legible in the well.
+    private static let pictureWidth: CGFloat = 168
+    private static let pictureScale: CGFloat = 0.8
+
+    /// The buttons the field holds, and what it shows and how it looks.
+    static func settings(_ editing: BrowserLayoutPieceSettings) -> BrowserLayoutAddressFieldSettings {
+        BrowserLayoutAddressFieldSettings(editing: editing)
+    }
+
+    /// Opens the palette where the field would.
+    static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> some View {
+        let model = folded.context.model
+        return Button(String(localized: "Open Location"), systemImage: folded.kind.symbol) {
+            model.chrome.openLocation(model.address)
+        }
+    }
+
+    /// The field as it stands across a bar, scaled into the well.
+    static func picture(_ picture: BrowserLayoutComponentPicture) -> some View {
+        BrowserLayoutFieldStandIn(kind: picture.kind, form: .bar)
+            .frame(width: pictureWidth, height: BrowserLayoutPlan.fieldHeight)
+            .scaleEffect(pictureScale)
+            .frame(width: pictureWidth * pictureScale, height: BrowserLayoutPlan.fieldHeight * pictureScale)
+    }
+
+    /// A long mark across a row.
+    static func rowMark() -> some View {
+        Capsule().fill(.tertiary)
+            .frame(minWidth: 8, maxWidth: 34).frame(height: BrowserLayoutDiagramDot.stroke + 1)
+    }
 }

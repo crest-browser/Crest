@@ -54,4 +54,16 @@ struct BrowserLayoutWindowButtonsRenderer: BrowserLayoutComponentRenderer {
         let along = -BrowserLayoutGrid.inset
         return CGRect(x: along, y: size.height / 2 - native.centerY, width: size.width - along, height: 1)
     }
+
+    // MARK: - Actions - Outside a Piece
+
+    static func picture(_ picture: BrowserLayoutComponentPicture) -> BrowserLayoutComponentGlyph {
+        BrowserLayoutComponentGlyph(kind: picture.kind)
+    }
+
+    /// The buttons' room in a row of a preset's picture, which the picture's
+    /// own lights draw over.
+    static func rowMark() -> some View {
+        Color.clear.frame(width: 12, height: BrowserLayoutDiagramDot.stroke)
+    }
 }

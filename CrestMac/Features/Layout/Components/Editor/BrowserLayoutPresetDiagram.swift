@@ -16,7 +16,7 @@ struct BrowserLayoutPresetDiagram: View {
     /// How tall each bar row draws, of the picture's height.
     private static let rowShare: CGFloat = 0.2
     /// The thickness of a mark's line.
-    private static let stroke: CGFloat = 2.5
+    private static let stroke = BrowserLayoutDiagramDot.stroke
 
     // MARK: - Variables
 
@@ -98,27 +98,10 @@ struct BrowserLayoutPresetDiagram: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// A piece across a row: the field and the tabs as long marks, a gap
-    /// for room, and a button as a dot.
-    @ViewBuilder private func rowMark(_ kind: LayoutPieceKind) -> some View {
-        switch BrowserLayoutRole(kind.role) {
-        case .emptyRoom:
-            Spacer(minLength: 2)
-        case .windowControls:
-            Color.clear.frame(width: 12, height: Self.stroke)
-        case .addressField:
-            Capsule().fill(.tertiary)
-                .frame(minWidth: 8, maxWidth: 34).frame(height: Self.stroke + 1)
-        case .tabList:
-            HStack(spacing: 1.5) {
-                ForEach(0..<3, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 1).fill(.tertiary).frame(height: Self.stroke + 1)
-                }
-            }
-            .frame(minWidth: 10, maxWidth: .infinity)
-        case .command, .pinnedTiles, .pinnedCells, .spaceSwitcher, .spaceSelector, .widgetDeck:
-            dot
-        }
+    /// A piece across a row, as its component marks it: the field and the
+    /// tabs as long marks, a gap for room, and a button as a dot.
+    private func rowMark(_ kind: LayoutPieceKind) -> some View {
+        BrowserLayoutComponentRegistry(kind, .rowMark)
     }
 
     /// A piece down a side: the field and the title as lines, the pinned
@@ -128,32 +111,13 @@ struct BrowserLayoutPresetDiagram: View {
         if isRail || kind.isConditional {
             dot.frame(maxWidth: .infinity)
         } else {
-            switch BrowserLayoutRole(kind.role) {
-            case .emptyRoom:
-                dot.frame(maxWidth: .infinity)
-            case .pinnedTiles:
-                HStack(spacing: 1.5) {
-                    ForEach(0..<3, id: \.self) { _ in
-                        RoundedRectangle(cornerRadius: 1).fill(.tertiary).frame(height: 4)
-                    }
-                }
-            case .tabList:
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(0..<4, id: \.self) { index in
-                        Capsule().fill(.tertiary)
-                            .frame(height: Self.stroke)
-                            .padding(.trailing, index.isMultiple(of: 2) ? 1 : 5)
-                    }
-                }
-            case .windowControls, .command, .addressField, .pinnedCells, .spaceSwitcher, .spaceSelector, .widgetDeck:
-                Capsule().fill(.tertiary).frame(height: Self.stroke + 1)
-            }
+            BrowserLayoutComponentRegistry(kind, .columnMark)
         }
     }
 
     /// A button as a dot.
     private var dot: some View {
-        Circle().fill(.tertiary).frame(width: Self.stroke, height: Self.stroke)
+        BrowserLayoutDiagramDot()
     }
 
     /// The window's buttons in its top corner.

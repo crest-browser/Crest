@@ -26,4 +26,22 @@ struct BrowserLayoutFlexibleSpaceRenderer: BrowserLayoutComponentRenderer {
             .background { BrowserLayoutChromeSurface(isInEditor: slot.context.isInEditor) }
             .accessibilityHidden(true)
     }
+
+    // MARK: - Actions - Outside a Piece
+
+    /// Its placeholder, as the editor draws it across a bar.
+    static func picture(_ picture: BrowserLayoutComponentPicture) -> some View {
+        BrowserLayoutPiecePlaceholder(kind: picture.kind, form: .bar)
+            .frame(width: 60, height: 24)
+    }
+
+    /// A gap in the row.
+    static func rowMark() -> some View {
+        Spacer(minLength: 2)
+    }
+
+    /// A dot in the middle of the side.
+    static func columnMark() -> some View {
+        BrowserLayoutDiagramDot().frame(maxWidth: .infinity)
+    }
 }

@@ -15,4 +15,11 @@ struct BrowserLayoutSpaceSelectorRenderer: BrowserLayoutComponentRenderer {
             browser: context.model.browser, form: slot.form, presentation: context.spaceSelector,
             selectSpace: context.sidebar.selectSpace, isInEditor: context.isInEditor)
     }
+
+    // MARK: - Actions - Outside a Piece
+
+    /// Every Space, switching to the one chosen.
+    static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> BrowserLayoutSpacesMenu {
+        BrowserLayoutSpacesMenu(folded: folded)
+    }
 }

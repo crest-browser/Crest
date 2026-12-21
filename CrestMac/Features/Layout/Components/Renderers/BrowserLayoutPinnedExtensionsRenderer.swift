@@ -148,4 +148,42 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
             return page.map { $0 === model.pages.activePage } ?? true
         }
     }
+
+    // MARK: - Actions - Outside a Piece
+
+    /// Where the extensions hold in the room their piece keeps: to the
+    /// middle or to a side. Down a rail there is no side to hold to.
+    @ViewBuilder static func settings(_ editing: BrowserLayoutPieceSettings) -> some View {
+        if editing.form?.isRail != true {
+            let appearance = editing.appearance
+            BrowserLayoutSettingsSection(title: "Alignment") {
+                Picker(
+                    "Alignment",
+                    selection: Binding(
+                        get: { appearance.pinnedExtensionAlignment },
+                        set: { appearance.pinnedExtensionAlignment = $0 })
+                ) {
+                    ForEach(PinnedExtensionAlignment.all, id: \.self) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
+        }
+    }
+
+    /// The extensions the person pinned in the shown Space, as the bar draws
+    /// them, after their symbol, which stands alone where none are pinned or
+    /// the engine runs none.
+    static func picture(_ picture: BrowserLayoutComponentPicture) -> some View {
+        HStack(spacing: CrestSpacing.extraSmall) {
+            BrowserLayoutComponentGlyph(kind: picture.kind)
+            if let space = picture.pieces.model.browser.shownSpace {
+                BrowserEngineToolbarAccessory(page: nil, space: space, browser: picture.pieces.model.browser) { false }
+                    .fixedSize()
+            }
+        }
+        .padding(.horizontal, CrestSpacing.small)
+    }
 }

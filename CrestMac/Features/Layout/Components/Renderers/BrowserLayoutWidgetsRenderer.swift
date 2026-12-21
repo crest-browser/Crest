@@ -62,4 +62,27 @@ struct BrowserLayoutWidgetsRenderer: BrowserLayoutComponentRenderer {
     private var widgetInstance: BrowserSidebarWidgetInstance? {
         context.frontWidget(of: kind, in: widgetRuntime)
     }
+
+    // MARK: - Actions - Outside a Piece
+
+    /// Down a wide side, whether the widgets show compact or as cards.
+    @ViewBuilder static func settings(_ editing: BrowserLayoutPieceSettings) -> some View {
+        if editing.form == .column {
+            let appearance = editing.appearance
+            BrowserLayoutSettingsSection(title: "Look") {
+                Picker(
+                    "Look",
+                    selection: Binding(
+                        get: { appearance.widgetLook },
+                        set: { look in withAnimation(CrestMotion.spaceSwipe) { appearance.widgetLook = look } })
+                ) {
+                    ForEach(WidgetLook.all, id: \.self) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
+        }
+    }
 }

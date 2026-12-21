@@ -17,4 +17,27 @@ struct BrowserLayoutOpenTabsRenderer: BrowserLayoutComponentRenderer {
             BrowserLayoutTabStrip(model: slot.context.model, form: slot.form, pages: !slot.context.isInEditor)
         }
     }
+
+    // MARK: - Actions - Outside a Piece
+
+    /// Tabs side by side across a row.
+    static func rowMark() -> some View {
+        HStack(spacing: 1.5) {
+            ForEach(0..<3, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: 1).fill(.tertiary).frame(height: BrowserLayoutDiagramDot.stroke + 1)
+            }
+        }
+        .frame(minWidth: 10, maxWidth: .infinity)
+    }
+
+    /// A list of tabs down the side.
+    static func columnMark() -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(0..<4, id: \.self) { index in
+                Capsule().fill(.tertiary)
+                    .frame(height: BrowserLayoutDiagramDot.stroke)
+                    .padding(.trailing, index.isMultiple(of: 2) ? 1 : 5)
+            }
+        }
+    }
 }

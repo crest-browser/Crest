@@ -239,4 +239,21 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
         .disabled(!model.showsUtilityPane)
     }
+
+    // MARK: - Actions - Outside a Piece
+
+    /// The command, run from the menu as the button runs it.
+    @ViewBuilder static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> some View {
+        if let command = folded.kind.command {
+            let action = BrowserLayoutCommandAction(
+                kind: folded.kind, command: BrowserLayoutCommand(command), context: folded.context,
+                commands: folded.commands, reduceMotion: folded.reduceMotion)
+            Button(action.title, systemImage: action.symbol, action: action.perform)
+                .disabled(!action.isEnabled)
+        }
+    }
+
+    static func picture(_ picture: BrowserLayoutComponentPicture) -> BrowserLayoutComponentGlyph {
+        BrowserLayoutComponentGlyph(kind: picture.kind)
+    }
 }

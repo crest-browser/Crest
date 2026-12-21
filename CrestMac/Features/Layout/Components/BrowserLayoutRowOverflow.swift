@@ -21,8 +21,6 @@ struct BrowserLayoutRowOverflow: View {
     @Environment(\.browserWindowCommands) private var windowCommands
     @Environment(\.browserLayoutGrid) private var grid
 
-    private var model: BrowserRootModel { context.model }
-
     /// The folded pieces the menu has a row for.
     private var acting: [LayoutPiece] {
         folded.filter(\.kind.offersMenuRow)
@@ -58,67 +56,14 @@ struct BrowserLayoutRowOverflow: View {
 
     // MARK: - Actions - Items
 
-    /// What the menu does for a folded piece of `kind`, as its role does:
-    /// a button runs its command, the field opens the palette, and the
+    /// What the menu does for a folded piece of `kind`, as its component
+    /// says: a button runs its command, the field opens the palette, and the
     /// Space's pins and the ways between Spaces list what they hold.
-    @ViewBuilder private func item(for kind: LayoutPieceKind) -> some View {
-        let title = String(localized: kind.title)
-        switch BrowserLayoutRole(kind.role) {
-        case .command:
-            if let command = kind.command {
-                let action = BrowserLayoutCommandAction(
-                    kind: kind, command: BrowserLayoutCommand(command), context: context, commands: windowCommands,
-                    reduceMotion: reduceMotion)
-                Button(action.title, systemImage: action.symbol, action: action.perform)
-                    .disabled(!action.isEnabled)
-            }
-        case .addressField:
-            Button(String(localized: "Open Location"), systemImage: kind.symbol) {
-                model.chrome.openLocation(model.address)
-            }
-        case .pinnedTiles:
-            pinnedTabs(title: title, symbol: kind.symbol)
-        case .spaceSwitcher, .spaceSelector:
-            Menu {
-                ForEach(context.sidebar.availableSpaces) { space in
-                    Button {
-                        context.sidebar.selectSpace(space.id)
-                    } label: {
-                        BrowserSpaceIdentityLabel(space: space, title: space.settings.name)
-                    }
-                }
-            } label: {
-                Label(title, systemImage: kind.symbol)
-            }
-        case .windowControls, .pinnedCells, .tabList, .widgetDeck, .emptyRoom:
-            // The core offers no row for these.
-            EmptyView()
-        }
-    }
-
-    /// The shown Space's pinned tabs, each of which shows its page. A locked
-    /// Space's pins are never listed, and a pin chosen after its Space locks
-    /// or leaves the window does nothing.
-    @ViewBuilder private func pinnedTabs(title: String, symbol: String) -> some View {
-        let assignment = model.browser.shownSpace.map(BrowserSpaceRuntimeAssignment.init(space:))
-        let open = assignment.flatMap {
-            model.browser.presentedUnlockedSpace(matching: $0, accessController: model.spaceAccess)
-        }
-        let pins = open?.shownPins ?? []
-        Menu {
-            ForEach(pins) { tab in
-                Button(tab.title, systemImage: "pin") {
-                    guard let assignment,
-                        model.browser.presentedUnlockedSpace(matching: assignment, accessController: model.spaceAccess)
-                            != nil
-                    else { return }
-                    model.browser.selectTab(tab.id)
-                    model.pages.select()
-                }
-            }
-        } label: {
-            Label(title, systemImage: symbol)
-        }
-        .disabled(pins.isEmpty)
+    private func item(for kind: LayoutPieceKind) -> some View {
+        BrowserLayoutComponentRegistry(
+            kind,
+            .foldedItem(
+                BrowserLayoutFoldedPiece(
+                    kind: kind, context: context, commands: windowCommands, reduceMotion: reduceMotion)))
     }
 }

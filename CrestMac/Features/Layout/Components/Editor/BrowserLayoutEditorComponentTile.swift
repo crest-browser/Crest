@@ -17,15 +17,6 @@ struct BrowserLayoutEditorComponentTile: View {
     /// How tall the name's line stands.
     static let nameHeight: CGFloat = 16
 
-    /// The width a wide component is drawn at before it is scaled into the
-    /// well.
-    private static let pictureWidth: CGFloat = 210
-    /// How far a wide component is scaled down into the well.
-    private static let pictureScale: CGFloat = 0.56
-    /// The width the address field is drawn at, and how far it is scaled,
-    /// which keeps its words legible in the well.
-    private static let fieldWidth: CGFloat = 168
-    private static let fieldScale: CGFloat = 0.8
     /// How far a placed component fades.
     private static let placedOpacity = 0.5
 
@@ -95,34 +86,7 @@ struct BrowserLayoutEditorComponentTile: View {
     /// size it draws in a bar, and anything wider as it draws across a bar,
     /// scaled into the well.
     private var picture: some View {
-        Group {
-            switch BrowserLayoutRole(kind.role) {
-            case .windowControls, .command:
-                Image(systemName: kind.symbol)
-                    .font(.system(size: 14, weight: .medium))
-                    .frame(width: 28, height: 28)
-            case .emptyRoom:
-                BrowserLayoutPiecePlaceholder(kind: kind, form: .bar)
-                    .frame(width: 60, height: 24)
-            case .addressField:
-                BrowserLayoutFieldStandIn(kind: kind, form: .bar)
-                    .frame(width: Self.fieldWidth, height: BrowserLayoutPlan.fieldHeight)
-                    .scaleEffect(Self.fieldScale)
-                    .frame(
-                        width: Self.fieldWidth * Self.fieldScale,
-                        height: BrowserLayoutPlan.fieldHeight * Self.fieldScale)
-            case .pinnedCells:
-                extensions
-            case .pinnedTiles, .tabList, .spaceSwitcher, .spaceSelector, .widgetDeck:
-                BrowserLayoutPieceView(piece: sample, form: .bar, context: pieces.lifted)
-                    .environment(\.browserLayoutIsPicture, true)
-                    .frame(width: Self.pictureWidth, height: BrowserLayoutPlan.fieldHeight)
-                    .scaleEffect(Self.pictureScale)
-                    .frame(
-                        width: Self.pictureWidth * Self.pictureScale,
-                        height: BrowserLayoutPlan.fieldHeight * Self.pictureScale)
-            }
-        }
+        BrowserLayoutComponentRegistry(kind, .picture(BrowserLayoutComponentPicture(kind: kind, pieces: pieces)))
         // A picture wider than a narrow tile is cut at the well's edge,
         // rather than widening the tile.
         .frame(minWidth: 0, maxWidth: .infinity)
@@ -137,30 +101,6 @@ struct BrowserLayoutEditorComponentTile: View {
         )
         .clipShape(shape)
         .allowsHitTesting(false)
-    }
-
-    /// The extensions the person pinned in the shown Space, as the bar
-    /// draws them, after their symbol, which stands alone where none are
-    /// pinned or the engine runs none.
-    private var extensions: some View {
-        HStack(spacing: CrestSpacing.extraSmall) {
-            Image(systemName: kind.symbol)
-                .font(.system(size: 14, weight: .medium))
-                .frame(width: 28, height: 28)
-            if let space = pieces.model.browser.shownSpace {
-                BrowserEngineToolbarAccessory(page: nil, space: space, browser: pieces.model.browser) { false }
-                    .fixedSize()
-            }
-        }
-        .padding(.horizontal, CrestSpacing.small)
-    }
-
-    /// The component at the size it starts at across a bar.
-    private var sample: LayoutPiece {
-        let span = kind.bar ?? kind.side
-        return LayoutPiece(
-            id: UUID(uuid: UUID_NULL), kind: kind, units: span?.standard ?? 1, grows: false, breadth: 0, weight: 1,
-            holds: nil)
     }
 }
 
