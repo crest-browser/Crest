@@ -3,7 +3,8 @@ namespace CrestCore.Contracts;
 #region Types
 
 /// How many grid units a piece may take in one form, the size it takes when
-/// placed, and whether it grows into the room its region has left. A side
+/// placed, and whether it may grow into the room its region has left, which
+/// it starts doing unless its component says otherwise. A side
 /// counts units down its column and a bar or row counts them across; one unit
 /// is a button's cell, `LayoutPieceKind.UnitPoints`, and pinned tabs count
 /// rows of tiles down a wide side and tiles down a rail.
@@ -79,7 +80,7 @@ public sealed class LayoutPieceKind {
     public static readonly LayoutPieceKind PinnedTabs = new(name: "pinnedTabs", title: "Pinned Tabs", symbol: "pin",
         summary: "The tabs you pin in this Space, as tiles.",
         role: LayoutPieceRole.PinnedTiles,
-        side: new(1, 2, 4, false), rail: new(1, 4, 12, false), bar: new(3, 5, 11, false), sideColumns: 2, minimumWidth: 80,
+        side: new(1, 2, 4, true), rail: new(1, 4, 12, false), bar: new(3, 5, 11, false), sideColumns: 2, minimumWidth: 80,
         foldPriority: 6, isPerSpace: true, spansBarRows: true, hidesWhenEmpty: true);
 
     /// The Space's open tabs, folders and Split Views: in a side, the Space's
@@ -391,7 +392,8 @@ public sealed class LayoutPieceKind {
     /// `inSideColumn`, or in a bar or row otherwise.
     public LayoutPiece Placed(Guid id, bool inSideColumn) {
         var span = (inSideColumn ? Side : Bar) ?? Bar ?? Side;
-        return new(id, this, span?.Standard ?? 1, span?.Grows ?? false);
+        var piece = new LayoutPiece(id, this, span?.Standard ?? 1, Grows: false);
+        return span is null ? piece : piece with { Grows = piece.Component.StartsGrowing(span) };
     }
 
     #endregion

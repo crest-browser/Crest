@@ -126,12 +126,14 @@ struct SpaceSidebarBrowsingContent: View {
         switch BrowserLayoutRole(piece.kind.role) {
         case .pinnedTiles:
             // The pins stand in the sidebar's rows, as many as the piece's
-            // rows hold; the layout editor stands it at its whole size.
+            // rows hold, or every pin while it grows; the layout editor
+            // stands it at its whole size.
             pinnedSection(listContext, hasPinnedTabs: hasPinnedTabs)
                 .environment(
                     \.browserPinnedTabArrangement,
                     BrowserPinnedTabArrangement(
-                        holds: Int(piece.units), showsPlaces: layoutParts?.context.isInEditor ?? false))
+                        holds: piece.grows ? nil : Int(piece.units),
+                        showsPlaces: layoutParts?.context.isInEditor ?? false))
         case .tabList:
             if let height = BrowserLayoutPlan.rowsHeight(of: piece) {
                 // The title keeps its row; the list takes the rest and

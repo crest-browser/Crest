@@ -176,6 +176,14 @@
       "platforms": [
         "mac"
       ]
+    },
+    {
+      "id": "layout-pinned-tabs-grow",
+      "category": "improved",
+      "message": "Pinned Tabs down a sidebar can grow: it takes a share of the room beside Open Tabs and holds every pin.",
+      "platforms": [
+        "mac"
+      ]
     }
   ]
 }

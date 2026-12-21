@@ -87,16 +87,20 @@ internal abstract class LayoutComponent {
         var along = landing.InRail ? Kind.Rail : Kind.Side;
         if (((landing.InSideColumn ? along : Kind.Bar) ?? Kind.Bar ?? Kind.Side) is not { } span)
             return Piece with { Units = 1, Grows = false, Breadth = 0 };
-        if (landing.Cells is { } cells && !span.Grows) {
+        if (Piece.Grows && span.Grows) return Piece with { Breadth = breadth };
+        if (landing.Cells is { } cells && !StartsGrowing(span)) {
             var perRow = landing.InSideColumn && !landing.InRail
                 ? CellsPerRow(breadth, landing.SideWidth ?? LayoutEdge.StandardSideWidth, facts) : 1;
             var units = (cells + perRow - 1) / perRow;
             return Piece with { Units = Math.Clamp(units, span.Minimum, span.Maximum), Grows = false, Breadth = breadth };
         }
-        if (Piece.Grows && span.Grows) return Piece with { Breadth = breadth };
         if (!Piece.Grows && span.Holds(Piece.Units)) return Piece with { Breadth = breadth };
-        return Piece with { Units = span.Standard, Grows = span.Grows, Breadth = breadth };
+        return Piece with { Units = span.Standard, Grows = StartsGrowing(span), Breadth = breadth };
     }
+
+    /// Whether it starts out growing where `span` lets it grow: wherever it
+    /// may.
+    public virtual bool StartsGrowing(LayoutSpan span) => span.Grows;
 
     /// How many cells it holds where it stands in `layout`, for a component
     /// whose size counts them; null for one sized otherwise.
@@ -132,7 +136,7 @@ internal abstract class LayoutComponent {
 
     /// How tall its rows stand down a wide side where it may grow there but
     /// doesn't; null where it grows or draws its own height.
-    private double? RowsHeight(double tabRowPitch) {
+    protected virtual double? RowsHeight(double tabRowPitch) {
         if (Kind.ControlUnits is not null || Piece.Grows || Kind.Side is not { Grows: true }) return null;
         var rows = Math.Max(1, Piece.Units);
         return RowPitch(tabRowPitch) is { } pitch ? rows * pitch : LayoutPieceKind.Span(rows);

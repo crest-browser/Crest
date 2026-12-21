@@ -3,19 +3,28 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// The Space's pinned tabs as tiles, which slide with their Space and fold
-/// into the row's More menu where the row runs out of room.
+/// into the row's More menu where the row runs out of room. Down a wide side
+/// it may grow, taking a share of what the side leaves and holding every pin,
+/// but it starts at its size.
 internal sealed class LayoutPinnedTabs(LayoutPiece piece) : LayoutComponent(piece) {
+    #region Actions - Growing
+
+    /// It starts at its size, as the sidebar's pins always stood.
+    public override bool StartsGrowing(LayoutSpan span) => false;
+
+    #endregion
+
     #region Actions - Sizing
 
     /// The pins it holds, kept as its side turns from a wide side to a
     /// rail or back: each row of their grid across a wide side is a row's
-    /// tiles down a rail, and back.
+    /// tiles down a rail, and back. A rail never grows, so it stops.
     public override LayoutPiece Refitted(double oldWidth, double newWidth, LayoutEditFacts facts) {
         var (wasRail, isRail) = (LayoutEdge.IsRailWidth(oldWidth), LayoutEdge.IsRailWidth(newWidth));
         if (oldWidth <= 0 || newWidth <= 0 || wasRail == isRail || (isRail ? Kind.Rail : Kind.Side) is not { } span) return Piece;
         var perRow = facts.PinRows.PerRow(isRail ? oldWidth : newWidth);
         var held = isRail ? Piece.Units * perRow : (Piece.Units + perRow - 1) / perRow;
-        return Piece with { Units = Math.Clamp(held, span.Minimum, span.Maximum) };
+        return Piece with { Units = Math.Clamp(held, span.Minimum, span.Maximum), Grows = Piece.Grows && !isRail };
     }
 
     #endregion
@@ -33,6 +42,10 @@ internal sealed class LayoutPinnedTabs(LayoutPiece piece) : LayoutComponent(piec
     /// Down a wide side, as tall as its grid however short its side.
     public override double LeastColumnHeight(double height, bool inRail, double tabRowPitch) =>
         inRail ? base.LeastColumnHeight(height, inRail, tabRowPitch) : height;
+
+    /// Its grid stands as tall as its pins whatever its rows, which only say
+    /// how many it holds.
+    protected override double? RowsHeight(double tabRowPitch) => null;
 
     #endregion
 
@@ -84,9 +97,11 @@ internal sealed class LayoutPinnedTabs(LayoutPiece piece) : LayoutComponent(piec
     protected override bool FollowsGrabberDown => true;
 
     /// A cell each along each of its lines, or down a wide side as many rows
-    /// of its grid as it takes, up to the most a Space pins.
+    /// of its grid as it takes, up to the most a Space pins: every pin there
+    /// while it grows.
     protected override int? PinsHeld(LayoutResizeFacts facts) =>
-        Math.Min(Piece.Units * (facts.Form == LayoutForm.Column ? PerRow(facts) : facts.Lines), TabPlacement.PinnedCapacity);
+        facts.Form == LayoutForm.Column && Piece.Grows ? TabPlacement.PinnedCapacity
+            : Math.Min(Piece.Units * (facts.Form == LayoutForm.Column ? PerRow(facts) : facts.Lines), TabPlacement.PinnedCapacity);
 
     /// How many pins a row of its grid holds in a plate as wide as it
     /// stands down a wide side.

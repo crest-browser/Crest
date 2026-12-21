@@ -277,9 +277,11 @@ struct BrowserLayoutPlan {
 
     /// How tall `piece` stands down a wide side at the rows it is given,
     /// for a piece that may grow there but doesn't; nil for one that grows
-    /// or draws its own height.
+    /// or draws its own height, as pins do, their grid as tall as they are.
     static func rowsHeight(of piece: LayoutPiece) -> CGFloat? {
-        guard piece.kind.controlUnits == nil, !piece.grows, piece.kind.side?.grows == true else { return nil }
+        guard piece.kind.controlUnits == nil, !piece.grows, piece.kind.side?.grows == true,
+            !piece.kind.role.holdsPins
+        else { return nil }
         let rows = max(1, Int(piece.units))
         return rowPitch(of: piece.kind).map { CGFloat(rows) * $0 } ?? span(rows)
     }
