@@ -43,6 +43,10 @@ final class BrowserMacAgents {
         /// When the agent last gave each tab input, which may start a load a
         /// moment later.
         var lastInput: [UUID: ContinuousClock.Instant] = [:]
+        /// The sites, by Space, whose sign-in the person didn't let the
+        /// agent have, which Crest doesn't ask about again until it
+        /// disconnects.
+        var declinedSignIns: [UUID: Set<CredentialOrigin>] = [:]
 
         init(connection: BrowserAgentConnection) {
             self.connection = connection
@@ -111,8 +115,13 @@ final class BrowserMacAgents {
     /// Opens or removes the socket as agents are turned on or off, ends the
     /// connections of an agent the core no longer keeps connected, as when
     /// the person forgot it, and lets go of the pages of tabs an agent may no
-    /// longer use, as one the person stopped it in.
+    /// longer use, as one the person stopped it in. Once agents may run
+    /// scripts in a Space, it lets go of every page there Crest filled a
+    /// password into for one; once they may sign in there, of every page
+    /// there one ran a script in.
     private func apply(_ preferences: AgentPreferences, connected: [AgentSessionState]) {
+        letGoOfPagesFilledForAgents()
+        letGoOfPagesAgentsScripted()
         guard preferences.isOn else {
             closeEndpoint()
             return

@@ -277,6 +277,16 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     var credentialState: BrowserCredentialPageState<BrowserCredentialSession.FillTarget> {
         credentialSession.state
     }
+    /// What Crest filled into the page for agents, which marks it as filled
+    /// for one. It stays until the page goes, whatever the agent or the
+    /// person allows later: the document filled, and the copy the
+    /// back-forward cache keeps once the page goes on, may hold the password.
+    @ObservationIgnored private(set) var agentFill: BrowserAgentFill?
+    var isFilledForAgent: Bool { agentFill != nil }
+    /// Whether an agent ran a script in the page, which may have left code
+    /// running there. Crest lets go of the page before it fills a saved
+    /// password for an agent in its Space.
+    @ObservationIgnored private(set) var ranAgentScript = false
     @ObservationIgnored let httpAuthenticationSession: BrowserHTTPAuthenticationSession
 
     // Session-only presentation state belongs to the live page, including in splits.
@@ -842,6 +852,48 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
 
     // MARK: - Actions - Agents
 
+    /// Marks the page as filled for an agent with `credential`, keeping what
+    /// Crest fills from it until the page goes.
+    func keepAgentFill(_ credential: BrowserCredential) {
+        if agentFill == nil {
+            agentFill = BrowserAgentFill(credential, into: credentialSite)
+        } else {
+            agentFill?.keep(credential, into: credentialSite)
+        }
+    }
+
+    /// Remembers that an agent ran a script in the page.
+    func noteAgentScript() {
+        ranAgentScript = true
+    }
+
+    /// The site the page shows now, as Crest Passwords tells sites apart.
+    var credentialSite: CredentialOrigin? {
+        live.url.flatMap(URL.init(string:)).flatMap(CredentialOrigin.init(url:))
+    }
+
+    /// Whether an agent's input now would change what Crest filled for
+    /// agents: the field the page has focused is one Crest filled for an
+    /// agent's sign-in that the person hasn't edited since, or holds one of
+    /// `passwords`. Input that is only a `newLine` changes a text area or
+    /// editable text alone. The page's credential bridge answers, in its
+    /// own world.
+    func agentInputReachesFill(passwords: [String], newLine: Bool) async -> Bool {
+        await credentialSession.agentInputReachesFill(
+            passwords: passwords, newLine: newLine, site: credentialSite,
+            evaluate: credentialEvaluator, inMainFrame: credentialMainFrameEvaluator)
+    }
+
+    /// Whether the page shows one of `passwords` now, in its main document
+    /// or another of its own site's: in a field, a password field's dots
+    /// included, or as text. The page's credential bridge answers, in its
+    /// own world.
+    func showsAgentFill(passwords: [String]) async -> Bool {
+        await credentialSession.showsAgentFill(
+            passwords: passwords, site: credentialSite,
+            evaluate: credentialEvaluator, inMainFrame: credentialMainFrameEvaluator)
+    }
+
     /// Moves the agent's pointer to `point`, pressing there when `presses`.
     func pointAgent(at point: PagePoint, presses: Bool) {
         agentPointer = BrowserAgentPointer(
@@ -872,6 +924,19 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
                 input, evaluate: credentialEvaluator, inMainFrame: credentialMainFrameEvaluator)
         }
         return try result.get()
+    }
+
+    /// Runs `raise`, which focuses the field an agent named for its sign-in,
+    /// once no agent's input is on its way or `deadline` passed. Crest's
+    /// credential suggestions stay shut but for that focus, which raises a
+    /// request only the agent's sign-in fills: it shows no popup and takes no
+    /// login the person chose.
+    func raisingAgentSignIn<Value, Failure: Error>(
+        by deadline: ContinuousClock.Instant, _ raise: () async throws(Failure) -> Value
+    ) async throws(Failure) -> Value {
+        await credentialSession.beginAgentSignIn(by: deadline)
+        defer { credentialSession.endAgentSignIn() }
+        return try await raise()
     }
 
     // MARK: - Actions - Reader and info bars

@@ -36,12 +36,13 @@ struct BrowserAgentTool {
     static let openBlankWindow = Self(.openBlankWindow, BrowserMacAgents.openBlankWindow)
     static let openQuickWindow = Self(.openQuickWindow, BrowserMacAgents.openQuickWindow)
     static let openPrivateWindow = Self(.openPrivateWindow, BrowserMacAgents.openPrivateWindow)
+    static let fillCredential = Self(.fillCredential, BrowserMacAgents.fillCredential)
 
     static let all: [Self] = [
         identify, listSpaces, listTabs, openTab, navigate, showTab, closeTab, takeSnapshot, screenshot, click, hover,
         fill, typeText, pressKey, scroll, waitFor, listConsoleMessages, listNetworkRequests, getNetworkRequest,
         evaluateScript, readPageText, handleDialog, openPrivateWindow, searchHistory, deleteHistory,
-        listSearchProviders, openWindow, openBlankWindow, openQuickWindow,
+        listSearchProviders, openWindow, openBlankWindow, openQuickWindow, fillCredential,
     ]
 
     // MARK: - Variables
@@ -70,7 +71,20 @@ struct BrowserAgentTool {
         all.first { $0.definition.name == name }
     }
 
+    /// The tool's answer to `call`, as every answer leaves for an agent:
+    /// without what Crest filled for agents into a page the answer could
+    /// describe, whether Crest filled it before the call or during it, and
+    /// even should that page go before the answer leaves.
     func perform(_ call: BrowserAgentCall) async throws(BrowserAgentFailure) -> AgentToolResult {
-        try await work(call.agents)(call)
+        let filled = call.agents.agentFill(answering: call, of: definition)
+        let answer: Result<AgentToolResult, BrowserAgentFailure>
+        do throws(BrowserAgentFailure) {
+            answer = .success(try await work(call.agents)(call))
+        } catch {
+            answer = .failure(error)
+        }
+        let filledSince = call.agents.agentFill(answering: call, of: definition)
+        guard let fill = BrowserAgentFill(merging: [filled, filledSince]) else { return try answer.get() }
+        return try answer.map(fill.redacting).mapError(fill.redacting).get()
     }
 }
