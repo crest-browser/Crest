@@ -471,7 +471,7 @@ struct BrowserLayoutEditorFrames {
         let measures =
             (try? core?.query(
                 MeasureAcross(
-                    pieces: pieces, grid: Self.facts(of: grid), lines: 1, pinCount: pinCount,
+                    pieces: pieces, grid: grid.facts, lines: 1, pinCount: pinCount,
                     extensionPins: extensionPins)))?.measures ?? []
         let placement = try? core?.query(
             PlaceRow(
@@ -492,7 +492,7 @@ struct BrowserLayoutEditorFrames {
     private func acrossWidths(of pieces: [LayoutPiece], grid: BrowserLayoutGrid, lines: Int) -> [UUID: CGFloat] {
         let measures = try? core?.query(
             MeasureAcross(
-                pieces: pieces, grid: Self.facts(of: grid), lines: lines, pinCount: pinCount,
+                pieces: pieces, grid: grid.facts, lines: lines, pinCount: pinCount,
                 extensionPins: extensionPins))
         return Dictionary(
             (measures?.measures ?? []).map { ($0.componentID, CGFloat($0.full)) },
@@ -508,11 +508,6 @@ struct BrowserLayoutEditorFrames {
         return CGRect(x: x, y: rect.midY - height / 2, width: width, height: height)
     }
 
-    /// A grid's columns as the core reads them.
-    private static func facts(of grid: BrowserLayoutGrid) -> LayoutGridFacts {
-        LayoutGridFacts(count: grid.count, gap: Double(grid.gap), pitch: Double(grid.pitch))
-    }
-
     // MARK: - Mutators
 
     /// Records `piece` standing at `frame`: across `grid`'s columns in a
@@ -524,8 +519,8 @@ struct BrowserLayoutEditorFrames {
     ) {
         let facts = LayoutResizeFacts(
             form: form.isRail ? .rail : form.isAcross ? .row : .column, inSide: form.isInSide,
-            width: Double(frame.width), lines: lines, line: grid.map(Self.facts(of:)),
-            across: across.map(Self.facts(of:)),
+            width: Double(frame.width), lines: lines, line: grid.map(\.facts),
+            across: across.map(\.facts),
             firstColumn: place?.first ?? 0, mostPins: mostPins, pinnedPitch: Double(pinnedPitch),
             pinnedGap: Double(pinnedGap), tabRowPitch: Double(BrowserLayoutPlan.rowPitch(of: .openTabs) ?? 0),
             pinRows: LayoutEditFacts.current.pinRows)

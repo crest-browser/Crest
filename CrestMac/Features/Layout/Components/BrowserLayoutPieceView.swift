@@ -77,8 +77,7 @@ struct BrowserLayoutPieceView: View {
     /// it takes what its row or its column leaves.
     private var sizing: LayoutPieceSizing {
         let facts = LayoutSizingFacts(
-            form: form.isRail ? .rail : form.isAcross ? .row : .column, isHeld: form.isHeld,
-            grid: LayoutGridFacts(count: grid.count, gap: Double(grid.gap), pitch: Double(grid.pitch)),
+            form: form.layoutForm, isHeld: form.isHeld, grid: grid.facts,
             spansRows: spansRows, inEditor: context.isInEditor, pinReach: pinReach.map { Double($0) },
             heldWidth: Double(BrowserSiteControlMetrics.triggerSize.width),
             heldHeight: Double(BrowserSiteControlMetrics.triggerSize.height),

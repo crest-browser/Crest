@@ -39,6 +39,21 @@ internal sealed class LayoutPinnedExtensions(LayoutPiece piece) : LayoutComponen
 
     #endregion
 
+    #region Actions - Reaching Along Its Line
+
+    /// How far `cells` pinned extensions reach as they measure themselves:
+    /// nowhere for none; across a bar or a row, as far as it measures across
+    /// for them, the room its size keeps or a cell for each past it; down a
+    /// rail, a cell each.
+    public override double Reach(LayoutForm form, LayoutGridFacts grid, int lines, int cells) {
+        if (cells <= 0) return 0;
+        return form.IsAcross
+            ? AcrossMeasure(grid, lines, pinCount: 0, extensionPins: cells).Full
+            : LayoutPieceKind.Span(cells);
+    }
+
+    #endregion
+
     #region Actions - Sizing Where It Draws
 
     /// The room its pins take, which they measure themselves: the room its

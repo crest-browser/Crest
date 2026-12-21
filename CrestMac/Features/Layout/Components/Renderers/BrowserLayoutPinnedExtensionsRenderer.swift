@@ -58,16 +58,15 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
     }
 
     /// How far `space`'s pinned extensions reach as they measure
-    /// themselves: across a bar or a row, the room the piece's size keeps
-    /// while it has any and a cell for each past it; down a rail, a cell
-    /// each. None while it has none or is locked.
+    /// themselves, as the core measures them; nowhere while the Space is
+    /// locked.
     private func extensionReach(of space: SpaceModel) -> CGFloat {
         guard !context.sidebar.spaceAccess.isLocked(space) else { return 0 }
         let pins = BrowserEngineLayoutExtensions.pinCount(
             in: space, page: context.page(shownIn: space), browser: model.browser)
-        guard pins > 0 else { return 0 }
-        return form.isAcross
-            ? grid.span(max((pins + lines - 1) / lines, Int(piece.units))) : BrowserLayoutPlan.span(pins)
+        let reach = try? model.browser.core.query(
+            MeasureReach(piece: piece, form: form.layoutForm, grid: grid.facts, lines: lines, cells: pins))
+        return CGFloat(reach ?? 0)
     }
 
     /// The editor's picture of the pinned extensions: the shown Space's own
@@ -92,7 +91,7 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
                         BrowserPinnedTabPlace(cornerRadius: BrowserLayoutPlan.plateRadius)
                             .overlay {
                                 Image(systemName: kind.symbol)
-                                    .font(.system(size: 11, weight: .medium))
+                                    .font(CrestTypography.placeGlyph)
                                     .foregroundStyle(.tertiary)
                             }
                             .frame(width: frame.width, height: frame.height)

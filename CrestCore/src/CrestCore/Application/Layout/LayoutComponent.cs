@@ -233,6 +233,15 @@ internal abstract class LayoutComponent {
 
     #endregion
 
+    #region Actions - Reaching Along Its Line
+
+    /// How far `cells` of what a Space holds reach along its line where it
+    /// draws in `form` on `grid`, in `lines` of a bar's rows, where it
+    /// measures its own length from them: nowhere for a piece that doesn't.
+    public virtual double Reach(LayoutForm form, LayoutGridFacts grid, int lines, int cells) => 0;
+
+    #endregion
+
     #region Actions - Sizing Where It Draws
 
     /// How it sizes where `facts` say it draws: the width and height it

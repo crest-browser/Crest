@@ -41,6 +41,9 @@ struct BrowserLayoutGrid: Equatable, Sendable {
     /// How far one column's start is from the next's.
     var pitch: CGFloat { column + gap }
 
+    /// The columns as the core measures them.
+    var facts: LayoutGridFacts { LayoutGridFacts(count: count, gap: Double(gap), pitch: Double(pitch)) }
+
     // MARK: - Initializers
 
     /// The columns a side `width` wide holds with `gap` between them.
