@@ -3,10 +3,19 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// The changes made to the device's layout while the app runs, which Undo
-/// takes back and Redo makes again: each the layout it replaced, the latest
-/// last. A new change clears what was taken back. It lasts while the app
-/// runs and is never saved.
+/// takes back and Redo makes again: each the layout it replaced and the side
+/// the sidebar stood on then, the latest last. A new change clears what was
+/// taken back. It lasts while the app runs and is never saved.
 internal sealed class DeviceLayoutHistory {
+    #region Types
+
+    /// How the layout stood before a change: the layout windows showed, and
+    /// whether the person kept the sidebar on the window's right, which a
+    /// change that turns the layout round moves too.
+    internal sealed record Step(DeviceLayout Layout, bool SidebarOnRight);
+
+    #endregion
+
     #region Static Variables
 
     /// How many changes Undo goes back through.
@@ -16,11 +25,11 @@ internal sealed class DeviceLayoutHistory {
 
     #region Variables
 
-    /// The layouts the changes replaced, the latest last.
-    private readonly List<DeviceLayout> undoable = [];
+    /// How the layout stood before each change, the latest last.
+    private readonly List<Step> undoable = [];
 
-    /// The layouts Undo replaced, the latest last.
-    private readonly List<DeviceLayout> redoable = [];
+    /// How the layout stood before each Undo, the latest last.
+    private readonly List<Step> redoable = [];
 
     /// What the history holds, as the platforms show it.
     internal LayoutHistory State => new(CanUndo: undoable.Count > 0, CanRedo: redoable.Count > 0);
@@ -29,27 +38,27 @@ internal sealed class DeviceLayoutHistory {
 
     #region Actions - Recording
 
-    /// Notes a change that replaced `before`.
-    internal void Record(DeviceLayout before) {
+    /// Notes a change made over `before`.
+    internal void Record(Step before) {
         undoable.Add(before);
         if (undoable.Count > Limit) undoable.RemoveAt(0);
         redoable.Clear();
     }
 
-    /// The layout Undo puts back in place of `shown`, which Redo then makes
-    /// again, or null when there is none.
-    internal DeviceLayout? Undo(DeviceLayout shown) => Step(undoable, redoable, shown);
+    /// How Undo puts the layout back in place of `shown`, which Redo then
+    /// makes again, or null when there is nothing to take back.
+    internal Step? Undo(Step shown) => Moved(undoable, redoable, shown);
 
-    /// The layout Redo puts back in place of `shown`, which Undo then takes
-    /// back again, or null when there is none.
-    internal DeviceLayout? Redo(DeviceLayout shown) => Step(redoable, undoable, shown);
+    /// How Redo puts the layout back in place of `shown`, which Undo then
+    /// takes back again, or null when there is nothing to make again.
+    internal Step? Redo(Step shown) => Moved(redoable, undoable, shown);
 
-    private static DeviceLayout? Step(List<DeviceLayout> from, List<DeviceLayout> to, DeviceLayout shown) {
+    private static Step? Moved(List<Step> from, List<Step> to, Step shown) {
         if (from.Count == 0) return null;
-        var layout = from[^1];
+        var step = from[^1];
         from.RemoveAt(from.Count - 1);
         to.Add(shown);
-        return layout;
+        return step;
     }
 
     #endregion
