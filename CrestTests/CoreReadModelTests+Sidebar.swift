@@ -405,7 +405,7 @@ enum SidebarReads {
     /// wears without a page presentation.
     static func tabRow(_ tab: TabStateModel, in context: BrowserSidebarListContext, isSplitGroupMember: Bool) {
         let configuration = BrowserSidebarTabRowConfiguration(
-            tab: tab, context: context, isSelected: context.window.shownTabIDs.contains(tab.id),
+            tab: tab, context: context, isSelected: context.shows(tab.id),
             isLoaded: context.isLoaded(tab.id), isSplitGroupMember: isSplitGroupMember)
         _ = (tab.displayTitle, tab.placement, tab.folderID, tab.splitGroupID, tab.isAwayFromSavedAddress)
         _ = (tab.emojiIcon, tab.iconMode, configuration.isPromotionSource, configuration.canClose)
@@ -453,7 +453,7 @@ enum SidebarReads {
     /// A pinned tile: its icon and name, whether its window shows it, whether
     /// it is selected or shaking off a drag, and whether it may act.
     static func tile(_ tab: TabStateModel, in context: BrowserSidebarListContext) {
-        _ = context.window.shownTabIDs.contains(tab.id)
+        _ = context.shows(tab.id)
         _ = (tab.displayTitle, tab.iconMode, tab.iconTint, tab.emojiIcon, tab.placement)
         _ = (tab.supportsSavedLocationEditing, tab.nativeContent)
         _ = BrowserTabFaviconSubject(tab: tab, image: context.favicons.icon(of: tab.id))

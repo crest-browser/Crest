@@ -164,7 +164,7 @@ final class SidebarListSelection {
 
     /// Lets go of everything under way.
     func disconnect() {
-        stage.leadTiles(shownElsewhere: nil)
+        stage.releaseTiles()
         endTransitions()
         stage.forgetRenaming()
         selector.withdraw()
@@ -183,12 +183,12 @@ final class SidebarListSelection {
     func follow(animated: Bool) {
         guard let list, let configuration = list.configuration, !list.bounds.isEmpty else {
             // Without room for the list, no one moves the selection to a tile.
-            return stage.leadTiles(shownElsewhere: nil)
+            return stage.releaseTiles()
         }
         // Each row shown draws its own.
         guard !list.showsSeveralSelected else { return disconnect() }
         // Once each tile that the list leads knows what it draws.
-        defer { stage.leadTiles(shownElsewhere: list.pinsShownElsewhere) }
+        defer { stage.leadTiles() }
         let animates = animated && hasPlaced && list.window != nil && !reducesMotion
         hasPlaced = true
         selector.takesPresses = list.drag == nil

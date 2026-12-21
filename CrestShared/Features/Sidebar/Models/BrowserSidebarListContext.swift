@@ -105,12 +105,13 @@ struct BrowserSidebarListContext {
 
     // MARK: - Actions - Tabs
 
-    /// Whether the rows show the tab as the one on show: the window shows it,
-    /// or, for rows that act as though the window showed their Space, it is
-    /// the tab the Space would show, or with it in a split. Reading it
-    /// observes the window's slot for the tab, as rows always did.
+    /// Whether the rows show the tab as the one on show: the window shows it
+    /// in this Space, or, for rows that act as though the window showed their
+    /// Space, it is the tab the Space would show, or with it in a split.
+    /// Reading it observes the window's slot for the tab in this Space, as
+    /// rows always did.
     @MainActor func shows(_ tabID: UUID) -> Bool {
-        if window.shownTabIDs.contains(tabID) { return true }
+        if window.showsTab(tabID, in: space.id) { return true }
         guard actsAsShown, window.shownSpaceID != space.id, let selected = browser.selectedTabID(in: space.id)
         else { return false }
         if selected == tabID { return true }
