@@ -78,14 +78,14 @@ public sealed partial record DeviceLayout {
     internal DeviceLayout Without(Guid id) {
         var standsAlone = Holder(id) is null;
         var (layout, taken) = Removing(id);
-        if (!standsAlone || taken?.Kind != LayoutPieceKind.SiteControls || layout.Problem() != LayoutProblem.MissingSiteRoute)
+        if (!standsAlone || taken is not { Kind.AsksForSite: true } || layout.Problem() != LayoutProblem.MissingSiteRoute)
             return layout;
         var shown = layout.Regions.Where(region => !region.IsRail).SelectMany(region => region.Items)
             .Concat(layout.Corners.SelectMany(corner => corner.Items));
         var field = shown.SelectMany(item => item.Pieces())
-            .FirstOrDefault(piece => piece.Component.Offers(layout).Contains(LayoutPieceKind.SiteControls));
+            .FirstOrDefault(piece => piece.Component.Offers(layout).Contains(taken.Kind));
         if (field is null) return layout;
-        LayoutHeldButton held = new(taken.Id, LayoutPieceKind.SiteControls, Leads: false, ShowsOnHover: false);
+        LayoutHeldButton held = new(taken.Id, taken.Kind, Leads: false, ShowsOnHover: false);
         return layout.Resizing(field.Component.Holding(held, int.MaxValue));
     }
 

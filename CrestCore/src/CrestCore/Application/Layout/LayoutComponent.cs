@@ -149,6 +149,10 @@ internal abstract class LayoutComponent {
     /// The piece without its button `id`.
     public virtual LayoutPiece Without(Guid id) => Piece;
 
+    /// Whether a page's prompts have a place to ask from it, standing down a
+    /// rail when `inRail`.
+    public virtual bool AsksForSite(bool inRail) => Kind.AsksForSite;
+
     /// The first rule the buttons it holds break, counting each into
     /// `identities`, and into `kinds` where it shows them: one that holds
     /// no buttons holds none.

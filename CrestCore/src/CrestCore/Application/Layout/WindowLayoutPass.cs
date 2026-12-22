@@ -112,11 +112,10 @@ internal sealed class WindowLayoutPass {
         var owned = layout.Corners.Where(corner => corner.Owner.HoldsPieces && SideAlong(corner.Corner.Side) is not null && BarAlong(corner.Corner.Bar) is not null)
             .SelectMany(corner => corner.Items).ToList();
         static IEnumerable<LayoutPiece> Pieces(IEnumerable<LayoutItem> items) => items.SelectMany(item => item.Pieces());
-        static bool IsSiteControls(LayoutPiece piece) => piece.Kind == LayoutPieceKind.SiteControls;
         var shown = Pieces([.. sides.SelectMany(side => side.Region.Items), .. bars.Where(bar => !bar.Hides).SelectMany(bar => bar.Region.Items), .. owned]);
         var fields = Pieces([.. sides.Where(side => !side.IsRail).SelectMany(side => side.Region.Items), .. bars.SelectMany(bar => bar.Region.Items), .. owned]);
-        return shown.FirstOrDefault(IsSiteControls) ?? fields.FirstOrDefault(piece => piece.Kind.HoldsButtons)
-            ?? layout.Pieces().FirstOrDefault(IsSiteControls);
+        return shown.FirstOrDefault(piece => piece.Kind.AsksForSite) ?? fields.FirstOrDefault(piece => piece.Kind.HoldsButtons)
+            ?? layout.Pieces().FirstOrDefault(piece => piece.Kind.AsksForSite);
     }
 
     /// The window's side the Library's own sidebar slides in from: that of

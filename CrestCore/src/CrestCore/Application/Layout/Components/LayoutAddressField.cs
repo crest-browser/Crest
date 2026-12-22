@@ -25,7 +25,7 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
     /// ask from it, as where the layout's own stand in a bar that hides,
     /// unless it holds its own.
     public override LayoutHeldButton? AskingSiteControls =>
-        Held.Any(held => held.Kind == LayoutPieceKind.SiteControls)
+        Held.Any(held => held.Kind.AsksForSite)
             ? null : new(LayoutFixedIds.Asking(Piece.Id), LayoutPieceKind.SiteControls, Leads: false, ShowsOnHover: false);
 
     /// The least width, widened for each button it holds in view beyond the
@@ -95,6 +95,10 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
     }
 
     public override LayoutPiece Without(Guid id) => Piece with { Holds = [.. Held.Where(button => button.Id != id)] };
+
+    /// A field asks through the button it holds for it, as today's does, and
+    /// down a rail it shows none.
+    public override bool AsksForSite(bool inRail) => !inRail && (Piece.Holds is null || Held.Any(held => held.Kind.AsksForSite));
 
     /// No more than `MostHeld`, each a one-cell button no other names. Down
     /// a rail the field is a button that shows none, so they count as

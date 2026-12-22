@@ -167,8 +167,7 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
     /// has: what every layout must keep, the site's controls, and the address
     /// field where no site controls stand on their own.
     internal bool KeepsInView(LayoutPiece piece) =>
-        piece.Kind.IsRequired || piece.Kind == LayoutPieceKind.SiteControls
-            || (piece.Kind == LayoutPieceKind.AddressField && !Pieces().Any(held => held.Kind == LayoutPieceKind.SiteControls));
+        piece.Kind.IsRequired || piece.Kind.AsksForSite || (piece.Kind.HoldsButtons && !Pieces().Any(held => held.Kind.AsksForSite));
 
     /// Every item the layout holds, rows' items too, its corners' among them.
     internal IEnumerable<LayoutItem> Descendants() =>
@@ -191,13 +190,10 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
             if (corner.Problem(this, kinds, identities) is { } problem) return problem;
         if (kinds.GroupBy(kind => kind).Any(group => !group.Key.AllowsMany && group.Count() > 1)) return LayoutProblem.RepeatedPiece;
         if (LayoutPieceKind.All.FirstOrDefault(kind => kind.IsRequired && !kinds.Contains(kind)) is { } left) return left.Missing;
-        // A rail draws the address field as a search button, which shows no
-        // site's requests. A field that names the buttons it holds shows
-        // them through the Site Controls it holds, which count as placed.
-        static bool CarriesRoute(LayoutPiece piece) => piece.Kind == LayoutPieceKind.AddressField && piece.Holds is null;
-        var fieldShowsRequests = Regions.Any(region => !region.IsRail && region.Items.Any(item => item.Pieces().Any(CarriesRoute)))
-            || Corners.Any(corner => corner.Items.Any(item => item.Pieces().Any(CarriesRoute)));
-        if (!fieldShowsRequests && !kinds.Contains(LayoutPieceKind.SiteControls)) return LayoutProblem.MissingSiteRoute;
+        static bool Asks(IReadOnlyList<LayoutItem> items, bool inRail) =>
+            items.SelectMany(item => item.Pieces()).Any(piece => piece.Component.AsksForSite(inRail));
+        if (!Regions.Any(region => Asks(region.Items, region.IsRail)) && !Corners.Any(corner => Asks(corner.Items, inRail: false)))
+            return LayoutProblem.MissingSiteRoute;
         if (!Regions.Any(region => region.StartsWithWindowButtons() && ReachesWindowTop(region))
             && !Corners.Any(corner => corner.StartsWithWindowButtons()))
             return LayoutProblem.WindowButtonsPlace;

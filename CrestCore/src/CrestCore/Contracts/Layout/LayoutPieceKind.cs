@@ -65,7 +65,7 @@ public sealed class LayoutPieceKind {
         symbol: "slider.horizontal.3",
         summary: "The site’s permissions, identity and passwords.",
         role: LayoutPieceRole.Command, command: LayoutCommand.ShowSiteControls,
-        controlUnits: 1, foldPriority: 0);
+        controlUnits: 1, foldPriority: 0, asksForSite: true);
 
     /// The address field, which opens the command palette in place.
     public static readonly LayoutPieceKind AddressField = new(name: "addressField", title: "Address Field",
@@ -297,6 +297,10 @@ public sealed class LayoutPieceKind {
     /// Whether the piece holds buttons at its ends, as the address field does.
     public bool HoldsButtons { get; }
 
+    /// Whether a page's prompts ask from the piece wherever it stands, as
+    /// they do from the Site Controls.
+    internal bool AsksForSite { get; }
+
     /// Whether the piece takes no room while it has nothing to show, as the
     /// Space's pins while it has none and the widgets while none has
     /// anything to show. The editor draws where it goes all the same.
@@ -349,7 +353,7 @@ public sealed class LayoutPieceKind {
         int? controlUnits = null, LayoutSpan? side = null, LayoutSpan? rail = null, LayoutSpan? bar = null, int sideColumns = 0,
         double? minimumWidth = null, int foldPriority = 0, bool hasRailForm = true, bool isPerSpace = false,
         bool isConditional = false, bool holdsButtons = false, bool spansBarRows = false, bool hidesWhenEmpty = false,
-        bool keepsWindowCorner = false) {
+        bool keepsWindowCorner = false, bool asksForSite = false) {
         // A button runs a command; nothing else does.
         if (role == LayoutPieceRole.Command != command is not null)
             throw new InvalidOperationException($"{name}: a button names its command, and only a button does.");
@@ -378,6 +382,7 @@ public sealed class LayoutPieceKind {
         SpansBarRows = spansBarRows;
         IsConditional = isConditional;
         HoldsButtons = holdsButtons;
+        AsksForSite = asksForSite;
         HidesWhenEmpty = hidesWhenEmpty;
         KeepsWindowCorner = keepsWindowCorner;
     }
