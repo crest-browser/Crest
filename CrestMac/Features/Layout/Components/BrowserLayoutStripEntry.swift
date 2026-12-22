@@ -19,8 +19,8 @@ struct BrowserLayoutStripEntry: View {
 
     let model: BrowserRootModel
     let space: SpaceModel
-    let entry: BrowserLayoutStripFit.Entry
-    let fit: BrowserLayoutStripFit
+    let item: BrowserLayoutStripItem
+    let fit: LayoutStripFit
     /// The row before this one in its list or band, if any.
     let previous: SidebarRow?
     /// Whether a folder holding this entry is carried whole, so its chips
@@ -35,7 +35,7 @@ struct BrowserLayoutStripEntry: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The row the carry knows this entry as.
-    private var itemID: BrowserSidebarReorderItemID { BrowserLayoutStripHolder.itemID(of: entry.row) }
+    private var itemID: BrowserSidebarReorderItemID { BrowserLayoutStripHolder.itemID(of: item.row) }
 
     /// Whether this entry is carried, or waits for the lift landing on it.
     private var hides: Bool { holder?.hides(itemID) ?? false }
@@ -48,36 +48,36 @@ struct BrowserLayoutStripEntry: View {
 
     var body: some View {
         Group {
-            if entry.row.kind == .folder {
+            if item.row.kind == .folder {
                 folder
-            } else if entry.row.kind == .split {
+            } else if item.row.kind == .split {
                 BrowserLayoutSplitChip(
-                    model: model, space: space, row: entry.row, isRail: false, glidesSelection: glidesSelection,
+                    model: model, space: space, row: item.row, isRail: false, glidesSelection: glidesSelection,
                     fit: fit, willClose: willClose
                 )
                 .overlay { parts }
-                .modifier(BrowserLayoutStripRow.chip(entry.row))
-                .modifier(BrowserLayoutStripStep(entry.row))
+                .modifier(BrowserLayoutStripRow.chip(item.row))
+                .modifier(BrowserLayoutStripStep(item.row))
             } else {
                 BrowserLayoutTabChip(
-                    model: model, space: space, row: entry.row, isRail: false, glidesSelection: glidesSelection,
+                    model: model, space: space, row: item.row, isRail: false, glidesSelection: glidesSelection,
                     showsTitle: fit.showsTitles, opensInRow: true, willClose: willClose
                 )
                 .frame(width: fit.share)
-                .onHover { hover(entry.row.id, $0) }
+                .onHover { hover(item.row.id, $0) }
                 .overlay(alignment: .leading) {
                     if showsSeam {
                         Rectangle()
                             .fill(CrestColor.subtleBorder)
                             .frame(width: CrestLayout.hairline, height: Self.seamHeight)
-                            .offset(x: -BrowserLayoutStripFit.gap)
+                            .offset(x: -BrowserLayoutPlan.gutter)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
                 }
                 .overlay { parts }
-                .modifier(BrowserLayoutStripRow.chip(entry.row))
-                .modifier(BrowserLayoutStripStep(entry.row))
+                .modifier(BrowserLayoutStripRow.chip(item.row))
+                .modifier(BrowserLayoutStripStep(item.row))
             }
         }
         // An entry that shows the parts of a chip the lift aims at draws
@@ -109,40 +109,40 @@ struct BrowserLayoutStripEntry: View {
     /// lift lights.
     private var showsParts: Bool {
         guard let rowID = holder?.state.tabDropHighlight?.rowID.rowID else { return false }
-        return entry.holds(rowID)
+        return item.holds(rowID)
     }
 
     /// The folder's heading on its band, and its tabs after it while it
     /// stands open, each growing in from 80% as it opens.
     private var folder: some View {
-        let headingWidth = (fit.showsTitles ? entry.titledWidth : nil) ?? BrowserLayoutStripFit.minimumShare
-        return HStack(spacing: BrowserLayoutStripFit.gap) {
+        let headingWidth = fit.headingWidth(of: item.id)
+        return HStack(spacing: BrowserLayoutPlan.gutter) {
             BrowserLayoutTabChip(
-                model: model, space: space, row: entry.row, isRail: false, glidesSelection: glidesSelection,
+                model: model, space: space, row: item.row, isRail: false, glidesSelection: glidesSelection,
                 showsTitle: fit.showsTitles, opensInRow: true, willClose: willClose
             )
-            .frame(width: fit.showsTitles ? entry.titledWidth : BrowserLayoutStripFit.minimumShare)
+            .frame(width: headingWidth)
             // A closed folder takes a lift inside it, wearing the sidebar's
             // drop outline while it would.
-            .modifier(entry.isOpen ? .nowhere : BrowserLayoutStripZone.folder(entry.id))
-            .modifier(BrowserLayoutStripRow.heading(entry.row))
-            .modifier(BrowserLayoutStripStep(entry.row))
-            ForEach(Array(entry.items.enumerated()), id: \.element.id) { index, item in
+            .modifier(item.isOpen ? .nowhere : BrowserLayoutStripZone.folder(item.id))
+            .modifier(BrowserLayoutStripRow.heading(item.row))
+            .modifier(BrowserLayoutStripStep(item.row))
+            ForEach(Array(item.items.enumerated()), id: \.element.id) { index, inside in
                 BrowserLayoutStripEntry(
-                    model: model, space: space, entry: item, fit: fit,
-                    previous: index > 0 ? entry.items[index - 1].row : nil,
+                    model: model, space: space, item: inside, fit: fit,
+                    previous: index > 0 ? item.items[index - 1].row : nil,
                     isInsideCarried: isInsideCarried || hides, hoveredID: hoveredID, hover: hover, willClose: willClose
                 )
                 .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
             }
         }
-        .padding(.horizontal, entry.isOpen ? BrowserLayoutStripFit.bandPadding : 0)
+        .padding(.horizontal, item.isOpen ? CGFloat(fit.bandInset) : 0)
         // Past the leading half of its heading, a lift over the band lands
         // among what it shows.
         .modifier(
-            entry.isOpen
+            item.isOpen
                 ? BrowserLayoutStripZone.band(
-                    of: entry.id, leadingInset: BrowserLayoutStripFit.bandPadding + headingWidth / 2)
+                    of: item.id, leadingInset: CGFloat(fit.bandInset) + headingWidth / 2)
                 : .nowhere
         )
         // The band keeps to the chips' height, as every piece keeps to its
@@ -150,7 +150,7 @@ struct BrowserLayoutStripEntry: View {
         // corners.
         .modifier(
             BrowserFolderHighlightSurface(
-                color: space.folders.model(entry.row.id)?.displayColor ?? .folderDefault,
+                color: space.folders.model(item.row.id)?.displayColor ?? .folderDefault,
                 intensity: space.settings.look.folderColorIntensity,
                 textColorMode: space.settings.look.shownTextColorMode,
                 showsFill: true,
@@ -159,17 +159,19 @@ struct BrowserLayoutStripEntry: View {
                 cornerRadius: BrowserLayoutPlan.chipRadius)
         )
         // The folder, band and all, is the row a lift of it carries.
-        .modifier(BrowserLayoutStripRow.band(entry.row))
-        .animation(.spring(CrestMotion.selectionGlideSpring).unlessReducingMotion(reduceMotion), value: entry.isOpen)
-        .animation(Animation.spring(CrestMotion.dragReorderSpring).unlessReducingMotion(reduceMotion), value: holder?.reach(ofBand: itemID))
+        .modifier(BrowserLayoutStripRow.band(item.row))
+        .animation(.spring(CrestMotion.selectionGlideSpring).unlessReducingMotion(reduceMotion), value: item.isOpen)
+        .animation(
+            Animation.spring(CrestMotion.dragReorderSpring).unlessReducingMotion(reduceMotion),
+            value: holder?.reach(ofBand: itemID))
     }
 
     /// Whether a hairline stands before this tab: one follows a tab, and
     /// neither wears a plate nor moves for a lift.
     private var showsSeam: Bool {
-        guard holder?.state.isDragging != true, let previous, previous.kind == .tab, entry.row.kind == .tab
+        guard holder?.state.isDragging != true, let previous, previous.kind == .tab, item.row.kind == .tab
         else { return false }
-        return [previous, entry.row].allSatisfy { row in
+        return [previous, item.row].allSatisfy { row in
             row.id != hoveredID && !BrowserLayoutTabChip.shows(row, in: space, of: model)
         }
     }

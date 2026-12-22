@@ -75,7 +75,7 @@ struct BrowserTabOrganizationMenuContent: View {
                         matching: sourceAssignment
                     )
                 },
-                changeIcon: { changeIcon?() }
+                changeIcon: changeIcon
             )
 
             Divider()

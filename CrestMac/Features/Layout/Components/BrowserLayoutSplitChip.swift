@@ -2,8 +2,9 @@ import SwiftUI
 
 /// A split in the tab strip: one segment for each of its tabs, side by side
 /// as the split shows them, or stacked down a rail. Each segment brings its
-/// own tab forward, closes it and offers its own menu; the group's menu, on
-/// any segment, separates or closes the whole split.
+/// own tab forward, closes it and offers its tab's menu; the split's own
+/// menu, round its segments, separates or closes the whole split, as its
+/// header's does in the sidebar.
 ///
 /// Across a bar the split leads its tabs with its stacked icons inside its
 /// outline, as its header does in the sidebar: under the pointer a chevron
@@ -20,7 +21,7 @@ struct BrowserLayoutSplitChip: View {
     /// glides to and from it, rather than drawing its own.
     var glidesSelection = false
     /// How the bar's open tabs share its room, for a split across a bar.
-    var fit: BrowserLayoutStripFit?
+    var fit: LayoutStripFit?
     /// Tells the strip a tab of it is closing, so the chips keep their
     /// widths while the pointer stays on it.
     var willClose: () -> Void = {}
@@ -46,33 +47,49 @@ struct BrowserLayoutSplitChip: View {
                 RoundedRectangle(cornerRadius: BrowserLayoutPlan.chipRadius + 2, style: .continuous)
                     .strokeBorder(Color.primary.opacity(isShown ? 0.22 : 0.1), lineWidth: 1)
             }
+            .contextMenu { groupMenu }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("Split View"))
         }
     }
 
+    /// The menu the split's header offers in the sidebar, without what edits
+    /// it in place.
+    @ViewBuilder private var groupMenu: some View {
+        if let window = model.browser.windowModel {
+            BrowserSidebarSplitGroupContextMenu(
+                configuration: BrowserSidebarSplitGroupRowConfiguration(
+                    sidebarInteraction: model.sidebarInteraction, groupID: row.id,
+                    members: row.members.compactMap { space.shownTab($0) },
+                    context: BrowserSidebarListContext.layout(
+                        of: space, window: window, in: model, interaction: model.sidebarInteraction),
+                    spacePresentation: nil))
+        }
+    }
+
     /// The split across a bar: its stacked icons, then its tabs at the
     /// strip's share, or as favicons while it is collapsed, in its outline.
-    private func across(_ fit: BrowserLayoutStripFit) -> some View {
-        HStack(spacing: BrowserLayoutStripFit.gap) {
+    private func across(_ fit: LayoutStripFit) -> some View {
+        HStack(spacing: BrowserLayoutPlan.gutter) {
             BrowserLayoutSplitDeck(
                 model: model, space: space, row: row, isCollapsed: isCollapsed, toggle: toggleCollapse
             )
-            .frame(width: BrowserLayoutStripFit.minimumShare)
+            .frame(width: fit.least)
             segments(fit: fit)
         }
-        .padding(.horizontal, BrowserLayoutStripFit.bandPadding)
+        .padding(.horizontal, fit.bandInset)
         .background {
             // Within the chips' height, as every piece keeps to its row.
             RoundedRectangle(cornerRadius: BrowserLayoutPlan.chipRadius, style: .continuous)
                 .strokeBorder(Color.primary.opacity(isShown ? 0.22 : 0.1), lineWidth: 1.5)
         }
         .animation(.spring(CrestMotion.selectionGlideSpring).unlessReducingMotion(reduceMotion), value: isCollapsed)
+        .contextMenu { groupMenu }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Split View"))
     }
 
-    private func segments(fit: BrowserLayoutStripFit?) -> some View {
+    private func segments(fit: LayoutStripFit?) -> some View {
         ForEach(row.members, id: \.self) { tabID in
             if let tab = space.shownTab(tabID) {
                 BrowserLayoutSplitSegment(
@@ -81,7 +98,7 @@ struct BrowserLayoutSplitChip: View {
                     showsTitle: fit.map { $0.showsTitles && !isCollapsed } ?? true,
                     height: fit == nil ? nil : BrowserLayoutGrid.plateHeight, willClose: willClose
                 )
-                .frame(width: fit.map { isCollapsed ? BrowserLayoutStripFit.minimumShare : $0.share })
+                .frame(width: fit.map { CGFloat(isCollapsed ? $0.least : $0.share) })
                 // Each tab stands inside the split's row, which lifts whole.
                 .modifier(BrowserLayoutStripRow.member(tabID))
             }
@@ -125,10 +142,6 @@ struct BrowserLayoutSplitSegment: View {
 
     @Environment(\.browserLayoutSelection) private var selection
     @State private var isHovering = false
-
-    private var assignment: BrowserSpaceRuntimeAssignment {
-        BrowserSpaceRuntimeAssignment(spaceID: space.id, profileID: space.profileID)
-    }
 
     // MARK: - Actions - Presentation
 
@@ -205,28 +218,17 @@ struct BrowserLayoutSplitSegment: View {
             .font(.system(size: 8, weight: .bold))
     }
 
+    /// The menu the tab's row offers in the sidebar, which steps it along
+    /// the split or takes it out, without what edits the row in place.
     @ViewBuilder private var menu: some View {
-        Group {
-            Button("Show Tab", systemImage: "rectangle.portrait.and.arrow.forward", action: focus)
-            Divider()
-            Button(isRail ? "Move Up" : "Move Left", systemImage: isRail ? "arrow.up" : "arrow.left") {
-                model.browser.moveSplitMember(tab.id, by: -1, matching: assignment)
-            }
-            .disabled(!model.browser.canMoveSplitMember(tab.id, by: -1, matching: assignment))
-            Button(isRail ? "Move Down" : "Move Right", systemImage: isRail ? "arrow.down" : "arrow.right") {
-                model.browser.moveSplitMember(tab.id, by: 1, matching: assignment)
-            }
-            .disabled(!model.browser.canMoveSplitMember(tab.id, by: 1, matching: assignment))
-            Button("Take Out of Split View", systemImage: "rectangle.portrait.on.rectangle.portrait.slash") {
-                model.browser.removeTabFromSplit(tab.id, matching: assignment)
-            }
-            Button("Close Tab", systemImage: "xmark", action: close)
-            Divider()
-            Button("Separate All Tabs", systemImage: "rectangle.split.2x1.slash") {
-                model.browser.dissolveSplit(containing: tab.id, matching: assignment)
-            }
+        if let window = model.browser.windowModel {
+            let context = BrowserSidebarListContext.layout(
+                of: space, window: window, in: model, interaction: model.sidebarInteraction)
+            BrowserTabOrganizationMenu(
+                tab: tab, context: context,
+                assignment: BrowserTabRuntimeAssignment(tabID: tab.id, spaceID: space.id, profileID: space.profileID),
+                isLoaded: context.isLoaded(tab.id))
         }
-        .crestMenuActionLabelStyle()
     }
 
     // MARK: - Actions - Choosing
@@ -240,7 +242,7 @@ struct BrowserLayoutSplitSegment: View {
 
     private func close() {
         willClose()
-        BrowserLayoutTabChipMenu.close(tab.id, in: space, of: model)
+        BrowserLayoutTabChip.close(tab.id, in: space, of: model)
     }
 }
 

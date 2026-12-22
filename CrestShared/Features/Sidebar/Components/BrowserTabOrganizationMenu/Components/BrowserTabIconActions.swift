@@ -7,7 +7,8 @@ struct BrowserTabIconActions: View {
     let pullNewIcon: (() -> Void)?
     let performIfCurrent: (() -> Void) -> Void
     let clearIcon: () -> Void
-    let changeIcon: () -> Void
+    /// Opens the icon picker, or nil where the tab offers none.
+    let changeIcon: (() -> Void)?
 
     var body: some View {
         if tab.nativeContent == nil {
@@ -23,8 +24,10 @@ struct BrowserTabIconActions: View {
         }
         .disabled(tab.iconMode.followsPage && favicons.icon(of: tab.id) == nil)
 
-        Button("Change Icon…", systemImage: "face.smiling") {
-            performIfCurrent(changeIcon)
+        if let changeIcon {
+            Button("Change Icon…", systemImage: "face.smiling") {
+                performIfCurrent(changeIcon)
+            }
         }
     }
 }

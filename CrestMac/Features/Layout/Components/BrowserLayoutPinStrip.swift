@@ -145,7 +145,8 @@ struct BrowserLayoutPinStrip: View {
         if model.spaceAccess.isLocked(space) {
             BrowserLayoutBrowsingStandIn(kind: .pinnedTabs, form: form, isLocked: true)
         } else if let window = model.browser.windowModel {
-            let context = listContext(space: space, window: window)
+            let context = BrowserSidebarListContext.layout(
+                of: space, window: window, in: model, interaction: interaction)
             let selection = takesSelection(context, isShown: isShown) ? model.layoutSelection : nil
             // The piece stands as long as its cells; a narrow row squeezes it
             // and the pins scroll.
@@ -209,37 +210,6 @@ struct BrowserLayoutPinStrip: View {
                 .environment(\.browserLayoutSelection, selection)
             }
             .onAppear { ownStage.leadTiles(shownElsewhere: []) }
-    }
-
-    /// The Space and this window as the read model keeps them, and what the
-    /// tiles act through, as the sidebar's.
-    private func listContext(space: SpaceModel, window: WindowStateModel) -> BrowserSidebarListContext {
-        let browser = model.browser
-        let assignment = BrowserSpaceRuntimeAssignment(space: space)
-        return BrowserSidebarListContext(
-            space: space, window: window, favicons: browser.core.state.favicons, browser: browser,
-            spaceAccess: model.spaceAccess,
-            pageAccess: BrowserSidebarPageAccess(pages: model.pages, browser: browser, spaceAccess: model.spaceAccess),
-            tabActions: BrowserSidebarTabActions(
-                assignment: assignment, browser: browser,
-                reorderState: interaction.sidebarReorderState, pages: model.pages,
-                spaceAccess: model.spaceAccess),
-            capabilities: BrowserInteractionCapabilities(),
-            select: { [model] tabID in
-                browser.tabMultiSelection.click(tabID, units: BrowserSidebarSelection.itemUnits(in: browser))
-                browser.selectTab(tabID)
-                model.pages.select()
-            },
-            restoreSavedLocation: { [model] tabID in
-                BrowserSavedLocationRestoreAction(
-                    browser: browser, pages: model.pages, spaceAccess: model.spaceAccess,
-                    show: { assignment in
-                        browser.selectTab(assignment.tabID)
-                        model.pages.select()
-                        return model.pages.activePage(matching: assignment)
-                    }
-                ).perform(BrowserTabRuntimeAssignment(tabID: tabID, spaceID: space.id, profileID: space.profileID))
-            })
     }
 }
 
