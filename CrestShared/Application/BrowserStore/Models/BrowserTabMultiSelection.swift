@@ -152,6 +152,12 @@ final class BrowserTabMultiSelection {
         ownsKeyboardFocus = false
     }
 
+    /// Shakes the pins `ids`, which have no room for one more.
+    func shake(pins ids: [UUID]) {
+        rejectedPinnedIDs = Set(ids)
+        pinnedRejectionGeneration &+= 1
+    }
+
     /// Lets go of the pins the core left behind, and shakes them.
     func releasePinnedTabs(_ ids: [UUID], keeping remaining: [UUID]) {
         let pins = Set(ids)

@@ -8,10 +8,10 @@ struct BrowserFolderOrganizationMenuContent: View {
     let folder: FolderStateModel
     let context: BrowserSidebarListContext
     let assignment: BrowserFolderRuntimeAssignment
-    let createNestedFolder: () -> Void
-    let renameFolder: () -> Void
-    let changeColor: () -> Void
-    let changeIcon: () -> Void
+    let createNestedFolder: (() -> Void)?
+    let renameFolder: (() -> Void)?
+    let changeColor: (() -> Void)?
+    let changeIcon: (() -> Void)?
     let deleteFolder: () -> Void
 
     init(menu: BrowserFolderOrganizationMenu) {
@@ -29,22 +29,26 @@ struct BrowserFolderOrganizationMenuContent: View {
 
     var body: some View {
         let kind = folder.kind
-        if kind.holdsFolders {
+        if kind.holdsFolders, let createNestedFolder {
             Button("New Nested Folder", systemImage: "folder.badge.plus") {
                 performIfCurrent(createNestedFolder)
             }
             .disabled(!canCreateNestedFolder)
         }
-        Button(kind.renameTitle, systemImage: "pencil") {
-            performIfCurrent(renameFolder)
+        if let renameFolder {
+            Button(kind.renameTitle, systemImage: "pencil") {
+                performIfCurrent(renameFolder)
+            }
         }
-        if kind.showsArtwork {
+        if kind.showsArtwork, let changeIcon {
             Button("Folder Icon…", systemImage: "face.smiling") {
                 performIfCurrent(changeIcon)
             }
         }
-        Button(kind.colorMenuTitle, systemImage: "paintpalette") {
-            performIfCurrent(changeColor)
+        if let changeColor {
+            Button(kind.colorMenuTitle, systemImage: "paintpalette") {
+                performIfCurrent(changeColor)
+            }
         }
         if folder.location == .current {
             Button(kind.convertTitle, systemImage: kind.convertSymbol) {

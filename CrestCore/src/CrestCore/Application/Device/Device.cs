@@ -127,6 +127,8 @@ internal sealed partial class Device {
         RestoreContentBlocking(records);
         pages = records.Pages;
         appearance = records.Appearance;
+        keptLayout = records.Layout;
+        keptLayoutItems = records.LayoutItems;
         downloads.AddRange(records.Downloads);
         syncsWithICloud = records.SyncsWithICloud;
         chosenSiteControlTopActions = RestoredSiteControlTopActions(records.SiteControlTopActions, platform);
@@ -394,7 +396,9 @@ internal sealed partial class Device {
         SiteControlTopActions = chosenSiteControlTopActions?.Actions ?? [],
         SiteControlExtensionOrder = siteControlExtensionOrder.ExtensionIds,
         SiteZoom = [.. keptSiteZoom.Choices],
-        Appearance = appearance
+        Appearance = appearance,
+        Layout = keptLayout,
+        LayoutItems = keptLayoutItems
     };
 
     #endregion

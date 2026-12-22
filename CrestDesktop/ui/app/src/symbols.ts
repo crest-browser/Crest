@@ -1,6 +1,9 @@
 import type { IconProps } from "@lucide/svelte";
 import {
     ALargeSmall,
+    AlignCenterVertical,
+    AlignEndVertical,
+    AlignStartVertical,
     AppWindow,
     Archive,
     ArrowDown,
@@ -140,6 +143,7 @@ import {
     Mountain,
     MousePointer2,
     MousePointerClick,
+    MoveHorizontal,
     Music2,
     Navigation,
     Network,
@@ -199,6 +203,7 @@ import {
     SquareArrowRight,
     SquareArrowUpRight,
     SquareDashed,
+    SquareMenu,
     SquareMinus,
     SquarePlay,
     SquarePlus,
@@ -218,6 +223,7 @@ import {
     Tv,
     Type,
     Undo2,
+    UnfoldVertical,
     UserRound,
     UserX,
     Video,
@@ -549,6 +555,15 @@ export const symbols: Readonly<Partial<Record<string, LucideIcon>>> = {
     "xmark.icloud.fill": CloudOff,
     "light.max": Sun,
     "square.dashed": SquareDashed,
+    "arrow.left.and.right": MoveHorizontal,
+    "circle.grid.3x1": Ellipsis,
+    "list.bullet.rectangle": SquareMenu,
+    "rectangle.dashed": SquareDashed,
+    "align.horizontal.left": AlignStartVertical,
+    "align.horizontal.center": AlignCenterVertical,
+    "align.horizontal.right": AlignEndVertical,
+    "rectangle.expand.vertical": UnfoldVertical,
+    "square.3.layers.3d": Layers,
 };
 
 /** The SF Symbols drawn to their own shapes, which `SymbolIcon` draws itself (`DrawnSymbol`). */

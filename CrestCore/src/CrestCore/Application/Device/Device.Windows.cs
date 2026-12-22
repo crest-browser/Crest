@@ -69,7 +69,7 @@ internal sealed partial class Device {
             }
         } catch (Rejected refused) {
             SelectedTabs empty = new(new([], [], []), [], [], []);
-            return new(empty, [], new(refused.Rejection, [], [], Split: null, []));
+            return new(empty, [], new(refused.Rejection, [], [], Split: null, [], []));
         }
         var initial = SelectionPreview.Answer(space, request.TabIds, request.FolderIds);
         Guid[] pins = [.. initial.Members.Where(member => member.Placement == TabPlacement.Pinned).Select(member => member.Id)];
@@ -81,7 +81,7 @@ internal sealed partial class Device {
         Guid[] remainingTabs = [.. request.TabIds.Where(id => !released.Contains(id))];
         var filtered = SelectionPreview.Answer(space, remainingTabs, request.FolderIds);
         if (released.Contains(request.PressedRowId))
-            return new(filtered, pins, new(new PinnedTabsDragAlone(), [], [], Split: null, []));
+            return new(filtered, pins, new(new PinnedTabsDragAlone(), [], [], Split: null, [], []));
         return new(filtered, pins, DropTargets.Discover(this, window, authority, basis, request.WorkspaceId,
             request.WindowId, request.SpaceId, filtered.Selection, clock.Now, pages));
     }

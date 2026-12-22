@@ -136,7 +136,7 @@ struct SidebarListEntry: Identifiable {
         switch gap.anchor {
         case .before(let id) where id == placedTabRow: return GapRoom(above: gap.height)
         case .after(let id) where id == placedTabRow: return GapRoom(below: gap.height)
-        case .emptySection(let empty, _) where empty == section && isBand: return GapRoom(within: gap.height)
+        case .emptySection where isBand: return GapRoom(within: gap.height)
         default: return GapRoom()
         }
     }

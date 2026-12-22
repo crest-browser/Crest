@@ -13,6 +13,10 @@ public sealed class SpaceIconSizing {
 
     public static IReadOnlyList<SpaceIconSizing> All { get; } = [Automatic, Manual];
 
+    /// The least fitting narrows Spaces to, half their usual size; past it
+    /// they scroll instead.
+    private const double FittingFloor = 0.5;
+
     #endregion
 
     #region Variables
@@ -31,6 +35,29 @@ public sealed class SpaceIconSizing {
         Name = name;
         FitsStrip = fitsStrip;
     }
+
+    #endregion
+
+    #region Actions - Sizing
+
+    /// The scales Spaces may be drawn at, largest first, where the person
+    /// set `chosen`: fitting the strip, each of the Space icon scale's steps
+    /// from the usual size down to `FittingFloor`, counted in whole percent
+    /// so every step lands exactly; otherwise the scale they set, held to
+    /// its range.
+    internal IReadOnlyList<double> Scales(double chosen) {
+        var number = AppearanceNumber.SpaceIconScale;
+        if (!FitsStrip) return [number.Bounded(chosen)];
+        int top = Percent(number.Standard), floor = Percent(FittingFloor);
+        var step = Math.Max(1, Percent(number.Step ?? number.Standard - FittingFloor));
+        return [.. Enumerable.Range(0, ((top - floor) / step) + 1).Select(index => (top - (index * step)) / 100.0)];
+    }
+
+    /// The largest scale Spaces are drawn at where the person set `chosen`,
+    /// which is the room a well keeps for its track.
+    internal double LargestScale(double chosen) => Scales(chosen)[0];
+
+    private static int Percent(double scale) => (int)Math.Round(scale * 100, MidpointRounding.AwayFromZero);
 
     #endregion
 

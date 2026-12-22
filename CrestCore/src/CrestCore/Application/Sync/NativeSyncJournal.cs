@@ -132,7 +132,7 @@ public sealed class NativeSyncJournal {
         foreach (var json in records.Values) {
             if (new SyncJournalRecord(json) is not { Payload: { } payload } record
                 || SyncPayloadType.Named(record.KindName) is not { } type
-                || !type.Added.Any(field => field.Since > version && SyncPayload.ValueOf(payload)[field.Name] is not null)) continue;
+                || !type.HoldsAdded(SyncPayload.ValueOf(payload), version)) continue;
             try {
                 session = SyncPayload.Decode(payload, SyncPayloadForm.Journal).Adopted(session, version);
             } catch (UnreadableSyncPayloadException) {

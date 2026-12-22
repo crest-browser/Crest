@@ -34,10 +34,7 @@ struct BrowserSidebarReorderSectionIndicatorModifier: ViewModifier {
     private var emptySpace: CGFloat {
         guard state.isLayoutActive, let space else { return 0 }
         let slot = state.sectionGapSlot(for: section, in: space)
-        if case .emptySection(section, space) = slot.gap?.anchor {
-            return slot.gapHeight
-        }
-        return 0
+        return slot.anchor == .emptySection ? slot.gapHeight : 0
     }
 
     func body(content: Content) -> some View {

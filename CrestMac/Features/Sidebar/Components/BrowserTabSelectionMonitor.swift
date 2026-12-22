@@ -79,7 +79,7 @@ struct BrowserTabSelectionMonitor: View {
         /// window shows the Space manager, and otherwise the window's own,
         /// which stay in place under the Space manager and would take what the
         /// person does to the card above them.
-        var isWithinReach: Bool { browser?.showsSpaceManager == actsAsShown }
+        var isWithinReach: Bool { browser?.showsSpaceManager == actsAsShown && !standsUnderInertCovering }
         override var acceptsFirstResponder: Bool { true }
         override var isFlipped: Bool { true }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -122,6 +122,19 @@ struct BrowserTabSelectionMonitor: View {
             }
         }
 
+        /// Forgets a press the rows were following, and any lift it began.
+        private func dropPress() {
+            guard
+                repeatedClose != nil || closeSeries != nil || pressedAuxiliaryTabID != nil || consumedDown
+                    || sidebarInteraction?.sidebarReorderState.hasLiftInFlight == true
+            else { return }
+            repeatedClose = nil
+            closeSeries = nil
+            pressedAuxiliaryTabID = nil
+            consumedDown = false
+            sidebarInteraction?.cancel()
+        }
+
         func stop() {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
@@ -133,6 +146,12 @@ struct BrowserTabSelectionMonitor: View {
 
         func handle(_ event: NSEvent) -> NSEvent? {
             guard let eventWindow = window, event.window === eventWindow else { return event }
+            // Rows the layout editor covers take nothing: no close, drag,
+            // middle click or key, and a press begun before it opened ends.
+            guard !standsUnderInertCovering else {
+                dropPress()
+                return event
+            }
             if event.type == .leftMouseDown { repeatedClose = nil }
             if let press = repeatedClose {
                 if event.type == .leftMouseDragged { return nil }

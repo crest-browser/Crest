@@ -97,7 +97,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
         // buttons provide scrolling without requiring a horizontal gesture.
         .scrollIndicators(.never)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        .frame(width: allocation.scrollViewportWidth, height: style.height)
+        .frame(width: allocation.scrollViewportWidth, height: style.trackHeight)
         .clipShape(CrestSpaceIconPickerShape(style: style))
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
@@ -179,7 +179,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
         guard style.fillsSegments, !spaces.isEmpty else { return style.minimumSegmentWidth }
         return max(
             style.minimumSegmentWidth,
-            (allocation.scrollViewportWidth - 2 * style.trackPadding) / CGFloat(spaces.count))
+            (allocation.scrollViewportWidth - 2 * style.trackPadding) / CGFloat(style.perRow(of: spaces.count)))
     }
 
     private var scrollAnimation: Animation? {

@@ -4,187 +4,6 @@
     "" : {
 
     },
-    "%@ new downloads" : {
-
-    },
-    "%@, %lld new downloads" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@, %2$lld new downloads"
-          }
-        }
-      }
-    },
-    "Animation" : {
-
-    },
-    "Crest can’t fill a password into this field." : {
-
-    },
-    "Crest couldn’t read this password." : {
-
-    },
-    "Delete Space" : {
-
-    },
-    "Filter Library" : {
-
-    },
-    "Last Week" : {
-
-    },
-    "Library" : {
-
-    },
-    "Library Pages" : {
-
-    },
-    "List" : {
-
-    },
-    "Move Space" : {
-
-    },
-    "Normal" : {
-
-    },
-    "Nothing Here Yet" : {
-
-    },
-    "Nothing in this Space matches “%@”." : {
-
-    },
-    "Open Space actions" : {
-
-    },
-    "Open the Space manager" : {
-
-    },
-    "Pages you visit, tabs you close and files you download in this Space appear here." : {
-
-    },
-    "Search %@ Archive" : {
-
-    },
-    "Search %@ Downloads" : {
-
-    },
-    "Search %@ History" : {
-
-    },
-    "Search %@ Library" : {
-
-    },
-    "Search Library…" : {
-
-    },
-    "Show Spaces" : {
-
-    },
-    "Show as Grid" : {
-
-    },
-    "Show as List" : {
-
-    },
-    "Space Manager Options" : {
-
-    },
-    "Space Settings" : {
-
-    },
-    "That password is no longer available." : {
-
-    },
-    "That password is saved in a Space this page can’t use." : {
-
-    },
-    "That password isn’t saved for this website." : {
-
-    },
-    "The form’s page closed or reloaded before Crest could fill it." : {
-
-    },
-    "The page moved on before Crest could fill it. Choose the field again." : {
-
-    },
-    "Yesterday" : {
-
-    },
-    "space manager arrange order move tabs folders between spaces board cards" : {
-
-    },
-    "%@ group" : {
-
-    },
-    "Add to Group" : {
-
-    },
-    "Always show group highlights" : {
-
-    },
-    "Archive Tabs" : {
-
-    },
-    "Collapses this group" : {
-
-    },
-    "Convert to Folder" : {
-
-    },
-    "Convert to Group" : {
-
-    },
-    "Expands this group" : {
-
-    },
-    "Folder actions" : {
-
-    },
-    "Group actions" : {
-
-    },
-    "Group Color" : {
-
-    },
-    "Group Color…" : {
-
-    },
-    "Group Name" : {
-
-    },
-    "Groups" : {
-
-    },
-    "Move to Group" : {
-
-    },
-    "Move to Saved Tabs as Folder" : {
-
-    },
-    "New Group" : {
-
-    },
-    "Remove from Group" : {
-
-    },
-    "Rename Group" : {
-
-    },
-    "Show group color borders" : {
-
-    },
-    "Show group tab counts" : {
-
-    },
-    "Tint Group Name" : {
-
-    },
-    "Ungroup" : {
-
-    },
     "·" : {
       "localizations" : {
         "ar" : {
@@ -323,6 +142,16 @@
     "%@ · Realm “%@”" : {
 
     },
+    "%@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$@)"
+          }
+        }
+      }
+    },
     "%@ (%lld)" : {
       "localizations" : {
         "en" : {
@@ -436,6 +265,9 @@
         }
       }
     },
+    "%@ group" : {
+
+    },
     "%@ History" : {
       "localizations" : {
         "ar" : {
@@ -483,6 +315,9 @@
       "comment" : "The bar on a page an agent uses."
     },
     "%@ Keeps the Group" : {
+
+    },
+    "%@ new downloads" : {
 
     },
     "%@ of %@" : {
@@ -616,6 +451,16 @@
     },
     "%@, %@. Blocks %@" : {
 
+    },
+    "%@, %lld new downloads" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$lld new downloads"
+          }
+        }
+      }
     },
     "%@, %lld of %lld" : {
 
@@ -808,6 +653,16 @@
         }
       }
     },
+    "%lld × %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld × %2$lld"
+          }
+        }
+      }
+    },
     "%lld additional rejected rows are included in the final count." : {
 
     },
@@ -873,6 +728,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld by %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld by %2$lld"
           }
         }
       }
@@ -1243,6 +1108,16 @@
     "%lld pt" : {
 
     },
+    "%lld pt · ^[%lld column](inflect: true)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld pt · ^[%2$lld column](inflect: true)"
+          }
+        }
+      }
+    },
     "%lld saved passwords can’t be read" : {
       "localizations" : {
         "en" : {
@@ -1268,7 +1143,16 @@
     "%lld seconds left" : {
 
     },
+    "%lld Space" : {
+
+    },
+    "%lld Spaces" : {
+
+    },
     "%lld symbols" : {
+
+    },
+    "%lld tab" : {
 
     },
     "%lld tabs" : {
@@ -1949,6 +1833,26 @@
         }
       }
     },
+    "%lld–%lld columns" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld–%2$lld columns"
+          }
+        }
+      }
+    },
+    "%lld–%lld rows" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld–%2$lld rows"
+          }
+        }
+      }
+    },
     "%lld/%lld" : {
       "localizations" : {
         "en" : {
@@ -1971,6 +1875,15 @@
           }
         }
       }
+    },
+    "^[%lld column](inflect: true)" : {
+
+    },
+    "^[%lld column](inflect: true), grows" : {
+
+    },
+    "^[%lld row](inflect: true)" : {
+
     },
     "^[%lld Space](inflect: true) · ^[%lld tab](inflect: true)" : {
 
@@ -1999,6 +1912,15 @@
     "90 Days" : {
 
     },
+    "A bar holds rows of pieces." : {
+
+    },
+    "A bar holds up to two rows." : {
+
+    },
+    "A button row holds pieces, not other rows." : {
+
+    },
     "A field in this password file is too large to import safely." : {
 
     },
@@ -2012,6 +1934,9 @@
         }
       }
     },
+    "A layout can hold as many as you like." : {
+
+    },
     "A little room to read" : {
 
     },
@@ -2021,10 +1946,19 @@
     "A Mac can read the browsers installed on it. Bring their Spaces and tabs into Crest there, and iCloud brings them here." : {
 
     },
+    "A newer version of Crest arranged this layout, so it can’t be changed here." : {
+
+    },
+    "A newer version of Crest made this layout. Open it there to change it." : {
+
+    },
     "A patterned band behind the sidebar." : {
 
     },
     "A place for every tab" : {
+
+    },
+    "A rail of icons" : {
 
     },
     "A record can’t be read." : {
@@ -2064,6 +1998,12 @@
           }
         }
       }
+    },
+    "A short last row stretches across the piece." : {
+
+    },
+    "A sidebar can’t be that wide or that narrow." : {
+
     },
     "A space after a provider’s shortcut stays a space." : {
 
@@ -2105,6 +2045,9 @@
 
     },
     "Accent outline while editing" : {
+
+    },
+    "Accent While Editing" : {
 
     },
     "Accept URL completion" : {
@@ -2196,6 +2139,9 @@
         }
       }
     },
+    "Add Button" : {
+
+    },
     "Add Card" : {
 
     },
@@ -2262,10 +2208,16 @@
     "Add to Current Tabs Folder" : {
 
     },
+    "Add to Group" : {
+
+    },
     "Add to Home Screen" : {
 
     },
     "Add to Selection" : {
+
+    },
+    "Add to Split" : {
 
     },
     "Add to Split View" : {
@@ -2317,6 +2269,12 @@
 
     },
     "Address field" : {
+
+    },
+    "Address Field" : {
+
+    },
+    "Address field across the top" : {
 
     },
     "Address field preview" : {
@@ -2464,6 +2422,9 @@
     "Albums" : {
 
     },
+    "Alignment" : {
+
+    },
     "All" : {
       "localizations" : {
         "ar" : {
@@ -2595,6 +2556,9 @@
     "Also show" : {
 
     },
+    "Always" : {
+
+    },
     "Always Allow" : {
 
     },
@@ -2605,6 +2569,12 @@
 
     },
     "Always show folder highlights" : {
+
+    },
+    "Always show group highlights" : {
+
+    },
+    "Always shown" : {
 
     },
     "Always Translate" : {
@@ -2645,6 +2615,9 @@
     "Animate the highlight when switching tabs" : {
 
     },
+    "Animation" : {
+
+    },
     "Annoyances" : {
 
     },
@@ -2664,6 +2637,9 @@
 
     },
     "Another Space already uses this Space’s browsing data." : {
+
+    },
+    "Answer the site’s request before customizing the layout" : {
 
     },
     "Answers arithmetic such as 24 * 7. Return copies the answer." : {
@@ -2779,6 +2755,9 @@
         }
       }
     },
+    "Archive Tabs" : {
+
+    },
     "Archive, History, and Downloads" : {
       "localizations" : {
         "ar" : {
@@ -2802,6 +2781,9 @@
 
     },
     "Argent" : {
+
+    },
+    "Arranged by you" : {
 
     },
     "Arrangement" : {
@@ -3015,6 +2997,9 @@
     },
     "Authentication tokens and other secrets cannot be stored in a search template. Sign in on the search engine website instead." : {
 
+    },
+    "Auto" : {
+      "comment" : "Pins per row: as many as balances the rows."
     },
     "Auto-archive" : {
       "localizations" : {
@@ -3241,6 +3226,9 @@
         }
       }
     },
+    "Bar" : {
+
+    },
     "Bars" : {
       "extractionState" : "manual"
     },
@@ -3292,6 +3280,9 @@
           }
         }
       }
+    },
+    "Belongs To" : {
+
     },
     "Below the line are open tabs. They close automatically on your Space's cleanup schedule. Clear sends all but the tab you're on to Archive; hold Option to clear them all. Your pinned and saved tabs stay put." : {
 
@@ -3447,7 +3438,19 @@
         }
       }
     },
+    "Both Rows" : {
+
+    },
     "Bottom" : {
+
+    },
+    "Bottom Bar" : {
+
+    },
+    "Bottom-Left Corner" : {
+
+    },
+    "Bottom-Right Corner" : {
 
     },
     "Branding" : {
@@ -3480,9 +3483,6 @@
     "Bring All to Front" : {
 
     },
-    "Make It Home" : {
-
-    },
     "Bring Tabs" : {
 
     },
@@ -3502,7 +3502,6 @@
 
     },
     "Browser" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -3545,6 +3544,18 @@
       }
     },
     "Browsing and startup" : {
+
+    },
+    "Buttons along the bottom" : {
+
+    },
+    "Buttons at End" : {
+
+    },
+    "Buttons at Start" : {
+
+    },
+    "Buttons go in a bar or in a button row." : {
 
     },
     "Cache" : {
@@ -3636,6 +3647,9 @@
       }
     },
     "Category" : {
+
+    },
+    "Center" : {
 
     },
     "Certificate" : {
@@ -3847,7 +3861,6 @@
       "extractionState" : "manual"
     },
     "Chevron" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -4115,6 +4128,9 @@
     "Cleared" : {
 
     },
+    "Click a piece, a side or a bar to size it and change how it looks." : {
+
+    },
     "Click a shortcut, then press the new keys." : {
 
     },
@@ -4284,6 +4300,9 @@
         }
       }
     },
+    "Close, minimize and zoom the window." : {
+
+    },
     "Closed" : {
       "localizations" : {
         "ar" : {
@@ -4355,6 +4374,9 @@
     "Collapse All Folders" : {
 
     },
+    "Collapse to Icons" : {
+
+    },
     "Collapsed" : {
       "localizations" : {
         "ar" : {
@@ -4385,11 +4407,13 @@
         }
       }
     },
+    "Collapses this group" : {
+
+    },
     "Collapses this Split View" : {
 
     },
     "Color" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -4456,6 +4480,9 @@
     "Command-click opens a new tab, or Option-click when Command opens Peek. Hold Option to drag the link itself." : {
 
     },
+    "Commands" : {
+
+    },
     "Comments" : {
 
     },
@@ -4469,6 +4496,9 @@
 
     },
     "Compact Phone" : {
+
+    },
+    "Compact splits" : {
 
     },
     "Companies" : {
@@ -4505,6 +4535,9 @@
       }
     },
     "Completes what you typed" : {
+
+    },
+    "Components" : {
 
     },
     "Configure passkeys in system settings, then reopen Crest." : {
@@ -4584,6 +4617,12 @@
     "Control your browsing data" : {
 
     },
+    "Convert to Folder" : {
+
+    },
+    "Convert to Group" : {
+
+    },
     "Cookie notices" : {
 
     },
@@ -4611,6 +4650,9 @@
           }
         }
       }
+    },
+    "Copies the page’s link, cleaned of trackers." : {
+
     },
     "Copy" : {
 
@@ -4701,7 +4743,13 @@
     "Copy URL button" : {
 
     },
+    "Corner" : {
+
+    },
     "Corner radius" : {
+
+    },
+    "Corners" : {
 
     },
     "Correct Spelling Automatically" : {
@@ -4832,6 +4880,9 @@
 
     },
     "Crest can save files in %@." : {
+
+    },
+    "Crest can’t fill a password into this field." : {
 
     },
     "Crest can’t find this file. It may have been moved or deleted." : {
@@ -5020,6 +5071,9 @@
 
     },
     "Crest couldn’t read the Spaces to import." : {
+
+    },
+    "Crest couldn’t read this password." : {
 
     },
     "Crest couldn’t read this Space’s passwords." : {
@@ -5439,6 +5493,15 @@
     "Customize current Spaces or add new Spaces" : {
 
     },
+    "Customize Layout" : {
+
+    },
+    "Customize Layout…" : {
+
+    },
+    "Customize the window’s layout" : {
+
+    },
     "Customized" : {
 
     },
@@ -5455,6 +5518,12 @@
 
     },
     "Data Detectors" : {
+
+    },
+    "Date" : {
+
+    },
+    "Deep Work, Side A" : {
 
     },
     "Default" : {
@@ -5498,10 +5567,16 @@
     "Default engine and website rules" : {
 
     },
+    "Default Layout" : {
+
+    },
     "Default page zoom" : {
 
     },
     "Default search" : {
+
+    },
+    "Default Size" : {
 
     },
     "Default Space" : {
@@ -5754,6 +5829,9 @@
     "Delete Selected Passwords?" : {
 
     },
+    "Delete Space" : {
+
+    },
     "Delete Space and Data" : {
       "localizations" : {
         "ar" : {
@@ -5940,10 +6018,10 @@
     "Dim Space colors in dark" : {
 
     },
-    "Dim unloaded tabs" : {
+    "Dim the page behind Peek" : {
 
     },
-    "Dim the page behind Peek" : {
+    "Dim unloaded tabs" : {
 
     },
     "Diners Club" : {
@@ -6233,19 +6311,34 @@
     "Draft" : {
 
     },
+    "Drag a component onto an edge of the window to open another side or a bar." : {
+
+    },
     "Drag a rectangle to copy that part of the page" : {
 
     },
     "Drag actions in, out and along the row, or choose a slot and then an action." : {
 
     },
+    "Drag along the bar or the sidebar to give it this corner, or outward to make it its own" : {
+
+    },
     "Drag another tab here" : {
+
+    },
+    "Drag for rows. Click for its settings." : {
+
+    },
+    "Drag inward to open %@" : {
 
     },
     "Drag links to Peek" : {
 
     },
     "Drag one tab at a time to pin it." : {
+
+    },
+    "Drag onto an edge, or back here to remove" : {
 
     },
     "Drag Packing list from the sidebar onto this page. Or right-click it and choose Split with Current Tab." : {
@@ -6261,6 +6354,9 @@
 
     },
     "Drag to reorder" : {
+
+    },
+    "Drag to resize. Click for its settings." : {
 
     },
     "Dragon" : {
@@ -6286,7 +6382,6 @@
       }
     },
     "Drop" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -6307,6 +6402,7 @@
       }
     },
     "Drop a tab here to pin it" : {
+      "comment" : "Where a tab dropped on the empty pinned tabs is pinned.",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -6325,6 +6421,15 @@
           }
         }
       }
+    },
+    "Drop here to pin" : {
+      "comment" : "Where a tab dropped on a bar's empty pinned tabs is pinned."
+    },
+    "Drop it here to remove it" : {
+
+    },
+    "Drop it on an edge, or between pieces" : {
+
     },
     "Dune" : {
 
@@ -6368,6 +6473,9 @@
 
     },
     "Each Space gets an independent copy with the permissions you choose. Extension data stays separate." : {
+
+    },
+    "Each Space has its own, which slide in when you switch." : {
 
     },
     "Each Space keeps its own history and site permissions." : {
@@ -6524,6 +6632,9 @@
     "Empty Quick Window using %@" : {
 
     },
+    "Empty room that pushes pieces apart, seen only while editing. You can drag the window by it." : {
+
+    },
     "Empty slot %lld" : {
 
     },
@@ -6619,7 +6730,25 @@
     "Every Crest command will return to its default shortcut." : {
 
     },
+    "Every layout keeps one, so it can’t be removed." : {
+
+    },
+    "Every layout keeps the open tabs." : {
+
+    },
+    "Every layout keeps the window buttons." : {
+
+    },
+    "Every layout keeps Widgets, so a waiting update always has somewhere to show." : {
+
+    },
     "Every Space of %@’s group shows %@’s pinned tabs." : {
+
+    },
+    "Every Space, to switch to in one click." : {
+
+    },
+    "Every window goes back to the default layout." : {
 
     },
     "Everyday" : {
@@ -6636,6 +6765,9 @@
       }
     },
     "Everything in its Space" : {
+
+    },
+    "Everything in the sidebar" : {
 
     },
     "Exact Words" : {
@@ -6699,6 +6831,9 @@
           }
         }
       }
+    },
+    "Expands this group" : {
+
     },
     "Expands this Split View" : {
 
@@ -6791,6 +6926,9 @@
     "Exports never include passwords, cookies, website data or extensions." : {
 
     },
+    "Extension" : {
+
+    },
     "Extension Settings" : {
       "localizations" : {
         "ar" : {
@@ -6841,6 +6979,9 @@
           }
         }
       }
+    },
+    "Extras" : {
+
     },
     "FairPlay protected video" : {
 
@@ -6908,6 +7049,9 @@
     "Fill" : {
 
     },
+    "Fill the Row" : {
+
+    },
     "Filling a card always asks for Touch ID or your device password." : {
 
     },
@@ -6956,6 +7100,9 @@
           }
         }
       }
+    },
+    "Filter Library" : {
+
     },
     "Filter list address" : {
 
@@ -7050,7 +7197,13 @@
         }
       }
     },
+    "Fit" : {
+
+    },
     "Fit Space icons to sidebar" : {
+
+    },
+    "Fixed Size" : {
 
     },
     "Flags" : {
@@ -7080,6 +7233,9 @@
           }
         }
       }
+    },
+    "Flexible Space" : {
+
     },
     "Flight tickets" : {
 
@@ -7111,6 +7267,9 @@
         }
       }
     },
+    "Focus playlist" : {
+
+    },
     "Focus Previous Split Card" : {
       "localizations" : {
         "ar" : {
@@ -7138,6 +7297,9 @@
       }
     },
     "Folder" : {
+
+    },
+    "Folder actions" : {
 
     },
     "Folder Color" : {
@@ -7360,6 +7522,15 @@
     "Go to the other tab" : {
       "comment" : "Tooltip on a sharing bar's message that shows the tab at the other end."
     },
+    "Goes back to the page before." : {
+
+    },
+    "Goes forward to the page after." : {
+
+    },
+    "Goes when the Sidebar Button or ⌘S hides the sidebar." : {
+
+    },
     "Gold" : {
 
     },
@@ -7402,6 +7573,30 @@
           }
         }
       }
+    },
+    "Group actions" : {
+
+    },
+    "Group Color" : {
+
+    },
+    "Group Color…" : {
+
+    },
+    "Group Name" : {
+
+    },
+    "Groups" : {
+
+    },
+    "Grow" : {
+
+    },
+    "Grow Into the Palette" : {
+
+    },
+    "Grows" : {
+
     },
     "Gules" : {
 
@@ -7557,6 +7752,9 @@
     "Hide Translation Controls" : {
 
     },
+    "Hide Until Pointed At" : {
+
+    },
     "Hide until this tab plays again" : {
 
     },
@@ -7569,7 +7767,13 @@
     "Hide Update" : {
 
     },
+    "Hide with Sidebar" : {
+
+    },
     "Hides its options" : {
+
+    },
+    "Hides until pointed at" : {
 
     },
     "History" : {
@@ -7600,6 +7804,12 @@
     },
     "Hold Shift as you open a link to do the opposite." : {
 
+    },
+    "Holds ^[%lld pin](inflect: true)." : {
+      "comment" : "How many pinned tabs the piece has room for."
+    },
+    "Holds ^[%lld pin](inflect: true). Make it bigger to pin more." : {
+      "comment" : "How many pinned tabs the piece has room for, at a size it may grow past."
     },
     "home" : {
       "localizations" : {
@@ -7982,6 +8192,9 @@
     "In slot %lld" : {
 
     },
+    "In the layout" : {
+
+    },
     "Include" : {
 
     },
@@ -8168,11 +8381,13 @@
     "Keep saved tabs after unloading" : {
 
     },
+    "Keep the address field or Site Controls, so sites can always ask for permission." : {
+
+    },
     "Keeps the Group" : {
 
     },
     "Key" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -8310,6 +8525,9 @@
     "Last viewed" : {
 
     },
+    "Last Week" : {
+
+    },
     "Latest First" : {
 
     },
@@ -8325,6 +8543,12 @@
       }
     },
     "Layout" : {
+
+    },
+    "layout edit arrange toolbar sidebar side address bar top tab strip buttons pins corners spacing customize chrome rearrange" : {
+
+    },
+    "Lays every Space out over the window." : {
 
     },
     "Leaf" : {
@@ -8360,6 +8584,9 @@
     "Leave this page?" : {
 
     },
+    "Left" : {
+
+    },
     "left arrow" : {
       "localizations" : {
         "ar" : {
@@ -8369,6 +8596,9 @@
           }
         }
       }
+    },
+    "Left Sidebar" : {
+
     },
     "Let “%@” delete history?" : {
 
@@ -8389,6 +8619,12 @@
 
     },
     "Letter style" : {
+
+    },
+    "Library" : {
+
+    },
+    "Library Pages" : {
 
     },
     "Lifted" : {
@@ -8463,7 +8699,16 @@
         }
       }
     },
+    "List" : {
+
+    },
     "Liste FR" : {
+
+    },
+    "Lists this Space’s extensions, to run, pin and manage them." : {
+
+    },
+    "Lists this Split View's tabs" : {
 
     },
     "little arc quick lookup" : {
@@ -8477,6 +8722,9 @@
       }
     },
     "Live" : {
+
+    },
+    "Lo-fi Radio" : {
 
     },
     "Loaded" : {
@@ -8518,6 +8766,9 @@
     "Loading…" : {
 
     },
+    "Loads the page again, or stops it loading." : {
+
+    },
     "Local pages are localhost, private network addresses, .local, .test and files." : {
 
     },
@@ -8553,6 +8804,9 @@
 
     },
     "Long press to choose a skin tone variation." : {
+
+    },
+    "Look" : {
 
     },
     "look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic animate the highlight when switching tabs tab switch animation glide" : {
@@ -8600,6 +8854,9 @@
 
     },
     "Make Default" : {
+
+    },
+    "Make It Home" : {
 
     },
     "Make Lower Case" : {
@@ -8759,6 +9016,9 @@
     "Midnight" : {
 
     },
+    "Minimal" : {
+
+    },
     "Minimize" : {
 
     },
@@ -8801,6 +9061,9 @@
 
     },
     "More Customization" : {
+
+    },
+    "More for %@" : {
 
     },
     "More Languages" : {
@@ -8858,6 +9121,12 @@
         }
       }
     },
+    "Move Earlier" : {
+
+    },
+    "Move Later" : {
+
+    },
     "Move left" : {
 
     },
@@ -8874,6 +9143,9 @@
 
     },
     "Move selected pinned tabs within their pinned area or into saved or current tabs." : {
+
+    },
+    "Move Space" : {
 
     },
     "Move Split Card Left" : {
@@ -8894,6 +9166,9 @@
     "Move this page here without reloading it." : {
 
     },
+    "Move to %@" : {
+
+    },
     "Move to Current Tabs" : {
       "localizations" : {
         "ar" : {
@@ -8903,6 +9178,9 @@
           }
         }
       }
+    },
+    "Move to End" : {
+
     },
     "Move to Folder" : {
       "localizations" : {
@@ -8914,7 +9192,13 @@
         }
       }
     },
+    "Move to Group" : {
+
+    },
     "Move to Saved Tabs" : {
+
+    },
+    "Move to Saved Tabs as Folder" : {
 
     },
     "Move to Space" : {
@@ -8926,6 +9210,9 @@
           }
         }
       }
+    },
+    "Move to Start" : {
+
     },
     "Move Up" : {
       "localizations" : {
@@ -9069,6 +9356,9 @@
           }
         }
       }
+    },
+    "New Group" : {
+
     },
     "New Nested Folder" : {
       "localizations" : {
@@ -9284,6 +9574,9 @@
         }
       }
     },
+    "No Commands Found" : {
+
+    },
     "No Crest passwords are saved for this site in this Space." : {
       "localizations" : {
         "ar" : {
@@ -9416,6 +9709,9 @@
     "No saved permissions" : {
 
     },
+    "No sidebar, tabs in a row" : {
+
+    },
     "No Sites Found" : {
 
     },
@@ -9470,6 +9766,9 @@
         }
       }
     },
+    "Normal" : {
+
+    },
     "Normal — Preview Off" : {
 
     },
@@ -9522,6 +9821,9 @@
     "Not signed in" : {
 
     },
+    "Not while it holds the window’s buttons." : {
+
+    },
     "Not yet" : {
 
     },
@@ -9532,6 +9834,12 @@
 
     },
     "Nothing" : {
+
+    },
+    "Nothing Here Yet" : {
+
+    },
+    "Nothing in this Space matches “%@”." : {
 
     },
     "Notifications" : {
@@ -9568,6 +9876,9 @@
     },
     "Octagon" : {
       "extractionState" : "manual"
+    },
+    "Of the room left beside %@." : {
+
     },
     "Off" : {
       "localizations" : {
@@ -9633,6 +9944,9 @@
     "On by itself for this address" : {
 
     },
+    "On Hover" : {
+
+    },
     "On this page" : {
 
     },
@@ -9640,7 +9954,6 @@
 
     },
     "One" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -9669,6 +9982,9 @@
 
     },
     "Only %@" : {
+
+    },
+    "Only a corner of its own holds pieces, between an open bar and a sidebar wider than a rail." : {
 
     },
     "Only a Sub-Space can be separated." : {
@@ -9846,6 +10162,9 @@
     "Open Last Active Tab" : {
 
     },
+    "Open Library" : {
+
+    },
     "Open Link in" : {
       "localizations" : {
         "ar" : {
@@ -9944,10 +10263,16 @@
         }
       }
     },
+    "Open Space actions" : {
+
+    },
     "Open System Settings" : {
 
     },
     "Open Tab" : {
+
+    },
+    "Open tabs" : {
 
     },
     "Open Tabs" : {
@@ -9964,6 +10289,12 @@
 
     },
     "Open tabs cleared" : {
+
+    },
+    "Open the edge before putting pieces in it." : {
+
+    },
+    "Open the Space manager" : {
 
     },
     "Open the update's release notes" : {
@@ -10052,6 +10383,9 @@
         }
       }
     },
+    "Opens a new tab in this Space." : {
+
+    },
     "Opens controls for this webpage" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -10089,7 +10423,19 @@
         }
       }
     },
+    "Opens the Library: this Space’s archive, history and downloads." : {
+
+    },
     "Opens this page in another Space" : {
+
+    },
+    "Opens this Space’s archive of closed tabs." : {
+
+    },
+    "Opens this Space’s history." : {
+
+    },
+    "Opens your downloads in the Library. New files gather on it." : {
 
     },
     "option" : {
@@ -10112,6 +10458,12 @@
 
     },
     "Or" : {
+
+    },
+    "Or drag its handle. Its columns follow the width; narrow enough, it becomes a rail." : {
+
+    },
+    "Or drag its joint along the bar, down the side, or out toward the window’s corner." : {
 
     },
     "Orange" : {
@@ -10155,10 +10507,16 @@
     "Oval" : {
       "extractionState" : "manual"
     },
+    "Own Corner" : {
+
+    },
     "Oxblood" : {
 
     },
     "Packing list" : {
+
+    },
+    "page" : {
 
     },
     "Page" : {
@@ -10206,6 +10564,12 @@
         }
       }
     },
+    "Page Only" : {
+
+    },
+    "page only focus hide chrome bars sidebar distraction" : {
+
+    },
     "Page preview" : {
 
     },
@@ -10238,8 +10602,10 @@
     "Pages open once you start browsing." : {
 
     },
+    "Pages you visit, tabs you close and files you download in this Space appear here." : {
+
+    },
     "Pale" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -10594,10 +10960,16 @@
     "Picture in Picture" : {
 
     },
+    "Picture in Picture preview" : {
+
+    },
     "Picture in Picture Settings" : {
 
     },
-    "Picture in Picture preview" : {
+    "Pieces past its end fold into More." : {
+
+    },
+    "Pieces past its end wrap onto a second row while the window is narrow." : {
 
     },
     "Pile" : {
@@ -10767,10 +11139,16 @@
     "Pinned or saved" : {
 
     },
+    "Pinned Tabs" : {
+
+    },
     "Pinned tabs after closing" : {
 
     },
     "Pinned tabs cannot join a drag with saved or current tabs. Start the drag again." : {
+
+    },
+    "Pinned Tabs Is Full" : {
 
     },
     "Pinned tabs live at the top and are for your everyday apps. Right-click Gmail and choose Pin Tab, or use the button below." : {
@@ -10780,6 +11158,9 @@
 
     },
     "Pins" : {
+
+    },
+    "Pins per Row" : {
 
     },
     "Plain" : {
@@ -11298,6 +11679,9 @@
     "Radial" : {
 
     },
+    "Rail" : {
+
+    },
     "Ran a script" : {
 
     },
@@ -11483,6 +11867,9 @@
 
     },
     "Relaxed" : {
+
+    },
+    "Release to remove %@" : {
 
     },
     "Relevance" : {
@@ -11698,7 +12085,16 @@
     "Remove from Actions" : {
 
     },
+    "Remove from Field" : {
+
+    },
     "Remove from Folder" : {
+
+    },
+    "Remove from Group" : {
+
+    },
+    "Remove from Layout" : {
 
     },
     "Remove from Selection" : {
@@ -11785,6 +12181,9 @@
         }
       }
     },
+    "Rename Group" : {
+
+    },
     "Rename Split View…" : {
 
     },
@@ -11848,6 +12247,9 @@
       }
     },
     "Replace Icon" : {
+
+    },
+    "Replace it with the default layout?" : {
 
     },
     "Replace the iCloud Copy?" : {
@@ -12028,6 +12430,12 @@
     "Reset Icon" : {
 
     },
+    "Reset Layout" : {
+
+    },
+    "Reset Layout…" : {
+
+    },
     "Reset Order" : {
 
     },
@@ -12035,6 +12443,9 @@
 
     },
     "reset tab original pinned saved home address" : {
+
+    },
+    "Reset the layout?" : {
 
     },
     "Reset to Default" : {
@@ -12265,6 +12676,9 @@
         }
       }
     },
+    "Right" : {
+
+    },
     "right arrow" : {
       "localizations" : {
         "ar" : {
@@ -12274,6 +12688,9 @@
           }
         }
       }
+    },
+    "Right Sidebar" : {
+
     },
     "Ring" : {
       "extractionState" : "manual"
@@ -12347,6 +12764,9 @@
       }
     },
     "Row %lld" : {
+
+    },
+    "Rows" : {
 
     },
     "Runs in Chromium" : {
@@ -12764,6 +13184,18 @@
     "Search %@" : {
 
     },
+    "Search %@ Archive" : {
+
+    },
+    "Search %@ Downloads" : {
+
+    },
+    "Search %@ History" : {
+
+    },
+    "Search %@ Library" : {
+
+    },
     "Search %@…" : {
 
     },
@@ -12789,6 +13221,9 @@
           }
         }
       }
+    },
+    "Search Commands" : {
+
     },
     "Search Downloads…" : {
       "localizations" : {
@@ -12844,6 +13279,9 @@
 
     },
     "Search imported passwords" : {
+
+    },
+    "Search Library…" : {
 
     },
     "Search or enter a website" : {
@@ -13160,13 +13598,13 @@
     "Services" : {
 
     },
-    "Set up Windows Hello or a PIN in Windows Settings under Accounts → Sign-in options." : {
-
-    },
     "Set Up Code" : {
 
     },
     "Set Up Code…" : {
+
+    },
+    "Set up Windows Hello or a PIN in Windows Settings under Accounts → Sign-in options." : {
 
     },
     "Settings" : {
@@ -13207,10 +13645,10 @@
     "Setup key or link" : {
 
     },
-    "Setup steps" : {
+    "Setup progress" : {
 
     },
-    "Setup progress" : {
+    "Setup steps" : {
 
     },
     "SF Symbol" : {
@@ -13300,6 +13738,9 @@
     "Shared with all Spaces." : {
 
     },
+    "Shares the page’s link, cleaned of trackers." : {
+
+    },
     "Sharing a Tab" : {
       "comment" : "A tab's mark while its page shares another tab."
     },
@@ -13328,12 +13769,6 @@
         }
       }
     },
-    "Shift (⇧)" : {
-
-    },
-    "Shift-click" : {
-
-    },
     "shift" : {
       "localizations" : {
         "ar" : {
@@ -13343,6 +13778,12 @@
           }
         }
       }
+    },
+    "Shift (⇧)" : {
+
+    },
+    "Shift-click" : {
+
     },
     "Shortcut Actions" : {
 
@@ -13364,6 +13805,9 @@
       }
     },
     "Shortcuts and options you changed go back to how they ship. Providers you added stay." : {
+
+    },
+    "Shorter" : {
 
     },
     "Shorts" : {
@@ -13393,6 +13837,12 @@
           }
         }
       }
+    },
+    "Show as Grid" : {
+
+    },
+    "Show as List" : {
+
     },
     "Show Blocked Elements" : {
 
@@ -13432,6 +13882,12 @@
 
     },
     "Show Full History" : {
+
+    },
+    "Show group color borders" : {
+
+    },
+    "Show group tab counts" : {
 
     },
     "Show History" : {
@@ -13495,6 +13951,9 @@
     "Show Original" : {
 
     },
+    "Show Page Only" : {
+
+    },
     "Show Previous Spaces" : {
 
     },
@@ -13532,6 +13991,9 @@
     "Show sidebar when switching Spaces with shortcuts" : {
 
     },
+    "Show Spaces" : {
+
+    },
     "Show Spelling and Grammar" : {
 
     },
@@ -13548,6 +14010,9 @@
 
     },
     "Show tab playing %@" : {
+
+    },
+    "Show Tabs" : {
 
     },
     "Show Toolbar" : {
@@ -13579,13 +14044,22 @@
     "Show…" : {
 
     },
+    "Shows" : {
+
+    },
     "Shows ads and trackers on this site" : {
 
     },
     "Shows its options" : {
 
     },
+    "Shows or hides the sidebar, as ⌘S does." : {
+
+    },
     "Shows the connection" : {
+
+    },
+    "Shows while it has something" : {
 
     },
     "Shuffle" : {
@@ -13595,6 +14069,9 @@
 
     },
     "Sidebar background" : {
+
+    },
+    "Sidebar Button" : {
 
     },
     "Sidebar hover area" : {
@@ -13616,6 +14093,9 @@
 
     },
     "Sidebar Widgets" : {
+
+    },
+    "Sides and Bars" : {
 
     },
     "Sign In" : {
@@ -13719,6 +14199,9 @@
 
     },
     "Slate Blue" : {
+
+    },
+    "Slides in over the page from the window’s edge." : {
 
     },
     "Slot %lld, %@" : {
@@ -13921,6 +14404,15 @@
     "Space Locked" : {
 
     },
+    "Space Manager" : {
+
+    },
+    "space manager arrange order move tabs folders between spaces board cards" : {
+
+    },
+    "Space Manager Options" : {
+
+    },
     "Space name" : {
       "localizations" : {
         "ar" : {
@@ -13931,7 +14423,19 @@
         }
       }
     },
+    "Space Selector" : {
+
+    },
+    "Space Settings" : {
+
+    },
     "Space settings section" : {
+
+    },
+    "Space Size" : {
+
+    },
+    "Space Switcher" : {
 
     },
     "Space to search providers" : {
@@ -13992,7 +14496,6 @@
 
     },
     "Split" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -14194,8 +14697,10 @@
         }
       }
     },
+    "Stands beside the bar’s rows at its nearer end." : {
+
+    },
     "Star" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -14577,7 +15082,6 @@
       }
     },
     "Symbol" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -14746,6 +15250,9 @@
     "Tab status" : {
 
     },
+    "Tab Strip" : {
+
+    },
     "Tab to search providers" : {
 
     },
@@ -14772,6 +15279,15 @@
 
     },
     "Tabs Cleared" : {
+
+    },
+    "Takes a share of the room the other pieces leave." : {
+
+    },
+    "Takes no room while it has nothing to show. The editor still shows where it goes." : {
+
+    },
+    "Taller" : {
 
     },
     "Tap for options. Touch and hold to translate now." : {
@@ -14865,6 +15381,27 @@
     "That extension is no longer installed." : {
 
     },
+    "That password is no longer available." : {
+
+    },
+    "That password is saved in a Space this page can’t use." : {
+
+    },
+    "That password isn’t saved for this website." : {
+
+    },
+    "That piece came from a newer version of Crest, and this version no longer has it." : {
+
+    },
+    "That piece doesn’t come in that size." : {
+
+    },
+    "That piece doesn’t fit there." : {
+
+    },
+    "That piece is already in the layout. Each piece fits once." : {
+
+    },
     "That Space already exists." : {
 
     },
@@ -14878,6 +15415,9 @@
 
     },
     "That tab isn’t one agents may use." : {
+
+    },
+    "That’s as many pieces as fit there." : {
 
     },
     "The address uses a format or protocol Crest doesn’t support." : {
@@ -14964,6 +15504,9 @@
     "The CSV file will contain readable usernames, passwords and notes from only the selected Space. Anyone with the file can read them. Crest will authenticate you before opening the %@." : {
 
     },
+    "The default layout" : {
+
+    },
     "The destination Space changed. Choose the file again." : {
 
     },
@@ -14988,6 +15531,12 @@
     "The engine blocked this insecure download." : {
 
     },
+    "The extensions you pin in this Space, a cell each." : {
+
+    },
+    "The field grows into the command palette, rather than it opening in place." : {
+
+    },
     "The file couldn’t be saved in its folder." : {
 
     },
@@ -15000,7 +15549,13 @@
     "The form changed before Crest could fill it." : {
 
     },
+    "The form’s page closed or reloaded before Crest could fill it." : {
+
+    },
     "The iCloud account changed during the download." : {
+
+    },
+    "The layout is missing one of its edges." : {
 
     },
     "The original filename used invisible or direction-changing characters that can disguise its real extension." : {
@@ -15025,6 +15580,9 @@
     "The page export timed out." : {
 
     },
+    "The page moved on before Crest could fill it. Choose the field again." : {
+
+    },
     "The page navigated before its export finished." : {
 
     },
@@ -15035,6 +15593,9 @@
 
     },
     "The palette forgets which results you chose for what you typed." : {
+
+    },
+    "The palette’s selected row takes the Space’s colour." : {
 
     },
     "The password could not be saved. Try again." : {
@@ -15064,6 +15625,9 @@
     "The report has counts only: no URLs, titles or passwords." : {
 
     },
+    "The ring around the field takes the Space’s colour as you type." : {
+
+    },
     "The row does not match the detected columns." : {
 
     },
@@ -15086,7 +15650,13 @@
         }
       }
     },
+    "The shown Space. Click it for a list of every Space to pick from." : {
+
+    },
     "The sidebar behind your tabs" : {
+
+    },
+    "The sidebar hides until you point at it" : {
 
     },
     "The site is empty." : {
@@ -15110,6 +15680,9 @@
     "The site’s name mixes right-to-left and left-to-right text in a way web addresses don’t allow." : {
 
     },
+    "The site’s permissions, identity and passwords." : {
+
+    },
     "The site’s port is not a number from 1 to 65535." : {
 
     },
@@ -15122,7 +15695,13 @@
     "The Space that opened this Peek is no longer available." : {
 
     },
+    "The Space’s open tabs, folders and Split Views." : {
+
+    },
     "The split changed. Select the whole group again." : {
+
+    },
+    "The tabs you pin in this Space, as tiles." : {
 
     },
     "The technical details below can help identify the cause." : {
@@ -15145,6 +15724,9 @@
         }
       }
     },
+    "The window buttons go first on the window’s top edge: in a wide sidebar’s first row, the top bar’s first row, or a top corner of its own." : {
+
+    },
     "There are more records than sync keeps." : {
 
     },
@@ -15152,6 +15734,9 @@
 
     },
     "There’s no QR code there." : {
+
+    },
+    "There’s no room for %@." : {
 
     },
     "These credentials are valid and will be imported. Review the security limitation before continuing." : {
@@ -15393,6 +15978,15 @@
       }
     },
     "This isn’t a setup key." : {
+
+    },
+    "This Layout" : {
+
+    },
+    "This layout can’t be changed any more." : {
+
+    },
+    "This layout has no sidebar." : {
 
     },
     "This link’s Space is locked, so it opened here" : {
@@ -15656,7 +16250,13 @@
     "Tint Folder Title" : {
 
     },
+    "Tint Group Name" : {
+
+    },
     "Tint selected pins" : {
+
+    },
+    "Tint the Palette" : {
 
     },
     "Title" : {
@@ -15732,6 +16332,9 @@
     "Top" : {
 
     },
+    "Top Bar" : {
+
+    },
     "Top Hit" : {
 
     },
@@ -15744,6 +16347,12 @@
           }
         }
       }
+    },
+    "Top-Left Corner" : {
+
+    },
+    "Top-Right Corner" : {
+
     },
     "Touch and hold an action to drag it in, out and along the row, or choose a slot and then an action." : {
 
@@ -16011,7 +16620,6 @@
 
     },
     "Two" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -16022,6 +16630,9 @@
       }
     },
     "Two lines" : {
+
+    },
+    "Two pieces in the layout are the same piece." : {
 
     },
     "Two records share one identity." : {
@@ -16122,6 +16733,9 @@
 
     },
     "Undock Sidebar" : {
+
+    },
+    "Ungroup" : {
 
     },
     "unhide restore undo picker filter" : {
@@ -16855,6 +17469,9 @@
     "What's New in Crest %@" : {
 
     },
+    "What’s playing, a waiting update and other widgets, as one deck." : {
+
+    },
     "Wheat" : {
 
     },
@@ -16883,13 +17500,39 @@
     "When URL" : {
 
     },
+    "Where the %@ meets the %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Where the %1$@ meets the %2$@"
+          }
+        }
+      }
+    },
+    "Where the page’s address shows. Click it to search or go somewhere new." : {
+
+    },
     "White" : {
 
     },
     "Wide Desktop" : {
 
     },
+    "Widget %lld, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Widget %1$lld, %2$@"
+          }
+        }
+      }
+    },
     "Widget deck" : {
+
+    },
+    "Widgets" : {
 
     },
     "Width" : {
@@ -16913,6 +17556,9 @@
 
     },
     "Window border" : {
+
+    },
+    "Window Buttons" : {
 
     },
     "Window or Screen…" : {
@@ -16978,6 +17624,9 @@
 
     },
     "Yellow" : {
+
+    },
+    "Yesterday" : {
 
     },
     "You approve each destination in the Save dialog." : {
