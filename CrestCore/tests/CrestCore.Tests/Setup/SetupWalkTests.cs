@@ -164,7 +164,7 @@ public sealed class SetupWalkTests {
         using var device = new TestDevice(session, platform: DevicePlatform.Desktop);
         device.Send(new StartSetup(device.Workspace, SetupEntry.ManualSetup));
 
-        var added = device.Send(new AddSetupSpace()).OfType<SetupDraftChanged>().Single().Draft!;
+        var added = device.Send(new AddSetupSpace(Guid.NewGuid())).OfType<SetupDraftChanged>().Single().Draft!;
         var spaceId = added.Spaces.Single(space => space.IsNew).SpaceId;
 
         var editing = Flowing(device.Send(new ShowSetupPlace(new SetupSpacePlace(spaceId))));

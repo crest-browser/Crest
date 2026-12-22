@@ -456,16 +456,15 @@ struct BrowserTabOrganizationMenuContent: View {
     private var newSavedFolderButton: some View {
         let actions = BrowserTabBatchActions(browser: browser, spaceAccess: spaceAccess)
         let request = BrowserSidebarSelection.capture([.tab(tab.id)], in: context.space, of: browser)
-        let batch = request.map { browser.filingInNewFolder($0, in: .saved, reselection: .unchanged) }
         return Button("New Folder", systemImage: "folder.badge.plus") {
             performIfCurrent {
-                guard let request, let batch,
-                    let made = actions.makeFolder(with: batch, in: .saved, for: request)
+                guard let request,
+                    let made = actions.makeFolder(in: .saved, reselection: .unchanged, for: request)
                 else { return }
                 sidebarInteraction?.beginRenaming(folder: made, in: context.space)
             }
         }
-        .disabled(batch.map { !actions.isAvailable($0) } ?? true)
+        .disabled(request.map { !actions.isAvailable(browser.filingInNewFolder($0, in: .saved)) } ?? true)
     }
 
     /// Runs a menu action only while the window shows the tab's Space, or the

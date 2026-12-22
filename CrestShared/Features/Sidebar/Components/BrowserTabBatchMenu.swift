@@ -167,14 +167,13 @@ struct BrowserTabBatchMenu: View {
     private func newFolderAction(
         _ title: LocalizedStringKey, systemImage: String, in placement: TabPlacement, isGroup: Bool = false
     ) -> some View {
-        let batch = browser.filingInNewFolder(request, in: placement, isGroup: isGroup)
-        return Button(title, systemImage: systemImage) {
-            guard let made = actions.makeFolder(with: batch, in: placement, for: request),
+        Button(title, systemImage: systemImage) {
+            guard let made = actions.makeFolder(in: placement, isGroup: isGroup, for: request),
                 let space = browser.spaceModel(request.spaceID)
             else { return }
             sidebarInteraction.beginRenaming(folder: made, in: space)
         }
-        .disabled(!actions.isAvailable(batch))
+        .disabled(!actions.isAvailable(browser.filingInNewFolder(request, in: placement, isGroup: isGroup)))
     }
 
     /// A menu item titled by a group's own name, beside its icon in its color.

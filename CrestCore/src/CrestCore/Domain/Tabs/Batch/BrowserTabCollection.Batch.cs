@@ -170,31 +170,30 @@ public sealed partial class BrowserTabCollection {
         foreach (var id in selection.MemberIds) MoveTab(id, placement, null, before, leavesSplits, now);
     }
 
-    /// Makes a folder named `title` in `color` at the top level of
-    /// `placement`'s section, with an identity from `ids`, and moves the
-    /// selection into it: a selected folder moves in whole. A group holds
-    /// tabs alone, so making one refuses a selection holding folders.
-    public Guid FolderSelected(ResolvedSelection selection, TabPlacement placement, string title, BrandColor color, IIdSource ids,
+    /// Makes the folder `folder` named `title` in `color` at the top level of
+    /// `placement`'s section and moves the selection into it: a selected
+    /// folder moves in whole. A group holds tabs alone, so making one refuses
+    /// a selection holding folders.
+    public void FolderSelected(ResolvedSelection selection, Guid folder, TabPlacement placement, string title, BrandColor color,
         DateTimeOffset now, bool isGroup = false) {
         RequireWholeSplits(selection);
         if (isGroup) RequireSelectedTabs(selection);
         if (selection.HoldsFolders) {
-            var made = MakeFolder(placement, title, color, ids);
-            FileRoots(selection, placement, made, null, null, leavesSplits: false, now);
-            return made;
+            MakeFolder(folder, placement, title, color);
+            FileRoots(selection, placement, folder, null, null, leavesSplits: false, now);
+            return;
         }
         OrderSelected(selection.MemberIds);
-        var folder = MakeFolder(placement, title, color, ids, isGroup);
+        MakeFolder(folder, placement, title, color, isGroup);
         FileTabs(selection.MemberIds, placement, folder, now);
-        return folder;
     }
 
-    /// Makes an open-tabs folder named `title` in `color` in the place of the
-    /// open tab `tabId`, with an identity from `ids`, and moves that tab and
-    /// then the selection into it. Refused with `InvalidFolderPlacement` when
+    /// Makes the open-tabs folder `folder` named `title` in `color` in the
+    /// place of the open tab `tabId`, and moves that tab and then the
+    /// selection into it. Refused with `InvalidFolderPlacement` when
     /// the tab is saved or pinned, in a folder or a split, a Start Page, or
     /// selected.
-    public Guid FolderSelectedAround(ResolvedSelection selection, Guid tabId, string title, BrandColor color, IIdSource ids,
+    public void FolderSelectedAround(ResolvedSelection selection, Guid folder, Guid tabId, string title, BrandColor color,
         DateTimeOffset now, bool isGroup = false) {
         RequireSelectedTabs(selection);
         if (selection.Holds(tabId)) throw new Rejected(new InvalidFolderPlacement());
@@ -204,9 +203,8 @@ public sealed partial class BrowserTabCollection {
             throw new Rejected(new InvalidFolderPlacement());
         Guid[] wrapped = [target.Id, .. selection.MemberIds];
         OrderSelected(wrapped);
-        var folder = MakeFolder(target.Placement, title, color, ids, isGroup);
+        MakeFolder(folder, target.Placement, title, color, isGroup);
         FileTabs(wrapped, target.Placement, folder, now);
-        return folder;
     }
 
     /// Moves each selected root into `folder` or to the top level of
@@ -253,12 +251,10 @@ public sealed partial class BrowserTabCollection {
         }
     }
 
-    /// A new folder, or group, at the top level of `placement`'s section.
-    private Guid MakeFolder(TabPlacement placement, string title, BrandColor color, IIdSource ids, bool isGroup = false) {
-        var folder = ids.Next();
+    /// Makes the folder, or group, `folder` at the top level of `placement`'s section.
+    private void MakeFolder(Guid folder, TabPlacement placement, string title, BrandColor color, bool isGroup = false) {
         AddFolder(folder, title, placement, isGroup: isGroup);
         SetFolderColor(folder, color);
-        return folder;
     }
 
     /// Gathers the tabs `requested` names where the first of them is, in that order.

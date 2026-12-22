@@ -95,18 +95,19 @@ extension BrowserStore {
         return batch
     }
 
-    /// Files the selection into a new folder at the top level of `placement`'s
-    /// section, or a new group of open tabs when `isGroup`. A caller that acts
-    /// on one tab's own menu rather than on the selection passes
-    /// `reselection: .unchanged`, so the action leaves the person's picks alone.
+    /// Files the selection into the new folder `folderID` at the top level of
+    /// `placement`'s section, or a new group of open tabs when `isGroup`. A
+    /// caller that acts on one tab's own menu rather than on the selection
+    /// passes `reselection: .unchanged`, so the action leaves the person's
+    /// picks alone.
     func filingInNewFolder(
-        _ request: BrowserCapturedSelection, in placement: TabPlacement, isGroup: Bool = false,
+        _ request: BrowserCapturedSelection, folderID: UUID = UUID(), in placement: TabPlacement, isGroup: Bool = false,
         reselection: BrowserTabReselection = .items
     ) -> BrowserTabBatch {
         BrowserTabBatch(
             FolderTabs(
                 workspaceID: family.workspaceID, windowID: windowID, spaceID: request.spaceID,
-                selection: request.selection,
+                folderID: folderID, selection: request.selection,
                 placement: placement, title: isGroup ? Self.newGroupTitle : Self.newFolderTitle, isGroup: isGroup),
             reselection: reselection)
     }

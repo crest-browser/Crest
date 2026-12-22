@@ -84,7 +84,7 @@ public sealed class MenuTests {
             var decided = device.Send(new DecideSitePermission(space, Origin, SitePermission.Camera, Detail: null,
                 SitePermissionDecision.DenyPersistently));
             device.Send(new StartSetup(device.Workspace, SetupEntry.ManualSetup));
-            var added = device.Send(new AddSetupSpace());
+            var added = device.Send(new AddSetupSpace(Guid.NewGuid()));
             var current = device.Authority.Current.Space(space)!;
             Guid Download(string name) {
                 var downloadId = Guid.NewGuid();

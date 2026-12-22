@@ -45,21 +45,21 @@ struct BrowserTabBatchActions {
         }
     }
 
-    /// Files the selection into the new folder `batch` makes and answers that
-    /// folder, so a caller can open its name for editing. The saved section
-    /// opens once the folder exists, so the name never edits out of sight, and
-    /// an action the core refuses leaves the section as the person had it.
-    /// Answers nil when the core refused the action, or when the Space can no
-    /// longer be read to tell the folder it made from the ones already there.
+    /// Files the selection into a new folder, or group, of `placement`'s
+    /// section and answers that folder, so a caller can open its name for
+    /// editing. The saved section opens once the folder exists, so the name
+    /// never edits out of sight, and an action the core refuses leaves the
+    /// section as the person had it. Answers nil when the core refused.
     func makeFolder(
-        with batch: BrowserTabBatch, in placement: TabPlacement, for request: BrowserCapturedSelection
+        in placement: TabPlacement, isGroup: Bool = false, reselection: BrowserTabReselection = .items,
+        for request: BrowserCapturedSelection
     ) -> UUID? {
-        let before = Set(browser.spaceModel(request.spaceID)?.folders.models.map(\.id) ?? [])
-        guard perform(batch, for: request), let space = browser.spaceModel(request.spaceID),
-            let made = space.folders.models.first(where: { !before.contains($0.id) })
-        else { return nil }
+        let folderID = UUID()
+        let batch = browser.filingInNewFolder(
+            request, folderID: folderID, in: placement, isGroup: isGroup, reselection: reselection)
+        guard perform(batch, for: request) else { return nil }
         if placement == .saved { browser.setSavedTabsExpanded(true, matching: request.assignment) }
-        return made.id
+        return folderID
     }
 
     /// A refusal keeps the selection. If the person picked other rows while

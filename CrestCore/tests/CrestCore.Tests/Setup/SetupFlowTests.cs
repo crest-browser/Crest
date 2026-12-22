@@ -73,7 +73,7 @@ public sealed class SetupFlowTests {
         int spacesBefore = device.Authority.Current.Spaces.Count;
 
         device.Send(new StartSetup(device.Workspace, SetupEntry.FirstRun));
-        var added = device.Send(new AddSetupSpace()).OfType<SetupDraftChanged>().Single().Draft!;
+        var added = device.Send(new AddSetupSpace(Guid.NewGuid())).OfType<SetupDraftChanged>().Single().Draft!;
         var createdId = added.Spaces.Single(space => space.IsNew).SpaceId;
 
         var finished = device.Send(new FinishSetup(window));

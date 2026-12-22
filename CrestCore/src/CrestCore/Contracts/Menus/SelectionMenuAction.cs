@@ -132,21 +132,18 @@ public sealed partial class SelectionMenuAction {
     /// starts renaming the folder.
     private static SelectionMenuAction MakingFolder(string name, MenuLabel label, string symbol, TabPlacement placement,
         FolderKind kind, bool opensSavedTabs, Func<SelectionMenuSubject, bool> offers) {
-        SessionIntent Making(SelectionMenuSubject subject) => new FolderTabs(subject.WorkspaceId, subject.WindowId,
-            subject.SpaceId, subject.Selection, placement, kind.NewTitle, kind.IsGroup);
-        return new(name, label, symbol, offers, subject => subject.Scope.Allows(Making(subject)), (subject, turn) => {
-            var before = turn.Mark();
-            if (!turn.TryCommit(Making(subject), announces: true)) return;
-            SidebarReselection.Items.Apply(turn, subject, before);
-            var existing = subject.Scope.Space.Folders.Select(folder => folder.Id).ToHashSet();
-            if (turn.App.Device.Attached(subject.WorkspaceId)?.Current.ViewedSpace(subject.SpaceId)?.Folders
-                    .FirstOrDefault(folder => !existing.Contains(folder.Id)) is not { } made) {
-                return;
-            }
-            if (opensSavedTabs)
-                turn.TryCommit(new ExpandSavedTabs(subject.WorkspaceId, subject.SpaceId, IsExpanded: true), announces: false);
-            turn.Request(new BeginFolderRename(subject.SpaceId, made.Id));
-        });
+        SessionIntent Making(SelectionMenuSubject subject, Guid folderId) => new FolderTabs(subject.WorkspaceId, subject.WindowId,
+            subject.SpaceId, folderId, subject.Selection, placement, kind.NewTitle, kind.IsGroup);
+        return new(name, label, symbol, offers, subject => subject.Scope.Allows(Making(subject, MenuSpace.CheckIds.Next())),
+            (subject, turn) => {
+                var before = turn.Mark();
+                var folderId = turn.App.Ids.Next();
+                if (!turn.TryCommit(Making(subject, folderId), announces: true)) return;
+                SidebarReselection.Items.Apply(turn, subject, before);
+                if (opensSavedTabs)
+                    turn.TryCommit(new ExpandSavedTabs(subject.WorkspaceId, subject.SpaceId, IsExpanded: true), announces: false);
+                turn.Request(new BeginFolderRename(subject.SpaceId, folderId));
+            });
     }
 
     /// A row that asks the platform for the action `action` makes in the
