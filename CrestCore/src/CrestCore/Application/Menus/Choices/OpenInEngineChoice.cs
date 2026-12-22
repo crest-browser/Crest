@@ -9,7 +9,7 @@ public sealed record OpenInEngineChoice(Guid PageId, EngineKind Engine) : MenuCh
 
     /// A row for each registered engine the page `subject`'s window shows is
     /// not on, titled "Open Page in" the engine.
-    internal static IEnumerable<MenuRow> Rows(MenuBarSubject subject) {
+    internal static IEnumerable<MenuRow> Rows(CommandMenuSubject subject) {
         if (subject.Commands.ShownPage is not { } page) yield break;
         foreach (var engine in EngineKind.All) {
             if (engine == page.Engine.Kind || subject.App.Engines.Registered(engine) is null) continue;

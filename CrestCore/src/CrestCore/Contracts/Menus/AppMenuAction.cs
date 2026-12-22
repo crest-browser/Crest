@@ -59,20 +59,20 @@ public sealed class AppMenuAction {
     public KeyCombination? Keys { get; }
 
     /// Whether the menu bar holds the row.
-    private readonly Func<MenuBarSubject, bool> offers;
+    private readonly Func<CommandMenuSubject, bool> offers;
 
     /// Whether the row can run now.
-    private readonly Func<MenuBarSubject, bool> allows;
+    private readonly Func<CommandMenuSubject, bool> allows;
 
     /// What choosing the row does, in the turn it was chosen in.
-    private readonly Action<MenuBarSubject, MenuTurn> perform;
+    private readonly Action<CommandMenuSubject, MenuTurn> perform;
 
     #endregion
 
     #region Constructors
 
-    private AppMenuAction(string name, MenuLabel label, string symbol, KeyCombination? keys, Func<MenuBarSubject, bool> offers,
-        Func<MenuBarSubject, bool> allows, Action<MenuBarSubject, MenuTurn> perform) {
+    private AppMenuAction(string name, MenuLabel label, string symbol, KeyCombination? keys, Func<CommandMenuSubject, bool> offers,
+        Func<CommandMenuSubject, bool> allows, Action<CommandMenuSubject, MenuTurn> perform) {
         Name = name;
         Label = label;
         Symbol = symbol;
@@ -94,14 +94,14 @@ public sealed class AppMenuAction {
 
     /// The row for `subject`, enabled only while `isReady` holds too, or null
     /// when the menu bar does not hold it.
-    internal MenuRow? Row(MenuBarSubject subject, bool isReady = true) => offers(subject)
+    internal MenuRow? Row(CommandMenuSubject subject, bool isReady = true) => offers(subject)
         ? new MenuActionRow(Label.Plain(), new SymbolMenuIcon(Symbol), new AppMenuChoice(this), isReady && allows(subject),
             IsDestructive: false, Keys)
         : null;
 
     /// Does what choosing the row asks, when the menu bar still holds it
     /// enabled. The shown page is read in the turn the row was chosen in.
-    internal void Run(MenuBarSubject subject, MenuTurn turn) {
+    internal void Run(CommandMenuSubject subject, MenuTurn turn) {
         if (offers(subject) && allows(subject)) perform(subject, turn);
     }
 
@@ -111,7 +111,7 @@ public sealed class AppMenuAction {
 
     /// A row that asks the platform for the action `action` makes.
     private static AppMenuAction Requesting(string name, MenuLabel label, string symbol,
-        Func<MenuBarSubject, PlatformAction> action, KeyCombination? keys = null) =>
+        Func<CommandMenuSubject, PlatformAction> action, KeyCombination? keys = null) =>
         new(name, label, symbol, keys, _ => true, _ => true, (subject, turn) => turn.Request(action(subject)));
 
     #endregion

@@ -14,22 +14,22 @@ public sealed record SpaceHeaderMenu(Guid WorkspaceId, Guid WindowId, Guid Space
 
     internal override MenuAnswer Answer(CrestApp app) {
         if (MenuSpace.Unlocked(app, WorkspaceId, WindowId, SpaceId) is not { } scope) return new([]);
-        var context = new CommandContext(WindowId, PageId: null, InterfaceLayoutDirection.LeftToRight);
+        var subject = new CommandMenuSubject(app, new CommandContext(WindowId, PageId: null, InterfaceLayoutDirection.LeftToRight));
         var platform = scope.Platform;
-        var menu = new MenuBuilder().Add(MenuCommandChoice.Row(app, context, ShortcutCommand.NewTab));
+        var menu = new MenuBuilder().Add(subject.Row(ShortcutCommand.NewTab));
         if (platform.SupportsCompactHeaderActions)
-            menu.Add(MenuCommandChoice.Row(app, context, ShortcutCommand.NewWindow));
+            menu.Add(subject.Row(ShortcutCommand.NewWindow));
         menu.Add(SpaceMenuAction.NewSavedFolder.Row(scope))
-            .Add(MenuCommandChoice.Row(app, context, ShortcutCommand.CollapseAllFolders));
+            .Add(subject.Row(ShortcutCommand.CollapseAllFolders));
         if (TidyIsReady) menu.Add(SpaceMenuAction.TidyOpenTabs.Row(scope, CanTidy));
-        menu.Add(MenuCommandChoice.Row(app, context, ShortcutCommand.ShowHistory));
+        menu.Add(subject.Row(ShortcutCommand.ShowHistory));
         if (platform.SupportsCompactHeaderActions && scope.IsPrivate)
             menu.Add(new MenuNoteRow(MenuLabel.PasswordsOffInPrivateBrowsing.Plain(), new SymbolMenuIcon("key.slash")));
         return menu.Add(SpaceMenuAction.ShowPasswords.Row(scope))
             .Add(SpaceMenuAction.ClosePrivateTabs.Row(scope))
             .Add(SpaceMenuAction.OpenSettings.Row(scope))
-            .Add(MenuCommandChoice.Row(app, context, ShortcutCommand.ClearOtherTabs))
-            .Add(MenuCommandChoice.Row(app, context, ShortcutCommand.ClearAllTabs))
+            .Add(subject.Row(ShortcutCommand.ClearOtherTabs))
+            .Add(subject.Row(ShortcutCommand.ClearAllTabs))
             .Build();
     }
 

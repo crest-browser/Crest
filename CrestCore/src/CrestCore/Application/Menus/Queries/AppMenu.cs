@@ -21,7 +21,7 @@ public sealed record AppMenu(Guid? WindowId, Guid? PageId, CommandPageFacts? Pag
 
     internal override MenuAnswer Answer(CrestApp app) {
         if (app.Device.Platform.SupportsMenuBar) return new([]);
-        var subject = new MenuBarSubject(app, new CommandContext(WindowId, PageId, InterfaceLayoutDirection.LeftToRight, PageFacts));
+        var subject = new CommandMenuSubject(app, new CommandContext(WindowId, PageId, InterfaceLayoutDirection.LeftToRight, PageFacts));
         var menu = new MenuBuilder()
             .Add(AppMenuAction.About.Row(subject))
             .Add(AppMenuAction.CheckForUpdates.Row(subject, CanCheckForUpdates))
@@ -35,7 +35,7 @@ public sealed record AppMenu(Guid? WindowId, Guid? PageId, CommandPageFacts? Pag
             menu.Submenu(new MenuShortcutMenuTitle(shortcuts), new SymbolMenuIcon(shortcuts.Symbol), commands => {
                 MainMenuBar.AddCommands(commands, shortcuts, subject);
                 if (shortcuts == ShortcutMenu.View) commands
-                    .Add(MenuCommandChoice.Row(app, subject.Context, ShortcutCommand.ToggleReaderMode))
+                    .Add(subject.Row(ShortcutCommand.ToggleReaderMode))
                     .Separator().Add(StandardMenuAction.ToggleFullScreen.Row(IsFullScreen));
             });
             if (shortcuts == ShortcutMenu.File) menu.Submenu(MenuLabel.Edit, "pencil", edit => AddEditing(edit, subject));
@@ -58,7 +58,7 @@ public sealed record AppMenu(Guid? WindowId, Guid? PageId, CommandPageFacts? Pag
     /// The Edit menu as the Mac's holds it: Undo and Redo, the clipboard's
     /// rows and Select All, then Find with Crest's own find bar. The Mac's
     /// text services, such as spelling and substitutions, are its system's.
-    private static void AddEditing(MenuBuilder edit, MenuBarSubject subject) => edit
+    private static void AddEditing(MenuBuilder edit, CommandMenuSubject subject) => edit
         .Add(StandardMenuAction.Undo.Row())
         .Add(StandardMenuAction.Redo.Row())
         .Separator()
@@ -70,9 +70,9 @@ public sealed record AppMenu(Guid? WindowId, Guid? PageId, CommandPageFacts? Pag
         .Add(StandardMenuAction.SelectAll.Row())
         .Separator()
         .Submenu(MenuLabel.Find, "magnifyingglass", find => find
-            .Add(MenuCommandChoice.Row(subject.App, subject.Context, ShortcutCommand.FindInPage, MenuLabel.FindEllipsis.Plain()))
-            .Add(MenuCommandChoice.Row(subject.App, subject.Context, ShortcutCommand.FindNext))
-            .Add(MenuCommandChoice.Row(subject.App, subject.Context, ShortcutCommand.FindPrevious)));
+            .Add(subject.Row(ShortcutCommand.FindInPage, MenuLabel.FindEllipsis.Plain()))
+            .Add(subject.Row(ShortcutCommand.FindNext))
+            .Add(subject.Row(ShortcutCommand.FindPrevious)));
 
     #endregion
 }

@@ -10,10 +10,10 @@ public sealed record SidebarBackgroundMenu(Guid WorkspaceId, Guid WindowId, Guid
 
     internal override MenuAnswer Answer(CrestApp app) {
         if (MenuSpace.Unlocked(app, WorkspaceId, WindowId, SpaceId) is not { } scope) return new([]);
-        var context = new CommandContext(WindowId, PageId: null, InterfaceLayoutDirection.LeftToRight);
+        var subject = new CommandMenuSubject(app, new CommandContext(WindowId, PageId: null, InterfaceLayoutDirection.LeftToRight));
         return new MenuBuilder()
             .Add(SpaceMenuAction.EditSpace.Row(scope))
-            .Add(MenuCommandChoice.Row(app, context, ShortcutCommand.CollapseAllFolders))
+            .Add(subject.Row(ShortcutCommand.CollapseAllFolders))
             .Add(SpaceMenuAction.NewSpace.Row(scope))
             .Add(SpaceMenuAction.NewSubSpaceHere.Row(scope))
             .Build();
