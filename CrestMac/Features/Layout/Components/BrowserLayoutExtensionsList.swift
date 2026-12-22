@@ -4,10 +4,6 @@ import SwiftUI
 /// button's own plate (``BrowserLayoutGrownPlate``), whose header keeps the
 /// button lit where it stands.
 struct BrowserLayoutExtensionsList: View {
-    // MARK: - Static Variables
-
-    private static let titleInset: CGFloat = 14
-
     // MARK: - Variables
 
     let context: BrowserLayoutPieceContext
@@ -25,12 +21,13 @@ struct BrowserLayoutExtensionsList: View {
                 facts: region.facts,
                 contentHeight: Double(BrowserEngineExtensionsList.height(of: shown, page: page, browser: browser)))
             if let list = try? browser.core.query(query) {
-                BrowserLayoutGrownPlate(presentation: presentation, region: region, list: list, browser: browser) {
+                BrowserLayoutGrownPlate(presentation: presentation, region: region, list: list.plate, browser: browser)
+                {
                     header(list)
                 } rows: { showsRows in
                     BrowserEngineExtensionsList(
                         space: shown, page: page, browser: browser, control: presentation.controlFrame,
-                        growsUp: list.growsUp, showsRows: showsRows, close: presentation.close(then:))
+                        growsUp: list.plate.growsUp, showsRows: showsRows, close: presentation.close(then:))
                 }
                 // A Space that locks keeps its extensions to itself.
                 .onChange(of: context.isShownSpaceLocked, initial: true) { _, isLocked in
@@ -40,14 +37,16 @@ struct BrowserLayoutExtensionsList: View {
         }
     }
 
-    /// The button's row: the list's title, and the button lit where it
-    /// stands, which closes the list.
-    private func header(_ list: LayoutPlateListPlacement) -> some View {
+    /// The button's row: the list's title clear of the button, and the button
+    /// lit where it stands, which closes the list.
+    private func header(_ list: LayoutExtensionsListPlacement) -> some View {
         Button(action: presentation.close) {
             ZStack(alignment: .leading) {
                 Text(LayoutPieceKind.extensions.title)
                     .font(CrestTypography.label.weight(.semibold))
-                    .padding(.leading, Self.titleInset)
+                    .lineLimit(1)
+                    .frame(width: CGFloat(list.titleWidth), alignment: .leading)
+                    .offset(x: CGFloat(list.titleX))
                 if !region.form.isRail {
                     // Over the button itself, which the plate covers.
                     Image(systemName: LayoutPieceKind.extensions.symbol)
@@ -56,7 +55,7 @@ struct BrowserLayoutExtensionsList: View {
                             RoundedRectangle(cornerRadius: CrestRadius.compact, style: .continuous)
                                 .fill(CrestColor.selection)
                         }
-                        .offset(x: region.control.minX - list.frame.rect.minX)
+                        .offset(x: region.control.minX - list.plate.frame.rect.minX)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

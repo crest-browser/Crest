@@ -21,6 +21,11 @@ public sealed record LayoutPlateListPlacement(
 /// plate.
 public sealed record LayoutSpacesListPlacement(LayoutPlateListPlacement Plate, double RowHeight, double RowGap, double Inset);
 
+/// Where the Extensions list stands once grown, and the title in its header:
+/// from `TitleX` in the plate, `TitleWidth` wide, clear of the button where
+/// that stands in the header.
+public sealed record LayoutExtensionsListPlacement(LayoutPlateListPlacement Plate, double TitleX, double TitleWidth);
+
 /// Where the Library's list of downloads stands beside its button: its
 /// leading edge at `X`, `Width` wide, its edge nearest the button at
 /// `NearEdge`, growing up from there where `GrowsUp`, its rows `Inset` in
