@@ -65,7 +65,7 @@
         --keyboard-focus: light-dark(var(--crest-paper), var(--crest-ink));
     }
 
-    :where(.sheet-button.primary:not(.destructive), .permission-button.primary) {
+    :where(.sheet-button.primary:not(.destructive)) {
         --keyboard-focus: currentColor;
     }
 
@@ -78,13 +78,9 @@
     }
 
     /* CrestFieldSurface draws its ring around the field, including its glyph. */
-    :is(
-        .folder-preview-search,
-        .settings-search,
-        .settings-search-field,
-        .utility-search,
-        .crest-emblem .settings-text-field
-    ):has(> input:focus) {
+    :is(.folder-preview-search, .settings-search, .settings-search-field, .crest-emblem .settings-text-field):has(
+        > input:focus
+    ) {
         outline: var(--field-surface-focus);
         outline-offset: -1.5px;
     }
@@ -129,7 +125,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    :is(.pinned-tile.shaken, .space-access-spinner, .extension-spinner, .setup-spinner, .settings-spinner) {
+    :is(.pinned-tile.shaken, .space-access-spinner) {
         animation: none;
     }
 }
@@ -194,7 +190,6 @@
 
     :is(
         .address-field,
-        .utility-search,
         .settings-search,
         .folder-preview-search,
         .settings-search-field,
@@ -222,12 +217,10 @@
         .sheet-button,
         .setup-button,
         .crest-capsule-button,
-        .permission-button,
         .site-control-action,
         .site-permission-answer,
         .peek-close,
         .peek-destination,
-        .utility-fan-button,
         .notice-action,
         .bar-button,
         .settings-button,
@@ -266,7 +259,6 @@
         .settings-nav-row.selected,
         .guide-chapter.selected,
         .settings-segmented [aria-checked="true"],
-        .utility-fan-button.selected,
         .recent-tabs-card[aria-current="true"],
         .page-column.focused .page-card,
         .sheet-button.primary,
@@ -284,8 +276,7 @@
         .settings-search,
         .settings-search-field,
         .settings-text-field,
-        .sidebar-row,
-        .utility-search
+        .sidebar-row
     ):has(> input:focus),
     .palette-card:has(.palette-input > input:focus),
     .address-field:has(> .address-summary:focus-visible) {

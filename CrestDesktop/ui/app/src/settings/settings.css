@@ -415,11 +415,6 @@
     color: var(--settings-secondary);
 }
 
-/* A row that does something, as a button in a macOS grouped form reads: its title in the accent. */
-.settings-action-row .settings-row-title {
-    color: var(--settings-accent);
-}
-
 .settings-switch {
     position: relative;
     display: flex;
@@ -826,20 +821,12 @@
     accent-color: var(--settings-accent);
 }
 
-/* Ad Blocking: the level's "Customized", the lists that wait while blocking
-   is off, the list address field, and the person's own filters. */
+/* Ad Blocking: the level's "Customized", the list address field, and the
+   person's own filters. */
 .settings-customized {
     font-size: 11px;
     color: var(--settings-secondary);
     transition: opacity 120ms ease-in-out;
-}
-
-.settings-waits {
-    transition: opacity 120ms ease-in-out;
-}
-
-.settings-waits.off {
-    opacity: 0.45;
 }
 
 .settings-text-field {

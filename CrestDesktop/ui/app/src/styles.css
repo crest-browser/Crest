@@ -1589,8 +1589,6 @@ button {
     .site-blocking-switch,
     .site-control-options,
     .sheet-button,
-    .permission-button,
-    .permission-dismiss,
     .library-view-segment,
     .utility-row,
     .row-close,
@@ -2283,7 +2281,7 @@ button.settings-icon-button:hover {
 /* A sidebar row, as the Mac's pointer tab row: 40px tall, its icon's 18px box
    9px in from the surface's edge and 9px from the title, its trailing control
    6px from its end. Inside folders and splits, --row-inset insets the surface
-   and --row-indent the content (rowPlacement in sidebar-layout.ts). The
+   and --row-indent the content (rowPlacement in SidebarLayout). The
    corner is the Mac's layer radius at its default 10pt setting, 14pt at the
    top level and 4pt tighter each level in, never under 10pt; the Mac draws
    those as continuous corners, which measure as these 13px and 9px circles. */
@@ -3199,7 +3197,7 @@ button.settings-icon-button:hover {
 .space-strip-utilities {
     position: absolute;
     inset: 0;
-    /* The look the pager stands at (look-blend.ts). */
+    /* The look the pager stands at (ChromeLook). */
     color: var(--fg);
     display: flex;
     align-items: center;
@@ -3355,22 +3353,17 @@ button.settings-icon-button:hover {
    or dark appearance, with Crest's coral for the answer that goes ahead. */
 :root {
     --prompt-surface: rgb(255 250 240);
-    --prompt-bar: rgb(243 234 214);
     --prompt-ink: rgb(23 34 56);
     --prompt-ink-secondary: rgb(23 34 56 / 0.7);
     --prompt-border: rgb(23 34 56 / 0.13);
-    --prompt-field: rgb(255 255 255);
     --prompt-accent: rgb(237 90 67);
-    --prompt-on-accent: rgb(23 34 56);
 }
 
 :root[data-appearance="dark"] {
     --prompt-surface: rgb(39 54 83);
-    --prompt-bar: rgb(31 44 69);
     --prompt-ink: rgb(255 250 240);
     --prompt-ink-secondary: rgb(255 250 240 / 0.72);
     --prompt-border: rgb(255 250 240 / 0.14);
-    --prompt-field: rgb(23 34 56);
     --prompt-accent: rgb(241 117 98);
 }
 
@@ -3580,27 +3573,8 @@ button.settings-icon-button:hover {
     color: light-dark(rgb(var(--crest-danger-light)), rgb(var(--crest-danger-dark)));
 }
 
-/* Deny and Allow, as the Mac's prompt draws them (I01): 28-tall capsules in
-   regular weight, Deny quiet and Allow in Crest blue. */
-.permission-button {
-    height: 28px;
-    border-radius: 14px;
-    background: var(--prompt-button, var(--prompt-surface));
-    box-shadow: none;
-    color: var(--prompt-ink);
-    font-size: 13px;
-    font-weight: 400;
-}
-
-.permission-button.primary {
-    background: var(--prompt-accent);
-    box-shadow: none;
-    color: var(--prompt-on-accent);
-}
-
-/* A permission request, below the address field. */
 /* The window's chrome following the Space pager's look takes it frame by
-   frame, without its colors' own easing (look-blend.ts). */
+   frame, without its colors' own easing (ChromeLook). */
 .look-following,
 .look-following * {
     transition-property: none !important;
@@ -3609,7 +3583,7 @@ button.settings-icon-button:hover {
 .address-area {
     position: relative;
     z-index: 3;
-    /* The look the pager stands at (look-blend.ts). */
+    /* The look the pager stands at (ChromeLook). */
     color: var(--fg);
 }
 
@@ -3624,43 +3598,6 @@ button.settings-icon-button:hover {
     grid-area: 1 / 1;
     place-self: stretch;
     min-width: 0;
-}
-
-.permission-prompt {
-    position: absolute;
-    top: calc(100% + 10px);
-    left: 0;
-    right: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 14px;
-    border-radius: var(--crest-radius-card);
-    background: var(--prompt-surface);
-    color: var(--prompt-ink);
-    box-shadow:
-        0 0 0 1px var(--prompt-border),
-        var(--crest-elevation-panel);
-    transform-origin: top right;
-}
-
-/* Its arrow points at the site control, the field's accessory. */
-.permission-prompt::before {
-    content: "";
-    position: absolute;
-    top: -6px;
-    right: 18px;
-    width: 12px;
-    height: 12px;
-    background: var(--prompt-surface);
-    box-shadow: -1px -1px 0 0 var(--prompt-border);
-    transform: rotate(45deg);
-}
-
-.permission-heading {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
 }
 
 /* Site Controls: the window's flyout, attached to the site control button. */
@@ -3678,17 +3615,9 @@ button.settings-icon-button:hover {
     outline: none;
 }
 
-/* A page's permission request wears the same flyout as Site Controls. */
-.permission-prompt {
-    --prompt-accent: light-dark(rgb(var(--crest-accent-light)), rgb(var(--crest-accent-dark)));
-    --prompt-on-accent: light-dark(white, black);
-    --prompt-button: var(--site-tile);
-}
-
 .crest-popover,
 .tab-preview,
 .site-control-panel,
-.permission-prompt,
 .notice,
 .link-hover-preview,
 .context-menu,
@@ -3942,30 +3871,8 @@ button.site-control-row:disabled {
     color: var(--prompt-ink-secondary);
 }
 
-.site-security-review {
-    display: flex;
-    align-items: center;
-    gap: var(--crest-space-small);
-    width: 100%;
-    text-align: start;
-}
-
-.site-security-review .site-security-label {
-    flex: 1;
-}
-
-.site-security-certificate,
 .site-security-detail {
     color: var(--prompt-ink-secondary);
-}
-
-.site-permissions-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    color: var(--prompt-ink-secondary);
-    font-weight: 600;
 }
 
 .site-permission {
@@ -4028,62 +3935,6 @@ button.site-control-row:disabled {
 
 .site-permission-choice:active {
     background: var(--site-tile-hover);
-}
-
-.permission-symbol {
-    flex: none;
-    margin-top: 1px;
-    color: var(--prompt-ink-secondary);
-}
-
-.permission-text {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-
-.permission-origin {
-    font-weight: 650;
-    overflow-wrap: anywhere;
-}
-
-.permission-request {
-    color: var(--prompt-ink-secondary);
-}
-
-.permission-inside {
-    font-size: 11px;
-    color: var(--prompt-ink-secondary);
-}
-
-.permission-dismiss {
-    flex: none;
-    width: 22px;
-    height: 22px;
-    display: grid;
-    place-items: center;
-    border-radius: 6px;
-    color: var(--prompt-ink-secondary);
-}
-
-.permission-remember {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-}
-
-.permission-remember input {
-    margin: 0;
-    accent-color: var(--prompt-accent);
-}
-
-.permission-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
 }
 
 /* The window's notices, in the top trailing corner of the page, as the Mac's
@@ -4206,15 +4057,6 @@ button.site-control-row:disabled {
 
 .download-icon > * {
     grid-area: 1 / 1;
-}
-
-.download-icon.tone-failed {
-    color: rgb(232 160 64);
-}
-
-.download-icon.tone-awaitingApproval,
-.download-icon.tone-blockedAutomaticDownload {
-    color: var(--prompt-accent);
 }
 
 .download-text {
@@ -4556,7 +4398,7 @@ embed.page-frame {
     content: none;
 }
 
-/* A page's still (page-stills.ts): in place of the page as its card slides
+/* A page's still (PageStills): in place of the page as its card slides
    on screen, then over the woken page until it has drawn, fading as it goes.
    It keeps its own size, one of its pixels to each of the screen's. */
 .page-still {
@@ -4633,7 +4475,7 @@ embed.page-frame {
 
 /* Under the overlay palette it blurs nothing but the Space's smooth banner,
    so it drops the blur, which every frame of the overlay's morph would draw
-   again (palette-morph.ts). */
+   again (PaletteMorph). */
 .space-content-page .palette-card.embedded.overlaid {
     backdrop-filter: none;
 }
@@ -4723,7 +4565,7 @@ embed.page-frame {
 
 /* The overlay's card holds its glass apart from its contents, so the glass
    can grow out of the address field while the contents keep their layout
-   and show through its frame (palette-morph.ts). */
+   and show through its frame (PaletteMorph). */
 .palette-layer .palette-card {
     position: relative;
     isolation: isolate;
@@ -5361,29 +5203,6 @@ embed.page-frame {
     transition: width 120ms linear;
 }
 
-.extension-preparing {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.extension-spinner {
-    width: 12px;
-    height: 12px;
-    border: 2px solid color-mix(in srgb, var(--prompt-ink) 15%, transparent);
-    border-top-color: var(--prompt-ink-secondary);
-    border-radius: 50%;
-    animation: settings-spin 0.8s linear infinite;
-}
-
-.extension-ready {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
-    color: rgb(52 168 83);
-}
-
 .extension-question {
     display: grid;
     gap: 10px;
@@ -5465,14 +5284,6 @@ embed.page-frame {
 .extension-spaces {
     display: grid;
     gap: 8px;
-}
-
-.extension-failure {
-    display: flex;
-    align-items: flex-start;
-    gap: 6px;
-    margin: 0;
-    color: rgb(214 133 34);
 }
 
 .window-dialog-layer .extension-review .sheet-button.primary:not(:disabled) {
