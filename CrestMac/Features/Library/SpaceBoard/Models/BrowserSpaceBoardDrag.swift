@@ -77,9 +77,6 @@ final class BrowserSpaceBoardDrag {
     /// How far a carried Sub-Space is pulled past its group, from 0 to 1,
     /// where it comes out.
     private(set) var groupStrain: CGFloat = 0
-    /// The cards let go a moment ago, which stay above the others until
-    /// they lie in their places.
-    private(set) var settlingIDs: Set<UUID> = []
 
     /// The change to a Space's group that a card let go of waits on the
     /// person to confirm.
@@ -146,13 +143,7 @@ final class BrowserSpaceBoardDrag {
     func end() -> (spaceID: UUID, placement: Placement?)? {
         defer { cancel() }
         guard let carry else { return nil }
-        settlingIDs.formUnion(carry.ids)
         return (carry.liftedID, placement)
-    }
-
-    /// Takes the cards let go off the top once they lie in their places.
-    func finishSettling() {
-        settlingIDs = []
     }
 
     func cancel() {
