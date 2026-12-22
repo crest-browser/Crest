@@ -519,117 +519,6 @@
         }
       }
     },
-    "%arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%arg"
-          }
-        }
-      }
-    },
-    "%arg · %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$arg · %2$arg"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$arg · %2$arg"
-          }
-        }
-      }
-    },
-    "%arg Archive" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أرشيف %arg"
-          }
-        }
-      }
-    },
-    "%arg Enabled" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%arg مفعّل"
-          }
-        }
-      }
-    },
-    "%arg folder" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مجلد %arg"
-          }
-        }
-      }
-    },
-    "%arg for %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$arg لـ %2$arg"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$arg for %2$arg"
-          }
-        }
-      }
-    },
-    "%arg History" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "سجل %arg"
-          }
-        }
-      }
-    },
-    "%arg points" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%arg نقطة"
-          }
-        }
-      }
-    },
-    "%arg Space" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مساحة %arg"
-          }
-        }
-      }
-    },
     "%lld" : {
       "localizations" : {
         "ar" : {
@@ -2862,17 +2751,6 @@
         }
       }
     },
-    "Authenticate to copy the Crest password for %arg." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "قم بالمصادقة لنسخ كلمة مرور Crest لـ %arg."
-          }
-        }
-      }
-    },
     "Authenticate to delete selected passwords from %@." : {
 
     },
@@ -2885,17 +2763,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "قم بالمصادقة لتصدير كلمات المرور من %@."
-          }
-        }
-      }
-    },
-    "Authenticate to export passwords from %arg." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "قم بالمصادقة لتصدير كلمات المرور من %arg."
           }
         }
       }
@@ -2925,17 +2792,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "قم بالمصادقة لإظهار كلمة مرور Crest لـ %@."
-          }
-        }
-      }
-    },
-    "Authenticate to reveal the Crest password for %arg." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "قم بالمصادقة لإظهار كلمة مرور Crest لـ %arg."
           }
         }
       }
@@ -3617,6 +3473,9 @@
     "Capture" : {
 
     },
+    "Capture Copied" : {
+
+    },
     "Capture in Portrait Mode" : {
 
     },
@@ -3801,6 +3660,9 @@
     "Checking" : {
 
     },
+    "Checking for a newer version of Crest…" : {
+
+    },
     "Checking for Updates" : {
 
     },
@@ -3846,6 +3708,9 @@
           }
         }
       }
+    },
+    "Checking whether a newer Crest update is available…" : {
+
     },
     "Checking…" : {
       "localizations" : {
@@ -4077,17 +3942,6 @@
         }
       }
     },
-    "Clear history for %arg?" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "هل تريد مسح سجل %arg؟"
-          }
-        }
-      }
-    },
     "Clear Icon" : {
       "localizations" : {
         "ar" : {
@@ -4168,17 +4022,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إغلاق %@"
-          }
-        }
-      }
-    },
-    "Close %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إغلاق %arg"
           }
         }
       }
@@ -4758,6 +4601,12 @@
     "Could not determine" : {
 
     },
+    "Couldn’t Capture Full Page" : {
+
+    },
+    "Couldn’t Capture Page" : {
+
+    },
     "Couldn’t change app icon" : {
 
     },
@@ -4799,6 +4648,9 @@
 
     },
     "Couldn’t open this link because every Space is locked" : {
+
+    },
+    "Couldn’t Save Portrait Capture" : {
 
     },
     "Couldn’t Tidy" : {
@@ -4870,10 +4722,26 @@
         }
       }
     },
+    "Crest %@ is older than the running %@ and was discarded." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crest %1$@ is older than the running %2$@ and was discarded."
+          }
+        }
+      }
+    },
+    "Crest %@ is older than the running build and was discarded." : {
+
+    },
     "Crest addresses" : {
 
     },
     "Crest Browser" : {
+
+    },
+    "Crest can check for updates automatically without sending a system profile." : {
 
     },
     "Crest can keep up to %lld saved site permissions. Reset some to save more." : {
@@ -4973,10 +4841,16 @@
     "Crest could not save to %@. Choose the folder again or review Files & Folders in System Settings." : {
 
     },
+    "Crest could not start software updates: %@" : {
+
+    },
     "Crest could not unlock this browser’s passwords. Allow Keychain access, or turn password import off to continue." : {
 
     },
     "Crest couldn’t apply the latest changes from iCloud." : {
+
+    },
+    "Crest couldn’t authenticate and export this Space’s passwords." : {
 
     },
     "Crest couldn’t authenticate and read that password from this Space." : {
@@ -5015,6 +4889,12 @@
     "Crest couldn’t delete every selected password." : {
 
     },
+    "Crest couldn’t delete that password from this Space." : {
+
+    },
+    "Crest couldn’t export those passwords." : {
+
+    },
     "Crest couldn’t fill this form." : {
 
     },
@@ -5047,6 +4927,9 @@
 
     },
     "Crest couldn’t open that image." : {
+
+    },
+    "Crest couldn’t open that password file." : {
 
     },
     "Crest couldn’t open the selected files." : {
@@ -5089,6 +4972,9 @@
     "Crest couldn’t read this Space’s passwords. Nothing was imported." : {
 
     },
+    "Crest couldn’t read this Space’s saved-password metadata." : {
+
+    },
     "Crest couldn’t read your addresses." : {
 
     },
@@ -5096,6 +4982,9 @@
 
     },
     "Crest couldn’t remove the passwords it can’t read." : {
+
+    },
+    "Crest couldn’t retain access to this folder." : {
 
     },
     "Crest couldn’t route this link. Click the link again to retry." : {
@@ -5158,6 +5047,9 @@
 
     },
     "Crest couldn’t tell which program this agent is." : {
+
+    },
+    "Crest couldn’t update iCloud synchronization." : {
 
     },
     "Crest couldn’t verify a private, secure connection to %@." : {
@@ -5351,6 +5243,12 @@
 
     },
     "Crest translates page text in place, including headings, links, labels, and buttons. Editable fields, code, embedded pages, and text in images are left unchanged. Translated text may take more space." : {
+
+    },
+    "Crest Update" : {
+
+    },
+    "Crest was updated and relaunched successfully." : {
 
     },
     "Crest will download all synced Spaces and browser content and merge them with this device. Newer changes and synced deletions will be applied. Content found only on this device will be kept unless it was explicitly deleted on another device." : {
@@ -5657,17 +5555,6 @@
     "Delete “%@”…" : {
 
     },
-    "Delete “%arg”?" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "هل تريد حذف «%arg»؟"
-          }
-        }
-      }
-    },
     "Delete %@" : {
 
     },
@@ -5681,13 +5568,22 @@
         }
       }
     },
-    "Delete %arg?" : {
-      "extractionState" : "stale",
+    "Delete %@’s password for %@ from %@? This also removes synchronized copies from Crest’s iCloud Keychain item. This cannot be undone." : {
       "localizations" : {
-        "ar" : {
+        "en" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "هل تريد حذف %arg؟"
+            "state" : "new",
+            "value" : "Delete %1$@’s password for %2$@ from %3$@? This also removes synchronized copies from Crest’s iCloud Keychain item. This cannot be undone."
+          }
+        }
+      }
+    },
+    "Delete %@’s password for %@ from %@? This cannot be undone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Delete %1$@’s password for %2$@ from %3$@? This cannot be undone."
           }
         }
       }
@@ -6264,6 +6160,12 @@
 
     },
     "Downloading" : {
+
+    },
+    "Downloading the update automatically…" : {
+
+    },
+    "Downloading the update…" : {
 
     },
     "Downloading Tidy’s word list…" : {
@@ -7471,6 +7373,9 @@
     "Full" : {
 
     },
+    "Full Page Capture Copied" : {
+
+    },
     "Full URL" : {
 
     },
@@ -8266,6 +8171,9 @@
 
     },
     "Installing" : {
+
+    },
+    "Installing the update…" : {
 
     },
     "Installing Update" : {
@@ -10100,28 +10008,6 @@
         }
       }
     },
-    "Open in %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "فتح في %arg"
-          }
-        }
-      }
-    },
-    "Open in %arg (⌘O)" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "فتح في %arg (⌘O)"
-          }
-        }
-      }
-    },
     "Open in another Space" : {
       "localizations" : {
         "ar" : {
@@ -10387,7 +10273,6 @@
 
     },
     "Opens controls for this webpage" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -10396,6 +10281,9 @@
           }
         }
       }
+    },
+    "Opens controls for this website" : {
+
     },
     "Opens in" : {
 
@@ -10412,6 +10300,9 @@
           }
         }
       }
+    },
+    "Opens the Automatic Pop-ups permission and retry guidance" : {
+
     },
     "Opens the command palette" : {
       "localizations" : {
@@ -10721,17 +10612,6 @@
         }
       }
     },
-    "Passwords in %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "كلمات المرور في %arg"
-          }
-        }
-      }
-    },
     "Passwords Off in Private Browsing" : {
       "localizations" : {
         "ar" : {
@@ -10846,15 +10726,11 @@
       }
     },
     "Peek from %@" : {
-
-    },
-    "Peek from %arg" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peek من %arg"
+            "value" : "Peek من %@"
           }
         }
       }
@@ -11213,6 +11089,9 @@
     "Popular" : {
 
     },
+    "Portrait Capture Saved" : {
+
+    },
     "Postal code" : {
 
     },
@@ -11265,6 +11144,9 @@
           }
         }
       }
+    },
+    "Preparing the update…" : {
+
     },
     "Preparing translation…" : {
 
@@ -11619,15 +11501,11 @@
       }
     },
     "Quick Window using %@" : {
-
-    },
-    "Quick Window using %arg" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "النافذة السريعة باستخدام %arg"
+            "value" : "النافذة السريعة باستخدام %@"
           }
         }
       }
@@ -12071,17 +11949,6 @@
         }
       }
     },
-    "Remove from %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إزالة من %arg"
-          }
-        }
-      }
-    },
     "Remove from Actions" : {
 
     },
@@ -12508,17 +12375,6 @@
     },
     "Restore %@, also in History" : {
 
-    },
-    "Restore %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "استعادة %arg"
-          }
-        }
-      }
     },
     "Restore All %lld Tabs from This Sync" : {
 
@@ -13440,34 +13296,12 @@
     "Select Range to Here" : {
 
     },
-    "Select Space %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اختيار المساحة %arg"
-          }
-        }
-      }
-    },
     "Select Space %lld" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "اختيار المساحة %lld"
-          }
-        }
-      }
-    },
-    "Select Tab %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اختيار علامة التبويب %arg"
           }
         }
       }
@@ -14857,17 +14691,6 @@
         }
       }
     },
-    "Stored only in the %arg Space" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مخزّنة في مساحة %arg فقط"
-          }
-        }
-      }
-    },
     "Stored only in this Space" : {
       "localizations" : {
         "ar" : {
@@ -15198,17 +15021,6 @@
         }
       }
     },
-    "System passkeys: %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مفاتيح مرور النظام: %arg"
-          }
-        }
-      }
-    },
     "System permissions" : {
 
     },
@@ -15478,23 +15290,6 @@
         }
       }
     },
-    "The credential belongs to the embedded %arg frame, not %arg." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تنتمي بيانات الاعتماد هذه إلى إطار %1$arg المضمّن، وليس إلى %2$arg."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "The credential belongs to the embedded %1$arg frame, not %2$arg."
-          }
-        }
-      }
-    },
     "The crest has colors of its own." : {
 
     },
@@ -15571,7 +15366,19 @@
     "The page could not be exported." : {
 
     },
+    "The page could not be prepared for printing." : {
+
+    },
     "The page could not be restored. Reload to show the original document." : {
+
+    },
+    "The page couldn’t be exported." : {
+
+    },
+    "The page couldn’t be printed." : {
+
+    },
+    "The page couldn’t be saved as a web archive." : {
 
     },
     "The page export is too large." : {
@@ -15611,6 +15418,9 @@
 
     },
     "The pattern’s last band and the gradient’s end" : {
+
+    },
+    "The PDF couldn’t be read." : {
 
     },
     "The person hasn’t allowed this agent to use Crest." : {
@@ -15714,6 +15524,12 @@
         }
       }
     },
+    "The update is ready. Crest will relaunch to finish installing it." : {
+
+    },
+    "The update is ready. Restart Crest now, or quit normally to install it the next time Crest opens." : {
+
+    },
     "The web content process stopped repeatedly. Your tab and address are safe." : {
       "localizations" : {
         "ar" : {
@@ -15728,6 +15544,9 @@
 
     },
     "There are more records than sync keeps." : {
+
+    },
+    "There is no loaded page to export." : {
 
     },
     "There isn’t enough disk space to save the file." : {
@@ -15980,6 +15799,9 @@
     "This isn’t a setup key." : {
 
     },
+    "This isolated fixture simulates an update error." : {
+
+    },
     "This Layout" : {
 
     },
@@ -16119,6 +15941,9 @@
 
     },
     "This Quick Window cannot reconnect to its original browsing profile." : {
+
+    },
+    "This release is available from the Crest website." : {
 
     },
     "This removes %@ from this Space." : {
@@ -16771,17 +16596,6 @@
         }
       }
     },
-    "Unload %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إلغاء تحميل %arg"
-          }
-        }
-      }
-    },
     "Unload %lld Pages" : {
       "localizations" : {
         "en" : {
@@ -16968,6 +16782,9 @@
 
     },
     "Update Check Failed" : {
+
+    },
+    "Update checks are disabled in this isolated Crest session." : {
 
     },
     "Update Crest on your other devices to share sign-ins there." : {
@@ -17337,6 +17154,9 @@
           }
         }
       }
+    },
+    "Waiting for Crest to quit before installing…" : {
+
     },
     "Waiting for iCloud" : {
 
