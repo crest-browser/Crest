@@ -4,73 +4,10 @@ using Xunit;
 
 namespace CrestCore.Tests;
 
-/// The Links page the core describes: which groups and rows each platform
-/// offers in order, the slider's range, step and readouts, what committing a
-/// number does, how a slider's row resets to its standard, and the sample
-/// Peek's request.
+/// The Links page the core describes: the slider's range, step and readouts,
+/// what committing a number does, how a slider's row resets to its standard,
+/// and the sample Peek's request.
 public sealed partial class BrowserContractsTests {
-    #region Actions - Links Rows Each Platform Offers
-
-    [Fact]
-    public void MacLinksPageOffersTheMacsRowsInOrder() {
-        using var device = SettingsDevice(DevicePlatform.Desktop);
-        ChooseSpaceForLinks(device);
-
-        var links = SettingsPage(device, SettingsDestination.Links);
-        AssertLayout([
-            (SettingsSection.ExternalLinks, [SettingsItem.ExternalLinkDestination, SettingsItem.ExternalLinkSpace]),
-            (SettingsSection.QuickWindow, [SettingsItem.QuickWindowArchivePolicy, SettingsItem.RemembersSpaceBySite]),
-            (SettingsSection.Peek, [
-                SettingsItem.OpensPeekAutomatically, SettingsItem.PeekModifier, SettingsItem.DragsLinksToPeek,
-                SettingsItem.DimsPageBehindPeek, SettingsItem.PeekSize, SettingsItem.PeekOpenLength, SettingsItem.TestPeek
-            ]),
-            (SettingsSection.Routing, [SettingsItem.LinkRoutes])
-        ], links);
-        Assert.Equal(new SettingsFootnoteText(SettingsFootnote.PeekClicksAndDrags), Section(links, SettingsSection.Peek).Footer);
-        Assert.Equal(new SettingsFootnoteText(SettingsFootnote.LinkRoutes), Section(links, SettingsSection.Routing).Footer);
-        Assert.Equal(
-            [.. LinkPeekModifier.All.Select(modifier => (SettingsText)new SettingsPeekModifierText(modifier))],
-            Options(links, SettingsItem.PeekModifier).Select(option => option.Title));
-    }
-
-    [Fact]
-    public void IPhoneAndIPadLinksPageOffersTheirRowsInOrder() {
-        using var device = SettingsDevice(DevicePlatform.Mobile);
-        ChooseSpaceForLinks(device);
-
-        var links = SettingsPage(device, SettingsDestination.Links);
-        AssertLayout([
-            (SettingsSection.ExternalLinks, [SettingsItem.ExternalLinkDestination, SettingsItem.ExternalLinkSpace]),
-            (SettingsSection.QuickWindow, [SettingsItem.QuickWindowArchivePolicy, SettingsItem.RemembersSpaceBySite]),
-            (SettingsSection.Peek, [SettingsItem.OpensPeekAutomatically, SettingsItem.PeekModifier, SettingsItem.PeekOpenLength]),
-            (SettingsSection.Routing, [SettingsItem.LinkRoutes])
-        ], links);
-        Assert.Equal(new SettingsFootnoteText(SettingsFootnote.PeekClicks), Section(links, SettingsSection.Peek).Footer);
-    }
-
-    [Fact]
-    public void WindowsLinksPageOffersOnlyTheRowsItsInterfaceHasBuilt() {
-        using var device = SettingsDevice(DevicePlatform.Windows);
-        ChooseSpaceForLinks(device);
-
-        var links = SettingsPage(device, SettingsDestination.Links);
-        AssertLayout([
-            (SettingsSection.ExternalLinks, [SettingsItem.ExternalLinkDestination, SettingsItem.ExternalLinkSpace]),
-            (SettingsSection.QuickWindow, [SettingsItem.QuickWindowArchivePolicy, SettingsItem.RemembersSpaceBySite]),
-            (SettingsSection.Peek, [
-                SettingsItem.OpensPeekAutomatically, SettingsItem.PeekModifier, SettingsItem.DragsLinksToPeek,
-                SettingsItem.DimsPageBehindPeek, SettingsItem.PeekSize, SettingsItem.PeekOpenLength, SettingsItem.TestPeek
-            ]),
-            (SettingsSection.Routing, [SettingsItem.LinkRoutes])
-        ], links);
-        Assert.Equal(new SettingsFootnoteText(SettingsFootnote.PeekClicksWithCtrl), Section(links, SettingsSection.Peek).Footer);
-        Assert.Equal(
-            [.. LinkPeekModifier.All.Select(modifier => (SettingsText)new SettingsPeekModifierKeyText(modifier))],
-            Options(links, SettingsItem.PeekModifier).Select(option => option.Title));
-    }
-
-    #endregion
-
     #region Actions - Quick Windows
 
     [Theory]

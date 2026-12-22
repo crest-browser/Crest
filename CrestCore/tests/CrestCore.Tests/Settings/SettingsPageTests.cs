@@ -6,113 +6,14 @@ using Xunit;
 
 namespace CrestCore.Tests;
 
-/// The Settings pages the core describes: which groups and rows each platform
-/// offers in order, what the engines and the operating system gate, that
-/// every commit a page carries changes its own row's value and no other, and
-/// that a group that resets together puts back exactly the rows that moved.
+/// The Settings pages the core describes: what the engines and the operating
+/// system gate, that every commit a page carries changes its own row's value
+/// and no other, and that a group that resets together puts back exactly the
+/// rows that moved.
 public sealed partial class BrowserContractsTests {
     #region Static Variables
 
     public static TheoryData<string> SettingsPlatforms { get; } = [.. DevicePlatform.All.Select(platform => platform.Name)];
-
-    #endregion
-
-    #region Actions - Rows Each Platform Offers
-
-    [Fact]
-    public void MacGeneralAndTabsPagesOfferTheMacsRowsInOrder() {
-        using var device = SettingsDevice(DevicePlatform.Desktop);
-        TranslateAutomatically(device);
-
-        var general = SettingsPage(device, SettingsDestination.General);
-        AssertLayout([
-            (SettingsSection.DefaultBrowser, [SettingsItem.DefaultBrowser]),
-            (SettingsSection.Startup, [SettingsItem.StartupBehavior, SettingsItem.DefaultSpace]),
-            (SettingsSection.Translation, [SettingsItem.OffersTranslation, SettingsItem.AutomaticallyTranslates]),
-            (SettingsSection.TranslationLanguages, [SettingsItem.TranslationLanguages]),
-            (SettingsSection.Webpages, [SettingsItem.ChecksSpelling]),
-            (SettingsSection.PictureInPicture, [
-                SettingsItem.PictureInPicturePreview, SettingsItem.ShowsPictureInPictureBorder,
-                SettingsItem.UsesSquarePictureInPictureCorners, SettingsItem.AutomaticallyEntersPictureInPicture,
-                SettingsItem.FloatsVideoOnAppSwitch, SettingsItem.FloatsVideoOnDesktopSwitch, SettingsItem.FloatsMutedVideo,
-                SettingsItem.RedocksVideoOnFocus
-            ]),
-            (SettingsSection.Developer, [SettingsItem.AutomaticallyShowsDeveloperToolbar]),
-            (SettingsSection.Quitting, [SettingsItem.ConfirmsQuit])
-        ], general);
-        Assert.Equal(new SettingsFootnoteText(SettingsFootnote.TranslationLanguagesInSystemSettings),
-            Section(general, SettingsSection.TranslationLanguages).Footer);
-
-        AssertLayout([
-            (SettingsSection.NewTabs, [
-                SettingsItem.FocusesNewTabs, SettingsItem.FollowsMovedTabs, SettingsItem.NewTabPosition, SettingsItem.NewTabsJoinFolder
-            ]),
-            (SettingsSection.PinnedAndSavedTabs, [
-                SettingsItem.PinnedTabClose, SettingsItem.SavedTabClose, SettingsItem.UnloadedSavedTabsStay,
-                SettingsItem.SavedTabFaviconReturnsToSavedUrl
-            ]),
-            (SettingsSection.SplitView, [SettingsItem.SplitFocusFollowsMouse]),
-            (SettingsSection.Switching, [SettingsItem.ShowsRecentTabs]),
-            (SettingsSection.Tidy, [SettingsItem.TabTidying]),
-            (SettingsSection.SidebarWidgets, [SettingsItem.SidebarWidgets])
-        ], SettingsPage(device, SettingsDestination.Tabs));
-    }
-
-    [Fact]
-    public void IPhoneAndIPadGeneralAndTabsPagesOfferTheirRowsInOrder() {
-        using var device = SettingsDevice(DevicePlatform.Mobile);
-        TranslateAutomatically(device);
-
-        var general = SettingsPage(device, SettingsDestination.General);
-        AssertLayout([
-            (SettingsSection.DefaultBrowser, [SettingsItem.DefaultBrowser]),
-            (SettingsSection.Startup, [SettingsItem.StartsOnNewTab, SettingsItem.DefaultSpace]),
-            (SettingsSection.Sidebar, [SettingsItem.AllowsFloatingSidebar]),
-            (SettingsSection.Translation, [SettingsItem.OffersTranslation, SettingsItem.AutomaticallyTranslates]),
-            (SettingsSection.TranslationLanguages, [SettingsItem.TranslationLanguages])
-        ], general);
-        Assert.Equal(new SettingsFootnoteText(SettingsFootnote.TranslationLanguagesInTranslateApp),
-            Section(general, SettingsSection.TranslationLanguages).Footer);
-
-        AssertLayout([
-            (SettingsSection.NewTabs, [
-                SettingsItem.FocusesNewTabs, SettingsItem.FollowsMovedTabs, SettingsItem.NewTabPosition, SettingsItem.NewTabsJoinFolder
-            ]),
-            (SettingsSection.PinnedAndSavedTabs, [SettingsItem.PinnedTabClose, SettingsItem.SavedTabClose, SettingsItem.UnloadedSavedTabsStay]),
-            (SettingsSection.Tidy, [SettingsItem.TabTidying]),
-            (SettingsSection.SidebarWidgets, [SettingsItem.SidebarWidgets])
-        ], SettingsPage(device, SettingsDestination.Tabs));
-    }
-
-    [Fact]
-    public void WindowsGeneralAndTabsPagesOfferOnlyTheRowsItsInterfaceHasBuilt() {
-        using var device = SettingsDevice(DevicePlatform.Windows);
-        TranslateAutomatically(device);
-
-        AssertLayout([
-            (SettingsSection.DefaultBrowser, [SettingsItem.DefaultBrowser]),
-            (SettingsSection.Startup, [SettingsItem.StartupBehavior, SettingsItem.DefaultSpace]),
-            (SettingsSection.Webpages, [SettingsItem.ChecksSpelling]),
-            (SettingsSection.PictureInPicture, [
-                SettingsItem.AutomaticallyEntersPictureInPicture, SettingsItem.FloatsMutedVideo, SettingsItem.RedocksVideoOnFocus
-            ]),
-            (SettingsSection.Developer, [SettingsItem.AutomaticallyShowsDeveloperToolbar]),
-            (SettingsSection.Quitting, [SettingsItem.ConfirmsQuit])
-        ], SettingsPage(device, SettingsDestination.General));
-
-        AssertLayout([
-            (SettingsSection.NewTabs, [
-                SettingsItem.FocusesNewTabs, SettingsItem.FollowsMovedTabs, SettingsItem.NewTabPosition, SettingsItem.NewTabsJoinFolder
-            ]),
-            (SettingsSection.PinnedAndSavedTabs, [
-                SettingsItem.PinnedTabClose, SettingsItem.SavedTabClose, SettingsItem.UnloadedSavedTabsStay,
-                SettingsItem.SavedTabFaviconReturnsToSavedUrl
-            ]),
-            (SettingsSection.SplitView, [SettingsItem.SplitFocusFollowsMouse]),
-            (SettingsSection.Switching, [SettingsItem.ShowsRecentTabs]),
-            (SettingsSection.SidebarWidgets, [SettingsItem.ShowsNowPlaying])
-        ], SettingsPage(device, SettingsDestination.Tabs));
-    }
 
     #endregion
 

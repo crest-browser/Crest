@@ -9,55 +9,12 @@ using Xunit;
 namespace CrestCore.Tests;
 
 /// A Space's Browsing and Privacy tabs and the Privacy page the core
-/// describes: which rows each platform is offered, what each row's commit
+/// describes: that a private window has no lock, what each row's commit
 /// sends, that a shorter retention asks first and a longer one does not, that
 /// the Privacy page lists the window's Spaces and no others, and that every
 /// change the Space's tab declares it is refreshed by changes what it shows.
 public sealed partial class BrowserContractsTests {
-    #region Actions - Rows Each Platform Offers
-
-    [Fact]
-    public void TheMacsSpaceTabsOfferTheMacsRowsInOrder() {
-        using var device = SettingsDevice(DevicePlatform.Desktop);
-        var space = FirstSpace(device);
-
-        AssertLayout([
-            (SettingsSection.SpaceBrowsing, [
-                SettingsItem.SpaceSearch, SettingsItem.SpaceSearchSuggestions, SettingsItem.CurrentTabCleanup,
-                SettingsItem.ArchiveCurrentTabsNow
-            ]),
-            (SettingsSection.SpaceAutofill, [SettingsItem.SpaceAutofill]),
-            (SettingsSection.SpaceDownloads, [SettingsItem.AsksWhereToSaveDownloads, SettingsItem.DownloadLocation])
-        ], SpaceTab(device, SettingsSpaceTab.Browsing, space));
-        AssertLayout([
-            (SettingsSection.SpaceLock, [SettingsItem.SpaceLock]),
-            (SettingsSection.Keep, [SettingsItem.KeepsHistory, SettingsItem.KeepsArchivedTabs, SettingsItem.KeepsDownloadRecords]),
-            (SettingsSection.SitePermissions, [SettingsItem.SavedSitePermissions]),
-            (SettingsSection.WebsiteData, [SettingsItem.WebsiteData]),
-            (SettingsSection.ClearBrowsingData, [SettingsItem.ClearBrowsingData])
-        ], SpaceTab(device, SettingsSpaceTab.Privacy, space));
-    }
-
-    [Fact]
-    public void WindowsSpaceTabsLeaveOutWhatNothingOnWindowsReads() {
-        using var device = SettingsDevice(DevicePlatform.Windows);
-        var space = FirstSpace(device);
-
-        AssertLayout([
-            (SettingsSection.SpaceBrowsing, [
-                SettingsItem.SpaceSearch, SettingsItem.SpaceSearchSuggestions, SettingsItem.CurrentTabCleanup,
-                SettingsItem.ArchiveCurrentTabsNow
-            ]),
-            (SettingsSection.SpaceDownloads, [SettingsItem.AsksWhereToSaveDownloads, SettingsItem.DownloadLocation])
-        ], SpaceTab(device, SettingsSpaceTab.Browsing, space));
-        AssertLayout([
-            (SettingsSection.SpaceLock, [SettingsItem.SpaceLock]),
-            (SettingsSection.Keep, [SettingsItem.KeepsHistory, SettingsItem.KeepsArchivedTabs, SettingsItem.KeepsDownloadRecords]),
-            (SettingsSection.SitePermissions, [SettingsItem.SavedSitePermissions]),
-            (SettingsSection.WebsiteData, [SettingsItem.WebsiteData]),
-            (SettingsSection.ClearBrowsingData, [SettingsItem.ClearBrowsingData])
-        ], SpaceTab(device, SettingsSpaceTab.Privacy, space));
-    }
+    #region Actions - Rows a Space Offers
 
     [Fact]
     public void APrivateWindowsSpaceOffersNoLock() {

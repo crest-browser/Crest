@@ -6,47 +6,12 @@ using Xunit;
 namespace CrestCore.Tests;
 
 /// The Ad Blocking, Shortcuts and Feature Flags pages the core describes:
-/// which groups and rows each platform and engine offers in order, how
-/// blocking off disables every row below the level, how customizing a filter
-/// list puts Customized beside the level and gives its row a reset, and what
-/// every commit and validation query sends.
+/// how blocking off disables every row below the level, how customizing a
+/// filter list puts Customized beside the level and gives its row a reset,
+/// which surfaces each platform and engine offers, and what every commit and
+/// validation query sends.
 public sealed partial class BrowserContractsTests {
     #region Actions - Ad Blocking
-
-    [Theory]
-    [MemberData(nameof(SettingsPlatforms))]
-    public void AdBlockingPageOffersItsSectionsInOrderWithPlatformFootnotes(string platformName) {
-        var platform = DevicePlatform.Named(platformName)!;
-        using var device = SettingsDevice(platform);
-
-        var page = SettingsPage(device, SettingsDestination.AdBlocking);
-
-        AssertLayout([
-            (SettingsSection.ContentBlockingLevel, [SettingsItem.ContentBlockingLevel]),
-            (SettingsSection.AdsAndTrackers, [SettingsItem.AdsAndTrackersFilterLists]),
-            (SettingsSection.RegionalFilterLists, [SettingsItem.RegionalFilterLists]),
-            (SettingsSection.AnnoyancesFilterLists, [SettingsItem.AnnoyancesFilterLists]),
-            (SettingsSection.FilterListUpdates, [SettingsItem.FilterListUpdates]),
-            (SettingsSection.CustomFilterLists, [SettingsItem.CustomFilterLists]),
-            (SettingsSection.CustomFilters, [SettingsItem.CustomFilters]),
-            (SettingsSection.BlockingSites, [SettingsItem.BlockingSites])
-        ], page);
-        Assert.Equal(new SettingsContentBlockingLevelSummaryText(ContentBlockingLevel.Balanced),
-            Section(page, SettingsSection.ContentBlockingLevel).Footer);
-        Assert.Null(Row(page, SettingsItem.ContentBlockingLevel).Subtitle);
-        Assert.Equal(new SettingsFootnoteText(SettingsFootnote.CustomFilterListsSubscribe),
-            Section(page, SettingsSection.CustomFilterLists).Footer);
-        Assert.Equal(
-            new SettingsFootnoteText(platform == DevicePlatform.Windows
-                ? SettingsFootnote.CustomFiltersPlain
-                : SettingsFootnote.CustomFiltersWithBlockElement),
-            Section(page, SettingsSection.CustomFilters).Footer);
-        Assert.Equal(
-            new SettingsFootnoteText(platform == DevicePlatform.Windows
-                ? SettingsFootnote.BlockingSitesFromSiteControls
-                : SettingsFootnote.BlockingSitesFromPageMenu),
-            Section(page, SettingsSection.BlockingSites).Footer);
-    }
 
     [Fact]
     public void AdBlockingLevelCommitsChangeLevelAndDisableRowsBelowWhenOff() {

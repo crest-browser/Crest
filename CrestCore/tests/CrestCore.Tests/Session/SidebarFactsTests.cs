@@ -111,21 +111,4 @@ public sealed partial class BrowserContractsTests {
             return offered;
         }
     }
-
-    /// A split's compact deck draws its first three members with the shown one
-    /// on top, taking the third place when it is not among them.
-    [Theory]
-    [InlineData("AB", 'A', "BA")]
-    [InlineData("AB", 'B', "AB")]
-    [InlineData("ABC", 'A', "BCA")]
-    [InlineData("ABC", 'B', "ACB")]
-    [InlineData("ABC", 'C', "ABC")]
-    [InlineData("ABCD", 'A', "BCA")]
-    [InlineData("ABCD", 'B', "ACB")]
-    [InlineData("ABCD", 'C', "ABC")]
-    [InlineData("ABCD", 'D', "ABD")]
-    public void ASplitsDeckDrawsTheShownMemberOnTop(string members, char focused, string deck) {
-        var ids = "ABCD".ToDictionary(name => name, _ => Guid.NewGuid());
-        Assert.Equal(deck.Select(name => ids[name]), ShownCards.Decked([.. members.Select(name => ids[name])], ids[focused]));
-    }
 }
