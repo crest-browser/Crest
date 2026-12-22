@@ -30,7 +30,7 @@ struct BrowserLayoutExtensionsList: View {
                         growsUp: list.plate.growsUp, showsRows: showsRows, close: presentation.close(then:))
                 }
                 // A Space that locks keeps its extensions to itself.
-                .onChange(of: context.isShownSpaceLocked, initial: true) { _, isLocked in
+                .onChange(of: context.isSpaceLocked, initial: true) { _, isLocked in
                     if isLocked { presentation.dismiss() }
                 }
             }

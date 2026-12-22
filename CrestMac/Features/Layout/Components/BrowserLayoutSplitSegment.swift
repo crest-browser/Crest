@@ -71,6 +71,7 @@ struct BrowserLayoutSplitSegment: View {
             BrowserLayoutChipEditor(
                 edits: .tab(tab, in: space, of: model.browser), field: $editedField, anchor: opening)
         )
+        .modifier(BrowserPlatformRowAuxiliaryClickModifier(perform: dismissFromMiddleClick))
         .contextMenu { menu(context) }
         .accessibilityLabel(Text(verbatim: title))
     }
@@ -123,5 +124,12 @@ struct BrowserLayoutSplitSegment: View {
     private func close() {
         willClose()
         BrowserLayoutTabChip.close(tab.id, in: space, of: model)
+    }
+
+    /// Puts the tab away as a middle click on its row in the sidebar does.
+    private func dismissFromMiddleClick() {
+        guard let context else { return }
+        willClose()
+        BrowserTabMiddleClickAction.perform(on: tab.id, in: context)
     }
 }

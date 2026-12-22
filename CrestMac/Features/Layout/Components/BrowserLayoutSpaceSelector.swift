@@ -22,15 +22,18 @@ struct BrowserLayoutSpaceSelector: View {
     // MARK: - Variables
 
     let browser: BrowserStore
+    /// The Space it shows: the shown one, or the one whose page it stands
+    /// on.
+    let space: SpaceModel?
     let form: BrowserLayoutPieceForm
     let presentation: BrowserLayoutPlatePresentation
     let selectSpace: (UUID) -> Void
     /// The slide between Spaces its crest and name roll with, or nil where
     /// it stands still.
     var swipe: BrowserLayoutSpaceSwipe?
-    /// Whether it stands for the Selector in the layout editor, where it
-    /// draws but does nothing.
-    var isInEditor = false
+    /// Whether it draws but does nothing: in the layout editor, and on the
+    /// page of a Space beside the shown one.
+    var isStill = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovering = false
@@ -38,7 +41,7 @@ struct BrowserLayoutSpaceSelector: View {
     @State private var frame = CGRect.zero
 
     private var shown: BrowserSpaceIdentity? {
-        browser.shownSpace.map(BrowserSpaceIdentity.init(space:))
+        space.map(BrowserSpaceIdentity.init(space:))
     }
 
     // MARK: - Actions - Drawing
@@ -64,15 +67,16 @@ struct BrowserLayoutSpaceSelector: View {
             .modifier(
                 BrowserLayoutPlatePress(presentation: presentation, frame: frame, form: form, select: selectSpace)
             )
-            // The editor's picture draws it as the window does, never dimmed
-            // as a disabled control would be, and takes no press.
-            .allowsHitTesting(!isInEditor)
+            // Still, it draws as it does live, never dimmed as a disabled
+            // control would be, and takes no press.
+            .allowsHitTesting(!isStill)
             .onHover { isHovering = $0 }
         }
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: { frame in
             self.frame = frame
+            guard !isStill else { return }
             if presentation.controlFrame.size == frame.size { presentation.controlMoved(to: frame) }
         }
         .frame(height: form.isRail ? BrowserLayoutPlan.unit : BrowserLayoutPlan.fieldHeight)

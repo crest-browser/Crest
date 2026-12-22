@@ -89,10 +89,14 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         live { actionButton(.openNewTab) }
     }
 
-    /// The Library's button, which the editor draws as a picture of it.
+    /// The Library's button, which the editor draws as a picture of it, as
+    /// does a page beside the shown one: the window's files pile on the shown
+    /// page's alone.
     @ViewBuilder func toggleLibrary() -> some View {
         if context.isInEditor {
             BrowserLayoutLibraryPicture(context: context, controlSize: plate)
+        } else if context.isBeside {
+            libraryPicture(of: .library)
         } else {
             library
         }
@@ -106,8 +110,21 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         }
     }
 
-    func showDownloads() -> some View {
-        live { downloads }
+    @ViewBuilder func showDownloads() -> some View {
+        if context.isBeside {
+            libraryPicture(of: .downloads)
+                .disabled(!model.showsUtilityPane(in: context.plan))
+        } else {
+            live { downloads }
+        }
+    }
+
+    /// The button of `surface` as it shows now, still, with the new files it
+    /// carries piled on it.
+    private func libraryPicture(of surface: BrowserUtilitySurface) -> some View {
+        BrowserLayoutLibraryPicture(
+            context: context, controlSize: plate, surface: surface,
+            carriesDownloads: context.plan.carriesNewFiles(slot.piece), form: form)
     }
 
     /// Share, whose sheet comes out of the button toward the window's
@@ -198,7 +215,12 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     /// page the page commands act on, standing on their own so its prompts
     /// have a place wherever the address field stands, or with none.
     @ViewBuilder private var siteControls: some View {
-        if let space = model.browser.shownSpace, let page = model.pages.promptPage, page.live.displayURL != nil,
+        if context.isBeside, context.showsSite {
+            // Beside the shown page they only draw, as nothing asks from
+            // there.
+            BrowserSiteControlTrigger(isPresented: .constant(false), blockedPopupNotice: nil)
+        } else if !context.isBeside, let space = model.browser.shownSpace, let page = model.pages.promptPage,
+            page.live.displayURL != nil,
             !model.browser.isDeleting(space.id)
         {
             BrowserSiteControlButton(

@@ -80,17 +80,30 @@ struct BrowserLayoutSplitChip: View {
 
     /// The menu the split's header offers in the sidebar.
     @ViewBuilder private var groupMenu: some View {
-        if let window = model.browser.windowModel {
+        if let configuration {
             BrowserSidebarSplitGroupContextMenu(
-                configuration: BrowserSidebarSplitGroupRowConfiguration(
-                    sidebarInteraction: model.sidebarInteraction, groupID: row.id,
-                    members: row.members.compactMap { space.shownTab($0) },
-                    context: BrowserSidebarListContext.layout(
-                        of: space, window: window, in: model, interaction: model.sidebarInteraction),
-                    spacePresentation: nil),
-                beginRenaming: { editedField = .name }, beginChangingIcon: { editedField = .icon },
-                beginChangingTint: { editedField = .color })
+                configuration: configuration, beginRenaming: { editedField = .name },
+                beginChangingIcon: { editedField = .icon }, beginChangingTint: { editedField = .color })
         }
+    }
+
+    /// What the split's header knows and acts through in the sidebar.
+    private var configuration: BrowserSidebarSplitGroupRowConfiguration? {
+        model.browser.windowModel.map { window in
+            BrowserSidebarSplitGroupRowConfiguration(
+                sidebarInteraction: model.sidebarInteraction, groupID: row.id,
+                members: row.members.compactMap { space.shownTab($0) },
+                context: .layout(of: space, window: window, in: model, interaction: model.sidebarInteraction),
+                spacePresentation: nil)
+        }
+    }
+
+    /// Closes a split of open tabs, as a middle click on its header does in
+    /// the sidebar.
+    private func dismissFromMiddleClick() {
+        guard let configuration, configuration.canClose else { return }
+        willClose()
+        configuration.closeSplit()
     }
 
     /// The split across a bar: its stacked icons, then its tabs at the
@@ -101,6 +114,7 @@ struct BrowserLayoutSplitChip: View {
                 model: model, space: space, row: row, isCollapsed: isCollapsed, toggle: toggleCollapse
             )
             .frame(width: fit.least)
+            .modifier(BrowserPlatformRowAuxiliaryClickModifier(perform: dismissFromMiddleClick))
             segments(fit: fit)
         }
         .padding(.horizontal, fit.bandInset)

@@ -12,12 +12,10 @@ import SwiftUI
 struct BrowserLayoutPinStrip: View {
     // MARK: - Variables
 
-    let model: BrowserRootModel
+    /// What the piece draws from, whose Space or swipe it follows.
+    let pieces: BrowserLayoutPieceContext
     let piece: LayoutPiece
     let form: BrowserLayoutPieceForm
-    /// Whether the piece stands at its whole size, with a place for each pin
-    /// it has room for, as the layout editor draws it.
-    let showsPlaces: Bool
     /// How many rows the line stands in: both of a bar's where it takes
     /// them.
     var lines = 1
@@ -31,6 +29,12 @@ struct BrowserLayoutPinStrip: View {
     /// What the editor's picture of the tiles registers, apart from the
     /// window's sidebar, so they never stand in for the window's tiles.
     @State private var pictureInteraction = BrowserSidebarInteractionState.detached()
+
+    private var model: BrowserRootModel { pieces.model }
+
+    /// Whether the piece stands at its whole size, with a place for each pin
+    /// it has room for, as the layout editor draws it.
+    private var showsPlaces: Bool { pieces.isInEditor }
 
     /// How many cells the piece holds, in all its rows.
     private var holds: Int { Int(piece.units) * lines }
@@ -99,19 +103,21 @@ struct BrowserLayoutPinStrip: View {
     /// other's; down a rail, a rail's width apart. At rest the shown Space's
     /// fill the room, which a narrow row may squeeze, and scroll.
     var body: some View {
-        let sample = showsPlaces ? nil : model.layoutSwipe.sample
+        let swipe = pieces.swipe
+        let sample = swipe?.sample
         let pages = form.isAcross && sample != nil
         let step =
             form.isAcross
             ? (sample.flatMap { model.browser.spaceModel($0.leadingID) }.map(reach(of:)) ?? 0) + grid.gap
             : BrowserLayoutPlan.unit
-        BrowserLayoutSpacePages(model: model, follows: !showsPlaces, step: step) { space, isShown in
+        BrowserLayoutSpacePages(browser: model.browser, space: pieces.space, swipe: swipe, step: step) {
+            space, isShown in
             pins(of: space, isShown: isShown)
                 .frame(width: pages ? reach(of: space) : nil, alignment: .leading)
         }
         .frame(minWidth: pages ? 0 : nil, maxWidth: pages ? .infinity : nil, alignment: .topLeading)
         .modifier(
-            BrowserLayoutSpacePageEnds(travel: model.layoutSwipe.travel, softens: sample != nil && !reduceMotion))
+            BrowserLayoutSpacePageEnds(travel: swipe?.travel ?? 0, softens: sample != nil && !reduceMotion))
     }
 
     /// `space`'s pins in their line, or, while the Space is locked, the

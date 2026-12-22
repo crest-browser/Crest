@@ -16,9 +16,10 @@ struct BrowserLayoutWindowButtonsRenderer: BrowserLayoutComponentRenderer {
 
     // MARK: - Actions - Presentation
 
-    /// The window's buttons, which the editor draws for itself.
+    /// The window's buttons, which the editor draws for itself, and a page
+    /// beside the shown one too, as the window has only the one set.
     var body: some View {
-        if slot.context.isInEditor {
+        if slot.context.isInEditor || slot.context.isBeside {
             BrowserLayoutWindowButtonsGlyph()
         } else {
             windowButtonsRoom

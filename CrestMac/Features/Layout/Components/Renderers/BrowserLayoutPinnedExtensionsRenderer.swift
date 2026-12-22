@@ -8,9 +8,6 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
 
     let slot: BrowserLayoutComponentSlot
 
-    /// The Space whose sidebar page the piece stands on, where it does.
-    @Environment(\.sidebarSpacePresentation) private var sidebarPage
-
     private var model: BrowserRootModel { slot.context.model }
     private var context: BrowserLayoutPieceContext { slot.context }
     private var piece: LayoutPiece { slot.piece }
@@ -35,13 +32,11 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
     /// Space a swipe has in view, paging as pinned tabs do.
     @ViewBuilder private var pinnedExtensions: some View {
         if form == .column {
-            if let space = sidebarPage.flatMap({ model.browser.spaceModel($0.assignment.spaceID) })
-                ?? model.browser.shownSpace
-            {
+            if let space = context.space {
                 extensions(of: space)
             }
         } else {
-            BrowserLayoutExtensionPages(model: model, form: form, reach: extensionReach(of:), pins: extensions(of:))
+            BrowserLayoutExtensionPages(pieces: context, form: form, reach: extensionReach(of:), pins: extensions(of:))
         }
     }
 
@@ -74,7 +69,7 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
     /// size keeps that none of them takes. Pins past what it holds grow it,
     /// as they do in the window.
     private var extensionPlaces: some View {
-        let pins = context.shownExtensionPins
+        let pins = context.extensionPins
         let room = BrowserLayoutExtensionRoom(
             arrangement: editorExtensionArrangement, holds: Int(piece.units), pins: pins)
         return room {

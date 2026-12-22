@@ -97,16 +97,14 @@ struct BrowserLayoutPieceView: View {
     }
 
     /// How far the pinned tabs reach across a bar or a row, or down a rail:
-    /// the shown Space's cells, and while a Space swipe moves, from the
+    /// their Space's cells, and while a Space swipe moves, from the
     /// Space it leaves to the one it heads for along the swipe, so the room
     /// beside them gives and takes as it goes. None while there are none;
     /// nil for any other piece, or pins down a wide side.
     private var pinReach: CGFloat? {
         guard kind.role.standsAsPins, form != .column else { return nil }
-        let eased =
-            context.isInEditor
-            ? nil : model.layoutSwipe.eased(in: model.browser) { reach(ofPins: pinCells(in: $0)) }
-        return eased ?? reach(ofPins: pinCells(in: model.browser.shownSpace))
+        return context.swipe?.eased(in: model.browser) { reach(ofPins: pinCells(in: $0)) }
+            ?? reach(ofPins: pinCells(in: context.space))
     }
 
     /// How far `cells` pins reach along their line, as the core measures

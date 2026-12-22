@@ -67,6 +67,15 @@ extension SpaceModel {
         return choices
     }
 
+    /// The rows `list` shows, or, inside a closed folder, those on the way to
+    /// the tabs it keeps on screen, `kept`.
+    func rows(of list: SidebarListModel, keeping kept: Set<UUID>?) -> [SidebarRow] {
+        guard let kept else { return list.rows }
+        return list.rows.filter { row in
+            !kept.isDisjoint(with: row.kind.opensList ? tabIDs(inFolder: row.id) : row.members)
+        }
+    }
+
     /// Every tab the folder holds, however deep, in the order the sidebar
     /// lists them.
     func tabIDs(inFolder folderID: UUID) -> [UUID] {

@@ -8,7 +8,6 @@ import SwiftUI
 /// closures that need the windowed card pool.
 struct SpaceSidebarBrowsingContent: View {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
-    @Environment(\.spaceSidebarBands) private var sidebarBands
     @Environment(\.sidebarSpaceActsAsShown) private var actsAsShown
     /// The Space's own pieces a customized layout shows here; nil shows all.
     @Environment(\.browserLayoutSpaceParts) private var layoutParts
@@ -95,8 +94,10 @@ struct SpaceSidebarBrowsingContent: View {
     @ViewBuilder private func titledList(_ listContext: BrowserSidebarListContext) -> some View {
         if showsTitle {
             header.fixedSize(horizontal: false, vertical: true)
+                .modifier(SpaceSidebarBandPart(id: .title, sharing: .none, space: space))
         }
         list(listContext)
+            .modifier(SpaceSidebarBandPart(id: .tabs, sharing: .none, space: space))
     }
 
     /// Whether the tabs stand under the Space's title: always, unless the
@@ -110,15 +111,11 @@ struct SpaceSidebarBrowsingContent: View {
         _ item: LayoutItem, _ layoutParts: BrowserLayoutSpaceParts, _ listContext: BrowserSidebarListContext,
         hasPinnedTabs: Bool
     ) -> some View {
-        if let piece = layoutParts.spacePiece(item), piece.kind.role.sizesToPins, let side = layoutParts.side {
-            // The Space's own pins, live on every page a swipe brings in, as
-            // the layout stands them; only the shown page's take the pointer.
-            BrowserLayoutSideItem(item: item, side: side, isTitleRow: false, context: layoutParts.context)
-                .allowsHitTesting(browser.shownSpace?.id == space.id && !layoutParts.isPicture)
-        } else if let piece = layoutParts.spacePiece(item) {
+        if let piece = layoutParts.spacePiece(item), !piece.kind.role.sizesToPins {
             part(piece, listContext, hasPinnedTabs: hasPinnedTabs)
         } else {
-            BrowserLayoutSpaceItem(item: item, parts: layoutParts, isShown: browser.shownSpace?.id == space.id)
+            BrowserLayoutSpaceItem(
+                space: space, item: item, parts: layoutParts, isShown: browser.shownSpace?.id == space.id)
         }
     }
 
@@ -178,14 +175,9 @@ struct SpaceSidebarBrowsingContent: View {
             // A short window takes its height from the tab list below, never
             // from the pinned tabs, which would ride up into the address field.
             .fixedSize(horizontal: false, vertical: true)
-            // The pager holds these and the strip above still while it slides
-            // to a Space that shows them alike.
-            .onGeometryChange(for: CGRect.self) {
-                $0.frame(in: .named(SpaceSidebarBands.page))
-            } action: {
-                sidebarBands?.record($0, for: space.id)
-            }
-            .onDisappear { sidebarBands?.forget(space.id) }
+            // The pager holds these still while it slides to a Space that
+            // shows them alike.
+            .modifier(SpaceSidebarBandPart(id: .pinnedTabs, sharing: .pins, space: space))
             // Icons stay above the moving selection and below the extension
             // strip. The Space draws the tile backgrounds behind the list.
             .zIndex(0.5)
@@ -265,7 +257,7 @@ struct SpaceSidebarBrowsingContent: View {
         BrowserTabSelectionMonitor(
             browser: browser, spaceAccess: spaceAccess,
             assignment: BrowserSpaceRuntimeAssignment(space: space), activate: activate,
-            auxiliaryClick: { dismissTabFromAuxiliaryClick($0, in: listContext) }, actsAsShown: actsAsShown,
+            auxiliaryClick: { BrowserTabMiddleClickAction.perform(on: $0, in: listContext) }, actsAsShown: actsAsShown,
             ownsFocus: browser.tabMultiSelection.isEngaged && browser.tabMultiSelection.ownsKeyboardFocus)
     }
 
@@ -316,21 +308,6 @@ struct SpaceSidebarBrowsingContent: View {
         return browser.selectedSpaceID == space.id
     }
 
-    /// Runs the sidebar tab row's auxiliary-button action (closing a current
-    /// tab or unloading a saved one) directly from the live list context.
-    private func dismissTabFromAuxiliaryClick(_ tabID: UUID, in context: BrowserSidebarListContext) {
-        guard let tab = context.space.tabs.model(tabID) else { return }
-        let configuration = BrowserSidebarTabRowConfiguration(
-            tab: tab,
-            context: context,
-            isSelected: context.window.shownTabIDs.contains(tabID),
-            isLoaded: context.isLoaded(tabID),
-            isSplitGroupMember: tab.splitGroupID != nil
-        )
-        guard configuration.isCurrentAndUnlocked else { return }
-        BrowserTabMiddleClickAction(for: tab.placement).perform(on: configuration)
-    }
-
     private func restoreSavedLocation(_ tabID: UUID) {
         BrowserSavedLocationRestoreAction(
             browser: browser, pages: pages, spaceAccess: spaceAccess,
@@ -347,92 +324,5 @@ struct SpaceSidebarBrowsingContent: View {
                 profileID: space.profileID
             )
         )
-    }
-}
-
-/// Model and residency changes reconcile selection and the rows collapsed
-/// folders keep, even when folder rows are not mounted. This leaf keeps that
-/// observation out of the scrolling row hierarchy.
-private struct BrowserSidebarSelectionReconciler: View {
-    let context: BrowserSidebarListContext
-    let interaction: BrowserSidebarInteractionState
-
-    var body: some View {
-        Color.clear
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .onChange(of: snapshot, initial: true) { _, _ in reconcile() }
-            .onChange(of: interaction.sidebarReorderState.hasLiftInFlight) { _, isDragging in
-                if !isDragging { reconcile() }
-            }
-    }
-
-    private func reconcile() {
-        let browser = context.browser
-        interaction.sidebarSpaceAccess = context.spaceAccess
-        if let workspace = browser.workspaceModel {
-            interaction.pruneCollapsedFolders(
-                keepingFoldersOf: workspace.spaces.models.filter { !context.spaceAccess.isLocked($0) })
-        }
-        let space = context.space
-        guard browser.spaceModel(space.id) === space, !context.spaceAccess.isLocked(space) else { return }
-        for folder in space.folders.models {
-            let folderTabIDs = space.tabIDs(inFolder: folder.id)
-            let loadedTabIDs = folderTabIDs.filter {
-                context.pageAccess.containsResidentPageMatching(
-                    BrowserTabRuntimeAssignment(tabID: $0, spaceID: space.id, profileID: space.profileID))
-            }
-            interaction.reconcileCollapsedFolder(
-                BrowserFolderRuntimeAssignment(folderID: folder.id, spaceID: space.id, profileID: space.profileID),
-                isExpanded: !folder.isCollapsed,
-                selectedTabID: folderTabIDs.first { context.window.shownTabIDs.contains($0) },
-                folderTabIDs: folderTabIDs,
-                residentFolderTabIDs: folder.kind.keepsLoadedTabsWhenClosed ? loadedTabIDs : [],
-                loadedFolderTabIDs: loadedTabIDs)
-        }
-        guard browser.selectedSpaceID == space.id,
-            !interaction.sidebarReorderState.hasLiftInFlight
-        else { return }
-        browser.tabMultiSelection.reconcile(
-            units: BrowserSidebarSelection.itemUnits(in: browser))
-    }
-
-    /// What reconciling reads, observed here rather than by any row: the
-    /// Space's lists and folders, which of its tabs the window shows, whether
-    /// it is shown and unlocked, and residency.
-    private var snapshot: Snapshot {
-        let space = context.space
-        // A Sub-Space lists the pinned tabs its group shares in place of its own.
-        let ownPins = space.sidebar.section(.pinned)
-        let lists =
-            [space.pinSource.sidebar.section(.pinned).rows]
-            + space.sidebar.lists.filter { $0 !== ownPins }.map(\.rows)
-        let listed = lists.flatMap { $0.flatMap(\.members) }
-        return Snapshot(
-            lists: lists,
-            folders: space.folders.models.map { Snapshot.Folder(id: $0.id, isCollapsed: $0.isCollapsed) },
-            shownTabIDs: listed.filter { context.window.shownTabIDs.contains($0) },
-            isSavedTabsExpanded: space.settings.isSavedTabsExpanded,
-            isSelected: context.window.shownSpaceID == space.id,
-            isUnlocked: !context.spaceAccess.isLocked(space),
-            residencyRevision: context.pageAccess.residencyRevision(),
-            spaceIDs: context.browser.workspaceModel?.spaces.models.map(\.id) ?? [])
-    }
-
-    private struct Snapshot: Equatable {
-        struct Folder: Equatable {
-            let id: UUID
-            let isCollapsed: Bool
-        }
-        let lists: [[SidebarRow]]
-        let folders: [Folder]
-        let shownTabIDs: [UUID]
-        let isSavedTabsExpanded: Bool
-        let isSelected: Bool
-        let isUnlocked: Bool
-        let residencyRevision: Int
-        /// Evicted Space hosts still need their retained visibility pruned when
-        /// Spaces disappear or access is revoked.
-        let spaceIDs: [UUID]
     }
 }
