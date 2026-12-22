@@ -1111,21 +1111,28 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         developerCaptureFeedbackRevision &+= 1
     }
 
-    func sharePage() {
+    /// Shows the share sheet for the page's link: out of `anchor`, the
+    /// button that asked for it, on its `edge`, or from the page's top
+    /// corner when no button on screen asked.
+    func sharePage(from anchor: NSView? = nil, edge: NSRectEdge = .minY) {
         guard let url = linkToCopy?.url else { return }
         let picker = NSSharingServicePicker(items: [url])
         picker.delegate = self
         sharingPicker = picker
-        Task { @MainActor [weak self] in
+        Task { @MainActor [weak self, weak anchor] in
             try? await Task.sleep(for: Self.sharePickerDelay)
-            guard let self, self.nativeView.window != nil, self.sharingPicker === picker else { return }
-            let anchor = NSRect(
-                x: self.nativeView.bounds.maxX - 1,
-                y: self.nativeView.bounds.maxY - 1,
-                width: 1,
-                height: 1
-            )
-            picker.show(relativeTo: anchor, of: self.nativeView, preferredEdge: .minY)
+            guard let self, self.sharingPicker === picker else { return }
+            if let anchor, anchor.window != nil {
+                picker.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: edge)
+                return
+            }
+            let view = self.nativeView
+            guard view.window != nil else { return }
+            // The page's top trailing corner, whichever way the page's view
+            // counts its height, with the sheet below it.
+            let top = view.isFlipped ? view.bounds.minY : view.bounds.maxY - 1
+            let anchor = NSRect(x: view.bounds.maxX - 1, y: top, width: 1, height: 1)
+            picker.show(relativeTo: anchor, of: view, preferredEdge: view.isFlipped ? .maxY : .minY)
         }
     }
 

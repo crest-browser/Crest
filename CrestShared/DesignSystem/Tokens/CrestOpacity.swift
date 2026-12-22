@@ -26,6 +26,7 @@ enum CrestOpacity {
     static let darkSelectionBorder = 0.18
     static let chromeSurface = 0.055
     static let border = 0.12
+    static let shownGroupBorder = 0.22
     /// The hairline round a window Crest draws inside its own, such as
     /// setup's live window.
     static let windowOutline = 0.14
@@ -42,9 +43,6 @@ enum CrestOpacity {
     static let disabledGlyph = 0.5
     /// A disabled control, such as a filled button, faded as a whole.
     static let disabledControl = 0.42
-    /// Chrome that belongs to a part of the window without focus but stays
-    /// usable, such as the bar of a split card another card has focus over.
-    static let unfocusedChrome = 0.5
     /// A status drawn across a sidebar row, under its title.
     static let statusSurface = 0.35
     /// A status drawn across a pinned tile, which is small and sits on its

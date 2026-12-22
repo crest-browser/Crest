@@ -35,6 +35,11 @@ struct BrowserInteractionCapabilities: Equatable, Sendable {
 
     var allowsMultiSelection: Bool { supportsOrganization && supportsMultiSelection }
 
+    /// Whether the sidebar shows a split as one row of its tabs side by side
+    /// until the person opens it into a list, as a pointer shell does; a
+    /// touch shell lists a split's tabs under its header.
+    var showsSplitsInOneRow: Bool { !supportsTouch }
+
     /// The least a control gives the least precise input the shell accepts.
     var minimumHitTarget: CGFloat { supportsTouch ? CrestLayout.touchHitTarget : CrestLayout.pointerHitTarget }
 }

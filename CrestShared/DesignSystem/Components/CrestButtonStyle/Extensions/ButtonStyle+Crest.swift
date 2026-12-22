@@ -25,6 +25,10 @@ extension ButtonStyle where Self == CrestButtonStyle {
         CrestButtonStyle(role: .destructive)
     }
 
+    static func crestDestructive(tint: Color) -> CrestButtonStyle {
+        CrestButtonStyle(role: .destructive, tint: tint)
+    }
+
     static func crestIcon(
         tint: Color? = nil,
         diameter: CGFloat = CrestButtonMetrics.iconDiameter,

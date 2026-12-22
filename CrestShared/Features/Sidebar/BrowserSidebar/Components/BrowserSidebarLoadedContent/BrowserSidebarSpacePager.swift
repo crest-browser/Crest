@@ -9,15 +9,21 @@ import SwiftUI
 /// lives here and the page arrives as a builder.
 struct BrowserSidebarSpacePager<Page: View>: View {
     let context: BrowserSidebarContext
+    /// What every page draws beyond its own Space; see
+    /// `BrowserSpacePagerPages`.
+    var pagesKey: Int? = nil
     @ViewBuilder let page: (SpaceModel, Bool) -> Page
 
     @State private var dropViewportID = UUID()
+    /// Holds `pagesKey` where the pager follows it.
+    @State private var pages = BrowserSpacePagerPages()
 
     var body: some View {
         if context.availableSpaces.isEmpty {
             ContentUnavailableView("No Spaces", systemImage: "square.grid.2x2")
         } else {
             BrowserSpacePager(
+                pages: pages,
                 spaces: context.availableSpaces,
                 selectedSpaceID: context.browser.selectedSpaceID,
                 isInteractionLocked: isInteractionLocked,
@@ -38,6 +44,9 @@ struct BrowserSidebarSpacePager<Page: View>: View {
             }
             .onDisappear {
                 context.sidebarInteraction.sidebarReorderState.removeSidebarViewport(for: dropViewportID)
+            }
+            .onChange(of: pagesKey, initial: true) { _, key in
+                pages.key = key
             }
         }
     }

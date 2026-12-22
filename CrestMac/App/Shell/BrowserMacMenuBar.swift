@@ -30,6 +30,8 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private weak var pageMenu: NSMenu?
     /// The Page menu's engine rows as last built, with their separator.
     private var engineMoveItems: [NSMenuItem] = []
+    /// View › Layout, which holds the layout editor's item.
+    private let layoutMenu: BrowserMacLayoutMenu
 
     // MARK: - Initializers
 
@@ -37,6 +39,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         self.shell = shell
         self.shortcuts = shortcuts
         self.state = state
+        layoutMenu = BrowserMacLayoutMenu(shell: shell)
     }
 
     // MARK: - Actions - Installation
@@ -58,6 +61,10 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
             }
             commands(menu.groups, in: items)
             if menu == .view {
+                if ShortcutCommand.customizeLayout.isOffered(in: state) {
+                    layoutMenu.install(
+                        in: items, customize: commandItems.first { $0.command == .customizeLayout }?.item)
+                }
                 items.addItem(.separator())
                 standard(
                     String(localized: "Enter Full Screen"), #selector(NSWindow.toggleFullScreen(_:)), key: "f",
@@ -162,6 +169,11 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     /// first (see `BrowserMacWindowUndo`), and otherwise as the responder
     /// AppKit would send it to validates and names it.
     private func validateUndo(_ item: NSMenuItem) -> Bool {
+        if let editor = layoutEditor {
+            let redoes = item.action == BrowserMacWindowUndo.redo
+            item.title = redoes ? String(localized: "Redo") : String(localized: "Undo")
+            return redoes ? editor.canRedo : editor.canUndo
+        }
         if let windowUndo = BrowserMacWindowUndo(item.action, in: NSApp.keyWindow) {
             item.title = windowUndo.title
             return true
@@ -174,6 +186,13 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         if let validating = target as? NSMenuItemValidation { return validating.validateMenuItem(item) }
         if let validating = target as? NSUserInterfaceValidations { return validating.validateUserInterfaceItem(item) }
         return true
+    }
+
+    /// The layout editor over the key browser window, whose own history
+    /// Edit › Undo and Redo take while it shows.
+    private var layoutEditor: BrowserLayoutEditorSession? {
+        guard NSApp.keyWindow is BrowserMacWindow else { return nil }
+        return shell.activeActions?.chrome.layoutEditor
     }
 
     /// The Quit menu item, which may ask the person first.
@@ -198,7 +217,9 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     }
 
     private func undoOrRedo(_ item: NSMenuItem) {
-        if let windowUndo = BrowserMacWindowUndo(item.action, in: NSApp.keyWindow) {
+        if let editor = layoutEditor {
+            if item.action == BrowserMacWindowUndo.redo { editor.redo() } else { editor.undo() }
+        } else if let windowUndo = BrowserMacWindowUndo(item.action, in: NSApp.keyWindow) {
             windowUndo.perform()
         } else if let action = item.action {
             NSApp.sendAction(action, to: nil, from: item)

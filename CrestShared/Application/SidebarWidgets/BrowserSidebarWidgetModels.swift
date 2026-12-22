@@ -138,8 +138,28 @@ struct BrowserSoftwareUpdateWidgetSnapshot: Equatable, Sendable {
 }
 
 struct BrowserSidebarWidgetInstance: Equatable, Identifiable, Sendable {
+    // MARK: - Variables
+
     let id: BrowserSidebarWidgetID
     let orderingOrdinal: UInt64
     let presentation: BrowserSidebarWidgetPresentation
     let availableActions: Set<BrowserSidebarWidgetAction>
+
+    /// What a compact face titles the widget: what plays, or where the
+    /// update stands.
+    var faceTitle: String {
+        switch presentation {
+        case .nowPlaying(let session): session.mediaDisplayTitle
+        case .softwareUpdate(let update):
+            update.phase.isTitledByUpdate ? update.title : String(localized: update.phase.title)
+        }
+    }
+
+    /// The step an update waits on: its card's primary button, where it
+    /// performs rather than opening a page.
+    var updateStep: BrowserSidebarWidgetAction? {
+        availableActions
+            .filter { $0.cardButton?.isProminent == true && $0.cardButton?.opensReleasePage == false }
+            .max { ($0.cardButton?.priority ?? 0) < ($1.cardButton?.priority ?? 0) }
+    }
 }

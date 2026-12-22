@@ -55,7 +55,10 @@ struct BrowserTabDragPreview: View {
                     iconOffset: ((metrics.width / 2) - rowIconCenter) * metrics.contentCentering)
             }
             .buttonStyle(.plain)
-            .frame(width: metrics.width, height: metrics.height)
+            // From the leading edge, as the row lays it out, so the favicon
+            // the icon offset centres stays centred where the row's insets
+            // and title are wider than a tile or the favicon's plate.
+            .frame(width: metrics.width, height: metrics.height, alignment: .leading)
             .opacity(rowOpacity)
             .allowsHitTesting(false)
 

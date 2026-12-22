@@ -280,12 +280,12 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
 
     // #region Actions - Track layout
 
-    /** BrowserSpaceIconSizing.automatic: the largest step from 1 down to 0.3 at which every Space fits. */
+    /** BrowserSpaceIconSizing.automatic: the largest step from 1 down to half size at which every Space fits. */
     private fittedScale(baseWidth: number, count: number, width: number, appearance: WindowAppearance): number {
         if (!appearance.current.spaceIconSizing.fitsStrip && !appearance.current.shownSpaceIcons.showsDots)
             return appearance.current.spaceIconScale;
         let narrowest = { scale: 1, width: Infinity };
-        for (let percent = 100; percent >= 30; percent -= 5) {
+        for (let percent = 100; percent >= 50; percent -= 5) {
             const candidate = new SpacePickerMetrics(baseWidth, percent / 100).contentWidth(count);
             if (candidate <= width) return percent / 100;
             if (candidate < narrowest.width) narrowest = { scale: percent / 100, width: candidate };
