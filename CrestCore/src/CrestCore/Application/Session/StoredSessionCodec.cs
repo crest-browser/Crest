@@ -277,6 +277,9 @@ internal static partial class StoredSessionCodec {
         return whole + remainder / (double)TimeSpan.TicksPerSecond;
     }
 
+    /// `date` as the session stores it, so the next load reads the same value.
+    internal static DateTimeOffset Stamp(DateTimeOffset date) => Date(Seconds(date));
+
     /// An edit clock. One the domain wrote is whole milliseconds and takes Swift's
     /// own arithmetic, so both sides agree to the bit and repair cannot invent an
     /// edit; any other stored value goes back exactly as it came.

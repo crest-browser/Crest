@@ -40,8 +40,7 @@ public sealed record ShowStartPage(Guid WorkspaceId, Guid WindowId, Guid SpaceId
                 new TabContent(Address: null, View: null, Title: null), TabPlacement.Current,
                 AfterTabId: shown, Shows: true, PlacesAsNewTab, SavesInSavedFolder: true).Edit(workspace, turn);
         followUp.ShowTab(space.Id, draft.Id).ShowSpace(space.Id);
-        var used = StoredSessionCodec.Date(StoredSessionCodec.Seconds(turn.Now));
-        var tabs = space.Tabs.Select(tab => tab.Id == draft.Id ? tab with { LastActivatedAt = used } : tab);
+        var tabs = space.Tabs.Select(tab => tab.Id == draft.Id ? tab with { LastActivatedAt = turn.Now } : tab);
         return new(turn.Basis.Replacing(space with { Tabs = [.. tabs] }),
             SyncStaging.TabUse, followUp);
     }

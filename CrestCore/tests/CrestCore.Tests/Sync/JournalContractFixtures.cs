@@ -75,7 +75,7 @@ public sealed partial class BrowserContractsTests {
         /// for `reason`, an explicit deletion unless named, and marking the
         /// folders `emptied` names emptied instead.
         public void Stage(JsonObject session, SyncDeletionReason? reason = null, double at = 100, params Guid[] emptied) =>
-            Journal = Journal.Stage(Canonical(session), reason ?? SyncDeletionReason.ExplicitDelete, At(at),
+            Journal = Journal.Stage(StoredSessionCodec.DecodeSession(session), reason ?? SyncDeletionReason.ExplicitDelete, At(at),
                 emptied: emptied.Select(SyncRecordKind.Folder.RecordName).ToHashSet(StringComparer.Ordinal));
 
         /// Merges `records`, in the journal's form, as they arrived from the
@@ -88,7 +88,7 @@ public sealed partial class BrowserContractsTests {
         /// Rebases above the cloud's `records` from `session`, `at` seconds after
         /// 1970, as the person's choice of this device's copy does.
         public void Overwrite(JsonObject session, IEnumerable<JsonObject> records, double at) =>
-            Journal = Journal.Overwrite(Canonical(session),
+            Journal = Journal.Overwrite(StoredSessionCodec.DecodeSession(session),
                 new JsonArray([.. records.Select(record => (JsonNode?)record.DeepClone())]), At(at));
 
         /// The cloud saved every record that waits to upload, at the version the
@@ -109,9 +109,9 @@ public sealed partial class BrowserContractsTests {
         /// stored format, repaired, as the device that holds `local` shows it.
         public JsonObject Materialize(JsonObject local) {
             var now = At(1_000_000);
-            var records = NativeSyncEvaluator.Reconcile(Journal.Records).Select(record => record!.AsObject()).ToArray();
+            var records = NativeSyncEvaluator.Reconcile(Journal.Records);
             var session = StoredSessionMaintenance.Materialize(Canonical(local), Journal.Preferences, records, now);
-            return StoredSessionMaintenance.Repair(session, now, ids: new TestIds())["session"]!.AsObject();
+            return StoredSessionMaintenance.Repair(session, now, ids: new TestIds());
         }
 
         /// The record of `kind` with identity `id`, or null when the journal

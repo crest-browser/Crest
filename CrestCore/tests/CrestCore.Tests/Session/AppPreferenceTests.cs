@@ -117,6 +117,6 @@ public sealed partial class BrowserContractsTests {
         session["appPreferences"] = new JsonObject { ["startupBehavior"] = "lastActiveTab", ["futureChoice"] = 3 };
         var journal = new NativeSyncJournal(Bytes(JournalDocument(SyncTabRecord(fixture.Tab, fixture.Space, 1, Guid.NewGuid()))));
         var transition = Transition(journal, session.DeepClone(), new JsonArray(), replacing: true, now: 800000000.0);
-        Assert.True(JsonNode.DeepEquals(session["appPreferences"], transition.Materialization["session"]!["appPreferences"]));
+        Assert.Equal(StoredSessionCodec.DecodeSession(session).AppPreferences, transition.Session.AppPreferences);
     }
 }

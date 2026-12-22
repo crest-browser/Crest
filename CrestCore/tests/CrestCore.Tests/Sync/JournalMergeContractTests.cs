@@ -259,14 +259,14 @@ public sealed partial class BrowserContractsTests {
         JsonArray Built() => new IncomingSyncRecords(cloud).Batch();
         JsonArray Parsed() => JsonNode.Parse(Built().ToJsonString())!.AsArray();
         UploadedRecord[] uploaded = [.. cloud.Select(record => new UploadedRecord(new(record.Kind, record.Id), record.Version))];
-        var canonical = Canonical(session);
+        var canonical = StoredSessionCodec.DecodeSession(session);
 
         foreach (var update in new Func<JsonArray, NativeSyncJournal>[] {
             records => local.Journal.Merge(records, At(1_000)),
             records => local.Journal.Replace(records),
-            records => local.Journal.Overwrite(canonical.DeepClone().AsObject(), records, At(1_000)),
+            records => local.Journal.Overwrite(canonical, records, At(1_000)),
             records => local.Journal.Merge(records, At(1_000)).Acknowledge(uploaded),
-            records => local.Journal.Replace(records).Stage(canonical.DeepClone().AsObject(), SyncDeletionReason.Superseded, At(1_000))
+            records => local.Journal.Replace(records).Stage(canonical, SyncDeletionReason.Superseded, At(1_000))
         }) {
             Assert.Equal(update(Parsed()).Read(), update(Built()).Read());
         }

@@ -113,8 +113,7 @@ public sealed partial class NativeSessionAuthority {
                 || session.ViewedSpace(spaceId) is not { } space
                 || space.Tabs.All(tab => tab.Id != tabId)) return null;
             if (IsLockedUnderGate(space)) throw new Rejected(new SpaceLocked(spaceId));
-            // The stored spelling of the time, so the next load reads the same value.
-            var at = StoredSessionCodec.Date(StoredSessionCodec.Seconds(now));
+            var at = StoredSessionCodec.Stamp(now);
             next = session.Replacing(space with {
                 Tabs = [.. space.Tabs.Select(tab => tab.Id == tabId ? tab with { LastActivatedAt = at } : tab)]
             });

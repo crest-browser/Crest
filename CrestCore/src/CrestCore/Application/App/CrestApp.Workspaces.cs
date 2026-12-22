@@ -55,7 +55,7 @@ public sealed partial class CrestApp {
     /// has no seed: one Space of its kind's template, or the practice Space
     /// for the practice, stamped as the session stores the time.
     internal SessionState Template(WorkspaceKind kind) {
-        var now = StoredSessionCodec.Date(StoredSessionCodec.Seconds(clock.Now));
+        var now = StoredSessionCodec.Stamp(clock.Now);
         var template = kind.IsPractice ? SpaceTemplate.Practice : SpaceTemplate.For(kind.IsPrivate);
         var space = template.Make(ids.Next(), ids.Next(), ids.Next, number: 1, now);
         return new([space], DefaultSpaceId: null, DisposableSeedMarker: null, SpaceDeletions: [], AppPreferences: null);

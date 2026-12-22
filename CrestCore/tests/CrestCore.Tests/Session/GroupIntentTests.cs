@@ -193,7 +193,7 @@ public sealed partial class BrowserContractsTests {
     public void AGroupAnotherDeviceEmptiedWaitsOutOfSightWithItsRecordKept() {
         const double now = 811679532;
         var f = new BatchSpace();
-        var grouped = StoredSessionMaintenance.Repair(f.Session.DeepClone().AsObject(), now)["session"]!;
+        var grouped = StoredSessionMaintenance.Repair(f.Session.DeepClone().AsObject(), now);
         grouped["spaces"]![0]!["folders"]!.AsArray().Single(folder => JsonNode.DeepEquals(folder!["id"], SwiftId(f.OpenFolder)))!
             ["isGroup"] = true;
         var emptied = grouped.DeepClone();
@@ -204,7 +204,7 @@ public sealed partial class BrowserContractsTests {
         gone["spaces"]![0]!["folders"]!.AsArray().Remove(gone["spaces"]![0]!["folders"]!.AsArray()
             .Single(folder => JsonNode.DeepEquals(folder!["id"], SwiftId(f.OpenFolder))));
         NativeSyncJournal Staged(NativeSyncJournal journal, JsonNode session, SyncDeletionReason reason, params Guid[] emptying) =>
-            journal.Stage(session.DeepClone().AsObject(), reason, now,
+            journal.Stage(StoredSessionCodec.DecodeSession(session.AsObject()), reason, now,
                 emptied: emptying.Select(SyncRecordKind.Folder.RecordName).ToHashSet(StringComparer.Ordinal));
         JsonNode Records(NativeSyncJournal journal) => JsonNode.Parse(journal.Read())!["records"]!;
         var sender = Staged(NativeSyncJournal.Fresh(Guid.NewGuid()), grouped, SyncDeletionReason.Superseded);

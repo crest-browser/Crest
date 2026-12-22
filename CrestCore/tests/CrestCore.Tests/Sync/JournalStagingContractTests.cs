@@ -114,7 +114,7 @@ public sealed partial class BrowserContractsTests {
             journal.Pending.Order(StringComparer.Ordinal));
         Assert.All(journal.Values(SyncRecordKind.Space).Concat(journal.Values(SyncRecordKind.Tab)),
             value => Assert.Matches("^[0-9a-f]{16}$", value["orderToken"]!.GetValue<string>()));
-        var repaired = StoredSessionMaintenance.Repair(Canonical(session), At(1_000_000), ids: new TestIds())["session"]!;
+        var repaired = StoredSessionMaintenance.Repair(Canonical(session), At(1_000_000), ids: new TestIds());
         Assert.Equal(StoredSessionCodec.DecodeSession(repaired), StoredSessionCodec.DecodeSession(journal.Materialize(session)));
     }
 

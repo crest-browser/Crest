@@ -40,7 +40,7 @@ public sealed partial class NativeSessionAuthority {
         ArgumentNullException.ThrowIfNull(intent);
         ArgumentNullException.ThrowIfNull(ids);
         try {
-            if (intent.MovedAcross(this, Stamp(now), commits: true)) return;
+            if (intent.MovedAcross(this, StoredSessionCodec.Stamp(now), commits: true)) return;
         } catch (StorageException error) {
             throw new Rejected(new SaveFailed(error.Reason));
         }
@@ -50,7 +50,7 @@ public sealed partial class NativeSessionAuthority {
         // The edit is accepted, or reserved while it is saved, under the lock
         // that computed it, so nothing else can commit in between.
         lock (Gate) {
-            edit = Edit(intent, Stamp(now), ids, pages);
+            edit = Edit(intent, StoredSessionCodec.Stamp(now), ids, pages);
             if (edit is null) return;
             if (edit.Sweep is { } sweep) lastSweep = sweep;
             previous = session;
@@ -87,7 +87,7 @@ public sealed partial class NativeSessionAuthority {
     internal void Check(SessionIntent intent, DateTimeOffset now, IIdSource ids, Pages? pages = null) {
         ArgumentNullException.ThrowIfNull(intent);
         ArgumentNullException.ThrowIfNull(ids);
-        if (!intent.MovedAcross(this, Stamp(now), commits: false)) lock (Gate) _ = Edit(intent, Stamp(now), ids, pages);
+        if (!intent.MovedAcross(this, StoredSessionCodec.Stamp(now), commits: false)) lock (Gate) _ = Edit(intent, StoredSessionCodec.Stamp(now), ids, pages);
     }
 
     /// Throws the `Rejected` that would refuse `intent` on `basis` at `now`,
@@ -96,7 +96,7 @@ public sealed partial class NativeSessionAuthority {
         ArgumentNullException.ThrowIfNull(basis);
         ArgumentNullException.ThrowIfNull(intent);
         ArgumentNullException.ThrowIfNull(ids);
-        if (!intent.MovedAcross(this, Stamp(now), commits: false)) lock (Gate) _ = Edit(basis, intent, Stamp(now), ids, pages);
+        if (!intent.MovedAcross(this, StoredSessionCodec.Stamp(now), commits: false)) lock (Gate) _ = Edit(basis, intent, StoredSessionCodec.Stamp(now), ids, pages);
     }
 
     /// The edit an intent makes to the accepted session, validated, or null
@@ -186,9 +186,6 @@ public sealed partial class NativeSessionAuthority {
     /// as the link preferences of the device that shows this session say, or
     /// as they start for a session no device shows.
     internal bool FollowsMovedTabs => device?.FollowsMovedTabs ?? LinkPreferences.Default.FollowsMovedTabs;
-
-    /// `now` as the session stores it, so the next load reads the same value.
-    private static DateTimeOffset Stamp(DateTimeOffset now) => StoredSessionCodec.Date(StoredSessionCodec.Seconds(now));
 
     #endregion
 }

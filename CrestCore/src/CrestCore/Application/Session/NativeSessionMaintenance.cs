@@ -1,14 +1,12 @@
-using System.Text.Json.Nodes;
-
 using CrestCore.Contracts;
 using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
-/// Checkpoint repair and retention operate on detached sessions, at the stored
-/// session's JSON boundary; a `SessionRepair` mends each Space. Native image
-/// bytes never enter the session; the result identifies which live assets to
-/// reattach, even when repair changed a colliding tab or Space identity.
+/// Checkpoint repair and retention operate on detached sessions; a
+/// `SessionRepair` mends each Space. Native image bytes never enter the session;
+/// the result identifies which live assets to reattach, even when repair changed
+/// a colliding tab or Space identity.
 public static class NativeSessionMaintenance {
     #region Types
 
@@ -18,18 +16,6 @@ public static class NativeSessionMaintenance {
     #endregion
 
     #region Actions - Session maintenance
-
-    /// A repaired session with the positional references to the native assets
-    /// each of its tabs keeps: `{"session", "assets"}`.
-    internal static JsonObject Answer(SessionState repaired, IReadOnlyList<TabOrigin> origins) => new() {
-        ["session"] = StoredSessionCodec.Encode(repaired),
-        ["assets"] = new JsonArray(origins.Select(origin => (JsonNode?)new JsonObject {
-            ["spaceIndex"] = origin.SpaceIndex,
-            ["tabIndex"] = origin.TabIndex,
-            ["sourceSpaceID"] = StoredSessionCodec.WrappedIdentity(origin.SourceSpaceId),
-            ["sourceTabID"] = StoredSessionCodec.WrappedIdentity(origin.SourceTabId)
-        }).ToArray())
-    };
 
     /// Each tab of `repaired` whose identity `Repair` changed, with the tab
     /// whose native assets it keeps.
@@ -83,7 +69,7 @@ public static class NativeSessionMaintenance {
     /// Throws `Rejected` with `InvalidSession` naming the first rule it
     /// breaks that the repair cannot mend.
     internal static SessionState RepairSeed(SessionState seed, DateTimeOffset now, IIdSource ids, out IReadOnlyList<TabOrigin> origins) {
-        var stamped = StoredSessionCodec.Date(StoredSessionCodec.Seconds(now));
+        var stamped = StoredSessionCodec.Stamp(now);
         SessionState repaired;
         try {
             repaired = Repair(seed, stamped, null, ids, out origins);

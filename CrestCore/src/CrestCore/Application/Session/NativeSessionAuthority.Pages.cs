@@ -48,7 +48,7 @@ public sealed partial class NativeSessionAuthority {
         SessionState next;
         SessionTabEvents events;
         try {
-            var now = Stamp(edit.At);
+            var now = StoredSessionCodec.Stamp(edit.At);
             if (edit.Apply(original, now) is not { } edited) return null;
             events = new SessionTabEvents([], edited.Favicon,
                 SavedImages: edited.SavedImage is { } saved ? [saved] : null);

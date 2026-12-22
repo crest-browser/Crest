@@ -205,10 +205,6 @@ internal abstract class SyncPayloadType {
         }).ToArray());
     }
 
-    /// Whether every device can take a tab that `tab`, a tab's value, holds.
-    private static bool PortableTab(JsonNode tab) => SyncedAddress.IncludesTab(tab[StoredSessionCodec.Key.Url]?.GetValue<string>(),
-        tab[StoredSessionCodec.Key.NativeContent] is not null, tab[StoredSessionCodec.Key.SavedUrl]?.GetValue<string>());
-
     /// Whether `preferences` syncs a value placed where `value[member]` says:
     /// the current tabs, or the saved structure.
     private static bool SyncsPlaced(JsonNode preferences, JsonObject value, string member) =>
@@ -304,7 +300,7 @@ internal abstract class SyncPayloadType {
         public override bool SyncsUnder(JsonNode preferences, JsonObject value) =>
             SyncsPlaced(preferences, value, StoredSessionCodec.Key.Placement);
 
-        public override bool IsPortable(JsonObject value) => PortableTab(value);
+        public override bool IsPortable(JsonObject value) => NativeSyncProjection.PortableTab(value);
 
         public override JsonNode? ParentFolder(JsonObject value) =>
             TabPlacement.Named(value[StoredSessionCodec.Key.Placement]!.GetValue<string>())?.HoldsFolders != false
@@ -360,7 +356,7 @@ internal abstract class SyncPayloadType {
 
         public override JsonObject Subject(JsonObject value) => value[StoredSessionCodec.Key.Tab]!.AsObject();
 
-        public override bool IsPortable(JsonObject value) => PortableTab(Subject(value));
+        public override bool IsPortable(JsonObject value) => NativeSyncProjection.PortableTab(Subject(value));
 
         public override JsonObject Holding(JsonNode tab) => new() { [StoredSessionCodec.Key.Tab] = tab.DeepClone() };
     }
