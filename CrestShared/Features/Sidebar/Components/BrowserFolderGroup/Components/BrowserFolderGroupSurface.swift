@@ -278,18 +278,11 @@ private struct BrowserDeferredFolderHeaderPresentations: View {
                     reset: { interaction.folderSymbol.wrappedValue = "folder" }
                 )
             )
-            .confirmationDialog(
-                "Delete \(folder.shownTitle)?",
-                isPresented: gated(interaction.isConfirmingDeletion),
-                titleVisibility: .visible
-            ) {
-                Button("Delete Folder", role: .destructive) {
-                    interaction.deleteFolder()
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                BrowserFolderDeletionMessage(folder: folder, space: space)
-            }
+            .modifier(
+                BrowserFolderDeletionDialog(
+                    folder: folder, space: space, isPresented: gated(interaction.isConfirmingDeletion),
+                    delete: interaction.deleteFolder)
+            )
             .onAppear { isReady = true }
     }
 
@@ -300,6 +293,32 @@ private struct BrowserDeferredFolderHeaderPresentations: View {
                 if !next { binding.wrappedValue = false }
             }
         )
+    }
+}
+
+/// Asks before deleting a folder, which takes every tab and folder inside it
+/// along, wherever the folder offers Delete.
+struct BrowserFolderDeletionDialog: ViewModifier {
+    // MARK: - Variables
+
+    let folder: FolderStateModel
+    let space: SpaceModel
+    @Binding var isPresented: Bool
+    let delete: () -> Void
+
+    // MARK: - Actions - Presentation
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(
+            "Delete \(folder.shownTitle)?",
+            isPresented: $isPresented,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Folder", role: .destructive, action: delete)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            BrowserFolderDeletionMessage(folder: folder, space: space)
+        }
     }
 }
 

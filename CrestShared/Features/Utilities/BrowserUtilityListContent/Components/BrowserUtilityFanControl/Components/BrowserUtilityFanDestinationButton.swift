@@ -94,6 +94,8 @@ struct BrowserUtilityNotificationBadge: View {
     private static let progressLineWidth: CGFloat = 1.5
     /// The room between the badge and its ring.
     private static let progressGap: CGFloat = 1.5
+    /// How far the ring stands out past the badge.
+    static let ringReach = progressGap + progressLineWidth
 
     // MARK: - Variables
 

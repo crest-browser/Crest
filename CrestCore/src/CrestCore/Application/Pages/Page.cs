@@ -229,6 +229,14 @@ internal sealed class Page {
     public bool AwaitsFirstLoad => Phase == PagePhase.Opening
         || Phase == PagePhase.Live && documentUrl is null && shown.Url is null && shown.PendingUrl is null;
 
+    /// Whether the page is a tab another tab's page opened with no web
+    /// address to load, which has loaded nothing and heads to no web page, as
+    /// an engine leaves a script's new window for an app link while it hands
+    /// the link over.
+    internal bool IsBlankOpenedTab => OpenedByPage && OpenerTabId is not null && TabId is not null && requested is null
+        && (Phase == PagePhase.Opening || Phase == PagePhase.Live && documentUrl is null && shown.Url is null
+            && (shown.PendingUrl is null || new WebAddress(shown.PendingUrl).Origin is null));
+
     /// The document's navigation is recorded, or ended with nothing to record.
     private bool isRecorded;
 

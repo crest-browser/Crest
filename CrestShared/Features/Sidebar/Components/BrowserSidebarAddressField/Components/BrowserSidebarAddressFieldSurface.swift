@@ -28,6 +28,7 @@ struct BrowserSidebarAddressFieldSurface: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     @Environment(\.spaceChromeAccent) private var spaceAccent
+    @Environment(\.browserAddressFieldDrawsSurface) private var drawsSurface
 
     private var appearance: BrowserAddressAppearance { BrowserDeviceAppearanceStore.shared.address }
     private var accent: Color {
@@ -47,7 +48,9 @@ struct BrowserSidebarAddressFieldSurface: ViewModifier {
                 .padding(.trailing, metrics.horizontalPadding)
         )
         .background {
-            activating(layers)
+            if drawsSurface {
+                activating(layers)
+            }
         }
         .overlay {
             fieldShape
@@ -62,6 +65,7 @@ struct BrowserSidebarAddressFieldSurface: ViewModifier {
                 // The ring is drawn over the field's edge; a click there is
                 // the surface's.
                 .allowsHitTesting(false)
+                .opacity(drawsSurface ? 1 : 0)
         }
     }
 

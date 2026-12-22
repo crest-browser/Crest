@@ -29,7 +29,10 @@ struct BrowserNowPlayingSidebarWidget: View {
         }
         .overlay(alignment: .topTrailing) {
             // Reserve the touch target without increasing the title row height.
-            dismissButton
+            HStack(spacing: 0) {
+                BrowserSidebarWidgetLookChevron()
+                dismissButton
+            }
         }
         .padding(.top, -CrestSpacing.extraSmall)
         .accessibilityLabel("Now Playing")

@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// A Space's pinned extension tiles in the sidebar, in the order the person
-/// left them. Where the strip can be reordered, a tile dragged along it lifts
-/// as a sidebar row does: the window draws it at the pointer, the others close
-/// up around the gap where it would land, and letting go settles it there.
+/// A Space's pinned extension tiles, in the order the person left them: in
+/// the sidebar's strip, or on a layout piece's cells. Where the tiles can be
+/// reordered, one dragged among them lifts as a sidebar row does: the window
+/// draws it at the pointer, the others close up around the gap where it
+/// would land, and letting go settles it there.
 struct BrowserPinnedExtensionActionList: View {
     // MARK: - Types
 
@@ -26,12 +27,13 @@ struct BrowserPinnedExtensionActionList: View {
     var reordering: Reordering?
     /// The Space whose strip this is, whether or not it can be reordered.
     var spaceID: UUID?
+    var arrangement = BrowserPinnedExtensionArrangement.strip
 
     @Environment(BrowserExtensionTileLiftState.self) private var tileLift: BrowserExtensionTileLiftState?
     @Environment(\.sidebarSpaceIsSelected) private var isSelectedSpace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Where the row's first slot is in the window.
-    @State private var rowOrigin = CGPoint.zero
+    /// Where the tiles' room is in the window.
+    @State private var room = CGRect.zero
 
     var body: some View {
         let ordered = orderedActions
@@ -44,12 +46,52 @@ struct BrowserPinnedExtensionActionList: View {
                     action: action,
                     perform: { perform(action, $0) },
                     prepare: { prepare(action) },
-                    presentMenu: { presentMenu(action, $0) }
+                    presentMenu: { presentMenu(action, $0) },
+                    tile: arrangement.tile,
+                    isOnCell: arrangement.isOnCells
                 )
                 .opacity(hidesTile(action.id) ? 0 : 1)
-                .modifier(liftSource(for: action, order: order))
+                .modifier(liftSource(for: action, order: order, layout: layout))
             )
         }
+        Group {
+            if arrangement.isOnCells {
+                // On a layout's cells the piece keeps the room its size
+                // holds, which never scrolls.
+                layout {
+                    ForEach(tiles, id: \.id) { @Sendable tile in
+                        tile.view
+                    }
+                }
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: BrowserSidebarReorderSpace.globalSpace)
+                } action: {
+                    room = $0
+                }
+                .animation(CrestMotion.dragSource.unlessReducingMotion(reduceMotion), value: layout.slots)
+                .environment(\.layoutDirection, .leftToRight)
+            } else {
+                strip(of: tiles, layout: layout)
+            }
+        }
+        .onChange(of: actions.map(\.id), initial: true) { _, ids in
+            if let reordering { tileLift?.engineReported(ids, profileID: reordering.space.profileID) }
+            if let spaceID { tileLift?.stripChanged(to: ids, in: spaceID, isReorderable: isReorderable) }
+        }
+        .onChange(of: isReorderable) { _, isReorderable in
+            guard let spaceID else { return }
+            tileLift?.stripChanged(to: actions.map(\.id), in: spaceID, isReorderable: isReorderable)
+        }
+        .onDisappear {
+            guard let reordering, tileLift?.lift?.spaceID == reordering.space.id else { return }
+            tileLift?.abandon()
+        }
+    }
+
+    /// The sidebar's strip: one row of tiles that scrolls past its width.
+    private func strip(
+        of tiles: [(id: String, view: some View)], layout: BrowserPinnedExtensionSlotLayout
+    ) -> some View {
         GeometryReader { proxy in
             ScrollView(.horizontal) {
                 layout {
@@ -57,10 +99,10 @@ struct BrowserPinnedExtensionActionList: View {
                         tile.view
                     }
                 }
-                .onGeometryChange(for: CGPoint.self) {
-                    $0.frame(in: BrowserSidebarReorderSpace.globalSpace).origin
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: BrowserSidebarReorderSpace.globalSpace)
                 } action: {
-                    rowOrigin = $0
+                    room = $0
                 }
                 .animation(CrestMotion.dragSource.unlessReducingMotion(reduceMotion), value: layout.slots)
                 // The slots run left to right in every language, as the drag
@@ -75,18 +117,6 @@ struct BrowserPinnedExtensionActionList: View {
             }
             .scrollIndicators(.hidden)
             .scrollDisabled(tileLift?.isCarrying == true)
-        }
-        .onChange(of: actions.map(\.id), initial: true) { _, ids in
-            if let reordering { tileLift?.engineReported(ids, profileID: reordering.space.profileID) }
-            if let spaceID { tileLift?.stripChanged(to: ids, in: spaceID, isReorderable: isReorderable) }
-        }
-        .onChange(of: isReorderable) { _, isReorderable in
-            guard let spaceID else { return }
-            tileLift?.stripChanged(to: actions.map(\.id), in: spaceID, isReorderable: isReorderable)
-        }
-        .onDisappear {
-            guard let reordering, tileLift?.lift?.spaceID == reordering.space.id else { return }
-            tileLift?.abandon()
         }
     }
 
@@ -104,7 +134,7 @@ struct BrowserPinnedExtensionActionList: View {
     /// The row's slots for `ids`, with the gap a tile carried from this strip
     /// holds open.
     private func slotLayout(for ids: [String]) -> BrowserPinnedExtensionSlotLayout {
-        var layout = BrowserPinnedExtensionSlotLayout(ids: ids)
+        var layout = BrowserPinnedExtensionSlotLayout(ids: ids, arrangement: arrangement)
         if let reordering, let lift = tileLift?.lift, lift.landing == nil, lift.spaceID == reordering.space.id {
             layout.liftedID = lift.extensionID
             layout.gapIndex = lift.gapIndex
@@ -124,10 +154,12 @@ struct BrowserPinnedExtensionActionList: View {
     }
 
     private func liftSource(
-        for action: BrowserExtensionActionPresentation, order: [String]
+        for action: BrowserExtensionActionPresentation, order: [String], layout: BrowserPinnedExtensionSlotLayout
     ) -> BrowserPinnedExtensionLiftSource {
         BrowserPinnedExtensionLiftSource(
-            action: action, order: order, rowOrigin: rowOrigin,
+            action: action, order: order, room: room,
+            slots: BrowserPinnedExtensionSlotLayout(
+                ids: order, arrangement: layout.arrangement),
             reordering: isReorderable ? reordering : nil, tileLift: tileLift)
     }
 }
@@ -140,8 +172,10 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
     let action: BrowserExtensionActionPresentation
     /// The strip's tiles, in the order it shows them.
     let order: [String]
-    /// Where the strip's first slot is in the window.
-    let rowOrigin: CGPoint
+    /// Where the tiles' room is in the window.
+    let room: CGRect
+    /// How the tiles stand in that room, with none carried.
+    let slots: BrowserPinnedExtensionSlotLayout
     let reordering: BrowserPinnedExtensionActionList.Reordering?
     let tileLift: BrowserExtensionTileLiftState?
 
@@ -181,7 +215,7 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
         }
         tileLift.begin(
             extensionID: action.id, spaceID: reordering.space.id, profileID: reordering.space.profileID,
-            icon: action.icon, frame: BrowserPinnedExtensionSlotLayout.frame(ofSlot: index, from: rowOrigin),
+            icon: action.icon, frame: slots.frame(ofSlot: index, width: room.width, from: room.origin),
             pointer: start, order: order)
         guard let lift = tileLift.lift, lift.extensionID == action.id else {
             isRejected = true
@@ -198,13 +232,14 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
             isRejected = false
         }
         guard ownsLift, let reordering, let tileLift, tileLift.isCarrying, let lift = tileLift.lift else { return }
-        let frame = BrowserPinnedExtensionSlotLayout.frame(ofSlot: lift.gapIndex, from: rowOrigin)
+        let frame = slots.frame(ofSlot: lift.gapIndex, width: room.width, from: room.origin)
         guard let move = tileLift.drop(landingAt: frame) else { return }
         reordering.move(move.extensionID, move.beforeID)
     }
 
     private func gapIndex(at location: CGPoint, grabbing grabOffset: CGSize) -> Int {
-        BrowserPinnedExtensionSlotLayout.slot(
-            at: location.x - grabOffset.width, originX: rowOrigin.x, count: order.count)
+        slots.slot(
+            at: CGPoint(x: location.x - grabOffset.width, y: location.y - grabOffset.height), width: room.width,
+            from: room.origin)
     }
 }

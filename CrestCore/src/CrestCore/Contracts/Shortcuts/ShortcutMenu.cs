@@ -18,8 +18,10 @@ public sealed class ShortcutMenu {
         [ShortcutCommand.PrintPage]
     ]);
     public static readonly ShortcutMenu View = new(name: "view", title: "View", symbol: "eye", groups: [
-        [ShortcutCommand.ToggleSidebar, ShortcutCommand.CollapseAllFolders, ShortcutCommand.ToggleTranslationToolbar],
-        [ShortcutCommand.ShowHistory, ShortcutCommand.ShowArchive, ShortcutCommand.ShowDownloads]
+        [ShortcutCommand.ToggleSidebar, ShortcutCommand.TogglePageOnly, ShortcutCommand.CollapseAllFolders,
+            ShortcutCommand.ToggleTranslationToolbar],
+        [ShortcutCommand.ShowHistory, ShortcutCommand.ShowArchive, ShortcutCommand.ShowDownloads],
+        [ShortcutCommand.CustomizeLayout]
     ]);
     public static readonly ShortcutMenu Navigate = new(name: "navigate", title: "Navigate", symbol: "safari", groups: [
         [ShortcutCommand.OpenLocation],
