@@ -136,11 +136,6 @@ struct BrowserWebPageSurface: View {
                 offScreenShareRequest
                     .zIndex(BrowserWebPageSurfaceMetrics.sharePickerZIndex)
             }
-
-            if let feedback = page.developerCaptureFeedback {
-                BrowserDeveloperCaptureFeedbackView(feedback: feedback)
-                    .zIndex(BrowserWebPageSurfaceMetrics.feedbackZIndex)
-            }
         }
         .animation(reduceMotion ? nil : CrestMotion.step, value: page.elementPicker.isActive)
         .onChange(of: page.live.documentURL) {

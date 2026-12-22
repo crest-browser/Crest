@@ -193,8 +193,6 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     /// answer while it shows, which an agent using the tab may read and, all
     /// but a leave-page question, answer.
     var scriptDialog: ScriptDialogAsked?
-    private(set) var developerCaptureFeedback: BrowserDeveloperCaptureFeedback?
-    private(set) var developerCaptureFeedbackRevision = 0
     /// The pool that owns this page. Weak because the pool owns the page.
     @ObservationIgnored weak var host: BrowserPagePool?
     @ObservationIgnored var windowRouting: BrowserPageWindowRouting?
@@ -762,9 +760,9 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
                 guard Self.copyImageToPasteboard(image) else {
                     throw BrowserDeveloperCaptureError.encodingFailed
                 }
-                presentDeveloperCaptureFeedback(.captureCopied)
+                BrowserNoticeCenter.shared.post(.captureCopied)
             } catch {
-                presentDeveloperCaptureFeedback(.captureFailed)
+                BrowserNoticeCenter.shared.post(.captureFailed)
             }
         }
     }
@@ -777,9 +775,9 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
                 guard Self.copyImageToPasteboard(image) else {
                     throw BrowserDeveloperCaptureError.encodingFailed
                 }
-                presentDeveloperCaptureFeedback(.fullPageCopied)
+                BrowserNoticeCenter.shared.post(.fullPageCaptureCopied)
             } catch {
-                presentDeveloperCaptureFeedback(.fullPageFailed)
+                BrowserNoticeCenter.shared.post(.fullPageCaptureFailed)
             }
         }
     }
@@ -805,15 +803,11 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
                 try await Task.detached(priority: .userInitiated) {
                     try data.write(to: destinationURL, options: .atomic)
                 }.value
-                presentDeveloperCaptureFeedback(.portraitSaved)
+                BrowserNoticeCenter.shared.post(.portraitCaptureSaved)
             } catch {
-                presentDeveloperCaptureFeedback(.portraitFailed)
+                BrowserNoticeCenter.shared.post(.portraitCaptureFailed)
             }
         }
-    }
-
-    func dismissDeveloperCaptureFeedback() {
-        developerCaptureFeedback = nil
     }
 
     private var findExecutor: any BrowserFindExecuting {
@@ -976,9 +970,7 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     // MARK: - Actions - Sharing and export
 
     func copyDeveloperPageLink() {
-        if copyPageLink() {
-            presentDeveloperCaptureFeedback(.urlCopied)
-        }
+        if copyPageLink() { BrowserNoticeCenter.shared.post(.urlCopied) }
     }
 
     /// The whole page as an image `snapshotWidth` points wide, or as wide in
@@ -1097,11 +1089,6 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
             context?.restoreGraphicsState()
             return true
         }
-    }
-
-    private func presentDeveloperCaptureFeedback(_ feedback: BrowserDeveloperCaptureFeedback) {
-        developerCaptureFeedback = feedback
-        developerCaptureFeedbackRevision &+= 1
     }
 
     /// Shows the share sheet for the page's link: out of `anchor`, the

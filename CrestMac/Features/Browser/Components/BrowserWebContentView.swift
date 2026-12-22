@@ -1,11 +1,6 @@
 import SwiftUI
 
 struct BrowserWebContentView: View {
-    // MARK: - Static Variables
-
-    /// How long a developer capture's confirmation stays on screen.
-    private static let developerFeedbackDuration: Duration = .seconds(1.6)
-
     // MARK: - Variables
 
     let page: BrowserPage
@@ -68,9 +63,6 @@ struct BrowserWebContentView: View {
                 isReaderActive: page.readerModeState.isActive
             )
         )
-        .onChange(of: page.developerCaptureFeedbackRevision) { _, revision in
-            dismissDeveloperFeedback(after: revision)
-        }
     }
 
     /// Shows the tab at the other end of the page's tab sharing, as clicking
@@ -127,14 +119,5 @@ struct BrowserWebContentView: View {
         if isQuickWindowPage { return true }
         guard pages.activePage === page, let space = browser.shownSpace else { return false }
         return space.id == page.spaceID && space.profileID == page.profileID
-    }
-
-    private func dismissDeveloperFeedback(after revision: Int) {
-        guard revision > 0 else { return }
-        Task { @MainActor in
-            try? await Task.sleep(for: Self.developerFeedbackDuration)
-            guard page.developerCaptureFeedbackRevision == revision else { return }
-            page.dismissDeveloperCaptureFeedback()
-        }
     }
 }
