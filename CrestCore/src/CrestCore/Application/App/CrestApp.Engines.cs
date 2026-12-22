@@ -82,14 +82,7 @@ public sealed partial class CrestApp {
     public void Report(Engine engine, EngineEvent report) {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(report);
-        lock (gate) {
-            var changes = new ChangeFeed();
-            report.Route(this, engine, changes);
-            foreach (var change in changes.Published) Announce(change);
-        }
-        WakeIfOwed();
-        WakeForRequestedTurn();
-        Deliver();
+        Commit(changes => report.Route(this, engine, changes));
     }
 
     /// A report that moved a page to another engine, or offered one that may

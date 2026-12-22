@@ -325,6 +325,11 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(LoginVaultStatus.Success, host.Session.ReofferSave(context, completed, out var second));
         Assert.NotEqual(first.Handle, second!.Handle);
         Assert.Equal(LoginVaultStatus.Success, host.Session.NeverSave(context, second.Handle));
+        // The choice, and the page state that was already waiting, reach the interface.
+        var drained = host.App.Drain();
+        Assert.Contains(drained, change => change is PageChanged { Page.Id: var pageId } && pageId == context.PageId);
+        Assert.Contains(drained, change => change is SpaceSettingsChanged settings && settings.SpaceId == host.Space
+            && settings.Settings.CredentialPreferences.NeverSavedSites.Contains(VaultLoginOrigin));
         Assert.False(host.Session.HoldsSave(context));
         Assert.Equal(LoginVaultStatus.NoOffer, host.Session.Capture(context, VaultLoginTarget, submit, SyntheticLoginValue));
         Assert.Empty(host.Profile.Vault.Inventory([host.Space]).Entries);
