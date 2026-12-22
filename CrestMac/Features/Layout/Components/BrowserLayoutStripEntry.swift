@@ -106,6 +106,8 @@ struct BrowserLayoutStripEntry: View {
     /// stands open, each growing in from 80% as it opens.
     private var folder: some View {
         let headingWidth = fit.headingWidth(of: item.id)
+        let folder = space.folders.model(item.row.id)
+        let kind = folder?.kind ?? .folder
         return HStack(spacing: BrowserLayoutPlan.gutter) {
             BrowserLayoutTabChip(
                 model: model, space: space, row: item.row, isRail: false, glidesSelection: glidesSelection,
@@ -140,11 +142,11 @@ struct BrowserLayoutStripEntry: View {
         // corners.
         .modifier(
             BrowserFolderHighlightSurface(
-                color: space.folders.model(item.row.id)?.displayColor ?? .folderDefault,
+                color: folder?.displayColor ?? .folderDefault,
                 intensity: space.settings.look.folderColorIntensity,
                 textColorMode: space.settings.look.shownTextColorMode,
                 showsFill: true,
-                showsBorders: BrowserDeviceAppearanceStore.shared[keyPath: BrowserFolderKind.folder.showsBorders],
+                showsBorders: BrowserDeviceAppearanceStore.shared[keyPath: kind.showsBorders],
                 insetsSurface: false, outset: holder?.reach(ofBand: itemID) ?? EdgeInsets(),
                 cornerRadius: BrowserLayoutPlan.chipRadius)
         )

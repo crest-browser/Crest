@@ -479,9 +479,11 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     }
 
     /// The corners of the plate under `kind` in `form`: round the tiles of
-    /// the pinned tabs down a side, as far out as the plate holds them in.
+    /// the pinned tabs, at the plate's edge across a bar and down a rail, and
+    /// down a side as far out as the plate holds them in.
     static func plateRadius(of kind: LayoutPieceKind, in form: BrowserLayoutPieceForm) -> CGFloat {
-        guard kind.role.standsAsPins, form == .column else { return BrowserLayoutPlan.plateRadius }
+        guard kind.role.standsAsPins else { return BrowserLayoutPlan.plateRadius }
+        guard form == .column else { return max(0, BrowserLayoutPlan.chipRadius - plateInset) }
         return BrowserSidebarMetrics.layerCornerRadius() + BrowserLayoutPlan.tileInset - plateInset
     }
 
