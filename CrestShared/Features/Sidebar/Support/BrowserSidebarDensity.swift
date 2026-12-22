@@ -11,8 +11,6 @@ struct BrowserSidebarDensity: Equatable, Sendable {
     // MARK: - Static Variables
 
     static let scaleRange: ClosedRange<Double> = 0.6...1.4
-    /// The steps the tab size moves in.
-    static let scaleStep = 0.1
     /// How far text and icons follow the size, as a share of how far rows do.
     private static let contentResponse = 0.5
     /// The sizes the presets before the slider stored, which sit between its

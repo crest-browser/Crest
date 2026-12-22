@@ -88,7 +88,7 @@ struct MobileRegularPageSurface: View {
                 hasSelectedSpace: model.browser.shownSpace != nil,
                 handleWebContentInteraction: {
                     model.navigation.utilityPresentation
-                        .handleInteraction(.webContent)
+                        .dismiss()
                     model.navigation.handleRegularPageInteraction()
                 },
                 frameInsets: controlPlacement.pageInsets,
@@ -107,7 +107,7 @@ struct MobileRegularPageSurface: View {
                     compactToolbarIsHidden: compactToolbarIsHidden,
                     handleWebContentInteraction: {
                         model.navigation.utilityPresentation
-                            .handleInteraction(.webContent)
+                            .dismiss()
                         model.navigation.handleRegularPageInteraction()
                     },
                     submitAddress: submitAddress,

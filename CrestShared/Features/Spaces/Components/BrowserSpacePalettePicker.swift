@@ -7,24 +7,8 @@ import SwiftUI
 struct BrowserSpacePalettePicker: View {
     // MARK: - Variables
 
-    /// Whether the Space, or every Space the picker colors, wears a palette.
-    let isWorn: (BrowserSpacePalette) -> Bool
-    /// Gives the Space, or every Space the picker colors, a palette.
-    let choose: (BrowserSpacePalette) -> Void
-
-    // MARK: - Initializers
-
-    /// A picker for one Space's look.
-    init(branding: Binding<SpaceBranding>) {
-        isWorn = { $0.isWorn(by: branding.wrappedValue) }
-        choose = { branding.wrappedValue = $0.applying(to: branding.wrappedValue) }
-    }
-
-    /// A picker that colors as `choose` does, such as every Space setup makes.
-    init(isWorn: @escaping (BrowserSpacePalette) -> Bool, choose: @escaping (BrowserSpacePalette) -> Void) {
-        self.isWorn = isWorn
-        self.choose = choose
-    }
+    /// The look of the Space the picker colors.
+    @Binding var branding: SpaceBranding
 
     // MARK: - Actions - Drawing
 
@@ -44,9 +28,10 @@ struct BrowserSpacePalettePicker: View {
         ) {
             ForEach(BrowserSpacePalette.all) { palette in
                 CrestSelectableCard(
-                    isSelected: isWorn(palette), accessibilityLabel: Text(palette.title), density: .compact, tint: nil
+                    isSelected: palette.isWorn(by: branding), accessibilityLabel: Text(palette.title),
+                    density: .compact, tint: nil
                 ) {
-                    choose(palette)
+                    branding = palette.applying(to: branding)
                 } content: {
                     VStack(spacing: CrestSpacing.extraSmall) {
                         swatch(palette)

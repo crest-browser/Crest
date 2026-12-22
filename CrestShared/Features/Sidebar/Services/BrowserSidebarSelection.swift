@@ -56,11 +56,6 @@ enum BrowserSidebarSelection {
         return units
     }
 
-    /// The same units, of tabs alone.
-    static func units(in browser: BrowserStore) -> [[UUID]] {
-        itemUnits(in: browser).map { $0.compactMap(\.tabID) }.filter { !$0.isEmpty }
-    }
-
     /// Selects the visible units of the Space that opened the menu.
     static func selectAll(in browser: BrowserStore, spaceID: UUID, sections: Set<TabPlacement>?) {
         guard browser.selectedSpaceID == spaceID else { return }

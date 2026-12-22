@@ -123,25 +123,8 @@ enum BrowserTabEmojiChoices {
             .filter { $0.matches(query) }
     }
 
-    static func choices(
-        in category: BrowserEmojiCategory,
-        matching query: String = "",
-        maximumVersion: Double
-    ) -> [BrowserTabEmojiChoice] {
-        groupedChoices(in: category, maximumVersion: maximumVersion)
-            .filter { $0.matches(query) }
-    }
-
     static func matching(_ query: String) -> [BrowserTabEmojiChoice] {
         all.filter { $0.matches(query) }
-    }
-
-    static func matching(
-        _ query: String,
-        maximumVersion: Double
-    ) -> [BrowserTabEmojiChoice] {
-        flatChoices(maximumVersion: maximumVersion)
-            .filter { $0.matches(query) }
     }
 
     private static let catalog: BrowserEmojiCatalogDocument = {

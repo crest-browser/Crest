@@ -44,12 +44,6 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
     var libraryViewTitle: LocalizedStringResource { core.libraryViewTitle }
     var filterLabel: LocalizedStringResource { core.filterLabel }
 
-    /// The filters the surface's menu offers, everything first.
-    var filters: [UtilityFilter] { core.filters }
-
-    /// The filter menu also offers to clear the Space's history.
-    var clearsHistory: Bool { core.clearsHistory }
-
     /// Whether the surface gathers the other lists, so its rows mark which
     /// kind of record each is.
     var mixesRecords: Bool { core.gathersLists }
@@ -74,12 +68,6 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
     /// Space's crest, in the core's words.
     func searchPrompt(in spaceName: String) -> String {
         String(format: String(localized: core.spaceSearchPromptFormat), locale: .current, spaceName)
-    }
-
-    /// `filter` when this surface offers it, and otherwise the filter that
-    /// shows everything, as the core reads it.
-    func offered(_ filter: UtilityFilter) -> UtilityFilter {
-        filters.contains(filter) ? filter : .everything
     }
 
     // MARK: - Actions - Equality

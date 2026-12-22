@@ -28,10 +28,6 @@ struct BrowserChromeAppearance: Equatable {
         self.windowCornerRadius = windowCornerRadius
     }
 
-    init(sidebarOnRight: Bool = false, borderless: Bool) {
-        self.init(sidebarOnRight: sidebarOnRight, borderWidth: borderless ? 0 : Self.defaultBorderWidth)
-    }
-
     /// The device's choices in a window whose corners have
     /// `windowCornerRadius`. Building it in a view's body tracks the border
     /// width and the sidebar side, as a page frame should.

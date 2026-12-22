@@ -62,7 +62,7 @@ struct MobileSplitColumnsPageSurface: View {
                     failureLayout: .regular,
                     handleInteraction: {
                         model.navigation.utilityPresentation
-                            .handleInteraction(.webContent)
+                            .dismiss()
                         model.navigation.handleRegularPageInteraction()
                     },
                     requestFocus: { model.focusSplitCard(member.id) }
@@ -94,7 +94,7 @@ struct MobileSplitColumnsPageSurface: View {
         }
         .simultaneousGesture(
             TapGesture().onEnded {
-                model.navigation.utilityPresentation.handleInteraction(.webContent)
+                model.navigation.utilityPresentation.dismiss()
                 model.navigation.handleRegularPageInteraction()
             }
         )

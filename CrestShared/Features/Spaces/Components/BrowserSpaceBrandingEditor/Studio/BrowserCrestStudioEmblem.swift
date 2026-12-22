@@ -4,7 +4,6 @@ import SwiftUI
 /// how many of it the crest carries. The stage paints it.
 struct BrowserCrestStudioEmblem: View {
     let context: BrowserCrestStudioContext
-    let symbol: String
     @State private var source: CrestChargeKind
     // The fields each emblem source edits, kept while another source is shown.
     @State var search = ""
@@ -15,9 +14,8 @@ struct BrowserCrestStudioEmblem: View {
     @State var monogramStyle = CrestMonogramStyle.serif
     @State var choosesEmoji = false
 
-    init(context: BrowserCrestStudioContext, symbol: String) {
+    init(context: BrowserCrestStudioContext) {
         self.context = context
-        self.symbol = symbol
         _source = State(initialValue: context.value.crest.resolvedCharge.kind)
     }
 
@@ -79,8 +77,7 @@ struct BrowserCrestStudioEmblem: View {
         Form {
             BrowserCrestStudioEmblem(
                 context: BrowserCrestStudioContext(
-                    branding: $branding, defaults: BrowserSpaceBrandingPreviewFixture.crestBranding, compact: false),
-                symbol: "crown.fill")
+                    branding: $branding, defaults: BrowserSpaceBrandingPreviewFixture.crestBranding))
         }.crestSettingsForm().frame(width: 480, height: 650)
     }
 #endif

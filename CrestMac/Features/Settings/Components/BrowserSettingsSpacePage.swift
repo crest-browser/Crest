@@ -204,7 +204,7 @@ private struct BrowserCrestArtworkCredits: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Artwork Credits").font(.headline)
             ScrollView {
-                Text(BrowserCrestStudioAppearance.credits)
+                Text(HeraldicArtworkCredits.text)
                     .font(.callout)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)

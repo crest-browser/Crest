@@ -22,12 +22,6 @@ struct BrowserStartPage: View {
     let isPrivateBrowsing: Bool
     let selectedTabID: UUID?
     let isSourceAvailable: (BrowserTabRuntimeAssignment) -> Bool
-    let selectTab:
-        (
-            BrowserTabRuntimeAssignment,
-            BrowserTabRuntimeAssignment
-        ) -> Bool
-    let openURL: (BrowserTabRuntimeAssignment, URL) -> Bool
     let isCommandPaletteObscured: Bool
     let layout: BrowserStartPageLayout
     /// Bumped by a shell whose address field asks the palette to take focus

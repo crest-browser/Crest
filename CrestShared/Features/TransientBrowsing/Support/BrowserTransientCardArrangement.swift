@@ -109,9 +109,6 @@ struct BrowserTransientCardArrangement: Hashable, Identifiable, Sendable {
         cardCornerRadius: 15, cardBorderOpacity: 0.18, cardElevation: .floatingPage,
         fadesScrim: false)
 
-    /// Every arrangement.
-    static let all: [BrowserTransientCardArrangement] = [pointer, sheet, canvas]
-
     // MARK: - Variables
 
     let name: String

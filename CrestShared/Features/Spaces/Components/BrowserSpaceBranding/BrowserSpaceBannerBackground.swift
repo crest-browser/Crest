@@ -7,25 +7,6 @@ struct BrowserSpaceBannerBackground: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
 
-    private let previewReduceTransparency: Bool?
-    private let previewContrast: ColorSchemeContrast?
-
-    init(branding: SpaceBranding) {
-        self.branding = branding
-        previewReduceTransparency = nil
-        previewContrast = nil
-    }
-
-    init(
-        previewBranding branding: SpaceBranding,
-        reduceTransparency: Bool,
-        contrast: ColorSchemeContrast
-    ) {
-        self.branding = branding
-        previewReduceTransparency = reduceTransparency
-        previewContrast = contrast
-    }
-
     var body: some View {
         GeometryReader { geometry in
             ZStack {
@@ -47,7 +28,7 @@ struct BrowserSpaceBannerBackground: View {
                 }
 
                 if branding.textureStrength > 0 {
-                    CrestTextureGrain(reducesTransparency: effectiveReduceTransparency)
+                    CrestTextureGrain(reducesTransparency: reduceTransparency)
                         .opacity(branding.textureStrength * CrestGrainMetrics.fullOpacity)
                 }
             }
@@ -73,20 +54,12 @@ struct BrowserSpaceBannerBackground: View {
     }
 
     private var fieldOpacity: Double {
-        Self.fieldOpacity(branding, reduceTransparency: effectiveReduceTransparency)
+        Self.fieldOpacity(branding, reduceTransparency: reduceTransparency)
     }
 
     private var readabilityOpacity: Double {
         Self.readabilityOpacity(
-            branding, reduceTransparency: effectiveReduceTransparency, contrast: effectiveContrast)
-    }
-
-    private var effectiveReduceTransparency: Bool {
-        previewReduceTransparency ?? reduceTransparency
-    }
-
-    private var effectiveContrast: ColorSchemeContrast {
-        previewContrast ?? contrast
+            branding, reduceTransparency: reduceTransparency, contrast: contrast)
     }
 
     /// Palette samples under the same base and readability layers as the banner.

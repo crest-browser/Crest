@@ -19,26 +19,26 @@ struct BrowserCrestStudioStep: Hashable, Identifiable, Sendable {
     // MARK: - Static Variables
 
     static let shape = BrowserCrestStudioStep(
-        kind: .shape, name: "shape", title: "Shape", symbol: "shield", isCrestOnly: true,
+        kind: .shape, name: "shape", title: "Shape", symbol: "shield",
         summary: { $0.crest.backplate.title })
     static let field = BrowserCrestStudioStep(
-        kind: .field, name: "field", title: "Field", symbol: "square.grid.2x2", isCrestOnly: true,
+        kind: .field, name: "field", title: "Field", symbol: "square.grid.2x2",
         summary: { $0.crest.fieldDivision.title })
     static let band = BrowserCrestStudioStep(
-        kind: .band, name: "band", title: "Band", symbol: "rectangle.center.inset.filled", isCrestOnly: true,
+        kind: .band, name: "band", title: "Band", symbol: "rectangle.center.inset.filled",
         summary: { $0.crest.ordinary.title })
     static let emblem = BrowserCrestStudioStep(
-        kind: .emblem, name: "emblem", title: "Emblem", symbol: "seal", isCrestOnly: false,
+        kind: .emblem, name: "emblem", title: "Emblem", symbol: "seal",
         summary: { branding in
             guard branding.iconStyle == .layeredCrest else { return "Icon" }
             let charge = branding.crest.resolvedCharge
             return charge.kind == .heraldic ? (charge.symbol ?? branding.crest.symbol).title : charge.kind.title
         })
     static let border = BrowserCrestStudioStep(
-        kind: .border, name: "border", title: "Border", symbol: "square.dashed", isCrestOnly: true,
+        kind: .border, name: "border", title: "Border", symbol: "square.dashed",
         summary: { $0.crest.trim.title })
     static let finish = BrowserCrestStudioStep(
-        kind: .finish, name: "finish", title: "Finish", symbol: "light.max", isCrestOnly: true,
+        kind: .finish, name: "finish", title: "Finish", symbol: "light.max",
         summary: { branding in
             BrowserCrestFinishChoice.all.first { $0.isWorn(by: branding.crest) }?.title ?? branding.crest.finish.title
         })
@@ -52,9 +52,6 @@ struct BrowserCrestStudioStep: Hashable, Identifiable, Sendable {
     let title: LocalizedStringResource
     let symbol: String
 
-    /// Whether the step shapes only a crest, so an icon has no use for it.
-    let isCrestOnly: Bool
-
     /// What a branding has chosen at this step, in a word or two.
     let summary: @Sendable (SpaceBranding) -> LocalizedStringResource
 
@@ -63,14 +60,13 @@ struct BrowserCrestStudioStep: Hashable, Identifiable, Sendable {
     // MARK: - Initializers
 
     private init(
-        kind: Kinds, name: String, title: LocalizedStringResource, symbol: String, isCrestOnly: Bool,
+        kind: Kinds, name: String, title: LocalizedStringResource, symbol: String,
         summary: @escaping @Sendable (SpaceBranding) -> LocalizedStringResource
     ) {
         self.kind = kind
         self.name = name
         self.title = title
         self.symbol = symbol
-        self.isCrestOnly = isCrestOnly
         self.summary = summary
     }
 

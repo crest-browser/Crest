@@ -36,7 +36,7 @@ struct BrowserCrestForge: View {
         BrowserCrestStudioContext(
             branding: $branding,
             defaults: branding.startingLook ?? initialAppearance ?? branding,
-            compact: false, previewBranding: editingStart)
+            previewBranding: editingStart)
     }
 
     private var isCrest: Bool { branding.iconStyle == .layeredCrest }
@@ -293,7 +293,7 @@ struct BrowserCrestForge: View {
             crestGallery(\.ordinary, CrestOrdinary.offered)
         case .emblem:
             Section {
-                BrowserCrestStudioEmblem(context: context, symbol: symbol)
+                BrowserCrestStudioEmblem(context: context)
             } header: {
                 stepHeader
             }

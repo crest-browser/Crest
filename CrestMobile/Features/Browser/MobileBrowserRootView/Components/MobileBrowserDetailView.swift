@@ -312,8 +312,6 @@ struct MobileBrowserDetailView: View {
                     isPrivateBrowsing: browser.isPrivateBrowsing,
                     selectedTabID: browser.shownTab?.id,
                     isSourceAvailable: isPaletteSourceAvailable,
-                    selectTab: selectStartPageTab,
-                    openURL: openStartPageURL,
                     isCommandPaletteObscured: isCommandPalettePresented,
                     layout: isCompact ? .mobileCompactPage : .mobileRegularPage,
                     focusRequest: addressFocusRequest,
@@ -671,20 +669,6 @@ struct MobileBrowserDetailView: View {
         )
     }
 
-    private func openStartPageURL(
-        _ source: BrowserTabRuntimeAssignment,
-        _ url: URL
-    ) -> Bool {
-        guard isPaletteSourceAvailable(source) else { return false }
-        withAnimation(
-            CrestMotion.contentNavigation.unlessReducingMotion(reduceMotion)
-        ) {
-            browser.navigateSelectedTab(to: url.absoluteString)
-            pages.selectAndNavigate(to: url.absoluteString)
-        }
-        return true
-    }
-
     /// Puts away the keyboard the Start Page's field holds.
     private func endStartPageEditing() {
         UIApplication.shared.sendAction(
@@ -693,19 +677,6 @@ struct MobileBrowserDetailView: View {
             from: nil,
             for: nil
         )
-    }
-
-    private func selectStartPageTab(
-        _ source: BrowserTabRuntimeAssignment,
-        _ target: BrowserTabRuntimeAssignment
-    ) -> Bool {
-        guard
-            let destination = browser.paletteTarget(target, from: source, accessController: spaceAccess)
-        else { return false }
-        browser.selectSpace(destination.space.id)
-        browser.selectTab(destination.tab.id)
-        pages.select()
-        return true
     }
 
     private func isPaletteSourceAvailable(

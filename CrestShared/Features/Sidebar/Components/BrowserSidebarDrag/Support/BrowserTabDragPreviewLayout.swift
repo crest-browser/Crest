@@ -75,10 +75,6 @@ enum BrowserTabDragPreviewLayout {
         )
     }
 
-    static func progress(for placement: TabPlacement) -> CGFloat {
-        placement.isGrid ? 1 : 0
-    }
-
     private static func lerp(
         _ start: CGFloat,
         _ end: CGFloat,

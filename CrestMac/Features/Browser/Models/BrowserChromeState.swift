@@ -182,7 +182,7 @@ final class BrowserChromeState {
 
     func handleWebContentInteraction() {
         guard columnVisibility != .detailOnly || !isFloatingSidebarPresented else { return }
-        utilityPresentation.handleInteraction(.webContent)
+        utilityPresentation.dismiss()
     }
 
     // MARK: - Actions - Hiding Edges

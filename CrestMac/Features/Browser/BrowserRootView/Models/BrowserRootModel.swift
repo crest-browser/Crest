@@ -420,10 +420,6 @@ extension BrowserRootModel {
         }
     }
 
-    func toggleSidebar(reduceMotion: Bool) {
-        sidebarPresentation.sidebarToggleAction.perform(on: self, reduceMotion: reduceMotion)
-    }
-
     func dockSidebar(reduceMotion: Bool) {
         isFloatingSidebarRevealedByPointer = false
         endSpaceShortcutSidebarHold()
@@ -745,5 +741,3 @@ extension BrowserRootModel {
 extension BrowserRootModel: BrowserWindowRootModel {}
 
 extension BrowserRootModel: BrowserStoreFirstObservable {}
-
-extension BrowserRootModel: BrowserSidebarToggleTarget {}

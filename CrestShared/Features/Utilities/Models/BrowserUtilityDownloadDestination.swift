@@ -20,9 +20,6 @@ struct BrowserUtilityDownloadDestination: Hashable, Identifiable, Sendable {
         name: "files", title: "Save to Files…", symbol: "folder.badge.plus",
         delivery: { opener, fileURL in opener.saveFileToFiles(fileURL) })
 
-    /// Every destination.
-    static let all: [BrowserUtilityDownloadDestination] = [open, revealInFinder, quickLook, share, files]
-
     // MARK: - Variables
 
     let name: String

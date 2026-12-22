@@ -110,8 +110,6 @@ struct MobileSpaceNeighborPage: View {
                 isPrivateBrowsing: browser.isPrivateBrowsing,
                 selectedTabID: tab?.id,
                 isSourceAvailable: { _ in false },
-                selectTab: { _, _ in false },
-                openURL: { _, _ in false },
                 isCommandPaletteObscured: false,
                 layout: .mobileRegularPage,
                 headerColorScheme: space.settings.look.colorScheme(over: colorScheme)

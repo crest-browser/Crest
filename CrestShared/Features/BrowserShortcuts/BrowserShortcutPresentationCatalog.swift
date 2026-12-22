@@ -82,25 +82,6 @@ extension ShortcutCommand {
     func title(locale: Locale = .current) -> String {
         BrowserShortcutLocalization.string(self.title, locale: locale)
     }
-
-    func matches(search query: String) -> Bool {
-        BrowserShortcutPresentationCatalog().matches(
-            self,
-            currentShortcut: defaultShortcut,
-            query: query
-        )
-    }
-
-    func matches(
-        search query: String,
-        currentShortcut: BrowserShortcut?
-    ) -> Bool {
-        BrowserShortcutPresentationCatalog().matches(
-            self,
-            currentShortcut: currentShortcut,
-            query: query
-        )
-    }
 }
 
 extension BrowserShortcutKey {
@@ -183,18 +164,5 @@ extension ShortcutSpecialKey {
 
     var spokenDescription: String {
         spokenDescription()
-    }
-}
-
-extension BrowserShortcutStore {
-    func commands(matching query: String) -> [ShortcutCommand] {
-        let catalog = BrowserShortcutPresentationCatalog()
-        return offeredCommands.filter {
-            catalog.matches(
-                $0,
-                currentShortcut: shortcut(for: $0),
-                query: query
-            )
-        }
     }
 }

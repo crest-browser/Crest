@@ -80,12 +80,6 @@ enum BrowserSidebarMetrics {
             capsuleRadius: capsuleRadius(tabScale: BrowserDeviceAppearanceStore.shared.tabScale))
     }
 
-    /// The corner radius of a layer drawn inside `depth` containers, for a
-    /// corner radius setting of `userRadius`, at the default row height.
-    static func layerCornerRadius(depth: Int, userRadius: Double) -> CGFloat {
-        layerCornerRadius(depth: depth, userRadius: userRadius, capsuleRadius: capsuleRadius(tabScale: 1))
-    }
-
     /// The corner radius of a layer drawn inside `depth` containers.
     ///
     /// A top-level layer wears the setting plus ``containerPadding``, so the

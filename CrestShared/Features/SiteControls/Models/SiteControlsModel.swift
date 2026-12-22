@@ -380,13 +380,6 @@ final class SiteControlsModel {
         BrowserBlockedElements(core: core, pageURL: page.live.documentURL)
     }
 
-    /// What the filter lists that are on keep off a page, in the order Site
-    /// Controls name them.
-    var blockedKinds: [ContentBlockKind] {
-        let blocked = Set(core.state.filterLists.lists.filter(\.isOn).flatMap(\.list.blocks))
-        return ContentBlockKind.all.filter(blocked.contains)
-    }
-
     /// The level every site blocks at, or Custom where the person changed
     /// which lists it turns on.
     var blockingLevelTitle: LocalizedStringResource {

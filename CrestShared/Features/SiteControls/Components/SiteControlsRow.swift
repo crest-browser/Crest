@@ -12,8 +12,6 @@ struct SiteControlsRow<Trailing: View>: View {
     let action: () -> Void
     @ViewBuilder var trailing: () -> Trailing
 
-    @Environment(\.siteControlsMetrics) private var metrics
-
     var body: some View {
         Button(action: action) {
             SiteControlsRowLabel(

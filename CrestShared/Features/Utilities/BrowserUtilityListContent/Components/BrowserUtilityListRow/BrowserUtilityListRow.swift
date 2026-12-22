@@ -184,8 +184,6 @@ private struct BrowserUtilityDownloadRow: View {
     let assignment: BrowserSpaceRuntimeAssignment
     let actions: BrowserUtilityListActions
 
-    @Environment(\.browserFavicons) private var favicons
-
     var body: some View {
         HStack(spacing: 0) {
             if let primaryDestination {
