@@ -95,10 +95,9 @@ public sealed record SignInPrompt(PromptDisplay Display, PromptText UsernameLabe
 /// `PageId` names, drawn with the SF Symbol `Symbol`. Its choice to remember
 /// the answer for the site in its Space is named `RememberLabel`, and starts
 /// chosen when `Remembers`, which the core answers true on purpose: the Mac
-/// starts the choice on and turns it on again after each answer
-/// (`CrestShared/Features/SiteControls/Models/SiteControlsModel.swift:86,334`),
-/// and the Mac is the specification here. Neither button is the default and
-/// neither answers Escape, so no key pressed in the page grants a permission.
+/// starts the choice on and turns it on again after each answer, and the Mac is
+/// the specification here. Neither button is the default and neither answers
+/// Escape, so no key pressed in the page grants a permission.
 /// `Dismissal` is the move taken when the person puts Site Controls away.
 public sealed record AnchoredPermissionPrompt(Guid PageId, PromptDisplay Display, string Symbol, PromptText RememberLabel,
     bool Remembers, PromptMove? Dismissal = null) : PromptSurface;

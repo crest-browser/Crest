@@ -132,8 +132,8 @@ public sealed class PromptLabel {
     public static readonly PromptLabel RemovedFromGroup =
         new(name: "removedFromGroup", text: "%@ and its data are removed from every Space in this group.");
 
-    /// That removing it leaves only this Space, naming the extension, as
-    /// `BrowserExtensionSettingsPane.swift:82` says it. Not a String Catalog key.
+    /// That removing it leaves only this Space, naming the extension. Not a
+    /// String Catalog key.
     public static readonly PromptLabel RemovedFromSpace =
         new(name: "removedFromSpace", text: "%@ and its data are removed from this Space only.");
 

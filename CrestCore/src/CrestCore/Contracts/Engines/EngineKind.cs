@@ -55,7 +55,7 @@ public sealed class EngineKind {
 
     /// Whether Feature Flags offers the background tab activity and high
     /// frame-rate controls when this engine is the default, as WebKit does on
-    /// the Mac. The core's own rule, which no platform reads.
+    /// the Mac.
     internal bool SupportsPagePerformanceSettings { get; }
 
     #endregion

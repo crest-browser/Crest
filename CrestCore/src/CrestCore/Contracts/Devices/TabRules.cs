@@ -5,15 +5,14 @@ internal sealed class TabRules {
     #region Variables
 
     /// Whether clicking a saved tab's favicon can return it to its saved URL.
-    /// The core's own rule, which no platform reads.
     internal bool SupportsFaviconReturnToSavedUrl { get; }
 
     /// Whether the page of a Split View the pointer moves over can take the
-    /// focus. The core's own rule, which no platform reads.
+    /// focus.
     internal bool SupportsSplitFocusFollowingPointer { get; }
 
     /// Whether holding a Most Recent Tab shortcut can show the recent tabs to
-    /// switch between. The core's own rule, which no platform reads.
+    /// switch between.
     internal bool SupportsRecentTabSwitcher { get; }
 
     /// Whether the core prepares dismissals for a shell that sends them directly.

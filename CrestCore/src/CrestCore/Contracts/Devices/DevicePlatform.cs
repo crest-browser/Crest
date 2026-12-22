@@ -250,9 +250,8 @@ public sealed class DevicePlatform {
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
-    /// pages. First-run setup opens before any browser window, as on the Mac.
-    /// Setup doesn't offer to import other browsers yet, since reading their
-    /// profiles is the Mac's alone so far, and no agent uses it.
+    /// pages. First-run setup opens before any browser window and imports from
+    /// the browsers installed here, as on the Mac. No agent uses it.
     public static readonly DevicePlatform Windows = new(name: "windows", warningReleaseLimit: _ => 1,
         criticalReleaseLimit: eligible => Math.Max(1, (eligible + 1) / 2), keepsSetupDraft: false,
         importsBrowsers: true,
@@ -380,86 +379,84 @@ public sealed class DevicePlatform {
 
     /// Whether the device store keeps an unfinished manual setup for the next
     /// launch.
-    public bool KeepsSetupDraft { get; }
+    internal bool KeepsSetupDraft { get; }
 
     /// Whether setup offers to import from other browsers installed here.
     /// Where it does not, setup goes from the welcome to setting up Spaces by
     /// hand.
-    public bool ImportsBrowsers { get; }
+    internal bool ImportsBrowsers { get; }
 
     /// Whether the windows over one workspace share one set of pages, as the
-    /// Mac's do; each iPad scene keeps pages of its own. The core's own rule,
-    /// which no platform reads.
+    /// Mac's do; each iPad scene keeps pages of its own.
     internal bool SharesPagesAcrossWindows { get; }
 
     /// Whether the UI rechecks a Site Controls action against the published document.
     internal bool PublishesSiteControlDocuments { get; }
 
-    /// Whether agents the person runs on the device, such as coding agents,
-    /// may use Crest. The core's own rule, which no platform reads.
+    /// Whether agents the person runs on the device, such as coding agents, may
+    /// use Crest.
     internal bool OffersAgents { get; }
 
     /// The `!#if` tokens that hold on this platform in the filter lists the
-    /// core prepares, beside its engine's own. The core's own rule, which no
-    /// platform reads.
+    /// core prepares, beside its engine's own.
     internal IReadOnlyList<string> FilterConditions { get; }
 
     /// The `!#if` tokens that hold for the filter the core checks requests and
-    /// documents against: Chromium's where Chromium checks each request
-    /// itself, WebKit's on iPhone and iPad. The core's own rule.
+    /// documents against: Chromium's where Chromium checks each request itself,
+    /// WebKit's on iPhone and iPad.
     internal IReadOnlyList<string> EngineConditions { get; }
 
     /// The destinations a finished download's menu offers on this platform, in order.
-    public IReadOnlyList<DownloadDestination> DownloadDestinations { get; }
+    internal IReadOnlyList<DownloadDestination> DownloadDestinations { get; }
 
     /// Where clicking a finished download's row goes on this platform.
-    public DownloadDestination PrimaryDownloadDestination { get; }
+    internal DownloadDestination PrimaryDownloadDestination { get; }
 
     /// Whether the platform opens temporary blank windows.
-    public bool SupportsBlankWindows { get; }
+    internal bool SupportsBlankWindows { get; }
 
     /// Whether the shell integrates with the Windows taskbar and caption.
     public bool SupportsTaskbarIntegration { get; }
 
     /// Whether the platform offers live tab sharing.
-    public bool SupportsTabSharing { get; }
+    internal bool SupportsTabSharing { get; }
 
     /// Whether the platform offers on-device tab tidying.
-    public bool SupportsTabTidying { get; }
+    internal bool SupportsTabTidying { get; }
 
     /// Whether Site Controls offer Split With Next Tab.
-    public bool OffersSplitInSiteControls { get; }
+    internal bool OffersSplitInSiteControls { get; }
 
     /// Whether the platform has an application menu bar.
-    public bool SupportsMenuBar { get; }
+    internal bool SupportsMenuBar { get; }
 
     /// Whether context menus include explicit sidebar multi-selection actions.
-    public bool SupportsMenuSelectionActions { get; }
+    internal bool SupportsMenuSelectionActions { get; }
 
     /// Whether the Space header menu carries compact actions such as New
     /// Window, Close Private Tabs, and Settings.
-    public bool SupportsCompactHeaderActions { get; }
+    internal bool SupportsCompactHeaderActions { get; }
 
     /// Whether the platform offers web inspector and developer-mode controls.
-    public bool SupportsDeveloperTools { get; }
+    internal bool SupportsDeveloperTools { get; }
 
     /// Whether the platform offers the responsive-viewport developer toolbar.
     public bool SupportsDeveloperToolbar { get; }
 
     /// Whether the platform offers viewport region capture controls.
-    public bool SupportsPageCapture { get; }
+    internal bool SupportsPageCapture { get; }
 
     /// Whether Site Controls offer Reload (Ignore Cache).
-    public bool SupportsHardReload { get; }
+    internal bool SupportsHardReload { get; }
 
     /// Whether the platform can host pages on more than one browsing engine.
-    public bool SupportsMultipleEngines { get; }
+    internal bool SupportsMultipleEngines { get; }
 
     /// Whether the platform offers Add to Home Screen for web pages.
-    public bool SupportsHomeScreenShortcuts { get; }
+    internal bool SupportsHomeScreenShortcuts { get; }
 
     /// Whether the platform offers a collapsible compact page toolbar.
-    public bool SupportsCollapsibleToolbar { get; }
+    internal bool SupportsCollapsibleToolbar { get; }
 
     /// Whether the platform draws the Space manager, the full-window board of
     /// every Space that `PresentSpaceManager` lays over a window.
@@ -467,92 +464,64 @@ public sealed class DevicePlatform {
 
     /// Whether the platform draws the layout editor, where a person arranges
     /// the chrome the device layout describes.
-    public bool SupportsLayoutEditor { get; }
+    internal bool SupportsLayoutEditor { get; }
 
     /// Whether a person can rebind keyboard shortcuts on the platform, in Settings.
-    public bool SupportsShortcutCustomization { get; }
+    internal bool SupportsShortcutCustomization { get; }
 
     /// Whether the platform syncs browsing data through iCloud.
-    public bool SupportsCloudSync { get; }
+    internal bool SupportsCloudSync { get; }
 
     /// Whether the platform offers Crest's passwords, passkeys, addresses, and
     /// payment cards autofill.
-    public bool SupportsAutofill { get; }
+    internal bool SupportsAutofill { get; }
 
     /// Whether the platform hosts an engine feature-flags settings page.
-    public bool SupportsFeatureFlags { get; }
+    internal bool SupportsFeatureFlags { get; }
 
     /// Whether Settings lists each Space in its sidebar between the leading
     /// and trailing destination groups and opens a Space on tabbed pages,
     /// rather than listing Spaces and Extensions as rows in one destination list.
-    public bool ListsSpacesInSettings { get; }
+    internal bool ListsSpacesInSettings { get; }
 
     /// Whether a person chooses between a launch opening on a new tab in the
     /// default Space and on the Start Page, which is a phone's tab viewer,
     /// rather than between the Start Page and the tab that was active when
-    /// Crest last quit. The core's own rule, which no platform reads.
+    /// Crest last quit.
     internal bool SupportsStartingOnNewTab { get; }
 
     /// Whether quitting from the keyboard or the Quit menu item can ask first.
-    /// The core's own rule, which no platform reads.
     internal bool SupportsQuitConfirmation { get; }
 
     /// Whether the keyboard's modifier keys are Command and Option, which
-    /// Settings writes with their symbols, as the Mac's and an iPad's
-    /// keyboards have them; elsewhere they are Ctrl and Alt. The core's own
-    /// rule, which no platform reads.
+    /// Settings writes with their symbols, as the Mac's and an iPad's keyboards
+    /// have them; elsewhere they are Ctrl and Alt.
     internal bool HasCommandKey { get; }
 
     /// Whether the save flow can revoke a prepared export if a Space locks before the file is saved.
     internal bool CanRevokePreparedExportOnSpaceLock { get; }
 
     /// Whether the Privacy page lists what the operating system lets Crest
-    /// reach, each with the way to ask for it or open the system's settings,
-    /// as the Mac's does (CrestMac's BrowserSystemPrivacySettingsPane.swift:11).
-    /// iPhone and iPad show a Space's privacy there instead
-    /// (BrowserSettingsDestinationRouter.swift:94-99), and Windows never drew
-    /// such rows (PrivacyPane.svelte:20-33). The core's own rule, which no
-    /// platform reads.
+    /// reach, each with the way to ask for it or open the system's settings, as
+    /// the Mac's does.
     internal bool ListsSystemPermissions { get; }
 
     /// How Crest asks to become the default browser here: the Mac asks the
-    /// system directly (CrestMac's BrowserPlatformDefaultBrowserSystem.swift:6),
-    /// iPhone and iPad open the system's Settings (CrestMobile's
-    /// BrowserPlatformDefaultBrowserSystem.swift:12), and so does Windows,
-    /// whose Default apps only the person may change (shell-transport.ts's
-    /// `openDefaultApps`). The core's own rule, which no platform reads.
+    /// system directly, while iPhone, iPad and Windows open the system's
+    /// settings, where only the person may change it.
     internal DefaultBrowserRequest DefaultBrowserRequest { get; }
 
     /// Whether the platform's modifier key for Clear All is Option rather than
-    /// Alt, so the Getting Started Clear lesson names Option on Apple platforms
-    /// and Alt on Windows. The Mac names Option in
-    /// `CrestShared/Features/GettingStarted/BrowserGettingStartedState.swift:120`
-    /// and holds Option in
-    /// `CrestShared/Features/Sidebar/Components/BrowserSidebarTabList/Components/BrowserCurrentTabsDivider.swift:5,45`;
-    /// iPhone and iPad hardware keyboards carry Option (`DevicePlatform.cs:162`);
-    /// Windows names Alt in `CrestDesktop/ui/app/src/guide/guide.ts:77` and holds
-    /// Alt in `CrestDesktop/ui/app/src/shell/Sidebar/CurrentTabsDivider.svelte:25`.
+    /// Alt, so the Getting Started Clear lesson names the key the person has.
     public bool UsesOptionKey { get; }
 
     /// Whether Getting Started presents its touch lessons and touch buttons
-    /// rather than the pointer guide. The Mac presents the pointer guide in
-    /// `CrestMac/Features/GettingStarted/BrowserGettingStartedView.swift:139-140`
-    /// (`BrowserGettingStartedPracticeWindow.swift:14`, `supportsTouch: false`);
-    /// iPhone and iPad present the touch guide in
-    /// `CrestMobile/Features/GettingStarted/BrowserMobileGettingStartedView.swift:90,105-106`;
-    /// Windows presents the pointer guide in
-    /// `CrestDesktop/ui/app/src/guide/GettingStartedView.svelte:201-202`.
+    /// rather than the pointer guide.
     public bool UsesTouchGuide { get; }
 
     /// Whether holding Shift+Command lets a person drag Split View cards to
     /// rearrange them, which the Split View practice card describes only where
-    /// the platform implements it. The Mac installs its pointer monitor in
-    /// `CrestMac/Features/SplitView/Components/BrowserSplitCardPointerMonitor.swift:4`
-    /// and mentions it in
-    /// `CrestMac/Features/GettingStarted/BrowserGettingStartedPracticeWindow.swift:144`;
-    /// iPhone and iPad do not ship that monitor (`CrestMac/` only); Windows only
-    /// drags column dividers (`CrestDesktop/ui/app/src/shell/PageColumns.svelte:239`)
-    /// and omits the card-drag sentence (`CrestDesktop/ui/app/src/guide/PracticeWindow.svelte:163`).
+    /// the platform implements it.
     public bool DragsSplitCards { get; }
 
     /// How first-run setup, the showcase and manual setup open.
@@ -601,8 +570,8 @@ public sealed class DevicePlatform {
 
     /// What a sign-in question says about whose sign-in it is, over a
     /// connection that is secure or not: on the Mac, iPhone and iPad, which
-    /// keep sign-ins, whether Crest may save it; on Windows, which keeps
-    /// none, only its Space. The core's own rule, which no platform reads.
+    /// keep sign-ins, whether Crest may save it; on Windows, which keeps none,
+    /// only its Space.
     private readonly Func<bool, PromptLabel> signInScope;
 
     #endregion

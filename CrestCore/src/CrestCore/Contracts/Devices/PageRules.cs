@@ -5,12 +5,11 @@ internal sealed class PageRules {
     #region Variables
 
     /// Whether the platform translates whole pages through the system's own
-    /// translation, with rules for each language. The core's own rule, which
-    /// no platform reads.
+    /// translation, with rules for each language.
     internal bool SupportsTranslation { get; }
 
     /// Whether Crest checks spelling as a person types in pages, by their
-    /// choice. The core's own rule, which no platform reads.
+    /// choice.
     internal bool SupportsSpellChecking { get; }
 
     /// Whether leaving a tab can automatically float its video.
@@ -22,8 +21,7 @@ internal sealed class PageRules {
 
     /// Whether Feature Flags offers the WebKit performance settings (background
     /// tab activity and Allow 120 FPS) above the engine's flag list, as the Mac
-    /// does when WebKit is the default engine. The core's own rule, which no
-    /// platform reads.
+    /// does when WebKit is the default engine.
     internal bool SupportsPerformanceSettings { get; }
 
     /// Whether Reader commands require affirmative document facts from the host.
