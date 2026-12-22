@@ -50,12 +50,6 @@ public sealed class InterfaceLayoutDirection {
 
     #region Actions - Stepping
 
-    /// Whether a card at `index` among `count` members has a slot to its left.
-    public bool CanStepLeft(int index, int count) => CanStep(index, count, LeftOffset);
-
-    /// Whether a card at `index` among `count` members has a slot to its right.
-    public bool CanStepRight(int index, int count) => CanStep(index, count, RightOffset);
-
     /// Whether a card at `index` among `count` members can move by `offset`.
     public static bool CanStep(int index, int count, int offset) {
         int destination = index + offset;

@@ -102,15 +102,15 @@ public sealed class SpaceBannerPattern {
 
     /// Tiled vertical translucent columns over the base fill.
     public static readonly SpaceBannerPattern Stripes = new(kind: Kinds.Stripes, name: "stripes", title: "Stripes",
-        drawnSince: CrestVocabulary.Customization, rects: BaseRect, isTiled: true);
+        drawnSince: CrestVocabulary.Customization, rects: BaseRect);
 
     /// Tiled alternating translucent squares over the base fill.
     public static readonly SpaceBannerPattern Checkered = new(kind: Kinds.Checkered, name: "checkered", title: "Checkered",
-        drawnSince: CrestVocabulary.Customization, rects: BaseRect, isTiled: true);
+        drawnSince: CrestVocabulary.Customization, rects: BaseRect);
 
     /// Tiled alternating translucent diamonds over the base fill.
     public static readonly SpaceBannerPattern Lozenges = new(kind: Kinds.Lozenges, name: "lozenges", title: "Lozenges",
-        drawnSince: CrestVocabulary.Customization, rects: BaseRect, isTiled: true);
+        drawnSince: CrestVocabulary.Customization, rects: BaseRect);
 
     /// Every banner pattern, in wire tag order.
     public static IReadOnlyList<SpaceBannerPattern> All { get; } =
@@ -133,9 +133,6 @@ public sealed class SpaceBannerPattern {
     /// The first vocabulary that draws it.
     public CrestVocabulary DrawnSince { get; }
 
-    /// Whether the pattern overlays a pixel-sized tile grid computed from the banner's dimensions.
-    public bool IsTiled { get; }
-
     /// Rectangular regions in the unit box (0 to 1 on both axes), drawn in order.
     public IReadOnlyList<BannerRectRegion> Rects { get; }
 
@@ -147,14 +144,13 @@ public sealed class SpaceBannerPattern {
     #region Constructors
 
     private SpaceBannerPattern(Kinds kind, string name, string title, CrestVocabulary drawnSince,
-        IReadOnlyList<BannerRectRegion> rects, IReadOnlyList<BannerPolygonRegion>? polygons = null, bool isTiled = false) {
+        IReadOnlyList<BannerRectRegion> rects, IReadOnlyList<BannerPolygonRegion>? polygons = null) {
         Kind = kind;
         Name = name;
         Title = title;
         DrawnSince = drawnSince;
         Rects = rects;
         Polygons = polygons ?? [];
-        IsTiled = isTiled;
     }
 
     #endregion

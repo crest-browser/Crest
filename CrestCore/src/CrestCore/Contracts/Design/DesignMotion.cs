@@ -324,9 +324,6 @@ public sealed class DesignMotion {
     /// One turn of the progress ring when the download's length is unknown.
     public const int DownloadProgressRevolutionMilliseconds = 1000;
 
-    /// The stagger between destinations coming out of the utility fan.
-    public const int UtilityFanStaggerMilliseconds = 45;
-
     /// What a motion becomes where the person asked for less motion.
     public static readonly DesignMotion ReducedMotionFade = new(
         name: "reducedMotionFade", durationMilliseconds: 150, ease: DesignMotionEase.EaseInOut);
