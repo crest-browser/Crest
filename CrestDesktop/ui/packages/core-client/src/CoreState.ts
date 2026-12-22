@@ -31,6 +31,7 @@ import {
     type SitePermissionRecordState,
     type SpaceDeletionState,
     type SpaceDownloadPreferences,
+    type SpaceGroupState,
     type SpaceLockChanged,
     type SpaceState,
     type TransientPagePromoted,
@@ -55,6 +56,8 @@ export interface WorkspaceModel {
     readonly appPreferences: AppPreferences;
     /** The Spaces whose deletion began and hasn't finished, which a launch carries on. */
     readonly spaceDeletions: readonly SpaceDeletionState[];
+    /** The groups the Spaces form, in order, as the core forms them. */
+    readonly spaceGroups: readonly SpaceGroupState[];
 }
 
 /** A question about a page that waits on the person until the core settles it. */
@@ -201,6 +204,13 @@ export class CoreState {
         return this.workspaces.get(workspaceId)?.spaces.get(spaceId);
     }
 
+    /** The group a Space belongs to, or undefined for one being deleted that leads no group. */
+    public spaceGroup(workspaceId: string, spaceId: string): SpaceGroupState | undefined {
+        return this.workspaces
+            .get(workspaceId)
+            ?.spaceGroups.find((group) => group.members.some((member) => member.spaceId === spaceId));
+    }
+
     /** Keeps whether the deletion `requestId` erased everything, and counts it as ended. */
     public endDeletion(requestId: string, deleted: boolean): void {
         this.deletions.set(requestId, deleted);
@@ -227,6 +237,7 @@ export class CoreState {
             defaultSpaceId: session.defaultSpaceId,
             appPreferences: session.appPreferences ?? AppPreferencesStatics.default,
             spaceDeletions: session.spaceDeletions,
+            spaceGroups: session.spaceGroups,
         });
     }
 

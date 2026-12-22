@@ -41,6 +41,10 @@ public sealed record SessionState(
         init => field = [.. value];
     } = [.. SpaceDeletions];
 
+    /// The groups the Spaces form, in order.
+    [Resolved]
+    public IReadOnlyList<SpaceGroupState> SpaceGroups => [.. Groups.Select(group => group.Published)];
+
     #endregion
 
     #region Actions - Spaces
@@ -107,28 +111,25 @@ public sealed record SessionState(
     /// The group that holds the Space `spaceId` names, or null when none does.
     internal SpaceGroup? GroupOf(Guid spaceId) => Groups.FirstOrDefault(group => group.Members.Any(member => member.Id == spaceId));
 
-    /// The order of every Space with `spaceId` moved one place by `step`,
-    /// back for -1 and on for +1, or null when it cannot move that way, as the
-    /// Mac's `BrowserSpaceOrderActions` moves it: a primary moves its whole
-    /// group past the next group, a Sub-Space moves among its group's other
-    /// Sub-Spaces, and a Space being deleted moves nowhere and keeps its place
-    /// at the end.
-    internal IReadOnlyList<Guid>? MovedSpaceOrder(Guid spaceId, int step) {
+    /// The order of every Space with `spaceId` moved one place in `direction`,
+    /// or null when it cannot move that way: a primary moves its whole group
+    /// past the next group, a Sub-Space moves among its group's other
+    /// Sub-Spaces, and a Space being deleted moves nowhere, at the end unless
+    /// it still leads its group.
+    internal IReadOnlyList<Guid>? MovedSpaceOrder(Guid spaceId, AdjacentDirection direction) {
         if (PendingDeletion(spaceId) is not null) return null;
         var groups = Groups.Select(group => group.Members.Select(member => member.Id).ToList()).ToList();
         int groupIndex = groups.FindIndex(group => group.Contains(spaceId));
         if (groupIndex < 0) return null;
         int member = groups[groupIndex].IndexOf(spaceId);
         if (member > 0) {
-            int target = member + step;
-            if (target <= 0 || target >= groups[groupIndex].Count) return null;
+            if (direction.Within(member, groups[groupIndex].Count) is not (> 0 and var target)) return null;
             (groups[groupIndex][member], groups[groupIndex][target]) = (groups[groupIndex][target], groups[groupIndex][member]);
         } else {
-            int target = groupIndex + step;
-            if (target < 0 || target >= groups.Count) return null;
+            if (direction.Within(groupIndex, groups.Count) is not { } target) return null;
             (groups[groupIndex], groups[target]) = (groups[target], groups[groupIndex]);
         }
-        return [.. groups.SelectMany(group => group), .. Spaces.Select(space => space.Id).Where(id => PendingDeletion(id) is not null)];
+        return [.. groups.SelectMany(group => group).Union(Spaces.Select(space => space.Id))];
     }
 
     /// `spaces` in runs of consecutive Spaces that share a group, in the order

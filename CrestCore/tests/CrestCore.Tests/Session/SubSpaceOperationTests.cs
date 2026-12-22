@@ -215,6 +215,35 @@ public sealed class SubSpaceOperationTests {
 
     #endregion
 
+    #region Actions - Groups
+
+    /// A primary being deleted leads the Sub-Spaces that stay until it is
+    /// removed, and leads nothing once none stays, while a Sub-Space being
+    /// deleted belongs to no group. Its workspace publishes the groups again
+    /// as each deletion begins.
+    [Fact]
+    public void APrimaryBeingDeletedLeadsItsGroupUntilNoSubSpaceStays() {
+        var stamp = DateTimeOffset.Parse("2026-12-22T12:00:00Z");
+        var (primary, alone) = (SubSpaceSyncContractTests.NewSpace(), SubSpaceSyncContractTests.NewSpace());
+        var (first, second) = (Joining(), Joining());
+        SpaceState Joining() => SubSpaceSyncContractTests.NewSpace() with { Membership = SpaceMembership.Joining(primary, stamp) };
+        SpaceDeletionState Deleting(SpaceState space) => new(Guid.NewGuid(), space.Id, space.OwnProfileId);
+        IReadOnlyList<SpaceGroupState> Published(SessionState before, SessionState after) =>
+            Assert.Single(SessionChanges.Publish(Guid.NewGuid(), before, after).OfType<SpaceGroupsChanged>()).Groups;
+        var whole = new SessionState([primary, first, second, alone], null, null, [], null);
+        var (own, sub, led) = (new SpaceGroupMember(alone.Id, true), new SpaceGroupMember(first.Id, true),
+            new SpaceGroupMember(primary.Id, false));
+
+        Assert.Equal([new(primary.Id, [led, sub, new(second.Id, true)]), new(alone.Id, [own])], whole.SpaceGroups);
+        var leaving = whole with { SpaceDeletions = [Deleting(primary), Deleting(second)] };
+        Assert.Equal([new(primary.Id, [led, sub]), new(alone.Id, [own])], Published(whole, leaving));
+        Assert.Equal([alone.Id, primary.Id, first.Id, second.Id], leaving.MovedSpaceOrder(alone.Id, AdjacentDirection.Previous));
+        var gone = leaving with { SpaceDeletions = [.. leaving.SpaceDeletions, Deleting(first)] };
+        Assert.Equal([new(alone.Id, [own])], Published(leaving, gone));
+    }
+
+    #endregion
+
     #region Actions - Private windows
 
     /// A private window's Space is a fresh session every time, which no

@@ -8,6 +8,9 @@ namespace CrestCore.Contracts;
 public sealed record WorkspaceChanged(Guid WorkspaceId, Guid? DefaultSpaceId, bool IsDisposableSeed,
     IReadOnlyList<SpaceDeletionState> SpaceDeletions) : Change;
 
+/// The groups a workspace's Spaces form now read as these, in order.
+public sealed record SpaceGroupsChanged(Guid WorkspaceId, IReadOnlyList<SpaceGroupState> Groups) : Change;
+
 /// A workspace left this device, and its windows with it.
 public sealed record WorkspaceClosed(Guid WorkspaceId) : Change;
 

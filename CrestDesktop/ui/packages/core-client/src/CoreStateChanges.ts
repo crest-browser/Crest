@@ -47,6 +47,7 @@ import {
     type SiteControlExtensionOrderChanged,
     type SitePermissionsChanged,
     type SiteZoomChanged,
+    type SpaceGroupsChanged,
     type SpaceLockChanged,
     type SpacesChanged,
     type SpaceSettingsChanged,
@@ -170,6 +171,12 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
                 spaceDeletions: change.spaceDeletions,
             });
         }
+    }
+
+    /** Records the groups a workspace's Spaces now form. */
+    public spaceGroupsChanged(change: SpaceGroupsChanged): void {
+        const workspace = this.state.workspaces.get(change.workspaceId);
+        if (workspace) this.state.workspaces.set(change.workspaceId, { ...workspace, spaceGroups: change.groups });
     }
 
     /**

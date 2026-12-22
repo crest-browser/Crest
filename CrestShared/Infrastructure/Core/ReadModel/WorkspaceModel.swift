@@ -25,6 +25,12 @@ final class WorkspaceModel: Identifiable {
         set { publish(newValue, into: \.spaceDeletionsStorage, as: \.spaceDeletions) }
     }
     @ObservationIgnored private var spaceDeletionsStorage: [SpaceDeletionState]
+    /// The groups the Spaces form, in order, as the core forms them.
+    private(set) var spaceGroups: [SpaceGroupState] {
+        get { observed(\.spaceGroupsStorage, as: \.spaceGroups) }
+        set { publish(newValue, into: \.spaceGroupsStorage, as: \.spaceGroups) }
+    }
+    @ObservationIgnored private var spaceGroupsStorage: [SpaceGroupState]
     /// The app-wide preferences, or nil before the settings kept before the
     /// core owned them are imported. Preferences change together and seldom,
     /// so they are one observed value.
@@ -67,6 +73,7 @@ final class WorkspaceModel: Identifiable {
         kind = change.kind
         spaces = ObservedList(change.session.spaces)
         spaceDeletionsStorage = change.session.spaceDeletions
+        spaceGroupsStorage = change.session.spaceGroups
         appPreferencesStorage = change.session.appPreferences
         defaultSpaceIDStorage = change.session.defaultSpaceID
         isDisposableSeedStorage = change.session.disposableSeedMarker != nil
@@ -110,6 +117,7 @@ final class WorkspaceModel: Identifiable {
         precondition(change.workspaceID == id, "A WorkspaceModel takes only its own workspace's session.")
         spaces.replace(with: change.session.spaces)
         linkSpaces()
+        spaceGroups = change.session.spaceGroups
         apply(
             WorkspaceChanged(
                 workspaceID: id, defaultSpaceID: change.session.defaultSpaceID,
@@ -122,6 +130,10 @@ final class WorkspaceModel: Identifiable {
         defaultSpaceID = change.defaultSpaceID
         isDisposableSeed = change.isDisposableSeed
         spaceDeletions = change.spaceDeletions
+    }
+
+    func apply(_ change: SpaceGroupsChanged) {
+        spaceGroups = change.groups
     }
 
     func apply(_ change: AppPreferencesChanged) {
@@ -142,10 +154,9 @@ final class WorkspaceModel: Identifiable {
         linkSpaces()
     }
 
-    /// Lets each Space read the others of its workspace, as a Sub-Space reads
-    /// the pinned tabs its group shares.
+    /// Lets each Space read its group and the others of its workspace.
     private func linkSpaces() {
-        for space in spaces.models where space.siblings !== spaces { space.siblings = spaces }
+        for space in spaces.models where space.workspace !== self { space.workspace = self }
     }
 }
 

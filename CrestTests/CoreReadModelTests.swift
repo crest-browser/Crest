@@ -151,7 +151,7 @@ final class CoreReadModelTests: XCTestCase {
                     workspaceID: workspaceID, kind: .private,
                     session: SessionState(
                         spaces: [], defaultSpaceID: nil, disposableSeedMarker: nil, spaceDeletions: [],
-                        appPreferences: nil)
+                        appPreferences: nil, spaceGroups: [])
                 ).apply(to: detached)
             })
         let windowID = UUID()

@@ -59,14 +59,20 @@ final class SpaceModel: ObservedModel, Identifiable {
             sharedPins: nil)
     }
 
-    /// The Spaces of the workspace that holds this one, which the workspace
-    /// links so a Sub-Space can read the pinned tabs its group shares.
-    @ObservationIgnored weak var siblings: ObservedList<SpaceModel>?
+    /// The workspace that holds this Space, which links itself so a Space can
+    /// read its group and a Sub-Space the pinned tabs its group shares.
+    @ObservationIgnored weak var workspace: WorkspaceModel?
+
+    /// The group the Space belongs to, or nil for one being deleted that leads
+    /// no group.
+    var group: SpaceGroupState? {
+        workspace?.spaceGroups.first { $0.members.contains { $0.spaceID == id } }
+    }
 
     /// The Space whose pinned tabs this Space's sidebar shows: its primary
     /// while its group shares them, otherwise itself.
     var pinSource: SpaceModel {
-        pinOwnerID.flatMap { siblings?.model($0) } ?? self
+        pinOwnerID.flatMap { workspace?.spaces.model($0) } ?? self
     }
 
     /// Every tab the Space holds, open or archived.
@@ -123,13 +129,10 @@ final class SpaceModel: ObservedModel, Identifiable {
         return tab
     }
 
-    /// The Spaces of this Space's group as its workspace lists them, the
-    /// primary first: a primary and the Sub-Spaces that joined its session,
-    /// or this Space alone.
+    /// The Spaces of this Space's group, the primary first, or this Space
+    /// alone when it is in none.
     var groupMembers: [SpaceModel] {
-        let primaryID = membership?.primaryID ?? id
-        let members = siblings?.models.filter { $0.id == primaryID || $0.membership?.primaryID == primaryID } ?? []
-        return members.isEmpty ? [self] : members
+        group?.members.compactMap { workspace?.spaces.model($0.spaceID) } ?? [self]
     }
 
     /// The history of this Space's group, newest visit first: what its

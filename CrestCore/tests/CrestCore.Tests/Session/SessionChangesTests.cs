@@ -222,7 +222,8 @@ public sealed class SessionChangesTests {
 
         var changes = SessionChanges.Publish(workspace, session, next);
 
-        var change = Assert.IsType<SpacesChanged>(Assert.Single(changes));
+        Assert.Equal([typeof(SpacesChanged), typeof(SpaceGroupsChanged)], changes.Select(published => published.GetType()));
+        var change = (SpacesChanged)changes[0];
         Assert.Equal([second.Id], change.Removed);
         Assert.Null(change.Order);
         var reader = new SessionReader(workspace, session);

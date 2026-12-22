@@ -29,6 +29,9 @@ internal sealed record SpaceGroup(SpaceState Primary, IReadOnlyList<SpaceState> 
     /// The member a person used last: the one whose tab was shown most recently.
     public SpaceState LastUsed => Members.MaxBy(member => member.LastShownAt)!;
 
+    /// The group as a workspace publishes it.
+    public SpaceGroupState Published => new(Primary.Id, [.. Members.Select(member => new SpaceGroupMember(member.Id, MayJoinAnother(member)))]);
+
     #endregion
 
     #region Actions - Reading
@@ -44,6 +47,12 @@ internal sealed record SpaceGroup(SpaceState Primary, IReadOnlyList<SpaceState> 
     #endregion
 
     #region Actions - Rules
+
+    /// Whether `member` may become a Sub-Space of another group: a Sub-Space,
+    /// or a Space on its own that browses with its own profile. A primary owns
+    /// the session its Sub-Spaces share, or one it took over.
+    internal bool MayJoinAnother(SpaceState member) =>
+        member.PrimaryId is not null || SubSpaces.Count == 0 && member.ProfileId == member.OwnProfileId;
 
     /// The first rule the Spaces' groups break, in session order, or null when
     /// they break none: every Sub-Space that stays names a primary the session
@@ -73,8 +82,8 @@ internal sealed record SpaceGroup(SpaceState Primary, IReadOnlyList<SpaceState> 
     #region Actions - Questions
 
     /// What separating `space`, a Sub-Space of this group, asks the person and
-    /// commits once confirmed, matching `BrowserSpaceGroupChange.separating`.
-    /// Null when `space` is not a Sub-Space of this group.
+    /// commits once confirmed. Null when `space` is not a Sub-Space of this
+    /// group.
     internal ConfirmSeparateSpace? SeparationQuestion(Guid workspaceId, SpaceState space) {
         if (space.PrimaryId != Primary.Id) return null;
         string name = space.Settings.Name;
@@ -88,7 +97,7 @@ internal sealed record SpaceGroup(SpaceState Primary, IReadOnlyList<SpaceState> 
     }
 
     /// What joining `space` into this group asks the person and commits once
-    /// confirmed, matching `BrowserSpaceGroupChange.joining`.
+    /// confirmed.
     internal ConfirmJoinSpaceGroup JoinQuestion(Guid workspaceId, SpaceState space) {
         string name = space.Settings.Name;
         string targetName = Primary.Settings.Name;
@@ -102,7 +111,7 @@ internal sealed record SpaceGroup(SpaceState Primary, IReadOnlyList<SpaceState> 
     }
 
     /// What deleting `space`, a member of this group, asks the person and
-    /// commits once confirmed, matching `BrowserSpaceDeletionPlan`.
+    /// commits once confirmed.
     internal ConfirmDeleteSpace DeletionQuestion(Guid workspaceId, Guid windowId, SpaceState space, Guid operationId) {
         string name = space.Settings.Name;
         if (space.PrimaryId is not null) {
@@ -137,8 +146,8 @@ internal sealed record SpaceGroup(SpaceState Primary, IReadOnlyList<SpaceState> 
     }
 
     /// What deleting this primary together with its staying Sub-Spaces asks
-    /// the person and commits once confirmed, matching `BrowserSpaceDeletionPlan`
-    /// with `includesSubSpaces`. Null when this group has no staying Sub-Spaces.
+    /// the person and commits once confirmed. Null when this group has no
+    /// staying Sub-Spaces.
     internal ConfirmDeleteSpaceWithSubSpaces? GroupDeletionQuestion(Guid workspaceId, Guid windowId) {
         if (SubSpaces.Count == 0) return null;
         var question = new SettingsConfirmedCommit(
