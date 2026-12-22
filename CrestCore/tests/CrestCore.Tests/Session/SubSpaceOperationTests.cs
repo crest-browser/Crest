@@ -98,7 +98,7 @@ public sealed class SubSpaceOperationTests {
         };
         var primary = SubSpaceSyncContractTests.NewSpace();
         var member = SubSpaceSyncContractTests.NewSpace() with { Membership = SpaceMembership.Joining(primary, stamp) };
-        IReadOnlyList<SpaceState> Settled(SpaceState first, SpaceState second) => SpaceGroup.Regrouped([first, second], new HashSet<Guid>());
+        IReadOnlyList<SpaceState> Settled(SpaceState first, SpaceState second) => new SpaceGroups([first, second], new HashSet<Guid>()).Regrouped();
 
         var later = Settled(Choosing(primary, SpaceAccessPolicy.Open, 200), Choosing(member, SpaceAccessPolicy.DeviceOwnerAuthentication, 100));
         Assert.All(later, space => Assert.False(space.Settings.RequiresAuthentication));

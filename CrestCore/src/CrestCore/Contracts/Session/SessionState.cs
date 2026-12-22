@@ -84,8 +84,8 @@ public sealed record SessionState(
     /// The Spaces this device is deleting, which every rule leaves as they are.
     internal HashSet<Guid> DeletingSpaceIds => [.. SpaceDeletions.Select(deletion => deletion.SpaceId)];
 
-    /// The groups of the Spaces, in order; see `SpaceGroup`.
-    internal IReadOnlyList<SpaceGroup> Groups => SpaceGroup.Of(Spaces, DeletingSpaceIds);
+    /// The groups of the Spaces, in order; see `SpaceGroups`.
+    internal IReadOnlyList<SpaceGroup> Groups => new SpaceGroups(Spaces, DeletingSpaceIds).All;
 
     /// The session with `edited` in place of its Space, and `setting` copied
     /// from it to every other Space of its group; see `GroupSetting`.
@@ -109,7 +109,7 @@ public sealed record SessionState(
     internal SessionState HandingOver(SpaceGroup group, SpaceState successor, DateTimeOffset now) {
         var handed = Replacing([.. group.HandedTo(successor, now)]);
         HashSet<Guid> pending = [.. DeletingSpaceIds, group.Primary.Id];
-        return handed with { Spaces = SpaceGroup.Regrouped(handed.Spaces, pending) };
+        return handed with { Spaces = new SpaceGroups(handed.Spaces, pending).Regrouped() };
     }
 
     /// The group that holds the Space `spaceId` names, or null when none does.

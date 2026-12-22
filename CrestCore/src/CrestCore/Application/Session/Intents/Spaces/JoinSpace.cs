@@ -36,7 +36,7 @@ public sealed record JoinSpace(Guid WorkspaceId, Guid SpaceId, Guid GroupSpaceId
         spaces.Insert(last + 1, joined);
         var next = (basis with { Spaces = spaces }).Sharing(joined, GroupSetting.Lock);
         var pending = basis.DeletingSpaceIds;
-        return new(next with { Spaces = SpaceGroup.Regrouped(next.Spaces, pending) }, SyncStaging.Protection);
+        return new(next with { Spaces = new SpaceGroups(next.Spaces, pending).Regrouped() }, SyncStaging.Protection);
     }
 
     #endregion

@@ -45,13 +45,11 @@ public static class NativeSessionMaintenance {
         places = [.. Enumerable.Range(0, source.Spaces.Count)];
         // Each group gathers where its primary is, so the asset references
         // and places follow the Spaces there.
-        var grouped = SpaceGroup.Regrouped(repaired, pending);
-        if (!ReferenceEquals(grouped, repaired)) {
-            var moved = grouped.Select((space, index) => (space.Id, index)).ToDictionary(pair => pair.Id, pair => pair.index);
-            origins = [.. origins.Select(origin => origin with { SpaceIndex = moved[repaired[origin.SpaceIndex].Id] })];
-            places = [.. places.Select(index => moved[repaired[index].Id])];
-            repaired = grouped;
-        }
+        var grouped = new SpaceGroups(repaired, pending).Regrouped();
+        var moved = grouped.Select((space, index) => (space.Id, index)).ToDictionary(pair => pair.Id, pair => pair.index);
+        origins = [.. origins.Select(origin => origin with { SpaceIndex = moved[repaired[origin.SpaceIndex].Id] })];
+        places = [.. places.Select(index => moved[repaired[index].Id])];
+        repaired = grouped;
         // A launch Space that is gone falls back to the first Space that stays.
         var active = repaired.Select(space => space.Id).ToHashSet();
         var launch = source.DefaultSpaceId is { } chosen && active.Contains(chosen)
