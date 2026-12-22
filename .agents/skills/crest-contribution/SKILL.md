@@ -173,19 +173,20 @@ Windows Hello, it follows the platform.
 - **The core through the contract only.** The interface encodes intents and
   queries with the generated codec (`@crest/contracts`, which
   `CrestCore.Generator` writes; never edit it by hand) and applies the
-  changes the core publishes to its read model (`core-client/src/core-state.ts`).
-  Its appliers are typed over every change, so a change the core gains does
-  not compile until it says what it does there.
+  changes the core publishes to its read model (`CoreState`, in
+  `core-client`). `CoreStateChanges` has a method for every change, so a
+  change the core gains does not compile until it says what it does there.
 - **Platform services through the shell.** Windows, files, menus of the
   system and page surfaces come from `ShellTransport`; the interface assumes
   no operating system. The shell is C++ in the Chromium overlay and is an
   engine input; the interface bundle is not.
 - **Reuse the interface's design system.** Colours, radii and springs come
   from `@crest/design`, the tokens `CrestShared/DesignSystem` names; flyouts
-  wear the `--prompt-*` surface tokens; motion goes through `presence` and
-  `animatePose` in `motion.ts`, and something that grows in place starts at
-  `entranceScale`. Icons are SF Symbol names mapped in `symbols.ts`: add a
-  mapping, never import an icon into a view.
+  wear the `--prompt-*` surface tokens; motion goes through the classes
+  in `app/src/animation` (`Presence` for what comes and goes, `LayoutMotion`
+  and `SpringAnimation` for what moves), and something that grows in place
+  starts at `entranceScale`. Icons are SF Symbol names mapped in
+  `symbols.ts`: add a mapping, never import an icon into a view.
 - **Menus and popovers.** Every menu is the core's answer to a menu query,
   shown through the window's `CoreMenuPresenter` on its one `MenuLayer`, each
   row with the icon the core gives it (a symbol, a folder's tinted symbol, or
@@ -196,8 +197,7 @@ Windows Hello, it follows the platform.
   `no-drag`, as "The window" in `CrestDesktop/README.md` explains.
 - **Validate** in `CrestDesktop/ui` with `npm run format:check`,
   `npm run lint`, `npm run typecheck` and `npm run build`. The linter's
-  suppressions file lists the files not yet converted to these rules;
-  converting a file removes its entries, and no change adds one.
+  suppressions file is empty, and no change adds to it.
 
 ## Tests
 

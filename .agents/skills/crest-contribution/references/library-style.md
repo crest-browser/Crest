@@ -243,7 +243,7 @@ A `.svelte` file is markup, style and bindings. Its `<script>` holds only variab
 
 ### Gates
 
-Four spaces, 120 columns, same-line braces, as the formatter writes them. Before finishing, run in `CrestDesktop/ui`: `npm run format:check`, `npm run lint`, `npm run typecheck` and `npm run build`. The linter enforces the rules above. Files not yet converted are recorded in its suppressions file; converting a file removes its entries, and no change ever adds one.
+Four spaces, 120 columns, same-line braces, as the formatter writes them. Before finishing, run in `CrestDesktop/ui`: `npm run format:check`, `npm run lint`, `npm run typecheck` and `npm run build`. The linter enforces the rules above. Its suppressions file is empty, and no change ever adds to it.
 
 ## Working method
 
