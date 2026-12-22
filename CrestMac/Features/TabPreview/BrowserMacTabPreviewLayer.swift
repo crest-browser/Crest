@@ -77,12 +77,8 @@ struct BrowserMacTabPreviewLayer: View {
 extension BrowserMacTabPreviewLayer {
     // MARK: - Actions - Holding
 
-    /// Whether a sidebar drag is under way, by the pointer's lift or a
-    /// system drag.
-    private var isDragging: Bool {
-        let interaction = model.sidebarInteraction
-        return interaction.sidebarReorderState.isDragging || interaction.tabDragState.item != nil
-    }
+    /// Whether a sidebar drag is under way.
+    private var isDragging: Bool { model.sidebarInteraction.sidebarReorderState.isDragging }
 
     /// Keeps the card up through a drag or a menu that begins in it, such as
     /// a tab dragged out of a folder's card or a row's menu, and lets it go

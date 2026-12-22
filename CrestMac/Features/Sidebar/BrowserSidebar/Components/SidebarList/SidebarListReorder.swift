@@ -350,11 +350,7 @@ final class SidebarListReorder {
     /// Whether the person is dragging from the list, naming a folder, or
     /// typing in a field inside it.
     private func isWorkedIn(by interaction: BrowserSidebarInteractionState) -> Bool {
-        if interaction.sidebarReorderState.hasLiftInFlight || interaction.tabDragState.item != nil
-            || interaction.folderDragState.item != nil || interaction.editingFolderRequest != nil
-        {
-            return true
-        }
+        if interaction.sidebarReorderState.hasLiftInFlight || interaction.editingFolderRequest != nil { return true }
         guard let scrollView = list?.scrollView, let editor = scrollView.window?.firstResponder as? NSTextView,
             editor.isFieldEditor, let field = editor.delegate as? NSView
         else { return false }

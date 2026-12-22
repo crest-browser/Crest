@@ -21,8 +21,6 @@ struct BrowserFolderGroupSurface: View {
 
     private var folder: FolderStateModel { configuration.folder }
 
-    private var dragItem: BrowserFolderDragItem { configuration.dragItem }
-
     /// The preview the folder's card shows in.
     private var preview: BrowserTabPreviewState { previewOverride ?? sidebarInteraction.tabPreview }
 
@@ -45,22 +43,10 @@ struct BrowserFolderGroupSurface: View {
                     organizationMenu
                         .tint(.primary)
                         // A long press opens this menu out of the same gesture that would
-                        // otherwise lift the folder. Telling the drag state the menu has
-                        // the press is what keeps the two from both claiming it.
+                        // otherwise lift the folder, and once the menu has the press no
+                        // drag session reports back to the lift, so the lift gives way.
                         .onAppear {
-                            sidebarInteraction.folderDragState.contextMenuDidOpen(
-                                for: dragItem
-                            )
-                            // And the reorder state, which is where a touch lift lives and
-                            // which no drag session will report back to once the menu has
-                            // the press. See `yieldToCompetingInteraction`.
-                            sidebarInteraction.sidebarReorderState
-                                .yieldToCompetingInteraction()
-                        }
-                        .onDisappear {
-                            sidebarInteraction.folderDragState.contextMenuDidClose(
-                                for: dragItem
-                            )
+                            sidebarInteraction.sidebarReorderState.yieldToCompetingInteraction()
                         }
                 }
             }
