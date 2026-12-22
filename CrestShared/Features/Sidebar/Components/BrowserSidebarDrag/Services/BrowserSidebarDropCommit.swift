@@ -8,10 +8,10 @@ struct BrowserSidebarDropReceipt {
     let rows: Set<BrowserSidebarReorderItemID>
 }
 
-/// Commits a sidebar drop as the core's drop intent for its target. Which
-/// edit a drop makes, and every rule that refuses it, is the core's, locked
-/// and departing Spaces included: this only names where the lift landed, and
-/// shows the person a refusal's own words.
+/// Commits a sidebar drop as the core's drop intent for where the core lands
+/// it. Which edit a drop makes, and every rule that refuses it, is the
+/// core's, locked and departing Spaces included: this only hands over where
+/// the lift landed, and shows the person a refusal's own words.
 @MainActor
 struct BrowserSidebarDropCommit {
     // MARK: - Variables
@@ -20,21 +20,31 @@ struct BrowserSidebarDropCommit {
 
     // MARK: - Actions - Committing
 
-    /// Drops `item`, lifted as `plan` holds it, on `target`, and resolves the
-    /// accepted rows from the core's updated read model.
+    /// Commits `drop` where the core lands it, and resolves the accepted
+    /// rows from the core's updated read model.
     @discardableResult
-    func commit(
-        _ target: BrowserSidebarReorderTarget, for item: BrowserSidebarReorderItem, plan: BrowserSidebarLiftPlan
-    ) -> BrowserSidebarDropReceipt? {
+    func commit(_ drop: BrowserSidebarReorderDrop) -> BrowserSidebarDropReceipt? {
+        let (item, place, plan) = (drop.item, drop.place, drop.plan)
         // The lift names its Space by profile too; a Space replaced under it
         // is not the one it was lifted from.
         let assignment = item.spaceAssignment
-        guard let space = browser.spaceModel(assignment.spaceID), space.profileID == assignment.profileID,
-            let drop = target.kind.drop(lifting: plan, in: space, from: browser)
+        guard let space = browser.spaceModel(assignment.spaceID), space.profileID == assignment.profileID
         else { return nil }
+        // Another Space's list takes the lift only while the window lays it
+        // out beside the lift's own.
+        let receiving = place.receivingSpaceID.flatMap { browser.spaceModel($0) }
+        if let id = place.receivingSpaceID, receiving == nil || !browser.presentsSpace(id) { return nil }
+        let destination = place.followedSpaceID.flatMap { browser.spaceModel($0) }
+        if place.followedSpaceID != nil, destination == nil { return nil }
+        // Pinned Tabs with no room for the tabs the lift would pin there
+        // shakes and takes none.
+        if let pinnedID = place.pinnedSpaceID(liftedIn: space.id), let pinning = browser.spaceModel(pinnedID) {
+            let pins = plan.selection.tabIDs.filter { pinning.shownTab($0)?.placement != .pinned }.count
+            if browser.refusesPin(adding: pins, in: pinning) { return nil }
+        }
         let intent = PlaceSidebarLift(
             workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: space.id,
-            selection: plan.selection, destination: drop.landing)
+            selection: plan.selection, destination: place)
         let sources = BrowserTabCopySources(space)
         let changes: [Change]
         do {
@@ -46,7 +56,7 @@ struct BrowserSidebarDropCommit {
         let copies = changes.compactMap(\.tabCopied).filter { $0.workspaceID == browser.family.workspaceID }
         browser.prepareAcceptedCopies(copies, from: sources)
         // The window followed the lift when the core moved it to its Space.
-        if let destination = drop.destination, browser.selectedSpaceID == destination.id {
+        if let destination, browser.selectedSpaceID == destination.id {
             let destinationAssignment = BrowserSpaceRuntimeAssignment(
                 spaceID: destination.id, profileID: destination.profileID)
             browser.pendingMovedTabActivation = browser.selectedTabID(in: destination.id).map {
@@ -58,20 +68,20 @@ struct BrowserSidebarDropCommit {
             }
         }
         if plan.selectionRevision == browser.tabMultiSelection.interactionRevision {
-            reselect(after: drop, lifted: item, copies: copies)
+            reselect(after: drop, leavesSpace: receiving != nil || destination != nil, copies: copies)
         }
-        let destination = drop.receivingSpace ?? drop.destination ?? space
+        let landed = receiving ?? destination ?? space
         return BrowserSidebarDropReceipt(
-            assignment: BrowserSpaceRuntimeAssignment(space: destination),
-            rows: landedRows(for: item, drop: drop, in: destination, copies: copies)
+            assignment: BrowserSpaceRuntimeAssignment(space: landed),
+            rows: landedRows(for: item, at: place, in: landed, copies: copies)
         )
     }
 
     private func landedRows(
-        for item: BrowserSidebarReorderItem, drop: BrowserSidebarDrop, in space: SpaceModel,
+        for item: BrowserSidebarReorderItem, at place: SidebarLandingPlace, in space: SpaceModel,
         copies: [TabCopied]
     ) -> Set<BrowserSidebarReorderItemID> {
-        if case .sidebarTabCentre(let centre) = drop.landing,
+        if case .sidebarTabCentre(let centre) = place,
             let folderID = space.shownTab(centre.tabID)?.folderID
         {
             return [.folder(folderID)]
@@ -92,14 +102,11 @@ struct BrowserSidebarDropCommit {
     }
 
     /// A lifted selection stays selected where it landed, its copies in place
-    /// of the tabs that stayed behind; one that left the Space is let go.
-    private func reselect(
-        after drop: BrowserSidebarDrop, lifted item: BrowserSidebarReorderItem,
-        copies: [TabCopied]
-    ) {
-        guard let captured = item.selection else { return }
+    /// of the tabs that stayed behind; one that `leavesSpace` is let go.
+    private func reselect(after drop: BrowserSidebarReorderDrop, leavesSpace: Bool, copies: [TabCopied]) {
+        guard let captured = drop.item.selection else { return }
         let selection = browser.tabMultiSelection
-        if drop.leavesSpace {
+        if leavesSpace {
             selection.clear()
             return
         }

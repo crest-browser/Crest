@@ -72,7 +72,7 @@ struct MobileCompactPageToolbar: View {
                     commandPaletteHandoff: commandPaletteHandoff
                 )
             }
-            .modifier(MobileTabSwipeShake(hits: tabSwipe.boundaryHits))
+            .modifier(CrestBoundaryShake(hits: tabSwipe.boundaryHits))
 
             if !controlPlacement.movesControlsToToolbar {
                 GlassEffectContainer(spacing: 0) {

@@ -29,7 +29,8 @@ struct BrowserTabPreviewLayer: View {
 
     let preview: BrowserTabPreviewState
     /// How far the sidebar's page edge is from the side of the window the
-    /// sidebar is on, or nil to place cards beside their rows alone.
+    /// sidebar is on, for a row that stands in no side that said where it
+    /// stands, or nil to place such cards beside their rows alone.
     let sidebarEdge: CGFloat?
     /// The picture Crest kept of a tab's page, if it kept one.
     let picture: (UUID) -> BrowserTabPreviewPicture?
@@ -52,7 +53,7 @@ struct BrowserTabPreviewLayer: View {
                 }
                 BrowserTabPreviewCardSlot(
                     preview: preview, bounds: bounds, opensTrailing: opensTrailing,
-                    edge: sidebarEdge.map { opensTrailing ? $0 : bounds.width - $0 }, picture: picture)
+                    edge: edge(bounds: bounds, opensTrailing: opensTrailing), picture: picture)
                 if case .folder = preview.shown?.subject {
                     BrowserTabPreviewCardSlot(
                         preview: preview.inner, bounds: bounds, opensTrailing: opensTrailing,
@@ -62,6 +63,16 @@ struct BrowserTabPreviewLayer: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+    }
+
+    /// Where the card that shows leans, in a layer at `bounds`: on the edge
+    /// toward the page of the side its row or tile stands in, wherever in
+    /// the window that side stands, or the sidebar's where no side says so.
+    private func edge(bounds: CGRect, opensTrailing: Bool) -> CGFloat? {
+        if let column = preview.shown.flatMap({ preview.column(holding: $0.frame) }) {
+            return (opensTrailing ? column.maxX : column.minX) - bounds.minX
+        }
+        return sidebarEdge.map { opensTrailing ? $0 : bounds.width - $0 }
     }
 }
 
@@ -163,15 +174,16 @@ private struct BrowserTabPreviewCardSlot: View {
     }
 
     /// Where `target`'s card sits in the layer: beside its row, or below or
-    /// above it for a held one.
+    /// above it for a held one or one in a bar.
     private func placement(of target: BrowserTabPreviewTarget) -> BrowserTabPreviewPlacement {
-        target.isHeldByTouch ? heldPlacement(of: target.frame) : placement(of: target.frame)
+        target.isHeldByTouch || target.standsInBar ? offRowPlacement(of: target.frame) : placement(of: target.frame)
     }
 
-    /// Where a held card sits in the layer: centred on `row`, below it where
-    /// it fits and above it where it doesn't, inside the layer, growing from
-    /// the row's edge it leans on.
-    private func heldPlacement(of row: CGRect) -> BrowserTabPreviewPlacement {
+    /// Where a card sits in the layer off its row: centred on `row`, below
+    /// it where it fits and above it where it doesn't, inside the layer,
+    /// growing from the row's edge it leans on. A held card sits so, and a
+    /// bar's tile's, below a top bar and above a bottom one.
+    private func offRowPlacement(of row: CGRect) -> BrowserTabPreviewPlacement {
         let row = row.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
         let fitsBelow = row.maxY + Self.gap + cardSize.height + Self.margin <= bounds.height
         let x = row.midX - cardSize.width / 2

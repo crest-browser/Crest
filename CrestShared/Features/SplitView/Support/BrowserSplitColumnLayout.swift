@@ -24,10 +24,9 @@ enum BrowserSplitColumnLayout {
     /// `orderedCardFrames`, in `0...orderedCardFrames.count`. Pure geometry,
     /// so a drop can be exercised without a live drag.
     ///
-    /// The columns view lays cards out in reading order along one axis, so the
-    /// rule is the horizontal twin of `BrowserSidebarReorderRow.insertionIndex`:
-    /// the pointer has passed a card once it is beyond that card's midpoint,
-    /// and the index is how many cards it has passed.
+    /// The columns view lays cards out in reading order along one axis: the
+    /// pointer has passed a card once it is beyond that card's midpoint, and
+    /// the index is how many cards it has passed.
     ///
     /// Only presented cards are measured. The drop placeholder registers no
     /// frame of its own, and the cards it displaces provably keep the same

@@ -9,7 +9,8 @@ struct BrowserTabEditActions: View {
     let performIfCurrent: (() -> Void) -> Void
     let replaceSavedLocation: () -> Void
     let clearIcon: () -> Void
-    let changeIcon: () -> Void
+    /// Opens the icon picker, or nil where the tab offers none.
+    let changeIcon: (() -> Void)?
 
     var body: some View {
         if tab.supportsSavedLocationEditing {

@@ -70,6 +70,45 @@ final class BrowserChromeState {
         }
     }
     @ObservationIgnored private var recentTabsStorage: RecentTabSwitcherModel?
+    /// The layout editor laid over the window while it is open, or nil.
+    private(set) var layoutEditor: BrowserLayoutEditorSession? {
+        get { observed(\.layoutEditorStorage, as: \.layoutEditor) }
+        set {
+            guard layoutEditorStorage !== newValue else { return }
+            layoutEditorStorage = newValue
+            withMutation(keyPath: \.layoutEditor) {}
+        }
+    }
+    @ObservationIgnored private var layoutEditorStorage: BrowserLayoutEditorSession?
+    /// Whether the Library's flyout from a customized layout's bar stands
+    /// over the page, so the bars take the presses there. Read at each hit.
+    @ObservationIgnored var isBarFlyoutShown = false
+    /// Which side of a customized layout has a list out over the page.
+    @ObservationIgnored let sideFlyouts = BrowserShellStageSideFlyouts()
+    /// Whether anything of a customized layout's stands over the page and
+    /// takes the presses there. Read at each hit.
+    var isLayoutFlyoutShown: Bool { isBarFlyoutShown || sideFlyouts.isShown }
+    /// What brings out each side and bar of the layout that hides until
+    /// pointed at.
+    private let edgeReveals = Dictionary(
+        LayoutEdge.all.map { ($0, BrowserLayoutEdgeReveal()) }, uniquingKeysWith: { first, _ in first })
+    /// Whether the window shows its page only: the sidebar and every side
+    /// and bar of a customized layout hide until the pointer reaches them.
+    private(set) var showsPageOnly: Bool {
+        get { observed(\.showsPageOnlyStorage, as: \.showsPageOnly) }
+        set { publish(newValue, into: \.showsPageOnlyStorage, as: \.showsPageOnly) }
+    }
+    @ObservationIgnored private var showsPageOnlyStorage = false
+    /// Whether the sidebar was docked when the window began showing its
+    /// page only, so it docks again when it ends.
+    @ObservationIgnored private var pageOnlyDocksSidebar = false
+    /// How big the window's content stands, which the core places the
+    /// window's layout for.
+    var windowSize: CGSize {
+        get { observed(\.windowSizeStorage, as: \.windowSize) }
+        set { publish(newValue, into: \.windowSizeStorage, as: \.windowSize) }
+    }
+    @ObservationIgnored private var windowSizeStorage = CGSize.zero
 
     var isCommandPalettePresented: Bool {
         commandPaletteMode != nil
@@ -97,6 +136,20 @@ final class BrowserChromeState {
 
     func showSidebar() {
         columnVisibility = .all
+    }
+
+    /// Shows the page only, hiding the sidebar and every side and bar until
+    /// the pointer reaches it, or brings them back as they were.
+    func togglePageOnly() {
+        if showsPageOnly {
+            showsPageOnly = false
+            if pageOnlyDocksSidebar { showSidebar() }
+            pageOnlyDocksSidebar = false
+        } else {
+            pageOnlyDocksSidebar = columnVisibility != .detailOnly
+            showsPageOnly = true
+            hideSidebar()
+        }
     }
 
     /// Brings `surface` up in the sidebar. Every route to History, Archive and
@@ -130,6 +183,33 @@ final class BrowserChromeState {
     func handleWebContentInteraction() {
         guard columnVisibility != .detailOnly || !isFloatingSidebarPresented else { return }
         utilityPresentation.handleInteraction(.webContent)
+    }
+
+    // MARK: - Actions - Hiding Edges
+
+    /// What brings out the side or bar along `edge` while it hides.
+    func reveal(along edge: LayoutEdge) -> BrowserLayoutEdgeReveal {
+        edgeReveals[edge, default: BrowserLayoutEdgeReveal()]
+    }
+
+    // MARK: - Actions - Layout Editor
+
+    /// Lays the layout editor over the window, editing the layout `core`
+    /// keeps, or takes it away while it shows.
+    func toggleLayoutEditor(with core: CrestCore) {
+        if layoutEditor == nil { openLayoutEditor(with: core) } else { closeLayoutEditor() }
+    }
+
+    func openLayoutEditor(with core: CrestCore) {
+        guard layoutEditor == nil else { return }
+        dismissCommandPalette()
+        utilityPresentation.dismiss()
+        layoutEditor = BrowserLayoutEditorSession(core: core)
+    }
+
+    func closeLayoutEditor() {
+        layoutEditor?.end()
+        layoutEditor = nil
     }
 
     // MARK: - Actions - Command Palette

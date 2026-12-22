@@ -122,6 +122,9 @@ final class BrowserMacApplication {
         // defaults, carried once; the link preferences come first, since every
         // window's store reads them.
         BrowserDeviceAppearanceStore.shared.adopt(into: core, environment: launchEnvironment)
+        // The window's chrome layout: the person's own, or the one their
+        // settings describe until they customize it.
+        _ = try? core.send(AdoptDeviceLayout())
         let legacyDevice = BrowserLegacyDeviceDefaults.read(for: launchEnvironment)
         BrowserLinkPreferenceStore.adopt(legacyDevice.linkPreferences, into: core)
         // The page and download preferences come next, since every page reads
