@@ -94,18 +94,8 @@ struct MobileSidebarSelectionGlideLayer: View {
             frame: row.insetBy(
                 dx: isSplitMember ? 0 : BrowserSidebarMetrics.layerInset, dy: CGFloat(separation) / 2),
             cornerRadius: BrowserSidebarMetrics.layerCornerRadius(
-                depth: folderDepth(of: tab) + (isSplitMember ? 1 : 0)),
+                depth: context.space.folderChain(from: tab.folderID).count + (isSplitMember ? 1 : 0)),
             accent: (appearance.color ?? branding.primaryColor).color,
             isPinned: false)
-    }
-
-    /// How many folders hold the tab.
-    private func folderDepth(of tab: TabStateModel) -> Int {
-        var visited: Set<UUID> = []
-        var next = tab.folderID
-        while let id = next, let folder = context.space.folders.model(id), visited.insert(id).inserted {
-            next = folder.parentID
-        }
-        return visited.count
     }
 }

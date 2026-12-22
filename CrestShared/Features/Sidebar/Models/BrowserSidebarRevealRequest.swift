@@ -53,12 +53,7 @@ struct BrowserSidebarRevealRequest: Equatable {
         func frame(_ item: BrowserSidebarReorderItemID) -> CGRect? {
             reorder.registeredFrame(of: item, in: assignment, scrollRegionID: scrollRegionID)
         }
-        var enclosing: [FolderStateModel] = []
-        var folderID = tab.folderID
-        while let id = folderID, !enclosing.contains(where: { $0.id == id }), let folder = space.folders.model(id) {
-            enclosing.append(folder)
-            folderID = folder.parentID
-        }
+        let enclosing = space.folderChain(from: tab.folderID)
         let collapsed = enclosing.lastIndex(where: \.isCollapsed)
         let rowID = collapsed.map { enclosing[$0].id } ?? tabID
         guard let estimate = Self.placement(of: rowID, in: space) else { return nil }

@@ -439,9 +439,7 @@ struct BrowserTabOrganizationMenuContent: View {
     /// Takes the tab out of its folder to sit just after the folder, or the
     /// folder that holds it, at the top level of the open tabs.
     private func removeFromFolder(_ folderID: UUID) {
-        var outer = folderID
-        var seen: Set<UUID> = [folderID]
-        while let parent = context.space.folders.model(outer)?.parentID, seen.insert(parent).inserted { outer = parent }
+        let outer = context.space.folderChain(from: folderID).last?.id ?? folderID
         let place = context.space.sidebar.section(.current).placement(after: outer)
         browser.fileTabs(
             [tab.id], matching: sourceAssignment, into: nil, location: .current, before: place.beforeTab,

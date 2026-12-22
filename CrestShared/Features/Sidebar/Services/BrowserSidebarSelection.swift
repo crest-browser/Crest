@@ -112,16 +112,11 @@ enum BrowserSidebarSelection {
         _ item: BrowserSelectionItemID, in space: SpaceModel, selection: BrowserTabMultiSelection
     ) -> Bool {
         guard selection.isEngaged else { return false }
-        var parent: UUID? =
+        let parent: UUID? =
             switch item {
             case .tab(let id): space.shownTab(id)?.folderID
             case .folder(let id): space.folders.model(id)?.parentID
             }
-        var visited: Set<UUID> = []
-        while let id = parent, visited.insert(id).inserted {
-            if selection.contains(.folder(id)) { return true }
-            parent = space.folders.model(id)?.parentID
-        }
-        return false
+        return space.folderChain(from: parent).contains { selection.contains(.folder($0.id)) }
     }
 }

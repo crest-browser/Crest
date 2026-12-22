@@ -67,6 +67,19 @@ extension SpaceModel {
         return choices
     }
 
+    /// The folder and the folders around it, nearest first, or none for a tab
+    /// or a folder that sits in no folder.
+    func folderChain(from folderID: UUID?) -> [FolderStateModel] {
+        var chain: [FolderStateModel] = []
+        var visited: Set<UUID> = []
+        var next = folderID
+        while let id = next, visited.insert(id).inserted, let folder = folders.model(id) {
+            chain.append(folder)
+            next = folder.parentID
+        }
+        return chain
+    }
+
     /// Every tab the folder holds, however deep, in the order the sidebar
     /// lists them.
     func tabIDs(inFolder folderID: UUID) -> [UUID] {

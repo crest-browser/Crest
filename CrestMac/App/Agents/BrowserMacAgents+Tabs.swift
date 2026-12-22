@@ -253,23 +253,14 @@ extension BrowserMacAgents {
     }
 
     private func describe(_ tab: AgentTab, in spaceID: UUID, model: SpaceModel?) -> TabListing {
-        let folders = model.flatMap { space in space.tabs.model(tab.tabID).map { folderPath($0, in: space) } } ?? []
+        let folders = model.map { space in
+            space.folderChain(from: space.tabs.model(tab.tabID)?.folderID).reversed().map(\.title)
+        }
         return TabListing(
             id: tab.tabID, space: spaceID, title: tab.title, url: tab.url,
             placement: tab.placement.name, isPinned: tab.placement == .pinned, isSaved: tab.placement == .saved,
-            folders: folders, inUse: tab.claimed,
+            folders: folders ?? [], inUse: tab.claimed,
             shown: isShown(tab.tabID))
-    }
-
-    private func folderPath(_ tab: TabStateModel, in space: SpaceModel) -> [String] {
-        var path: [String] = []
-        var visited = Set<UUID>()
-        var current = tab.folderID
-        while let id = current, visited.insert(id).inserted, let folder = space.folders.model(id) {
-            path.insert(folder.title, at: 0)
-            current = folder.parentID
-        }
-        return path
     }
 
     private func spaceIcon(_ space: SpaceModel) -> String? {

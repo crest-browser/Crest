@@ -283,13 +283,8 @@ struct BrowserFolderGroup: View {
     /// made here would stay hidden, and its title could never start editing,
     /// until the folders around it open.
     private func expandFoldersAround() {
-        var parentID = folder.parentID
-        var visited: Set<UUID> = []
-        while let id = parentID, visited.insert(id).inserted, let parent = context.space.folders.model(id) {
-            if parent.isCollapsed {
-                context.browser.setFolderCollapsed(id, matching: configuration.assignment, isCollapsed: false)
-            }
-            parentID = parent.parentID
+        for parent in context.space.folderChain(from: folder.parentID) where parent.isCollapsed {
+            context.browser.setFolderCollapsed(parent.id, matching: configuration.assignment, isCollapsed: false)
         }
     }
 
