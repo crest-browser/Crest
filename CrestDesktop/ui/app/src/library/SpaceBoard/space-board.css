@@ -192,6 +192,7 @@
     display: grid;
     place-items: center;
     cursor: grab;
+    touch-action: none;
 }
 
 .space-board-grabber-bar {

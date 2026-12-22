@@ -573,17 +573,13 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
 
     /** Lets the card go where it was carried, where it settles. */
     public endPress(event: PointerEvent): void {
-        const press = this.press;
-        if (!press || press.pointerId !== event.pointerId) return;
-        this.press = null;
-        if (press.phase !== SpaceBoardModel.carrying) return;
-        const result = this.drag.end();
+        const result = this.release(event);
         if (result?.placement) this.commit(result.spaceId, result.placement);
-        if (this.settling !== null) clearTimeout(this.settling);
-        this.settling = setTimeout(() => {
-            this.settling = null;
-            this.drag.finishSettling();
-        }, SpaceBoardPace.length(motion.collection));
+    }
+
+    /** Puts the card back where it was picked up, once the system takes the pointer away. */
+    public cancelPress(event: PointerEvent): void {
+        this.release(event);
     }
 
     /** Takes how far the board has scrolled. */
@@ -604,6 +600,21 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
             distance,
             phase: SpaceBoardModel.idle,
         };
+    }
+
+    /** Ends the press and answers where the card it carried would land, or null when it carried none. */
+    private release(event: PointerEvent): ReturnType<SpaceBoardDrag["end"]> {
+        const press = this.press;
+        if (!press || press.pointerId !== event.pointerId) return null;
+        this.press = null;
+        if (press.phase !== SpaceBoardModel.carrying) return null;
+        const result = this.drag.end();
+        if (this.settling !== null) clearTimeout(this.settling);
+        this.settling = setTimeout(() => {
+            this.settling = null;
+            this.drag.finishSettling();
+        }, SpaceBoardPace.length(motion.collection));
+        return result;
     }
 
     /**

@@ -90,7 +90,7 @@
                 onpointerdown={(event) => board.pressCard(space.id, event)}
                 onpointermove={(event) => board.movePress(event)}
                 onpointerup={(event) => board.endPress(event)}
-                onpointercancel={(event) => board.endPress(event)}
+                onpointercancel={(event) => board.cancelPress(event)}
             >
                 <div class="sidebar-card-dressing" aria-hidden="true">
                     <div class="space-banner">
