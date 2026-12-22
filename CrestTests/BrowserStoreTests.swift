@@ -60,48 +60,27 @@ final class BrowserStoreTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(store.shownSpace).archive.entries.isEmpty)
     }
 
-    func testClearHistoryStagesExplicitTombstones() async throws {
+    func testClearingHistoryAndShorteningRetentionReachTheCore() throws {
+        let longAgo = Date.now.addingTimeInterval(-31 * 24 * 60 * 60)
         var session = SessionState.Seed.preview
-        let visitedAt = Date(timeIntervalSince1970: 100)
-        session.spaces[0].history = [
-            HistoryEntryState(
-                url: try XCTUnwrap(URL(string: "https://example.com/private")),
-                title: "Private",
-                firstVisitedAt: visitedAt,
-                lastVisitedAt: visitedAt
-            )
-        ]
-        let historyID = try XCTUnwrap(session.spaces[0].history.first?.id)
-        let harness = try await BrowserStoredSessionHarness.uploaded(
-            seed: session, syncDeviceID: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!)
-        let store = harness.store
+        for index in 0...1 {
+            session.spaces[index].history = [
+                HistoryEntryState(
+                    url: try XCTUnwrap(URL(string: "https://example.com/\(index)")), title: "Old",
+                    firstVisitedAt: longAgo, lastVisitedAt: longAgo)
+            ]
+        }
+        let store = BrowserStore(seed: session, core: .hostingPages())
+        let expiringSpaceID = session.spaces[1].id
 
         store.clearHistory()
-        await store.flushPendingSyncPersistence()
+        XCTAssertTrue(try XCTUnwrap(store.shownSpace).history.entries.isEmpty)
+        XCTAssertEqual(store.spaceModel(expiringSpaceID)?.history.entries.count, 1)
 
-        let record = try XCTUnwrap(try harness.storedJournal().record(.history, historyID))
-        XCTAssertEqual(record.deletionReason, .explicitDelete)
-        XCTAssertTrue(record.isTombstone)
-    }
-
-    func testCloseAndRestoreUseRecoverableSupersessionRatherThanPermanentDelete() async throws {
-        let session = SessionState.Seed.preview
-        let harness = try await BrowserStoredSessionHarness.uploaded(
-            seed: session, syncDeviceID: UUID(uuidString: "00000000-0000-0000-0000-000000000003")!)
-        let store = harness.store
-        let tabID = try XCTUnwrap(store.shownSpace?.currentTabs.first?.id)
-
-        store.closeTab(tabID)
-        await store.flushPendingSyncPersistence()
-
-        XCTAssertEqual(try harness.storedJournal().record(.tab, tabID)?.deletionReason, .superseded)
-        XCTAssertEqual(try harness.storedJournal().record(.archive, tabID)?.isTombstone, false)
-
-        store.restoreArchivedTab(tabID)
-        await store.flushPendingSyncPersistence()
-
-        XCTAssertEqual(try harness.storedJournal().record(.tab, tabID)?.isTombstone, false)
-        XCTAssertEqual(try harness.storedJournal().record(.archive, tabID)?.deletionReason, .superseded)
+        var preferences = try XCTUnwrap(store.spaceModel(expiringSpaceID)).settings.browsingPreferences
+        preferences.dataRetention = .init(history: .thirtyDays, archive: .forever, downloads: .forever)
+        store.updateBrowsingPreferences(preferences, in: expiringSpaceID)
+        XCTAssertEqual(store.spaceModel(expiringSpaceID)?.history.entries.isEmpty, true)
     }
 
     func testDeletingASpacePurgesCredentialsAndStagesExplicitSyncTombstones() async throws {

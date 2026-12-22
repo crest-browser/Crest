@@ -188,6 +188,23 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(300, Unix(journal.Value(SyncRecordKind.Tab, Fixed(102))!["lastActivatedAt"]), precision: 6);
     }
 
+    /// A visit another device sends after its Space's retention let it go is
+    /// deleted for every device instead of coming back.
+    [Fact]
+    public void AVisitPastItsRetentionCannotReturnFromTheCloud() {
+        var (space, visit) = (Fixed(1_751), Fixed(1_752));
+        var session = SessionKeepingRecords(space, visit, Fixed(1_753), DataRetention.ThirtyDays);
+        var remote = new JournalUnderTest(Fixed(1_754));
+        remote.Stage(session);
+        FirstSpace(session)["history"] = new JsonArray();
+        using var device = new SyncingDevice(session, Fixed(1_755));
+
+        device.Merge(remote.Records);
+
+        Assert.Empty(Ids(SpaceIn(device.Session, space)!["history"]));
+        Assert.Equal(SyncDeletionReason.Retention.Name, DeletionReason(device, SyncRecordKind.History, visit));
+    }
+
     [Fact]
     public void TwoDevicesConvergeAfterConcurrentRenames() {
         var baseline = OneSpaceSession();

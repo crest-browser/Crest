@@ -72,5 +72,61 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(currentId, Guid.Parse(Assert.Single(saved["archivedTabs"]!.AsArray())!["tab"]!["id"]!["rawValue"]!.GetValue<string>()));
         Assert.Empty(SavedHistory(core, f.Space));
     }
+    /// Another device follows a deletion by its reason, so clearing history
+    /// says the person deleted it, and shortening how long a Space keeps its
+    /// records says retention did.
+    [Fact]
+    public void ClearingAndShorteningRetentionLeaveDeletionsThatSayWhy() {
+        var (space, visit, archived) = (Fixed(1_740), Fixed(1_741), Fixed(1_742));
+        var session = SessionKeepingRecords(space, visit, archived, DataRetention.Forever);
 
+        using var cleared = new SyncingDevice(session, Fixed(1_743));
+        cleared.Edit(workspace => new ClearHistory(workspace, space, BrowsingDataRange.AllTime));
+        Assert.Equal(SyncDeletionReason.ExplicitDelete.Name, DeletionReason(cleared, SyncRecordKind.History, visit));
+        Assert.Null(DeletionReason(cleared, SyncRecordKind.Archive, archived));
+
+        using var shortened = new SyncingDevice(session, Fixed(1_744));
+        shortened.Edit(workspace => new SetBrowsingPreferences(workspace, space, CurrentTabCleanup.Never, ContentBlockingPolicy.Balanced,
+            new(DataRetention.ThirtyDays, DataRetention.ThirtyDays, DataRetention.Forever)));
+        Assert.Empty(Ids(SpaceIn(shortened.Session, space)!["history"]));
+        Assert.Empty(ArchivedIds(SpaceIn(shortened.Session, space)!["archivedTabs"]));
+        Assert.Equal(SyncDeletionReason.Retention.Name, DeletionReason(shortened, SyncRecordKind.History, visit));
+        Assert.Equal(SyncDeletionReason.Retention.Name, DeletionReason(shortened, SyncRecordKind.Archive, archived));
+    }
+
+    /// Closing a tab and taking it back each replace one record with the
+    /// other, so neither reads as the person deleting the page.
+    [Fact]
+    public void ClosingAndRestoringATabSupersedeItsRecordsInsteadOfDeletingThem() {
+        var (space, shown, tab) = (Fixed(1_745), Fixed(1_746), Fixed(1_747));
+        using var device = new SyncingDevice(CleanupSession(space, CurrentTabCleanup.Never, HoursAgo(1), shown, tab), Fixed(1_748));
+        var window = device.Open(space, shown);
+
+        device.Edit(workspace => new CloseTab(workspace, window, space, tab));
+        Assert.Equal(SyncDeletionReason.Superseded.Name, DeletionReason(device, SyncRecordKind.Tab, tab));
+        Assert.NotNull(device.Journal.Value(SyncRecordKind.Archive, tab));
+
+        device.Edit(workspace => new RestoreArchivedTab(workspace, window, space, tab));
+        Assert.NotNull(device.Journal.Value(SyncRecordKind.Tab, tab));
+        Assert.Equal(SyncDeletionReason.Superseded.Name, DeletionReason(device, SyncRecordKind.Archive, tab));
+    }
+
+    /// Why `device` deleted the record of `kind` with identity `id`, or null
+    /// when it holds the record or never had one.
+    private static string? DeletionReason(SyncingDevice device, SyncRecordKind kind, Guid id) =>
+        device.Journal.Record(kind, id)?["tombstone"]?["reason"]!.GetValue<string>();
+
+    /// A session of one Space that keeps its history and archive for
+    /// `retention` and holds a visit and an archived tab 31 days old.
+    private static JsonObject SessionKeepingRecords(Guid space, Guid visit, Guid archived, DataRetention retention) {
+        double old = HoursAgo(24 * 31);
+        var held = SpaceOf(space, Fixed(1_749), tabs: [TabOf(Fixed(1_750))]);
+        held["browsingPreferences"] = StoredSessionCodec.Encode(StoredSessionCodec.DefaultBrowsingPreferences with {
+            CurrentTabCleanup = CurrentTabCleanup.Never,
+            DataRetention = new(retention, retention, DataRetention.Forever)
+        });
+        held["history"] = new JsonArray(VisitOf(visit, "old", first: old, last: old));
+        held["archivedTabs"] = new JsonArray(ArchivedOf(TabOf(archived), old));
+        return SessionOf(held);
+    }
 }
