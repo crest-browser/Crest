@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "mac-recent-tab-preview-delay",
+      "category": "improved",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Quick Control-Tab switches are less likely to flash the recent tabs panel. Pressing Tab again while holding Control still shows the panel immediately. Thanks to Juhan Jin (@BigBrotherJu)."
+    }
+  ]
+}
