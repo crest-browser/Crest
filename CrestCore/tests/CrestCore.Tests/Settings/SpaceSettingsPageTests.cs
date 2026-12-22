@@ -292,7 +292,7 @@ public sealed class SpaceSettingsPageTests {
     #region Actions - Refreshes
 
     /// Each change a Space's tab declares it is refreshed by comes from
-    /// something that changes what the tab shows.
+    /// something that changes what the tab shows or refuses it.
     [Fact]
     public void EveryChangeASpacesTabDeclaresChangesWhatItShows() {
         using var device = SettingsDevice(DevicePlatform.Desktop);
@@ -322,6 +322,9 @@ public sealed class SpaceSettingsPageTests {
         Proves<SpacesChanged>(primary, SettingsSpaceTab.Browsing, new AddSubSpace(device.Workspace, window, subSpace, primary));
         Proves<WorkspaceChanged>(primary, SettingsSpaceTab.Browsing,
             new BeginDeletingSpace(device.Workspace, window, subSpace, Guid.NewGuid()));
+        Assert.Contains(device.Send(new CloseWorkspace(device.Workspace)), change => change is WorkspaceClosed);
+        Assert.IsType<UnknownWorkspace>(Assert.Throws<Rejected>(() => SpaceTab(device, SettingsSpaceTab.Browsing, primary)).Rejection);
+        proven.Add(typeof(WorkspaceClosed));
 
         Assert.Equal(declared.Order(TypeNames.Instance), proven.Order(TypeNames.Instance));
     }
