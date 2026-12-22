@@ -112,9 +112,7 @@ enum BrowserSidebarPreviewFixture {
             platformActions: BrowserSidebarUtilityPlatformActions(
                 openHistoryEntry: { _, _ in },
                 selectRestoredTab: { _ in },
-                openFinishedDownload: { _, _ in },
-                cancelDownload: { _ in },
-                clearDownload: { _ in }
+                openFinishedDownload: { _, _ in }
             )
         )
     }

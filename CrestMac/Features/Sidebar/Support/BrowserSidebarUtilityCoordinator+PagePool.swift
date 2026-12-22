@@ -34,12 +34,6 @@ extension BrowserSidebarUtilityCoordinator {
                         let destinationURL = item.destinationURL
                     else { return }
                     destination.send(destinationURL, to: BrowserWorkspaceFileOpener())
-                },
-                cancelDownload: { itemID in
-                    pages.downloadCenter.cancel(itemID)
-                },
-                clearDownload: { itemID in
-                    pages.downloadCenter.clear(itemID)
                 }
             ),
             showsUtilityPane: showsUtilityPane

@@ -23,12 +23,6 @@ extension BrowserSidebarUtilityCoordinator {
                 selectRestoredTab: selectTab,
                 openFinishedDownload: { item, destination in
                     pages.openDownload(item.id, in: destination)
-                },
-                cancelDownload: { itemID in
-                    pages.cancelDownload(itemID)
-                },
-                clearDownload: { itemID in
-                    pages.clearDownload(itemID)
                 }
             )
         )

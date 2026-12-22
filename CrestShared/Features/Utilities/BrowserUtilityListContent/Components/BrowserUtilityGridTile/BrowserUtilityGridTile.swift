@@ -106,13 +106,13 @@ private struct BrowserUtilityDownloadTile: View {
         Group {
             if let primaryDestination = row.primaryDestination {
                 Button {
-                    actions.performDownloadAction(.open(download.id, primaryDestination), assignment)
+                    actions.openDownload(download.id, primaryDestination, assignment)
                 } label: {
                     label
                 }
                 .buttonStyle(BrowserUtilityGridTile.tileStyle)
                 .browserDownloadFilePickUp(download, style: .tile) {
-                    actions.performDownloadAction(.open(download.id, primaryDestination), assignment)
+                    actions.openDownload(download.id, primaryDestination, assignment)
                 }
                 .accessibilityLabel(Text(verbatim: row.accessibilityLabel))
                 .accessibilityValue(Text(verbatim: download.filename))
@@ -124,7 +124,7 @@ private struct BrowserUtilityDownloadTile: View {
         }
         .overlay(alignment: .topTrailing) {
             if !download.phase.isComplete {
-                BrowserDownloadRowAction(row: row, perform: { actions.performDownloadAction($0, assignment) })
+                BrowserDownloadRowAction(row: row, assignment: assignment, actions: actions)
                     .padding(CrestSpacing.extraSmall)
             }
         }

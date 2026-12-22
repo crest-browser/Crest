@@ -3,35 +3,25 @@ import SwiftUI
 
 struct BrowserDownloadRowAction: View {
     let row: DownloadRowPresentation
-    let perform: (BrowserUtilityDownloadAction) -> Void
+    let assignment: BrowserSpaceRuntimeAssignment
+    let actions: BrowserUtilityListActions
 
     /// Engine capabilities offer pause or recovery beside the phase's action.
     var body: some View {
-        if let action = row.secondaryAction, let request = action.request(for: row.download.id) {
-            actionButton(action) { perform(request) }
-        }
-        if let request = row.primaryAction.request(for: row.download.id) {
-            actionButton(row.primaryAction) { perform(request) }
+        if let action = row.secondaryAction { button(for: action) }
+        if row.primaryAction.opensDestinations {
+            BrowserDownloadFinishedAction(action: row.primaryAction, destinations: row.finishedDestinations) {
+                actions.openDownload(row.download.id, $0, assignment)
+            }
         } else {
-            BrowserDownloadFinishedAction(
-                itemID: row.download.id,
-                action: row.primaryAction,
-                destinations: row.finishedDestinations,
-                perform: perform
-            )
+            button(for: row.primaryAction)
         }
     }
 
-    private func actionButton(
-        _ action: DownloadRowAction,
-        perform: @escaping () -> Void
-    ) -> some View {
-        Button(
-            action.title,
-            systemImage: action.symbol,
-            role: action.isDestructive ? .destructive : nil,
-            action: perform
-        )
+    private func button(for action: DownloadRowAction) -> some View {
+        Button(action.title, systemImage: action.symbol, role: action.isDestructive ? .destructive : nil) {
+            actions.performDownloadAction(row.download.id, action, assignment)
+        }
         .labelStyle(.iconOnly)
         .buttonStyle(.borderless)
         .frame(
@@ -46,7 +36,11 @@ struct BrowserDownloadRowAction: View {
         let core = CrestCore()
         core.addShowcaseDownloads(profileID: BrowserUtilityListPreviewFixture.assignment.profileID)
         return VStack {
-            ForEach(core.state.downloadRows, id: \.download.id) { BrowserDownloadRowAction(row: $0, perform: { _ in }) }
+            ForEach(core.state.downloadRows, id: \.download.id) { row in
+                BrowserDownloadRowAction(
+                    row: row, assignment: BrowserUtilityListPreviewFixture.assignment,
+                    actions: BrowserUtilityListActions())
+            }
         }.padding()
     }
 #endif

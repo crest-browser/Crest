@@ -2,10 +2,9 @@ import Foundation
 import SwiftUI
 
 struct BrowserDownloadFinishedAction: View {
-    let itemID: UUID
     let action: DownloadRowAction
     let destinations: [DownloadDestination]
-    let perform: (BrowserUtilityDownloadAction) -> Void
+    let open: (DownloadDestination) -> Void
 
     var body: some View {
         if !destinations.isEmpty {
@@ -16,7 +15,7 @@ struct BrowserDownloadFinishedAction: View {
                 Menu {
                     ForEach(destinations, id: \.self) { destination in
                         Button(destination.title, systemImage: destination.symbol) {
-                            perform(.open(itemID, destination))
+                            open(destination)
                         }
                     }
                     .crestMenuActionLabelStyle()

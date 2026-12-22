@@ -191,14 +191,14 @@ private struct BrowserUtilityDownloadRow: View {
             Group {
                 if let primaryDestination = row.primaryDestination {
                     Button {
-                        perform(.open(download.id, primaryDestination))
+                        actions.openDownload(download.id, primaryDestination, assignment)
                     } label: {
                         label
                     }
                     .buttonStyle(.plain)
                     .frame(maxWidth: .infinity)
                     .browserDownloadFilePickUp(download, style: .row) {
-                        perform(.open(download.id, primaryDestination))
+                        actions.openDownload(download.id, primaryDestination, assignment)
                     }
                 } else {
                     label
@@ -208,7 +208,7 @@ private struct BrowserUtilityDownloadRow: View {
             .accessibilityLabel(Text(verbatim: row.accessibilityLabel))
             .accessibilityValue(Text(verbatim: row.accessibilitySummary))
 
-            BrowserDownloadRowAction(row: row, perform: perform)
+            BrowserDownloadRowAction(row: row, assignment: assignment, actions: actions)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(
@@ -224,10 +224,6 @@ private struct BrowserUtilityDownloadRow: View {
                 // A little larger than a page's icon, the picture stands
                 // centred in the same column, so every row's title lines up.
                 .frame(width: BrowserUtilityListMetrics.iconSize, height: BrowserUtilityListMetrics.iconSize))
-    }
-
-    private func perform(_ action: BrowserUtilityDownloadAction) {
-        actions.performDownloadAction(action, assignment)
     }
 }
 

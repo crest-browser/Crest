@@ -526,14 +526,6 @@ final class MobileBrowserPageStore:
         return true
     }
 
-    func cancelDownload(_ itemID: UUID) {
-        downloadCenter.cancel(itemID)
-    }
-
-    func clearDownload(_ itemID: UUID) {
-        downloadCenter.clear(itemID)
-    }
-
     /// Hands the finished download `itemID` to `destination`: Quick Look,
     /// the share sheet or the Files picker.
     func openDownload(_ itemID: UUID, in destination: DownloadDestination) {

@@ -29,6 +29,7 @@ struct BrowserSidebarUtilityCoordinator {
             restoreArchivedTab: restoreArchivedTab,
             restoreSyncedTabs: restoreSyncedTabs,
             openHistoryEntry: openHistoryEntry,
+            openDownload: openDownload,
             performDownloadAction: performDownloadAction
         )
     }
@@ -75,52 +76,29 @@ struct BrowserSidebarUtilityCoordinator {
         platformActions.openHistoryEntry(url, assignment)
     }
 
-    private func performDownloadAction(
-        _ action: BrowserUtilityDownloadAction,
-        matching assignment: BrowserSpaceRuntimeAssignment
+    /// Hands the finished file of the download `downloadID` to `destination`,
+    /// while the shown Space's profile still holds it.
+    private func openDownload(
+        _ downloadID: UUID, in destination: DownloadDestination, matching assignment: BrowserSpaceRuntimeAssignment
     ) {
-        guard let item = downloadItem(for: action, matching: assignment) else {
-            return
-        }
-        action.perform(on: self, for: item, matching: assignment)
+        guard let space = browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess),
+            let download = downloadCenter.item(downloadID), download.profileID == space.profileID
+        else { return }
+        platformActions.openFinishedDownload(download, destination)
     }
 
-    private func downloadItem(
-        for action: BrowserUtilityDownloadAction,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> DownloadState? {
-        action.downloadItem(
-            matching: assignment, in: browser, accessController: spaceAccess,
-            itemsForProfile: downloadCenter.items(for:))
-    }
-}
-
-// MARK: - Actions - Downloads
-
-extension BrowserSidebarUtilityCoordinator: BrowserDownloadActionPerformer {
-    func openDownload(_ item: DownloadState, in destination: DownloadDestination) {
-        platformActions.openFinishedDownload(item, destination)
-    }
-
-    func retryDownload(_ item: DownloadState, matching assignment: BrowserSpaceRuntimeAssignment) {
-        downloadCenter.retryAutomaticDownload(item.id, matching: assignment) { expectedAssignment in
-            browser.unlockedSpace(matching: expectedAssignment, accessController: spaceAccess) != nil
-        }
-    }
-
-    func pauseDownload(_ item: DownloadState) {
-        downloadCenter.pause(item.id)
-    }
-
-    func resumeDownload(_ item: DownloadState) {
-        downloadCenter.resume(item.id)
-    }
-
-    func cancelDownload(_ item: DownloadState) {
-        platformActions.cancelDownload(item.id)
-    }
-
-    func clearDownload(_ item: DownloadState) {
-        platformActions.clearDownload(item.id)
+    /// Has the core carry `action` out on the download `downloadID`, unless
+    /// the Space may not show it or its row no longer offers the action.
+    private func performDownloadAction(
+        _ downloadID: UUID, _ action: DownloadRowAction, matching assignment: BrowserSpaceRuntimeAssignment
+    ) {
+        guard browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil else { return }
+        let choice = DownloadMenuChoice(
+            workspaceID: browser.family.workspaceID, spaceID: assignment.spaceID, downloadID: downloadID,
+            action: action)
+        downloadCenter.send(
+            ChooseMenuEntry(
+                choice: .downloadMenuChoice(choice),
+                context: CommandContext(windowID: browser.windowID, layoutDirection: .leftToRight)))
     }
 }

@@ -151,30 +151,6 @@ final class BrowserDownloadCenter: NSObject {
         try? core.query(DownloadBadge(profileID: profileID))
     }
 
-    /// Cancels a live download. The core cancels one an engine runs on its
-    /// engine too.
-    func cancel(_ itemID: UUID) {
-        dataSaveAssignments.removeValue(forKey: itemID)
-        if item(itemID)?.phase.isLive == true { send(CancelDownload(downloadID: itemID, message: "Canceled.")) }
-    }
-
-    func pause(_ itemID: UUID) {
-        guard item(itemID)?.canPause == true else { return }
-        send(PauseDownload(downloadID: itemID))
-    }
-
-    func resume(_ itemID: UUID) {
-        guard item(itemID)?.canResume == true else { return }
-        send(ResumeDownload(downloadID: itemID))
-    }
-
-    /// Clears a record whose download ended. One an engine ran also leaves the
-    /// engine's own list.
-    func clear(_ itemID: UUID) {
-        guard item(itemID)?.phase.isLive != true, dataSaveAssignments[itemID] == nil else { return }
-        send(RemoveDownload(downloadID: itemID))
-    }
-
     /// Deletes the records of the Space `deletion` names. The core cancels and
     /// removes the downloads still running in each profile it erases; a
     /// profile a Space that stays browses with keeps its list.
@@ -189,21 +165,6 @@ final class BrowserDownloadCenter: NSObject {
         let assignment = BrowserSpaceRuntimeAssignment(spaceID: spaceID, profileID: profileID)
         dataSaveAssignments = dataSaveAssignments.filter { $0.value != assignment }
         send(RemoveProfileDownloads(profileID: profileID))
-    }
-
-    /// Retries a download the site's choices blocked, while its Space is
-    /// still there to hold it: the core has its engine replay it.
-    @discardableResult
-    func retryAutomaticDownload(
-        _ itemID: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment,
-        isAssignmentAvailable: @MainActor (BrowserSpaceRuntimeAssignment) -> Bool
-    ) -> Bool {
-        guard let item = item(itemID), item.profileID == assignment.profileID, item.phase.canRetry,
-            isAssignmentAvailable(assignment)
-        else { return false }
-        send(RestartDownload(downloadID: itemID))
-        return true
     }
 
     // MARK: - Actions - Native data saves
@@ -247,11 +208,11 @@ final class BrowserDownloadCenter: NSObject {
         spaceName: String
     ) async {
         defer { dataSaveAssignments.removeValue(forKey: itemID) }
-        guard dataSaveAssignments[itemID] == assignment else { return }
+        guard isSaving(itemID, for: assignment) else { return }
         let assessment = verdict.assessment
         if verdict.requiresConfirmation {
             let approved = await approveRiskyDownload(assessment, originatingURL, spaceName, assignment.profileID)
-            guard dataSaveAssignments[itemID] == assignment else { return }
+            guard isSaving(itemID, for: assignment) else { return }
             guard approved else {
                 send(
                     CancelDownload(
@@ -262,8 +223,14 @@ final class BrowserDownloadCenter: NSObject {
         let resolution = await resolveDownloadDestination(assessment.sanitizedFilename, assignment.spaceID, false)
         // Cancellation or removal of the owning Space can happen while a
         // native panel is open. A late response must never resurrect the save.
-        guard dataSaveAssignments[itemID] == assignment else { return }
+        guard isSaving(itemID, for: assignment) else { return }
         resolution.save(data, as: itemID, from: originatingURL, in: self)
+    }
+
+    /// Whether the save `itemID` still goes on for `assignment`: neither
+    /// canceled nor its Space deleted.
+    private func isSaving(_ itemID: UUID, for assignment: BrowserSpaceRuntimeAssignment) -> Bool {
+        dataSaveAssignments[itemID] == assignment && item(itemID)?.phase.isLive == true
     }
 
     /// Writes `data` to `destination` through Crest's staging folder, with

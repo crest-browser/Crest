@@ -55,7 +55,7 @@ struct BrowserArchiveRestoreMenu: ViewModifier {
                 case .download(let row):
                     if !row.download.phase.isLive {
                         Button("Remove from Downloads", systemImage: "trash", role: .destructive) {
-                            actions.performDownloadAction(.clear(row.download.id), assignment)
+                            actions.performDownloadAction(row.download.id, .remove, assignment)
                         }
                     }
                 }

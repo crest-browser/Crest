@@ -60,7 +60,7 @@ struct BrowserSidebarLibraryCorner {
     /// Opens the file in the app the system gives it, and marks it seen.
     func openFile(_ file: DownloadState) {
         guard let assignment else { return }
-        actions.performDownloadAction(.open(file.id, .open), assignment)
+        actions.openDownload(file.id, .open, assignment)
         acknowledge(file)
     }
 
