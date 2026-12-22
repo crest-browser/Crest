@@ -72,6 +72,7 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(currentId, Guid.Parse(Assert.Single(saved["archivedTabs"]!.AsArray())!["tab"]!["id"]!["rawValue"]!.GetValue<string>()));
         Assert.Empty(SavedHistory(core, f.Space));
     }
+
     /// Another device follows a deletion by its reason, so clearing history
     /// says the person deleted it, and shortening how long a Space keeps its
     /// records says retention did.

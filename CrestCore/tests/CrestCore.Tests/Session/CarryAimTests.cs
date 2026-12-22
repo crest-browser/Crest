@@ -82,9 +82,10 @@ public sealed partial class BrowserContractsTests {
     }
 
     /// Each kind of place a carry passes takes the rows it may land there and
-    /// turns the others away, and a drop lands wherever the carry aims.
+    /// turns the others away, and the session accepts a drop wherever the
+    /// carry aims.
     [Fact]
-    public void EachPlaceTakesTheRowsItMayAndADropLandsWhereTheCarryAims() {
+    public void EachPlaceTakesTheRowsItMayAndADropIsAcceptedWhereTheCarryAims() {
         var f = new OrderSpace();
         CarriedTab tab = new(f.C2);
         CarriedFolder folder = new(f.Shut);
