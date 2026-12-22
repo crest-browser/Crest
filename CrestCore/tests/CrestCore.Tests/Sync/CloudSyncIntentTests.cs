@@ -257,7 +257,7 @@ public sealed partial class BrowserContractsTests {
             // published even once its save gives up on the locked file and takes the deletion back.
             holding.Execute("BEGIN IMMEDIATE");
             merging = Deleting();
-            Assert.True(PublishesDeletion(DrainUntil(stored.App, PublishesDeletion)), "The merge never published the deletion.");
+            _ = DrainUntil(stored.App, PublishesDeletion);
             Assert.False(borrower.IsReleased, "The borrower closed before the merge was saved.");
             RefuseWrites(holding, "core");
             holding.Execute("COMMIT");

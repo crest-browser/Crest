@@ -82,25 +82,30 @@ public sealed unsafe partial class BrowserContractsTests {
 
     /// Drains `app` until `done` holds for what arrived, starting from the
     /// changes an intent already `answered`: a change the core started
-    /// before that intent returned travels in its answer instead.
+    /// before that intent returned travels in its answer instead. The test
+    /// fails, naming what it waited for, when that never arrives.
     private static IReadOnlyList<Change> DrainUntil(CrestApp app, Func<IReadOnlyList<Change>, bool> done,
-        IReadOnlyList<Change>? answered = null) {
+        IReadOnlyList<Change>? answered = null, [CallerArgumentExpression(nameof(done))] string? awaited = null) {
         var drained = new List<Change>(answered ?? []);
         var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (!done(drained) && DateTime.UtcNow < deadline) {
+        while (!done(drained)) {
+            Assert.True(DateTime.UtcNow < deadline, $"Nothing the core announced in 10 seconds met: {awaited}");
             drained.AddRange(app.Drain());
             Thread.Sleep(5);
         }
         return drained;
     }
 
-    /// Drains `app` until a launch over an adopted session has saved it and
-    /// staged it. Attaching sync first announces the journal it found, which
-    /// holds nothing to upload, and the launch stage announces what it staged
-    /// after it, a drain later when the save already travelled in the answer.
-    private static IReadOnlyList<Change> DrainLaunch(CrestApp app, IReadOnlyList<Change> answered) =>
-        DrainUntil(app, changes => changes.OfType<Saved>().Any()
+    /// Stages what `app` holds, then drains it until a launch over an adopted
+    /// session has saved it and staged it. Attaching sync first announces the
+    /// journal it found, which holds nothing to upload, and the launch stage
+    /// announces what it staged after it, a drain later when the save already
+    /// travelled in the answer.
+    private static IReadOnlyList<Change> DrainLaunch(CrestApp app, IReadOnlyList<Change> answered) {
+        app.StoredSync!.Flush();
+        return DrainUntil(app, changes => changes.OfType<Saved>().Any()
             && changes.Any(change => change is SyncJournalChanged { PendingRecords: > 0 }), answered);
+    }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void CountWake(nint context) {
@@ -175,8 +180,7 @@ public sealed unsafe partial class BrowserContractsTests {
 
         // A caller about to wait for the edit, as quitting does, has it written.
         long pending = Assert.NotNull(app.Query(new PendingSave()).Revision);
-        var announced = DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision >= pending));
-        Assert.Contains(announced, change => change is Saved saved && saved.Revision >= pending);
+        _ = DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision >= pending));
         Assert.Null(app.Query(new PendingSave()).Revision);
         var stored = JsonNode.Parse(StoredParts(directory.File)["core"])!;
         Assert.Equal("Kept", stored["spaces"]![0]!["tabs"]![0]!["customTitle"]!.GetValue<string>());
@@ -272,9 +276,7 @@ public sealed unsafe partial class BrowserContractsTests {
         var (workspace, opened) = TestWorkspaces.OpenStored(app);
         var session = app.Workspace(workspace);
         var sync = app.StoredSync!;
-        sync.Flush();
-        var launched = DrainLaunch(app, [.. answered, .. opened]);
-        Assert.Contains(launched, change => change is SyncJournalChanged { PendingRecords: > 0 });
+        _ = DrainLaunch(app, [.. answered, .. opened]);
         var deleting = SpaceId(second);
         var operation = Guid.NewGuid();
         app.Send(new BeginDeletingSpace(workspace, Guid.NewGuid(), deleting, operation));
@@ -314,7 +316,6 @@ public sealed unsafe partial class BrowserContractsTests {
             var answered = app.Send(Adoption(document));
             var (_, opened) = TestWorkspaces.OpenStored(app);
             var sync = app.StoredSync!;
-            sync.Flush();
             _ = DrainLaunch(app, [.. answered, .. opened]);
             before = StoredParts(directory.File);
             var staged = sync.Snapshot;
@@ -398,7 +399,7 @@ public sealed unsafe partial class BrowserContractsTests {
         RefuseWrites(directory.File, "journal");
         app.Send(new AcknowledgeUploads([uploads[2]]));
         Assert.NotNull(app.Query(new PendingSave()).Revision);
-        Assert.Contains(DrainUntil(app, changes => changes.OfType<StorageFailed>().Any()), change => change is StorageFailed);
+        _ = DrainUntil(app, changes => changes.OfType<StorageFailed>().Any());
         AcceptWrites(directory.File);
         Flush(app);
         Assert.Equal(uploads.Count - 3, StoredPending());
@@ -443,8 +444,7 @@ public sealed unsafe partial class BrowserContractsTests {
     /// Waits until everything `app` accepted is on disk, as a quit does.
     private static void Flush(CrestApp app) {
         long pending = Assert.NotNull(app.Query(new PendingSave()).Revision);
-        Assert.Contains(DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision >= pending)),
-            change => change is Saved saved && saved.Revision >= pending);
+        _ = DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision >= pending));
     }
 
     [Fact]

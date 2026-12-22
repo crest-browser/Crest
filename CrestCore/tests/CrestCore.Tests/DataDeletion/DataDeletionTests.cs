@@ -169,7 +169,7 @@ public sealed partial class BrowserContractsTests {
         using (var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop))) {
             var answered = app.Send(Adoption(document));
             var (workspace, opened) = TestWorkspaces.OpenStored(app);
-            DrainLaunch(app, [.. answered, .. opened]);
+            _ = DrainLaunch(app, [.. answered, .. opened]);
             var (webKit, webKitBinding, chromium, chromiumBinding) = IdleEngines(app);
             app.Send(new BeginDeletingSpace(workspace, Guid.NewGuid(), deleting, operation));
             Assert.Equal(new SpaceDataNotErased(deleting), Assert.Throws<Rejected>(() =>

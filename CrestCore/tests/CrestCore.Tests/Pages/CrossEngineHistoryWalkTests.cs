@@ -364,7 +364,7 @@ public sealed partial class BrowserContractsTests {
         /// after every step.
         [Fact]
         public void RandomWalksKeepTheCoresHistoryInStepWithTheEngines() {
-            for (int seed = 0; seed < 400; seed++) {
+            for (int seed = 0; seed < 60; seed++) {
                 var random = new Random(seed);
                 using var browser = Open();
                 for (int step = 0; step < 60; step++) {

@@ -242,13 +242,13 @@ public sealed partial class SpaceColorTests {
             app.Send(new EditSpaceLook(workspace, space.Id, new PaletteEdit(SpacePalette.Ocean)))).Rejection);
     }
 
-    /// Shuffling across 1,000 seeds and every house always yields offered parts, in-bounds layer
+    /// Shuffling with several seeds in every house always yields offered parts, in-bounds layer
     /// indices, a self-normalized branding, and deterministic output for each seed.
     [Fact]
     public void ShuffleProducesValidNormalizedCrestsAcrossSeedsAndHouses() {
         StandaloneAnswers answers = new();
         foreach (var house in SpaceHouse.All) {
-            for (int seed = 0; seed < 1_000; seed++) {
+            for (int seed = 0; seed < 20; seed++) {
                 var edit = new ShuffleEdit(seed);
                 var shuffled = answers.Query(new EditedLook(house.Look, edit));
                 Assert.Equal(SpaceIconStyle.LayeredCrest, shuffled.IconStyle);

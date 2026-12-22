@@ -26,7 +26,8 @@ public sealed unsafe class ContractCodecTests {
     private static readonly NullabilityInfoContext Nullability = new();
     /// The element types of the lists being sampled, so a contract that holds
     /// itself, as a folder in the tab strip holds strip entries, samples its own
-    /// list empty instead of without end.
+    /// list empty instead of without end. A list inside another holds one item,
+    /// since two there would only double the sample at every level.
     [ThreadStatic] private static HashSet<Type>? sampledElements;
 
     private static bool IsQuery(Type type) {
@@ -108,7 +109,7 @@ public sealed unsafe class ContractCodecTests {
             sampledElements ??= [];
             if (!sampledElements.Add(element)) return Array.CreateInstance(element, 0);
             try {
-                var items = Array.CreateInstance(element, 2);
+                var items = Array.CreateInstance(element, sampledElements.Count == 1 ? 2 : 1);
                 for (int index = 0; index < items.Length; index++)
                     items.SetValue(Sample(element, info?.GenericTypeArguments.FirstOrDefault(), optionals), index);
                 return items;

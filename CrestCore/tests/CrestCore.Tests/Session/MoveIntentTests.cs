@@ -22,7 +22,6 @@ public sealed partial class BrowserContractsTests {
         var (workspace, opened) = TestWorkspaces.OpenStored(app);
         var owner = app.Workspace(workspace);
         var sync = app.StoredSync!;
-        sync.Flush();
         _ = DrainLaunch(app, [.. answered, .. opened]);
         var borrowing = TestWorkspaces.Borrow(app, workspace, document["spaces"]![0]!);
         var borrowed = app.Workspace(borrowing);

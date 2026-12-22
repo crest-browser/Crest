@@ -243,7 +243,6 @@ public sealed partial class BrowserContractsTests {
         var (window, second) = (Guid.NewGuid(), SpaceId(spaces[1]!));
         Assert.NotEqual(second, Shown(app.Send(new OpenWindow(window, workspace, Saved: true, null, null, [], true))).ShownSpaceId);
         _ = DrainUntil(app, _ => app.Query(new PendingSave()).Revision is null);
-        Assert.Null(app.Query(new PendingSave()).Revision);
         var revision = app.Workspace(workspace).Revision;
 
         // Another writer holds the file, so the device store cannot write behind yet.
@@ -255,8 +254,7 @@ public sealed partial class BrowserContractsTests {
         Assert.NotEqual(second, holder.ReadDevice().Windows.Single(record => record.Id == window).ShownSpaceId);
         holder.Execute("ROLLBACK");
 
-        var announced = DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision >= pending));
-        Assert.Contains(announced, change => change is Saved saved && saved.Revision >= pending);
+        _ = DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision >= pending));
         Assert.Null(app.Query(new PendingSave()).Revision);
         Assert.Equal(second, holder.ReadDevice().Windows.Single(record => record.Id == window).ShownSpaceId);
     }
