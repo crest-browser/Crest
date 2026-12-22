@@ -49,7 +49,7 @@ struct BrowserSettingsView: View {
     var body: some View {
         HStack(spacing: 0) {
             BrowserSettingsSidebar(tabState: tabState, browser: browser, window: window, openSpace: openSpaceAction)
-                .frame(width: 224)
+                .frame(width: BrowserSettingsLayout.sidebarWidth)
             Divider()
 
             // The page stays built while its Space is off screen, as a webpage

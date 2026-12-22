@@ -2,6 +2,7 @@ import CoreGraphics
 
 /// The measurements the Settings window and its pages lay out with.
 enum BrowserSettingsLayout {
+    static let sidebarWidth = CGFloat(DesignLayout.settingsSidebarWidth.points)
     static let sidebarIconSize: CGFloat = 24
     static let maximumReadableContentWidth: CGFloat = 700
     /// The width of a settings page's one column of grouped rows.

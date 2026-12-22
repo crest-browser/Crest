@@ -173,7 +173,6 @@ struct BrowserLayoutEditorView: View {
             spaces: model.browser.availableSpaces,
             isRevealedByPointer: false,
             isResizing: session.edgeDrag?.edge == side.region.edge,
-            isMorphing: false,
             hoverChanged: { _ in },
             content: { Color.clear }
         )

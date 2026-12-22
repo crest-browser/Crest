@@ -20,6 +20,8 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
     @Environment(\.accessibilityReduceTransparency) var reduceTransparency
     @Environment(\.layoutDirection) var layoutDirection
     @Environment(\.mobileOpenInPrivateBrowsing) var openInPrivateBrowsing
+    /// This browser's window, which holds keys typed for its new tabs.
+    @Environment(\.mobileWindowAnchor) var windowAnchor
     /// Whether the window's palettes leave the keyboard down while Crest
     /// opens; absent in setup's copy of the browser.
     @Environment(MobileOpeningKeyboard.self) var openingKeyboard: MobileOpeningKeyboard?
@@ -31,8 +33,6 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
     @State private var siteControlsHoldSidebar = false
     @State var addressFocusRequest = 0
     @State var commandPaletteMode: BrowserCommandPaletteMode?
-    /// This browser's window, which holds keys typed for its new tabs.
-    @State var paletteTypeaheadAnchor = MobileWindowAnchor()
     @State var presentedListSheet: MobileBrowserSidebarSpaceSheet?
     @State var storedRegularSidebarWidth: Double
     @State var availableRootSize = CGSize.zero
@@ -382,7 +382,6 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
             }
         )
         .environment(\.spacePagerPresentation, spacePagerPresentation)
-        .background { MobileWindowAnchor.Marker(anchor: paletteTypeaheadAnchor) }
         .focusedSceneValue(
             \.mobileBrowserCommandContext,
             commandContext

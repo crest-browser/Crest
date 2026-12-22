@@ -39,7 +39,7 @@ extension MobileBrowserRootContent {
     }
 
     private func openNewTabPalette() {
-        if commandPaletteMode != .newTab { BrowserCommandPaletteTypeahead.hold(in: paletteTypeaheadAnchor) }
+        if commandPaletteMode != .newTab, let windowAnchor { BrowserCommandPaletteTypeahead.hold(in: windowAnchor) }
         presentation.beginNewTab(in: self)
     }
 
