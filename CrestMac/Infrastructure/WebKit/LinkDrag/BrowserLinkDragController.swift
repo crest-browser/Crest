@@ -6,7 +6,6 @@ import WebKit
 @MainActor
 final class BrowserLinkDragController: BrowserLinkPullReceiver {
     private static let pendingReleaseLifetime: TimeInterval = 0.3
-    private static let escapeKeyCode: UInt16 = 53
     private weak var nativeView: NSView?
     private var webView: WKWebView? { nativeView as? WKWebView }
     private let context: () -> BrowserPageNavigationContext?
@@ -184,7 +183,7 @@ final class BrowserLinkDragController: BrowserLinkPullReceiver {
         ) { [weak self] event in
             let consumesEvent = MainActor.assumeIsolated {
                 guard let self else { return false }
-                if event.type == .keyDown && event.keyCode == Self.escapeKeyCode {
+                if event.type == .keyDown && BrowserShortcutHardwareKeyCode(rawValue: event.keyCode) == .escape {
                     let hadGesture = self.gesture != nil
                     self.cancel()
                     return hadGesture
