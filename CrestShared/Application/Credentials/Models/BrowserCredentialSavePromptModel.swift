@@ -22,7 +22,7 @@ final class BrowserCredentialSavePromptModel {
         phase = .preparing
         systemPasswordOfferPhase = .notRequested
         do {
-            let plan = try await browser.credentialSavePlan(
+            let plan = try await browser.passwords.credentialSavePlan(
                 for: candidate,
                 in: spaceID,
                 now: now
@@ -53,7 +53,7 @@ final class BrowserCredentialSavePromptModel {
         }
         phase = .saving(action)
         do {
-            let result = try await browser.commitCredentialSave(
+            let result = try await browser.passwords.commitCredentialSave(
                 candidate,
                 in: spaceID,
                 now: now

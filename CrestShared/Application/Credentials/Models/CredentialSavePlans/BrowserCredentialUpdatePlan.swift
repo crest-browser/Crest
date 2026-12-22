@@ -12,9 +12,9 @@ struct BrowserCredentialUpdatePlan: BrowserCredentialSavePlan {
     // MARK: - Actions - Committing
 
     func commit(
-        _ candidate: BrowserCredentialSaveCandidate, in spaceID: UUID, now: Date, on store: BrowserStore
+        _ candidate: BrowserCredentialSaveCandidate, in spaceID: UUID, now: Date, on passwords: BrowserPasswords
     ) async throws -> BrowserCredentialSaveResult {
-        let descriptor = try await store.saveCredential(
+        let descriptor = try await passwords.saveCredential(
             candidate,
             in: spaceID,
             replacing: existing,

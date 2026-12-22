@@ -719,7 +719,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
                 Task { @MainActor in
                     guard let self, let browser else { return }
                     do {
-                        let credential = try await browser.credentialToFill(id: login.id, in: spaceID)
+                        let credential = try await browser.passwords.credentialToFill(id: login.id, in: spaceID)
                         try await self.fillCredential(credential, for: requestID)
                     } catch {
                         self.credentialFillFailed(error)

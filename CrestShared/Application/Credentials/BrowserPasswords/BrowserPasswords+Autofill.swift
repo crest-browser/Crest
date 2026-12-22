@@ -35,7 +35,7 @@ struct BrowserAutofillSaveCandidate: Identifiable, Equatable, Sendable, CustomSt
 
 // MARK: - Addresses and payment cards
 
-extension BrowserStore {
+extension BrowserPasswords {
     // MARK: - Actions - Addresses
 
     /// The person's addresses, shared by every Space, by label.

@@ -119,8 +119,8 @@ struct MobileCredentialStrip: View {
                         Text("Code for \(suggestion.descriptor.username)"), systemImage: "clock.badge.checkmark",
                         isFirst: index == 0
                     ) {
-                        guard let code = browser.oneTimeCode(forLink: suggestion.link, at: .now),
-                            let values = browser.spread(code.code, into: fields)
+                        guard let code = browser.passwords.oneTimeCode(forLink: suggestion.link, at: .now),
+                            let values = browser.passwords.spread(code.code, into: fields)
                         else { return }
                         actions.fillValues(values, request.id)
                     }
@@ -157,13 +157,13 @@ struct MobileCredentialStrip: View {
     private func loadRecords(for offer: BrowserAutofillOffer) async {
         var found: [BrowserAutofillSuggestion] = []
         if offer.takesCard {
-            for card in (try? await browser.savedCards()) ?? [] {
+            for card in (try? await browser.passwords.savedCards()) ?? [] {
                 found.append(
                     BrowserAutofillSuggestion(
                         id: card.id, title: card.title, detail: "", systemImage: "creditcard.fill"))
             }
         } else {
-            for address in (try? await browser.savedAddresses()) ?? [] {
+            for address in (try? await browser.passwords.savedAddresses()) ?? [] {
                 found.append(
                     BrowserAutofillSuggestion(
                         id: address.id, title: address.label.nilIfEmpty ?? address.oneLine, detail: "",
@@ -176,10 +176,10 @@ struct MobileCredentialStrip: View {
 
     /// The site's logins that make codes, the one the page just filled first.
     private func loadCodes(for request: BrowserCredentialFillRequest) async {
-        let logins = (try? await browser.credentialSuggestions(for: request.origin, in: state.spaceID)) ?? []
+        let logins = (try? await browser.passwords.credentialSuggestions(for: request.origin, in: state.spaceID)) ?? []
         var found: [BrowserCodeSuggestion] = []
         for login in logins {
-            if let link = try? await browser.credentialExtras(id: login.id, in: state.spaceID)?.codeLink {
+            if let link = try? await browser.passwords.credentialExtras(id: login.id, in: state.spaceID)?.codeLink {
                 found.append(BrowserCodeSuggestion(descriptor: login, link: link))
             }
         }

@@ -26,20 +26,21 @@ final class BrowserStoreTests: XCTestCase {
             try XCTUnwrap(store.shownSpace)
                 .settings.credentialPreferences.syncsCrestPasswordsWithICloud
         )
-        let privateSuggestions = try await store.credentialSuggestions(for: url)
+        let privateSuggestions = try await store.passwords.credentialSuggestions(for: url, in: originalSpaceID)
         XCTAssertTrue(privateSuggestions.isEmpty)
 
         do {
-            _ = try await store.saveCredential(
+            _ = try await store.passwords.saveCredential(
                 username: "private-user",
                 password: "private-secret",
-                for: url
+                for: url,
+                in: originalSpaceID
             )
             XCTFail("Private browsing must not save a Crest Password")
         } catch {
             XCTAssertEqual(
                 error as? CredentialVaultError,
-                .unavailableInPrivateBrowsing
+                .refused(.privateBrowsing)
             )
         }
 
@@ -87,7 +88,7 @@ final class BrowserStoreTests: XCTestCase {
         let harness = try await BrowserStoredSessionHarness.uploaded(
             seed: .preview, syncDeviceID: UUID(uuidString: "00000000-0000-0000-0000-000000000011")!)
         let store = harness.store
-        let vault = try XCTUnwrap(store.credentialVault as? InMemoryCredentialVault)
+        let vault = try XCTUnwrap(store.passwords.credentialVault as? InMemoryCredentialVault)
         let deletedSpace = try XCTUnwrap(store.spaceModels.first)
         let retainedSpace = try XCTUnwrap(
             store.spaceModels.first { $0.id != deletedSpace.id }

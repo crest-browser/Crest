@@ -25,7 +25,7 @@ struct BrowserCodeSetupProblem: Error, Equatable {
 
 // MARK: - One-time codes
 
-extension BrowserStore {
+extension BrowserPasswords {
     /// What `text` sets up, a pasted key, a link or a QR code's words, as
     /// the core reads it: the link Crest keeps for it, or why it can't.
     func codeSetup(from text: String) -> Result<BrowserCodeSetupPreview, BrowserCodeSetupProblem> {

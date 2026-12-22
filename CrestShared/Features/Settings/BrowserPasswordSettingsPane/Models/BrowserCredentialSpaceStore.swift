@@ -79,9 +79,9 @@ final class BrowserCredentialSpaceStore {
         do {
             // Old spellings of IP addresses are mended once per launch.
             if Self.respelledSpaces.insert(spaceID).inserted {
-                _ = try? await browser.respellCredentials(in: spaceID)
+                _ = try? await browser.passwords.respellCredentials(in: spaceID)
             }
-            let inventory = try await browser.savedCredentialInventory(in: spaceID)
+            let inventory = try await browser.passwords.savedCredentialInventory(in: spaceID)
             guard !Task.isCancelled,
                 unlockedSpace(spaceID, accessController: accessController) != nil
             else {
@@ -110,7 +110,9 @@ final class BrowserCredentialSpaceStore {
     private func readNotes(in spaceID: UUID, accessController: BrowserSpaceAccessController) async {
         let read =
             extras.values.contains(where: \.hasNotes)
-            ? (try? await browser.credentialExtras(in: spaceID))?.mapValues(\.notes).filter { !$0.value.isEmpty } : nil
+            ? (try? await browser.passwords.credentialExtras(in: spaceID))?.mapValues(\.notes).filter {
+                !$0.value.isEmpty
+            } : nil
         guard !Task.isCancelled, unlockedSpace(spaceID, accessController: accessController) != nil else { return }
         notes = read ?? [:]
     }
@@ -119,7 +121,7 @@ final class BrowserCredentialSpaceStore {
     /// question; the answer names none.
     private func checkHealth(in spaceID: UUID, accessController: BrowserSpaceAccessController) async {
         let listed = Set(descriptors.map(\.id))
-        let checked = ((try? await browser.savedCredentials(in: spaceID)) ?? [])
+        let checked = ((try? await browser.passwords.savedCredentials(in: spaceID)) ?? [])
             .filter { $0.descriptor.scope == .webForm && listed.contains($0.descriptor.id) }
             .map {
                 CheckedCredential(
@@ -167,7 +169,7 @@ final class BrowserCredentialSpaceStore {
         Task { @MainActor in
             defer { deletingCredentialIDs.remove(descriptor.id) }
             do {
-                try await browser.deleteCredential(
+                try await browser.passwords.deleteCredential(
                     id: descriptor.id,
                     in: descriptor.spaceID
                 )
@@ -188,7 +190,7 @@ final class BrowserCredentialSpaceStore {
         errorMessage = nil
         Task { @MainActor in
             do {
-                try await browser.deleteUnreadableCredentials(in: spaceID)
+                try await browser.passwords.deleteUnreadableCredentials(in: spaceID)
                 await load(in: spaceID, accessController: accessController)
             } catch {
                 errorMessage = String(localized: "Crest couldn’t remove the passwords it can’t read.")
@@ -303,7 +305,7 @@ final class BrowserCredentialSpaceStore {
             return
         }
         guard isStillSelected(), browser.spaceModel(matching: assignment) != nil else { return }
-        let existingExtras = (try? await browser.credentialExtras(in: spaceID)) ?? [:]
+        let existingExtras = (try? await browser.passwords.credentialExtras(in: spaceID)) ?? [:]
         do {
             let plan = try await Self.plan(
                 importing: try Self.document(at: url), against: existing, extras: existingExtras, core: browser.core)
@@ -404,7 +406,7 @@ final class BrowserCredentialSpaceStore {
         do {
             resolution = try plan.resolvedInventory()
             if resolution.summary.acceptedCount > 0 {
-                try await browser.replaceCredentialInventory(
+                try await browser.passwords.replaceCredentialInventory(
                     resolution.credentials,
                     in: plan.destination.spaceID
                 )
@@ -426,8 +428,8 @@ final class BrowserCredentialSpaceStore {
         var unsavedDetails = 0
         for (id, details) in resolution.details {
             do {
-                let saved = try await browser.credentialExtras(id: id, in: plan.destination.spaceID)
-                try await browser.saveCredentialExtras(
+                let saved = try await browser.passwords.credentialExtras(id: id, in: plan.destination.spaceID)
+                try await browser.passwords.saveCredentialExtras(
                     details.merged(into: saved), forCredential: id, in: plan.destination.spaceID)
             } catch {
                 unsavedDetails += 1
@@ -473,7 +475,7 @@ final class BrowserCredentialSpaceStore {
             else { return false }
             guard isStillSelected(), browser.spaceModel(matching: assignment) != nil else { return false }
             for id in ids {
-                try await browser.deleteCredential(id: id, in: spaceID)
+                try await browser.passwords.deleteCredential(id: id, in: spaceID)
             }
             await load(in: spaceID, accessController: accessController)
             return true
@@ -504,7 +506,7 @@ final class BrowserCredentialSpaceStore {
                         localized:
                             "Authenticate to move passwords from \(space.settings.name) to \(target.settings.name)."))
             else { return false }
-            try await browser.moveCredentials(Array(ids), from: spaceID, to: destination)
+            try await browser.passwords.moveCredentials(Array(ids), from: spaceID, to: destination)
             await load(in: spaceID, accessController: accessController)
             BrowserNoticeCenter.shared.post(.passwordsMoved(count: ids.count, to: target.settings.name))
             return true

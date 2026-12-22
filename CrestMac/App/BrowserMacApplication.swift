@@ -215,13 +215,13 @@ final class BrowserMacApplication {
             mediaSessionStore: mediaSessions,
             passkeyAccess: passkeyAccess,
             loadHTTPAuthenticationCredential: { protectionSpace, spaceID in
-                try await browser.httpAuthenticationCredential(
+                try await browser.passwords.httpAuthenticationCredential(
                     for: protectionSpace,
                     in: spaceID
                 )
             },
             saveHTTPAuthenticationCredential: { request, spaceID in
-                try await browser.saveHTTPAuthenticationCredential(
+                try await browser.passwords.saveHTTPAuthenticationCredential(
                     username: request.username,
                     password: request.password,
                     protectionSpace: request.protectionSpace,

@@ -142,10 +142,10 @@ final class MobileBrowserPageStore:
             browser: browser, usesEphemeralWebsiteDataStores: usesEphemeralWebsiteDataStores,
             permissionCenter: permissionCenter, mediaSessionStore: mediaSessionStore, downloads: downloads,
             loadHTTPAuthenticationCredential: { protectionSpace, spaceID in
-                try await browser.httpAuthenticationCredential(for: protectionSpace, in: spaceID)
+                try await browser.passwords.httpAuthenticationCredential(for: protectionSpace, in: spaceID)
             },
             saveHTTPAuthenticationCredential: { request, spaceID in
-                try await browser.saveHTTPAuthenticationCredential(
+                try await browser.passwords.saveHTTPAuthenticationCredential(
                     username: request.username, password: request.password,
                     protectionSpace: request.protectionSpace, in: spaceID, replacing: request.replacing)
             },

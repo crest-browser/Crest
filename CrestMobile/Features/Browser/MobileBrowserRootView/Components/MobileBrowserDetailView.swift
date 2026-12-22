@@ -448,7 +448,7 @@ struct MobileBrowserDetailView: View {
                     candidate: candidate,
                     title: title,
                     anchor: page.webView.window,
-                    availability: browser.systemPasswordWriteThroughAvailability
+                    availability: browser.passwords.systemPasswordWriteThroughAvailability
                 )
             }
         )

@@ -342,10 +342,10 @@ final class BrowserPagePool:
             hostedNotificationCenter: hostedNotificationCenter, mediaSessionStore: mediaSessionStore,
             downloadCenter: downloadCenter, passkeyAccess: passkeyAccess,
             loadHTTPAuthenticationCredential: { [weak browser] protectionSpace, spaceID in
-                try await browser?.httpAuthenticationCredential(for: protectionSpace, in: spaceID)
+                try await browser?.passwords.httpAuthenticationCredential(for: protectionSpace, in: spaceID)
             },
             saveHTTPAuthenticationCredential: { [weak browser] request, spaceID in
-                try await browser?.saveHTTPAuthenticationCredential(
+                try await browser?.passwords.saveHTTPAuthenticationCredential(
                     username: request.username, password: request.password, protectionSpace: request.protectionSpace,
                     in: spaceID, replacing: request.replacing)
             },

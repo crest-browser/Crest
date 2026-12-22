@@ -87,8 +87,8 @@ struct BrowserCardSettingsPane<Header: View>: View {
 
     private func load() async {
         do {
-            cards = try await browser.savedCards()
-            addresses = try await browser.savedAddresses()
+            cards = try await browser.passwords.savedCards()
+            addresses = try await browser.passwords.savedAddresses()
             errorMessage = nil
         } catch {
             errorMessage = String(localized: "Crest couldn’t read your payment cards.")
@@ -101,7 +101,7 @@ struct BrowserCardSettingsPane<Header: View>: View {
                 try await BrowserCredentialSensitiveAccess(browser: browser).authenticate(
                     reason: String(localized: "Authenticate to show \(card.title)."))
             else { return }
-            editing = try await browser.card(id: card.id)
+            editing = try await browser.passwords.card(id: card.id)
         } catch {
             errorMessage = String(localized: "Crest couldn’t read that card.")
         }
@@ -110,8 +110,8 @@ struct BrowserCardSettingsPane<Header: View>: View {
     private func apply(_ result: BrowserAutofillEditResult<CardRecord>) async {
         do {
             switch result {
-            case .save(let card): try await browser.saveCard(card)
-            case .delete(let id): try await browser.deleteCard(id: id)
+            case .save(let card): try await browser.passwords.saveCard(card)
+            case .delete(let id): try await browser.passwords.deleteCard(id: id)
             case .cancel: return
             }
             await load()
@@ -240,7 +240,7 @@ struct BrowserCardEditor: View {
     }
 
     private var summary: CardSummary? {
-        digits.count >= 12 ? browser.cardDetails(digits) : nil
+        digits.count >= 12 ? browser.passwords.cardDetails(digits) : nil
     }
 
     private var digits: String {

@@ -10,6 +10,6 @@ protocol BrowserCredentialSavePlan: Sendable {
 
     /// Commits `candidate` in the Space `spaceID` at `now`, as this plan says.
     func commit(
-        _ candidate: BrowserCredentialSaveCandidate, in spaceID: UUID, now: Date, on store: BrowserStore
+        _ candidate: BrowserCredentialSaveCandidate, in spaceID: UUID, now: Date, on passwords: BrowserPasswords
     ) async throws -> BrowserCredentialSaveResult
 }

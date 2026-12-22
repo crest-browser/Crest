@@ -196,7 +196,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
         .sheet(item: $newPasswordPresentation) { presentation in
             BrowserNewPasswordEditor(
                 makeStrongPassword: {
-                    (try? browser.strongPasswordRecipe()).flatMap {
+                    (try? browser.passwords.strongPasswordRecipe()).flatMap {
                         try? BrowserStrongPasswordGenerator.generate(from: $0)
                     }
                 },
@@ -529,7 +529,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
             ProgressView("Updating existing credentials…")
         }
 
-        if browser.systemPasswordWriteThroughAvailability == .available {
+        if browser.passwords.systemPasswordWriteThroughAvailability == .available {
             Toggle(
                 "Offer a copy to Passwords",
                 isOn: browser.credentialPreferenceBinding(
@@ -731,7 +731,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
         }
         guard !saved else { return String(localized: "This account already has a saved password.") }
         do {
-            try await browser.saveCredential(
+            try await browser.passwords.saveCredential(
                 username: added.username, password: added.password, for: added.address, in: spaceID,
                 displayName: added.title)
         } catch {

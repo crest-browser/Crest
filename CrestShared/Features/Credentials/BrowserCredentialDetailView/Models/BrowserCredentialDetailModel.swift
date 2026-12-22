@@ -151,16 +151,16 @@ final class BrowserCredentialDetailModel {
             guard browser.spaceModel(matching: spaceAssignment) != nil else {
                 throw BrowserCredentialSensitiveAccessError.missingCredential
             }
-            return try await browser.credentialExtras(id: credentialID, in: spaceAssignment.spaceID)
+            return try await browser.passwords.credentialExtras(id: credentialID, in: spaceAssignment.spaceID)
         }
         saveEdit = { credentialID, spaceAssignment, edit in
             guard browser.spaceModel(matching: spaceAssignment) != nil else {
                 throw BrowserCredentialSensitiveAccessError.missingCredential
             }
-            return try await browser.editCredential(id: credentialID, in: spaceAssignment.spaceID, edit: edit)
+            return try await browser.passwords.editCredential(id: credentialID, in: spaceAssignment.spaceID, edit: edit)
         }
         makeStrongPassword = {
-            (try? browser.strongPasswordRecipe()).flatMap {
+            (try? browser.passwords.strongPasswordRecipe()).flatMap {
                 try? BrowserStrongPasswordGenerator.generate(from: $0)
             }
         }

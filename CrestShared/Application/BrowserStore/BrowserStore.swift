@@ -1,28 +1,9 @@
 import Foundation
 import Observation
 
-// MARK: - Types
-
-struct BrowserCredentialSaveResult: Equatable, Sendable {
-    let descriptor: CredentialDescriptor
-    let disposition: BrowserCredentialSaveDisposition
-}
-
-struct BrowserCredentialSaveOperation {
-    let id: UUID
-    let completion: Task<Void, Never>
-}
-
 @Observable
 @MainActor
 final class BrowserStore {
-    // MARK: - Static Variables
-
-    /// The saved logins a move is carrying between Spaces now, from any
-    /// window: a login moves once at a time, so opposing moves can't each
-    /// delete the copy the other wrote.
-    @ObservationIgnored static var credentialsBeingMoved: Set<UUID> = []
-
     // MARK: - Variables
 
     /// This window in the core's device, which owns what it shows.
@@ -44,13 +25,8 @@ final class BrowserStore {
     @ObservationIgnored let libraryLists: BrowserUtilityListModel
     /// The process's core, which every window of every browsing mode shares.
     @ObservationIgnored let core: CrestCore
-    @ObservationIgnored let credentialVault: any CredentialVault
-
-    /// Where this window's addresses and payment cards live: supplied by the
-    /// credential vault itself so storage stays polymorphic.
-    @ObservationIgnored private(set) lazy var autofillVault: BrowserAutofillVault =
-        (credentialVault as? any BrowserAutofillVaultProviding)?.makeAutofillVault() ?? .inMemory
-    @ObservationIgnored var credentialSaveOperations: [BrowserCredentialSaveKey: BrowserCredentialSaveOperation] = [:]
+    /// The passwords, addresses and payment cards this window saves and fills.
+    @ObservationIgnored let passwords: BrowserPasswords
     @ObservationIgnored let linkPreferences: BrowserLinkPreferenceStore
     @ObservationIgnored var pendingMovedTabActivation: BrowserTabRuntimeAssignment?
     @ObservationIgnored weak var interactionObserver: (any BrowserStoreInteractionObserving)?
@@ -135,7 +111,8 @@ final class BrowserStore {
         windowID = opening.id
         self.linkPreferences = linkPreferences ?? BrowserLinkPreferenceStore(core: core)
         self.core = core
-        self.credentialVault = credentialVault
+        passwords = BrowserPasswords(
+            credentialVault: credentialVault, family: family, isPrivateBrowsing: workspaceKind.isPrivate, core: core)
         self.workspaceKind = workspaceKind
         self.family = family
         libraryLists = BrowserUtilityListModel(workspaceID: family.workspaceID, core: core)
@@ -336,7 +313,7 @@ final class BrowserStore {
 extension BrowserStore {
     func resetPrivateBrowsingSession() {
         guard isPrivateBrowsing else { return }
-        credentialSaveOperations.removeAll()
+        passwords.saveOperations.removeAll()
         libraryLists.clear()
         family.resetDeletionState()
         interactionObserver?.browserWillResetSession()
@@ -354,7 +331,7 @@ extension BrowserStore {
         opening.copying = opening.copying ?? windowID
         let store = BrowserStore(
             opening: opening,
-            credentialVault: credentialVault,
+            credentialVault: passwords.credentialVault,
             workspaceKind: workspaceKind,
             family: family,
             linkPreferences: linkPreferences,

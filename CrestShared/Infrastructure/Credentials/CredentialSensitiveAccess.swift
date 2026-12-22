@@ -22,7 +22,7 @@ final class BrowserCredentialSensitiveAccess {
         guard try await authenticator.authenticate(reason: reason) else {
             throw BrowserCredentialSensitiveAccessError.authenticationDenied
         }
-        guard let credential = try await browser.credential(id: id, in: spaceID),
+        guard let credential = try await browser.passwords.credential(id: id, in: spaceID),
             credential.descriptor.id == id,
             credential.descriptor.spaceID == spaceID
         else {
@@ -46,7 +46,7 @@ final class BrowserCredentialSensitiveAccess {
             throw BrowserCredentialSensitiveAccessError.missingCredential
         }
         guard
-            let credential = try await browser.credential(
+            let credential = try await browser.passwords.credential(
                 id: id,
                 in: assignment.spaceID
             ), browser.spaceModel(matching: assignment) != nil,
@@ -76,13 +76,13 @@ final class BrowserCredentialSensitiveAccess {
             throw BrowserCredentialSensitiveAccessError.authenticationDenied
         }
 
-        let descriptors = try await browser.savedCredentialDescriptors(in: spaceID)
+        let descriptors = try await browser.passwords.savedCredentialDescriptors(in: spaceID)
             .filter { ids?.contains($0.id) ?? true }
         var credentials: [ExportedCredential] = []
         credentials.reserveCapacity(descriptors.count)
         for descriptor in descriptors {
             guard
-                let credential = try await browser.credential(
+                let credential = try await browser.passwords.credential(
                     id: descriptor.id,
                     in: spaceID
                 ), credential.descriptor.id == descriptor.id,
@@ -92,7 +92,7 @@ final class BrowserCredentialSensitiveAccess {
             }
             credentials.append(
                 ExportedCredential(
-                    credential, extras: try await browser.credentialExtras(id: descriptor.id, in: spaceID)))
+                    credential, extras: try await browser.passwords.credentialExtras(id: descriptor.id, in: spaceID)))
         }
         return try browser.core.query(
             CredentialExport(credentials: credentials, spaceName: spaceName, fallbackName: String(localized: "Space")))
@@ -111,7 +111,7 @@ final class BrowserCredentialSensitiveAccess {
         guard browser.spaceModel(matching: assignment) != nil else {
             throw BrowserCredentialSensitiveAccessError.missingCredential
         }
-        let credentials = try await browser.credentialInventory(
+        let credentials = try await browser.passwords.credentialInventory(
             in: assignment.spaceID
         )
         guard
