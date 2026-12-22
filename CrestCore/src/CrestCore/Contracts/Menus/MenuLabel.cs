@@ -185,7 +185,6 @@ public sealed class MenuLabel {
         text: "Getting Started with Crest");
     public static readonly MenuLabel TranslatePage = new(name: "translatePage", text: "Translate Page");
     public static readonly MenuLabel OpenPageIn = new(name: "openPageIn", text: "Open Page in %@");
-    public static readonly MenuLabel Help = new(name: "help", text: "Help");
 
     // A page's context menu (BrowserPageContextMenuAction, BrowserPageContextMenu).
     public static readonly MenuLabel OpenLinkInPeek = new(name: "openLinkInPeek", text: "Open Link in Peek");
@@ -253,7 +252,7 @@ public sealed class MenuLabel {
         NoEarlierPages, NoLaterPages, ShowFullHistory,
         OpenSidePanel, ExtensionSettings, PinToToolbar, UnpinFromToolbar, DisableExtension, EnableExtension, ManageExtension,
         ManageExtensions, ViewOnChromeWebStore, RemoveExtension,
-        AboutCrest, CheckForUpdates, SettingsEllipsis, StopAllAgents, GettingStartedWithCrest, TranslatePage, OpenPageIn, Help,
+        AboutCrest, CheckForUpdates, SettingsEllipsis, StopAllAgents, GettingStartedWithCrest, TranslatePage, OpenPageIn,
         UnloadAllTabs,
         OpenLinkInPeek, OpenLinkInSplitView, OpenLinkIn, OpenLinkInNewQuickWindow, SearchWith, BlockElement,
         Edit, Undo, Redo, Cut, Copy, Paste, PasteAndMatchStyle, Delete, SelectAll, Find, FindEllipsis, EnterFullScreen,
