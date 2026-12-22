@@ -137,8 +137,6 @@ final class BrowserRootModel {
     /// This window's extension side panel, if one is open. Transient by
     /// construction: nothing about it reaches the session, disk or sync.
     let extensionSidePanel = BrowserExtensionSidePanelHost()
-    /// Where each page card's address field lies, while the address bar is
-    /// on top, for the palette to drop out of.
 
     // MARK: - Initializers
 

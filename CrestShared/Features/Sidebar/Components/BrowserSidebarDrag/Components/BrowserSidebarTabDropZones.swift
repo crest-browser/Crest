@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The parts a saved or open tab's row, or a split's one row, shows while a lift over
 /// its middle would make a split or a folder with it: each part pictures what
-/// letting go there makes, and the one under the pointer is lit. The bubble
-/// under the carried favicon names it. The parts grow in as the lift reaches
+/// letting go there makes, and the one under the pointer is lit. On the Mac
+/// the bubble under the carried favicon names it; under a finger, the part
+/// itself does. The parts grow in as the lift reaches
 /// the row, and the lit plate glides from part to part.
 ///
 /// Which parts stand, and which is lit, is resolved by
@@ -22,12 +23,14 @@ struct BrowserSidebarTabDropZones: View {
     var depth = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserInteractionCapabilities) private var capabilities
 
     var body: some View {
         ZStack {
             if let highlight = state.tabDropHighlight, highlight.rowID == rowID {
                 BrowserSidebarTabDropParts(
-                    highlight: highlight, cornerRadius: cornerRadius, glide: glide, namesLitPart: false
+                    highlight: highlight, cornerRadius: cornerRadius, glide: glide,
+                    namesLitPart: capabilities.supportsTouch
                 )
                 .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
             }

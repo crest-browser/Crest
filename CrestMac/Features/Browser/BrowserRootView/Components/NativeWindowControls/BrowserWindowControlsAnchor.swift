@@ -47,9 +47,6 @@ final class BrowserWindowControlsAnchor {
 
     // MARK: - Mutators
 
-    /// Puts the card's layer `slide` across the window from its views, still
-    /// `isSliding` or come to rest. The buttons wait out a slide, so only its
-    /// start and its end move them.
     /// Tucks the card that carries the buttons away off the window, the
     /// buttons with it, or brings it back.
     func tuck(_ tucked: Bool) {
@@ -58,6 +55,9 @@ final class BrowserWindowControlsAnchor {
         markerMoved()
     }
 
+    /// Puts the card's layer `slide` across the window from its views, still
+    /// `isSliding` or come to rest. The buttons wait out a slide, so only its
+    /// start and its end move them.
     func carry(slide: CGFloat, isSliding: Bool) {
         let moves = slide != self.slide && !isSliding
         let turns = isSliding != self.isSliding

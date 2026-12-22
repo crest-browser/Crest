@@ -14,6 +14,10 @@ namespace CrestCore.Contracts;
 public sealed class CarryArrangement {
     #region Static Variables
 
+    /// How far past a list's ends a pointer still aims into it, which a
+    /// platform holds a carried tile to its sidebar for.
+    public const double AimReach = 160;
+
     /// How far beside a line of chips a pointer still aims into it, as a
     /// sidebar's lists take a carry that far past their trailing edge.
     private const double ChipReach = 24;

@@ -27,6 +27,7 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
             BrowserLayoutFieldStandIn(kind: kind, form: form)
         } else {
             addressField
+                .modifier(BrowserLayoutLockedPiece(isLocked: context.isShownSpaceLocked))
         }
     }
 
@@ -46,7 +47,7 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
                         librarySearch(surface, in: space)
                             .transition(.opacity)
                     } else {
-                        liveAddress(space)
+                        pagedAddress(space)
                             .transition(.opacity)
                     }
                 }
@@ -54,18 +55,8 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
                     CrestMotion.spaceSwipe.unlessReducingMotion(reduceMotion),
                     value: context.sidebar.utilityPresentation.surface != nil)
             } else {
-                liveAddress(space)
+                pagedAddress(space)
             }
-        }
-    }
-
-    /// The field as it stands in the window, paging with a Space swipe, or
-    /// at rest in the editor's picture.
-    @ViewBuilder private func liveAddress(_ space: SpaceModel) -> some View {
-        if context.isInEditor {
-            addressBand(space)
-        } else {
-            pagedAddress(space)
         }
     }
 
@@ -75,26 +66,15 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
     /// and the arriving one slides in behind it.
     private func pagedAddress(_ space: SpaceModel) -> some View {
         let swipe = model.layoutSwipe
-        let sample = swipe.sample
-        let spaceIDs = swipe.spaceIDs(shownID: space.id)
         return GeometryReader { proxy in
-            ZStack {
-                ForEach(spaceIDs, id: \.self) { spaceID in
-                    if let shown = model.browser.spaceModel(spaceID) {
-                        addressBand(space, showing: shown)
-                            .frame(width: proxy.size.width, height: proxy.size.height)
-                            .modifier(BrowserLayoutSpacePage(sample: sample, spaceID: spaceID, step: proxy.size.width))
-                            .allowsHitTesting(spaceID == space.id)
-                            .accessibilityHidden(spaceID != space.id)
-                    }
-                }
+            // The field keeps the shown Space's ink as its contents slide.
+            BrowserLayoutSpacePages(model: model, inks: false, step: proxy.size.width) { shown, _ in
+                addressBand(space, showing: shown)
+                    .frame(width: proxy.size.width, height: proxy.size.height)
             }
-            // A settling slide moves the contents on its own curve, wherever
-            // the field stands.
-            .animation(swipe.settleAnimation, value: sample)
         }
         .environment(\.browserAddressFieldDrawsSurface, false)
-        .modifier(BrowserLayoutSpacePageEnds(travel: swipe.travel, softens: sample != nil && !reduceMotion))
+        .modifier(BrowserLayoutSpacePageEnds(travel: swipe.travel, softens: swipe.sample != nil && !reduceMotion))
         .background { addressSurface(space) }
     }
 

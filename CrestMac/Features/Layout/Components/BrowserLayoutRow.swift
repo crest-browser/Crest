@@ -21,7 +21,8 @@ struct BrowserLayoutRow: View {
     var body: some View {
         let pieces = BrowserLayoutPlan.pieces(in: .layoutRow(row))
         BrowserLayoutRowFit(
-            row: row, spacing: grid.gap, folds: !context.isInEditor, core: context.model.browser.core
+            row: row, spacing: grid.gap, folds: !context.isInEditor, keptInView: context.plan.keptInView,
+            core: context.model.browser.core
         ) {
             ForEach(pieces) { piece in
                 BrowserLayoutPieceView(piece: piece, form: form, context: context)

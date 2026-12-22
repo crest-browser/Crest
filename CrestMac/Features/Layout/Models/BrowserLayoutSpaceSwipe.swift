@@ -119,6 +119,17 @@ final class BrowserLayoutSpaceSwipe {
         return sample.leadingID == sample.trailingID ? [sample.leadingID] : [sample.leadingID, sample.trailingID]
     }
 
+    /// What `length` gives a line of the Space a swipe leaves, eased to what
+    /// it gives the one it heads for as the swipe goes, so the room beside the
+    /// line gives and takes with it; nil at rest.
+    func eased(in browser: BrowserStore, _ length: (SpaceModel) -> CGFloat) -> CGFloat? {
+        guard let sample, let leading = browser.spaceModel(sample.leadingID),
+            let trailing = browser.spaceModel(sample.trailingID)
+        else { return nil }
+        let (start, end) = (length(leading), length(trailing))
+        return start == end ? start : sample.ease(start, end)
+    }
+
     /// Lets the pieces go to the Space the window shows where the pager
     /// rests on another and doesn't set off for it within a moment.
     private func watchShownSpace() {

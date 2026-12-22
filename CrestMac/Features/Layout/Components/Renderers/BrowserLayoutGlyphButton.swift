@@ -9,6 +9,8 @@ struct BrowserLayoutGlyphButton: View {
     let symbol: String
     /// The slot the button stands in, whose form and plate it draws in.
     let slot: BrowserLayoutComponentSlot
+    /// Whether what the button opens stands open.
+    var isSelected = false
     let action: () -> Void
 
     // MARK: - Actions - Presentation
@@ -22,7 +24,7 @@ struct BrowserLayoutGlyphButton: View {
                     ? .system(size: BrowserTabTrailingControlMetrics.pointer.glyphSize, weight: .medium) : nil
             )
             .foregroundStyle(slot.form.isHeld ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-            .buttonStyle(CrestChromeButtonStyle(controlSize: slot.plate))
+            .buttonStyle(CrestChromeButtonStyle(controlSize: slot.plate, isSelected: isSelected))
             .help(Text(title))
     }
 }

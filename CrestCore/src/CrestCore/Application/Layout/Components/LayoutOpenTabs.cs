@@ -28,7 +28,7 @@ internal sealed class LayoutOpenTabs(LayoutPiece piece) : LayoutComponent(piece)
 
     #region Variables
 
-    public override LayoutSqueeze Squeeze => LayoutSqueeze.Scrolls;
+    public override LayoutSqueeze Squeeze => LayoutSqueeze.Keeps;
 
     #endregion
 

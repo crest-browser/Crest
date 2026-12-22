@@ -73,7 +73,7 @@ internal sealed partial class Device {
     internal void UndoLayout(ChangeFeed changes, long expected) {
         lock (gate) {
             var shown = Editable(expected);
-            if (layoutHistory.Undo(new(shown, appearance.SidebarOnRight)) is { } previous) Restore(changes, previous);
+            if (layoutHistory.Undo(Standing(shown)) is { } previous) Restore(changes, previous);
         }
     }
 
@@ -82,7 +82,7 @@ internal sealed partial class Device {
     internal void RedoLayout(ChangeFeed changes, long expected) {
         lock (gate) {
             var shown = Editable(expected);
-            if (layoutHistory.Redo(new(shown, appearance.SidebarOnRight)) is { } next) Restore(changes, next);
+            if (layoutHistory.Redo(Standing(shown)) is { } next) Restore(changes, next);
         }
     }
 
@@ -94,7 +94,7 @@ internal sealed partial class Device {
         lock (gate) {
             var shown = Editable(expected);
             var mirrored = shown.IsCustomized ? Revised(shown.Mirrored(), shown) : null;
-            layoutHistory.Record(new(shown, appearance.SidebarOnRight));
+            layoutHistory.Record(Standing(shown));
             if (mirrored is not null) KeepLayout(changes, mirrored);
             ReviseAppearance(changes, appearance => appearance with { SidebarOnRight = !appearance.SidebarOnRight });
         }
@@ -134,16 +134,21 @@ internal sealed partial class Device {
         lock (gate) return candidate.EdgeProblem() ?? KeptItemProblem(candidate) ?? candidate.Pruned().Problem();
     }
 
-    /// Returns the layout to the one today's settings describe, when the
-    /// device holds `expected`.
+    /// Returns the layout to the default, the sidebar staying on its side,
+    /// when the device holds `expected`. A person who kept the address bar on
+    /// top before there was a layout to choose goes back to the default too.
     internal void ResetLayout(ChangeFeed changes, long expected) {
         lock (gate) {
             var shown = Editable(expected);
-            if (!shown.IsCustomized) return;
-            layoutHistory.Record(new(shown, appearance.SidebarOnRight));
+            if (!CanResetLayout) return;
+            layoutHistory.Record(Standing(shown));
             KeepLayout(changes, Following(shown.Revision + 1));
+            ReviseAppearance(changes, appearance => appearance with { AddressBarPlacement = AddressBarPlacement.Sidebar });
         }
     }
+
+    /// Whether the layout is any but the default.
+    private bool CanResetLayout => ShownLayout().IsCustomized || appearance.AddressBarPlacement != AddressBarPlacement.Sidebar;
 
     /// Whether the layout windows show changed as the settings changed from
     /// `before`: when the person has not customized theirs and today's
@@ -185,7 +190,7 @@ internal sealed partial class Device {
     /// The caller holds the device lock.
     private void Revise(ChangeFeed changes, DeviceLayout candidate, DeviceLayout shown) {
         if (Revised(candidate, shown) is not { } revised) return;
-        layoutHistory.Record(new(shown, appearance.SidebarOnRight));
+        layoutHistory.Record(Standing(shown));
         KeepLayout(changes, revised);
     }
 
@@ -206,11 +211,14 @@ internal sealed partial class Device {
     }
 
     /// Puts the layout back as `step` says it stood, from the history: the
-    /// sidebar on its side, then the person's own layout as it stood, or
-    /// today's settings where it followed them. The caller holds the device
+    /// settings an untouched one follows, then the person's own layout as it
+    /// stood, or none where it followed them. The caller holds the device
     /// lock.
     private void Restore(ChangeFeed changes, DeviceLayoutHistory.Step step) {
-        ReviseAppearance(changes, appearance => appearance with { SidebarOnRight = step.SidebarOnRight });
+        ReviseAppearance(changes, appearance => appearance with {
+            SidebarOnRight = step.SidebarOnRight,
+            AddressBarPlacement = step.AddressBarPlacement
+        });
         var revision = ShownLayout().Revision + 1;
         KeepLayout(changes, step.Layout.IsCustomized ? step.Layout with { Revision = revision, IsReadOnly = false } : Following(revision));
     }
@@ -239,7 +247,11 @@ internal sealed partial class Device {
 
     /// The layout windows show and what its history holds. The caller holds
     /// the device lock.
-    private DeviceLayoutChanged LayoutChange() => new(ShownLayout(), layoutHistory.State);
+    private DeviceLayoutChanged LayoutChange() =>
+        new(ShownLayout(), new(layoutHistory.CanUndo, layoutHistory.CanRedo, CanResetLayout));
+
+    /// How `shown` stands now, for the history to put back.
+    private DeviceLayoutHistory.Step Standing(DeviceLayout shown) => new(shown, appearance.SidebarOnRight, appearance.AddressBarPlacement);
 
     #endregion
 }

@@ -94,7 +94,16 @@ public sealed record LayoutColumnPlacement(IReadOnlyList<double> Heights, double
 public sealed record LayoutSideMeasure(LayoutEdge Edge, double LeastWideWidth, double DragFloor);
 
 /// How narrow a layout's page and sides may stand.
-public sealed record LayoutMeasures(double PageFloor, IReadOnlyList<LayoutSideMeasure> Sides);
+public sealed record LayoutMeasures(double PageFloor, IReadOnlyList<LayoutSideMeasure> Sides) {
+    /// The narrowest the page stands between the sides, whatever its bars
+    /// hold.
+    public const double LeastPageWidth = 320;
+}
+
+/// What a layout says of its own pieces whatever window draws it: the side
+/// that is the window's sidebar, or none where no side is open, and the
+/// pieces no row folds away.
+public sealed record LayoutDescription(LayoutEdge? Sidebar, IReadOnlyList<Guid> KeptInView);
 
 /// A run of columns or cells: how many there are, the room between two, and
 /// how far one's start stands from the next.

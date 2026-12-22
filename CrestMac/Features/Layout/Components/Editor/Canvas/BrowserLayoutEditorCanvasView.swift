@@ -32,7 +32,7 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
     func updateNSView(_ canvas: BrowserLayoutEditorCanvas, context: Context) {
         let environment = context.environment
         let scene = BrowserLayoutEditorCanvas.Scene(
-            layout: layout, measure: measure, selection: selection, takesChanges: takesChanges, samples: samples,
+            measure: measure, selection: selection, takesChanges: takesChanges, samples: samples,
             reduceMotion: environment.accessibilityReduceMotion, followsEdge: followsEdge)
         let (pieces, session) = (pieces, session)
         let painter = BrowserLayoutEditorCanvas.Painter(

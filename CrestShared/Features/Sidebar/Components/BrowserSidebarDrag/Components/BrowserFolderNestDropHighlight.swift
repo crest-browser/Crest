@@ -30,31 +30,25 @@ struct BrowserFolderNestDropHighlight: View {
         }
     }
 
-    /// What the outline marks.
-    enum Target: Equatable {
-        case folder(UUID)
-
-        /// Whether releasing the lift `state` holds would file it inside the
-        /// row this marks.
-        @MainActor
-        func isTargeted(in state: BrowserSidebarReorderState) -> Bool {
-            switch self {
-            case .folder(let folderID):
-                state.isTargetedFolder(folderID)
-                    && (state.lift?.item.showsFolderNestOutline ?? false)
-            }
-        }
-    }
+    // MARK: - Variables
 
     let state: BrowserSidebarReorderState
-    let target: Target
+    /// The folder whose row this marks.
+    let folderID: UUID
     /// How many folders hold the row this marks, whose bounds start at the
     /// sidebar's leading edge however deep the row is; the outline steps in
     /// and tightens to match the surface drawn there.
     var depth = 0
 
+    /// Whether releasing the lift would file it inside the row this marks.
+    private var isTargeted: Bool {
+        state.isTargetedFolder(folderID) && (state.lift?.item.showsFolderNestOutline ?? false)
+    }
+
+    // MARK: - Actions - Presentation
+
     var body: some View {
-        if target.isTargeted(in: state) {
+        if isTargeted {
             Outline(cornerRadius: BrowserSidebarMetrics.layerCornerRadius(depth: depth))
                 .padding(.leading, BrowserFolderLayout.surfaceLeadingInset(depth: depth))
                 .padding(.trailing, BrowserSidebarMetrics.layerInset)

@@ -85,16 +85,10 @@ struct SpaceSidebarBrowsingContent: View {
                 Spacer(minLength: 0)
             }
         } else {
-            if shows(.pinnedTabs) {
-                pinnedSection(listContext, hasPinnedTabs: hasPinnedTabs)
-            }
-            if shows(.openTabs) {
-                // The title folds the saved tabs away, so it heads them.
-                header
-                list(listContext)
-            } else {
-                Spacer(minLength: 0)
-            }
+            pinnedSection(listContext, hasPinnedTabs: hasPinnedTabs)
+            // The title folds the saved tabs away, so it heads them.
+            header
+            list(listContext)
         }
     }
 
@@ -154,11 +148,6 @@ struct SpaceSidebarBrowsingContent: View {
             // them; nothing else is the Space's own.
             EmptyView()
         }
-    }
-
-    /// Whether the Space shows its `kind` of piece here.
-    private func shows(_ kind: LayoutPieceKind) -> Bool {
-        layoutParts?.shows(kind) ?? true
     }
 
     private func pinnedSection(_ listContext: BrowserSidebarListContext, hasPinnedTabs: Bool) -> some View {

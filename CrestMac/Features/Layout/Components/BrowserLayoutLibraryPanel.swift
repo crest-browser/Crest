@@ -52,26 +52,11 @@ struct BrowserLayoutLibraryPanel: View {
     /// across as the swipe goes, the way the Space's pages do, so an open
     /// Library stays open and pages with its Space.
     private func pages(context: BrowserSidebarContext) -> some View {
-        let swipe = model.layoutSwipe
-        let sample = swipe.sample
-        let shownID = model.browser.shownSpace?.id
-        return GeometryReader { proxy in
-            ZStack(alignment: .top) {
-                ForEach(swipe.spaceIDs(shownID: shownID), id: \.self) { spaceID in
-                    if let space = model.browser.spaceModel(spaceID) {
-                        list(in: space, context: context)
-                            // Each page wears its own Space's ink, so the one
-                            // a swipe leaves keeps it as it goes.
-                            .modifier(SpaceColorScheme(branding: space.settings.look))
-                            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
-                            .modifier(BrowserLayoutSpacePage(sample: sample, spaceID: spaceID, step: proxy.size.width))
-                            .allowsHitTesting(spaceID == shownID)
-                            .accessibilityHidden(spaceID != shownID)
-                    }
-                }
+        GeometryReader { proxy in
+            BrowserLayoutSpacePages(model: model, step: proxy.size.width) { space, _ in
+                list(in: space, context: context)
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
             }
-            // A settling slide moves the pages on its own curve.
-            .animation(swipe.settleAnimation, value: sample)
         }
         .clipped()
     }

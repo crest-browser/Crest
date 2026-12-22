@@ -93,50 +93,25 @@ struct BrowserLayoutPinStrip: View {
 
     // MARK: - Actions - Presentation
 
+    /// The pins of each Space a swipe has in view: across, each Space's at
+    /// its own length from the piece's leading edge, the one a gap after the
+    /// other, however far the piece has eased from the one's length to the
+    /// other's; down a rail, a rail's width apart. At rest the shown Space's
+    /// fill the room, which a narrow row may squeeze, and scroll.
     var body: some View {
-        let shownID = model.browser.shownSpace?.id
-        // Outside the editor, each Space a swipe has in view, in the order
-        // they stand; the editor shows the shown Space's alone.
-        let spaceIDs =
-            showsPlaces ? shownID.map { [$0] } ?? [] : model.layoutSwipe.spaceIDs(shownID: shownID)
-        // While a swipe moves, each page stands at its own length from the
-        // piece's leading edge, however far the piece has eased.
-        let pages = !showsPlaces && form.isAcross && model.layoutSwipe.sample != nil
-        let slides = !showsPlaces && !reduceMotion && model.layoutSwipe.sample != nil
-        ZStack(alignment: .topLeading) {
-            ForEach(spaceIDs, id: \.self) { spaceID in
-                if let space = model.browser.spaceModel(spaceID) {
-                    page(space, isShown: spaceID == shownID)
-                }
-            }
-        }
-        // A settling slide moves the pages on its own curve, wherever the
-        // piece stands.
-        .animation(showsPlaces ? nil : model.layoutSwipe.settleAnimation, value: model.layoutSwipe.sample)
-        .frame(minWidth: pages ? 0 : nil, maxWidth: pages ? .infinity : nil, alignment: .topLeading)
-        .modifier(BrowserLayoutSpacePageEnds(travel: model.layoutSwipe.travel, softens: slides))
-    }
-
-    /// `space`'s pins, where a swipe places them: across, each Space's at
-    /// its own length, the one a gap after the other, sliding through the
-    /// room as it eases from the one's length to the other's; down a rail,
-    /// a rail's width apart. Where motion is reduced they fade instead.
-    /// At rest the shown Space's fill the room, which a narrow row may
-    /// squeeze, and scroll.
-    private func page(_ space: SpaceModel, isShown: Bool) -> some View {
         let sample = showsPlaces ? nil : model.layoutSwipe.sample
+        let pages = form.isAcross && sample != nil
         let step =
             form.isAcross
             ? (sample.flatMap { model.browser.spaceModel($0.leadingID) }.map(reach(of:)) ?? 0) + grid.gap
             : BrowserLayoutPlan.unit
-        return pins(of: space, isShown: isShown)
-            // Each page wears its own Space's ink, as the sidebar's pages do,
-            // so the one a swipe leaves keeps it as it goes.
-            .modifier(SpaceColorScheme(branding: space.settings.look))
-            .frame(width: sample != nil && form.isAcross ? reach(of: space) : nil, alignment: .leading)
-            .modifier(BrowserLayoutSpacePage(sample: sample, spaceID: space.id, step: step))
-            .allowsHitTesting(isShown)
-            .accessibilityHidden(!isShown)
+        BrowserLayoutSpacePages(model: model, follows: !showsPlaces, step: step) { space, isShown in
+            pins(of: space, isShown: isShown)
+                .frame(width: pages ? reach(of: space) : nil, alignment: .leading)
+        }
+        .frame(minWidth: pages ? 0 : nil, maxWidth: pages ? .infinity : nil, alignment: .topLeading)
+        .modifier(
+            BrowserLayoutSpacePageEnds(travel: model.layoutSwipe.travel, softens: sample != nil && !reduceMotion))
     }
 
     /// `space`'s pins in their line, or, while the Space is locked, the

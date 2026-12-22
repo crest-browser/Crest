@@ -218,7 +218,6 @@ struct BrowserLayoutSideContent: View {
             // The pager glides its pages into a new layout itself, from the
             // frame that first shows it, so SwiftUI moves its frame at once.
             .transaction { $0.animation = nil }
-            .environment(\.spacePagerAddressBand, SpacePagerAddressBand(height: 0, spring: nil))
             .clipped()
             .padding(.top, -BrowserTabSelectionGlow.outset)
             .padding(.top, gap)

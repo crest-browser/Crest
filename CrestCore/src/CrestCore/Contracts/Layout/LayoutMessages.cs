@@ -7,9 +7,10 @@ namespace CrestCore.Contracts;
 public sealed record FieldButtonOffers(IReadOnlyList<LayoutPieceKind> Kinds);
 
 /// What the device's layout history holds: whether there is a change to
-/// take back, and one taken back to make again.
-public sealed record LayoutHistory(bool CanUndo, bool CanRedo) {
-    public static readonly LayoutHistory None = new(CanUndo: false, CanRedo: false);
+/// take back, and one taken back to make again; and whether the layout is
+/// any but the default, which a reset goes back to.
+public sealed record LayoutHistory(bool CanUndo, bool CanRedo, bool CanReset) {
+    public static readonly LayoutHistory None = new(CanUndo: false, CanRedo: false, CanReset: false);
 }
 
 #endregion

@@ -15,7 +15,7 @@ public sealed partial class ShortcutCommand {
     /// edge, and brings them back as they were.
     public static readonly ShortcutCommand TogglePageOnly = new(Kinds.TogglePageOnly, name: "togglePageOnly",
         ShortcutSection.View, title: "Show Page Only", symbol: "rectangle.dashed",
-        shortcuts: ElseOnWindows(Character("p", Command | Control), null), menuTitle: "Page Only",
+        shortcuts: [new(DevicePlatform.Desktop, Character("p", Command | Control), YieldsToOverrides: true)], menuTitle: "Page Only",
         searchTerms: "page only focus hide chrome bars sidebar distraction", whenPageUsesKeys: ShortcutPreference.UseBoth,
         supportedOn: platform => platform.SupportsLayoutEditor,
         perform: run => run.Request(new TogglePageOnly()));
@@ -95,7 +95,7 @@ public sealed partial class ShortcutCommand {
     /// chrome every window wears.
     public static readonly ShortcutCommand CustomizeLayout = new(Kinds.CustomizeLayout, name: "customizeLayout",
         ShortcutSection.View, title: "Customize Layout", symbol: "rectangle.3.group", menuTitle: "Customize Layout…",
-        searchTerms: "layout edit arrange toolbar sidebar tab strip buttons customize chrome rearrange",
+        searchTerms: "layout edit arrange toolbar sidebar side address bar top tab strip buttons pins corners spacing customize chrome rearrange",
         supportedOn: platform => platform.SupportsLayoutEditor,
         perform: run => run.Request(new PresentLayoutEditor()));
 

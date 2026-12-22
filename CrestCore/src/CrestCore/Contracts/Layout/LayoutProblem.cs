@@ -39,14 +39,14 @@ public sealed class LayoutProblem {
     public static readonly LayoutProblem SizeOutOfRange = new(name: "sizeOutOfRange", message: "That piece doesn’t come in that size.");
 
     public static readonly LayoutProblem SideWidth = new(name: "sideWidth",
-        message: "A sidebar is a rail from 52 to 75 points, or 96 to 480 points wide.");
+        message: "A sidebar can’t be that wide or that narrow.");
 
     public static readonly LayoutProblem TooManyRows = new(name: "tooManyRows", message: "A bar holds up to two rows.");
 
     public static readonly LayoutProblem NoForm = new(name: "noForm", message: "That piece doesn’t fit there.");
 
     public static readonly LayoutProblem TooManyPieces = new(name: "tooManyPieces",
-        message: "That’s as many pieces as fit there: 12 in a row, 24 along an edge.");
+        message: "That’s as many pieces as fit there.");
 
     public static readonly LayoutProblem UnknownKeptItem = new(name: "unknownKeptItem",
         message: "That piece came from a newer version of Crest, and this version no longer has it.");

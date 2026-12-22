@@ -475,7 +475,7 @@ struct BrowserLayoutEditorFrames {
         let placement = try? core?.query(
             PlaceRow(
                 row: row, width: Double(rect.width), gap: Double(grid.gap), folds: false, moreWidth: 0,
-                measures: measures, keepsInReach: true))
+                keptInView: [], measures: measures, keepsInReach: true))
         let byID = Dictionary(pieces.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for spot in placement?.spots ?? [] where !spot.isHidden && !spot.isFolded {
             guard let piece = byID[spot.componentID] else { continue }

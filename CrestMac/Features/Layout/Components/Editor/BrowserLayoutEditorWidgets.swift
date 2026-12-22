@@ -95,12 +95,7 @@ struct BrowserLayoutEditorWidgets: View {
         .overlay {
             if isSample {
                 Text("Shows while it has something")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(CrestBrandPalette.ink)
-                    .padding(.horizontal, 10)
-                    .frame(height: 22)
-                    .background { Capsule().fill(CrestBrandPalette.paper) }
-                    .crestElevation(.control)
+                    .modifier(BrowserLayoutEditorReadout())
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

@@ -48,9 +48,9 @@ final class BrowserMacLayoutMenu: NSObject, NSMenuItemValidation {
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        guard let layout = shell.application?.browser.core.state.deviceLayout else { return false }
+        guard let state = shell.application?.browser.core.state, let layout = state.deviceLayout else { return false }
         let takesChanges = BrowserLayoutEditorSession.takesChanges(layout)
-        if item.action == #selector(resetLayout(_:)) { return layout.isCustomized && takesChanges }
+        if item.action == #selector(resetLayout(_:)) { return state.deviceLayoutHistory.canReset && takesChanges }
         return takesChanges
     }
 

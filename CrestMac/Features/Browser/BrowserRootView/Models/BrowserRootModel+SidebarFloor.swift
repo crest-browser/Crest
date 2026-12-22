@@ -4,10 +4,9 @@ import SwiftUI
 // MARK: - Sidebar Floor
 
 extension BrowserRootModel {
-    /// The narrowest any sidebar draws: five of its columns, for the
-    /// window's buttons, back, forward and reload.
+    /// The narrowest any sidebar draws, as the core measures it.
     @MainActor static var leastSidebarWidth: CGFloat {
-        BrowserLayoutGrid.floor(columns: 5, gap: BrowserLayoutGrid.spacedGap)
+        CGFloat((try? CrestCore.answer(MeasureLeastSidebar(gap: Double(BrowserLayoutGrid.spacedGap)))) ?? 0)
     }
 
     /// The narrowest a person drags the sidebar: as narrow as keeps every

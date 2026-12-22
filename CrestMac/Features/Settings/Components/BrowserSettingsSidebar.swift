@@ -85,7 +85,10 @@ struct BrowserSettingsSidebar: View {
         let layout = String(localized: "Layout")
         let showsSpaces = matches(spaces)
         let layoutCommands = windowCommands.flatMap { $0.actions.canPerform(.customizeLayout) ? $0 : nil }
-        let showsLayout = layoutCommands != nil && (matches(layout) || matches(String(localized: "Customize Layout")))
+        let showsLayout =
+            layoutCommands != nil
+            && (matches(layout) || matches(String(localized: ShortcutCommand.customizeLayout.title))
+                || ShortcutCommand.customizeLayout.searchTerms.map { matches(String(localized: $0)) } == true)
         if showsSpaces || showsLayout {
             Section {
                 if showsSpaces {

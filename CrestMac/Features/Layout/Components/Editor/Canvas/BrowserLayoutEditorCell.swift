@@ -222,12 +222,11 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     }
 
     /// Lays the cell at `frame`. Along `spring`, it glides there from where
-    /// it shows, or from `start`, its plate growing or shrinking to the new
-    /// size; without one it lies there at once, or, already lying there,
+    /// it shows, its plate growing or shrinking to the new size; without one it lies there at once, or, already lying there,
     /// carries on with any glide to it.
-    func lie(at frame: CGRect, from start: CGRect? = nil, along spring: Spring?, step: TimeInterval) {
-        if spring == nil, start == nil, self.frame == frame { return }
-        let shown = start ?? shownFrame()
+    func lie(at frame: CGRect, along spring: Spring?, step: TimeInterval) {
+        if spring == nil, self.frame == frame { return }
+        let shown = shownFrame()
         let velocity = shownGlide(at: CACurrentMediaTime()).velocity
         if self.frame != frame { self.frame = frame }
         guard let spring else { return settle() }

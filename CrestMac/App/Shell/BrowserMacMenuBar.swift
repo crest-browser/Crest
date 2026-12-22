@@ -61,8 +61,10 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
             }
             commands(menu.groups, in: items)
             if menu == .view {
-                layoutMenu.install(
-                    in: items, customize: commandItems.first { $0.command == .customizeLayout }?.item)
+                if ShortcutCommand.customizeLayout.isOffered(in: state) {
+                    layoutMenu.install(
+                        in: items, customize: commandItems.first { $0.command == .customizeLayout }?.item)
+                }
                 items.addItem(.separator())
                 standard(
                     String(localized: "Enter Full Screen"), #selector(NSWindow.toggleFullScreen(_:)), key: "f",

@@ -8,9 +8,6 @@ namespace CrestCore.Application;
 internal sealed class CarryAim {
     #region Static Variables
 
-    /// How far above or below a list a pointer still aims into it.
-    internal const double Slop = 160;
-
     /// The share of a row's height in its middle that takes a carry into the
     /// row rather than beside it.
     internal const double NestBand = 0.5;
@@ -165,7 +162,7 @@ internal sealed class CarryAim {
             double beside = axis.CrossDistance(point, zone.Frame);
             if (beside > zone.Arrangement.ReachBeside) continue;
             double distance = axis.Distance(point, zone.Frame) + beside;
-            if (distance > Slop) continue;
+            if (distance > CarryArrangement.AimReach) continue;
             if (nearest is null || (distance == nearestDistance ? IsLessSpecific(nearest, zone) : distance < nearestDistance)) {
                 nearest = zone;
                 nearestDistance = distance;

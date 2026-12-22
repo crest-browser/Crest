@@ -106,18 +106,12 @@ struct BrowserLayoutEditorRegionHandle: View {
     /// the grabber on the page's side.
     private func readoutChip(_ readout: Text) -> some View {
         readout
-            .font(.system(size: 11, weight: .semibold))
-            .monospacedDigit()
-            .foregroundStyle(isAtLimit ? BrowserLayoutEditorGrabber.limit : CrestBrandPalette.ink)
-            .padding(.horizontal, 8)
-            .frame(height: BrowserLayoutEditorSizeChip.height)
-            .background { Capsule().fill(CrestBrandPalette.paper) }
-            .crestElevation(.control)
-            .fixedSize()
+            .modifier(
+                BrowserLayoutEditorReadout(ink: isAtLimit ? BrowserLayoutEditorGrabber.limit : CrestBrandPalette.ink)
+            )
             // Hung from the grabber's page-side edge, it reaches onto the page.
             .frame(width: isSide ? 0 : nil, height: isSide ? nil : 0, alignment: region.edge.alignment)
             .offset(region.edge.inward(Self.readoutGap))
             .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
-            .accessibilityHidden(true)
     }
 }

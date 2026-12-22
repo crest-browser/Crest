@@ -12,11 +12,6 @@ import SwiftUI
 struct BrowserLayoutEditorTray: View {
     // MARK: - Static Variables
 
-    /// The kinds a person places, in the core's groups and order. The
-    /// window's buttons are always placed and stay where the window keeps
-    /// them.
-    static let offered: [LayoutPieceKind] = LayoutPieceGroup.all.flatMap(\.members)
-
     /// The groups down the components, and the one of commands, which a
     /// search narrows.
     private static let componentGroups = LayoutPieceGroup.all.filter { !$0.isSearchable }
@@ -302,7 +297,7 @@ struct BrowserLayoutEditorTray: View {
         }
         .buttonStyle(.crestSecondary)
         .help(Text("Default Layout"))
-        .disabled(session.shown?.isCustomized != true || !session.takesChanges)
+        .disabled(!session.canReset || !session.takesChanges)
         .fixedSize()
     }
 

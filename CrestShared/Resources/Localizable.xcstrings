@@ -2002,7 +2002,7 @@
     "A short last row stretches across the piece." : {
 
     },
-    "A sidebar is a rail from 54 to 100 points, or 164 to 480 points wide." : {
+    "A sidebar can’t be that wide or that narrow." : {
 
     },
     "A space after a provider’s shortcut stays a space." : {
@@ -6332,9 +6332,6 @@
     "Drag inward to open %@" : {
 
     },
-    "Drag its handle. Its columns follow the width; narrow enough, it becomes a rail." : {
-
-    },
     "Drag links to Peek" : {
 
     },
@@ -8548,7 +8545,7 @@
     "Layout" : {
 
     },
-    "layout edit arrange toolbar sidebar tab strip buttons customize chrome rearrange" : {
+    "layout edit arrange toolbar sidebar side address bar top tab strip buttons pins corners spacing customize chrome rearrange" : {
 
     },
     "Lays every Space out over the window." : {
@@ -9167,6 +9164,9 @@
 
     },
     "Move this page here without reloading it." : {
+
+    },
+    "Move to %@" : {
 
     },
     "Move to Current Tabs" : {
@@ -10162,6 +10162,9 @@
     "Open Last Active Tab" : {
 
     },
+    "Open Library" : {
+
+    },
     "Open Link in" : {
       "localizations" : {
         "ar" : {
@@ -10455,6 +10458,9 @@
 
     },
     "Or" : {
+
+    },
+    "Or drag its handle. Its columns follow the width; narrow enough, it becomes a rail." : {
 
     },
     "Or drag its joint along the bar, down the side, or out toward the window’s corner." : {
@@ -13801,6 +13807,9 @@
     "Shortcuts and options you changed go back to how they ship. Providers you added stay." : {
 
     },
+    "Shorter" : {
+
+    },
     "Shorts" : {
 
     },
@@ -15278,6 +15287,9 @@
     "Takes no room while it has nothing to show. The editor still shows where it goes." : {
 
     },
+    "Taller" : {
+
+    },
     "Tap for options. Touch and hold to translate now." : {
 
     },
@@ -15405,7 +15417,7 @@
     "That tab isn’t one agents may use." : {
 
     },
-    "That’s as many pieces as fit there: 12 in a row, 24 along an edge." : {
+    "That’s as many pieces as fit there." : {
 
     },
     "The address uses a format or protocol Crest doesn’t support." : {
@@ -15541,9 +15553,6 @@
 
     },
     "The iCloud account changed during the download." : {
-
-    },
-    "The layout changed in another window, so Undo starts over." : {
 
     },
     "The layout is missing one of its edges." : {

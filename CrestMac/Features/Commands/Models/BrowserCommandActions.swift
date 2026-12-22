@@ -356,8 +356,10 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     }
 
     /// Edits the shown tab's address, or puts the editor away when it is
-    /// already showing, as pressing its keys again does.
+    /// already showing, as pressing its keys again does. A locked Space's
+    /// address stays its own.
     func openLocation() {
+        if let space = browser.shownSpace, spaceAccess.isLocked(space) { return }
         chrome.toggleLocation(browser.shownTab?.url ?? "")
     }
 

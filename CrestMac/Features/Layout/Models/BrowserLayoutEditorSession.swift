@@ -159,6 +159,8 @@ final class BrowserLayoutEditorSession {
     /// Whether the core holds a change to take back, or one to make again.
     var canUndo: Bool { core.state.deviceLayoutHistory.canUndo }
     var canRedo: Bool { core.state.deviceLayoutHistory.canRedo }
+    /// Whether the layout is any but the default.
+    var canReset: Bool { core.state.deviceLayoutHistory.canReset }
 
     /// The layout every window wears now.
     var shown: DeviceLayout? {

@@ -3,16 +3,17 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// The changes made to the device's layout while the app runs, which Undo
-/// takes back and Redo makes again: each the layout it replaced and the side
-/// the sidebar stood on then, the latest last. A new change clears what was
+/// takes back and Redo makes again: each the layout it replaced and the
+/// settings it followed then, the latest last. A new change clears what was
 /// taken back. It lasts while the app runs and is never saved.
 internal sealed class DeviceLayoutHistory {
     #region Types
 
     /// How the layout stood before a change: the layout windows showed, and
-    /// whether the person kept the sidebar on the window's right, which a
-    /// change that turns the layout round moves too.
-    internal sealed record Step(DeviceLayout Layout, bool SidebarOnRight);
+    /// the settings an untouched one follows, which turning the layout round
+    /// or resetting it changes too: whether the person kept the sidebar on
+    /// the window's right, and where the address bar stood.
+    internal sealed record Step(DeviceLayout Layout, bool SidebarOnRight, AddressBarPlacement AddressBarPlacement);
 
     #endregion
 
@@ -31,8 +32,9 @@ internal sealed class DeviceLayoutHistory {
     /// How the layout stood before each Undo, the latest last.
     private readonly List<Step> redoable = [];
 
-    /// What the history holds, as the platforms show it.
-    internal LayoutHistory State => new(CanUndo: undoable.Count > 0, CanRedo: redoable.Count > 0);
+    /// Whether it holds a change to take back, and one to make again.
+    internal bool CanUndo => undoable.Count > 0;
+    internal bool CanRedo => redoable.Count > 0;
 
     #endregion
 

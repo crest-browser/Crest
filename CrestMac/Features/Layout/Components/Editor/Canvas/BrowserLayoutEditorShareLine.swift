@@ -90,7 +90,7 @@ struct BrowserLayoutEditorShareLine: Equatable {
             return isAcross
                 ? other.piece.kind.controlUnits == nil && other.reach == placement.reach
                 : other.form == .column && BrowserLayoutPlan.growsDownSide(other.piece)
-                    && overlaps(other.frame, placement.frame, isAcross: false)
+                    && sharesColumns(other.frame, placement.frame)
         }
         guard growers.count == 2 else { return nil }
         let ordered = growers.sorted { isAcross ? $0.frame.minX < $1.frame.minX : $0.frame.minY < $1.frame.minY }
@@ -100,16 +100,15 @@ struct BrowserLayoutEditorShareLine: Equatable {
             return isAcross
                 ? other.reach == placement.reach && other.frame.minX >= first.frame.maxX - 0.5
                     && other.frame.maxX <= second.frame.minX + 0.5
-                : overlaps(other.frame, first.frame, isAcross: false) && other.frame.minY >= first.frame.maxY - 0.5
+                : sharesColumns(other.frame, first.frame) && other.frame.minY >= first.frame.maxY - 0.5
                     && other.frame.maxY <= second.frame.minY + 0.5
         }
         guard !between, isAcross || second.frame.minY >= first.frame.maxY else { return nil }
         return Self(first: first, second: second, isAcross: isAcross)
     }
 
-    /// Whether `a` and `b` share any of their run across, or down where
-    /// `isAcross`.
-    private static func overlaps(_ a: CGRect, _ b: CGRect, isAcross: Bool) -> Bool {
-        isAcross ? a.minY < b.maxY && b.minY < a.maxY : a.minX < b.maxX && b.minX < a.maxX
+    /// Whether `a` and `b` stand over any of the same width.
+    private static func sharesColumns(_ a: CGRect, _ b: CGRect) -> Bool {
+        a.minX < b.maxX && b.minX < a.maxX
     }
 }

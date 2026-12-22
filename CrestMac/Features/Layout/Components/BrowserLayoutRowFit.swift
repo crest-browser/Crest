@@ -50,6 +50,8 @@ struct BrowserLayoutRowFit: Layout {
     let spacing: CGFloat
     /// Whether pieces fold; the editor keeps every piece in place to edit.
     let folds: Bool
+    /// The pieces that never fold, as the core names them.
+    let keptInView: [UUID]
     let core: CrestCore
 
     // MARK: - Initializers
@@ -94,7 +96,8 @@ struct BrowserLayoutRowFit: Layout {
         let placement = try? core.query(
             PlaceRow(
                 row: row, width: bounds.width, gap: spacing, folds: folds,
-                moreWidth: overflow.map { cache.full[$0] } ?? 0, measures: measures, keepsInReach: false))
+                moreWidth: overflow.map { cache.full[$0] } ?? 0, keptInView: keptInView, measures: measures,
+                keepsInReach: false))
         let spots = Dictionary(
             (placement?.spots ?? []).map { ($0.componentID, $0) }, uniquingKeysWith: { first, _ in first })
         var fallback = bounds.minX

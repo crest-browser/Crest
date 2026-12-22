@@ -23,7 +23,7 @@ final class CoreState {
     var deviceLayout: DeviceLayout?
     /// What the device's layout history holds: a change Undo takes back, or
     /// one Redo makes again.
-    var deviceLayoutHistory = LayoutHistory(canUndo: false, canRedo: false)
+    var deviceLayoutHistory = LayoutHistory(canUndo: false, canRedo: false, canReset: false)
 
     /// Each workspace attached to this device, by workspace. The dictionary
     /// changes only when a workspace joins or leaves.

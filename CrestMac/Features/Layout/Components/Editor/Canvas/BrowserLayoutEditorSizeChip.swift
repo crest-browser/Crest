@@ -9,8 +9,6 @@ import SwiftUI
 struct BrowserLayoutEditorSizeChip: View {
     // MARK: - Static Variables
 
-    static let height: CGFloat = 22
-
     /// The chip's own coordinates, where Grow is measured.
     private static let space = "BrowserLayoutEditorSizeChip"
 
@@ -49,20 +47,14 @@ struct BrowserLayoutEditorSizeChip: View {
             if showsUnits || columns != nil, canGrow {
                 Rectangle()
                     .fill(CrestBrandPalette.ink.opacity(0.12))
-                    .frame(width: CrestLayout.hairline, height: Self.height - 8)
+                    .frame(width: CrestLayout.hairline, height: BrowserLayoutEditorReadout.height - 8)
             }
             if canGrow {
                 grow
             }
         }
-        .font(.system(size: 11, weight: .semibold))
-        .foregroundStyle(CrestBrandPalette.ink)
-        .frame(height: Self.height)
-        .background { Capsule().fill(CrestBrandPalette.paper) }
-        .crestElevation(.control)
-        .fixedSize()
+        .modifier(BrowserLayoutEditorReadout(inset: 0))
         .coordinateSpace(.named(Self.space))
-        .accessibilityHidden(true)
     }
 
     /// The cells the piece takes: down a wide side its columns by its rows,
@@ -87,7 +79,7 @@ struct BrowserLayoutEditorSizeChip: View {
         }
         .foregroundStyle(grows ? CrestBrandPalette.paper : CrestBrandPalette.ink)
         .padding(.horizontal, 8)
-        .frame(height: Self.height - 4)
+        .frame(height: BrowserLayoutEditorReadout.height - 4)
         .background {
             Capsule()
                 .fill(

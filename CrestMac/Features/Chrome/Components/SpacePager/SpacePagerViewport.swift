@@ -78,9 +78,6 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
     /// replaced must not end it.
     private var settlementEpoch: UInt = 0
     private var maximumTrackingSpeed: CGFloat { bounds.width * SpacePagerSettlement.trackingPagesPerSecond }
-    /// The height of the address band over the pager as the pager last saw
-    /// it.
-    private var addressBandHeight: CGFloat?
     /// What every page draws beyond its own Space, as the pages last took it.
     private var shownPagesKey: Int?
     /// The layout the pager last stood in.
@@ -126,18 +123,6 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
     private var liesInWindow: Bool {
         guard let content = window?.contentView, bounds.width > 0 else { return false }
         return convert(bounds, to: content).intersection(content.bounds).width > bounds.width / 2
-    }
-
-    /// Glides the pages from where they stood to where they now lie when the
-    /// address band over the pager changes height, from wherever a glide
-    /// still under way shows them.
-    func follow(_ band: SpacePagerAddressBand?) {
-        guard let band else { return }
-        defer { addressBandHeight = band.height }
-        guard let before = addressBandHeight, before != band.height, let spring = band.spring else { return }
-        layer?.glideSublayers(
-            from: CGSize(width: 0, height: before - band.height), along: spring,
-            step: BrowserStagePiece.frameStep(on: window?.screen))
     }
 
     /// Takes `arrangement`, the layout the sidebar stands in: in a new one,

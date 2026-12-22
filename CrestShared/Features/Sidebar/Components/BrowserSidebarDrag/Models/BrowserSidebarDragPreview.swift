@@ -24,7 +24,7 @@ struct BrowserSidebarFloatingLift: Equatable, Sendable {
 
     /// How far past the sidebar's leading edge a tile stays pinned to it, as
     /// far as the core still aims a carry at the sidebar from outside it.
-    private static let overshoot: CGFloat = 160
+    private static let overshoot = CGFloat(CarryArrangement.aimReach)
 
     // MARK: - Variables
 

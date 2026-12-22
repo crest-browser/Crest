@@ -43,24 +43,6 @@ struct BrowserLayoutComponentRegistry: View {
         self.aspect = aspect
     }
 
-    // MARK: - Actions - Reading
-
-    /// The renderer `role` draws with.
-    private static func renderer(of role: BrowserLayoutRole) -> any BrowserLayoutComponentRenderer.Type {
-        switch role {
-        case .windowControls: BrowserLayoutWindowButtonsRenderer.self
-        case .command: BrowserLayoutCommandRenderer.self
-        case .addressField: BrowserLayoutAddressFieldRenderer.self
-        case .pinnedTiles: BrowserLayoutPinnedTabsRenderer.self
-        case .pinnedCells: BrowserLayoutPinnedExtensionsRenderer.self
-        case .tabList: BrowserLayoutOpenTabsRenderer.self
-        case .spaceSwitcher: BrowserLayoutSpaceSwitcherRenderer.self
-        case .spaceSelector: BrowserLayoutSpaceSelectorRenderer.self
-        case .widgetDeck: BrowserLayoutWidgetsRenderer.self
-        case .emptyRoom: BrowserLayoutFlexibleSpaceRenderer.self
-        }
-    }
-
     // MARK: - Actions - Presentation
 
     var body: some View {

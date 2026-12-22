@@ -30,13 +30,6 @@ internal sealed class WindowLayoutPass {
 
     #endregion
 
-    #region Static Variables
-
-    /// The narrowest the page stands between the sides.
-    public const double MinimumPageWidth = 320;
-
-    #endregion
-
     #region Variables
 
     private readonly DeviceLayout layout;

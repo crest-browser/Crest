@@ -90,9 +90,10 @@ public sealed partial class BrowserContractsTests {
     [Fact]
     public void TodaysSettingsAndTheTopBarPresetKeepTheWindowButtonsWhereTheyStoodOnEitherSide() {
         using var app = new CrestApp();
-        app.Send(new ChooseAddressBarPlacement(AddressBarPlacement.Top));
         foreach (var onRight in new[] { false, true }) {
             app.Send(new SetAppearanceSwitch(AppearanceSwitch.SidebarOnRight, onRight));
+            // Resetting the layout also puts the address bar back in the sidebar.
+            app.Send(new ChooseAddressBarPlacement(AddressBarPlacement.Top));
             var todays = Layout(app.Send(new AdoptDeviceLayout()));
             var preset = Layout(app.Send(new ApplyLayoutPreset(LayoutPreset.TopBar, todays.Revision)));
             foreach (var layout in new[] { todays, preset }) {

@@ -49,42 +49,22 @@ struct BrowserLayoutTabStrip: View {
 
     var body: some View {
         let shownID = model.browser.shownSpace?.id
-        // Each Space a swipe has in view, in the order they stand, slides
-        // through the piece; the editor shows the shown Space's alone.
-        let sample = pages ? model.layoutSwipe.sample : nil
-        let spaceIDs = pages ? model.layoutSwipe.spaceIDs(shownID: shownID) : shownID.map { [$0] } ?? []
+        let softens = pages && model.layoutSwipe.sample != nil && !reduceMotion
         GeometryReader { proxy in
-            ZStack(alignment: .topLeading) {
-                ForEach(spaceIDs, id: \.self) { spaceID in
-                    if let space = model.browser.spaceModel(spaceID) {
-                        strip(of: space, in: proxy.size)
-                            // Each page wears its own Space's ink, so the one
-                            // a swipe leaves keeps it as it goes.
-                            .modifier(SpaceColorScheme(branding: space.settings.look))
-                            // The shown Space's chips take the window's
-                            // selection, which glides to and from them.
-                            .environment(
-                                \.browserLayoutSelection, takesSelection(spaceID) ? model.layoutSelection : nil
-                            )
-                            .environment(
-                                \.browserSidebarSelectionGlide,
-                                takesSelection(spaceID) ? model.layoutSelection.glide : nil
-                            )
-                            .frame(width: proxy.size.width, height: proxy.size.height)
-                            .modifier(
-                                BrowserLayoutSpacePage(
-                                    sample: sample, spaceID: spaceID, step: proxy.size.width + BrowserLayoutPlan.gutter)
-                            )
-                            .allowsHitTesting(spaceID == shownID)
-                            .accessibilityHidden(spaceID != shownID)
-                    }
-                }
+            BrowserLayoutSpacePages(model: model, follows: pages, step: proxy.size.width + BrowserLayoutPlan.gutter) {
+                space, _ in
+                strip(of: space, in: proxy.size)
+                    // The shown Space's chips take the window's selection,
+                    // which glides to and from them.
+                    .environment(\.browserLayoutSelection, takesSelection(space.id) ? model.layoutSelection : nil)
+                    .environment(
+                        \.browserSidebarSelectionGlide,
+                        takesSelection(space.id) ? model.layoutSelection.glide : nil
+                    )
+                    .frame(width: proxy.size.width, height: proxy.size.height)
             }
-            // A settling slide moves the pages on its own curve, wherever
-            // the piece stands.
-            .animation(pages ? model.layoutSwipe.settleAnimation : nil, value: sample)
         }
-        .modifier(BrowserLayoutSpacePageEnds(travel: model.layoutSwipe.travel, softens: sample != nil && !reduceMotion))
+        .modifier(BrowserLayoutSpacePageEnds(travel: model.layoutSwipe.travel, softens: softens))
         .onHover { isOver in
             guard !isOver, heldFit != nil else { return }
             withAnimation(.spring(CrestMotion.selectionGlideSpring).unlessReducingMotion(reduceMotion)) {

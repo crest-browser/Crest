@@ -19,7 +19,7 @@ internal sealed class LayoutMeasuring(DeviceLayout layout, double gap) {
         get {
             var rows = new[] { LayoutEdge.Top, LayoutEdge.Bottom }.SelectMany(edge => layout.Region(edge).Items.OfType<LayoutRow>());
             var columns = rows.Select(LeastColumns).DefaultIfEmpty(0).Max();
-            return Math.Max(WindowLayoutPass.MinimumPageWidth, LayoutGrid.Standard(gap).Span(columns) + 2 * LayoutGrid.Inset);
+            return Math.Max(LayoutMeasures.LeastPageWidth, LayoutGrid.Standard(gap).Span(columns) + 2 * LayoutGrid.Inset);
         }
     }
 

@@ -7,191 +7,6 @@ import SwiftUI
 /// person's own layout and the one their settings describe alike.
 @MainActor
 struct BrowserLayoutPlan {
-    // MARK: - Types
-
-    /// One side of the window, in the order it draws: what stands above the
-    /// Space's own pieces, the Space's own pieces with whatever stands among
-    /// them, which page with the Space, and what stands below them.
-    struct Side {
-        let region: LayoutRegion
-        let edge: HorizontalEdge
-        /// What stands above the Space's own pieces.
-        private(set) var head: [LayoutItem] = []
-        /// The Space's own pieces and what stands among them, in order, from
-        /// the first of them to the last.
-        private(set) var spaceItems: [LayoutItem] = []
-        /// The pieces that belong to the shown Space, in order: its pinned
-        /// extensions, its pinned tabs and its open tabs, which its title
-        /// heads.
-        private(set) var spacePieces: [LayoutPiece] = []
-        /// What stands below the Space's own pieces.
-        private(set) var foot: [LayoutItem] = []
-
-        /// Whether the side was given less room than its rows need, so it
-        /// draws as a rail whatever width it keeps.
-        private(set) var isNarrowed = false
-        /// Whether the side hides for now, with the sidebar or for the page
-        /// only, and whether it hides until the pointer reaches its edge, as
-        /// the core places the window.
-        fileprivate(set) var isConcealed = false
-        fileprivate(set) var hides = false
-        /// The pieces the side gives a top bar whenever it hides, as the
-        /// core places the window.
-        fileprivate(set) var lends: [LayoutPiece] = []
-
-        /// Whether the side draws as a narrow rail of icons.
-        var isRail: Bool {
-            isNarrowed || region.extent <= Double(LayoutEdge.railMaximumWidth)
-        }
-
-        /// The side drawn as a rail, for room too narrow for its rows.
-        var narrowed: Side {
-            var side = self
-            side.isNarrowed = true
-            return side
-        }
-
-        /// Whether the side starts with a row of buttons across it.
-        @MainActor var startsWithRow: Bool {
-            region.items.first.flatMap(BrowserLayoutPlan.row) != nil
-        }
-
-        /// Whether the side starts with the window's buttons.
-        @MainActor var holdsWindowButtons: Bool {
-            BrowserLayoutPlan.startsWithWindowButtons(region.items)
-        }
-
-        /// Whether the side, holding the Space pager, mounts it: wide, with
-        /// pieces of the Space's own to page. Library and Downloads open in it.
-        var mountsPager: Bool {
-            !isRail && !spacePieces.isEmpty
-        }
-
-        /// Whether the side holds the Space's open tabs.
-        var holdsOpenTabs: Bool {
-            spacePieces.contains { $0.kind == .openTabs }
-        }
-
-        /// The side `region` stands, with its items in lines as `core`
-        /// lines them, or each on a line of its own without one.
-        @MainActor init(region: LayoutRegion, core: CrestCore?) {
-            self.region = region
-            edge = region.edge == .trailing ? .trailing : .leading
-            split(by: core)
-        }
-
-        /// Splits the side's items round the Space's own pieces, as `core`
-        /// lines them: what stands among them stays among them, and pages
-        /// with the Space, as does what stands beside them across a wide
-        /// side.
-        @MainActor mutating func split(by core: CrestCore?) {
-            let pieces = region.items.map(BrowserLayoutPlan.spacePiece)
-            spacePieces = pieces.compactMap { $0 }
-            guard var first = pieces.firstIndex(where: { $0 != nil }), var last = pieces.lastIndex(where: { $0 != nil })
-            else {
-                head = region.items
-                spaceItems = []
-                foot = []
-                return
-            }
-            if !isRail {
-                let columns = BrowserLayoutGrid(width: CGFloat(region.extent)).count
-                var start = 0
-                for line in BrowserLayoutPlan.lines(of: region.items, columns: columns, inRail: false, core: core) {
-                    let end = start + line.places.count - 1
-                    if (start...end).contains(first) { first = start }
-                    if (start...end).contains(last) { last = end }
-                    start = end + 1
-                }
-            }
-            head = Array(region.items[..<first])
-            spaceItems = Array(region.items[first...last])
-            foot = Array(region.items[(last + 1)...])
-        }
-    }
-
-    /// A bar along the page's top or bottom: its rows, each a field tall,
-    /// their cells a side's inset apart, in a row's band.
-    struct Bar {
-        /// A two-row bar's rows with the pieces that take both of them
-        /// standing beside the rows, at the start and the end.
-        struct Split {
-            let leading: [LayoutPiece]
-            let rows: [LayoutRow]
-            let trailing: [LayoutPiece]
-        }
-
-        let region: LayoutRegion
-        let rows: [LayoutRow]
-        /// The rows the core stands the bar's pieces in, where it has placed
-        /// the window.
-        fileprivate(set) var placedLines: [LayoutRow]?
-        /// Whether the bar hides for now, with the sidebar or for the page
-        /// only, and whether it hides until the pointer reaches its edge, as
-        /// the core places the window.
-        fileprivate(set) var isConcealed = false
-        fileprivate(set) var hides = false
-        /// The window's buttons and the sidebar's button that the window's
-        /// corner holds at the bar's start, lent from the head of the sidebar
-        /// along that edge. They stand still as the sidebar comes and goes,
-        /// and the bar's own pieces move up beside them.
-        fileprivate(set) var lead: [LayoutPiece] = []
-
-        /// The rows the bar stands, a wrapped row's second among them.
-        var rowCount: Int {
-            lines.count
-        }
-
-        /// The rows the bar stands its pieces in: its own, or its one row in
-        /// two where the window is too narrow for it, as the core places
-        /// them.
-        var lines: [LayoutRow] {
-            placedLines ?? rows
-        }
-
-        var height: CGFloat {
-            BrowserLayoutPlan.barHeight(rows: rowCount)
-        }
-
-        /// How far presses reach the bar from its edge: all of it, unless
-        /// it hides until pointed at and is hidden.
-        func reach(revealed: Bool) -> CGFloat {
-            hides && !revealed ? BrowserLayoutPlan.revealStrip : height
-        }
-
-        /// `rows`, the bar's own or as they wrap, split around the pieces
-        /// that take both rows: the run of them that starts the first row,
-        /// and the run that ends it. Only a bar of two rows of its own has
-        /// them; anywhere else they stand in their row.
-        @MainActor func split(_ rows: [LayoutRow]) -> Split {
-            guard self.rows.count == LayoutEdge.maximumBarRows, let first = rows.first else {
-                return Split(leading: [], rows: rows, trailing: [])
-            }
-            func spanning(_ item: LayoutItem) -> Bool {
-                BrowserLayoutPlan.piece(item).map(BrowserLayoutPlan.spansRows) ?? false
-            }
-            let leading = first.items.prefix(while: spanning)
-            let rest = first.items.dropFirst(leading.count)
-            let trailing = rest.reversed().prefix(while: spanning).reversed()
-            let middle = rest.dropLast(trailing.count)
-            return Split(
-                leading: leading.compactMap(BrowserLayoutPlan.piece),
-                rows: [LayoutRow(id: first.id, items: Array(middle))] + rows.dropFirst(),
-                trailing: trailing.compactMap(BrowserLayoutPlan.piece))
-        }
-
-        /// Whether the bar starts with the window's buttons, its own or
-        /// the ones its corner holds.
-        @MainActor var holdsWindowButtons: Bool {
-            lead.contains { $0.kind == .windowButtons } || BrowserLayoutPlan.startsWithWindowButtons(region.items)
-        }
-
-        @MainActor init(region: LayoutRegion) {
-            self.region = region
-            rows = region.items.compactMap(BrowserLayoutPlan.row)
-        }
-    }
-
     // MARK: - Static Variables
 
     /// The width and height of one cell of the layout's grid: a button's,
@@ -228,7 +43,7 @@ struct BrowserLayoutPlan {
     /// The narrowest the page gets: the window keeps the sides and this much
     /// between them, and in full screen, where the window can't grow, the
     /// side across from the sidebar gives way to keep it.
-    nonisolated static let minimumPageWidth: CGFloat = 320
+    nonisolated static let minimumPageWidth = CGFloat(LayoutMeasures.leastPageWidth)
     /// The strip along the window's edge that shows a bar hidden until
     /// pointed at.
     nonisolated static let revealStrip: CGFloat = 5
@@ -290,13 +105,13 @@ struct BrowserLayoutPlan {
     /// How tall a bar of `rows` rows stands: its first row's band, one unit
     /// deep, and a field and the room between rows for each further row.
     nonisolated static func barHeight(rows: Int) -> CGFloat {
-        rows <= 0 ? 0 : titleBarHeight + CGFloat(rows - 1) * (fieldHeight + rowGap)
+        rows <= 0 ? 0 : titleBarHeight + CGFloat(rows - 1) * CGFloat(LayoutEdge.barRowPitch)
     }
 
     /// The room between a bar's two rows of cells, which what stands in
     /// both rows' cells keeps between its own: from one row's cells to the
     /// next's.
-    nonisolated static var barLineSpacing: CGFloat { fieldHeight + rowGap - unit }
+    nonisolated static var barLineSpacing: CGFloat { CGFloat(LayoutEdge.barRowPitch) - unit }
 
     /// How tall a piece that takes both rows of a two-row bar stands: two
     /// fields and the room between them.
@@ -313,8 +128,10 @@ struct BrowserLayoutPlan {
     // MARK: - Variables
 
     let layout: DeviceLayout
-    /// The side the sidebar's card holds: the one with the Space's open
-    /// tabs, or the first side open.
+    /// The pieces no row folds away, as the core names them.
+    let keptInView: [UUID]
+    /// The side the sidebar's card holds, as the core names it: the one with
+    /// the Space's open tabs, or the first side open.
     private(set) var primary: Side?
     /// The side across the window from the sidebar.
     private(set) var secondary: Side?
@@ -355,10 +172,11 @@ struct BrowserLayoutPlan {
     /// layout editor draw it.
     @MainActor init(editing layout: DeviceLayout) {
         self.layout = layout
+        let description = try? CrestCore.answer(DescribeLayout(layout: layout))
+        keptInView = description?.keptInView ?? []
         let sides = layout.regions.filter { $0.edge.isSide && $0.extent > 0 }.map { Side(region: $0, core: nil) }
-        let primary = sides.first { $0.holdsOpenTabs } ?? sides.first
-        self.primary = primary
-        secondary = sides.first { $0.edge != primary?.edge }
+        primary = sides.first { $0.region.edge == description?.sidebar }
+        secondary = sides.first { $0.region.edge != description?.sidebar }
         top = Self.bar(in: layout, edge: .top)
         bottom = Self.bar(in: layout, edge: .bottom)
     }
@@ -642,106 +460,6 @@ struct BrowserLayoutPlan {
     var libraryStandsAlone: Bool {
         primary?.mountsPager != true
     }
-
-    // MARK: - Actions - Corners
-
-    /// The corner `corner` as the window draws it, once what is open
-    /// decides: a corner with its side or its bar closed is its side's, as
-    /// is one its bar would run across while the bar hides.
-    @MainActor func corner(_ corner: LayoutCorner) -> LayoutCornerRegion {
-        let sides = LayoutCornerRegion(corner: corner, owner: .side, items: [])
-        guard side(along: corner.side) != nil, let bar = bar(along: corner.bar),
-            let held = layout.corners.first(where: { $0.corner == corner })
-        else { return sides }
-        if held.owner == .bar, bar.hides { return sides }
-        return held
-    }
-
-    /// The corners of its own the window draws, each with its pieces.
-    @MainActor var ownCorners: [LayoutCornerRegion] {
-        LayoutCorner.all.map(corner).filter(\.owner.holdsPieces)
-    }
-
-    /// The open side along `edge`, if any.
-    func side(along edge: LayoutEdge) -> Side? {
-        [primary, secondary].compactMap { $0 }.first { $0.region.edge == edge }
-    }
-
-    /// The open region along `edge`, if any.
-    func region(along edge: LayoutEdge) -> LayoutRegion? {
-        edge.isSide ? side(along: edge)?.region : bar(along: edge)?.region
-    }
-
-    /// Whether the Space's pinned tabs stand above `piece`, one of the
-    /// Space's own, in its side's page.
-    func followsPinnedTabs(_ piece: LayoutPiece) -> Bool {
-        let side = [primary, secondary].compactMap { $0 }.first { $0.spacePieces.contains { $0.id == piece.id } }
-        return side?.spacePieces.prefix { $0.id != piece.id }.contains(where: \.kind.role.standsAsPins) == true
-    }
-
-    /// The bar along `edge`, if it is open.
-    func bar(along edge: LayoutEdge) -> Bar? {
-        edge == .top ? top : edge == .bottom ? bottom : nil
-    }
-
-    /// How far `side` stands back from the window's top and bottom, where
-    /// its bar or a corner of its own takes the corner.
-    @MainActor func insets(of side: Side) -> EdgeInsets {
-        EdgeInsets(
-            top: taken(by: side, along: .top), leading: 0, bottom: taken(by: side, along: .bottom), trailing: 0)
-    }
-
-    @MainActor private func taken(by side: Side, along edge: LayoutEdge) -> CGFloat {
-        guard let bar = bar(along: edge),
-            self.corner(LayoutCorner.at(side: side.region.edge, bar: edge)).owner.takesFromSide
-        else { return 0 }
-        return bar.height
-    }
-
-    /// The corner at `bar`'s `end` when the bar or a corner of its own
-    /// stands over the side there, rather than the side running through it.
-    @MainActor func reach(of bar: Bar, toward end: HorizontalEdge) -> LayoutCornerRegion? {
-        let held = corner(LayoutCorner.at(side: end == .leading ? .leading : .trailing, bar: bar.region.edge))
-        return held.owner.takesFromSide ? held : nil
-    }
-
-    /// How far below the window's top the sidebar hangs while it floats
-    /// over the page: under the top bar, which runs over the side's place
-    /// while the sidebar is hidden, so what the bar holds stays in reach;
-    /// nil while there is no top bar, or it hides until pointed at.
-    @MainActor var floatingSidebarTop: CGFloat? {
-        top.flatMap { $0.hides ? nil : $0.height }
-    }
-
-    /// Whether either bar stands over the side at `end`, or the window's
-    /// corner holds pieces at the top bar's start there.
-    @MainActor func barsReach(toward end: HorizontalEdge) -> Bool {
-        let leads = end == .leading && !(top?.lead.isEmpty ?? true)
-        return leads || [top, bottom].compactMap { $0 }.contains { reach(of: $0, toward: end) != nil }
-    }
-
-    /// The corners where each bar reaches over a side, as the window's
-    /// stage lays the bars out.
-    @MainActor var stageReach: BrowserShellStageInsets.Reach {
-        BrowserShellStageInsets.Reach(
-            topLeading: top.map { reach(of: $0, toward: .leading) != nil } ?? false,
-            topTrailing: top.map { reach(of: $0, toward: .trailing) != nil } ?? false,
-            bottomLeading: bottom.map { reach(of: $0, toward: .leading) != nil } ?? false,
-            bottomTrailing: bottom.map { reach(of: $0, toward: .trailing) != nil } ?? false)
-    }
-
-    /// The row a corner of its own draws its pieces in, with the identity
-    /// the core gives the corner's row.
-    @MainActor static func row(of corner: LayoutCornerRegion) -> LayoutRow {
-        LayoutRow(id: corner.corner.rowID, items: corner.items)
-    }
-
-    /// Whether `row` holds anything but Flexible Spaces, which draw nothing
-    /// outside the editor.
-    @MainActor static func holdsPieces(_ row: LayoutRow) -> Bool {
-        row.items.contains { piece($0)?.kind.role.isEmptyRoom == false }
-    }
-
     // MARK: - Actions - Held Buttons
 
     /// The buttons `field` holds, in order, as the core names them, with
@@ -749,140 +467,5 @@ struct BrowserLayoutPlan {
     nonisolated func heldButtons(of field: LayoutPiece) -> [LayoutHeldButton] {
         let asking = field.id == siteRoute ? askingSiteControls.map { [$0] } ?? [] : []
         return (field.holds ?? []) + asking
-    }
-
-    // MARK: - Actions - Items
-
-    /// Every piece `item` is or holds.
-    @MainActor static func pieces(in item: LayoutItem) -> [LayoutPiece] {
-        item.visit(with: PieceCollector())
-    }
-
-    @MainActor private static func bar(in layout: DeviceLayout, edge: LayoutEdge) -> Bar? {
-        guard let region = layout.regions.first(where: { $0.edge == edge }), region.extent > 0 else { return nil }
-        let bar = Bar(region: region)
-        return bar.rows.isEmpty ? nil : bar
-    }
-
-    @MainActor private static func spacePiece(_ item: LayoutItem) -> LayoutPiece? {
-        piece(item).flatMap { $0.kind.isPerSpace ? $0 : nil }
-    }
-
-    /// The piece `item` is, when it is one.
-    @MainActor static func piece(_ item: LayoutItem) -> LayoutPiece? {
-        item.visit(with: PieceReader())
-    }
-
-    /// The row `item` is, when it is one.
-    @MainActor static func row(_ item: LayoutItem) -> LayoutRow? {
-        item.visit(with: RowReader())
-    }
-
-    @MainActor static func startsWithWindowButtons(_ items: [LayoutItem]) -> Bool {
-        guard let first = items.first, let row = row(first), let lead = row.items.first else { return false }
-        return pieces(in: lead).first?.kind == .windowButtons
-    }
-
-    /// An item with the identity it keeps wherever it moves, so a list of
-    /// them animates each item to its new place.
-    struct Placed: Identifiable {
-        let item: LayoutItem
-        let id: UUID
-    }
-
-    /// The identity `item` keeps wherever it moves.
-    @MainActor static func identity(_ item: LayoutItem) -> UUID {
-        item.visit(with: IdentityReader())
-    }
-
-    /// `items`, each with its identity.
-    @MainActor static func placed(_ items: [LayoutItem]) -> [Placed] {
-        items.map { Placed(item: $0, id: identity($0)) }
-    }
-
-    /// Items that stand side by side across a wide side, each over the
-    /// columns it takes.
-    struct Line: Identifiable {
-        /// An item of the line: the first of the side's columns it stands
-        /// over, counting from zero, and how many it takes, and, where the
-        /// core stood it, how tall it stands and whether it grows.
-        struct Place: Identifiable {
-            let item: LayoutItem
-            let id: UUID
-            let first: Int
-            let columns: Int
-            var height: CGFloat = 0
-            var grows = false
-        }
-
-        let places: [Place]
-        /// The share of what a wide side has left the line takes beside the
-        /// other lines that grow.
-        var weight = 1
-        /// Whether the line is a row's band across the side, which keeps the
-        /// room round its cells itself.
-        var isBand = false
-
-        var id: UUID { places[0].id }
-
-        /// Whether the line is one item across the side's whole width, as
-        /// every line was before pieces took part of it.
-        func isWhole(of columns: Int) -> Bool {
-            places.count == 1 && places[0].first == 0 && places[0].columns >= columns
-        }
-    }
-
-    /// `items` down a side `columns` columns across, in lines, as `core`
-    /// lines them: each alone down a rail, and down a wide side, the pieces
-    /// narrower than it beside one another over its columns. Without the
-    /// core, each stands on a line of its own.
-    @MainActor static func lines(of items: [LayoutItem], columns: Int, inRail: Bool, core: CrestCore?) -> [Line] {
-        let byID = Dictionary(items.map { (identity($0), $0) }, uniquingKeysWith: { first, _ in first })
-        guard let core, let lined = try? core.query(LineSide(items: items, columns: columns, inRail: inRail)) else {
-            return items.map { Line(places: [.init(item: $0, id: identity($0), first: 0, columns: columns)]) }
-        }
-        return lined.lines.compactMap { line in
-            let places: [Line.Place] = line.places.compactMap { place in
-                byID[place.itemID].map { .init(item: $0, id: place.itemID, first: place.first, columns: place.columns) }
-            }
-            return places.isEmpty ? nil : Line(places: places, weight: line.weight, isBand: line.isBand)
-        }
-    }
-
-    // MARK: - Types - Visitors
-
-    @MainActor
-    private struct IdentityReader: LayoutItemVisitor {
-        func layoutKeptItem(_ value: LayoutKeptItem) -> UUID { value.id }
-        func layoutPiece(_ value: LayoutPiece) -> UUID { value.id }
-        func layoutRow(_ value: LayoutRow) -> UUID { value.id }
-    }
-
-    @MainActor
-    private struct PieceCollector: LayoutItemVisitor {
-        func layoutKeptItem(_ value: LayoutKeptItem) -> [LayoutPiece] { [] }
-        func layoutPiece(_ value: LayoutPiece) -> [LayoutPiece] { [value] }
-        func layoutRow(_ value: LayoutRow) -> [LayoutPiece] { value.items.flatMap { $0.visit(with: self) } }
-    }
-
-    @MainActor
-    private struct PieceReader: LayoutItemVisitor {
-        func layoutKeptItem(_ value: LayoutKeptItem) -> LayoutPiece? { nil }
-        func layoutPiece(_ value: LayoutPiece) -> LayoutPiece? { value }
-        func layoutRow(_ value: LayoutRow) -> LayoutPiece? { nil }
-    }
-
-    @MainActor
-    private struct RowReader: LayoutItemVisitor {
-        func layoutKeptItem(_ value: LayoutKeptItem) -> LayoutRow? { nil }
-        func layoutPiece(_ value: LayoutPiece) -> LayoutRow? { nil }
-        func layoutRow(_ value: LayoutRow) -> LayoutRow? { value }
-    }
-}
-
-extension LayoutCorner {
-    /// The corner where the side along `side` meets the bar along `bar`.
-    static func at(side: LayoutEdge, bar: LayoutEdge) -> LayoutCorner {
-        all.first { $0.side == side && $0.bar == bar } ?? .topLeading
     }
 }

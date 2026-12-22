@@ -16,8 +16,6 @@ struct BrowserSidebarReorderSection: Hashable, Sendable {
     // MARK: - Variables
 
     private let identity: Identity
-    /// The tab placement when this run holds tabs, or nil for a run of folders.
-    let tabPlacement: TabPlacement?
     /// The folder whose inside this run is, or nil for a run at the top level.
     let parentFolderID: UUID?
     /// A section of tabs that lays out as a grid orders on both axes.
@@ -37,7 +35,6 @@ struct BrowserSidebarReorderSection: Hashable, Sendable {
     static func tabs(placement: TabPlacement, folderID: UUID?) -> Self {
         Self(
             identity: .tabs(placement: placement, folderID: folderID),
-            tabPlacement: placement,
             parentFolderID: folderID,
             usesGridOrdering: placement.isGrid,
             carrySection: .carryTabsSection(CarryTabsSection(placement: placement, folderID: folderID))
@@ -47,7 +44,6 @@ struct BrowserSidebarReorderSection: Hashable, Sendable {
     static func folders(parentID: UUID?) -> Self {
         Self(
             identity: .folders(parentID: parentID),
-            tabPlacement: nil,
             parentFolderID: parentID,
             usesGridOrdering: false,
             carrySection: .carryFoldersSection(CarryFoldersSection(parentID: parentID))

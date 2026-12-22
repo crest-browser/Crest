@@ -12,14 +12,6 @@ struct BrowserLayoutEditorShareChip: View {
 
     var body: some View {
         Text(verbatim: "\(share.title) · \(share.other.title)")
-            .font(.system(size: 11, weight: .semibold))
-            .monospacedDigit()
-            .foregroundStyle(CrestBrandPalette.ink)
-            .padding(.horizontal, 8)
-            .frame(height: BrowserLayoutEditorSizeChip.height)
-            .background { Capsule().fill(CrestBrandPalette.paper) }
-            .crestElevation(.control)
-            .fixedSize()
-            .accessibilityHidden(true)
+            .modifier(BrowserLayoutEditorReadout())
     }
 }

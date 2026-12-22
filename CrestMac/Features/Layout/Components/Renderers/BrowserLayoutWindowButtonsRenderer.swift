@@ -5,8 +5,6 @@ import SwiftUI
 struct BrowserLayoutWindowButtonsRenderer: BrowserLayoutComponentRenderer {
     // MARK: - Static Variables
 
-    /// The window keeps its buttons where they are, so the tray offers none.
-
     /// Where the window's own buttons stand in AppKit's title bar: their
     /// first one's distance from the window's edge, and their centre's
     /// height.
