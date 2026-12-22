@@ -49,6 +49,9 @@ struct BrowserSpaceIconSizing: Hashable, Sendable {
     /// rather than keeping the one the person set.
     let fitsStrip: Bool
 
+    /// The core's sizing of the same name.
+    var contract: SpaceIconSizing { SpaceIconSizing.named(name) ?? .automatic }
+
     // MARK: - Initializers
 
     private init(name: String, title: LocalizedStringResource, fitsStrip: Bool) {

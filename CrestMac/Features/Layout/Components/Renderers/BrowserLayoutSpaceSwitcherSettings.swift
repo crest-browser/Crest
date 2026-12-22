@@ -40,15 +40,22 @@ struct BrowserLayoutSpaceSwitcherSettings: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 if fixed {
-                    Slider(
-                        value: Binding(get: { appearance.spaceIconScale }, set: { appearance.spaceIconScale = $0 }),
-                        in: BrowserSpaceIconSizing.scaleRange, step: BrowserSpaceIconSizing.scaleStep
-                    ) {
-                        Text("Space Size")
-                    }
-                    .labelsHidden()
+                    scaleSlider
                 }
             }
+        }
+    }
+
+    /// The fixed size, over the core's range for it in its steps.
+    @ViewBuilder private var scaleSlider: some View {
+        let number = AppearanceNumber.spaceIconScale
+        let value = Binding(get: { appearance.spaceIconScale }, set: { appearance.spaceIconScale = $0 })
+        if let step = number.step {
+            Slider(value: value, in: number.minimum...number.maximum, step: step) { Text("Space Size") }
+                .labelsHidden()
+        } else {
+            Slider(value: value, in: number.minimum...number.maximum) { Text("Space Size") }
+                .labelsHidden()
         }
     }
 }

@@ -451,6 +451,7 @@ struct BrowserLayoutEditorView: View {
         // A piece holds every Space's pins, so no size holds fewer than the
         // most any Space has.
         let mostPins = model.browser.availableSpaces.map(\.shownPins.count).max() ?? 0
+        let spaceCount = model.browser.availableSpaces.count
         let titleLine = windowControlsCenterY
         let blockGap = BrowserLayoutPlan.blockGap
         return { @MainActor layout, stretch in
@@ -466,7 +467,8 @@ struct BrowserLayoutEditorView: View {
                     plan: plan, frame: frame, core: model.browser.core,
                     pinnedHeight: pinnedGrid.map { Self.height(of: $0, in: layout) },
                     pinnedRows: pinnedRows, pinCount: pinnedGrid?.ids.count ?? 0, mostPins: mostPins,
-                    extensionPins: extensionPins, titleLine: titleLine, blockGap: blockGap, stretch: stretch))
+                    extensionPins: extensionPins, spaceCount: spaceCount, titleLine: titleLine, blockGap: blockGap,
+                    stretch: stretch))
         }
     }
 
@@ -484,7 +486,7 @@ struct BrowserLayoutEditorView: View {
                     BrowserPinnedTabArrangement(holds: holds, showsPlaces: true).arranging($0).height
                 },
                 pinnedRows: grid.map { (tile: $0.tileHeight, spacing: $0.tileSpacing) }, pinCount: grid?.ids.count ?? 0,
-                extensionPins: pieces.shownExtensionPins))
+                extensionPins: pieces.shownExtensionPins, spaceCount: model.browser.availableSpaces.count))
     }
 
     /// The shown Space's pinned tabs as the sidebar lays them out, or nil

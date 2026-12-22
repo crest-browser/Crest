@@ -248,6 +248,8 @@ struct BrowserLayoutPlan {
     /// The strip along the window's edge that shows a bar hidden until
     /// pointed at.
     nonisolated static let revealStrip: CGFloat = 5
+    /// How large a Space's crest draws in its cell down a rail.
+    nonisolated static let railCrest: CGFloat = 18
     /// How tall the Widgets piece stands down a wide side in the editor: the
     /// deck's front widget in the look the person chose.
     static var widgetsHeight: CGFloat {

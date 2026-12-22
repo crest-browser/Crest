@@ -1,16 +1,9 @@
 import SwiftUI
 
 /// Every Space, to switch to in one click: their crests in a well across a
-/// bar or a row, and down a rail one above the other.
+/// bar or a row, and down a rail one above the other, as the core's Space
+/// Switcher stands them.
 struct BrowserLayoutSpaceSwitcherRenderer: BrowserLayoutComponentRenderer {
-    // MARK: - Static Variables
-
-    /// The most Spaces a rail's Space switcher shows before it scrolls, the
-    /// room between them, and how far its ends fade while it does.
-    static let railSpacesShown = 6
-    private static let railSpacing: CGFloat = 4
-    private static let railFade: CGFloat = 16
-
     // MARK: - Variables
 
     let slot: BrowserLayoutComponentSlot
@@ -19,10 +12,6 @@ struct BrowserLayoutSpaceSwitcherRenderer: BrowserLayoutComponentRenderer {
 
     private var model: BrowserRootModel { slot.context.model }
     private var context: BrowserLayoutPieceContext { slot.context }
-
-    private var metrics: BrowserSidebarNavigationControlMetrics {
-        BrowserInteractionCapabilities().navigationControlMetrics
-    }
 
     // MARK: - Actions - Presentation
 
@@ -34,27 +23,30 @@ struct BrowserLayoutSpaceSwitcherRenderer: BrowserLayoutComponentRenderer {
         }
     }
 
-    /// A rail's Space switcher: each Space's crest, one above the other, up
-    /// to `railSpacesShown` of them, the rest a scroll away with the ends
-    /// fading, the shown Space kept in view. One plate travels from the Space
-    /// that was shown to the new one, straight there however far.
+    /// A rail's Space switcher: each Space's crest in a rail's cell, one
+    /// above the other, as many as the core's column shows, the rest a
+    /// scroll away with the ends fading, the shown Space kept in view. One
+    /// plate travels from the Space that was shown to the new one, straight
+    /// there however far.
     private var spaceColumn: some View {
         let spaces = context.sidebar.availableSpaces
-        let size = metrics.controlSize
-        let pitch = size.height + Self.railSpacing
-        let shown = CGFloat(min(spaces.count, Self.railSpacesShown))
+        let column = column(of: spaces.count)
+        let cell = CGSize(width: column.cell, height: column.cell)
+        let spacing = CGFloat(column.spacing)
+        let height = CGFloat(column.height)
+        let fade = CGFloat(column.fade) / max(1, height)
         let selected = spaces.firstIndex { $0.id == model.browser.selectedSpaceID }
         return ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: Self.railSpacing) {
+                VStack(spacing: spacing) {
                     ForEach(spaces) { space in
                         Button {
                             context.sidebar.selectSpace(space.id)
                         } label: {
-                            BrowserSpaceIdentityLabel(space: space, iconSize: 18)
+                            BrowserSpaceIdentityLabel(space: space, iconSize: BrowserLayoutPlan.railCrest)
                                 .labelStyle(.iconOnly)
                         }
-                        .buttonStyle(CrestChromeButtonStyle(controlSize: size))
+                        .buttonStyle(CrestChromeButtonStyle(controlSize: cell))
                         .help(Text(verbatim: space.settings.name))
                         .id(space.id)
                     }
@@ -62,23 +54,21 @@ struct BrowserLayoutSpaceSwitcherRenderer: BrowserLayoutComponentRenderer {
                 .background(alignment: .top) {
                     if let selected {
                         Color.clear
-                            .frame(width: size.width, height: size.height)
+                            .frame(width: cell.width, height: cell.height)
                             .crestHoverSurface(isSelected: true)
-                            .offset(y: CGFloat(selected) * pitch)
+                            .offset(y: CGFloat(selected) * (cell.height + spacing))
                             .animation(CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion), value: selected)
                     }
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(height: max(0, shown * pitch - Self.railSpacing))
+            .frame(height: height)
             .mask {
-                if spaces.count > Self.railSpacesShown {
+                if spaces.count > column.shown {
                     LinearGradient(
                         stops: [
-                            .init(color: .clear, location: 0),
-                            .init(color: .black, location: Self.railFade / max(1, shown * pitch)),
-                            .init(color: .black, location: 1 - Self.railFade / max(1, shown * pitch)),
-                            .init(color: .clear, location: 1),
+                            .init(color: .clear, location: 0), .init(color: .black, location: fade),
+                            .init(color: .black, location: 1 - fade), .init(color: .clear, location: 1),
                         ], startPoint: .top, endPoint: .bottom)
                 } else {
                     Color.black
@@ -96,9 +86,16 @@ struct BrowserLayoutSpaceSwitcherRenderer: BrowserLayoutComponentRenderer {
     private var spaceStrip: some View {
         BrowserLayoutSpaceWell(
             browser: model.browser, metrics: context.sidebar.capabilities.spacePickerMetrics,
-            selectSpace: context.sidebar.selectSpace, rows: slot.form == .column ? Int(slot.piece.units) : 1
+            selectSpace: context.sidebar.selectSpace, piece: slot.piece, form: slot.form.layoutForm
         )
         .modifier(SpacePagerColorScheme(spaces: context.sidebar.availableSpaces, shown: model.browser.shownSpace))
+    }
+
+    /// How the core's Space Switcher stands `count` Spaces down a rail, or
+    /// none where the core can't say.
+    private func column(of count: Int) -> LayoutSpaceColumn {
+        (try? model.browser.core.query(MeasureSpaceColumn(spaces: count)))
+            ?? LayoutSpaceColumn(shown: 0, cell: 0, spacing: 0, height: 0, fade: 0)
     }
 
     // MARK: - Actions - Outside a Piece

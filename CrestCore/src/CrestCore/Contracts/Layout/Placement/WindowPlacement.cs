@@ -103,10 +103,11 @@ public sealed record LayoutBlockMeasure(double Height, double Least, bool Grows,
 /// the gap its columns stand apart, how far apart a list's tab rows stand,
 /// how tall the shown Space's pinned grid stands and the room round it, how
 /// tall the widget deck stands, how many pins and pinned extensions the
-/// shown Space has, and, while an editor sizes one, the piece `StretchId`
-/// that stands `StretchLength` long.
+/// shown Space has, while an editor sizes one, the piece `StretchId` that
+/// stands `StretchLength` long, and how many Spaces the window switches
+/// between.
 public sealed record LayoutColumnFacts(double ColumnGap, double TabRowPitch, double PinnedHeight, double TileInset,
-    double WidgetsHeight, int PinCount, int ExtensionPins, Guid? StretchId, double StretchLength);
+    double WidgetsHeight, int PinCount, int ExtensionPins, Guid? StretchId, double StretchLength, int SpaceCount);
 
 /// An item down a side over the columns it takes: the first of a wide
 /// side's columns it stands over, counting from zero, and how many, how
@@ -202,10 +203,11 @@ public sealed record LayoutSteps(double Pitch, double Gap, double Margin);
 /// whether the editor draws it; how far its pins reach along a bar, a row or
 /// a rail, where it holds the pinned tabs; and the sizes the platform draws
 /// a held button, a piece across both rows of a bar, the widget deck down a
-/// side, and the open tabs' rows at.
+/// side, and the open tabs' rows at; and how many Spaces the window
+/// switches between.
 public sealed record LayoutSizingFacts(
     LayoutForm Form, bool IsHeld, LayoutGridFacts Grid, bool SpansRows, bool InEditor, double? PinReach,
-    double HeldWidth, double HeldHeight, double SpanningHeight, double WidgetsHeight, double TabRowPitch);
+    double HeldWidth, double HeldHeight, double SpanningHeight, double WidgetsHeight, double TabRowPitch, int SpaceCount);
 
 /// How a piece sizes where it draws: the width it stands at, or nothing
 /// where its row decides; the width its units reach while its row has room,

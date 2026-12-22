@@ -759,7 +759,7 @@ final class BrowserDeviceAppearanceStore {
         seed.addressBarPlacement = AddressBarPlacement.named(addressBarPlacement.name) ?? .sidebar
         seed.sidebarSpacing = SidebarSpacing.named(sidebarSpacing.name) ?? .standard
         seed.pinLayout = PinLayout.all.first { $0.preferredColumns == pinColumns } ?? .balanced
-        seed.spaceIconSizing = SpaceIconSizing.named(spaceIconSizing.name) ?? .automatic
+        seed.spaceIconSizing = spaceIconSizing.contract
         seed.spaceIcons = SpaceIconDisplay.named(chosenSpaceIcons?.name)
         seed.tabs.borders = TabBorderScope.named(tabs.borders.rawValue) ?? .selected
         seed.tabs.selectedTabStyle = SelectedTabStyle.named(tabs.selectedTabStyle.name) ?? .white

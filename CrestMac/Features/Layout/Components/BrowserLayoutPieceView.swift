@@ -83,7 +83,8 @@ struct BrowserLayoutPieceView: View {
             heldHeight: Double(BrowserSiteControlMetrics.triggerSize.height),
             spanningHeight: Double(BrowserLayoutPlan.spanningHeight),
             widgetsHeight: Double(BrowserLayoutPlan.widgetsHeight),
-            tabRowPitch: Double(BrowserLayoutPlan.rowPitch(of: .openTabs) ?? 0))
+            tabRowPitch: Double(BrowserLayoutPlan.rowPitch(of: .openTabs) ?? 0),
+            spaceCount: context.sidebar.availableSpaces.count)
         return (try? model.browser.core.query(MeasureSizing(piece: piece, facts: facts)))
             ?? LayoutPieceSizing(
                 fixedWidth: nil, unitsWidth: nil, leastWidth: nil, growsAcross: false, growsDown: false,

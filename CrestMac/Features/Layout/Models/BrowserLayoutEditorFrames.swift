@@ -152,6 +152,9 @@ struct BrowserLayoutEditorFrames {
     /// How many extensions the shown Space has pinned, which their piece
     /// stands a cell each for, at the least as many as it holds.
     private var extensionPins = 0
+    /// How many Spaces the window switches between, which a rail's Space
+    /// switcher stands a cell each for and a well wraps its rows to.
+    private var spaceCount = 0
     /// The window's buttons' centre, which the rows along the window's top
     /// stand on, or nil where the window shows none.
     private var titleLine: CGFloat?
@@ -167,11 +170,12 @@ struct BrowserLayoutEditorFrames {
 
     /// What the pieces down a side stand by, with nothing placed: the core,
     /// the Space's pinned tabs `pinnedHeight` tall in rows `pinnedRows`
-    /// apart, and a cell for each of `pinCount` pins and `extensionPins`
-    /// extensions, which a picture of one piece measures itself by.
+    /// apart, a cell for each of `pinCount` pins and `extensionPins`
+    /// extensions, and the window's `spaceCount` Spaces, which a picture of
+    /// one piece measures itself by.
     init(
         core: CrestCore, pinnedHeight: CGFloat? = nil, pinnedRows: (tile: CGFloat, spacing: CGFloat)? = nil,
-        pinCount: Int = 0, extensionPins: Int = 0
+        pinCount: Int = 0, extensionPins: Int = 0, spaceCount: Int = 0
     ) {
         if let pinnedHeight { self.pinnedHeight = max(BrowserLayoutPlan.unit, pinnedHeight) }
         if let pinnedRows {
@@ -181,6 +185,7 @@ struct BrowserLayoutEditorFrames {
         self.core = core
         self.pinCount = pinCount
         self.extensionPins = extensionPins
+        self.spaceCount = spaceCount
     }
 
     /// Where the editor draws `plan`, its regions standing where `frame`
@@ -191,16 +196,17 @@ struct BrowserLayoutEditorFrames {
     /// The pinned tabs' rows stand `pinnedRows` apart, the tile and the
     /// room after it, and the piece `stretch` names stands as long as it
     /// reaches. The pinned extensions' piece stands a cell for each of
-    /// `extensionPins`, at the least.
+    /// `extensionPins`, at the least, and the Space switcher stands the
+    /// window's `spaceCount` Spaces.
     init(
         plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame, core: CrestCore, pinnedHeight: CGFloat? = nil,
         pinnedRows: (tile: CGFloat, spacing: CGFloat)? = nil, pinCount: Int = 0, mostPins: Int = 0,
-        extensionPins: Int = 0, titleLine: CGFloat? = nil,
+        extensionPins: Int = 0, spaceCount: Int = 0, titleLine: CGFloat? = nil,
         blockGap: CGFloat = BrowserLayoutPlan.sideInset, stretch: Stretch? = nil
     ) {
         self.init(
             core: core, pinnedHeight: pinnedHeight, pinnedRows: pinnedRows, pinCount: pinCount,
-            extensionPins: extensionPins)
+            extensionPins: extensionPins, spaceCount: spaceCount)
         self.stretch = stretch
         self.mostPins = max(pinCount, mostPins)
         self.blockGap = blockGap
@@ -328,7 +334,7 @@ struct BrowserLayoutEditorFrames {
             columnGap: Double(gap), tabRowPitch: Double(BrowserLayoutPlan.rowPitch(of: .openTabs) ?? 0),
             pinnedHeight: Double(pinnedHeight), tileInset: Double(BrowserLayoutPlan.tileInset),
             widgetsHeight: Double(BrowserLayoutPlan.widgetsHeight), pinCount: pinCount, extensionPins: extensionPins,
-            stretchID: stretch?.id, stretchLength: Double(stretch?.length ?? 0))
+            stretchID: stretch?.id, stretchLength: Double(stretch?.length ?? 0), spaceCount: spaceCount)
         let placed = try? core?.query(
             PlaceSideBlocks(items: items, width: Double(width), inRail: inRail, facts: facts))
         let byID: [UUID: LayoutItem] = Dictionary(
