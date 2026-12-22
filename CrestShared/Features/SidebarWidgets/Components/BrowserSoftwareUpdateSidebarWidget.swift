@@ -133,7 +133,7 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
         }
 
         if let message = update.message, update.phase.showsMessage {
-            Text(verbatim: message)
+            Text(message)
                 .font(CrestTypography.metadata)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)

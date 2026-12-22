@@ -123,7 +123,7 @@ struct BrowserSoftwareUpdateWidgetSnapshot: Equatable, Sendable {
     let version: String?
     let build: String?
     let informationURL: URL?
-    let message: String?
+    let message: LocalizedStringResource?
     let progress: Double?
     let isInformationOnly: Bool
     let allowsInstallation: Bool
