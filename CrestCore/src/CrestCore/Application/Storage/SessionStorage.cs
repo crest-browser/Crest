@@ -52,6 +52,10 @@ internal sealed partial class SessionStorage : IDisposable {
         #endregion
     }
 
+    /// A part's bytes with their SHA-256 digest, so a part is hashed once
+    /// both to tell whether it changed and to record what was written.
+    private sealed record HashedPart(string Name, byte[] Data, byte[] Digest);
+
     #endregion
 
     #region Static Variables
@@ -164,7 +168,7 @@ internal sealed partial class SessionStorage : IDisposable {
         this.connection = connection;
         writtenHashes = new(parts.Count, StringComparer.Ordinal);
         writtenReceipts = new(StringComparer.Ordinal);
-        foreach (var (part, data) in parts) RecordWritten(part, data);
+        foreach (var (part, data) in parts) RecordWritten(new(part, data, SHA256.HashData(data)));
         writtenSession = session;
         Device = device;
         CloudTransport = cloudTransport;
@@ -585,7 +589,7 @@ internal sealed partial class SessionStorage : IDisposable {
     /// whose bytes changed, in one transaction. The caller holds the writer lock.
     private void WriteParts(SessionState? session, NativeSyncJournal? journal, NativeSessionCheckpoint? encoded = null,
         DeviceRecords? device = null) {
-        var puts = new List<(string Part, byte[] Data)>();
+        var puts = new List<HashedPart>();
         var removals = new List<string>();
         if (session is not null) {
             var checkpoint = encoded ?? new NativeSessionCheckpoint(session);
@@ -606,11 +610,11 @@ internal sealed partial class SessionStorage : IDisposable {
         if (journal is not null && !ReferenceEquals(journal, writtenJournal)) AddIfChanged(puts, StoragePart.Journal, journal.Read());
         if (puts.Count > 0 || removals.Count > 0 || device is not null) {
             connection.InTransaction(() => {
-                foreach (var (part, data) in puts) connection.Write(part, data);
+                foreach (var put in puts) connection.Write(put.Name, put.Data);
                 foreach (var part in removals) connection.Remove(part);
                 if (device is not null) connection.WriteDevice(device, writtenDevice);
             });
-            foreach (var (part, data) in puts) RecordWritten(part, data);
+            foreach (var put in puts) RecordWritten(put);
             foreach (var part in removals) RemoveWritten(part);
         }
         if (session is not null) {
@@ -620,15 +624,15 @@ internal sealed partial class SessionStorage : IDisposable {
         if (journal is not null) writtenJournal = journal;
     }
 
-    private void AddIfChanged(List<(string Part, byte[] Data)> puts, StoragePart part, byte[] data) {
+    private void AddIfChanged(List<HashedPart> puts, StoragePart part, byte[] data) {
         var digest = SHA256.HashData(data);
-        if (!writtenHashes.TryGetValue(part.Name, out var current) || !current.AsSpan().SequenceEqual(digest)) puts.Add((part.Name, data));
+        if (!writtenHashes.TryGetValue(part.Name, out var current) || !current.AsSpan().SequenceEqual(digest)) puts.Add(new(part.Name, data, digest));
     }
 
-    private void RecordWritten(string part, byte[] data) {
-        writtenHashes[part] = SHA256.HashData(data);
-        if (VaultDeletionReceipt.Decode(part, data) is not null) writtenReceipts[part] = data;
-        else writtenReceipts.Remove(part);
+    private void RecordWritten(HashedPart written) {
+        writtenHashes[written.Name] = written.Digest;
+        if (VaultDeletionReceipt.Decode(written.Name, written.Data) is not null) writtenReceipts[written.Name] = written.Data;
+        else writtenReceipts.Remove(written.Name);
     }
 
     private void RemoveWritten(string part) {

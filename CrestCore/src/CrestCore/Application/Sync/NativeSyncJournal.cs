@@ -631,13 +631,14 @@ public sealed class NativeSyncJournal {
         return lean.Size() <= limit ? lean : throw new BrowserRuleException(BrowserRule.SyncSizeLimit);
     }
 
-    /// The bytes the encoded journal takes, counted without retaining or
-    /// allocating a full serialized buffer on the heap.
+    /// The bytes the encoded journal takes: everything around its records,
+    /// then each record's own bytes and the commas between them, without
+    /// ordering the records or writing them out.
     private long Size() {
         using var writer = new Utf8JsonWriter(Stream.Null);
-        WriteTo(writer);
+        WriteTo(writer, []);
         writer.Flush();
-        return writer.BytesCommitted;
+        return writer.BytesCommitted + records.Values.Sum(record => (long)EncodedRecord(record).Length) + Math.Max(0, records.Count - 1);
     }
 
     private static byte[] EncodedRecord(JsonObject record) =>
@@ -649,12 +650,14 @@ public sealed class NativeSyncJournal {
 
     private byte[] Encode() {
         var buffer = new ArrayBufferWriter<byte>(Math.Max(4096, records.Count * 256));
-        using (var writer = new Utf8JsonWriter(buffer)) WriteTo(writer);
+        using (var writer = new Utf8JsonWriter(buffer))
+            WriteTo(writer, records.OrderBy(record => record.Key, StringComparer.Ordinal).Select(record => record.Value));
         if (buffer.WrittenCount > MaximumBytes) throw new BrowserRuleException(BrowserRule.SyncSizeLimit);
         return buffer.WrittenSpan.ToArray();
     }
 
-    private void WriteTo(Utf8JsonWriter writer) {
+    /// Writes the journal with `encoded`, its records in the order they are kept.
+    private void WriteTo(Utf8JsonWriter writer, IEnumerable<JsonObject> encoded) {
         writer.WriteStartObject();
         foreach (var (key, node) in metadata) {
             writer.WritePropertyName(key);
@@ -663,7 +666,7 @@ public sealed class NativeSyncJournal {
         }
         writer.WritePropertyName(Key.Records);
         writer.WriteStartArray();
-        foreach (var (_, record) in records.OrderBy(p => p.Key, StringComparer.Ordinal))
+        foreach (var record in encoded)
             writer.WriteRawValue(EncodedRecord(record), skipInputValidation: true);
         writer.WriteEndArray();
         writer.WritePropertyName(Key.PendingRecordIds);
