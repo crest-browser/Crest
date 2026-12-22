@@ -158,11 +158,19 @@ final class BrowserLayoutSpaceSwipe {
         }
         settling = nil
         if settleAnimation != nil { settleAnimation = nil }
-        guard snapshot.phase != .idle,
-            let interpolation = SpacePagerInterpolation(position: snapshot.position, count: snapshot.spaceIDs.count),
-            interpolation.lower != interpolation.upper
-        else {
+        let interpolation =
+            snapshot.phase == .idle
+            ? nil : SpacePagerInterpolation(position: snapshot.position, count: snapshot.spaceIDs.count)
+        guard let interpolation, interpolation.lower != interpolation.upper else {
             guard let sample else { return }
+            // Fingers that hold a swipe right on a Space, as they do past the
+            // last one, keep the pieces there until they move or let go.
+            if snapshot.phase == .tracking, let interpolation {
+                let heldID = snapshot.spaceIDs[interpolation.lower]
+                move &+= 1
+                show(Sample(leadingID: heldID, trailingID: heldID, fraction: 0))
+                return
+            }
             // The pager comes to rest on a Space before the window shows it.
             // Stand on that Space until the window does, so a piece never
             // shows the Space the pager left in between.

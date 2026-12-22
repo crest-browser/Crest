@@ -53,7 +53,7 @@ struct BrowserLayoutTabStrip: View {
         GeometryReader { proxy in
             BrowserLayoutSpacePages(model: model, follows: pages, step: proxy.size.width + BrowserLayoutPlan.gutter) {
                 space, _ in
-                strip(of: space, in: proxy.size)
+                page(of: space, in: proxy.size)
                     // The shown Space's chips take the window's selection,
                     // which glides to and from them.
                     .environment(\.browserLayoutSelection, takesSelection(space.id) ? model.layoutSelection : nil)
@@ -75,6 +75,16 @@ struct BrowserLayoutTabStrip: View {
         .onChange(of: shownID) { heldFit = nil }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Open tabs")
+    }
+
+    /// `space`'s strip, or, while the Space is locked, the room its tabs
+    /// keep, so a swipe toward a locked Space shows none of them.
+    @ViewBuilder private func page(of space: SpaceModel, in size: CGSize) -> some View {
+        if model.spaceAccess.isLocked(space) {
+            BrowserLayoutBrowsingStandIn(kind: .openTabs, form: form, isLocked: true)
+        } else {
+            strip(of: space, in: size)
+        }
     }
 
     /// `space`'s tabs in a strip `size` big, which scrolls past their

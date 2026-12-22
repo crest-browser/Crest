@@ -11,10 +11,12 @@ struct BrowserLayoutOpenTabsRenderer: BrowserLayoutComponentRenderer {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        if slot.form == .column || slot.context.isShownSpaceLocked {
-            BrowserLayoutShownSpacePiece(slot: slot)
-        } else {
+        if slot.form != .column {
+            // In a strip, each Space in a swipe's view shows its own, and a
+            // locked one the room they keep.
             BrowserLayoutTabStrip(model: slot.context.model, form: slot.form, pages: !slot.context.isInEditor)
+        } else {
+            BrowserLayoutShownSpacePiece(slot: slot)
         }
     }
 
