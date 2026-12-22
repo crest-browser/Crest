@@ -231,27 +231,28 @@ public sealed partial record DeviceLayout {
     /// its run, growing when `grows`, and down a wide side over `breadth` of
     /// its columns after `lead` it leaves empty, a breadth that reaches the
     /// side's end taking the width it is left. The columns it gives up stay
-    /// free: what stood on the line after it stays there.
+    /// free: what stood beside it, and on the line after it, stays there.
     internal DeviceLayout Sizing(Guid id, int units, bool grows, int breadth, int lead, LayoutEditFacts facts) {
         if (Pieces().FirstOrDefault(piece => piece.Id == id) is not { } piece) return this;
         // A piece that stops growing gives up its share of the room.
         var sized = piece with { Units = units, Grows = grows, Breadth = breadth, Lead = lead, Weight = grows ? piece.Weight : 1 };
         var layout = Resizing(sized);
         if (breadth > 0 && layout.ReachesSideEnd(id, facts)) layout = layout.Resizing(sized with { Breadth = 0 });
-        return layout.KeepingLines(this, id, facts);
+        return layout.KeepingPlaces(this, id, facts);
     }
 
-    /// The layout with what started a line in `before`, down the wide side
-    /// the piece `id` stands down, still starting one.
-    private DeviceLayout KeepingLines(DeviceLayout before, Guid id, LayoutEditFacts facts) {
+    /// The layout with what stood round the piece `id` in `before`, down the
+    /// wide side it stands down, where it stood: the piece after it on its
+    /// line on the same column, where `id` leaves it that, and what started a
+    /// line still starting one.
+    private DeviceLayout KeepingPlaces(DeviceLayout before, Guid id, LayoutEditFacts facts) {
         if (before.Regions.FirstOrDefault(region => region.Edge.IsSide && !region.IsRail && region.Items.Any(item => item.Id == id))
             is not { } side)
             return this;
         var columns = facts.Columns(facts.Width(side, before));
-        var starts = new LayoutSideColumn(side.Items, columns, inRail: false).Starts();
-        return Revising(side.Edge, region => region with {
-            Items = new LayoutSideColumn(region.Items, columns, inRail: false).Starting(starts),
-        });
+        LayoutSideColumn Column(IReadOnlyList<LayoutItem> items) => new(items, columns, inRail: false);
+        var stood = Column(side.Items);
+        return Revising(side.Edge, region => region with { Items = Column(Column(region.Items).Keeping(id, stood)).Starting(stood.Starts()) });
     }
 
     /// The layout with the piece `id` as it starts where it stands.
@@ -262,7 +263,7 @@ public sealed partial record DeviceLayout {
             side is null ? null : facts.Width(side, this), StoodInColumn: false);
         // A size no place allows, so it takes the place's own.
         return Resizing((piece with { Units = 0, Grows = false, Weight = 1 }).Component.Landing(landing, facts))
-            .KeepingLines(this, id, facts);
+            .KeepingPlaces(this, id, facts);
     }
 
     /// Whether the piece `id`, standing down a wide side, reaches the

@@ -46,6 +46,25 @@ internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, int colu
 
     #endregion
 
+    #region Actions - Keeping places
+
+    /// The items, sized as they now are, with what stood after the item `id`
+    /// on its line in `before` still on the column it stood on, where `id`
+    /// leaves it that column.
+    internal IReadOnlyList<LayoutItem> Keeping(Guid id, LayoutSideColumn before) {
+        if (before.After(id) is not { } after || Find(id) is not { } sized) return items;
+        var lead = Math.Max(0, after.First - sized.First - sized.Columns);
+        return [.. items.Select(item => item is LayoutPiece piece && piece.Id == after.Item.Id ? piece with { Lead = lead } : item)];
+    }
+
+    private Place? Find(Guid id) => Placed().SelectMany(line => line).FirstOrDefault(place => place.Item.Id == id);
+
+    /// Where the item after `id` on its line stands, or null at a line's end.
+    private Place? After(Guid id) =>
+        Placed().SelectMany(line => line.Zip(line.Skip(1))).FirstOrDefault(pair => pair.First.Item.Id == id).Second;
+
+    #endregion
+
     #region Actions - Placing
 
     /// The blocks down the side, in order, where `facts` say how its pieces

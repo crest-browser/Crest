@@ -107,6 +107,16 @@ public sealed partial class BrowserContractsTests {
             shown = Changed(app, shown, new MoveLayoutPiece(New(selector, LayoutPieceKind.SpaceSelector),
                 new LayoutLineTarget(LayoutEdge.Leading, space, end, Column: 3, Over: 4)));
             Assert.Equal([(space, 0, 2), (selector, 2, 4)], Lines(shown)[^1]);
+            // What the room gives up stays empty beside it, and is what it
+            // takes back before it pushes anything along.
+            shown = Changed(app, shown, new SizeLayoutPiece(space, Units: 1, Grows: true, Breadth: 1, Lead: 0));
+            Assert.Equal([(space, 0, 1), (selector, 2, 4)], Lines(shown)[^1]);
+            shown = Changed(app, shown, new SizeLayoutPiece(space, Units: 1, Grows: true, Breadth: 3, Lead: 0));
+            Assert.Equal([(space, 0, 3), (selector, 3, 3)], Lines(shown)[^1]);
+            shown = Changed(app, shown, new SizeLayoutPiece(space, Units: 1, Grows: true, Breadth: 2, Lead: 0));
+            Assert.Equal([(space, 0, 2), (selector, 3, 3)], Lines(shown)[^1]);
+            shown = Changed(app, shown, new SizeLayoutPiece(selector, Units: 1, Grows: false, Breadth: 0, Lead: 0));
+            Assert.Equal([(space, 0, 2), (selector, 2, 4)], Lines(shown)[^1]);
             // Narrowed, then put on a line of its own, it keeps its width
             // and the column it was put on, and the room stays where it was.
             shown = Changed(app, shown, new SizeLayoutPiece(selector, Units: 1, Grows: false, Breadth: 2, Lead: 0));
