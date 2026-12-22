@@ -128,7 +128,7 @@ public sealed partial class SpaceMenuAction {
                 SpaceQuestionLabel.LockChangeFailed.WithName(space.Settings.Name), intent));
             return;
         }
-        if (turn.TryCommit(intent, announces: true)) turn.Commit(new LockSpace(scope.Space.Id));
+        turn.TryCommit(intent, announces: true);
     }
 
     #endregion

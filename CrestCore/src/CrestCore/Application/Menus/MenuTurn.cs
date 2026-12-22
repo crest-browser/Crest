@@ -82,9 +82,6 @@ internal sealed class MenuTurn {
         App.PublishEngines(Changes.Publish);
     }
 
-    /// Commits a Space access intent in this turn.
-    internal void Commit(SpaceAccessIntent intent) => App.Access.Handle(intent, Changes);
-
     /// Commits a shortcut intent in this turn, over the commands this device
     /// offers.
     internal void Commit(ShortcutIntent intent) =>
