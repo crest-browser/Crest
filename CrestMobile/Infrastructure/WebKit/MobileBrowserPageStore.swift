@@ -181,7 +181,6 @@ final class MobileBrowserPageStore:
 
     // MARK: - Actions - Selection and presentation
 
-    var activeURL: URL? { activePage?.live.displayURL }
     var residentPageCount: Int { host.runtimes.count }
 
     /// Which tab of the workspace belongs to which Space and profile, which
@@ -374,18 +373,6 @@ final class MobileBrowserPageStore:
     private func dropPresentation(of tabID: UUID) {
         if activePage?.tabID == tabID { activePage = nil }
         if presentedTabIDs.contains(tabID) { presentedTabIDs.removeAll { $0 == tabID } }
-    }
-
-    func reconcile(validTabIDs: Set<UUID>) {
-        host.reconcile(validTabIDs: validTabIDs)
-        if let activePage, !validTabIDs.contains(activePage.tabID) {
-            self.activePage = nil
-        }
-        // A card whose tab is gone must stop being a card in the same pass, or
-        // a column would stay for a member the session no longer has.
-        if presentedTabIDs.contains(where: { !validTabIDs.contains($0) }) {
-            presentedTabIDs = presentedTabIDs.filter { validTabIDs.contains($0) }
-        }
     }
 
     /// Lets go of everything the private workspace kept, in each of the

@@ -317,7 +317,7 @@ struct MobileBrowserDialogPresenter {
     func exportDocument(
         _ data: Data,
         filename: String,
-        to destination: MobileBrowserFileExportDestination
+        to destination: BrowserUtilityDownloadDestination
     ) async throws {
         let directoryURL = try await Task.detached(priority: .userInitiated) {
             let directoryURL = FileManager.default.temporaryDirectory
@@ -334,11 +334,8 @@ struct MobileBrowserDialogPresenter {
             return directoryURL
         }.value
         let fileURL = directoryURL.appendingPathComponent(filename)
-        presentFile(
-            at: fileURL,
-            temporaryDirectoryURL: directoryURL,
-            to: destination
-        )
+        destination.send(
+            fileURL, to: MobileBrowserFilePresenter(dialogPresenter: self, temporaryDirectoryURL: directoryURL))
     }
 
     func presentError(title: String, message: String) {
@@ -404,16 +401,6 @@ struct MobileBrowserDialogPresenter {
             }
         }
         presenter.present(viewController, animated: true)
-    }
-
-    private func presentFile(
-        at fileURL: URL,
-        temporaryDirectoryURL: URL?,
-        to destination: MobileBrowserFileExportDestination
-    ) {
-        destination.download.send(
-            fileURL,
-            to: MobileBrowserFilePresenter(dialogPresenter: self, temporaryDirectoryURL: temporaryDirectoryURL))
     }
 
     /// The page's server as a dialog names it, which the core formats: its

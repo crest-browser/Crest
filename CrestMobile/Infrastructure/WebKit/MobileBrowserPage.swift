@@ -78,7 +78,6 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     /// The document whole-page translation rewrites.
     var translationDocument: BrowserTranslationDocument? { BrowserTranslationDocument(webView: webView) }
     var readerModeState: BrowserReaderModeState { readerModeSession.state }
-    var isContentBlockingActive: Bool { contentRuleSession.isActive }
     private(set) var isRequestingDesktopSite = false
     /// The fill request whose full offer shows in the band at the top of the
     /// page. A phone shows its offers in the strip above the keyboard and
@@ -449,10 +448,6 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     /// on iPhone and iPad.
     var webKitEnginePage: WebKitEnginePage? { webKitPage }
 
-    func routeModifiedLink(_ url: URL, selecting: Bool) {
-        routeModifiedLink(URLRequest(url: url), selecting: selecting)
-    }
-
     func routeModifiedLink(_ request: URLRequest, selecting: Bool) {
         guard let url = request.url,
             let registration = openModifiedLink(url, linkNavigationContext?.spaceID ?? spaceID, selecting)
@@ -762,7 +757,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         return try await enginePage.export(.pdf)
     }
 
-    func exportPDF(to destination: MobileBrowserFileExportDestination) {
+    func exportPDF(to destination: BrowserUtilityDownloadDestination) {
         guard webView.url != nil else { return }
         let suggestedFilename = live.suggestedFilename(pathExtension: "pdf")
         Task { [weak self] in
@@ -789,7 +784,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         return try await enginePage.export(BrowserPageArchiveFormat.webArchive.exportFormat)
     }
 
-    func exportWebArchive(to destination: MobileBrowserFileExportDestination) {
+    func exportWebArchive(to destination: BrowserUtilityDownloadDestination) {
         guard webView.url != nil else { return }
         let suggestedFilename = live.suggestedFilename(
             pathExtension: BrowserPageArchiveFormat.webArchive.pathExtension)
@@ -1135,10 +1130,6 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
 
     /// Whether the page's bridge can start the element picker: Crest blocks,
     /// it shows a site on the web and its bridge has posted.
-    var canPickElementToBlock: Bool {
-        cosmeticFilters?.blocksContent == true && webView.url?.webScheme != nil
-    }
-
     /// Whether this page's own web view sent `scriptMessage`.
     ///
     /// A popup shares its opener's `WKUserContentController`, so the opener's

@@ -256,17 +256,6 @@ extension MobileBrowserRootModel {
         settings.routeSelectedSettingsAction()
     }
 
-    func switchSpace(
-        _ direction: AdjacentDirection,
-        reduceMotion: Bool
-    ) {
-        withAnimation(accessibleAnimation(CrestMotion.navigation, reduceMotion)) {
-            guard browser.selectAdjacentSpace(direction) != nil else { return }
-            pages.select()
-            address = browser.shownTab?.url ?? ""
-        }
-    }
-
     func focusStartPageAddress() {
         address = ""
     }

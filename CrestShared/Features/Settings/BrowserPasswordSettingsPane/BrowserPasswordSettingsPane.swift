@@ -783,22 +783,6 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
     }
 }
 
-extension BrowserPasswordSettingsPane where Header == EmptyView {
-    init(
-        browser: BrowserStore,
-        spaceAccess: BrowserSpaceAccessController,
-        layout: BrowserPasswordSettingsLayout,
-        searchText: Binding<String> = .constant(""),
-        manage: (() -> Void)? = nil,
-        fixedSpaceID: UUID? = nil
-    ) {
-        self.init(
-            browser: browser, spaceAccess: spaceAccess, layout: layout, searchText: searchText, manage: manage,
-            fixedSpaceID: fixedSpaceID
-        ) { EmptyView() }
-    }
-}
-
 extension BrowserPasswordSettingsPane {
     /// The pane with Import from Another Browser in its ⋯ menu, opening `action`.
     func importingFromAnotherBrowser(_ action: (() -> Void)?) -> Self {
