@@ -22,16 +22,21 @@ public sealed partial class BrowserContractsTests {
                 ShowsPlaces: false, OpensPlace: false)
             : null, ArrivingLength: null);
 
-    private static CarryScene Scene(Guid space, IReadOnlyList<CarryRow> rows, IReadOnlyList<CarryZone> zones) => new(rows, Marks: [], zones,
-        [new CarryColumn(space, new(0, 0, 200, 800), ViewportId: null)], Viewports: [], ScrollRegions: [], Cards: [],
+    private static CarryScene Scene(Guid space, IReadOnlyList<CarryRow> rows, IReadOnlyList<CarryZone> zones, params CarryCard[] cards) => new(
+        rows, Marks: [], zones, [new CarryColumn(space, new(0, 0, 200, 800), ViewportId: null)], Viewports: [], ScrollRegions: [], cards,
         [new CarryHolder(null, LayoutEdge.Leading)], new(0, 0, 200, 800),
         new CarryMetrics(CarryRowHeight, 16, CarryRowHeight, 90, 24, 40, 8));
 
     /// Carries the tab `tab` of `scene` through `points`, from the first.
-    private static CarryState Carry(TestDevice device, Guid window, Guid space, Guid tab, CarryScene scene, params CarryPoint[] points) {
-        var selection = Picking(tab);
-        var row = scene.Rows.Single(row => row.Key.Id == tab);
-        var lift = new CarryLift(new CarriedTab(tab), space, row.Section, row.Holder, row.Arrangement, Picks: null, selection,
+    private static CarryState Carry(TestDevice device, Guid window, Guid space, Guid tab, CarryScene scene, params CarryPoint[] points) =>
+        Carry(device, window, space, new CarriedTab(tab), Picking(tab), scene, points);
+
+    /// Carries `item` of `scene`, which `selection` holds, through `points`,
+    /// from the first.
+    private static CarryState Carry(TestDevice device, Guid window, Guid space, CarriedItem item, TabSelection selection, CarryScene scene,
+        params CarryPoint[] points) {
+        var row = scene.Rows.Single(row => row.Key == item.Row);
+        var lift = new CarryLift(item, space, row.Section, row.Holder, row.Arrangement, Picks: null, selection,
             device.Query(new DropTargets(device.Workspace, window, space, selection)));
         CarryState? state = null;
         foreach (var point in points)
@@ -74,5 +79,58 @@ public sealed partial class BrowserContractsTests {
 
         var insertion = Assert.IsType<CarryInsert>(state.Target);
         Assert.Equal(new CarryRowId(SidebarRowKind.Tab, f.C2), insertion.Before);
+    }
+
+    /// Each kind of place a carry passes takes the rows it may land there and
+    /// turns the others away, and a drop lands wherever the carry aims.
+    [Fact]
+    public void EachPlaceTakesTheRowsItMayAndADropLandsWhereTheCarryAims() {
+        var f = new OrderSpace();
+        CarriedTab tab = new(f.C2);
+        CarriedFolder folder = new(f.Shut);
+        CarriedSplit split = new(f.Split, [f.A, f.B]);
+        TabSelection one = Picking(f.C2), folded = new([], [f.Shut], [f.C4]), both = Picking(f.A, f.B);
+        CarrySection current = new CarryTabsSection(TabPlacement.Current, null);
+        CarryRow Row(SidebarRowKind kind, Guid id, double y) => new(new(kind, id), f.Space, current, new(0, y, 200, CarryRowHeight),
+            Parent: null, ScrollRegionId: null, Shown: true, Holder: null, CarryArrangement.ListDown);
+        CarryZone At(CarryZoneTarget target, LayoutFrame frame) => new(target, frame, MinimumHeight: 0, SpaceId: null, ScrollRegionId: null,
+            ViewportId: null, Holder: null, CarryArrangement.ListDown, Tiles: null, ArrivingLength: null);
+        var scene = Scene(f.Space, [
+            CarriedRow(f.Space, f.S2, TabPlacement.Saved, y: 100), CarriedRow(f.Space, f.C1, TabPlacement.Current, y: 300),
+            CarriedRow(f.Space, f.C2, TabPlacement.Current, y: 340), Row(SidebarRowKind.Folder, f.Shut, y: 380),
+            Row(SidebarRowKind.Split, f.Split, y: 420), CarriedRow(f.Space, f.C5, TabPlacement.Current, y: 460)
+        ], [
+            Zone(f.Space, TabPlacement.Pinned, y: 0, height: 47), Zone(f.Space, TabPlacement.Saved, y: 100, height: CarryRowHeight),
+            Zone(f.Space, TabPlacement.Current, y: 300, height: 200), At(new CarryFolderZone(f.Shut), new(0, 380, 200, CarryRowHeight)),
+            At(new CarrySpaceZone(f.Space), new(0, 720, 40, 40)), At(new CarrySpaceZone(f.Second), new(40, 720, 40, 40)),
+            At(new CarryPageZone(f.Space), new(300, 0, 500, 800))
+        ], new CarryCard(f.Space, new(300, 0, 500, 800)));
+        CarryPoint pins = new(100, 20), saved = new(100, 104), tabRow = new(100, 320), folderRow = new(100, 400), ownTile = new(20, 740),
+            otherTile = new(60, 740), page = new(700, 400);
+
+        (string Carry, CarriedItem Item, TabSelection Selection, CarryPoint At, SidebarLandingPlace? Lands)[] carries = [
+            ("a tab among the pins", tab, one, pins, new SidebarListGap(TabPlacement.Pinned, null, null)),
+            ("a split among the pins", split, both, pins, new SidebarListGap(TabPlacement.Saved, null, f.S2)),
+            ("a tab above a saved tab", tab, one, saved, new SidebarListGap(TabPlacement.Saved, null, f.S2)),
+            ("a tab on a tab", tab, one, tabRow, new SidebarTabCentre(f.C1)),
+            ("a folder on a tab", folder, folded, tabRow, new SidebarListGap(TabPlacement.Current, null, f.C1)),
+            ("a tab on a folder", tab, one, folderRow, new SidebarListGap(TabPlacement.Current, f.Shut, null)),
+            ("a folder on itself", folder, folded, folderRow, new SidebarListGap(TabPlacement.Current, null, f.Split)),
+            ("a tab on another Space", tab, one, otherTile, new SidebarSpaceTile(f.Second)),
+            ("a tab on its own Space", tab, one, ownTile, null),
+            ("a folder on another Space", folder, folded, otherTile, null),
+            ("a tab on the page", tab, one, page, new SidebarSplitSlot(f.C1, Index: 1)),
+            ("a folder on the page", folder, folded, page, null)
+        ];
+        foreach (var (carry, item, selection, at, lands) in carries) {
+            using var device = new TestDevice(f.Session);
+            var window = device.Open(f.Space, (f.Space, f.C1));
+            var grabbed = scene.Rows.Single(row => row.Key == item.Row).Frame;
+
+            var state = Carry(device, window, f.Space, item, selection, scene, new(100, grabbed.MidY), at);
+
+            Assert.True(lands == state.Place, $"{carry} lands at {state.Place}, not {lands}.");
+            if (state.Place is { } place) device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, selection, place));
+        }
     }
 }
