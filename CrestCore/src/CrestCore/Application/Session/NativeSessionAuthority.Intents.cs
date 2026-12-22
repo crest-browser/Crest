@@ -113,9 +113,9 @@ public sealed partial class NativeSessionAuthority {
         bool previewed = false) {
         var edit = intent.Edit(this, new SessionTurn(basis, now, ids, pages, previewed));
         if (edit is null) return null;
-        var cleared = edit.Next.ClearingEmptiedFolders(basis);
+        var next = Finished(basis, edit.Next, intent.ValidatesWholeSession);
         if (edit.Staging is { } staging) {
-            var emptied = cleared.FoldersGoneSince(edit.Next);
+            var emptied = next.FoldersGoneSince(edit.Next);
             staging = staging.Deleting(edit.Next.FoldersGoneSince(basis)).Emptying(emptied);
             // A folder the edit empties is marked with the edit's own save, so
             // a crash before a queued stage never leaves its record unmarked,
@@ -123,11 +123,19 @@ public sealed partial class NativeSessionAuthority {
             if (emptied.Count > 0) staging = staging with { Urgency = SyncUrgency.WithSave };
             edit = edit with { Staging = staging };
         }
-        edit = edit with { Next = cleared };
-        if (intent.ValidatesWholeSession) Validate(edit.Next);
-        else Validate(basis, edit.Next);
-        ValidateBorrowedSession(edit.Next);
-        return edit;
+        return edit with { Next = next };
+    }
+
+    /// `next`, an edit of `basis`, as this session takes it: without the
+    /// folders the edit emptied, and validated, whole when `validatesWhole`
+    /// and otherwise only where it changed. Throws `Rejected` naming the rule
+    /// it breaks. The caller holds the gate.
+    private SessionState Finished(SessionState basis, SessionState next, bool validatesWhole = false) {
+        var cleared = next.ClearingEmptiedFolders(basis);
+        if (validatesWhole) Validate(cleared);
+        else Validate(basis, cleared);
+        ValidateBorrowedSession(cleared);
+        return cleared;
     }
 
     /// The accepted session an intent edits. A borrowed Space takes its
