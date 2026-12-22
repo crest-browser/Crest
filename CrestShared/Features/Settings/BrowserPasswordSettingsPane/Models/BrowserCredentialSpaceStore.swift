@@ -108,27 +108,24 @@ final class BrowserCredentialSpaceStore {
 
     /// Reads the notes of the logins that keep some, for search.
     private func readNotes(in spaceID: UUID, accessController: BrowserSpaceAccessController) async {
-        var read: [UUID: String] = [:]
-        for (id, summary) in extras where summary.hasNotes {
-            if let extras = try? await browser.credentialExtras(id: id, in: spaceID), !extras.notes.isEmpty {
-                read[id] = extras.notes
-            }
-        }
+        let read =
+            extras.values.contains(where: \.hasNotes)
+            ? (try? await browser.credentialExtras(in: spaceID))?.mapValues(\.notes).filter { !$0.value.isEmpty } : nil
         guard !Task.isCancelled, unlockedSpace(spaceID, accessController: accessController) != nil else { return }
-        notes = read
+        notes = read ?? [:]
     }
 
     /// Has the core check the Space's passwords. They cross only for the
     /// question; the answer names none.
     private func checkHealth(in spaceID: UUID, accessController: BrowserSpaceAccessController) async {
-        var checked: [CheckedCredential] = []
-        for descriptor in descriptors where descriptor.scope == .webForm {
-            guard let credential = try? await browser.credential(id: descriptor.id, in: spaceID) else { continue }
-            checked.append(
+        let listed = Set(descriptors.map(\.id))
+        let checked = ((try? await browser.savedCredentials(in: spaceID)) ?? [])
+            .filter { $0.descriptor.scope == .webForm && listed.contains($0.descriptor.id) }
+            .map {
                 CheckedCredential(
-                    id: descriptor.id, origin: descriptor.origin, username: descriptor.username,
-                    password: credential.password))
-        }
+                    id: $0.descriptor.id, origin: $0.descriptor.origin, username: $0.descriptor.username,
+                    password: $0.password)
+            }
         let core = browser.core
         let query = PasswordHealth(credentials: checked)
         let report = await Task.detached(priority: .utility) { try? core.query(query) }.value
@@ -306,11 +303,7 @@ final class BrowserCredentialSpaceStore {
             return
         }
         guard isStillSelected(), browser.spaceModel(matching: assignment) != nil else { return }
-        var existingExtras: [UUID: BrowserCredentialExtras] = [:]
-        for credential in existing {
-            existingExtras[credential.descriptor.id] = try? await browser.credentialExtras(
-                id: credential.descriptor.id, in: spaceID)
-        }
+        let existingExtras = (try? await browser.credentialExtras(in: spaceID)) ?? [:]
         do {
             let plan = try await Self.plan(
                 importing: try Self.document(at: url), against: existing, extras: existingExtras, core: browser.core)

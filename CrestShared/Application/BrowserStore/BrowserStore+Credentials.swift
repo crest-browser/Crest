@@ -55,6 +55,17 @@ extension BrowserStore {
         return nil
     }
 
+    /// The notes and code of every login the Space's group keeps, by login:
+    /// one read of each vault.
+    func credentialExtras(in spaceID: UUID) async throws -> [UUID: BrowserCredentialExtras] {
+        _ = try requireSpace(spaceID)
+        var extras: [UUID: BrowserCredentialExtras] = [:]
+        for vault in credentialSpaceIDs(of: spaceID) {
+            extras.merge(try await credentialVault.extras(in: vault)) { kept, _ in kept }
+        }
+        return extras
+    }
+
     func credentialSuggestions(
         for url: URL,
         in spaceID: UUID
@@ -81,6 +92,17 @@ extension BrowserStore {
             if let credential = try await credentialVault.credential(id: id, in: vault) { return credential }
         }
         return nil
+    }
+
+    /// Every login the Space's group keeps that reads back, with its
+    /// password: one read of each vault.
+    func savedCredentials(in spaceID: UUID) async throws -> [BrowserCredential] {
+        _ = try requireSpace(spaceID)
+        var credentials: [BrowserCredential] = []
+        for vault in credentialSpaceIDs(of: spaceID) {
+            credentials += try await credentialVault.credentials(in: vault)
+        }
+        return credentials
     }
 
     /// The login `id` names, for a fill in a page of `spaceID`, or why it

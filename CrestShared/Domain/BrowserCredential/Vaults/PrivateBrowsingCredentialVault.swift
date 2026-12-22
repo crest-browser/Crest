@@ -30,6 +30,10 @@ actor PrivateBrowsingCredentialVault: CredentialVault {
         nil
     }
 
+    func credentials(in spaceID: UUID) async throws -> [BrowserCredential] {
+        []
+    }
+
     func save(_ credential: BrowserCredential, in spaceID: UUID) async throws {
         throw CredentialVaultError.unavailableInPrivateBrowsing
     }
@@ -50,6 +54,10 @@ actor PrivateBrowsingCredentialVault: CredentialVault {
 
     func extras(id: UUID, in spaceID: UUID) async throws -> BrowserCredentialExtras? {
         nil
+    }
+
+    func extras(in spaceID: UUID) async throws -> [UUID: BrowserCredentialExtras] {
+        [:]
     }
 
     func saveExtras(_ extras: BrowserCredentialExtras, for descriptor: CredentialDescriptor, in spaceID: UUID)
