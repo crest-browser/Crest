@@ -23,12 +23,13 @@ struct BrowserSpacePalettePicker: View {
     }
 
     private var grid: some View {
-        LazyVGrid(
+        let worn = SpacePalette.worn(by: branding)
+        return LazyVGrid(
             columns: [GridItem(.adaptive(minimum: BrowserSpacePalettePickerMetrics.column), spacing: 6)], spacing: 6
         ) {
-            ForEach(BrowserSpacePalette.all) { palette in
+            ForEach(SpacePalette.all, id: \.self) { palette in
                 CrestSelectableCard(
-                    isSelected: palette.isWorn(by: branding), accessibilityLabel: Text(palette.title),
+                    isSelected: palette == worn, accessibilityLabel: Text(palette.title),
                     density: .compact, tint: nil
                 ) {
                     branding = palette.applying(to: branding)
@@ -50,7 +51,7 @@ struct BrowserSpacePalettePicker: View {
 
     /// A short sidebar in the palette's Background, its Accent a dot where a
     /// Space's icon sits.
-    private func swatch(_ palette: BrowserSpacePalette) -> some View {
+    private func swatch(_ palette: SpacePalette) -> some View {
         RoundedRectangle(cornerRadius: BrowserSpacePalettePickerMetrics.cornerRadius, style: .continuous)
             .fill(palette.backgroundFill.style)
             .overlay(alignment: .leading) {
