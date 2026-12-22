@@ -12,10 +12,9 @@ namespace CrestCore.Contracts;
 public sealed class ExtensionMenuAction {
     #region Static Variables
 
-    /// Opens the extension's side panel, where the window can show one.
+    /// Opens the extension's side panel.
     public static readonly ExtensionMenuAction OpenSidePanel = Requesting(name: "openSidePanel", MenuLabel.OpenSidePanel,
-        symbol: "sidebar.right", subject => new OpenExtensionSidePanel(subject.SpaceId, subject.ExtensionId),
-        offers: _ => true);
+        symbol: "sidebar.right", subject => new OpenExtensionSidePanel(subject.SpaceId, subject.ExtensionId));
 
     /// Opens the extension's own settings page, while it is on.
     public static readonly ExtensionMenuAction ExtensionSettings = Opening(name: "extensionSettings", MenuLabel.ExtensionSettings,
@@ -125,8 +124,8 @@ public sealed class ExtensionMenuAction {
 
     /// A row that asks the platform for the action `action` makes.
     private static ExtensionMenuAction Requesting(string name, MenuLabel label, string symbol,
-        Func<ExtensionMenuSubject, PlatformAction> action, Func<ExtensionMenuSubject, bool> offers) =>
-        new(name, label, symbol, offers, _ => true, (subject, turn) => turn.Request(action(subject)));
+        Func<ExtensionMenuSubject, PlatformAction> action, Func<ExtensionMenuSubject, bool>? offers = null) =>
+        new(name, label, symbol, offers ?? (_ => true), _ => true, (subject, turn) => turn.Request(action(subject)));
 
     /// A row that makes `change` to the extension and has the toolbar follow
     /// it. A row is offered only while the Space's extensions may change, and
