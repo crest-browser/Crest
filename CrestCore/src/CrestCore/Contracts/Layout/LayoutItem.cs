@@ -35,6 +35,10 @@ public abstract record LayoutItem(Guid Id) {
     /// is itself such a row. A conditional piece or a kept item is something.
     internal abstract LayoutItem? Pruned();
 
+    /// This item with each piece it is or holds as `revise` makes it, without
+    /// those it answers null for, or null when it is itself such a piece.
+    internal abstract LayoutItem? Revised(Func<LayoutPiece, LayoutPiece?> revise);
+
     /// Every piece this item is or holds, in order.
     internal abstract IEnumerable<LayoutPiece> Pieces();
 
@@ -45,6 +49,14 @@ public abstract record LayoutItem(Guid Id) {
     #endregion
 
     #region Actions - Contents
+
+    /// `items`, each as `Revised` makes it.
+    internal static IReadOnlyList<LayoutItem> Revised(IReadOnlyList<LayoutItem> items, Func<LayoutPiece, LayoutPiece?> revise) =>
+        [.. items.Select(item => item.Revised(revise)).OfType<LayoutItem>()];
+
+    /// This item and every item it holds with no identities, as two layouts
+    /// compare by what they hold. A kept item is known by its identity alone.
+    internal virtual LayoutItem Anonymous() => this;
 
     /// This item and every item it holds, in order.
     internal virtual IEnumerable<LayoutItem> Descendants() => [this];
@@ -127,7 +139,12 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
 
     internal override LayoutItem Pruned() => this;
 
+    internal override LayoutItem? Revised(Func<LayoutPiece, LayoutPiece?> revise) => revise(this);
+
     internal override IEnumerable<LayoutPiece> Pieces() => [this];
+
+    internal override LayoutItem Anonymous() =>
+        this with { Id = Guid.Empty, Holds = Holds is null ? null : [.. Holds.Select(held => held with { Id = Guid.Empty })] };
 
     /// The component this piece is, as its role makes it.
     internal LayoutComponent Component => LayoutComponent.Of(this);
@@ -175,6 +192,10 @@ public sealed record LayoutRow(Guid Id, IReadOnlyList<LayoutItem> Items) : Layou
 
     internal override LayoutItem? Pruned() => Items.Count == 0 ? null : this;
 
+    internal override LayoutItem Revised(Func<LayoutPiece, LayoutPiece?> revise) => this with { Items = Revised(Items, revise) };
+
+    internal override LayoutItem Anonymous() => this with { Id = Guid.Empty, Items = [.. Items.Select(item => item.Anonymous())] };
+
     internal override IEnumerable<LayoutPiece> Pieces() => Items.SelectMany(item => item.Pieces());
 
     internal override LayoutItem Identified(LayoutIdentities identities) {
@@ -218,6 +239,8 @@ public sealed record LayoutKeptItem(Guid Id) : LayoutItem(Id) {
         identities.Add(Id) ? null : LayoutProblem.RepeatedIdentity;
 
     internal override LayoutItem Pruned() => this;
+
+    internal override LayoutItem Revised(Func<LayoutPiece, LayoutPiece?> revise) => this;
 
     internal override IEnumerable<LayoutPiece> Pieces() => [];
 

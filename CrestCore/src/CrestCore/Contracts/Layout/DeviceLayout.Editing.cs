@@ -16,6 +16,13 @@ public sealed partial record DeviceLayout {
     internal DeviceLayout Revising(LayoutCorner corner, Func<LayoutCornerRegion, LayoutCornerRegion> revise) =>
         this with { Corners = [.. Corners.Select(held => held.Corner == corner ? revise(held) : held)] };
 
+    /// The layout with each piece it holds as `revise` makes it, without
+    /// those it answers null for.
+    private DeviceLayout Revising(Func<LayoutPiece, LayoutPiece?> revise) => this with {
+        Regions = [.. Regions.Select(region => region with { Items = LayoutItem.Revised(region.Items, revise) })],
+        Corners = [.. Corners.Select(corner => corner with { Items = LayoutItem.Revised(corner.Items, revise) })],
+    };
+
     /// `items` with `item` before the one at `index`, held to their ends.
     internal static IReadOnlyList<LayoutItem> Inserting(IReadOnlyList<LayoutItem> items, LayoutItem item, int index) {
         var list = items.ToList();
@@ -61,16 +68,7 @@ public sealed partial record DeviceLayout {
             var piece = new LayoutPiece(held.Id, held.Kind, Units: 1, Grows: false);
             return (Resizing(field.Component.Without(id)), piece);
         }
-        var taken = Pieces().FirstOrDefault(piece => piece.Id == id);
-        IReadOnlyList<LayoutItem> Without(IReadOnlyList<LayoutItem> items) => [
-            .. items.Where(item => item is not LayoutPiece { } piece || piece.Id != id)
-                .Select(item => item is LayoutRow row ? row with { Items = Without(row.Items) } : item),
-        ];
-        var layout = this with {
-            Corners = [.. Corners.Select(corner => corner with { Items = Without(corner.Items) })],
-            Regions = [.. Regions.Select(region => region with { Items = Without(region.Items) })],
-        };
-        return (layout, taken);
+        return (Revising(piece => piece.Id == id ? null : piece), Pieces().FirstOrDefault(piece => piece.Id == id));
     }
 
     /// The layout without the piece or held button `id`. The last Site
@@ -196,19 +194,7 @@ public sealed partial record DeviceLayout {
     #region Actions - Sizing
 
     /// The layout with `piece` sized as it now is, where it stood.
-    internal DeviceLayout Resizing(LayoutPiece piece) {
-        IReadOnlyList<LayoutItem> Resized(IReadOnlyList<LayoutItem> items) => [
-            .. items.Select(item => item switch {
-                LayoutPiece was when was.Id == piece.Id => piece,
-                LayoutRow row => row with { Items = Resized(row.Items) },
-                _ => item,
-            }),
-        ];
-        return this with {
-            Regions = [.. Regions.Select(region => region with { Items = Resized(region.Items) })],
-            Corners = [.. Corners.Select(corner => corner with { Items = Resized(corner.Items) })],
-        };
-    }
+    internal DeviceLayout Resizing(LayoutPiece piece) => Revising(was => was.Id == piece.Id ? piece : was);
 
     /// The layout with the piece `id` sized where it stands: `units` along
     /// its run, growing when `grows`, and down a wide side over `breadth` of

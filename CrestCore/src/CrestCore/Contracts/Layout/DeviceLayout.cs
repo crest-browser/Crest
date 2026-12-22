@@ -250,21 +250,14 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
     }
 
     /// The layout with no identities and every wide side as wide as another.
-    private DeviceLayout Arrangement() {
-        static LayoutItem Plain(LayoutItem item) => item switch {
-            LayoutPiece piece => piece with { Id = Guid.Empty, Holds = piece.Holds is null ? null : [.. piece.Holds.Select(held => held with { Id = Guid.Empty })] },
-            LayoutRow row => row with { Id = Guid.Empty, Items = [.. row.Items.Select(Plain)] },
-            _ => item
-        };
-        return this with {
-            Regions = [.. LayoutEdge.All.Select(Region).Select(region => region with {
-                Extent = !region.Edge.IsSide || !region.IsOpen ? region.Extent
-                    : region.IsRail ? LayoutEdge.RailMinimumWidth : LayoutEdge.StandardSideWidth,
-                Items = [.. region.Items.Select(Plain)]
-            })],
-            Corners = [.. LayoutCorner.All.Select(Corner).Select(corner => corner with { Items = [.. corner.Items.Select(Plain)] })]
-        };
-    }
+    private DeviceLayout Arrangement() => this with {
+        Regions = [.. LayoutEdge.All.Select(Region).Select(region => region with {
+            Extent = !region.Edge.IsSide || !region.IsOpen ? region.Extent
+                : region.IsRail ? LayoutEdge.RailMinimumWidth : LayoutEdge.StandardSideWidth,
+            Items = [.. region.Items.Select(item => item.Anonymous())]
+        })],
+        Corners = [.. LayoutCorner.All.Select(Corner).Select(corner => corner with { Items = [.. corner.Items.Select(item => item.Anonymous())] })]
+    };
 
     #endregion
 
