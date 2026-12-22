@@ -14,7 +14,6 @@ protocol BrowserWindowRootModel: AnyObject {
     var spaceAccess: BrowserSpaceAccessController { get }
     var layoutPersistence: BrowserWindowLayoutPersistence { get }
     var isBrowserPrepared: Bool { get }
-    var address: String { get set }
     var sidebarWidthTransaction: BrowserSidebarWidthTransaction { get set }
     var splitWidthTransaction: BrowserSplitWidthTransaction { get set }
 }

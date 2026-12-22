@@ -8,12 +8,10 @@ namespace CrestCore.Contracts;
 public sealed class UtilityLabel {
     #region Static Variables
 
-    /// The empty state's title while a search matches nothing, as the Mac's
-    /// `BrowserUtilityPresentation.noResultsTitle`.
+    /// The empty state's title while a search matches nothing.
     public static readonly UtilityLabel NoResults = new(name: "noResults", text: "No Results");
 
-    /// The empty state's description while a filter leaves nothing, as the
-    /// Mac's `BrowserUtilityPresentation.noFilteredItemsDescription`.
+    /// The empty state's description while a filter leaves nothing.
     public static readonly UtilityLabel NoFilteredItems = new(name: "noFilteredItems",
         text: "No items match the selected filter.");
 

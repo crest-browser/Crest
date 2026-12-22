@@ -40,14 +40,6 @@ struct BrowserSidebarPageAccess {
     /// all of them. The last closure runs only after a successful unload.
     let unloadPages: @MainActor ([UUID], BrowserSpaceRuntimeAssignment, @escaping @MainActor () -> Void) -> Void
 
-    /// Asks a resident page for a fresh favicon. Returns `nil` when the tab has
-    /// no page, has moved, or the page cannot produce one.
-    let pullFavicon:
-        @MainActor (
-            UUID,
-            BrowserSpaceRuntimeAssignment
-        ) async -> (data: Data, iconAccent: BrowserTabIconAccent?)?
-
     /// Shared across both shells already, so the sidebar holds the real thing
     /// rather than a closure over it.
     let downloadCenter: BrowserDownloadCenter
@@ -131,9 +123,6 @@ extension BrowserSidebarPageAccess {
                             unloadOpen()
                         }
                 }
-            },
-            pullFavicon: { tabID, assignment in
-                await pages.pullFavicon(for: tabID, matching: assignment)
             },
             downloadCenter: pages.downloadCenter,
             mediaSession: { assignment in

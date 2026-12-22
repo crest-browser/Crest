@@ -95,7 +95,6 @@ enum BrowserSidebarPreviewFixture {
             selectPages: {},
             deactivatePagePresentation: {},
             unloadPages: { _, _, _ in },
-            pullFavicon: { _, _ in nil },
             downloadCenter: downloadCenter
         )
     }

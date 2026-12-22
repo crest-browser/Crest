@@ -208,7 +208,6 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
             selectPages: {},
             deactivatePagePresentation: {},
             unloadPages: { ids, _, _ in unloadedTabIDs.append(contentsOf: ids) },
-            pullFavicon: { _, _ in nil },
             downloadCenter: BrowserDownloadCenter()
         )
         let tabActions = BrowserSidebarTabActions(
