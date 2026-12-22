@@ -229,7 +229,7 @@
                                 {#if !windowPeek.peek}
                                     <QuestionSheets questions={windowQuestions} />
                                 {/if}
-                                <Notices shell={shell ?? session.engine?.shellStandIn ?? null} core={session.core} />
+                                <Notices {shell} core={session.core} />
                             {/if}
                         </div>
                     {/if}

@@ -223,7 +223,7 @@
             {/if}
             <ArtworkCreditsSheet questions={host.spaceQuestions} />
             <QuestionSheets questions={host.windowQuestions} />
-            <Notices shell={host.session.shell ?? host.session.engine?.shellStandIn ?? null} core={host.session.core} />
+            <Notices shell={host.session.shell} core={host.session.core} />
         </div>
     {/if}
 </div>

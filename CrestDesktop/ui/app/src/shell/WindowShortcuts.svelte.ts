@@ -73,11 +73,6 @@ export class WindowShortcuts {
     private table: readonly ShellShortcut[] = [];
     private sent = "";
 
-    /** The shortcuts currently offered to the window's keyboard listener. */
-    public get activeBindings(): readonly ShellShortcut[] {
-        return this.table;
-    }
-
     /** The keys each command the device offers answers to, in catalog order. */
     private readonly bindings: readonly ShortcutBinding[];
     private readonly unavailable: readonly ShortcutCommand[] | undefined;
@@ -102,7 +97,6 @@ export class WindowShortcuts {
         this.recentTabs = recentTabs;
         this.bindings = $derived(this.session.state.shortcuts?.bindings ?? []);
         this.unavailable = $derived(this.session.state.windows.get(this.session.windowId)?.unavailableCommands);
-        $effect(() => this.session.engine?.shortcutSnapshot?.attach(this));
         $effect(() => untrack(() => this.install()));
         $effect(() => untrack(() => this.listenForRecentTabs()));
         $effect(() => this.bind());
@@ -250,7 +244,6 @@ export class WindowShortcuts {
         );
         if (!bound || (bound.yieldsToText && WindowShortcuts.editsText(document.activeElement))) return;
         event.preventDefault();
-        if (this.session.engine?.shortcutSnapshot?.record(bound.command)) return;
         this.ran(bound.command);
     }
 
