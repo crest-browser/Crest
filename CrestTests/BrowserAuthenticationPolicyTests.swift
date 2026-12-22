@@ -54,7 +54,7 @@ final class BrowserAuthenticationPolicyTests: XCTestCase {
             return nil
         }
         // A mistyped password asks once more, still for the rejected login.
-        var retry: BrowserHTTPAuthenticationDecision?
+        var retry: BrowserHTTPAuthenticationResolution?
         for (failures, password) in [(1, "mistyped"), (2, "new-secret")] {
             retry = await session.response(
                 to: makeChallenge(
