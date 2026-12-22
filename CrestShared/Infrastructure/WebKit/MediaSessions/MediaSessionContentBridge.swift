@@ -2,30 +2,10 @@ import Foundation
 import WebKit
 
 @MainActor
-enum BrowserMediaSessionContentBridge {
+enum BrowserMediaSessionContentBridge: WebKitScriptBridge {
     static let messageHandlerName = "crestMediaSession"
     static let contentWorld = WKContentWorld.page
-
-    static func install(
-        in userContentController: WKUserContentController,
-        receive: @escaping @MainActor (WKScriptMessage) -> Void
-    ) -> BrowserScriptMessageProxy {
-        let proxy = BrowserScriptMessageProxy(receive: receive)
-        userContentController.add(
-            proxy,
-            contentWorld: contentWorld,
-            name: messageHandlerName
-        )
-        userContentController.addUserScript(
-            WKUserScript(
-                source: source,
-                injectionTime: .atDocumentStart,
-                forMainFrameOnly: true,
-                in: contentWorld
-            )
-        )
-        return proxy
-    }
+    static let runsInMainFrameOnly = true
 
     static let source = BrowserPageScript(
         "media-session",

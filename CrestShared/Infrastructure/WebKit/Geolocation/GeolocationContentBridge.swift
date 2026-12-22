@@ -6,30 +6,10 @@ import WebKit
 /// Crest owns both layers and never reports a site grant that macOS or iOS
 /// cannot honor.
 @MainActor
-enum BrowserGeolocationContentBridge {
+enum BrowserGeolocationContentBridge: WebKitScriptBridge {
     static let messageHandlerName = "crestGeolocation"
     static let contentWorld = WKContentWorld.page
-
-    static func install(
-        in userContentController: WKUserContentController,
-        receive: @escaping @MainActor (WKScriptMessage) -> Void
-    ) -> BrowserScriptMessageProxy {
-        let proxy = BrowserScriptMessageProxy(receive: receive)
-        userContentController.add(
-            proxy,
-            contentWorld: contentWorld,
-            name: messageHandlerName
-        )
-        userContentController.addUserScript(
-            WKUserScript(
-                source: source,
-                injectionTime: .atDocumentStart,
-                forMainFrameOnly: false,
-                in: contentWorld
-            )
-        )
-        return proxy
-    }
+    static let runsInMainFrameOnly = false
 
     static let source = BrowserPageScript("geolocation").source
 }

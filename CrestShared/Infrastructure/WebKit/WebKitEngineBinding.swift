@@ -321,7 +321,7 @@ final class WebKitEngineBinding: EngineBinding {
             contentRuleLists: contentRuleLists,
             preferredContentMode: BrowserPlatformWebKit.preferredContentMode,
             decorate: BrowserPlatformWebKit.decorate)
-        _ = WebKitMediaActivityBridge.install(in: configuration.userContentController) { [weak self] message in
+        WebKitMediaActivityBridge.install(in: configuration.userContentController) { [weak self] message in
             self?.mediaActivityMayHaveChanged(in: message.webView)
         }
         return configuration

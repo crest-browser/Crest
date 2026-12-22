@@ -13,31 +13,14 @@ import WebKit
 /// shows the system's link callout. Images and every other element keep
 /// WebKit's own menus.
 @MainActor
-enum MobileLinkActivationContentBridge {
+enum MobileLinkActivationContentBridge: WebKitScriptBridge {
     static let messageHandlerName = "crestLinkActivation"
     static let contentWorld = WKContentWorld.world(
         name: "com.pauldavis.crest.link-activation"
     )
+    static let runsInMainFrameOnly = false
 
-    static func install(
-        in userContentController: WKUserContentController
-    ) -> MobileLinkActivationScriptMessageProxy {
-        let proxy = MobileLinkActivationScriptMessageProxy()
-        userContentController.add(
-            proxy,
-            contentWorld: contentWorld,
-            name: messageHandlerName
-        )
-        userContentController.addUserScript(
-            WKUserScript(
-                source: source,
-                injectionTime: .atDocumentStart,
-                forMainFrameOnly: false,
-                in: contentWorld
-            )
-        )
-        return proxy
-    }
+    static let source = BrowserPageScript("link-activation").source
 
     /// Tells the script in `frame` that Crest heard the press `pressID`, so the
     /// press may be held and open Peek.
@@ -46,6 +29,4 @@ enum MobileLinkActivationContentBridge {
             "globalThis.__crestLinkPressHeard?.(pressID)",
             arguments: ["pressID": pressID], in: frame, in: contentWorld, completionHandler: nil)
     }
-
-    private static let source = BrowserPageScript("link-activation").source
 }

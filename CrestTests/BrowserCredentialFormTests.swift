@@ -229,7 +229,7 @@ final class BrowserCredentialFormTests: XCTestCase {
     ) async throws -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        _ = BrowserCredentialContentBridge.install(
+        BrowserCredentialContentBridge.install(
             in: configuration.userContentController,
             receive: receive
         )

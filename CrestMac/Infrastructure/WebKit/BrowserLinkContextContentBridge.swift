@@ -15,34 +15,14 @@ import WebKit
 /// link, which is what keeps the previous capture from surviving into a menu
 /// opened over plain content.
 @MainActor
-enum BrowserLinkContextContentBridge {
+enum BrowserLinkContextContentBridge: WebKitScriptBridge {
     static let messageHandlerName = "crestLinkContext"
     static let contentWorld = WKContentWorld.world(
         name: "com.pauldavis.crest.link-context"
     )
-
-    static func install(
-        in userContentController: WKUserContentController,
-        receive: @escaping @MainActor (WKScriptMessage) -> Void
-    ) -> BrowserScriptMessageProxy {
-        let proxy = BrowserScriptMessageProxy(receive: receive)
-        userContentController.add(
-            proxy,
-            contentWorld: contentWorld,
-            name: messageHandlerName
-        )
-        userContentController.addUserScript(
-            WKUserScript(
-                source: source,
-                injectionTime: .atDocumentStart,
-                // A link inside an iframe opens the same menu as one in the
-                // main frame, so every frame reports for itself.
-                forMainFrameOnly: false,
-                in: contentWorld
-            )
-        )
-        return proxy
-    }
+    // A link inside an iframe opens the same menu as one in the main frame, so
+    // every frame reports for itself.
+    static let runsInMainFrameOnly = false
 
     static let source = BrowserPageScript("link-context").source
 }

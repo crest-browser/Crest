@@ -153,8 +153,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     var credentialEvaluator: BrowserCredentialSession.Evaluate? {
         BrowserCredentialSession.evaluator(in: webView)
     }
-    @ObservationIgnored private var credentialMessageProxy: BrowserScriptMessageProxy?
-    @ObservationIgnored private var cosmeticFilterMessageProxy: BrowserScriptMessageProxy?
+    @ObservationIgnored private let scriptBridges: WebKitScriptBridges
     /// Answers the page's cosmetic bridge, once it first posts.
     @ObservationIgnored var cosmeticFilters: BrowserCosmeticFilterSession?
     /// The element picker the page's bar shows while the person picks
@@ -163,14 +162,9 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     /// Runs the content filter's scriptlets in the page's own world.
     @ObservationIgnored private lazy var scriptlets = BrowserPageScriptletSession(
         core: downloadCenter.core, spaceID: spaceID)
-    @ObservationIgnored private var linkActivationMessageProxy: MobileLinkActivationScriptMessageProxy?
     @ObservationIgnored var linkActivationSourceStore = MobileLinkActivationSourceStore()
     @ObservationIgnored let linkPeekPressCoordinator = MobileLinkPeekPressCoordinator()
     @ObservationIgnored var downloadSourceStore = BrowserDownloadSourceStore()
-    @ObservationIgnored private var userActivityMessageProxy: BrowserScriptMessageProxy?
-    @ObservationIgnored private var geolocationMessageProxy: BrowserScriptMessageProxy?
-    @ObservationIgnored private var blockedPopupMessageProxy: BrowserScriptMessageProxy?
-    @ObservationIgnored private var mediaSessionMessageProxy: BrowserScriptMessageProxy?
     @ObservationIgnored var mediaSessionCoordinator: BrowserMediaSessionPageCoordinator?
     @ObservationIgnored var geolocationCoordinator: BrowserGeolocationCoordinator?
     /// The system's consent the page asks before it sends the person's Allow
@@ -299,11 +293,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         enginePage = webKitPage.makeEnginePage()
         webView = webKitPage.webView
         pageEngine = webKitPage.engine
-        if ownsUserContentController {
-            linkActivationMessageProxy = MobileLinkActivationContentBridge.install(
-                in: webView.configuration.userContentController
-            )
-        }
+        scriptBridges = WebKitScriptBridges(page: webKitPage)
 
         super.init()
         zoomSession.apply = { [weak self] zoom in self?.enginePage.zoom(to: zoom) }
@@ -322,6 +312,9 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         // (`MobileHistorySwipe`); WebKit's would walk its own list.
         webView.allowsBackForwardNavigationGestures = false
         webView.allowsLinkPreview = true
+        scriptBridges.install(MobileLinkActivationContentBridge.self) { [weak self] message in
+            self?.receiveLinkActivationMessage(message)
+        }
         if let mediaSessionStore {
             let coordinator = BrowserMediaSessionPageCoordinator(
                 webView: webView,
@@ -343,17 +336,9 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
                 }
             )
             mediaSessionCoordinator = coordinator
-            if ownsUserContentController {
-                mediaSessionMessageProxy =
-                    BrowserMediaSessionContentBridge.install(
-                        in: webView.configuration.userContentController
-                    ) { [weak self] message in
-                        self?.receiveMediaSessionMessage(message)
-                    }
+            scriptBridges.install(BrowserMediaSessionContentBridge.self) { [weak self] message in
+                self?.receiveMediaSessionMessage(message)
             }
-        }
-        linkActivationMessageProxy?.receive = { [weak self] message in
-            self?.receiveLinkActivationMessage(message)
         }
         geolocationCoordinator = BrowserGeolocationCoordinator(
             webView: webView,
@@ -368,32 +353,20 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
                 recoverGeolocationSystemAuthorization
                 ?? { await dialogPresenter.recoverGeolocationSystemAuthorization() }
         )
-        if ownsUserContentController {
-            blockedPopupMessageProxy = BrowserBlockedPopupContentBridge.install(
-                in: webView.configuration.userContentController
-            ) { [weak self] message in
-                self?.receiveBlockedPopupMessage(message)
-            }
-            geolocationMessageProxy = BrowserGeolocationContentBridge.install(
-                in: webView.configuration.userContentController
-            ) { [weak self] message in
-                self?.receiveGeolocationMessage(message)
-            }
+        scriptBridges.install(BrowserBlockedPopupContentBridge.self) { [weak self] message in
+            self?.receiveBlockedPopupMessage(message)
+        }
+        scriptBridges.install(BrowserGeolocationContentBridge.self) { [weak self] message in
+            self?.receiveGeolocationMessage(message)
         }
         installObservations()
-        if allowsCredentialAccess, ownsUserContentController {
-            credentialMessageProxy = BrowserCredentialContentBridge.install(
-                in: webView.configuration.userContentController
-            ) { [weak self] message in
+        if allowsCredentialAccess {
+            scriptBridges.install(BrowserCredentialContentBridge.self) { [weak self] message in
                 self?.receiveCredentialMessage(message)
             }
         }
-        if ownsUserContentController {
-            cosmeticFilterMessageProxy = BrowserCosmeticFilterContentBridge.install(
-                in: webView.configuration.userContentController
-            ) { [weak self] message in
-                self?.receiveCosmeticFilterMessage(message)
-            }
+        scriptBridges.install(BrowserCosmeticFilterContentBridge.self) { [weak self] message in
+            self?.receiveCosmeticFilterMessage(message)
         }
         pullToRefreshControl.addTarget(
             self,
@@ -489,10 +462,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
 
     func monitorUserActivity(_ handler: @escaping () -> Void) {
         userActivityHandler = handler
-        guard ownsUserContentController, userActivityMessageProxy == nil else { return }
-        userActivityMessageProxy = BrowserUserActivityBridge.install(
-            in: webView.configuration.userContentController
-        ) { [weak self] in
+        scriptBridges.install(BrowserUserActivityBridge.self) { [weak self] _ in
             self?.userActivityHandler?()
         }
     }
@@ -578,78 +548,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         }
         observations.removeAll()
         removeGeolocationRequests()
-        guard ownsUserContentController else {
-            // A popup shares its opener's content controller. Removing handlers
-            // here would silence them for the opener too.
-            credentialMessageProxy = nil
-            linkActivationMessageProxy = nil
-            userActivityMessageProxy = nil
-            geolocationMessageProxy = nil
-            blockedPopupMessageProxy = nil
-            mediaSessionMessageProxy = nil
-            cosmeticFilterMessageProxy = nil
-            mediaSessionCoordinator = nil
-            geolocationCoordinator = nil
-            userActivityHandler = nil
-            return
-        }
-        if credentialMessageProxy != nil {
-            webView.configuration.userContentController
-                .removeScriptMessageHandler(
-                    forName: BrowserCredentialContentBridge.messageHandlerName,
-                    contentWorld: BrowserCredentialContentBridge.contentWorld
-                )
-        }
-        credentialMessageProxy = nil
-        if linkActivationMessageProxy != nil {
-            webView.configuration.userContentController
-                .removeScriptMessageHandler(
-                    forName: MobileLinkActivationContentBridge.messageHandlerName,
-                    contentWorld: MobileLinkActivationContentBridge.contentWorld
-                )
-        }
-        linkActivationMessageProxy?.receive = { _ in }
-        linkActivationMessageProxy = nil
-        if userActivityMessageProxy != nil {
-            webView.configuration.userContentController
-                .removeScriptMessageHandler(
-                    forName: BrowserUserActivityBridge.messageHandlerName,
-                    contentWorld: BrowserUserActivityBridge.contentWorld
-                )
-        }
-        userActivityMessageProxy = nil
-        if geolocationMessageProxy != nil {
-            webView.configuration.userContentController
-                .removeScriptMessageHandler(
-                    forName: BrowserGeolocationContentBridge.messageHandlerName,
-                    contentWorld: BrowserGeolocationContentBridge.contentWorld
-                )
-        }
-        geolocationMessageProxy = nil
-        if blockedPopupMessageProxy != nil {
-            webView.configuration.userContentController
-                .removeScriptMessageHandler(
-                    forName: BrowserBlockedPopupContentBridge.messageHandlerName,
-                    contentWorld: BrowserBlockedPopupContentBridge.contentWorld
-                )
-        }
-        blockedPopupMessageProxy = nil
-        if mediaSessionMessageProxy != nil {
-            webView.configuration.userContentController
-                .removeScriptMessageHandler(
-                    forName: BrowserMediaSessionContentBridge.messageHandlerName,
-                    contentWorld: BrowserMediaSessionContentBridge.contentWorld
-                )
-        }
-        mediaSessionMessageProxy = nil
-        if cosmeticFilterMessageProxy != nil {
-            webView.configuration.userContentController
-                .removeScriptMessageHandler(
-                    forName: BrowserCosmeticFilterContentBridge.messageHandlerName,
-                    contentWorld: BrowserCosmeticFilterContentBridge.contentWorld
-                )
-        }
-        cosmeticFilterMessageProxy = nil
+        scriptBridges.removeAll()
         mediaSessionCoordinator = nil
         geolocationCoordinator = nil
         userActivityHandler = nil

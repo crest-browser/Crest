@@ -6,30 +6,10 @@ import WebKit
 /// WebKit remains the sole popup policy engine and accepted requests continue to
 /// `WKUIDelegate`, where `BrowserPopupCoordinator` preserves opener semantics.
 @MainActor
-enum BrowserBlockedPopupContentBridge {
+enum BrowserBlockedPopupContentBridge: WebKitScriptBridge {
     static let messageHandlerName = "crestBlockedPopup"
     static let contentWorld = WKContentWorld.page
-
-    static func install(
-        in userContentController: WKUserContentController,
-        receive: @escaping @MainActor (WKScriptMessage) -> Void
-    ) -> BrowserScriptMessageProxy {
-        let proxy = BrowserScriptMessageProxy(receive: receive)
-        userContentController.add(
-            proxy,
-            contentWorld: contentWorld,
-            name: messageHandlerName
-        )
-        userContentController.addUserScript(
-            WKUserScript(
-                source: source,
-                injectionTime: .atDocumentStart,
-                forMainFrameOnly: true,
-                in: contentWorld
-            )
-        )
-        return proxy
-    }
+    static let runsInMainFrameOnly = true
 
     /// The smallest page-world seam capable of seeing WebKit's rejected result.
     /// A `Proxy` keeps the native callable as the invocation target while

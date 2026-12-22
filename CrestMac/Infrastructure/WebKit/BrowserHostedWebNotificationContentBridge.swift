@@ -6,30 +6,10 @@ import WebKit
 /// validates the frame, origin, Space decision, and system authorization again
 /// before acting on any message.
 @MainActor
-enum BrowserHostedWebNotificationContentBridge {
+enum BrowserHostedWebNotificationContentBridge: WebKitScriptBridge {
     static let messageHandlerName = "crestHostedNotifications"
     static let contentWorld = WKContentWorld.page
-
-    static func install(
-        in userContentController: WKUserContentController,
-        receive: @escaping @MainActor (WKScriptMessage) -> Void
-    ) -> BrowserScriptMessageProxy {
-        let proxy = BrowserScriptMessageProxy(receive: receive)
-        userContentController.add(
-            proxy,
-            contentWorld: contentWorld,
-            name: messageHandlerName
-        )
-        userContentController.addUserScript(
-            WKUserScript(
-                source: source,
-                injectionTime: .atDocumentStart,
-                forMainFrameOnly: true,
-                in: contentWorld
-            )
-        )
-        return proxy
-    }
+    static let runsInMainFrameOnly = true
 
     static let source = BrowserPageScript("hosted-notifications").source
 }
