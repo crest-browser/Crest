@@ -3,8 +3,8 @@ import AppKit
 /// View › Layout: the core's layout presets, each of which lays the window's
 /// chrome out at once, the layout editor, and the default layout. The presets
 /// and the default go to the core, which keeps the one layout every window
-/// wears; the editor opens over the key window. The preset the layout matches
-/// is checked.
+/// wears; the editor opens over the browser window the person is using. The
+/// preset the layout matches is checked.
 @MainActor
 final class BrowserMacLayoutMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     // MARK: - Variables

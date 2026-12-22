@@ -130,6 +130,15 @@ struct BrowserLayoutPlan {
     let layout: DeviceLayout
     /// The pieces no row folds away, as the core names them.
     let keptInView: [UUID]
+    /// The bars that always show, whatever their regions say of hiding, as
+    /// the core names them.
+    let keptShown: [LayoutEdge]
+    /// Whether a piece names the shown Space, so the open tabs may hide its
+    /// title, as the core says.
+    let namesSpace: Bool
+    /// Whether the open tabs stand under the shown Space's title, which
+    /// folds its saved tabs away, as the core says.
+    let showsSpaceTitle: Bool
     /// The side the sidebar's card holds, as the core names it: the one with
     /// the Space's open tabs, or the first side open.
     private(set) var primary: Side?
@@ -174,6 +183,9 @@ struct BrowserLayoutPlan {
         self.layout = layout
         let description = try? CrestCore.answer(DescribeLayout(layout: layout))
         keptInView = description?.keptInView ?? []
+        keptShown = description?.keptShown ?? []
+        namesSpace = description?.namesSpace ?? false
+        showsSpaceTitle = description?.showsSpaceTitle ?? true
         let sides = layout.regions.filter { $0.edge.isSide && $0.extent > 0 }.map { Side(region: $0, core: nil) }
         primary = sides.first { $0.region.edge == description?.sidebar }
         secondary = sides.first { $0.region.edge != description?.sidebar }

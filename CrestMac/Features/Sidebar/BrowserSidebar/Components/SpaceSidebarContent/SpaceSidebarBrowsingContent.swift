@@ -86,11 +86,22 @@ struct SpaceSidebarBrowsingContent: View {
             }
         } else {
             pinnedSection(listContext, hasPinnedTabs: hasPinnedTabs)
-            // The title folds the saved tabs away, so it heads them.
-            header
-            list(listContext)
+            titledList(listContext)
         }
     }
+
+    /// The Space's tabs under its title, which folds the saved ones away, or
+    /// alone where the layout hides it.
+    @ViewBuilder private func titledList(_ listContext: BrowserSidebarListContext) -> some View {
+        if showsTitle {
+            header.fixedSize(horizontal: false, vertical: true)
+        }
+        list(listContext)
+    }
+
+    /// Whether the tabs stand under the Space's title: always, unless the
+    /// layout hides it.
+    private var showsTitle: Bool { layoutParts?.context.plan.showsSpaceTitle ?? true }
 
     /// `item` of the layout's parts: the Space's own piece, or what the
     /// layout places among them.
@@ -133,14 +144,11 @@ struct SpaceSidebarBrowsingContent: View {
                 // The title keeps its row; the list takes the rest and
                 // scrolls under it.
                 VStack(spacing: 0) {
-                    header
-                        .fixedSize(horizontal: false, vertical: true)
-                    list(listContext)
+                    titledList(listContext)
                 }
                 .frame(height: height, alignment: .top)
             } else {
-                header
-                list(listContext)
+                titledList(listContext)
             }
         case .windowControls, .command, .addressField, .pinnedCells, .spaceSwitcher, .spaceSelector, .widgetDeck,
             .emptyRoom:
@@ -269,7 +277,7 @@ struct SpaceSidebarBrowsingContent: View {
             space: space, window: window, favicons: browser.core.state.favicons, browser: browser,
             spaceAccess: spaceAccess, pageAccess: pageAccess, tabActions: tabActions, capabilities: capabilities,
             promotionNamespaces: [.current: tabPromotionNamespace], select: activate,
-            restoreSavedLocation: restoreSavedLocation, actsAsShown: actsAsShown)
+            restoreSavedLocation: restoreSavedLocation, actsAsShown: actsAsShown, alwaysShowsSavedTabs: !showsTitle)
     }
 
     private var pageAccess: BrowserSidebarPageAccess {

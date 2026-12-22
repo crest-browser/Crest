@@ -29,6 +29,7 @@ struct BrowserLayoutTabStrip: View {
     var pages = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserWindowCommands) private var windowCommands
     /// The fit the shown Space's chips keep after a Close, until the pointer
     /// leaves the strip, so the next Close lands under it.
     @State private var heldFit: LayoutStripFit?
@@ -139,6 +140,8 @@ struct BrowserLayoutTabStrip: View {
             )
             .modifier(BrowserLayoutPlainScrollEdges())
             .modifier(BrowserLayoutStripEnds(isAcross: form.isAcross))
+            // The room past the chips is empty chrome, as the bar's is.
+            .contextMenu { customizeLayoutButton.crestMenuActionLabelStyle() }
             .onAppear { if let shownRowID { reader.scrollTo(shownRowID) } }
             .onChange(of: shownRowID) { _, shownRowID in
                 guard let shownRowID else { return }
@@ -256,6 +259,14 @@ struct BrowserLayoutTabStrip: View {
             .help(Text("New Tab"))
     }
 
+    /// Opens the layout editor, in a window that has one.
+    @ViewBuilder private var customizeLayoutButton: some View {
+        if let commands = windowCommands?.actions {
+            Button(ShortcutCommand.customizeLayout) { commands.perform(.customizeLayout) }
+                .disabled(!commands.canPerform(.customizeLayout))
+        }
+    }
+
     /// New Tab with its name, as tall as a chip.
     private var namedNewTabButton: some View {
         Button(action: model.openNewTab) {
@@ -301,10 +312,7 @@ struct BrowserLayoutTabStrip: View {
             let items = folder.isCollapsed ? [] : space.sidebar.inside(row.id).rows.map { item(for: $0, in: space) }
             return .folder(
                 row, items: items, isOpen: !folder.isCollapsed,
-                titledWidth: BrowserLayoutTabChip.headingWidth(
-                    titled: folder.title, count: space.tabIDs(inFolder: row.id).count,
-                    holdsShownTab: BrowserLayoutTabChip.shows(row, in: space, of: model),
-                    isOpen: !folder.isCollapsed))
+                titledWidth: BrowserLayoutTabChip.headingWidth(of: folder, row: row, in: space, of: model))
         }
         if row.kind == .split {
             return .split(row, isCollapsed: space.splitGroups.first { $0.id == row.id }?.isCollapsedToIcons ?? false)

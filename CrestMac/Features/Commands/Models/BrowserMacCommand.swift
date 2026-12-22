@@ -160,7 +160,9 @@ struct BrowserMacCommand {
         .showHistory, isOn: { $0.showsUtility(.history) }, run: { $0.chrome.toggleUtility(.history) })
     static let showSpaces = BrowserMacCommand(.showSpaces) { $0.showSpaceManager() }
     static let customizeLayout = BrowserMacCommand(
-        .customizeLayout, isOn: { $0.chrome.layoutEditor != nil }, run: { $0.toggleLayoutEditor() })
+        .customizeLayout, isOn: { $0.chrome.layoutEditor != nil },
+        withoutWindow: .always { $0.actionsBringingBrowserWindowForward()?.toggleLayoutEditor() },
+        run: { $0.toggleLayoutEditor() })
     static let showArchive = BrowserMacCommand(
         .showArchive, isOn: { $0.showsUtility(.archive) }, run: { $0.chrome.toggleUtility(.archive) })
     static let showDownloads = BrowserMacCommand(

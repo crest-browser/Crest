@@ -13,12 +13,46 @@ import SwiftUI
 struct BrowserLayoutEditorTargeting {
     // MARK: - Types
 
+    /// What stands side by side across a side.
+    private struct Line {
+        /// How near its top or bottom, over what stands on it, a piece goes
+        /// above or below it rather than beside.
+        private static let edgeReach: CGFloat = 12
+
+        /// The room from the first of them to the last, as tall as the
+        /// tallest.
+        private(set) var band: CGRect
+        private(set) var items: [(id: UUID, rect: CGRect)] = []
+
+        init(band: CGRect) {
+            self.band = band
+        }
+
+        /// Puts the item `id` at `rect` on the line, or only the room it
+        /// took where it is lifted out.
+        mutating func add(_ id: UUID?, at rect: CGRect) {
+            band = band.union(rect)
+            if let id { items.append((id, rect)) }
+        }
+
+        /// Whether a piece at `point` goes on the line: anywhere level with
+        /// it, but not near its top or bottom over what stands there.
+        func takes(_ point: CGPoint) -> Bool {
+            guard point.y >= band.minY, point.y <= band.maxY else { return false }
+            let isOver = items.contains { $0.rect.minX <= point.x && point.x <= $0.rect.maxX }
+            let reach = isOver ? min(Self.edgeReach, band.height / 4) : 0
+            return point.y >= band.minY + reach && point.y <= band.maxY - reach
+        }
+    }
+
     /// One drag's aim over one layout.
     @MainActor
     private struct Aim {
         let targeting: BrowserLayoutEditorTargeting
         let base: DeviceLayout
         let dragged: LayoutPiece?
+        /// Where in the dragged piece the pointer holds it.
+        let grab: UnitPoint
 
         private var plan: BrowserLayoutPlan { targeting.plan }
         private var frame: BrowserLayoutEditorFrame { targeting.frame }
@@ -115,22 +149,50 @@ struct BrowserLayoutEditorTargeting {
             y < rect.minY ? rect.minY - y : y > rect.maxY ? y - rect.maxY : 0
         }
 
+        /// The row under `point`, for a piece that goes in one; or the line
+        /// under it, beside what stands there; or a line of the piece's own
+        /// between two others. The core finds what room a line has.
         private func sideTarget(_ region: LayoutRegion, at point: CGPoint) -> BrowserLayoutEditorSession.Target? {
-            let isControl = dragged?.kind.isControl ?? false
             for item in region.items {
-                guard let row = BrowserLayoutPlan.row(item), let rect = frames.rows[row.id], rect.contains(point),
-                    isControl
+                guard let row = BrowserLayoutPlan.row(item), let rect = frames.rows[row.id], takesRow(rect, at: point)
                 else { continue }
                 return .row(region.edge, rowID: row.id, index: index(in: row, at: point.x))
             }
+            let side = frame.rect(of: region.edge)
+            let grid = BrowserLayoutGrid(width: side.width)
+            let held = dragged.flatMap { frames.pieces[$0.id] }.map { $0.width * grab.x } ?? 0
+            let start = side.minX + BrowserLayoutGrid.inset
+            let column = Int(((point.x - held - start) / grid.pitch).rounded())
+            let lines = lines(of: region)
             // Counted among the items once the dragged one is lifted out, as
             // the move inserts it.
-            var index = 0
-            for item in region.items.filter({ !isDragged($0) }) {
-                guard let rect = frames.item(item), point.y > rect.midY else { continue }
-                index += 1
+            let index = lines.filter { point.y > $0.band.midY }.reduce(0) { $0 + $1.items.count }
+            guard let line = lines.first(where: { $0.takes(point) }), let item = line.items.first else {
+                return .column(region.edge, index: index, column: column)
             }
-            return .column(region.edge, index: index)
+            return .line(
+                region.edge, beside: item.id, index: index, column: column,
+                over: min(max(Int(((point.x - start) / grid.pitch).rounded(.down)), 0), grid.count - 1))
+        }
+
+        /// Whether the dragged piece goes in the row drawn at `rect` from
+        /// `point`: a button anywhere over it, and any other piece a row
+        /// takes over its middle, so it still goes above or below the row.
+        private func takesRow(_ rect: CGRect, at point: CGPoint) -> Bool {
+            guard let dragged, dragged.kind.sharesRows else { return false }
+            return rect.insetBy(dx: 0, dy: dragged.kind.isControl ? 0 : rect.height / 4).contains(point)
+        }
+
+        /// The lines down the side `region` draws, from its top, each with
+        /// what stands on it once the dragged piece is lifted out.
+        private func lines(of region: LayoutRegion) -> [Line] {
+            var lines: [Line] = []
+            for item in region.items {
+                guard let rect = frames.item(item) else { continue }
+                if lines.last?.band.minY != rect.minY { lines.append(Line(band: rect)) }
+                lines[lines.count - 1].add(isDragged(item) ? nil : BrowserLayoutPlan.identity(item), at: rect)
+            }
+            return lines
         }
 
         /// The place in `row` before the first piece whose middle lies past `x`,
@@ -159,10 +221,12 @@ struct BrowserLayoutEditorTargeting {
 
     // MARK: - Actions - Targeting
 
-    /// Where `dragged` lands at `point`, in `base`, the layout the core
-    /// holds, which every move is made over.
-    func target(at point: CGPoint, base: DeviceLayout, dragged: LayoutPiece?) -> BrowserLayoutEditorSession.Target? {
-        let aim = Aim(targeting: self, base: base, dragged: dragged)
+    /// Where `dragged` lands at `point`, held there by `grab`, in `base`, the
+    /// layout the core holds, which every move is made over.
+    func target(
+        at point: CGPoint, base: DeviceLayout, dragged: LayoutPiece?, grab: UnitPoint
+    ) -> BrowserLayoutEditorSession.Target? {
+        let aim = Aim(targeting: self, base: base, dragged: dragged, grab: grab)
         return aim.target(at: point)
     }
 }

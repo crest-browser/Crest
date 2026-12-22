@@ -87,6 +87,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         /// cell, or nil for the cell's own.
         let laidOut: CGSize?
         let followsPinnedTabs: Bool
+        /// Whether the open tabs stand under the Space's title, which another
+        /// piece naming the Space may hide.
+        let showsSpaceTitle: Bool
         /// The button carried out of or into a field, which the field leaves
         /// a gap for.
         let carried: UUID?
@@ -151,7 +154,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     var cells: [UUID: PieceCell] = [:]
     /// What each cell draws, so a cell redraws only when that changes:
     /// the piece, its form, and for the Space's open tabs down a side,
-    /// whether its pinned tabs stand above them.
+    /// whether its pinned tabs and its title stand above them.
     private var drawn: [UUID: Drawing] = [:]
     /// Each region's section, by its edge or corner.
     private var sections: [String: SectionCell] = [:]
@@ -458,6 +461,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let drawing = Drawing(
             piece: piece, form: form, line: line, laidOut: laidOut,
             followsPinnedTabs: piece.kind.role.countsTabRows && plan.followsPinnedTabs(piece),
+            showsSpaceTitle: piece.kind.role.countsTabRows && plan.showsSpaceTitle,
             carried: piece.kind.holdsButtons ? session.drag?.piece.id : nil)
         if let cell = cells[piece.id] {
             if redraws || drawn[piece.id] != drawing {

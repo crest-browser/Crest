@@ -27,7 +27,7 @@ struct BrowserLayoutComponentSamples {
     static func columnPiece(of kind: LayoutPieceKind) -> LayoutPiece {
         LayoutPiece(
             id: UUID(uuid: UUID_NULL), kind: kind, units: max(1, kind.side?.standard ?? 1), grows: false, breadth: 0,
-            weight: 1, holds: nil, lead: 0)
+            weight: 1, holds: nil, lead: 0, startsLine: false, hidesTitle: false)
     }
 
     /// `piece` as a piece of its kind starts down a sidebar, holding what it

@@ -10,6 +10,7 @@ extension LayoutTarget {
         func layoutCornerHandleTarget(_ value: LayoutCornerHandleTarget) -> LayoutEdge? { nil }
         func layoutCornerTarget(_ value: LayoutCornerTarget) -> LayoutEdge? { nil }
         func layoutFieldTarget(_ value: LayoutFieldTarget) -> LayoutEdge? { nil }
+        func layoutLineTarget(_ value: LayoutLineTarget) -> LayoutEdge? { value.edge }
         func layoutNewRowTarget(_ value: LayoutNewRowTarget) -> LayoutEdge? { value.edge }
         func layoutOpenEdgeTarget(_ value: LayoutOpenEdgeTarget) -> LayoutEdge? { value.edge }
         func layoutRowTarget(_ value: LayoutRowTarget) -> LayoutEdge? { value.edge }
@@ -23,6 +24,7 @@ extension LayoutTarget {
         func layoutCornerHandleTarget(_ value: LayoutCornerHandleTarget) -> LayoutCorner? { value.corner }
         func layoutCornerTarget(_ value: LayoutCornerTarget) -> LayoutCorner? { value.corner }
         func layoutFieldTarget(_ value: LayoutFieldTarget) -> LayoutCorner? { nil }
+        func layoutLineTarget(_ value: LayoutLineTarget) -> LayoutCorner? { nil }
         func layoutNewRowTarget(_ value: LayoutNewRowTarget) -> LayoutCorner? { nil }
         func layoutOpenEdgeTarget(_ value: LayoutOpenEdgeTarget) -> LayoutCorner? { nil }
         func layoutRowTarget(_ value: LayoutRowTarget) -> LayoutCorner? { nil }
@@ -52,9 +54,19 @@ extension LayoutTarget {
 
     // MARK: - Actions - Making
 
-    /// Down the side along `edge`'s column, before the item at `index`.
-    static func column(_ edge: LayoutEdge, index: Int) -> LayoutTarget {
-        .layoutColumnTarget(LayoutColumnTarget(edge: edge, index: index))
+    /// Down the side along `edge`'s column, before the item at `index`, on a
+    /// line of its own with its leading edge at `column` where it names one.
+    static func column(_ edge: LayoutEdge, index: Int, column: Int? = nil) -> LayoutTarget {
+        .layoutColumnTarget(LayoutColumnTarget(edge: edge, index: index, column: column))
+    }
+
+    /// Down the side along `edge`, beside the item `itemID` on its line, the
+    /// pointer over the column `over` and the piece's leading edge at
+    /// `column`; or before the item at `index`, where that line has no room.
+    static func line(
+        _ edge: LayoutEdge, beside itemID: UUID, index: Int, column: Int, over: Int
+    ) -> LayoutTarget {
+        .layoutLineTarget(LayoutLineTarget(edge: edge, itemID: itemID, index: index, column: column, over: over))
     }
 
     /// Into the row `rowID` along `edge`, before the piece at `index`.

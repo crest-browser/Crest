@@ -60,6 +60,8 @@ public sealed partial class BrowserContractsTests {
         var pins = Piece(shown, LayoutPieceKind.PinnedTabs);
         // Only the columns left empty before it change.
         var narrowed = Changed(app, shown, new SizeLayoutPiece(pins.Id, pins.Units, pins.Grows, Breadth: 2, Lead: 0));
+        // The columns it gives up stay free, and nothing below it moves up.
+        Assert.Equal([(pins.Id, 0, 2)], Lines(narrowed).Single(line => line.Any(place => place.Id == pins.Id)));
         var moved = Changed(app, narrowed, new SizeLayoutPiece(pins.Id, pins.Units, pins.Grows, Breadth: 2, Lead: 1));
         Assert.Equal(1, Piece(moved, LayoutPieceKind.PinnedTabs).Lead);
 
@@ -76,6 +78,143 @@ public sealed partial class BrowserContractsTests {
         // A place the layout no longer has leaves the piece where it stands.
         var aimed = new MoveLayoutPiece(pins, new LayoutRowTarget(LayoutEdge.Leading, Guid.NewGuid(), 0));
         Assert.Empty(app.Send(new ChangeDeviceLayout(aimed, LayoutFacts, back.Revision)).OfType<DeviceLayoutChanged>());
+    }
+
+    /// The items down the leading side of `layout`, each line as the first
+    /// column and the columns of each of its pieces.
+    private static List<List<(Guid Id, int First, int Columns)>> Lines(DeviceLayout layout) {
+        var side = layout.Region(LayoutEdge.Leading);
+        return [.. new CrestCore.Application.LayoutSideColumn(side.Items, LayoutFacts.Columns(side.Extent), inRail: false).Lines().Lines
+            .Select(line => line.Places.Select(place => (place.ItemId, place.First, place.Columns)).ToList())];
+    }
+
+    [Fact]
+    public void APieceKeepsItsWidthAndTheColumnItIsPutOnAndMovesNothingOnAnotherLine() {
+        using var directory = new StorageDirectory();
+        DeviceLayout kept;
+        Guid space, selector;
+        {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            var shown = Layout(app.Send(new AdoptDeviceLayout()));
+            (space, selector) = (Guid.NewGuid(), Guid.NewGuid());
+            var end = shown.Region(LayoutEdge.Leading).Items.Count;
+            LayoutPiece New(Guid id, LayoutPieceKind kind) => new(id, kind, Units: 0, Grows: false);
+            shown = Changed(app, shown, new MoveLayoutPiece(New(space, LayoutPieceKind.FlexibleSpace), new LayoutColumnTarget(LayoutEdge.Leading, end, 0)));
+            shown = Changed(app, shown, new SizeLayoutPiece(space, Units: 1, Grows: true, Breadth: 2, Lead: 0));
+            var others = Lines(shown).SkipLast(1).ToList();
+            // Beside the room, it takes the columns the room leaves it.
+            shown = Changed(app, shown, new MoveLayoutPiece(New(selector, LayoutPieceKind.SpaceSelector),
+                new LayoutLineTarget(LayoutEdge.Leading, space, end, Column: 3, Over: 4)));
+            Assert.Equal([(space, 0, 2), (selector, 2, 4)], Lines(shown)[^1]);
+            // What the room gives up stays empty beside it, and is what it
+            // takes back before it pushes anything along.
+            shown = Changed(app, shown, new SizeLayoutPiece(space, Units: 1, Grows: true, Breadth: 1, Lead: 0));
+            Assert.Equal([(space, 0, 1), (selector, 2, 4)], Lines(shown)[^1]);
+            shown = Changed(app, shown, new SizeLayoutPiece(space, Units: 1, Grows: true, Breadth: 3, Lead: 0));
+            Assert.Equal([(space, 0, 3), (selector, 3, 3)], Lines(shown)[^1]);
+            shown = Changed(app, shown, new SizeLayoutPiece(space, Units: 1, Grows: true, Breadth: 2, Lead: 0));
+            Assert.Equal([(space, 0, 2), (selector, 3, 3)], Lines(shown)[^1]);
+            shown = Changed(app, shown, new SizeLayoutPiece(selector, Units: 1, Grows: false, Breadth: 0, Lead: 0));
+            Assert.Equal([(space, 0, 2), (selector, 2, 4)], Lines(shown)[^1]);
+            // Narrowed, then put on a line of its own, it keeps its width
+            // and the column it was put on, and the room stays where it was.
+            shown = Changed(app, shown, new SizeLayoutPiece(selector, Units: 1, Grows: false, Breadth: 2, Lead: 0));
+            shown = Changed(app, shown, new MoveLayoutPiece(Piece(shown, LayoutPieceKind.SpaceSelector),
+                new LayoutColumnTarget(LayoutEdge.Leading, end + 1, Column: 2)));
+            Assert.Equal([(space, 0, 2)], Lines(shown)[^2]);
+            Assert.Equal([(selector, 2, 2)], Lines(shown)[^1]);
+            Assert.Equal(others, Lines(shown).SkipLast(2));
+            kept = shown;
+        }
+        {
+            var (relaunched, _, _) = DeviceApp(directory);
+            using var disposal = relaunched;
+            var shown = Layout(relaunched.Send(new AdoptDeviceLayout()));
+            Assert.Equal(Lines(kept), Lines(shown));
+            // Beside a button the two make a row, and the room stays before it.
+            shown = Changed(relaunched, shown, new MoveLayoutPiece(new(Guid.NewGuid(), LayoutPieceKind.History, Units: 0, Grows: false),
+                new LayoutLineTarget(LayoutEdge.Leading, space, 0, Column: 4, Over: 4)));
+            var row = Assert.Single(shown.Region(LayoutEdge.Leading).Items.OfType<LayoutRow>(), row => row.Pieces().Any(piece => piece.Id == space));
+            Assert.Equal([LayoutPieceKind.FlexibleSpace, LayoutPieceKind.History], row.Pieces().Select(piece => piece.Kind));
+            Assert.Equal([(selector, 2, 2)], Lines(shown)[^1]);
+        }
+    }
+
+    [Fact]
+    public void AHiddenSpaceTitleIsKeptStandsOnlyBesideASpaceSelectorAndLeavesNoSavedTabOutOfReach() {
+        using var directory = new StorageDirectory();
+        Guid space;
+        var saved = Guid.NewGuid();
+        {
+            var (app, workspace, spaces) = DeviceApp(directory);
+            using var disposal = app;
+            space = SpaceId(spaces[0]!);
+            app.Send(new OpenTab(workspace, Guid.NewGuid(), space, saved, new TabContent("https://example.com/", View: null, "Example"),
+                TabPlacement.Saved, AfterTabId: null, Shows: false));
+            app.Send(new ExpandSavedTabs(workspace, space, IsExpanded: false));
+            var shown = Layout(app.Send(new AdoptDeviceLayout()));
+            var tabs = Piece(shown, LayoutPieceKind.OpenTabs);
+            // Nothing else names the Space, so its title stays.
+            shown = Changed(app, shown, new HideLayoutTitle(tabs.Id, Hides: true));
+            Assert.True(app.Query(new DescribeLayout(shown)).ShowsSpaceTitle);
+            var folded = app.Workspace(workspace).Current.KnownSpace(space);
+            Assert.Equal(folded.Stops(), folded.Drawn(shown).Stops());
+            Changed(app, shown, new AddLayoutPiece(LayoutPieceKind.SpaceSelector, Guid.NewGuid()));
+        }
+        {
+            var (relaunched, workspace, _) = DeviceApp(directory);
+            using var disposal = relaunched;
+            var shown = Layout(relaunched.Send(new AdoptDeviceLayout()));
+            Assert.False(relaunched.Query(new DescribeLayout(shown)).ShowsSpaceTitle);
+            // With no title to unfold them, the folded saved tabs are steps too.
+            var folded = relaunched.Workspace(workspace).Current.KnownSpace(space);
+            Assert.DoesNotContain(folded.Stops(), row => row.Members.Contains(saved));
+            Assert.Contains(folded.Drawn(shown).Stops(), row => row.Members.Contains(saved));
+        }
+    }
+
+    [Fact]
+    public void AWindowGoesBackToAFoldedSavedTabOnlyWhileNoSpaceTitleFoldsIt() {
+        var fixture = new BatchSpace();
+        var tabs = fixture.Session["spaces"]![0]!["tabs"]!.AsArray();
+        // A pinned tab always shows, and would be what the Space falls back to.
+        tabs.Remove(tabs.Single(tab => tab!["id"]!["rawValue"]!.GetValue<string>() == SwiftId(fixture.Pinned)["rawValue"]!.GetValue<string>()));
+        using var device = new TestDevice(fixture.Session);
+        var window = device.Open(fixture.Space, (fixture.Space, fixture.Open));
+        var elsewhere = device.Open(fixture.Other, (fixture.Other, fixture.Resident));
+        device.Send(new ExpandSavedTabs(device.Workspace, fixture.Space, IsExpanded: false));
+        Guid? Closing(Guid closed) {
+            foreach (var tab in new[] { fixture.Saved, closed }) {
+                device.Send(new ShowTab(window, fixture.Space, tab));
+                Load(device, window, fixture.Space, tab);
+            }
+            device.Send(new CloseTab(device.Workspace, window, fixture.Space, closed));
+            return device.Tab(window, fixture.Space);
+        }
+        Guid? Entered() => device.Shown(elsewhere).Cards.SingleOrDefault(cards => cards.SpaceId == fixture.Space)?.TabIds.Single();
+
+        Assert.Null(Closing(fixture.Last));
+        var shown = Layout(device.Send(new AdoptDeviceLayout()));
+        void Change(LayoutEdit edit) => shown = Layout(device.Send(new ChangeDeviceLayout(edit, LayoutFacts, shown.Revision)));
+        Change(new AddLayoutPiece(LayoutPieceKind.SpaceSelector, Guid.NewGuid()));
+        Change(new HideLayoutTitle(Piece(shown, LayoutPieceKind.OpenTabs).Id, Hides: true));
+        Assert.Equal(fixture.Saved, Closing(fixture.Open));
+
+        // With no open tab left, the saved one is what the Space falls back
+        // to and what another window enters it on, until its title is back.
+        device.Send(new ShowTab(window, fixture.Space, fixture.Left));
+        device.Send(new ClearCurrentTabs(device.Workspace, window, fixture.Space, Guid.NewGuid(), KeepsShownTab: false));
+        Assert.Equal(fixture.Saved, device.Tab(window, fixture.Space));
+        Assert.Equal(fixture.Saved, Entered());
+        shown = Layout(device.Send(new UndoLayoutChange(shown.Revision)));
+        Assert.Null(Entered());
+        shown = Layout(device.Send(new RedoLayoutChange(shown.Revision)));
+        Assert.Equal(fixture.Saved, Entered());
+        device.Send(new ShowSpace(elsewhere, fixture.Space));
+        Assert.Equal(fixture.Saved, device.Tab(elsewhere, fixture.Space));
+        // What the layout shows is never kept as the Space's own choice.
+        Assert.False(device.Authority.Current.KnownSpace(fixture.Space).Settings.IsSavedTabsExpanded);
     }
 
     [Fact]

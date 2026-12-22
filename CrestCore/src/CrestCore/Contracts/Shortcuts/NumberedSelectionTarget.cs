@@ -62,7 +62,7 @@ public sealed class NumberedSelectionTarget {
         int index = number - 1;
         if (index < 0 || run.Window is not { } window || run.Workspace is not { } workspace) return;
         IReadOnlyList<Guid> stops = run.ShownSpace is { } space
-            ? [.. space.Stops().Select(stop => stop.Members[0])]
+            ? [.. run.App.Device.Drawn(space).Stops().Select(stop => stop.Members[0])]
             : [];
         IReadOnlyList<Guid> spaces = [.. Window.Showable(workspace.Current).Select(showable => showable.Id)];
         var choices = new NumberedChoices(run.ShownSpace?.Id ?? Guid.Empty, stops, spaces);

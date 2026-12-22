@@ -207,15 +207,10 @@ internal sealed class WindowLayoutPass {
     private Bar? BarAlong(LayoutEdge edge) => edge == LayoutEdge.Top ? top : edge == LayoutEdge.Bottom ? bottom : null;
 
     /// Whether the bar along `region` hides until the pointer reveals it: as
-    /// its region says, or for now with the sidebar or for the page only.
-    /// One beside a corner of its own stays, as the corner would otherwise
-    /// stand alone, and a top bar that starts with the window's buttons
-    /// stays as they are the window's own, though it goes for now with the
-    /// sidebar or for the page only.
-    private bool BarHides(LayoutRegion region) {
-        var ownsCorner = layout.Corners.Any(corner => corner.Corner.Bar == region.Edge && corner.Owner.HoldsPieces);
-        return !ownsCorner && (Conceals(region) || (region.AutoHides && !region.StartsWithWindowButtons()));
-    }
+    /// its region says, or for now with the sidebar or for the page only,
+    /// unless the layout keeps it shown. A top bar takes the window's
+    /// buttons it starts with along, as the sidebar does.
+    private bool BarHides(LayoutRegion region) => !layout.KeepsShown(region.Edge) && (Conceals(region) || region.AutoHides);
 
     /// The sidebar's side and the top bar once the bar takes the pieces the
     /// side leads with that keep the window's corner, while the bar stays on

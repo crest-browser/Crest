@@ -2120,6 +2120,9 @@
     "Add" : {
 
     },
+    "Add a Space Selector to hide it." : {
+
+    },
     "Add a Sub-Space to %@" : {
 
     },
@@ -7739,6 +7742,9 @@
         }
       }
     },
+    "Hide Space Title" : {
+
+    },
     "Hide Toolbar" : {
       "localizations" : {
         "ar" : {
@@ -9821,7 +9827,7 @@
     "Not signed in" : {
 
     },
-    "Not while it holds the window’s buttons." : {
+    "Not while a corner beside it holds its own pieces." : {
 
     },
     "Not yet" : {
@@ -15690,6 +15696,9 @@
 
     },
     "The Space is no longer available." : {
+
+    },
+    "The Space Selector shows the Space. Saved tabs stay open." : {
 
     },
     "The Space that opened this Peek is no longer available." : {

@@ -65,9 +65,13 @@ public abstract record LayoutItem(Guid Id) {
 /// carries, the address field's, in order; null leaves it today's: the Site
 /// Controls at its end, unless they stand on their own. `Lead` is how many
 /// of a wide side's columns it leaves empty before it in its line, so it
-/// keeps the place it was sized to.
+/// keeps the place it was sized or moved to, and one that `StartsLine`
+/// stands on a line of its own there where it would fit on the one before.
+/// The open tabs that `HidesTitle` stand down a wide side without the shown
+/// Space's title over them, while the layout names the Space elsewhere.
 public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool Grows, int Breadth = 0, int Weight = 1,
-    IReadOnlyList<LayoutHeldButton>? Holds = null, int Lead = 0) : LayoutItem(Id) {
+    IReadOnlyList<LayoutHeldButton>? Holds = null, int Lead = 0, bool StartsLine = false,
+    bool HidesTitle = false) : LayoutItem(Id) {
     #region Static Variables
 
     /// The most units any piece is held to, whatever its kind.
@@ -92,6 +96,8 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
         if (Weight is < 1 or > MaximumWeight) return LayoutProblem.SizeOutOfRange;
         if (Breadth != 0 && !BreadthFits(place)) return LayoutProblem.SizeOutOfRange;
         if (Lead != 0 && !LeadFits(place)) return LayoutProblem.SizeOutOfRange;
+        if (StartsLine && !SharesLines(place)) return LayoutProblem.SizeOutOfRange;
+        if (HidesTitle && !Component.HasTitle) return LayoutProblem.NoForm;
         if (place.InRail && !Kind.HasRailForm) return LayoutProblem.NoForm;
         if (Kind.IsControl) return place.InSideColumn ? LayoutProblem.ControlOutsideRow : Grows ? LayoutProblem.SizeOutOfRange : null;
         var span = !place.InSideColumn ? Kind.Bar : place.InRail ? Kind.Rail : Kind.Side;
@@ -108,8 +114,11 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
 
     /// Whether the piece's `Lead` fits where it stands: down a wide side's
     /// column, fewer columns than a side has.
-    private bool LeadFits(LayoutPlace place) =>
-        place.InSideColumn && Kind.SideColumns > 0 && Lead is > 0 and < MaximumBreadth;
+    private bool LeadFits(LayoutPlace place) => SharesLines(place) && Lead is > 0 and < MaximumBreadth;
+
+    /// Whether the piece stands where it may share its line with others:
+    /// down a side's column, where its kind narrows.
+    private bool SharesLines(LayoutPlace place) => place.InSideColumn && Kind.SideColumns > 0;
 
     /// The piece at the nearest size it may stand at `place`, without what
     /// it may not keep there.
@@ -120,7 +129,9 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
             Grows = Grows && !Kind.IsControl && span?.Grows == true,
             Weight = Math.Clamp(Weight, 1, MaximumWeight),
             Breadth = Breadth != 0 && !BreadthFits(place) ? 0 : Breadth,
-            Lead = Lead != 0 && !LeadFits(place) ? 0 : Lead
+            Lead = Lead != 0 && !LeadFits(place) ? 0 : Lead,
+            StartsLine = StartsLine && SharesLines(place),
+            HidesTitle = HidesTitle && Component.HasTitle
         };
         return fitted.Component.HeldProblem(place, [], []) is null ? fitted : fitted with { Holds = null };
     }
@@ -143,10 +154,11 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
 
     public bool Equals(LayoutPiece? other) =>
         other is not null && Id == other.Id && Kind == other.Kind && Units == other.Units && Grows == other.Grows
-        && Breadth == other.Breadth && Lead == other.Lead && Weight == other.Weight && (Holds is null) == (other.Holds is null)
+        && Breadth == other.Breadth && Lead == other.Lead && StartsLine == other.StartsLine && Weight == other.Weight
+        && HidesTitle == other.HidesTitle && (Holds is null) == (other.Holds is null)
         && (Holds is null || Holds.SequenceEqual(other.Holds!));
 
-    public override int GetHashCode() => HashCode.Combine(Id, Kind, Units, Grows, Breadth, Lead, Weight, Holds?.Count ?? -1);
+    public override int GetHashCode() => HashCode.Combine(Id, Kind, Units, Grows, Breadth, HashCode.Combine(Lead, StartsLine, HidesTitle), Weight, Holds?.Count ?? -1);
 
     #endregion
 }
