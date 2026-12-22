@@ -27,7 +27,7 @@
     .getting-started {
         --guide-canvas: rgb(var(--crest-canvas-dark));
         --guide-surface: rgb(var(--crest-surface-dark));
-        --guide-line: rgb(255 253 247 / 0.22);
+        --guide-line: var(--crest-line-dark);
         --guide-secondary: rgb(255 255 255 / 0.55);
         --guide-tertiary: rgb(255 255 255 / 0.25);
         --guide-label: rgb(var(--crest-label-dark));

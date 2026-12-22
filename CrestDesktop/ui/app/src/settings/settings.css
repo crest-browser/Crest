@@ -1015,17 +1015,16 @@
 
 .space-appearance {
     display: grid;
-    --forge-tint: rgb(43 108 196);
-    --forge-line: rgb(234 223 198);
-    /* CrestBrandTheme.label: gold on cream, butter on ink. */
-    --forge-label: rgb(138 106 34);
+    --forge-tint: rgb(var(--crest-accent-light));
+    --forge-line: var(--crest-line-light);
+    --forge-label: rgb(var(--crest-label-light));
 }
 
 :where(:root[data-appearance="dark"]) {
     .space-appearance {
-        --forge-tint: rgb(79 142 224);
-        --forge-line: rgb(255 253 247 / 0.22);
-        --forge-label: rgb(242 193 78);
+        --forge-tint: rgb(var(--crest-accent-dark));
+        --forge-line: var(--crest-line-dark);
+        --forge-label: rgb(var(--crest-label-dark));
     }
 }
 
@@ -1403,7 +1402,7 @@
 .symbol-picker-done {
     border: 0;
     background: none;
-    color: rgb(79 142 224);
+    color: rgb(var(--crest-accent-dark));
     font: 600 13px var(--crest-font-system);
 }
 
@@ -1421,7 +1420,7 @@
     align-items: center;
     gap: 4px;
     --settings-primary: 255 255 255;
-    --forge-tint: rgb(79 142 224);
+    --forge-tint: rgb(var(--crest-accent-dark));
 }
 
 .symbol-choice > span {
@@ -1539,8 +1538,8 @@ button.forge-swatch.selected {
     --color-quaternary: rgb(255 255 255 / 0.16);
     --color-tertiary: rgb(255 255 255 / 0.35);
     --color-secondary: rgb(255 255 255 / 0.55);
-    --color-line: rgb(255 253 247 / 0.22);
-    --color-accent: rgb(79 142 224);
+    --color-line: var(--crest-line-dark);
+    --color-accent: rgb(var(--crest-accent-dark));
     width: 320px;
     border-radius: 20px;
     box-shadow:
@@ -1840,7 +1839,7 @@ button.forge-swatch.selected {
 }
 
 .color-spectrum-swatch.selected {
-    background: rgb(79 142 224 / 0.1);
+    background: rgb(var(--crest-accent-dark) / 0.1);
     box-shadow: inset 0 0 0 2px var(--color-accent);
 }
 
@@ -1854,7 +1853,7 @@ button.forge-swatch.selected {
 .color-slider:focus-visible,
 .angle-knob:focus-visible,
 .color-wheel-dot:focus-visible {
-    box-shadow: 0 0 0 3px rgb(79 142 224 / 0.6);
+    box-shadow: 0 0 0 3px rgb(var(--crest-accent-dark) / 0.6);
 }
 
 @media (prefers-reduced-motion: reduce) {
