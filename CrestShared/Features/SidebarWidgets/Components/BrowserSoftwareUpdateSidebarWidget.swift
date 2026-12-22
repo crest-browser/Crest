@@ -44,33 +44,7 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: CrestSpacing.extraExtraSmall) {
-                HStack(spacing: CrestSpacing.extraSmall) {
-                    headerTitle
-                        .font(.subheadline.weight(.semibold))
-                    if update.isFixture {
-                        Text("TEST")
-                            .font(CrestTypography.badge)
-                            .padding(.horizontal, CrestSpacing.extraSmall)
-                            .padding(
-                                .vertical,
-                                BrowserSidebarWidgetDeckStyle.badgeVerticalPadding
-                            )
-                            .background(
-                                CrestColor.warningFill,
-                                in: .capsule
-                            )
-                            .accessibilityLabel("Test fixture")
-                    }
-                }
-                .lineLimit(1)
-
-                if let versionLine {
-                    Text(verbatim: versionLine)
-                        .font(CrestTypography.metadata)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-
+                titleLines
                 if let version = update.version, let openReleasePage {
                     Button("What's New") { openReleasePage(version: version) }
                         .buttonStyle(.plain)
@@ -80,14 +54,48 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
                         .help("Open the update's release notes")
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(
-                .trailing,
-                canHide ? BrowserSidebarWidgetDeckStyle.quietControlDiameter + CrestSpacing.extraSmall : 0
-            )
-            .modifier(BrowserSidebarWidgetLookChevronClearance(hasHide: canHide))
             .layoutPriority(1)
         }
+    }
+
+    /// The title and the version, which stand beside the corner controls and
+    /// fade under the chevron while it shows. The link below them stays clear
+    /// of both.
+    private var titleLines: some View {
+        VStack(alignment: .leading, spacing: CrestSpacing.extraExtraSmall) {
+            HStack(spacing: CrestSpacing.extraSmall) {
+                headerTitle
+                    .font(.subheadline.weight(.semibold))
+                if update.isFixture {
+                    Text("TEST")
+                        .font(CrestTypography.badge)
+                        .padding(.horizontal, CrestSpacing.extraSmall)
+                        .padding(
+                            .vertical,
+                            BrowserSidebarWidgetDeckStyle.badgeVerticalPadding
+                        )
+                        .background(
+                            CrestColor.warningFill,
+                            in: .capsule
+                        )
+                        .accessibilityLabel("Test fixture")
+                }
+            }
+            .lineLimit(1)
+
+            if let versionLine {
+                Text(verbatim: versionLine)
+                    .font(CrestTypography.metadata)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(
+            .trailing,
+            canHide ? BrowserSidebarWidgetDeckStyle.quietControlDiameter + CrestSpacing.extraSmall : 0
+        )
+        .modifier(BrowserSidebarWidgetLookChevronClearance(hasHide: canHide))
     }
 
     @ViewBuilder
