@@ -4,40 +4,21 @@ struct BrowserShortcutSettingsView: View {
     @Environment(\.browserSettingsTabState) private var tabState
     @State private var model: BrowserShortcutSettingsModel
 
-    private let requestedSpaceID: UUID?
-    private let requestRevision: Int
-
-    init(
-        shortcuts: BrowserShortcutStore,
-        requestedSpaceID: UUID? = nil,
-        requestRevision: Int = 0
-    ) {
+    init(shortcuts: BrowserShortcutStore) {
         self.init(
             model: BrowserShortcutSettingsModel(
                 shortcuts: shortcuts,
                 searchProvider: BrowserShortcutPresentationCatalog()
-            ),
-            requestedSpaceID: requestedSpaceID,
-            requestRevision: requestRevision
+            )
         )
     }
 
-    init(
-        model: BrowserShortcutSettingsModel,
-        requestedSpaceID: UUID? = nil,
-        requestRevision: Int = 0
-    ) {
+    init(model: BrowserShortcutSettingsModel) {
         _model = State(initialValue: model)
-        self.requestedSpaceID = requestedSpaceID
-        self.requestRevision = requestRevision
     }
 
     var body: some View {
-        BrowserShortcutSettingsContent(
-            model: tabState?.retainShortcuts(model) ?? model,
-            requestedSpaceID: requestedSpaceID,
-            requestRevision: requestRevision
-        )
+        BrowserShortcutSettingsContent(model: tabState?.retainShortcuts(model) ?? model)
     }
 }
 
@@ -45,9 +26,6 @@ private struct BrowserShortcutSettingsContent: View {
     @Environment(\.locale) private var locale
     @Bindable var model: BrowserShortcutSettingsModel
     @State private var showsResetConfirmation = false
-
-    let requestedSpaceID: UUID?
-    let requestRevision: Int
 
     var body: some View {
         VStack(

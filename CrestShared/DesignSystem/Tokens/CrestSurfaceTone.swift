@@ -11,11 +11,11 @@ struct CrestSurfaceTone: Hashable, Sendable {
 
     /// As the Space the surface stands on reads: dark over a dark Space,
     /// light over a light one.
-    static let automatic = CrestSurfaceTone(name: "automatic", title: "Automatic") { scheme, _ in scheme }
-    static let light = CrestSurfaceTone(name: "light", title: "Light") { _, _ in .light }
-    static let dark = CrestSurfaceTone(name: "dark", title: "Dark") { _, _ in .dark }
+    static let automatic = CrestSurfaceTone(name: "automatic") { scheme, _ in scheme }
+    static let light = CrestSurfaceTone(name: "light") { _, _ in .light }
+    static let dark = CrestSurfaceTone(name: "dark") { _, _ in .dark }
     /// As the window reads, the same on every Space.
-    static let system = CrestSurfaceTone(name: "system", title: "System") { scheme, window in window ?? scheme }
+    static let system = CrestSurfaceTone(name: "system") { scheme, window in window ?? scheme }
     static let all = [automatic, light, dark, system]
     static let standard = automatic
 
@@ -23,7 +23,6 @@ struct CrestSurfaceTone: Hashable, Sendable {
 
     /// The persisted spelling.
     let name: String
-    let title: LocalizedStringResource
 
     /// The scheme a surface draws in over content in one scheme, in a window
     /// that reads in another when it is known.
@@ -32,11 +31,10 @@ struct CrestSurfaceTone: Hashable, Sendable {
     // MARK: - Initializers
 
     private init(
-        name: String, title: LocalizedStringResource,
+        name: String,
         scheme: @escaping @Sendable (ColorScheme, ColorScheme?) -> ColorScheme
     ) {
         self.name = name
-        self.title = title
         self.scheme = scheme
     }
 

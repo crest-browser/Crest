@@ -7,18 +7,6 @@ struct BrowserSoftwareUpdateMetadata: Equatable, Sendable {
     let build: String
     let informationURL: URL?
 
-    init(
-        title: String,
-        version: String?,
-        build: String,
-        informationURL: URL?
-    ) {
-        self.title = title
-        self.version = version
-        self.build = build
-        self.informationURL = informationURL
-    }
-
     init(appcastItem: SUAppcastItem) {
         title =
             appcastItem.title

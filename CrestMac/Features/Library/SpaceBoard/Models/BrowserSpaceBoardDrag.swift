@@ -150,10 +150,6 @@ final class BrowserSpaceBoardDrag {
         return (carry.liftedID, placement)
     }
 
-    /// Whether the card of `spaceID` was let go and is still settling into
-    /// its place.
-    func isSettling(_ spaceID: UUID) -> Bool { settlingIDs.contains(spaceID) }
-
     /// Takes the cards let go off the top once they lie in their places.
     func finishSettling() {
         settlingIDs = []

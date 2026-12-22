@@ -21,9 +21,6 @@ struct CrestChromeButtonStyle: ButtonStyle {
     var restsOnMaterial = false
     /// Draws the surface of a control that is on, for a toggle.
     var isSelected = false
-    /// Lays a control that is on, or pressed, on Crest's light paper, as the
-    /// sidebar's selected tab is, rather than on the material.
-    var selectsOnPaper = false
     /// How far past its surface the control takes presses on every side, for
     /// a small control that still needs a full hit target.
     var hitOutset: CGFloat = 0
@@ -60,7 +57,6 @@ struct CrestChromeButtonStyle: ButtonStyle {
                     showsRestingFill: showsRestingFill,
                     restsOnMaterial: restsOnMaterial,
                     isSelected: isSelected,
-                    selectsOnPaper: selectsOnPaper,
                     hitOutset: hitOutset,
                     tint: tint
                 )
@@ -75,7 +71,6 @@ private struct CrestChromeButtonSurface: ViewModifier {
     let showsRestingFill: Bool
     let restsOnMaterial: Bool
     let isSelected: Bool
-    let selectsOnPaper: Bool
     let hitOutset: CGFloat
     let tint: Color?
 
@@ -95,8 +90,7 @@ private struct CrestChromeButtonSurface: ViewModifier {
                 isSelected: isSelected,
                 cornerRadius: cornerRadius,
                 isPressed: isPressed,
-                showsRestingSurface: restsOnMaterial,
-                selectsOnPaper: selectsOnPaper
+                showsRestingSurface: restsOnMaterial
             )
             .background {
                 if showsRestingFill {

@@ -108,7 +108,6 @@ final class BrowserSplitCardLiftState {
         lift = BrowserSplitCardLift(
             token: token,
             tabID: tabID,
-            originIndex: originIndex,
             cardSize: cardFrame.size,
             grabFraction: BrowserSplitCardLift.grabFraction(
                 pointer: pointer,

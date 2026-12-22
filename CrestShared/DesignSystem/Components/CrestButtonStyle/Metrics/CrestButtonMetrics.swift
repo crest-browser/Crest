@@ -23,7 +23,6 @@ enum CrestButtonMetrics {
     static let quietStrokeWidth: CGFloat = 0.75
     static let prominentStrokeWidth: CGFloat = 1.25
 
-    static let inkStrokeOpacity = CrestBrandTheme.lineLightOpacity
     static let pressedFillOpacity = 0.78
     /// The primary pill at rest, short of full so hovering lifts it.
     static let primaryRestFill = 0.92

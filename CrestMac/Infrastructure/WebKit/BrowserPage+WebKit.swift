@@ -119,11 +119,7 @@ extension BrowserPage {
             downloadSourceStore.record(activation)
             return
         }
-        linkContextCapture.record(
-            body: scriptMessage.body,
-            documentURL: scriptMessage.frameInfo.request.url,
-            isMainFrame: scriptMessage.frameInfo.isMainFrame
-        )
+        linkContextCapture.record(body: scriptMessage.body)
     }
 }
 

@@ -33,7 +33,6 @@ enum CrestBrandPalette {
     static let markShadowComponents = CrestColorComponents(red: 6, green: 10, blue: 20)
 
     static let ink = inkComponents.color
-    static let cinder = cinderComponents.color
     static let paper = paperComponents.color
     static let crestBlue = crestBlueComponents.color
     static let butter = butterComponents.color

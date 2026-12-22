@@ -115,17 +115,3 @@ extension BrowserWindowRootModel {
         layoutPersistence.commitSplitLayout(resize)
     }
 }
-
-// MARK: - Actions - Downloads
-
-extension BrowserWindowRootModel {
-    var selectedUtilityDownloads: [DownloadState] {
-        guard let profileID = browser.shownSpace?.profileID else { return [] }
-        return pages.downloadCenter.items(for: profileID)
-    }
-
-    var newUtilityDownloads: [DownloadState] {
-        guard let profileID = browser.shownSpace?.profileID else { return [] }
-        return pages.downloadCenter.unacknowledgedItems(for: profileID)
-    }
-}

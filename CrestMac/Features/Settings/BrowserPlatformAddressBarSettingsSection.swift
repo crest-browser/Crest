@@ -8,7 +8,6 @@ struct BrowserPlatformAddressBarSettingsSection: View {
     // MARK: - Variables
 
     @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let placement = CrestSettingValue(

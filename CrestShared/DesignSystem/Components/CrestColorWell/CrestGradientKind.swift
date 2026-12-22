@@ -12,7 +12,7 @@ struct CrestGradientKind: Hashable, Sendable, Identifiable {
 
     /// The colors run from one edge to the other, at the fill's direction.
     static let linear = CrestGradientKind(
-        name: "linear", title: "Linear", takesDirection: true, closesLoop: false,
+        name: "linear", closesLoop: false,
         draws: { gradient, degrees in
             let unit = UnitPoint.along(degrees)
             return AnyShapeStyle(LinearGradient.linearGradient(gradient, startPoint: unit.opposite, endPoint: unit))
@@ -20,7 +20,7 @@ struct CrestGradientKind: Hashable, Sendable, Identifiable {
 
     /// The first color sits in the middle, and the others ring out from it.
     static let radial = CrestGradientKind(
-        name: "radial", title: "Radial", takesDirection: false, closesLoop: false,
+        name: "radial", closesLoop: false,
         draws: { gradient, _ in
             AnyShapeStyle(EllipticalGradient.ellipticalGradient(gradient, center: .center))
         })
@@ -28,7 +28,7 @@ struct CrestGradientKind: Hashable, Sendable, Identifiable {
     /// The colors turn around the middle, starting at the fill's direction,
     /// and come back to the first.
     static let angular = CrestGradientKind(
-        name: "angular", title: "Angular", takesDirection: true, closesLoop: true,
+        name: "angular", closesLoop: true,
         draws: { gradient, degrees in
             AnyShapeStyle(AngularGradient.conicGradient(gradient, center: .center, angle: .degrees(degrees)))
         })
@@ -39,9 +39,6 @@ struct CrestGradientKind: Hashable, Sendable, Identifiable {
 
     /// The persisted spelling.
     let name: String
-    let title: LocalizedStringResource
-    /// Whether the kind runs in a direction the person can turn.
-    let takesDirection: Bool
     /// Whether the colors come back around to the first.
     let closesLoop: Bool
     var id: String { name }
@@ -50,12 +47,10 @@ struct CrestGradientKind: Hashable, Sendable, Identifiable {
     // MARK: - Initializers
 
     private init(
-        name: String, title: LocalizedStringResource, takesDirection: Bool, closesLoop: Bool,
+        name: String, closesLoop: Bool,
         draws: @escaping @Sendable (AnyGradient, Double) -> AnyShapeStyle
     ) {
         self.name = name
-        self.title = title
-        self.takesDirection = takesDirection
         self.closesLoop = closesLoop
         self.draws = draws
     }

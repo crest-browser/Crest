@@ -30,9 +30,6 @@ struct BrowserMacApplicationAction: Hashable {
         name: "translate-page", title: "Translate Page", symbol: "translate", offeredWith: .toggleTranslationToolbar,
         isEnabled: { $0.pageActions?.canPerform(.toggleTranslationToolbar) == true },
         perform: { $0.pageActions?.translatePage() })
-    static let all: [BrowserMacApplicationAction] = [
-        about, updates, settings, stopAllAgents, gettingStarted, translatePage,
-    ]
 
     // MARK: - Variables
 

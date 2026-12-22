@@ -29,9 +29,6 @@ struct CrestSurfaceMaterial: Hashable, Sendable {
     let title: LocalizedStringResource
     let material: Material
 
-    /// Where this material sits in ``all``.
-    var position: Int { Self.all.firstIndex(of: self) ?? 0 }
-
     // MARK: - Initializers
 
     private init(name: String, title: LocalizedStringResource, material: Material) {
@@ -44,11 +41,6 @@ struct CrestSurfaceMaterial: Hashable, Sendable {
 
     static func named(_ name: String?) -> CrestSurfaceMaterial? {
         all.first { $0.name == name }
-    }
-
-    /// The material at `position` in ``all``, held to its ends.
-    static func at(position: Int) -> CrestSurfaceMaterial {
-        all[min(max(position, 0), all.count - 1)]
     }
 }
 

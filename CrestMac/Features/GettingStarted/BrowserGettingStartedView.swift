@@ -6,7 +6,6 @@ struct BrowserGettingStartedView: View {
     /// only once the window it hands to shows the guide.
     private(set) static var presentations = 0
 
-    let openURL: (URL) -> Void
     @Bindable var state: BrowserGettingStartedState
     private var practice: BrowserGettingStartedPractice { state.practice }
     private var chapter: BrowserGettingStartedChapter {
@@ -18,9 +17,8 @@ struct BrowserGettingStartedView: View {
         nonmutating set { state.lesson = newValue }
     }
 
-    init(state: BrowserGettingStartedState = BrowserGettingStartedState(), openURL: @escaping (URL) -> Void) {
+    init(state: BrowserGettingStartedState = BrowserGettingStartedState()) {
         self.state = state
-        self.openURL = openURL
     }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Whether the guide shows in a browser window of its own, rather than

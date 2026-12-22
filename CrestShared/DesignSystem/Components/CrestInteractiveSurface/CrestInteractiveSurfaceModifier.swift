@@ -166,7 +166,6 @@ private struct CrestHoverSurfaceModifier: ViewModifier {
     let showsRestingSurface: Bool
     let selectedBorderColor: Color
     let selectedBorderWidth: CGFloat
-    let selectsOnPaper: Bool
 
     @Environment(\.isEnabled) private var isEnabled
     @State private var isHovering = false
@@ -181,8 +180,7 @@ private struct CrestHoverSurfaceModifier: ViewModifier {
                     isPressed: isPressed && isEnabled,
                     showsRestingSurface: showsRestingSurface,
                     selectedBorderColor: selectedBorderColor,
-                    selectedBorderWidth: selectedBorderWidth,
-                    selectionPaper: selectsOnPaper ? .opaque : nil
+                    selectedBorderWidth: selectedBorderWidth
                 )
             )
             .onHover { isHovering = $0 }
@@ -222,8 +220,7 @@ extension View {
         showsRestingSurface: Bool = false,
         selectedBorderColor: Color = CrestColor.selectedBorder,
         selectedBorderWidth: CGFloat =
-            CrestInteractiveSurfaceMetrics.defaultSelectedBorderWidth,
-        selectsOnPaper: Bool = false
+            CrestInteractiveSurfaceMetrics.defaultSelectedBorderWidth
     ) -> some View {
         modifier(
             CrestHoverSurfaceModifier(
@@ -232,8 +229,7 @@ extension View {
                 isPressed: isPressed,
                 showsRestingSurface: showsRestingSurface,
                 selectedBorderColor: selectedBorderColor,
-                selectedBorderWidth: selectedBorderWidth,
-                selectsOnPaper: selectsOnPaper
+                selectedBorderWidth: selectedBorderWidth
             )
         )
     }

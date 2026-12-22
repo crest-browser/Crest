@@ -47,12 +47,8 @@ enum BrowserShortcutSettingsPresentation {
 }
 
 extension BrowserShortcutPendingConflict {
-    var messageResource: LocalizedStringResource {
-        messageResource()
-    }
-
     func messageResource(
-        locale: Locale = .current
+        locale: Locale
     ) -> LocalizedStringResource {
         let resource: LocalizedStringResource
         if conflictingCommands.count == 1,
@@ -76,12 +72,8 @@ extension BrowserShortcutPendingConflict {
 }
 
 extension BrowserShortcutValidationIssue {
-    var messageResource: LocalizedStringResource {
-        messageResource()
-    }
-
     func messageResource(
-        locale: Locale = .current
+        locale: Locale
     ) -> LocalizedStringResource {
         let resource: LocalizedStringResource =
             switch self {
@@ -114,10 +106,8 @@ enum BrowserShortcutSettingsAccessibilityID {
 
 enum BrowserShortcutSettingsMetrics {
     static let contentSpacing: CGFloat = 12
-    static let controlSpacing: CGFloat = 10
     static let rowSpacing: CGFloat = 12
     static let rowVerticalPadding: CGFloat = 3
-    static let spacePickerWidth: CGFloat = 150
     static let recorderWidth: CGFloat = 116
     static let recorderHeight: CGFloat = 28
     static let actionSize: CGFloat = 28
