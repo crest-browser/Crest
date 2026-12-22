@@ -55,7 +55,7 @@ struct BrowserTabStatusBadgeHost: ViewModifier {
                 tab.flatMap { BrowserTabStatus.marks(of: $0).first }
             }
         let hasActiveBadge = mark != nil && tab != nil
-        let replacesIcon = hasActiveBadge && BrowserDeviceAppearanceStore.shared.tabs.statusStyle == .icon
+        let replacesIcon = hasActiveBadge && BrowserDeviceAppearanceStore.shared.tabs.statusStyle.replacesIcon
         content
             .environment(\.tabFaviconBadgeIsTaken, hasActiveBadge && !replacesIcon && anchor.takesFaviconCorner)
             .environment(\.tabFaviconIsReplaced, replacesIcon)

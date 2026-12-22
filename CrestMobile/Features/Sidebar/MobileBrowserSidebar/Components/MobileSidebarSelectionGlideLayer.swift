@@ -88,7 +88,7 @@ struct MobileSidebarSelectionGlideLayer: View {
         else { return nil }
         let appearance = BrowserDeviceAppearanceStore.shared.tabs
         let isSplitMember = tab.splitGroupID != nil
-        let separation = BrowserSidebarDensity.current.rowSeparation(hasBorders: appearance.borders == .all)
+        let separation = BrowserSidebarDensity.current.rowSeparation(hasBorders: appearance.borders.bordersEveryTab)
         let branding = spacePresentation?.branding ?? context.space.settings.look
         return BrowserSidebarSelectionGlide.Pose(
             frame: row.insetBy(

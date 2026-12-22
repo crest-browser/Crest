@@ -18,19 +18,12 @@ final class BrowserTabAppearance {
     /// that its ink text falls below 4.5:1, even over the darkest sidebar.
     nonisolated static let selectedTabOpacityRange = 0.5...1.0
 
-    // MARK: - Types
-
-    enum Borders: String, Codable, CaseIterable { case selected, pinned, all }
-    /// How a tab shows a status its page is in, such as playing sound: as a
-    /// badge on its icon, or in place of its icon.
-    enum StatusStyle: String, Codable, CaseIterable { case badge, icon }
-
     // MARK: - Variables
 
-    var borders: Borders = .selected { didSet { changed() } }
+    var borders = DeviceAppearance.default.tabs.borders { didSet { changed() } }
     var outlinesSelectedTabs = false { didSet { changed() } }
     /// What the selected tab and the selected pin are drawn on.
-    var selectedTabStyle = BrowserSelectedTabStyle.standard { didSet { changed() } }
+    var selectedTabStyle = DeviceAppearance.default.tabs.selectedTabStyle { didSet { changed() } }
     /// How opaque the paper under the selected tab and pin is, where
     /// ``selectedTabStyle`` lies on paper.
     var selectedTabOpacity = CrestOpacity.selectedTabPaper { didSet { changed() } }
@@ -43,7 +36,8 @@ final class BrowserTabAppearance {
     var pinGlow: Double = 0 { didSet { changed() } }
     var hoverFill: Double = 0 { didSet { changed() } }
     var color: BrandColor? { didSet { changed() } }
-    var statusStyle: StatusStyle = .badge { didSet { changed() } }
+    /// How a tab shows a status its page is in, such as playing sound.
+    var statusStyle = DeviceAppearance.default.tabs.statusStyle { didSet { changed() } }
     /// Whether a tab playing sound shows bars across it.
     var showsAudioVisualizer = true { didSet { changed() } }
     /// Called after any choice changes, so its owner can save it.
@@ -71,15 +65,6 @@ final class BrowserTabAppearance {
 /// choice as ``BrowserTabAppearance`` is.
 @MainActor @Observable
 final class BrowserAddressAppearance {
-    /// What the field shows of a page's address while it is not being edited.
-    enum Display: String, Codable, CaseIterable {
-        /// The site over its path, on two lines.
-        case twoLines
-        /// The site and its path on one line, cut short after the site.
-        case oneLine
-        /// The site alone.
-        case siteOnly
-    }
     var fill: Double = 0 { didSet { changed() } }
     var border: Double = 0 { didSet { changed() } }
     var usesAccentWhenEditing = false { didSet { changed() } }
@@ -93,7 +78,8 @@ final class BrowserAddressAppearance {
     /// Whether a live site's address field offers a button that copies its
     /// URL, beside Site Controls. Only the Mac's sidebar field draws it.
     var showsCopyURLButton = false { didSet { changed() } }
-    var display: Display = .twoLines { didSet { changed() } }
+    /// What the field shows of a page's address while it is not being edited.
+    var display = DeviceAppearance.default.address.display { didSet { changed() } }
     var color: BrandColor? { didSet { changed() } }
     /// Called after any choice changes, so its owner can save it.
     @ObservationIgnored var changed: () -> Void = {}
@@ -111,12 +97,12 @@ extension BrowserTabAppearance: @MainActor Codable {
     convenience init(from decoder: Decoder) throws {
         self.init()
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        borders = (try? values.decode(Borders.self, forKey: .borders)) ?? .selected
+        borders = (try? values.decode(TabBorderScope.self, forKey: .borders)) ?? borders
         outlinesSelectedTabs = (try? values.decode(Bool.self, forKey: .outlinesSelectedTabs)) ?? false
         // Choices saved before the style existed, or by a later build with a
         // style this one does not know, take the standard style.
         selectedTabStyle =
-            (try? values.decode(BrowserSelectedTabStyle.self, forKey: .selectedTabStyle)) ?? .standard
+            (try? values.decode(SelectedTabStyle.self, forKey: .selectedTabStyle)) ?? selectedTabStyle
         selectedTabOpacity = Self.selectedTabOpacity(
             (try? values.decode(Double.self, forKey: .selectedTabOpacity)) ?? CrestOpacity.selectedTabPaper)
         tintsSelectedPins = (try? values.decode(Bool.self, forKey: .tintsSelectedPins)) ?? true
@@ -126,7 +112,7 @@ extension BrowserTabAppearance: @MainActor Codable {
         pinGlow = Self.intensity((try? values.decode(Double.self, forKey: .pinGlow)) ?? 0)
         hoverFill = Self.intensity((try? values.decode(Double.self, forKey: .hoverFill)) ?? 0)
         color = try? values.decode(BrandColor.self, forKey: .color)
-        statusStyle = (try? values.decode(StatusStyle.self, forKey: .statusStyle)) ?? .badge
+        statusStyle = (try? values.decode(TabStatusStyle.self, forKey: .statusStyle)) ?? statusStyle
         showsAudioVisualizer = (try? values.decode(Bool.self, forKey: .showsAudioVisualizer)) ?? true
     }
 
@@ -165,7 +151,7 @@ extension BrowserAddressAppearance: @MainActor Codable {
         tintsPaletteWithSpaceAccent =
             (try? values.decode(Bool.self, forKey: .tintsPaletteWithSpaceAccent)) ?? false
         showsCopyURLButton = (try? values.decode(Bool.self, forKey: .showsCopyURLButton)) ?? false
-        display = (try? values.decode(Display.self, forKey: .display)) ?? .twoLines
+        display = (try? values.decode(AddressDisplay.self, forKey: .display)) ?? display
         color = try? values.decode(BrandColor.self, forKey: .color)
     }
 
@@ -366,12 +352,12 @@ final class BrowserDeviceAppearanceStore {
         }
     }
     /// The material the sidebar's layers are drawn with, stored by name.
-    var surfaceMaterial: CrestSurfaceMaterial {
+    var surfaceMaterial: SurfaceMaterial {
         didSet { saveSoon() }
     }
     /// Whether that material, and the text on it, reads light or dark,
     /// stored by name.
-    var surfaceTone: CrestSurfaceTone {
+    var surfaceTone: SurfaceTone {
         didSet { saveSoon() }
     }
     /// Whether windows draw light, dark, or as the system does, stored by name.
@@ -556,10 +542,10 @@ final class BrowserDeviceAppearanceStore {
                 try? JSONDecoder().decode(BrowserAddressAppearance.self, from: $0)
             } ?? .init()
         surfaceMaterial =
-            CrestSurfaceMaterial.named(defaults.string(forKey: Self.surfaceMaterialKey))
+            SurfaceMaterial.named(defaults.string(forKey: Self.surfaceMaterialKey))
             ?? BrowserLookAndFeelDefaults.surfaceMaterial
         surfaceTone =
-            CrestSurfaceTone.named(defaults.string(forKey: Self.surfaceToneKey))
+            SurfaceTone.named(defaults.string(forKey: Self.surfaceToneKey))
             ?? BrowserLookAndFeelDefaults.surfaceTone
         mode =
             BrowserAppearanceMode.named(defaults.string(forKey: Self.modeKey))
@@ -754,17 +740,17 @@ final class BrowserDeviceAppearanceStore {
         seed.address.fill = address.fill
         seed.address.border = address.border
         seed.mode = AppearanceMode.named(mode.name) ?? .system
-        seed.surfaceMaterial = SurfaceMaterial.named(surfaceMaterial.name) ?? .regular
-        seed.surfaceTone = SurfaceTone.named(surfaceTone.name) ?? .automatic
+        seed.surfaceMaterial = surfaceMaterial
+        seed.surfaceTone = surfaceTone
         seed.addressBarPlacement = AddressBarPlacement.named(addressBarPlacement.name) ?? .sidebar
         seed.sidebarSpacing = SidebarSpacing.named(sidebarSpacing.name) ?? .standard
         seed.pinLayout = PinLayout.all.first { $0.preferredColumns == pinColumns } ?? .balanced
         seed.spaceIconSizing = spaceIconSizing.contract
         seed.spaceIcons = SpaceIconDisplay.named(chosenSpaceIcons?.name)
-        seed.tabs.borders = TabBorderScope.named(tabs.borders.rawValue) ?? .selected
-        seed.tabs.selectedTabStyle = SelectedTabStyle.named(tabs.selectedTabStyle.name) ?? .white
-        seed.tabs.statusStyle = TabStatusStyle.named(tabs.statusStyle.rawValue) ?? .badge
-        seed.address.display = AddressDisplay.named(address.display.rawValue) ?? .twoLines
+        seed.tabs.borders = tabs.borders
+        seed.tabs.selectedTabStyle = tabs.selectedTabStyle
+        seed.tabs.statusStyle = tabs.statusStyle
+        seed.address.display = address.display
         seed.tabs.color = tabs.color
         seed.address.color = address.color
         return seed
@@ -831,21 +817,18 @@ final class BrowserDeviceAppearanceStore {
         update(\.address.fill, appearance.address.fill)
         update(\.address.border, appearance.address.border)
         update(\.mode, BrowserAppearanceMode.named(appearance.mode.name) ?? .standard)
-        update(\.surfaceMaterial, CrestSurfaceMaterial.named(appearance.surfaceMaterial.name) ?? .standard)
-        update(\.surfaceTone, CrestSurfaceTone.named(appearance.surfaceTone.name) ?? .standard)
+        update(\.surfaceMaterial, appearance.surfaceMaterial)
+        update(\.surfaceTone, appearance.surfaceTone)
         update(
             \.addressBarPlacement, BrowserAddressBarPlacement.named(appearance.addressBarPlacement.name) ?? .standard)
         update(\.sidebarSpacing, BrowserSidebarSpacing.named(appearance.sidebarSpacing.name) ?? .standard)
         update(\.pinColumns, appearance.pinLayout.preferredColumns)
         update(\.spaceIconSizing, BrowserSpaceIconSizing.named(appearance.spaceIconSizing.name) ?? .standard)
         update(\.chosenSpaceIcons, BrowserSpaceIconDisplay.named(appearance.spaceIcons?.name))
-        update(\.tabs.borders, BrowserTabAppearance.Borders(rawValue: appearance.tabs.borders.name) ?? .selected)
-        update(
-            \.tabs.selectedTabStyle, BrowserSelectedTabStyle.named(appearance.tabs.selectedTabStyle.name) ?? .standard)
-        update(
-            \.tabs.statusStyle, BrowserTabAppearance.StatusStyle(rawValue: appearance.tabs.statusStyle.name) ?? .badge)
-        update(
-            \.address.display, BrowserAddressAppearance.Display(rawValue: appearance.address.display.name) ?? .twoLines)
+        update(\.tabs.borders, appearance.tabs.borders)
+        update(\.tabs.selectedTabStyle, appearance.tabs.selectedTabStyle)
+        update(\.tabs.statusStyle, appearance.tabs.statusStyle)
+        update(\.address.display, appearance.address.display)
         update(\.tabs.color, appearance.tabs.color)
         update(\.address.color, appearance.address.color)
     }

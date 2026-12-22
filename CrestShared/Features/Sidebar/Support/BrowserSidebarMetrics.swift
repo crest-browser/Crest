@@ -65,7 +65,7 @@ enum BrowserSidebarMetrics {
     @MainActor
     static var containerBottomPadding: CGFloat {
         let separation = BrowserSidebarDensity.current.rowSeparation(
-            hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders == .all)
+            hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders.bordersEveryTab)
         return max(0, containerPadding - CGFloat(separation) / 2)
     }
 

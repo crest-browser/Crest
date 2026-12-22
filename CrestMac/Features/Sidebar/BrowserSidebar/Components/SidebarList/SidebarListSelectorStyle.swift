@@ -31,10 +31,10 @@ struct SidebarListSelectorStyle: Equatable {
         let appearance = BrowserDeviceAppearanceStore.shared.tabs
         let style = appearance.selectedTabStyle
         let accent = tileAccent ?? Self.accent(of: context, presentation: environment.sidebarSpacePresentation)
-        let materialScheme = CrestSurfaceTone.shownScheme(
+        let materialScheme = SurfaceTone.shownScheme(
             over: environment.colorScheme, window: environment.deviceColorScheme)
         let rowEdge = BrowserTabAppearanceSurface.selectedRowEdge(
-            appearance: appearance, style: style, accent: accent, showsBorder: appearance.borders == .all,
+            appearance: appearance, style: style, accent: accent, showsBorder: appearance.borders.bordersEveryTab,
             materialScheme: materialScheme, contrast: environment.colorSchemeContrast)
         edge = (tileAccent ?? rowEdge).resolve(in: environment)
         let width = tileAccent == nil ? 1 : CrestLayout.pinnedAccentBorderWidth

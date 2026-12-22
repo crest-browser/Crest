@@ -97,7 +97,7 @@ struct BrowserSidebarListRows<Trailing: View>: View {
             dynamicTypeSize: dynamicTypeSize
         )
         let separation = BrowserSidebarDensity.current.rowSeparation(
-            hasBorders: appearance.tabs.borders == .all
+            hasBorders: appearance.tabs.borders.bordersEveryTab
         )
         return rowHeight + separation
     }

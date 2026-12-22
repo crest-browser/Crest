@@ -94,7 +94,8 @@ struct BrowserLayoutPlan {
     static func rowPitch(of kind: LayoutPieceKind) -> CGFloat? {
         guard kind.role.countsTabRows else { return nil }
         let density = BrowserSidebarDensity.current
-        let separation = density.rowSeparation(hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders == .all)
+        let separation = density.rowSeparation(
+            hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders.bordersEveryTab)
         return density.rowHeight(base: CrestLayout.sidebarRowHeight, touch: false) + CGFloat(separation)
     }
 

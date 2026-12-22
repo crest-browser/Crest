@@ -496,7 +496,7 @@ final class SidebarListView: NSView {
             space.shownPins.map(\.id).filter { $0 != shown?.id && context.shows($0) })
         let appearance = BrowserDeviceAppearanceStore.shared
         let metrics = RowMetrics(
-            tabScale: appearance.tabScale, hasBorders: appearance.tabs.borders == .all,
+            tabScale: appearance.tabScale, hasBorders: appearance.tabs.borders.bordersEveryTab,
             density: BrowserSidebarDensity.current)
         return Snapshot(
             entries: entries, showsSeveral: showsSeveral(besides: shown, context), shown: shown,

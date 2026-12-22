@@ -59,6 +59,8 @@ private struct NameKey: CodingKey {
     }
 }
 
+extension AddressDisplay: CoreNamedValue {}
+
 extension AutomaticDownloadAction: CoreNamedValue {}
 
 extension ArchiveReason: CoreNamedValue {}
@@ -93,6 +95,8 @@ extension NumberedSelectionTarget: CoreNamedValue {}
 
 extension QuickWindowArchivePolicy: CoreNamedValue {}
 
+extension SelectedTabStyle: CoreNamedValue {}
+
 extension SetupEntry: CoreNamedValue {}
 
 extension ShortcutCommand: CoreNamedValue {}
@@ -107,6 +111,10 @@ extension SpaceAccent: CoreNamedValue {}
 
 extension SyncDeletionReason: CoreNamedValue {}
 
+extension TabBorderScope: CoreNamedValue {}
+
 extension TabIconMode: CoreNamedValue {}
 
 extension TabPlacement: CoreNamedValue {}
+
+extension TabStatusStyle: CoreNamedValue {}

@@ -48,7 +48,7 @@ struct BrowserFolderHighlightSurface: ViewModifier {
 
     private var compositedColor: BrandColor {
         // The tint lies over the material, which reads in its material color.
-        let surfaceScheme = CrestSurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme)
+        let surfaceScheme = SurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme)
         let channel = surfaceScheme == .dark ? 0.0 : 1.0
         return color.composited(
             opacity: fillOpacity,

@@ -116,8 +116,8 @@ struct BrowserLayoutAddressFieldSettings: View {
             set: { display in withAnimation(CrestMotion.styleChange) { address.display = display } })
         BrowserLayoutSettingsSection(title: "Address") {
             Picker("Address", selection: display) {
-                ForEach(BrowserAddressAppearance.Display.allCases, id: \.self) { choice in
-                    Text((AddressDisplay.named(choice.rawValue) ?? .twoLines).title).tag(choice)
+                ForEach(AddressDisplay.all, id: \.self) { choice in
+                    Text(choice.title).tag(choice)
                 }
             }
             .pickerStyle(.segmented)

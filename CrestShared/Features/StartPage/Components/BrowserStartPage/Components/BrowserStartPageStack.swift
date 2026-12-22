@@ -20,7 +20,7 @@ struct BrowserStartPageStack: View {
                 // in the material color over the scheme its title reads in.
                 .environment(
                     \.colorScheme,
-                    CrestSurfaceTone.shownScheme(over: page.headerColorScheme ?? colorScheme, window: colorScheme))
+                    SurfaceTone.shownScheme(over: page.headerColorScheme ?? colorScheme, window: colorScheme))
         }
         .padding(page.layout.padding)
         .frame(maxWidth: page.layout.maximumWidth)

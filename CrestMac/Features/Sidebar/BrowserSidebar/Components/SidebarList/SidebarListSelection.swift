@@ -664,7 +664,7 @@ final class SidebarListSelection {
         let size = list.bounds.size
         let row = place.offsetBy(dx: 0, dy: -origin)
         let separation = BrowserSidebarDensity.current.rowSeparation(
-            hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders == .all)
+            hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders.bordersEveryTab)
         let surface = row.insetBy(dx: lead.surfaceInset, dy: separation / 2)
         let pose = SidebarListSelectorPose(
             frame: surface, cornerRadius: BrowserSidebarMetrics.layerCornerRadius(depth: lead.layerDepth),

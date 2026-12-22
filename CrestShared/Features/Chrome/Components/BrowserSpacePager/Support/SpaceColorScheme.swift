@@ -43,6 +43,6 @@ struct SurfaceToneAppearance: ViewModifier {
             // would take its levels from.
             .foregroundStyle(Color.primary)
             .environment(\.spaceChromeForeground, nil)
-            .environment(\.colorScheme, CrestSurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme))
+            .environment(\.colorScheme, SurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme))
     }
 }

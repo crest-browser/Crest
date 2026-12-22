@@ -11,8 +11,8 @@ enum BrowserLookAndFeelDefaults {
     static let darkSpaceDimming = 0.0
     static let windowBorderWidth = BrowserChromeAppearance.defaultBorderWidth
     static let addressBarPlacement = BrowserAddressBarPlacement.standard
-    static let surfaceMaterial = CrestSurfaceMaterial.standard
-    static let surfaceTone = CrestSurfaceTone.standard
+    static let surfaceMaterial = DeviceAppearance.default.surfaceMaterial
+    static let surfaceTone = DeviceAppearance.default.surfaceTone
     static let cornerRadius: Double = 10
     static let tabScale: Double = 1
     static let sidebarSpacing = BrowserSidebarSpacing.standard

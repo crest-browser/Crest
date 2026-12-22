@@ -23,7 +23,7 @@ struct BrowserFolderHeader: View {
         .padding(
             .vertical,
             BrowserSidebarDensity.current.rowSeparation(
-                hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders == .all) / 2
+                hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders.bordersEveryTab) / 2
         )
         .modifier(
             BrowserTabSelectionTarget(

@@ -28,7 +28,7 @@ struct BrowserAddressContent: View {
     /// address being edited stays.
     var swapID: UUID?
     /// How much of the address shows while it is not being edited.
-    var display = BrowserAddressAppearance.Display.twoLines
+    var display = AddressDisplay.twoLines
     let submit: () -> Void
 
     @FocusState private var isFocused: Bool
@@ -178,8 +178,7 @@ struct BrowserAddressContent: View {
     private func addressSummaryLabel(
         _ presentation: BrowserAddressPresentation
     ) -> some View {
-        switch display {
-        case .twoLines:
+        if display.stacksPath {
             VStack(spacing: -1) {
                 domainLabel(presentation)
                     .truncationMode(.middle)
@@ -192,7 +191,7 @@ struct BrowserAddressContent: View {
                         .truncationMode(.middle)
                 }
             }
-        case .oneLine:
+        } else if display.showsPath {
             // The site keeps its room and the path gives way first; a site
             // too long for the field is cut short in its middle.
             HStack(alignment: .firstTextBaseline, spacing: 0) {
@@ -207,7 +206,7 @@ struct BrowserAddressContent: View {
                         .truncationMode(.tail)
                 }
             }
-        case .siteOnly:
+        } else {
             domainLabel(presentation)
                 .truncationMode(.middle)
         }

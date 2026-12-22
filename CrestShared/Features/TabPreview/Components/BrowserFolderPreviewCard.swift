@@ -76,7 +76,7 @@ struct BrowserFolderPreviewCard: View {
         // keeps. The rows keep that inset and half their separation inside
         // their own frames.
         let separation = BrowserSidebarDensity.current.rowSeparation(
-            hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders == .all)
+            hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders.bordersEveryTab)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: BrowserSidebarMetrics.layerInset) {
                 BrowserFolderPreviewSearchField(text: $query, isFocused: $isSearchFocused) { open(matches.first) }

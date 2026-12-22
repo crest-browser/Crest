@@ -96,7 +96,7 @@ struct CrestInteractiveSurfaceModifier: ViewModifier {
     /// material, else the surroundings'.
     private var contentScheme: ColorScheme {
         if isPaper { return .light }
-        return showsMaterial ? CrestSurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme) : colorScheme
+        return showsMaterial ? SurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme) : colorScheme
     }
 
     /// Selected, pressed and resting surfaces are layers of the device's
