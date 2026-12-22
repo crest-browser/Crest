@@ -41,8 +41,7 @@ public sealed record NavigateTab(Guid WorkspaceId, Guid SpaceId, Guid TabId, str
                 allowsInternalPages);
         var tab = BrowserTab.Restore(stored);
         if (tab.Content.IsWebPage && !ReplacesUnhostedPage) return new(turn.Basis, SyncStaging.PageReport);
-        var address = new Uri(url);
-        tab.ObserveAppearance(url, address.Host.Length > 0 ? address.Host : url);
+        tab.ObserveAppearance(url, new WebAddress(url).HostTitle);
         tab.BelongToShownAddressIfNone();
         var tabs = space.Tabs.Select(candidate => candidate.Id == TabId ? tab.State : candidate);
         return new(turn.Basis.Replacing(space with { Tabs = [.. tabs] }), SyncStaging.PageReport);

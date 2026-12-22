@@ -290,8 +290,6 @@ internal sealed partial class FilterLibrary {
     /// How a list the person added is named on the device.
     private static string NameOf(CustomFilterList list) => "custom-" + list.Id.ToString("N");
 
-    private static string HostOf(string url) => Uri.TryCreate(url, UriKind.Absolute, out var address) ? address.Host : url;
-
     private static string Digest(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
     /// The lists the device subscribes to: the catalog's, then the person's.
@@ -319,7 +317,7 @@ internal sealed partial class FilterLibrary {
                 : new FilterListState(list, IsOn(list, chosen), null, false));
             var custom = chosen.CustomLists.Select(list => {
                 copies.TryGetValue(NameOf(list), out var copy);
-                return new CustomFilterListState(list, copy?.Title ?? HostOf(list.Url), copy?.UpdatedAt, copy?.Failures > 0,
+                return new CustomFilterListState(list, copy?.Title ?? new WebAddress(list.Url).HostTitle, copy?.UpdatedAt, copy?.Failures > 0,
                     copy?.TooLarge == true);
             });
             return new(chosen.Level, customized, [.. catalog], [.. custom], chosen.CustomFilters);

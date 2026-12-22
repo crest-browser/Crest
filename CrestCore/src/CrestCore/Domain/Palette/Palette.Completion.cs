@@ -29,7 +29,7 @@ public sealed partial class Palette {
         if (resolution is null || !Uri.TryCreate(resolution.Url, UriKind.Absolute, out var url)) return [];
         if (resolution.SearchQuery is { } searched) return [Searching(searched, resolution.Url)];
         bool typedScheme = Uri.TryCreate(query.Text, UriKind.Absolute, out var typed) && WebScheme.Named(typed.Scheme) is not null;
-        bool typedWww = url.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase);
+        bool typedWww = url.Host.StartsWith(WebAddress.WorldWideWeb, StringComparison.OrdinalIgnoreCase);
         string? known = Known(resolution.Url, typedScheme ? url.Scheme : null, typedWww ? url.Host : null);
         string address = resolution.Url;
         if (known is not null) {

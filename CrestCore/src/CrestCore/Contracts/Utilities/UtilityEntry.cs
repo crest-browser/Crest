@@ -159,13 +159,11 @@ internal sealed class UtilityEntry {
 
     private static string? HostOf(string? url) {
         if (string.IsNullOrEmpty(url)) return null;
-        if (TryFastAsciiHttpHost(url, out string? fastHost)) return fastHost;
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
-        return uri.Host.Length > 0 ? uri.Host : null;
+        return TryFastAsciiHttpHost(url, out string? fastHost) ? fastHost : new WebAddress(url).Host;
     }
 
     /// Extracts lowercase ASCII hosts from plain `http://` and `https://` URLs
-    /// without allocating a `Uri`, falling back to `Uri.TryCreate` for ports,
+    /// without allocating a `Uri`, falling back to `WebAddress` for ports,
     /// userinfo, IPv6 literals, uppercase hosts, percent escapes, or IDN.
     private static bool TryFastAsciiHttpHost(string url, out string? host) {
         host = null;

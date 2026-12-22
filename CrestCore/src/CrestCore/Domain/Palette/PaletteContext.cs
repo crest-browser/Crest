@@ -160,7 +160,7 @@ internal sealed class PaletteContext {
     /// without `www.`, with its port when it is not the scheme's own.
     internal static string? Site(string url) {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed) || parsed.Host.Length == 0) return null;
-        string host = PaletteMemory.WithoutWww(parsed.Host.ToLowerInvariant());
+        string host = WebAddress.SiteOf(parsed);
         return parsed.IsDefaultPort ? host : $"{host}:{parsed.Port}";
     }
 
@@ -170,7 +170,7 @@ internal sealed class PaletteContext {
 
     /// The host `url` names, or null for none.
     public static string? Host(string? url) =>
-        url is not null && Uri.TryCreate(url, UriKind.Absolute, out var parsed) && parsed.Host.Length > 0 ? parsed.Host : null;
+        url is null ? null : new WebAddress(url).Host;
 
     #endregion
 }
