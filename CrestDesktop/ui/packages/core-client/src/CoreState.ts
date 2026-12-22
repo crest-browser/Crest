@@ -86,8 +86,8 @@ export class CoreState {
     /**
      * Each Space's access as the core last published it, by Space: whether
      * this process holds the grant that shows it, and whether a request to
-     * unlock it waits on the device's owner. A Space that asks for
-     * authentication and has none here is locked.
+     * unlock it waits on the device's owner. Whether a Space is locked is on
+     * the Space.
      */
     public spaceAccess = new Map<string, SpaceLockChanged>();
     /** The questions about pages that wait on the person, by prompt, in the order asked. */

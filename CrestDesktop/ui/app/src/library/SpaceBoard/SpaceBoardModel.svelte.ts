@@ -270,10 +270,7 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
     private readonly workspace = $derived(this.session.state.workspaces.get(this.session.workspaceId));
 
     /** The Spaces the board shows, as the window keeps them: every one not being deleted, as the Mac's `availableSpaces`. */
-    private readonly spaces = $derived.by(() => {
-        const deleting = new Set(this.workspace?.spaceDeletions.map((deletion) => deletion.spaceId));
-        return this.source.spaces.filter((space) => !deleting.has(space.id));
-    });
+    private readonly spaces = $derived.by(() => this.source.spaces.filter((space) => !space.isDeleting));
 
     /** The groups of the Spaces the board shows, each primary then its Sub-Spaces. */
     public readonly groups = $derived.by(() => {

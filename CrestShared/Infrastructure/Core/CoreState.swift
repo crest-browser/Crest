@@ -239,7 +239,7 @@ final class CoreState {
     @ObservationIgnored private var setupCompletedStorage: Bool?
     /// This process's access to each Space profile that holds a grant or is
     /// waiting on the device owner, as the core last published it. A profile
-    /// missing here holds no grant.
+    /// missing here holds no grant. Whether a Space is locked is on the Space.
     var spaceAccess: [BrowserSpaceRuntimeAssignment: SpaceLockChanged] {
         observed(\.spaceAccessStorage, as: \.spaceAccess)
     }

@@ -81,13 +81,12 @@ extension BrowserStore {
 
     /// The Spaces this device is deleting, here or in the core.
     var deletingSpaceIDs: Set<UUID> {
-        family.locallyDeletingSpaceIDs.union(workspaceModel?.spaceDeletions.map(\.spaceID) ?? [])
+        family.locallyDeletingSpaceIDs.union(spaceModels.filter(\.isDeleting).map(\.id))
     }
 
     /// Whether this device is deleting the Space, here or in the core.
     func isDeleting(_ spaceID: UUID) -> Bool {
-        family.locallyDeletingSpaceIDs.contains(spaceID)
-            || workspaceModel?.spaceDeletions.contains { $0.spaceID == spaceID } == true
+        family.locallyDeletingSpaceIDs.contains(spaceID) || spaceModel(spaceID)?.isDeleting == true
     }
 
     /// Whether this window can run `command` now by what it shows. Commands

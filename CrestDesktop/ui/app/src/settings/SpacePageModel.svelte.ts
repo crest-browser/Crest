@@ -169,17 +169,7 @@ export class SpacePageModel {
     private readonly last = $derived(this.members.at(-1) ?? this.space);
 
     /** Whether the group can add another Space immediately. */
-    public readonly offersAnother = $derived.by(
-        () => (
-            this.session.coreVersion,
-            !this.isPrivate &&
-                !(
-                    this.session.core.state.workspaces
-                        .get(this.session.workspaceId)
-                        ?.spaceDeletions.some((entry) => entry.spaceId === this.last.id) ?? false
-                )
-        ),
-    );
+    public readonly offersAnother = $derived(!this.isPrivate && !this.last.isDeleting);
 
     /** The prepared navigation answer for the selected tab. */
     public get navigation(): SettingsNavigation {

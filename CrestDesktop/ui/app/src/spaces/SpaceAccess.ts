@@ -3,7 +3,6 @@ import { createSubscriber } from "svelte/reactivity";
 import {
     BeginUnlockingSpace,
     FinishUnlockingSpace,
-    LockSpace,
     SpaceAccessLabel,
     SpaceQuestionLabel,
     type SpaceState,
@@ -65,9 +64,10 @@ export class SpaceAccess {
 
     // #region Actions - Grants
 
-    /** Whether the Space requires a grant the core has not published for it. */
+    /** Whether this process may not show the Space, as the core now holds it. A view can keep an older copy. */
     public isLocked(core: CrestCore, space: SpaceState): boolean {
-        return space.settings.requiresAuthentication && core.state.spaceAccess.get(space.id)?.isUnlocked !== true;
+        const held = [...core.state.workspaces.values()].flatMap((workspace) => workspace.spaces.get(space.id) ?? []);
+        return (held.length > 0 ? held : [space]).some((current) => current.isLocked);
     }
 
     /** Whether the core is waiting for owner verification, optionally for this Space. */
@@ -134,7 +134,6 @@ export class SpaceAccess {
             }
             if (space.settings.requiresAuthentication) return;
             await session.core.send(action.intent);
-            await session.core.send(LockSpace({ spaceId: action.spaceId }));
         } catch {
             WindowNotices.shared.postFailure(action.failureMessage);
         } finally {
@@ -183,7 +182,7 @@ export class SpaceAccess {
             this.setFailure(space.id, SpaceAccessLabel.authenticationUnavailable);
             return false;
         }
-        if (!this.isAuthenticating(core, space.id)) return core.state.spaceAccess.get(space.id)?.isUnlocked === true;
+        if (!this.isAuthenticating(core, space.id)) return !this.isLocked(core, space);
         const result = await this.verify(
             verifier,
             reason ?? this.format.format(SpaceQuestionLabel.unlockReason.text, [space.settings.name]),
