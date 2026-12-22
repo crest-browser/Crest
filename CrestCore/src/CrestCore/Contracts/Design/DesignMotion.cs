@@ -65,6 +65,32 @@ public sealed class DesignMotion {
     public const double SpacePagerSecondControlX = 0.18;
     public const double SpacePagerSecondControlY = 1;
 
+    /// The hold that tells a long press from a tap: as long as the system waits before it opens a menu.
+    public const int LongPressMilliseconds = 500;
+
+    /// How long a mouse wheel's tick eases a list to where it scrolls. Ticks
+    /// that come sooner run on together as one scroll.
+    public const int WheelScrollMilliseconds = 180;
+
+    /// How long a control shakes to show a swipe has nowhere further to go.
+    public const int BoundaryShakeMilliseconds = 300;
+
+    /// How long a control's own plate, such as the Space Selector's, takes to
+    /// grow into the list it opens, and to fold back.
+    public const int PlateMorphMilliseconds = 360;
+
+    /// How long each of a growing plate's rows takes to settle in.
+    public const int PlateRowInMilliseconds = 270;
+
+    /// How long after the row before it each of a growing plate's rows comes in, nearest the control first.
+    public const int PlateRowStaggerMilliseconds = 16;
+
+    /// The control points of the curve a plate and its rows move on.
+    public const double PlateFirstControlX = 0.32;
+    public const double PlateFirstControlY = 0.72;
+    public const double PlateSecondControlX = 0;
+    public const double PlateSecondControlY = 1;
+
     /// Default bounce of SwiftUI's snappy spring preset.
     public const double SnappyBounce = 0.15;
 
@@ -191,7 +217,7 @@ public sealed class DesignMotion {
     public static readonly DesignMotion PeekTravel = new(
         name: "peekTravel", durationMilliseconds: 240, bounce: 0.16);
 
-    /// The scrim arriving behind a Peek in a pointer window.
+    /// The scrim arriving behind a Peek in a pointer window, and a Quick Window's page coming in.
     public static readonly DesignMotion PeekScrim = new(
         name: "peekScrim", durationMilliseconds: 220, bounce: SmoothBounce);
 
@@ -283,7 +309,8 @@ public sealed class DesignMotion {
     /// A load must be visible this long before the reload glyph changes to stop.
     public const int StopSymbolDelayMilliseconds = 200;
 
-    /// How long an initial page load runs before its progress line and shimmer appear.
+    /// How long something loads, such as a page or a list, before its loading cue shows, so a load that is over at
+    /// once never flashes it.
     public const int PageLoadingCueMilliseconds = 180;
 
     /// Duration of the single shimmer pass across an initial page's backdrop.
@@ -350,6 +377,41 @@ public sealed class DesignMotion {
     /// How long a Space's settings wait for their card to move aside.
     public const int SpaceManagerSettingsDelayMilliseconds = 120;
 
+    /// A dense developer control acknowledging a press.
+    public static readonly DesignMotion DeveloperPress = new(
+        name: "developerPress", durationMilliseconds: 120, bounce: SnappyBounce);
+
+    /// Sidebar rows and gaps making room as a lifted item is dragged over them: long enough that rows still glide
+    /// the last of the way once the frame that moves them reaches the screen.
+    public static readonly DesignMotion DragReorder = new(
+        name: "dragReorder", durationMilliseconds: 220, bounce: SmoothBounce);
+
+    /// The sidebar's selection moving from the row it left to the row it took, or into the pill at the list's edge
+    /// and back. It comes to rest without passing where it goes, and takes long enough to follow with the eye.
+    public static readonly DesignMotion SelectionGlide = new(
+        name: "selectionGlide", durationMilliseconds: 260, bounce: SmoothBounce);
+
+    /// A plate's rows fading before it folds back.
+    public static readonly DesignMotion PlateRowsOut = new(
+        name: "plateRowsOut", durationMilliseconds: 120, ease: DesignMotionEase.EaseOut);
+
+    /// The selection gliding to the row picked in a plate before it folds.
+    public static readonly DesignMotion PlateSelection = new(
+        name: "plateSelection", durationMilliseconds: 240, bounce: SmoothBounce);
+
+    /// Shrinking a Peek's card into the preview above its link menu, and back.
+    public static readonly DesignMotion PeekLinkMenu = new(
+        name: "peekLinkMenu", durationMilliseconds: 260, bounce: SmoothBounce);
+
+    /// Setup arriving over the browser window or leaving it.
+    public static readonly DesignMotion OnboardingPresentation = new(
+        name: "onboardingPresentation", durationMilliseconds: 300, bounce: SnappyBounce);
+
+    /// What stays in the address field as a change of Space swaps the rest, such as the address moving as the
+    /// controls beside it come and go.
+    public static readonly DesignMotion AddressSwap = new(
+        name: "addressSwap", durationMilliseconds: 280, bounce: SnappyBounce);
+
     /// Every motion token, in wire tag order.
     public static IReadOnlyList<DesignMotion> All { get; } = [
         Press, Surface, Hover, Selection, ColorPop, Step, Collection, DragPreview, DragSource, Navigation, Chrome,
@@ -360,7 +422,9 @@ public sealed class DesignMotion {
         OnboardingHandOver, SetupChips, GuideChapter, GuideStage, SidebarRevealZonePreview,
         LoadingProgress, ContentState, ControlState, ReloadTurnOut, ReloadTurnIn, PaletteOpening, SetupChipFeedback,
         Recovery, SidebarScrollBubble, DownloadFlightAppearance, DownloadFlightTravel, PeekTravel, PeekScrim,
-        ReducedMotionFade, SpaceManagerCrossfade, SpaceManagerGather, SpaceBoardDeal, SpaceManagerFocus
+        ReducedMotionFade, SpaceManagerCrossfade, SpaceManagerGather, SpaceBoardDeal, SpaceManagerFocus,
+        DeveloperPress, DragReorder, SelectionGlide, PlateRowsOut, PlateSelection, PeekLinkMenu,
+        OnboardingPresentation, AddressSwap
     ];
 
     #endregion
