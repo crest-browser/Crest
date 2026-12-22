@@ -153,11 +153,15 @@ export class SpacePageModel {
         );
     });
 
-    /** The group of Spaces whose crests are shown together. */
+    /** The group the Space belongs to, unless it is being deleted. */
+    private readonly group = $derived(this.session.state.spaceGroup(this.session.workspaceId, this.space.id));
+
+    /** The Spaces of the group whose crests are shown together, or the Space alone when it is in none. */
     public readonly members = $derived.by(() => {
-        const primaryId = this.space.membership?.primaryId ?? this.space.id;
-        return this.source.settings.source.spaces.filter(
-            (candidate) => candidate.id === primaryId || candidate.membership?.primaryId === primaryId,
+        if (!this.group) return [this.space];
+        const spaces = this.source.settings.source.spaces;
+        return this.group.members.flatMap(
+            (member) => spaces.find((candidate) => candidate.id === member.spaceId) ?? [],
         );
     });
 

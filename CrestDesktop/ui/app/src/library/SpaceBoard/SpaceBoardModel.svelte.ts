@@ -269,16 +269,15 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
     /** The Spaces the board shows, as the window keeps them. */
     private readonly spaces = $derived.by(() => this.source.spaces);
 
-    /** The Spaces' groups, each primary then its Sub-Spaces, as the Mac's `spaceGroups`. */
+    /** The groups the workspace's Spaces form. */
+    private readonly spaceGroups = $derived(this.session.state.workspaces.get(this.session.workspaceId)?.spaceGroups);
+
+    /** The groups of the Spaces the board shows, each primary then its Sub-Spaces. */
     public readonly groups = $derived.by(() => {
-        const groups: string[][] = [];
-        for (const space of this.spaces) {
-            const primaryId = space.membership?.primaryId ?? null;
-            const last = groups.at(-1);
-            if (primaryId !== null && last?.[0] === primaryId) last.push(space.id);
-            else groups.push([space.id]);
-        }
-        return groups;
+        const shown = new Set(this.spaces.map((space) => space.id));
+        return (this.spaceGroups ?? [])
+            .map((group) => group.members.map((member) => member.spaceId).filter((spaceId) => shown.has(spaceId)))
+            .filter((group) => group.length > 0);
     });
 
     /** The order the board lays the cards out in: the carried card's, the order let go of, or the window's. */
@@ -617,19 +616,11 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
         return result;
     }
 
-    /**
-     * Whether the Space may become a Sub-Space of another group, as the Mac's
-     * `canJoinGroup`: a Space on its own, or a Sub-Space, but never a primary,
-     * which owns its session, nor any Space of private browsing.
-     */
+    /** Whether the Space may become a Sub-Space of another group, which no Space of private browsing may. */
     private canJoinGroup(spaceId: string): boolean {
-        const workspace = this.session.state.workspaces.get(this.session.workspaceId);
-        const space = workspace?.spaces.get(spaceId);
-        if (!workspace || !space || workspace.kind.isPrivate) return false;
-        const group = this.groups.find((candidate) => candidate.includes(spaceId)) ?? [];
-        const leadsGroup = group.length > 1 && group[0] === spaceId;
-        const isSubSpace = (space.membership?.primaryId ?? null) !== null;
-        return !leadsGroup && (isSubSpace || (space.membership?.sharedProfileId ?? null) === null);
+        const { state, workspaceId } = this.session;
+        const member = state.spaceGroup(workspaceId, spaceId)?.members.find((entry) => entry.spaceId === spaceId);
+        return !state.workspaces.get(workspaceId)?.kind.isPrivate && (member?.mayJoinAnother ?? false);
     }
 
     /**
@@ -660,7 +651,7 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
             );
             return;
         }
-        const current = this.spaces.map((space) => space.id);
+        const current = this.groups.flat();
         if (placement.order.length === current.length && placement.order.every((id, at) => id === current[at])) return;
         this.heldOrder = placement.order;
         void this.session.core
