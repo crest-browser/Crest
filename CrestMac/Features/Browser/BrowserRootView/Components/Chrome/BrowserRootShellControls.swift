@@ -40,7 +40,9 @@ struct BrowserRootShellControls: View {
                     BrowserEdgeRevealTracker(
                         strip: revealPointerWidth, edge: sidebarEdge == .leading ? .leading : .trailing,
                         revealDelay: {
-                            SidebarRevealDelayPreference.delay(BrowserDeviceAppearanceStore.shared.sidebarRevealDelay)
+                            .milliseconds(
+                                AppearanceNumber.sidebarRevealDelay.bounded(
+                                    BrowserDeviceAppearanceStore.shared.sidebarRevealDelay))
                         },
                         onHoverChange: collapsedSidebarHoverChanged
                     )
@@ -78,7 +80,8 @@ struct BrowserRootShellControls: View {
 
     /// How wide the collapsed sidebar's reveal strip is, as Settings sets it.
     private var revealPointerWidth: CGFloat {
-        SidebarRevealWidthPreference.width(BrowserDeviceAppearanceStore.shared.sidebarRevealWidth)
+        CGFloat(
+            AppearanceNumber.sidebarRevealWidth.bounded(BrowserDeviceAppearanceStore.shared.sidebarRevealWidth))
     }
 
     private var interactionCapabilities: BrowserInteractionCapabilities {

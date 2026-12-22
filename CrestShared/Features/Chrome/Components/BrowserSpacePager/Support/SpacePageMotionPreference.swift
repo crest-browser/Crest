@@ -5,7 +5,6 @@ import Foundation
 /// platform. Where they don't, or Reduce Motion is on, they fade.
 enum SpacePageMotionPreference {
     static let key = "crest.appearance.animate-space-pages"
-    static let defaultValue = true
 
     /// Whether pages slide, where the person `animatesPages` and the system
     /// may `reduceMotion`.

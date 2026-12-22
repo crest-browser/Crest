@@ -59,7 +59,7 @@ struct SidebarListSelectorStyle: Equatable {
                     radius: CrestInteractiveSurfaceMetrics.selectedShadowRadius,
                     yOffset: CrestInteractiveSurfaceMetrics.selectedShadowYOffset)
             }
-        let glowStrength = BrowserTabAppearance.intensity(appearance.pinGlow) * BrowserTabSelectionGlow.strength
+        let glowStrength = AppearanceNumber.pinGlow.bounded(appearance.pinGlow) * BrowserTabSelectionGlow.strength
         glow =
             glowStrength > 0
             ? Halo(

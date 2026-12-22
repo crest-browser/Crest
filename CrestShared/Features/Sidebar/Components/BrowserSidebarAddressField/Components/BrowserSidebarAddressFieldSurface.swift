@@ -57,7 +57,7 @@ struct BrowserSidebarAddressFieldSurface: ViewModifier {
                 .strokeBorder(
                     isEditing
                         ? (appearance.usesAccentWhenEditing ? accent : metrics.editingRingColor)
-                        : accent.opacity(BrowserTabAppearance.intensity(appearance.border)),
+                        : accent.opacity(AppearanceNumber.addressBorder.bounded(appearance.border)),
                     lineWidth: appearance.border > 0 || appearance.usesAccentWhenEditing
                         ? max(1, metrics.editingRingWidth) : metrics.editingRingWidth,
                     antialiased: true
@@ -74,7 +74,7 @@ struct BrowserSidebarAddressFieldSurface: ViewModifier {
         ZStack(alignment: .leading) {
             CrestSurfaceLayer(shape: fieldShape)
             if !reduceTransparency {
-                fieldShape.fill(accent.opacity(BrowserTabAppearance.intensity(appearance.fill) * 0.4))
+                fieldShape.fill(accent.opacity(AppearanceNumber.addressFill.bounded(appearance.fill) * 0.4))
             }
             BrowserAddressFieldLoadingFill(
                 shape: fieldShape,

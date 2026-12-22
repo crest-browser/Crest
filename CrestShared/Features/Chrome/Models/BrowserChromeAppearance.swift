@@ -12,16 +12,14 @@ import SwiftUI
 /// them.
 struct BrowserChromeAppearance: Equatable {
     var sidebarOnRight = false
-    var borderWidth: Double = defaultBorderWidth
+    var borderWidth = AppearanceNumber.windowBorderWidth.standard
     /// The radius of the rounded corners of the window the page sits in. A
     /// full-screen window has none, and only the Mac measures its window.
     var windowCornerRadius: CGFloat?
 
-    static let defaultBorderWidth: Double = 8
-    static let borderWidthRange: ClosedRange<Double> = 0...10
-
     init(
-        sidebarOnRight: Bool = false, borderWidth: Double = defaultBorderWidth, windowCornerRadius: CGFloat? = nil
+        sidebarOnRight: Bool = false, borderWidth: Double = AppearanceNumber.windowBorderWidth.standard,
+        windowCornerRadius: CGFloat? = nil
     ) {
         self.sidebarOnRight = sidebarOnRight
         self.borderWidth = borderWidth
@@ -40,12 +38,11 @@ struct BrowserChromeAppearance: Equatable {
             windowCornerRadius: windowCornerRadius)
     }
 
-    var frameWidth: CGFloat {
-        CGFloat(
-            borderWidth.isFinite ? min(max(borderWidth, 0), Self.borderWidthRange.upperBound) : Self.defaultBorderWidth)
-    }
+    var frameWidth: CGFloat { CGFloat(AppearanceNumber.windowBorderWidth.bounded(borderWidth)) }
     var borderless: Bool { frameWidth == 0 }
-    var seamWidth: CGFloat { BrowserChromeLayout.pageBrandSeamWidth * frameWidth / Self.defaultBorderWidth }
+    var seamWidth: CGFloat {
+        BrowserChromeLayout.pageBrandSeamWidth * frameWidth / CGFloat(AppearanceNumber.windowBorderWidth.standard)
+    }
     var pageCornerRadius: CGFloat { borderless ? 0 : framedPageCornerRadius }
 
     /// The corner of a page inside the frame. It is concentric with the

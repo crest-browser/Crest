@@ -10,9 +10,6 @@ import Foundation
 struct BrowserPeekPace: Equatable, Sendable {
     // MARK: - Static Variables
 
-    /// The lengths a Peek's growth can take, in milliseconds.
-    static let range: ClosedRange<Double> = 0...800
-    static let defaultValue = BrowserLookAndFeelDefaults.peekOpenDuration
     /// How long a released card's spring runs before it is at rest, against
     /// the spring's own length.
     private static let settlingFactor = 2.0
@@ -41,12 +38,9 @@ struct BrowserPeekPace: Equatable, Sendable {
 
     // MARK: - Initializers
 
-    /// The pace whose spring takes `milliseconds`, in whole steps of ten
-    /// within ``range``. A stale or hand-edited length never stalls a card.
+    /// The pace whose spring takes `milliseconds`, held to the lengths the
+    /// core allows. A stale or hand-edited length never stalls a card.
     init(milliseconds: Double) {
-        let length =
-            milliseconds.isFinite
-            ? min(max(milliseconds, Self.range.lowerBound), Self.range.upperBound) : Self.defaultValue
-        springDuration = (length / 10).rounded() * 10 / 1000
+        springDuration = AppearanceNumber.peekOpenLength.bounded(milliseconds) / 1000
     }
 }

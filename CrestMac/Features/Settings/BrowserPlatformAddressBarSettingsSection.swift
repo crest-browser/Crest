@@ -11,9 +11,9 @@ struct BrowserPlatformAddressBarSettingsSection: View {
 
     var body: some View {
         let placement = CrestSettingValue(
-            $appearance.addressBarPlacement, default: BrowserLookAndFeelDefaults.addressBarPlacement)
+            $appearance.addressBarPlacement, default: DeviceAppearance.default.addressBarPlacement)
         let resettable = CrestResettableSetting(title: "Address bar", isDefault: placement.isDefault) {
-            choose(BrowserLookAndFeelDefaults.addressBarPlacement)
+            choose(DeviceAppearance.default.addressBarPlacement)
         }
         CrestSettingsGroup("Address bar", settings: [resettable]) {
             HStack(alignment: .top, spacing: BrowserAppearancePreviewMetrics.spacing) {

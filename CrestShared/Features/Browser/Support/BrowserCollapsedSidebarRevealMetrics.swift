@@ -29,7 +29,7 @@ struct BrowserCollapsedSidebarRevealMetrics: Equatable, Sendable {
     /// A pointer shell: a strip only as wide as a cursor needs, answering a
     /// pointer that comes to rest on it.
     static let pointer = BrowserCollapsedSidebarRevealMetrics(
-        width: 14,
+        width: CGFloat(AppearanceNumber.sidebarRevealWidth.standard),
         swipeDistance: nil,
         revealsOnHover: true,
         revealsOnPress: true,

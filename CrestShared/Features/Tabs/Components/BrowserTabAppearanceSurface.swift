@@ -51,7 +51,7 @@ struct BrowserTabAppearanceSurface: ViewModifier {
     // MARK: - Body
 
     func body(content: Content) -> some View {
-        let fill = isPinned ? BrowserTabAppearance.intensity(appearance.pinFill) : 0
+        let fill = isPinned ? AppearanceNumber.pinFill.bounded(appearance.pinFill) : 0
         let style = isSelected ? appearance.selectedTabStyle : .white
         let showsSelection = isSelected && drawsSelection
         // Keep the selection ground on the icon in both paths. Its contrast
@@ -84,7 +84,7 @@ struct BrowserTabAppearanceSurface: ViewModifier {
         // Each choice is read only where it shows, so a drag of the pin fill
         // or the hover tint re-renders the pins or the hovered row alone, and
         // a change to the selection's style only the selected tab and pin.
-        let hover = isHovering ? BrowserTabAppearance.intensity(appearance.hoverFill) : 0
+        let hover = isHovering ? AppearanceNumber.hoverFill.bounded(appearance.hoverFill) : 0
         let surface = CrestInteractiveSurfaceModifier(
             isSelected: showsSelection, selectionEmphasis: selectionEmphasis,
             isHovering: isHovering, cornerRadius: radius, isPressed: false,
@@ -114,7 +114,7 @@ struct BrowserTabAppearanceSurface: ViewModifier {
                 BrowserTabSelectionGlow(
                     cornerRadius: radius,
                     color: accent.opacity(
-                        BrowserTabAppearance.intensity(appearance.pinGlow) * BrowserTabSelectionGlow.strength)
+                        AppearanceNumber.pinGlow.bounded(appearance.pinGlow) * BrowserTabSelectionGlow.strength)
                 )
             }
         }

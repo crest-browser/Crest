@@ -11,9 +11,6 @@ import SwiftUI
 struct BrowserSidebarSlide: Equatable, Sendable {
     // MARK: - Static Variables
 
-    /// The lengths the slide out over the page can take, in milliseconds.
-    static let range: ClosedRange<Double> = 0...480
-    static let defaultValue = BrowserLookAndFeelDefaults.sidebarSlideDuration
     /// The length, in milliseconds, of the slide out over the page that the
     /// sidebar's motions are drawn at, and that every chosen length is
     /// measured against.
@@ -34,14 +31,11 @@ struct BrowserSidebarSlide: Equatable, Sendable {
 
     // MARK: - Initializers
 
-    /// The slide that takes `milliseconds`, in whole steps of ten within
-    /// ``range``, to come out over the page. A stale or hand-edited length
-    /// never stalls the sidebar or runs it backwards.
+    /// The slide that takes `milliseconds`, held to the lengths the core
+    /// allows, to come out over the page. A stale or hand-edited length never
+    /// stalls the sidebar or runs it backwards.
     init(milliseconds: Double) {
-        let length =
-            milliseconds.isFinite
-            ? min(max(milliseconds, Self.range.lowerBound), Self.range.upperBound) : Self.defaultValue
-        scale = (length / 10).rounded() * 10 / Self.standardLength
+        scale = AppearanceNumber.sidebarSlideLength.bounded(milliseconds) / Self.standardLength
     }
 
     // MARK: - Actions - Motion
