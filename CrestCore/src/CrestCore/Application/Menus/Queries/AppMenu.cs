@@ -4,7 +4,7 @@ namespace CrestCore.Contracts;
 
 /// The application menu of a platform without a menu bar, which its window
 /// opens from Crest's mark at its top left, or with Alt alone: the Mac's menu
-/// bar (`MainMenuBar`, `BrowserMacMenuBar`) folded into one menu over the
+/// bar (`BrowserMacMenuBar`) folded into one menu over the
 /// window `WindowId` and the page `PageId` it shows. The application menu's
 /// rows lead it, About, Check for Updates and Settings, with Quit Crest
 /// ending them as it ends the Mac's application menu, then each menu of the
@@ -12,9 +12,10 @@ namespace CrestCore.Contracts;
 /// after the rest, and the platform's standard rows where the Mac keeps them:
 /// text editing and Find under Edit, full screen at the end of View. The Help
 /// menu's Getting Started ends it. `IsFullScreen` and `IsMaximized` say what
-/// the window is in, which names its rows; `PageFacts` and
-/// `CanCheckForUpdates` are as `MainMenuBar` takes them. A platform with a
-/// menu bar answers no rows, since its menu bar is `MainMenuBar`.
+/// the window is in, which names its rows; `PageFacts` are the page's live
+/// facts the commands read, and whether the device can check for updates now
+/// (`CanCheckForUpdates`) is the platform's to say. A platform with a menu bar
+/// answers no rows, since it lays out its own.
 public sealed record AppMenu(Guid? WindowId, Guid? PageId, CommandPageFacts? PageFacts = null, bool CanCheckForUpdates = true,
     bool IsFullScreen = false, bool IsMaximized = false) : Query<MenuAnswer> {
     #region Actions - Answering
@@ -33,7 +34,7 @@ public sealed record AppMenu(Guid? WindowId, Guid? PageId, CommandPageFacts? Pag
             .Separator();
         foreach (var shortcuts in ShortcutMenu.All) {
             menu.Submenu(new MenuShortcutMenuTitle(shortcuts), new SymbolMenuIcon(shortcuts.Symbol), commands => {
-                MainMenuBar.AddCommands(commands, shortcuts, subject);
+                AddCommands(commands, shortcuts, subject);
                 if (shortcuts == ShortcutMenu.View) commands
                     .Add(subject.Row(ShortcutCommand.ToggleReaderMode))
                     .Separator().Add(StandardMenuAction.ToggleFullScreen.Row(IsFullScreen));
@@ -54,6 +55,16 @@ public sealed record AppMenu(Guid? WindowId, Guid? PageId, CommandPageFacts? Pag
     #endregion
 
     #region Actions - Menus
+
+    /// Adds the commands of `shortcuts` to `commands` in their groups, with
+    /// the rows the menu bar keeps among them: Translate Page leads Page, and
+    /// a row for each engine the page may move to ends it.
+    private static void AddCommands(MenuBuilder commands, ShortcutMenu shortcuts, CommandMenuSubject subject) {
+        if (shortcuts == ShortcutMenu.Page) commands.Add(AppMenuAction.TranslatePage.Row(subject));
+        foreach (var group in shortcuts.Groups)
+            commands.Separator().Add(group.Select(subject.Row));
+        if (shortcuts == ShortcutMenu.Page) commands.Separator().Add(OpenInEngineChoice.Rows(subject));
+    }
 
     /// The Edit menu as the Mac's holds it: Undo and Redo, the clipboard's
     /// rows and Select All, then Find with Crest's own find bar. The Mac's

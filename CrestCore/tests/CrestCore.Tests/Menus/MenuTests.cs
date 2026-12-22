@@ -187,7 +187,6 @@ public sealed class MenuTests {
         ("back", fixture => new NavigationHistoryMenu(fixture.Window, fixture.Page, HistoryMenuDirection.Back)),
         ("forward", fixture => new NavigationHistoryMenu(fixture.Window, fixture.Page, HistoryMenuDirection.Forward)),
         ("extension", fixture => new ExtensionActionMenu(fixture.Window, fixture.Space, EngineKind.Chromium, "reader")),
-        ("menu bar", fixture => new MainMenuBar(fixture.Window, fixture.Page)),
         ("preparing download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Preparing)),
         ("blocked download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Blocked)),
         ("finished download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished)),
@@ -458,8 +457,11 @@ public sealed class MenuTests {
 
     [Fact]
     public void EveryEnabledMenuRowRunsWithoutARefusalAndEveryDimmedRowChangesNothing() {
-        foreach (var (name, question) in MenuQuestions) {
-            var fixture = MenuFixture.Build();
+        foreach (var (name, question) in MenuQuestions) Check(name, question, DevicePlatform.Desktop);
+        Check("app menu", fixture => new AppMenu(fixture.Window, fixture.Page), DevicePlatform.Windows);
+
+        void Check(string name, Func<MenuFixture, Query<MenuAnswer>> question, DevicePlatform platform) {
+            var fixture = MenuFixture.Build(platform);
             try {
                 var rows = Choosable(fixture.Answer(question(fixture)).Rows);
                 Assert.True(rows.Count > 0, $"{name} answers rows to choose");
@@ -474,7 +476,7 @@ public sealed class MenuTests {
                     // A row that changed what the core holds is answered again in a state of its own.
                     if (changes.Any(change => change is not PlatformActionRequested)) {
                         fixture.Dispose();
-                        fixture = MenuFixture.Build();
+                        fixture = MenuFixture.Build(platform);
                     }
                 }
             } finally {
@@ -713,7 +715,6 @@ public sealed class MenuTests {
             Assert.Contains(ExtensionMenuAction.OpenSidePanel, ExtensionActions(mac));
             Assert.DoesNotContain(FolderMenuAction.AddToSelection, FolderActions(mac));
             Assert.DoesNotContain(SpaceMenuAction.OpenSettings, HeaderActions(mac));
-            Assert.NotEmpty(mac.Answer(new MainMenuBar(mac.Window, mac.Page)).Rows);
             Assert.Empty(mac.Choose(new TabMenuChoice(mac.Workspace, mac.Space, mac.Shown, TabMenuAction.AddToSelection)));
             Assert.Contains(DownloadDestination.RevealInFinder, Destinations(mac));
             Assert.DoesNotContain(DownloadDestination.RevealInExplorer, Destinations(mac));
@@ -736,7 +737,6 @@ public sealed class MenuTests {
                     windows.Space, EngineKind.Chromium, "reader")), choice => choice.Action));
             Assert.Contains(FolderMenuAction.AddToSelection, FolderActions(windows));
             Assert.Contains(FolderMenuAction.SelectAllItems, FolderActions(windows));
-            Assert.Empty(windows.Answer(new MainMenuBar(windows.Window, windows.Page)).Rows);
             Assert.Contains(windows.Choose(new TabMenuChoice(windows.Workspace, windows.Space, windows.Shown, TabMenuAction.StopSharing)),
                 change => change is PlatformActionRequested { Action: StopHostTabSharing });
             Assert.Contains(DownloadDestination.RevealInExplorer, Destinations(windows));
