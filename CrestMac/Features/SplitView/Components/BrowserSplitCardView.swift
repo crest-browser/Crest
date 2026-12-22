@@ -52,14 +52,9 @@ struct BrowserSplitCardView: View {
     let isCoveredByChrome: @MainActor @Sendable (CGPoint) -> Bool
     /// This card's request to become the focused one.
     let onFocusRequest: @MainActor @Sendable () -> Void
-    /// The window's part of the bar this card carries while the address bar
-    /// is on top, or nil while it is in the sidebar.
-    var cardBar: BrowserPageCardBarContext? = nil
-    /// Whether this card is the focused one, which its bar draws at full
-    /// strength.
-    var isFocused = false
-    /// Whether this card comes first in reading order.
-    var isLeadingCard = false
+    /// Whether this card holds its page's permission requests itself, as the
+    /// cards the layout's Site Controls don't serve do.
+    var anchorsPermissionRequests = false
 
     private var isSelectedSpace: Bool {
         browser.selectedSpaceID == space.id && !spaceAccess.isLocked(space)
@@ -67,26 +62,34 @@ struct BrowserSplitCardView: View {
 
     var body: some View {
         let page = presentedPage
-        VStack(spacing: 0) {
-            if let cardBar {
-                BrowserPageCardBar(
-                    page: page, tab: tab, space: space, browser: browser, pages: pages, context: cardBar,
-                    isFocused: isFocused, isLeadingCard: isLeadingCard
+        BrowserDetailContent(
+            page: page,
+            tab: tab,
+            space: space,
+            pagePresentation: .of(tab.surface, page: page),
+            browser: browser,
+            pages: pages,
+            spaceAccess: spaceAccess,
+            tabPromotionNamespace: tabPromotionNamespace,
+            chrome: chrome,
+            makeCommands: makeCommands
+        )
+        .overlay(alignment: .topTrailing) {
+            if anchorsPermissionRequests, let page, page.sitePermissionRequests.current != nil,
+                page.live.displayURL != nil
+            {
+                // Mounted only while the page asks, so it holds the request
+                // for as long as the card shows, focused or not.
+                BrowserSiteControlButton(
+                    configuration: BrowserSiteControlConfiguration(
+                        page: page, space: space, selectedTabID: tab.id,
+                        presentationChanged: { _ in }, contextMenuPresentationChanged: { _ in })
                 )
-                .transition(BrowserPageCardBar.transition)
+                .padding(6)
+                .background(Capsule().fill(.regularMaterial))
+                .padding(10)
+                .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
             }
-            BrowserDetailContent(
-                page: page,
-                tab: tab,
-                space: space,
-                pagePresentation: .of(tab.surface, page: page),
-                browser: browser,
-                pages: pages,
-                spaceAccess: spaceAccess,
-                tabPromotionNamespace: tabPromotionNamespace,
-                chrome: chrome,
-                makeCommands: makeCommands
-            )
         }
         .overlay {
             BrowserSplitCardHoverTracker { location in

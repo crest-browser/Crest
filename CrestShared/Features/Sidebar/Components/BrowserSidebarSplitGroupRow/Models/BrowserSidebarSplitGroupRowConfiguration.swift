@@ -64,15 +64,27 @@ struct BrowserSidebarSplitGroupRowConfiguration {
     var shownTitle: String { choices.shownTitle }
     var emojiIcon: String? { choices.displayEmojiIcon }
     var tint: BrandColor? { choices.tint }
-    /// Whether the split shows only its header, and the tab the window shows.
+    /// Whether the person collapsed the split in a sidebar that lists its tabs
+    /// under its header, to its header and the tab the window shows.
     var isCollapsed: Bool { choices.isCollapsed }
 
-    /// The members the split lists: every one while it is open, and once it
-    /// is collapsed only the one the window shows, as a collapsed folder
-    /// keeps its shown tab.
+    /// Whether a pointer sidebar shows the split as one row of its tabs side by
+    /// side: as the person chose for it, or as Compact Splits says.
+    var isCompact: Bool { choices.isCompact ?? BrowserDeviceAppearanceStore.shared.compactSplits }
+
+    /// Whether the sidebar shows the split as one row of its tabs side by side.
+    var showsOneRow: Bool { capabilities.showsSplitsInOneRow && isCompact }
+
+    /// The members the split lists: every one, except in a touch sidebar while
+    /// it is collapsed, which keeps only the one the window shows, as a
+    /// collapsed folder keeps its shown tab.
     var shownMembers: [TabStateModel] {
-        isCollapsed ? members.filter { $0.id == focusedMemberID } : members
+        isCollapsed && !capabilities.showsSplitsInOneRow ? members.filter { $0.id == focusedMemberID } : members
     }
+
+    /// Whether the split's disclosure stands closed: one row in a pointer
+    /// sidebar, and collapsed in a touch one.
+    var isClosed: Bool { capabilities.showsSplitsInOneRow ? isCompact : isCollapsed }
 
     /// The Space's look as the sidebar draws it, for the folder surface the
     /// split wears, or nil for a row drawn for a Space the sidebar no longer
@@ -85,10 +97,6 @@ struct BrowserSidebarSplitGroupRowConfiguration {
     /// Selecting any member presents the whole split, so the container reads as
     /// presented whenever the window shows one of its members.
     var isPresented: Bool { focusedMemberID != nil }
-
-    func isFocused(_ member: TabStateModel) -> Bool {
-        member.id == focusedMemberID
-    }
 
     /// The run is uniform by construction — the normalizer clears any member
     /// whose placement or folder drifts from the head's — so the head answers
@@ -153,6 +161,18 @@ struct BrowserSidebarSplitGroupRowConfiguration {
         focusedMemberID = members.first { context.shows($0.id) }?.id
         self.spacePresentation = spacePresentation
     }
+
+    // MARK: - Actions - Closing
+
+    /// Closes every tab of the split, where it closes at all.
+    func closeSplit() {
+        guard canClose, isCurrentAndUnlocked else { return }
+        // Closing the second-to-last member dissolves the group through the
+        // domain's survivor rule; the final close then takes an ordinary tab.
+        for member in members {
+            browser.closeTab(member.id, matching: assignment)
+        }
+    }
 }
 
 struct BrowserSplitGroupRuntimeAssignment: Equatable, Sendable {
@@ -169,9 +189,10 @@ struct BrowserSidebarSplitGroupRowInteractionContext {
     let isRenaming: Bool
     let draftTitle: Binding<String>
     let isChoosingIcon: Binding<Bool>
-    let isChoosingTint: Binding<Bool>
     let tint: Binding<BrandColor>
-    /// Opens or closes the split's tabs under its header.
+    /// Opens or closes the split's tabs under its header: in a pointer
+    /// sidebar out of and back into one row, and in a touch one under its
+    /// header.
     let toggleCollapse: () -> Void
     let closeSplit: @MainActor () -> Void
     let beginRenaming: () -> Void

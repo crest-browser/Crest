@@ -1,0 +1,17 @@
+using CrestCore.Contracts;
+
+namespace CrestCore.Application;
+
+/// The widgets as one deck: a card down a side, a capsule as tall as a
+/// row's fields across a bar. Every layout keeps them, so a row never folds
+/// them away.
+internal sealed class LayoutWidgets(LayoutPiece piece) : LayoutComponent(piece) {
+    #region Actions - Sizing Where It Draws
+
+    /// Down a side in the editor, as tall as the deck's card.
+    protected override double? FixedHeight(LayoutSizingFacts facts) =>
+        !facts.IsHeld && !facts.SpansRows && facts.InEditor && facts.Form == LayoutForm.Column
+            ? facts.WidgetsHeight : base.FixedHeight(facts);
+
+    #endregion
+}

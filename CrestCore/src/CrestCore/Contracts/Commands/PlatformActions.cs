@@ -35,6 +35,13 @@ public sealed record OpenLocationPalette(string? InitialAddress) : PlatformActio
 /// Toggles visibility of the window's sidebar.
 public sealed record ToggleSidebar() : PlatformAction;
 
+/// Opens the layout editor over the window.
+public sealed record PresentLayoutEditor() : PlatformAction;
+
+/// Hides every side and bar of the window until the pointer reaches its
+/// edge, or brings them back as they were.
+public sealed record TogglePageOnly() : PlatformAction;
+
 /// Opens the `Surface` utility list, or closes it when it is already shown.
 public sealed record ToggleUtility(UtilitySurface Surface) : PlatformAction;
 
@@ -43,7 +50,7 @@ public sealed record ToggleUtility(UtilitySurface Surface) : PlatformAction;
 public sealed record PresentUtility(UtilitySurface Surface) : PlatformAction;
 
 /// Applies `Filter` to the `Surface` utility list.
-public sealed record ChooseUtilityFilter(UtilitySurface Surface, UtilityFilter Filter) : PlatformAction;
+public sealed record ChooseUtilityFilter(UtilitySurface Surface, UtilityFilter Filter, LibraryChip? Website = null, Guid? SpaceId = null) : PlatformAction;
 
 /// Opens the application's Settings surface.
 public sealed record OpenSettings() : PlatformAction;
@@ -311,8 +318,9 @@ public sealed record BeginSpaceLockRemoval(
 
 #region Sidebar Selection
 
-/// Selects every selectable sidebar item in `SpaceId`.
-public sealed record SelectAllSidebarItems(Guid SpaceId) : PlatformAction;
+/// Selects the visible tabs in the named sections of `SpaceId`, or all
+/// visible sidebar items, including folders, when `Sections` is null.
+public sealed record SelectAllSidebarItems(Guid SpaceId, IReadOnlyList<TabPlacement>? Sections) : PlatformAction;
 
 /// Clears the sidebar selection in `SpaceId` when the selection revision
 /// matches `ExpectedRevision`, or unconditionally when null.

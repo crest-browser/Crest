@@ -10,10 +10,7 @@ extension BrowserFolderDragItem: BrowserSidebarDraggedItem {
 
     var firstSelectionID: BrowserSelectionItemID? { .folder(folderID) }
 
-    /// A folder keeps its own art.
-    var morphsIntoTarget: Bool { false }
-
-    var showsFolderDropHighlight: Bool { false }
+    var carried: CarriedItem { .carriedFolder(CarriedFolder(folderID: folderID)) }
 
     /// A folder filed inside another changes the structure rather than the
     /// contents, and an outline says "inside this one" where a row highlight
@@ -41,22 +38,5 @@ extension BrowserFolderDragItem: BrowserSidebarDraggedItem {
         in space: SpaceModel, section: BrowserSidebarReorderSection, parentItemID: BrowserSidebarReorderItemID?
     ) -> Bool {
         space.folders.model(folderID)?.reorderSection == section
-    }
-
-    // MARK: - Actions - Targets
-
-    /// A folder reorders only among folders, so a folder dragged over the
-    /// pinned grid resolves to no target rather than a nonsensical one.
-    func isAcceptedAlone(by section: BrowserSidebarReorderSection) -> Bool {
-        section.tabPlacement?.holdsFolders ?? true
-    }
-
-    func foldsAroundAlone(_ tabID: UUID) -> Bool {
-        false
-    }
-
-    /// A folder has no page to show.
-    func joinsCardsAlone(shownIn assignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        false
     }
 }

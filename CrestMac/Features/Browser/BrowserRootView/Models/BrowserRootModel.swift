@@ -28,6 +28,14 @@ final class BrowserRootModel {
     var spaceBoardDrag: BrowserSpaceBoardDrag?
     /// Whose settings the Space manager over the window shows beside a card.
     let spaceManager = BrowserSpaceManagerState()
+    /// Where a Space swipe stands, for the layout's pieces that slide with
+    /// it across a bar or down a rail.
+    let layoutSwipe = BrowserLayoutSpaceSwipe()
+    /// The plans the window last drew its layout from.
+    let plans = BrowserLayoutPlans()
+    /// The selection the layout glides between its pinned tiles and open
+    /// tabs' chips, over the window.
+    let layoutSelection = BrowserLayoutSelection()
 
     var address = "" {
         didSet {
@@ -115,6 +123,9 @@ final class BrowserRootModel {
         !isWindowFocused || isAddressEditing || chrome.isCommandPalettePresented
     }
     var sidebarWidthTransaction: BrowserSidebarWidthTransaction
+    /// How many times a drag met the sidebar's floor; each shakes the
+    /// sidebar once.
+    var sidebarFloorHits = 0
     /// Live widths stay local until the divider drag commits.
     var splitWidthTransaction = BrowserSplitWidthTransaction(
         persistedFractions: [1]
@@ -126,9 +137,6 @@ final class BrowserRootModel {
     /// This window's extension side panel, if one is open. Transient by
     /// construction: nothing about it reaches the session, disk or sync.
     let extensionSidePanel = BrowserExtensionSidePanelHost()
-    /// Where each page card's address field lies, while the address bar is
-    /// on top, for the palette to drop out of.
-    let pageBarFieldFrames = BrowserPageBarFieldFrames()
 
     // MARK: - Initializers
 
@@ -149,14 +157,22 @@ final class BrowserRootModel {
         self.windowState = windowState
         layoutPersistence = BrowserWindowLayoutPersistence(windowState: windowState)
         self.startupBehavior = startupBehavior
+        // A sidebar narrower than the least its columns hold widens to it.
         sidebarWidthTransaction = BrowserSidebarWidthTransaction(
-            persistedWidth: persistedSidebarWidth
+            persistedWidth: max(persistedSidebarWidth, Self.leastSidebarWidth)
         )
         _ = addressBinding
         _ = isAddressEditingBinding
         _ = isWindowFocusedBinding
         registerForNotices()
         browser.clearUndo = self
+        layoutSwipe.connect(chrome.spacePagerPresentation) { [weak browser] in browser?.shownSpace?.id }
+        // The window's layout says how many pins it has room for.
+        browser.pinnedTabsRoom = { [weak self] in
+            guard let self, let layout = browser.core.state.deviceLayout else { return nil }
+            return try? browser.core.query(
+                CountPinsHeld(layout: layout, facts: .current(sidebarWidth: sidebarWidth)))
+        }
     }
 
     private func registerForNotices() {
@@ -250,11 +266,13 @@ extension BrowserRootModel {
 // MARK: - Navigation
 
 extension BrowserRootModel {
-    /// Distinguishes Space changes from tab changes.
+    /// Distinguishes Space changes from tab changes, and both from a tab that
+    /// joined the split the window shows.
     var selectionSnapshot: BrowserRootSelectionSnapshot {
         BrowserRootSelectionSnapshot(
             tabID: browser.shownTab?.id,
-            spaceID: browser.selectedSpaceID
+            spaceID: browser.selectedSpaceID,
+            cardIDs: browser.shownCards.map(\.id)
         )
     }
 
@@ -307,6 +325,13 @@ extension BrowserRootModel {
             return
         }
         showAddressAtOnce(browser.shownTab?.url ?? "")
+    }
+
+    /// Loads a tab that joined the split the window shows while the window
+    /// kept its own tab, as one joined in the Space manager does.
+    func synchronizeAfterCardJoined() {
+        guard isPrepared, !selectedSpaceIsLocked, !pages.isPresentingSelection() else { return }
+        pages.select()
     }
 
     func synchronizeAfterLockChange() {
@@ -645,13 +670,13 @@ extension BrowserRootModel {
         )
     }
 
-    /// Which side of the field-to-palette morph holds the shared identity. The
-    /// sidebar's field is on screen whenever the sidebar is, docked or
-    /// floating, unless the address bar is on top and the sidebar has none.
+    /// Which side of the field-to-palette morph holds the shared identity:
+    /// the address field, while the layout shows it, in the sidebar while
+    /// the sidebar shows, docked or floating.
     func commandPaletteHandoff(reduceMotion: Bool) -> BrowserCommandPaletteHandoff {
         .resolve(
             isPaletteShown: isCommandPaletteShown,
-            isFieldOnScreen: showsPageCardBars ? showsWindowTopBar : sidebarPresentation.showsSidebar,
+            isFieldOnScreen: windowPlan.showsAddressField(sidebarShown: sidebarPresentation.showsSidebar),
             animates: BrowserCommandSurfaceMorph.animatesCommandPalette(reduceMotion: reduceMotion)
         )
     }

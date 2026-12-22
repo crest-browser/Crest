@@ -1,8 +1,12 @@
 import SwiftUI
 
 struct BrowserWebContentView: View {
+    // MARK: - Static Variables
+
     /// How long a developer capture's confirmation stays on screen.
     private static let developerFeedbackDuration: Duration = .seconds(1.6)
+
+    // MARK: - Variables
 
     let page: BrowserPage
     let browser: BrowserStore

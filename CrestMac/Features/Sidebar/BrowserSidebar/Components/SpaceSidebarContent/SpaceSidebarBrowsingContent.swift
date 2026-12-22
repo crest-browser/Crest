@@ -10,6 +10,12 @@ struct SpaceSidebarBrowsingContent: View {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
     @Environment(\.spaceSidebarBands) private var sidebarBands
     @Environment(\.sidebarSpaceActsAsShown) private var actsAsShown
+    /// The Space's own pieces a customized layout shows here; nil shows all.
+    @Environment(\.browserLayoutSpaceParts) private var layoutParts
+    @Environment(\.browserLayoutIsPicture) private var isPicture
+    /// The columns the side stands on, which pieces narrower than it share.
+    @Environment(\.browserLayoutGrid) private var grid
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let space: SpaceModel
     let browser: BrowserStore
@@ -29,23 +35,146 @@ struct SpaceSidebarBrowsingContent: View {
     /// over the list. Kept in an observable leaf box so pointer entry/exit
     /// updates only the seam rather than rebuilding the whole Space column.
     @State private var tabListHover = BrowserSidebarTabListHover()
+    /// What the pinned tiles and the list's rows draw of the selection the
+    /// list moves between them.
+    @State private var selectionStage = BrowserSidebarSelectionStage()
+
+    /// Whether the list lends its selection to the layout's pinned tabs,
+    /// which it moves to and from them wherever they stand: in a customized
+    /// side of the window, never in the layout editor's picture of one.
+    private var lendsSelection: Bool {
+        guard let layoutParts, layoutParts.side != nil else { return false }
+        return !layoutParts.isPicture && !isPicture
+    }
 
     var body: some View {
         if let listContext {
             content(listContext)
+                .onChange(of: lendsSelection, initial: true) { _, lends in
+                    if lends {
+                        sidebarInteraction.lend(selectionStage, for: space.id)
+                    } else {
+                        sidebarInteraction.takeBack(selectionStage, for: space.id)
+                    }
+                }
+                .onDisappear { sidebarInteraction.takeBack(selectionStage, for: space.id) }
         }
     }
 
     @ViewBuilder
     private func content(_ listContext: BrowserSidebarListContext) -> some View {
         let hasPinnedTabs = !listContext.space.pinSource.sidebar.section(.pinned).isEmpty
-        BrowserPinnedTabsDropSection(context: listContext)
+        if let layoutParts {
+            // A customized layout's order, with what it places among the
+            // Space's own pieces standing between them, and those narrower
+            // than the side side by side over their columns.
+            ForEach(layoutParts.lines(columns: grid.count)) { line in
+                if line.isWhole(of: grid.count) {
+                    item(line.places[0].item, layoutParts, listContext, hasPinnedTabs: hasPinnedTabs)
+                } else {
+                    BrowserLayoutLineFit(line: line, grid: grid) {
+                        ForEach(line.places) { place in
+                            VStack(spacing: 0) {
+                                item(place.item, layoutParts, listContext, hasPinnedTabs: hasPinnedTabs)
+                            }
+                        }
+                    }
+                }
+            }
+            if !layoutParts.growsDown {
+                Spacer(minLength: 0)
+            }
+        } else {
+            pinnedSection(listContext, hasPinnedTabs: hasPinnedTabs)
+            titledList(listContext)
+        }
+    }
+
+    /// The Space's tabs under its title, which folds the saved ones away, or
+    /// alone where the layout hides it.
+    @ViewBuilder private func titledList(_ listContext: BrowserSidebarListContext) -> some View {
+        if showsTitle {
+            header.fixedSize(horizontal: false, vertical: true)
+        }
+        list(listContext)
+    }
+
+    /// Whether the tabs stand under the Space's title: always, unless the
+    /// layout hides it.
+    private var showsTitle: Bool { layoutParts?.context.plan.showsSpaceTitle ?? true }
+
+    /// `item` of the layout's parts: the Space's own piece, or what the
+    /// layout places among them.
+    @ViewBuilder
+    private func item(
+        _ item: LayoutItem, _ layoutParts: BrowserLayoutSpaceParts, _ listContext: BrowserSidebarListContext,
+        hasPinnedTabs: Bool
+    ) -> some View {
+        if let piece = layoutParts.spacePiece(item), piece.kind.role.sizesToPins, let side = layoutParts.side {
+            // The Space's own pins, live on every page a swipe brings in, as
+            // the layout stands them; only the shown page's take the pointer.
+            BrowserLayoutSideItem(item: item, side: side, isTitleRow: false, context: layoutParts.context)
+                .allowsHitTesting(browser.shownSpace?.id == space.id && !layoutParts.isPicture)
+        } else if let piece = layoutParts.spacePiece(item) {
+            part(piece, listContext, hasPinnedTabs: hasPinnedTabs)
+        } else {
+            BrowserLayoutSpaceItem(item: item, parts: layoutParts, isShown: browser.shownSpace?.id == space.id)
+        }
+    }
+
+    /// The Space's own `piece`. The open tabs stand as tall as their rows
+    /// where they don't grow.
+    @ViewBuilder
+    private func part(_ piece: LayoutPiece, _ listContext: BrowserSidebarListContext, hasPinnedTabs: Bool)
+        -> some View
+    {
+        switch BrowserLayoutRole(piece.kind.role) {
+        case .pinnedTiles:
+            // The pins stand in the sidebar's rows, as many as the piece's
+            // rows hold, or every pin while it grows; the layout editor
+            // stands it at its whole size.
+            pinnedSection(listContext, hasPinnedTabs: hasPinnedTabs)
+                .environment(
+                    \.browserPinnedTabArrangement,
+                    BrowserPinnedTabArrangement(
+                        holds: piece.grows ? nil : Int(piece.units),
+                        showsPlaces: layoutParts?.context.isInEditor ?? false))
+        case .tabList:
+            if let height = BrowserLayoutPlan.rowsHeight(of: piece) {
+                // The title keeps its row; the list takes the rest and
+                // scrolls under it.
+                VStack(spacing: 0) {
+                    titledList(listContext)
+                }
+                .frame(height: height, alignment: .top)
+            } else {
+                titledList(listContext)
+            }
+        case .windowControls, .command, .addressField, .pinnedCells, .spaceSwitcher, .spaceSelector, .widgetDeck,
+            .emptyRoom:
+            // The Space's own pins stand in the layout's side, which draws
+            // them; nothing else is the Space's own.
+            EmptyView()
+        }
+    }
+
+    private func pinnedSection(_ listContext: BrowserSidebarListContext, hasPinnedTabs: Bool) -> some View {
+        // The section keeps its room while it shows anything: its pins, the
+        // drop zone a carried tab opens where it has none, or the layout
+        // editor's places.
+        let standsOpen =
+            hasPinnedTabs || layoutParts?.context.isInEditor == true
+            || (!capabilities.supportsTouch && sidebarInteraction.carriesTab)
+        return BrowserPinnedTabsDropSection(context: listContext)
             .equatable()
+            .environment(\.browserSidebarSelectionStage, selectionStage)
             .padding(.horizontal, BrowserSidebarMetrics.layerInset)
             // The selected pin's glow slides under the address field or the
-            // extension strip above rather than holding space of its own.
-            .padding(.top, hasPinnedTabs ? BrowserSidebarMetrics.topSectionGap : 0)
-            .padding(.bottom, hasPinnedTabs ? BrowserSidebarMetrics.pinnedTabsBottomGap : 0)
+            // pinned extensions above rather than holding space of its own. A
+            // row's band right above keeps that room itself.
+            .padding(.top, standsOpen && layoutParts?.followsBand != true ? BrowserSidebarMetrics.topSectionGap : 0)
+            .padding(.bottom, standsOpen ? BrowserSidebarMetrics.pinnedTabsBottomGap : 0)
+            .animation(CrestMotion.dragSource.unlessReducingMotion(reduceMotion), value: standsOpen)
             // A short window takes its height from the tab list below, never
             // from the pinned tabs, which would ride up into the address field.
             .fixedSize(horizontal: false, vertical: true)
@@ -57,7 +186,12 @@ struct SpaceSidebarBrowsingContent: View {
                 sidebarBands?.record($0, for: space.id)
             }
             .onDisappear { sidebarBands?.forget(space.id) }
+            // Icons stay above the moving selection and below the extension
+            // strip. The Space draws the tile backgrounds behind the list.
+            .zIndex(0.5)
+    }
 
+    private var header: some View {
         BrowserSpaceHeader(
             space: space,
             isPrivateBrowsing: browser.isPrivateBrowsing,
@@ -76,8 +210,13 @@ struct SpaceSidebarBrowsingContent: View {
                 toggleSavedTabs: toggleSavedTabs
             )
         )
+    }
 
-        SpaceSidebarTabListScroll(browser: browser, space: space) {
+    @ViewBuilder
+    private func list(_ listContext: BrowserSidebarListContext) -> some View {
+        SidebarListPane(
+            context: listContext, tabListHover: tabListHover, openNewTab: openNewTab, selectionStage: selectionStage
+        ) {
             BrowserSidebarBackgroundInteractionView(
                 editSpace: editSpace,
                 collapseAllFolders: { _ = tabActions.collapseAllFolders() },
@@ -100,25 +239,18 @@ struct SpaceSidebarBrowsingContent: View {
                     openNewTab: openNewTab
                 )
             )
-        } content: {
-            BrowserSidebarTabList(
-                context: listContext,
-                openNewTab: openNewTab
-            )
-            .equatable()
-            .environment(\.browserSidebarTabListHover, tabListHover)
         }
-        .onHover { tabListHover.isHovering = $0 }
+        // A layout editor's picture of the list takes no input of its own.
         .background {
-            BrowserSidebarSelectionReconciler(
-                context: listContext, interaction: sidebarInteraction)
+            if layoutParts?.isPicture != true {
+                BrowserSidebarSelectionReconciler(
+                    context: listContext, interaction: sidebarInteraction)
+            }
         }
         .background {
-            BrowserTabSelectionMonitor(
-                browser: browser, spaceAccess: spaceAccess,
-                assignment: BrowserSpaceRuntimeAssignment(space: space), activate: activate,
-                auxiliaryClick: { dismissTabFromAuxiliaryClick($0, in: listContext) },
-                ownsFocus: browser.tabMultiSelection.isEngaged && browser.tabMultiSelection.ownsKeyboardFocus)
+            if layoutParts?.isPicture != true {
+                selectionMonitor(listContext)
+            }
         }
         // What the core refused is information, not a decision: it shows in
         // the window's notice capsule and asks nothing of the person.
@@ -129,6 +261,14 @@ struct SpaceSidebarBrowsingContent: View {
         }
     }
 
+    private func selectionMonitor(_ listContext: BrowserSidebarListContext) -> some View {
+        BrowserTabSelectionMonitor(
+            browser: browser, spaceAccess: spaceAccess,
+            assignment: BrowserSpaceRuntimeAssignment(space: space), activate: activate,
+            auxiliaryClick: { dismissTabFromAuxiliaryClick($0, in: listContext) }, actsAsShown: actsAsShown,
+            ownsFocus: browser.tabMultiSelection.isEngaged && browser.tabMultiSelection.ownsKeyboardFocus)
+    }
+
     /// The Space and this window as the read model keeps them, and what the
     /// rows act through.
     private var listContext: BrowserSidebarListContext? {
@@ -137,7 +277,7 @@ struct SpaceSidebarBrowsingContent: View {
             space: space, window: window, favicons: browser.core.state.favicons, browser: browser,
             spaceAccess: spaceAccess, pageAccess: pageAccess, tabActions: tabActions, capabilities: capabilities,
             promotionNamespaces: [.current: tabPromotionNamespace], select: activate,
-            restoreSavedLocation: restoreSavedLocation, actsAsShown: actsAsShown)
+            restoreSavedLocation: restoreSavedLocation, actsAsShown: actsAsShown, alwaysShowsSavedTabs: !showsTitle)
     }
 
     private var pageAccess: BrowserSidebarPageAccess {
@@ -158,21 +298,22 @@ struct SpaceSidebarBrowsingContent: View {
     /// Selection and presentation in the one order that works: the page a
     /// shell brings on screen is whichever one the session now points at.
     private func activate(_ tabID: UUID) {
-        // A page standing for a Space the window doesn't show brings that
-        // Space up with the tab.
-        if actsAsShown, browser.selectedSpaceID != space.id {
-            browser.selectSpace(space.id)
-            guard browser.selectedSpaceID == space.id else { return }
-            browser.selectTab(tabID)
-            pages.selectSpace(accessController: spaceAccess)
-            return
-        }
+        guard bringUpSpace() else { return }
         browser.tabMultiSelection.click(
             tabID,
             units: BrowserSidebarSelection.itemUnits(in: browser))
         // Select the tab before presenting its page.
         browser.selectTab(tabID)
         pages.select()
+    }
+
+    /// Brings the Space up before the window shows one of its tabs, on a page
+    /// that stands for a Space the window doesn't show. Answers whether the
+    /// tab may show.
+    private func bringUpSpace() -> Bool {
+        guard actsAsShown, browser.selectedSpaceID != space.id else { return true }
+        browser.selectSpace(space.id)
+        return browser.selectedSpaceID == space.id
     }
 
     /// Runs the sidebar tab row's auxiliary-button action (closing a current
@@ -193,7 +334,8 @@ struct SpaceSidebarBrowsingContent: View {
     private func restoreSavedLocation(_ tabID: UUID) {
         BrowserSavedLocationRestoreAction(
             browser: browser, pages: pages, spaceAccess: spaceAccess,
-            show: { [browser, pages] assignment in
+            show: { assignment in
+                guard bringUpSpace() else { return nil }
                 browser.selectTab(assignment.tabID)
                 pages.select()
                 return pages.activePage(matching: assignment)

@@ -99,6 +99,14 @@ final class BrowserPagePool:
     @ObservationIgnored var isPeekOpen: (BrowserPeekRequest) -> Bool = { _ in false }
     /// Closes a Peek the window shows; the window's transient browsing does.
     @ObservationIgnored var dismissPeek: (BrowserPeekRequest) -> Void = { _ in }
+    /// Every Peek of the window, over the tab it shows or another; the
+    /// window's transient browsing answers.
+    @ObservationIgnored var peekRequests: () -> [BrowserPeekRequest] = { [] }
+    /// Takes a Peek away at once, its card not returning to its link; the
+    /// window's transient browsing does.
+    @ObservationIgnored var removePeek: (BrowserPeekRequest) -> Void = { _ in }
+    /// The Peeks whose pages the window keeps.
+    @ObservationIgnored private var retainedPeeks: [BrowserPeekRequest] = []
     @ObservationIgnored private let openModifiedLink: ModifiedLinkOpener
     @ObservationIgnored private let openPeek: (BrowserPeekRequest) -> Void
     @ObservationIgnored private let handleLinkDrag: (BrowserPeekInteractionEvent) -> Void
@@ -211,6 +219,10 @@ final class BrowserPagePool:
     /// Every tab whose page some window over the workspace presents now.
     var presentedTabIDsAcrossWindows: Set<UUID> { runtimeStore.presentedTabIDs }
 
+    func isPresentedElsewhere(_ tabID: UUID) -> Bool {
+        runtimeStore.isPresented(tabID, outside: windowID)
+    }
+
     func bindNativeWindow(_ window: NSWindow?) {
         presentationWindow = window
     }
@@ -224,6 +236,7 @@ final class BrowserPagePool:
         presentationWindow = nil
         activeTabID = nil
         presentedTabIDs = []
+        retainPeekPages(for: [])
         runtimeStore.unregister(self)
     }
 
@@ -417,6 +430,20 @@ final class BrowserPagePool:
     /// or else the tab's own page.
     var commandPage: BrowserPage? {
         peekPage ?? activePage
+    }
+
+    /// The site request the window's front page is waiting on: the Peek's,
+    /// or the shown tab's beneath it.
+    var pendingPermissionRequestID: UUID? {
+        peekPage?.sitePermissionRequests.current?.id ?? activePage?.sitePermissionRequests.current?.id
+    }
+
+    /// The page whose Site Controls the window's prompts stand on: the one
+    /// `pendingPermissionRequestID` waits on, or else the command page.
+    var promptPage: BrowserPage? {
+        if let peekPage, peekPage.sitePermissionRequests.current != nil { return peekPage }
+        if let activePage, activePage.sitePermissionRequests.current != nil { return activePage }
+        return commandPage
     }
 
     /// Presents what the window shows: the tab it shows and the cards beside
@@ -755,6 +782,30 @@ final class BrowserPagePool:
         return true
     }
 
+    /// A shared pin can have a separate Peek in each Space of the same
+    /// window. Ask and release only the Peeks in the Space unloading it.
+    private func peeks(over tab: BrowserTabRuntimeAssignment) -> [BrowserPeekRequest] {
+        peekRequests().filter { $0.sourceTabID == tab.tabID && $0.assignment == tab.spaceAssignment }
+    }
+
+    func peekPages(over tab: BrowserTabRuntimeAssignment) -> [BrowserPage] {
+        peeks(over: tab).compactMap { host.peekPage(for: $0) }
+    }
+
+    /// Lets go of the window's own Peeks no longer asked for. The workspace's
+    /// windows share one page host, so another window's Peeks keep their pages.
+    func retainPeekPages(for requests: [BrowserPeekRequest]) {
+        for request in retainedPeeks where !requests.contains(request) { host.releasePeekPage(for: request) }
+        retainedPeeks = requests
+    }
+
+    func releasePeeks(over tab: BrowserTabRuntimeAssignment) {
+        for request in peeks(over: tab) {
+            removePeek(request)
+            host.releasePeekPage(for: request)
+        }
+    }
+
     /// Hands the keyboard back to the active tab's page as the Peek page
     /// holding it closes, as closing find hands it back to the page searched.
     /// An engine that focuses a page it shows, as Chromium does, gives the
@@ -880,8 +931,10 @@ final class BrowserPagePool:
     }
 
     /// Ends focus restoration, Picture in Picture and any unanswered share
-    /// request for a Space's live pages before relocking it.
+    /// request for a Space's live pages before relocking it, and closes the
+    /// extension popups shown, which may be the Space's own.
     func prepareRelock(of space: SpaceModel) {
+        BrowserEngineExtensionPopups.closeAll()
         for page in host.livePages where page.spaceID == space.id {
             page.focusRestoration.invalidate()
             page.pictureInPicture?.invalidate()

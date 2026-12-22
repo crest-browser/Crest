@@ -15,6 +15,9 @@ struct BrowserSidebarUtilityCoordinator {
     let downloadCenter: BrowserDownloadCenter
     let spaceAccess: BrowserSpaceAccessController
     let platformActions: BrowserSidebarUtilityPlatformActions
+    /// Whether the window shows the pane the utility surfaces open in; a
+    /// window without it acknowledges no download nobody saw.
+    var showsUtilityPane: @MainActor () -> Bool = { true }
 
     var selectedDownloads: [DownloadState] {
         guard let space = browser.shownSpace, !spaceAccess.isLocked(space) else { return [] }
@@ -24,6 +27,7 @@ struct BrowserSidebarUtilityCoordinator {
     var actions: BrowserUtilityListActions {
         BrowserUtilityListActions(
             restoreArchivedTab: restoreArchivedTab,
+            restoreSyncedTabs: restoreSyncedTabs,
             openHistoryEntry: openHistoryEntry,
             downloadDestinations: platformActions.downloadDestinations,
             performDownloadAction: performDownloadAction
@@ -31,7 +35,9 @@ struct BrowserSidebarUtilityCoordinator {
     }
 
     func acknowledgeDownloads(ifPresented surface: BrowserUtilitySurface?) {
-        guard surface?.reads(.downloads) == true, let space = browser.shownSpace, !spaceAccess.isLocked(space) else {
+        guard surface?.reads(.downloads) == true, showsUtilityPane(), let space = browser.shownSpace,
+            !spaceAccess.isLocked(space)
+        else {
             return
         }
         downloadCenter.acknowledgeItems(for: space.profileID)
@@ -46,6 +52,17 @@ struct BrowserSidebarUtilityCoordinator {
             browser.restoreArchivedTab(tabID, matching: assignment)
         else { return }
         platformActions.selectRestoredTab(tabID)
+    }
+
+    private func restoreSyncedTabs(
+        _ restore: SyncedTabRestore,
+        matching assignment: BrowserSpaceRuntimeAssignment
+    ) {
+        guard
+            browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil,
+            browser.restoreSyncedTabs(restore, matching: assignment)
+        else { return }
+        platformActions.selectRestoredTab(restore.tabID)
     }
 
     private func openHistoryEntry(

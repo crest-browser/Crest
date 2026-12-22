@@ -15,11 +15,9 @@ struct SpaceSidebarContent: View {
     let createSpace: (() -> Void)?
     let utilitySurface: BrowserUtilitySurface?
     @Binding var utilitySearchText: String
-    @Binding var utilityFilter: UtilityFilter
     let downloadCenter: BrowserDownloadCenter
     let utilityActions: BrowserUtilityListActions
     let dismissUtilityOnBlankSpace: () -> Void
-    let clearHistory: () -> Void
     let chooseUtilitySurface: (BrowserUtilitySurface) -> Void
     let openLibraryPage: (BrowserLibraryPage) -> Void
     var utilitySearchFocusRequest = 0
@@ -30,6 +28,9 @@ struct SpaceSidebarContent: View {
     @Environment(\.layoutDirection) private var layoutDirection
     /// What slides the page the strip lies on, where the Space pager hosts it.
     @Environment(\.spacePageSlide) private var pageSlide
+    /// The Space's own pieces a customized layout shows here; nil is today's
+    /// sidebar.
+    @Environment(\.browserLayoutSpaceParts) private var layoutParts
     /// How far the strip has moved from the tabs to the Library: 0 shows the
     /// tabs, 1 the Library.
     @State private var libraryProgress: CGFloat = 0
@@ -105,15 +106,8 @@ struct SpaceSidebarContent: View {
     }
 
     private var browsingContent: some View {
+        // The Space's sections stand one under the other.
         VStack(spacing: 0) {
-            // With the address bar on top, the page cards' bars carry the
-            // pinned extensions instead. They act on the page the window
-            // shows, so a page standing for another Space leaves them out.
-            if !actsAsShown, !browser.isDeleting(space.id), !addressBarPlacement.showsBarInPageCards {
-                BrowserEngineSidebarAccessory(space: space, browser: browser, pages: pages)
-                    // Above the pinned tabs, so the selected pin's glow slides under it.
-                    .zIndex(1)
-            }
             SpaceSidebarBrowsingContent(
                 space: space,
                 browser: browser,
@@ -130,6 +124,9 @@ struct SpaceSidebarContent: View {
                 createSpace: createSpace
             )
         }
+        .backgroundPreferenceValue(BrowserSidebarTileUnderlay.self) { tiles in
+            BrowserSidebarTileUnderlay.backgrounds(tiles, reduceMotion: reduceMotion)
+        }
         .allowsHitTesting(utilitySurface == nil)
     }
 
@@ -140,15 +137,17 @@ struct SpaceSidebarContent: View {
             browser: browser,
             favicons: browser.core.state.favicons,
             searchText: $utilitySearchText,
-            filter: $utilityFilter,
             commandSurfaceNamespace: commandSurfaceNamespace,
             downloads: downloadCenter.items(for: space.profileID),
             actions: utilityActions,
             dismissOnBlankSpace: dismissUtilityOnBlankSpace,
-            clearHistory: clearHistory,
             chooseSurface: chooseUtilitySurface,
             openPage: openLibraryPage,
-            showsSearch: addressBarPlacement.showsBarInPageCards,
+            // The layout's field turns into the Library's search where it
+            // stands in the Library's side; elsewhere, and in the Space
+            // manager's cards, which hold no field, the Library searches in
+            // its own pane.
+            showsSearch: layoutParts.map { !$0.fieldSearches } ?? true,
             searchFocusRequest: utilitySearchFocusRequest,
             consumeSearchFocusRequest: consumeUtilitySearchFocusRequest
         )
@@ -213,10 +212,6 @@ struct SpaceSidebarContent: View {
         }
     }
 
-    private var addressBarPlacement: BrowserAddressBarPlacement {
-        BrowserDeviceAppearanceStore.shared.addressBarPlacement
-    }
-
     private func beginCreatingFolder() {
         guard isCurrentAndUnlocked,
             let folderID = browser.addFolder(matching: assignment)
@@ -273,7 +268,12 @@ private struct SpaceSidebarStrip: Layout {
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        proposal.replacingUnspecifiedDimensions()
+        // Asked for the height it needs, as the layout editor's pictures of
+        // one piece ask, the strip is as tall as its tallest pane.
+        guard proposal.height == nil else { return proposal.replacingUnspecifiedDimensions() }
+        let lane = ProposedViewSize(width: proposal.width, height: nil)
+        let height = subviews.map { $0.sizeThatFits(lane).height }.max() ?? 0
+        return CGSize(width: proposal.width ?? 10, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

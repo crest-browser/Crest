@@ -59,7 +59,6 @@ struct BrowserSidebarSplitGroupRow: View {
                 cancel: clearDeferredActions
             )
         )
-        .keepsSidebarFolderDrawn(hasPendingActions)
     }
 
     /// Whether a rename, an icon choice or a colour choice is under way,
@@ -83,10 +82,9 @@ struct BrowserSidebarSplitGroupRow: View {
             isRenaming: isRenaming,
             draftTitle: $draftTitle,
             isChoosingIcon: iconPresentation,
-            isChoosingTint: tintPresentation,
             tint: tintBinding,
             toggleCollapse: toggleCollapse,
-            closeSplit: closeSplit,
+            closeSplit: configuration.closeSplit,
             beginRenaming: beginRenaming,
             beginChangingIcon: beginChangingIcon,
             beginChangingTint: beginChangingTint,
@@ -105,19 +103,12 @@ struct BrowserSidebarSplitGroupRow: View {
 
     private func toggleCollapse() {
         guard configuration.isCurrentAndUnlocked else { return }
-        configuration.browser.setSplitGroupCollapsed(
-            !configuration.isCollapsed, groupID: groupID, matching: configuration.assignment)
-    }
-
-    private func closeSplit() {
-        guard configuration.canClose, configuration.isCurrentAndUnlocked else { return }
-        // Closing the second-to-last member dissolves the group through the
-        // domain's survivor rule; the final close then takes an ordinary tab.
-        for member in configuration.members {
-            configuration.browser.closeTab(
-                member.id,
-                matching: configuration.assignment
-            )
+        if configuration.capabilities.showsSplitsInOneRow {
+            configuration.browser.setSplitGroupCompact(
+                !configuration.isCompact, groupID: groupID, matching: configuration.assignment)
+        } else {
+            configuration.browser.setSplitGroupCollapsed(
+                !configuration.isCollapsed, groupID: groupID, matching: configuration.assignment)
         }
     }
 

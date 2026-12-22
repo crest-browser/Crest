@@ -13,6 +13,18 @@ internal sealed partial class Device {
         foreach (var change in published) changes.Publish(change);
     }
 
+    /// Publishes every window that shows something else than was last
+    /// published for it. Called with no lock held.
+    private void PublishWindows(ChangeFeed changes) {
+        NativeSessionAuthority[] sessions;
+        lock (gate) sessions = [.. workspaces.Values];
+        foreach (var authority in sessions) {
+            var session = authority.Current;
+            lock (gate)
+                Publish(Changing(open.Values.Where(window => window.WorkspaceId == authority.WorkspaceId), _ => { }, session), changes);
+        }
+    }
+
     /// Keeps the affected cards selected while their explicitly unloaded pages go.
     internal void HoldUnloaded(Guid workspaceId, SpaceState space, IReadOnlySet<Guid> tabIds, ChangeFeed changes) {
         var session = Workspace(workspaceId).Current;
@@ -69,7 +81,7 @@ internal sealed partial class Device {
             }
         } catch (Rejected refused) {
             SelectedTabs empty = new(new([], [], []), [], [], []);
-            return new(empty, [], new(refused.Rejection, [], [], Split: null, []));
+            return new(empty, [], new(refused.Rejection, [], [], Split: null, [], []));
         }
         var initial = SelectionPreview.Answer(space, request.TabIds, request.FolderIds);
         Guid[] pins = [.. initial.Members.Where(member => member.Placement == TabPlacement.Pinned).Select(member => member.Id)];
@@ -81,7 +93,7 @@ internal sealed partial class Device {
         Guid[] remainingTabs = [.. request.TabIds.Where(id => !released.Contains(id))];
         var filtered = SelectionPreview.Answer(space, remainingTabs, request.FolderIds);
         if (released.Contains(request.PressedRowId))
-            return new(filtered, pins, new(new PinnedTabsDragAlone(), [], [], Split: null, []));
+            return new(filtered, pins, new(new PinnedTabsDragAlone(), [], [], Split: null, [], []));
         return new(filtered, pins, DropTargets.Discover(this, window, authority, basis, request.WorkspaceId,
             request.WindowId, request.SpaceId, filtered.Selection, clock.Now, pages));
     }
@@ -99,6 +111,16 @@ internal sealed partial class Device {
     internal Window? OpenWindow(Guid windowId) {
         lock (gate) return open.GetValueOrDefault(windowId);
     }
+
+    /// Whether this is the only full browsing window. The Getting Started
+    /// guide uses a window in its practice workspace for the in-tab exercise.
+    internal bool IsLastBrowsingWindow(Guid windowId) {
+        lock (gate) return open.TryGetValue(windowId, out var window) && IsBrowsingWindow(window)
+            && !open.Values.Any(other => other.Id != windowId && IsBrowsingWindow(other));
+    }
+
+    private bool IsBrowsingWindow(Window window) =>
+        workspaces.TryGetValue(window.WorkspaceId, out var workspace) && !workspace.Kind.IsPractice;
 
     /// What `window` switches between in `space` (see `Window.RecentItems`):
     /// the shown item and the others whose pages `pages` holds loaded or that

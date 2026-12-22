@@ -13,6 +13,10 @@ struct BrowserNowPlayingSidebarWidget: View {
     @ScaledMetric(relativeTo: .footnote) private var faviconSize =
         BrowserSidebarWidgetDeckStyle.faviconSize
 
+    private var canHide: Bool {
+        instance.availableActions.contains(.dismissMediaSession)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             headerRow
@@ -29,7 +33,10 @@ struct BrowserNowPlayingSidebarWidget: View {
         }
         .overlay(alignment: .topTrailing) {
             // Reserve the touch target without increasing the title row height.
-            dismissButton
+            HStack(spacing: 0) {
+                BrowserSidebarWidgetLookChevron()
+                dismissButton
+            }
         }
         .padding(.top, -CrestSpacing.extraSmall)
         .accessibilityLabel("Now Playing")
@@ -53,6 +60,7 @@ struct BrowserNowPlayingSidebarWidget: View {
                     BrowserSidebarWidgetDeckStyle.quietControlDiameter
                         + CrestSpacing.extraSmall
                 )
+                .modifier(BrowserSidebarWidgetLookChevronClearance(hasHide: canHide))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -92,7 +100,7 @@ struct BrowserNowPlayingSidebarWidget: View {
 
     @ViewBuilder
     private var dismissButton: some View {
-        if instance.availableActions.contains(.dismissMediaSession) {
+        if canHide {
             Button {
                 perform(.dismissMediaSession, instance.id)
             } label: {
@@ -120,13 +128,7 @@ struct BrowserNowPlayingSidebarWidget: View {
                 .frame(width: artworkSize, height: artworkSize)
                 .accessibilityHidden(true)
         } else {
-            Image(systemName: "music.note")
-                .font(.headline.weight(.medium))
-                .foregroundStyle(.secondary)
-                .frame(width: artworkSize, height: artworkSize)
-                .background(.quaternary, in: artworkShape)
-                .overlay { hairline(artworkShape) }
-                .accessibilityHidden(true)
+            BrowserSidebarWidgetArtworkPlaceholder(size: artworkSize)
         }
     }
 
@@ -134,15 +136,6 @@ struct BrowserNowPlayingSidebarWidget: View {
         RoundedRectangle(
             cornerRadius: BrowserSidebarWidgetDeckStyle.artworkCornerRadius,
             style: .continuous
-        )
-    }
-
-    private func hairline(_ shape: RoundedRectangle) -> some View {
-        shape.stroke(
-            Color.primary.opacity(
-                BrowserSidebarWidgetDeckStyle.hairlineStrokeOpacity
-            ),
-            lineWidth: BrowserSidebarWidgetDeckStyle.cardStrokeWidth
         )
     }
 

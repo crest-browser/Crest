@@ -127,6 +127,8 @@ internal sealed partial class Device {
         RestoreContentBlocking(records);
         pages = records.Pages;
         appearance = records.Appearance;
+        keptLayout = records.Layout;
+        keptLayoutItems = records.LayoutItems;
         downloads.AddRange(records.Downloads);
         syncsWithICloud = records.SyncsWithICloud;
         chosenSiteControlTopActions = RestoredSiteControlTopActions(records.SiteControlTopActions, platform);
@@ -261,9 +263,10 @@ internal sealed partial class Device {
         changes.AddRange(events.Changes(workspaceId));
         NativeSessionAuthority? owner;
         lock (gate) {
+            var drawn = Drawn(next);
             changes.AddRange(Changing(open.Values.Where(window => window.WorkspaceId == workspaceId), window => {
                 if (followUp is not null && window.Id == followUp.Window?.Id) window.Apply(followUp);
-                window.Repair(previous, next, platform.Tabs.KeepsSplitProportions);
+                window.Repair(previous, drawn, platform.Tabs.KeepsSplitProportions);
                 if (followUp is not null)
                     foreach (var (_, spaceId, tabId) in followUp.Departed.Where(gone => gone.WindowId == window.Id))
                         window.Depart(spaceId, tabId);
@@ -332,7 +335,7 @@ internal sealed partial class Device {
     /// device last published for it, keeping a saved window's record current
     /// with what it chose to show. The caller holds the device lock.
     internal WindowChanged? Publishing(Window window, SessionState session) {
-        var state = window.State(session, workspaces.GetValueOrDefault(window.WorkspaceId)?.Kind.IsPrivate == true);
+        var state = window.State(Drawn(session), workspaces.GetValueOrDefault(window.WorkspaceId)?.Kind.IsPrivate == true);
         published.TryGetValue(window.Id, out var before);
         if (state == before) return null;
         published[window.Id] = state;
@@ -394,7 +397,9 @@ internal sealed partial class Device {
         SiteControlTopActions = chosenSiteControlTopActions?.Actions ?? [],
         SiteControlExtensionOrder = siteControlExtensionOrder.ExtensionIds,
         SiteZoom = [.. keptSiteZoom.Choices],
-        Appearance = appearance
+        Appearance = appearance,
+        Layout = keptLayout,
+        LayoutItems = keptLayoutItems
     };
 
     #endregion

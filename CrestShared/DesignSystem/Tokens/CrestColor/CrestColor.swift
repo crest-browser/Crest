@@ -7,6 +7,8 @@ enum CrestColor {
     static let hover = Color.primary.opacity(CrestOpacity.hover)
     static let subtleBorder = Color.primary.opacity(CrestOpacity.border)
     static let selectedBorder = Color.primary.opacity(CrestOpacity.selectedBorder)
+    /// The outline round a group that holds the shown tab, such as a split.
+    static let shownGroupBorder = Color.primary.opacity(CrestOpacity.shownGroupBorder)
     /// The lift a selected tab on dark glass takes toward white.
     static let darkSelectionLift = Color.white.opacity(CrestOpacity.darkSelectionLift)
     /// The edge a selected tab on dark glass wears, where the standard

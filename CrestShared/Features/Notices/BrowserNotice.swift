@@ -23,6 +23,13 @@ struct BrowserNotice: Equatable, Hashable {
         systemImage: "arrow.down.circle"
     )
 
+    /// The layout editor waits while a site asks for a permission, so the
+    /// request keeps the place it asks from.
+    static let layoutWaitsOnPermission = BrowserNotice(
+        message: String(localized: "Answer the site’s request before customizing the layout"),
+        systemImage: "hand.raised"
+    )
+
     /// A palette or Start Page field could not open what the person picked.
     static let pickRefused = failure(String(localized: "Couldn’t open that"))
 
@@ -38,6 +45,10 @@ struct BrowserNotice: Equatable, Hashable {
     /// What VoiceOver reads when the words alone would leave out what they
     /// report, as a bare zoom percentage does; nil reads the message.
     var accessibilityLabel: String?
+    /// Whether the notice waits while the Space manager stands over the
+    /// window, whose bar it would cover, and shows once it has gone. One that
+    /// reports what the person just did shows at once.
+    var waitsForSpaceManager = false
 
     /// Long enough to read: short confirmations leave quickly, sentences stay,
     /// and one that offers an action stays longest, so the person can take it.

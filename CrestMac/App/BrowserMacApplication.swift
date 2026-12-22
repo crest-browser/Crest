@@ -105,7 +105,6 @@ final class BrowserMacApplication {
         let usesEphemeralProfileStorage =
             launchEnvironment.usesEphemeralProfileStorage
         BrowserMacWebTextAssistancePreference.configure()
-        let utilityDefaults: UserDefaults? = usesIsolatedLaunch ? nil : .standard
         presentsInstalledApplicationUI =
             launchEnvironment.presentsInstalledApplicationUI
         launchesInBackground = launchEnvironment.launchesInBackground
@@ -125,6 +124,9 @@ final class BrowserMacApplication {
         // defaults, carried once; the link preferences come first, since every
         // window's store reads them.
         BrowserDeviceAppearanceStore.shared.adopt(into: core, environment: launchEnvironment)
+        // The window's chrome layout: the person's own, or the one their
+        // settings describe until they customize it.
+        _ = try? core.send(AdoptDeviceLayout())
         let legacyDevice = BrowserLegacyDeviceDefaults.read(for: launchEnvironment)
         BrowserLinkPreferenceStore.adopt(legacyDevice.linkPreferences, into: core)
         // The page and download preferences come next, since every page reads
@@ -171,7 +173,7 @@ final class BrowserMacApplication {
             sidebarDefaults = UserDefaults(
                 suiteName: BrowserLaunchEnvironment.isolatedDefaultsSuiteName(isolationID: isolationID))
         } else {
-            sidebarDefaults = utilityDefaults
+            sidebarDefaults = usesIsolatedLaunch ? nil : .standard
         }
         // An isolated launch keeps its engine session state behind the same
         // boundary as Crest's browser-session and sync owners.
@@ -278,15 +280,11 @@ final class BrowserMacApplication {
         self.onboardingProgress = onboardingProgress
         let initialLayout = windowLayouts.layout(for: BrowserMacWindowRequest.initial.id)
         self.chrome = BrowserChromeState(
-            sidebarIsPresented: initialLayout?.sidebarIsPresented ?? true,
-            utilityPresentation: BrowserUtilityPresentationState(
-                defaults: utilityDefaults
-            )
+            sidebarIsPresented: initialLayout?.sidebarIsPresented ?? true
         )
         self.transientBrowsing = transientBrowsing
         let windowCoordinator = BrowserMacWindowCoordinator(
-            browser: browser, pages: pages, spaceAccess: spaceAccess, windowLayouts: windowLayouts,
-            utilityDefaults: utilityDefaults)
+            browser: browser, pages: pages, spaceAccess: spaceAccess, windowLayouts: windowLayouts)
         self.windowCoordinator = windowCoordinator
         pictureInPictureActivity = BrowserMacPictureInPictureActivity(spaceAccess: spaceAccess) {
             [weak privatePages, weak windowCoordinator] window in
@@ -294,11 +292,7 @@ final class BrowserMacApplication {
             return windowCoordinator?.openWindowPages.first { $0.presentationWindow === window }
         }
         self.privateBrowser = privateBrowser
-        // A private window keeps nothing past its session, and its Space is
-        // new each time it opens, so its lists choice stays in memory.
-        self.privateChrome = BrowserChromeState(
-            utilityPresentation: BrowserUtilityPresentationState(defaults: nil)
-        )
+        self.privateChrome = BrowserChromeState()
         self.privateTransientBrowsing = privateTransientBrowsing
         self.spaceAccess = spaceAccess
         self.spaceSettingsPresentation = spaceSettingsPresentation

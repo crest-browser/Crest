@@ -43,7 +43,7 @@ extension BrowserStore {
                 workspaceID: family.workspaceID, windowID: windowID, spaceID: request.spaceID,
                 selection: request.selection,
                 targetTabID: target, index: index),
-            reselection: .items)
+            reselection: .cleared)
     }
 
     /// Dissolves the splits the selected tabs belong to.
@@ -82,13 +82,17 @@ extension BrowserStore {
         _ request: BrowserCapturedSelection, _ placement: TabPlacement, folder: UUID? = nil, before: UUID? = nil,
         beforeFolder: UUID? = nil
     ) -> BrowserTabBatch {
-        BrowserTabBatch(
+        var batch = BrowserTabBatch(
             FileTabs(
                 workspaceID: family.workspaceID, windowID: windowID, spaceID: request.spaceID,
                 selection: request.selection,
                 placement: placement, folderID: folder, beforeTabID: before,
                 beforeFolderID: beforeFolder, leavesSplits: false),
             reselection: .items)
+        if placement == .pinned, let space = shownSpace, space.id == request.spaceID {
+            batch.pins = request.selection.tabIDs.filter { space.shownTab($0)?.placement != .pinned }.count
+        }
+        return batch
     }
 
     /// Files the selection into a new folder at the top level of `placement`'s
@@ -121,7 +125,9 @@ extension BrowserStore {
     // MARK: - Actions - Sending
 
     /// Whether the core would accept the action now.
-    func canSend(_ batch: BrowserTabBatch) -> Bool { family.canSend(batch.intent, from: self) }
+    func canSend(_ batch: BrowserTabBatch) -> Bool {
+        !pinnedTabsAreFull(adding: batch.pins) && family.canSend(batch.intent, from: self)
+    }
 
     /// The rule that would refuse the action now, or nil when the core would take it.
     func refusal(of batch: BrowserTabBatch) -> Rejection? { family.refusal(of: batch.intent, from: self) }
@@ -130,6 +136,7 @@ extension BrowserStore {
     /// selects what the action leaves selected, and remembers the tab the
     /// window follows to another Space. Throws the rule that refused it.
     func send(_ batch: BrowserTabBatch, for request: BrowserCapturedSelection) throws(Rejection) {
+        guard !refusesPin(adding: batch.pins) else { return }
         let sources = spaceModel(matching: request.assignment).map(BrowserTabCopySources.init)
         let changes = try family.commit(batch.intent, from: self)
         let copies = changes.compactMap(\.tabCopied).filter { $0.workspaceID == family.workspaceID }

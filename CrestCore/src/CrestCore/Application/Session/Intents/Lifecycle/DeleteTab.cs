@@ -20,7 +20,7 @@ public sealed record DeleteTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gu
     /// shows the tab it showed before, or the one its Space falls back to.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         var space = workspace.Editable(turn.Basis, SpaceId);
-        var edited = BrowserTabCollection.Restore(space);
+        var edited = workspace.Restoring(space);
         _ = edited.Tab(TabId);
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
         var fallback = followUp.FallbackAfterDismissing(space.Id, TabId, space.Tabs.Select(tab => tab.Id).ToHashSet());

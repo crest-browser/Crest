@@ -113,6 +113,46 @@ public sealed partial class BrowserContractsTests {
         Assert.Null(later["splitGroups"]![0]!["isCollapsed"]);
     }
 
+    /// Showing a split compact in the sidebar and collapsing it to icons in a bar
+    /// are choices of their own, each with its own clock beside the sidebar
+    /// collapse's: a device that syncs one shows the split that way, and
+    /// another device's undoing merges against it by that clock.
+    [Fact]
+    public void ASplitsCompactnessMergesByItsOwnClock() => AssertSplitChoiceMergesByItsOwnClock(
+        (workspace, group) => new CompactSplit(workspace, Fixed(1_100), group, IsCompact: true), split => split.IsCompact == true,
+        "isCompact", "compactModifiedAt");
+
+    [Fact]
+    public void ASplitsIconCollapseMergesByItsOwnClock() => AssertSplitChoiceMergesByItsOwnClock(
+        (workspace, group) => new CollapseSplitToIcons(workspace, Fixed(1_100), group, IsCollapsed: true),
+        split => split.IsCollapsedToIcons, "isCollapsedToIcons", "iconCollapseModifiedAt");
+
+    private static void AssertSplitChoiceMergesByItsOwnClock(Func<Guid, Guid, SessionIntent> choose,
+        Func<SplitGroupState, bool> isChosen, string flag, string clock) {
+        var group = Fixed(1_220);
+        using var device = new TestDevice(SplitSession([group, group]));
+        device.Send(choose(device.Workspace, group));
+        var split = Assert.Single(device.Authority.Current.Spaces[0].SplitGroups);
+        Assert.True(isChosen(split));
+        Assert.False(split.IsCollapsed);
+        var journal = new JournalUnderTest(Fixed(1_221));
+        journal.Stage(StoredSessionCodec.Encode(device.Authority.Current), at: 500);
+        var chosen = journal.Record(SyncRecordKind.Space, Fixed(1_100))!;
+        double chosenAt = chosen["payload"]!["value"]!["splitGroups"]![0]![clock]!.GetValue<double>();
+        JsonObject Undone(double at) => Edited(chosen, 100, Fixed(1_222), value => {
+            var copy = value["splitGroups"]![0]!.AsObject();
+            copy.Remove(flag);
+            copy[clock] = at;
+        });
+
+        var shown = journal.Materialize(SplitSession([group, group]));
+        Assert.True(FirstSpace(shown)["splitGroups"]![0]![flag]!.GetValue<bool>());
+        var earlier = ConvergedValue(SyncRecordKind.Space, Fixed(1_100), chosen, Undone(chosenAt - 100));
+        Assert.True(earlier["splitGroups"]![0]![flag]!.GetValue<bool>());
+        var later = ConvergedValue(SyncRecordKind.Space, Fixed(1_100), chosen, Undone(chosenAt + 100));
+        Assert.Null(later["splitGroups"]![0]![flag]);
+    }
+
     /// A build before split view re-saves a tab it only activated: a higher
     /// clock and a later activation, but no split membership and no move.
     /// Membership rides the move's clock, so the aware copy keeps it.
@@ -222,10 +262,10 @@ public sealed partial class BrowserContractsTests {
         var canonical = Canonical(session);
 
         foreach (var update in new Func<JsonArray, NativeSyncJournal>[] {
-            records => local.Journal.Merge(records),
+            records => local.Journal.Merge(records, At(1_000)),
             records => local.Journal.Replace(records),
             records => local.Journal.Overwrite(canonical.DeepClone().AsObject(), records, At(1_000)),
-            records => local.Journal.Merge(records).Acknowledge(uploaded),
+            records => local.Journal.Merge(records, At(1_000)).Acknowledge(uploaded),
             records => local.Journal.Replace(records).Stage(canonical.DeepClone().AsObject(), SyncDeletionReason.Superseded, At(1_000))
         }) {
             Assert.Equal(update(Parsed()).Read(), update(Built()).Read());

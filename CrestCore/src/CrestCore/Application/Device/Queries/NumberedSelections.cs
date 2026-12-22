@@ -17,7 +17,7 @@ public sealed record NumberedSelections(Guid WindowId) : Query<NumberedSelection
         Guid spaceId;
         lock (app.Device.Gate) spaceId = window.ShownSpaceId;
         IReadOnlyList<Guid> stops = Device.Available(session, spaceId) is { } space
-            ? [.. space.Stops().Select(stop => stop.Members[0])] : [];
+            ? [.. app.Device.Drawn(space).Stops().Select(stop => stop.Members[0])] : [];
         var choices = new NumberedChoices(spaceId, stops, [.. Window.Showable(session).Select(showable => showable.Id)]);
         return new([.. ShortcutCommand.All.Select(command => command.Selecting(choices)).OfType<NumberedSelection>()]);
     }

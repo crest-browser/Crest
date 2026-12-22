@@ -77,6 +77,13 @@ public sealed class AppearanceSwitch {
         isOn: appearance => appearance.Tabs.DimsUnloadedTabs,
         setting: (appearance, on) => appearance with { Tabs = appearance.Tabs with { DimsUnloadedTabs = on } });
 
+    /// A split shows as one row that holds its tabs side by side, unless the
+    /// person opened it out; off, each split lists its tabs under its header
+    /// unless the person made it compact.
+    public static readonly AppearanceSwitch CompactSplits = new(name: "compactSplits", standard: true,
+        isOn: appearance => appearance.CompactSplits,
+        setting: (appearance, on) => appearance with { CompactSplits = on });
+
     /// A tab playing sound shows bars across it.
     public static readonly AppearanceSwitch ShowsAudioVisualizer = new(name: "showsAudioVisualizer", standard: true,
         isOn: appearance => appearance.Tabs.ShowsAudioVisualizer,
@@ -153,13 +160,19 @@ public sealed class AppearanceSwitch {
         isOn: appearance => appearance.Groups.TintsTitle,
         setting: (appearance, on) => appearance with { Groups = appearance.Groups with { TintsTitle = on } });
 
+    /// The sidebar's highlight glides from the tab a window showed to the one
+    /// it shows now; off, it changes at once.
+    public static readonly AppearanceSwitch AnimatesTabSelection = new(name: "animatesTabSelection", standard: true,
+        isOn: appearance => appearance.AnimatesTabSelection,
+        setting: (appearance, on) => appearance with { AnimatesTabSelection = on });
+
     public static IReadOnlyList<AppearanceSwitch> All { get; } = [
         SidebarOnRight, RevealsSidebarInFullScreen, RevealsSidebarOnSpaceShortcut, AnimatesSpacePages, PinsFillRow,
         ShowsPictureInPictureBorder, UsesSquarePictureInPictureCorners, AllowsFloatingSidebar, PreviewsTabsOnHover,
         PreviewsFoldersOnHover, OutlinesSelectedTabs, TintsSelectedPins, UsesWebsitePinColor, DimsUnloadedTabs, ShowsAudioVisualizer,
         UsesAccentWhenEditing, AnimatesIntoCommandPalette, TintsPaletteWithSpaceAccent, ShowsCopyUrlButton, FoldersAlwaysVisible,
         FoldersShowTabCounts, FoldersShowBorders, FoldersIconOnly, FoldersTintTitle, GroupsAlwaysVisible, GroupsShowTabCounts,
-        GroupsShowBorders, GroupsTintTitle
+        GroupsShowBorders, GroupsTintTitle, AnimatesTabSelection, CompactSplits
     ];
 
     #endregion

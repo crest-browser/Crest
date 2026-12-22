@@ -62,7 +62,7 @@ public sealed partial class NativeSessionAuthority {
             } else {
                 if (edit.Completes is { } completed) completedTransients.Add(completed);
                 if (edit.Clears is { } clear) Remember(clear);
-                _ = Accept(edit.Next);
+                _ = Accept(edit.Next, Durability.WriteBehind);
             }
         }
         if (reserved is not null) {
@@ -156,6 +156,15 @@ public sealed partial class NativeSessionAuthority {
         if (!maintains && IsLockedUnderGate(space)) throw new Rejected(new SpaceLocked(spaceId));
         return basis.Viewed(space);
     }
+
+    /// `space` as the device that shows this session draws its sidebar, which
+    /// decides the tabs its windows go back to, or as it is stored for a
+    /// session no device shows; see `SpaceState.Drawn`.
+    internal SpaceState Drawn(SpaceState space) => device?.Drawn(space) ?? space;
+
+    /// The organization of `space` for an edit that may take the tab a window
+    /// shows, which then falls back among those the device draws.
+    internal BrowserTabCollection Restoring(SpaceState space) => BrowserTabCollection.Restore(space, Drawn(space));
 
     /// The Space `spaceId` names, as `Editable` reads it, then every other
     /// Space of its group that stays, as it is stored: those an edit of what

@@ -18,22 +18,23 @@ public sealed partial class BrowserContractsTests {
         using var device = SettingsDevice(DevicePlatform.Desktop);
 
         AssertLayout([
+            // The layout editor holds where the address field and the sidebar
+            // stand, how the Space Switcher looks, and the address field's
+            // buttons.
             (SettingsSection.LookAndFeelPreview, [SettingsItem.LookAndFeelPreview]),
-            (SettingsSection.AddressBar, [SettingsItem.AddressBarPlacement]),
-            (SettingsSection.SpaceIcons, [SettingsItem.SpaceIconDisplay]),
             (SettingsSection.Window, [
-                SettingsItem.SidebarOnRight, SettingsItem.FollowsSpaceAccent, SettingsItem.AppearanceMode, SettingsItem.AnimatesSpacePages,
-                SettingsItem.SidebarRevealDelay, SettingsItem.SidebarSlideLength, SettingsItem.RevealsSidebarInFullScreen,
-                SettingsItem.RevealsSidebarOnSpaceShortcut
+                SettingsItem.FollowsSpaceAccent, SettingsItem.AppearanceMode, SettingsItem.AnimatesSpacePages,
+                SettingsItem.AnimatesTabSelection, SettingsItem.SidebarRevealDelay, SettingsItem.SidebarSlideLength,
+                SettingsItem.RevealsSidebarInFullScreen, SettingsItem.RevealsSidebarOnSpaceShortcut
             ]),
+            // The layout editor holds the spacing and the corners.
             (SettingsSection.TabsAndPins, [
-                SettingsItem.CornerRadius, SettingsItem.TabSize, SettingsItem.SidebarSpacing, SettingsItem.PinLayout,
-                SettingsItem.UsesWebsitePinColor, SettingsItem.DimsUnloadedTabs
+                SettingsItem.TabSize, SettingsItem.UsesWebsitePinColor,
+                SettingsItem.DimsUnloadedTabs, SettingsItem.CompactSplits
             ]),
             (SettingsSection.TabStatus, [SettingsItem.TabStatusStyle]),
             (SettingsSection.AddressField, [
-                SettingsItem.AddressDisplay, SettingsItem.TintsPaletteWithSpaceAccent, SettingsItem.ShowsCopyUrlButton,
-                SettingsItem.CleansCopiedLinks
+                SettingsItem.AddressDisplay, SettingsItem.TintsPaletteWithSpaceAccent, SettingsItem.CleansCopiedLinks
             ]),
             (SettingsSection.Folders, [SettingsItem.FoldersIconOnly, SettingsItem.FoldersShowTabCounts]),
             (SettingsSection.Groups, [SettingsItem.GroupsShowTabCounts]),
@@ -50,7 +51,7 @@ public sealed partial class BrowserContractsTests {
                 SettingsItem.SidebarRevealWidth
             ]),
             (SettingsSection.TabsAndPins, [
-                SettingsItem.PinsFillRow, SettingsItem.TabBorders, SettingsItem.OutlinesSelectedTabs, SettingsItem.SelectedTabStyle,
+                SettingsItem.TabBorders, SettingsItem.OutlinesSelectedTabs, SettingsItem.SelectedTabStyle,
                 SettingsItem.SelectedTabOpacity, SettingsItem.TintsSelectedPins, SettingsItem.PinFill, SettingsItem.PinGlow,
                 SettingsItem.HoverFill
             ]),
@@ -72,7 +73,10 @@ public sealed partial class BrowserContractsTests {
             (SettingsSection.LookAndFeelPreview, [SettingsItem.LookAndFeelPreview]),
             (SettingsSection.AddressBar, [SettingsItem.AddressBarPlacement]),
             (SettingsSection.SpaceIcons, [SettingsItem.SpaceIconDisplay]),
-            (SettingsSection.Window, [SettingsItem.SidebarOnRight, SettingsItem.FollowsSpaceAccent, SettingsItem.AnimatesSpacePages]),
+            (SettingsSection.Window, [
+                SettingsItem.SidebarOnRight, SettingsItem.FollowsSpaceAccent, SettingsItem.AnimatesSpacePages,
+                SettingsItem.AnimatesTabSelection
+            ]),
             (SettingsSection.TabsAndPins, [
                 SettingsItem.CornerRadius, SettingsItem.TabSize, SettingsItem.SidebarSpacing, SettingsItem.PinLayout,
                 SettingsItem.UsesWebsitePinColor, SettingsItem.DimsUnloadedTabs
@@ -104,8 +108,8 @@ public sealed partial class BrowserContractsTests {
             (SettingsSection.SpaceIcons, [SettingsItem.SpaceIconDisplay]),
             (SettingsSection.Window, [
                 SettingsItem.SidebarOnRight, SettingsItem.FollowsSpaceAccent, SettingsItem.AppearanceMode, SettingsItem.AnimatesSpacePages,
-                SettingsItem.SidebarRevealDelay, SettingsItem.SidebarSlideLength, SettingsItem.RevealsSidebarInFullScreen,
-                SettingsItem.RevealsSidebarOnSpaceShortcut
+                SettingsItem.AnimatesTabSelection, SettingsItem.SidebarRevealDelay, SettingsItem.SidebarSlideLength,
+                SettingsItem.RevealsSidebarInFullScreen, SettingsItem.RevealsSidebarOnSpaceShortcut
             ]),
             (SettingsSection.TabsAndPins, [
                 SettingsItem.TabSize, SettingsItem.SidebarSpacing, SettingsItem.PinLayout, SettingsItem.UsesWebsitePinColor,
@@ -214,7 +218,7 @@ public sealed partial class BrowserContractsTests {
     /// "Custom" while none is, and resets to the standard radius.
     [Fact]
     public void TheCornerRadiusNotesCustomBetweenPresetsAndResetsToTheStandard() {
-        using var device = SettingsDevice(DevicePlatform.Desktop);
+        using var device = SettingsDevice(DevicePlatform.Mobile);
         device.Send(new SetAppearanceNumber(AppearanceNumber.CornerRadius, 20));
 
         var custom = Row(SettingsPage(device, SettingsDestination.LookAndFeel), SettingsItem.CornerRadius);
@@ -262,15 +266,14 @@ public sealed partial class BrowserContractsTests {
 
         var tabs = Section(SettingsPage(device, SettingsDestination.LookAndFeel), SettingsSection.TabsAndPins);
         var reset = Assert.IsType<SettingsSequenceCommit>(tabs.Reset);
-        Assert.Equal(2, reset.Commits.Count);
-        foreach (var commit in reset.Commits) device.Send(Assert.IsType<SettingsImmediateCommit>(commit).Intent);
+        device.Send(Assert.IsType<SettingsImmediateCommit>(Assert.Single(reset.Commits)).Intent);
         Assert.Null(Section(SettingsPage(device, SettingsDestination.LookAndFeel), SettingsSection.TabsAndPins).Reset);
 
-        var moreTabs = Section(SettingsPage(device, SettingsDestination.MoreCustomization), SettingsSection.TabsAndPins);
-        var moreReset = Assert.IsType<SettingsSequenceCommit>(moreTabs.Reset);
-        foreach (var commit in moreReset.Commits) device.Send(Assert.IsType<SettingsImmediateCommit>(commit).Intent);
+        // The Mac's layout editor holds how pins fill their rows, so neither
+        // page shows those rows or puts them back.
+        Assert.Null(Section(SettingsPage(device, SettingsDestination.MoreCustomization), SettingsSection.TabsAndPins).Reset);
         var appearance = device.Query(new DeviceAppearanceOf());
-        Assert.Equal((1.0, PinLayout.Balanced, false), (appearance.TabSize, appearance.PinLayout, appearance.PinsFillRow));
+        Assert.Equal((1.0, PinLayout.OnePerRow, true), (appearance.TabSize, appearance.PinLayout, appearance.PinsFillRow));
     }
 
     /// Reset All asks first, in the core's words, and its intent puts every

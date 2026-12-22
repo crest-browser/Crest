@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What a folder or group offers, the same from its context menu and from the
-/// `…` button at its header's trailing edge.
+/// What a folder or group offers, the same from its context menu, from the
+/// `…` button at its header's trailing edge and from its chip in a tab strip.
 struct BrowserFolderOrganizationMenu: View {
 
     let folder: FolderStateModel
@@ -40,16 +40,40 @@ struct BrowserFolderOrganizationMenu: View {
             renameFolder: interaction.beginRenaming,
             changeColor: { interaction.isChoosingColor.wrappedValue = true },
             changeIcon: { interaction.isChoosingIcon.wrappedValue = true },
-            // A folder that takes what it holds along asks first; a group's
-            // tabs stay where they are, so it goes at once.
-            deleteFolder: {
-                if configuration.folder.kind.asksBeforeDeleting {
-                    interaction.isConfirmingDeletion.wrappedValue = true
-                } else {
-                    configuration.browser.deleteFolder(
-                        configuration.folder.id, matching: configuration.folderRuntimeAssignment.spaceAssignment)
-                }
-            })
+            deleteFolder: Self.deleting(
+                configuration.folder, in: configuration.browser, matching: configuration.folderRuntimeAssignment,
+                confirm: { interaction.isConfirmingDeletion.wrappedValue = true }))
+    }
+
+    /// The menu of `folder` outside the sidebar's list, as its chip in a tab
+    /// strip offers it, `confirm` asking before a delete that takes what it
+    /// holds along.
+    init(
+        folder: FolderStateModel, context: BrowserSidebarListContext, assignment: BrowserFolderRuntimeAssignment,
+        createNestedFolder: @escaping () -> Void, renameFolder: @escaping () -> Void,
+        changeColor: @escaping () -> Void, changeIcon: @escaping () -> Void,
+        confirmDeletion confirm: @escaping () -> Void
+    ) {
+        self.init(
+            folder: folder, context: context, assignment: assignment, createNestedFolder: createNestedFolder,
+            renameFolder: renameFolder, changeColor: changeColor, changeIcon: changeIcon,
+            deleteFolder: Self.deleting(folder, in: context.browser, matching: assignment, confirm: confirm))
+    }
+
+    /// Deleting `folder`: a folder that takes what it holds along asks first
+    /// through `confirm`; a group's tabs stay where they are, so it goes at
+    /// once.
+    private static func deleting(
+        _ folder: FolderStateModel, in browser: BrowserStore, matching assignment: BrowserFolderRuntimeAssignment,
+        confirm: @escaping () -> Void
+    ) -> () -> Void {
+        {
+            if folder.kind.asksBeforeDeleting {
+                confirm()
+            } else {
+                browser.deleteFolder(folder.id, matching: assignment.spaceAssignment)
+            }
+        }
     }
 
     var body: some View {
@@ -60,7 +84,8 @@ struct BrowserFolderOrganizationMenu: View {
                 BrowserTabBatchMenu(request: request, browser: context.browser, spaceAccess: context.spaceAccess)
             } else {
                 BrowserFolderOrganizationMenuContent(menu: self)
-                BrowserSidebarSelectionMenu(item: .folder(folder.id), browser: context.browser)
+                BrowserSidebarSelectionMenu(
+                    item: .folder(folder.id), browser: context.browser, spaceID: assignment.spaceID, placement: nil)
             }
         }
         .crestMenuActionLabelStyle()

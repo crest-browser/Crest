@@ -53,7 +53,9 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
             shortcut: { shortcuts?.shortcut(for: $0) },
             perform: performFromPalette,
             openSettings: openSettings,
-            copy: copy
+            copy: copy,
+            externalApplicationName: externalApplicationName,
+            openExternalApplication: openExternalApplication
         )
     }
 
@@ -108,10 +110,20 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         windowAllows(command) && BrowserMacCommand.of(command)?.isAvailable(self, command) == true
     }
 
+    /// Whether a key no command claims may go on to the page in front and its
+    /// engine, as an extension's shortcut does: not while the layout editor
+    /// covers the window.
+    var passesUnclaimedKeys: Bool {
+        quickWindowPage != nil || chrome.layoutEditor == nil
+    }
+
     /// Whether what the window shows allows `command`. The core judges a
     /// browser window's contents; a Quick Window shows only its page, so only
     /// the commands on the page run there.
     private func windowAllows(_ command: ShortcutCommand) -> Bool {
+        // The layout editor covers the window: nothing beneath it runs until
+        // it closes, by the same command that opened it.
+        if quickWindowPage == nil, chrome.layoutEditor != nil { return command == .customizeLayout }
         guard quickWindowPage != nil else { return browser.allows(command) }
         return BrowserMacCommand.of(command)?.actsOnPage == true
     }
@@ -120,6 +132,13 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// window shows, such as Reader's Show or Hide; nil for its own title.
     func menuTitle(of command: ShortcutCommand) -> LocalizedStringResource? {
         BrowserMacCommand.of(command)?.title(self)
+    }
+
+    /// What the menu bar calls `command` now: as it follows what the window
+    /// shows, or else as the command names itself in menus. A layout's
+    /// button that runs it is called the same.
+    func currentTitle(of command: ShortcutCommand) -> String {
+        menuTitle(of: command).map { String(localized: $0) } ?? String(localized: command.menuTitle ?? command.title)
     }
 
     /// Whether what `command` shows or hides is showing, for a command the
@@ -222,10 +241,11 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
 
     /// Opens a blank Quick Window in the Space this window shows, over the
     /// window, or with `source`, over the window the person is in in that
-    /// app.
-    func openQuickWindow(over source: BrowserQuickWindowSourceApp? = nil) {
-        guard let space = browser.shownSpace else { return }
-        windows?.openQuickWindow(
+    /// app, and answers its identity.
+    @discardableResult
+    func openQuickWindow(over source: BrowserQuickWindowSourceApp? = nil) -> UUID? {
+        guard let space = browser.shownSpace else { return nil }
+        return windows?.openQuickWindow(
             .empty(spaceAssignment: BrowserSpaceRuntimeAssignment(space: space), targetWindowID: targetWindowID),
             over: source)
     }
@@ -307,6 +327,15 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
 
     // MARK: - Chrome
 
+    /// Whether the window's layout has a sidebar to show or hide.
+    var layoutHasSidebar: Bool {
+        BrowserLayoutPlan(browser.core.state.deviceLayout).primary != nil
+    }
+
+    func togglePageOnly() {
+        chrome.togglePageOnly()
+    }
+
     func toggleSidebar() {
         if chrome.columnVisibility == .detailOnly {
             chrome.showSidebar()
@@ -315,9 +344,23 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         }
     }
 
+    /// What toggling the sidebar does now, which names it: docks a sidebar
+    /// put away or floating, and hides one beside the page.
+    var sidebarToggleAction: BrowserSidebarToggleAction {
+        chrome.columnVisibility == .detailOnly ? .dock : .hide
+    }
+
+    /// Whether the Library shows `surface` now, which the menu bar checks
+    /// and a layout's button for it marks.
+    func showsUtility(_ surface: BrowserUtilitySurface) -> Bool {
+        chrome.utilityPresentation.surface == surface
+    }
+
     /// Edits the shown tab's address, or puts the editor away when it is
-    /// already showing, as pressing its keys again does.
+    /// already showing, as pressing its keys again does. A locked Space's
+    /// address stays its own.
     func openLocation() {
+        if let space = browser.shownSpace, spaceAccess.isLocked(space) { return }
         chrome.toggleLocation(browser.shownTab?.url ?? "")
     }
 
@@ -376,6 +419,13 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// follows.
     func translatePage() {
         shownPage?.translation.present()
+    }
+
+    /// Shares the command page's link, its sheet coming out of `anchor`
+    /// toward `edge`, or out of the page where nothing anchors it, as from
+    /// the menu bar.
+    func sharePage(from anchor: NSView? = nil, edge: NSRectEdge = .minY) {
+        commandPage?.sharePage(from: anchor, edge: edge)
     }
 
     func copyPageLink() {
@@ -464,6 +514,13 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     }
 
     // MARK: - Tabs
+
+    /// Whether the tab this window shows is open and the window's pinned
+    /// tabs have no room for it, so the command to pin it says so.
+    var pinsAreFullForShownTab: Bool {
+        guard let tab = browser.shownTab, tab.placement != .pinned else { return false }
+        return browser.pinnedTabsAreFull()
+    }
 
     /// Pins or unpins the tab this window shows, and tells the person why
     /// the core refused it, such as a full pinned section.
@@ -565,7 +622,10 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     }
 
     func selectAdjacentTab(_ direction: AdjacentDirection) {
-        guard browser.selectAdjacentTab(direction) != nil else { return }
+        guard let tabID = browser.selectAdjacentTab(direction) else { return }
+        let sidebar = browser.interactionObserver as? BrowserSidebarInteractionState
+        sidebar?.revealRequest = BrowserSidebarRevealRequest(
+            tabID: tabID, spaceID: browser.selectedSpaceID, followsSelection: true)
         pages.select()
     }
 
@@ -691,6 +751,17 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// it while it shows.
     func showSpaceManager() {
         browser.presentSpaceManager(!browser.showsSpaceManager)
+    }
+
+    func toggleLayoutEditor() {
+        if browser.showsSpaceManager { browser.presentSpaceManager(false) }
+        // A site's request keeps the place it asks from: the editor would
+        // cover it.
+        if chrome.layoutEditor == nil, pages.pendingPermissionRequestID != nil {
+            chrome.showNotice(.layoutWaitsOnPermission)
+            return
+        }
+        chrome.toggleLayoutEditor(with: browser.core)
     }
 
     func selectPreviousSpace() {

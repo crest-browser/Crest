@@ -28,13 +28,9 @@ struct BrowserRootDetailSurface<Content: View>: View {
     /// it hands over how rather than the result, so the frame is worked out
     /// here and a drag of the border never rebuilds the page inside.
     var frameInsets: (EdgeInsets) -> EdgeInsets = { $0 }
-    /// How far below the window's top the page's card starts while the
-    /// address bar is on top, leaving the window's own address bar room above
-    /// it; zero leaves the card where its frame puts it.
-    var topSection: CGFloat = 0
     let content: Content
 
-    /// GPU-composited vertical offset used when `topSection` changes so the
+    /// GPU-composited vertical offset used when the page's top changes so the
     /// page card glides smoothly without resizing its full-window compositing
     /// group, shadow mask, and content subtree on every animation frame.
     @State private var topSectionSlideOffset: CGFloat = 0
@@ -44,12 +40,10 @@ struct BrowserRootDetailSurface<Content: View>: View {
     private var appearance: BrowserChromeAppearance { .device(windowCornerRadius: windowCornerRadius) }
 
     var body: some View {
-        var insets =
+        let insets =
             usesBorderlessFrame
             ? EdgeInsets()
             : frameInsets(appearance.pageInsets(docked: adjoinsLeadingSidebar, direction: layoutDirection))
-        let baseTop = insets.top
-        insets.top = max(baseTop, topSection)
         let effectiveTop = insets.top
         return BrowserRootContentSurface(
             cornerRadius: usesBorderlessFrame
@@ -69,9 +63,6 @@ struct BrowserRootDetailSurface<Content: View>: View {
             showsBoundary: !usesBorderlessFrame
         ) {
             content
-        }
-        .transaction(value: topSection) { transaction in
-            transaction.animation = nil
         }
         .offset(y: topSectionSlideOffset)
         .clipped()

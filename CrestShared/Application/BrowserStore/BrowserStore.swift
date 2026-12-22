@@ -52,6 +52,10 @@ final class BrowserStore {
     @ObservationIgnored let linkPreferences: BrowserLinkPreferenceStore
     @ObservationIgnored var pendingMovedTabActivation: BrowserTabRuntimeAssignment?
     @ObservationIgnored weak var interactionObserver: (any BrowserStoreInteractionObserving)?
+    /// How many pins the window's layout has room for in the Space it
+    /// shows, or nil where it has room for as many as a Space holds. The
+    /// window's shell answers it from its layout.
+    @ObservationIgnored var pinnedTabsRoom: (@MainActor () -> Int?)?
     @ObservationIgnored weak var tabLinkProvider: (any BrowserTabLinkProviding)?
     @ObservationIgnored weak var tabCopying: (any BrowserTabCopying)?
     /// What offers to take back a clear of a Space's open tabs from this
@@ -373,6 +377,9 @@ extension BrowserStore {
     /// being opened or a page's settling title, is saved and staged too.
     /// Callers bound the wait with `BrowserPersistenceFlush`.
     func flushPendingSyncPersistenceUntilSettled() async {
+        // Start saving before waiting for sync. Staging a large session can
+        // outlast the time we have before quitting or entering the background.
+        _ = try? core.query(PendingSave())
         var revision: BrowserSessionRevision
         repeat {
             revision = sessionRevision

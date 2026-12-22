@@ -28,9 +28,15 @@ internal sealed partial class Device {
         lock (gate) {
             var revised = revise(appearance).Bounded();
             if (revised.Equals(appearance)) return;
+            var before = appearance;
+            var shown = ShownLayout();
             appearance = revised;
+            // A layout that names no buttons for its address field shows
+            // today's, which follow the settings too.
+            var layoutChanged = FollowSettingsInLayout(before) || !ShownLayout().Equals(shown);
             storage?.EnqueueDevice(Records());
             changes.Publish(new DeviceAppearanceChanged(appearance));
+            if (layoutChanged) changes.Publish(LayoutChange());
         }
     }
 
@@ -42,7 +48,11 @@ internal sealed partial class Device {
     internal void Adopt(AdoptDeviceAppearance legacy) {
         lock (gate) {
             if (storage is not { } target || !adopted.Add(DeviceAdoption.DeviceAppearance)) return;
-            if (legacy.Legacy is { } carried) appearance = carried.Bounded();
+            if (legacy.Legacy is { } carried) {
+                var before = appearance;
+                appearance = carried.Bounded();
+                FollowSettingsInLayout(before);
+            }
             target.EnqueueDevice(Records());
         }
     }

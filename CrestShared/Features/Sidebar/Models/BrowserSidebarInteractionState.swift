@@ -13,9 +13,7 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
     /// The folder whose title the window's sidebar is editing, such as one it
     /// just made. The folder's row starts editing when it appears.
     var editingFolderRequest: BrowserFolderRuntimeAssignment?
-    /// The tab the window last opened, until the list of its Space takes it;
-    /// only the windowed shell asks. A newer one replaces it, so a burst of
-    /// opened tabs reveals the last.
+    /// The last tab the window opened or stepped to, until its list takes it.
     var revealRequest: BrowserSidebarRevealRequest?
     @ObservationIgnored weak var sidebarSpaceAccess: BrowserSpaceAccessController?
     @ObservationIgnored private var collapsedFolders: [BrowserFolderRuntimeAssignment: BrowserSidebarFolderVisibility] =
@@ -24,6 +22,9 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
     /// them, each with the hold that last began. They belong to the window,
     /// not to a row, which the sidebar can build anew as its tab unloads.
     private var deleteHolds: [UUID: UUID] = [:]
+    /// The selection each Space's list in a customized side lends, while it
+    /// shows, to the layout's pinned tabs in a bar or a rail, by Space.
+    private var lentSelectionStages: [UUID: BrowserSidebarSelectionStage] = [:]
 
     // SwiftUI can evaluate a discarded root initializer while retaining the visible model.
     static func connected(to browser: BrowserStore) -> BrowserSidebarInteractionState {
@@ -41,6 +42,55 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
     }
 
     private init() {}
+
+    // MARK: - Actions - Carrying
+
+    /// The tab being carried: lifted in the sidebar, or dragged as the
+    /// system drags it.
+    var carriedTab: BrowserTabDragItem? {
+        if let item = tabDragState.item { return item }
+        guard let lift = sidebarReorderState.lift, case .tab(let item) = lift.item else { return nil }
+        return item
+    }
+
+    /// Whether a tab is being carried.
+    var carriesTab: Bool { carriedTab != nil }
+
+    /// Whether a tab is being carried that is not one of `space`'s pins,
+    /// which the pins make room for.
+    func carriesTab(into space: SpaceModel) -> Bool {
+        guard let tabID = carriedTab?.tabID else { return false }
+        return !space.shownPins.contains { $0.id == tabID }
+    }
+
+    /// Whether a tab carried from elsewhere is aimed into `space`'s pins,
+    /// which open a place for it only then.
+    func aimsTab(into space: SpaceModel) -> Bool {
+        carriesTab(into: space) && sidebarReorderState.aimsIntoPins(of: BrowserSpaceRuntimeAssignment(space: space))
+    }
+
+    // MARK: - Actions - Selection
+
+    /// The selection `spaceID`'s list in a customized side moves between its
+    /// rows and the layout's pinned tabs wherever the layout stands them, or
+    /// nil while no such list shows. Reading it observes which list lends it.
+    func lentSelectionStage(for spaceID: UUID) -> BrowserSidebarSelectionStage? {
+        lentSelectionStages[spaceID]
+    }
+
+    /// Lends `stage`, the selection of `spaceID`'s list that now shows, to
+    /// the layout's pinned tabs, in place of any list's before it.
+    func lend(_ stage: BrowserSidebarSelectionStage, for spaceID: UUID) {
+        guard lentSelectionStages[spaceID] !== stage else { return }
+        lentSelectionStages[spaceID] = stage
+    }
+
+    /// Takes `stage` back from the pinned tabs as its list goes, unless a
+    /// list that came in its place lent its own already.
+    func takeBack(_ stage: BrowserSidebarSelectionStage, for spaceID: UUID) {
+        guard lentSelectionStages[spaceID] === stage else { return }
+        lentSelectionStages[spaceID] = nil
+    }
 
     // MARK: - Actions - Paging
 

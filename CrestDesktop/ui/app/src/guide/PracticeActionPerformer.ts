@@ -91,7 +91,7 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
     }
 
     public selectAllSidebarItems(action: Actions.SelectAllSidebarItems): void {
-        this.sidebar.selectAll(action.spaceId);
+        this.sidebar.selectAll(action.spaceId, action.sections);
     }
 
     // #endregion
@@ -197,6 +197,10 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
     public stopHostPage(_action: Actions.StopHostPage): void {}
 
     public toggleSidebar(_action: Actions.ToggleSidebar): void {}
+
+    public presentLayoutEditor(_action: Actions.PresentLayoutEditor): void {}
+
+    public togglePageOnly(_action: Actions.TogglePageOnly): void {}
 
     public toggleUtility(_action: Actions.ToggleUtility): void {}
 

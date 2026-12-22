@@ -1023,7 +1023,46 @@
  
  #include <algorithm>
  #include <iterator>
-@@ -3128,6 +3131,10 @@
+@@ -1352,3 +1355,38 @@
++#if BUILDFLAG(IS_MAC)
++  if (crest::IsEnabled()) {
++    // Even allowlisted links need the source Space's consent. Reject opaque
++    // origins before Chromium substitutes their precursor for display.
++    if (is_in_fenced_frame_tree || !initiating_origin ||
++        initiating_origin->opaque() ||
++        (service && service->GetURLBlocklistState(url) ==
++                        policy::URLBlocklist::URLBlocklistState::URL_IN_BLOCKLIST)) {
++      return;
++    }
++#if BUILDFLAG(ENABLE_EXTENSIONS)
++    // tabs.update supplies the extension's origin but no frame token. Pin
++    // its target document before the async handler lookup. Only a direct
++    // top-level API navigation may borrow that lifetime, never its origin.
++    if (!initiator_document.AsRenderFrameHostIfValid() &&
++        is_primary_main_frame &&
++        ui::PageTransitionTypeIncludingQualifiersIs(
++            page_transition, ui::PAGE_TRANSITION_FROM_API) &&
++        initiating_origin->scheme() == extensions::kExtensionScheme) {
++      auto* registry = extensions::ExtensionRegistry::Get(
++          web_contents->GetBrowserContext());
++      const auto* extension = registry ? registry->enabled_extensions().GetByID(
++                                             initiating_origin->host())
++                                       : nullptr;
++      if (!extension || extension->origin() != *initiating_origin) {
++        return;
++      }
++      initiator_document =
++          web_contents->GetPrimaryMainFrame()->GetWeakDocumentPtr();
++    }
++#endif
++    is_allowlisted = false;
++  }
++#endif
++
+ #if BUILDFLAG(IS_CHROMEOS)
+   // Never skip security checks for the intent:// scheme because
+   // `ExternalProtocolHandler::LaunchUrlWithoutSecurityCheck` does not handle
+@@ -3128,6 +3166,10 @@
  
    std::string process_type =
        command_line->GetSwitchValueASCII(switches::kProcessType);
@@ -1034,7 +1073,7 @@
    const base::CommandLine& browser_command_line =
        *base::CommandLine::ForCurrentProcess();
  
-@@ -5729,6 +5736,9 @@
+@@ -5729,6 +5771,9 @@
  void ChromeContentBrowserClient::CreateThrottlesForNavigation(
      content::NavigationThrottleRegistry& registry) {
    CreateAndAddChromeThrottlesForNavigation(registry);
@@ -1044,6 +1083,34 @@
  }
  
  void ChromeContentBrowserClient::CreateThrottlesForCommitWithoutUrlLoader(
+--- a/chrome/browser/external_protocol/external_protocol_handler.cc
++++ b/chrome/browser/external_protocol/external_protocol_handler.cc
+@@ -30,6 +30,9 @@
+ #include "chrome/browser/external_protocol/features.h"
+ #include "chrome/browser/platform_util.h"
+ #include "chrome/browser/profiles/profile.h"
++#if BUILDFLAG(IS_MAC)
++#include "chrome/browser/ui/crest/crest_chrome_hooks.h"
++#endif
+ #include "chrome/common/pref_names.h"
+ #include "components/prefs/pref_registry_simple.h"
+ #include "components/prefs/pref_service.h"
+@@ -256,3 +259,15 @@
++#if BUILDFLAG(IS_MAC)
++  if (crest::IsEnabled()) {
++    // Chromium has checked the scheme, flood limit and installed handler.
++    // Crest decides both prompted and automatic launches, including mailto.
++    if (!program_name.empty() && initiating_origin) {
++      crest::RequestExternalApplication(escaped_url, *initiating_origin,
++                                        std::move(initiator_document));
++    }
++    return;
++  }
++#endif
++
+   // If we get here, either we are not the default or we cannot work out
+   // what the default is, so we proceed.
+   if (prompt_user) {
 --- a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
 +++ b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
 @@ -120,6 +120,7 @@

@@ -51,6 +51,7 @@ public sealed class DevicePlatform {
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
         supportsSpaceManager: true,
+        supportsLayoutEditor: true,
         supportsShortcutCustomization: true,
         supportsCloudSync: true,
         supportsAutofill: true,
@@ -81,7 +82,7 @@ public sealed class DevicePlatform {
             describesPermissionDismissal: false,
             showsFullPermissionOrigins: false,
             honorsOneTimeDenials: false,
-            handlesExternalApplications: false),
+            handlesExternalApplications: true),
         downloads: new DownloadRules(
             byteSizeStyle: ByteSizeStyle.Decimal,
             marking: PromptLabel.MacQuarantine,
@@ -120,7 +121,8 @@ public sealed class DevicePlatform {
             revealsOnSpaceShortcut: true,
             drawsSurfaceMaterial: true,
             shapesCorners: true,
-            holdsToPreviewTabs: false),
+            holdsToPreviewTabs: false,
+            showsSplitsInOneRow: true),
         tabs: new TabRules(
             supportsSeparatePinnedTabClose: true,
             supportsFaviconReturnToSavedUrl: true,
@@ -197,6 +199,7 @@ public sealed class DevicePlatform {
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
         supportsSpaceManager: false,
+        supportsLayoutEditor: false,
         supportsShortcutCustomization: false,
         supportsCloudSync: true,
         supportsAutofill: true,
@@ -266,7 +269,8 @@ public sealed class DevicePlatform {
             revealsOnSpaceShortcut: false,
             drawsSurfaceMaterial: true,
             shapesCorners: true,
-            holdsToPreviewTabs: true),
+            holdsToPreviewTabs: true,
+            showsSplitsInOneRow: false),
         tabs: new TabRules(
             supportsSeparatePinnedTabClose: true,
             supportsFaviconReturnToSavedUrl: false,
@@ -341,6 +345,7 @@ public sealed class DevicePlatform {
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
         supportsSpaceManager: true,
+        supportsLayoutEditor: false,
         supportsShortcutCustomization: true,
         supportsCloudSync: false,
         supportsAutofill: false,
@@ -410,7 +415,8 @@ public sealed class DevicePlatform {
             revealsOnSpaceShortcut: true,
             drawsSurfaceMaterial: true,
             shapesCorners: false,
-            holdsToPreviewTabs: false),
+            holdsToPreviewTabs: false,
+            showsSplitsInOneRow: false),
         tabs: new TabRules(
             supportsSeparatePinnedTabClose: true,
             supportsFaviconReturnToSavedUrl: true,
@@ -579,6 +585,10 @@ public sealed class DevicePlatform {
     /// every Space that `PresentSpaceManager` lays over a window.
     public bool SupportsSpaceManager { get; }
 
+    /// Whether the platform draws the layout editor, where a person arranges
+    /// the chrome the device layout describes.
+    public bool SupportsLayoutEditor { get; }
+
     /// Whether a person can rebind keyboard shortcuts on the platform, in Settings.
     public bool SupportsShortcutCustomization { get; }
 
@@ -742,6 +752,7 @@ public sealed class DevicePlatform {
         bool supportsElementBlocking, bool supportsPdfExport, bool supportsWebArchiveExport, bool supportsPrinting,
         bool supportsPageQrCode, bool supportsExtensionPopupCycling, bool supportsExtensionSidePanels,
         bool supportsSpaceManager,
+        bool supportsLayoutEditor,
         bool supportsShortcutCustomization, bool supportsCloudSync, bool supportsAutofill, bool supportsFeatureFlags,
         bool listsSpacesInSettings, bool supportsStartingOnNewTab,
         bool supportsQuitConfirmation,
@@ -803,6 +814,7 @@ public sealed class DevicePlatform {
         SupportsExtensionPopupCycling = supportsExtensionPopupCycling;
         SupportsExtensionSidePanels = supportsExtensionSidePanels;
         SupportsSpaceManager = supportsSpaceManager;
+        SupportsLayoutEditor = supportsLayoutEditor;
         SupportsShortcutCustomization = supportsShortcutCustomization;
         SupportsCloudSync = supportsCloudSync;
         SupportsAutofill = supportsAutofill;

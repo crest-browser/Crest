@@ -335,6 +335,10 @@ public sealed class SettingsItem {
     public static readonly SettingsItem AnimatesSpacePages = new(name: "animatesSpacePages",
         title: "Animate pages when switching Spaces", accessibilityIdentifier: "animate-space-pages");
 
+    /// Whether the sidebar's highlight glides from one tab to the next.
+    public static readonly SettingsItem AnimatesTabSelection = new(name: "animatesTabSelection",
+        title: "Animate the highlight when switching tabs", accessibilityIdentifier: "animate-tab-selection");
+
     public static readonly SettingsItem SidebarRevealDelay = new(name: "sidebarRevealDelay", title: "Sidebar hover delay",
         accessibilityIdentifier: "sidebar-reveal-delay");
 
@@ -366,6 +370,7 @@ public sealed class SettingsItem {
     public static readonly SettingsItem UsesWebsitePinColor = new(name: "usesWebsitePinColor", title: "Website colors for pins");
 
     public static readonly SettingsItem DimsUnloadedTabs = new(name: "dimsUnloadedTabs", title: "Dim unloaded tabs");
+    public static readonly SettingsItem CompactSplits = new(name: "compactSplits", title: "Compact splits");
 
     /// How tabs show what their pages are doing.
     public static readonly SettingsItem TabStatusStyle = new(name: "tabStatusStyle", title: "Status");
@@ -586,8 +591,8 @@ public sealed class SettingsItem {
         EngineFeatureFlags, LookAndFeelPreview, AddressBarPlacement, SpaceIconDisplay, SidebarOnRight, FollowsSpaceAccent,
         AppearanceMode, AnimatesSpacePages, SidebarRevealDelay, SidebarSlideLength, RevealsSidebarInFullScreen,
         RevealsSidebarOnSpaceShortcut, DefaultPageZoom, CornerRadius, TabSize, SidebarSpacing, PinLayout, UsesWebsitePinColor,
-        DimsUnloadedTabs, TabStatusStyle, AddressDisplay, TintsPaletteWithSpaceAccent, ShowsCopyUrlButton, CleansCopiedLinks,
-        FoldersIconOnly, FoldersShowTabCounts, GroupsShowTabCounts, PreviewsTabsOnHover, PreviewsFoldersOnHover, AppIcon,
+        DimsUnloadedTabs, CompactSplits, TabStatusStyle, AddressDisplay, TintsPaletteWithSpaceAccent, ShowsCopyUrlButton,
+        CleansCopiedLinks, FoldersIconOnly, FoldersShowTabCounts, GroupsShowTabCounts, PreviewsTabsOnHover, PreviewsFoldersOnHover, AppIcon,
         MoreCustomization, ResetLookAndFeel, FitsSpaceIcons, SpaceIconScale, WindowBorderWidth, SurfaceMaterial, SurfaceTone,
         DarkSpaceDimming, SidebarRevealWidth, PinsFillRow, TabBorders, OutlinesSelectedTabs, SelectedTabStyle, SelectedTabOpacity,
         TintsSelectedPins, PinFill, PinGlow, HoverFill, ShowsAudioVisualizer, AddressFill, AddressBorder, UsesAccentWhenEditing,
@@ -595,7 +600,7 @@ public sealed class SettingsItem {
         GroupsAlwaysVisible, GroupsShowBorders, SpaceSearch, SpaceSearchSuggestions, CurrentTabCleanup, ArchiveCurrentTabsNow,
         SpaceAutofill, SeparatePinnedTabs, AsksWhereToSaveDownloads, DownloadLocation, SpaceLock, KeepsHistory, KeepsArchivedTabs,
         KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions,
-        ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying
+        ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AnimatesTabSelection
     ];
 
     #endregion

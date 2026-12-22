@@ -36,6 +36,10 @@ struct BrowserSidebarListContext {
     /// window showing it, while the window shows another: they act on it, and
     /// show the tab it would show. The Space manager draws every Space so.
     var actsAsShown = false
+    /// Whether the saved tabs show though the Space keeps them folded: where
+    /// the list stands without the Space's title, the one thing that unfolds
+    /// them.
+    var alwaysShowsSavedTabs = false
 
     /// The Space as the actions name it. A Space keeps its profile while it is
     /// on screen; a new profile is a new page.
@@ -46,6 +50,10 @@ struct BrowserSidebarListContext {
     @MainActor var profileID: UUID { space.profileID }
 
     // MARK: - Actions - Reading
+
+    /// Whether the list shows the Space's saved tabs: unfolded, or where
+    /// nothing folds them. Reading it observes the Space's settings.
+    @MainActor var showsSavedTabs: Bool { alwaysShowsSavedTabs || space.settings.isSavedTabsExpanded }
 
     /// The namespace the rows of `section` anchor their pages in.
     func promotionNamespace(for section: TabPlacement) -> Namespace.ID? {
@@ -152,6 +160,12 @@ struct BrowserSidebarListContext {
         pageAccess.audioSpectrum(runtimeAssignment(of: tabID))
     }
 
+    /// Closes a current tab for the Space this row represents.
+    @MainActor func closeTab(_ tabID: UUID, matching assignment: BrowserSpaceRuntimeAssignment) {
+        guard isCurrent(assignment) else { return }
+        browser.closeTab(tabID, matching: assignment)
+    }
+
     @MainActor func unload(_ tabID: UUID) {
         unload([tabID])
     }
@@ -159,7 +173,7 @@ struct BrowserSidebarListContext {
     /// Unloads the tabs together, so their pages are asked once whether they
     /// may go.
     @MainActor func unload(_ tabIDs: [UUID]) {
-        pageAccess.unloadPages(tabIDs, assignment)
+        pageAccess.unloadPages(tabIDs, assignment) {}
     }
 
     @MainActor func pullNewIcon(_ tabID: UUID) {
@@ -179,6 +193,6 @@ extension BrowserSidebarListContext: Equatable {
             && lhs.browser === rhs.browser && lhs.spaceAccess === rhs.spaceAccess
             && lhs.capabilities == rhs.capabilities && lhs.promotionNamespaces == rhs.promotionNamespaces
             && (lhs.restoreSavedLocation == nil) == (rhs.restoreSavedLocation == nil)
-            && lhs.actsAsShown == rhs.actsAsShown
+            && lhs.actsAsShown == rhs.actsAsShown && lhs.alwaysShowsSavedTabs == rhs.alwaysShowsSavedTabs
     }
 }

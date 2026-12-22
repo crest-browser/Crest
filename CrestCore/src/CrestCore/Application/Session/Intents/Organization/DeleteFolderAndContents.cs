@@ -23,7 +23,7 @@ public sealed record DeleteFolderAndContents(Guid WorkspaceId, Guid WindowId, Gu
 
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         var space = workspace.Editable(turn.Basis, SpaceId);
-        var edited = BrowserTabCollection.Restore(space);
+        var edited = workspace.Restoring(space);
         var deleting = edited.TabsInFolder(FolderId).ToHashSet();
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
         var shown = followUp.Window?.Tab(space.Id);
