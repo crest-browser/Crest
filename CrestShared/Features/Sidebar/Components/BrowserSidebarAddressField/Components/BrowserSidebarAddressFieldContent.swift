@@ -45,6 +45,14 @@ struct BrowserSidebarAddressFieldContent<
                 BrowserAddressSwap(swapID: configuration.swapID) { leadingControl }
             }
 
+            // The address starts with what a person reads first, the site,
+            // so it moves over for the buttons here rather than going under
+            // them.
+            if showsFloating, !held.leadingFloating.isEmpty {
+                heldRow(held.leadingFloating)
+                    .transition(.opacity)
+            }
+
             BrowserAddressContent(
                 text: configuration.text,
                 isEditing: configuration.isEditing,
@@ -66,16 +74,8 @@ struct BrowserSidebarAddressFieldContent<
                 BrowserSidebarTrailingControlClearance(
                     width: BrowserAddressHeldButtons.width(
                         of: held.trailingFloating, spacing: configuration.metrics.accessorySpacing),
-                    isActive: showsFloating,
-                    leadingWidth: BrowserAddressHeldButtons.width(
-                        of: held.leadingFloating, spacing: configuration.metrics.accessorySpacing))
+                    isActive: showsFloating && !held.trailingFloating.isEmpty)
             )
-            .overlay(alignment: .leading) {
-                if showsFloating, !held.leadingFloating.isEmpty {
-                    heldRow(held.leadingFloating)
-                        .transition(.opacity)
-                }
-            }
             .overlay(alignment: .trailing) {
                 if showsFloating, !held.trailingFloating.isEmpty {
                     heldRow(held.trailingFloating)

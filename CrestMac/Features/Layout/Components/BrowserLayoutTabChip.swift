@@ -16,6 +16,9 @@ struct BrowserLayoutTabChip: View {
     /// How strongly the line before an open folder's tabs wears its colour,
     /// as the edge round its band does.
     private static let headingLineOpacity = 0.5
+    /// How large a folder's artwork draws, beside a tab's 16-point favicon.
+    private static let artworkSize: CGFloat = 14
+    private static let artworkWidth: CGFloat = 20
 
     // MARK: - Variables
 
@@ -44,6 +47,8 @@ struct BrowserLayoutTabChip: View {
     /// Whether a folder's chip asks before deleting the folder, which takes
     /// what it holds along.
     @State private var isConfirmingDeletion = false
+    /// What the chip's menu is changing of the tab or folder, in a popover.
+    @State private var editedField: BrowserLayoutChipEdits.Field?
     /// Where the chip stands, which a folder's popover opens from toward the
     /// window's free room.
     @State private var opening = BrowserLayoutAnchor()
@@ -97,6 +102,7 @@ struct BrowserLayoutTabChip: View {
         .crestPopover(isPresented: $showsFolder, arrowEdge: opening.openingEdge) {
             BrowserLayoutFolderList(model: model, space: space, folderID: row.id) { showsFolder = false }
         }
+        .modifier(BrowserLayoutChipEditor(edits: edits, field: shownField, anchor: opening))
         .onHover { isHovering = $0 }
         .contextMenu { menu }
         .background {
@@ -106,31 +112,30 @@ struct BrowserLayoutTabChip: View {
                         BrowserFolderDeletionDialog(
                             folder: folder, space: space, isPresented: $isConfirmingDeletion,
                             delete: {
-                                _ = model.browser.deleteFolderAndContents(
-                                    folder.id, matching: BrowserSpaceRuntimeAssignment(space: space))
+                                _ = model.browser.deleteFolderAndContents(folder.id, matching: assignment)
                             }))
             }
         }
     }
 
     /// The menu the chip's row offers in the sidebar, a tab's or a
-    /// folder's, without what edits the row in place.
+    /// folder's.
     @ViewBuilder private var menu: some View {
-        if let window = model.browser.windowModel {
-            let context = BrowserSidebarListContext.layout(
-                of: space, window: window, in: model, interaction: model.sidebarInteraction)
+        if let context {
             if let folder {
                 BrowserFolderOrganizationMenu(
-                    folder: folder, context: context,
-                    assignment: BrowserFolderRuntimeAssignment(
-                        folderID: folder.id, spaceID: space.id, profileID: space.profileID),
+                    folder: folder, context: context, assignment: folderAssignment(folder),
+                    createNestedFolder: { nestFolder(in: folder) },
+                    renameFolder: { model.sidebarInteraction.beginRenaming(folder: folder.id, in: space) },
+                    changeColor: { editedField = .color }, changeIcon: { editedField = .icon },
                     confirmDeletion: { isConfirmingDeletion = true })
             } else if row.kind == .tab, let tab = space.shownTab(row.id) {
                 BrowserTabOrganizationMenu(
                     tab: tab, context: context,
                     assignment: BrowserTabRuntimeAssignment(
                         tabID: tab.id, spaceID: space.id, profileID: space.profileID),
-                    isLoaded: context.isLoaded(tab.id))
+                    isLoaded: context.isLoaded(tab.id), renameTab: { editedField = .name },
+                    changeIcon: { editedField = .icon })
             }
         }
     }
@@ -143,7 +148,7 @@ struct BrowserLayoutTabChip: View {
         }
     }
 
-    /// A tab's favicon and title, or a folder's symbol and name with the
+    /// A tab's favicon and title, or a folder's artwork and name with the
     /// chevron of the list it opens.
     private var rowLabel: some View {
         HStack(spacing: 6) {
@@ -156,6 +161,7 @@ struct BrowserLayoutTabChip: View {
                     .font(.system(size: 12, weight: look.readsSelected || folder != nil ? .semibold : .regular))
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .browserTabResidency(isLoaded: isLoaded)
                     .padding(.trailing, showsClose ? 16 : 0)
                 if row.kind == .folder {
                     Spacer(minLength: 0)
@@ -167,19 +173,17 @@ struct BrowserLayoutTabChip: View {
         }
     }
 
-    /// A folder's heading across a bar, on its band: its symbol and its name
-    /// in small capitals, in its colour, closed by how many tabs it holds,
-    /// or by the favicon of the shown tab it holds, while it is closed; its
-    /// symbol alone while the chip has no room for its name.
+    /// A folder's heading across a bar, on its band: its artwork, and its
+    /// name in small capitals in its colour, closed by how many tabs it
+    /// holds, where the person has folders say so, or by the favicon of the
+    /// shown tab it holds, while it is closed; its artwork alone while the
+    /// chip has no room for its name.
     private var folderHeading: some View {
         HStack(spacing: 6) {
-            Image(systemName: folder?.symbol ?? "folder")
-                .symbolVariant(.fill)
-                .font(.system(size: 13))
-                .frame(width: 16, height: 16)
+            folderArtwork
                 .overlay(alignment: .bottomTrailing) {
                     // A narrow closed folder that holds the shown tab shows
-                    // whose on its symbol.
+                    // whose on its artwork.
                     if !isTitled, folder?.isCollapsed == true, let held = heldShownTab {
                         TabStateFaviconView(
                             tab: held, favicons: model.browser.core.state.favicons, profileID: space.profileID,
@@ -206,8 +210,20 @@ struct BrowserLayoutTabChip: View {
         .foregroundStyle(folderColor)
     }
 
+    /// The folder as the sidebar draws it: the emoji or symbol the person
+    /// chose for it, in its colour, open while its tabs show after it.
+    private var folderArtwork: some View {
+        BrowserFolderArtwork(
+            symbol: folder?.displaySymbol ?? "folder", color: folder?.displayColor ?? .folderDefault,
+            isExpanded: isOpenHeading
+        )
+        .font(.system(size: Self.artworkSize))
+        .frame(width: Self.artworkWidth, height: 16)
+        .accessibilityHidden(true)
+    }
+
     /// What closes a closed folder's heading: the favicon of the shown tab
-    /// it holds, or how many tabs it holds.
+    /// it holds, or how many tabs it holds, where folders say so.
     @ViewBuilder private var headingTail: some View {
         if let held = heldShownTab {
             TabStateFaviconView(
@@ -215,7 +231,7 @@ struct BrowserLayoutTabChip: View {
             )
             .frame(width: Self.headingTailWidth, height: Self.headingTailWidth)
             .background { CrestSurfaceLayer(shape: Circle()) }
-        } else {
+        } else if let folder, Self.showsCount(of: folder) {
             Text(space.tabIDs(inFolder: row.id).count, format: .number)
                 .font(.system(size: 11, weight: .bold))
                 .monospacedDigit()
@@ -239,16 +255,16 @@ struct BrowserLayoutTabChip: View {
 
     @ViewBuilder private var icons: some View {
         if row.kind == .folder {
-            Image(systemName: folder?.symbol ?? "folder")
-                .font(.system(size: 13))
-                .frame(width: 16, height: 16)
+            folderArtwork
         } else {
             HStack(spacing: 2) {
                 ForEach(row.members.prefix(isRail ? 1 : 3), id: \.self) { tabID in
                     if let tab = space.shownTab(tabID) {
                         TabStateFaviconView(
                             tab: tab, favicons: model.browser.core.state.favicons, profileID: space.profileID,
-                            size: 16)
+                            size: 16
+                        )
+                        .browserTabResidency(isLoaded: context?.isLoaded(tabID) ?? true)
                     }
                 }
             }
@@ -259,6 +275,25 @@ struct BrowserLayoutTabChip: View {
 
     private var folder: FolderStateModel? {
         row.kind == .folder ? space.folders.model(row.id) : nil
+    }
+
+    /// What the chip's row knows and acts through in the sidebar.
+    private var context: BrowserSidebarListContext? {
+        model.browser.windowModel.map {
+            .layout(of: space, window: $0, in: model, interaction: model.sidebarInteraction)
+        }
+    }
+
+    private var assignment: BrowserSpaceRuntimeAssignment { BrowserSpaceRuntimeAssignment(space: space) }
+
+    private func folderAssignment(_ folder: FolderStateModel) -> BrowserFolderRuntimeAssignment {
+        BrowserFolderRuntimeAssignment(folderID: folder.id, spaceID: space.id, profileID: space.profileID)
+    }
+
+    /// Whether the chip's tab holds a page in this window; a folder's chip
+    /// always reads as one that does.
+    private var isLoaded: Bool {
+        row.kind == .folder || row.members.contains { context?.isLoaded($0) ?? true }
     }
 
     private var folderColor: Color {
@@ -272,9 +307,9 @@ struct BrowserLayoutTabChip: View {
     }
 
     private var title: String {
-        if let folder { return folder.title }
-        let titles = row.members.compactMap { space.shownTab($0)?.title }
-        return titles.joined(separator: " · ")
+        if let folder { return folder.shownTitle }
+        let state = isLoaded ? model.browser.core.state : nil
+        return row.members.compactMap { space.shownTab($0)?.shownTitle(in: state) }.joined(separator: " · ")
     }
 
     /// Whether the chip shows the window's tab: one of its own, or one in
@@ -298,19 +333,30 @@ struct BrowserLayoutTabChip: View {
             of: glidesSelection ? selectionTabIDs : [], isSelected: isSelected, in: selection)
     }
 
-    /// How wide a folder's heading across a bar draws with its name: its
-    /// symbol and name, then while it is closed the favicon of the shown tab
-    /// it holds or the `count` of its tabs, and while it is open the room
-    /// before its tabs.
-    static func headingWidth(titled title: String, count: Int, holdsShownTab: Bool, isOpen: Bool) -> CGFloat {
-        let name = (title.uppercased() as NSString).size(withAttributes: [
+    /// Whether `folder`'s heading says how many tabs it holds, as the
+    /// person has the sidebar's folders, or groups, do.
+    private static func showsCount(of folder: FolderStateModel) -> Bool {
+        BrowserDeviceAppearanceStore.shared[keyPath: folder.kind.showsTabCounts]
+    }
+
+    /// How wide the heading of `folder`, the folder `row` is, draws across a
+    /// bar with its name: its artwork and name, then while it is closed the
+    /// favicon of the shown tab it holds or the count of its tabs, where it
+    /// says so, and while it is open the room before its tabs.
+    static func headingWidth(
+        of folder: FolderStateModel, row: SidebarRow, in space: SpaceModel, of model: BrowserRootModel
+    ) -> CGFloat {
+        let name = (folder.shownTitle.uppercased() as NSString).size(withAttributes: [
             .font: NSFont.systemFont(ofSize: headingSize, weight: .heavy), .kern: headingTracking,
         ])
-        let digits = (String(count) as NSString).size(withAttributes: [
+        let start = 8 + artworkWidth + 6 + name.width.rounded(.up)
+        guard folder.isCollapsed else { return start + headingOpenEnd }
+        if shows(row, in: space, of: model) { return start + 6 + headingTailWidth + 8 }
+        guard showsCount(of: folder) else { return start + 8 }
+        let count = (String(space.tabIDs(inFolder: folder.id).count) as NSString).size(withAttributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .bold)
         ])
-        let tail = isOpen ? 0 : 6 + (holdsShownTab ? headingTailWidth : digits.width.rounded(.up))
-        return 8 + 16 + 6 + name.width.rounded(.up) + tail + (isOpen ? headingOpenEnd : 8)
+        return start + 6 + count.width.rounded(.up) + 8
     }
 
     /// Whether the window shows a tab of `row`: one of its own, or one
@@ -323,6 +369,41 @@ struct BrowserLayoutTabChip: View {
         return row.members.contains { shown.contains($0) }
     }
 
+    // MARK: - Actions - Editing
+
+    /// What the chip's menu changes of its tab or folder.
+    private var edits: BrowserLayoutChipEdits? {
+        if let folder { return .folder(folder, in: space, of: model.browser) }
+        guard row.kind == .tab else { return nil }
+        return space.shownTab(row.id).map { .tab($0, in: space, of: model.browser) }
+    }
+
+    /// What the chip changes now: what its menu asked for, or a folder's name
+    /// while the window asks for it, as it does for one just made.
+    private var shownField: Binding<BrowserLayoutChipEdits.Field?> {
+        Binding {
+            isNamingFolder ? .name : editedField
+        } set: { field in
+            if field == nil, isNamingFolder { model.sidebarInteraction.editingFolderRequest = nil }
+            editedField = field
+        }
+    }
+
+    private var isNamingFolder: Bool {
+        folder.map { model.sidebarInteraction.editingFolderRequest == folderAssignment($0) } ?? false
+    }
+
+    /// Makes a folder inside `folder`, shows it there and asks for its name.
+    private func nestFolder(in folder: FolderStateModel) {
+        guard let nestedID = model.browser.addFolder(parentID: folder.id, matching: assignment) else { return }
+        if opensInRow {
+            model.browser.setFolderCollapsed(folder.id, matching: assignment, isCollapsed: false)
+        } else {
+            showsFolder = true
+        }
+        model.sidebarInteraction.beginRenaming(folder: nestedID, in: space)
+    }
+
     // MARK: - Actions - Choosing
 
     private func activate() {
@@ -331,8 +412,7 @@ struct BrowserLayoutTabChip: View {
         if let folder, opensInRow {
             withAnimation(.spring(CrestMotion.selectionGlideSpring)) {
                 _ = model.browser.setFolderCollapsed(
-                    folder.id, matching: BrowserSpaceRuntimeAssignment(space: space),
-                    isCollapsed: !folder.isCollapsed)
+                    folder.id, matching: assignment, isCollapsed: !folder.isCollapsed)
             }
             return
         }

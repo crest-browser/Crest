@@ -157,6 +157,15 @@ public sealed partial class NativeSessionAuthority {
         return basis.Viewed(space);
     }
 
+    /// `space` as the device that shows this session draws its sidebar, which
+    /// decides the tabs its windows go back to, or as it is stored for a
+    /// session no device shows; see `SpaceState.Drawn`.
+    internal SpaceState Drawn(SpaceState space) => device?.Drawn(space) ?? space;
+
+    /// The organization of `space` for an edit that may take the tab a window
+    /// shows, which then falls back among those the device draws.
+    internal BrowserTabCollection Restoring(SpaceState space) => BrowserTabCollection.Restore(space, Drawn(space));
+
     /// The Space `spaceId` names, as `Editable` reads it, then every other
     /// Space of its group that stays, as it is stored: those an edit of what
     /// the group shares changes.

@@ -29,7 +29,7 @@ public sealed record ClearCurrentTabs(Guid WorkspaceId, Guid WindowId, Guid Spac
     /// remembered with the clear.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         var space = workspace.Editable(turn.Basis, SpaceId);
-        var edited = BrowserTabCollection.Restore(space);
+        var edited = workspace.Restoring(space);
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
         var shown = followUp.Window?.Tab(space.Id);
         var open = Cleared(edited.TabStates, shown, KeepsShownTab);

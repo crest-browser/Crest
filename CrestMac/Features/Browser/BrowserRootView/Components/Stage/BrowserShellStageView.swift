@@ -51,6 +51,10 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     private static var slideKey: String { "slide" }
     /// The key of a new layout's fade among the chrome layers' animations.
     private static var crossfadeKey: String { "layoutCrossfade" }
+    /// How far over the bars a raised side stands, and a moving selection
+    /// over them all.
+    private static var raisedDepth: CGFloat { 1 }
+    private static var liftDepth: CGFloat { 2 }
 
     // MARK: - Variables
 
@@ -96,6 +100,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         didSet {
             guard carriesWindowControls != oldValue else { return }
             if !carriesWindowControls { windowControls?.carry(slide: 0, isSliding: false) }
+            raiseSides()
             needsLayout = true
         }
     }
@@ -186,6 +191,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
         addSubview(sidebarCarrier)
         addSubview(pageBarHost)
         selectionLift.wantsLayer = true
+        selectionLift.layer?.zPosition = Self.liftDepth
         selectionLift.autoresizingMask = [.width, .height]
         addSubview(selectionLift)
         overHost.autoresizingMask = [.width, .height]
@@ -206,8 +212,8 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard !isInert() else { return nil }
-        // A side whose list stands out over the page draws over the bars,
-        // and takes the presses before them.
+        // A raised side draws over the bars, and takes the presses before
+        // them.
         let local = convert(point, from: superview)
         for side in raisedSides {
             if let hit = side.hitTest(local) { return hit }
@@ -259,17 +265,18 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
             rearrangement: sidebarRearrangement, content: sidebar)
     }
 
-    /// The sides whose lists stand out over the page.
+    /// The sides that stand over the bars: one whose list is out over the
+    /// page, and a floating sidebar that carries the window's buttons, which
+    /// reaches the window's top where a hidden bar comes out.
     private var raisedSides: [NSView] {
-        guard let sideFlyouts else { return [] }
-        return (sideFlyouts.showsSecondary ? [secondaryHost] : []) + (sideFlyouts.showsSidebar ? [sidebarCarrier] : [])
+        let raisesSidebar = (sideFlyouts?.showsSidebar ?? false) || (drawn == .floating && carriesWindowControls)
+        return (sideFlyouts?.showsSecondary == true ? [secondaryHost] : []) + (raisesSidebar ? [sidebarCarrier] : [])
     }
 
-    /// Raises a side whose list stands out over the page above the bars, so
-    /// the list draws over them.
+    /// Raises the sides that stand over the bars above them.
     private func raiseSides() {
         for side in [sidebarCarrier, secondaryHost] as [NSView] {
-            let z: CGFloat = raisedSides.contains(side) ? 1 : 0
+            let z = raisedSides.contains(side) ? Self.raisedDepth : 0
             if let layer = side.layer, layer.zPosition != z { layer.zPosition = z }
         }
     }
@@ -308,6 +315,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
             let staysInView = previous?.presentation.showsSidebar == true && placement.presentation.showsSidebar
             self.drawn = drawn
             edge = placement.edge
+            raiseSides()
             drawSidebar(look: staysInView ? spring.map { Animation.spring($0) } : nil)
         }
         leftReserve.move(to: onLeft ? placement.reserve : 0, at: now, along: spring)

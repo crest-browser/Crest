@@ -49,7 +49,7 @@ enum BrowserSidebarSelection {
             }
         }
         if sections?.contains(.pinned) != false { walk(space.pinSource.sidebar.section(.pinned)) }
-        if space.settings.isSavedTabsExpanded, sections?.contains(.saved) != false {
+        if browser.showsSavedTabs(in: space), sections?.contains(.saved) != false {
             walk(space.sidebar.section(.saved))
         }
         if sections?.contains(.current) != false { walk(space.sidebar.section(.current)) }

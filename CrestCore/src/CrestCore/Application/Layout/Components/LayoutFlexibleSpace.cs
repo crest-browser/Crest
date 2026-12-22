@@ -9,6 +9,10 @@ internal sealed class LayoutFlexibleSpace(LayoutPiece piece) : LayoutComponent(p
 
     public override LayoutSqueeze Squeeze => LayoutSqueeze.Vanishes;
 
+    /// However tall it grows, it makes its room across the row once a button
+    /// stands beside it.
+    public override bool StandsOneRow => true;
+
     #endregion
 
     #region Actions - Standing Down a Side

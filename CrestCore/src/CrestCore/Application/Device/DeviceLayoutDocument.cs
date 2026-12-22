@@ -60,6 +60,8 @@ internal static class DeviceLayoutDocument {
     private const string GrowsKey = "grows";
     private const string BreadthKey = "breadth";
     private const string LeadKey = "lead";
+    private const string StartsLineKey = "startsLine";
+    private const string HidesTitleKey = "hidesTitle";
     private const string WeightKey = "weight";
     private const string RowKey = "row";
     private const string ReplacedKey = "replaced";
@@ -197,11 +199,13 @@ internal static class DeviceLayoutDocument {
         if (breadth is < 0 or > LayoutPiece.MaximumBreadth) throw new DamagedLayoutException();
         var lead = item[LeadKey] is null ? 0 : Integer(item[LeadKey]) ?? throw new DamagedLayoutException();
         if (lead is < 0 or >= LayoutPiece.MaximumBreadth) throw new DamagedLayoutException();
+        var startsLine = item[StartsLineKey] is null ? false : Boolean(item[StartsLineKey]) ?? throw new DamagedLayoutException();
+        var hidesTitle = item[HidesTitleKey] is null ? false : Boolean(item[HidesTitleKey]) ?? throw new DamagedLayoutException();
         var weight = item[WeightKey] is null ? 1 : Integer(item[WeightKey]) ?? throw new DamagedLayoutException();
         if (weight is < 1 or > LayoutPiece.MaximumWeight) throw new DamagedLayoutException();
         var holds = item[HoldsKey] is null ? null : Held(item[HoldsKey], identities);
         records[id] = item.ToJsonString();
-        return new LayoutPiece(id, kind, (int)units, grows, (int)breadth, (int)weight, holds, (int)lead);
+        return new LayoutPiece(id, kind, (int)units, grows, (int)breadth, (int)weight, holds, (int)lead, startsLine, hidesTitle);
     }
 
     /// The buttons a stored piece holds. A button whose kind this build does
@@ -326,6 +330,10 @@ internal static class DeviceLayoutDocument {
         node[BreadthKey] = piece.Breadth;
         if (piece.Lead > 0) node[LeadKey] = piece.Lead;
         else node.Remove(LeadKey);
+        if (piece.StartsLine) node[StartsLineKey] = true;
+        else node.Remove(StartsLineKey);
+        if (piece.HidesTitle) node[HidesTitleKey] = true;
+        else node.Remove(HidesTitleKey);
         node[WeightKey] = piece.Weight;
         HeldNodes(node, piece.Holds);
         return node;

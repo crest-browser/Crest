@@ -8,7 +8,8 @@ namespace CrestCore.Application;
 internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, int columns, bool inRail) {
     #region Types
 
-    private sealed record Place(LayoutItem Item, int First, int Columns);
+    /// An item over the columns it stands on, the first counted from zero.
+    internal sealed record Place(LayoutItem Item, int First, int Columns);
 
     #endregion
 
@@ -27,6 +28,21 @@ internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, int colu
 
     /// Whether `line` is a row's band, across a wide side.
     private bool IsBand(IReadOnlyList<Place> line) => !inRail && line[0].Item is LayoutRow;
+
+    #endregion
+
+    #region Actions - Starting
+
+    /// The items that start a line.
+    internal IReadOnlySet<Guid> Starts() => Placed().Select(line => line[0].Item.Id).ToHashSet();
+
+    /// The items, each of `starts` that now stands after another on a line
+    /// starting one of its own.
+    internal IReadOnlyList<LayoutItem> Starting(IReadOnlySet<Guid> starts) {
+        var kept = Starts();
+        return [.. items.Select(item => item is LayoutPiece piece && starts.Contains(piece.Id) && !kept.Contains(piece.Id)
+            ? piece with { StartsLine = true } : item)];
+    }
 
     #endregion
 
@@ -70,9 +86,10 @@ internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, int colu
     /// The items in lines: each alone down a rail; across a wide side, the
     /// pieces narrower than it beside one another over its columns, each
     /// after the columns it leaves empty before it and taking the columns
-    /// it asks for, a piece asking for none the rest of its line, and
-    /// anything else a line of its own.
-    private List<IReadOnlyList<Place>> Placed() {
+    /// it asks for, a piece asking for none the rest of its line, one that
+    /// starts a line staying off the one before, and anything else a line of
+    /// its own.
+    internal List<IReadOnlyList<Place>> Placed() {
         if (inRail) return [.. items.Select(item => (IReadOnlyList<Place>)[new Place(item, 0, columns)])];
         List<IReadOnlyList<Place>> lines = [];
         List<Place> open = [];
@@ -89,22 +106,24 @@ internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, int colu
                 lines.Add([new Place(item, 0, columns)]);
                 continue;
             }
-            var least = Math.Min(columns, piece.Component.LeastSideColumns);
-            var lead = Math.Min(piece.Lead, columns - least);
-            if (piece.Breadth <= 0) {
-                if (columns - used - lead < least) Close();
-                open.Add(new Place(item, used + lead, columns - used - lead));
-                Close();
-                continue;
-            }
-            var taken = Math.Min(columns - lead, Math.Max(least, piece.Breadth));
-            if (used + lead + taken > columns) Close();
-            open.Add(new Place(item, used + lead, taken));
-            used += lead + taken;
+            if (piece.StartsLine || Fit(piece, used) is null) Close();
+            if (Fit(piece, used) is not { } place) continue;
+            open.Add(place);
+            used = place.First + place.Columns;
             if (used >= columns) Close();
         }
         Close();
         return lines;
+    }
+
+    /// Where `piece` stands on a line across a wide side whose first `used`
+    /// columns are taken, or null where the line has no room for it, as an
+    /// empty one always has.
+    internal Place? Fit(LayoutPiece piece, int used) {
+        var least = Math.Min(columns, piece.Component.LeastSideColumns);
+        var lead = Math.Min(piece.Lead, columns - least);
+        var taken = piece.Breadth <= 0 ? columns - used - lead : Math.Min(columns - lead, Math.Max(least, piece.Breadth));
+        return taken < least || used + lead + taken > columns ? null : new(piece, used + lead, taken);
     }
 
     #endregion

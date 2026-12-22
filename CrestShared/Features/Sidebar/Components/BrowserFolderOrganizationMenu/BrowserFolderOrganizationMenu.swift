@@ -1,26 +1,24 @@
 import SwiftUI
 
-/// What a folder or group offers, the same from its context menu and from the
-/// `…` button at its header's trailing edge. Where it is shown with none of
-/// the sidebar's editing in place, as a folder's chip across a bar is, it
-/// leaves out what edits the row: a nested folder, its name, icon and color.
+/// What a folder or group offers, the same from its context menu, from the
+/// `…` button at its header's trailing edge and from its chip in a tab strip.
 struct BrowserFolderOrganizationMenu: View {
 
     let folder: FolderStateModel
     let context: BrowserSidebarListContext
     let assignment: BrowserFolderRuntimeAssignment
-    let createNestedFolder: (() -> Void)?
-    let renameFolder: (() -> Void)?
-    let changeColor: (() -> Void)?
-    let changeIcon: (() -> Void)?
+    let createNestedFolder: () -> Void
+    let renameFolder: () -> Void
+    let changeColor: () -> Void
+    let changeIcon: () -> Void
     let deleteFolder: () -> Void
 
     @Environment(\.browserInteractionCapabilities) private var capabilities
 
     init(
         folder: FolderStateModel, context: BrowserSidebarListContext, assignment: BrowserFolderRuntimeAssignment,
-        createNestedFolder: (() -> Void)?, renameFolder: (() -> Void)?, changeColor: (() -> Void)?,
-        changeIcon: (() -> Void)?, deleteFolder: @escaping () -> Void
+        createNestedFolder: @escaping () -> Void, renameFolder: @escaping () -> Void,
+        changeColor: @escaping () -> Void, changeIcon: @escaping () -> Void, deleteFolder: @escaping () -> Void
     ) {
         self.folder = folder
         self.context = context
@@ -47,16 +45,18 @@ struct BrowserFolderOrganizationMenu: View {
                 confirm: { interaction.isConfirmingDeletion.wrappedValue = true }))
     }
 
-    /// The menu of `folder` where none of the sidebar's editing in place
-    /// stands beside it, `confirm` asking before a delete that takes what it
+    /// The menu of `folder` outside the sidebar's list, as its chip in a tab
+    /// strip offers it, `confirm` asking before a delete that takes what it
     /// holds along.
     init(
         folder: FolderStateModel, context: BrowserSidebarListContext, assignment: BrowserFolderRuntimeAssignment,
+        createNestedFolder: @escaping () -> Void, renameFolder: @escaping () -> Void,
+        changeColor: @escaping () -> Void, changeIcon: @escaping () -> Void,
         confirmDeletion confirm: @escaping () -> Void
     ) {
         self.init(
-            folder: folder, context: context, assignment: assignment, createNestedFolder: nil, renameFolder: nil,
-            changeColor: nil, changeIcon: nil,
+            folder: folder, context: context, assignment: assignment, createNestedFolder: createNestedFolder,
+            renameFolder: renameFolder, changeColor: changeColor, changeIcon: changeIcon,
             deleteFolder: Self.deleting(folder, in: context.browser, matching: assignment, confirm: confirm))
     }
 

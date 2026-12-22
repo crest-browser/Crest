@@ -19,10 +19,17 @@ struct BrowserLayoutSplitSegment: View {
 
     @Environment(\.browserLayoutSelection) private var selection
     @State private var isHovering = false
+    /// What the segment's menu is changing of its tab, in a popover.
+    @State private var editedField: BrowserLayoutChipEdits.Field?
+    /// Where the segment stands, which its popovers open from.
+    @State private var opening = BrowserLayoutAnchor()
 
     // MARK: - Actions - Presentation
 
     var body: some View {
+        let context = context
+        let isLoaded = context?.isLoaded(tab.id) ?? true
+        let title = tab.shownTitle(in: isLoaded ? model.browser.core.state : nil)
         Button(action: focus) {
             HStack(spacing: 5) {
                 TabStateFaviconView(
@@ -31,11 +38,13 @@ struct BrowserLayoutSplitSegment: View {
                 // A narrow shown tab's favicon gives way to Close under the
                 // pointer.
                 .opacity(showsClose && !isTitled ? 0 : 1)
+                .browserTabResidency(isLoaded: isLoaded)
                 if isTitled {
-                    Text(verbatim: tab.title)
+                    Text(verbatim: title)
                         .font(.system(size: 12, weight: look.readsSelected ? .semibold : .regular))
                         .lineLimit(1)
                         .truncationMode(.tail)
+                        .browserTabResidency(isLoaded: isLoaded)
                         .padding(.trailing, showsClose ? 16 : 0)
                 }
             }
@@ -56,9 +65,14 @@ struct BrowserLayoutSplitSegment: View {
                 space: space, selectionTabIDs: selectionTabIDs, isSelected: isFocused, isHovering: isHovering)
         )
         .onHover { isHovering = $0 }
-        .help(Text(verbatim: tab.title))
-        .contextMenu { menu }
-        .accessibilityLabel(Text(verbatim: tab.title))
+        .help(Text(verbatim: title))
+        .background { BrowserLayoutAnchorHost(anchor: opening) }
+        .modifier(
+            BrowserLayoutChipEditor(
+                edits: .tab(tab, in: space, of: model.browser), field: $editedField, anchor: opening)
+        )
+        .contextMenu { menu(context) }
+        .accessibilityLabel(Text(verbatim: title))
     }
 
     /// What the segment draws of the selection: what the window's selection
@@ -77,16 +91,22 @@ struct BrowserLayoutSplitSegment: View {
     /// or as the split's shown tab.
     private var showsClose: Bool { isHovering && !isRail && (showsTitle || isFocused) }
 
+    /// What the tab's row knows and acts through in the sidebar.
+    private var context: BrowserSidebarListContext? {
+        model.browser.windowModel.map {
+            .layout(of: space, window: $0, in: model, interaction: model.sidebarInteraction)
+        }
+    }
+
     /// The menu the tab's row offers in the sidebar, which steps it along
-    /// the split or takes it out, without what edits the row in place.
-    @ViewBuilder private var menu: some View {
-        if let window = model.browser.windowModel {
-            let context = BrowserSidebarListContext.layout(
-                of: space, window: window, in: model, interaction: model.sidebarInteraction)
+    /// the split or takes it out.
+    @ViewBuilder private func menu(_ context: BrowserSidebarListContext?) -> some View {
+        if let context {
             BrowserTabOrganizationMenu(
                 tab: tab, context: context,
                 assignment: BrowserTabRuntimeAssignment(tabID: tab.id, spaceID: space.id, profileID: space.profileID),
-                isLoaded: context.isLoaded(tab.id))
+                isLoaded: context.isLoaded(tab.id), renameTab: { editedField = .name },
+                changeIcon: { editedField = .icon })
         }
     }
 

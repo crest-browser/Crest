@@ -5,19 +5,15 @@ import SwiftUI
 /// Everything that belongs to one pane rather than to the run — moving a member
 /// along the carousel, taking it out of the split, and every ordinary tab
 /// action beside them — is on the member row's own menu, so there is one place
-/// that owns tab organization and one that owns the group. Where it is shown
-/// with none of the sidebar's editing in place, as a split's stacked icons
-/// across a bar are, it leaves out what edits the row: its name, icon and
-/// color.
+/// that owns tab organization and one that owns the group.
 struct BrowserSidebarSplitGroupContextMenu: View {
     // MARK: - Variables
 
     let configuration: BrowserSidebarSplitGroupRowConfiguration
-    /// Edit the split's name, icon and color in place, or nil where the
-    /// split offers no such editing.
-    let beginRenaming: (() -> Void)?
-    let beginChangingIcon: (() -> Void)?
-    let beginChangingTint: (() -> Void)?
+    /// Edit the split's name, icon and color where it stands.
+    let beginRenaming: () -> Void
+    let beginChangingIcon: () -> Void
+    let beginChangingTint: () -> Void
 
     // MARK: - Initializers
 
@@ -33,12 +29,16 @@ struct BrowserSidebarSplitGroupContextMenu: View {
         beginChangingTint = interaction.beginChangingTint
     }
 
-    /// The menu of the split `configuration` draws, with no editing in place.
-    init(configuration: BrowserSidebarSplitGroupRowConfiguration) {
+    /// The menu of the split `configuration` stands for outside the
+    /// sidebar's list, as its chip in a tab strip offers it.
+    init(
+        configuration: BrowserSidebarSplitGroupRowConfiguration, beginRenaming: @escaping () -> Void,
+        beginChangingIcon: @escaping () -> Void, beginChangingTint: @escaping () -> Void
+    ) {
         self.configuration = configuration
-        beginRenaming = nil
-        beginChangingIcon = nil
-        beginChangingTint = nil
+        self.beginRenaming = beginRenaming
+        self.beginChangingIcon = beginChangingIcon
+        self.beginChangingTint = beginChangingTint
     }
 
     // MARK: - Actions - Presentation
@@ -52,24 +52,16 @@ struct BrowserSidebarSplitGroupContextMenu: View {
                     request: request, browser: configuration.browser,
                     spaceAccess: configuration.spaceAccess, pageAccess: configuration.context.pageAccess)
             } else {
-                if let beginRenaming {
-                    Button("Rename Split View…", systemImage: "pencil", action: beginRenaming)
-                        .disabled(!configuration.isAvailableForDisplay)
-                }
+                Button("Rename Split View…", systemImage: "pencil", action: beginRenaming)
+                    .disabled(!configuration.isAvailableForDisplay)
 
-                if let beginChangingIcon {
-                    Button("Change Icon…", systemImage: "face.smiling", action: beginChangingIcon)
-                        .disabled(!configuration.isAvailableForDisplay)
-                }
+                Button("Change Icon…", systemImage: "face.smiling", action: beginChangingIcon)
+                    .disabled(!configuration.isAvailableForDisplay)
 
-                if let beginChangingTint {
-                    Button("Change Color…", systemImage: "paintpalette", action: beginChangingTint)
-                        .disabled(!configuration.isAvailableForDisplay)
-                }
+                Button("Change Color…", systemImage: "paintpalette", action: beginChangingTint)
+                    .disabled(!configuration.isAvailableForDisplay)
 
-                if beginRenaming != nil || beginChangingIcon != nil || beginChangingTint != nil {
-                    Divider()
-                }
+                Divider()
 
                 Button("Separate All Tabs", systemImage: "rectangle.split.2x1.slash") {
                     guard configuration.isCurrentAndUnlocked,

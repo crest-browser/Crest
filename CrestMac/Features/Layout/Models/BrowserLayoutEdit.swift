@@ -120,7 +120,9 @@ extension LayoutPieceKind {
     /// A new piece of this kind with no size yet, a size no place allows, so
     /// wherever it lands it starts at that place's standard size.
     func unsized(id: UUID) -> LayoutPiece {
-        LayoutPiece(id: id, kind: self, units: 0, grows: false, breadth: 0, weight: 1, holds: nil, lead: 0)
+        LayoutPiece(
+            id: id, kind: self, units: 0, grows: false, breadth: 0, weight: 1, holds: nil, lead: 0, startsLine: false,
+            hidesTitle: false)
     }
 }
 
@@ -134,6 +136,7 @@ extension LayoutPiece {
         LayoutPiece(
             id: id, kind: kind, units: units ?? self.units, grows: grows ?? self.grows,
             breadth: breadth ?? self.breadth,
-            weight: weight, holds: holds, lead: lead ?? self.lead)
+            weight: weight, holds: holds, lead: lead ?? self.lead, startsLine: startsLine,
+            hidesTitle: hidesTitle)
     }
 }

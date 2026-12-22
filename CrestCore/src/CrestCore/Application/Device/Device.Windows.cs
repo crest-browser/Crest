@@ -13,6 +13,18 @@ internal sealed partial class Device {
         foreach (var change in published) changes.Publish(change);
     }
 
+    /// Publishes every window that shows something else than was last
+    /// published for it. Called with no lock held.
+    private void PublishWindows(ChangeFeed changes) {
+        NativeSessionAuthority[] sessions;
+        lock (gate) sessions = [.. workspaces.Values];
+        foreach (var authority in sessions) {
+            var session = authority.Current;
+            lock (gate)
+                Publish(Changing(open.Values.Where(window => window.WorkspaceId == authority.WorkspaceId), _ => { }, session), changes);
+        }
+    }
+
     /// Keeps the affected cards selected while their explicitly unloaded pages go.
     internal void HoldUnloaded(Guid workspaceId, SpaceState space, IReadOnlySet<Guid> tabIds, ChangeFeed changes) {
         var session = Workspace(workspaceId).Current;

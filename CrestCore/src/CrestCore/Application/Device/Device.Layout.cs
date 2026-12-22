@@ -40,8 +40,14 @@ internal sealed partial class Device {
 
     #region Actions - Layout intents
 
-    /// Runs one layout intent, publishing what it changed.
-    public void Handle(DeviceLayoutIntent intent, DeviceTurn turn) => intent.Apply(this, turn);
+    /// Runs one layout intent, publishing what it changed: the layout, then
+    /// each window that would enter a Space on another tab, now that the
+    /// Space's title came or went.
+    public void Handle(DeviceLayoutIntent intent, DeviceTurn turn) {
+        var showedTitle = Layout.ShowsSpaceTitle;
+        intent.Apply(this, turn);
+        if (Layout.ShowsSpaceTitle != showedTitle) PublishWindows(turn.Changes);
+    }
 
     /// Keeps `candidate` as the person's layout when the device holds
     /// `expected` and the candidate breaks no rule, its edges as they come and
@@ -166,6 +172,20 @@ internal sealed partial class Device {
     #endregion
 
     #region Actions - Support
+
+    /// `space` as the layout draws its sidebar; see `SpaceState.Drawn`.
+    internal SpaceState Drawn(SpaceState space) {
+        if (space.Settings.IsSavedTabsExpanded) return space;
+        lock (gate) return space.Drawn(ShownLayout());
+    }
+
+    /// `session` with each Space as the layout draws its sidebar, which a
+    /// window reads to choose the tab it enters a Space on.
+    internal SessionState Drawn(SessionState session) {
+        if (session.Spaces.All(space => space.Settings.IsSavedTabsExpanded)) return session;
+        var layout = Layout;
+        return layout.ShowsSpaceTitle ? session : session with { Spaces = [.. session.Spaces.Select(space => space.Drawn(layout))] };
+    }
 
     /// The layout windows show, each address field naming the buttons it
     /// holds. The caller holds the device lock.

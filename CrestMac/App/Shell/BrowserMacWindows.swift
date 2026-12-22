@@ -201,6 +201,12 @@ final class BrowserMacWindows {
         return coordinator.existingModel(for: request.id).map(Self.context(of:))
     }
 
+    /// The menu bar's commands as they run in that window, brought forward
+    /// or opened the same way.
+    func actionsBringingBrowserWindowForward() -> BrowserCommandActions? {
+        contextBringingBrowserWindowForward().map(actions(in:))
+    }
+
     private static func context(of model: BrowserMacWindowModel) -> BrowserMacWindowContext {
         BrowserMacWindowContext(
             browser: model.browser, pages: model.pages, chrome: model.chrome, windowID: model.id)
@@ -230,8 +236,11 @@ final class BrowserMacWindows {
 
     /// The menu bar's commands as they run in `window`, a browser window.
     private func actions(showing window: NSWindow?) -> BrowserCommandActions? {
-        guard let context = context(showing: window) else { return nil }
-        return BrowserCommandActions(
+        context(showing: window).map(actions(in:))
+    }
+
+    private func actions(in context: BrowserMacWindowContext) -> BrowserCommandActions {
+        BrowserCommandActions(
             browser: context.browser, pages: context.pages, chrome: context.chrome, windows: self,
             spaceAccess: application.spaceAccess, targetWindowID: context.windowID)
     }

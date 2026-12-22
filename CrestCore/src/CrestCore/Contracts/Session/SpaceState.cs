@@ -121,6 +121,12 @@ public sealed record SpaceState(
         return !section.IsCollapsible || Settings.IsSavedTabsExpanded;
     }
 
+    /// The Space as `layout` draws its sidebar: with its saved tabs open where
+    /// no title there folds them away. It is read to choose what a window
+    /// shows, and never stored.
+    internal SpaceState Drawn(DeviceLayout layout) => Settings.IsSavedTabsExpanded || layout.ShowsSpaceTitle
+        ? this : this with { Settings = Settings with { IsSavedTabsExpanded = true } };
+
     /// The rows a person steps through in the Space's sidebar, in order; see
     /// <see cref="SidebarOutline.Stops"/>.
     public IReadOnlyList<SidebarRow> Stops() => Sidebar.Stops(Folders, Shows);

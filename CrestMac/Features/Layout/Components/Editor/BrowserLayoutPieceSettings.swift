@@ -1,14 +1,15 @@
 import SwiftUI
 
 /// What a component's own settings in the editor's column change: the piece
-/// selected, where it stands in the layout being edited, the session that
-/// applies a change, and the device's appearance its look reads.
+/// selected, where it stands in the layout being edited, that layout as the
+/// core describes it, the session that applies a change, and the device's appearance its look reads.
 @MainActor
 struct BrowserLayoutPieceSettings {
     // MARK: - Variables
 
     let piece: LayoutPiece
     let placement: BrowserLayoutEditorFrames.Placement?
+    let plan: BrowserLayoutPlan
     let session: BrowserLayoutEditorSession
 
     var appearance: BrowserDeviceAppearanceStore { .shared }

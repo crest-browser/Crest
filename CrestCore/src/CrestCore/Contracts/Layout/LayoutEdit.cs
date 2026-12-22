@@ -50,12 +50,11 @@ public sealed record LayoutEditFacts(double ColumnGap, LayoutPinRows PinRows, do
     #endregion
 }
 
-/// How a piece stood before it moved: whether alone down a side's column,
-/// and the cells it held where its size counts them. One new to the layout
-/// stood nowhere.
-internal sealed record LayoutStanding(bool InSideColumn, int? Cells) {
-    public static LayoutStanding Nowhere { get; } = new(InSideColumn: false, Cells: null);
-}
+/// How a piece stood before it moved: in the layout `Before` the move, with
+/// the piece still where it was, whether alone down a side's column, and the
+/// cells it held where its size counts them. One new to the layout stood
+/// nowhere in it.
+internal sealed record LayoutStanding(DeviceLayout Before, bool InSideColumn, int? Cells);
 
 /// Where a piece lands, as it sizes itself there: alone down a side's
 /// column or in a row, down a rail, holding `Cells` where its size counts
@@ -106,7 +105,7 @@ public sealed record AddLayoutPiece(LayoutPieceKind Kind, Guid Id) : LayoutEdit 
 /// comes out of the field.
 public sealed record RemoveLayoutPiece(Guid Id) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.Without(Id);
+        layout.Without(Id, facts);
 }
 
 /// The piece `Id` sized where it stands: `Units` along its run, growing
@@ -148,6 +147,13 @@ public sealed record HoldLayoutButton(Guid FieldId, LayoutPieceKind Kind, Guid I
 public sealed record SetLayoutHeldButton(Guid Id, bool Leads, bool ShowsOnHover) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.SettingHeld(Id, Leads, ShowsOnHover);
+}
+
+/// The open tabs `Id` standing without the shown Space's title over them
+/// when `Hides`, or under it again.
+public sealed record HideLayoutTitle(Guid Id, bool Hides) : LayoutEdit {
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.HidingTitle(Id, Hides);
 }
 
 /// The edge along `Edge`, closed, opened `Extent` deep: a side as wide as

@@ -333,6 +333,10 @@ public sealed class LayoutPieceKind {
     /// button.
     public bool FitsInField => ControlUnits == 1;
 
+    /// Whether a row of buttons down a side takes the piece: a button, or
+    /// one that stands a row tall there.
+    public bool SharesRows => IsControl || (Side is { Minimum: 1 } && !Role.StandsAsCard && !Role.StandsAsPins);
+
     /// Whether the piece is a fixed-size control.
     internal bool IsControl => ControlUnits is not null;
 
