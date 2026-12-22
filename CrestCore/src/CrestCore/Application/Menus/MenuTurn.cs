@@ -22,6 +22,9 @@ internal sealed class MenuTurn {
     /// The app the turn runs in.
     internal CrestApp App { get; }
 
+    /// The row the person chose.
+    internal MenuChoice Choice { get; }
+
     /// What the turn publishes.
     internal ChangeFeed Changes { get; }
 
@@ -35,8 +38,9 @@ internal sealed class MenuTurn {
 
     #region Constructors
 
-    private MenuTurn(CrestApp app, CommandContext context, ChangeFeed changes, Guid? windowId) {
+    private MenuTurn(CrestApp app, MenuChoice choice, CommandContext context, ChangeFeed changes, Guid? windowId) {
         App = app;
+        Choice = choice;
         Context = context;
         Changes = changes;
         WindowId = windowId;
@@ -46,11 +50,11 @@ internal sealed class MenuTurn {
 
     #region Actions - Creation
 
-    /// The turn `ChooseMenuEntry` runs a choice in, for the window `context`
+    /// The turn `ChooseMenuEntry` runs `choice` in, for the window `context`
     /// names when it is open.
-    internal static MenuTurn Create(CrestApp app, CommandContext context, ChangeFeed changes) {
+    internal static MenuTurn Create(CrestApp app, MenuChoice choice, CommandContext context, ChangeFeed changes) {
         Guid? windowId = context.WindowId is { } id ? app.Device.OpenWindow(id)?.Id : null;
-        return new(app, context, changes, windowId);
+        return new(app, choice, context, changes, windowId);
     }
 
     #endregion
@@ -70,6 +74,23 @@ internal sealed class MenuTurn {
         }
         intent.Commit(App, Changes);
         return true;
+    }
+
+    /// Commits `intent`, which closes `tabIds`, once their pages agree to go.
+    /// Where the platform asks its pages itself, the first turn asks it to,
+    /// and the turn that chooses the row again commits only when the pages
+    /// that agreed are still the ones that would go. A refusal is announced
+    /// when `announces`, before any page is asked.
+    internal void TryDismiss(MenuSpace scope, SessionIntent intent, IReadOnlyList<Guid> tabIds, bool announces) {
+        if (scope.Platform.Tabs.PreparesTabDismissal) {
+            TryCommit(intent, announces);
+        } else if (Context.AgreedTabIds is { } agreed) {
+            if (agreed.ToHashSet().SetEquals(tabIds)) TryCommit(intent, announces);
+        } else if (scope.Refusal(intent) is { } refusal) {
+            if (announces) Announce(refusal);
+        } else {
+            Request(new PrepareTabDismissal(scope.Space.Id, tabIds, Choice));
+        }
     }
 
     /// Commits a window intent in this turn.
@@ -131,11 +152,9 @@ internal sealed class MenuTurn {
     /// puts away its saved tabs in the same preparation, so a refusal leaves
     /// the whole selection alone.
     internal void UnloadTabs(MenuSpace scope, IReadOnlyList<Guid> tabIds, PutAwayTabs? putAway = null,
-        SessionIntent? guard = null, PlatformAction? afterUnload = null) {
+        SessionIntent? guard = null, ClearSidebarSelection? afterUnload = null) {
         if (!scope.Platform.Tabs.ManagesTabPageResidency) {
-            if (putAway is not null) TryCommit(putAway, announces: false);
-            if (tabIds.Count > 0) Request(new UnloadHostTabs(tabIds));
-            if (afterUnload is not null) Request(afterUnload);
+            Request(new UnloadHostTabs([.. tabIds, .. putAway?.TabIds ?? []], afterUnload));
             return;
         }
         if (scope.WindowId is not { } windowId || putAway is not null && scope.Refusal(putAway) is not null) return;
@@ -158,6 +177,13 @@ internal sealed class MenuTurn {
             }
             if (afterUnload is not null) answer.Publish(new PlatformActionRequested(windowId, afterUnload));
         });
+    }
+
+    /// Puts the pages `intent` names away, keeping their pinned or saved tabs,
+    /// once they agree to go; a platform that hosts its pages asks them.
+    internal void PutAway(MenuSpace scope, PutAwayTabs intent) {
+        if (scope.Platform.Tabs.ManagesTabPageResidency) TryCommit(intent, announces: false);
+        else UnloadTabs(scope, [], intent);
     }
 
     /// Asks the window that chose the row, or the application when no window

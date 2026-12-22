@@ -13,7 +13,7 @@ public sealed record ChooseMenuEntry(MenuChoice Choice, CommandContext Context) 
     #region Actions - Routing
 
     internal sealed override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => {
-        Choice.Perform(MenuTurn.Create(app, Context, changes));
+        Choice.Perform(MenuTurn.Create(app, Choice, Context, changes));
         app.Pages.RecoverShown(changes, app.Issue);
     });
 

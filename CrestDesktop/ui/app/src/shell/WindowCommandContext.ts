@@ -93,6 +93,8 @@ export class WindowCommandContext {
             layoutDirection: this.layoutDirection,
             pageFacts: this.facts(pageId, readerPageId),
             selectionRevision: this.sidebar.selection.revision,
+            folderTitles: null,
+            agreedTabIds: null,
         };
     }
 

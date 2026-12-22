@@ -204,6 +204,10 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public toggleUtility(_action: Actions.ToggleUtility): void {}
 
+    public prepareTabDismissal(_action: Actions.PrepareTabDismissal): void {}
+
+    public returnHostTabToSavedAddress(_action: Actions.ReturnHostTabToSavedAddress): void {}
+
     public unloadHostTabs(_action: Actions.UnloadHostTabs): void {}
 
     public exportPageAsPdf(_action: Actions.ExportPageAsPdf): void {}

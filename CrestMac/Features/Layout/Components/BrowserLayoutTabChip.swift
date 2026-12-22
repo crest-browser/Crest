@@ -119,18 +119,13 @@ struct BrowserLayoutTabChip: View {
         if let window = model.browser.windowModel {
             let context = BrowserSidebarListContext.layout(
                 of: space, window: window, in: model, interaction: model.sidebarInteraction)
+            let assignment = BrowserSpaceRuntimeAssignment(space: space)
             if let folder {
-                BrowserFolderOrganizationMenu(
-                    folder: folder, context: context,
-                    assignment: BrowserFolderRuntimeAssignment(
-                        folderID: folder.id, spaceID: space.id, profileID: space.profileID),
+                BrowserSidebarMenu(
+                    subject: .folder(folder.id), context: context, assignment: assignment,
                     confirmDeletion: { isConfirmingDeletion = true })
-            } else if row.kind == .tab, let tab = space.shownTab(row.id) {
-                BrowserTabOrganizationMenu(
-                    tab: tab, context: context,
-                    assignment: BrowserTabRuntimeAssignment(
-                        tabID: tab.id, spaceID: space.id, profileID: space.profileID),
-                    isLoaded: context.isLoaded(tab.id))
+            } else if row.kind == .tab {
+                BrowserSidebarMenu(subject: .tab(row.id), context: context, assignment: assignment)
             }
         }
     }

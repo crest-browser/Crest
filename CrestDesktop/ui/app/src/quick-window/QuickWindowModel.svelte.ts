@@ -452,6 +452,8 @@ export class QuickWindowModel {
                 canHideToolbar: false,
             },
             selectionRevision: null,
+            folderTitles: null,
+            agreedTabIds: null,
         };
     }
 

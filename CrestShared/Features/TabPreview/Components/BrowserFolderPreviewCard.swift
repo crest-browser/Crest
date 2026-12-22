@@ -30,7 +30,7 @@ struct BrowserFolderPreviewCard: View {
     let preview: BrowserTabPreviewState
     /// The folder's own menu, offered behind "…", or nil where the card
     /// offers none.
-    let menu: BrowserFolderOrganizationMenu?
+    let menu: BrowserSidebarMenu?
 
     #if os(macOS)
         @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction:
@@ -111,11 +111,11 @@ struct BrowserFolderPreviewCard: View {
     }
 
     /// "…", which opens the folder's menu beside the search.
-    private func moreMenu(_ menu: BrowserFolderOrganizationMenu) -> some View {
+    private func moreMenu(_ menu: BrowserSidebarMenu) -> some View {
         let side = capabilities.tabRowHeight(
             tabScale: BrowserDeviceAppearanceStore.shared.tabScale, dynamicTypeSize: dynamicTypeSize)
         return Menu {
-            menu.tint(.primary)
+            menu
         } label: {
             Label("More", systemImage: "ellipsis")
                 .labelStyle(.iconOnly)

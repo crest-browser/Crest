@@ -3,8 +3,7 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The rows that copy the picked pages' addresses and file the picks among
-/// the pinned, open and saved tabs or into a new folder or group, as
-/// `BrowserTabBatchMenu` offers them. Pinned tabs alone are unpinned, and
+/// the pinned, open and saved tabs or into a new folder or group. Pinned tabs alone are unpinned, and
 /// saved tabs alone unsaved; any other selection may hold tabs to pin or save.
 public sealed partial class SelectionMenuAction {
     #region Static Variables
@@ -21,8 +20,8 @@ public sealed partial class SelectionMenuAction {
             }
             var links = new List<CopiedLink>();
             foreach (var member in subject.Selected.Members) {
-                if (subject.Scope.Space.Tabs.FirstOrDefault(tab => tab.Id == member.Id) is not { Url: { } url } tab
-                    || !tab.Surface.ShowsPage) {
+                if (subject.Scope.Space.Tabs.FirstOrDefault(tab => tab.Id == member.Id) is not { } tab
+                    || !tab.Surface.ShowsPage || subject.Scope.Address(tab) is not { } url) {
                     turn.Announce(new WebPagesOnly(member.Id));
                     return;
                 }
@@ -35,7 +34,9 @@ public sealed partial class SelectionMenuAction {
         TabPlacement.Current, offers: subject => HoldsTabsAlone(subject) && subject.AllIn(TabPlacement.Pinned));
 
     public static readonly SelectionMenuAction Pin = Filing(name: "pin", MenuLabel.PinTabs, symbol: "pin", TabPlacement.Pinned,
-        offers: subject => HoldsTabsAlone(subject) && !subject.AllIn(TabPlacement.Pinned));
+        offers: subject => HoldsTabsAlone(subject) && !subject.AllIn(TabPlacement.Pinned),
+        enables: subject => subject.Surface.HasRoom(
+            subject.Selected.Members.Count(member => member.Placement != TabPlacement.Pinned)));
 
     public static readonly SelectionMenuAction Unsave = Filing(name: "unsave", MenuLabel.UnsaveTabs, symbol: "bookmark.slash",
         TabPlacement.Current,

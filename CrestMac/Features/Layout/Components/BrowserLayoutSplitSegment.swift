@@ -83,10 +83,8 @@ struct BrowserLayoutSplitSegment: View {
         if let window = model.browser.windowModel {
             let context = BrowserSidebarListContext.layout(
                 of: space, window: window, in: model, interaction: model.sidebarInteraction)
-            BrowserTabOrganizationMenu(
-                tab: tab, context: context,
-                assignment: BrowserTabRuntimeAssignment(tabID: tab.id, spaceID: space.id, profileID: space.profileID),
-                isLoaded: context.isLoaded(tab.id))
+            BrowserSidebarMenu(
+                subject: .tab(tab.id), context: context, assignment: BrowserSpaceRuntimeAssignment(space: space))
         }
     }
 

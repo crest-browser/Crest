@@ -59,13 +59,11 @@ struct BrowserLayoutSplitChip: View {
     /// it in place.
     @ViewBuilder private var groupMenu: some View {
         if let window = model.browser.windowModel {
-            BrowserSidebarSplitGroupContextMenu(
-                configuration: BrowserSidebarSplitGroupRowConfiguration(
-                    sidebarInteraction: model.sidebarInteraction, groupID: row.id,
-                    members: row.members.compactMap { space.shownTab($0) },
-                    context: BrowserSidebarListContext.layout(
-                        of: space, window: window, in: model, interaction: model.sidebarInteraction),
-                    spacePresentation: nil))
+            BrowserSidebarMenu(
+                subject: .split(row.id, firstMemberID: row.members.first),
+                context: BrowserSidebarListContext.layout(
+                    of: space, window: window, in: model, interaction: model.sidebarInteraction),
+                assignment: BrowserSpaceRuntimeAssignment(space: space))
         }
     }
 

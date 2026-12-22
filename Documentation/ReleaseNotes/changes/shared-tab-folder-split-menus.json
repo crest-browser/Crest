@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "shared-tab-folder-split-menus",
+      "category": "internal",
+      "message": "The menus of tabs, folders, Split Views and selections come from Crest's shared core on every platform, with the same rows, order and wording.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}

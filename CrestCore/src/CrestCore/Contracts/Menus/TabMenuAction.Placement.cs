@@ -3,13 +3,18 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The rows that move a tab between the pinned, open and saved tabs and into
-/// or out of a folder or group, as `BrowserTabOrganizationMenuContent` offers
-/// them. Unpin takes Pin's place and Unsave Save's, so each pair reads as one.
+/// or out of a folder or group. Unpin takes Pin's place and Unsave Save's, so each pair reads as one.
 public sealed partial class TabMenuAction {
     #region Static Variables
 
     public static readonly TabMenuAction Pin = Moving(name: "pin", MenuLabel.PinTab, symbol: "pin", TabPlacement.Pinned,
-        offers: subject => subject.Tab.Placement != TabPlacement.Pinned);
+        offers: subject => subject.Tab.Placement != TabPlacement.Pinned && subject.Surface.HasRoom(1));
+
+    /// Takes Pin's place, dimmed, while the window has no room for another
+    /// pinned tab.
+    public static readonly TabMenuAction PinnedTabsFull = new(name: "pinnedTabsFull", MenuLabel.PinnedTabsIsFull, symbol: "pin",
+        offers: subject => subject.Tab.Placement != TabPlacement.Pinned && !subject.Surface.HasRoom(1), allows: _ => false,
+        perform: (_, _) => { });
 
     /// Moves a pinned tab to the open tabs, as Pin or Unpin Tab does.
     public static readonly TabMenuAction Unpin = Moving(name: "unpin", MenuLabel.UnpinTab, symbol: "pin.slash",
@@ -62,14 +67,14 @@ public sealed partial class TabMenuAction {
     /// A row that files a tab into a new folder or group, then starts renaming it.
     private static TabMenuAction MakingFolder(string name, MenuLabel label, string symbol, FolderKind kind,
         TabPlacement placement, Func<TabMenuSubject, bool> offers) {
-        SessionIntent Making(TabMenuSubject subject, Guid folderId) => new CreateFolder(subject.WorkspaceId, subject.SpaceId,
-            folderId, placement, ParentId: null, kind.NewTitle, FolderState.DefaultColor, FolderState.DefaultSymbol,
+        SessionIntent Making(TabMenuSubject subject, Guid folderId, NewFolderTitles? titles) => new CreateFolder(subject.WorkspaceId, subject.SpaceId,
+            folderId, placement, ParentId: null, kind.NewTitleIn(titles), FolderState.DefaultColor, FolderState.DefaultSymbol,
             [subject.Tab.Id], LeavesSplits: false, kind.IsGroup);
         return new(name, label, symbol, offers,
-            subject => subject.Scope.Allows(Making(subject, MenuSpace.CheckIds.Next())),
+            subject => subject.Scope.Allows(Making(subject, MenuSpace.CheckIds.Next(), titles: null)),
             (subject, turn) => {
                 var folderId = turn.App.Ids.Next();
-                if (!turn.TryCommit(Making(subject, folderId), announces: false)) return;
+                if (!turn.TryCommit(Making(subject, folderId, turn.Context.FolderTitles), announces: false)) return;
                 if (placement.IsDurable)
                     turn.TryCommit(new ExpandSavedTabs(subject.WorkspaceId, subject.SpaceId, IsExpanded: true), announces: false);
                 turn.Request(new BeginFolderRename(subject.SpaceId, folderId));

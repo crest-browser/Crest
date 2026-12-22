@@ -33,6 +33,8 @@ export class SetupCommandContext implements MenuCommandContext {
             layoutDirection: InterfaceLayoutDirection.leftToRight,
             pageFacts: null,
             selectionRevision: null,
+            folderTitles: null,
+            agreedTabIds: null,
         };
     }
 

@@ -25,22 +25,6 @@ extension BrowserStore {
         return spaceModel(spaceID)?.folders.contains(id) == true ? id : nil
     }
 
-    /// Turns a folder into a group, or a group back into a folder, and answers
-    /// whether the core accepted it.
-    @discardableResult
-    func setSessionFolderGroup(_ folderID: UUID, in spaceID: UUID, isGroup: Bool) -> Bool {
-        family.send(setFolderGroup(folderID, in: spaceID, isGroup: isGroup), from: self)
-    }
-
-    /// Whether the core would turn the folder into a group, or back.
-    func canSetSessionFolderGroup(_ folderID: UUID, in spaceID: UUID, isGroup: Bool) -> Bool {
-        family.canSend(setFolderGroup(folderID, in: spaceID, isGroup: isGroup), from: self)
-    }
-
-    private func setFolderGroup(_ folderID: UUID, in spaceID: UUID, isGroup: Bool) -> SetFolderGroup {
-        SetFolderGroup(workspaceID: family.workspaceID, spaceID: spaceID, folderID: folderID, isGroup: isGroup)
-    }
-
     /// Files the Space's loose open tabs into a Group for each of Tidy's
     /// `topics`, in one edit. Throws the rule that refused it, such as a tab
     /// that moved while the topics were found.
@@ -171,13 +155,6 @@ extension BrowserStore {
             from: self)
     }
 
-    func setSessionTabResidency(_ keep: Bool, tabID: UUID, in spaceID: UUID) -> Bool {
-        family.send(
-            KeepPageLoaded(
-                workspaceID: family.workspaceID, spaceID: spaceID, tabID: tabID, keeps: keep),
-            from: self)
-    }
-
     func renameSessionFolder(_ id: UUID, in spaceID: UUID, title: String) -> Bool {
         family.send(
             RenameFolder(
@@ -195,37 +172,5 @@ extension BrowserStore {
 
     func collapseAllSessionFolders(in spaceID: UUID) -> Bool {
         family.send(CollapseAllFolders(workspaceID: family.workspaceID, spaceID: spaceID), from: self)
-    }
-
-    func deleteSessionFolder(_ id: UUID, in spaceID: UUID) -> Bool {
-        family.send(
-            DeleteFolder(workspaceID: family.workspaceID, spaceID: spaceID, folderID: id),
-            from: self)
-    }
-
-    func moveSessionFolder(
-        _ id: UUID, in spaceID: UUID, into parentID: UUID?,
-        before siblingID: UUID? = nil, location: BrowserFolderLocation? = nil, beforeTabID: UUID? = nil
-    ) -> Bool {
-        family.send(
-            MoveFolder(
-                workspaceID: family.workspaceID, spaceID: spaceID, folderID: id,
-                placement: location?.tabPlacement, parentID: parentID, beforeFolderID: siblingID,
-                beforeTabID: beforeTabID),
-            from: self)
-    }
-
-    func fileSessionTabs(
-        _ ids: [UUID], in spaceID: UUID, into folderID: UUID?,
-        location: BrowserFolderLocation, before anchor: UUID? = nil, beforeFolderID: UUID? = nil,
-        detachesSplitMembers: Bool = false
-    ) -> Bool {
-        family.send(
-            FileTabs(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: spaceID,
-                selection: TabSelection(tabIDs: ids, folderIDs: [], memberTabIDs: ids),
-                placement: location.tabPlacement, folderID: folderID, beforeTabID: anchor,
-                beforeFolderID: beforeFolderID, leavesSplits: detachesSplitMembers),
-            from: self)
     }
 }

@@ -2,8 +2,7 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// A row of the menu of a split as a whole, as the Mac's
-/// `BrowserSidebarSplitGroupContextMenu` offers it: naming and coloring the
+/// A row of the menu of a split as a whole: naming and coloring the
 /// split, and the two ways it ends. What belongs to one card is on that
 /// card's own tab menu. `All` is append-only, since a row travels as its
 /// index.
@@ -22,17 +21,14 @@ public sealed class SplitGroupMenuAction {
     /// Ends the split, keeping its tabs.
     public static readonly SplitGroupMenuAction SeparateAllTabs = Committing(name: "separateAllTabs", MenuLabel.SeparateAllTabs,
         symbol: "rectangle.split.2x1.slash", subject => new DissolveSplit(subject.WorkspaceId, subject.SpaceId, subject.GroupId),
-        offers: _ => true, isDestructive: false);
+        offers: _ => true);
 
-    /// Archives the tabs of a split of the open tabs. The Mac closes each
-    /// card through its page first (`closeSplit` in
-    /// `CrestShared/Features/Sidebar/Components/BrowserSidebarSplitGroupRow/BrowserSidebarSplitGroupRow.swift`,
-    /// whose closes ask each page whether it may go); that gating is added
-    /// when the Mac adopts this row. Until then it commits at once, as the
-    /// desktop interface does today.
-    public static readonly SplitGroupMenuAction CloseSplit = Committing(name: "closeSplit", MenuLabel.CloseSplit, symbol: "xmark",
-        subject => new CloseTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Selection),
-        offers: subject => subject.IsOpen, isDestructive: true);
+    /// Archives the tabs of a split of the open tabs, once their pages agree
+    /// to go.
+    public static readonly SplitGroupMenuAction CloseSplit = new(name: "closeSplit", MenuLabel.CloseSplit, symbol: "xmark",
+        offers: subject => subject.IsOpen, allows: subject => subject.Scope.Allows(Closing(subject)),
+        perform: (subject, turn) => turn.TryDismiss(subject.Scope, Closing(subject), subject.Members, announces: false),
+        isDestructive: true);
 
     public static IReadOnlyList<SplitGroupMenuAction> All { get; } = [Rename, ChangeIcon, ChangeColor, SeparateAllTabs, CloseSplit];
 
@@ -102,17 +98,22 @@ public sealed class SplitGroupMenuAction {
 
     #region Actions - Catalog
 
-    /// A row that asks the platform for the action `action` makes.
+    /// A row that asks the platform for the action `action` makes, where the
+    /// menu's surface edits the split where it stands.
     private static SplitGroupMenuAction Requesting(string name, MenuLabel label, string symbol,
         Func<SplitGroupMenuSubject, PlatformAction> action) =>
-        new(name, label, symbol, _ => true, _ => true, (subject, turn) => turn.Request(action(subject)), isDestructive: false);
+        new(name, label, symbol, subject => subject.Surface.EditsInPlace, _ => true, (subject, turn) => turn.Request(action(subject)), isDestructive: false);
 
     /// A row that commits the intent `intent` makes, enabled while the
     /// session would take it.
     private static SplitGroupMenuAction Committing(string name, MenuLabel label, string symbol,
-        Func<SplitGroupMenuSubject, SessionIntent> intent, Func<SplitGroupMenuSubject, bool> offers, bool isDestructive) =>
+        Func<SplitGroupMenuSubject, SessionIntent> intent, Func<SplitGroupMenuSubject, bool> offers) =>
         new(name, label, symbol, offers, subject => subject.Scope.Allows(intent(subject)),
-            (subject, turn) => turn.TryCommit(intent(subject), announces: false), isDestructive);
+            (subject, turn) => turn.TryCommit(intent(subject), announces: false), isDestructive: false);
+
+    /// Archives the split's tabs.
+    private static CloseTabs Closing(SplitGroupMenuSubject subject) =>
+        new(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Selection);
 
     #endregion
 }

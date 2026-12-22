@@ -90,6 +90,13 @@ internal sealed class MenuSpace {
         return session.ViewedSpace(spaceId) is { } space ? new(app, workspace, session, space, windowId) : null;
     }
 
+    /// The address `tab` shows: its loaded page's document, which a page still
+    /// loading reached before the tab's record of it, or else the one the tab
+    /// holds.
+    internal string? Address(TabState tab) =>
+        WindowId is { } windowId && App.Pages.PageShowing(WorkspaceId, windowId, tab.Id)?.DocumentAddress is { } address
+            ? address : tab.Url;
+
     /// The rule that would refuse `intent` now, or null when the session
     /// would take it.
     internal Rejection? Refusal(SessionIntent intent) => Device.Refusal(Workspace, intent, App.Clock.Now, App.Pages);

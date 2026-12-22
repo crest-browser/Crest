@@ -263,7 +263,7 @@ private struct BrowserFolderMenuButton: View {
 
     var body: some View {
         Menu {
-            BrowserFolderOrganizationMenu(configuration: configuration, interaction: interaction)
+            BrowserSidebarMenu(folderOf: configuration, interaction: interaction)
         } label: {
             BrowserSidebarTabTrailingControlLabel(systemName: "ellipsis", metrics: metrics)
         }

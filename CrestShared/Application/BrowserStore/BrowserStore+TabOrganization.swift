@@ -17,8 +17,14 @@ extension BrowserStore {
     /// Whether the window's pinned tabs have no room for `count` more in
     /// `space`, or the Space it shows, as its layout holds them.
     func pinnedTabsAreFull(adding count: Int = 1, in space: SpaceModel? = nil) -> Bool {
-        guard count > 0, let room = pinnedTabsRoom?(), let space = space ?? shownSpace else { return false }
-        return space.shownPins.count + count > room
+        guard count > 0, let space = space ?? shownSpace, let room = pinnedTabsRoom(in: space) else { return false }
+        return count > room
+    }
+
+    /// How many more pins `space` has room for in the window's layout, or nil
+    /// where the layout sets no limit.
+    func pinnedTabsRoom(in space: SpaceModel) -> Int? {
+        pinnedTabsRoom?().map { $0 - space.shownPins.count }
     }
 
     /// Refuses `count` more pins in `space`, or the Space the window shows,
@@ -280,15 +286,6 @@ extension BrowserStore {
     }
 
     @discardableResult
-    func duplicateTab(
-        _ id: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> UUID? {
-        guard spaceModel(matching: assignment)?.shownTab(id) != nil else { return nil }
-        return duplicateTab(id, in: assignment.spaceID)
-    }
-
-    @discardableResult
     func duplicateSelectedTab() -> UUID? {
         guard let space = shownSpace, let tab = shownTab else { return nil }
         return duplicateTab(tab.id, in: space.id)
@@ -503,40 +500,6 @@ extension BrowserStore {
     /// never leaves the Space.
     var swipeNeighbors: SwipeNeighborTabs {
         (try? core.query(SwipeNeighbors(windowID: windowID))) ?? SwipeNeighborTabs(previousTabID: nil, nextTabID: nil)
-    }
-
-    /// Whether the tab-list menu's "Split with Current Tab" would do anything:
-    /// the core accepts joining the menu's subject to the selected tab's group
-    /// in the Space this window shows.
-    func canSplitTabWithSelectedTab(
-        _ tabID: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard spaceModel(matching: assignment) != nil, assignment.spaceID == selectedSpaceID,
-            let selectedTabID = selectedTabID(in: assignment.spaceID), tabID != selectedTabID
-        else { return false }
-        return acceptsSplitJoin(tabID, joining: selectedTabID, in: assignment.spaceID)
-    }
-
-    /// "Split with Current Tab": the menu's subject joins the selected tab's
-    /// group and takes focus, the same way a dropped tab does.
-    @discardableResult
-    func splitTabWithSelectedTab(
-        _ tabID: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard canSplitTabWithSelectedTab(tabID, matching: assignment),
-            let selectedTabID = selectedTabID(in: assignment.spaceID)
-        else { return false }
-        return addTabToSplit(
-            BrowserTabDragItem(
-                tabID: tabID,
-                spaceID: assignment.spaceID,
-                profileID: assignment.profileID
-            ),
-            joining: selectedTabID,
-            at: nil
-        )
     }
 
     /// "Open Link in Split View": the link opens as a new tab beside the tab it

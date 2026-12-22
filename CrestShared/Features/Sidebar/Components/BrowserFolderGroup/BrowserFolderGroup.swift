@@ -110,7 +110,7 @@ struct BrowserFolderGroup: View {
             collapsedTabVisibility: Binding(
                 get: { collapsedTabVisibility }, set: { collapsedTabVisibility = $0 }),
             folderColor: folderColorBinding,
-            beginCreatingChild: beginCreatingChild,
+            nameNestedFolder: nameNestedFolder,
             beginRenaming: beginRenaming,
             toggleExpansion: toggleExpansion,
             closeAllTabs: closeAllTabs,
@@ -259,16 +259,8 @@ struct BrowserFolderGroup: View {
 
     // MARK: - Actions - Organization
 
-    private func beginCreatingChild() {
+    private func nameNestedFolder(_ childID: UUID) {
         guard configuration.isCurrentAndUnlocked else { return }
-        guard
-            let childID = context.browser.addFolder(
-                parentID: folder.id,
-                matching: configuration.assignment
-            )
-        else {
-            return
-        }
         if inheritedKeptTabIDs != nil { expandFoldersAround() }
         isExpanded.wrappedValue = true
         sidebarInteraction.editingFolderRequest = BrowserFolderRuntimeAssignment(

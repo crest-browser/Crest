@@ -3,7 +3,7 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The rows that split, keep, copy, unload, archive or delete the picked
-/// tabs, and select every row or none, as `BrowserTabBatchMenu` offers them.
+/// tabs, and select every row or none.
 public sealed partial class SelectionMenuAction {
     #region Static Variables
 
@@ -45,8 +45,11 @@ public sealed partial class SelectionMenuAction {
                 turn.Announce(refusal);
                 return;
             }
-            var toPutAway = turn.App.Pages.TabsToPutAway(subject.WorkspaceId, subject.WindowId, subject.SpaceId);
-            var durable = subject.Selected.Members.Where(member => member.Placement.IsDurable && toPutAway.Contains(member.Id))
+            // A platform that hosts its pages itself knows which of them, native views too, there is a page to put away for.
+            var toPutAway = subject.Scope.Platform.Tabs.ManagesTabPageResidency
+                ? turn.App.Pages.TabsToPutAway(subject.WorkspaceId, subject.WindowId, subject.SpaceId) : null;
+            var durable = subject.Selected.Members
+                .Where(member => member.Placement.IsDurable && toPutAway?.Contains(member.Id) != false)
                 .Select(member => member.Id).ToArray();
             var putAway = durable.Length > 0 ? new PutAwayTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, durable) : null;
             var current = subject.Selected.Members.Where(member => !member.Placement.IsDurable).Select(member => member.Id).ToArray();

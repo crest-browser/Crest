@@ -3,8 +3,7 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The rows that split a tab, keep, unload, copy, close or delete it, and add
-/// it to the sidebar's selection, as `BrowserTabOrganizationMenuContent` and
-/// `BrowserSidebarSelectionMenu` offer them.
+/// it to the sidebar's selection.
 public sealed partial class TabMenuAction {
     #region Static Variables
 
@@ -43,9 +42,10 @@ public sealed partial class TabMenuAction {
         allows: _ => true, perform: (subject, turn) => turn.UnloadTabs(subject.Scope, [subject.Tab.Id]));
 
     /// Puts a pinned or saved tab's loaded page away, keeping the tab.
-    public static readonly TabMenuAction PutPageAway = Committing(name: "putPageAway", MenuLabel.CloseTab, symbol: "xmark",
-        (subject, _) => new PutAwayTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, [subject.Tab.Id]),
-        offers: subject => subject.IsLoaded && subject.Tab.Placement.IsDurable);
+    public static readonly TabMenuAction PutPageAway = new(name: "putPageAway", MenuLabel.CloseTab, symbol: "xmark",
+        offers: subject => subject.IsLoaded && subject.Tab.Placement.IsDurable,
+        allows: subject => subject.Scope.Allows(PuttingAway(subject)),
+        perform: (subject, turn) => turn.PutAway(subject.Scope, PuttingAway(subject)));
 
     public static readonly TabMenuAction Duplicate = Committing(name: "duplicate", MenuLabel.DuplicateTab,
         symbol: "plus.square.on.square",
@@ -53,24 +53,35 @@ public sealed partial class TabMenuAction {
             Shows: true));
 
     /// Archives an open tab.
-    public static readonly TabMenuAction Close = Committing(name: "close", MenuLabel.CloseTab, symbol: "xmark",
-        (subject, _) => new CloseTab(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Tab.Id),
-        offers: subject => !subject.Tab.Placement.IsDurable, isDestructive: true);
+    public static readonly TabMenuAction Close = Dismissing(name: "close", MenuLabel.CloseTab, symbol: "xmark",
+        subject => new CloseTab(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Tab.Id),
+        offers: subject => !subject.Tab.Placement.IsDurable);
 
     /// Deletes a pinned or saved tab.
-    public static readonly TabMenuAction Delete = Committing(name: "delete", MenuLabel.DeleteTab, symbol: "trash",
-        (subject, _) => new DeleteTab(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Tab.Id),
-        offers: subject => subject.Tab.Placement.IsDurable, isDestructive: true);
+    public static readonly TabMenuAction Delete = Dismissing(name: "delete", MenuLabel.DeleteTab, symbol: "trash",
+        subject => new DeleteTab(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Tab.Id),
+        offers: subject => subject.Tab.Placement.IsDurable);
 
     /// Adds the tab to the sidebar's selection, where the platform's menus
-    /// select.
+    /// and the surface that shows this one select.
     public static readonly TabMenuAction AddToSelection = Requesting(name: "addToSelection", MenuLabel.AddToSelection,
-        symbol: "plus.circle", subject => new AddTabToSidebarSelection(subject.SpaceId, subject.Tab.Id),
-        offers: subject => subject.Scope.Platform.SupportsMenuSelectionActions);
+        symbol: "plus.circle", subject => new AddTabToSidebarSelection(subject.SpaceId, subject.Tab.Id), offers: Selects);
 
     public static readonly TabMenuAction SelectAllTabs = Requesting(name: "selectAllTabs", MenuLabel.SelectAllTabs,
         symbol: "checkmark.circle", subject => new SelectAllSidebarItems(subject.SpaceId, [subject.Tab.Placement]),
-        offers: subject => subject.Scope.Platform.SupportsMenuSelectionActions);
+        offers: Selects);
+
+    #endregion
+
+    #region Actions - Pages
+
+    /// Puts the page of a pinned or saved tab away.
+    private static PutAwayTabs PuttingAway(TabMenuSubject subject) =>
+        new(subject.WorkspaceId, subject.WindowId, subject.SpaceId, [subject.Tab.Id]);
+
+    /// Whether the menu picks items for the sidebar's selection.
+    private static bool Selects(TabMenuSubject subject) =>
+        subject.Scope.Platform.SupportsMenuSelectionActions && subject.Surface.SelectsItems;
 
     #endregion
 
