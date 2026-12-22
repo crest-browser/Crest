@@ -61,9 +61,7 @@ public sealed class NumberedSelectionTarget {
     internal void Select(CommandExecution run, int number) {
         int index = number - 1;
         if (index < 0 || run.Window is not { } window || run.Workspace is not { } workspace) return;
-        IReadOnlyList<Guid> stops = run.ShownSpace is { } space
-            ? [.. space.Stops().Select(stop => stop.Members[0])]
-            : [];
+        IReadOnlyList<Guid> stops = run.ShownSpace is { } space ? space.Stops().Tabs : [];
         IReadOnlyList<Guid> spaces = [.. Window.Showable(workspace.Current).Select(showable => showable.Id)];
         var choices = new NumberedChoices(run.ShownSpace?.Id ?? Guid.Empty, stops, spaces);
         if (Choose(choices, index) is not var (spaceId, tabId)) return;

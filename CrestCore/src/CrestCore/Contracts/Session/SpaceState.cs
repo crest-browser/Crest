@@ -123,24 +123,12 @@ public sealed record SpaceState(
 
     /// The rows a person steps through in the Space's sidebar, in order; see
     /// <see cref="SidebarOutline.Stops"/>.
-    public IReadOnlyList<SidebarRow> Stops() => Sidebar.Stops(Folders, Shows);
+    internal SidebarStops Stops() => Sidebar.Stops(Folders, Shows);
 
     /// The tab the Space shows when its selection is gone or no window chose one:
     /// the first open tab, else the first pinned one, else the first saved one, among those
     /// its sidebar shows and its Start Pages; see <see cref="SidebarOutline.FallbackTab"/>.
     public Guid? FallbackTab() => Sidebar.FallbackTab(Tabs, Folders, Shows);
-
-    /// The tab one step in <paramref name="direction"/> from the shown tab shows,
-    /// or null; see <see cref="SidebarOutline.Step"/>.
-    public Guid? Step(Guid shownTabId, AdjacentDirection direction) => Sidebar.Step(shownTabId, direction, Folders, Shows);
-
-    /// The tab beside <paramref name="tabId"/> that <paramref name="available"/> holds,
-    /// or null; see <see cref="SidebarOutline.Neighbor"/>.
-    public Guid? Neighbor(Guid tabId, IReadOnlySet<Guid> available) => Sidebar.Neighbor(tabId, available, Folders, Shows);
-
-    /// The tab a swipe in <paramref name="direction"/> from the shown tab reaches,
-    /// or null at either end; see <see cref="SidebarOutline.Swipe"/>.
-    public Guid? Swipe(Guid shownTabId, AdjacentDirection direction) => Sidebar.Swipe(shownTabId, direction, Folders, Shows);
 
     /// The Space as a menu row draws it: its crest, from its symbol and look.
     internal MenuIcon MenuIcon => new SpaceCrestMenuIcon(Settings.Symbol, Settings.Look);

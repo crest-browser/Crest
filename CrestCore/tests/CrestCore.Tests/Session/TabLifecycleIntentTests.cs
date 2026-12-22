@@ -469,7 +469,7 @@ public sealed class TabLifecycleIntentTests {
         Assert.Equal(showedVisibleTab ? fixture.LooseSaved : (Guid?)null, device.Tab(window, fixture.Space));
         var space = device.Authority.Current.KnownSpace(fixture.Space);
         Assert.DoesNotContain(space.Tabs, tab => tab.Id == start);
-        Assert.DoesNotContain(space.Stops(), row => row.Members.Contains(fixture.OpenInFolder));
+        Assert.DoesNotContain(space.Stops().Rows, row => row.Members.Contains(fixture.OpenInFolder));
     }
 
     [Fact]

@@ -152,7 +152,7 @@ public sealed class SidebarDropTests {
         Assert.Same(SidebarRowKind.Split, inside[1].Kind);
         Assert.Equal([f.A, f.B], inside[1].Members);
         Assert.True(space.Folders.Single(folder => folder.Id == f.Shut).IsCollapsed);
-        Assert.DoesNotContain(space.Stops(), stop => stop.Id == f.Split);
+        Assert.DoesNotContain(space.Stops().Rows, stop => stop.Id == f.Split);
     }
 
     /// Preparing a mixed selection of a pin and a folder releases the pin in

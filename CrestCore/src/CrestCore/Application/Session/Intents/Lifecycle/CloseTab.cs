@@ -86,9 +86,10 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
         var history = followUp.ShownBeforeDismissing(space.Id, TabId);
         if (followUp.Window?.Tab(space.Id) != TabId) return null;
         if (ReturnTabId is { } returning && ready.Contains(returning)) return returning;
-        if (cards.Count > 0 && space.Neighbor(TabId, cards) is { } card) return card;
+        var stops = space.Stops();
+        if (cards.Count > 0 && stops.Neighbor(TabId, cards) is { } card) return card;
 
-        var visible = space.Stops().SelectMany(row => row.Members).ToHashSet();
+        var visible = stops.Rows.SelectMany(row => row.Members).ToHashSet();
         visible.UnionWith(space.Tabs.Where(tab => tab.IsStartPage).Select(tab => tab.Id));
         var before = history.Where(id => ready.Contains(id) && visible.Contains(id)).Cast<Guid?>().FirstOrDefault();
         if (!walksOpened) return before;
@@ -96,12 +97,12 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
         var held = space.Tabs.Select(tab => tab.Id).ToHashSet();
         var previous = history.Where(held.Contains).Cast<Guid?>().FirstOrDefault();
         if (followUp.UnvisitedBehind(space.Id, TabId, ready) is { Count: > 0 } opened
-            && space.Neighbor(TabId, opened) is { } nearest) {
+            && stops.Neighbor(TabId, opened) is { } nearest) {
             followUp.HandOver(space.Id, TabId, previous);
             return nearest;
         }
         if (followUp.UnvisitedSiblings(space.Id, TabId, previous, ready) is { Count: > 0 } siblings
-            && space.Neighbor(TabId, siblings) is { } sibling) return sibling;
+            && stops.Neighbor(TabId, siblings) is { } sibling) return sibling;
         return before;
     }
 
