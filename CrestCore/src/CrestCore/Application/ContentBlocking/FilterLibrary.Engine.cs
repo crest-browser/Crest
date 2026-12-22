@@ -104,7 +104,7 @@ internal sealed partial class FilterLibrary {
                 return;
             }
             buildingEngineKey = key;
-            StartWorker(() => BuildEngine(key, inputs, chosen.CustomFilters));
+            engineWorker = StartWorker(() => BuildEngine(key, inputs, chosen.CustomFilters));
         }
     }
 

@@ -234,6 +234,10 @@ internal sealed partial class FilterLibrary {
     /// announced its rules; whether the library stopped, after which none
     /// starts; and whether it closed, after which nothing writes in the folder.
     private readonly List<Task> workers = [];
+    /// The newest of the workers that convert the content rules, and of those
+    /// that compile the engine filter.
+    private Task? rulesWorker;
+    private Task? engineWorker;
     private bool stopped;
     private bool closed;
 
@@ -566,10 +570,37 @@ internal sealed partial class FilterLibrary {
     }
 
     /// Runs `work` on a worker that `Stop` waits for, forgetting those that
-    /// finished. The caller holds the lock.
-    private void StartWorker(Action work) {
+    /// finished, and answers it. The caller holds the lock.
+    private Task StartWorker(Action work) {
         workers.RemoveAll(worker => worker.IsCompleted);
-        workers.Add(Task.Run(work));
+        var started = Task.Run(work);
+        workers.Add(started);
+        return started;
+    }
+
+    /// Announces `change` once the filters `engine`'s pages use are up to date
+    /// with the person's choices: at once when they are, or when the workers
+    /// bringing them up to date end. A worker that fails leaves the filters in
+    /// force, and ends the wait too.
+    public void AnnounceOnceUpdated(Change change, EngineKind engine) {
+        ArgumentNullException.ThrowIfNull(change);
+        ArgumentNullException.ThrowIfNull(engine);
+        var announcement = AnnounceAsync(change, engine);
+        lock (gate) workers.Add(announcement);
+    }
+
+    private async Task AnnounceAsync(Change change, EngineKind engine) {
+        while (Updating(engine) is { } worker) await worker.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        announce(change);
+    }
+
+    /// A worker bringing the filters `engine`'s pages use up to date, or null
+    /// when none is. One that has more to do starts the next before it ends.
+    private Task? Updating(EngineKind engine) {
+        lock (gate) {
+            if (engine.AppliesContentRules && rulesWorker is { IsCompleted: false }) return rulesWorker;
+            return engineWorker is { IsCompleted: false } ? engineWorker : null;
+        }
     }
 
     #endregion

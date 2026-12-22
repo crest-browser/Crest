@@ -470,11 +470,12 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
 
     /// What the person blocked on the site of the page the window shows.
     var commandPageBlockedElements: BrowserBlockedElements {
-        BrowserBlockedElements(core: browser.core, pageURL: commandPage?.live.displayURL)
+        BrowserBlockedElements(
+            core: browser.core, pageURL: commandPage?.live.displayURL, engine: commandPage?.corePage.state?.engine)
     }
 
     /// Shows again what the person blocked on the site of the page the window
-    /// shows, reloading the page once the rules without it are in force.
+    /// shows, reloading the page once its engine's filters are without it.
     func showBlockedElements() {
         let elements = commandPageBlockedElements
         Task {

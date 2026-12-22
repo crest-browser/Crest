@@ -134,6 +134,8 @@ final class CrestCore {
     @ObservationIgnored private var dataDeletionWaiters: [UUID: @MainActor (Bool) -> Void] = [:]
     /// What waits for each website data reading to end, by its request.
     @ObservationIgnored private var websiteDataWaiters: [UUID: @MainActor (WebsiteDataRead?) -> Void] = [:]
+    /// What waits for the filters to show blocked elements again, by its request.
+    @ObservationIgnored private var unblockWaiters: [UUID: @MainActor () -> Void] = [:]
     // A test hook: Debug builds, and CI's Release test build, which alone passes CREST_TEST_FIXTURES.
     #if DEBUG || CREST_TEST_FIXTURES
         /// Hears each batch of changes once `state` has applied it, so a test
@@ -268,6 +270,21 @@ final class CrestCore {
                 try send(request)
             } catch {
                 websiteDataWaiters.removeValue(forKey: request.requestID)?(nil)
+            }
+        }
+    }
+
+    // MARK: - Actions - Content blocking
+
+    /// Shows again what the person blocked on a site, as `request` asks, and
+    /// returns once the filters of the engine it names no longer hide it.
+    func unblockElements(_ request: UnblockElements) async {
+        await withCheckedContinuation { continuation in
+            unblockWaiters[request.requestID] = { continuation.resume() }
+            do {
+                try send(request)
+            } catch {
+                unblockWaiters.removeValue(forKey: request.requestID)?()
             }
         }
     }
@@ -441,6 +458,7 @@ final class CrestCore {
             dataDeletionWaiters.removeValue(forKey: deleted.requestID)?(deleted.deleted)
         }
         for read in batch.websiteDataRead { websiteDataWaiters.removeValue(forKey: read.requestID)?(read) }
+        for unblocked in batch.elementsUnblocked { unblockWaiters.removeValue(forKey: unblocked.requestID)?() }
     }
 
     /// Calls `handler` with each site permission change once its batch is

@@ -545,6 +545,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public cloudTransportChanged(): void {}
     public contentRuleListsChanged(): void {}
     public downloadStarted(): void {}
+    public elementsUnblocked(): void {}
     public enginePreferencesChanged(): void {}
     public navigationRecorded(): void {}
     public offeredPageAdopted(): void {}

@@ -30,6 +30,7 @@ struct CoreChangeBatch {
     var closesReady: [CloseReady] = []
     var dataDeleted: [DataDeleted] = []
     var websiteDataRead: [WebsiteDataRead] = []
+    var elementsUnblocked: [ElementsUnblocked] = []
     /// Whether the batch changed which Spaces may show notifications: a Space
     /// locked, went away, or changed its permission choices.
     var notificationAccessChanged = false

@@ -98,14 +98,15 @@ internal sealed class CommandPage {
         run.Request(new ReloadHostPage(page.Id));
     }
 
-    /// Removes the person's element-hiding filters for this page's site and
-    /// requests a reload when any rule was removed.
+    /// Removes the person's element-hiding filters for this page's site and,
+    /// when any rule was removed, requests a reload once the filters its engine
+    /// uses are without it.
     internal void ShowBlockedElements(CommandExecution run) {
         if (!Supports(EngineCapability.ContentBlocking)) return;
         if (SiteAddress is not { } address || WebOriginOf(address) is null) return;
-        if (!new UnblockElements(address).Commit(run.App)) return;
+        if (!new UnblockElements(run.NextId(), address, Engine.Kind).Commit(run.App)) return;
         run.Changes.Publish(new FilterListsChanged(run.App.Filters.States()));
-        run.Request(new ReloadHostPage(page.Id));
+        run.App.Filters.AnnounceOnceUpdated(new PlatformActionRequested(run.WindowId, new ReloadHostPage(page.Id)), Engine.Kind);
     }
 
     /// Erases `category` for this page's site in its profile and requests an

@@ -279,5 +279,8 @@ another history entry, or when the page navigates.
 
 Show Blocked Elements, offered where the page's host has such rules
 (`PageBlocksElements`), removes them (`UnblockElements`) and reloads the page
-once the core's rules without them are in force (`BrowserBlockedElements`), as
-Safari's Show Hidden Items does.
+once the filters its engine uses are without them, as Safari's Show Hidden
+Items does. The core says when: on the compiled filter alone for Chromium, and
+on the converted content rules too for WebKit, whose lists the page then
+compiles. The Apple apps hear `ElementsUnblocked` (`BrowserBlockedElements`),
+and the desktop interface its request to reload the page.

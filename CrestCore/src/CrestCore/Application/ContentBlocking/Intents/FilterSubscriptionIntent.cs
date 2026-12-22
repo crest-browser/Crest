@@ -15,7 +15,7 @@ public abstract record FilterSubscriptionIntent : Intent {
 
     #region Actions - Content blocking
 
-    internal sealed override IReadOnlyList<Change> Route(CrestApp app) => app.ChangeFilters(() => Commit(app));
+    internal override IReadOnlyList<Change> Route(CrestApp app) => app.ChangeFilters(() => Commit(app));
 
     /// Makes the choice and brings the filter lists up to date with it.
     /// Answers whether it changed anything.

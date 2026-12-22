@@ -70,7 +70,7 @@ internal sealed partial class FilterLibrary {
                 return;
             } else {
                 buildingKey = key;
-                StartWorker(() => Build(key, inputs, chosen.CustomFilters));
+                rulesWorker = StartWorker(() => Build(key, inputs, chosen.CustomFilters));
             }
         }
         if (restored is not null) announce(new ContentRuleListsChanged(restored));

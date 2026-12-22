@@ -25,7 +25,9 @@ extension MobileBrowserRootModel {
             MobileContentBlockingAction(browser: browser, pages: $0)
         }
         let blockedElements = pageActions.map {
-            BrowserBlockedElements(core: browser.core, pageURL: $0.activePage?.live.documentURL)
+            BrowserBlockedElements(
+                core: browser.core, pageURL: $0.activePage?.live.documentURL,
+                engine: $0.activePage?.corePage.state?.engine)
         }
         return MobileBrowserCommandContext(
             isPrivateBrowsing: browser.isPrivateBrowsing,

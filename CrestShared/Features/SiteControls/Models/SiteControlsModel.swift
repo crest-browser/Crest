@@ -377,7 +377,7 @@ final class SiteControlsModel {
     }
 
     var blockedElements: BrowserBlockedElements {
-        BrowserBlockedElements(core: core, pageURL: page.live.documentURL)
+        BrowserBlockedElements(core: core, pageURL: page.live.documentURL, engine: page.corePage.state?.engine)
     }
 
     /// The level every site blocks at, or Custom where the person changed

@@ -24,12 +24,14 @@ public sealed partial class FilterLibraryTests {
         public string CustomFilters = "";
         public ContentBlockingLevel Level = ContentBlockingLevel.Balanced;
         public readonly BlockingCollection<ContentRuleListSet> Announced = new();
+        public readonly ManualResetEventSlim Unblocked = new();
         public readonly FilterLibrary Filters;
 
         public Library(IReadOnlyList<string>? languages = null, DevicePlatform? platform = null, string? resourcesDigest = null,
             string? storageDirectory = null) {
             Filters = new(storageDirectory, platform ?? DevicePlatform.Desktop, languages ?? ["en-US"], () => new FilterPreferences(Level, Choices, CustomLists, CustomFilters, CleansCopiedLinks: false), change => {
                 if (change is ContentRuleListsChanged changed) Announced.Add(changed.Lists);
+                if (change is ElementsUnblocked) Unblocked.Set();
             }, Clock, resourcesDigest: resourcesDigest);
         }
 
@@ -345,6 +347,14 @@ public sealed partial class FilterLibraryTests {
         Assert.True(SlotBlocks(slot, "https://mine-ads.example/tag.js", "https://other.example/"));
         Assert.Contains(".own-box{display:none!important}",
             library.Filters.Cosmetics("https://news.example/", first: true, [], [], []).Style);
+
+        // A page reloads for what the person shows again only once the filter
+        // no longer hides it.
+        library.CustomFilters = "||own-ads.example^";
+        library.Filters.SubscriptionsChanged();
+        library.Filters.AnnounceOnceUpdated(new ElementsUnblocked(Guid.NewGuid()), EngineKind.Chromium);
+        Assert.True(library.Unblocked.Wait(TimeSpan.FromSeconds(30)), "The filter's update was never announced.");
+        Assert.DoesNotContain(".own-box", library.Filters.Cosmetics("https://news.example/", first: true, [], [], []).Style);
 
         // Turned off, the added list stops applying; removed, it goes.
         library.CustomLists[0] = added with { IsOn = false };

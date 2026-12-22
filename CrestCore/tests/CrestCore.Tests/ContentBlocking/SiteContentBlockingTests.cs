@@ -66,7 +66,7 @@ public sealed class SiteContentBlockingTests {
             Assert.Equal("||own-ads.example^\nnews.example##div.promo\nshop.example##.banner",
                 app.Query(new GetFilterLists()).CustomFilters);
             Assert.True(app.Query(new PageBlocksElements("https://news.example/")));
-            app.Send(new UnblockElements("https://news.example/"));
+            app.Send(new UnblockElements(Guid.NewGuid(), "https://news.example/", EngineKind.Chromium));
             Assert.False(app.Query(new PageBlocksElements("https://news.example/")));
             Assert.Equal("||own-ads.example^\nshop.example##.banner", app.Query(new GetFilterLists()).CustomFilters);
             app.Send(new RemoveCustomFilterList(listId));
