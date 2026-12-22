@@ -387,49 +387,34 @@ final class BrowserSidebarReorderGeometry {
     }
 
     func registeredRows(in space: BrowserSpaceRuntimeAssignment) -> [BrowserSidebarReorderRow] {
-        var result = (rows[space] ?? [:]).values.map { resolved($0).row }.filter { $0.parentItemID == nil }
-        if let spaceRuns = virtualRuns[space] {
-            for run in spaceRuns.values where run.rowStride > 0 && !run.frame.isEmpty {
-                let range = run.visibleIndices.clamped(to: 0..<run.itemIDs.count)
-                result.reserveCapacity(result.count + range.count)
-                let offset = contentOrigin(for: run.scrollRegionID, isContentRelative: true)
-                for index in range {
-                    let row = run.row(at: index)
-                    if offset == .zero {
-                        result.append(row)
-                    } else {
-                        result.append(row.placed(at: row.frame.offsetBy(dx: offset.x, dy: offset.y)))
-                    }
-                }
-            }
-        }
-        return result
+        placedRows(in: space) { $0.visibleIndices.clamped(to: $0.itemIDs.indices) }
     }
 
     /// Range selection includes offscreen rows of expanded lists.
     func selectionRows(in space: BrowserSpaceRuntimeAssignment) -> [BrowserSidebarReorderRow] {
-        var result = (rows[space] ?? [:]).values.map { resolved($0).row }.filter { $0.parentItemID == nil }
-        if let spaceRuns = virtualRuns[space] {
-            for run in spaceRuns.values where run.rowStride > 0 && !run.frame.isEmpty {
-                result.reserveCapacity(result.count + run.itemIDs.count)
-                let offset = contentOrigin(for: run.scrollRegionID, isContentRelative: true)
-                for index in run.itemIDs.indices {
-                    let row = run.row(at: index)
-                    if offset == .zero {
-                        result.append(row)
-                    } else {
-                        result.append(row.placed(at: row.frame.offsetBy(dx: offset.x, dy: offset.y)))
-                    }
-                }
-            }
-        }
-        return result.sorted {
+        placedRows(in: space, of: \.itemIDs.indices).sorted {
             if $0.usesGridOrdering != $1.usesGridOrdering { return $0.usesGridOrdering }
             if abs($0.frame.minY - $1.frame.minY) > Self.selectionLineTolerance {
                 return $0.frame.minY < $1.frame.minY
             }
             return $0.frame.minX < $1.frame.minX
         }
+    }
+
+    /// The rows of `space` that stand in no other row, where they lie now:
+    /// those views measured, and the ones `indices` picks of each run.
+    private func placedRows(
+        in space: BrowserSpaceRuntimeAssignment, of indices: (VirtualRowRun) -> Range<Int>
+    ) -> [BrowserSidebarReorderRow] {
+        var result = (rows[space] ?? [:]).values.map { resolved($0).row }.filter { $0.parentItemID == nil }
+        for run in (virtualRuns[space] ?? [:]).values where run.rowStride > 0 && !run.frame.isEmpty {
+            let offset = contentOrigin(for: run.scrollRegionID, isContentRelative: true)
+            result += indices(run).map { index in
+                let row = run.row(at: index)
+                return offset == .zero ? row : row.placed(at: row.frame.offsetBy(dx: offset.x, dy: offset.y))
+            }
+        }
+        return result
     }
 
     func register(
@@ -565,47 +550,8 @@ final class BrowserSidebarReorderGeometry {
                 best = (target.itemID, area)
             }
         }
-        let disabled = disabledSelectionRows[space]
-        if let spaceRows = rows[space] {
-            for registration in spaceRows.values where registration.isContentRelative {
-                guard case .tab(let tabID) = registration.row.id else { continue }
-                if disabled?[registration.row.id]?.isEmpty == false { continue }
-                guard !registration.row.frame.isEmpty else { continue }
-                guard
-                    let visibleFrame = visibleGlobalFrame(
-                        registration.row.frame,
-                        scrollRegionID: registration.scrollRegionID,
-                        sidebarViewportID: nil,
-                        isContentRelative: registration.isContentRelative
-                    ), visibleFrame.contains(globalPoint)
-                else { continue }
-                let area = registration.row.frame.width * registration.row.frame.height
-                if best == nil || area < best!.area {
-                    best = (.tab(tabID), area)
-                }
-            }
-        }
-        if let spaceRuns = virtualRuns[space] {
-            for run in spaceRuns.values where run.rowStride > 0 && !run.frame.isEmpty {
-                guard
-                    let visibleFrame = visibleGlobalFrame(
-                        run.frame,
-                        scrollRegionID: run.scrollRegionID,
-                        sidebarViewportID: nil,
-                        isContentRelative: true
-                    ), visibleFrame.contains(globalPoint)
-                else { continue }
-                let origin = liveContentOrigin(for: run.scrollRegionID, isContentRelative: true)
-                let index = Int(floor((globalPoint.y - origin.y - run.frame.minY) / run.rowStride))
-                guard run.itemIDs.indices.contains(index),
-                    case .tab(let tabID) = run.itemIDs[index],
-                    disabled?[run.itemIDs[index]]?.isEmpty != false
-                else { continue }
-                let area = run.frame.width * run.rowStride
-                if best == nil || area < best!.area {
-                    best = (.tab(tabID), area)
-                }
-            }
+        if let hit = tabRow(at: globalPoint, in: space, skipsDisabled: true), hit.area < best?.area ?? .infinity {
+            return .tab(hit.tabID)
         }
         return best?.itemID
     }
@@ -614,48 +560,42 @@ final class BrowserSidebarReorderGeometry {
         at globalPoint: CGPoint,
         in space: BrowserSpaceRuntimeAssignment
     ) -> UUID? {
+        tabRow(at: globalPoint, in: space, skipsDisabled: false)?.tabID
+    }
+
+    /// The smallest tab row a list shows at `globalPoint`, and its area,
+    /// passing over the rows whose selection is disabled when `skipsDisabled`.
+    private func tabRow(
+        at globalPoint: CGPoint, in space: BrowserSpaceRuntimeAssignment, skipsDisabled: Bool
+    ) -> (tabID: UUID, area: CGFloat)? {
         var best: (tabID: UUID, area: CGFloat)?
-        if let spaceRows = rows[space] {
-            for registration in spaceRows.values where registration.isContentRelative {
-                guard case .tab(let tabID) = registration.row.id,
-                    !registration.row.frame.isEmpty
-                else { continue }
-                guard
-                    let visibleFrame = visibleGlobalFrame(
-                        registration.row.frame,
-                        scrollRegionID: registration.scrollRegionID,
-                        sidebarViewportID: nil,
-                        isContentRelative: registration.isContentRelative
-                    ), visibleFrame.contains(globalPoint)
-                else { continue }
-                let area = registration.row.frame.width * registration.row.frame.height
-                if best == nil || area < best!.area {
-                    best = (tabID, area)
-                }
-            }
+        let disabled = skipsDisabled ? disabledSelectionRows[space] : nil
+        func offer(_ itemID: BrowserSidebarReorderItemID, area: CGFloat) {
+            guard let tabID = itemID.tabID, disabled?[itemID]?.isEmpty != false, area < best?.area ?? .infinity
+            else { return }
+            best = (tabID, area)
         }
-        if let spaceRuns = virtualRuns[space] {
-            for run in spaceRuns.values where run.rowStride > 0 && !run.frame.isEmpty {
-                guard
-                    let visibleFrame = visibleGlobalFrame(
-                        run.frame,
-                        scrollRegionID: run.scrollRegionID,
-                        sidebarViewportID: nil,
-                        isContentRelative: true
-                    ), visibleFrame.contains(globalPoint)
-                else { continue }
-                let origin = liveContentOrigin(for: run.scrollRegionID, isContentRelative: true)
-                let index = Int(floor((globalPoint.y - origin.y - run.frame.minY) / run.rowStride))
-                guard run.itemIDs.indices.contains(index),
-                    case .tab(let tabID) = run.itemIDs[index]
-                else { continue }
-                let area = run.frame.width * run.rowStride
-                if best == nil || area < best!.area {
-                    best = (tabID, area)
-                }
-            }
+        for registration in (rows[space] ?? [:]).values where registration.isContentRelative {
+            let frame = registration.row.frame
+            guard !frame.isEmpty,
+                visibleGlobalFrame(
+                    frame, scrollRegionID: registration.scrollRegionID, sidebarViewportID: nil, isContentRelative: true
+                )?.contains(globalPoint) == true
+            else { continue }
+            offer(registration.row.id, area: frame.width * frame.height)
         }
-        return best?.tabID
+        for run in (virtualRuns[space] ?? [:]).values where run.rowStride > 0 && !run.frame.isEmpty {
+            guard
+                visibleGlobalFrame(
+                    run.frame, scrollRegionID: run.scrollRegionID, sidebarViewportID: nil, isContentRelative: true
+                )?.contains(globalPoint) == true
+            else { continue }
+            let origin = liveContentOrigin(for: run.scrollRegionID, isContentRelative: true)
+            let index = Int(floor((globalPoint.y - origin.y - run.frame.minY) / run.rowStride))
+            guard run.itemIDs.indices.contains(index) else { continue }
+            offer(run.itemIDs[index], area: run.frame.width * run.rowStride)
+        }
+        return best
     }
 
     private func visibleGlobalFrame(
@@ -842,18 +782,6 @@ final class BrowserSidebarReorderGeometry {
     }
 
     func removeColumn(for id: UUID) { columns[id] = nil }
-
-    /// The Space whose column holds `point` where its viewport shows it, or
-    /// nil over none. A page kept beside its viewport, as a sidebar keeps its
-    /// neighbouring Spaces' pages, holds no point there, as its rows don't.
-    func column(at point: CGPoint) -> BrowserSpaceRuntimeAssignment? {
-        columns.values.first { column in
-            visibleGlobalFrame(
-                column.frame, scrollRegionID: nil, sidebarViewportID: column.sidebarViewportID,
-                isContentRelative: false
-            )?.contains(point) == true
-        }?.space
-    }
 
     /// Where `space`'s column stands, or nil while no page lays it out.
     func column(of space: BrowserSpaceRuntimeAssignment) -> CGRect? {
