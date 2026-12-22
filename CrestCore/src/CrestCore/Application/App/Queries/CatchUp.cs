@@ -42,7 +42,7 @@ public sealed record CatchUp(Guid? PrivateWorkspaceId = null) : Query<CaughtUp> 
             .. app.Pages.All.Select(page => page.WindowHandoff?.Notice).OfType<OfferedWindowAdopted>(),
         ];
         Change[] privateWorkspace = PrivateWorkspaceId is { } id && app.Device.Attached(id) is { Kind.IsPrivate: true } workspace
-            ? [new WorkspaceOpened(id, workspace.Kind, workspace.Current)]
+            ? [workspace.Opened()]
             : [];
         return new([
             .. privateWorkspace,

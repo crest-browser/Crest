@@ -113,6 +113,20 @@ public sealed record SpaceState(
 
     internal SharedPinSidebar? PublishedSharedPins { get; init; }
 
+    /// Whether this process may not show the Space: it, or another Space of
+    /// its group, asks for authentication and holds no grant here. A Space no
+    /// workspace published is locked while it asks for authentication. Sent
+    /// with read-model snapshots, never stored.
+    [Resolved]
+    public bool IsLocked => PublishedAvailability?.IsLocked ?? Settings.RequiresAuthentication;
+
+    /// Whether this device is deleting the Space. Sent with read-model
+    /// snapshots, never stored.
+    [Resolved]
+    public bool IsDeleting => PublishedAvailability?.IsDeleting == true;
+
+    internal SpaceAvailability? PublishedAvailability { get; init; }
+
     #endregion
 
     #region Actions - Sidebar

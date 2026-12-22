@@ -49,6 +49,11 @@ public sealed record SessionState(
     /// The workspace says so as it opens, and nothing stores it.
     internal bool IsPrivate { get; init; }
 
+    /// The Spaces this process may not show, which the workspace says as it
+    /// publishes the session, and nothing stores; null for a session no
+    /// workspace publishes.
+    internal IReadOnlySet<Guid>? LockedSpaceIds { get; init; }
+
     #endregion
 
     #region Actions - Spaces
@@ -199,14 +204,20 @@ public sealed record SessionState(
         return view.ViewsPinsOf is null ? null : new(view.Tabs, view.Sidebar);
     }
 
-    /// A Space's stored records and, when it shares pins, its sidebar view.
-    internal SpaceState Presenting(SpaceState space) =>
-        SharedPinsOf(space) is { } pins ? space with { PublishedSharedPins = pins } : space;
+    /// Whether this process may not show `space`, and whether this device is
+    /// deleting it. Until a workspace says which Spaces are locked, one that
+    /// asks for authentication is.
+    internal SpaceAvailability Availability(SpaceState space) =>
+        new(LockedSpaceIds?.Contains(space.Id) ?? space.Settings.RequiresAuthentication, PendingDeletion(space.Id) is not null);
 
-    /// The workspace snapshot a reader opens, with each shared sidebar ready
-    /// to display.
-    internal SessionState Presented() => Spaces.Any(space => space.PinOwnerId is not null)
-        ? this with { Spaces = [.. Spaces.Select(Presenting)] } : this;
+    /// A Space's stored records, whether it may be shown and, when it shares
+    /// pins, its sidebar view.
+    internal SpaceState Presenting(SpaceState space) =>
+        space with { PublishedAvailability = Availability(space), PublishedSharedPins = SharedPinsOf(space) };
+
+    /// The workspace snapshot a reader opens, with each Space's availability
+    /// and shared sidebar ready to display.
+    internal SessionState Presented() => this with { Spaces = [.. Spaces.Select(Presenting)] };
 
     /// The Space that keeps what `space` records, such as the visits its pages
     /// make: the primary of its group, which owns the group's records, or the

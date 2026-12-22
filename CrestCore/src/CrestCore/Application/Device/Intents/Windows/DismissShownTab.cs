@@ -21,7 +21,7 @@ public sealed record DismissShownTab(Guid WindowId, Guid SpaceId, Guid TabId) : 
             fallback = window.DismissalFallback(space.Id, TabId, space.Tabs.Select(tab => tab.Id).ToHashSet());
         }
         if (fallback is { } tabId && authority.Touch(space.Id, tabId, turn.Now) is { } touched)
-            Device.Publish(SessionChanges.Publish(window.WorkspaceId, touched.Previous, touched.Next), turn.Changes);
+            Device.Publish(authority.Changes(touched.Previous, touched.Next), turn.Changes);
         var session = authority.Current;
         lock (device.Gate)
             Device.Publish(device.Changing([window], shown => shown.ShowTab(space.Id, fallback, moves: false), session), turn.Changes);

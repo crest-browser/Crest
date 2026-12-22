@@ -104,4 +104,19 @@ public sealed class SpaceAccessIntentTests {
             device.Send(new BeginUnlockingSpace(device.Workspace, missing, Guid.NewGuid()))).Rejection);
         Unlock(device.Send, device.Workspace, second);
     }
+
+    [Fact]
+    public void ALockReachesReadersBeforeAnythingElseTheSpaceChanged() {
+        var (core, device, first, _) = GuardedDevice();
+        using var disposal = device;
+        Unlock(device.Send, device.Workspace, first);
+        Assert.False(core.Opened().Session.Spaces.Single(space => space.Id == first).IsLocked);
+        device.Send(new SetSpaceAccess(device.Workspace, first, SpaceAccessPolicy.Open));
+
+        // The grant outlives the open policy, so asking again also revokes it.
+        var changes = device.Send(new SetSpaceAccess(device.Workspace, first, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        Assert.Equal(new SpaceAvailabilityChanged(device.Workspace, first, IsLocked: true, IsDeleting: false), changes[0]);
+        Assert.False(Access(changes).IsUnlocked);
+        Assert.True(core.Opened().Session.Spaces.Single(space => space.Id == first).IsLocked);
+    }
 }

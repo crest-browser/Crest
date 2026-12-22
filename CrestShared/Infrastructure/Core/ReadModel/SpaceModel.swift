@@ -44,6 +44,18 @@ final class SpaceModel: ObservedModel, Identifiable {
         set { publish(newValue, into: \.pinOwnerIDStorage, as: \.pinOwnerID) }
     }
     @ObservationIgnored private var pinOwnerIDStorage: UUID?
+    /// Whether this process may not show the Space, as the core decides it.
+    private(set) var isLocked: Bool {
+        get { observed(\.isLockedStorage, as: \.isLocked) }
+        set { publish(newValue, into: \.isLockedStorage, as: \.isLocked) }
+    }
+    @ObservationIgnored private var isLockedStorage: Bool
+    /// Whether this device is deleting the Space, as the core recorded it.
+    private(set) var isDeleting: Bool {
+        get { observed(\.isDeletingStorage, as: \.isDeleting) }
+        set { publish(newValue, into: \.isDeletingStorage, as: \.isDeleting) }
+    }
+    @ObservationIgnored private var isDeletingStorage: Bool
     /// What a person chose for each split. Membership stays on the tabs.
     private(set) var splitGroups: [SplitGroupState] {
         get { observed(\.splitGroupsStorage, as: \.splitGroups) }
@@ -56,7 +68,7 @@ final class SpaceModel: ObservedModel, Identifiable {
             id: id, ownProfileID: ownProfileID, settings: settings.value, folders: folders.values, tabs: tabs.values,
             splitGroups: splitGroups, archivedTabs: archive.entries, history: history.entries, membership: membership,
             profileID: profileID, pinOwnerID: pinOwnerID, sidebar: sidebar.outline(folders: folders.models),
-            sharedPins: nil)
+            sharedPins: nil, isLocked: isLocked, isDeleting: isDeleting)
     }
 
     /// The workspace that holds this Space, which links itself so a Space can
@@ -88,6 +100,8 @@ final class SpaceModel: ObservedModel, Identifiable {
         profileIDStorage = value.profileID
         membershipStorage = value.membership
         pinOwnerIDStorage = value.pinOwnerID
+        isLockedStorage = value.isLocked
+        isDeletingStorage = value.isDeleting
         settings = SpaceSettingsModel(value.settings)
         tabs = ObservedList(value.tabs)
         folders = ObservedList(value.folders)
@@ -101,6 +115,8 @@ final class SpaceModel: ObservedModel, Identifiable {
     /// still holds.
     func update(_ value: SpaceState) {
         precondition(value.id == id, "A SpaceModel takes only its own Space's values.")
+        isLocked = value.isLocked
+        isDeleting = value.isDeleting
         profileID = value.profileID
         membership = value.membership
         pinOwnerID = value.pinOwnerID
@@ -159,6 +175,11 @@ final class SpaceModel: ObservedModel, Identifiable {
     }
 
     // MARK: - Actions - Changes
+
+    func apply(_ change: SpaceAvailabilityChanged) {
+        isLocked = change.isLocked
+        isDeleting = change.isDeleting
+    }
 
     func apply(_ change: SpaceSettingsChanged) {
         settings.update(change.settings)

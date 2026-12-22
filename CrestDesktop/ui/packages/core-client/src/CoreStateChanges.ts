@@ -47,6 +47,7 @@ import {
     type SiteControlExtensionOrderChanged,
     type SitePermissionsChanged,
     type SiteZoomChanged,
+    type SpaceAvailabilityChanged,
     type SpaceGroupsChanged,
     type SpaceLockChanged,
     type SpacesChanged,
@@ -202,6 +203,15 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
             ...space,
             settings: change.settings,
+        }));
+    }
+
+    /** Takes whether this process may not show a Space, and whether this device is deleting it. */
+    public spaceAvailabilityChanged(change: SpaceAvailabilityChanged): void {
+        this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
+            ...space,
+            isLocked: change.isLocked,
+            isDeleting: change.isDeleting,
         }));
     }
 

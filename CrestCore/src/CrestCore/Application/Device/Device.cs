@@ -150,7 +150,7 @@ internal sealed partial class Device {
         }
         authority.AttachAccess(access);
         authority.AttachDevice(this, workspaceId);
-        announce(new WorkspaceOpened(workspaceId, authority.Kind, authority.Current));
+        announce(authority.Opened());
     }
 
     /// Attaches the persistent session the core loaded, which every saved
@@ -259,9 +259,9 @@ internal sealed partial class Device {
         ArgumentNullException.ThrowIfNull(previous);
         ArgumentNullException.ThrowIfNull(next);
         ArgumentNullException.ThrowIfNull(events);
-        var changes = new List<Change>(SessionChanges.Publish(workspaceId, previous, next));
+        var owner = Attached(workspaceId);
+        var changes = new List<Change>(owner?.Changes(previous, next) ?? SessionChanges.Publish(workspaceId, previous, next));
         changes.AddRange(events.Changes(workspaceId));
-        NativeSessionAuthority? owner;
         lock (gate) {
             changes.AddRange(Changing(open.Values.Where(window => window.WorkspaceId == workspaceId), window => {
                 if (followUp is not null && window.Id == followUp.Window?.Id) window.Apply(followUp);
@@ -276,7 +276,6 @@ internal sealed partial class Device {
                 FollowWalk(follow);
                 changes.AddRange(follow.Published);
             }
-            owner = workspaces.GetValueOrDefault(workspaceId);
         }
         foreach (var change in changes) announce(change);
         RememberPublished(workspaceId, previous, next);
@@ -295,6 +294,17 @@ internal sealed partial class Device {
             if (borrower.LostSource()) closeBorrower(borrowerId);
             else if (borrower.FollowOwner() is { } followed)
                 SessionPublished(borrowerId, followed.Previous, followed.Next, followUp: null, SessionTabEvents.None);
+        }
+    }
+
+    /// The grants changed: each workspace publishes which of its Spaces this
+    /// process may show now. Called with no lock held.
+    internal void AccessChanged() {
+        NativeSessionAuthority[] sessions;
+        lock (gate) sessions = [.. workspaces.Values];
+        foreach (var session in sessions) {
+            var current = session.Current;
+            foreach (var change in session.Changes(current, current)) announce(change);
         }
     }
 

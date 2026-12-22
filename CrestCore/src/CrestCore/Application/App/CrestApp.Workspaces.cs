@@ -27,8 +27,8 @@ public sealed partial class CrestApp {
     /// session already open publishes itself again.
     internal void OpenStored() {
         if (storedSession is not { } session) throw new Rejected(new NoStoredSession());
-        if (device.Identity(session) is { } open) {
-            Announce(new WorkspaceOpened(open, session.Kind, session.Current));
+        if (device.Identity(session) is not null) {
+            Announce(session.Opened());
             return;
         }
         if (session.IsReleased) throw new Rejected(new StoredSessionClosed());
@@ -84,7 +84,7 @@ public sealed partial class CrestApp {
             ClosePrivateWindow(previous, changes);
         EraseClosedPrivateProfiles(changes);
         if (privateWindowWorkspaces.TryGetValue(windowId, out var existing) && device.Attached(existing) is { } opened) {
-            Announce(new WorkspaceOpened(existing, opened.Kind, opened.Current));
+            Announce(opened.Opened());
             return;
         }
         var workspaceId = ids.Next();
@@ -126,7 +126,7 @@ public sealed partial class CrestApp {
         var existing = WindowWorkspace(windowId);
         if (existing is not null) {
             if (existing.Kind.OwnsSpaces) throw new Rejected(new WindowNotOpen(windowId));
-            Announce(new WorkspaceOpened(existing.WorkspaceId, existing.Kind, existing.Current));
+            Announce(existing.Opened());
         }
         var borrowed = existing?.WorkspaceId ?? ids.Next();
         if (existing is null) device.Attach(Workspace(workspaceId).BorrowForWindow(spaceId, profileId), borrowed);

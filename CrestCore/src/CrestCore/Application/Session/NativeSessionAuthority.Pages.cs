@@ -23,7 +23,7 @@ public sealed partial class NativeSessionAuthority {
         }
         if (applied is not { } result) return [];
         QueueStage(result.Previous, result.Next, SyncStaging.PageReport);
-        return [.. SessionChanges.Publish(workspace, result.Previous, result.Next), .. result.Events.Changes(workspace),
+        return [.. Changes(result.Previous, result.Next), .. result.Events.Changes(workspace),
             .. edit.Announced(workspace)];
     }
 
