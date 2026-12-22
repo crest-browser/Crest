@@ -37,7 +37,6 @@ struct BrowserFolderHeader: View {
             folder: folder,
             profileID: configuration.profileID,
             spaceID: configuration.spaceID,
-            dragState: sidebarInteraction.folderDragState,
             reorder: BrowserSidebarReorderContext(
                 browser: configuration.browser,
                 spaceAccess: configuration.spaceAccess,

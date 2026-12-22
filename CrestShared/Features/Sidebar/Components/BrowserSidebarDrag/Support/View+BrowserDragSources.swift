@@ -6,7 +6,6 @@ extension View {
         favicons: FaviconAssets,
         profileID: UUID,
         spaceID: UUID,
-        dragState: BrowserTabDragState,
         reorder: BrowserSidebarReorderContext? = nil,
         parentSplitGroupID: UUID? = nil,
         isEnabled: Bool = true,
@@ -19,7 +18,6 @@ extension View {
                 favicons: favicons,
                 profileID: profileID,
                 spaceID: spaceID,
-                dragState: dragState,
                 reorder: reorder,
                 parentSplitGroupID: parentSplitGroupID,
                 isEnabled: isEnabled,
@@ -59,9 +57,7 @@ extension View {
         folder: FolderStateModel,
         profileID: UUID,
         spaceID: UUID,
-        dragState: BrowserFolderDragState,
-        memberTabIDs: [UUID]? = nil,
-        reorder: BrowserSidebarReorderContext? = nil,
+        reorder: BrowserSidebarReorderContext,
         isEnabled: Bool = true,
         requiresSelectedSpace: Bool = false
     ) -> some View {
@@ -70,8 +66,6 @@ extension View {
                 folder: folder,
                 profileID: profileID,
                 spaceID: spaceID,
-                dragState: dragState,
-                memberTabIDs: memberTabIDs,
                 reorder: reorder,
                 isEnabled: isEnabled,
                 requiresSelectedSpace: requiresSelectedSpace

@@ -64,8 +64,6 @@ struct BrowserPinnedTabsDropSection: View {
 /// The pinned tabs the core lists, as a grid. It reads only the pinned list
 /// and the tabs it names; each tile reads the rest.
 private struct BrowserPinnedTabsGrid: View {
-    @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
-
     let context: BrowserSidebarListContext
 
     var body: some View {
@@ -80,7 +78,6 @@ private struct BrowserPinnedTabsGrid: View {
                 context.select(runtimeAssignment.tabID)
             },
             context: context,
-            dragState: sidebarInteraction.tabDragState,
             siteThemeAccent: context.pageAccess.siteThemeIconAccent,
             promotionNamespace: context.promotionNamespace(for: .pinned),
             capabilities: context.capabilities

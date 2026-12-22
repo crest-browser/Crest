@@ -1,9 +1,6 @@
 import SwiftUI
 
 struct PinnedTabGridContent: View {
-    /// The width of the drop target that trails the last pinned tile.
-    private static let trailingTargetWidth = CrestSpacing.extraLarge
-
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction: BrowserSidebarInteractionState?
     let grid: PinnedTabGrid
 
@@ -64,15 +61,6 @@ struct PinnedTabGridContent: View {
         )
         .environment(\.browserInteractionCapabilities, capabilities)
         .crestCollectionMotion(ids: tabs.map(\.id))
-        .overlay(alignment: .trailing) {
-            if reorderContext != nil, let dragState = grid.dragState, dragState.item != nil {
-                Color.clear
-                    .frame(width: Self.trailingTargetWidth)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(.rect)
-                    .accessibilityHidden(true)
-            }
-        }
         .alert("Rename Tab", isPresented: isRenamingBinding) {
             TextField("Tab Name", text: $draftTitle)
                 .accessibilityIdentifier("tab-rename-field")

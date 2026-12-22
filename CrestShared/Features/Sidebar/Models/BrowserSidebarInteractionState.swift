@@ -5,8 +5,6 @@ import Observation
 @Observable
 @MainActor
 final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
-    let tabDragState = BrowserTabDragState()
-    let folderDragState = BrowserFolderDragState()
     let sidebarReorderState = BrowserSidebarReorderState()
     /// The card of the tab the window's sidebar is rested on.
     let tabPreview = BrowserTabPreviewState()
@@ -45,10 +43,8 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
 
     // MARK: - Actions - Carrying
 
-    /// The tab being carried: lifted in the sidebar, or dragged as the
-    /// system drags it.
+    /// The tab being carried, lifted in the sidebar.
     var carriedTab: BrowserTabDragItem? {
-        if let item = tabDragState.item { return item }
         guard let lift = sidebarReorderState.lift, case .tab(let item) = lift.item else { return nil }
         return item
     }
@@ -96,32 +92,9 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
 
     /// Whether something in flight owns the horizontal axis, so the Space
     /// strip must not page under it.
-    var ownsHorizontalAxis: Bool {
-        Self.ownsHorizontalAxis(
-            hasSidebarLift: sidebarReorderState.hasLiftInFlight,
-            hasTabDrag: tabDragState.item != nil,
-            hasFolderDrag: folderDragState.item != nil
-        )
-    }
-
-    /// Whether something in flight owns the horizontal axis.
-    ///
-    /// Three sources, because a sidebar item can be picked up three ways and any
-    /// of them is spoiled by the strip paging underneath it. The sidebar lift is
-    /// named first and separately: it is the only one a touch shell ever raises,
-    /// and reading the two pointer drag states alone left the pager live under
-    /// every finger drag.
-    static func ownsHorizontalAxis(
-        hasSidebarLift: Bool,
-        hasTabDrag: Bool,
-        hasFolderDrag: Bool
-    ) -> Bool {
-        hasSidebarLift || hasTabDrag || hasFolderDrag
-    }
+    var ownsHorizontalAxis: Bool { sidebarReorderState.hasLiftInFlight }
 
     func cancel() {
-        tabDragState.end()
-        folderDragState.end()
         sidebarReorderState.cancel()
         tabPreview.dismiss()
     }
@@ -216,11 +189,6 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
             guard let self, self.deleteHolds[tabID] == hold else { return }
             self.deleteHolds[tabID] = nil
         }
-    }
-
-    func browserDidMoveTab(from source: BrowserTabRuntimeAssignment, to destination: BrowserSpaceRuntimeAssignment) {
-        guard tabDragState.isDragging(source) else { return }
-        tabDragState.relocate(to: destination)
     }
 }
 

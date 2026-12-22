@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// The iOS lift for a stacked split-group row.
 ///
@@ -43,18 +42,7 @@ struct BrowserPlatformSplitGroupDragSourceModifier: ViewModifier {
                 registersContainer: false
             )
             .browserMobileDraggable {
-                reorder.state.stage(
-                    item: .splitGroup(item), section: section, plan: reorder.plan(for: .splitGroup(item)))
-                let payload = (try? JSONEncoder().encode(item)) ?? Data()
-                let provider = NSItemProvider(
-                    item: payload as NSData,
-                    typeIdentifier: UTType.json.identifier
-                )
-                let token = reorder.state.sessionToken
-                return BrowserMobileDragSession(provider: provider) {
-                    guard let token else { return }
-                    reorder.state.cancel(session: token)
-                }
+                .lifting(.splitGroup(item), from: section, in: reorder)
             } preview: { _ in
                 if let favicons {
                     BrowserSplitGroupDragPreview(

@@ -36,7 +36,7 @@ final class BrowserSidebarReorderState {
     static let activationSuppression: Duration = .milliseconds(100)
 
     /// Backstop for a provider query that never starts or completes a native drag.
-    static let stagedLiftExpiration = BrowserTabDragState.sessionExpiration
+    static let stagedLiftExpiration = Duration.seconds(30)
 
     /// Backstop for a landing whose animation or display callback is lost.
     private static let landingExpiration: Duration = .seconds(1)

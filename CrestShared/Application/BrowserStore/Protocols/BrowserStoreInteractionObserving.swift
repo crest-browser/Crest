@@ -3,7 +3,6 @@ import Foundation
 @MainActor
 protocol BrowserStoreInteractionObserving: AnyObject {
     func browserWillResetSession()
-    func browserDidMoveTab(from source: BrowserTabRuntimeAssignment, to destination: BrowserSpaceRuntimeAssignment)
     func browserDidOpenBackgroundTab()
     func browserDidOpenTab(_ tabID: UUID, in spaceID: UUID)
 }

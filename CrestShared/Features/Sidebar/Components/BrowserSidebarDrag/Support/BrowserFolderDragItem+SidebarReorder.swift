@@ -25,12 +25,8 @@ extension BrowserFolderDragItem: BrowserSidebarDraggedItem {
         return .folder(item)
     }
 
-    /// A folder lifted with the tabs it held then drops only while it holds
-    /// them still; the core refuses a selection whose tabs changed.
     func rowSelection(from selected: SelectedTabs) -> TabSelection? {
-        guard let snapshot = memberTabIDs else { return selected.selection }
-        return TabSelection(
-            tabIDs: selected.selection.tabIDs, folderIDs: selected.selection.folderIDs, memberTabIDs: snapshot)
+        selected.selection
     }
 
     @MainActor

@@ -107,15 +107,13 @@ struct PinnedTabTile: View {
                 context?.unload(tab.id)
             }
         )
-        .modifier(
-            PinnedTabDragModifier(
-                tab: tab,
-                favicons: grid.favicons,
-                assignment: assignment,
-                dragState: grid.dragState,
-                reorder: reorder,
-                isSelected: isSelected
-            )
+        .browserTabDraggable(
+            tab: tab,
+            favicons: grid.favicons,
+            profileID: assignment.profileID,
+            spaceID: assignment.spaceID,
+            reorder: reorder,
+            isTabSelected: isSelected
         )
         .modifier(
             BrowserTabContextMenu(
@@ -123,15 +121,15 @@ struct PinnedTabTile: View {
                 isEnabled: grid.capabilities.supportsOrganization && context != nil
             ) {
                 if let context {
-                    PinnedTabOrganizationMenu(
+                    BrowserTabOrganizationMenu(
                         tab: tab,
                         context: context,
                         assignment: runtimeAssignment,
                         isLoaded: loaded,
-                        dragState: grid.dragState,
                         renameTab: renameTab,
                         changeIcon: beginChangingIcon
                     )
+                    .tint(.primary)
                 }
             }
         )

@@ -9,44 +9,29 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
     /// A stage nothing ever came back for must not lock the strip for good.
     ///
     /// The stage is cleared by the promotion that lifts it, the drop that ends
-    /// it, or a context menu taking the press. On a runtime without
-    /// `onDragSessionUpdated` — the deployment target is iOS 26.1, and
-    /// `BrowserMobileReorderSessionModifier` compiles away to its content below
-    /// iOS 27 — a press that produces neither a session nor a menu is cleared by
-    /// nothing at all. `hasLiftInFlight` then stayed true for the life of the
-    /// process, and the Space pager reads exactly that: horizontal paging died
-    /// in every sidebar on screen at once, in the floating sidebar and the
-    /// full-screen tab viewer alike, with no lifted row to explain it.
+    /// it, or a context menu taking the press. A press that produces neither a
+    /// session nor a menu is cleared by nothing at all. `hasLiftInFlight` then
+    /// stayed true for the life of the process, and the Space pager reads
+    /// exactly that: horizontal paging died in every sidebar on screen at once,
+    /// in the floating sidebar and the full-screen tab viewer alike, with no
+    /// lifted row to explain it.
     func testAStageNoDragClaimsStopsLockingTheSpaceStrip() async {
         let fixture = ReorderStagingFixture(
             stagedLiftExpiration: .milliseconds(10)
         )
 
         fixture.state.stage(item: fixture.item, section: fixture.section)
-        XCTAssertTrue(lockedPager(fixture.state))
+        XCTAssertTrue(fixture.state.hasLiftInFlight)
 
         await fixture.elapse(.milliseconds(10))
 
         XCTAssertFalse(
             fixture.state.hasLiftInFlight,
-            "An unpromoted stage is written off rather than held for good."
-        )
-        XCTAssertFalse(
-            lockedPager(fixture.state),
-            "And the strip pages again once it is."
+            "An unpromoted stage is written off, so the strip pages again."
         )
         XCTAssertFalse(
             fixture.state.suppressesActivation,
             "No drag ever happened, so the row stays openable."
-        )
-    }
-
-    /// What the pager itself computes, from the one state a touch lift touches.
-    private func lockedPager(_ state: BrowserSidebarReorderState) -> Bool {
-        BrowserSidebarInteractionState.ownsHorizontalAxis(
-            hasSidebarLift: state.hasLiftInFlight,
-            hasTabDrag: false,
-            hasFolderDrag: false
         )
     }
 

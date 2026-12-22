@@ -82,7 +82,6 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
                 favicons: configuration.favicons,
                 profileID: configuration.profileID,
                 spaceID: configuration.spaceID,
-                dragState: sidebarInteraction.tabDragState,
                 reorder: joinsReorder
                     ? BrowserSidebarReorderContext(
                         browser: configuration.browser,
@@ -121,20 +120,9 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
         )
         .tint(.primary)
         .onAppear {
-            sidebarInteraction.tabDragState.contextMenuDidOpen(
-                for: configuration.runtimeAssignment
-            )
-            // Both states, because the two lifts are different machines: the
-            // pointer drag reports through `tabDragState`, and the touch lift
-            // through the reorder state, which has no session left to hear
-            // from once this menu has the press.
-            sidebarInteraction.sidebarReorderState
-                .yieldToCompetingInteraction()
-        }
-        .onDisappear {
-            sidebarInteraction.tabDragState.contextMenuDidClose(
-                for: configuration.runtimeAssignment
-            )
+            // The touch lift has no session left to hear from once this menu
+            // has the press.
+            sidebarInteraction.sidebarReorderState.yieldToCompetingInteraction()
         }
     }
 

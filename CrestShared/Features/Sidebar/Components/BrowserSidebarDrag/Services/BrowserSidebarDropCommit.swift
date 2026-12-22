@@ -57,14 +57,8 @@ struct BrowserSidebarDropCommit {
         browser.prepareAcceptedCopies(copies, from: sources)
         // The window followed the lift when the core moved it to its Space.
         if let destination, browser.selectedSpaceID == destination.id {
-            let destinationAssignment = BrowserSpaceRuntimeAssignment(
-                spaceID: destination.id, profileID: destination.profileID)
             browser.pendingMovedTabActivation = browser.selectedTabID(in: destination.id).map {
-                BrowserTabRuntimeAssignment(
-                    tabID: $0, spaceID: destinationAssignment.spaceID, profileID: destinationAssignment.profileID)
-            }
-            if case .tab(let tab) = item, item.selection == nil {
-                browser.interactionObserver?.browserDidMoveTab(from: tab.runtimeAssignment, to: destinationAssignment)
+                BrowserTabRuntimeAssignment(tabID: $0, spaceID: destination.id, profileID: destination.profileID)
             }
         }
         if plan.selectionRevision == browser.tabMultiSelection.interactionRevision {

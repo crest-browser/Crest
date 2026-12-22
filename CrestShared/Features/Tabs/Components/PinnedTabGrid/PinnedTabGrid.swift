@@ -18,7 +18,6 @@ struct PinnedTabGrid: View {
     /// The live sidebar's lists, which organize, drag and unload tiles; nil
     /// for a preview that is only for looking at.
     var context: BrowserSidebarListContext? = nil
-    var dragState: BrowserTabDragState? = nil
     var siteThemeAccent: (BrowserTabRuntimeAssignment) -> BrowserTabIconAccent? = {
         _ in nil
     }
