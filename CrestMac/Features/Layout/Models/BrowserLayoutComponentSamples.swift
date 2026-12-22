@@ -1,9 +1,8 @@
 import SwiftUI
 
 /// How the layout editor pictures a component as a piece of it starts down
-/// a sidebar: the tray's tile shows it beside the component across a bar,
-/// and a piece carried under the pointer shows it wherever it would land
-/// down a side or nowhere.
+/// a sidebar: the tray's tile shows it, and a piece carried under the
+/// pointer shows it wherever it would land down a side or nowhere.
 @MainActor
 struct BrowserLayoutComponentSamples {
     // MARK: - Static Variables

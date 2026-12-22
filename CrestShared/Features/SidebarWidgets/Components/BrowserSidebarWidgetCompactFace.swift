@@ -154,34 +154,37 @@ struct BrowserSidebarWidgetCompactFace: View {
         instance.updateStep
     }
 
-    /// The playing tab's artwork, Crest's icon for an update, or the
-    /// widget's symbol on a tile.
+    /// The playing tab's artwork or the placeholder its card shows, or
+    /// Crest's icon for an update.
     @ViewBuilder private var artwork: some View {
         let size = Self.artworkSize
-        let shape = RoundedRectangle(
-            cornerRadius: BrowserSidebarWidgetDeckStyle.artworkCornerRadius, style: .continuous)
-        if case .nowPlaying(let session) = instance.presentation, let data = session.artworkData,
-            let image = BrowserSidebarWidgetArtwork.image(from: data)
-        {
-            image
-                .resizable()
-                .interpolation(.high)
-                .scaledToFill()
-                .frame(width: size, height: size)
-                .clipShape(shape)
+        switch instance.presentation {
+        case .nowPlaying(let session):
+            if let data = session.artworkData, let image = BrowserSidebarWidgetArtwork.image(from: data) {
+                image
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(.rect(cornerRadius: BrowserSidebarWidgetDeckStyle.artworkCornerRadius))
+                    .accessibilityHidden(true)
+            } else {
+                BrowserSidebarWidgetArtworkPlaceholder(size: size)
+            }
+        case .softwareUpdate:
+            if let applicationIcon {
+                applicationIcon
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: size, height: size)
+                    .accessibilityHidden(true)
+            } else {
+                CrestIconTile(
+                    systemImage: instance.presentation.symbol, color: CrestBrandTheme.accent, size: size,
+                    symbolSize: size * 0.45
+                )
                 .accessibilityHidden(true)
-        } else if case .softwareUpdate = instance.presentation, let applicationIcon {
-            applicationIcon
-                .resizable()
-                .scaledToFit()
-                .frame(width: size, height: size)
-                .accessibilityHidden(true)
-        } else {
-            CrestIconTile(
-                systemImage: instance.presentation.symbol, color: CrestBrandTheme.accent, size: size,
-                symbolSize: size * 0.45
-            )
-            .accessibilityHidden(true)
+            }
         }
     }
 }

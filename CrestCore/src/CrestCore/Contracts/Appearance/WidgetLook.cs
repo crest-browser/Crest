@@ -10,11 +10,11 @@ public sealed class WidgetLook {
     #region Static Variables
 
     public static readonly WidgetLook Compact = new(name: "compact", title: "Compact", symbol: "rectangle.compress.vertical",
-        chevronSymbol: "chevron.up", points: LayoutPieceKind.FieldPoints, showsCards: false);
+        chevronSymbol: "chevron.down", points: LayoutPieceKind.FieldPoints, showsCards: false);
 
     /// Each widget's card; the look a device starts with.
     public static readonly WidgetLook Full = new(name: "full", title: "Full", symbol: "rectangle.expand.vertical",
-        chevronSymbol: "chevron.down", points: 138, showsCards: true);
+        chevronSymbol: "chevron.up", points: 138, showsCards: true);
 
     public static IReadOnlyList<WidgetLook> All { get; } = [Compact, Full];
 
@@ -31,7 +31,9 @@ public sealed class WidgetLook {
     /// The SF Symbol that stands for the look in a menu.
     public string Symbol { get; }
 
-    /// The chevron a widget in the other look shows to switch to this one.
+    /// The chevron a widget in the other look shows to switch to this one:
+    /// down to collapse, up to expand, as the deck grows up from the
+    /// sidebar's foot.
     public string ChevronSymbol { get; }
 
     /// How tall the deck's front widget stands down a wide side, in points.

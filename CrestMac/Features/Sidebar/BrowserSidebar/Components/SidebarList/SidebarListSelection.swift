@@ -681,6 +681,8 @@ final class SidebarListSelection {
         // A row that shows its name being edited keeps the selection, which
         // would hide the field with the row.
         if passed < 1, stage.renamingTabID == lead.id { collapse = 0 }
+        // The pill scrolls the list when pressed, and a picture doesn't scroll.
+        if list.isPicture { collapse = 0 }
         return Seat(
             pose: pose.gathered(by: gathers ? collapse : 0, at: edge, of: size, into: pill), edge: edge,
             rowSize: rowSize)

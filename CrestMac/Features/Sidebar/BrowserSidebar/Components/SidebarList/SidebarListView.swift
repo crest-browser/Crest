@@ -337,7 +337,7 @@ final class SidebarListView: NSView {
 
     /// Whether the list is the layout editor's picture of it, which stands
     /// for the list whole: nothing in it answers the pointer.
-    private var isPicture: Bool {
+    var isPicture: Bool {
         configuration?.environment.browserLayoutIsPicture == true
     }
 
