@@ -14,15 +14,16 @@ extension ShortcutCommand {
     // MARK: - Actions - Offering
 
     /// Whether the device offers the command anywhere a person can find one,
-    /// such as the menu bar and the launcher: the default engine or an engine
-    /// a page is open on supports the command's whole feature. A command the
+    /// such as the menu bar and the launcher: the device supports it, and the
+    /// default engine or an engine a page is open on supports its whole
+    /// feature. A command the
     /// person could not use anywhere is left out rather than shown dimmed,
     /// while one the shown page's engine lacks stays dimmed. The core applies
     /// the same rule to the commands that may hold a chord, which the shortcut
     /// settings list.
     @MainActor
     func isOffered(in state: CoreState) -> Bool {
-        requiredCapability.map(state.offers) ?? true
+        platforms.contains(.current) && (requiredCapability.map(state.offers) ?? true)
     }
 
     // MARK: - Actions - Numbered selection

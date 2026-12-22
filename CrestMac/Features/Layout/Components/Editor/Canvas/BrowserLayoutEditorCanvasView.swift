@@ -1,0 +1,50 @@
+import SwiftUI
+
+/// Hands the layout editor's pieces to the AppKit canvas that draws and moves
+/// them, with what each piece draws from and the environment SwiftUI gives
+/// the editor.
+struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
+    // MARK: - Variables
+
+    let session: BrowserLayoutEditorSession
+    /// What the pieces draw from, outside the editor's own editing.
+    let pieces: BrowserLayoutPieceContext
+    /// The layout every window wears, which moves the pieces when it
+    /// changes.
+    let layout: DeviceLayout?
+    /// Where any layout stands in the editor, which the canvas asks of each
+    /// draft it draws.
+    let measure: BrowserLayoutEditorCanvas.Measuring
+    let selection: UUID?
+    let takesChanges: Bool
+    /// How each component stands down a sidebar, which a piece carried
+    /// there or nowhere shows.
+    let samples: BrowserLayoutComponentSamples
+    /// Whether a bar's or a side's edge follows the pointer.
+    var followsEdge = false
+
+    // MARK: - Actions - Hosting
+
+    func makeNSView(context: Context) -> BrowserLayoutEditorCanvas {
+        BrowserLayoutEditorCanvas(session: session)
+    }
+
+    func updateNSView(_ canvas: BrowserLayoutEditorCanvas, context: Context) {
+        let environment = context.environment
+        let scene = BrowserLayoutEditorCanvas.Scene(
+            measure: measure, selection: selection, takesChanges: takesChanges, samples: samples,
+            reduceMotion: environment.accessibilityReduceMotion, direction: environment.layoutDirection,
+            followsEdge: followsEdge)
+        let (pieces, session) = (pieces, session)
+        let painter = BrowserLayoutEditorCanvas.Painter(
+            piece: { drawing, plan in
+                BrowserLayoutEditorPieceContent(
+                    piece: drawing.piece, form: drawing.form, line: drawing.line, laidOut: drawing.laidOut,
+                    carried: drawing.carried, context: pieces.planned(plan), session: session, environment: environment)
+            },
+            badge: { BrowserLayoutEditorRemoveBadge() },
+            caption: { BrowserLayoutEditorProblemCaption(message: $0, environment: environment) },
+            isDark: environment.colorScheme == .dark, ink: environment.spaceChromeForeground ?? .primary)
+        canvas.update(scene, painter: painter)
+    }
+}

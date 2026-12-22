@@ -54,7 +54,7 @@ struct BrowserFolderHeader: View {
         // on every shell, so the header carries only the nesting answer.
         .overlay {
             BrowserFolderNestDropHighlight(
-                state: sidebarInteraction.sidebarReorderState, target: .folder(folder.id), depth: configuration.depth)
+                state: sidebarInteraction.sidebarReorderState, folderID: folder.id, depth: configuration.depth)
         }
     }
 }

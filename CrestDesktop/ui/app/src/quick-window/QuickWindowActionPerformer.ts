@@ -242,6 +242,10 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public toggleSidebar(_action: Actions.ToggleSidebar): void {}
 
+    public presentLayoutEditor(_action: Actions.PresentLayoutEditor): void {}
+
+    public togglePageOnly(_action: Actions.TogglePageOnly): void {}
+
     public toggleUtility(_action: Actions.ToggleUtility): void {}
 
     public unloadHostTabs(_action: Actions.UnloadHostTabs): void {}

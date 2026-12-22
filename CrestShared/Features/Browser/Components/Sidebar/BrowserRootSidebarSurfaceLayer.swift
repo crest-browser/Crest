@@ -18,6 +18,9 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
     /// Whether the sidebar is on its way between docked and floating, while
     /// a card that has just docked settles into the docked sidebar.
     let isMorphing: Bool
+    /// How tall the bar along the window's top stands where a floating
+    /// sidebar would cover it, which the Mac's layout says, or nil for none.
+    let topBarHeight: CGFloat?
     let hoverChanged: @MainActor @Sendable (Bool) -> Void
     let content: Content
 
@@ -36,6 +39,7 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
         isRevealedByPointer: Bool = false,
         isResizing: Bool = false,
         isMorphing: Bool = false,
+        topBarHeight: CGFloat? = nil,
         hoverChanged: @escaping @MainActor @Sendable (Bool) -> Void,
         @ViewBuilder content: () -> Content
     ) {
@@ -48,6 +52,7 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
         self.isRevealedByPointer = isRevealedByPointer
         self.isResizing = isResizing
         self.isMorphing = isMorphing
+        self.topBarHeight = topBarHeight
         self.hoverChanged = hoverChanged
         self.content = content()
     }
@@ -87,11 +92,16 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
                         // A floating card keeps its hover over a margin of the
                         // page beside it. The tracker never takes hits, so the
                         // page still gets every click and scroll there.
-                        BrowserSidebarHoverTracker(
+                        // A floating card, which keeps that margin, comes
+                        // and goes with the pointer off the sidebar's side.
+                        BrowserSurfaceHoverTracker(
                             isRevealedByPointer: isRevealedByPointer,
                             isResizing: isResizing,
                             exitMargin: presentation.exitMargin,
                             exitEdge: pageEdge,
+                            hidingEdge: presentation.exitMargin > 0
+                                ? (pageEdge == .leading ? .trailing : .leading) : nil,
+                            revealHold: BrowserSidebarSlide.chosen.delay(.seconds(CrestMotion.floatingPaneTransition)),
                             onHoverChange: hoverChanged
                         )
                         .padding(pageEdge == .leading ? .leading : .trailing, -presentation.exitMargin)
@@ -139,6 +149,9 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
                     }
                 }
             )
+            // The cards of its rows and tiles lean on its edge toward the
+            // page, whichever side it stands on.
+            .browserTabPreviewColumn()
     }
 
     private var usesFloatingCardAppearance: Bool {
@@ -151,14 +164,18 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
             : 0
     }
 
-    /// How far a floating card hangs from the window's top: below the
-    /// window's top section while the address bar is on top, so back, forward
-    /// and the field stay in reach.
+    /// How far a floating card hangs from the window's top: below the bar
+    /// along it, so what the bar holds stays in reach. On the Mac the
+    /// window's layout places that bar; elsewhere it is the window's top
+    /// section while the address bar is on top.
     private var surfaceTopInset: CGFloat {
-        guard usesFloatingCardAppearance,
-            BrowserDeviceAppearanceStore.shared.addressBarPlacement.showsBarInPageCards
-        else { return surfaceInset }
-        return BrowserPageBarMetrics.topSectionHeight
+        guard usesFloatingCardAppearance else { return surfaceInset }
+        #if os(macOS)
+            return topBarHeight ?? surfaceInset
+        #else
+            return BrowserDeviceAppearanceStore.shared.addressBarPlacement.showsBarInPageCards
+                ? BrowserPageBarMetrics.topSectionHeight : surfaceInset
+        #endif
     }
 
     private var surfaceRegionWidth: CGFloat {
