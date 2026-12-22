@@ -32,38 +32,29 @@ struct BrowserLayoutFoldedPiece {
     var title: String { String(localized: kind.title) }
 }
 
-/// A component as the editor's tray shows it: its kind, the window it
-/// draws in and the room its tile gives it.
+/// A command's button as the editor's tray shows it: its kind and the
+/// window it draws in.
 struct BrowserLayoutComponentPicture {
     // MARK: - Variables
 
     let kind: LayoutPieceKind
     let pieces: BrowserLayoutPieceContext
-    /// How wide the tile the picture stands in is.
-    let room: CGFloat
 
-    /// The columns the component stands on across a bar.
+    /// The columns the button stands on across a bar.
     @MainActor var grid: BrowserLayoutGrid { .standard }
 
-    /// The component across a bar as a piece starts: at the size it starts
-    /// at, or the most columns the tile holds where that is fewer, and
-    /// never fewer than its least.
+    /// The button across a bar as a piece starts.
     @MainActor var sample: LayoutPiece {
         LayoutPiece(
             id: UUID(uuid: UUID_NULL), kind: kind, units: units, grows: false, breadth: 0, weight: 1, holds: nil,
             lead: 0)
     }
 
-    /// How wide the component draws across a bar before it is fitted into
-    /// the tile.
+    /// How wide the button draws across a bar.
     @MainActor var width: CGFloat { grid.span(units) }
 
-    /// How many columns the sample takes.
-    @MainActor private var units: Int {
-        guard let span = kind.bar ?? kind.side else { return kind.controlUnits ?? 1 }
-        let fits = Int((room + grid.gap) / grid.pitch)
-        return min(span.standard, max(span.minimum, fits))
-    }
+    /// How many columns the button takes.
+    private var units: Int { kind.controlUnits ?? 1 }
 }
 
 /// One kind of a layout's pieces as the Mac draws it. The core sizes,
@@ -90,7 +81,8 @@ protocol BrowserLayoutComponentRenderer: View {
     /// What a row's More menu does for a folded piece of the component.
     @ViewBuilder static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> FoldedItem
 
-    /// The component in the editor's tray, as it looks across a bar.
+    /// The component's button in the editor's tray, as it looks across a
+    /// bar, where it is a command's.
     @ViewBuilder static func picture(_ picture: BrowserLayoutComponentPicture) -> Picture
 
     /// The component's mark across a row of a preset's picture.
@@ -111,7 +103,7 @@ extension BrowserLayoutComponentRenderer where FoldedItem == EmptyView {
 }
 
 extension BrowserLayoutComponentRenderer where Picture == BrowserLayoutComponentSample {
-    /// The component as it draws across a bar.
+    /// The button as it draws across a bar.
     static func picture(_ picture: BrowserLayoutComponentPicture) -> BrowserLayoutComponentSample {
         BrowserLayoutComponentSample(picture: picture)
     }

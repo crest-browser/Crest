@@ -85,6 +85,7 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
                 .trailing,
                 canHide ? BrowserSidebarWidgetDeckStyle.quietControlDiameter + CrestSpacing.extraSmall : 0
             )
+            .modifier(BrowserSidebarWidgetLookChevronClearance(hasHide: canHide))
             .layoutPriority(1)
         }
     }

@@ -51,8 +51,7 @@ struct BrowserLayoutEditorTray: View {
     let editor: BrowserLayoutEditorContext?
     /// The room the controls stand in.
     let room: CGSize
-    /// How each component stands down a sidebar, which its tile shows
-    /// beside it across a bar.
+    /// How each component stands down a sidebar, which its tile shows.
     let samples: BrowserLayoutComponentSamples
 
     /// Whether the settings stand in the components' place, where the two
@@ -376,7 +375,7 @@ struct BrowserLayoutEditorTray: View {
                             Text(group.title)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.secondary)
-                            tiles(kinds, columns: min(kinds.count, columns), width: width, samples: samples)
+                            tiles(kinds, columns: min(kinds.count, columns), width: width)
                         }
                     }
                 }
@@ -392,18 +391,15 @@ struct BrowserLayoutEditorTray: View {
             Text("No Commands Found")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: BrowserLayoutEditorComponentTile.pictureHeight)
+                .frame(maxWidth: .infinity, minHeight: BrowserLayoutEditorComponentTile.buttonHeight)
         } else {
             let columns = Self.columns(across: leftWidth, least: tileWidth, most: Self.mostCommands)
             tiles(kinds, columns: columns, width: Self.width(of: columns, across: leftWidth))
         }
     }
 
-    /// `kinds` in rows `columns` across, each tile `width` wide, showing each
-    /// down a sidebar too where `samples` say how.
-    private func tiles(
-        _ kinds: [LayoutPieceKind], columns: Int, width: CGFloat, samples: BrowserLayoutComponentSamples? = nil
-    ) -> some View {
+    /// `kinds` in rows `columns` across, each tile `width` wide.
+    private func tiles(_ kinds: [LayoutPieceKind], columns: Int, width: CGFloat) -> some View {
         let placed = session.shown.map { BrowserLayoutPlan(editing: $0) }
         return Grid(alignment: .topLeading, horizontalSpacing: Self.tileSpacing, verticalSpacing: Self.tileSpacing) {
             ForEach(Array(stride(from: 0, to: kinds.count, by: columns)), id: \.self) { start in

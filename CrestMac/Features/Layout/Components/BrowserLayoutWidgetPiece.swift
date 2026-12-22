@@ -323,7 +323,7 @@ struct BrowserLayoutWidgetPiece: View {
         }
     }
 
-    /// What plays as its artwork, or a note on a tile where it has none.
+    /// What plays as its artwork, or the placeholder its card shows.
     @ViewBuilder private func artwork(size: CGFloat) -> some View {
         let shape = RoundedRectangle(
             cornerRadius: BrowserSidebarWidgetDeckStyle.artworkCornerRadius, style: .continuous)
@@ -336,8 +336,7 @@ struct BrowserLayoutWidgetPiece: View {
                 .clipShape(shape)
                 .accessibilityHidden(true)
         } else {
-            CrestIconTile(systemImage: "music.note", color: CrestBrandTheme.accent, size: size, symbolSize: size * 0.45)
-                .accessibilityHidden(true)
+            BrowserSidebarWidgetArtworkPlaceholder(size: size)
         }
     }
 }

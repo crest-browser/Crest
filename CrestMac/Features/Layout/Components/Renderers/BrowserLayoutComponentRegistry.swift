@@ -17,7 +17,7 @@ struct BrowserLayoutComponentRegistry: View {
         case settings(BrowserLayoutPieceSettings)
         /// A row's More menu row for a folded piece.
         case foldedItem(BrowserLayoutFoldedPiece)
-        /// The component in the editor's tray.
+        /// A command's button in the editor's tray.
         case picture(BrowserLayoutComponentPicture)
         /// Its mark across a row of a preset's picture.
         case rowMark
