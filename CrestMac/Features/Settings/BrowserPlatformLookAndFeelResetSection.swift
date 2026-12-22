@@ -8,7 +8,7 @@ struct BrowserPlatformLookAndFeelResetSection: View {
     var body: some View {
         BrowserLookAndFeelResetFooter(resetAppearance: resetAppearance) {
             BrowserMacDockTile.shared.resetIcon()
-            BrowserMacDockTile.shared.keep(.standard)
+            BrowserMacDockTile.shared.keep(.system)
         }
     }
 }
