@@ -21,11 +21,4 @@ final class BrowserShortcutTests: XCTestCase {
                 is BrowserShortcutAssigned)
         XCTAssertEqual(store.command(for: event, isEnabled: { _ in true }), .newTab)
     }
-
-    private func special(
-        _ key: ShortcutSpecialKey,
-        _ modifiers: ShortcutModifiers
-    ) -> BrowserShortcut {
-        BrowserShortcut(key: .special(key), modifiers: modifiers)
-    }
 }

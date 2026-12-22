@@ -514,6 +514,7 @@ public sealed partial class BrowserContractsTests {
         var all = Guid.NewGuid();
         device.Send(new ClearCurrentTabs(device.Workspace, window, fixture.Space, all));
         Assert.Equal(fixture.Pinned, device.Tab(window, fixture.Space));
+        Assert.Equal([fixture.Resident], device.Authority.Current.KnownSpace(fixture.Other).Tabs.Select(tab => tab.Id));
         device.Send(new RestoreClearedTabs(device.Workspace, window, fixture.Space, all));
         Assert.Equal(restored.Tabs.Select(tab => tab.Id), device.Authority.Current.KnownSpace(fixture.Space).Tabs.Select(tab => tab.Id));
         Assert.Equal(fixture.Open, device.Tab(window, fixture.Space));

@@ -51,10 +51,6 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
         let draggedFrame = CGRect(x: 8, y: 110, width: 374, height: 44)
         let neighbourFrame = CGRect(x: 8, y: 154, width: 374, height: 44)
 
-        var pointerOverNeighbour: CGPoint {
-            CGPoint(x: neighbourFrame.midX, y: neighbourFrame.midY)
-        }
-
         /// Lets every expiry already armed start its wait, moves the clock on
         /// by `duration`, then lets every expiry it woke run on the main actor
         /// before the test reads the state.

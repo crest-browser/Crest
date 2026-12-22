@@ -3,10 +3,8 @@ import XCTest
 
 @testable import Crest
 
-/// The shared coordinator's behaviour, driven through a recording platform port
-/// so the guards are tested apart from what either shell does afterwards. The
-/// windowed shell's own binding is covered at the bottom; the compact shell's
-/// is covered by `MobileBrowserSidebarUtilityCoordinatorTests`.
+/// Which downloads a sidebar action may touch: only those of the exact profile
+/// the shown, unlocked Space uses.
 @MainActor
 final class BrowserSidebarUtilityCoordinatorTests: XCTestCase {
     func testDownloadPolicyRequiresExactSelectedUnlockedProfileOwnership() {
@@ -103,24 +101,6 @@ final class BrowserSidebarUtilityCoordinatorTests: XCTestCase {
             placement: .current,
             lastActivatedAt: Date(timeIntervalSince1970: 1_700_000_000)
         )
-        let archivedTab = TabState.Seed(
-            id: Self.uuid(2),
-            title: "Archived",
-            url: URL(string: "about:blank#archived"),
-            placement: .current,
-            lastActivatedAt: Date(timeIntervalSince1970: 1_700_000_001)
-        )
-        let archived = ArchivedTabState.Seed(
-            tab: archivedTab,
-            archivedAt: Date(timeIntervalSince1970: 1_700_000_002),
-            reason: .closed
-        )
-        let history = HistoryEntryState(
-            url: URL(fileURLWithPath: "/crest-sidebar-history"),
-            title: "History",
-            firstVisitedAt: Date(timeIntervalSince1970: 1_700_000_003),
-            lastVisitedAt: Date(timeIntervalSince1970: 1_700_000_003)
-        )
         let source = SpaceState.Seed(
             id: Self.uuid(3),
             profileID: Self.uuid(4),
@@ -129,8 +109,6 @@ final class BrowserSidebarUtilityCoordinatorTests: XCTestCase {
             accent: .indigo,
             folders: [],
             tabs: [selectedTab],
-            archivedTabs: [archived],
-            history: [history],
             accessPolicy: isProtected ? .deviceOwnerAuthentication : .open
         )
         let destination = SpaceState.Seed(
@@ -143,23 +121,13 @@ final class BrowserSidebarUtilityCoordinatorTests: XCTestCase {
             tabs: []
         )
         let browser = BrowserStore(seed: SessionState.Seed(spaces: [source, destination]))
-        let downloadCenter = BrowserDownloadCenter()
-        let downloadItemID = downloadCenter.begin(
-            profileID: source.profileID,
-            filename: "Crest.dmg",
-            createdAt: Date(timeIntervalSince1970: 1_700_000_004)
-        )
         return Context(
             browser: browser,
-            downloadCenter: downloadCenter,
-            downloadItemID: downloadItemID,
             access: BrowserSpaceAccessController(
                 authenticator: AcceptingAuthenticator()
             ),
             source: source,
-            destination: destination,
-            archived: archived,
-            history: history
+            destination: destination
         )
     }
 
@@ -183,13 +151,9 @@ final class BrowserSidebarUtilityCoordinatorTests: XCTestCase {
 
     private struct Context {
         let browser: BrowserStore
-        let downloadCenter: BrowserDownloadCenter
-        let downloadItemID: UUID
         let access: BrowserSpaceAccessController
         let source: SpaceState.Seed
         let destination: SpaceState.Seed
-        let archived: ArchivedTabState.Seed
-        let history: HistoryEntryState
     }
 
     private final class AcceptingAuthenticator: BrowserDeviceAuthenticating {
