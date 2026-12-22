@@ -36,6 +36,7 @@ struct BrowserSpaceGroupMenuItems: View {
                     requestGroupChange(separation)
                 }
             }
+            .disabled(browser.isDeleting(space.id))
         }
         if browser.canJoinGroup(space), !browser.joinableGroups(for: space).isEmpty {
             Menu("Make Sub-Space of", systemImage: "square.on.square") {

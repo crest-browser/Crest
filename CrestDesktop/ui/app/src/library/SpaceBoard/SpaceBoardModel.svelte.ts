@@ -199,7 +199,7 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
 
     /** Whether a Space may be added: never in a workspace kept for the moment only (Mac `isTemporaryWorkspace`). */
     public get addsSpaces(): boolean {
-        return this.session.state.workspaces.get(this.session.workspaceId)?.kind.keepsFile ?? false;
+        return this.workspace?.kind.keepsFile ?? false;
     }
 
     /** Whether a Space's settings show beside its card. */
@@ -266,16 +266,19 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
         return this.spaces.find((space) => space.id === spaceId);
     }
 
-    /** The Spaces the board shows, as the window keeps them. */
-    private readonly spaces = $derived.by(() => this.source.spaces);
+    /** The workspace whose Spaces the board shows. */
+    private readonly workspace = $derived(this.session.state.workspaces.get(this.session.workspaceId));
 
-    /** The groups the workspace's Spaces form. */
-    private readonly spaceGroups = $derived(this.session.state.workspaces.get(this.session.workspaceId)?.spaceGroups);
+    /** The Spaces the board shows, as the window keeps them: every one not being deleted, as the Mac's `availableSpaces`. */
+    private readonly spaces = $derived.by(() => {
+        const deleting = new Set(this.workspace?.spaceDeletions.map((deletion) => deletion.spaceId));
+        return this.source.spaces.filter((space) => !deleting.has(space.id));
+    });
 
     /** The groups of the Spaces the board shows, each primary then its Sub-Spaces. */
     public readonly groups = $derived.by(() => {
         const shown = new Set(this.spaces.map((space) => space.id));
-        return (this.spaceGroups ?? [])
+        return (this.workspace?.spaceGroups ?? [])
             .map((group) => group.members.map((member) => member.spaceId).filter((spaceId) => shown.has(spaceId)))
             .filter((group) => group.length > 0);
     });
