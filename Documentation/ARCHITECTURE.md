@@ -7,8 +7,8 @@ From Crest 0.7, browser rules live in a portable .NET core and pages render thro
 ## Source map
 
 ```text
-CrestCore/            Portable .NET core: session, sync, access and policy rules
-CrestContracts/       C ABI header and native ABI test for the core library
+CrestCore/             Portable .NET core: session, sync, access and policy rules
+CrestContracts/        C ABI header and native ABI test for the core library
 CrestShared/
   Application/       Cross-platform coordination and stores
   DesignSystem/      Tokens, reusable components, and modifiers
@@ -16,10 +16,20 @@ CrestShared/
   Features/          Shared feature presentation by user purpose
   Infrastructure/    Core adapters, engine ports, WebKit adapter, Keychain, and sync transport
   Resources/         Localizations, privacy manifest, and app icon
-CrestMac/             macOS app, page host, WebKit adapter, commands, and presentation
-CrestDesktop/         Svelte desktop interface, development bridge, and Windows installer
-CrestMobile/          iPhone/iPad app, adaptive chrome, and WebKit host
-CrestEngines/Chromium Chromium host overlay, patches, and Chromium adapter
+CrestMac/              macOS app, page host, WebKit adapter, commands, and presentation
+CrestMobile/           iPhone/iPad app, adaptive chrome, and WebKit host
+CrestDesktop/          Svelte desktop interface, development bridge, and Windows installer
+CrestEngines/Chromium/ Chromium host overlay, patches, and Chromium adapter
+CrestAgents/           Agent protocol and tool definitions the Mac app and its helper share
+CrestAgentHelper/      crest-browser, the Mac command-line helper agents reach Crest through
+CrestDockTilePlugin/   Mac Dock plug-in that draws the chosen app icon
+CrestShareExtension/   iPhone/iPad share sheet extension
+CrestTests/            Mac app tests
+CrestMobileTests/      iPhone/iPad app tests
+Config/                Version, signing, dependency, and architecture-check settings
+Documentation/         Contributor documentation and release notes
+HelpCenter/            Crest Help pages
+ThirdParty/            License notices for bundled software and data
 ```
 
 `project.yml` is the target and build-setting source of truth. XcodeGen produces `Crest.xcodeproj`.

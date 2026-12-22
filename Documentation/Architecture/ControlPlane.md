@@ -427,7 +427,7 @@ sample Spaces before publication.
 Device builds of `CrestMobileNativeCore` request CloudKit without the
 production browser entitlement. For macOS provisioning, build
 `CrestNativeCore` with
-`CREST_NATIVE_CORE_ENTITLEMENTS=CrestNative/Apple/Composition/MacCloudReview.entitlements`.
+`CREST_NATIVE_CORE_ENTITLEMENTS=CrestMac/Configuration/MacCloudReview.entitlements`.
 Chromium packaging accepts the resulting profile through
 `--provisioning-profile`, validates the identity and CloudKit grant, embeds the
 profile and keeps Chromium's runtime entitlements. The review package uses the
