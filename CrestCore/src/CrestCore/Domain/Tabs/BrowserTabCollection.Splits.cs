@@ -90,7 +90,7 @@ public sealed partial class BrowserTabCollection {
         var tab = Tab(id);
         if (tab.SplitGroupId is null) return;
         var members = SplitMembers(id);
-        if (members.Count > 2 && members[^1] != tab) {
+        if (members.Count > SplitGroupState.MinimumMembers && members[^1] != tab) {
             tabs.Remove(tab);
             tabs.Insert(tabs.IndexOf(members[^1]) + 1, tab);
         }

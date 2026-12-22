@@ -17,8 +17,7 @@ internal sealed record SessionDraft(int Ordinal, string? Name, IReadOnlyList<Ses
     #region Static Variables
 
     /// The most tabs one window or Space brings.
-    public const int MaximumTabs = BrowserDataSpace.MaximumTabs;
-
+    public const int MaximumTabs = BrowserTabCollection.MaximumTabs;
 
     #endregion
 
