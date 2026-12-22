@@ -30,17 +30,6 @@ extension BrowserStore {
         return true
     }
 
-    func pinTab(_ id: UUID) {
-        guard let tab = shownSpace?.shownTab(id), tab.placement != .pinned else { return }
-        _ = try? togglePin(id)
-    }
-
-    func saveTab(_ id: UUID) {
-        let folderID = shownSpace?.folders.models.first { $0.location == .saved }?.id
-        guard let tab = shownSpace?.shownTab(id), tab.placement != .saved || tab.folderID != folderID else { return }
-        moveTab(id, to: .saved, folderID: folderID)
-    }
-
     @discardableResult
     func moveTab(
         _ id: UUID,

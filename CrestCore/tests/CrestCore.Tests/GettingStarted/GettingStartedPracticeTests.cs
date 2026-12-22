@@ -16,7 +16,7 @@ public sealed class GettingStartedPracticeTests {
         using var app = NewApp();
         var (workspaceId, windowId, spaceId) = OpenPractice(app);
 
-        // Pin Gmail moves Mail to Pinned; re-pinning is a no-op as `BrowserStore.pinTab`.
+        // Pin Gmail moves Mail to Pinned; re-pinning is a no-op.
         _ = app.Send(new PerformPracticeAction(workspaceId, windowId, PracticeAction.PinMail));
         var afterPin = PracticeSpace(app, workspaceId);
         Assert.Equal(TabPlacement.Pinned, TabByUrl(afterPin, PracticeTab.Mail).Placement);
@@ -61,7 +61,7 @@ public sealed class GettingStartedPracticeTests {
         Assert.Equal("Weekends", nestedParent.Title);
         Assert.Equal("Ideas", nestedChild.Title);
 
-        // SaveTrail when a saved folder already exists places Trail in the first saved folder, as Mac's `saveTab`.
+        // SaveTrail when a saved folder already exists places Trail in the first saved folder.
         _ = app.Send(new PerformPracticeAction(nestWorkspace, nestWindow, PracticeAction.SaveTrail));
         var trailInFolder = TabByUrl(PracticeSpace(app, nestWorkspace), PracticeTab.Trail);
         Assert.Equal(TabPlacement.Saved, trailInFolder.Placement);
