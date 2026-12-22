@@ -6,14 +6,23 @@ public sealed partial class ShortcutCommand {
     #region Static Variables
 
     public static readonly ShortcutCommand ToggleSidebar = new(Kinds.ToggleSidebar, name: "toggleSidebar",
-        ShortcutSection.View, title: "Show or Hide Sidebar", symbol: "sidebar.leading",
+        ShortcutSection.View, title: "Show or Hide Sidebar", symbol: "sidebar.left",
         shortcuts: Everywhere(Character("s", Command)), menuTitle: "Toggle Sidebar", paletteRest: 5,
         whenPageUsesKeys: ShortcutPreference.UseBoth,
         perform: run => run.Request(new ToggleSidebar()));
 
+    /// Hides every side and bar of one window until the pointer reaches its
+    /// edge, and brings them back as they were.
+    public static readonly ShortcutCommand TogglePageOnly = new(Kinds.TogglePageOnly, name: "togglePageOnly",
+        ShortcutSection.View, title: "Show Page Only", symbol: "rectangle.dashed",
+        shortcuts: [new(DevicePlatform.Desktop, Character("p", Command | Control), YieldsToOverrides: true)], menuTitle: "Page Only",
+        searchTerms: "page only focus hide chrome bars sidebar distraction", whenPageUsesKeys: ShortcutPreference.UseBoth,
+        supportedOn: platform => platform.SupportsLayoutEditor,
+        perform: run => run.Request(new TogglePageOnly()));
+
     // Ctrl+Y is Redo on Windows, which shows history on Ctrl+H.
     public static readonly ShortcutCommand ShowHistory = new(Kinds.ShowHistory, name: "showHistory", ShortcutSection.View,
-        title: "Show History", symbol: "clock", shortcuts: ElseOnWindows(Character("y", Command), Character("h", Command)),
+        title: "Show History", symbol: "clock.arrow.circlepath", shortcuts: ElseOnWindows(Character("y", Command), Character("h", Command)),
         searchTerms: "visited pages history", paletteRest: 3, whenPageUsesKeys: ShortcutPreference.UseBoth,
         perform: run => run.Request(new ToggleUtility(UtilitySurface.History)));
 
@@ -81,6 +90,14 @@ public sealed partial class ShortcutCommand {
         perform: run => {
             if (run.ShownSpace is { } space) run.TryCommit(new CollapseAllFolders(run.WorkspaceId, space.Id));
         });
+
+    /// Opens the layout editor over the window, where a person arranges the
+    /// chrome every window wears.
+    public static readonly ShortcutCommand CustomizeLayout = new(Kinds.CustomizeLayout, name: "customizeLayout",
+        ShortcutSection.View, title: "Customize Layout", symbol: "rectangle.3.group", menuTitle: "Customize Layout…",
+        searchTerms: "layout edit arrange toolbar sidebar side address bar top tab strip buttons pins corners spacing customize chrome rearrange",
+        supportedOn: platform => platform.SupportsLayoutEditor,
+        perform: run => run.Request(new PresentLayoutEditor()));
 
     #endregion
 }

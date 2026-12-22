@@ -3,10 +3,13 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// What a person chose for a split: its name, icon, tint and whether the sidebar
-/// shows it collapsed, each with the time it last changed so devices merge the fields
-/// independently. Membership stays on the tabs, whose <see cref="TabState.SplitGroupId"/>
-/// names this group.
+/// What a person chose for a split: its name, icon, tint, whether the sidebar
+/// collapses it under its header, whether a sidebar that can show splits in one
+/// row shows this one so, or as the device's Compact Splits says while no one
+/// chose, and whether a bar collapses it to its tabs' icons,
+/// each with the time it last changed so devices merge the fields independently.
+/// Membership stays on the tabs, whose <see cref="TabState.SplitGroupId"/> names
+/// this group.
 public sealed record SplitGroupState(
     Guid Id,
     string? CustomTitle = null,
@@ -16,7 +19,11 @@ public sealed record SplitGroupState(
     BrandColor? Tint = null,
     DateTimeOffset? TintModifiedAt = null,
     bool IsCollapsed = false,
-    DateTimeOffset? CollapseModifiedAt = null) {
+    DateTimeOffset? CollapseModifiedAt = null,
+    bool? IsCompact = null,
+    DateTimeOffset? CompactModifiedAt = null,
+    bool IsCollapsedToIcons = false,
+    DateTimeOffset? IconCollapseModifiedAt = null) {
     #region Static Variables
 
     /// The fewest tabs a split holds, and the fewest of one split a sidebar or
@@ -60,7 +67,9 @@ public sealed record SplitGroupState(
                 TitleModifiedAt = Normalized(group.TitleModifiedAt),
                 IconModifiedAt = Normalized(group.IconModifiedAt),
                 TintModifiedAt = Normalized(group.TintModifiedAt),
-                CollapseModifiedAt = Normalized(group.CollapseModifiedAt)
+                CollapseModifiedAt = Normalized(group.CollapseModifiedAt),
+                CompactModifiedAt = Normalized(group.CompactModifiedAt),
+                IconCollapseModifiedAt = Normalized(group.IconCollapseModifiedAt)
             };
             int index = groups.FindIndex(candidate => candidate.Id == group.Id);
             if (index < 0) { groups.Add(normalized); continue; }
@@ -73,6 +82,13 @@ public sealed record SplitGroupState(
                 normalized = normalized with { Tint = previous.Tint, TintModifiedAt = previous.TintModifiedAt };
             if (PreviousWins(previous.CollapseModifiedAt, normalized.CollapseModifiedAt))
                 normalized = normalized with { IsCollapsed = previous.IsCollapsed, CollapseModifiedAt = previous.CollapseModifiedAt };
+            if (PreviousWins(previous.CompactModifiedAt, normalized.CompactModifiedAt))
+                normalized = normalized with { IsCompact = previous.IsCompact, CompactModifiedAt = previous.CompactModifiedAt };
+            if (PreviousWins(previous.IconCollapseModifiedAt, normalized.IconCollapseModifiedAt))
+                normalized = normalized with {
+                    IsCollapsedToIcons = previous.IsCollapsedToIcons,
+                    IconCollapseModifiedAt = previous.IconCollapseModifiedAt
+                };
             groups[index] = normalized;
         }
         return [.. groups];

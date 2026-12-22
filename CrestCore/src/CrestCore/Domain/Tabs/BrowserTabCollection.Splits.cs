@@ -27,8 +27,12 @@ public sealed partial class BrowserTabCollection {
     }
 
     // Saved and pinned tabs remain durable shortcuts. Joining them creates
-    // current copies; the entire join is validated before changing either run.
-    public SplitJoin JoinSplit(Guid sourceId, Guid targetId, int? memberIndex, IIdSource ids, DateTimeOffset now) {
+    // current copies, unless `inPlace` forms the split in a saved target's own
+    // section, as a drop on its row in the sidebar does: there the target keeps
+    // its place and the source joins it, saved. The entire join is validated
+    // before changing either run.
+    public SplitJoin JoinSplit(Guid sourceId, Guid targetId, int? memberIndex, IIdSource ids, DateTimeOffset now,
+        bool inPlace = false) {
         var source = Tab(sourceId); var target = Tab(targetId);
         if (sourceId == targetId) throw new Rejected(new AlreadyInSplit(sourceId));
         if (source.Content.IsStartPage || target.Content.IsStartPage)
@@ -37,8 +41,9 @@ public sealed partial class BrowserTabCollection {
         bool sameGroup = targetMembers.Any(t => t.Id == sourceId);
         if (sameGroup && memberIndex is null) throw new Rejected(new AlreadyInSplit(sourceId));
         if (!sameGroup && targetMembers.Count >= SplitGroupState.MaximumMembers) throw new Rejected(new SplitLimitReached(SplitGroupState.MaximumMembers));
-        bool copyTarget = target.Placement.IsDurable && !sameGroup;
-        bool copySource = source.Placement.IsDurable && !sameGroup;
+        bool keepsSection = inPlace && target.Placement.IsDurable && target.Placement.HoldsSplits;
+        bool copyTarget = target.Placement.IsDurable && !sameGroup && !keepsSection;
+        bool copySource = source.Placement.IsDurable && !sameGroup && !keepsSection;
         int copyCount = (copyTarget ? targetMembers.Count : 0) + (copySource ? 1 : 0);
         if (tabs.Count + copyCount > MaximumTabs) throw new Rejected(new TabLimitReached(MaximumTabs));
 

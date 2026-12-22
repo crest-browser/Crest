@@ -122,7 +122,7 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
 
     /**
      * The Space the sidebar's chrome wears over the active one, as the Mac's
-     * SidebarChrome: the one the Space pager is on its way to.
+     * SpacePagerHeading: the one the Space pager is on its way to.
      */
     public readonly wornSpace = $derived.by(() => SpacePagerHeading.shared.worn(this.source.space, this.source.spaces));
 

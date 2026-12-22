@@ -80,7 +80,9 @@ extension BrowserMacShell {
         // extension's binding in the Space of the page in front: a key Quick
         // Window's page, a Peek, or the active tab. It goes ahead of the page,
         // as an extension's shortcut expects.
-        guard let page = pageActions?.commandPage else { return false }
+        guard let actions = pageActions, actions.passesUnclaimedKeys, let page = actions.commandPage else {
+            return false
+        }
         return engineHost.handleUnclaimedShortcut(event, page: page)
     }
 

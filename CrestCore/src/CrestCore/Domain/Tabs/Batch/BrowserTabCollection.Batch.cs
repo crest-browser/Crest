@@ -56,12 +56,13 @@ public sealed partial class BrowserTabCollection {
     /// Joins the selected tabs to the split of `target`, or of the first
     /// selected tab, at member `index` and on, and answers the last tab that
     /// joined, or `shown` when none had to, with the copies made for saved or
-    /// pinned tabs. A split copied into new tabs keeps its name, icon and tint.
+    /// pinned tabs, or none where `inPlace` forms the split in a saved target's
+    /// own section. A split copied into new tabs keeps its name, icon and tint.
     /// Refused with `WebPagesOnly` for a Start Page target, and
     /// `SplitNeedsTwoTabs` or `SplitLimitReached` for a split that would be
     /// too small or too large.
     public (Guid? Shown, IReadOnlyList<(Guid Source, Guid Copy)> Copies) SplitSelected(ResolvedSelection selection, Guid? target,
-        int? index, Guid? shown, IIdSource ids, DateTimeOffset now) {
+        int? index, Guid? shown, IIdSource ids, DateTimeOffset now, bool inPlace = false) {
         RequireSelectedTabs(selection);
         var targetId = target ?? selection.MemberIds[0];
         if (Tab(targetId).Content.IsStartPage) throw new Rejected(new WebPagesOnly(targetId));
@@ -74,7 +75,7 @@ public sealed partial class BrowserTabCollection {
         var insertion = index;
         foreach (var id in selection.MemberIds.Where(id => !existing.Contains(id))) {
             var group = Tab(targetId).SplitGroupId;
-            var joined = JoinSplit(id, targetId, insertion, ids, now);
+            var joined = JoinSplit(id, targetId, insertion, ids, now, inPlace);
             copies.AddRange(joined.Copies);
             shown = joined.SelectedTab;
             var targetCopy = joined.Copies.FirstOrDefault(pair => pair.Source == targetId);
@@ -198,12 +199,13 @@ public sealed partial class BrowserTabCollection {
         RequireSelectedTabs(selection);
         if (selection.Holds(tabId)) throw new Rejected(new InvalidFolderPlacement());
         var target = Tab(tabId);
-        if (target.Placement.IsDurable || target.FolderId is not null || target.SplitGroupId is not null || target.Content.IsStartPage)
+        if (!target.Placement.HoldsFolders || target.FolderId is not null || target.SplitGroupId is not null
+            || target.Content.IsStartPage)
             throw new Rejected(new InvalidFolderPlacement());
         Guid[] wrapped = [target.Id, .. selection.MemberIds];
         OrderSelected(wrapped);
-        var folder = MakeFolder(TabPlacement.Current, title, color, ids, isGroup);
-        FileTabs(wrapped, TabPlacement.Current, folder, now);
+        var folder = MakeFolder(target.Placement, title, color, ids, isGroup);
+        FileTabs(wrapped, target.Placement, folder, now);
         return folder;
     }
 

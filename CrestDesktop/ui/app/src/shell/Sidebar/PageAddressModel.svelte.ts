@@ -26,7 +26,7 @@ export interface PageAddressSource {
     readonly space: SpaceState;
     /**
      * The Space the field's chrome wears over a slide, whose lock hides the
-     * address as the slide sets off, as the Mac's SidebarChrome does; none
+     * address as the slide sets off, as the Mac's SpacePagerHeading does; none
      * where the field keeps to `space`.
      */
     readonly worn: SpaceState | undefined;

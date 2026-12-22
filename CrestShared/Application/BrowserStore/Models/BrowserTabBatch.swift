@@ -15,6 +15,9 @@ struct BrowserTabBatch {
     /// The Space the action moves the tabs to, which the window follows them
     /// to when the core moves it there.
     let destination: BrowserSpaceRuntimeAssignment?
+    /// How many tabs the action pins in the Space the window shows, which
+    /// the window's layout may have no room for.
+    var pins = 0
 
     // MARK: - Initializers
 

@@ -260,7 +260,7 @@ extension EnvironmentValues {
 /// Measures a row only while a drop landing is waiting to reveal it, keeping
 /// idle and scrolling rows free of an extra `onGeometryChange` observer while
 /// preserving `content`'s structural view identity across reveal and handoff.
-private struct BrowserSidebarLandingReadinessObserver: ViewModifier {
+struct BrowserSidebarLandingReadinessObserver: ViewModifier {
     let landingRevealID: UUID?
     let state: BrowserSidebarReorderState
 
