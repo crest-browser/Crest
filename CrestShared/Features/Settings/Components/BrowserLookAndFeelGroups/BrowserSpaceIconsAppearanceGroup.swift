@@ -1,31 +1,19 @@
 import SwiftUI
 
 /// How the Space switcher shows every Space, as a preview button for icons
-/// and one for dots, and how icons are sized where the page keeps that.
-///
-/// In More Customization the group holds only the sizing rows, which show
-/// while Space icons are icons.
+/// and one for dots.
 struct BrowserSpaceIconsAppearanceGroup: View {
     // MARK: - Variables
 
-    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
-    @Environment(\.browserAppearanceSettingFilter) private var filter
+    private let appearance = BrowserDeviceAppearanceStore.shared
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // MARK: - Actions - Drawing
 
     var body: some View {
-        let showsSizing = filter.shows(.spaceIconSize) && !appearance.spaceIcons.showsDots
-        if !filter.isMore || showsSizing {
-            CrestSettingsGroup("Space icons", settings: settings(showsSizing: showsSizing)) {
-                if !filter.isMore {
-                    choices
-                }
-                if showsSizing {
-                    sizing
-                }
-            }
+        CrestSettingsGroup("Space icons", settings: [display]) {
+            choices
         }
     }
 
@@ -61,22 +49,6 @@ struct BrowserSpaceIconsAppearanceGroup: View {
         .padding(.vertical, CrestSpacing.medium)
     }
 
-    @ViewBuilder private var sizing: some View {
-        CrestSettingRow("Fit Space icons to sidebar", setting: fits.resettable("Fit Space icons to sidebar")) {
-            Toggle("Fit Space icons to sidebar", isOn: fits.binding)
-                .labelsHidden()
-                .accessibilityIdentifier("space-icons-fit-sidebar")
-        }
-        CrestSettingSlider(
-            "Space icon size",
-            value: scale,
-            range: BrowserSpaceIconSizing.scaleRange,
-            step: BrowserSpaceIconSizing.scaleStep,
-            identifier: "space-icon-size"
-        )
-        .disabled(appearance.spaceIconSizing.fitsStrip)
-    }
-
     // MARK: - Actions - Settings
 
     /// The look the previews wear: a house's, as a new Space's is.
@@ -90,28 +62,6 @@ struct BrowserSpaceIconsAppearanceGroup: View {
         CrestResettableSetting(title: "Space icons", isDefault: appearance.chosenSpaceIcons == nil) {
             appearance.chosenSpaceIcons = nil
         }
-    }
-
-    /// Whether the Space switcher fits its icons to the sidebar, or keeps the
-    /// size below.
-    private var fits: CrestSettingValue<Bool> {
-        CrestSettingValue(
-            Binding(
-                get: { appearance.spaceIconSizing.fitsStrip },
-                set: { appearance.spaceIconSizing = $0 ? .automatic : .manual }
-            ),
-            default: BrowserLookAndFeelDefaults.spaceIconSizing.fitsStrip
-        )
-    }
-
-    private var scale: CrestSettingValue<Double> {
-        CrestSettingValue($appearance.spaceIconScale, default: BrowserLookAndFeelDefaults.spaceIconScale)
-    }
-
-    private func settings(showsSizing: Bool) -> [CrestResettableSetting] {
-        (filter.isMore ? [] : [display])
-            + (showsSizing
-                ? [fits.resettable("Fit Space icons to sidebar"), scale.resettable("Space icon size")] : [])
     }
 }
 

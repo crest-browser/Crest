@@ -4,7 +4,6 @@ import SwiftUI
 struct BrowserSettingsAppearanceGroups: View {
     // MARK: - Variables
 
-    let browser: BrowserStore
     let space: BrowserSpaceAppearance?
     let showsInlinePreviews: Bool
     @Binding var showsMore: Bool
@@ -17,7 +16,6 @@ struct BrowserSettingsAppearanceGroups: View {
     // MARK: - Initializers
 
     init(browser: BrowserStore, space: BrowserSpaceAppearance?, showsInlinePreviews: Bool, showsMore: Binding<Bool>) {
-        self.browser = browser
         self.space = space
         self.showsInlinePreviews = showsInlinePreviews
         _showsMore = showsMore
@@ -82,7 +80,6 @@ struct BrowserSettingsAppearanceGroups: View {
             BrowserPlatformAddressBarSettingsSection()
         case .spaceIcons:
             BrowserSpaceIconsAppearanceGroup()
-                .environment(\.browserAppearanceSettingFilter, .page)
         case .appIcon:
             BrowserPlatformAppIconSettingsSection()
         case .moreCustomization:

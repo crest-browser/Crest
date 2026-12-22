@@ -5,7 +5,6 @@ import CoreGraphics
 /// The width itself is ``BrowserDeviceAppearanceStore/sidebarRevealWidth``.
 enum SidebarRevealWidthPreference {
     static let range: ClosedRange<Double> = 1...24
-    static let defaultValue = Double(BrowserCollapsedSidebarRevealMetrics.pointer.width)
 
     /// A stored value clamped to what the strip can usefully be, so a stale or
     /// hand-edited default never produces an unreachable or page-covering strip.
