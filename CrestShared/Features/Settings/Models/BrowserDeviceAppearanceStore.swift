@@ -276,7 +276,7 @@ final class BrowserDeviceAppearanceStore {
     }
     /// Where the windows show a page's address, navigation and site controls.
     /// Only the Mac offers the choice.
-    var addressBarPlacement: BrowserAddressBarPlacement {
+    var addressBarPlacement: AddressBarPlacement {
         didSet { saveSoon() }
     }
     /// How wide, in points, the strip along the window's edge is that shows a
@@ -361,7 +361,7 @@ final class BrowserDeviceAppearanceStore {
         didSet { saveSoon() }
     }
     /// Whether windows draw light, dark, or as the system does, stored by name.
-    var mode: BrowserAppearanceMode {
+    var mode: AppearanceMode {
         didSet { saveSoon() }
     }
     /// How far a dark appearance dims each Space's colors toward charcoal,
@@ -374,7 +374,7 @@ final class BrowserDeviceAppearanceStore {
     }
     /// Whether the Space switcher fits its icons to the sidebar or draws them
     /// at ``spaceIconScale``, stored by name.
-    var spaceIconSizing: BrowserSpaceIconSizing {
+    var spaceIconSizing: SpaceIconSizing {
         didSet { saveSoon() }
     }
     /// The size the Space switcher draws its icons at when it does not fit
@@ -384,11 +384,11 @@ final class BrowserDeviceAppearanceStore {
     }
     /// How the Space switcher shows Spaces as the person chose it, or nil
     /// for icons.
-    var chosenSpaceIcons: BrowserSpaceIconDisplay? {
+    var chosenSpaceIcons: SpaceIconDisplay? {
         didSet { saveSoon() }
     }
     /// How the Space switcher shows Spaces.
-    var spaceIcons: BrowserSpaceIconDisplay { chosenSpaceIcons ?? BrowserLookAndFeelDefaults.spaceIcons }
+    var spaceIcons: SpaceIconDisplay { chosenSpaceIcons ?? BrowserLookAndFeelDefaults.spaceIcons }
     /// The size tabs, pins and folders are drawn at, as a fraction of their
     /// usual size.
     var tabScale: Double {
@@ -396,7 +396,7 @@ final class BrowserDeviceAppearanceStore {
     }
     /// How much room the sidebar keeps between its rows, bars and sections,
     /// stored by name.
-    var sidebarSpacing: BrowserSidebarSpacing {
+    var sidebarSpacing: SidebarSpacing {
         didSet { saveSoon() }
     }
     /// How many pins a row holds at most; zero balances the rows.
@@ -493,7 +493,7 @@ final class BrowserDeviceAppearanceStore {
         revealsSidebarOnSpaceShortcut = chrome.bool(forKey: Self.shortcutRevealKey)
         sidebarOnRight = chrome.bool(forKey: BrowserChromeAppearancePreference.sidebarOnRightKey)
         addressBarPlacement =
-            BrowserAddressBarPlacement.named(
+            AddressBarPlacement.named(
                 chrome.string(forKey: BrowserChromeAppearancePreference.addressBarPlacementKey))
             ?? BrowserLookAndFeelDefaults.addressBarPlacement
         sidebarRevealWidth =
@@ -548,26 +548,26 @@ final class BrowserDeviceAppearanceStore {
             SurfaceTone.named(defaults.string(forKey: Self.surfaceToneKey))
             ?? BrowserLookAndFeelDefaults.surfaceTone
         mode =
-            BrowserAppearanceMode.named(defaults.string(forKey: Self.modeKey))
+            AppearanceMode.named(defaults.string(forKey: Self.modeKey))
             ?? BrowserLookAndFeelDefaults.appearanceMode
         darkSpaceDimming =
             (defaults.object(forKey: Self.darkSpaceDimmingKey) as? Double).flatMap {
                 $0.isFinite ? min(max($0, 0), 1) : nil
             } ?? BrowserLookAndFeelDefaults.darkSpaceDimming
         spaceIconSizing =
-            BrowserSpaceIconSizing.named(defaults.string(forKey: Self.spaceIconSizingKey))
+            SpaceIconSizing.named(defaults.string(forKey: Self.spaceIconSizingKey))
             ?? BrowserLookAndFeelDefaults.spaceIconSizing
         spaceIconScale =
             (defaults.object(forKey: Self.spaceIconScaleKey) as? Double).map {
-                Double(BrowserSpaceIconSizing.clamped($0))
+                AppearanceNumber.spaceIconScale.bounded($0)
             } ?? BrowserLookAndFeelDefaults.spaceIconScale
-        chosenSpaceIcons = BrowserSpaceIconDisplay.named(defaults.string(forKey: Self.spaceIconsKey))
+        chosenSpaceIcons = SpaceIconDisplay.named(defaults.string(forKey: Self.spaceIconsKey))
         tabScale =
             (defaults.object(forKey: BrowserSidebarDensityPreference.scaleKey) as? Double).flatMap {
                 $0.isFinite ? BrowserSidebarDensity.stepped($0) : nil
             } ?? BrowserLookAndFeelDefaults.tabScale
         sidebarSpacing =
-            BrowserSidebarSpacing.named(defaults.string(forKey: BrowserSidebarDensityPreference.spacingKey))
+            SidebarSpacing.named(defaults.string(forKey: BrowserSidebarDensityPreference.spacingKey))
             ?? BrowserLookAndFeelDefaults.sidebarSpacing
         pinColumns =
             defaults.object(forKey: BrowserSidebarDensityPreference.pinColumnsKey) as? Int
@@ -739,14 +739,14 @@ final class BrowserDeviceAppearanceStore {
         seed.tabs.hoverFill = tabs.hoverFill
         seed.address.fill = address.fill
         seed.address.border = address.border
-        seed.mode = AppearanceMode.named(mode.name) ?? .system
+        seed.mode = mode
         seed.surfaceMaterial = surfaceMaterial
         seed.surfaceTone = surfaceTone
-        seed.addressBarPlacement = AddressBarPlacement.named(addressBarPlacement.name) ?? .sidebar
-        seed.sidebarSpacing = SidebarSpacing.named(sidebarSpacing.name) ?? .standard
+        seed.addressBarPlacement = addressBarPlacement
+        seed.sidebarSpacing = sidebarSpacing
         seed.pinLayout = PinLayout.all.first { $0.preferredColumns == pinColumns } ?? .balanced
-        seed.spaceIconSizing = spaceIconSizing.contract
-        seed.spaceIcons = SpaceIconDisplay.named(chosenSpaceIcons?.name)
+        seed.spaceIconSizing = spaceIconSizing
+        seed.spaceIcons = chosenSpaceIcons
         seed.tabs.borders = tabs.borders
         seed.tabs.selectedTabStyle = tabs.selectedTabStyle
         seed.tabs.statusStyle = tabs.statusStyle
@@ -816,15 +816,14 @@ final class BrowserDeviceAppearanceStore {
         update(\.tabs.hoverFill, appearance.tabs.hoverFill)
         update(\.address.fill, appearance.address.fill)
         update(\.address.border, appearance.address.border)
-        update(\.mode, BrowserAppearanceMode.named(appearance.mode.name) ?? .standard)
+        update(\.mode, appearance.mode)
         update(\.surfaceMaterial, appearance.surfaceMaterial)
         update(\.surfaceTone, appearance.surfaceTone)
-        update(
-            \.addressBarPlacement, BrowserAddressBarPlacement.named(appearance.addressBarPlacement.name) ?? .standard)
-        update(\.sidebarSpacing, BrowserSidebarSpacing.named(appearance.sidebarSpacing.name) ?? .standard)
+        update(\.addressBarPlacement, appearance.addressBarPlacement)
+        update(\.sidebarSpacing, appearance.sidebarSpacing)
         update(\.pinColumns, appearance.pinLayout.preferredColumns)
-        update(\.spaceIconSizing, BrowserSpaceIconSizing.named(appearance.spaceIconSizing.name) ?? .standard)
-        update(\.chosenSpaceIcons, BrowserSpaceIconDisplay.named(appearance.spaceIcons?.name))
+        update(\.spaceIconSizing, appearance.spaceIconSizing)
+        update(\.chosenSpaceIcons, appearance.spaceIcons)
         update(\.tabs.borders, appearance.tabs.borders)
         update(\.tabs.selectedTabStyle, appearance.tabs.selectedTabStyle)
         update(\.tabs.statusStyle, appearance.tabs.statusStyle)

@@ -85,7 +85,7 @@ final class BrowserMacDockTile {
 
     /// Keeps every icon to `appearance`, or lets it follow the system's, and
     /// tells the Dock tile plug-in.
-    func keep(_ appearance: BrowserAppearanceMode) {
+    func keep(_ appearance: AppearanceMode) {
         defaults.set(appearance.name, forKey: BrowserMacAppIconAssets.appearancePreferenceKey)
         announce()
     }

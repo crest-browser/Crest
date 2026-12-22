@@ -39,7 +39,7 @@ struct BrowserLayoutSpaceWell: View {
     private var facts: LayoutSpaceWellFacts {
         LayoutSpaceWellFacts(
             segmentWidth: Double(baseStyle.minimumSegmentWidth), trackPadding: Double(baseStyle.trackPadding),
-            sizing: appearance.spaceIconSizing.contract, chosenScale: appearance.spaceIconScale)
+            sizing: appearance.spaceIconSizing, chosenScale: appearance.spaceIconScale)
     }
 
     // MARK: - Actions - Drawing

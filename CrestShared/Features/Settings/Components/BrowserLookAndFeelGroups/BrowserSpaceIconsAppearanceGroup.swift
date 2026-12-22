@@ -19,7 +19,7 @@ struct BrowserSpaceIconsAppearanceGroup: View {
 
     private var choices: some View {
         HStack(spacing: BrowserAppearancePreviewMetrics.spacing) {
-            ForEach(BrowserSpaceIconDisplay.all) { display in
+            ForEach(SpaceIconDisplay.all, id: \.self) { display in
                 CrestPreviewButton(
                     title: Text(display.title), isSelected: display == appearance.spaceIcons,
                     previewSize: BrowserSpaceIconsAppearanceMetrics.previewSize, faceSize: faceSize,

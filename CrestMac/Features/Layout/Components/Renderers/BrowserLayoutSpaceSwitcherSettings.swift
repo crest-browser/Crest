@@ -16,7 +16,7 @@ struct BrowserLayoutSpaceSwitcherSettings: View {
             set: { display in withAnimation(CrestMotion.styleChange) { appearance.chosenSpaceIcons = display } })
         BrowserLayoutSettingsSection(title: "Look") {
             Picker("Look", selection: display) {
-                ForEach(BrowserSpaceIconDisplay.all) { choice in
+                ForEach(SpaceIconDisplay.all, id: \.self) { choice in
                     Text(choice.title).tag(choice)
                 }
             }
@@ -33,7 +33,7 @@ struct BrowserLayoutSpaceSwitcherSettings: View {
                 readout: fixed ? appearance.spaceIconScale.formatted(.percent.precision(.fractionLength(0))) : nil
             ) {
                 Picker("Spaces", selection: sizing) {
-                    ForEach(BrowserSpaceIconSizing.all, id: \.self) { choice in
+                    ForEach(SpaceIconSizing.all, id: \.self) { choice in
                         Text(choice.title).tag(choice)
                     }
                 }

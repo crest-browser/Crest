@@ -280,7 +280,7 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
 
     // #region Actions - Track layout
 
-    /** BrowserSpaceIconSizing.automatic: the largest step from 1 down to half size at which every Space fits. */
+    /** SpaceIconSizing.automatic, as the Mac fits them: the largest step from 1 down to half size at which every Space fits. */
     private fittedScale(baseWidth: number, count: number, width: number, appearance: WindowAppearance): number {
         if (!appearance.current.spaceIconSizing.fitsStrip && !appearance.current.shownSpaceIcons.showsDots)
             return appearance.current.spaceIconScale;

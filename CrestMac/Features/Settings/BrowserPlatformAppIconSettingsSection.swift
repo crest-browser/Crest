@@ -18,7 +18,7 @@ struct BrowserPlatformAppIconSettingsSection: View {
     private var storedCustomIcon: Data?
     /// Whether every icon follows the system's appearance or keeps to one.
     @AppStorage(BrowserMacAppIconAssets.appearancePreferenceKey, store: BrowserMacDockTile.shared.defaults)
-    private var appearanceName = BrowserAppearanceMode.standard.name
+    private var appearanceName = AppearanceMode.system.name
     @State private var appearanceRevision = 0
     /// Whether the system draws every icon, as it does for the Clear and
     /// Tinted icon styles, leaving no colors or appearance to choose.
@@ -71,20 +71,21 @@ struct BrowserPlatformAppIconSettingsSection: View {
     }
 
     private var appearanceResettable: CrestResettableSetting {
-        CrestResettableSetting(title: "Appearance", isDefault: appearance == .standard) {
-            BrowserMacDockTile.shared.keep(.standard)
+        CrestResettableSetting(title: "Appearance", isDefault: appearance == .system) {
+            BrowserMacDockTile.shared.keep(.system)
         }
     }
 
-    /// The appearance every icon takes.
-    private var appearance: BrowserAppearanceMode {
-        BrowserMacAppIconAssets.appearance(named: appearanceName)
+    /// The appearance every icon takes: the system's when none is kept or
+    /// the kept name is unknown.
+    private var appearance: AppearanceMode {
+        AppearanceMode.named(appearanceName) ?? .system
     }
 
     /// Whether the icons show as on a light or a dark Dock, as the Dock
     /// itself decides.
     private var iconColorScheme: ColorScheme {
-        BrowserMacAppIconAssets.colorScheme(for: appearance)
+        appearance.colorScheme ?? BrowserMacAppIconAssets.systemColorScheme
     }
 
     /// The custom icon as kept, or Crest's own banners before a person
@@ -131,7 +132,7 @@ struct BrowserPlatformAppIconSettingsSection: View {
                 "Appearance",
                 selection: Binding(get: { appearance }, set: { BrowserMacDockTile.shared.keep($0) })
             ) {
-                ForEach(BrowserAppearanceMode.all, id: \.self) { mode in
+                ForEach(AppearanceMode.all, id: \.self) { mode in
                     Text(mode.title).tag(mode)
                 }
             }

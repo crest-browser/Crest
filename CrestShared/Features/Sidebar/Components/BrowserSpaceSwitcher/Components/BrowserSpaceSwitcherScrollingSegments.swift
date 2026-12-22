@@ -9,7 +9,7 @@ struct BrowserSpaceSwitcherScrollingSegments: View {
     let selectedSpaceID: UUID
     let reorderState: BrowserSidebarReorderState
     let metrics: BrowserSpacePickerMetrics
-    let iconSizing: BrowserSpaceIconSizing
+    let iconSizing: SpaceIconSizing
     let chosenIconScale: Double
     let selectSpace: (UUID) -> Void
 

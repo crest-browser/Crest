@@ -39,7 +39,7 @@ struct BrowserSidebarDensity: Equatable, Sendable {
     /// The setting as stored, before it is held to `scaleRange`.
     let value: Double
     /// The room kept between rows and between pins.
-    let spacing: BrowserSidebarSpacing
+    let spacing: SidebarSpacing
 
     /// The setting held to `scaleRange`, or 1 when it is not a number: the
     /// factor rows and pins take.
@@ -61,7 +61,7 @@ struct BrowserSidebarDensity: Equatable, Sendable {
 
     // MARK: - Initializers
 
-    init(_ value: Double, spacing: BrowserSidebarSpacing = .standard) {
+    init(_ value: Double, spacing: SidebarSpacing = .standard) {
         self.value = value
         self.spacing = spacing
     }

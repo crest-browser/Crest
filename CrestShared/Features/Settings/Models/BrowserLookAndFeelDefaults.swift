@@ -6,19 +6,19 @@ import Foundation
 /// so a default can no longer drift between the `@AppStorage` declaration that
 /// seeds a control and the migration code that seeds the store.
 enum BrowserLookAndFeelDefaults {
-    static let appearanceMode = BrowserAppearanceMode.standard
-    static let spaceIcons = BrowserSpaceIconDisplay.icons
+    static let appearanceMode = DeviceAppearance.default.mode
+    static let spaceIcons = DeviceAppearance.default.shownSpaceIcons
     static let darkSpaceDimming = 0.0
     static let windowBorderWidth = BrowserChromeAppearance.defaultBorderWidth
-    static let addressBarPlacement = BrowserAddressBarPlacement.standard
+    static let addressBarPlacement = DeviceAppearance.default.addressBarPlacement
     static let surfaceMaterial = DeviceAppearance.default.surfaceMaterial
     static let surfaceTone = DeviceAppearance.default.surfaceTone
     static let cornerRadius: Double = 10
     static let tabScale: Double = 1
-    static let sidebarSpacing = BrowserSidebarSpacing.standard
+    static let sidebarSpacing = DeviceAppearance.default.sidebarSpacing
     static let pinColumns = 0
     static let pinsFillRow = false
-    static let spaceIconSizing = BrowserSpaceIconSizing.standard
+    static let spaceIconSizing = DeviceAppearance.default.spaceIconSizing
     static let spaceIconScale: Double = 1
     /// How long, in milliseconds, the pointer rests on the window's edge
     /// before a hidden sidebar shows.

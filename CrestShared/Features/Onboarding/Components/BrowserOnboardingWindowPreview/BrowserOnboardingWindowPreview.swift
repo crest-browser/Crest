@@ -13,12 +13,12 @@ struct BrowserOnboardingWindowPreview<Page: View>: View {
     var editableName: Binding<String>? = nil
     var showsNameHint = false
     /// How the switcher shows the Spaces, or nil to show this Space alone.
-    var spaceIcons: BrowserSpaceIconDisplay? = nil
+    var spaceIcons: SpaceIconDisplay? = nil
     /// The look the other Spaces in the switcher wear, or nil for their own.
     var companionLook: SetupLook? = nil
     /// Where the window shows the address: in the sidebar, or in a bar along
     /// the top of the page card.
-    var addressBarPlacement = BrowserAddressBarPlacement.sidebar
+    var addressBarPlacement = AddressBarPlacement.sidebar
     @ViewBuilder let page: Page
 
     @State private var favicons = FaviconAssets()
@@ -208,7 +208,7 @@ extension BrowserOnboardingWindowPreview {
 
     /// The switcher with this Space shown, two Spaces in its group beside it
     /// and one on its own.
-    fileprivate func switcher(_ space: SpaceModel, icons: BrowserSpaceIconDisplay) -> some View {
+    fileprivate func switcher(_ space: SpaceModel, icons: SpaceIconDisplay) -> some View {
         let shades: [BrowserSpaceDot.Shade] = [.shown, .grouped, .grouped, .other]
         let members = [space] + companions
         return HStack(spacing: 0) {

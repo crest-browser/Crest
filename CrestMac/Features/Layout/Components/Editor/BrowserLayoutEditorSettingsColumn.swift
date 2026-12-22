@@ -77,7 +77,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
                 detail: shown.isCustomized ? Text("Arranged by you") : Text("The default layout"), goesBack: false)
             section("Spacing") {
                 Picker("Spacing", selection: spacing) {
-                    ForEach(BrowserSidebarSpacing.all) { spacing in
+                    ForEach(SidebarSpacing.all, id: \.self) { spacing in
                         Text(spacing.title).tag(spacing)
                     }
                 }
@@ -466,7 +466,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
 
     // MARK: - Actions - Reading
 
-    private var spacing: Binding<BrowserSidebarSpacing> {
+    private var spacing: Binding<SidebarSpacing> {
         Binding(get: { appearance.sidebarSpacing }, set: { appearance.sidebarSpacing = $0 })
     }
 
