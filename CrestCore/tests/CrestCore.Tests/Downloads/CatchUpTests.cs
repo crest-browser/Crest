@@ -33,7 +33,7 @@ public sealed class CatchUpTests {
         app.Report(engine, new EngineDownloadChanged(Transfer(profile, page, EngineDownloadState.AwaitingApproval,
             warning: EngineDownloadWarning.DangerousFile, token: "danger:file")));
         var asked = app.Drain();
-        var record = asked.OfType<DownloadUpdated>().Last().Download;
+        var record = asked.OfType<DownloadUpdated>().Last().Row.Download;
         var approval = asked.OfType<DownloadApprovalAsked>().Single();
 
         var caught = app.Query(new CatchUp()).Changes;
@@ -45,13 +45,15 @@ public sealed class CatchUpTests {
         Assert.Equal(["b", "a"], Assert.IsType<SiteControlExtensionOrderChanged>(caught[4]).Order.ExtensionIds);
         Assert.Equal(folder, Assert.Single(Assert.IsType<DownloadPreferencesChanged>(caught[5]).Spaces));
         Assert.Equal(page, Assert.IsType<PageOpened>(caught[6]).Page.Id);
-        Assert.Equal(new Change[] { new DownloadUpdated(record, 0), approval }, caught.Skip(7));
+        var updated = Assert.IsType<DownloadUpdated>(caught[7]);
+        Assert.Equal((record, 0), (updated.Row.Download, updated.Position));
+        Assert.Equal(approval, Assert.Single(caught.Skip(8)));
 
         // Once the person answers, the question no longer waits; the download stays.
         app.Send(new AnswerDownloadApproval(approval.PromptId, Approved: false));
         caught = app.Query(new CatchUp()).Changes;
         Assert.DoesNotContain(caught, change => change is DownloadApprovalAsked);
-        Assert.Equal(record.Id, Assert.IsType<DownloadUpdated>(Assert.Single(caught.Skip(7))).Download.Id);
+        Assert.Equal(record.Id, Assert.IsType<DownloadUpdated>(Assert.Single(caught.Skip(7))).Row.Download.Id);
     }
 
     [Fact]

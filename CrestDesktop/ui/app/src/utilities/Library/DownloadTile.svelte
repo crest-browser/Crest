@@ -41,7 +41,7 @@
 </script>
 
 {#snippet label()}
-    <LibraryTileLabel title={model.download.filename} subtitle={row.tileSubtitle}>
+    <LibraryTileLabel title={model.download.filename} subtitle={row.presentation.tileSubtitle}>
         {#snippet picture()}<span class="library-mark">
                 <DownloadThumbnail
                     presentation={row.presentation}

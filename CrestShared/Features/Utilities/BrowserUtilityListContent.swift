@@ -91,7 +91,7 @@ struct BrowserUtilityListContent: View {
                 BrowserUtilityListPresentation(
                     presentationRequest: isCovered ? nil : displayed?.request,
                     answer: displayed?.answer,
-                    downloads: isLocked ? [] : downloads,
+                    downloadRows: isLocked ? [] : browser.core.state.downloadRows,
                     actions: actions,
                     dismissOnBlankSpace: dismissOnBlankSpace,
                     layout: layout

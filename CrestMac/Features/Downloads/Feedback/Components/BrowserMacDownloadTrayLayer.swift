@@ -22,8 +22,8 @@ struct BrowserMacDownloadTrayLayer: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CrestSpacing.small) {
-            ForEach(shownDownloads) { download in
-                BrowserMacDownloadTrayCard(download: download, accent: accent) { tray.dismiss(download.id) }
+            ForEach(shownRows, id: \.download.id) { row in
+                BrowserMacDownloadTrayCard(row: row, accent: accent) { tray.dismiss(row.download.id) }
                     .transition(
                         reduceMotion
                             ? .opacity
@@ -42,7 +42,7 @@ struct BrowserMacDownloadTrayLayer: View {
 
     /// The records of the downloads the tray shows, oldest first. One whose
     /// record is gone is no longer drawn.
-    private var shownDownloads: [DownloadState] {
-        tray.downloadIDs.compactMap(downloadCenter.item)
+    private var shownRows: [DownloadRowPresentation] {
+        tray.downloadIDs.compactMap(downloadCenter.row)
     }
 }

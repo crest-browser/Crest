@@ -107,17 +107,13 @@ internal sealed class UtilityEntry {
 
     public static UtilityEntry FromDownload(DownloadState download, DevicePlatform platform) {
         var presentation = DownloadRowPresentation.Of(download, platform);
-        UtilityText tileSubtitle = download.Phase.IsComplete
-            ? TileSubtitleOf(new UtilityByteSizeText(download.Telemetry.BytesReceived, platform.Downloads.ByteSizeStyle),
-                download.CreatedAt)
-            : presentation.StatusText;
-        var row = new DownloadUtilityRow(download.Id, download.CreatedAt, presentation, tileSubtitle);
+        var row = new DownloadUtilityRow(download.Id, download.CreatedAt, presentation);
         return new(row, download.Filename, DownloadRowPresentation.SearchedStatusOf(download), downloadPhase: download.Phase, host: download.SourceHost);
     }
 
     /// A Library tile's line under its title: `lead`, then the time of day of
     /// `date`.
-    private static UtilityText TileSubtitleOf(UtilityText lead, DateTimeOffset date) =>
+    internal static UtilityText TileSubtitleOf(UtilityText lead, DateTimeOffset date) =>
         new UtilityJoinedText(TextJoinStyle.MiddleDot, [lead, new UtilityDateText(date, DateTextStyle.Time)]);
 
     #endregion

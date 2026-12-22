@@ -29,7 +29,6 @@ struct BrowserSidebarUtilityCoordinator {
             restoreArchivedTab: restoreArchivedTab,
             restoreSyncedTabs: restoreSyncedTabs,
             openHistoryEntry: openHistoryEntry,
-            downloadDestinations: platformActions.downloadDestinations,
             performDownloadAction: performDownloadAction
         )
     }
@@ -99,7 +98,7 @@ struct BrowserSidebarUtilityCoordinator {
 // MARK: - Actions - Downloads
 
 extension BrowserSidebarUtilityCoordinator: BrowserDownloadActionPerformer {
-    func openDownload(_ item: DownloadState, in destination: BrowserUtilityDownloadDestination) {
+    func openDownload(_ item: DownloadState, in destination: DownloadDestination) {
         platformActions.openFinishedDownload(item, destination)
     }
 

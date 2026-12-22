@@ -5,14 +5,22 @@ namespace CrestCore.Application;
 
 /// The downloads area: this run's download ledger and the changes each
 /// download intent publishes. An event that does not apply to a record's
-/// phase publishes nothing. Nothing here is persisted or synced.
+/// phase publishes nothing. Nothing here is persisted or synced. Each record
+/// is published as its row shows it on this device.
 public sealed class Downloads {
     #region Variables
 
     private readonly DownloadLedger ledger = new();
+    private readonly DevicePlatform platform;
 
     /// This run's downloads.
     internal DownloadLedger Ledger => ledger;
+
+    #endregion
+
+    #region Constructors
+
+    internal Downloads(DevicePlatform platform) => this.platform = platform;
 
     #endregion
 
@@ -23,8 +31,12 @@ public sealed class Downloads {
 
     /// Publishes `download` where the ledger holds it, when an event applied.
     internal void Updated(DownloadState? download, ChangeFeed changes) {
-        if (download is not null) changes.Publish(new DownloadUpdated(download, ledger.IndexOf(download.Id)));
+        if (download is not null) changes.Publish(Published(download, ledger.IndexOf(download.Id)));
     }
+
+    /// The change that gives a read model `download` at `position`.
+    internal DownloadUpdated Published(DownloadState download, int position) =>
+        new(DownloadRowPresentation.Of(download, platform), position);
 
     /// Publishes the downloads the ledger let go, when there are any.
     internal static void Removed(IReadOnlyList<Guid> downloadIds, ChangeFeed changes) {

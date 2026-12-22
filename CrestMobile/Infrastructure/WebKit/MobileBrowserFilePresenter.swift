@@ -5,12 +5,6 @@ import UIKit
 /// device without a Finder. A file staged in `temporaryDirectoryURL` for the
 /// export is removed once the person is done with it.
 struct MobileBrowserFilePresenter: BrowserFileDestinationOpener {
-    // MARK: - Static Variables
-
-    /// Where a finished download can go from its row, the first being where
-    /// the row itself takes it.
-    static let downloadDestinations: [BrowserUtilityDownloadDestination] = [.quickLook, .share, .files]
-
     // MARK: - Variables
 
     let dialogPresenter: MobileBrowserDialogPresenter

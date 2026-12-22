@@ -28,7 +28,7 @@ struct BrowserUtilityDownloadAction: Sendable {
     }
 
     /// Hands the finished file to `destination`.
-    static func open(_ itemID: UUID, _ destination: BrowserUtilityDownloadDestination) -> Self {
+    static func open(_ itemID: UUID, _ destination: DownloadDestination) -> Self {
         Self(itemID: itemID) { performer, item, _ in performer.openDownload(item, in: destination) }
     }
 

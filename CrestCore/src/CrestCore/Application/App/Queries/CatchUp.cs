@@ -54,7 +54,7 @@ public sealed record CatchUp(Guid? PrivateWorkspaceId = null) : Query<CaughtUp> 
             new DownloadPreferencesChanged(downloads),
             .. windows,
             .. pages,
-            .. app.Downloads.Ledger.Items.Select((download, position) => (Change)new DownloadUpdated(download, position)),
+            .. app.Downloads.Ledger.Items.Select((download, position) => (Change)app.Downloads.Published(download, position)),
             .. app.AskedQuestions.Waiting,
         ]);
     }

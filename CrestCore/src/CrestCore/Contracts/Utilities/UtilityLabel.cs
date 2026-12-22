@@ -28,7 +28,7 @@ public sealed class UtilityLabel {
     /// `BrowserUtilityPresentation.historyVisits(host:count:)`.
     public static readonly UtilityLabel HistoryVisits = new(name: "historyVisits", text: "%@ · %lld visits");
 
-    /// The status of a transfer its engine paused, as `BrowserDownloadRowPresentation` says it.
+    /// The status of a transfer its engine paused.
     public static readonly UtilityLabel Paused = new(name: "paused", text: "Paused");
 
     /// A transfer's rate, a size each second.

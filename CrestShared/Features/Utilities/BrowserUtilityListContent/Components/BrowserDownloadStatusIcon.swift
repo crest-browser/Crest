@@ -8,7 +8,7 @@ struct BrowserDownloadStatusIcon: View {
             Image(systemName: symbol).foregroundStyle(symbolStyle)
         } else if item.phase.isTransferring {
             ZStack {
-                Image(systemName: BrowserDownloadFileKind(filename: item.filename).symbol)
+                Image(systemName: DownloadFileKind(filename: item.filename).symbol)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 Circle().stroke(.secondary.opacity(CrestOpacity.progressTrack), lineWidth: 2)
@@ -29,13 +29,14 @@ struct BrowserDownloadStatusIcon: View {
         } else if item.phase.isLive {
             ProgressView().controlSize(.small)
         } else {
-            Image(systemName: BrowserDownloadFileKind(filename: item.filename).symbol)
+            Image(systemName: DownloadFileKind(filename: item.filename).symbol)
         }
     }
 
     /// The phase's tone, or the quiet secondary style when it has none.
     private var symbolStyle: AnyShapeStyle {
-        item.phase.tone.map { AnyShapeStyle($0.color) } ?? AnyShapeStyle(HierarchicalShapeStyle.secondary)
+        CrestStatusTone(item.phase.iconTone).map { AnyShapeStyle($0.color) }
+            ?? AnyShapeStyle(HierarchicalShapeStyle.secondary)
     }
 }
 
@@ -131,7 +132,7 @@ private struct BrowserDownloadFeedbackIcon: View {
 
     private var icon: some View {
         ZStack(alignment: .bottomTrailing) {
-            Image(systemName: BrowserDownloadFileKind(filename: filename).symbol)
+            Image(systemName: DownloadFileKind(filename: filename).symbol)
                 .font(.system(size: 21, weight: .medium))
                 .symbolRenderingMode(.hierarchical)
 

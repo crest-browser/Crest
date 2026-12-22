@@ -6,11 +6,9 @@ using Xunit;
 
 namespace CrestCore.Tests;
 
-/// Ported from `CrestTests/BrowserUtilityListTests.swift` and
-/// `CrestTests/BrowserSidebarUtilityCoordinatorTests.swift` to keep the
-/// profile-ownership, removal and Space-lock boundaries tested in the core,
-/// and the time sections of its lists: written by the generated codec, read
-/// back as a platform reads them.
+/// Which rows a utility list holds, by profile ownership, removal and Space
+/// lock, and the time sections it sets them in: written by the generated
+/// codec, read back as a platform reads them.
 public sealed class UtilityListTests {
     #region Static Variables
 

@@ -110,7 +110,6 @@ enum BrowserSidebarPreviewFixture {
             downloadCenter: downloadCenter,
             spaceAccess: spaceAccess,
             platformActions: BrowserSidebarUtilityPlatformActions(
-                downloadDestinations: [],
                 openHistoryEntry: { _, _ in },
                 selectRestoredTab: { _ in },
                 openFinishedDownload: { _, _ in },

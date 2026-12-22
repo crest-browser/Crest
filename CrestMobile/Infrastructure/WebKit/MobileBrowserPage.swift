@@ -656,7 +656,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         return try await enginePage.export(.pdf)
     }
 
-    func exportPDF(to destination: BrowserUtilityDownloadDestination) {
+    func exportPDF(to destination: DownloadDestination) {
         guard webView.url != nil else { return }
         let suggestedFilename = live.suggestedFilename(pathExtension: "pdf")
         Task { [weak self] in
@@ -683,7 +683,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         return try await enginePage.export(BrowserPageArchiveFormat.webArchive.exportFormat)
     }
 
-    func exportWebArchive(to destination: BrowserUtilityDownloadDestination) {
+    func exportWebArchive(to destination: DownloadDestination) {
         guard webView.url != nil else { return }
         let suggestedFilename = live.suggestedFilename(
             pathExtension: BrowserPageArchiveFormat.webArchive.pathExtension)

@@ -185,11 +185,11 @@ struct MobileSelectedPageActionPort {
         activePage?.addToHomeScreen(from: source)
     }
 
-    func exportPDF(to destination: BrowserUtilityDownloadDestination) {
+    func exportPDF(to destination: DownloadDestination) {
         activePage?.exportPDF(to: destination)
     }
 
-    func exportWebArchive(to destination: BrowserUtilityDownloadDestination) {
+    func exportWebArchive(to destination: DownloadDestination) {
         activePage?.exportWebArchive(to: destination)
     }
 

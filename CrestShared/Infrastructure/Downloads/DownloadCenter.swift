@@ -83,7 +83,12 @@ final class BrowserDownloadCenter: NSObject {
     }
 
     func item(_ itemID: UUID) -> DownloadState? {
-        items.first { $0.id == itemID }
+        row(itemID)?.download
+    }
+
+    /// The download `itemID` as its row shows it.
+    func row(_ itemID: UUID) -> DownloadRowPresentation? {
+        core.state.downloadRows.first { $0.download.id == itemID }
     }
 
     /// Sends one download intent. A refused intent changes nothing; the rule

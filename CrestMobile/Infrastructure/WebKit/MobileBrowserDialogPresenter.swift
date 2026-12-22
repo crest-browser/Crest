@@ -305,7 +305,7 @@ struct MobileBrowserDialogPresenter {
 
     /// Hands the finished download at `url` to `destination`, or says the
     /// file is gone when it is no longer there.
-    func openDownloadedFile(at url: URL, in destination: BrowserUtilityDownloadDestination) {
+    func openDownloadedFile(at url: URL, in destination: DownloadDestination) {
         guard FileManager.default.fileExists(atPath: url.path) else {
             BrowserNoticeCenter.shared.post(
                 .failure(String(localized: "Crest can’t find this file. It may have been moved or deleted.")))
@@ -317,7 +317,7 @@ struct MobileBrowserDialogPresenter {
     func exportDocument(
         _ data: Data,
         filename: String,
-        to destination: BrowserUtilityDownloadDestination
+        to destination: DownloadDestination
     ) async throws {
         let directoryURL = try await Task.detached(priority: .userInitiated) {
             let directoryURL = FileManager.default.temporaryDirectory

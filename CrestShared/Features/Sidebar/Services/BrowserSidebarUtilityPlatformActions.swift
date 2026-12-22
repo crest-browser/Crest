@@ -17,10 +17,6 @@ import Foundation
 /// closures its sidebar View is holding, and those are plain function values.
 @MainActor
 struct BrowserSidebarUtilityPlatformActions {
-    /// Where a finished download can be sent, in the order the surface offers
-    /// them. Plain data: the shells differ on the list, not on how it is read.
-    let downloadDestinations: [BrowserUtilityDownloadDestination]
-
     /// Opens a history entry in whatever "somewhere new" means for this shell.
     let openHistoryEntry: (URL, BrowserSpaceRuntimeAssignment) -> Void
 
@@ -29,7 +25,7 @@ struct BrowserSidebarUtilityPlatformActions {
 
     /// Hands a finished download to the destination the reader picked. Each
     /// shell checks that the file is really there in its own way.
-    let openFinishedDownload: (DownloadState, BrowserUtilityDownloadDestination) -> Void
+    let openFinishedDownload: (DownloadState, DownloadDestination) -> Void
 
     /// Stops a download that is still running.
     let cancelDownload: (UUID) -> Void

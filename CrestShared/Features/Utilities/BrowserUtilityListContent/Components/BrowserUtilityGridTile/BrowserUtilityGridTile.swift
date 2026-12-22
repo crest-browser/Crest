@@ -62,8 +62,8 @@ struct BrowserUtilityGridTile: View {
             .accessibilityIdentifier(BrowserUtilityAccessibilityID.historyRow(entry.id))
             .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
 
-        case .download(let download):
-            BrowserUtilityDownloadTile(download: download, assignment: assignment, actions: actions)
+        case .download(let row):
+            BrowserUtilityDownloadTile(row: row, assignment: assignment, actions: actions)
                 .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
         }
     }
@@ -96,13 +96,15 @@ struct BrowserUtilityGridTile: View {
 /// A download's tile: the file as it looks once finished, its progress while
 /// it arrives, and the control that pauses, resumes or retries it.
 private struct BrowserUtilityDownloadTile: View {
-    let download: DownloadState
+    let row: DownloadRowPresentation
     let assignment: BrowserSpaceRuntimeAssignment
     let actions: BrowserUtilityListActions
 
+    private var download: DownloadState { row.download }
+
     var body: some View {
         Group {
-            if let primaryDestination {
+            if let primaryDestination = row.primaryDestination {
                 Button {
                     actions.performDownloadAction(.open(download.id, primaryDestination), assignment)
                 } label: {
@@ -112,47 +114,30 @@ private struct BrowserUtilityDownloadTile: View {
                 .browserDownloadFilePickUp(download, style: .tile) {
                     actions.performDownloadAction(.open(download.id, primaryDestination), assignment)
                 }
-                .accessibilityLabel(Text(primaryDestination.title))
+                .accessibilityLabel(Text(verbatim: row.accessibilityLabel))
                 .accessibilityValue(Text(verbatim: download.filename))
             } else {
                 label
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(verbatim: download.filename))
+                    .accessibilityLabel(Text(verbatim: row.accessibilityLabel))
             }
         }
         .overlay(alignment: .topTrailing) {
             if !download.phase.isComplete {
-                BrowserDownloadRowAction(
-                    item: download,
-                    destinations: actions.downloadDestinations,
-                    perform: { actions.performDownloadAction($0, assignment) }
-                )
-                .padding(CrestSpacing.extraSmall)
+                BrowserDownloadRowAction(row: row, perform: { actions.performDownloadAction($0, assignment) })
+                    .padding(CrestSpacing.extraSmall)
             }
         }
         .accessibilityIdentifier(BrowserUtilityAccessibilityID.downloadRow(download.id))
     }
 
     private var label: some View {
-        BrowserUtilityGridTileLabel(title: download.filename, subtitle: subtitle) {
+        BrowserUtilityGridTileLabel(title: download.filename, subtitle: Text(verbatim: row.tileSubtitle)) {
             BrowserDownloadThumbnail(download: download, style: .tile)
-                .browserLibraryBadge(.download(download), size: BrowserLibraryBadge.tileSize, staysInside: true)
+                .browserLibraryBadge(.download(row), size: BrowserLibraryBadge.tileSize, staysInside: true)
                 .browserDownloadPickUpPicture()
         } badge: {
             EmptyView()
         }
-    }
-
-    private var primaryDestination: BrowserUtilityDownloadDestination? {
-        BrowserUtilityDownloadDestination.primary(for: download.phase, among: actions.downloadDestinations)
-    }
-
-    private var subtitle: Text {
-        guard download.phase.isComplete else {
-            return BrowserDownloadRowPresentation.resolve(item: download).statusText.view
-        }
-        let size = download.telemetry.bytesReceived.formatted(.byteCount(style: .file))
-        let time = download.createdAt.formatted(date: .omitted, time: .shortened)
-        return Text("\(size) · \(time)")
     }
 }

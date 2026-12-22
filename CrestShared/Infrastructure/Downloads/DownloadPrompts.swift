@@ -45,8 +45,9 @@ final class BrowserDownloadPrompts {
         self.resolveDestination = resolveDestination
         core.followPrompts(self)
         core.follow(DownloadUpdated.self, owner: self) { [weak self] updated in
-            guard !updated.download.phase.isLive else { return }
-            self?.downloadFolders.removeValue(forKey: updated.download.id)?.stopAccessingSecurityScopedResource()
+            let download = updated.row.download
+            guard !download.phase.isLive else { return }
+            self?.downloadFolders.removeValue(forKey: download.id)?.stopAccessingSecurityScopedResource()
         }
     }
 

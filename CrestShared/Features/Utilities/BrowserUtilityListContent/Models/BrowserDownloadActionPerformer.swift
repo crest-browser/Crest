@@ -5,7 +5,7 @@ import Foundation
 /// shell has confirmed the row's Space still owns `item`.
 @MainActor
 protocol BrowserDownloadActionPerformer {
-    func openDownload(_ item: DownloadState, in destination: BrowserUtilityDownloadDestination)
+    func openDownload(_ item: DownloadState, in destination: DownloadDestination)
     func retryDownload(_ item: DownloadState, matching assignment: BrowserSpaceRuntimeAssignment)
     func pauseDownload(_ item: DownloadState)
     func resumeDownload(_ item: DownloadState)

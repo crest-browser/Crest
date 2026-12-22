@@ -22,7 +22,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
 
     private readonly Lock gate = new();
     internal Lock Gate => gate;
-    private readonly Downloads downloads = new();
+    private readonly Downloads downloads;
     /// This device's windows and what each shows.
     private readonly Device device;
     /// The pages this device hosts, and the engines that host them.
@@ -95,6 +95,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         ArgumentNullException.ThrowIfNull(ids);
         this.clock = clock;
         this.ids = ids;
+        downloads = new(configuration.Platform);
         portability = new(configuration.ImportNames, clock, ids, installedImports ?? InstalledImportFolders.For(configuration));
         dataDeletions = new(engines, ids, clock);
         siteDataReads = new(engines, ids);

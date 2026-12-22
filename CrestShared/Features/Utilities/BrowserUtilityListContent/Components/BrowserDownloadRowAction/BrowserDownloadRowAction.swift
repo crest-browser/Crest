@@ -2,25 +2,21 @@ import Foundation
 import SwiftUI
 
 struct BrowserDownloadRowAction: View {
-    let item: DownloadState
-    let destinations: [BrowserUtilityDownloadDestination]
+    let row: DownloadRowPresentation
     let perform: (BrowserUtilityDownloadAction) -> Void
 
     /// Engine capabilities offer pause or recovery beside the phase's action.
     var body: some View {
-        if item.canPause {
-            actionButton(.pause) { perform(.pause(item.id)) }
-        } else if item.canResume {
-            actionButton(.resume) { perform(.resume(item.id)) }
-        }
-        let action = item.phase.primaryAction
-        if let request = action.request(for: item.id) {
+        if let action = row.secondaryAction, let request = action.request(for: row.download.id) {
             actionButton(action) { perform(request) }
+        }
+        if let request = row.primaryAction.request(for: row.download.id) {
+            actionButton(row.primaryAction) { perform(request) }
         } else {
             BrowserDownloadFinishedAction(
-                itemID: item.id,
-                action: action,
-                destinations: destinations,
+                itemID: row.download.id,
+                action: row.primaryAction,
+                destinations: row.finishedDestinations,
                 perform: perform
             )
         }
@@ -47,13 +43,10 @@ struct BrowserDownloadRowAction: View {
 
 #if DEBUG
     #Preview("Download actions") {
-        VStack {
-            BrowserDownloadRowAction(
-                item: BrowserUtilityListPreviewFixture.activeDownload, destinations: [], perform: { _ in })
-            BrowserDownloadRowAction(
-                item: BrowserUtilityListPreviewFixture.failedDownload, destinations: [], perform: { _ in })
-            BrowserDownloadRowAction(
-                item: BrowserUtilityListPreviewFixture.finishedDownload, destinations: [], perform: { _ in })
+        let core = CrestCore()
+        core.addShowcaseDownloads(profileID: BrowserUtilityListPreviewFixture.assignment.profileID)
+        return VStack {
+            ForEach(core.state.downloadRows, id: \.download.id) { BrowserDownloadRowAction(row: $0, perform: { _ in }) }
         }.padding()
     }
 #endif

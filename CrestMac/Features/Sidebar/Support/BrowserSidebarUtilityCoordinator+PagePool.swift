@@ -19,7 +19,6 @@ extension BrowserSidebarUtilityCoordinator {
             downloadCenter: pages.downloadCenter,
             spaceAccess: spaceAccess,
             platformActions: BrowserSidebarUtilityPlatformActions(
-                downloadDestinations: [.open, .revealInFinder],
                 openHistoryEntry: { url, assignment in
                     guard browser.openNewTab(url: url, matching: assignment) != nil
                     else { return }

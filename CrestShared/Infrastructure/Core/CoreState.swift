@@ -31,12 +31,14 @@ final class CoreState {
     @ObservationIgnored var workspacesStorage: [UUID: WorkspaceModel] = [:]
     /// The images tabs wear, which the platform keeps and the core never sees.
     let favicons = FaviconAssets()
-    /// This run's download records, newest first.
-    var downloads: [DownloadState] {
-        get { observed(\.downloadsStorage, as: \.downloads) }
-        set { publish(newValue, into: \.downloadsStorage, as: \.downloads) }
+    /// This run's downloads as their rows show them, newest first.
+    var downloadRows: [DownloadRowPresentation] {
+        get { observed(\.downloadRowsStorage, as: \.downloadRows) }
+        set { publish(newValue, into: \.downloadRowsStorage, as: \.downloadRows) }
     }
-    @ObservationIgnored private var downloadsStorage: [DownloadState] = []
+    @ObservationIgnored private var downloadRowsStorage: [DownloadRowPresentation] = []
+    /// This run's download records, newest first.
+    var downloads: [DownloadState] { downloadRows.map(\.download) }
     /// What each open window shows, by window. The dictionary changes only
     /// when a window opens or closes.
     var windows: [UUID: WindowStateModel] { observed(\.windowsStorage, as: \.windows) }

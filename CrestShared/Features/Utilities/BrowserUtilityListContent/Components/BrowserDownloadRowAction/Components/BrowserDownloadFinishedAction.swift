@@ -4,27 +4,17 @@ import SwiftUI
 struct BrowserDownloadFinishedAction: View {
     let itemID: UUID
     let action: DownloadRowAction
-    let destinations: [BrowserUtilityDownloadDestination]
+    let destinations: [DownloadDestination]
     let perform: (BrowserUtilityDownloadAction) -> Void
 
     var body: some View {
-        if destinations.count == 1, let destination = destinations.first {
-            Button(destination.title, systemImage: destination.symbol) {
-                perform(.open(itemID, destination))
-            }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
-            .frame(
-                width: BrowserUtilitySwitcherLayout.buttonSize,
-                height: BrowserUtilitySwitcherLayout.buttonSize
-            )
-        } else if !destinations.isEmpty {
+        if !destinations.isEmpty {
             ZStack {
                 Image(systemName: action.symbol)
                     .accessibilityHidden(true)
 
                 Menu {
-                    ForEach(destinations) { destination in
+                    ForEach(destinations, id: \.self) { destination in
                         Button(destination.title, systemImage: destination.symbol) {
                             perform(.open(itemID, destination))
                         }

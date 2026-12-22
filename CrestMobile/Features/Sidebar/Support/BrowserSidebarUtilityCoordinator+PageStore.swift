@@ -19,7 +19,6 @@ extension BrowserSidebarUtilityCoordinator {
             downloadCenter: pages.downloadCenter,
             spaceAccess: spaceAccess,
             platformActions: BrowserSidebarUtilityPlatformActions(
-                downloadDestinations: MobileBrowserFilePresenter.downloadDestinations,
                 openHistoryEntry: { url, _ in openURL(url) },
                 selectRestoredTab: selectTab,
                 openFinishedDownload: { item, destination in

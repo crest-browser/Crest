@@ -21,7 +21,7 @@ struct BrowserSidebarLibraryCorner {
     let stacked: [DownloadState]
     /// The downloads the button's list shows, nearest the button first: the
     /// piled files, then the newest others, whatever their phase.
-    let listed: [DownloadState]
+    let listed: [DownloadRowPresentation]
 
     private let downloadCenter: BrowserDownloadCenter
     private let actions: BrowserUtilityListActions
@@ -43,7 +43,7 @@ struct BrowserSidebarLibraryCorner {
         }
         assignment = BrowserSpaceRuntimeAssignment(space: space)
         stacked = badge.stackedIDs.compactMap(downloadCenter.item).filter { $0.finishedFileURL != nil }
-        listed = badge.listedIDs.compactMap(downloadCenter.item)
+        listed = badge.listedIDs.compactMap(downloadCenter.row)
     }
 
     // MARK: - Actions - Badge

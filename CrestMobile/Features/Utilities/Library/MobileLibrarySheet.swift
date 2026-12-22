@@ -102,7 +102,6 @@ struct MobileLibrarySheet: View {
             restoreArchivedTab: { tabID, _ in restoreArchivedTab(tabID) },
             restoreSyncedTabs: restoreSyncedTabs,
             openHistoryEntry: { entry, _ in openHistoryEntry(entry) },
-            downloadDestinations: MobileBrowserFilePresenter.downloadDestinations,
             performDownloadAction: performDownloadAction
         )
     }
@@ -164,7 +163,7 @@ struct MobileLibrarySheet: View {
 // MARK: - Actions - Downloads
 
 extension MobileLibrarySheet: BrowserDownloadActionPerformer {
-    func openDownload(_ item: DownloadState, in destination: BrowserUtilityDownloadDestination) {
+    func openDownload(_ item: DownloadState, in destination: DownloadDestination) {
         pages.openDownload(item.id, in: destination)
     }
 

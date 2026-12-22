@@ -1088,7 +1088,7 @@ public sealed class WindowPromptTests {
         var changes = desk.App.Send(answer);
         Assert.Contains(new PromptSettled(prompt), changes);
         Assert.Equal(new SettleDownloadDestination(prompt, path), desk.Binding.Commands[^1]);
-        Assert.Equal(new Uri(path).AbsoluteUri, changes.OfType<DownloadUpdated>().Last().Download.Destination);
+        Assert.Equal(new Uri(path).AbsoluteUri, changes.OfType<DownloadUpdated>().Last().Row.Download.Destination);
     }
 
     /// A Windows chooser must name a file or explicitly cancel. A refused
@@ -1171,7 +1171,7 @@ public sealed class WindowPromptTests {
 
         var changes = desk.App.Send(cancel);
         Assert.Contains(new PromptSettled(prompt), changes);
-        Assert.Equal(DownloadPhase.Canceled, changes.OfType<DownloadUpdated>().Single().Download.Phase);
+        Assert.Equal(DownloadPhase.Canceled, changes.OfType<DownloadUpdated>().Single().Row.Download.Phase);
         Assert.Equal(new CancelEngineDownload(profile, "7"), desk.Binding.Commands[^1]);
         Assert.Equal(new UnknownPrompt(prompt), Refusal(desk.App,
             new AnswerWindowPrompt(desk.Window, new AnswerDownloadDestination(prompt, Path: null))));

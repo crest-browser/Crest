@@ -536,7 +536,7 @@ final class MobileBrowserPageStore:
 
     /// Hands the finished download `itemID` to `destination`: Quick Look,
     /// the share sheet or the Files picker.
-    func openDownload(_ itemID: UUID, in destination: BrowserUtilityDownloadDestination) {
+    func openDownload(_ itemID: UUID, in destination: DownloadDestination) {
         guard let item = downloadCenter.item(itemID),
             item.phase.isComplete,
             let destinationURL = item.destinationURL
