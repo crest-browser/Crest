@@ -13,6 +13,7 @@ using static CrestCore.Tests.SyncFixtures;
 
 namespace CrestCore.Tests;
 
+[Collection(nameof(WallClockStorage))]
 public sealed class CloudSyncIntentTests {
     #region Static Variables
 

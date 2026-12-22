@@ -17,6 +17,7 @@ namespace CrestCore.Tests;
 
 /// The session file the core owns: the format earlier releases wrote, what
 /// is on disk when a call returns, and what a crash can and cannot lose.
+[Collection(nameof(WallClockStorage))]
 public sealed unsafe class SessionStorageTests {
     private static int wakes;
 
