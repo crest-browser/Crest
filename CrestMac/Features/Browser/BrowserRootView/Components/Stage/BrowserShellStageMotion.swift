@@ -27,7 +27,7 @@ struct BrowserShellStageMotion: Equatable {
         }
         docking = spring(CrestMotion.sidebarMorphTransition)
         floating = spring(CrestMotion.floatingPaneTransition)
-        crossing = .snappy(duration: CrestMotion.collectionTransition)
+        crossing = CrestMotion.collectionSpring
     }
 
     // MARK: - Actions - Choosing

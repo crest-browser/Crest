@@ -4,6 +4,9 @@ import SwiftUI
 enum CrestColor {
     static let selection = Color.primary.opacity(CrestOpacity.selection)
     static let chromeSurface = Color.primary.opacity(CrestOpacity.chromeSurface)
+    /// The place a lifted tile would land in, half as strong as a tile's own
+    /// fill.
+    static let quietChromeSurface = Color.primary.opacity(CrestOpacity.quietChromeSurface)
     static let hover = Color.primary.opacity(CrestOpacity.hover)
     static let subtleBorder = Color.primary.opacity(CrestOpacity.border)
     static let selectedBorder = Color.primary.opacity(CrestOpacity.selectedBorder)

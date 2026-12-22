@@ -189,10 +189,11 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     /// Lifts the cell off the canvas with a shadow, or sets it down.
     func elevate(_ isElevated: Bool) {
         guard let layer else { return }
-        layer.shadowColor = NSColor.black.cgColor
-        layer.shadowOpacity = isElevated ? 0.28 : 0
-        layer.shadowRadius = isElevated ? 14 : 0
-        layer.shadowOffset = CGSize(width: 0, height: isElevated ? -6 * direction : 0)
+        let elevation = CrestElevation.liftedPiece
+        layer.shadowColor = NSColor(elevation.color).cgColor
+        layer.shadowOpacity = isElevated ? Float(elevation.opacity) : 0
+        layer.shadowRadius = isElevated ? elevation.radius : 0
+        layer.shadowOffset = CGSize(width: 0, height: isElevated ? -elevation.y * direction : 0)
     }
 
     // MARK: - Actions - Moving

@@ -150,9 +150,8 @@ struct BrowserLayoutStripEntry: View {
         )
         // The folder, band and all, is the row a lift of it carries.
         .modifier(BrowserLayoutStripRow.band(item.row))
-        .animation(.spring(CrestMotion.selectionGlideSpring).unlessReducingMotion(reduceMotion), value: item.isOpen)
+        .animation(CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion), value: item.isOpen)
         .animation(
-            Animation.spring(CrestMotion.dragReorderSpring).unlessReducingMotion(reduceMotion),
-            value: holder?.reach(ofBand: itemID))
+            CrestMotion.dragReorder.unlessReducingMotion(reduceMotion), value: holder?.reach(ofBand: itemID))
     }
 }

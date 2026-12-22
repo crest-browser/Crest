@@ -412,6 +412,10 @@ public sealed class DesignMotion {
     public static readonly DesignMotion AddressSwap = new(
         name: "addressSwap", durationMilliseconds: 280, bounce: SnappyBounce);
 
+    /// Settings' sections trading places as one is dragged over another.
+    public static readonly DesignMotion SectionReorder = new(
+        name: "sectionReorder", durationMilliseconds: 100, bounce: SnappyBounce);
+
     /// Every motion token, in wire tag order.
     public static IReadOnlyList<DesignMotion> All { get; } = [
         Press, Surface, Hover, Selection, ColorPop, Step, Collection, DragPreview, DragSource, Navigation, Chrome,
@@ -424,7 +428,7 @@ public sealed class DesignMotion {
         Recovery, SidebarScrollBubble, DownloadFlightAppearance, DownloadFlightTravel, PeekTravel, PeekScrim,
         ReducedMotionFade, SpaceManagerCrossfade, SpaceManagerGather, SpaceBoardDeal, SpaceManagerFocus,
         DeveloperPress, DragReorder, SelectionGlide, PlateRowsOut, PlateSelection, PeekLinkMenu,
-        OnboardingPresentation, AddressSwap
+        OnboardingPresentation, AddressSwap, SectionReorder
     ];
 
     #endregion

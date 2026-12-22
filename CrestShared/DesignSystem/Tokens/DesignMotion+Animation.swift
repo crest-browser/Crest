@@ -14,8 +14,12 @@ extension DesignMotion {
     }
 
     var animation: Animation {
-        let animation = ease?.animation(duration: duration) ?? .spring(spring)
-        return delayMilliseconds.map { animation.delay(Double($0) / 1000) } ?? animation
+        delayMilliseconds.map { animationAfterDelay.delay(Double($0) / 1000) } ?? animationAfterDelay
+    }
+
+    /// The motion once its delay is over, for what waits the delay out itself.
+    var animationAfterDelay: Animation {
+        ease?.animation(duration: duration) ?? .spring(spring)
     }
 }
 

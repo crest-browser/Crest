@@ -37,6 +37,11 @@ struct CrestElevation: Hashable, Sendable {
     static let floatingSidebar = CrestElevation(.floatingSidebar)
     /// A window shown on its own over the room, such as setup's live window.
     static let window = CrestElevation(.window)
+    /// A piece the person lifts off the layout editor's canvas.
+    static let liftedPiece = CrestElevation(.liftedPiece)
+    /// A grabber on an edge a drag moves, reading on a Space's colors and on
+    /// the page alike.
+    static let grabber = CrestElevation(.grabber)
 
     // MARK: - Variables
 

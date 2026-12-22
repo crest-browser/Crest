@@ -25,7 +25,6 @@ struct BrowserLayoutStripStep: ViewModifier {
         let offset = holder?.offset(of: id) ?? .zero
         content
             .offset(offset)
-            .animation(
-                Animation.spring(CrestMotion.dragReorderSpring).unlessReducingMotion(reduceMotion), value: offset)
+            .animation(CrestMotion.dragReorder.unlessReducingMotion(reduceMotion), value: offset)
     }
 }

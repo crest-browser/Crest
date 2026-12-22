@@ -559,7 +559,7 @@ final class SidebarListSelector: NSView {
         guard let free = pins.first(where: { shares[$0] == 0 }) else { return }
         ground = pins.first(where: { surfaces[$0]?.style == tile.style }) ?? free
         draw(tile, at: ground)
-        self.motion?.blend(to: ground, at: now, along: .smooth(duration: CrestMotion.selectionGlideTransition))
+        self.motion?.blend(to: ground, at: now, along: CrestMotion.selectionGlideSpring)
         render()
     }
 

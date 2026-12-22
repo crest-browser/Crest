@@ -20,7 +20,7 @@ struct SidebarListSelectorPress: View {
             Image(systemName: "arrow.up")
                 .font(.system(size: 11, weight: .semibold))
                 .rotationEffect(.degrees(edge == .top ? 0 : 180))
-                .animation(turns ? .spring(CrestMotion.selectionGlideSpring) : nil, value: edge)
+                .animation(turns ? CrestMotion.selectionGlide : nil, value: edge)
                 .frame(width: SidebarListSelectorPose.Pill.arrowWidth)
                 .padding(.trailing, pill.inset)
                 .frame(width: pill.size.width, height: pill.size.height, alignment: .trailing)

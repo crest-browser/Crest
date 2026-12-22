@@ -59,8 +59,8 @@ struct BrowserTransientCardArrangement: Hashable, Identifiable, Sendable {
                 top: page.top + pointerMargin, leading: page.leading + pointerMargin,
                 bottom: page.bottom + pointerMargin, trailing: page.trailing + pointerMargin)
         },
-        cardCornerRadius: 15, cardBorderOpacity: 0.16, cardElevation: .floatingPage,
-        fadesScrim: true)
+        cardCornerRadius: CGFloat(DesignLayout.peekCardRadius.points), cardBorderOpacity: CrestOpacity.peekBorder,
+        cardElevation: .floatingPage, fadesScrim: true)
 
     /// A card filling a handheld screen's safe area, closed with the control
     /// bar beneath it or by tapping the ground its insets leave showing. The
@@ -101,8 +101,8 @@ struct BrowserTransientCardArrangement: Hashable, Identifiable, Sendable {
                 minimumVertical: 28
             )
         },
-        cardCornerRadius: 15, cardBorderOpacity: 0.18, cardElevation: .floatingPage,
-        fadesScrim: false)
+        cardCornerRadius: CGFloat(DesignLayout.peekCardRadius.points), cardBorderOpacity: 0.18,
+        cardElevation: .floatingPage, fadesScrim: false)
 
     // MARK: - Variables
 

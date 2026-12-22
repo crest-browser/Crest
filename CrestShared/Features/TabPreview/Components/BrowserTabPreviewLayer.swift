@@ -20,11 +20,6 @@ struct BrowserTabPreviewPlacement {
 /// pictures it keeps. A card a finger held its row for shows over a scrim,
 /// as a Peek does, which a tap takes down.
 struct BrowserTabPreviewLayer: View {
-    // MARK: - Static Variables
-
-    /// How dark the ground under a held card is, as under a Peek.
-    private static let heldScrimOpacity = 0.34
-
     // MARK: - Variables
 
     let preview: BrowserTabPreviewState
@@ -46,7 +41,7 @@ struct BrowserTabPreviewLayer: View {
             ZStack(alignment: .topLeading) {
                 if preview.shown?.isHeldByTouch == true {
                     BrowserTransientScrim(
-                        opacity: Self.heldScrimOpacity.scrimOpacity(reduceTransparency: reduceTransparency),
+                        opacity: CrestOpacity.peekScrim.scrimOpacity(reduceTransparency: reduceTransparency),
                         allowsDismissal: true, fadesIn: true, dismiss: preview.dismiss
                     )
                     .transition(.opacity.animation(CrestMotion.hover))

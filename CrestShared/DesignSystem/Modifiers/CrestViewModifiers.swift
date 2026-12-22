@@ -17,7 +17,7 @@ private struct BrowserTabResidencyModifier: ViewModifier {
         let isDimmed = !isLoaded && BrowserDeviceAppearanceStore.shared.tabs.dimsUnloadedTabs
         content
             .saturation(isDimmed ? 0.3 : 1)
-            .opacity(isDimmed ? 0.5 : 1)
+            .opacity(isDimmed ? CrestOpacity.unloadedTab : 1)
     }
 }
 

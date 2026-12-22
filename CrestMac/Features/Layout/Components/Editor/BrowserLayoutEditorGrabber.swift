@@ -19,10 +19,6 @@ struct BrowserLayoutEditorGrabber: View {
     static let limit = CrestColor.danger
     /// The hairline round it.
     static let edge = CrestBrandPalette.ink.opacity(0.32)
-    /// Its shadow: how dark, how soft, and how far below it.
-    static let shadowOpacity: Double = 0.38
-    static let shadowRadius: CGFloat = 1
-    static let shadowDrop: CGFloat = 0.75
 
     // MARK: - Variables
 
@@ -41,6 +37,6 @@ struct BrowserLayoutEditorGrabber: View {
             .fill(isAtLimit ? Self.limit : isHeld ? Self.held : Self.rest)
             .overlay { Capsule().strokeBorder(Self.edge, lineWidth: CrestLayout.hairline) }
             .frame(width: isVertical ? thickness : length, height: isVertical ? length : thickness)
-            .shadow(color: .black.opacity(Self.shadowOpacity), radius: Self.shadowRadius, y: Self.shadowDrop)
+            .crestElevation(.grabber)
     }
 }

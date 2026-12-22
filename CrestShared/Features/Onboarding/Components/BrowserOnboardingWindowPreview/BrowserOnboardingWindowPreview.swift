@@ -43,7 +43,7 @@ struct BrowserOnboardingWindowPreview<Page: View>: View {
         .clipShape(.rect(cornerRadius: BrowserOnboardingWindowPreviewMetrics.cornerRadius, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: BrowserOnboardingWindowPreviewMetrics.cornerRadius, style: .continuous)
-                .strokeBorder(.primary.opacity(0.14), lineWidth: CrestLayout.hairline)
+                .strokeBorder(.primary.opacity(CrestOpacity.windowOutline), lineWidth: CrestLayout.hairline)
         }
         .crestElevation(.window)
         .environment(\.colorScheme, branding.colorScheme(over: colorScheme))

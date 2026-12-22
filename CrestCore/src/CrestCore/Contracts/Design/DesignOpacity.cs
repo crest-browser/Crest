@@ -29,6 +29,9 @@ public sealed class DesignOpacity {
     /// Translucent fill for resting chrome controls.
     public static readonly DesignOpacity ChromeSurface = new(name: "chromeSurface", alpha: 0.055);
 
+    /// Half the chrome's fill, for the place a lifted tile would land in.
+    public static readonly DesignOpacity QuietChromeSurface = new(name: "quietChromeSurface", alpha: 0.0275);
+
     /// Subtle hairline border around controls and cards.
     public static readonly DesignOpacity Border = new(name: "border", alpha: 0.12);
 
@@ -153,7 +156,7 @@ public sealed class DesignOpacity {
         StatusSurface, ProminentStatusSurface, AddressLoading, PaletteAccent, PaletteAccentBorder, PaletteRow,
         CompletionRest, CompletionPeak, FailurePlate, QuietButtonRest, QuietButtonHover, QuietButtonPress,
         ProminentButtonRest, ProminentButtonPress, PeekScrim, OpaquePeekScrim, PeekBorder,
-        ShownGroupBorder, Scrim, WindowOutline, ProgressTrack
+        ShownGroupBorder, Scrim, WindowOutline, ProgressTrack, QuietChromeSurface
     ];
 
     #endregion

@@ -8,9 +8,15 @@ import SwiftUI
 /// chrome, flows, controls, and collection interactions never invent their own
 /// pacing. Anything longer belongs to native, system-owned motion.
 ///
-/// Never apply these animations directly. Route every Crest-authored animation
-/// through `Animation.unlessReducingMotion(_:)` so the
-/// system's Reduce Motion setting can drop the animation entirely:
+/// Never apply these animations directly, so the system's Reduce Motion
+/// setting can drop them entirely. An action plays its changes through
+/// `perform(_:_:)`, which reads the setting itself:
+///
+/// ```swift
+/// CrestMotion.perform(.collection) { move(dragged, target) }
+/// ```
+///
+/// A view's own animation goes through `Animation.unlessReducingMotion(_:)`:
 ///
 /// ```swift
 /// .animation(
@@ -37,6 +43,7 @@ enum CrestMotion {
     static let contentState = DesignMotion.contentState.animation
     static let contentReveal = DesignMotion.contentReveal.animation
     static let palette = DesignMotion.palette.animation
+    static let paletteOpening = DesignMotion.paletteOpening.animation
     static let recovery = DesignMotion.recovery.animation
     static let reloadTurnOut = DesignMotion.reloadTurnOut.animation
     static let reloadTurnIn = DesignMotion.reloadTurnIn.animation
@@ -55,10 +62,13 @@ enum CrestMotion {
     static let onboardingHandOver = DesignMotion.onboardingHandOver.animation
     static let setupChips = DesignMotion.setupChips.animation
     static let setupChipFeedback = DesignMotion.setupChipFeedback.animation
+    static let guideChapter = DesignMotion.guideChapter.animation
+    static let guideStage = DesignMotion.guideStage.animation
 
     static let navigation = DesignMotion.navigation.animation
     static let contentNavigation = DesignMotion.contentNavigation.animation
     static let scrollAlignment = DesignMotion.scrollAlignment.animation
+    static let sidebarScrollBubble = DesignMotion.sidebarScrollBubble.animation
     static let chrome = DesignMotion.chrome.animation
     static let toolbar = DesignMotion.toolbar.animation
     static let floatingPane = DesignMotion.floatingPane.animation
@@ -74,10 +84,13 @@ enum CrestMotion {
     static let disclosure = DesignMotion.disclosure.animation
     static let dragPreview = DesignMotion.dragPreview.animation
     static let dragSource = DesignMotion.dragSource.animation
+    static let dragReorder = DesignMotion.dragReorder.animation
     static let selectionGlide = DesignMotion.selectionGlide.animation
     static let utilityFanReveal = DesignMotion.utilityFanReveal.animation
     static let spaceManagerFocus = DesignMotion.spaceManagerFocus.animation
     static let tabPreview = DesignMotion.tabPreview.animation
+    static let downloadFlightAppearance = DesignMotion.downloadFlightAppearance.animation
+    static let downloadFlightTravel = DesignMotion.downloadFlightTravel.animation
 
     static let peekEntrance = DesignMotion.peekEntrance.animation
     static let quickPeekEntrance = DesignMotion.peekScrim.animation
@@ -97,6 +110,7 @@ enum CrestMotion {
 
     static let quickPeekEntranceSpring = DesignMotion.peekScrim.spring
     static let chromeSpring = DesignMotion.chrome.spring
+    static let sidebarMorphSpring = DesignMotion.sidebarMorph.spring
     static let spaceSwipeSpring = DesignMotion.spaceSwipe.spring
     static let collectionSpring = DesignMotion.collection.spring
     static let disclosureSpring = DesignMotion.disclosure.spring
@@ -132,6 +146,7 @@ enum CrestMotion {
     static let plateMorphTransition = seconds(DesignMotion.plateMorphMilliseconds)
     static let wheelScrollTransition = seconds(DesignMotion.wheelScrollMilliseconds)
     static let boundaryShakeTransition = seconds(DesignMotion.boundaryShakeMilliseconds)
+    static let loadingShimmerTransition = seconds(DesignMotion.pageLoadingShimmerMilliseconds)
 
     // MARK: - Waits
 
@@ -142,6 +157,24 @@ enum CrestMotion {
     static let stopSymbolDelay = Duration.milliseconds(DesignMotion.stopSymbolDelayMilliseconds)
     static let loadingCueDelay = Duration.milliseconds(DesignMotion.pageLoadingCueMilliseconds)
     static let reloadFeedbackPhaseDuration = Duration.milliseconds(DesignMotion.reloadTurnOut.durationMilliseconds)
+
+    // MARK: - Actions - Playing
+
+    /// Makes `changes` with `motion`, or at once while the system asks to
+    /// reduce motion. It reads the setting itself, so an action that moves
+    /// something can't forget it.
+    @MainActor
+    static func perform(_ motion: DesignMotion, _ changes: () -> Void) {
+        withAnimation(motion.animation.unlessReducingMotion(reducesMotion), changes)
+    }
+
+    @MainActor private static var reducesMotion: Bool {
+        #if os(macOS)
+            NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        #else
+            UIAccessibility.isReduceMotionEnabled
+        #endif
+    }
 
     // MARK: - Actions - Plates
 

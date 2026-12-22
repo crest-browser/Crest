@@ -49,7 +49,7 @@ struct BrowserGettingStartedView: View {
             if isInBrowserWindow { Self.presentations += 1 }
         }
         .font(CrestTypography.supportingBody)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: chapter)
+        .animation(CrestMotion.guideChapter.unlessReducingMotion(reduceMotion), value: chapter)
     }
 
     /// One window keeps its identity as its position and width change between
@@ -78,7 +78,7 @@ struct BrowserGettingStartedView: View {
                     )
                     .offset(x: windowX, y: windowY)
             }
-            .animation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.9), value: chapter)
+            .animation(CrestMotion.guideStage.unlessReducingMotion(reduceMotion), value: chapter)
         }
         .frame(height: height + (chapter.showsLessons && !wide ? 310 : 0))
         .clipped()

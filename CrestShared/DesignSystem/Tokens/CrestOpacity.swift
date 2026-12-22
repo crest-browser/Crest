@@ -13,11 +13,17 @@ enum CrestOpacity {
     static let darkSelectionLift = DesignOpacity.darkSelectionLift.alpha
     static let darkSelectionBorder = DesignOpacity.darkSelectionBorder.alpha
     static let chromeSurface = DesignOpacity.chromeSurface.alpha
+    static let quietChromeSurface = DesignOpacity.quietChromeSurface.alpha
     static let border = DesignOpacity.border.alpha
     static let shownGroupBorder = DesignOpacity.shownGroupBorder.alpha
     static let windowOutline = DesignOpacity.windowOutline.alpha
     static let scrim = DesignOpacity.scrim.alpha
     static let dropSlot = DesignOpacity.dropSlot.alpha
+    static let unloadedTab = DesignOpacity.unloadedTab.alpha
+    static let folderWash = DesignOpacity.folderWash.alpha
+    static let folderBorder = DesignOpacity.folderBorder.alpha
+    static let peekScrim = DesignOpacity.peekScrim.alpha
+    static let peekBorder = DesignOpacity.peekBorder.alpha
     static let progressTrack = DesignOpacity.progressTrack.alpha
     static let disabledGlyph = DesignOpacity.disabled.alpha
     static let disabledControl = DesignOpacity.disabledControl.alpha

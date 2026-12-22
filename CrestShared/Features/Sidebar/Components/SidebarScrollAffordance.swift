@@ -59,7 +59,8 @@ struct SidebarScrollAffordance: ViewModifier {
                         position.scrollTo(
                             y: min(
                                 activity.metrics.maximumOffset,
-                                activity.metrics.offset + activity.metrics.viewportHeight * 0.85))
+                                activity.metrics.offset + activity.metrics.viewportHeight
+                                    * CGFloat(DesignMotion.sidebarScrollPageShare)))
                     }
                 }
             }
@@ -79,7 +80,7 @@ private struct SidebarScrollMetrics: Equatable {
 @Observable
 private final class SidebarScrollActivity {
     /// How long the indicator stays once scrolling stops.
-    private static let indicatorIdleDelay: Duration = .milliseconds(600)
+    private static let indicatorIdleDelay = Duration.milliseconds(DesignMotion.sidebarScrollIdleMilliseconds)
 
     @ObservationIgnored var contentHeight: CGFloat = 0 {
         didSet { updateHasMoreBelow() }
@@ -158,8 +159,6 @@ private struct SidebarScrollIndicator: View {
     private static let bubbleDrop: CGFloat = 5
     /// How strongly the scroll indicator's bar draws.
     private static let barOpacity = 0.45
-    /// How long the indicator and its bubble take to show or hide.
-    private static let fadeDuration: TimeInterval = 0.2
 
     let activity: SidebarScrollActivity
     let isDragging: Bool
@@ -188,7 +187,9 @@ private struct SidebarScrollIndicator: View {
                     cornerRadius: Self.bubbleDiameter / 2, restsOnMaterial: true,
                     hitOutset: (CrestLayout.minimumHitTarget - Self.bubbleDiameter) / 2)
             )
-            .scaleEffect(reduceMotion || showsBubble ? 1 : 0.5, anchor: .bottom)
+            .scaleEffect(
+                reduceMotion || showsBubble ? 1 : CGFloat(DesignMotion.sidebarScrollBubbleHiddenScale), anchor: .bottom
+            )
             .offset(y: reduceMotion || showsBubble ? Self.bubbleDrop : CrestLayout.minimumHitTarget + 8)
             .opacity(showsBubble ? 1 : 0)
             .allowsHitTesting(showsBubble)
@@ -198,7 +199,7 @@ private struct SidebarScrollIndicator: View {
         }
         // The stack fills the list, so the bubble stays at its foot.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .animation(reduceMotion ? nil : .easeInOut(duration: Self.fadeDuration), value: showsBubble)
+        .animation(CrestMotion.sidebarScrollBubble.unlessReducingMotion(reduceMotion), value: showsBubble)
         .clipped()
     }
 }
@@ -223,7 +224,9 @@ private struct SidebarScrollIndicatorBar: View {
                 .padding(.trailing, 3)
                 .offset(y: 4 + (track - height) * fraction)
                 .opacity(activity.showsIndicator && metrics.maximumOffset > 1 ? 1 : 0)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: activity.showsIndicator)
+                .animation(
+                    CrestMotion.sidebarScrollBubble.unlessReducingMotion(reduceMotion), value: activity.showsIndicator
+                )
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }

@@ -29,7 +29,7 @@ struct BrowserSpaceManagerStageMotion {
 
     /// The cards making room for one carried along the board, and one let go
     /// settling into its place.
-    var collection: Spring { .snappy(duration: CrestMotion.collectionTransition) }
+    var collection: Spring { CrestMotion.collectionSpring }
 
     // MARK: - Actions - Timing
 

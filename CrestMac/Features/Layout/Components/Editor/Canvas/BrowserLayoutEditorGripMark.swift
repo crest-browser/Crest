@@ -35,11 +35,7 @@ struct BrowserLayoutEditorGripMark: View {
                 fill,
                 style: StrokeStyle(lineWidth: thickness - 2 * CrestLayout.hairline, lineCap: .round, lineJoin: .round))
         }
-        .shadow(
-            color: .black.opacity(BrowserLayoutEditorGrabber.shadowOpacity),
-            radius: BrowserLayoutEditorGrabber.shadowRadius,
-            y: BrowserLayoutEditorGrabber.shadowDrop
-        )
+        .crestElevation(.grabber)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

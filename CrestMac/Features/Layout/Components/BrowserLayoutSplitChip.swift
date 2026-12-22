@@ -85,7 +85,7 @@ struct BrowserLayoutSplitChip: View {
             RoundedRectangle(cornerRadius: BrowserLayoutPlan.chipRadius, style: .continuous)
                 .strokeBorder(isShown ? CrestColor.shownGroupBorder : CrestColor.subtleBorder, lineWidth: 1.5)
         }
-        .animation(.spring(CrestMotion.selectionGlideSpring).unlessReducingMotion(reduceMotion), value: isCollapsed)
+        .animation(CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion), value: isCollapsed)
         .contextMenu { groupMenu }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Split View"))

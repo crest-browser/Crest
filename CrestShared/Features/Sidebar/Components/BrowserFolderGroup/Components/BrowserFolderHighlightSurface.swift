@@ -8,9 +8,6 @@ extension EnvironmentValues {
 
 /// Shared by live folder groups and the inline settings preview.
 struct BrowserFolderHighlightSurface: ViewModifier {
-    /// How strongly the edge round a folder's surface wears its color.
-    private static let edgeOpacity = 0.5
-
     let color: BrandColor
     let intensity: Double
     var textColorMode: SpaceTextColorMode = .automatic
@@ -57,7 +54,7 @@ struct BrowserFolderHighlightSurface: ViewModifier {
 
     private var fillOpacity: Double {
         let strength = intensity.isFinite ? min(max(intensity, 0), 1) : 0
-        let baseline = reduceTransparency ? 0.28 : 0.12
+        let baseline = reduceTransparency ? 0.28 : CrestOpacity.folderWash
         return baseline + (1 - baseline) * strength
     }
 
@@ -84,7 +81,7 @@ struct BrowserFolderHighlightSurface: ViewModifier {
                         }
                         .overlay {
                             if showsBorders {
-                                shape.strokeBorder(color.color.opacity(Self.edgeOpacity), lineWidth: 1)
+                                shape.strokeBorder(color.color.opacity(CrestOpacity.folderBorder), lineWidth: 1)
                             }
                         }
                         .padding(.leading, insetsSurface ? BrowserFolderLayout.surfaceLeadingInset(depth: depth) : 0)

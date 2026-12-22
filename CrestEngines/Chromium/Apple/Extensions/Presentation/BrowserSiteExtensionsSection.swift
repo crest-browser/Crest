@@ -182,7 +182,7 @@ struct BrowserSiteExtensionsSection: View {
     /// The place a lifted tile would land in.
     private var gap: some View {
         RoundedRectangle(cornerRadius: metrics.cardRadius, style: .continuous)
-            .fill(CrestColor.chromeSurface.opacity(0.5))
+            .fill(CrestColor.quietChromeSurface)
             .frame(maxWidth: .infinity)
             .frame(height: metrics.extensionTileHeight)
             .accessibilityHidden(true)

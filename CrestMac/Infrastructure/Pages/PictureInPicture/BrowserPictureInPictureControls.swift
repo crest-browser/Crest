@@ -202,7 +202,7 @@ private struct BrowserPictureInPictureScrubber: View {
             let width = max(geometry.size.width, 1)
             let shown = min(max(fraction, 0), 1)
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.25)).frame(height: Self.track)
+                Capsule().fill(.white.opacity(CrestOpacity.progressTrack)).frame(height: Self.track)
                 Capsule().fill(.white).frame(width: shown * width, height: Self.track)
                 Circle()
                     .fill(.white)

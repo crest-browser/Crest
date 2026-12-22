@@ -147,7 +147,7 @@ struct SiteControlsActionRow: View {
 
     private var gap: some View {
         RoundedRectangle(cornerRadius: metrics.cardRadius, style: .continuous)
-            .fill(CrestColor.chromeSurface.opacity(0.5))
+            .fill(CrestColor.quietChromeSurface)
             .frame(maxWidth: .infinity)
             .accessibilityHidden(true)
     }

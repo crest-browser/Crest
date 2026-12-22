@@ -36,9 +36,9 @@ enum BrowserCommandPaletteMetrics {
     static let chipIconPlateSize: CGFloat = 20
     static let resultHeaderSpacing: CGFloat = 6
 
-    static let selectedRowOpacity = 0.22
-    static let selectedRowBorderOpacity = 0.45
-    static let restingRowOpacity = 0.045
+    static let selectedRowOpacity = DesignOpacity.paletteAccent.alpha
+    static let selectedRowBorderOpacity = DesignOpacity.paletteAccentBorder.alpha
+    static let restingRowOpacity = DesignOpacity.paletteRow.alpha
 
     static let rowIconContainerSize: CGFloat = 34
     static let rowFaviconSize: CGFloat = 20
