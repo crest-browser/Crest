@@ -134,6 +134,32 @@ final class BrowserCredentialTests: XCTestCase {
         }
     }
 
+    func testASignInPromptLoginChangesOnlyWithItsPassword() async throws {
+        let seed = SessionState.Seed.preview
+        let space = try XCTUnwrap(seed.spaces.first)
+        let store = BrowserStore(seed: seed, credentialVault: InMemoryCredentialVault())
+        let protectionSpace = BrowserHTTPAuthenticationProtectionSpace(
+            origin: try XCTUnwrap(CredentialOrigin(url: try XCTUnwrap(URL(string: "https://accounts.crest.test")))),
+            credentialScope: .httpBasic(realm: "Members"))
+        let dates = [1_000, 2_000, 3_000].map { Date(timeIntervalSince1970: $0) }
+        let saved = try await store.saveHTTPAuthenticationCredential(
+            username: "member", password: "secret", protectionSpace: protectionSpace, in: space.id, now: dates[0])
+
+        let reused = try await store.saveHTTPAuthenticationCredential(
+            username: "member", password: "secret", protectionSpace: protectionSpace, in: space.id,
+            replacing: saved, now: dates[1])
+        XCTAssertEqual(reused.updatedAt, dates[0])
+        XCTAssertNil(reused.passwordChangedAt)
+        XCTAssertEqual(reused.lastUsedAt, dates[1])
+
+        let changed = try await store.saveHTTPAuthenticationCredential(
+            username: "member", password: "new-secret", protectionSpace: protectionSpace, in: space.id,
+            replacing: reused, now: dates[2])
+        XCTAssertEqual(changed.id, saved.id)
+        XCTAssertEqual(changed.updatedAt, dates[2])
+        XCTAssertEqual(changed.passwordChangedAt, dates[2])
+    }
+
     func testKeychainVaultUsesAnExactServiceNamespaceBeforeLookup() async throws {
         let work = UUID()
         let personal = UUID()

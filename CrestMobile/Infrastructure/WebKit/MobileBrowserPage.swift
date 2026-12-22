@@ -280,7 +280,6 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         zoomSession = BrowserPageZoomSession(
             page: corePage, profileID: space.profileID, defaultZoom: defaultPageZoom, url: tab.url)
         let httpAuthenticationSession = BrowserHTTPAuthenticationSession(
-            spaceID: space.id,
             allowsCredentialSaving: allowsCredentialAccess
                 && isCredentialAccessEnabled,
             loadCredential: loadHTTPAuthenticationCredential,

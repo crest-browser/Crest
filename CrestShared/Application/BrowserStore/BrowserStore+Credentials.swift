@@ -147,8 +147,6 @@ extension BrowserStore {
         return spaceID
     }
 
-    /// What `read` answers for each vault of the group of `spaceID`, the
-    /// primary's first.
     /// Whether the passwords of `spaceID` serve `use`, for a page of `origin`
     /// when one is named, and the Spaces whose vaults hold them, as the core
     /// answers. Throws `missingSpace` for a Space the core does not know.
@@ -163,6 +161,8 @@ extension BrowserStore {
         }
     }
 
+    /// What `read` answers for each vault of the group of `spaceID`, the
+    /// primary's first.
     private func groupDescriptors(
         of spaceID: UUID, _ read: (UUID) async throws -> [CredentialDescriptor]
     ) async throws -> [CredentialDescriptor] {
@@ -461,8 +461,7 @@ extension BrowserStore {
             }
             existing.username = username
             existing.displayName = displayName?.nilIfEmpty ?? existing.displayName
-            existing.updatedAt = now
-            existing.passwordChangedAt = now
+            existing.changed(at: now, changesPassword: true)
             existing.isSynchronizable = resolvedSynchronization
             descriptor = existing
         } else {
@@ -504,9 +503,11 @@ extension BrowserStore {
             else {
                 throw CredentialVaultError.invalidOrigin
             }
+            // Signing in with the password the login already keeps only uses it.
+            let saved = try await credentialVault.credential(id: existing.id, in: vaultID)
+            if saved?.password != password { existing.changed(at: now, changesPassword: true) }
             existing.username = username
-            existing.updatedAt = now
-            existing.lastUsedAt = now
+            existing.used(at: now)
             existing.isSynchronizable =
                 space.settings.credentialPreferences.syncsCrestPasswordsWithICloud
             descriptor = existing
@@ -527,10 +528,6 @@ extension BrowserStore {
             in: vaultID
         )
         return descriptor
-    }
-
-    func deleteCredential(id: UUID) async throws {
-        try await deleteCredential(id: id, in: try requireShownSpaceID())
     }
 
     /// Deletes the password `id` names from whichever vault of the Space's
@@ -602,8 +599,7 @@ extension BrowserStore {
         }
         descriptor.sites = Array(sites.prefix(CredentialDescriptor.maximumSites))
         let password = edit.password ?? saved.password
-        if password != saved.password { descriptor.passwordChangedAt = now }
-        descriptor.updatedAt = now
+        descriptor.changed(at: now, changesPassword: password != saved.password)
         try await credentialVault.save(BrowserCredential(descriptor: descriptor, password: password), in: vaultID)
         if let extras = edit.extras {
             try await credentialVault.saveExtras(extras, for: descriptor, in: vaultID)

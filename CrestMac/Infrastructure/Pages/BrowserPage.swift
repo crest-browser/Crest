@@ -407,7 +407,6 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         self.splitLinkHost = splitLinkHost
         self.linkDestinationHost = linkDestinationHost
         let httpAuthenticationSession = BrowserHTTPAuthenticationSession(
-            spaceID: spaceID,
             allowsCredentialSaving: allowsCredentialAccess
                 && isCredentialAccessEnabled,
             loadCredential: loadHTTPAuthenticationCredential,
