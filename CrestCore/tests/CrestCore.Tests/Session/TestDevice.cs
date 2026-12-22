@@ -13,6 +13,8 @@ namespace CrestCore.Tests;
 internal sealed class TestDevice : IDisposable {
     private readonly CrestApp app;
     private readonly Dictionary<Guid, WindowState> windows = [];
+    /// The answers the device holds, which every batch of changes may refresh.
+    private readonly List<HeldAnswer> held = [];
     /// The engine the device's pages open on, once one opened.
     private Engine? engine;
 
@@ -50,10 +52,14 @@ internal sealed class TestDevice : IDisposable {
     /// the ones every engine must, and does what the core asks.
     public Engine Register(params EngineCapability[] capabilities) => Register(EngineKind.WebKit, capabilities);
 
-    /// Registers `kind` as the default engine, supporting `capabilities`
-    /// beside the ones every engine must.
-    public Engine Register(EngineKind kind, params EngineCapability[] capabilities) => engine = app.RegisterEngine(
-        new EngineRegistration(kind, [.. EngineCapability.Required, .. capabilities], IsDefault: true), _ => { });
+    /// Registers `kind`, supporting `capabilities` beside the ones every
+    /// engine must, as the default engine when it is the device's first.
+    public Engine Register(EngineKind kind, params EngineCapability[] capabilities) {
+        var registered = app.RegisterEngine(
+            new EngineRegistration(kind, [.. EngineCapability.Required, .. capabilities], IsDefault: engine is null), _ => { });
+        engine ??= registered;
+        return registered;
+    }
 
     /// Registers the default engine, which records what the core asks in `binding`.
     public Engine Register(RecordingEngine binding, params EngineCapability[] capabilities) => engine = app.RegisterEngine(
@@ -88,6 +94,14 @@ internal sealed class TestDevice : IDisposable {
 
     public TAnswer Query<TAnswer>(Query<TAnswer> query) => app.Query(query);
 
+    /// Holds the answer to `question` as a platform does, and fails on the
+    /// first change that alters it without being one the question names.
+    public HeldAnswer Hold<TAnswer>(Query<TAnswer> question) {
+        var answer = new HeldAnswer(app, question);
+        held.Add(answer);
+        return answer;
+    }
+
     /// A live page `window` hosts for `tab` in `space`, or for a Quick
     /// Window or Peek when `tab` is null, whose engine shows `snapshot`.
     public Guid ShowPage(Guid window, Guid space, Guid? tab, PageSnapshot snapshot) {
@@ -120,5 +134,6 @@ internal sealed class TestDevice : IDisposable {
 
     private void Record(IReadOnlyList<Change> changes) {
         foreach (var change in changes.OfType<WindowChanged>()) windows[change.Window.Id] = change.Window;
+        foreach (var answer in held) answer.Follow(changes);
     }
 }
