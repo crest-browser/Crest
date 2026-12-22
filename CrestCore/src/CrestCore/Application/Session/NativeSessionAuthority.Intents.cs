@@ -137,13 +137,15 @@ public sealed partial class NativeSessionAuthority {
         if (released) throw new Rejected(new UnknownWorkspace(workspaceId));
         if (replacement is not null) throw new Rejected(new WorkspaceBusy(workspaceId));
         if (borrowedSource is not { } source) return session;
-        var original = source.session.Space(borrowedSpace);
-        if (source.released || original is null || original.ProfileId != borrowedProfile)
-            throw new Rejected(new UnknownSpace(borrowedSpace));
-        if (source.session.PendingDeletion(borrowedSpace) is not null) throw new Rejected(new SpaceBeingDeleted(borrowedSpace));
         var local = session.Spaces.Single();
-        var refreshed = BorrowedSpace(original, local);
+        var refreshed = BorrowedSpace(RequireLent(source), local);
         return refreshed == local ? session : session with { Spaces = [refreshed] };
+    }
+
+    /// An intent's work on the Space `spaceId` names, asked for in `windowId`.
+    internal SpaceEdit Editing(SessionState basis, Guid windowId, Guid spaceId) {
+        var space = Editable(basis, spaceId);
+        return new(space, BrowserTabCollection.Restore(space), new(IssuingWindow(windowId)));
     }
 
     /// The Space an intent edits: one `basis` holds that is not being deleted,

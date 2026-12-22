@@ -22,17 +22,10 @@ public sealed record DeleteFolderAndContents(Guid WorkspaceId, Guid WindowId, Gu
     #region Actions - Session
 
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
-        var space = workspace.Editable(turn.Basis, SpaceId);
-        var edited = BrowserTabCollection.Restore(space);
-        var deleting = edited.TabsInFolder(FolderId).ToHashSet();
-        var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
-        var shown = followUp.Window?.Tab(space.Id);
-        var fallback = shown is { } active && deleting.Contains(active)
-            ? followUp.FallbackAfterDismissing(space.Id, active, space.Tabs.Select(tab => tab.Id).Where(id => !deleting.Contains(id)).ToHashSet())
-            : null;
-        followUp.ShowTab(space.Id, edited.DeleteFolderAndContents(FolderId, shown, fallback, turn.Now));
-        edited.PruneSplitMetadata();
-        return new(turn.Basis.Replacing(edited.Capture(space)), SyncStaging.BatchDeletion, followUp);
+        var edit = workspace.Editing(turn.Basis, WindowId, SpaceId);
+        var fallback = edit.FallbackWithout(edit.Edited.TabsInFolder(FolderId).ToHashSet());
+        edit.FollowUp.ShowTab(SpaceId, edit.Edited.DeleteFolderAndContents(FolderId, edit.Shown, fallback, turn.Now));
+        return edit.Result(turn.Basis, SyncStaging.BatchDeletion);
     }
 
     #endregion
