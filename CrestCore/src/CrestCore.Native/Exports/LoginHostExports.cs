@@ -192,7 +192,7 @@ public static unsafe partial class Exports {
     }
 
     private static int ChooseHostedLogin(ulong handle, byte* context, nuint length, byte* choice, ReceiveHostedLogin sink,
-        AddressFillSink? addressSink = null, bool cardVerified = false) {
+        AutofillSink? autofillSink = null, bool cardVerified = false) {
         if (choice == null) return CoreStatus.InvalidArgument;
         if (!LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidHandle;
         try {
@@ -219,7 +219,7 @@ public static unsafe partial class Exports {
                 } finally {
                     CryptographicOperations.ZeroMemory(account);
                 }
-            }, addressSink, cardVerified);
+            }, autofillSink, cardVerified);
             return status == LoginVaultStatus.Success ? CoreStatus.Ok : CoreStatus.Empty;
         } catch (WireFormatException) {
             return CoreStatus.InvalidMessage;
