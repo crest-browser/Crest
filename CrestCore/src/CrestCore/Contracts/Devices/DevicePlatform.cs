@@ -24,6 +24,7 @@ public sealed class DevicePlatform {
         primaryDownloadDestination: DownloadDestination.RevealInFinder,
         supportsBlankWindows: true,
         supportsQuickWindows: true,
+        opensQuickWindowsOverFullScreenApps: true,
         supportsSystemShare: true,
         supportsTaskbarIntegration: false,
         supportsTabSharing: true,
@@ -172,6 +173,7 @@ public sealed class DevicePlatform {
         primaryDownloadDestination: DownloadDestination.QuickLook,
         supportsBlankWindows: false,
         supportsQuickWindows: true,
+        opensQuickWindowsOverFullScreenApps: false,
         supportsSystemShare: true,
         supportsTaskbarIntegration: false,
         supportsTabSharing: false,
@@ -318,6 +320,7 @@ public sealed class DevicePlatform {
         primaryDownloadDestination: DownloadDestination.Open,
         supportsBlankWindows: true,
         supportsQuickWindows: true,
+        opensQuickWindowsOverFullScreenApps: false,
         supportsSystemShare: true,
         supportsTaskbarIntegration: true,
         supportsTabSharing: true,
@@ -501,6 +504,9 @@ public sealed class DevicePlatform {
 
     /// Whether the platform opens floating Quick Windows.
     public bool SupportsQuickWindows { get; }
+
+    /// Whether a Quick Window can open over another app's full-screen Space.
+    public bool OpensQuickWindowsOverFullScreenApps { get; }
 
     /// Whether the platform offers the system share sheet for pages.
     public bool SupportsSystemShare { get; }
@@ -743,7 +749,8 @@ public sealed class DevicePlatform {
         Func<LaunchEnvironment, bool> forcesSetup, bool offersAgents,
         IReadOnlyList<string> filterConditions, IReadOnlyList<string> engineConditions,
         IReadOnlyList<DownloadDestination> downloadDestinations, DownloadDestination primaryDownloadDestination,
-        bool supportsBlankWindows, bool supportsQuickWindows, bool supportsSystemShare, bool supportsTaskbarIntegration,
+        bool supportsBlankWindows, bool supportsQuickWindows, bool opensQuickWindowsOverFullScreenApps, bool supportsSystemShare,
+        bool supportsTaskbarIntegration,
         bool supportsTabSharing,
         bool supportsTabTidying, bool supportsMultipleWindows, bool supportsSplitView, bool offersSplitInSiteControls,
         bool supportsMenuBar, bool supportsMenuSelectionActions, bool supportsCompactHeaderActions, bool supportsDeveloperTools,
@@ -787,6 +794,7 @@ public sealed class DevicePlatform {
         PrimaryDownloadDestination = primaryDownloadDestination;
         SupportsBlankWindows = supportsBlankWindows;
         SupportsQuickWindows = supportsQuickWindows;
+        OpensQuickWindowsOverFullScreenApps = opensQuickWindowsOverFullScreenApps;
         SupportsSystemShare = supportsSystemShare;
         SupportsTaskbarIntegration = supportsTaskbarIntegration;
         SupportsTabSharing = supportsTabSharing;
