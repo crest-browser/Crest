@@ -13,9 +13,6 @@ struct BrowserLayoutTabChip: View {
     private static let headingLineInset: CGFloat = 4
     /// How wide the favicon that closes a closed folder's heading stands.
     private static let headingTailWidth: CGFloat = 16
-    /// How strongly the line before an open folder's tabs wears its colour,
-    /// as the edge round its band does.
-    private static let headingLineOpacity = 0.5
 
     // MARK: - Variables
 
@@ -85,7 +82,7 @@ struct BrowserLayoutTabChip: View {
             // heading and its tabs.
             if isOpenHeading {
                 Rectangle()
-                    .fill(folderColor.opacity(Self.headingLineOpacity))
+                    .fill(folderColor.opacity(CrestOpacity.folderBorder))
                     .frame(width: 1, height: 16)
                     .padding(.trailing, Self.headingLineInset)
                     .allowsHitTesting(false)
@@ -167,29 +164,32 @@ struct BrowserLayoutTabChip: View {
         }
     }
 
-    /// A folder's heading across a bar, on its band: its symbol and its name
-    /// in small capitals, in its colour, closed by how many tabs it holds,
-    /// or by the favicon of the shown tab it holds, while it is closed; its
-    /// symbol alone while the chip has no room for its name.
+    /// A folder's heading across a bar, on its band, in its colour as it reads
+    /// there: its symbol, where its kind shows one, and its name in small
+    /// capitals. A closed one ends in the favicon of the shown tab it holds,
+    /// or in how many tabs it holds where the person has its kind say. A chip
+    /// with no room for the name shows the symbol alone.
     private var folderHeading: some View {
         HStack(spacing: 6) {
-            Image(systemName: folder?.symbol ?? "folder")
-                .symbolVariant(.fill)
-                .font(.system(size: 13))
-                .frame(width: 16, height: 16)
-                .overlay(alignment: .bottomTrailing) {
-                    // A narrow closed folder that holds the shown tab shows
-                    // whose on its symbol.
-                    if !isTitled, folder?.isCollapsed == true, let held = heldShownTab {
-                        TabStateFaviconView(
-                            tab: held, favicons: model.browser.core.state.favicons, profileID: space.profileID,
-                            size: 9
-                        )
-                        .padding(0.5)
-                        .background { CrestSurfaceLayer(shape: Circle()) }
-                        .offset(x: 4, y: 3)
+            if !isTitled || folder?.kind.showsArtwork != false {
+                Image(systemName: folder?.symbol ?? "folder")
+                    .symbolVariant(.fill)
+                    .font(.system(size: 13))
+                    .frame(width: 16, height: 16)
+                    .overlay(alignment: .bottomTrailing) {
+                        // A narrow closed folder that holds the shown tab
+                        // shows whose on its symbol.
+                        if !isTitled, folder?.isCollapsed == true, let held = heldShownTab {
+                            TabStateFaviconView(
+                                tab: held, favicons: model.browser.core.state.favicons, profileID: space.profileID,
+                                size: 9
+                            )
+                            .padding(0.5)
+                            .background { CrestSurfaceLayer(shape: Circle()) }
+                            .offset(x: 4, y: 3)
+                        }
                     }
-                }
+            }
             if isTitled {
                 Text(verbatim: title)
                     .font(.system(size: Self.headingSize, weight: .heavy))
@@ -203,11 +203,11 @@ struct BrowserLayoutTabChip: View {
                 }
             }
         }
-        .foregroundStyle(folderColor)
+        .modifier(BrowserLayoutFolderHeadingInk(color: folder?.displayColor ?? .folderDefault))
     }
 
     /// What closes a closed folder's heading: the favicon of the shown tab
-    /// it holds, or how many tabs it holds.
+    /// it holds, or how many tabs it holds where its kind shows that.
     @ViewBuilder private var headingTail: some View {
         if let held = heldShownTab {
             TabStateFaviconView(
@@ -215,7 +215,7 @@ struct BrowserLayoutTabChip: View {
             )
             .frame(width: Self.headingTailWidth, height: Self.headingTailWidth)
             .background { CrestSurfaceLayer(shape: Circle()) }
-        } else {
+        } else if let folder, Self.showsTabCount(of: folder) {
             Text(space.tabIDs(inFolder: row.id).count, format: .number)
                 .font(.system(size: 11, weight: .bold))
                 .monospacedDigit()
@@ -272,7 +272,7 @@ struct BrowserLayoutTabChip: View {
     }
 
     private var title: String {
-        if let folder { return folder.title }
+        if let folder { return folder.shownTitle }
         let titles = row.members.compactMap { space.shownTab($0)?.title }
         return titles.joined(separator: " · ")
     }
@@ -298,19 +298,29 @@ struct BrowserLayoutTabChip: View {
             of: glidesSelection ? selectionTabIDs : [], isSelected: isSelected, in: selection)
     }
 
-    /// How wide a folder's heading across a bar draws with its name: its
+    /// Whether the closed heading of `folder` says how many tabs it holds, as
+    /// the person has its kind do.
+    private static func showsTabCount(of folder: FolderStateModel) -> Bool {
+        BrowserDeviceAppearanceStore.shared[keyPath: folder.kind.showsTabCounts]
+    }
+
+    /// How wide the heading of `folder` across a bar draws with its name: its
     /// symbol and name, then while it is closed the favicon of the shown tab
-    /// it holds or the `count` of its tabs, and while it is open the room
-    /// before its tabs.
-    static func headingWidth(titled title: String, count: Int, holdsShownTab: Bool, isOpen: Bool) -> CGFloat {
-        let name = (title.uppercased() as NSString).size(withAttributes: [
+    /// it holds or the `count` of its tabs, each where the heading shows it,
+    /// and while it is open the room before its tabs.
+    static func headingWidth(of folder: FolderStateModel, count: Int, holdsShownTab: Bool) -> CGFloat {
+        let name = (folder.shownTitle.uppercased() as NSString).size(withAttributes: [
             .font: NSFont.systemFont(ofSize: headingSize, weight: .heavy), .kern: headingTracking,
         ])
+        let symbol: CGFloat = folder.kind.showsArtwork ? 16 + 6 : 0
+        let start = 8 + symbol + name.width.rounded(.up)
+        guard folder.isCollapsed else { return start + headingOpenEnd }
+        if holdsShownTab { return start + 6 + headingTailWidth + 8 }
+        guard showsTabCount(of: folder) else { return start + 8 }
         let digits = (String(count) as NSString).size(withAttributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .bold)
         ])
-        let tail = isOpen ? 0 : 6 + (holdsShownTab ? headingTailWidth : digits.width.rounded(.up))
-        return 8 + 16 + 6 + name.width.rounded(.up) + tail + (isOpen ? headingOpenEnd : 8)
+        return start + 6 + digits.width.rounded(.up) + 8
     }
 
     /// Whether the window shows a tab of `row`: one of its own, or one
@@ -329,7 +339,7 @@ struct BrowserLayoutTabChip: View {
         // A press that lifted the chip, or let go of a lift, chooses nothing.
         guard !model.sidebarInteraction.sidebarReorderState.suppressesActivation else { return }
         if let folder, opensInRow {
-            withAnimation(.spring(CrestMotion.selectionGlideSpring)) {
+            CrestMotion.perform(.selectionGlide) {
                 _ = model.browser.setFolderCollapsed(
                     folder.id, matching: BrowserSpaceRuntimeAssignment(space: space),
                     isCollapsed: !folder.isCollapsed)

@@ -54,11 +54,11 @@ struct BrowserLayoutPinStrip: View {
             form.isAcross
             ? .init(
                 isAcross: true, tile: CGSize(width: grid.column, height: unit), spacing: grid.gap,
-                cornerRadius: BrowserLayoutPlan.plateRadius, lines: max(1, lines),
+                cornerRadius: BrowserLayoutPlan.chipRadius, lines: max(1, lines),
                 lineSpacing: BrowserLayoutPlan.barLineSpacing)
             : .init(
                 isAcross: false, tile: CGSize(width: unit, height: unit),
-                spacing: BrowserLayoutPlan.span(2) - 2 * unit, cornerRadius: BrowserLayoutPlan.plateRadius)
+                spacing: BrowserLayoutPlan.span(2) - 2 * unit, cornerRadius: BrowserLayoutPlan.chipRadius)
         return BrowserPinnedTabArrangement(run: run, holds: holds, showsPlaces: showsPlaces)
     }
 
@@ -162,7 +162,7 @@ struct BrowserLayoutPinStrip: View {
         // one carried anywhere else.
         arrangement.opensPlace =
             !showsPlaces && pins > 0 && pins < holds && interaction.aimsTab(into: context.space)
-        let cornerRadius = arrangement.run?.cornerRadius ?? BrowserLayoutPlan.plateRadius
+        let cornerRadius = arrangement.run?.cornerRadius ?? BrowserLayoutPlan.chipRadius
         // The selection the Space's list moves between its rows and these
         // tiles, over the window, while it leads them; without the list, the
         // strip moves it.

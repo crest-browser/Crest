@@ -56,10 +56,10 @@ struct BrowserLayoutPlan {
     }
     /// The corners of a piece's plate in the layout editor.
     static var plateRadius: CGFloat { CrestRadius.compact + 2 }
-    /// The corners of the tab strip's chips across a bar and down a rail,
-    /// and of their selection, a split's outline and an open folder's band
-    /// around them: the person's corner setting, as a tab in a sidebar
-    /// folder wears it, up to a capsule.
+    /// The corners of the tab strip's chips and the pinned tabs' tiles across
+    /// a bar and down a rail, and of their selection, a split's outline and
+    /// an open folder's band around them: the person's corner setting, as a
+    /// tab in a sidebar folder wears it, up to a capsule.
     static var chipRadius: CGFloat {
         min(CGFloat(BrowserDeviceAppearanceStore.shared.sidebarCornerRadius), BrowserLayoutGrid.plateHeight / 2)
     }

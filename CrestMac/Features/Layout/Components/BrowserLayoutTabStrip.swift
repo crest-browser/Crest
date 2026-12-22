@@ -67,9 +67,7 @@ struct BrowserLayoutTabStrip: View {
         .modifier(BrowserLayoutSpacePageEnds(travel: model.layoutSwipe.travel, softens: softens))
         .onHover { isOver in
             guard !isOver, heldFit != nil else { return }
-            withAnimation(.spring(CrestMotion.selectionGlideSpring).unlessReducingMotion(reduceMotion)) {
-                heldFit = nil
-            }
+            CrestMotion.perform(.selectionGlide) { heldFit = nil }
         }
         // The widths were another Space's chips'.
         .onChange(of: shownID) { heldFit = nil }
@@ -186,11 +184,8 @@ struct BrowserLayoutTabStrip: View {
                 .frame(maxHeight: .infinity)
                 // Chips that come grow in and the rest glide to their new
                 // widths; a reorder lands on the carry's own motion.
-                .animation(
-                    .spring(CrestMotion.selectionGlideSpring).unlessReducingMotion(reduceMotion),
-                    value: Set(items.keys)
-                )
-                .animation(.spring(CrestMotion.selectionGlideSpring).unlessReducingMotion(reduceMotion), value: fit)
+                .animation(CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion), value: Set(items.keys))
+                .animation(CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion), value: fit)
         }
     }
 
@@ -302,9 +297,8 @@ struct BrowserLayoutTabStrip: View {
             return .folder(
                 row, items: items, isOpen: !folder.isCollapsed,
                 titledWidth: BrowserLayoutTabChip.headingWidth(
-                    titled: folder.title, count: space.tabIDs(inFolder: row.id).count,
-                    holdsShownTab: BrowserLayoutTabChip.shows(row, in: space, of: model),
-                    isOpen: !folder.isCollapsed))
+                    of: folder, count: space.tabIDs(inFolder: row.id).count,
+                    holdsShownTab: BrowserLayoutTabChip.shows(row, in: space, of: model)))
         }
         if row.kind == .split {
             return .split(row, isCollapsed: space.splitGroups.first { $0.id == row.id }?.isCollapsedToIcons ?? false)
