@@ -41,6 +41,7 @@ struct BrowserSidebarLiftFloatingPreview: View {
                     value: lift.shape
                 )
                 .offset(x: displayPointer.x, y: displayPointer.y)
+            dropBubble
             if let message = lift.constraintMessage {
                 Label(message, systemImage: "nosign")
                     .font(.caption)
@@ -66,6 +67,28 @@ struct BrowserSidebarLiftFloatingPreview: View {
                 stackHasGathered = true
             }
         }
+    }
+
+    /// The name of what letting go makes, under the carried favicon while it
+    /// lies over a part of a tab's row: it grows in from under the favicon
+    /// and follows the lit part. Its top middle stands a little below the
+    /// favicon's foot, centred under it.
+    private var dropBubble: some View {
+        let size = artSize
+        let anchor = displayAnchor
+        let scale = scale
+        return ZStack {
+            if let part = lift.dropPart {
+                BrowserSidebarTabDropBubble(part: part)
+                    .transition(
+                        .scale(scale: CrestMotion.entranceScale, anchor: .top).combined(with: .opacity))
+            }
+        }
+        .animation(CrestMotion.selection.unlessReducingMotion(reduceMotion), value: lift.dropPart)
+        .frame(width: 0, height: 0, alignment: .top)
+        .offset(
+            x: displayPointer.x + (size.width / 2 - anchor.width) * scale.width,
+            y: displayPointer.y + (size.height - anchor.height) * scale.height + CrestSpacing.small)
     }
 
     private var artSize: CGSize {

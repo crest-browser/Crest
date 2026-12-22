@@ -11,7 +11,8 @@ extension BrowserSidebarUtilityCoordinator {
     init(
         browser: BrowserStore,
         pages: BrowserPagePool,
-        spaceAccess: BrowserSpaceAccessController
+        spaceAccess: BrowserSpaceAccessController,
+        showsUtilityPane: @escaping @MainActor () -> Bool = { true }
     ) {
         self.init(
             browser: browser,
@@ -41,7 +42,8 @@ extension BrowserSidebarUtilityCoordinator {
                 clearDownload: { itemID in
                     pages.downloadCenter.clear(itemID)
                 }
-            )
+            ),
+            showsUtilityPane: showsUtilityPane
         )
     }
 }

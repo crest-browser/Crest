@@ -81,6 +81,13 @@ final class BrowserSidebarReorderGeometry {
         let registration: RegisteredRow
     }
 
+    /// A line drawn among a strip's rows, scrolling with them in the region
+    /// `scrollRegionID` names.
+    struct RegisteredMark {
+        var mark: CarryMark
+        let scrollRegionID: UUID?
+    }
+
     struct SplitCard {
         let owner: UUID
         let space: BrowserSpaceRuntimeAssignment
@@ -141,36 +148,58 @@ final class BrowserSidebarReorderGeometry {
     /// Where each page lays out its Space's sidebar, by page.
     private var columns: [UUID: (space: BrowserSpaceRuntimeAssignment, frame: CGRect, sidebarViewportID: UUID?)] = [:]
     private(set) var splitCards: [Key<UUID>: SplitCard] = [:]
+    /// Every row as the core reads it, worked out again only once the rows
+    /// change.
+    private var carriedRows: (revision: Int, rows: [CarryRow])?
     /// What the views of registered rows and zones measured while a lift held
     /// their registrations still, by view, until the lift ends.
     private var heldRows: [UUID: HeldRow] = [:]
     private var heldRowCount = 0
     private var heldZones: [UUID: RegisteredZone] = [:]
     private var heldVirtualRuns: [UUID: VirtualRowRun] = [:]
+    /// The lines drawn among a strip's rows, by key, and what they measured
+    /// while a lift held them still.
+    private var marks: [UUID: RegisteredMark] = [:]
+    private var heldMarks: [UUID: RegisteredMark] = [:]
+    /// The edge of the window each holder of rows stands along, by holder,
+    /// nil for the window's sidebar.
+    private var holderEdges: [UUID?: LayoutEdge] = [:]
+    /// Where the window shows what a lift floats over, once measured.
+    private var bounds: CGRect?
 
-    /// `space`'s registration of the item, resolved into global coordinates.
+    /// `space`'s registration of the item, resolved into global coordinates:
+    /// where the run that lays it out puts it, or else the row a view
+    /// measured. A run lays out what its list shows now, while a view can
+    /// keep a row it no longer shows, such as a split's cell a list keeps for
+    /// reuse after the split came apart, and with it a frame where the item
+    /// no longer lies.
     func row(_ id: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment) -> RegisteredRow? {
-        if let registered = rows[space]?[id] {
-            return resolved(registered)
-        }
-        if let spaceRuns = virtualRuns[space] {
-            for run in spaceRuns.values {
-                if let index = run.itemIndexByID[id] {
-                    return resolved(
-                        RegisteredRow(
-                            owner: run.id,
-                            row: run.row(at: index),
-                            scrollRegionID: run.scrollRegionID,
-                            isContentRelative: true
-                        )
+        if let row = runRow(id, in: space) { return row }
+        return rows[space]?[id].map(resolved)
+    }
+
+    /// Where the run of `space` that lays out the item puts it, resolved into
+    /// global coordinates.
+    private func runRow(_ id: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment) -> RegisteredRow? {
+        guard let spaceRuns = virtualRuns[space] else { return nil }
+        for run in spaceRuns.values {
+            if let index = run.itemIndexByID[id] {
+                return resolved(
+                    RegisteredRow(
+                        owner: run.id,
+                        row: run.row(at: index),
+                        scrollRegionID: run.scrollRegionID,
+                        isContentRelative: true
                     )
-                }
+                )
             }
         }
         return nil
     }
 
-    /// `space`'s rows, by item, resolved into global coordinates.
+    /// `space`'s rows, by item, resolved into global coordinates: a run's
+    /// for each item a run lays out, as `row(_:in:)` takes, and the rows
+    /// views measured for the rest.
     func rows(in space: BrowserSpaceRuntimeAssignment) -> [BrowserSidebarReorderItemID: RegisteredRow] {
         if frozenScrollContentOrigins != nil,
             let cached = cachedFrozenRows,
@@ -182,10 +211,12 @@ final class BrowserSidebarReorderGeometry {
         var result = (rows[space] ?? [:]).mapValues(resolved)
         if let spaceRuns = virtualRuns[space] {
             for run in spaceRuns.values where run.rowStride > 0 && !run.frame.isEmpty {
+                // A view's row for an item the run lays out is one it no
+                // longer shows.
+                for id in run.itemIDs { result[id] = nil }
                 let range = run.visibleIndices.clamped(to: 0..<run.itemIDs.count)
                 for index in range {
                     let id = run.itemIDs[index]
-                    guard result[id] == nil else { continue }
                     result[id] = resolved(
                         RegisteredRow(
                             owner: run.id,
@@ -215,10 +246,7 @@ final class BrowserSidebarReorderGeometry {
     ) -> BrowserSidebarReorderRow {
         let offset = contentOrigin(for: scrollRegionID, isContentRelative: isContentRelative)
         guard offset != .zero else { return row }
-        return BrowserSidebarReorderRow(
-            id: row.id, space: row.space, section: row.section,
-            frame: row.frame.offsetBy(dx: offset.x, dy: offset.y),
-            parentItemID: row.parentItemID)
+        return row.placed(at: row.frame.offsetBy(dx: offset.x, dy: offset.y))
     }
 
     func register(
@@ -261,9 +289,12 @@ final class BrowserSidebarReorderGeometry {
         let rows = heldRows.values.sorted { $0.order < $1.order }.map(\.registration)
         let zones = heldZones
         let runs = heldVirtualRuns
+        let marks = heldMarks
         heldRows = [:]
         heldZones = [:]
         heldVirtualRuns = [:]
+        heldMarks = [:]
+        for (key, held) in marks { self.marks[key] = held }
         for held in rows {
             register(
                 row: held.row, owner: held.owner, scrollRegionID: held.scrollRegionID,
@@ -367,12 +398,7 @@ final class BrowserSidebarReorderGeometry {
                     if offset == .zero {
                         result.append(row)
                     } else {
-                        result.append(
-                            BrowserSidebarReorderRow(
-                                id: row.id, space: row.space, section: row.section,
-                                frame: row.frame.offsetBy(dx: offset.x, dy: offset.y),
-                                parentItemID: nil)
-                        )
+                        result.append(row.placed(at: row.frame.offsetBy(dx: offset.x, dy: offset.y)))
                     }
                 }
             }
@@ -392,12 +418,7 @@ final class BrowserSidebarReorderGeometry {
                     if offset == .zero {
                         result.append(row)
                     } else {
-                        result.append(
-                            BrowserSidebarReorderRow(
-                                id: row.id, space: row.space, section: row.section,
-                                frame: row.frame.offsetBy(dx: offset.x, dy: offset.y),
-                                parentItemID: nil)
-                        )
+                        result.append(row.placed(at: row.frame.offsetBy(dx: offset.x, dy: offset.y)))
                     }
                 }
             }
@@ -443,6 +464,30 @@ final class BrowserSidebarReorderGeometry {
         zones[id] = nil
         heldZones[id] = nil
     }
+
+    /// Whether the mark `key` is registered, which a lift then holds still.
+    func holdsMark(_ key: UUID) -> Bool { marks[key] != nil }
+
+    func register(mark: CarryMark, scrollRegionID: UUID?) {
+        heldMarks[mark.key] = nil
+        marks[mark.key] = RegisteredMark(mark: mark, scrollRegionID: scrollRegionID)
+    }
+
+    /// Keeps what a mark measured while a lift holds its registration still.
+    func hold(mark: CarryMark, scrollRegionID: UUID?) {
+        heldMarks[mark.key] = RegisteredMark(mark: mark, scrollRegionID: scrollRegionID)
+    }
+
+    func removeMark(_ key: UUID) {
+        marks[key] = nil
+        heldMarks[key] = nil
+    }
+
+    func register(holder id: UUID?, edge: LayoutEdge) { holderEdges[id] = edge }
+
+    func removeHolder(_ id: UUID) { holderEdges[id] = nil }
+
+    func register(bounds: CGRect) { self.bounds = bounds }
 
     func register(
         selectionTarget itemID: BrowserSelectionItemID,
@@ -658,6 +703,8 @@ final class BrowserSidebarReorderGeometry {
         }
         for owner in removedRows + removedReplacements { rowSpaces[owner] = nil }
         zones = zones.filter { $0.value.scrollRegionID != id }
+        marks = marks.filter { $0.value.scrollRegionID != id }
+        heldMarks = heldMarks.filter { $0.value.scrollRegionID != id }
         selectionTargets = selectionTargets.filter { $0.value.scrollRegionID != id }
         selectionControls = selectionControls.filter { $0.value.scrollRegionID != id }
         heldRows = heldRows.filter { $0.value.registration.scrollRegionID != id }
@@ -669,19 +716,18 @@ final class BrowserSidebarReorderGeometry {
         }
     }
 
-    /// Scrolling translates frozen measurements uniformly during a lift.
-    func scrollableContentDidMove(in id: UUID, by offsetY: CGFloat) {
+    /// Scrolling translates frozen measurements uniformly during a lift, by
+    /// `offset` down a list or across a strip.
+    func scrollableContentDidMove(in id: UUID, by offset: CGSize) {
         if let frozen = frozenScrollContentOrigins?[id] {
-            frozenScrollContentOrigins?[id] = CGPoint(x: frozen.x, y: frozen.y + offsetY)
+            frozenScrollContentOrigins?[id] = CGPoint(x: frozen.x + offset.width, y: frozen.y + offset.height)
             rowsRevision &+= 1
         }
         func moved(_ registration: RegisteredRow) -> RegisteredRow {
             guard !registration.isContentRelative else { return registration }
             var registration = registration
-            registration.row = BrowserSidebarReorderRow(
-                id: registration.row.id, space: registration.row.space, section: registration.row.section,
-                frame: registration.row.frame.offsetBy(dx: 0, dy: offsetY),
-                parentItemID: registration.row.parentItemID)
+            registration.row = registration.row.placed(
+                at: registration.row.frame.offsetBy(dx: offset.width, dy: offset.height))
             return registration
         }
         rows = rows.mapValues { spaceRows in
@@ -693,8 +739,12 @@ final class BrowserSidebarReorderGeometry {
         for key in Array(zones.keys)
         where zones[key]?.scrollRegionID == id && zones[key]?.isContentRelative == false {
             guard var registration = zones[key] else { continue }
-            registration.zone.frame = registration.zone.frame.offsetBy(dx: 0, dy: offsetY)
+            registration.zone.frame = registration.zone.frame.offsetBy(dx: offset.width, dy: offset.height)
             zones[key] = registration
+        }
+        for (key, registration) in marks where registration.scrollRegionID == id {
+            marks[key]?.mark.frame = LayoutFrame(
+                registration.mark.frame.rect.offsetBy(dx: offset.width, dy: offset.height))
         }
     }
 
@@ -716,10 +766,71 @@ final class BrowserSidebarReorderGeometry {
     ) -> BrowserSidebarReorderZone? {
         let target = BrowserSidebarReorderZone.Target.section(section)
         let matching = resolvedZones.map(\.zone).filter { zone in
-            zone.target == target && (zone.space == nil || zone.space == space) && zone.frame.maxX > frame.minX
-                && zone.frame.minX < frame.maxX
+            zone.target == target && (zone.space == nil || zone.space == space)
         }
-        return matching.min { $0.frame.height < $1.frame.height }
+        // A section a layout lays outside the column, as pins in a bar, is
+        // the Space's where the column has none of its own.
+        let inColumn = matching.filter { $0.frame.maxX > frame.minX && $0.frame.minX < frame.maxX }
+        return (inColumn.isEmpty ? matching : inColumn).min { $0.frame.height < $1.frame.height }
+    }
+
+    // MARK: - Carrying
+
+    /// What the registry measured, as the core reads it to aim a lift, with
+    /// the sidebar's `metrics`.
+    func scene(metrics: CarryMetrics) -> CarryScene {
+        CarryScene(
+            rows: carryRows(),
+            marks: marks.values.map(\.mark),
+            zones: resolvedZones.map {
+                $0.zone.carryZone(scrollRegionID: $0.scrollRegionID, viewportID: $0.sidebarViewportID)
+            },
+            columns: columns.values.map {
+                CarryColumn(spaceID: $0.space.spaceID, frame: LayoutFrame($0.frame), viewportID: $0.sidebarViewportID)
+            },
+            viewports: sidebarViewports.map { CarryClip(id: $0.key, frame: LayoutFrame($0.value)) },
+            scrollRegions: scrollRegions.map { CarryClip(id: $0.key, frame: LayoutFrame($0.value)) },
+            cards: splitCards.values.map { CarryCard(spaceID: $0.space.spaceID, frame: LayoutFrame($0.frame)) },
+            holders: holderEdges.map { CarryHolder(id: $0.key, edge: $0.value) },
+            bounds: bounds.map(LayoutFrame.init),
+            metrics: metrics)
+    }
+
+    /// Every Space's rows, one for each item, resolved into global
+    /// coordinates: each row a run lays out, in view or not, and the rows
+    /// views measured for the rest, those drawn inside another row included.
+    /// While a lift holds the scroll origins still, they are worked out again
+    /// only once the rows change.
+    private func carryRows() -> [CarryRow] {
+        let isFrozen = frozenScrollContentOrigins != nil
+        if isFrozen, let carriedRows, carriedRows.revision == rowsRevision { return carriedRows.rows }
+        var result: [CarryRow] = []
+        for space in Set(rows.keys).union(virtualRuns.keys) {
+            var laidOut: Set<BrowserSidebarReorderItemID> = []
+            for run in (virtualRuns[space] ?? [:]).values where run.rowStride > 0 && !run.frame.isEmpty {
+                for index in run.itemIDs.indices where laidOut.insert(run.itemIDs[index]).inserted {
+                    let row = resolved(
+                        RegisteredRow(
+                            owner: run.id, row: run.row(at: index), scrollRegionID: run.scrollRegionID,
+                            isContentRelative: true))
+                    result.append(
+                        row.row.carryRow(shown: run.visibleIndices.contains(index), scrollRegionID: run.scrollRegionID))
+                }
+            }
+            for registration in (rows[space] ?? [:]).values where !laidOut.contains(registration.row.id) {
+                result.append(
+                    resolved(registration).row.carryRow(shown: true, scrollRegionID: registration.scrollRegionID))
+            }
+        }
+        carriedRows = isFrozen ? (rowsRevision, result) : nil
+        return result
+    }
+
+    /// The Space the core names `spaceID`, as a page or a row registered it.
+    func space(_ spaceID: UUID) -> BrowserSpaceRuntimeAssignment? {
+        columns.values.first { $0.space.spaceID == spaceID }?.space
+            ?? rows.keys.first { $0.spaceID == spaceID }
+            ?? virtualRuns.keys.first { $0.spaceID == spaceID }
     }
 
     // MARK: - Columns
@@ -769,10 +880,7 @@ final class BrowserSidebarReorderGeometry {
         let offset = contentOrigin(for: registration.scrollRegionID, isContentRelative: registration.isContentRelative)
         guard offset != .zero else { return registration }
         var resolved = registration
-        resolved.row = BrowserSidebarReorderRow(
-            id: registration.row.id, space: registration.row.space, section: registration.row.section,
-            frame: registration.row.frame.offsetBy(dx: offset.x, dy: offset.y),
-            parentItemID: registration.row.parentItemID)
+        resolved.row = registration.row.placed(at: registration.row.frame.offsetBy(dx: offset.x, dy: offset.y))
         return resolved
     }
 

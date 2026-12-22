@@ -28,6 +28,9 @@ enum CrestTypography {
     /// A glyph on a compact chrome control or leading a field, as on the
     /// developer toolbar's tools or the phone's address bar.
     static let compactControlGlyph = Font.system(size: 13, weight: .semibold)
+    /// A small glyph marking an empty place, as in each cell the layout
+    /// editor keeps for a pinned extension.
+    static let placeGlyph = Font.system(size: 11, weight: .medium)
     /// Supporting copy at reading size, such as a guide's paragraphs.
     static var supportingBody: Font { sans(14, relativeTo: .body) }
     /// A short label in the system face, semibold: a small heading over a
