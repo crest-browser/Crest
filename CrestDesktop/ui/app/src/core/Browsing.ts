@@ -1,7 +1,6 @@
 import {
     type AnswerOfPageRequest,
     type Change,
-    OpenAddress,
     OpenTab,
     type PageRequest,
     ReloadPage,
@@ -89,22 +88,6 @@ export class Browsing {
                 shows: true,
                 placesAsNewTab: true,
                 savesInSavedFolder: false,
-            }),
-        );
-    }
-
-    /** Opens an address in the shown Space, reusing its shown Start Page as the Mac's openExternalURL does. */
-    public openAddress(address: string): void {
-        const spaceId = this.shownSpaceId;
-        if (!spaceId) return;
-        void this.session.core.sendQuietly(
-            OpenAddress({
-                workspaceId: this.session.workspaceId,
-                windowId: this.session.windowId,
-                spaceId,
-                tabId: crypto.randomUUID(),
-                address,
-                placesAsNewTab: false,
             }),
         );
     }

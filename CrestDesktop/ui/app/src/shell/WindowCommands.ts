@@ -3,9 +3,7 @@ import {
     type Intent,
     NumberedSelectionTarget,
     PerformCommand,
-    PerformSiteControlAction,
     ShortcutCommand,
-    type SiteControlAction,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
@@ -113,11 +111,6 @@ export class WindowCommands {
     /** Runs a picked command through the same owner and reports the core's acceptance. */
     public runFromPalette(command: ShortcutCommand): Promise<boolean> {
         return this.perform(command, null, true);
-    }
-
-    /** Runs a Site Controls action on the page the window's page commands act on. */
-    public performSiteControl(action: SiteControlAction): void {
-        void this.send(PerformSiteControlAction({ action, context: this.context.current(), target: null }));
     }
 
     /** Shows the shown Space's Settings, as Ctrl+, does. */

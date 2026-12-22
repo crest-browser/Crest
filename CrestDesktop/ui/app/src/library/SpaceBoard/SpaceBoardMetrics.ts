@@ -61,9 +61,6 @@ export class SpaceBoardMetrics {
     /** A card's corners, as the Mac's `BrowserSidebarPresentation.floatingCardCornerRadius`. */
     public static readonly cardRadius = 18;
 
-    /** How far a card's page starts below its top, so a selected pin's glow has room (`BrowserTabSelectionGlow.outset`). */
-    public static readonly pageTop = 12;
-
     /** The width of the bar's options flyout (`BrowserSpaceManagerOptions.width`). */
     public static readonly optionsWidth = 280;
 
