@@ -165,7 +165,7 @@ public sealed class DesignMotion {
 
     /// Settling an interactive horizontal Space swipe.
     public static readonly DesignMotion SpaceSwipe = new(
-        name: "spaceSwipe", durationMilliseconds: 280, bounce: SnappyBounce);
+        name: "spaceSwipe", durationMilliseconds: 200, bounce: SnappyBounce);
 
     /// Aligning a chosen item within a scrolling picker.
     public static readonly DesignMotion ScrollAlignment = new(
