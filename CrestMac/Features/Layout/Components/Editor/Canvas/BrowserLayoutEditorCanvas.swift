@@ -317,8 +317,11 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         var shown = Set<String>()
         let target = session.drag.flatMap { $0.problem == nil ? $0.target : nil }
         for (id, rect, isTargeted) in Self.sections(of: measure, target: target) {
-            shown.insert(id)
             let frame = rect.insetBy(dx: Self.sectionInset, dy: Self.sectionInset)
+            // A side dragged closed leaves its section no room, and the
+            // section goes with it.
+            guard !frame.isNull, !frame.isEmpty else { continue }
+            shown.insert(id)
             let fill = color(isTargeted ? CrestColor.hover : .primary.opacity(CrestOpacity.dropSlot))
             if let section = sections[id] {
                 section.lie(at: frame, along: spring, step: step)

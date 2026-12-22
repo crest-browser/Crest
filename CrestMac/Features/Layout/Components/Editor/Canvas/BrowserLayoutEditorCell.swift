@@ -273,6 +273,10 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
 
     private func glide(from offset: CGSize, velocity: CGSize, along spring: Spring, step: TimeInterval) {
         guard let layer else { return }
+        // A frame out of reach, such as no room at all, has no way to glide.
+        guard [offset.width, offset.height, velocity.width, velocity.height].allSatisfy(\.isFinite) else {
+            return settleGlide()
+        }
         guard abs(offset.width) > 0.25 || abs(offset.height) > 0.25 else { return settleGlide() }
         let duration = max(
             spring.settlingDuration,
@@ -291,6 +295,7 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
 
     private func resize(from offset: CGSize, along spring: Spring, step: TimeInterval) {
         guard let layer = plate.layer else { return }
+        guard offset.width.isFinite, offset.height.isFinite else { return settleSize() }
         guard abs(offset.width) > 0.25 || abs(offset.height) > 0.25 else { return settleSize() }
         let duration = spring.settlingDuration
         sizing = (offset, duration, spring)

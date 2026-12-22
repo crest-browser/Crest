@@ -92,11 +92,15 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
                         // A floating card keeps its hover over a margin of the
                         // page beside it. The tracker never takes hits, so the
                         // page still gets every click and scroll there.
-                        BrowserSidebarHoverTracker(
+                        // A floating card, which keeps that margin, comes
+                        // and goes with the pointer off the sidebar's side.
+                        BrowserSurfaceHoverTracker(
                             isRevealedByPointer: isRevealedByPointer,
                             isResizing: isResizing,
                             exitMargin: presentation.exitMargin,
                             exitEdge: pageEdge,
+                            hidingEdge: presentation.exitMargin > 0 ? (pageEdge == .leading ? .trailing : .leading) : nil,
+                            revealHold: BrowserSidebarSlide.chosen.delay(.seconds(CrestMotion.floatingPaneTransition)),
                             onHoverChange: hoverChanged
                         )
                         .padding(pageEdge == .leading ? .leading : .trailing, -presentation.exitMargin)

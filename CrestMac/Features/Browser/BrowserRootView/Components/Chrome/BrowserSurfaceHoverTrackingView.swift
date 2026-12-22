@@ -1,36 +1,38 @@
 import AppKit
 
-/// Owns hover across the sidebar's full region, including its leading inset
-/// and, for a floating card, an exit margin over the page beside it.
+/// Owns hover across a surface over the window: the sidebar's full region,
+/// including its leading inset and, for a floating card, an exit margin over
+/// the page beside it, or a bar or side that hides until pointed at.
 ///
 /// Hover is the pointer resting on the region, held open for as long as
-/// something the sidebar opened is still in use: a menu started inside it, a
+/// something the surface opened is still in use: a menu started inside it, a
 /// popover or sheet it presented, an extension popup that took the keyboard
 /// from its window, a field of its own being typed into, or a drag of its edge
 /// that resizes it. A hold only keeps a hover the pointer started; it never
-/// reveals the sidebar on its own.
+/// reveals the surface on its own.
 ///
-/// A sidebar the pointer brought out comes all the way out before the pointer
+/// A surface the pointer brought out comes all the way out before the pointer
 /// can let it go again, so a reveal never turns back halfway and a pointer
 /// still on its way has time to reach it. Once the slide is over, the hover
 /// follows the pointer again.
 ///
-/// A pointer that leaves the window through its edge on the sidebar's side
-/// keeps the sidebar out, as the exit margin does, for as long as it stays
-/// out of the window, wherever it goes there; back over the page, the hover
-/// lets go after the hold's usual delay. One that leaves through any other
-/// edge, toward the Dock or the page's side, has gone on to something else,
-/// and the sidebar goes.
+/// A surface that comes and goes with the pointer hides off an edge of the
+/// window. A pointer that leaves the window through that edge keeps it out,
+/// as the exit margin does, for as long as it stays out of the window,
+/// wherever it goes there; back over the page, the hover lets go after the
+/// hold's usual delay. One that leaves through any other edge, toward the
+/// Dock or the page's side, has gone on to something else, and the surface
+/// goes.
 ///
 /// Menu tracking can leave an exit queued after the pointer has returned to
-/// the sidebar. Sample the current position instead of trusting that event.
+/// the surface. Sample the current position instead of trusting that event.
 @MainActor
-final class BrowserSidebarHoverTrackingView: NSView {
+final class BrowserSurfaceHoverTrackingView: NSView {
     // MARK: - Static Variables
 
     /// How long the region stays held after its last hold lets go. A menu item
     /// or a popover often opens its successor — a popover, a sheet, a rename
-    /// field — a moment after it closes, and the sidebar that anchors it
+    /// field — a moment after it closes, and the surface that anchors it
     /// should still be there when it arrives.
     static let holdReleaseDelay: TimeInterval = 0.15
     /// How often the view reads the pointer while it is outside the window,
@@ -40,13 +42,13 @@ final class BrowserSidebarHoverTrackingView: NSView {
     // MARK: - Variables
 
     var onHoverChange: @MainActor @Sendable (Bool) -> Void
-    /// Whether the pointer brought the sidebar out by reaching the window
+    /// Whether the pointer brought the surface out by reaching the window
     /// edge, so it was already on its way in before the region slid under it.
     ///
     /// Each such reveal starts a new hover. The pointer can touch the edge
-    /// again while the sidebar it just left is still sliding away, and the
+    /// again while the surface it just left is still sliding away, and the
     /// same region comes back with the exit it already reported; leaving
-    /// again would repeat that report and never reach the sidebar.
+    /// again would repeat that report and never reach the surface.
     var isRevealedByPointer = false {
         didSet {
             guard isRevealedByPointer, !oldValue else { return }
@@ -55,8 +57,8 @@ final class BrowserSidebarHoverTrackingView: NSView {
         }
     }
 
-    /// Whether the sidebar's edge is being dragged to resize it. The drag
-    /// carries the pointer past the region as the sidebar follows it, and
+    /// Whether the surface's edge is being dragged to resize it. The drag
+    /// carries the pointer past the region as the surface follows it, and
     /// holds the hover until the pointer lets go.
     var isResizing = false {
         didSet {
@@ -65,69 +67,75 @@ final class BrowserSidebarHoverTrackingView: NSView {
         }
     }
 
+    /// The window's edge the surface hides off, where it comes and goes with
+    /// the pointer, as AppKit names the view's edges; nil for one that stays.
+    var hidingEdge: CGRectEdge?
+    /// How long a surface the pointer brought out takes to come all the way
+    /// out.
+    var revealHold: Duration = .zero
+
     private let notificationCenter: NotificationCenter
     private let pointerLocation: @MainActor () -> NSPoint
     private let heldPopovers = NSHashTable<NSPopover>.weakObjects()
     private let heldWindows = NSHashTable<NSWindow>.weakObjects()
     private var trackingArea: NSTrackingArea?
-    private var sidebarTrackingArea: NSTrackingArea?
+    private var surfaceTrackingArea: NSTrackingArea?
     private var exitMargin: CGFloat = 0
     private var exitEdge: CGRectEdge = .maxXEdge
     private var firstResponderObservation: NSKeyValueObservation?
     private var trackingMenus: Set<ObjectIdentifier> = []
     private var holdReleaseRevision = 0
     private var isReleasingHold = false
-    /// Whether the sidebar the pointer brought out is still sliding in.
+    /// Whether the surface the pointer brought out is still sliding in.
     private var isRevealing = false
     private var revealRevision = 0
     private var lastReportedHover: Bool?
-    /// Whether the pointer left the window through the edge on the sidebar's
-    /// side and has not come back in since.
-    private var hasLeftThroughSidebarSide = false
+    /// Whether the pointer left the window through the edge the surface hides
+    /// off and has not come back in since.
+    private var hasLeftThroughHidingEdge = false
     /// Samples the pointer while it is out of the window, where no tracking
     /// area reports it, until it comes back.
     private var outsideWatch: Task<Void, Never>?
 
     /// Whether the pointer is on the region, counting the exit margin only for
-    /// a hover already under way: the margin keeps the sidebar out, but never
+    /// a hover already under way: the margin keeps the surface out, but never
     /// brings it out.
     private var isPointerInside: Bool {
-        isPointer(in: lastReportedHover == true ? trackedRect : sidebarRect)
+        isPointer(in: lastReportedHover == true ? trackedRect : surfaceRect)
     }
 
-    private var isPointerOnSidebar: Bool {
-        isPointer(in: sidebarRect)
+    private var isPointerOnSurface: Bool {
+        isPointer(in: surfaceRect)
     }
 
-    /// Whether the pointer that revealed the sidebar has gone somewhere a
+    /// Whether the pointer that revealed the surface has gone somewhere a
     /// slide-in cannot explain: out of the window through any edge but the
-    /// sidebar's, or into another app. It can get there before the region first
-    /// reports it inside, and nothing in the region reports an exit it never
-    /// saw an entry for.
+    /// one it hides off, or into another app. It can get there before the
+    /// region first reports it inside, and nothing in the region reports an
+    /// exit it never saw an entry for.
     private var hasRevealingPointerLeft: Bool {
         guard isRevealedByPointer, let window else { return false }
-        return !window.isKeyWindow || (!window.frame.contains(pointerLocation()) && !isPointerBeyondSidebarSide)
+        return !window.isKeyWindow || (!window.frame.contains(pointerLocation()) && !isPointerBeyondHidingEdge)
     }
 
     /// Whether the pointer is out of the key window after leaving it through
-    /// its edge on a floating card's side, wherever it has gone since. Only a
-    /// floating card, the region with an exit margin, comes and goes with the
-    /// pointer.
-    private var isPointerBeyondSidebarSide: Bool {
-        guard exitMargin > 0, let window, window.isKeyWindow, !isHiddenOrHasHiddenAncestor else { return false }
+    /// the edge the surface hides off, wherever it has gone since. Only a
+    /// surface with such an edge, a floating card or a bar or side that
+    /// hides until pointed at, comes and goes with the pointer.
+    private var isPointerBeyondHidingEdge: Bool {
+        guard let hidingEdge, let window, window.isKeyWindow, !isHiddenOrHasHiddenAncestor else { return false }
         let location = pointerLocation()
         let frame = window.frame
         guard !frame.contains(location) else { return false }
-        // The exit margin lies on the page's side, across from the sidebar's.
-        return hasLeftThroughSidebarSide || (exitEdge == .maxXEdge ? location.x < frame.minX : location.x > frame.maxX)
+        return hasLeftThroughHidingEdge || Self.isPast(hidingEdge, of: frame, at: location)
     }
 
-    /// Whether the pointer out past the sidebar's side of the window keeps the
-    /// sidebar out: for a hover under way, or for the pointer that has just
+    /// Whether the pointer out past the edge the surface hides off keeps the
+    /// surface out: for a hover under way, or for the pointer that has just
     /// brought it out, as with the exit margin, never to bring it out.
     private var isPointerHeldOutside: Bool {
         (lastReportedHover == true || (lastReportedHover == nil && isRevealedByPointer))
-            && isPointerBeyondSidebarSide
+            && isPointerBeyondHidingEdge
     }
 
     private var isHeldOpen: Bool {
@@ -140,7 +148,7 @@ final class BrowserSidebarHoverTrackingView: NSView {
             || isEditingInside
     }
 
-    /// Whether a field of the sidebar's own is being typed into. The window's
+    /// Whether a field of the surface's own is being typed into. The window's
     /// field editor stands in for whichever text field it is editing, and web
     /// content never answers as one.
     private var isEditingInside: Bool {
@@ -149,17 +157,17 @@ final class BrowserSidebarHoverTrackingView: NSView {
         guard field.window === window, !field.isHiddenOrHasHiddenAncestor else { return false }
         // Contained rather than overlapping: a floating card covers part of the
         // page, and a field of the page's own chrome lying partly beneath it is
-        // not one of the sidebar's.
-        return sidebarRect.contains(convert(field.convert(field.bounds, to: nil), from: nil))
+        // not one of the surface's.
+        return surfaceRect.contains(convert(field.convert(field.bounds, to: nil), from: nil))
     }
 
     private var trackedRect: NSRect {
         bounds.intersection(visibleRect)
     }
 
-    /// The part of the region over the sidebar itself, without the exit
+    /// The part of the region over the surface itself, without the exit
     /// margin over the page beside it.
-    private var sidebarRect: NSRect {
+    private var surfaceRect: NSRect {
         bounds.divided(atDistance: exitMargin, from: exitEdge).remainder.intersection(visibleRect)
     }
 
@@ -175,7 +183,7 @@ final class BrowserSidebarHoverTrackingView: NSView {
         self.onHoverChange = onHoverChange
         super.init(frame: .zero)
         // Modern NSView instances do not clip by default. Without this,
-        // inVisibleRect can track the window beyond the sidebar's bounds.
+        // inVisibleRect can track the window beyond the surface's bounds.
         clipsToBounds = true
     }
 
@@ -205,7 +213,7 @@ final class BrowserSidebarHoverTrackingView: NSView {
         holdReleaseRevision += 1
         isReleasingHold = false
         lastReportedHover = nil
-        hasLeftThroughSidebarSide = false
+        hasLeftThroughHidingEdge = false
         guard let window else { return }
         let observations: [(Selector, Notification.Name, NSWindow?)] = [
             (#selector(menuTrackingBegan), NSMenu.didBeginTrackingNotification, nil),
@@ -225,7 +233,9 @@ final class BrowserSidebarHoverTrackingView: NSView {
                 self?.refreshPointerHover()
             }
         }
-        schedulePointerRefresh()
+        // A surface that never changes size, as a bar's, would otherwise
+        // wait for AppKit to ask before it tracks anything.
+        updateTrackingAreas()
     }
 
     override func updateTrackingAreas() {
@@ -240,20 +250,20 @@ final class BrowserSidebarHoverTrackingView: NSView {
         )
         addTrackingArea(area)
         trackingArea = area
-        if let sidebarTrackingArea {
-            removeTrackingArea(sidebarTrackingArea)
-            self.sidebarTrackingArea = nil
+        if let surfaceTrackingArea {
+            removeTrackingArea(surfaceTrackingArea)
+            self.surfaceTrackingArea = nil
         }
-        // A pointer that comes onto the sidebar from the exit margin never
-        // leaves the whole region, so the sidebar itself reports the entry.
+        // A pointer that comes onto the surface from the exit margin never
+        // leaves the whole region, so the surface itself reports the entry.
         if exitMargin > 0 {
-            let sidebarArea = NSTrackingArea(
+            let surfaceArea = NSTrackingArea(
                 rect: bounds.divided(atDistance: exitMargin, from: exitEdge).remainder,
                 options: [.mouseEnteredAndExited, .activeInKeyWindow],
                 owner: self
             )
-            addTrackingArea(sidebarArea)
-            sidebarTrackingArea = sidebarArea
+            addTrackingArea(surfaceArea)
+            surfaceTrackingArea = surfaceArea
         }
         schedulePointerRefresh()
     }
@@ -268,12 +278,12 @@ final class BrowserSidebarHoverTrackingView: NSView {
 
     func refreshPointerHover() {
         guard window != nil else { return }
-        hasLeftThroughSidebarSide = isPointerBeyondSidebarSide
+        hasLeftThroughHidingEdge = isPointerBeyondHidingEdge
         releaseWindowsNoLongerShown()
         let isOutside = isPointerHeldOutside
         followPointer(outside: isOutside)
         let isHovering = isPointerInside || isOutside || (lastReportedHover == true && isHeldOpen)
-        // A newly revealed sidebar starts offscreen while it slides in.
+        // A newly revealed surface starts offscreen while it slides in.
         // Absence before its first entry is not a pointer exit, unless the
         // pointer that revealed it has already left the window for somewhere
         // else, which counts once the slide is over.
@@ -283,8 +293,8 @@ final class BrowserSidebarHoverTrackingView: NSView {
         onHoverChange(isHovering)
     }
 
-    /// Watches for the pointer's return while it is out past the sidebar's
-    /// side of the window. Once it is back, the hover lets go after the
+    /// Watches for the pointer's return while it is out past the edge the
+    /// surface hides off. Once it is back, the hover lets go after the
     /// hold's usual delay, as when any other hold ends.
     private func followPointer(outside isOutside: Bool) {
         if isOutside {
@@ -326,7 +336,7 @@ final class BrowserSidebarHoverTrackingView: NSView {
 
     @objc private func menuTrackingBegan(_ notification: Notification) {
         guard let menu = notification.object as? NSMenu,
-            !trackingMenus.isEmpty || isPointerOnSidebar
+            !trackingMenus.isEmpty || isPointerOnSurface
         else { return }
         trackingMenus.insert(ObjectIdentifier(menu))
         refreshPointerHover()
@@ -337,7 +347,7 @@ final class BrowserSidebarHoverTrackingView: NSView {
             trackingMenus.remove(ObjectIdentifier(menu)) != nil
         else { return }
         // This also covers Escape and selecting an action. Neither needs to
-        // produce another mouse event to resolve the sidebar's visibility.
+        // produce another mouse event to resolve the surface's visibility.
         beginHoldRelease()
     }
 
@@ -369,7 +379,7 @@ final class BrowserSidebarHoverTrackingView: NSView {
     @objc private func windowResignedKey(_ notification: Notification) {
         // AppKit has already made the next window key. One this window opened —
         // an extension's popup, a sheet, a popover taking typing — belongs to
-        // whatever in the sidebar opened it.
+        // whatever in the surface opened it.
         if lastReportedHover == true, let keyWindow = NSApp.keyWindow, isOpened(byThisWindow: keyWindow) {
             heldWindows.add(keyWindow)
         }
@@ -396,13 +406,13 @@ final class BrowserSidebarHoverTrackingView: NSView {
         beginHoldRelease()
     }
 
-    /// Holds a hover the pointer starts for as long as the sidebar it brought
-    /// out takes to slide in, at the length Appearance sets.
+    /// Holds a hover the pointer starts for as long as the surface it brought
+    /// out takes to slide in, ``revealHold``.
     private func holdWhileRevealing() {
         revealRevision += 1
         let revision = revealRevision
         isRevealing = true
-        let slide = BrowserSidebarSlide.chosen.delay(.seconds(CrestMotion.floatingPaneTransition))
+        let slide = revealHold
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: slide)
             guard let self, revealRevision == revision else { return }
@@ -422,10 +432,20 @@ final class BrowserSidebarHoverTrackingView: NSView {
         }
     }
 
+    // MARK: - Static Actions
+
+    /// Whether `location` on screen lies out past the window `frame`'s
+    /// `edge`.
+    private static func isPast(_ edge: CGRectEdge, of frame: NSRect, at location: NSPoint) -> Bool {
+        if edge == .minXEdge { return location.x < frame.minX }
+        if edge == .maxXEdge { return location.x > frame.maxX }
+        return edge == .minYEdge ? location.y < frame.minY : location.y > frame.maxY
+    }
+
     // MARK: - Mutators
 
     /// Sets how much of the region along `edge` lies over the page beside the
-    /// sidebar rather than over the sidebar itself.
+    /// surface rather than over the surface itself.
     func setExitMargin(_ margin: CGFloat, on edge: CGRectEdge) {
         guard margin != exitMargin || edge != exitEdge else { return }
         exitMargin = margin
