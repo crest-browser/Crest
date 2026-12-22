@@ -98,13 +98,13 @@ final class BrowserGettingStartedPractice {
         splitWidths.begin(fractions: Array(repeating: 1, count: max(1, ids.count)))
     }
 
-    func addFolder(nested: Bool) {
-        let parent =
-            space.folders.models.first { $0.title == "Weekends" && $0.parentID == nil }?.id
-            ?? browser.addFolder(title: "Weekends", matching: assignment)
-        if nested, let parent, !space.folders.models.contains(where: { $0.parentID == parent }) {
-            _ = browser.addFolder(title: "Ideas", parentID: parent, matching: assignment)
-        }
+    /// Performs one of the lessons' practice actions. A refusal, such as a tab
+    /// the person already deleted, changes nothing.
+    func perform(_ action: PracticeAction) {
+        browser.family.send(
+            PerformPracticeAction(
+                workspaceID: browser.family.workspaceID, windowID: browser.windowID, action: action),
+            from: browser)
     }
 
     func makeSplit() {

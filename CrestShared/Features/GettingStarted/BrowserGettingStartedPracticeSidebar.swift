@@ -21,7 +21,7 @@ struct BrowserGettingStartedPracticeSidebar: View {
                             Group {
                                 Button("New Tab", systemImage: "plus", action: practice.openExampleTab)
                                 Button("New Folder", systemImage: "folder.badge.plus") {
-                                    practice.addFolder(nested: false)
+                                    practice.perform(.addFolder)
                                 }
                                 Button(ShortcutCommand.clearOtherTabs) {
                                     _ = practice.tabActions.clearCurrentTabs(keepingShownTab: true)
