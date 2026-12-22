@@ -50,11 +50,6 @@ These describe intended user outcomes rather than fixed implementation
 promises. Scope may change when WebKit capability, accessibility, or physical
 device evidence shows a better boundary.
 
-## Approval-gated capabilities
-
-- Obtain Apple's managed default-browser entitlement for `com.pauldavis.crest`, then enable and validate default-browser registration on physical devices.
-- Complete the browser passkey entitlement request and physical-device passkey validation before advertising passkey-provider support.
-
 ## Release gates
 
 Repeat these checks for each release candidate.
@@ -71,3 +66,4 @@ Repeat these checks for each release candidate.
 - [Image-conversion compatibility](https://github.com/crest-browser/Crest/issues/163) is delivered. Slack Huddles remain deferred and are not claimed fixed or validated.
 
 - Extension work is active in the Chromium Mac product. Preserve per-Space isolation, keep extensions out of private windows, and report what Crest's host does not support instead of presenting partially initialized extension UI as working.
+- Validate default-browser registration and passkeys on physical devices before advertising passkey-provider support.

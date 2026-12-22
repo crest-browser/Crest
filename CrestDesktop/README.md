@@ -569,24 +569,25 @@ it applies like any batch. The launch's first window restores the search
 catalog for the person's language and region (`RestoreSearchCatalog`), as the
 Mac's launch does before any window shows.
 
-The command palette (`app/src/palette`) is the Mac's: Ctrl+T opens it for a
-new tab, Ctrl+L and the sidebar's address field to edit the shown tab's
-address, and the same keys put it away. The core ranks what it offers for each
-keystroke (`PaletteSuggestions`), from the window's tabs, history, archive,
-Spaces and the commands this window runs; an answer that arrives after a newer
-keystroke is dropped, and Return, Tab or Down wait briefly for the answer to
-what was typed. The interface keeps the field, the selection, the inline
-completion and the provider or scope a person narrowed to, and performs each
-row's activation, remembering the pick (`RecordPaletteChoice`). Ctrl+Return
-opens an address in a tab behind, Ctrl+Shift+Return in a new tab, and
-Shift+Return in Split View beside the shown tab, and Alt+Return in a Quick
-Window, as the Mac's ⌥Return. Where the core allows search suggestions for
-what was typed, it names the engine's suggestion address, and the shell
-fetches it (`fetchText`) as the Mac does: without cookies or caching, giving
-up after five seconds or past 64 KB (`app/src/palette/suggestions.ts`). Its
-traffic annotation, `crest_search_suggestions`, is one the network's request
-policy counts as the person's own, so it may reach Google; the filter lists'
-may not.
+The command palette (`app/src/palette`) is the Mac's: Ctrl+T opens it for a new
+tab, Ctrl+L and the sidebar's address field to edit the shown tab's address,
+and the same keys put it away. The core ranks what it offers for each keystroke
+(`PaletteMatches`), from the window's tabs, history, archive, Spaces and the
+commands this window runs; an answer that arrives after a newer keystroke is
+dropped, and Return, Tab or Down wait briefly for the answer to what was typed.
+The interface keeps the field, the selection, the inline completion and the
+provider or scope a person narrowed to, and performs each row's activation:
+most picks are one intent the core acts on and remembers (`CommitPalettePick`),
+and a pick only the window can perform is remembered once it has
+(`RememberPalettePick`). Ctrl+Return opens an address in a tab behind,
+Ctrl+Shift+Return in a new tab, and Shift+Return in Split View beside the shown
+tab, and Alt+Return in a Quick Window, as the Mac's ⌥Return. Where the core
+allows search suggestions for what was typed, it names the engine's suggestion
+address, and the shell fetches it (`fetchText`) as the Mac does: without
+cookies or caching, giving up after five seconds or past 64 KB
+(`app/src/palette/PaletteSuggestionFetch.ts`). Its traffic annotation,
+`crest_search_suggestions`, is one the network's request policy counts as the
+person's own, so it may reach Google; the filter lists' may not.
 
 The overlay palette grows out of the sidebar's address field and shrinks back
 into it, on the Mac's BrowserCommandSurfaceMorph timeline

@@ -215,26 +215,30 @@ these steps:
    number;
 7. notarize and staple the app;
 8. create, sign, notarize, staple, and Gatekeeper-check the disk image;
-9. publish the build-provenance attestation, then reconcile and digest-verify
-   the disk image, checksum, and dSYM;
+9. publish the build-provenance attestation, then the GitHub Release with the
+   disk image, checksum, and dSYM;
 10. sign the Sparkle appcast and its `-webkit` twin, advance only that channel's
     release-note cursor, and publish them in one `updates` branch commit after
     the release assets exist;
 11. once `CREST_WINDOWS_RELEASES` is `true`, a Development publication whose commit changed what Windows ships since the build `appcast-development-windows.xml` offers packages, signs and attests Crest for Windows from the same commit, with its Windows engine built on the Windows builder when missing, stages Setup on its own `windows-` prerelease, and signs it into that feed;
-12. for Nightly and Stable, build the iPhone and iPad app of the same commit with **Publish iOS build** when it changed since the last TestFlight upload (see "iPhone and iPad builds").
+12. build the iPhone and iPad app of the same commit with **Publish iOS build** when it changed since the last TestFlight upload (see "iPhone and iPad builds").
 
 If any signing, notarization, appcast, or branch-push step fails, neither the
 appcast nor its release-note cursor advances. An update therefore never points
 at an absent or unverified disk image, and the next successful attempt retains
 all unpublished release-note entries.
 
-Prerelease publication is safe to repeat after an interrupted GitHub request. The
-workflow reuses matching uploaded assets, removes only incomplete or mismatched
-assets for the target build, and retries each replacement with state
-verification. Older releases and their assets remain downloadable after the
-new signed appcast is pushed. If a release is created but its appcast fails to
-publish, the next run still uses the last successfully published channel cursor
-for release notes and the signed appcast for nightly deduplication.
+Publication is safe to repeat after an interrupted GitHub request
+(`release:recover-macos-installer`). When an earlier attempt left a draft, the
+next one keeps the assets whose digests match its build, uploads the missing or
+mismatched ones again, refuses a draft that holds anything else, and makes the
+release public only once all three match. A public release is never changed: a
+retry downloads its disk image, checks its checksum, attestation, signature,
+version and channel, and publishes the feeds that still lack it. Older releases
+and their assets remain downloadable after the new signed appcast is pushed. If
+a release is created but its appcast fails to publish, the next run still uses
+the last successfully published channel cursor for release notes and the signed
+appcast for nightly deduplication.
 
 When a user chooses Download Update from an available update card, Crest ends
 that undownloaded offer and asks Sparkle to check the selected channel again.

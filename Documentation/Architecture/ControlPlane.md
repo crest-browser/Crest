@@ -63,7 +63,7 @@ with its domain and application, which keep folders and namespaces of their own
 (`Contracts`, `Domain` and `Application` under `CrestCore/src/CrestCore`):
 
 - **Intents** change state (`OpenTab`, `ChooseSiteEngine`).
-- **Queries** answer without changing it (`PaletteSuggestions`, `SiteDecision`).
+- **Queries** answer without changing it (`PaletteMatches`, `SiteDecision`).
   A query that needs no session, such as `LaunchIsolation` or `NormalizeBranding`,
   is a `StandaloneQuery`, which `crest_core_answer` answers without an app.
 - **Changes** carry the state an intent or the core's own work produced
@@ -108,8 +108,10 @@ Chromium engine (`present(on:)`, in
 enum's method only forwards, with an exhaustive switch: the generator writes
 `Change.apply(to:)` and `EnginePresentation.pageID`, and each binding writes
 its own forwarder beside its payloads' files. A new case without its logic
-does not compile. Code that listens for a few cases, such as the prompts a
-page shows, matches them with `if case`.
+does not compile. Code that listens for a few cases never picks them with
+`if case`: those cases conform to a protocol that calls the listener's
+contract, as each prompt does for the hosts that show it
+(`CorePromptChange.present(on:)`).
 
 `CrestCore.Generator` reads the records, the types the core exports in that
 namespace, and writes the core's codec, the Swift
@@ -854,10 +856,12 @@ core no longer hosts, or that another engine hosts, changes nothing.
 
 ## What stays in Swift
 
-By design: heraldry vocabulary and composition, favicon image bytes and
-palette extraction, sidebar widgets, Peek motion and presentation phases,
-tear-off placement geometry, drag geometry, default-browser prompt cadence,
-appearance preferences and the presentation of every prompt, notice and sheet.
+By design: heraldry composition, favicon image bytes and palette extraction,
+sidebar widgets, Peek motion and presentation phases, tear-off placement
+geometry, appearance preferences and the presentation of every prompt, notice
+and sheet. In a sidebar drag, Swift measures the rows, recognizes the gesture
+and draws; the core answers where the lift aims and how the rows make room for
+it (`AimCarry`).
 Informational feedback uses the top-of-window notice capsule, which may offer
 one action that undoes what it reports; a dialog appears only when the person
 must decide.

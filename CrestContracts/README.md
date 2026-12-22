@@ -128,12 +128,15 @@ are now owned by the synchronous session, sync and app entry points above.
 History visits, removal and retention are session edits: the core records a
 visit when a page's document finishes loading, the `RemoveHistoryAddress` and
 `ClearHistory` intents remove visits, and `SweepExpiredRecords` applies
-retention with a strict age cutoff. The
-`AddSearchEngine`, `UpdateSearchEngine`, `RemoveSearchEngine` and
-`SelectSearchEngine` intents edit a Space's engines and its choice, refusing with
-`DuplicateSearchEngineName`, `SearchEngineLimitReached`, `InvalidSearchEngine` or
-`UnknownSearchEngine`. A Space's choice is a `BuiltInSearchEngine` or a custom
-engine's identity, stored as the built-in's name or `custom:<uuid>`.
+retention with a strict age cutoff.
+
+The device keeps the search providers it offers, never synced. The search
+catalog intents, such as `SaveSearchProvider`, `RemoveSearchProvider` and
+`SetDefaultSearch`, edit them, refusing with `DuplicateSearchEngineName`,
+`SearchEngineLimitReached`, `InvalidSearchEngine` or `UnknownSearchEngine`,
+and `SearchCatalogChanged` carries them. `SetSpaceSearch` makes a Space follow
+the device's default or choose a provider of its own, stored as a built-in's
+name or `custom:<uuid>`.
 
 The downloads area of `crest_app_*` owns the process's download ledger: record
 phases and their transitions, newest-first ordering, badge acknowledgement and
@@ -196,8 +199,7 @@ one with `SubstitutesForLockedSpace`, or nowhere when every Space is locked.
 `RouteLocalDocument` answers the same for a document, which opens in the Space
 on screen. `LinkNavigation` answers what following a
 link from a page does. `PresentPage` and `NormalizeBranding` answer page
-surfaces and branding range rules, and the `BalancedProtectionRules` query
-answers the Balanced rule list.
+surfaces and branding range rules.
 
 Window state is device-local and never enters the session. The
 `OpenWindow`, `CloseWindow`, `ShowSpace`, `ShowTab`, `DismissShownTab`,
