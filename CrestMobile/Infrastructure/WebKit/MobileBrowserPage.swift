@@ -1128,8 +1128,6 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         session.receive(scriptMessage)
     }
 
-    /// Whether the page's bridge can start the element picker: Crest blocks,
-    /// it shows a site on the web and its bridge has posted.
     /// Whether this page's own web view sent `scriptMessage`.
     ///
     /// A popup shares its opener's `WKUserContentController`, so the opener's
