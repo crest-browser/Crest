@@ -621,7 +621,7 @@ final class BrowserDeviceAppearanceStore {
         pendingSave = nil
         self.core = core
         project(core.state.deviceAppearance)
-        core.followDeviceAppearance(self) { [weak self, weak core] appearance in
+        core.follow(DeviceAppearance.self, owner: self) { [weak self, weak core] appearance in
             guard let self, self.core === core else { return }
             self.project(appearance)
         }

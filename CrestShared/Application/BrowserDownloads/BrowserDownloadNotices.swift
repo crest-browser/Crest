@@ -19,7 +19,7 @@ final class BrowserDownloadNotices {
         self.core = core
         self.access = access
         startedAt = .now
-        core.followDownloads(self) { [weak self] in self?.downloadChanged($0) }
+        core.follow(DownloadUpdated.self, owner: self) { [weak self] in self?.downloadChanged($0.download) }
     }
 
     // MARK: - Actions - Downloads

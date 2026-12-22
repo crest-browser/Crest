@@ -76,7 +76,7 @@ final class CorePage {
     /// Calls `handler` with each site zoom a profile keeps that changed, for
     /// as long as `owner` lives.
     func followSiteZoom(_ owner: AnyObject, _ handler: @escaping @MainActor (SiteZoomChanged) -> Void) {
-        core?.followSiteZoom(owner, handler)
+        core?.follow(SiteZoomChanged.self, owner: owner, handler)
     }
 
     // MARK: - Actions - Engines

@@ -249,7 +249,9 @@ final class BrowserStoreFamily {
     /// Each time the cloud transport's records commit, a Space deletion whose
     /// cleanup has not finished, such as one the cloud began, starts it again.
     private func followCloudDeliveries() {
-        core.device?.followCloudDeliveries(self) { [weak self] in self?.scheduleSpaceDataCleanup() }
+        core.device?.follow(CloudIntentDelivered.self, owner: self) { [weak self] _ in
+            self?.scheduleSpaceDataCleanup()
+        }
     }
 
     func beginDeletingSpace(_ id: UUID) -> Bool {

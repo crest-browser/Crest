@@ -90,7 +90,7 @@ extension BrowserPageOwner {
     /// window asked while it is open, keeping what brings it back unless the
     /// tab returned to its saved address, which drops what it kept.
     func followPutAwayPages() {
-        browser.core.followPutAwayPages(self) { [weak self] in self?.pagePutAway($0) }
+        browser.core.follow(TabPagePutAway.self, owner: self) { [weak self] in self?.pagePutAway($0) }
     }
 
     private func pagePutAway(_ putAway: TabPagePutAway) {
@@ -108,7 +108,7 @@ extension BrowserPageOwner {
     /// tab of this window while it is open, keeping its opener, history and
     /// script state, as the tab's resident page, whichever engine opened it.
     func followAdoptedPages() {
-        browser.core.followAdoptedPages(self) { [weak self] in self?.adoptedPageOpened($0) }
+        browser.core.follow(OfferedPageAdopted.self, owner: self) { [weak self] in self?.adoptedPageOpened($0) }
     }
 
     private func adoptedPageOpened(_ adopted: OfferedPageAdopted) {
@@ -128,7 +128,7 @@ extension BrowserPageOwner {
     /// shows, or else the last one opened. A tab opened in another Space is
     /// never revealed when that Space appears later.
     func followOpenedTabs() {
-        browser.core.followOpenedTabs(self) { [weak self] in self?.tabsOpened($0) }
+        browser.core.follow(TabsOpened.self, owner: self) { [weak self] in self?.tabsOpened($0) }
     }
 
     private func tabsOpened(_ opened: TabsOpened) {

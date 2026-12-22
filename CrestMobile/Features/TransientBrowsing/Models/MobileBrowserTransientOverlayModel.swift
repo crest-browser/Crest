@@ -37,8 +37,8 @@ final class MobileBrowserTransientOverlayModel {
         self.preferences = preferences
         self.didPromote = didPromote
         activityClock = BrowserTransientActivityClock()
-        browser.core.engines.observeRecords(self) { [weak self] in self?.recordActivity(after: $0) }
-        browser.core.followClosedTransientPages(self) { [weak self] in self?.pageClosed($0) }
+        browser.core.follow(Engines.PageRecords.self, owner: self) { [weak self] in self?.recordActivity(after: $0) }
+        browser.core.follow(TransientPageClosed.self, owner: self) { [weak self] in self?.pageClosed($0) }
     }
 
     /// The Space the overlay browses, as the read model holds it.

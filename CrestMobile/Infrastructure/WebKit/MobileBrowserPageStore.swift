@@ -122,8 +122,10 @@ final class MobileBrowserPageStore:
         contentBlocking = BrowserContentBlockingController(rules: browser.core.engines.webKit?.contentRules)
         pageZoomPreferences.register(self)
         host.dropPresentation = { [weak self] in self?.dropPresentation(of: $0) }
-        browser.core.engines.observeRecords(self) { [weak self] in self?.restyleVisitedLinks(after: $0) }
-        browser.core.followUnloadedPages(self) { [weak self] in self?.host.pageUnloaded($0) }
+        browser.core.follow(Engines.PageRecords.self, owner: self) { [weak self] in
+            self?.restyleVisitedLinks(after: $0)
+        }
+        browser.core.follow(PageUnloaded.self, owner: self) { [weak self] in self?.host.pageUnloaded($0) }
         followAdoptedPages()
         followPutAwayPages()
     }

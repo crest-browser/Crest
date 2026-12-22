@@ -57,7 +57,7 @@ extension BrowserMacWindowModel {
         init(core: CrestCore, windowID: UUID) {
             self.core = core
             self.windowID = windowID
-            core.followAdoptedPages(self) { [weak self] adopted in
+            core.follow(OfferedPageAdopted.self, owner: self) { [weak self] adopted in
                 guard let self, adopted.windowID == self.windowID else { return }
                 pageIDs.append(adopted.pageID)
             }

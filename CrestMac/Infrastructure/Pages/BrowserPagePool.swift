@@ -184,20 +184,20 @@ final class BrowserPagePool:
             )
         pageZoomPreferences.register(self)
         self.runtimeStore.register(self)
-        core.engines.observeRecords(self) { [weak self] in self?.restyleVisitedLinks(after: $0) }
-        core.followUnloadedPages(self) { [weak self] in self?.host.pageUnloaded($0) }
-        core.followStartedDownloads(self) { [weak self] started in
+        core.follow(Engines.PageRecords.self, owner: self) { [weak self] in self?.restyleVisitedLinks(after: $0) }
+        core.follow(PageUnloaded.self, owner: self) { [weak self] in self?.host.pageUnloaded($0) }
+        core.follow(DownloadStarted.self, owner: self) { [weak self] started in
             self?.host.livePages.first { $0.corePage.id == started.pageID }?.showDownloadStarted(started)
         }
         followAdoptedPages()
         followOpenedTabs()
         followPutAwayPages()
-        core.followWindowsBroughtForward(self) { [weak self] brought in
+        core.follow(WindowBroughtForward.self, owner: self) { [weak self] brought in
             guard let self, self.browser.isOpen(as: brought.windowID) else { return }
             bringForward()
         }
-        core.followAdoptedWindows(self) { [weak self] in self?.popupWindowAdopted($0) }
-        core.followClosedTransientPages(self) { [weak self] in self?.transientPageClosed($0) }
+        core.follow(OfferedWindowAdopted.self, owner: self) { [weak self] in self?.popupWindowAdopted($0) }
+        core.follow(TransientPageClosed.self, owner: self) { [weak self] in self?.transientPageClosed($0) }
         host.showsTab = { [weak browser] spaceID, tabID in browser?.spaceModel(spaceID)?.shownTab(tabID) != nil }
     }
 
