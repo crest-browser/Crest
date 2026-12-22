@@ -220,12 +220,11 @@ engine-created browser window's tabs go. Showing a tab records its
 session attached to the device publishes `WorkspaceOpened`, what every
 accepted state changed, and `WorkspaceClosed`, keyed by workspace, and an
 intent answers the pending batch before its own changes. The
-`CanTearOff` query decides whether a dragged tab may leave its window, and
-`FallbackTab` answers the tab a draft Space shows first. Setup is device
-state as well: the `SetupFlowIntent`s, such as `StartSetup`, `ReviewImport`
-and `FinishSetup`, move it along and publish `SetupFlowChanged`, and the
-`SetupDraftIntent`s edit the manual setup within the Space limit and publish
-`SetupDraftChanged`. The import review setup holds joins each imported Space to
+`CanTearOff` query decides whether a dragged tab may leave its window. Setup is
+device state as well: the `SetupFlowIntent`s, such as `StartSetup`,
+`ReviewImport` and `FinishSetup`, move it along and publish `SetupFlowChanged`,
+and the `SetupDraftIntent`s edit the manual setup within the Space limit and
+publish `SetupDraftChanged`. The import review setup holds joins each imported Space to
 the existing Space of the same name, leaving out the tabs that Space holds, or
 brings it in as a new Space. The workspace import rejects a source whose split
 runs its repair would rewrite.
