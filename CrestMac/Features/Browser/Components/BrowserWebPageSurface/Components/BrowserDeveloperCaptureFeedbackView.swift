@@ -1,10 +1,10 @@
 import SwiftUI
 
 struct BrowserDeveloperCaptureFeedbackView: View {
-    let feedback: String
+    let feedback: BrowserDeveloperCaptureFeedback
 
     var body: some View {
-        Label(feedback, systemImage: "checkmark.circle.fill")
+        Label(String(localized: feedback.message), systemImage: "checkmark.circle.fill")
             .font(.callout.weight(.semibold))
             .padding(
                 .horizontal,

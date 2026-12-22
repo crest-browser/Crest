@@ -338,9 +338,9 @@ struct MobileBrowserDialogPresenter {
             fileURL, to: MobileBrowserFilePresenter(dialogPresenter: self, temporaryDirectoryURL: directoryURL))
     }
 
-    func presentError(title: String, message: String) {
+    func presentError(title: LocalizedStringResource, message: String) {
         let alert = UIAlertController(
-            title: title,
+            title: String(localized: title),
             message: message,
             preferredStyle: .alert
         )

@@ -192,7 +192,7 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     /// answer while it shows, which an agent using the tab may read and, all
     /// but a leave-page question, answer.
     var scriptDialog: ScriptDialogAsked?
-    private(set) var developerCaptureFeedback: String?
+    private(set) var developerCaptureFeedback: BrowserDeveloperCaptureFeedback?
     private(set) var developerCaptureFeedbackRevision = 0
     /// The pool that owns this page. Weak because the pool owns the page.
     @ObservationIgnored weak var host: BrowserPagePool?
@@ -761,9 +761,9 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
                 guard Self.copyImageToPasteboard(image) else {
                     throw BrowserDeveloperCaptureError.encodingFailed
                 }
-                presentDeveloperCaptureFeedback("Capture Copied")
+                presentDeveloperCaptureFeedback(.captureCopied)
             } catch {
-                presentDeveloperCaptureFeedback("Couldn’t Capture Page")
+                presentDeveloperCaptureFeedback(.captureFailed)
             }
         }
     }
@@ -776,9 +776,9 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
                 guard Self.copyImageToPasteboard(image) else {
                     throw BrowserDeveloperCaptureError.encodingFailed
                 }
-                presentDeveloperCaptureFeedback("Full Page Capture Copied")
+                presentDeveloperCaptureFeedback(.fullPageCopied)
             } catch {
-                presentDeveloperCaptureFeedback("Couldn’t Capture Full Page")
+                presentDeveloperCaptureFeedback(.fullPageFailed)
             }
         }
     }
@@ -804,9 +804,9 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
                 try await Task.detached(priority: .userInitiated) {
                     try data.write(to: destinationURL, options: .atomic)
                 }.value
-                presentDeveloperCaptureFeedback("Portrait Capture Saved")
+                presentDeveloperCaptureFeedback(.portraitSaved)
             } catch {
-                presentDeveloperCaptureFeedback("Couldn’t Save Portrait Capture")
+                presentDeveloperCaptureFeedback(.portraitFailed)
             }
         }
     }
@@ -976,7 +976,7 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
 
     func copyDeveloperPageLink() {
         if copyPageLink() {
-            presentDeveloperCaptureFeedback("URL Copied")
+            presentDeveloperCaptureFeedback(.urlCopied)
         }
     }
 
@@ -1098,8 +1098,8 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         }
     }
 
-    private func presentDeveloperCaptureFeedback(_ message: String) {
-        developerCaptureFeedback = message
+    private func presentDeveloperCaptureFeedback(_ feedback: BrowserDeveloperCaptureFeedback) {
+        developerCaptureFeedback = feedback
         developerCaptureFeedbackRevision &+= 1
     }
 
@@ -1162,7 +1162,7 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         guard let document = PDFDocument(data: try await pdfData()),
             let operation = document.printOperation(for: info, scalingMode: .pageScaleToFit, autoRotate: true)
         else {
-            throw BrowserPageExportError.renderingFailed("The page could not be prepared for printing.")
+            throw BrowserPageExportError.printUnprepared
         }
         return operation
     }
@@ -1203,7 +1203,7 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
             }
         }
         guard let document, PDFDocument(data: document) != nil else {
-            throw BrowserPageExportError.renderingFailed("The PDF couldn’t be read.")
+            throw BrowserPageExportError.documentUnreadable
         }
         return document
     }
@@ -1375,10 +1375,10 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
 
     /// A failed export or print needs nothing from the person, so it is a
     /// notice rather than an alert.
-    private static func postFailureNotice(_ summary: String, error: Error) {
+    private static func postFailureNotice(_ summary: LocalizedStringResource, error: Error) {
         BrowserNoticeCenter.shared.post(
             BrowserNotice(
-                message: "\(summary) \(error.localizedDescription)",
+                message: "\(String(localized: summary)) \(error.localizedDescription)",
                 systemImage: "exclamationmark.triangle"))
     }
 
