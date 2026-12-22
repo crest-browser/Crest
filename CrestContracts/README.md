@@ -141,8 +141,9 @@ The downloads area of `crest_app_*` owns the process's download ledger: record
 phases and their transitions, newest-first ordering, badge acknowledgement and
 retention expiry (the shortest retention among Spaces sharing a profile). It is
 never persisted or synced. Each download intent answers `DownloadUpdated` with
-the record and its newest-first position, or `DownloadsRemoved`; an event that
-does not apply to a record's phase answers no changes. Engines keep reporting
+the record as its row shows it (`DownloadRowPresentation`) and its newest-first
+position, or `DownloadsRemoved`; an event that does not apply to a record's
+phase answers no changes. Engines keep reporting
 download events and the native center forwards them as intents; the core
 works out transfer telemetry and ETA from them itself. `DownloadRisk` answers
 risk reasons and
