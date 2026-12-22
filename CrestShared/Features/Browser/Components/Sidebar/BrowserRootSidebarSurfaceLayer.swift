@@ -99,7 +99,8 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
                             isResizing: isResizing,
                             exitMargin: presentation.exitMargin,
                             exitEdge: pageEdge,
-                            hidingEdge: presentation.exitMargin > 0 ? (pageEdge == .leading ? .trailing : .leading) : nil,
+                            hidingEdge: presentation.exitMargin > 0
+                                ? (pageEdge == .leading ? .trailing : .leading) : nil,
                             revealHold: BrowserSidebarSlide.chosen.delay(.seconds(CrestMotion.floatingPaneTransition)),
                             onHoverChange: hoverChanged
                         )

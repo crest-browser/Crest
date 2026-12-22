@@ -156,15 +156,13 @@ struct BrowserMacCommand {
         .togglePageOnly, isOn: { $0.chrome.showsPageOnly }, run: { $0.togglePageOnly() })
     static let collapseAllFolders = BrowserMacCommand(
         .collapseAllFolders, isAvailable: { $0.canCollapseAllFolders }, run: { $0.collapseAllFolders() })
-    static let showHistory = BrowserMacCommand(.showHistory, isOn: { $0.showsUtility(.history) }) {
-        $0.chrome.toggleUtility(.history)
-    }
+    static let showHistory = BrowserMacCommand(
+        .showHistory, isOn: { $0.showsUtility(.history) }, run: { $0.chrome.toggleUtility(.history) })
     static let showSpaces = BrowserMacCommand(.showSpaces) { $0.showSpaceManager() }
     static let customizeLayout = BrowserMacCommand(
         .customizeLayout, isOn: { $0.chrome.layoutEditor != nil }, run: { $0.toggleLayoutEditor() })
-    static let showArchive = BrowserMacCommand(.showArchive, isOn: { $0.showsUtility(.archive) }) {
-        $0.chrome.toggleUtility(.archive)
-    }
+    static let showArchive = BrowserMacCommand(
+        .showArchive, isOn: { $0.showsUtility(.archive) }, run: { $0.chrome.toggleUtility(.archive) })
     static let showDownloads = BrowserMacCommand(
         .showDownloads, isAvailable: { $0.supportsEngineCapability(.downloads) },
         isOn: { $0.showsUtility(.downloads) }, run: { $0.chrome.toggleUtility(.downloads) })

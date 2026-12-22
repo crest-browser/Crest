@@ -16,7 +16,8 @@ extension BrowserLaunchEnvironment {
     /// finds the same stores again.
     func websiteDataStoreIdentifier(forProfileID profileID: UUID) -> UUID {
         guard requiresIsolation, let persistentIsolationID else { return profileID }
-        let isolation = UUID(name: Data(persistentIsolationID.utf8), namespace: BrowserFixedIDs.isolatedWebsiteDataStores)
+        let isolation = UUID(
+            name: Data(persistentIsolationID.utf8), namespace: BrowserFixedIDs.isolatedWebsiteDataStores)
         return UUID(name: Data(profileID.uuidString.lowercased().utf8), namespace: isolation)
     }
 }

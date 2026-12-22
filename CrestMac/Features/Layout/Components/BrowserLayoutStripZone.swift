@@ -80,7 +80,8 @@ struct BrowserLayoutStripZone: ViewModifier {
                 return Measure(
                     frame: runsAcross
                         ? CGRect(x: frame.minX + inset, y: frame.minY, width: frame.width - inset, height: frame.height)
-                        : CGRect(x: frame.minX, y: frame.minY + inset, width: frame.width, height: frame.height - inset),
+                        : CGRect(
+                            x: frame.minX, y: frame.minY + inset, width: frame.width, height: frame.height - inset),
                     target: target)
             } action: { measure in
                 guard let holder else { return }

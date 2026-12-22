@@ -75,7 +75,8 @@ import SwiftUI
         /// command's symbol, and otherwise its own, drawn with the button's,
         /// which points at the side it shows.
         private var asTheMenuBarRunsIt: BrowserLayoutCommandAction {
-            let instead = command.whileLoading.flatMap { instead in actions?.canPerform(instead) == true ? instead : nil }
+            let instead = command.whileLoading.flatMap { instead in actions?.canPerform(instead) == true ? instead : nil
+            }
             guard let actions, let shortcut = instead ?? command.shortcut else { return standingBeside }
             return .init(
                 title: actions.currentTitle(of: shortcut), symbol: instead?.symbol ?? context.plan.symbol(of: kind),

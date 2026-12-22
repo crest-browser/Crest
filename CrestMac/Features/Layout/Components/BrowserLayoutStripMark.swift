@@ -30,6 +30,7 @@ struct BrowserLayoutStripMark: ViewModifier {
             }
             .onDisappear { holder?.state.removeMark(key) }
             .offset(offset)
-            .animation(Animation.spring(CrestMotion.dragReorderSpring).unlessReducingMotion(reduceMotion), value: offset)
+            .animation(
+                Animation.spring(CrestMotion.dragReorderSpring).unlessReducingMotion(reduceMotion), value: offset)
     }
 }

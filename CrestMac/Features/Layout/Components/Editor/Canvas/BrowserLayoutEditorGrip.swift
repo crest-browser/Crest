@@ -135,10 +135,14 @@ struct BrowserLayoutEditorGrip: Hashable, Sendable {
         let shift = (radius + Self.leg) / 2
         let (edge, isBeside, center): (CGFloat, Bool, CGFloat) =
             across
-            ? (ring.height, isLeading ? beside.leading : beside.trailing,
-                ring.midY - ((isLeading ? beside.leading : beside.trailing) ? shift : 0))
-            : (ring.width, beside.leading || beside.trailing,
-                ring.midX + (beside.leading ? shift : 0) - (beside.trailing ? shift : 0))
+            ? (
+                ring.height, isLeading ? beside.leading : beside.trailing,
+                ring.midY - ((isLeading ? beside.leading : beside.trailing) ? shift : 0)
+            )
+            : (
+                ring.width, beside.leading || beside.trailing,
+                ring.midX + (beside.leading ? shift : 0) - (beside.trailing ? shift : 0)
+            )
         let room = isBeside ? edge - 2 * (radius + Self.leg + Self.reach) : edge - radius
         let length = min(Self.length, room)
         guard length >= Self.least else { return nil }
