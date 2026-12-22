@@ -5,9 +5,12 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.LoginFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class LoginVaultSpaceDeletionTests {
     #region Actions - Hosted vault deletion
 
     [Fact]

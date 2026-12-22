@@ -6,13 +6,15 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Shortcut choices are device state: the device store keeps them beside the
 /// session, carried once from the document an installed release kept, and a
 /// change that would take another command's keys waits for the person to
 /// confirm it.
-public sealed partial class BrowserContractsTests {
+public sealed class ShortcutStoreTests {
     /// One stored row of `device_shortcut`, spelled exactly as the store holds it.
     private sealed record StoredShortcutRow(string Command, string? Key, long Special, long Modifiers);
 

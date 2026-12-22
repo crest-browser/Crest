@@ -2,11 +2,13 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SettingsFixtures;
+
 namespace CrestCore.Tests;
 
 /// The About and Advanced pages the core describes: what Feature Flags needs,
 /// and the platform actions each support link and Setup action requests.
-public sealed partial class BrowserContractsTests {
+public sealed class AboutAndAdvancedPageTests {
     #region Actions - Engine Capabilities
 
     [Fact]

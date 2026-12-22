@@ -6,11 +6,14 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
 /// The persistent workspace imports the old settings once and keeps the
 /// preferences on this device; the launch plan reads its startup choice.
-public sealed partial class BrowserContractsTests {
+public sealed class AppPreferenceTests {
     private static LaunchPlan LaunchPlan(Guid workspace, DevicePlatform? platform = null, LaunchEnvironment? environment = null) =>
         new(workspace, platform ?? DevicePlatform.Desktop, environment ?? LaunchEnvironment.Installed);
 

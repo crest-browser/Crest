@@ -3,6 +3,10 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Ad blocking holds for every Space alike: the level it blocks at, the
@@ -10,7 +14,7 @@ namespace CrestCore.Tests;
 /// device store keeps when they were turned off from a persistent Space. It
 /// keeps the lists the person added and their own filters too, including the
 /// rules Block Element adds per site.
-public sealed partial class BrowserContractsTests {
+public sealed class SiteContentBlockingTests {
     [Fact]
     public void ASiteTurnedOffHoldsInEverySpaceAndTheDeviceKeepsIt() {
         using var directory = new StorageDirectory();

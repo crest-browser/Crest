@@ -4,6 +4,10 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.DownloadFixtures;
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// A read model that starts after the app hears what it missed: the engines
@@ -14,7 +18,7 @@ namespace CrestCore.Tests;
 /// window whose interface loads again shows the pages its engine still holds),
 /// every download the core keeps, in its order, then the questions still
 /// waiting on the person, each until it settles.
-public sealed partial class BrowserContractsTests {
+public sealed class CatchUpTests {
     [Fact]
     public void ALateReadModelCatchesUpOnWhatTheDeviceHoldsAndTheQuestionsStillWaiting() {
         var (app, engine, _, page, workspace, _, space, _) = LivePage();

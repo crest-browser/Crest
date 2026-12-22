@@ -8,9 +8,11 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class SyncRecordFittingTests {
     #region Static Variables
 
     /// Text of `bytes` UTF-8 bytes in three-byte characters, which a byte limit

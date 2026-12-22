@@ -6,6 +6,9 @@ using CrestCore.Native;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SettingsFixtures;
+
 namespace CrestCore.Tests;
 
 /// A Space's Browsing and Privacy tabs and the Privacy page the core
@@ -13,7 +16,7 @@ namespace CrestCore.Tests;
 /// sends, that a shorter retention asks first and a longer one does not, that
 /// the Privacy page lists the window's Spaces and no others, and that every
 /// change the Space's tab declares it is refreshed by changes what it shows.
-public sealed partial class BrowserContractsTests {
+public sealed class SpaceSettingsPageTests {
     #region Actions - Rows a Space Offers
 
     [Fact]

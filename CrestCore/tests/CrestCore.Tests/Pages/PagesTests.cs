@@ -1,66 +1,17 @@
-using System.Text.Json.Nodes;
-
 using CrestCore.Application;
 using CrestCore.Contracts;
-using CrestCore.Domain;
 
 using Xunit;
+
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
 
 namespace CrestCore.Tests;
 
 /// The core's pages: who owns each page, which engine hosts it, where it stands
 /// there, the rules that refuse a page, the order commands reach engines, and
 /// what closes when a page asks to close or its engine closes it.
-public sealed partial class BrowserContractsTests {
-    /// An engine binding under test. It records every command it runs, fails
-    /// when one runs on the stack of another, and runs `OnCommand` on each.
-    private sealed class RecordingEngine {
-        private bool running;
-
-        public List<EngineCommand> Commands { get; } = [];
-
-        public Action<EngineCommand>? OnCommand { get; set; }
-
-        public void Run(EngineCommand command) {
-            Assert.False(running, $"{command} ran on the stack of another command.");
-            running = true;
-            try {
-                Commands.Add(command);
-                OnCommand?.Invoke(command);
-            } finally {
-                running = false;
-            }
-        }
-    }
-
-    /// A memory-only app hosting the pages of a workspace of `kind`, opened
-    /// from `session`, on a default engine binding, with one window open over
-    /// it, reading the time from `clock` when given.
-    private static (CrestApp App, Engine Engine, RecordingEngine Binding, Guid Workspace, Guid Window) PageHost(
-        JsonNode session, WorkspaceKind? kind = null, DevicePlatform? platform = null, EngineKind? engineKind = null,
-        IClock? clock = null) {
-        var configuration = new AppConfiguration(null, platform ?? DevicePlatform.Desktop);
-        var app = clock is null ? new CrestApp(configuration) : new CrestApp(configuration, clock, new SystemIdSource());
-        var binding = new RecordingEngine();
-        var engine = app.RegisterEngine(new EngineRegistration(engineKind ?? EngineKind.WebKit, EngineCapability.Required, IsDefault: true),
-            binding.Run);
-        var workspace = TestWorkspaces.Open(app, session, kind);
-        var window = Guid.NewGuid();
-        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
-        return (app, engine, binding, workspace, window);
-    }
-
-    /// A saved session with a second Space of its own profile.
-    private static JsonNode TwoSpaceSession() {
-        var session = SavedSession().Document["session"]!;
-        session["spaces"]!.AsArray().Add(SavedSession().Document["session"]!["spaces"]![0]!.DeepClone());
-        return session;
-    }
-
-    private static Guid ProfileId(JsonNode space) => Guid.Parse(space["profile"]!["id"]!.GetValue<string>());
-
-    private static Rejection Refusal(CrestApp app, Intent intent) => Assert.Throws<Rejected>(() => app.Send(intent)).Rejection;
-
+public sealed class PagesTests {
     [Fact]
     public void ADesktopHandoffPublishesOnlyWhileTheSourceStillOwnsThePageAndTheDestinationShowsItsTab() {
         var session = SavedSession().Document["session"]!;
@@ -318,7 +269,7 @@ public sealed partial class BrowserContractsTests {
     [Fact]
     public void AReportIsPublishedWholeBeforeAnyLaterCallSoNothingOfItFollowsItsPagesRemoval() {
         var session = SavedSession().Document["session"]!;
-        var (app, engine, page, _) = NavigatingPage(session);
+        var (app, engine, page, _) = NavigationRecordingTests.NavigatingPage(session);
         using var disposal = app;
         const string url = "https://example.com/next";
         app.Report(engine, new NavigationStarted(page, url, SameDocument: false));
@@ -360,7 +311,7 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(PagePhase.Closed, Assert.Single(changes.OfType<PageChanged>()).Page.Phase);
         Assert.DoesNotContain(CurrentTabs(app, workspace, space), held => held.Id == tab);
         Assert.Equal(tab, Archive()[^1].Tab.Id);
-        Assert.Equal(before, ShownTab(changes, window, space));
+        Assert.Equal(before, OfferedPageTests.ShownTab(changes, window, space));
 
         // A repeated report closes nothing more, and the page's owner lets it
         // go without the engine hearing of it again.
@@ -373,11 +324,11 @@ public sealed partial class BrowserContractsTests {
 
     [Fact]
     public void AnEnginesAnswerToAnUnloadTheCoreAskedForKeepsTheTab() {
-        var (app, engine, binding, clock, workspace, window, space, _) = ResidentHost();
+        var (app, engine, binding, clock, workspace, window, space, _) = PageResidencyTests.ResidentHost();
         using var disposal = app;
         var (unloadedTab, unloadedPage) = ShowNewTab(app, engine, clock, workspace, window, space, "https://unloaded.example/");
         ShowNewTab(app, engine, clock, workspace, window, space, "https://shown.example/");
-        Assert.Equal([unloadedPage], Unloaded(app.Send(new ReportMemoryPressure(MemoryPressureLevel.Critical))));
+        Assert.Equal([unloadedPage], PageResidencyTests.Unloaded(app.Send(new ReportMemoryPressure(MemoryPressureLevel.Critical))));
         Assert.Equal(new ClosePage(unloadedPage, KeepsState: true), binding.Commands[^1]);
 
         app.Report(engine, new PageClosed(unloadedPage, new PageRestoreState("https://unloaded.example/", [1])));
@@ -413,7 +364,7 @@ public sealed partial class BrowserContractsTests {
         app.Report(engine, new PageCloseRequested(adopted.PageId));
         var closed = app.Drain();
         Assert.DoesNotContain(CurrentTabs(app, workspace, space), tab => tab.Id == adopted.TabId);
-        Assert.Equal(sourceTab, ShownTab(closed, window, space));
+        Assert.Equal(sourceTab, OfferedPageTests.ShownTab(closed, window, space));
 
         // A tab an extension opened, which the engine offers with no page of
         // Crest's as its source, closes itself too, as an extension's popout
@@ -480,7 +431,7 @@ public sealed partial class BrowserContractsTests {
             app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
             var closed = app.Drain();
             Assert.False(IsOpen(tab));
-            Assert.Equal(openerTab, ShownTab(closed, window, space));
+            Assert.Equal(openerTab, OfferedPageTests.ShownTab(closed, window, space));
         }
 
         // Unloaded and opened again, such a tab still closes back to its opener.

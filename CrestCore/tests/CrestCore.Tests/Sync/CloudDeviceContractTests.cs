@@ -7,6 +7,9 @@ using CrestCore.Tests.Session;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// What a device that keeps its session in its file makes of the records the
@@ -14,7 +17,7 @@ namespace CrestCore.Tests;
 /// of being deleted, only web pages sync while what only this device shows
 /// stays, and the person's choice between this device and the cloud replaces
 /// or rebases as they chose.
-public sealed partial class BrowserContractsTests {
+public sealed class CloudDeviceContractTests {
     #region Actions - Tests
 
     /// Only web pages enter sync. Native views, extension pages, files, data and
@@ -90,16 +93,16 @@ public sealed partial class BrowserContractsTests {
 
         var lonely = SpaceIn(device.Merge(cloud.Records.Where(record => !later.Contains(RecordName(record["id"]!)))), Fixed(1_161))!;
 
-        Assert.Equal([group], lonely["tabs"]!.AsArray().Select(tab => SplitOf(tab!)));
+        Assert.Equal([group], lonely["tabs"]!.AsArray().Select(tab => JournalMaterializationContractTests.SplitOf(tab!)));
         Assert.Equal(StoredSessionCodec.DecodeSplitGroup(metadata), StoredSessionCodec.DecodeSplitGroup(Assert.Single(lonely["splitGroups"]!.AsArray())));
         var staged = device.Journal.Value(SyncRecordKind.Tab, members[0])!;
-        Assert.Equal(group, SplitOf(staged));
+        Assert.Equal(group, JournalMaterializationContractTests.SplitOf(staged));
         Assert.Equal(cloud.Value(SyncRecordKind.Tab, members[0])!["orderToken"]!.GetValue<string>(), staged["orderToken"]!.GetValue<string>());
 
         var whole = SpaceIn(device.Merge(cloud.Records.Where(record => later.Contains(RecordName(record["id"]!)))), Fixed(1_161))!;
 
         Assert.Equal(members, Ids(whole["tabs"]));
-        Assert.Equal([group, group, group], whole["tabs"]!.AsArray().Select(tab => SplitOf(tab!)));
+        Assert.Equal([group, group, group], whole["tabs"]!.AsArray().Select(tab => JournalMaterializationContractTests.SplitOf(tab!)));
         Assert.Equal(StoredSessionCodec.DecodeSplitGroup(metadata), StoredSessionCodec.DecodeSplitGroup(Assert.Single(whole["splitGroups"]!.AsArray())));
     }
 

@@ -8,12 +8,12 @@ using CrestCore.Tests.Session;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
-    private static JsonObject SyncProjectionPreferences(bool saved = true, bool current = true, bool history = true)
-        => new() { ["savedStructure"] = saved, ["currentTabs"] = current, ["historyAndArchive"] = history };
-
+public sealed class SyncProjectionTests {
     [Fact]
     public void ProjectionPreservesWireMetadataButExcludesLocalAssetsAndDisabledCategories() {
         var session = SavedSession().Document["session"]!.AsObject(); var space = session["spaces"]![0]!;

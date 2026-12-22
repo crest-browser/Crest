@@ -3,13 +3,17 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Tab groups an extension makes of an engine's pages: the core shows each as
 /// the folder of the same identity in its Space's open tabs, the folder
 /// follows what the engine reports, and the person's edits to the folder reach
 /// the group, without ever taking a page out that the folder cannot hold.
-public sealed partial class BrowserContractsTests {
+public sealed class PageGroupTests {
     /// The folder `group` shows as, and the tabs it holds in order.
     private static (FolderState? Folder, List<Guid> Tabs) GroupFolder(CrestApp app, Guid workspace, Guid space, Guid group) {
         var held = app.Workspace(workspace).Current.Spaces.Single(candidate => candidate.Id == space);

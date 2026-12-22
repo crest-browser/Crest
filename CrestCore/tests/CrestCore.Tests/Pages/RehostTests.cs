@@ -3,13 +3,15 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+
 namespace CrestCore.Tests;
 
 /// A page moving to another engine: the old engine closes it and nothing it
 /// asked or reports afterwards counts, the new engine creates it and then
 /// loads the address it showed, and a navigation to a site chosen for another
 /// engine moves the page there.
-public sealed partial class BrowserContractsTests {
+public sealed class RehostTests {
     [Fact]
     public void APageMovesToAnotherEngineThatLoadsWhatItShowedAndTheOldEnginesQuestionsEnd() {
         var (app, webKit, webKitBinding, page, workspace, window, space, _) = LivePage();
@@ -20,7 +22,7 @@ public sealed partial class BrowserContractsTests {
         const string article = "https://example.com/article";
         app.Send(new Navigate(page, article));
         var prompt = Guid.NewGuid();
-        app.Report(webKit, new ScriptDialogOpened(prompt, page, Confirmation));
+        app.Report(webKit, new ScriptDialogOpened(prompt, page, PromptTests.Confirmation));
         app.Drain();
 
         // The old engine closes the page keeping its history, its question ends, and the new engine creates the page heading to what it showed.

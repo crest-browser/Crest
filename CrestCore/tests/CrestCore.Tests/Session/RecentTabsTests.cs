@@ -4,12 +4,15 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// A window's recent tabs are the tabs it showed in the Space it shows, the
 /// shown one first, a split as one item, and the most recent tab commands
 /// follow them rather than the Space's synced last-activated times.
-public sealed partial class BrowserContractsTests {
+public sealed class RecentTabsTests {
     private static Guid[] RecentFocus(TestDevice device, Guid window) =>
         [.. device.Query(new RecentTabs(window)).Items.Select(item => item.FocusedTabId)];
 
@@ -22,17 +25,6 @@ public sealed partial class BrowserContractsTests {
             device.Clock.Now = device.Clock.Now.AddSeconds(1);
             device.Send(new ShowTab(window, space, tab));
             Load(device, window, space, tab);
-        }
-    }
-
-    /// Loads `tab`'s page in `window`, unless it already has one or takes
-    /// none, as a Start Page does.
-    private static void Load(TestDevice device, Guid window, Guid space, Guid? tab) {
-        if (tab is not { } id) return;
-        try {
-            device.ShowPage(window, space, id, PageSnapshot.Blank);
-        } catch (Rejected) {
-            // The tab's page is already open, or it has none to open.
         }
     }
 

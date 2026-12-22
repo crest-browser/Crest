@@ -4,19 +4,16 @@ using CrestCore.Native;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SettingsFixtures;
+
 namespace CrestCore.Tests;
 
 /// The Settings pages the core describes: what the engines and the operating
 /// system gate, that every commit a page carries changes its own row's value
 /// and no other, and that a group that resets together puts back exactly the
 /// rows that moved.
-public sealed partial class BrowserContractsTests {
-    #region Static Variables
-
-    public static TheoryData<string> SettingsPlatforms { get; } = [.. DevicePlatform.All.Select(platform => platform.Name)];
-
-    #endregion
-
+public sealed class SettingsPageTests {
     #region Actions - Engines and the Operating System
 
     [Fact]
@@ -39,7 +36,7 @@ public sealed partial class BrowserContractsTests {
     #region Actions - Commits
 
     [Theory]
-    [MemberData(nameof(SettingsPlatforms))]
+    [MemberData(nameof(SettingsPlatforms), MemberType = typeof(SettingsFixtures))]
     public void EveryCommitOnTheGeneralAndTabsPagesChangesItsOwnRowAndNoOther(string platformName) {
         var platform = DevicePlatform.Named(platformName)!;
         using var device = SettingsDevice(platform);
@@ -170,37 +167,10 @@ public sealed partial class BrowserContractsTests {
         #endregion
     }
 
-    /// A device of `platform` over a session of two Spaces, whose engine
-    /// offers `capabilities` beside the ones every engine must, every one
-    /// unless named.
-    private static TestDevice SettingsDevice(DevicePlatform platform, IReadOnlyList<EngineCapability>? capabilities = null) {
-        var device = new TestDevice(TwoSpaceSession(), platform: platform);
-        device.Register([.. capabilities ?? EngineCapability.All.Except(EngineCapability.Required)]);
-        return device;
-    }
-
-    /// The page `destination` describes on a system that offers every
-    /// operating-system feature.
-    private static SettingsPageContentAnswer SettingsPage(TestDevice device, SettingsDestination destination) =>
-        device.Query(new SettingsPageContent(destination, device.Workspace, OperatingSystemFeature.All));
-
     /// Turns automatic translation on, so its languages show where they are
     /// offered.
     private static void TranslateAutomatically(TestDevice device) =>
         device.Send(new SetAppPreferenceSwitch(device.Workspace, AppPreferenceSwitch.AutomaticallyTranslates, IsOn: true));
-
-    private static SettingsPageSection Section(SettingsPageContentAnswer page, SettingsSection section) =>
-        Assert.Single(page.Sections, candidate => candidate.Section == section);
-
-    private static SettingsRow Row(SettingsPageContentAnswer page, SettingsItem item) =>
-        Assert.Single(page.Sections.SelectMany(section => section.Rows), row => row.Item == item);
-
-    private static void AssertLayout(IReadOnlyList<(SettingsSection Section, SettingsItem[] Items)> expected,
-        SettingsPageContentAnswer page) {
-        Assert.Equal(expected.Select(section => section.Section), page.Sections.Select(section => section.Section));
-        Assert.All(expected.Zip(page.Sections),
-            pair => Assert.Equal(pair.First.Items, pair.Second.Rows.Select(row => row.Item)));
-    }
 
     /// The value every switch and menu row of both pages shows now: a switch
     /// on or off, and the index of a menu's chosen option.

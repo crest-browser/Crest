@@ -2,12 +2,14 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SettingsFixtures;
+
 namespace CrestCore.Tests;
 
 /// The Links page the core describes: the slider's range, step and readouts,
 /// what committing a number does, how a slider's row resets to its standard,
 /// and the sample Peek's request.
-public sealed partial class BrowserContractsTests {
+public sealed class LinksPageTests {
     #region Actions - Quick Windows
 
     [Theory]

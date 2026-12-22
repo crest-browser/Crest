@@ -6,9 +6,11 @@ using CrestCore.Native;
 
 using Xunit;
 
+using static CrestCore.Tests.LoginFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class HostedAddressesTests {
     #region Actions - Hosted addresses
 
     [Fact]

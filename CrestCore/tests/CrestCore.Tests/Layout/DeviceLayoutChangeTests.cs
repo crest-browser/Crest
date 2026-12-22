@@ -4,11 +4,14 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.LayoutFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// What an editor's named changes keep, and that a layout kept under other
 /// rules survives this build's.
-public sealed partial class BrowserContractsTests {
+public sealed class DeviceLayoutChangeTests {
     private static readonly LayoutEditFacts LayoutFacts = new(ColumnGap: LayoutGrid.DesignedGap,
         new LayoutPinRows(Requested: 4, MinimumTileWidth: 48, TileSpacing: 8, TileInset: 0));
 

@@ -3,12 +3,14 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Only the request still pending unlocks a Space, for its exact profile;
 /// locking cancels it and revokes grants, except while the system's own
 /// prompt made the scene inactive; a borrowed workspace follows its source.
-public sealed partial class BrowserContractsTests {
+public sealed class SpaceAccessIntentTests {
     /// A session whose two Spaces both ask for authentication, and a device
     /// showing it.
     private static (NativeSessionAuthority Core, TestDevice Device, Guid First, Guid Second) GuardedDevice() {

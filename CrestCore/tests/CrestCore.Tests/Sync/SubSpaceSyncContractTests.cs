@@ -6,13 +6,16 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SetupFixtures;
+
 namespace CrestCore.Tests;
 
 /// Sub-Spaces travel as fields of the Space record that older builds keep
 /// without reading. Those builds refuse a whole merge when two Space records
 /// share a `profileID`, when a Space's `profileID` changes, or when a Space holds
 /// more than twelve pins, so a group must never hand them one.
-public sealed partial class BrowserContractsTests {
+public sealed class SubSpaceSyncContractTests {
     #region Actions - Older builds
 
     /// Every Space record carries its Space's own profile, whatever group the
@@ -61,7 +64,7 @@ public sealed partial class BrowserContractsTests {
             value["name"] = "Renamed";
         });
 
-        var kept = ConvergedValue(SyncRecordKind.Space, subSpace, joined, older);
+        var kept = JournalMergeContractTests.ConvergedValue(SyncRecordKind.Space, subSpace, joined, older);
         Assert.Equal("Renamed", kept["name"]!.GetValue<string>());
         Assert.Equal(primary, StoredSessionCodec.Identity(kept["primarySpaceID"]));
         Assert.Equal(300, Unix(kept["membershipModifiedAt"]), precision: 6);
@@ -71,7 +74,7 @@ public sealed partial class BrowserContractsTests {
             value.Remove("sharedProfileID");
             value["membershipModifiedAt"] = At(400);
         });
-        var left = ConvergedValue(SyncRecordKind.Space, subSpace, joined, leaving);
+        var left = JournalMergeContractTests.ConvergedValue(SyncRecordKind.Space, subSpace, joined, leaving);
         Assert.Null(left["primarySpaceID"]);
         Assert.Equal(400, Unix(left["membershipModifiedAt"]), precision: 6);
     }
@@ -97,7 +100,7 @@ public sealed partial class BrowserContractsTests {
             value["protectionModifiedAt"] = At(400);
         });
 
-        var kept = ConvergedValue(SyncRecordKind.Space, space, protecting, older);
+        var kept = JournalMergeContractTests.ConvergedValue(SyncRecordKind.Space, space, protecting, older);
         var browsing = kept["browsingPreferences"]!;
         Assert.Equal("balanced", browsing["contentBlockingPolicy"]!.GetValue<string>());
         Assert.Equal("oneWeek", browsing["dataRetention"]!["history"]!.GetValue<string>());
@@ -205,15 +208,6 @@ public sealed partial class BrowserContractsTests {
 
     #region Actions - Fixtures
 
-    /// `space`, a Space in the stored format, as a Sub-Space of `primary`, which
-    /// browses with `profile`, as someone chose `at` seconds after 1970.
-    private static JsonObject Joined(JsonObject space, Guid primary, Guid profile, double at) {
-        space["primarySpaceID"] = SwiftId(primary);
-        space["sharedProfileID"] = profile.ToString("D").ToUpperInvariant();
-        space["membershipModifiedAt"] = At(at);
-        return space;
-    }
-
     /// `space`, a Space in the stored format, as one that left its group `at`
     /// seconds after 1970.
     private static JsonObject Left(JsonObject space, double at) {
@@ -231,7 +225,7 @@ public sealed partial class BrowserContractsTests {
     }
 
     /// A new ordinary Space of its own.
-    private static SpaceState NewSpace() =>
+    internal static SpaceState NewSpace() =>
         SpaceTemplate.For(privateBrowsing: false).Make(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid, number: 1, DateTimeOffset.UnixEpoch);
 
     #endregion

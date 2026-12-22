@@ -5,15 +5,19 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SetupFixtures;
+
 namespace CrestCore.Tests;
 
 /// Opening, closing, deleting, clearing, copying and moving tabs: where a tab
 /// lands, what its section refuses, what closing keeps, and which tab a window
 /// shows afterwards.
-public sealed partial class BrowserContractsTests {
+public sealed class TabLifecycleIntentTests {
     [Fact]
     public void ClosingArchivesAnOpenTabAndPutsASavedTabsPageAwayReturningTheWindowToItsPreviousTab() {
-        using var device = new TestDevice(MaximalDocument());
+        using var device = new TestDevice(SessionChangesTests.MaximalDocument());
         var core = device.Authority;
         TestGrants.UnlockGuarded(device.Send, device.Workspace, core.Current);
         var space = core.Current.Spaces[0];
@@ -349,7 +353,7 @@ public sealed partial class BrowserContractsTests {
 
     [Fact]
     public void PuttingAwaySavedTabsTogetherReturnsTheWindowToATabOutsideThem() {
-        using var device = new TestDevice(MaximalDocument());
+        using var device = new TestDevice(SessionChangesTests.MaximalDocument());
         var core = device.Authority;
         TestGrants.UnlockGuarded(device.Send, device.Workspace, core.Current);
         var space = core.Current.Spaces[0];
@@ -460,7 +464,7 @@ public sealed partial class BrowserContractsTests {
         var start = Guid.NewGuid();
         device.Send(new ShowStartPage(device.Workspace, window, fixture.Space, start, OutsideSplits: true));
 
-        device.Send(new PerformCommand(ShortcutCommand.CloseTabOrWindow, ContextFor(window)));
+        device.Send(new PerformCommand(ShortcutCommand.CloseTabOrWindow, CommandExecutionTests.ContextFor(window)));
 
         Assert.Equal(showedVisibleTab ? fixture.LooseSaved : (Guid?)null, device.Tab(window, fixture.Space));
         var space = device.Authority.Current.KnownSpace(fixture.Space);
@@ -522,7 +526,7 @@ public sealed partial class BrowserContractsTests {
 
     [Fact]
     public void WithNothingCollapsedASpaceFallsBackAsTheSectionRankingAlonePicks() {
-        using var device = new TestDevice(MaximalDocument());
+        using var device = new TestDevice(SessionChangesTests.MaximalDocument());
         foreach (var space in device.Authority.Current.Spaces) {
             var open = space with {
                 Folders = [.. space.Folders.Select(folder => folder with { IsCollapsed = false })],

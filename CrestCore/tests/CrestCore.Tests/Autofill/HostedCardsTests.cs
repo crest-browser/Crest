@@ -5,9 +5,11 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.LoginFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class HostedCardsTests {
     #region Actions - Hosted payment cards
 
     [Fact]

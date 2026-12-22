@@ -5,6 +5,10 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SetupFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Setup as the core walks a person through it: where each entry opens and
@@ -12,7 +16,7 @@ namespace CrestCore.Tests;
 /// in turn, finishing, which applies the manual setup and opens the Getting
 /// Started guide only in an unlocked first Space, and whether the device has
 /// completed setup, which the device store adopts once and keeps.
-public sealed partial class BrowserContractsTests {
+public sealed class SetupFlowTests {
     #region Actions - Setup Flow
 
     [Fact]

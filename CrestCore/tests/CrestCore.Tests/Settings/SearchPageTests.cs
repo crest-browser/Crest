@@ -2,13 +2,15 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SettingsFixtures;
+
 namespace CrestCore.Tests;
 
 /// The Search page the core describes: the layout's segmented choice, that
 /// every row's commit changes its own value and no other, the order of the
 /// palette's sections, and the question asked before the palette forgets what
 /// it learned.
-public sealed partial class BrowserContractsTests {
+public sealed class SearchPageTests {
     #region Actions - Search Controls
 
     [Fact]
@@ -38,7 +40,7 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Theory]
-    [MemberData(nameof(SettingsPlatforms))]
+    [MemberData(nameof(SettingsPlatforms), MemberType = typeof(SettingsFixtures))]
     public void EveryCommitOnTheSearchPageChangesItsOwnRowAndNoOther(string platformName) {
         using var device = SettingsDevice(DevicePlatform.Named(platformName)!);
         var rows = SearchRows(device).Where(row => SearchChoices(row.Control) is not null);

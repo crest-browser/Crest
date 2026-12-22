@@ -4,12 +4,14 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// What the core publishes with the sidebar for every platform to draw: how
 /// many tabs each list holds, whether Clear Other Tabs has anything to clear
 /// in a window, and the deck of icons a shown split draws.
-public sealed partial class BrowserContractsTests {
+public sealed class SidebarFactsTests {
     /// Each list counts the tabs it holds, however deep, so moving a tab from
     /// one folder to another republishes every list on the way out and on the
     /// way in, and nothing else; a new title or address republishes none.

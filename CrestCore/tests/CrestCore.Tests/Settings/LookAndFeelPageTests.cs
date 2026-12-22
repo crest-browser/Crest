@@ -3,6 +3,8 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SettingsFixtures;
+
 namespace CrestCore.Tests;
 
 /// The Appearance page and its More Customization page the core describes:
@@ -10,7 +12,7 @@ namespace CrestCore.Tests;
 /// choice and its reset puts it back, that a group's Reset puts back only the
 /// rows its page shows, and that Reset All asks first and puts every
 /// Appearance choice back.
-public sealed partial class BrowserContractsTests {
+public sealed class LookAndFeelPageTests {
     #region Actions - Rows That Wait
 
     /// Space icon sizing shows only while Space icons are icons, and the
@@ -40,7 +42,7 @@ public sealed partial class BrowserContractsTests {
     /// Every row of both pages with a control the core describes changes its
     /// own choice, after which it answers a reset that puts it back.
     [Theory]
-    [MemberData(nameof(SettingsPlatforms))]
+    [MemberData(nameof(SettingsPlatforms), MemberType = typeof(SettingsFixtures))]
     public void EveryAppearanceRowChangesItsOwnChoiceAndItsResetPutsItBack(string platformName) {
         using var device = SettingsDevice(DevicePlatform.Named(platformName)!);
         foreach (var destination in new[] { SettingsDestination.LookAndFeel, SettingsDestination.MoreCustomization }) {

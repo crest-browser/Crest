@@ -6,9 +6,12 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class NativeRecordAuthorityTests {
     /// A history entry last visited at `time`, in the stored date format.
     private static JsonObject Visit(double time, string url) => new() {
         ["id"] = Guid.NewGuid().ToString(),
@@ -114,12 +117,12 @@ public sealed partial class BrowserContractsTests {
 
     /// Why `device` deleted the record of `kind` with identity `id`, or null
     /// when it holds the record or never had one.
-    private static string? DeletionReason(SyncingDevice device, SyncRecordKind kind, Guid id) =>
+    internal static string? DeletionReason(SyncingDevice device, SyncRecordKind kind, Guid id) =>
         device.Journal.Record(kind, id)?["tombstone"]?["reason"]!.GetValue<string>();
 
     /// A session of one Space that keeps its history and archive for
     /// `retention` and holds a visit and an archived tab 31 days old.
-    private static JsonObject SessionKeepingRecords(Guid space, Guid visit, Guid archived, DataRetention retention) {
+    internal static JsonObject SessionKeepingRecords(Guid space, Guid visit, Guid archived, DataRetention retention) {
         double old = HoursAgo(24 * 31);
         var held = SpaceOf(space, Fixed(1_749), tabs: [TabOf(Fixed(1_750))]);
         held["browsingPreferences"] = StoredSessionCodec.Encode(StoredSessionCodec.DefaultBrowsingPreferences with {

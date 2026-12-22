@@ -8,9 +8,11 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.LoginFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class LoginManagementTests {
     #region Actions - Password management
 
     [Fact]

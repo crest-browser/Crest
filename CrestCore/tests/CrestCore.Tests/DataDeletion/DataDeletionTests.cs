@@ -6,15 +6,20 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Erasing what the engines keep for a profile: every registered engine is
 /// asked, started or not, a deletion ends only once each has answered, and a
 /// Space's deletion finishes only after this run erased its profile's data.
-public sealed partial class BrowserContractsTests {
+public sealed class DataDeletionTests {
     /// Registers WebKit as the default engine and Chromium beside it, neither
     /// showing a page, each recording what the core asks of it.
-    private static (Engine WebKit, RecordingEngine WebKitBinding, Engine Chromium, RecordingEngine ChromiumBinding) IdleEngines(
+    internal static (Engine WebKit, RecordingEngine WebKitBinding, Engine Chromium, RecordingEngine ChromiumBinding) IdleEngines(
         CrestApp app) {
         var webKitBinding = new RecordingEngine();
         var chromiumBinding = new RecordingEngine();

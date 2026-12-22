@@ -6,12 +6,15 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// A group shares one session, so it shares what guards and records it: one
 /// lock, one owner of its pins and history, and an owner that hands them on
 /// when it goes. A private window's session is never shared.
-public sealed partial class BrowserContractsTests {
+public sealed class SubSpaceOperationTests {
     #region Actions - Lock
 
     /// Unlocking any Space of a group opens all of it and locking any locks
@@ -93,8 +96,8 @@ public sealed partial class BrowserContractsTests {
         SpaceState Choosing(SpaceState space, SpaceAccessPolicy policy, int seconds) => space with {
             Settings = space.Settings with { AccessPolicy = policy, AccessPolicyModifiedAt = stamp.AddSeconds(seconds) }
         };
-        var primary = NewSpace();
-        var member = NewSpace() with { Membership = SpaceMembership.Joining(primary, stamp) };
+        var primary = SubSpaceSyncContractTests.NewSpace();
+        var member = SubSpaceSyncContractTests.NewSpace() with { Membership = SpaceMembership.Joining(primary, stamp) };
         IReadOnlyList<SpaceState> Settled(SpaceState first, SpaceState second) => SpaceGroup.Regrouped([first, second], new HashSet<Guid>());
 
         var later = Settled(Choosing(primary, SpaceAccessPolicy.Open, 200), Choosing(member, SpaceAccessPolicy.DeviceOwnerAuthentication, 100));
@@ -233,7 +236,7 @@ public sealed partial class BrowserContractsTests {
 
     /// `space`, a Space in the stored format, asking the device owner first,
     /// as someone chose 100 seconds after 1970.
-    private static JsonObject Locked(JsonObject space) {
+    internal static JsonObject Locked(JsonObject space) {
         space["accessPolicy"] = "deviceOwnerAuthentication";
         space["accessPolicyModifiedAt"] = At(100);
         return space;

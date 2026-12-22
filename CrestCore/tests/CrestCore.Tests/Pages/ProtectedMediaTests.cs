@@ -3,13 +3,16 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// The protected media fallback: a page whose engine cannot play the key
 /// system it asked for moves, once, to an engine that plays protected media
 /// through the platform, and its site opens there from then on, unless the
 /// person chose an engine for it.
-public sealed partial class BrowserContractsTests {
+public sealed class ProtectedMediaTests {
     /// A live page of the fixture tab on a default Chromium binding, with a
     /// WebKit binding beside it that plays protected media when `webKitPlays`.
     private static (CrestApp App, Engine Chromium, RecordingEngine ChromiumBinding, Engine WebKit, RecordingEngine WebKitBinding,
@@ -71,11 +74,11 @@ public sealed partial class BrowserContractsTests {
         const string netflix = "https://www.netflix.com/browse";
 
         var (_, service) = LiveTab(app, webKit, workspace, window, space, netflix);
-        Assert.Equal(EngineKind.WebKit, CreatedOn(service, chromiumBinding, webKitBinding));
+        Assert.Equal(EngineKind.WebKit, SiteEngineTests.CreatedOn(service, chromiumBinding, webKitBinding));
 
         app.Send(new ChooseSiteEngine(space, new WebAddress(netflix).Origin!, EngineKind.Chromium));
         var (_, chosen) = LiveTab(app, chromium, workspace, window, space, netflix);
-        Assert.Equal(EngineKind.Chromium, CreatedOn(chosen, chromiumBinding, webKitBinding));
+        Assert.Equal(EngineKind.Chromium, SiteEngineTests.CreatedOn(chosen, chromiumBinding, webKitBinding));
     }
 
     [Fact]

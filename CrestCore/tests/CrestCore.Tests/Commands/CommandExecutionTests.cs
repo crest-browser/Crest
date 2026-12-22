@@ -4,6 +4,8 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Behavioral contracts for core-executed commands (`PerformCommand`) and
@@ -11,7 +13,7 @@ namespace CrestCore.Tests;
 /// saving/unsaving, RTL split moves, split focus wrapping, numbered
 /// selections, Super Copy and Markdown escaping, zoom stepping, and platform
 /// capability gating.
-public sealed partial class BrowserContractsTests {
+public sealed class CommandExecutionTests {
     [Fact]
     public void DeveloperToolbarRespectsThePageOverrideBeforeAutomaticModeAndViewport() {
         var local = new DeveloperToolbarVisibility(AutomaticallyShows: true, Override: null, HasViewport: false,
@@ -116,10 +118,7 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new ExtensionPopupStep(null, false), new NextExtensionPopup([], [], null).AnswerWithoutApp(context));
     }
 
-    private static IReadOnlyList<PlatformAction> PlatformActionsIn(IReadOnlyList<Change> changes) =>
-        [.. changes.OfType<PlatformActionRequested>().Select(requested => requested.Action)];
-
-    private static CommandContext ContextFor(Guid? windowId, Guid? pageId = null,
+    internal static CommandContext ContextFor(Guid? windowId, Guid? pageId = null,
         InterfaceLayoutDirection? layout = null, CommandPageFacts? pageFacts = null) =>
         new(windowId, pageId, layout ?? InterfaceLayoutDirection.LeftToRight, pageFacts);
 

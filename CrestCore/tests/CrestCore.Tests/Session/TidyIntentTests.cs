@@ -3,13 +3,15 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+
 namespace CrestCore.Tests;
 
 /// Tidy files loose open tabs into groups it marks as its own, fills those
 /// groups again on any device rather than making a second of the same name,
 /// never fills a group a person made, and refuses any other tab without
 /// changing anything.
-public sealed partial class BrowserContractsTests {
+public sealed class TidyIntentTests {
     #region Actions - Tests
 
     /// Each topic becomes a group Tidy made, where its first tab was. A later

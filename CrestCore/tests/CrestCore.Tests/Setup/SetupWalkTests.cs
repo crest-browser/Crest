@@ -2,13 +2,16 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SetupFixtures;
+
 namespace CrestCore.Tests;
 
 /// Setup's walk as the core resolves it: which steps each platform takes,
 /// how an import review reshapes the walk and its finishing move, Back from
 /// the first step, Cancel on a rerun's welcome, and returning to Spaces when
 /// an open Space leaves the draft.
-public sealed partial class BrowserContractsTests {
+public sealed class SetupWalkTests {
     #region Actions - Setup Walk
 
     [Fact]

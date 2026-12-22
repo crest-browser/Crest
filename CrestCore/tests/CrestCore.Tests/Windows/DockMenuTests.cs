@@ -3,6 +3,9 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// The Dock icon's menu: the core lists the persistent session's Spaces in
@@ -10,7 +13,7 @@ namespace CrestCore.Tests;
 /// and where a chosen Space goes, and a private window never takes one. An
 /// engine's own browser window goes to the window the person uses the same
 /// way.
-public sealed partial class BrowserContractsTests {
+public sealed class DockMenuTests {
     [Fact]
     public void TaskbarListsOnlyWindowCommandsWhilePrivateBrowsingIsOpen() {
         using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));

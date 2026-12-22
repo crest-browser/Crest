@@ -4,13 +4,16 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// A page whose renderer stopped comes back by the core's budget: a page on
 /// screen reloads at once, one nobody sees spends nothing and reloads once it
 /// is shown, and past the budget the failure stays until the person asks for
 /// the page again.
-public sealed partial class BrowserContractsTests {
+public sealed class PageCrashTests {
     private static PageCrashed Crashed(Guid page) => new(page, "ChromiumTerminationStatus", 3);
 
     private static int Recoveries(RecordingEngine binding, Guid page) =>
@@ -42,7 +45,7 @@ public sealed partial class BrowserContractsTests {
         for (var crash = 2; crash <= ProcessRecoveryAction.MaximumAutomaticReloads; crash++) app.Report(engine, Crashed(page));
         app.Report(engine, Crashed(page));
         Assert.Equal(ProcessRecoveryAction.MaximumAutomaticReloads, Recoveries(binding, page));
-        Assert.Equal(NavigationError.WebContentProcessStopped, Live(app.Drain()).Failure?.Error);
+        Assert.Equal(NavigationError.WebContentProcessStopped, PageLiveStateTests.Live(app.Drain()).Failure?.Error);
     }
 
     public static TheoryData<string> Platforms => new(DevicePlatform.All.Select(platform => platform.Name));

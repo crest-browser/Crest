@@ -8,15 +8,13 @@ using CrestCore.Tests.Session;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
-    /// The journal and session merging `records`, records in the journal's
-    /// form, into `session`, or replacing it with them, make at `now`.
-    private static NativeSyncSessionTransition Transition(NativeSyncJournal journal, JsonNode session, JsonNode records, bool replacing,
-        double now) => NativeSyncSessionTransition.Prepare(journal, StoredSessionCodec.DecodeSession(session.AsObject()), records.AsArray(), replacing,
-        StoredSessionCodec.Date(now), emptySpace: null, access: null, new SystemIdSource());
-
+public sealed class SessionMaintenanceTests {
     [Fact]
     public void SessionRepairIsAtomicAndReidentifiesRuntimeCollisions() {
         var source = SavedSession().Document["session"]!.AsObject();

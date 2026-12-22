@@ -5,14 +5,18 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// The questions a page asks the person: each waits until the person answers
 /// it, its engine withdraws it or its page goes; a site's permission request
 /// is answered from its Space's choices when they hold one; and a credential
 /// passes to the engine without being kept, published or saved.
-public sealed partial class BrowserContractsTests {
-    private static readonly ScriptDialogQuestion Confirmation =
+public sealed class PromptTests {
+    internal static readonly ScriptDialogQuestion Confirmation =
         new(JavaScriptDialogKind.Confirm, "Leave?", "", "https://example.com/");
 
     [Fact]

@@ -12,7 +12,7 @@ namespace CrestCore.Tests;
 /// changes that take it from the state before, derived by comparing the two,
 /// so a reader that applies them by the rules each change documents holds the
 /// core's state, and applying a batch twice changes nothing.
-public sealed partial class BrowserContractsTests {
+public sealed class SessionChangesTests {
     /// Applies the session changes of one workspace the way a platform's read
     /// model does, by the rules each change record documents.
     private sealed class SessionReader(Guid workspace, SessionState opened) {
@@ -140,7 +140,7 @@ public sealed partial class BrowserContractsTests {
     }
 
     /// The maximal stored-session fixture.
-    private static JsonNode MaximalDocument() => JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Session",
+    internal static JsonNode MaximalDocument() => JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Session",
         "Fixtures", "maximal-session.json")))!;
 
     /// Every command the recorded script runs, from the windows it names,

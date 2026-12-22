@@ -6,6 +6,11 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.PaletteFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Link preferences are device state: the device store keeps them beside the
@@ -13,7 +18,7 @@ namespace CrestCore.Tests;
 /// another app hands a window never opens a locked Space, whatever preference
 /// names it, and a link followed from a page goes where its tab, its Peek and
 /// the preferences send it.
-public sealed partial class BrowserContractsTests {
+public sealed class LinkPreferenceTests {
     private static LinkPreferences Links(IReadOnlyList<Change> changes) =>
         Assert.Single(changes.OfType<LinkPreferencesChanged>()).Preferences;
 

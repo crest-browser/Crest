@@ -7,12 +7,15 @@ using CrestCore.Tests.Session;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
 /// Groups, and every folder of the open tabs, go with their last tab. Their
 /// records stay, marked emptied, so a device that still holds a tab in one
 /// keeps it, and every other device leaves it out while it holds nothing.
-public sealed partial class BrowserContractsTests {
+public sealed class GroupIntentTests {
     /// The sync record of the folder `folder` names, or null when the journal holds none.
     private static JsonNode? FolderRecord(NativeSyncAuthority sync, Guid folder) => FolderRecord(sync.Snapshot, folder);
 

@@ -3,13 +3,16 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Each Space confirmation and lock-removal platform action carries the intent
 /// that applies the change, the Spaces to unlock first and whether it
 /// destroys anything, and asks nothing when the Space it names has gone
 /// meanwhile.
-public sealed partial class BrowserContractsTests {
+public sealed class SpaceQuestionTests {
     #region Actions - Space questions
 
     /// Deleting a Space alone, a Sub-Space, a primary handing its group over,
@@ -140,7 +143,7 @@ public sealed partial class BrowserContractsTests {
     public void RemovingASpaceLockCarriesTheIntentThatOpensIt() {
         var (work, personal) = (Fixed(4_300), Fixed(4_301));
         using var device = new TestDevice(SessionOf(
-            Locked(SpaceOf(work, Fixed(4_310), "Work", tabs: [TabOf(Fixed(4_320))])),
+            SubSpaceOperationTests.Locked(SpaceOf(work, Fixed(4_310), "Work", tabs: [TabOf(Fixed(4_320))])),
             SpaceOf(personal, Fixed(4_311), "Personal", tabs: [TabOf(Fixed(4_321))])));
         var window = device.Open(personal, (personal, Fixed(4_321)));
 

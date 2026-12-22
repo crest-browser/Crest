@@ -3,9 +3,11 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class BorrowedWindowTests {
     [Fact]
     public void GuidePracticeDoesNotCountAsAFullBrowsingWindowForQuit() {
         using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));

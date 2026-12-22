@@ -3,6 +3,9 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SettingsFixtures;
+
 namespace CrestCore.Tests;
 
 /// The Ad Blocking, Shortcuts and Feature Flags pages the core describes:
@@ -10,7 +13,7 @@ namespace CrestCore.Tests;
 /// filter list puts Customized beside the level and gives its row a reset,
 /// which surfaces each platform and engine offers, and what every commit and
 /// validation query sends.
-public sealed partial class BrowserContractsTests {
+public sealed class AdBlockingShortcutsAndFeatureFlagsPageTests {
     #region Actions - Ad Blocking
 
     [Fact]

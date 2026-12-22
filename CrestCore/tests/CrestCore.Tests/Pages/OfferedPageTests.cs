@@ -4,6 +4,11 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.PaletteFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Pages an engine opens by itself, links it asks the core about, and links it
@@ -11,25 +16,9 @@ namespace CrestCore.Tests;
 /// goes and refuses what a Space may not take, answers what a link does by
 /// the link rules, and routes a staged link only to a page of its source's
 /// engine and profile.
-public sealed partial class BrowserContractsTests {
-    /// A current tab showing `url`, opened and shown in `window`, with a live
-    /// page of its own there.
-    private static (Guid Tab, Guid Page) LiveTab(CrestApp app, Engine engine, Guid workspace, Guid window, Guid space,
-        string url = "https://source.example/") {
-        var (tab, page) = (Guid.NewGuid(), Guid.NewGuid());
-        app.Send(new OpenTab(workspace, window, space, tab, new TabContent(url, View: null, Title: null),
-            TabPlacement.Current, AfterTabId: null, Shows: true));
-        app.Send(new OpenPage(page, workspace, space, tab, window));
-        app.Report(engine, new PageCreated(page));
-        return (tab, page);
-    }
-
-    /// The current tabs of a Space, in order.
-    private static List<TabState> CurrentTabs(CrestApp app, Guid workspace, Guid space) =>
-        [.. app.Workspace(workspace).Current.Spaces.Single(held => held.Id == space).Tabs.Where(tab => tab.Placement == TabPlacement.Current)];
-
+public sealed class OfferedPageTests {
     /// The tab `window` shows in `space`, as the last window change says.
-    private static Guid? ShownTab(IReadOnlyList<Change> changes, Guid window, Guid space) =>
+    internal static Guid? ShownTab(IReadOnlyList<Change> changes, Guid window, Guid space) =>
         changes.OfType<WindowChanged>().Last(change => change.Window.Id == window).Window.ShownTabs
             .SingleOrDefault(shown => shown.SpaceId == space)?.TabId;
 

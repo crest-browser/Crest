@@ -3,17 +3,22 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
 /// What iCloud sync does next on this device: how a start checks the
 /// entitlement, the account, the seed and a waiting account decision, when an
 /// account change waits for the person and what their choice applies, when a
 /// sync or a pull counts as a success, and when a failed launch is retried.
-public sealed partial class BrowserContractsTests {
+public sealed class CloudSyncControlTests {
     /// A core with iCloud sync configured and on, its transport state opened.
     private static CrestApp SyncingApp(bool awaitsAccountDecision = false, bool canReachCloud = true) {
         var app = new CrestApp();
-        app.Send(new OpenCloudTransport(TransportSchema, Legacy: null));
+        app.Send(new OpenCloudTransport(CloudTransportTests.TransportSchema, Legacy: null));
         if (awaitsAccountDecision) app.Send(new ObserveCloudAccountChange(CloudAccountTransition.SwitchAccounts));
         app.Send(new ConfigureCloudSync(canReachCloud));
         return app;
@@ -120,7 +125,7 @@ public sealed partial class BrowserContractsTests {
         using var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop));
         app.Send(Adoption(document));
         _ = TestWorkspaces.OpenStored(app);
-        app.Send(new OpenCloudTransport(TransportSchema, Legacy: null));
+        app.Send(new OpenCloudTransport(CloudTransportTests.TransportSchema, Legacy: null));
         app.Send(new SaveCloudEngineState([1]));
         app.Send(new ConfigureCloudSync(CanReachCloud: true));
         long start = Advance(app, new StartCloudSync()).Steps[0].Attempt;
@@ -201,7 +206,7 @@ public sealed partial class BrowserContractsTests {
         using var directory = new StorageDirectory();
         using var stored = StoredSyncing(directory, SavedSession().Document);
         var app = stored.App;
-        app.Send(new OpenCloudTransport(TransportSchema, Legacy: null));
+        app.Send(new OpenCloudTransport(CloudTransportTests.TransportSchema, Legacy: null));
         app.Send(new ConfigureCloudSync(CanReachCloud: true));
         long start = StartTransport(app);
         Assert.NotEmpty(app.Query(new PendingUploads()).Records);
@@ -230,7 +235,7 @@ public sealed partial class BrowserContractsTests {
         using var directory = new StorageDirectory();
         using var stored = StoredSyncing(directory, SavedSession().Document);
         var app = stored.App;
-        app.Send(new OpenCloudTransport(TransportSchema, Legacy: null));
+        app.Send(new OpenCloudTransport(CloudTransportTests.TransportSchema, Legacy: null));
         app.Send(new ConfigureCloudSync(CanReachCloud: true));
         long start = StartTransport(app);
         Assert.NotEmpty(app.Query(new PendingUploads()).Records);

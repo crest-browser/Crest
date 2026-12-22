@@ -5,6 +5,8 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// The authorization and ownership contracts of the menus the core answers
@@ -15,7 +17,7 @@ namespace CrestCore.Tests;
 /// selection asks the window to select exactly what it leaves; a download's
 /// menu does what the row's own controls do; and a row a platform capability
 /// gates is absent where the platform lacks it.
-public sealed partial class BrowserContractsTests {
+public sealed class MenuTests {
     #region Types
 
     /// A device showing a Space with open, pinned and saved tabs, a split, a

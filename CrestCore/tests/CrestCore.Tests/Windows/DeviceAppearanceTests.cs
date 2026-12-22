@@ -3,12 +3,14 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// How Crest looks is device state: the device store keeps it, carried once
 /// from what a platform kept before, never syncs it, holds each number to its
 /// range, and puts a Look and Feel group back without touching the rest.
-public sealed partial class BrowserContractsTests {
+public sealed class DeviceAppearanceTests {
     private static DeviceAppearance Appearance(IReadOnlyList<Change> changes) =>
         Assert.Single(changes.OfType<DeviceAppearanceChanged>()).Appearance;
 

@@ -5,6 +5,9 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Agent preferences are device state: off until the person turns them on,
@@ -12,7 +15,7 @@ namespace CrestCore.Tests;
 /// memory only. An agent reaches only the Spaces the person allowed of their
 /// own session, never a private window's, one being deleted, a locked Space's
 /// tabs or Crest's own views, and lets go of any tab it may no longer use.
-public sealed partial class BrowserContractsTests {
+public sealed class AgentTests {
     private static readonly AgentIdentity Claude = new("Q6L2SF6YDW", "com.anthropic.claude-code", null, null);
 
     private static AgentPreferences AgentPreferencesIn(IReadOnlyList<Change> changes) =>

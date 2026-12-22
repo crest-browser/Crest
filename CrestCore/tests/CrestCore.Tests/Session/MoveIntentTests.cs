@@ -5,12 +5,16 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
 /// Moving one tab to another Space, and to another window: which workspace
 /// holds it afterwards, what each window shows, what is on disk when the
 /// intent returns, and the boundaries a tab never crosses.
-public sealed partial class BrowserContractsTests {
+public sealed class MoveIntentTests {
     [Fact]
     public void AMoveToAnotherWorkspacesWindowIsOnDiskWithItsJournalBeforeItReturnsOrNeitherWorkspaceChanges() {
         using var directory = new StorageDirectory();
@@ -160,7 +164,7 @@ public sealed partial class BrowserContractsTests {
         var (source, destination) = (core.Current.Spaces[0], core.Current.Spaces[1]);
         // Nothing of the folder is left behind, its split's metadata included.
         Assert.Equal([f.SavedFolder], source.Folders.Select(folder => folder.Id));
-        Assert.Equal([f.Pinned, f.Saved, f.Open, f.Left, f.Right, f.Last], Tabs(core));
+        Assert.Equal([f.Pinned, f.Saved, f.Open, f.Left, f.Right, f.Last], BatchIntentTests.Tabs(core));
         Assert.Equal([f.Split], source.SplitGroups.Select(group => group.Id));
         // The folders keep their tree, titles and disclosure under new
         // identities, after what the open tabs held there.
@@ -169,7 +173,7 @@ public sealed partial class BrowserContractsTests {
         Assert.DoesNotContain(nested.Id, new[] { f.OpenFolder, inner.Folder });
         Assert.Equal((TabPlacement.Current, (Guid?)null, false), (outer.Location, outer.ParentId, outer.IsCollapsed));
         Assert.Equal((TabPlacement.Current, (Guid?)outer.Id, "Inner", true), (nested.Location, nested.ParentId, nested.Title, nested.IsCollapsed));
-        Assert.Equal([f.Resident, f.Filed, inner.Left, inner.Right], Tabs(core, 1));
+        Assert.Equal([f.Resident, f.Filed, inner.Left, inner.Right], BatchIntentTests.Tabs(core, 1));
         Assert.Equal(new Guid?[] { null, outer.Id, nested.Id, nested.Id }, destination.Tabs.Select(tab => tab.FolderId));
         // The split moves whole with what was chosen for it, and its tabs keep
         // their state.
@@ -184,10 +188,10 @@ public sealed partial class BrowserContractsTests {
         // Other devices delete the folders it left and receive the tabs in
         // their new Space.
         foreach (var folder in new[] { f.OpenFolder, inner.Folder })
-            Assert.Equal("explicitDelete", Journaled(sync, "folder", folder)["tombstone"]!["reason"]!.GetValue<string>());
-        foreach (var folder in new[] { outer.Id, nested.Id }) Assert.NotNull(Journaled(sync, "folder", folder)["payload"]);
+            Assert.Equal("explicitDelete", BatchIntentTests.Journaled(sync, "folder", folder)["tombstone"]!["reason"]!.GetValue<string>());
+        foreach (var folder in new[] { outer.Id, nested.Id }) Assert.NotNull(BatchIntentTests.Journaled(sync, "folder", folder)["payload"]);
         foreach (var tab in new[] { f.Filed, inner.Left, inner.Right })
-            Assert.Equal(f.Other, Guid.Parse(Journaled(sync, "tab", tab)["spaceID"]!["rawValue"]!.GetValue<string>()));
+            Assert.Equal(f.Other, Guid.Parse(BatchIntentTests.Journaled(sync, "tab", tab)["spaceID"]!["rawValue"]!.GetValue<string>()));
     }
 
     /// The Space manager's cards act on Spaces the window doesn't show, and
@@ -212,6 +216,6 @@ public sealed partial class BrowserContractsTests {
         Stays();
         device.Send(new MoveFolderToSpace(device.Workspace, window, f.Space, f.OpenFolder, f.Other));
         Stays();
-        Assert.Equal([f.Open, f.Left, f.Right], Tabs(device.Authority));
+        Assert.Equal([f.Open, f.Left, f.Right], BatchIntentTests.Tabs(device.Authority));
     }
 }

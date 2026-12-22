@@ -5,11 +5,13 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+
 namespace CrestCore.Tests;
 
 /// What two devices keep when a folder is deleted on one while the other
 /// files a tab into it.
-public sealed partial class BrowserContractsTests {
+public sealed class FolderDeletionSyncTests {
     /// The person deletes a folder of the open tabs on one device, which keeps
     /// its tabs, while another device files a second tab into it. Both devices
     /// end without the folder and with both tabs at the top level.

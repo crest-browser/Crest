@@ -5,14 +5,15 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.LayoutFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// A window's layout is device state: it follows today's settings until the
 /// person customizes it, survives a relaunch, refuses a stale or broken edit,
 /// never drops a conditional piece, and keeps whatever a later build added.
-public sealed partial class BrowserContractsTests {
-    private static DeviceLayout Layout(IReadOnlyList<Change> changes) => changes.OfType<DeviceLayoutChanged>().Last().Layout;
-
+public sealed class DeviceLayoutTests {
     /// `layout` with its top bar holding a row of `pieces` added to the end.
     private static DeviceLayout WithTopRow(DeviceLayout layout, params LayoutItem[] pieces) => layout with {
         Regions = [.. layout.Regions.Select(region => region.Edge == LayoutEdge.Top
@@ -310,12 +311,6 @@ public sealed partial class BrowserContractsTests {
         }
     }
 
-    /// The layout document the store holds.
-    private static string StoredLayout(StorageDirectory directory) {
-        using var store = SqliteConnection.Open(directory.File, Sqlite.OpenReadOnly);
-        return store.KeptLayout()!;
-    }
-
     /// Waits until the layout document the store holds meets `saved`, having
     /// the app save what it has not yet.
     private static void AwaitStored(CrestApp app, StorageDirectory directory, Func<string, bool> saved) {
@@ -325,12 +320,6 @@ public sealed partial class BrowserContractsTests {
             Assert.True(DateTime.UtcNow < deadline, "The store never saved the layout.");
             Thread.Sleep(20);
         }
-    }
-
-    /// Puts `document` in the store in place of its layout.
-    private static void StoreLayout(StorageDirectory directory, string document) {
-        using var store = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite);
-        store.Execute($"INSERT OR REPLACE INTO device_layout(id, document) VALUES(0, '{document.Replace("'", "''", StringComparison.Ordinal)}')");
     }
 
     /// `layout` with `edit` made to its leading side.

@@ -3,6 +3,10 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.DownloadFixtures;
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Closing asks each page it would close whether it may go, one at a time: the
@@ -10,7 +14,7 @@ namespace CrestCore.Tests;
 /// ask, a page that shows another document after agreeing voids the answer, a
 /// window asks only the pages that go with it, and quitting with downloads in
 /// progress asks the person.
-public sealed partial class BrowserContractsTests {
+public sealed class ClosePreparationTests {
     [Fact]
     public void ClosingAsksEachPageInTurnAndTheFirstThatStaysEndsItNotAllowed() {
         var (app, engine, binding, page, workspace, window, space, _) = LivePage();

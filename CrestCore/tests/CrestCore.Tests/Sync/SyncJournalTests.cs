@@ -6,17 +6,12 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
-    private static JsonObject JournalDocument(JsonObject record, ulong? clock = null) => new() {
-        ["schemaVersion"] = 1,
-        ["deviceID"] = Guid.NewGuid().ToString().ToUpperInvariant(),
-        ["logicalClock"] = clock ?? 1UL,
-        ["preferences"] = new JsonObject { ["savedStructure"] = true, ["currentTabs"] = true, ["historyAndArchive"] = true, ["extensionSettings"] = false },
-        ["records"] = new JsonArray(record.DeepClone()),
-        ["pendingRecordIDs"] = new JsonArray(record["id"]!.DeepClone())
-    };
+public sealed class SyncJournalTests {
     /// `journal` after staging `payloads`, everything a session holds that
     /// syncs, with no tab archived and no Space being deleted.
     private static NativeSyncJournal Staging(NativeSyncJournal journal, SyncDeletionReason reason, double now, params JsonNode[] payloads) =>

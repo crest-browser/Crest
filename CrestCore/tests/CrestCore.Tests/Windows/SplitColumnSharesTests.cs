@@ -6,7 +6,7 @@ namespace CrestCore.Tests;
 
 /// The shares of a window its split's columns take: what a window may write,
 /// and what each window keeps as the split changes.
-public sealed partial class BrowserContractsTests {
+public sealed class SplitColumnSharesTests {
     /// A stored list that is no longer a share for each column, after a tab
     /// joined or from a damaged file, gives every column the same width, and a
     /// window writes only shares that fill it.

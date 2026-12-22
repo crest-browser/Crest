@@ -3,9 +3,13 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class SiteZoomTests {
     #region Actions - Site zoom
 
     [Fact]
@@ -115,7 +119,7 @@ public sealed partial class BrowserContractsTests {
         {
             var (app, workspace, _) = DeviceApp(directory);
             using var disposal = app;
-            var engines = IdleEngines(app);
+            var engines = DataDeletionTests.IdleEngines(app);
             var spaces = app.Workspace(workspace).Current.Spaces;
             leaving = spaces[1].Id;
             profile = spaces[1].ProfileId;
@@ -139,7 +143,7 @@ public sealed partial class BrowserContractsTests {
         {
             var (app, workspace, _) = DeviceApp(directory);
             using var disposal = app;
-            var engines = IdleEngines(app);
+            var engines = DataDeletionTests.IdleEngines(app);
             Assert.Contains(app.Workspace(workspace).Current.SpaceDeletions, pending => pending.SpaceId == leaving);
             Assert.Equal(new SpaceDataNotErased(leaving),
                 Refusal(app, new FinishDeletingSpace(workspace, Guid.NewGuid(), leaving, operation)));
@@ -182,7 +186,7 @@ public sealed partial class BrowserContractsTests {
         {
             var (app, workspace, _) = DeviceApp(directory);
             using var disposal = app;
-            var engines = IdleEngines(app);
+            var engines = DataDeletionTests.IdleEngines(app);
             var window = Guid.NewGuid();
             app.Send(new OpenWindow(window, workspace, false, null, joining, [], true));
             var (_, sharedPage) = LiveTab(app, engines.WebKit, workspace, window, joining);

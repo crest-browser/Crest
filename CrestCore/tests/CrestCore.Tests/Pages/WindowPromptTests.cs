@@ -6,6 +6,10 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.DownloadFixtures;
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// The questions waiting on the person, as each window reads them: a question
@@ -13,7 +17,7 @@ namespace CrestCore.Tests;
 /// only that window lists and answers it, one whose page goes or moves is
 /// refused once, each kind offers the Mac's buttons and what each commits,
 /// and nothing the person types reaches a change, an answer or a refusal.
-public sealed partial class BrowserContractsTests {
+public sealed class WindowPromptTests {
     #region Types
 
     /// Two Spaces of one workspace on a WebKit binding, with a window showing
@@ -520,11 +524,11 @@ public sealed partial class BrowserContractsTests {
 
     [Fact]
     public void RemovingAnExtensionAsksInTheMacsWordsAndRemoveCommitsTheExistingChange() {
-        var (app, chromium, binding, workspace, first, _, firstProfile, _) = ExtensionHost();
+        var (app, chromium, binding, workspace, first, _, firstProfile, _) = ExtensionTests.ExtensionHost();
         using var disposal = app;
         Assert.Equal(new UnknownExtension("reader"), Assert.Throws<Rejected>(() =>
             app.Query(new ExtensionRemovalQuestion(first, EngineKind.Chromium, "reader"))).Rejection);
-        app.Report(chromium, new ExtensionsListed(firstProfile, [Installed("reader"), Installed("managed", changeable: false)]));
+        app.Report(chromium, new ExtensionsListed(firstProfile, [ExtensionTests.Installed("reader"), ExtensionTests.Installed("managed", changeable: false)]));
         Assert.Equal(new ExtensionNotChangeable("managed"), Assert.Throws<Rejected>(() =>
             app.Query(new ExtensionRemovalQuestion(first, EngineKind.Chromium, "managed"))).Rejection);
 
@@ -611,7 +615,7 @@ public sealed partial class BrowserContractsTests {
     /// listing's page on Chromium in the first Space.
     private static (CrestApp App, Engine Chromium, RecordingEngine Binding, Guid Workspace, Guid Window, Guid First, Guid Second,
         Guid FirstProfile, Guid SecondProfile, Guid Listing) ReviewHost(DevicePlatform? platform = null, string? copyName = null) {
-        var (app, chromium, binding, workspace, first, second, firstProfile, secondProfile) = ExtensionHost(platform, copyName);
+        var (app, chromium, binding, workspace, first, second, firstProfile, secondProfile) = ExtensionTests.ExtensionHost(platform, copyName);
         var window = Guid.NewGuid();
         app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
         var listing = Guid.NewGuid();
@@ -801,7 +805,7 @@ public sealed partial class BrowserContractsTests {
         Assert.Contains(asked, change => change is ExtensionInstallAsked);
         Assert.NotEqual(before, Printed(app.Query(new WindowPromptQueue(window))));
         before = Printed(app.Query(new WindowPromptQueue(window)));
-        Step(typeof(InstalledExtensionsChanged), Reported(new ExtensionsListed(secondProfile, [Installed("reader")])));
+        Step(typeof(InstalledExtensionsChanged), Reported(new ExtensionsListed(secondProfile, [ExtensionTests.Installed("reader")])));
         // A new Space also gives every window the cards it shows on entering
         // it, so the window's own change comes with it.
         var added = Guid.NewGuid();

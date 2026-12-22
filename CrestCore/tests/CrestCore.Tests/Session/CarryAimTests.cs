@@ -2,11 +2,13 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Where a carried row aims over a sidebar as a platform measures it, where a
 /// wrong answer drops a tab in another list without a word.
-public sealed partial class BrowserContractsTests {
+public sealed class CarryAimTests {
     private const double CarryRowHeight = 40;
 
     private static CarryRow CarriedRow(Guid space, Guid tab, TabPlacement placement, double y, double x = 0, double width = 200, Guid? split = null) =>

@@ -5,10 +5,13 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Site Controls reads and acts for the document its window shows.
-public sealed partial class BrowserContractsTests {
+public sealed class SiteControlsTests {
     #region Actions - Access
 
     /// Refuses every previously offered mutation after a same-site reload or a cross-site navigation.

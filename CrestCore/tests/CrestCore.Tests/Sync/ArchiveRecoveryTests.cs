@@ -5,9 +5,11 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class ArchiveRecoveryTests {
     #region Actions - Archive recovery
 
     /// The earlier close stays closed. A single restore shrinks the group,
@@ -48,8 +50,8 @@ public sealed partial class BrowserContractsTests {
         Settle(returning, source);
         returning.Merge(records);
         foreach (var device in new[] { returning, source }) {
-            AssertOpen(device, space, tabs);
-            AssertArchived(device, space, earlier);
+            CleanupSyncContractTests.AssertOpen(device, space, tabs);
+            CleanupSyncContractTests.AssertArchived(device, space, earlier);
         }
     }
 

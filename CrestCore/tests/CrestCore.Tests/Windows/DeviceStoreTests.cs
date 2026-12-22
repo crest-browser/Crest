@@ -1,10 +1,12 @@
 using System.Text;
-using System.Text.Json.Nodes;
 
 using CrestCore.Application;
 using CrestCore.Contracts;
 
 using Xunit;
+
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
 
 namespace CrestCore.Tests;
 
@@ -12,26 +14,7 @@ namespace CrestCore.Tests;
 /// file, never in the session, survives a relaunch, is repaired when the
 /// session changes under it, and was carried once from the records an
 /// installed release kept.
-public sealed partial class BrowserContractsTests {
-    /// An app over a new file holding the installed session, with its
-    /// persistent workspace and the session's Spaces.
-    private static (CrestApp App, Guid Workspace, JsonArray Spaces) DeviceApp(StorageDirectory directory, JsonObject? core = null,
-        DevicePlatform? platform = null) {
-        var app = new CrestApp(new AppConfiguration(directory.Path, platform ?? DevicePlatform.Desktop));
-        var (installedCore, installed, _) = InstalledDefaults();
-        var session = core ?? installedCore;
-        if (app.StoredSync is null) app.Send(new AdoptLegacySession(installed with { Core = Bytes(session) }, SeedSession()));
-        // The file's session joins the device when a launch opens it.
-        var (workspace, _) = TestWorkspaces.OpenStored(app);
-        var opened = app.Workspace(workspace).Current;
-        var spaces = StoredSessionCodec.Encode(opened)["spaces"]!.AsArray();
-        TestGrants.UnlockGuarded(app.Send, workspace, opened);
-        app.Drain();
-        return (app, workspace, spaces);
-    }
-
-    private static Guid TabId(JsonNode space, int index) => SpaceId(space["tabs"]![index]!);
-
+public sealed class DeviceStoreTests {
     private static WindowState Shown(IReadOnlyList<Change> changes) => Assert.IsType<WindowChanged>(changes[^1]).Window;
 
     private static Guid? ShownTab(WindowState window, Guid space) => window.ShownTabs.SingleOrDefault(tab => tab.SpaceId == space)?.TabId;

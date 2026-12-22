@@ -4,9 +4,12 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.PaletteFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class PaletteMatchesTests {
     #region Actions - Typed palette
 
     /// The ranker still leads with its best match. Tab uses a shortcut before a suffix
@@ -208,7 +211,7 @@ public sealed partial class BrowserContractsTests {
             var row = Ranked(app.Query(Matching(origin, text))).Single(result => result.Row.Command == command);
             var intent = Assert.IsType<PaletteCommandMove>(row.Primary.Move).Remember!;
 
-            var changes = app.Send(new PerformCommand(command, ContextFor(window)));
+            var changes = app.Send(new PerformCommand(command, CommandExecutionTests.ContextFor(window)));
             var space = app.Workspace(workspace).Current.Space(spaceId)!;
             if (archivesTab) {
                 Assert.DoesNotContain(space.Tabs, entry => entry.Id == tab);
@@ -659,14 +662,6 @@ public sealed partial class BrowserContractsTests {
         device.Report(new NavigationFailed(pickedPage, failure));
         Assert.Equal(new LoadPage(pickedPage, target.HttpFallback), binding.Commands[^1]);
     }
-
-    /// Asks the typed palette to rank an ordinary edit.
-    private static PaletteMatches Matching(PaletteOrigin origin, string text) =>
-        new(origin, text, new PaletteUnfiltered(), AllowsCompletion: true, Pasteboard: null, Remote: null);
-
-    /// The rows in their keyboard order.
-    private static IReadOnlyList<PaletteRankedRow> Ranked(PaletteFrame frame) =>
-        [.. frame.Groups.SelectMany(group => group.Rows)];
 
     #endregion
 }

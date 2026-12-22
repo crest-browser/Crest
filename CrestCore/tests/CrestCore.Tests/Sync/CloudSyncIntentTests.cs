@@ -3,13 +3,17 @@ using System.Text.Json.Nodes;
 
 using CrestCore.Application;
 using CrestCore.Contracts;
-using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class CloudSyncIntentTests {
     #region Static Variables
 
     /// The device that wrote the records a test receives from the cloud.
@@ -553,29 +557,6 @@ public sealed partial class BrowserContractsTests {
         JsonNode.Parse(sync.Snapshot.Read())!["records"]!.AsArray()
             .Single(record => record!["id"]!["kind"]!.GetValue<string>() == "folder"
                 && Guid.Parse(record["id"]!["value"]!.GetValue<string>()) == folder)!["tombstone"]?["reason"]?.GetValue<string>();
-
-    /// A core keeping `document` in its file, with `journal` when there is one
-    /// and without its seed marker unless it `keepsSeed`, opened as a launch
-    /// opens it once its launch stage settled.
-    private sealed record StoredSync(CrestApp App, Guid Workspace, NativeSessionAuthority Session, NativeSyncAuthority Sync)
-        : IDisposable {
-        public void Dispose() => App.Dispose();
-    }
-
-    private static StoredSync StoredSyncing(StorageDirectory directory, JsonObject document, bool keepsSeed = false,
-        JsonObject? journal = null, IClock? clock = null, IIdSource? ids = null) {
-        var session = document["session"]!.AsObject();
-        if (!keepsSeed) session.Remove("disposableSeedMarker");
-        var configuration = new AppConfiguration(directory.Path, DevicePlatform.Desktop);
-        var app = clock is null && ids is null ? new CrestApp(configuration)
-            : new CrestApp(configuration, clock ?? new SystemClock(), ids ?? new TestIds());
-        var answered = app.Send(Adoption(session, journal));
-        var (workspace, opened) = TestWorkspaces.OpenStored(app);
-        var sync = app.StoredSync!;
-        sync.Flush();
-        _ = DrainUntil(app, changes => changes.OfType<Saved>().Any(), [.. answered, .. opened]);
-        return new(app, workspace, app.Workspace(workspace), sync);
-    }
 
     /// Whether `condition` holds within ten seconds, watched on the test's own thread. A merge's save waits for a
     /// file the test holds only as long as storage's busy timeout, then takes the merge back, and a test that awaited
