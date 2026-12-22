@@ -300,7 +300,7 @@ button {
     --folder-title-lift: black;
 }
 
-/* Material-bearing sidebar controls follow CrestSurfaceTone independently of
+/* Material-bearing sidebar controls follow SurfaceTone independently of
    the Space's banner and the rest of its chrome. */
 .main-chrome .reads-light,
 .main-chrome.reads-light {
