@@ -362,9 +362,11 @@ struct BrowserLayoutTabChip: View {
     }
 
     /// Shows the folder `nestedID`, just made inside `folder`, there and asks
-    /// for its name.
+    /// for its name. Inside a closed folder the folders around it open first,
+    /// as in the sidebar.
     private func nameNestedFolder(_ nestedID: UUID, in folder: FolderStateModel) {
-        if item != nil {
+        if let item {
+            if item.isInClosedFolder { model.browser.expandFolders(around: folder.id, matching: assignment) }
             model.browser.setFolderCollapsed(folder.id, matching: assignment, isCollapsed: false)
         } else {
             showsFolder = true

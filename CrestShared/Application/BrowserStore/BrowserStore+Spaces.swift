@@ -354,6 +354,20 @@ extension BrowserStore {
         )
     }
 
+    /// Opens every collapsed folder that holds `folderID`. A folder drawn on a
+    /// collapsed folder's way to its kept tabs shows only that way, so a child
+    /// made in it would stay hidden, and its title could never start editing,
+    /// until the folders around it open.
+    func expandFolders(around folderID: UUID, matching assignment: BrowserSpaceRuntimeAssignment) {
+        guard let space = spaceModel(matching: assignment) else { return }
+        var parentID = space.folders.model(folderID)?.parentID
+        var visited: Set<UUID> = []
+        while let id = parentID, visited.insert(id).inserted, let parent = space.folders.model(id) {
+            if parent.isCollapsed { setFolderCollapsed(id, matching: assignment, isCollapsed: false) }
+            parentID = parent.parentID
+        }
+    }
+
     /// Collapses every open folder of the Space, however deep, as the core's
     /// rule says; groups keep their state and every tab stays where it is.
     @discardableResult
