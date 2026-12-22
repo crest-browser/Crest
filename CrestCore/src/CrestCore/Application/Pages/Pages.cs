@@ -41,8 +41,6 @@ internal sealed record PageTurn(ChangeFeed Changes, Action<Engine, EngineCommand
 internal sealed partial class Pages(Device device, Engines engines, IClock clock, IIdSource ids) {
     #region Static Variables
 
-    /// The most restore states the core holds; past it, the oldest goes.
-    private const int MaximumRestoreStates = 64;
     private static readonly TimeSpan QuickWindowHandoffLifetime = TimeSpan.FromSeconds(30);
 
     #endregion
@@ -57,28 +55,14 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// or its workspace closes, so the list holds no more than the transient
     /// windows still open.
     private readonly Dictionary<Guid, TransientPage> unloaded = [];
-    /// What each tab's last page kept when it closed keeping its state, which
-    /// the tab's next page restores. Memory only, never saved or synced; a tab
-    /// that closes, is archived or loses its Space loses it.
-    private readonly Dictionary<(Guid WorkspaceId, Guid TabId), (Guid SpaceId, EngineKind Engine, PageRestoreState State)> restoreStates = [];
-    /// The pages asked to close keeping their state, until their engine says
-    /// they are gone.
-    private readonly Dictionary<Guid, (Engine Engine, Guid WorkspaceId, Guid SpaceId, Guid TabId)> keeping = [];
-    private readonly List<(Guid WorkspaceId, Guid TabId)> restoreOrder = [];
-    /// The history each tab's last page held when it closed keeping its
-    /// state, which the tab's next page takes on, with the page that held it,
-    /// whose engines may still hand back what they kept, or an empty identity
-    /// for one the tab's archive brought back across a relaunch, and the tab
-    /// that opened the tab, which a relaunch forgets. Gone with the tab, its
-    /// Space or its workspace, as what the tab kept is.
-    private readonly Dictionary<(Guid WorkspaceId, Guid TabId), (Guid SpaceId, Guid PageId, PageHistory History, Guid? OpenerTabId)>
-        histories = [];
-    private readonly List<(Guid WorkspaceId, Guid TabId)> historyOrder = [];
     /// The tab groups extensions made of the pages, by identity, each shown as
     /// the folder of the same identity, starting from those of the persistent
     /// session the device store kept; see `PageGroup`.
     private readonly Dictionary<Guid, PageGroup> groups =
         device.KeptTabGroups().ToDictionary(record => record.Id, record => new PageGroup(record));
+
+    /// What each tab's last page kept for its next one.
+    internal KeptTabPages Kept { get; } = new();
 
     /// The device whose workspaces and windows the pages belong to, and whose
     /// site choices pick their engines.
@@ -237,10 +221,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         }
         foreach (var remembered in unloaded.Values.Where(remembered => remembered.WorkspaceId == workspaceId).ToArray())
             unloaded.Remove(remembered.Id);
-        foreach (var key in keeping.Where(entry => entry.Value.WorkspaceId == workspaceId).Select(entry => entry.Key).ToArray())
-            keeping.Remove(key);
-        foreach (var key in restoreStates.Keys.Where(key => key.WorkspaceId == workspaceId).ToArray()) Forget(key);
-        foreach (var key in histories.Keys.Where(key => key.WorkspaceId == workspaceId).ToArray()) ForgetHistory(key);
+        Kept.ForgetWorkspace(workspaceId);
         foreach (var group in groups.Values.Where(group => group.WorkspaceId == workspaceId).ToArray()) {
             if (group.Persists) group.Detach();
             else groups.Remove(group.Id);
@@ -489,10 +470,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// Forgets what a tab kept once both its sidebar and Archive records are gone.
     public void PruneRestoreStates() {
         PrunePaletteLoads();
-        foreach (var (key, kept) in restoreStates.ToArray())
-            if (!RetainsTabState(key.WorkspaceId, kept.SpaceId, key.TabId)) Forget(key);
-        foreach (var (key, kept) in histories.ToArray())
-            if (!RetainsTabState(key.WorkspaceId, kept.SpaceId, key.TabId)) ForgetHistory(key);
+        Kept.Prune(RetainsTabState);
     }
 
     /// Forgets the opener of each page, and of each history a closed page
@@ -501,19 +479,13 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     public void PruneOpeners(ChangeFeed changes) {
         foreach (var page in open.Values.Where(page => page.OpenerTabId is not null && Tab(page) is { Placement.IsDurable: true }))
             Update(page, changes, page.ForgetOpener);
-        foreach (var (key, kept) in histories.ToArray())
-            if (kept.OpenerTabId is not null && Held(key.WorkspaceId, kept.SpaceId, key.TabId) is { Placement.IsDurable: true })
-                histories[key] = kept with { OpenerTabId = null };
+        Kept.PruneOpeners((workspaceId, spaceId, tabId) => Held(workspaceId, spaceId, tabId) is { Placement.IsDurable: true });
     }
 
     /// Asks the engine to close the page. A tab's page closed keeping its
     /// state hands back what brings it back, which the tab keeps.
     internal void Close(Page page, bool keepsState, Action<Engine, EngineCommand> issue) {
-        if (keepsState && page.TabId is { } tabId) {
-            keeping[page.Id] = (page.Engine, page.WorkspaceId, page.SpaceId, tabId);
-            page.History.Release();
-            KeepHistory((page.WorkspaceId, tabId), page);
-        }
+        if (keepsState && page.TabId is { } tabId) Kept.KeepClosing(page, tabId);
         issue(page.Engine, new ClosePage(page.Id, keepsState));
     }
 
@@ -521,88 +493,27 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// the core asked that engine to close it keeping its state, its tab
     /// keeps what it handed back for the tab's next page.
     internal void KeepRestoreState(Guid pageId, Engine engine, PageRestoreState? state) {
-        if (keeping.Remove(pageId, out var kept) && ReferenceEquals(kept.Engine, engine) && state is { } restoreState)
-            Keep((kept.WorkspaceId, kept.TabId), kept.SpaceId, engine.Kind, restoreState);
+        Kept.KeepState(pageId, engine, state);
         // A page that left `engine` for another keeps what it handed back for
         // the stretch of its history that engine held.
-        if (Hosted(pageId) is { } page && !ReferenceEquals(page.Engine, engine)) page.History.Keep(engine.Kind, state);
-        else if (histories.Values.FirstOrDefault(kept => kept.PageId == pageId).History is { } history) history.Keep(engine.Kind, state);
-    }
-
-    /// What the tab kept for its next page, taken once, when the tab still
-    /// shows the address it kept and the page opens on the engine that kept
-    /// it. What it kept for another address or engine is dropped.
-    internal PageRestoreState? Restorable(Guid workspaceId, SpaceState space, Guid tabId, EngineKind engine) {
-        var key = (workspaceId, tabId);
-        if (!restoreStates.TryGetValue(key, out var kept)) return null;
-        Forget(key);
-        var tab = space.Tabs.FirstOrDefault(tab => tab.Id == tabId);
-        return kept.SpaceId == space.Id && kept.Engine == engine && tab?.Url is { } url
-            && new WebAddress(url).IsSamePage(new WebAddress(kept.State.Url)) ? kept.State : null;
-    }
-
-    /// The history the tab's last page held, taken once, when the tab still
-    /// lives in the Space that page did and shows the entry the history
-    /// shows. A history for another Space or address is dropped.
-    /// Answers whether it came from the tab's archive, whose engine history
-    /// the platform restores itself, and the tab that opened the tab.
-    internal (PageHistory History, bool Archived, Guid? OpenerTabId)? KeptHistory(Guid workspaceId, SpaceState space, Guid tabId) {
-        var key = (workspaceId, tabId);
-        if (!histories.TryGetValue(key, out var kept)) return null;
-        ForgetHistory(key);
-        var tab = space.Tabs.FirstOrDefault(tab => tab.Id == tabId);
-        return kept.SpaceId == space.Id && kept.History.Shown is { } shown && tab?.Url is { } url
-            && new WebAddress(url).IsSamePage(new WebAddress(shown.Url))
-                ? (kept.History, kept.PageId == Guid.Empty, kept.OpenerTabId)
-                : null;
+        var history = Hosted(pageId) is { } page && !ReferenceEquals(page.Engine, engine) ? page.History : Kept.HistoryOf(pageId)?.History;
+        history?.Keep(engine.Kind, state);
     }
 
     /// The tab `tabId` of `space` takes on `history`, which its archive kept
     /// across a relaunch, for its next page. A tab that has a page, or holds
     /// a history it kept since, keeps that instead.
     internal void KeepArchivedHistory(Guid workspaceId, SpaceState space, Guid tabId, PageHistory history) {
-        var key = (workspaceId, tabId);
-        if (histories.ContainsKey(key) || open.Values.Any(page => page.WorkspaceId == workspaceId && page.TabId == tabId)) return;
-        Remember(key, (space.Id, Guid.Empty, history, OpenerTabId: null));
+        if (open.Values.Any(page => page.WorkspaceId == workspaceId && page.TabId == tabId)) return;
+        Kept.KeepArchived(workspaceId, space.Id, tabId, history);
     }
 
     /// The history of the page `pageId` names, or of the tab's page it was
     /// until it closed keeping its state, as its tab's archive keeps it. None
     /// for a page of a private workspace, open or closed.
     internal byte[]? ArchivedHistory(Guid pageId) {
-        var (workspaceId, history) = Hosted(pageId) is { } page ? (page.WorkspaceId, page.History)
-            : histories.FirstOrDefault(kept => kept.Value.PageId == pageId) is { Value.History: { } closed } kept
-                ? (kept.Key.WorkspaceId, closed)
-                : (Guid.Empty, null);
-        return history is not null && device.Attached(workspaceId) is { IsPrivateBrowsing: false } ? history.Archive() : null;
-    }
-
-    private void KeepHistory((Guid WorkspaceId, Guid TabId) key, Page page) {
-        ForgetHistory(key);
-        if (page.History.Shown is not null) Remember(key, (page.SpaceId, page.Id, page.History, page.OpenerTabId));
-    }
-
-    private void Remember((Guid WorkspaceId, Guid TabId) key, (Guid SpaceId, Guid PageId, PageHistory History, Guid? OpenerTabId) kept) {
-        histories[key] = kept;
-        historyOrder.Add(key);
-        while (historyOrder.Count > MaximumRestoreStates) ForgetHistory(historyOrder[0]);
-    }
-
-    private void ForgetHistory((Guid WorkspaceId, Guid TabId) key) {
-        histories.Remove(key);
-        historyOrder.Remove(key);
-    }
-
-    private void Keep((Guid WorkspaceId, Guid TabId) key, Guid spaceId, EngineKind engine, PageRestoreState state) {
-        Forget(key);
-        restoreStates[key] = (spaceId, engine, state);
-        restoreOrder.Add(key);
-        while (restoreOrder.Count > MaximumRestoreStates) Forget(restoreOrder[0]);
-    }
-
-    private void Forget((Guid WorkspaceId, Guid TabId) key) {
-        restoreStates.Remove(key);
-        restoreOrder.Remove(key);
+        var held = Hosted(pageId) is { } page ? (page.WorkspaceId, page.History) : Kept.HistoryOf(pageId);
+        return held is var (workspaceId, history) && device.Attached(workspaceId) is { IsPrivateBrowsing: false } ? history.Archive() : null;
     }
 
     /// The tab a page belongs to, as its Space holds it now.
