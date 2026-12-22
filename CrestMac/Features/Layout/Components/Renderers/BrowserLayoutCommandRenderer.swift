@@ -140,7 +140,8 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     /// What `command` does in this window, as its button and the More
     /// menu run it, opening what it opens out of `origin`.
     private func action(_ command: LayoutCommand, origin: BrowserLayoutAnchor? = nil) -> BrowserLayoutCommandAction {
-        BrowserLayoutCommandAction(kind: kind, command: command, context: context, commands: windowCommands, origin: origin)
+        BrowserLayoutCommandAction(
+            kind: kind, command: command, context: context, commands: windowCommands, origin: origin)
     }
 
     /// The button running `command` as its action says, marked while what
@@ -227,18 +228,10 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     private var library: some View {
         BrowserSidebarLibraryButton(
             context: context.sidebar, flyout: context.libraryFlyout,
-            carriesDownloads: context.plan.carriesNewFiles(slot.piece), opening: flyoutOpening
+            carriesDownloads: context.plan.carriesNewFiles(slot.piece), form: form
         )
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
-    }
-
-    /// How the list of downloads leaves the Library or Downloads button
-    /// where it stands: beside a rail, dropping from a bar or the address
-    /// field, as the Extensions list does, or across a side.
-    private var flyoutOpening: BrowserSidebarLibraryFlyout.Opening {
-        if form.isRail { return .beside }
-        return form.isAcross && !form.isInSide ? .drop : .across
     }
 
     /// The Downloads button, as the Library's: new files pile on it, and
@@ -246,7 +239,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     private var downloads: some View {
         BrowserSidebarLibraryButton(
             context: context.sidebar, flyout: context.libraryFlyout, surface: .downloads,
-            carriesDownloads: context.plan.carriesNewFiles(slot.piece), opening: flyoutOpening
+            carriesDownloads: context.plan.carriesNewFiles(slot.piece), form: form
         )
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate))

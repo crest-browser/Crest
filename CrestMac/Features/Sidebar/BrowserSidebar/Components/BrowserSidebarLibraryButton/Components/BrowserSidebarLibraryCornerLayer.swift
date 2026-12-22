@@ -16,8 +16,8 @@ struct BrowserSidebarLibraryCornerLayer: View {
     let context: BrowserSidebarContext
     /// The Library button's frame in the space the layer is laid out in.
     let corner: CGRect
-    /// How the list leaves the button.
-    var opening = BrowserSidebarLibraryFlyout.Opening.across
+    /// How the button stands, which the list leaves it by.
+    var form = BrowserLayoutPieceForm.row
     /// The size of the space the layer is laid out in.
     let space: CGSize
     /// Whether that space stands against the window's leading edge.
@@ -31,7 +31,7 @@ struct BrowserSidebarLibraryCornerLayer: View {
         ZStack {
             if presentation.isShown {
                 BrowserSidebarLibraryFlyout(
-                    downloads: downloads, corner: corner, opening: opening, space: space,
+                    browser: context.browser, downloads: downloads, corner: corner, form: form, space: space,
                     standsAtLeadingEdge: standsAtLeadingEdge, presentation: presentation,
                     openLibrary: {
                         presentation.dismiss()

@@ -838,7 +838,7 @@ struct BrowserLayoutRegionContent<Content: View>: View {
                 if let corner, !isUnderEditor {
                     GeometryReader { proxy in
                         BrowserSidebarLibraryCornerLayer(
-                            context: context, corner: proxy[corner.bounds], opening: corner.opening,
+                            context: context, corner: proxy[corner.bounds], form: corner.form,
                             space: proxy.size, standsAtLeadingEdge: proxy.frame(in: .global).minX < proxy.size.width,
                             presentation: libraryFlyout)
                     }

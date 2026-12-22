@@ -39,8 +39,8 @@ struct BrowserSidebarLibraryButton: View {
     /// Whether new files pile on this button and its pointer lists them,
     /// rather than on another the layout places.
     var carriesDownloads = true
-    /// How the list of downloads leaves the button, as the button stands.
-    var opening = BrowserSidebarLibraryFlyout.Opening.across
+    /// How the button stands, which its list of downloads leaves it by.
+    var form = BrowserLayoutPieceForm.row
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The layout editor's picture of the button lists nothing.
@@ -70,11 +70,11 @@ struct BrowserSidebarLibraryButton: View {
     /// Space, or its Downloads button where `surface` is the downloads. A
     /// locked Space's files stay hidden behind the plain icon, and a button
     /// that doesn't `carriesDownloads` shows none. Its list of downloads
-    /// leaves it as `opening` says.
+    /// leaves it as the button stands in `form`.
     init(
         context: BrowserSidebarContext, flyout: BrowserSidebarLibraryFlyoutPresentation,
         surface: BrowserUtilitySurface = .library, carriesDownloads: Bool = true,
-        opening: BrowserSidebarLibraryFlyout.Opening = .across
+        form: BrowserLayoutPieceForm = .row
     ) {
         let space = context.browser.shownSpace
         let downloadCenter = context.pageAccess.downloadCenter
@@ -98,7 +98,7 @@ struct BrowserSidebarLibraryButton: View {
         )
         self.surface = surface
         self.carriesDownloads = carriesDownloads
-        self.opening = opening
+        self.form = form
     }
 
     // MARK: - Actions - Drawing
@@ -123,7 +123,7 @@ struct BrowserSidebarLibraryButton: View {
                 flyout.pointerOnButton(hovering && !isPicture, hasDownloads: listsDownloads)
             }
             .anchorPreference(key: BrowserSidebarLibraryFlyout.CornerAnchor.self, value: .bounds) {
-                carriesDownloads ? BrowserSidebarLibraryFlyout.Corner(bounds: $0, opening: opening) : nil
+                carriesDownloads ? BrowserSidebarLibraryFlyout.Corner(bounds: $0, form: form) : nil
             }
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .global)
