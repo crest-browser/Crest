@@ -339,11 +339,12 @@ struct BrowserTabSelectionMonitor: View {
             }
             if BrowserShortcutHardwareKeyCode(rawValue: event.keyCode) == .returnKey, let id = selection.focusedItem {
                 if let tabID = id.tabID { activate?(tabID) }
-                if let folderID = id.folderID,
-                    let folder = browser.shownSpace?.folders.model(folderID)
+                if let folderID = id.folderID, let space = browser.shownSpace,
+                    let folder = space.folders.model(folderID)
                 {
                     browser.setFolderCollapsed(
-                        folderID, in: browser.selectedSpaceID, isCollapsed: !folder.isCollapsed)
+                        folderID, matching: BrowserSpaceRuntimeAssignment(space: space),
+                        isCollapsed: !folder.isCollapsed)
                 }
                 return nil
             }

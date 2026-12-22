@@ -81,41 +81,6 @@ extension BrowserStore {
         return moveSessionTab(id, in: assignment.spaceID, to: placement, folderID: folderID, before: destinationTabID)
     }
 
-    @discardableResult
-    func moveTab(
-        _ item: BrowserTabDragItem,
-        to placement: TabPlacement,
-        folderID: UUID? = nil,
-        before destinationTabID: UUID? = nil
-    ) -> Bool {
-        guard let destination = shownSpace else { return false }
-        return moveTab(
-            item, to: placement, folderID: folderID, before: destinationTabID,
-            matching: BrowserSpaceRuntimeAssignment(space: destination))
-    }
-
-    @discardableResult
-    func moveTab(
-        _ item: BrowserTabDragItem,
-        to placement: TabPlacement,
-        folderID: UUID? = nil,
-        before destinationTabID: UUID? = nil,
-        matching destinationAssignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        let sourceAssignment = item.spaceAssignment
-        guard let source = spaceModel(matching: sourceAssignment), source.shownTab(item.tabID) != nil,
-            spaceModel(matching: destinationAssignment) != nil, presentsSpace(destinationAssignment.spaceID)
-        else { return false }
-        return commitTabMove(
-            item.tabID,
-            from: sourceAssignment,
-            into: destinationAssignment,
-            to: placement,
-            folderID: folderID,
-            before: destinationTabID
-        )
-    }
-
     func canMoveTab(_ id: UUID, from sourceSpaceID: UUID, into destinationSpaceID: UUID) -> Bool {
         guard !isDeleting(sourceSpaceID), !isDeleting(destinationSpaceID), sourceSpaceID != destinationSpaceID,
             spaceModel(sourceSpaceID)?.shownTab(id) != nil, spaceModel(destinationSpaceID) != nil
@@ -242,46 +207,26 @@ extension BrowserStore {
         )
     }
 
-    @discardableResult
-    func moveTab(
-        _ item: BrowserTabDragItem,
-        into destinationAssignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        moveTab(
-            item.tabID,
-            matching: BrowserSpaceRuntimeAssignment(
-                spaceID: item.spaceID,
-                profileID: item.profileID
-            ),
-            into: destinationAssignment
-        )
-    }
-
     /// Copies a tab among the open tabs, under an identity the core gives it,
     /// and shows the copy, unless the window shows the Space manager. Answers
     /// the copy, or nil when the core refused it.
-    @discardableResult
-    func duplicateTab(_ id: UUID, in spaceID: UUID) -> UUID? {
-        sendCopying(
-            DuplicateTab(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: spaceID, tabID: id, placement: nil,
-                shows: true),
-            in: spaceID)?.first?.copyTabID
-    }
-
     @discardableResult
     func duplicateTab(
         _ id: UUID,
         matching assignment: BrowserSpaceRuntimeAssignment
     ) -> UUID? {
         guard spaceModel(matching: assignment)?.shownTab(id) != nil else { return nil }
-        return duplicateTab(id, in: assignment.spaceID)
+        return sendCopying(
+            DuplicateTab(
+                workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID, tabID: id,
+                placement: nil, shows: true),
+            in: assignment.spaceID)?.first?.copyTabID
     }
 
     @discardableResult
     func duplicateSelectedTab() -> UUID? {
         guard let space = shownSpace, let tab = shownTab else { return nil }
-        return duplicateTab(tab.id, in: space.id)
+        return duplicateTab(tab.id, matching: BrowserSpaceRuntimeAssignment(space: space))
     }
 
 }

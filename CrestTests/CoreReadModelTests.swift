@@ -50,6 +50,7 @@ final class CoreReadModelTests: XCTestCase {
         let workspace = try XCTUnwrap(state.workspaces[store.window.workspaceID])
         let space = try XCTUnwrap(workspace.spaces.model(session.spaces[0].id))
         let other = try XCTUnwrap(workspace.spaces.model(session.spaces[1].id))
+        let assignment = BrowserSpaceRuntimeAssignment(space: space)
         let tabs = space.tabs.models
         let (pinned, nextPinned, current) = (tabs[0], tabs[1], tabs[7])
         let folder = try XCTUnwrap(space.folders.models.first)
@@ -60,12 +61,12 @@ final class CoreReadModelTests: XCTestCase {
         assertStoredFirst(
             "TabStateModel", reading: { pinned.customTitle },
             after: {
-                store.setTabCustomTitle("Stored", for: pinned.id, in: space.id)
+                store.setTabCustomTitle("Stored", for: pinned.id, matching: assignment)
             })
         assertStoredFirst(
             "FolderStateModel", reading: { folder.isCollapsed },
             after: {
-                store.setFolderCollapsed(folder.id, in: space.id, isCollapsed: !folder.isCollapsed)
+                store.setFolderCollapsed(folder.id, matching: assignment, isCollapsed: !folder.isCollapsed)
             })
         assertStoredFirst(
             "SpaceSettingsModel", reading: { space.settings.name },
@@ -100,12 +101,15 @@ final class CoreReadModelTests: XCTestCase {
         assertStoredFirst(
             "FaviconAssets", reading: { state.favicons.image(of: current.id) },
             after: {
-                store.setTabFavicon(Data([2]), iconAccent: nil, for: current.id, in: space.id)
+                store.setTabFavicon(Data([2]), iconAccent: nil, for: current.id, matching: assignment)
             })
         assertStoredFirst(
             "WorkspaceModel", reading: { workspace.defaultSpaceID },
             after: {
-                store.setDefaultSpace(workspace.defaultSpaceID == other.id ? space.id : other.id)
+                store.sendSpaceSettings(
+                    SetDefaultSpace(
+                        workspaceID: workspace.id,
+                        spaceID: workspace.defaultSpaceID == other.id ? space.id : other.id))
             })
         assertStoredFirst(
             "HistoryModel", reading: { space.history.entries.count },

@@ -165,8 +165,8 @@ private final class BrowserAppearancePreviewState {
         guard let source, let space = browser.workspaceModel?.spaces.models.first else { return }
         browser.updateSpaceBranding(source.branding, in: space.id)
         if let folder = source.leadingFolder, let sample = space.folders.models.first {
-            browser.setFolderColor(sample.id, in: space.id, color: folder.displayColor)
-            browser.setFolderSymbol(sample.id, in: space.id, symbol: folder.displaySymbol)
+            browser.setFolderColor(sample.id, matching: assignment, color: folder.displayColor)
+            browser.setFolderSymbol(sample.id, matching: assignment, symbol: folder.displaySymbol)
         }
     }
 

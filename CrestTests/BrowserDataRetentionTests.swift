@@ -18,14 +18,9 @@ final class BrowserDataRetentionTests: XCTestCase {
         let harness = try await BrowserStoredSessionHarness.staged(seed: session)
         let browser = harness.store
 
-        browser.updateDataRetentionPreferences(
-            .init(
-                history: .thirtyDays,
-                archive: .thirtyDays,
-                downloads: .forever
-            ),
-            in: spaceID
-        )
+        var preferences = try XCTUnwrap(browser.spaceModel(spaceID)).settings.browsingPreferences
+        preferences.dataRetention = .init(history: .thirtyDays, archive: .thirtyDays, downloads: .forever)
+        browser.updateBrowsingPreferences(preferences, in: spaceID)
         await browser.flushPendingSyncPersistence()
 
         let savedSpace = try XCTUnwrap(browser.spaceModel(spaceID))

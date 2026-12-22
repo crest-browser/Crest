@@ -280,7 +280,7 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
         XCTAssertEqual(unloadedTabIDs, [unfiledSavedTabID])
 
         // Expanding a collapsed folder resolves its tabs for auxiliary clicks.
-        browser.setFolderCollapsed(collapsedFolderID, in: liveSpace.id, isCollapsed: false)
+        browser.setFolderCollapsed(collapsedFolderID, matching: assignment, isCollapsed: false)
         pump(12)
         let expandedFrame = try XCTUnwrap(state.frame(ofRow: .tab(collapsedFolderTabID), in: assignment))
         XCTAssertEqual(
@@ -288,7 +288,7 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
             collapsedFolderTabID)
 
         // Collapsing a folder with a subfolder keeps its loaded tab hit-testable.
-        browser.setFolderCollapsed(folderID, in: liveSpace.id, isCollapsed: true)
+        browser.setFolderCollapsed(folderID, matching: assignment, isCollapsed: true)
         pump(12)
         let keptFrame = try XCTUnwrap(state.frame(ofRow: .tab(folderTabID), in: assignment))
         XCTAssertEqual(

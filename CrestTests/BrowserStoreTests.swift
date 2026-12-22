@@ -166,7 +166,7 @@ final class BrowserStoreTests: XCTestCase {
             secondWindow.setTabCustomTitle(
                 "Queued before the pinned tab",
                 for: existingTab.id,
-                in: secondWindow.selectedSpaceID
+                matching: BrowserSpaceRuntimeAssignment(space: try XCTUnwrap(secondWindow.shownSpace))
             )
         )
         let pinnedTabID = try XCTUnwrap(

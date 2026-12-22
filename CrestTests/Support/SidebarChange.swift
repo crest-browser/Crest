@@ -54,7 +54,8 @@ struct SidebarChange {
         name: "E7 collapse folder"
     ) { bench, run in
         guard let folder = bench.space.folders.models.first(where: { $0.parentID == nil }) else { return }
-        bench.store.setFolderCollapsed(folder.id, in: bench.space.id, isCollapsed: run.isMultiple(of: 2))
+        bench.store.setFolderCollapsed(
+            folder.id, matching: BrowserSpaceRuntimeAssignment(space: bench.space), isCollapsed: run.isMultiple(of: 2))
     }
     static let renameSpace = SidebarChange(name: "E8 rename Space") {
         bench, run in

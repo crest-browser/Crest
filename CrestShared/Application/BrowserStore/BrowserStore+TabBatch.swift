@@ -111,17 +111,6 @@ extension BrowserStore {
             reselection: reselection)
     }
 
-    /// Files the open tab `tabID` and then the selection into a new folder in
-    /// that tab's place.
-    func filingInNewFolder(_ request: BrowserCapturedSelection, around tabID: UUID) -> BrowserTabBatch {
-        BrowserTabBatch(
-            FolderTabsAround(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: request.spaceID,
-                selection: request.selection,
-                tabID: tabID, title: Self.newFolderTitle, isGroup: false),
-            reselection: .items)
-    }
-
     // MARK: - Actions - Sending
 
     /// Whether the core would accept the action now.

@@ -80,7 +80,8 @@ final class BrowserGettingStartedPractice {
             guard let practiceTab = PracticeTab.all.first(where: { $0.url == tab.url }) else { continue }
             identities[practiceTab] = tab.id
             if let icon = icon(of: practiceTab) {
-                browser.setTabFavicon(icon, iconAccent: nil, for: tab.id, in: space.id)
+                browser.setTabFavicon(
+                    icon, iconAccent: nil, for: tab.id, matching: BrowserSpaceRuntimeAssignment(space: space))
             }
         }
         return (browser, identities)
@@ -100,9 +101,9 @@ final class BrowserGettingStartedPractice {
     func addFolder(nested: Bool) {
         let parent =
             space.folders.models.first { $0.title == "Weekends" && $0.parentID == nil }?.id
-            ?? browser.addFolder(title: "Weekends", in: space.id)
+            ?? browser.addFolder(title: "Weekends", matching: assignment)
         if nested, let parent, !space.folders.models.contains(where: { $0.parentID == parent }) {
-            _ = browser.addFolder(title: "Ideas", parentID: parent, in: space.id)
+            _ = browser.addFolder(title: "Ideas", parentID: parent, matching: assignment)
         }
     }
 
