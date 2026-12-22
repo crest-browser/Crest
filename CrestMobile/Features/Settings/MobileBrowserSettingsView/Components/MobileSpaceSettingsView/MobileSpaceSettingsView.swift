@@ -15,7 +15,7 @@ struct MobileSpaceSettingsView: View {
     @State private var forgeStep = BrowserCrestStudioStep.shape
     @State private var pendingGroupChange: BrowserSpaceGroupChange?
     @State private var pendingDeletion: BrowserSpaceDeletionRequest?
-    @State private var downloads = MobileSpaceDownloadSettingsModel()
+    @State private var downloads = BrowserSpaceDownloadSettingsModel()
 
     var body: some View {
         Group {
