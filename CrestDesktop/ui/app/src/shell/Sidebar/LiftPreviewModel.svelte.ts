@@ -1,7 +1,7 @@
 import { untrack } from "svelte";
 
 import { DesignLayout, DesignMotion, TabPlacement, type TabState } from "@crest/contracts";
-import { layout, motion } from "@crest/design";
+import { motion } from "@crest/design";
 
 import { SpringAnimation } from "../../animation/SpringAnimation";
 import { Timed } from "../../animation/Timed";
@@ -49,7 +49,7 @@ export class LiftPreviewModel {
             : this.tile
               ? this.pinSize.height
               : !this.tile && this.source.tab?.placement === TabPlacement.pinned
-                ? layout.sidebarRowHeight
+                ? DesignLayout.sidebarRowHeight.points
                 : this.source.lift.height,
     );
     public readonly iconSize = $derived(this.card ? 32 : SidebarLayout.rowIconSize);

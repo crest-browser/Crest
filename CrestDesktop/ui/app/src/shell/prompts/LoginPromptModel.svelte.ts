@@ -1,4 +1,5 @@
-import { entranceScale, motion, spacing } from "@crest/design";
+import { DesignSpacing } from "@crest/contracts";
+import { entranceScale, motion } from "@crest/design";
 
 import type { PresenceOptions } from "../../animation/MotionTypes";
 import { SpecialKey } from "../../core/SpecialKey";
@@ -36,7 +37,7 @@ export class LoginPromptModel {
     public readonly entrance = $derived<PresenceOptions>({
         pose: this.anchored
             ? { opacity: 0, scale: entranceScale }
-            : { opacity: 0, y: -(this.size.height || spacing.large) },
+            : { opacity: 0, y: -(this.size.height || DesignSpacing.large.points) },
         origin: this.position.above ? "bottom left" : "top left",
         timing: motion.floatingPane,
     });
@@ -98,8 +99,8 @@ export class LoginPromptModel {
         if (!field) return { above: false, visible: true };
         const { zoom } = this.source.current;
         const { width, height, cardWidth, cardHeight } = this.size;
-        const inset = spacing.large;
-        const gap = spacing.small;
+        const inset = DesignSpacing.large.points;
+        const gap = DesignSpacing.small.points;
         const x = field.x * zoom;
         const y = field.y * zoom;
         const bottom = y + field.height * zoom;

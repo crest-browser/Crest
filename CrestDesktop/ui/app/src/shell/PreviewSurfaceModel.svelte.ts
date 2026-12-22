@@ -1,8 +1,8 @@
 import type { Snippet } from "svelte";
 import { innerHeight, innerWidth } from "svelte/reactivity/window";
 
-import { DesignLayout } from "@crest/contracts";
-import { entranceScale, motion, spacing } from "@crest/design";
+import { DesignLayout, DesignSpacing } from "@crest/contracts";
+import { entranceScale, motion } from "@crest/design";
 
 import type { Presence } from "../animation/Presence";
 import { Timed } from "../animation/Timed";
@@ -84,24 +84,26 @@ export class PreviewSurfaceModel {
         this.element = $state<HTMLDivElement>();
         this.height = $state(PreviewSurfaceModel.estimatedHeight);
         this.width = $derived(
-            Math.min(this.preferredWidth, Math.max(0, (innerWidth.current ?? 0) - spacing.small * 2)),
+            Math.min(this.preferredWidth, Math.max(0, (innerWidth.current ?? 0) - DesignSpacing.small.points * 2)),
         );
         this.opensTrailing = $derived(!this.slot.appearance.current.sidebarOnRight);
         this.left = $derived(
             Math.max(
-                spacing.small,
+                DesignSpacing.small.points,
                 Math.min(
-                    this.opensTrailing ? this.slot.edge + spacing.small : this.slot.edge - this.width - spacing.small,
-                    (innerWidth.current ?? 0) - this.width - spacing.small,
+                    this.opensTrailing
+                        ? this.slot.edge + DesignSpacing.small.points
+                        : this.slot.edge - this.width - DesignSpacing.small.points,
+                    (innerWidth.current ?? 0) - this.width - DesignSpacing.small.points,
                 ),
             ),
         );
         this.top = $derived(
             Math.max(
-                spacing.small,
+                DesignSpacing.small.points,
                 Math.min(
                     this.slot.row.top - PreviewSurfaceModel.rise,
-                    (innerHeight.current ?? 0) - this.height - spacing.small,
+                    (innerHeight.current ?? 0) - this.height - DesignSpacing.small.points,
                 ),
             ),
         );

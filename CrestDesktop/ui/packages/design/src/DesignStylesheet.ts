@@ -1,12 +1,17 @@
 import {
     AppearanceNumber,
+    DesignBrandPalette,
     DesignBrandTheme,
     DesignElevation,
     DesignLayout,
     DesignMotion,
     DesignOpacity,
+    DesignRadius,
+    DesignSpacing,
+    StatusTone,
 } from "@crest/contracts";
 
+import { DesignColor } from "./DesignColor";
 import { DesignTokens } from "./DesignTokens";
 import { DesktopMaterial } from "./DesktopMaterial";
 import { SpringMotion } from "./SpringMotion";
@@ -39,18 +44,18 @@ export class DesignStylesheet {
     /** Every token as a CSS custom property, for styles that do not read the values in script. */
     public variables(): Record<string, string> {
         const result: Record<string, string> = {};
-        for (const [name, value] of Object.entries(this.tokens.radius)) {
-            result[`--crest-radius-${name}`] = `${value}px`;
+        for (const { name, points } of DesignRadius.all) {
+            result[`--crest-radius-${name}`] = `${points}px`;
         }
-        for (const [name, value] of Object.entries(this.tokens.spacing)) {
-            result[`--crest-space-${name}`] = `${value}px`;
+        for (const { name, points } of DesignSpacing.all) {
+            result[`--crest-space-${name}`] = `${points}px`;
         }
-        for (const [name, value] of Object.entries(this.tokens.brand)) {
-            result[`--crest-${DesignStylesheet.kebab(name)}`] = `rgb(${value.join(" ")})`;
+        for (const { name, color } of DesignBrandPalette.all) {
+            result[`--crest-${DesignStylesheet.kebab(name)}`] = DesignColor.css(color);
         }
-        for (const [name, { light, dark }] of Object.entries({ ...this.tokens.brandTheme, ...this.tokens.status })) {
-            result[`--crest-${DesignStylesheet.kebab(name)}-light`] = `${light.join(" ")}`;
-            result[`--crest-${DesignStylesheet.kebab(name)}-dark`] = `${dark.join(" ")}`;
+        for (const { name, light, dark } of [...DesignBrandTheme.all, ...StatusTone.all]) {
+            result[`--crest-${DesignStylesheet.kebab(name)}-light`] = DesignColor.channels(light);
+            result[`--crest-${DesignStylesheet.kebab(name)}-dark`] = DesignColor.channels(dark);
         }
         result["--crest-menu-row-height"] = `${DesignLayout.menuRowHeight.points}px`;
         result["--crest-font-system"] = this.tokens.typography.system;
@@ -95,7 +100,7 @@ export class DesignStylesheet {
         result["--crest-sidebar-scroll-bubble-motion"] =
             `${sidebarScrollBubble.duration * 1000}ms ${DesignStylesheet.kebab(sidebarScrollBubble.ease)}`;
         result["--crest-sidebar-scroll-bubble-hidden-scale"] = String(DesignMotion.sidebarScrollBubbleHiddenScale);
-        result["--crest-sidebar-row-height"] = `${this.tokens.layout.sidebarRowHeight}px`;
+        result["--crest-sidebar-row-height"] = `${DesignLayout.sidebarRowHeight.points}px`;
         result["--crest-sidebar-row-minimum"] = `${DesignLayout.sidebarMinimumRowHeight}px`;
         result["--crest-sidebar-pin-height"] = `${DesignLayout.sidebarPinHeight}px`;
         result["--crest-sidebar-pin-minimum"] = `${DesignLayout.sidebarMinimumPinHeight}px`;
@@ -104,7 +109,7 @@ export class DesignStylesheet {
         result["--crest-sidebar-favicon-minimum-radius"] = `${DesignLayout.sidebarFaviconMinimumRadius}px`;
         result["--crest-sidebar-favicon-radius-ratio"] = String(DesignLayout.sidebarFaviconRadiusRatio);
         result["--crest-sidebar-radius-default"] = `${AppearanceNumber.cornerRadius.standard}px`;
-        result["--crest-pinned-accent-border"] = `${this.tokens.layout.pinnedAccentBorderWidth}px`;
+        result["--crest-pinned-accent-border"] = `${DesignLayout.pinnedAccentBorderWidth.points}px`;
         for (const role of DesignOpacity.all) {
             result[`--crest-opacity-${DesignStylesheet.kebab(role.name)}`] = `${role.alpha}`;
         }
@@ -114,14 +119,14 @@ export class DesignStylesheet {
 
     private surfaceVariables(result: Record<string, string>): void {
         const line = DesignBrandTheme.line;
-        const { light, dark } = this.tokens.brandTheme.surface;
-        result["--crest-line-light"] =
-            `rgb(${line.light.red} ${line.light.green} ${line.light.blue} / ${line.lightAlpha})`;
-        result["--crest-line-dark"] = `rgb(${line.dark.red} ${line.dark.green} ${line.dark.blue} / ${line.darkAlpha})`;
+        const light = DesignColor.channels(DesignBrandTheme.surface.light);
+        const dark = DesignColor.channels(DesignBrandTheme.surface.dark);
+        result["--crest-line-light"] = `rgb(${DesignColor.channels(line.light)} / ${line.lightAlpha})`;
+        result["--crest-line-dark"] = `rgb(${DesignColor.channels(line.dark)} / ${line.darkAlpha})`;
 
         for (const role of DesignElevation.all) {
-            const { red, green, blue } = role.color;
-            const shadow = `${role.x}px ${role.y}px ${role.radius * 2}px rgb(${red} ${green} ${blue} / ${role.opacity})`;
+            const color = `rgb(${DesignColor.channels(role.color)} / ${role.opacity})`;
+            const shadow = `${role.x}px ${role.y}px ${role.radius * 2}px ${color}`;
             result[`--crest-elevation-${DesignStylesheet.kebab(role.name)}`] = role.staysUnderReducedTransparency
                 ? shadow
                 : `var(--crest-translucent-shadow, ${shadow})`;
@@ -129,8 +134,8 @@ export class DesignStylesheet {
 
         for (const material of DesktopMaterial.all) {
             const prefix = DesignStylesheet.materialPrefix(material.name);
-            result[`${prefix}-light`] = `var(--crest-solid-light, rgb(${light.join(" ")} / ${material.lightOpacity}))`;
-            result[`${prefix}-dark`] = `var(--crest-solid-dark, rgb(${dark.join(" ")} / ${material.darkOpacity}))`;
+            result[`${prefix}-light`] = `var(--crest-solid-light, rgb(${light} / ${material.lightOpacity}))`;
+            result[`${prefix}-dark`] = `var(--crest-solid-dark, rgb(${dark} / ${material.darkOpacity}))`;
             result[`${prefix}-filter`] = `var(--crest-no-backdrop, blur(${material.blur}px))`;
             result[`${prefix}-edge-light`] = "var(--crest-line-light)";
             result[`${prefix}-edge-dark`] = "var(--crest-line-dark)";

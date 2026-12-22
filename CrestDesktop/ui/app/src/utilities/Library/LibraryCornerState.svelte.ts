@@ -2,6 +2,7 @@ import { tick, untrack } from "svelte";
 
 import {
     AcknowledgeDownload,
+    DesignSpacing,
     type DownloadBadgeState,
     DownloadDestination,
     type DownloadState,
@@ -10,7 +11,7 @@ import {
     type UtilityList,
     UtilitySurface,
 } from "@crest/contracts";
-import { motion as tokens, spacing } from "@crest/design";
+import { motion as tokens } from "@crest/design";
 
 import type { Timing } from "../../animation/MotionTypes";
 import { Timed } from "../../animation/Timed";
@@ -89,13 +90,13 @@ export class LibraryCornerState {
     ];
 
     /** The room between the list and the button it stands above. */
-    private static readonly gap = spacing.extraSmall;
+    private static readonly gap = DesignSpacing.extraSmall.points;
 
     /** The room between the list's edge and its rows, as a sidebar layer holds its rows. */
-    private static readonly inset = spacing.extraSmall;
+    private static readonly inset = DesignSpacing.extraSmall.points;
 
     /** How far the list's edges lie in from the sidebar's, as its other layers do. */
-    private static readonly margin = spacing.small;
+    private static readonly margin = DesignSpacing.small.points;
 
     /** The badge's return once the files have settled back onto the pile. */
     private static readonly badgeReturn = {

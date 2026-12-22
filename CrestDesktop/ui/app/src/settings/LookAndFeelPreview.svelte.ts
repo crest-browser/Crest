@@ -1,11 +1,12 @@
 import {
     AppearanceNumber,
     type BrandColor,
+    DesignBrandPalette,
     DesignLayout,
     type DeviceAppearance,
     type SpaceState,
 } from "@crest/contracts";
-import { brand } from "@crest/design";
+import { DesignColor } from "@crest/design";
 
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import type { Session } from "../Session";
@@ -36,8 +37,8 @@ export class LookAndFeelPreview {
     // #region Static Variables
 
     /** The sample folder's and group's colors, Crest's sky and sage. */
-    public static readonly folderColor = LookAndFeelPreview.color(brand.sky);
-    public static readonly groupColor = LookAndFeelPreview.color(brand.sage);
+    public static readonly folderColor = DesignColor.brandColor(DesignBrandPalette.sky.color);
+    public static readonly groupColor = DesignColor.brandColor(DesignBrandPalette.sage.color);
 
     /** The sample pins, the first the one the window shows and the last holding no page. */
     public static readonly pins: readonly PreviewPin[] = [
@@ -203,12 +204,6 @@ export class LookAndFeelPreview {
     // #endregion
 
     // #region Actions - Colors
-
-    /** A brand color's channels as a `BrandColor`. */
-    private static color(channels: readonly number[]): BrandColor {
-        const [red = 0, green = 0, blue = 0] = channels;
-        return { red: red / 255, green: green / 255, blue: blue / 255, alpha: 1 };
-    }
 
     /** The color a sample pin's ring and fill wear: its site's, or the accent where pins don't take their site's. */
     public pinAccent(pin: PreviewPin): string {

@@ -1,4 +1,4 @@
-import { spacing } from "@crest/design";
+import { DesignSpacing } from "@crest/contracts";
 
 /**
  * The sizes the Space manager's board lays its cards out with, as the Mac's
@@ -13,10 +13,10 @@ export class SpaceBoardMetrics {
      * again, so two groups' cards side by side stand as far apart as each
      * stands out past its own cards.
      */
-    public static readonly gap = spacing.extraExtraLarge;
+    public static readonly gap = DesignSpacing.extraExtraLarge.points;
 
     /** The board's padding around its cards. */
-    public static readonly margin = spacing.extraLarge;
+    public static readonly margin = DesignSpacing.extraLarge.points;
 
     /**
      * How far the pointer moves while pressed before a press carries the card:
@@ -47,7 +47,7 @@ export class SpaceBoardMetrics {
     public static readonly edgeScrollInterval = 16;
 
     /** How far the card under a group of Spaces stands out past the group's cards on every side. */
-    public static readonly groupTrayPadding = spacing.small;
+    public static readonly groupTrayPadding = DesignSpacing.small.points;
 
     /** How far past the board's edge a card starts as the cards are dealt, so its shadow starts hidden too. */
     public static readonly dealClearance = 24;

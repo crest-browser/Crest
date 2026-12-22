@@ -1,5 +1,6 @@
 import {
     type BrandColor,
+    DesignBrandPalette,
     type GuideChapter,
     GuideLabel,
     PracticeAction,
@@ -10,7 +11,7 @@ import {
     TextFormat,
     type WindowState,
 } from "@crest/contracts";
-import { brand } from "@crest/design";
+import { DesignColor } from "@crest/design";
 
 import { Browsing } from "../core/Browsing";
 import { ShortcutKeys } from "../core/ShortcutKeys";
@@ -44,18 +45,13 @@ export class PracticeWindowModel {
     private static readonly textFormat = TextFormat.shared;
 
     /** The Mac's CrestBrandPalette coral, the practice's split ring. */
-    public static readonly coral: BrandColor = {
-        red: brand.coral[0] / 255,
-        green: brand.coral[1] / 255,
-        blue: brand.coral[2] / 255,
-        alpha: 1,
-    };
+    public static readonly coral: BrandColor = DesignColor.brandColor(DesignBrandPalette.coral.color);
 
     /** The three traffic-light dots drawn in the practice window's chrome bar. */
     public static readonly chromeDots: readonly string[] = [
-        `rgb(${brand.coral.join(" ")})`,
-        `rgb(${brand.butter.join(" ")})`,
-        `rgb(${brand.sage.join(" ")})`,
+        DesignColor.css(DesignBrandPalette.coral.color),
+        DesignColor.css(DesignBrandPalette.butter.color),
+        DesignColor.css(DesignBrandPalette.sage.color),
     ];
 
     // #endregion

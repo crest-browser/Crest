@@ -1,9 +1,9 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { DesignLayout, SidebarChromeLabel } from "@crest/contracts";
+    import { DesignLayout, DesignSpacing, SidebarChromeLabel } from "@crest/contracts";
     import type { ShellSidePanel } from "@crest/core-client";
-    import { glyphs, spacing } from "@crest/design";
+    import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
     import ChromeButton from "../ChromeButton.svelte";
@@ -52,7 +52,7 @@
     aria-label={panels.label}
     style:width="{width}px"
     style:--panel-header-height="{DesignLayout.sidePanelHeader.points}px"
-    style:--panel-header-inset="{spacing.small}px"
+    style:--panel-header-inset="{DesignSpacing.small.points}px"
     style:--panel-close-size="{DesignLayout.sidebarWidgetControl.points}px"
 >
     <div class="extension-side-panel-header">
