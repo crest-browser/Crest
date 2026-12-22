@@ -370,6 +370,7 @@ public sealed class SettingsItem {
     public static readonly SettingsItem UsesWebsitePinColor = new(name: "usesWebsitePinColor", title: "Website colors for pins");
 
     public static readonly SettingsItem DimsUnloadedTabs = new(name: "dimsUnloadedTabs", title: "Dim unloaded tabs");
+    public static readonly SettingsItem CompactSplits = new(name: "compactSplits", title: "Compact splits");
 
     /// How tabs show what their pages are doing.
     public static readonly SettingsItem TabStatusStyle = new(name: "tabStatusStyle", title: "Status");
@@ -590,8 +591,8 @@ public sealed class SettingsItem {
         EngineFeatureFlags, LookAndFeelPreview, AddressBarPlacement, SpaceIconDisplay, SidebarOnRight, FollowsSpaceAccent,
         AppearanceMode, AnimatesSpacePages, SidebarRevealDelay, SidebarSlideLength, RevealsSidebarInFullScreen,
         RevealsSidebarOnSpaceShortcut, DefaultPageZoom, CornerRadius, TabSize, SidebarSpacing, PinLayout, UsesWebsitePinColor,
-        DimsUnloadedTabs, TabStatusStyle, AddressDisplay, TintsPaletteWithSpaceAccent, ShowsCopyUrlButton, CleansCopiedLinks,
-        FoldersIconOnly, FoldersShowTabCounts, GroupsShowTabCounts, PreviewsTabsOnHover, PreviewsFoldersOnHover, AppIcon,
+        DimsUnloadedTabs, CompactSplits, TabStatusStyle, AddressDisplay, TintsPaletteWithSpaceAccent, ShowsCopyUrlButton,
+        CleansCopiedLinks, FoldersIconOnly, FoldersShowTabCounts, GroupsShowTabCounts, PreviewsTabsOnHover, PreviewsFoldersOnHover, AppIcon,
         MoreCustomization, ResetLookAndFeel, FitsSpaceIcons, SpaceIconScale, WindowBorderWidth, SurfaceMaterial, SurfaceTone,
         DarkSpaceDimming, SidebarRevealWidth, PinsFillRow, TabBorders, OutlinesSelectedTabs, SelectedTabStyle, SelectedTabOpacity,
         TintsSelectedPins, PinFill, PinGlow, HoverFill, ShowsAudioVisualizer, AddressFill, AddressBorder, UsesAccentWhenEditing,

@@ -18,6 +18,7 @@ struct PinnedTabInteractionSurface: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sidebarSpacePresentation) private var presentation
     @Environment(\.browserPinnedTileZoom) private var zoom
+    @Environment(\.browserPinnedTabArrangement) private var arrangement
 
     #if os(macOS)
         @Environment(\.browserSidebarSelectionStage) private var stage
@@ -32,13 +33,24 @@ struct PinnedTabInteractionSurface: ViewModifier {
                 BrowserTabStatusSurfaces(
                     tab: statusSource,
                     style: BrowserTabStatusSurfaceStyle(
-                        accent: selectionAccent, cornerRadius: BrowserSidebarMetrics.layerCornerRadius(),
+                        accent: selectionAccent,
+                        cornerRadius: arrangement.run?.cornerRadius ?? BrowserSidebarMetrics.layerCornerRadius(),
                         barOpacity: CrestOpacity.prominentStatusSurface)
                 )
             }
             #if os(macOS)
                 .onChange(of: resolvedAccent, initial: true) { _, accent in
                     stage?.recordAccent(accent, of: tabID)
+                }
+                // The selection a list moves to the tile lands in its shape.
+                .onChange(of: arrangement.run?.cornerRadius, initial: true) { _, cornerRadius in
+                    stage?.recordCornerRadius(cornerRadius, of: tabID)
+                }
+                // A line of pins takes its list's stage once the list leads
+                // them, which hears what the tile wears from then on.
+                .onChange(of: stage.map(ObjectIdentifier.init)) {
+                    stage?.recordAccent(resolvedAccent, of: tabID)
+                    stage?.recordCornerRadius(arrangement.run?.cornerRadius, of: tabID)
                 }
             #else
                 .background { BrowserSidebarTileUnderlay(tabID: tabID, accent: resolvedAccent) }
@@ -47,7 +59,8 @@ struct PinnedTabInteractionSurface: ViewModifier {
                 BrowserTabAppearanceSurface(
                     appearance: appearance, accent: resolvedAccent,
                     isPinned: true, isSelected: isSelected, isHovering: isHovering,
-                    selectionEmphasis: isMultiSelected, zoom: zoom, sidebarPin: sidebarPin)
+                    selectionEmphasis: isMultiSelected, zoom: zoom, cornerRadius: arrangement.run?.cornerRadius,
+                    sidebarPin: sidebarPin)
             )
             .animation(CrestMotion.palette.unlessReducingMotion(reduceMotion), value: resolvedAccent)
     }

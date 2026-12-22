@@ -43,7 +43,7 @@ See [Use the command palette](../browsing/command-palette.md).
 
 ## Appearance
 
-Customize the browser on this device with a live preview. Choose sidebar position, the window border, tab shape and scale, pinned-tab layout, address-field style, folder display, and an app icon palette. With **Follow Space accent** on, selected tabs, pins, and the address field use the current Space's color; turn it off to pick a custom color. **Default page zoom** offers fixed levels from **50% to 300%**. Use presets to get started or reset individual changed settings.
+Customize the browser on this device with a live preview. Choose the window border, tab shape and scale, address-field style, folder display, and an app icon palette. On Mac, the sidebar's side, the address bar's place, pinned tabs' rows, spacing and corners are in [Customize the window's layout](../customize-layout/). With **Follow Space accent** on, selected tabs, pins, and the address field use the current Space's color; turn it off to pick a custom color. **Default page zoom** offers fixed levels from **50% to 300%**. Use presets to get started or reset individual changed settings.
 
 A Space's crest, colors, and sidebar background live on the Space's Appearance page. See [Spaces](#spaces) and [Customize and arrange Spaces](../customize-spaces/).
 

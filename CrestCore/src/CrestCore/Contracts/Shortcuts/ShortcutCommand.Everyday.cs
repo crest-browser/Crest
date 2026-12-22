@@ -25,7 +25,7 @@ public sealed partial class ShortcutCommand {
         });
 
     public static readonly ShortcutCommand NewTab = new(Kinds.NewTab, name: "newTab", ShortcutSection.Everyday,
-        title: "New Tab", symbol: "plus.square", shortcuts: Everywhere(Character("t", Command)), offersInPalette: false,
+        title: "New Tab", symbol: "plus", shortcuts: Everywhere(Character("t", Command)), offersInPalette: false,
         reservedFromPages: true, managesPalette: true,
         perform: run => run.Request(new OpenNewTabPalette()));
 
@@ -68,13 +68,13 @@ public sealed partial class ShortcutCommand {
 
     // Windows goes back and forward with Alt and an arrow, as its browsers do.
     public static readonly ShortcutCommand Back = new(Kinds.Back, name: "back", ShortcutSection.Everyday, title: "Back",
-        symbol: "chevron.left",
+        symbol: "chevron.backward",
         shortcuts: ElseOnWindows(Character("[", Command), Special(ShortcutSpecialKey.LeftArrow, Option)),
         actsOnPage: true,
         perform: PageHistoryDirection.Back.Step);
 
     public static readonly ShortcutCommand Forward = new(Kinds.Forward, name: "forward", ShortcutSection.Everyday,
-        title: "Forward", symbol: "chevron.right",
+        title: "Forward", symbol: "chevron.forward",
         shortcuts: ElseOnWindows(Character("]", Command), Special(ShortcutSpecialKey.RightArrow, Option)),
         actsOnPage: true,
         perform: PageHistoryDirection.Forward.Step);

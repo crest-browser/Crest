@@ -37,8 +37,11 @@ struct BrowserRootShellControls: View {
             // through the sidebar's edge however fast it went.
             .overlay {
                 if revealMetrics.revealsOnHover {
-                    BrowserCollapsedSidebarHoverTracker(
-                        stripWidth: revealPointerWidth, edge: sidebarEdge,
+                    BrowserEdgeRevealTracker(
+                        strip: revealPointerWidth, edge: sidebarEdge == .leading ? .leading : .trailing,
+                        revealDelay: {
+                            SidebarRevealDelayPreference.delay(BrowserDeviceAppearanceStore.shared.sidebarRevealDelay)
+                        },
                         onHoverChange: collapsedSidebarHoverChanged
                     )
                 }
@@ -63,7 +66,9 @@ struct BrowserRootShellControls: View {
             width: model.sidebarWidthBinding,
             onResizeEnded: commitSidebarWidth,
             edge: sidebarEdge,
-            reachesIntoSidebar: (sidebarEdge == .leading) != (layoutDirection == .leftToRight)
+            reachesIntoSidebar: (sidebarEdge == .leading) != (layoutDirection == .leftToRight),
+            floor: model.sidebarFloor,
+            hitFloor: model.sidebarHitFloor
         )
         .offset(
             x: layoutDirection.leadingOffset(

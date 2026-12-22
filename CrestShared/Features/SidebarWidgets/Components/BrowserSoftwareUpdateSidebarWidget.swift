@@ -16,7 +16,10 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
             actions
         }
         .overlay(alignment: .topTrailing) {
-            hideButton
+            HStack(spacing: 0) {
+                BrowserSidebarWidgetLookChevron()
+                hideButton
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Crest software update")

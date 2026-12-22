@@ -99,7 +99,9 @@ public sealed partial class ShortcutCommand {
         ShowPageQRCode,
         OpenPageInPrivateWindow,
         ReturnToSavedAddress,
-        ShowSpaces
+        ShowSpaces,
+        CustomizeLayout,
+        TogglePageOnly
     }
 
     #endregion
@@ -203,6 +205,9 @@ public sealed partial class ShortcutCommand {
     /// Whether the command can run when no browser window is open or key.
     public bool RunsWithoutWindow { get; }
 
+    /// The platforms whose capabilities support the command.
+    public IReadOnlyList<DevicePlatform> Platforms { get; }
+
     /// Whether a platform offers the command, asked of its capabilities.
     private readonly Func<DevicePlatform, bool> supportedOn;
 
@@ -233,7 +238,7 @@ public sealed partial class ShortcutCommand {
             SeparateSplitTabs, MoveSplitCardLeft, MoveSplitCardRight, ToggleDeveloperToolbar, ToggleTranslationToolbar, OpenFile,
             FindNext, FindPrevious, CapturePage, MostRecentTabBackward, ClearSiteCookies, ClearSiteCache, ToggleSelectedTabSaved,
             OpenNextExtension, ClearAllTabs, CollapseAllFolders, CopyPageTitle, ShowPageQRCode, OpenPageInPrivateWindow,
-            ReturnToSavedAddress, ShowSpaces
+            ReturnToSavedAddress, ShowSpaces, CustomizeLayout, TogglePageOnly
         ];
     }
 
@@ -272,6 +277,7 @@ public sealed partial class ShortcutCommand {
         SpaceDirection = spaceDirection;
         RunsWithoutWindow = runsWithoutWindow;
         this.supportedOn = supportedOn ?? (_ => true);
+        Platforms = [.. DevicePlatform.All.Where(SupportsPlatform)];
         this.availableWhen = availableWhen ?? ((_, _) => true);
         this.pageToggle = pageToggle;
         this.perform = perform;

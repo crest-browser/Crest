@@ -7,10 +7,6 @@ struct BrowserRootCommandPaletteLayer: View {
     var spaceSettingsPresentation: BrowserSpaceSettingsPresentationState? = nil
     let commandSurfaceNamespace: Namespace.ID
     var contentInsets = EdgeInsets()
-    /// Where this layer begins in the window, so the field the palette drops
-    /// out of, which the window's fields report in its coordinates, can be
-    /// placed here.
-    var fieldOrigin = CGPoint.zero
 
     @Environment(\.browserMacWindows) private var windows
     @Environment(\.layoutDirection) private var layoutDirection
@@ -22,7 +18,7 @@ struct BrowserRootCommandPaletteLayer: View {
         // departure in Core Animation.
         BrowserCommandPaletteStageLayer(
             mode: model.isCommandPaletteShown ? model.chrome.commandPaletteMode : nil,
-            dimsWindow: fieldFrame == nil,
+            dimsWindow: true,
             dismiss: model.chrome.dismissCommandPalette,
             palette: palette(for:dismiss:)
         )
@@ -46,10 +42,9 @@ struct BrowserRootCommandPaletteLayer: View {
                 model.openPaletteQuickWindow(url, from: source, fallbackInput: fallbackInput, windows: windows)
             },
             dismiss: dismiss,
-            presentation: fieldFrame == nil ? .overlay : .dropping,
+            presentation: .overlay,
             morphNamespace: commandSurfaceNamespace,
             overlayContentInsets: contentInsets,
-            fieldFrame: fieldFrame,
             destination: model.emptySelectionPaletteActions,
             readPasteboard: BrowserPasteboardStringCache.currentString
         )
@@ -62,14 +57,6 @@ struct BrowserRootCommandPaletteLayer: View {
         )
         // The same scheme as the address field it grows out of.
         .environment(\.colorScheme, paletteColorScheme)
-    }
-
-    /// The field the palette drops out of while the address bar is on top, in
-    /// this layer's coordinates, or nil to centre it over the window. Read
-    /// here rather than handed down, so the window's shell never depends on
-    /// the shown tab.
-    private var fieldFrame: CGRect? {
-        model.paletteFieldFrame?.offsetBy(dx: -fieldOrigin.x, dy: -fieldOrigin.y)
     }
 
     /// The palette's scheme: the material color's, over the Space it searches.

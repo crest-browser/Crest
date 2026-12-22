@@ -44,6 +44,13 @@ internal sealed class SidebarRules {
     /// (TabPreview.svelte:56-65). The core's own rule, which no platform reads.
     internal bool HoldsToPreviewTabs { get; }
 
+    /// Whether a split may show as one row that holds its tabs side by side,
+    /// as the Mac's sidebar draws it (BrowserSidebarSplitGroupLine.swift), so
+    /// Appearance offers Compact Splits. iPhone and iPad list a split's tabs
+    /// under its header, and so does Windows. The core's own rule, which no
+    /// platform reads.
+    internal bool ShowsSplitsInOneRow { get; }
+
     #endregion
 
     #region Constructors
@@ -56,7 +63,8 @@ internal sealed class SidebarRules {
         bool revealsOnSpaceShortcut,
         bool drawsSurfaceMaterial,
         bool shapesCorners,
-        bool holdsToPreviewTabs) {
+        bool holdsToPreviewTabs,
+        bool showsSplitsInOneRow) {
         SupportsCompactFloating = supportsCompactFloating;
         SupportsWidgets = supportsWidgets;
         UsesCoreWidgetPreferences = usesCoreWidgetPreferences;
@@ -64,6 +72,7 @@ internal sealed class SidebarRules {
         DrawsSurfaceMaterial = drawsSurfaceMaterial;
         ShapesCorners = shapesCorners;
         HoldsToPreviewTabs = holdsToPreviewTabs;
+        ShowsSplitsInOneRow = showsSplitsInOneRow;
     }
 
     #endregion

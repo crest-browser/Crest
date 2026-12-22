@@ -31,10 +31,17 @@ struct CrestSpaceIconPicker<Space: BrowserSpaceIdentifying, SegmentContent: View
     // MARK: - Actions - Drawing
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(spaces) { space in
-                reorderableButton(space)
-                    .zIndex(reorder.sourceID == space.id ? 1 : 0)
+        // In rows, each but the last full, a padding apart; the selection
+        // goes across and down at once.
+        let perRow = style.perRow(of: spaces.count)
+        VStack(alignment: .leading, spacing: style.trackPadding) {
+            ForEach(Array(stride(from: 0, to: spaces.count, by: perRow)), id: \.self) { start in
+                HStack(spacing: 0) {
+                    ForEach(spaces[start..<min(start + perRow, spaces.count)]) { space in
+                        reorderableButton(space)
+                            .zIndex(reorder.sourceID == space.id ? 1 : 0)
+                    }
+                }
             }
         }
         .padding(style.trackPadding)
