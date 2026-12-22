@@ -163,7 +163,7 @@ public sealed class WorkspaceImportTests {
     [Fact]
     public void SpacesThatSharedASessionJoinTheGroupOfTheExistingSpaceOneOfThemJoins() {
         var (reading, notes) = (Fixed(5_100), Fixed(5_101));
-        var session = SessionOf(SubSpaceOperationTests.Locked(SpaceOf(reading, Fixed(5_190), "Reading",
+        var session = SessionOf(Locked(SpaceOf(reading, Fixed(5_190), "Reading",
                 tabs: [TabOf(Fixed(5_110), "Mail", "https://mail.example/", placement: "pinned")])),
             SpaceOf(notes, Fixed(5_191), "Notes", tabs: [TabOf(Fixed(5_111))]));
         using var device = new TestDevice(session);
@@ -257,5 +257,4 @@ public sealed class WorkspaceImportTests {
         Assert.Equal((SetupPhase.Idle, new SetupSummary(IsImport: true, TabCount: 15, PasswordCount: 2, SpaceCount: 2, UnsavedPasswordCount: 1)),
             (finished.Phase, finished.Summary));
     }
-
 }

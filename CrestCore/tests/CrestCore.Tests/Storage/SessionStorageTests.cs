@@ -34,7 +34,7 @@ public sealed unsafe class SessionStorageTests {
         var original = StoredParts(directory.File);
 
         using (var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop))) {
-            var spaces = SessionAdoptionTests.StoredDocument(app)["spaces"]!.AsArray();
+            var spaces = StoredDocument(app)["spaces"]!.AsArray();
             Assert.Equal(["Work", "Personal"], spaces.Select(space => space!["name"]!.GetValue<string>()));
             Assert.Equal("deviceOwnerAuthentication", spaces[1]!["accessPolicy"]!.GetValue<string>());
             Assert.Equal([13, 12], spaces.Select(space => space!["history"]!.AsArray().Count));
@@ -64,7 +64,7 @@ public sealed unsafe class SessionStorageTests {
             Assert.Null(app.StoredSync);
             app.Send(Adoption(document));
             var workspace = TestWorkspaces.OpenStored(app).Workspace;
-            for (int edit = 1; edit <= 20; edit++) app.Send(NativeSessionAuthorityTests.Renaming(workspace, document, $"Edit {edit}"));
+            for (int edit = 1; edit <= 20; edit++) app.Send(Renaming(workspace, document, $"Edit {edit}"));
             var announced = DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision == 21));
             var saved = announced.OfType<Saved>().Select(change => change.Revision).ToArray();
             Assert.Equal(21, saved[^1]);
@@ -73,7 +73,7 @@ public sealed unsafe class SessionStorageTests {
             Assert.DoesNotContain(announced, change => change is StorageFailed);
         }
         using var reopened = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop));
-        var tabs = SessionAdoptionTests.StoredDocument(reopened)["spaces"]![0]!["tabs"]!.AsArray();
+        var tabs = StoredDocument(reopened)["spaces"]![0]!["tabs"]!.AsArray();
         Assert.Equal("Edit 20", tabs[0]!["customTitle"]!.GetValue<string>());
     }
 
@@ -88,7 +88,7 @@ public sealed unsafe class SessionStorageTests {
         // The worker's write fails and leaves the edit unwritten, with no
         // later edit to wake it again.
         RefuseWrites(directory.File, "core");
-        app.Send(NativeSessionAuthorityTests.Renaming(workspace, document, "Kept"));
+        app.Send(Renaming(workspace, document, "Kept"));
         _ = DrainUntil(app, changes => changes.OfType<StorageFailed>().Any());
         AcceptWrites(directory.File);
 
@@ -126,7 +126,7 @@ public sealed unsafe class SessionStorageTests {
         Assert.False(HoldsTitle("First post") || HoldsTitle("Renamed post"));
 
         // The person's edit saves as soon as it would alone.
-        app.Send(NativeSessionAuthorityTests.Renaming(workspace, document, "Mine"));
+        app.Send(Renaming(workspace, document, "Mine"));
         Assert.True(IsStored("Renamed post"));
 
         // So does the next document the page loads.
@@ -168,7 +168,7 @@ public sealed unsafe class SessionStorageTests {
                 connection.Execute($"CREATE TRIGGER log_{operation} AFTER {operation} ON checkpoint WHEN NEW.part NOT LIKE 'log.%' "
                     + "BEGIN INSERT INTO checkpoint(part, data) VALUES ('log.' || NEW.part || '.' || hex(randomblob(8)), x'01'); END");
         }
-        app.Send(NativeSessionAuthorityTests.Renaming(TestWorkspaces.OpenStored(app).Workspace, document, "Only the title"));
+        app.Send(Renaming(TestWorkspaces.OpenStored(app).Workspace, document, "Only the title"));
         _ = DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision == 2));
 
         var written = StoredParts(directory.File).Keys.Where(part => part.StartsWith("log.", StringComparison.Ordinal))
@@ -266,7 +266,7 @@ public sealed unsafe class SessionStorageTests {
         var journal = JournalDocument(SyncTabRecord(fixture.Tab, fixture.Space, 9, device));
         using var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop));
         app.Send(Adoption(document, journal));
-        app.Send(NativeSessionAuthorityTests.Renaming(TestWorkspaces.OpenStored(app).Workspace, document, "Edited before staging"));
+        app.Send(Renaming(TestWorkspaces.OpenStored(app).Workspace, document, "Edited before staging"));
         // The cloud saved a later version of a record this device took back meanwhile, so the journal writes it again,
         // which is on disk once the intent returns.
         app.Send(new AcknowledgeUploads([new(new(SyncRecordKind.Tab, fixture.Tab), new SyncVersion(10, device))]));

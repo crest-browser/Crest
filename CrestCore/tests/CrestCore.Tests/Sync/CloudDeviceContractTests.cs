@@ -93,16 +93,16 @@ public sealed class CloudDeviceContractTests {
 
         var lonely = SpaceIn(device.Merge(cloud.Records.Where(record => !later.Contains(RecordName(record["id"]!)))), Fixed(1_161))!;
 
-        Assert.Equal([group], lonely["tabs"]!.AsArray().Select(tab => JournalMaterializationContractTests.SplitOf(tab!)));
+        Assert.Equal([group], lonely["tabs"]!.AsArray().Select(tab => SplitOf(tab!)));
         Assert.Equal(StoredSessionCodec.DecodeSplitGroup(metadata), StoredSessionCodec.DecodeSplitGroup(Assert.Single(lonely["splitGroups"]!.AsArray())));
         var staged = device.Journal.Value(SyncRecordKind.Tab, members[0])!;
-        Assert.Equal(group, JournalMaterializationContractTests.SplitOf(staged));
+        Assert.Equal(group, SplitOf(staged));
         Assert.Equal(cloud.Value(SyncRecordKind.Tab, members[0])!["orderToken"]!.GetValue<string>(), staged["orderToken"]!.GetValue<string>());
 
         var whole = SpaceIn(device.Merge(cloud.Records.Where(record => later.Contains(RecordName(record["id"]!)))), Fixed(1_161))!;
 
         Assert.Equal(members, Ids(whole["tabs"]));
-        Assert.Equal([group, group, group], whole["tabs"]!.AsArray().Select(tab => JournalMaterializationContractTests.SplitOf(tab!)));
+        Assert.Equal([group, group, group], whole["tabs"]!.AsArray().Select(tab => SplitOf(tab!)));
         Assert.Equal(StoredSessionCodec.DecodeSplitGroup(metadata), StoredSessionCodec.DecodeSplitGroup(Assert.Single(whole["splitGroups"]!.AsArray())));
     }
 

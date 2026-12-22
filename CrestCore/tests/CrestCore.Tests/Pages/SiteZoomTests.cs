@@ -119,7 +119,7 @@ public sealed class SiteZoomTests {
         {
             var (app, workspace, _) = DeviceApp(directory);
             using var disposal = app;
-            var engines = DataDeletionTests.IdleEngines(app);
+            var engines = IdleEngines(app);
             var spaces = app.Workspace(workspace).Current.Spaces;
             leaving = spaces[1].Id;
             profile = spaces[1].ProfileId;
@@ -143,7 +143,7 @@ public sealed class SiteZoomTests {
         {
             var (app, workspace, _) = DeviceApp(directory);
             using var disposal = app;
-            var engines = DataDeletionTests.IdleEngines(app);
+            var engines = IdleEngines(app);
             Assert.Contains(app.Workspace(workspace).Current.SpaceDeletions, pending => pending.SpaceId == leaving);
             Assert.Equal(new SpaceDataNotErased(leaving),
                 Refusal(app, new FinishDeletingSpace(workspace, Guid.NewGuid(), leaving, operation)));
@@ -186,7 +186,7 @@ public sealed class SiteZoomTests {
         {
             var (app, workspace, _) = DeviceApp(directory);
             using var disposal = app;
-            var engines = DataDeletionTests.IdleEngines(app);
+            var engines = IdleEngines(app);
             var window = Guid.NewGuid();
             app.Send(new OpenWindow(window, workspace, false, null, joining, [], true));
             var (_, sharedPage) = LiveTab(app, engines.WebKit, workspace, window, joining);

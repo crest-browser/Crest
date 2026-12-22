@@ -11,12 +11,6 @@ using static CrestCore.Tests.SessionFixtures;
 namespace CrestCore.Tests;
 
 public sealed class NativeSessionAuthorityTests {
-    /// Names the first tab of `session`'s first Space `title`, in `workspace`.
-    internal static RenameTab Renaming(Guid workspace, JsonNode session, string title) {
-        var space = session["spaces"]![0]!;
-        return new(workspace, SpaceId(space), SpaceId(space["tabs"]![0]!), title);
-    }
-
     [Fact]
     public void NativeAuthorityKeepsEarlierCheckpointStable() {
         var session = SavedSession().Document["session"]!;

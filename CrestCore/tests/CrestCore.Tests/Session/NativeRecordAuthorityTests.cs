@@ -114,23 +114,4 @@ public sealed class NativeRecordAuthorityTests {
         Assert.NotNull(device.Journal.Value(SyncRecordKind.Tab, tab));
         Assert.Equal(SyncDeletionReason.Superseded.Name, DeletionReason(device, SyncRecordKind.Archive, tab));
     }
-
-    /// Why `device` deleted the record of `kind` with identity `id`, or null
-    /// when it holds the record or never had one.
-    internal static string? DeletionReason(SyncingDevice device, SyncRecordKind kind, Guid id) =>
-        device.Journal.Record(kind, id)?["tombstone"]?["reason"]!.GetValue<string>();
-
-    /// A session of one Space that keeps its history and archive for
-    /// `retention` and holds a visit and an archived tab 31 days old.
-    internal static JsonObject SessionKeepingRecords(Guid space, Guid visit, Guid archived, DataRetention retention) {
-        double old = HoursAgo(24 * 31);
-        var held = SpaceOf(space, Fixed(1_749), tabs: [TabOf(Fixed(1_750))]);
-        held["browsingPreferences"] = StoredSessionCodec.Encode(StoredSessionCodec.DefaultBrowsingPreferences with {
-            CurrentTabCleanup = CurrentTabCleanup.Never,
-            DataRetention = new(retention, retention, DataRetention.Forever)
-        });
-        held["history"] = new JsonArray(VisitOf(visit, "old", first: old, last: old));
-        held["archivedTabs"] = new JsonArray(ArchivedOf(TabOf(archived), old));
-        return SessionOf(held);
-    }
 }

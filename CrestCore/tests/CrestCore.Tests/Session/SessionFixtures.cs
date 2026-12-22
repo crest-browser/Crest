@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 
+using CrestCore.Application;
 using CrestCore.Contracts;
 using CrestCore.Domain;
 
@@ -136,6 +137,26 @@ internal static class SessionFixtures {
 
     internal static IReadOnlyList<PlatformAction> PlatformActionsIn(IReadOnlyList<Change> changes) =>
         [.. changes.OfType<PlatformActionRequested>().Select(requested => requested.Action)];
+
+    /// The maximal stored-session fixture.
+    internal static JsonNode MaximalDocument() => JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Session",
+        "Fixtures", "maximal-session.json")))!;
+
+    /// A new ordinary Space of its own.
+    internal static SpaceState NewSpace() =>
+        SpaceTemplate.For(privateBrowsing: false).Make(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid, number: 1, DateTimeOffset.UnixEpoch);
+
+    /// Names the first tab of `session`'s first Space `title`, in `workspace`.
+    internal static RenameTab Renaming(Guid workspace, JsonNode session, string title) {
+        var space = session["spaces"]![0]!;
+        return new(workspace, SpaceId(space), SpaceId(space["tabs"]![0]!), title);
+    }
+
+    internal static Guid[] Tabs(NativeSessionAuthority core, int space = 0) => [.. core.Current.Spaces[space].Tabs.Select(tab => tab.Id)];
+
+    internal static CommandContext ContextFor(Guid? windowId, Guid? pageId = null,
+        InterfaceLayoutDirection? layout = null, CommandPageFacts? pageFacts = null) =>
+        new(windowId, pageId, layout ?? InterfaceLayoutDirection.LeftToRight, pageFacts);
 }
 
 /// Compares what two windows show, the Space and the tab in each Space,

@@ -15,20 +15,6 @@ namespace CrestCore.Tests;
 /// on the tab that owns the page and in its Space's history, and nothing for a
 /// failure, a locked Space or a move that stays on the page.
 public sealed class NavigationRecordingTests {
-    /// A live page for the fixture tab of `session`'s first Space, or for a
-    /// Quick Window or Peek request when `transient`, hosted over a workspace of
-    /// `kind` opened from `session`.
-    internal static (CrestApp App, Engine Engine, Guid Page, Guid Workspace) NavigatingPage(JsonNode session,
-        WorkspaceKind? kind = null, bool transient = false) {
-        var (app, engine, _, workspace, window) = PageHost(session, kind);
-        var page = Guid.NewGuid();
-        var space = session["spaces"]![0]!;
-        app.Send(new OpenPage(page, workspace, SpaceId(space), transient ? null : TabId(space, 0), window));
-        app.Report(engine, new PageCreated(page));
-        app.Drain();
-        return (app, engine, page, workspace);
-    }
-
     private static IReadOnlyList<HistoryEntryState> History(NativeSessionAuthority authority) => authority.Current.Spaces[0].History;
 
     [Fact]
@@ -115,5 +101,4 @@ public sealed class NavigationRecordingTests {
         Assert.Equal("https://private.example/", FirstTab(authority).Url);
         Assert.Equal("https://private.example/", History(authority)[0].Url);
     }
-
 }

@@ -196,7 +196,7 @@ public sealed class JournalMergeContractTests {
     [Fact]
     public void AVisitPastItsRetentionCannotReturnFromTheCloud() {
         var (space, visit) = (Fixed(1_751), Fixed(1_752));
-        var session = NativeRecordAuthorityTests.SessionKeepingRecords(space, visit, Fixed(1_753), DataRetention.ThirtyDays);
+        var session = SessionKeepingRecords(space, visit, Fixed(1_753), DataRetention.ThirtyDays);
         var remote = new JournalUnderTest(Fixed(1_754));
         remote.Stage(session);
         FirstSpace(session)["history"] = new JsonArray();
@@ -205,7 +205,7 @@ public sealed class JournalMergeContractTests {
         device.Merge(remote.Records);
 
         Assert.Empty(Ids(SpaceIn(device.Session, space)!["history"]));
-        Assert.Equal(SyncDeletionReason.Retention.Name, NativeRecordAuthorityTests.DeletionReason(device, SyncRecordKind.History, visit));
+        Assert.Equal(SyncDeletionReason.Retention.Name, DeletionReason(device, SyncRecordKind.History, visit));
     }
 
     [Fact]
@@ -290,24 +290,6 @@ public sealed class JournalMergeContractTests {
         }) {
             Assert.Equal(update(Parsed()).Read(), update(Built()).Read());
         }
-    }
-
-    #endregion
-
-    #region Actions - Fixtures
-
-    /// Merges `first` then `second` into one journal and `second` then `first`
-    /// into another, asserts both hold the same records, and answers the value
-    /// they resolved for the record of `kind` with identity `id`.
-    internal static JsonObject ConvergedValue(SyncRecordKind kind, Guid id, JsonObject first, JsonObject second) {
-        var forward = new JournalUnderTest(Fixed(9_001));
-        var backward = new JournalUnderTest(Fixed(9_002));
-        forward.Merge(first);
-        forward.Merge(second);
-        backward.Merge(second);
-        backward.Merge(first);
-        AssertSameRecords(forward, backward);
-        return forward.Value(kind, id)!;
     }
 
     #endregion

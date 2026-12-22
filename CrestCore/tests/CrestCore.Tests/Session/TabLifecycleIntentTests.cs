@@ -17,7 +17,7 @@ namespace CrestCore.Tests;
 public sealed class TabLifecycleIntentTests {
     [Fact]
     public void ClosingArchivesAnOpenTabAndPutsASavedTabsPageAwayReturningTheWindowToItsPreviousTab() {
-        using var device = new TestDevice(SessionChangesTests.MaximalDocument());
+        using var device = new TestDevice(MaximalDocument());
         var core = device.Authority;
         TestGrants.UnlockGuarded(device.Send, device.Workspace, core.Current);
         var space = core.Current.Spaces[0];
@@ -353,7 +353,7 @@ public sealed class TabLifecycleIntentTests {
 
     [Fact]
     public void PuttingAwaySavedTabsTogetherReturnsTheWindowToATabOutsideThem() {
-        using var device = new TestDevice(SessionChangesTests.MaximalDocument());
+        using var device = new TestDevice(MaximalDocument());
         var core = device.Authority;
         TestGrants.UnlockGuarded(device.Send, device.Workspace, core.Current);
         var space = core.Current.Spaces[0];
@@ -464,7 +464,7 @@ public sealed class TabLifecycleIntentTests {
         var start = Guid.NewGuid();
         device.Send(new ShowStartPage(device.Workspace, window, fixture.Space, start, OutsideSplits: true));
 
-        device.Send(new PerformCommand(ShortcutCommand.CloseTabOrWindow, CommandExecutionTests.ContextFor(window)));
+        device.Send(new PerformCommand(ShortcutCommand.CloseTabOrWindow, ContextFor(window)));
 
         Assert.Equal(showedVisibleTab ? fixture.LooseSaved : (Guid?)null, device.Tab(window, fixture.Space));
         var space = device.Authority.Current.KnownSpace(fixture.Space);
@@ -526,7 +526,7 @@ public sealed class TabLifecycleIntentTests {
 
     [Fact]
     public void WithNothingCollapsedASpaceFallsBackAsTheSectionRankingAlonePicks() {
-        using var device = new TestDevice(SessionChangesTests.MaximalDocument());
+        using var device = new TestDevice(MaximalDocument());
         foreach (var space in device.Authority.Current.Spaces) {
             var open = space with {
                 Folders = [.. space.Folders.Select(folder => folder with { IsCollapsed = false })],
@@ -565,5 +565,4 @@ public sealed class TabLifecycleIntentTests {
         Assert.Empty(device.Send(new ImportSpaces(device.Workspace, window, ReadSpaces(fixture.Session["spaces"]![0]!)))
             .OfType<TabsOpened>());
     }
-
 }

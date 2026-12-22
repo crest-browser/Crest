@@ -14,13 +14,6 @@ namespace CrestCore.Tests;
 /// does, which tab the window shows afterwards, and the rules that refuse a
 /// selection, which change nothing.
 public sealed class BatchIntentTests {
-    internal static Guid[] Tabs(NativeSessionAuthority core, int space = 0) => [.. core.Current.Spaces[space].Tabs.Select(tab => tab.Id)];
-
-    /// The record of the `kind` named `id` in the journal `sync` holds.
-    internal static JsonNode Journaled(NativeSyncAuthority sync, string kind, Guid id) =>
-        JsonNode.Parse(sync.Snapshot.Read())!["records"]!.AsArray().Single(record => record!["id"]!["kind"]!.GetValue<string>() == kind
-            && Guid.Parse(record["id"]!["value"]!.GetValue<string>()) == id)!;
-
     [Fact]
     public void DeletingAFolderWithItsContentsArchivesEveryTabInsideItAndLeavesTheRestAlone() {
         var f = new BatchSpace();

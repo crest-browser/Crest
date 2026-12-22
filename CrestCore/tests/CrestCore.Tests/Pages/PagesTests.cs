@@ -269,7 +269,7 @@ public sealed class PagesTests {
     [Fact]
     public void AReportIsPublishedWholeBeforeAnyLaterCallSoNothingOfItFollowsItsPagesRemoval() {
         var session = SavedSession().Document["session"]!;
-        var (app, engine, page, _) = NavigationRecordingTests.NavigatingPage(session);
+        var (app, engine, page, _) = NavigatingPage(session);
         using var disposal = app;
         const string url = "https://example.com/next";
         app.Report(engine, new NavigationStarted(page, url, SameDocument: false));
@@ -311,7 +311,7 @@ public sealed class PagesTests {
         Assert.Equal(PagePhase.Closed, Assert.Single(changes.OfType<PageChanged>()).Page.Phase);
         Assert.DoesNotContain(CurrentTabs(app, workspace, space), held => held.Id == tab);
         Assert.Equal(tab, Archive()[^1].Tab.Id);
-        Assert.Equal(before, OfferedPageTests.ShownTab(changes, window, space));
+        Assert.Equal(before, ShownTab(changes, window, space));
 
         // A repeated report closes nothing more, and the page's owner lets it
         // go without the engine hearing of it again.
@@ -324,11 +324,11 @@ public sealed class PagesTests {
 
     [Fact]
     public void AnEnginesAnswerToAnUnloadTheCoreAskedForKeepsTheTab() {
-        var (app, engine, binding, clock, workspace, window, space, _) = PageResidencyTests.ResidentHost();
+        var (app, engine, binding, clock, workspace, window, space, _) = ResidentHost();
         using var disposal = app;
         var (unloadedTab, unloadedPage) = ShowNewTab(app, engine, clock, workspace, window, space, "https://unloaded.example/");
         ShowNewTab(app, engine, clock, workspace, window, space, "https://shown.example/");
-        Assert.Equal([unloadedPage], PageResidencyTests.Unloaded(app.Send(new ReportMemoryPressure(MemoryPressureLevel.Critical))));
+        Assert.Equal([unloadedPage], Unloaded(app.Send(new ReportMemoryPressure(MemoryPressureLevel.Critical))));
         Assert.Equal(new ClosePage(unloadedPage, KeepsState: true), binding.Commands[^1]);
 
         app.Report(engine, new PageClosed(unloadedPage, new PageRestoreState("https://unloaded.example/", [1])));
@@ -364,7 +364,7 @@ public sealed class PagesTests {
         app.Report(engine, new PageCloseRequested(adopted.PageId));
         var closed = app.Drain();
         Assert.DoesNotContain(CurrentTabs(app, workspace, space), tab => tab.Id == adopted.TabId);
-        Assert.Equal(sourceTab, OfferedPageTests.ShownTab(closed, window, space));
+        Assert.Equal(sourceTab, ShownTab(closed, window, space));
 
         // A tab an extension opened, which the engine offers with no page of
         // Crest's as its source, closes itself too, as an extension's popout
@@ -431,7 +431,7 @@ public sealed class PagesTests {
             app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
             var closed = app.Drain();
             Assert.False(IsOpen(tab));
-            Assert.Equal(openerTab, OfferedPageTests.ShownTab(closed, window, space));
+            Assert.Equal(openerTab, ShownTab(closed, window, space));
         }
 
         // Unloaded and opened again, such a tab still closes back to its opener.

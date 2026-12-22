@@ -50,6 +50,11 @@ internal static class SyncFixtures {
         double now) => NativeSyncSessionTransition.Prepare(journal, StoredSessionCodec.DecodeSession(session.AsObject()), records.AsArray(), replacing,
         StoredSessionCodec.Date(now), emptySpace: null, access: null, new SystemIdSource());
 
+    /// The record of the `kind` named `id` in the journal `sync` holds.
+    internal static JsonNode Journaled(NativeSyncAuthority sync, string kind, Guid id) =>
+        JsonNode.Parse(sync.Snapshot.Read())!["records"]!.AsArray().Single(record => record!["id"]!["kind"]!.GetValue<string>() == kind
+            && Guid.Parse(record["id"]!["value"]!.GetValue<string>()) == id)!;
+
     #endregion
 
     #region Actions - Syncing
@@ -85,6 +90,9 @@ internal static class SyncFixtures {
         _ = DrainUntil(app, changes => changes.OfType<Saved>().Any(), [.. answered, .. opened]);
         return new(app, workspace, app.Workspace(workspace), sync);
     }
+
+    /// The version of the record format the cloud's transport carries.
+    internal const int TransportSchema = 3;
 
     #endregion
 }

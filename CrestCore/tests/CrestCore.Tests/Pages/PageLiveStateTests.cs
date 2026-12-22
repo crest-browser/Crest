@@ -12,8 +12,6 @@ namespace CrestCore.Tests;
 /// change and once per drain, a failure stays until the page moves on, and a
 /// load the person asks for resolves by the core's address rules.
 public sealed class PageLiveStateTests {
-    internal static PageLiveState Live(IReadOnlyList<Change> changes) => Assert.IsType<PageChanged>(Assert.Single(changes)).Page.Live;
-
     /// The core judges a page's security from the facts its engine reports,
     /// the same way for every engine: plain HTTP is insecure except on this
     /// device's own host, a secure connection is secure until what it carried,

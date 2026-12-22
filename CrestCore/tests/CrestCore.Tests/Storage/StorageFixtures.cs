@@ -109,6 +109,11 @@ internal static class StorageFixtures {
         return (app, workspace, spaces);
     }
 
+    /// The session `app` keeps in its file, opened as a launch opens it, in
+    /// the stored format with each Space's history inside it.
+    internal static JsonObject StoredDocument(CrestApp app) =>
+        StoredSessionCodec.Encode(app.Workspace(TestWorkspaces.OpenStored(app).Workspace).Current);
+
     #endregion
 
     #region Actions - Waiting

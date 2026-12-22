@@ -74,11 +74,11 @@ public sealed class ProtectedMediaTests {
         const string netflix = "https://www.netflix.com/browse";
 
         var (_, service) = LiveTab(app, webKit, workspace, window, space, netflix);
-        Assert.Equal(EngineKind.WebKit, SiteEngineTests.CreatedOn(service, chromiumBinding, webKitBinding));
+        Assert.Equal(EngineKind.WebKit, CreatedOn(service, chromiumBinding, webKitBinding));
 
         app.Send(new ChooseSiteEngine(space, new WebAddress(netflix).Origin!, EngineKind.Chromium));
         var (_, chosen) = LiveTab(app, chromium, workspace, window, space, netflix);
-        Assert.Equal(EngineKind.Chromium, SiteEngineTests.CreatedOn(chosen, chromiumBinding, webKitBinding));
+        Assert.Equal(EngineKind.Chromium, CreatedOn(chosen, chromiumBinding, webKitBinding));
     }
 
     [Fact]
@@ -109,5 +109,4 @@ public sealed class ProtectedMediaTests {
         app.Report(chromium, new ProtectedMediaUnavailable(page, KeySystem.Widevine));
         Assert.Empty(app.Drain().OfType<ProtectedMediaUnplayable>());
     }
-
 }

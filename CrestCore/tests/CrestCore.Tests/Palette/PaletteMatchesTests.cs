@@ -211,7 +211,7 @@ public sealed class PaletteMatchesTests {
             var row = Ranked(app.Query(Matching(origin, text))).Single(result => result.Row.Command == command);
             var intent = Assert.IsType<PaletteCommandMove>(row.Primary.Move).Remember!;
 
-            var changes = app.Send(new PerformCommand(command, CommandExecutionTests.ContextFor(window)));
+            var changes = app.Send(new PerformCommand(command, ContextFor(window)));
             var space = app.Workspace(workspace).Current.Space(spaceId)!;
             if (archivesTab) {
                 Assert.DoesNotContain(space.Tabs, entry => entry.Id == tab);

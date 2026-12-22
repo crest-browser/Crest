@@ -143,7 +143,7 @@ public sealed class SpaceQuestionTests {
     public void RemovingASpaceLockCarriesTheIntentThatOpensIt() {
         var (work, personal) = (Fixed(4_300), Fixed(4_301));
         using var device = new TestDevice(SessionOf(
-            SubSpaceOperationTests.Locked(SpaceOf(work, Fixed(4_310), "Work", tabs: [TabOf(Fixed(4_320))])),
+            Locked(SpaceOf(work, Fixed(4_310), "Work", tabs: [TabOf(Fixed(4_320))])),
             SpaceOf(personal, Fixed(4_311), "Personal", tabs: [TabOf(Fixed(4_321))])));
         var window = device.Open(personal, (personal, Fixed(4_321)));
 

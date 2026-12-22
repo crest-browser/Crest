@@ -17,11 +17,6 @@ namespace CrestCore.Tests;
 /// the link rules, and routes a staged link only to a page of its source's
 /// engine and profile.
 public sealed class OfferedPageTests {
-    /// The tab `window` shows in `space`, as the last window change says.
-    internal static Guid? ShownTab(IReadOnlyList<Change> changes, Guid window, Guid space) =>
-        changes.OfType<WindowChanged>().Last(change => change.Window.Id == window).Window.ShownTabs
-            .SingleOrDefault(shown => shown.SpaceId == space)?.TabId;
-
     [Theory]
     [InlineData(false, true)]
     [InlineData(true, false)]

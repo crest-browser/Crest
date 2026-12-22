@@ -17,19 +17,6 @@ namespace CrestCore.Tests;
 /// asked, started or not, a deletion ends only once each has answered, and a
 /// Space's deletion finishes only after this run erased its profile's data.
 public sealed class DataDeletionTests {
-    /// Registers WebKit as the default engine and Chromium beside it, neither
-    /// showing a page, each recording what the core asks of it.
-    internal static (Engine WebKit, RecordingEngine WebKitBinding, Engine Chromium, RecordingEngine ChromiumBinding) IdleEngines(
-        CrestApp app) {
-        var webKitBinding = new RecordingEngine();
-        var chromiumBinding = new RecordingEngine();
-        var webKit = app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: true),
-            webKitBinding.Run);
-        var chromium = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.Required, IsDefault: false),
-            chromiumBinding.Run);
-        return (webKit, webKitBinding, chromium, chromiumBinding);
-    }
-
     [Fact]
     public void EveryRegisteredEngineErasesAProfileEvenOneThatShowsNoPageAndTheDeletionEndsWithTheLastAnswer() {
         using var app = new CrestApp();

@@ -7,6 +7,7 @@ using CrestCore.Domain;
 using Xunit;
 
 using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
 using static CrestCore.Tests.SetupFixtures;
 
 namespace CrestCore.Tests;
@@ -64,7 +65,7 @@ public sealed class SubSpaceSyncContractTests {
             value["name"] = "Renamed";
         });
 
-        var kept = JournalMergeContractTests.ConvergedValue(SyncRecordKind.Space, subSpace, joined, older);
+        var kept = ConvergedValue(SyncRecordKind.Space, subSpace, joined, older);
         Assert.Equal("Renamed", kept["name"]!.GetValue<string>());
         Assert.Equal(primary, StoredSessionCodec.Identity(kept["primarySpaceID"]));
         Assert.Equal(300, Unix(kept["membershipModifiedAt"]), precision: 6);
@@ -74,7 +75,7 @@ public sealed class SubSpaceSyncContractTests {
             value.Remove("sharedProfileID");
             value["membershipModifiedAt"] = At(400);
         });
-        var left = JournalMergeContractTests.ConvergedValue(SyncRecordKind.Space, subSpace, joined, leaving);
+        var left = ConvergedValue(SyncRecordKind.Space, subSpace, joined, leaving);
         Assert.Null(left["primarySpaceID"]);
         Assert.Equal(400, Unix(left["membershipModifiedAt"]), precision: 6);
     }
@@ -100,7 +101,7 @@ public sealed class SubSpaceSyncContractTests {
             value["protectionModifiedAt"] = At(400);
         });
 
-        var kept = JournalMergeContractTests.ConvergedValue(SyncRecordKind.Space, space, protecting, older);
+        var kept = ConvergedValue(SyncRecordKind.Space, space, protecting, older);
         var browsing = kept["browsingPreferences"]!;
         Assert.Equal("balanced", browsing["contentBlockingPolicy"]!.GetValue<string>());
         Assert.Equal("oneWeek", browsing["dataRetention"]!["history"]!.GetValue<string>());
@@ -223,10 +224,6 @@ public sealed class SubSpaceSyncContractTests {
         foreach (var (space, profile) in expected)
             Assert.Equal(profile, StoredSessionCodec.Identity(journal.Value(SyncRecordKind.Space, space)!["profileID"]));
     }
-
-    /// A new ordinary Space of its own.
-    internal static SpaceState NewSpace() =>
-        SpaceTemplate.For(privateBrowsing: false).Make(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid, number: 1, DateTimeOffset.UnixEpoch);
 
     #endregion
 }

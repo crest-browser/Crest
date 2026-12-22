@@ -22,7 +22,7 @@ public sealed class RehostTests {
         const string article = "https://example.com/article";
         app.Send(new Navigate(page, article));
         var prompt = Guid.NewGuid();
-        app.Report(webKit, new ScriptDialogOpened(prompt, page, PromptTests.Confirmation));
+        app.Report(webKit, new ScriptDialogOpened(prompt, page, Confirmation));
         app.Drain();
 
         // The old engine closes the page keeping its history, its question ends, and the new engine creates the page heading to what it showed.

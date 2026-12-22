@@ -16,9 +16,6 @@ namespace CrestCore.Tests;
 /// is answered from its Space's choices when they hold one; and a credential
 /// passes to the engine without being kept, published or saved.
 public sealed class PromptTests {
-    internal static readonly ScriptDialogQuestion Confirmation =
-        new(JavaScriptDialogKind.Confirm, "Leave?", "", "https://example.com/");
-
     [Fact]
     public void ScreenSharingGoesOnToTheSystemsPickerUnlessBlockedAndIsNeverAllowedAhead() {
         var (app, engine, binding, page, _, _, space, _) = LivePage();

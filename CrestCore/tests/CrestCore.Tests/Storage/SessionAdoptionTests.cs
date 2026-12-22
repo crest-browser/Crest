@@ -16,13 +16,6 @@ namespace CrestCore.Tests;
 /// the core's file once, and a file that cannot be opened is restored from the
 /// recovery checkpoint the last good launch kept.
 public sealed class SessionAdoptionTests {
-    /// The session `app` keeps in its file, opened as a launch opens it.
-    private static NativeSessionAuthority StoredSession(CrestApp app) => app.Workspace(TestWorkspaces.OpenStored(app).Workspace);
-
-    /// The session `app` keeps in its file, opened as a launch opens it, in
-    /// the stored format with each Space's history inside it.
-    internal static JsonObject StoredDocument(CrestApp app) => StoredSessionCodec.Encode(StoredSession(app).Current);
-
     private static void AssertSameSession(JsonObject expected, JsonNode actual) {
         var differences = StoredJson.Differences(expected, actual, StoredJson.Comparison.AsSwiftReads);
         Assert.True(differences.Count == 0, string.Join(Environment.NewLine, differences));

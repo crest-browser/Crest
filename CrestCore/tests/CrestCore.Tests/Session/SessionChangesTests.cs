@@ -6,6 +6,8 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// The session change feed: every accepted state reaches a reader as the
@@ -138,10 +140,6 @@ public sealed class SessionChangesTests {
             return [.. order.Select(id => byId[id])];
         }
     }
-
-    /// The maximal stored-session fixture.
-    internal static JsonNode MaximalDocument() => JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Session",
-        "Fixtures", "maximal-session.json")))!;
 
     /// Every command the recorded script runs, from the windows it names,
     /// reaches a reader that started from the opened workspace as changes

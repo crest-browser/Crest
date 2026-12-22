@@ -45,7 +45,7 @@ public sealed class PageCrashTests {
         for (var crash = 2; crash <= ProcessRecoveryAction.MaximumAutomaticReloads; crash++) app.Report(engine, Crashed(page));
         app.Report(engine, Crashed(page));
         Assert.Equal(ProcessRecoveryAction.MaximumAutomaticReloads, Recoveries(binding, page));
-        Assert.Equal(NavigationError.WebContentProcessStopped, PageLiveStateTests.Live(app.Drain()).Failure?.Error);
+        Assert.Equal(NavigationError.WebContentProcessStopped, Live(app.Drain()).Failure?.Error);
     }
 
     public static TheoryData<string> Platforms => new(DevicePlatform.All.Select(platform => platform.Name));

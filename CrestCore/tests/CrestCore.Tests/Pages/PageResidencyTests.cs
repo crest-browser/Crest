@@ -16,25 +16,6 @@ namespace CrestCore.Tests;
 /// and a tab whose page was unloaded restores it only while the tab is still
 /// open.
 public sealed class PageResidencyTests {
-    /// A desktop host whose clock the test moves, on an engine that can bring
-    /// pages back, with one window open over a saved session whose one tab
-    /// keeps its page loaded.
-    internal static (CrestApp App, Engine Engine, RecordingEngine Binding, TestClock Clock, Guid Workspace, Guid Window, Guid Space,
-        Guid KeptLoaded) ResidentHost() {
-        var clock = new TestClock(new DateTimeOffset(2026, 9, 26, 12, 0, 0, TimeSpan.Zero));
-        var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Desktop), clock, new TestIds());
-        var binding = new RecordingEngine();
-        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium,
-            [.. EngineCapability.Required, EngineCapability.PageResidency], IsDefault: true), binding.Run);
-        var fixture = SavedSession();
-        var workspace = TestWorkspaces.Open(app, fixture.Document["session"]!);
-        var window = Guid.NewGuid();
-        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
-        return (app, engine, binding, clock, workspace, window, fixture.Space, fixture.Tab);
-    }
-
-    internal static IEnumerable<Guid> Unloaded(IReadOnlyList<Change> changes) => changes.OfType<PageUnloaded>().Select(unloaded => unloaded.PageId);
-
     [Fact]
     public void PressureUnloadsThePagesOffScreenLongestAndNeverOneShownPlayingOrKeptLoaded() {
         var (app, engine, binding, clock, workspace, window, space, keptTab) = ResidentHost();

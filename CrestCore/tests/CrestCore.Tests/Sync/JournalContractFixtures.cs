@@ -179,6 +179,28 @@ internal static class JournalContractFixtures {
         return space;
     }
 
+    /// A session of one Space that keeps its history and archive for
+    /// `retention` and holds a visit and an archived tab 31 days old.
+    internal static JsonObject SessionKeepingRecords(Guid space, Guid visit, Guid archived, DataRetention retention) {
+        double old = HoursAgo(24 * 31);
+        var held = SpaceOf(space, Fixed(1_749), tabs: [TabOf(Fixed(1_750))]);
+        held["browsingPreferences"] = StoredSessionCodec.Encode(StoredSessionCodec.DefaultBrowsingPreferences with {
+            CurrentTabCleanup = CurrentTabCleanup.Never,
+            DataRetention = new(retention, retention, DataRetention.Forever)
+        });
+        held["history"] = new JsonArray(VisitOf(visit, "old", first: old, last: old));
+        held["archivedTabs"] = new JsonArray(ArchivedOf(TabOf(archived), old));
+        return SessionOf(held);
+    }
+
+    /// `space`, a Space in the stored format, asking the device owner first,
+    /// as someone chose 100 seconds after 1970.
+    internal static JsonObject Locked(JsonObject space) {
+        space["accessPolicy"] = "deviceOwnerAuthentication";
+        space["accessPolicyModifiedAt"] = At(100);
+        return space;
+    }
+
     #endregion
 
     #region Actions - Records
@@ -262,6 +284,14 @@ internal static class JournalContractFixtures {
             && NativeSyncEvaluator.Equivalent(first["version"], second["version"]) && NativeSyncEvaluator.Equivalent(Body(first), Body(second));
     }
 
+    /// The split a tab or tab record names, or null.
+    internal static Guid? SplitOf(JsonNode tab) => StoredSessionCodec.OptionalIdentity(tab["splitGroupID"]);
+
+    /// Why `device` deleted the record of `kind` with identity `id`, or null
+    /// when it holds the record or never had one.
+    internal static string? DeletionReason(SyncingDevice device, SyncRecordKind kind, Guid id) =>
+        device.Journal.Record(kind, id)?["tombstone"]?["reason"]!.GetValue<string>();
+
     #endregion
 
     #region Actions - Exchanging records
@@ -309,6 +339,35 @@ internal static class JournalContractFixtures {
         var (left, right) = (first.Journal.Pending, second.Journal.Pending);
         if (left.Count == 0 && right.Count == 0) return;
         Assert.Fail($"The devices still write after four rounds: [{string.Join(", ", left)}] and [{string.Join(", ", right)}].");
+    }
+
+    /// Merges `first` then `second` into one journal and `second` then `first`
+    /// into another, asserts both hold the same records, and answers the value
+    /// they resolved for the record of `kind` with identity `id`.
+    internal static JsonObject ConvergedValue(SyncRecordKind kind, Guid id, JsonObject first, JsonObject second) {
+        var forward = new JournalUnderTest(Fixed(9_001));
+        var backward = new JournalUnderTest(Fixed(9_002));
+        forward.Merge(first);
+        forward.Merge(second);
+        backward.Merge(second);
+        backward.Merge(first);
+        AssertSameRecords(forward, backward);
+        return forward.Value(kind, id)!;
+    }
+
+    /// Asserts that `device` holds each of `tabs` open in `space`, and none of
+    /// them in its archive.
+    internal static void AssertOpen(SyncingDevice device, Guid space, params Guid[] tabs) {
+        var held = SpaceIn(device.Session, space)!;
+        Assert.Empty(tabs.Except(Ids(held["tabs"])));
+        Assert.Empty(tabs.Intersect(ArchivedIds(held["archivedTabs"])));
+    }
+
+    /// Asserts that `device` holds `tab` in the archive of `space` and not open.
+    internal static void AssertArchived(SyncingDevice device, Guid space, Guid tab) {
+        var held = SpaceIn(device.Session, space)!;
+        Assert.DoesNotContain(tab, Ids(held["tabs"]));
+        Assert.Contains(tab, ArchivedIds(held["archivedTabs"]));
     }
 
     #endregion

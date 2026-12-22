@@ -50,8 +50,8 @@ public sealed class ArchiveRecoveryTests {
         Settle(returning, source);
         returning.Merge(records);
         foreach (var device in new[] { returning, source }) {
-            CleanupSyncContractTests.AssertOpen(device, space, tabs);
-            CleanupSyncContractTests.AssertArchived(device, space, earlier);
+            AssertOpen(device, space, tabs);
+            AssertArchived(device, space, earlier);
         }
     }
 

@@ -96,8 +96,8 @@ public sealed class SubSpaceOperationTests {
         SpaceState Choosing(SpaceState space, SpaceAccessPolicy policy, int seconds) => space with {
             Settings = space.Settings with { AccessPolicy = policy, AccessPolicyModifiedAt = stamp.AddSeconds(seconds) }
         };
-        var primary = SubSpaceSyncContractTests.NewSpace();
-        var member = SubSpaceSyncContractTests.NewSpace() with { Membership = SpaceMembership.Joining(primary, stamp) };
+        var primary = NewSpace();
+        var member = NewSpace() with { Membership = SpaceMembership.Joining(primary, stamp) };
         IReadOnlyList<SpaceState> Settled(SpaceState first, SpaceState second) => new SpaceGroups([first, second], new HashSet<Guid>()).Regrouped();
 
         var later = Settled(Choosing(primary, SpaceAccessPolicy.Open, 200), Choosing(member, SpaceAccessPolicy.DeviceOwnerAuthentication, 100));
@@ -224,9 +224,9 @@ public sealed class SubSpaceOperationTests {
     [Fact]
     public void APrimaryBeingDeletedLeadsItsGroupUntilNoSubSpaceStays() {
         var stamp = DateTimeOffset.Parse("2026-12-22T12:00:00Z");
-        var (primary, alone) = (SubSpaceSyncContractTests.NewSpace(), SubSpaceSyncContractTests.NewSpace());
+        var (primary, alone) = (NewSpace(), NewSpace());
         var (first, second) = (Joining(), Joining());
-        SpaceState Joining() => SubSpaceSyncContractTests.NewSpace() with { Membership = SpaceMembership.Joining(primary, stamp) };
+        SpaceState Joining() => NewSpace() with { Membership = SpaceMembership.Joining(primary, stamp) };
         SpaceDeletionState Deleting(SpaceState space) => new(Guid.NewGuid(), space.Id, space.OwnProfileId);
         IReadOnlyList<SpaceGroupState> Published(SessionState before, SessionState after) =>
             Assert.Single(SessionChanges.Publish(Guid.NewGuid(), before, after).OfType<SpaceGroupsChanged>()).Groups;
@@ -258,18 +258,6 @@ public sealed class SubSpaceOperationTests {
             device.Send(new AddSubSpace(device.Workspace, Guid.NewGuid(), Guid.NewGuid(), space))).Rejection);
         Assert.IsType<PrivateSpaceCannotShare>(Assert.Throws<Rejected>(() =>
             device.Send(new JoinSpace(device.Workspace, space, space))).Rejection);
-    }
-
-    #endregion
-
-    #region Actions - Fixtures
-
-    /// `space`, a Space in the stored format, asking the device owner first,
-    /// as someone chose 100 seconds after 1970.
-    internal static JsonObject Locked(JsonObject space) {
-        space["accessPolicy"] = "deviceOwnerAuthentication";
-        space["accessPolicyModifiedAt"] = At(100);
-        return space;
     }
 
     #endregion

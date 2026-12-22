@@ -249,9 +249,6 @@ public sealed class JournalMaterializationContractTests {
 
     #region Actions - Fixtures
 
-    /// The split a tab or tab record names, or null.
-    internal static Guid? SplitOf(JsonNode tab) => StoredSessionCodec.OptionalIdentity(tab["splitGroupID"]);
-
     /// What `local` becomes once the cloud holds its tab and a cleanup archive
     /// of it made `archivedAt` seconds after 1970, written after the tab.
     private static JsonObject CleanedUp(JsonObject local, double archivedAt) {

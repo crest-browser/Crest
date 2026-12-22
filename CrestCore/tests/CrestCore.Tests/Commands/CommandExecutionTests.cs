@@ -118,10 +118,6 @@ public sealed class CommandExecutionTests {
         Assert.Equal(new ExtensionPopupStep(null, false), new NextExtensionPopup([], [], null).AnswerWithoutApp(context));
     }
 
-    internal static CommandContext ContextFor(Guid? windowId, Guid? pageId = null,
-        InterfaceLayoutDirection? layout = null, CommandPageFacts? pageFacts = null) =>
-        new(windowId, pageId, layout ?? InterfaceLayoutDirection.LeftToRight, pageFacts);
-
     /// Closing the shown tab archives an ordinary tab, puts a durable (pinned
     /// or saved) tab's page away while keeping the tab, closes a Start Page
     /// when another tab exists, and requests `CloseHostWindow` on the last

@@ -72,6 +72,70 @@ internal static class PageFixtures {
         return (tab, page);
     }
 
+    /// Registers WebKit as the default engine and Chromium beside it, neither
+    /// showing a page, each recording what the core asks of it.
+    internal static (Engine WebKit, RecordingEngine WebKitBinding, Engine Chromium, RecordingEngine ChromiumBinding) IdleEngines(
+        CrestApp app) {
+        var webKitBinding = new RecordingEngine();
+        var chromiumBinding = new RecordingEngine();
+        var webKit = app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: true),
+            webKitBinding.Run);
+        var chromium = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.Required, IsDefault: false),
+            chromiumBinding.Run);
+        return (webKit, webKitBinding, chromium, chromiumBinding);
+    }
+
+    /// A live page for the fixture tab of `session`'s first Space, or for a
+    /// Quick Window or Peek request when `transient`, hosted over a workspace of
+    /// `kind` opened from `session`.
+    internal static (CrestApp App, Engine Engine, Guid Page, Guid Workspace) NavigatingPage(JsonNode session,
+        WorkspaceKind? kind = null, bool transient = false) {
+        var (app, engine, _, workspace, window) = PageHost(session, kind);
+        var page = Guid.NewGuid();
+        var space = session["spaces"]![0]!;
+        app.Send(new OpenPage(page, workspace, SpaceId(space), transient ? null : TabId(space, 0), window));
+        app.Report(engine, new PageCreated(page));
+        app.Drain();
+        return (app, engine, page, workspace);
+    }
+
+    /// A desktop host whose clock the test moves, on an engine that can bring
+    /// pages back, with one window open over a saved session whose one tab
+    /// keeps its page loaded.
+    internal static (CrestApp App, Engine Engine, RecordingEngine Binding, TestClock Clock, Guid Workspace, Guid Window, Guid Space,
+        Guid KeptLoaded) ResidentHost() {
+        var clock = new TestClock(new DateTimeOffset(2026, 9, 26, 12, 0, 0, TimeSpan.Zero));
+        var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Desktop), clock, new TestIds());
+        var binding = new RecordingEngine();
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium,
+            [.. EngineCapability.Required, EngineCapability.PageResidency], IsDefault: true), binding.Run);
+        var fixture = SavedSession();
+        var workspace = TestWorkspaces.Open(app, fixture.Document["session"]!);
+        var window = Guid.NewGuid();
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        return (app, engine, binding, clock, workspace, window, fixture.Space, fixture.Tab);
+    }
+
+    /// A memory-only app over a two-Space saved session, with Chromium, which
+    /// keeps extensions, as its default engine and WebKit, which keeps none.
+    internal static (CrestApp App, Engine Chromium, RecordingEngine Binding, Guid Workspace, Guid First, Guid Second,
+        Guid FirstProfile, Guid SecondProfile) ExtensionHost(DevicePlatform? platform = null, string? copyName = null) {
+        var session = TwoSpaceSession();
+        if (copyName is not null) session["spaces"]![1]!["name"] = copyName;
+        var app = platform is null ? new CrestApp() : new CrestApp(new AppConfiguration(null, platform));
+        var binding = new RecordingEngine();
+        var chromium = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium,
+            [.. EngineCapability.Required, EngineCapability.Extensions], IsDefault: true), binding.Run);
+        app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: false), _ => { });
+        var workspace = TestWorkspaces.Open(app, session);
+        return (app, chromium, binding, workspace, SpaceId(session["spaces"]![0]!), SpaceId(session["spaces"]![1]!),
+            ProfileId(session["spaces"]![0]!), ProfileId(session["spaces"]![1]!));
+    }
+
+    internal static InstalledExtension Installed(string id, bool changeable = true) =>
+        new(id, Name: id, Version: "1.0", Description: "", Enabled: true, changeable, Permissions: ["Read your history"],
+            FromWebStore: true, OptionsUrl: null);
+
     #endregion
 
     #region Actions - Navigation
@@ -122,6 +186,24 @@ internal static class PageFixtures {
     internal static IReadOnlyList<Change> Recorded(CrestApp app) => [.. Own(app.Drain()).Where(change => change is not PageChanged)];
 
     internal static Rejection Refusal(CrestApp app, Intent intent) => Assert.Throws<Rejected>(() => app.Send(intent)).Rejection;
+
+    /// The tab `window` shows in `space`, as the last window change says.
+    internal static Guid? ShownTab(IReadOnlyList<Change> changes, Guid window, Guid space) =>
+        changes.OfType<WindowChanged>().Last(change => change.Window.Id == window).Window.ShownTabs
+            .SingleOrDefault(shown => shown.SpaceId == space)?.TabId;
+
+    internal static PageLiveState Live(IReadOnlyList<Change> changes) => Assert.IsType<PageChanged>(Assert.Single(changes)).Page.Live;
+
+    internal static IEnumerable<Guid> Unloaded(IReadOnlyList<Change> changes) => changes.OfType<PageUnloaded>().Select(unloaded => unloaded.PageId);
+
+    /// The engine of the `CreatePage` that opened `page`, by the binding that ran it.
+    internal static EngineKind CreatedOn(Guid page, RecordingEngine chromium, RecordingEngine webKit) =>
+        chromium.Commands.OfType<CreatePage>().Any(command => command.PageId == page) ? EngineKind.Chromium
+        : webKit.Commands.OfType<CreatePage>().Any(command => command.PageId == page) ? EngineKind.WebKit
+        : throw new InvalidOperationException("No engine created the page.");
+
+    internal static readonly ScriptDialogQuestion Confirmation =
+        new(JavaScriptDialogKind.Confirm, "Leave?", "", "https://example.com/");
 
     #endregion
 }

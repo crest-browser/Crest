@@ -49,12 +49,6 @@ public sealed class SiteEngineTests {
 
     private static SiteOrigin? Origin(TabState tab) => tab.Url is { } url ? new WebAddress(url).Origin : null;
 
-    /// The engine of the `CreatePage` that opened `page`, by the binding that ran it.
-    internal static EngineKind CreatedOn(Guid page, RecordingEngine chromium, RecordingEngine webKit) =>
-        chromium.Commands.OfType<CreatePage>().Any(command => command.PageId == page) ? EngineKind.Chromium
-        : webKit.Commands.OfType<CreatePage>().Any(command => command.PageId == page) ? EngineKind.WebKit
-        : throw new InvalidOperationException("No engine created the page.");
-
     [Fact]
     public void APageAnotherPageOpensRunsOnItsOpenersEngineWhateverItsSiteAndOnlyThePersonMovesIt() {
         var session = TwoSpaceSession();

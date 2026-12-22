@@ -836,20 +836,5 @@ public sealed class CleanupSyncContractTests {
             .Single(held => StoredSessionCodec.Identity(held!["id"]) == tab)!["url"]!.GetValue<string>());
     }
 
-    /// Asserts that `device` holds each of `tabs` open in `space`, and none of
-    /// them in its archive.
-    internal static void AssertOpen(SyncingDevice device, Guid space, params Guid[] tabs) {
-        var held = SpaceIn(device.Session, space)!;
-        Assert.Empty(tabs.Except(Ids(held["tabs"])));
-        Assert.Empty(tabs.Intersect(ArchivedIds(held["archivedTabs"])));
-    }
-
-    /// Asserts that `device` holds `tab` in the archive of `space` and not open.
-    internal static void AssertArchived(SyncingDevice device, Guid space, Guid tab) {
-        var held = SpaceIn(device.Session, space)!;
-        Assert.DoesNotContain(tab, Ids(held["tabs"]));
-        Assert.Contains(tab, ArchivedIds(held["archivedTabs"]));
-    }
-
     #endregion
 }
