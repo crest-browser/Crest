@@ -23,7 +23,8 @@ internal sealed partial class FilterLibrary {
     }
 
     /// The source of the compiled list `identifier`, which the current or a
-    /// recent set names. Throws `Rejected` for one the core no longer holds.
+    /// recent set names. Throws `Rejected` for one the core no longer holds,
+    /// or cannot read or make room for now, which the engine asks for again.
     public ContentRuleList Source(string identifier) {
         ArgumentNullException.ThrowIfNull(identifier);
         lock (gate) {
@@ -34,7 +35,7 @@ internal sealed partial class FilterLibrary {
         string path = RulesPath(identifier);
         try {
             return new(identifier, File.ReadAllText(path));
-        } catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
+        } catch (Exception error) when (IsDeviceFailure(error)) {
             throw new Rejected(new ContentRuleListUnavailable(identifier));
         }
     }
@@ -112,9 +113,10 @@ internal sealed partial class FilterLibrary {
             var ownHiding = own is null ? [] : ContentFilter.ContentRulesFor([own]).Rules.Where(Hides);
             rules = rules with { Rules = [.. rules.Rules.Where(rule => !Hides(rule)).Concat(ownHiding)] };
             built = new([.. Split(rules).Select((source, index) => Keep(Identifier(key, index), source))]);
-        } catch (Exception error) when (error is InvalidOperationException or IOException or UnauthorizedAccessException
-            or DllNotFoundException or EntryPointNotFoundException) {
-            // The lists keep their copies; the next change converts them again.
+        } catch (Exception error) when (error is InvalidOperationException or DllNotFoundException or EntryPointNotFoundException
+            || IsDeviceFailure(error)) {
+            // The rules in force stay. The next change converts the lists
+            // again, as does the next ask while no rules are in force.
         } finally {
             var chosen = preferences();
             lock (gate) {
@@ -208,7 +210,14 @@ internal sealed partial class FilterLibrary {
     /// is still there. The caller holds the lock.
     private ContentRuleListSet? StoredRules(string key) {
         if (folder is null || !File.Exists(Path.Combine(folder, "rules", key + ".count"))) return null;
-        if (!int.TryParse(File.ReadAllText(Path.Combine(folder, "rules", key + ".count")), out int count)) return null;
+        string stored;
+        try {
+            stored = File.ReadAllText(Path.Combine(folder, "rules", key + ".count"));
+        } catch (Exception error) when (IsDeviceFailure(error)) {
+            // Rules that do not read are converted again.
+            return null;
+        }
+        if (!int.TryParse(stored, out int count)) return null;
         var identifiers = Enumerable.Range(0, count).Select(index => Identifier(key, index)).ToList();
         return identifiers.All(identifier => File.Exists(RulesPath(identifier))) ? new(identifiers) : null;
     }

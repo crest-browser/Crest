@@ -91,7 +91,15 @@ final class SidebarListView: NSView {
     /// The list's scroll view. Its bar lies over the rows whatever bars the
     /// person chose in System Settings, so a bar that always shows takes no
     /// width from the rows nor cuts off the selected tab's edge.
+    ///
+    /// It scrolls on the main thread, as the event comes. A scroll view that
+    /// scrolls responsively takes every later event of a trackpad gesture
+    /// from its first, out of the window's event monitors, and a swipe whose
+    /// first event shows no sideways movement, as a Magic Trackpad's or a
+    /// Magic Mouse's often does, never reached the Space pager.
     private final class ListScrollView: NSScrollView {
+        override class var isCompatibleWithResponsiveScrolling: Bool { false }
+
         override var scrollerStyle: NSScroller.Style {
             get { .overlay }
             set { super.scrollerStyle = .overlay }

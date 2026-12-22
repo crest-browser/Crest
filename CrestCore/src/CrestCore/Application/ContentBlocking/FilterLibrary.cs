@@ -383,36 +383,49 @@ internal sealed partial class FilterLibrary {
     private static bool IsCatalog(Download source) => FilterList.Named(source.Name) is not null;
 
     /// Keeps the copy a download of `id` brought, due again when the list says
-    /// it expires, and converts the lists again if its rules changed. Answers
-    /// whether `id` names a download the core asked for. The caller holds no
-    /// core lock: the text is hashed, counted and written here.
+    /// it expires, and converts the lists again if its rules changed. A copy
+    /// the device cannot keep counts as a failed download. Answers whether
+    /// `id` names a download the core asked for. The caller holds no core
+    /// lock: the text is hashed, counted and written here.
     public bool Fetched(Guid id, string text, string? entityTag, string? lastModified, string? nativeAddress = null) {
         ArgumentNullException.ThrowIfNull(text);
         if (DownloadOf(id, nativeAddress) is not { } source) return false;
-        var bytes = Encoding.UTF8.GetBytes(text);
-        string digest = Convert.ToHexStringLower(SHA256.HashData(bytes));
-        // Resources run in pages, so only the pinned bytes are kept.
-        if (source == resourcesDownload && digest != resourcesDigest) {
+        bool changed;
+        try {
+            var bytes = Encoding.UTF8.GetBytes(text);
+            string digest = Convert.ToHexStringLower(SHA256.HashData(bytes));
+            // Resources run in pages, so only the pinned bytes are kept.
+            if (source == resourcesDownload && digest != resourcesDigest) {
+                Fail(source, tooLarge: false);
+                return true;
+            }
+            var listText = new FilterListText(text);
+            if (bytes.Length > MaximumListBytes || listText.RuleCount() > MaximumListRules) {
+                Fail(source, tooLarge: true);
+                return true;
+            }
+            var refresh = Refresh(listText.Expiry());
+            string? title = listText.Title();
+            var now = clock.Now;
+            // Once the new text is written, nothing here fails for the device:
+            // a state that cannot be saved stays in memory, so the copy is
+            // kept and its rules are converted.
+            lock (gate) {
+                bool fromNative = nativeAddress is not null && IsCatalog(source);
+                changed = !copies.TryGetValue(source.Name, out var previous) || previous.Digest != digest
+                    || previous.Native != fromNative;
+                if (changed) WriteText(source.Name, bytes, text);
+                copies[source.Name] = new(digest, entityTag, lastModified, now, Next(now, refresh), refresh, 0, title,
+                    Native: fromNative);
+                leases.Remove(source.Name);
+                SaveState();
+            }
+        } catch (Exception error) when (IsDeviceFailure(error)) {
+            // A download the device cannot write, or make room for, is not
+            // kept: the copy it holds stays in force, and the list is tried
+            // again later, as after a failed download.
             Fail(source, tooLarge: false);
             return true;
-        }
-        var listText = new FilterListText(text);
-        if (bytes.Length > MaximumListBytes || listText.RuleCount() > MaximumListRules) {
-            Fail(source, tooLarge: true);
-            return true;
-        }
-        var refresh = Refresh(listText.Expiry());
-        var now = clock.Now;
-        bool changed;
-        lock (gate) {
-            bool fromNative = nativeAddress is not null && IsCatalog(source);
-            changed = !copies.TryGetValue(source.Name, out var previous) || previous.Digest != digest
-                || previous.Native != fromNative;
-            if (changed) WriteText(source.Name, bytes, text);
-            copies[source.Name] = new(digest, entityTag, lastModified, now, Next(now, refresh), refresh, 0, listText.Title(),
-                Native: fromNative);
-            leases.Remove(source.Name);
-            SaveState();
         }
         // The link-tracking list has no content rules to convert.
         RebuildWhenSettled(changed && source != linkTrackingDownload);
@@ -477,7 +490,7 @@ internal sealed partial class FilterLibrary {
                 copies.Remove(gone);
                 leases.Remove(gone);
                 heldTexts.Remove(gone);
-                if (folder is not null && !closed) File.Delete(Path.Combine(folder, "lists", gone + ".txt"));
+                if (folder is not null && !closed) Remove(Path.Combine(folder, "lists", gone + ".txt"));
             }
             SaveState();
         }
