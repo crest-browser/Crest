@@ -8,10 +8,12 @@ namespace CrestCore.Contracts;
 /// along its list; the tile layouts that grow or shrink; and the rows a
 /// lifted selection takes out of its lists. A row's room closes along its
 /// line where it gives way, which a tile's does not, and the room opens along
-/// the line of the list it opens in.
+/// the line of the list it opens in. Where the lifted row `SharesLine` with
+/// others of its split, the line stands as long without it and nothing
+/// closes.
 public sealed record CarryLayout(CarryRowId SourceId, LayoutFrame SourceFrame, Guid? SourceHolder,
     CarryArrangement SourceArrangement, IReadOnlyList<CarryRowId> HiddenIds, CarryGap? Gap, IReadOnlyList<CarryGrid> Grids,
-    IReadOnlyList<CarryRow> Removed, double GapLength) {
+    IReadOnlyList<CarryRow> Removed, double GapLength, bool SharesLine) {
     #region Static Variables
 
     /// How near two edges must come to count as meeting.
@@ -30,8 +32,8 @@ public sealed record CarryLayout(CarryRowId SourceId, LayoutFrame SourceFrame, G
         : null;
 
     /// Whether the lifted row's room closes along its line, as a row's does
-    /// and a tile's does not.
-    internal bool ClosesSource => SourceArrangement.GivesWay;
+    /// and a tile's, or one of several side by side, does not.
+    internal bool ClosesSource => SourceArrangement.GivesWay && !SharesLine;
 
     /// The rooms that close as the carry takes rows out of their lists: those
     /// of a lifted selection's rows, or else the lifted row's where it gives

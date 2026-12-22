@@ -25,15 +25,13 @@ public sealed class CarryArrangement {
     public static readonly CarryArrangement ListDown = new(name: "listDown", runsAcross: false, givesWay: true,
         restingShape: CarryShape.Row, axis: CarryAxis.Down, stepsAside: false, offersTabParts: true, partsAwaitRest: false,
         reachBeside: 0,
-        precedes: (first, second) => first.Y < second.Y, passes: (point, frame) => point.Y > frame.MidY,
-        slots: (_, lifted) => CarrySlots.Down(lifted.Height));
+        precedes: (first, second) => first.Y < second.Y, passes: (point, frame) => point.Y > frame.MidY);
 
     /// One line of tiles across, as pins in a bar. A tile is passed once the
     /// pointer is beyond its middle.
     public static readonly CarryArrangement StripAcross = new(name: "stripAcross", runsAcross: true, givesWay: false,
         restingShape: CarryShape.Tile, axis: CarryAxis.Across, stepsAside: false, offersTabParts: false,
-        partsAwaitRest: false, reachBeside: ChipReach, precedes: (first, second) => first.X < second.X, passes: (point, frame) => point.X > frame.MidX,
-        slots: (_, lifted) => CarrySlots.Across(lifted.Width));
+        partsAwaitRest: false, reachBeside: ChipReach, precedes: (first, second) => first.X < second.X, passes: (point, frame) => point.X > frame.MidX);
 
     /// Tiles across lines that wrap down, as a sidebar's pinned tabs. A tile
     /// is passed by a pointer below its line, or beyond its middle within it.
@@ -41,16 +39,14 @@ public sealed class CarryArrangement {
         restingShape: CarryShape.Tile, axis: CarryAxis.Down, stepsAside: false, offersTabParts: false, partsAwaitRest: false,
         reachBeside: 0,
         precedes: (first, second) => first.Y == second.Y ? first.X < second.X : first.Y < second.Y,
-        passes: (point, frame) => point.Y > frame.MaxY || (point.Y >= frame.Y && point.X > frame.MidX),
-        slots: (frames, lifted) => CarrySlots.Measured(frames, lifted.Width));
+        passes: (point, frame) => point.Y > frame.MaxY || (point.Y >= frame.Y && point.X > frame.MidX));
 
     /// One line of tiles down, as pins in a rail. A tile is passed once the
     /// pointer is below its middle.
     public static readonly CarryArrangement LineDown = new(name: "lineDown", runsAcross: false, givesWay: false,
         restingShape: CarryShape.Tile, axis: CarryAxis.Down, stepsAside: false, offersTabParts: false, partsAwaitRest: false,
         reachBeside: 0,
-        precedes: (first, second) => first.Y < second.Y, passes: (point, frame) => point.Y > frame.MidY,
-        slots: (_, lifted) => CarrySlots.Down(lifted.Height));
+        precedes: (first, second) => first.Y < second.Y, passes: (point, frame) => point.Y > frame.MidY);
 
     /// Chips side by side, as a bar's open tabs. A chip is passed once the
     /// pointer is beyond its middle, and the chips step aside along their line
@@ -60,8 +56,7 @@ public sealed class CarryArrangement {
     public static readonly CarryArrangement ChipsAcross = new(name: "chipsAcross", runsAcross: true, givesWay: true,
         restingShape: CarryShape.Row, axis: CarryAxis.Across, stepsAside: true, offersTabParts: true, partsAwaitRest: true,
         reachBeside: ChipReach,
-        precedes: (first, second) => first.X < second.X, passes: (point, frame) => point.X > frame.MidX,
-        slots: (_, lifted) => CarrySlots.Across(lifted.Width));
+        precedes: (first, second) => first.X < second.X, passes: (point, frame) => point.X > frame.MidX);
 
     /// Chips one under another, as a rail's open tabs. A chip is passed once
     /// the pointer is below its middle, and the chips step aside down their
@@ -71,8 +66,7 @@ public sealed class CarryArrangement {
     public static readonly CarryArrangement ChipsDown = new(name: "chipsDown", runsAcross: false, givesWay: true,
         restingShape: CarryShape.Row, axis: CarryAxis.Down, stepsAside: true, offersTabParts: true, partsAwaitRest: true,
         reachBeside: ChipReach,
-        precedes: (first, second) => first.Y < second.Y, passes: (point, frame) => point.Y > frame.MidY,
-        slots: (_, lifted) => CarrySlots.Down(lifted.Height));
+        precedes: (first, second) => first.Y < second.Y, passes: (point, frame) => point.Y > frame.MidY);
 
     public static IReadOnlyList<CarryArrangement> All { get; } = [ListDown, StripAcross, Grid, LineDown, ChipsAcross, ChipsDown];
 
@@ -115,7 +109,6 @@ public sealed class CarryArrangement {
 
     private readonly Func<LayoutFrame, LayoutFrame, bool> precedes;
     private readonly Func<CarryPoint, LayoutFrame, bool> passes;
-    private readonly Func<IReadOnlyList<LayoutFrame>, LayoutFrame, CarrySlots> slots;
 
     #endregion
 
@@ -123,8 +116,7 @@ public sealed class CarryArrangement {
 
     private CarryArrangement(string name, bool runsAcross, bool givesWay, CarryShape restingShape, CarryAxis axis,
         bool stepsAside, bool offersTabParts, bool partsAwaitRest, double reachBeside,
-        Func<LayoutFrame, LayoutFrame, bool> precedes, Func<CarryPoint, LayoutFrame, bool> passes,
-        Func<IReadOnlyList<LayoutFrame>, LayoutFrame, CarrySlots> slots) {
+        Func<LayoutFrame, LayoutFrame, bool> precedes, Func<CarryPoint, LayoutFrame, bool> passes) {
         Name = name;
         RunsAcross = runsAcross;
         GivesWay = givesWay;
@@ -136,14 +128,7 @@ public sealed class CarryArrangement {
         ReachBeside = reachBeside;
         this.precedes = precedes;
         this.passes = passes;
-        this.slots = slots;
     }
-
-    #endregion
-
-    #region Actions - Lookup
-
-    public static CarryArrangement? Named(string? name) => All.FirstOrDefault(arrangement => arrangement.Name == name);
 
     #endregion
 
@@ -155,10 +140,6 @@ public sealed class CarryArrangement {
     /// Whether a carry at `point` has passed a row at `frame`, so it lands
     /// after it.
     internal bool Passes(CarryPoint point, LayoutFrame frame) => passes(point, frame);
-
-    /// The slots a run of rows at `ordered` stands in while a row the size of
-    /// `lifted` passes them.
-    internal CarrySlots Slots(IReadOnlyList<LayoutFrame> ordered, LayoutFrame lifted) => slots(ordered, lifted);
 
     #endregion
 }

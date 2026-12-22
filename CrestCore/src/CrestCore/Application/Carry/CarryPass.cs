@@ -116,7 +116,7 @@ internal sealed partial class CarryPass {
         if (source is not null) {
             IReadOnlyList<CarryRow> removed = lift.Picks is null ? [] : [.. carried.Where(row => row.Arrangement.GivesWay)];
             layout = new CarryLayout(lift.Item.Row, source, lift.Holder, lift.Arrangement,
-                [.. carried.Select(row => row.Key).Concat(hiddenRowIds).Distinct()], Gap: null, Grids: [], removed, GapLength: 0);
+                [.. carried.Select(row => row.Key).Concat(hiddenRowIds).Distinct()], Gap: null, Grids: [], removed, GapLength: 0, SharesLine());
             var ordered = scene.Run(lift.Section, lift.SpaceId, lift.Holder);
             List<CarryRow> candidates = [.. ordered.Where(row => !layout.Hides(row.Key))];
             int index = ordered.TakeWhile(row => row.Key != lift.Item.Row).Count(row => !layout.Hides(row.Key));
@@ -132,6 +132,14 @@ internal sealed partial class CarryPass {
         ValidateTarget();
         shape = LiftTargetShape();
     }
+
+    /// Whether the lifted row stands beside another of the split it is in, as
+    /// a compact split's tabs do.
+    private bool SharesLine() =>
+        scene.Row(lift.Item.Row, lift.SpaceId) is { Parent: { } parent } row
+        && scene.Rows.Any(other => other.Parent == parent && other.Key != row.Key && other.SpaceId == row.SpaceId && other.Holder == row.Holder
+            && row.Arrangement.Axis.Start(other.Frame) < row.Arrangement.Axis.End(row.Frame)
+            && row.Arrangement.Axis.End(other.Frame) > row.Arrangement.Axis.Start(row.Frame));
 
     /// Moves the pointer to `at`, which sets the carry's direction once it
     /// moves far enough up or down.
@@ -157,7 +165,9 @@ internal sealed partial class CarryPass {
                 .Target(previous, gapTarget);
             if (target?.SplitInsertion is not null) enteredPage = true;
         }
-        ValidateTarget();
+        // The rule that refuses a landing stays the same while the carry aims
+        // at it, so the session answers for each landing once.
+        if (target is null || target != previous) ValidateTarget();
         if (target != previous) RefreshLayout();
         if (target is not null) lastShape = LiftTargetShape();
         shape = LiftTargetShape();

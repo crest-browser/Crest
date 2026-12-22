@@ -35,7 +35,8 @@ struct BrowserPinnedTabsDropSection: View {
         .browserSidebarReorderZone(
             .section(.tabs(placement: .pinned, folderID: nil)),
             state: sidebarInteraction.sidebarReorderState,
-            minimumHeight: metrics.sectionEndBandHeight
+            minimumHeight: metrics.sectionEndBandHeight,
+            opensForLift: showsDropZone
         )
         .accessibilityHint("Drop a tab here to pin it")
         .environment(\.browserInteractionCapabilities, context.capabilities)

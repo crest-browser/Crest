@@ -50,6 +50,10 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
     var supportsTouch = false
     /// How the pinned tabs stand where the zone takes them.
     var pinnedArrangement = BrowserPinnedTabArrangement.grid
+    /// Whether the zone opens as a lift begins and takes its room then, as a
+    /// Space's pinned section does while the Space has no pins; any other
+    /// holds still while a lift moves the rows around it.
+    var opensForLift = false
     /// The Space whose page drew the zone, or nil for one outside every
     /// Space's page, such as the Space switcher's or the page area's. A lift
     /// aimed at one Space's column reaches only its zones and those of none.

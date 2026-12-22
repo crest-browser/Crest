@@ -7,6 +7,7 @@ internal sealed partial class CarryPass {
 
     /// The zones of `spaceId` a carry may aim at, where they stand once the
     /// rows make room: each list of tiles over the whole of its tile layout,
+    /// one with no tile yet over the room it keeps for the first,
     /// every zone clipped to what its scroll region and viewport show, a list
     /// reaching past its sidebar's trailing edge, and the middle of each tab
     /// row in view whose holder offers its parts, a chip's reaching over all
@@ -22,7 +23,7 @@ internal sealed partial class CarryPass {
         foreach (var zone in scene.Zones) {
             if (zone.SpaceId is { } zoneSpaceId && zoneSpaceId != spaceId) continue;
             LayoutFrame? frame = zone.Target.Section is not null && !zone.Arrangement.GivesWay && tiles is not null
-                && zone.Frame.Intersects(tiles.Bounds)
+                && (zone.Frame == tiles.Bounds || zone.Frame.Intersects(tiles.Bounds))
                 ? tiles.Bounds with { Height = Math.Max(tiles.Height, tiles.EmptyHeight) }
                 : layout is null ? zone.Frame : zone.Target.Project(zone.Frame, zone, layout);
             if (frame is null) continue;
@@ -128,23 +129,25 @@ internal sealed partial class CarryPass {
 
     /// The rows of the list a carry the core cannot lay out aims into, its
     /// own row left out, and the place in that list the carried row stood.
-    private (IReadOnlyList<CarryRow> Candidates, int DraggedSlot, IReadOnlyList<CarryRow> Ordered) Order(CarryInsert insertion) {
+    private (IReadOnlyList<CarryRow> Candidates, int DraggedSlot) Order(CarryInsert insertion) {
         var ordered = scene.Run(insertion.Section, insertion.SpaceId, insertion.Holder);
         List<CarryRow> candidates = [.. ordered.Where(row => row.Key != lift.Item.Row)];
         int dragged = ordered.ToList().FindIndex(row => row.Key == lift.Item.Row);
-        return (candidates, dragged < 0 ? candidates.Count : dragged, ordered);
+        return (candidates, dragged < 0 ? candidates.Count : dragged);
     }
 
     /// How the rows of a list that gives way move aside for a carry the core
     /// cannot lay out, slot by slot.
     private IReadOnlyList<CarryRowShift> Shifts(CarryInsert insertion) {
         if (!insertion.Arrangement.GivesWay) return [];
-        var (candidates, draggedSlot, ordered) = Order(insertion);
-        var slots = insertion.Arrangement.Slots([.. ordered.Select(row => row.Frame)], lifted);
+        var (candidates, draggedSlot) = Order(insertion);
+        var axis = insertion.Arrangement.Axis;
+        bool across = axis == CarryAxis.Across;
         List<CarryRowShift> result = [];
         for (int index = 0; index < candidates.Count; index++) {
-            var moved = slots.Displacement(index, draggedSlot, insertion.Index);
-            if (moved.X != 0 || moved.Y != 0) result.Add(new(candidates[index].Key, moved.X, moved.Y, Grows: 0));
+            int stood = index < draggedSlot ? index : index + 1, lands = index < insertion.Index ? index : index + 1;
+            double moved = (lands - stood) * axis.Length(lifted);
+            if (moved != 0) result.Add(new(candidates[index].Key, across ? moved : 0, across ? 0 : moved, Grows: 0));
         }
         return result;
     }
@@ -192,7 +195,7 @@ internal sealed partial class CarryPass {
     /// last, or at the start of a list with no other row.
     private CarryAnchor? Marker(CarryInsert? insertion) {
         if (insertion is null || !insertion.Arrangement.GivesWay) return null;
-        var (candidates, _, _) = Order(insertion);
+        var (candidates, _) = Order(insertion);
         if (candidates.Count == 0) return new CarryInEmptyList();
         return insertion.Index < candidates.Count ? new CarryBeforeRow(candidates[insertion.Index].Key)
             : new CarryAfterRow(candidates[^1].Key);

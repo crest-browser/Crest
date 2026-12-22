@@ -65,13 +65,13 @@ public sealed record DropTargets(Guid WorkspaceId, Guid WindowId, Guid SpaceId, 
             .Where(row => row.Kind == SidebarRowKind.Tab && tabs[row.Id].SplitGroupId is null && !lifted.Contains(row.Id))
             .Select(row => row.Id),
             tabs, id => new DropAroundTab(workspaceId, windowId, spaceId, selection, id))];
-        // Saved and open tabs, alone or in a split with room, at any depth of
+        // Saved and open tabs, alone or in a split with room for the lift, at any depth of
         // their section, that the lift has none of; the split forms in the
         // tab's own section. The first of each section answers for the rest of
         // it what the lift allows; the split each joins is checked as it lands.
         Guid[] beside = [.. Offered(space.Sidebar.Lists.Where(list => list.Section.HoldsSplits)
             .SelectMany(list => list.Rows)
-            .Where(row => row.Kind != SidebarRowKind.Folder && row.Members.Count < SplitGroupState.MaximumMembers
+            .Where(row => row.Kind != SidebarRowKind.Folder && row.Members.Count + lifted.Count <= SplitGroupState.MaximumMembers
                 && !row.Members.Any(lifted.Contains))
             .SelectMany(row => row.Members)
             .Where(id => !tabs[id].IsStartPage),

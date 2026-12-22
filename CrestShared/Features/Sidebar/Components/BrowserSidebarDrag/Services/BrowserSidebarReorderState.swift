@@ -508,10 +508,10 @@ final class BrowserSidebarReorderState {
         scrollRegionID: UUID? = nil,
         isContentRelative: Bool = false
     ) {
-        // A zone holds still while a lift moves the rows around it, except a
-        // line of pins that opens a place for the tab carried, which takes
-        // the place as it grows.
-        let grows = zone.pinnedArrangement.opensPlace
+        // A zone holds still while a lift moves the rows around it, except
+        // one that opens for the tab carried, which takes the place as it
+        // grows: a line of pins, or the pinned section of a Space with none.
+        let grows = zone.pinnedArrangement.opensPlace || zone.opensForLift
         guard !isDragging || grows || geometry.zones[id] == nil else {
             geometry.hold(
                 zone: zone, for: id, sidebarViewportID: sidebarViewportID, scrollRegionID: scrollRegionID,
