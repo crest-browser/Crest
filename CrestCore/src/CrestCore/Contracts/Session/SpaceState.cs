@@ -103,6 +103,9 @@ public sealed record SpaceState(
 
     private ResolvedSidebar? sidebar;
 
+    /// How the Space's folders hold one another.
+    internal FolderTree FolderTree => new(Folders);
+
     /// The complete sidebar and tabs a Sub-Space shows when it shares its
     /// primary's pins. Sent with read-model snapshots, never stored.
     [Resolved]
@@ -163,30 +166,9 @@ public sealed record SpaceState(
     /// with its place among the folders around it, "Parent › Child", as the
     /// Mac's `SpaceModel.folderChoices(in:)` names them.
     internal IReadOnlyList<(FolderState Folder, string PathTitle)> FolderChoices(params TabPlacement[] sections) {
-        var byId = Folders.DistinctBy(folder => folder.Id).ToDictionary(folder => folder.Id);
-        var choices = new List<(FolderState, string)>();
-        void Walk(IReadOnlyList<SidebarRow> rows, string? path) {
-            foreach (var row in rows) {
-                if (!row.Kind.OpensList || !byId.TryGetValue(row.Id, out var folder)) continue;
-                var title = path is null ? folder.Title : $"{path} › {folder.Title}";
-                choices.Add((folder, title));
-                Walk(Inside(folder.Id), title);
-            }
-        }
-        foreach (var section in sections) Walk(Top(section), path: null);
-        return choices;
-    }
-
-    /// `folderId` and every folder inside it, however deep.
-    internal IReadOnlySet<Guid> FolderAndDescendants(Guid folderId) {
-        var found = new HashSet<Guid> { folderId };
-        for (bool grew = true; grew;) {
-            grew = false;
-            foreach (var folder in Folders) {
-                if (folder.ParentId is { } parent && found.Contains(parent) && found.Add(folder.Id)) grew = true;
-            }
-        }
-        return found;
+        var tree = FolderTree;
+        return [.. sections.SelectMany(Sidebar.EveryRow).Where(row => row.Kind.OpensList)
+            .Select(row => (tree.Folder(row.Id), tree.PathTitle(row.Id)))];
     }
 
     /// Where a tab taken out of `folderId` goes at the top level of the open
@@ -194,43 +176,20 @@ public sealed record SpaceState(
     /// follows that folder, as the Mac's `SidebarListModel.placement(after:)`
     /// places it.
     internal (Guid? BeforeTabId, Guid? BeforeFolderId) SlotAfterOutermostFolder(Guid folderId) {
-        var byId = Folders.DistinctBy(folder => folder.Id).ToDictionary(folder => folder.Id);
-        var outer = folderId;
-        var seen = new HashSet<Guid> { folderId };
-        while (byId.TryGetValue(outer, out var folder) && folder.ParentId is { } parent && seen.Add(parent)) outer = parent;
-        var rows = Top(TabPlacement.Current);
-        int index = -1;
-        for (int candidate = 0; candidate < rows.Count && index < 0; candidate++) {
-            if (rows[candidate].Id == outer) index = candidate;
-        }
-        if (index < 0 || index + 1 >= rows.Count) return (null, null);
-        var next = rows[index + 1];
-        return next.Kind.OpensList ? (null, next.Id) : (next.Members.Count > 0 ? next.Members[0] : next.Id, null);
+        var outermost = FolderTree.Outermost(folderId);
+        var next = Sidebar.EveryRow(TabPlacement.Current).Where(row => row.ParentFolderId is null)
+            .SkipWhile(row => row.Id != outermost.Id).Skip(1).FirstOrDefault();
+        return next is null ? (null, null) : next.Kind.OpensList ? (null, next.Id) : (next.Members[0], null);
     }
 
     /// Every tab `folderId` holds, however deep, in the order the sidebar
     /// lists them.
     internal IReadOnlyList<Guid> TabIdsInFolder(Guid folderId) {
-        var tabs = new List<Guid>();
-        var visited = new HashSet<Guid>();
-        void Walk(Guid id) {
-            if (!visited.Add(id)) return;
-            foreach (var row in Inside(id)) {
-                if (row.Kind.OpensList) Walk(row.Id);
-                else tabs.AddRange(row.Members);
-            }
-        }
-        Walk(folderId);
-        return tabs;
+        var tree = FolderTree;
+        var inside = tree.Subtree(folderId);
+        return [.. Sidebar.EveryRow(tree.Folder(folderId).Location)
+            .Where(row => row.ParentFolderId is { } parent && inside.Contains(parent)).SelectMany(row => row.Members)];
     }
-
-    /// The rows at the top level of `section`.
-    private IReadOnlyList<SidebarRow> Top(TabPlacement section) =>
-        Sidebar.Lists.FirstOrDefault(list => list.FolderId is null && list.Section == section)?.Rows ?? [];
-
-    /// The rows inside the folder `folderId`.
-    private IReadOnlyList<SidebarRow> Inside(Guid folderId) =>
-        Sidebar.Lists.FirstOrDefault(list => list.FolderId == folderId)?.Rows ?? [];
 
     #endregion
 

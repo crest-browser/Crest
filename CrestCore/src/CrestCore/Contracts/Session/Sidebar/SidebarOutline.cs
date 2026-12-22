@@ -255,6 +255,10 @@ public sealed record SidebarOutline(IReadOnlyList<SidebarList> Lists) {
         return new(this, [.. Rows(isSectionExpanded, id => !collapsed.Contains(id)).Where(row => !row.Kind.OpensList)]);
     }
 
+    /// Every row of `section`, in order, each folder's row followed by its
+    /// inside, collapsed or not.
+    internal IEnumerable<SidebarRow> EveryRow(TabPlacement section) => Rows(listed => listed == section, _ => true);
+
     private static HashSet<Guid> Collapsed(IReadOnlyList<FolderState> folders) =>
         folders.Where(folder => folder.IsCollapsed).Select(folder => folder.Id).ToHashSet();
 
