@@ -8,8 +8,8 @@ public sealed record CompactSplit(Guid WorkspaceId, Guid SpaceId, Guid GroupId, 
     #region Actions - Session
 
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) =>
-        workspace.Identifying(turn.Basis, SpaceId, GroupId, turn.Now, group => group with { IsCompact = IsCompact },
-            (group, changedAt) => group with { CompactModifiedAt = changedAt });
+        workspace.Identifying(turn.Basis, SpaceId, GroupId, turn.Now, SplitChoice.Compact,
+            group => group with { IsCompact = IsCompact });
 
     #endregion
 }

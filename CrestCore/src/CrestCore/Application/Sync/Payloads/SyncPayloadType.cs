@@ -192,15 +192,8 @@ internal abstract class SyncPayloadType {
             .ToDictionary(n => SyncJson.Identity(n![StoredSessionCodec.Key.Id]), n => n!.AsObject());
         return new JsonArray(preferred.Select(n => {
             var group = n!.DeepClone().AsObject();
-            if (fallback.TryGetValue(SyncJson.Identity(group[StoredSessionCodec.Key.Id]), out var older)) {
-                LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.TitleModifiedAt, StoredSessionCodec.Key.CustomTitle);
-                LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.IconModifiedAt, StoredSessionCodec.Key.CustomIconSymbol);
-                LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.TintModifiedAt, StoredSessionCodec.Key.Tint);
-                LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.CollapseModifiedAt, StoredSessionCodec.Key.IsCollapsed);
-                LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.CompactModifiedAt, StoredSessionCodec.Key.IsCompact);
-                LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.IconCollapseModifiedAt,
-                    StoredSessionCodec.Key.IsCollapsedToIcons);
-            }
+            if (fallback.TryGetValue(SyncJson.Identity(group[StoredSessionCodec.Key.Id]), out var older))
+                foreach (var choice in SplitChoice.All) LatestFields(group, n.AsObject(), older, choice.ClockKey, choice.ValueKey);
             return (JsonNode)group;
         }).ToArray());
     }

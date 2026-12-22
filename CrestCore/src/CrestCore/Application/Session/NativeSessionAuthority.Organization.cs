@@ -51,10 +51,10 @@ public sealed partial class NativeSessionAuthority {
     #region Actions - Split identity
 
     /// A split's name, icon, tint, collapses or opening, which only a split of two or
-    /// more tabs has. `choose` sets the field; `stamp` records when, so each field merges
-    /// on its own. A choice that is already the split's changes nothing.
-    internal SessionEdit Identifying(SessionState basis, Guid spaceId, Guid groupId, DateTimeOffset now,
-        Func<SplitGroupState, SplitGroupState> choose, Func<SplitGroupState, DateTimeOffset, SplitGroupState> stamp) {
+    /// more tabs has. `choose` sets what `choice` names, which is dated `now`. A choice
+    /// that is already the split's changes nothing.
+    internal SessionEdit Identifying(SessionState basis, Guid spaceId, Guid groupId, DateTimeOffset now, SplitChoice choice,
+        Func<SplitGroupState, SplitGroupState> choose) {
         var space = Editable(basis, spaceId);
         var run = space.Tabs.SkipWhile(tab => tab.SplitGroupId != groupId).TakeWhile(tab => tab.SplitGroupId == groupId);
         if (run.Take(SplitGroupState.MinimumMembers).Count() < SplitGroupState.MinimumMembers) throw new Rejected(new UnknownSplitGroup(groupId));
@@ -62,7 +62,7 @@ public sealed partial class NativeSessionAuthority {
         var current = existing ?? new SplitGroupState(groupId);
         var chosen = choose(current);
         if (chosen == current) return new(basis, SyncStaging.Edit);
-        var edited = stamp(chosen, BrowserEditTimestamp.Normalize(now));
+        var edited = choice.Dated(chosen, BrowserEditTimestamp.Normalize(now));
         IReadOnlyList<SplitGroupState> groups = existing is null ? [.. space.SplitGroups, edited]
             : [.. space.SplitGroups.Select(candidate => candidate.Id == groupId ? edited : candidate)];
         return new(basis.Replacing(space with { SplitGroups = groups }), SyncStaging.Edit);
