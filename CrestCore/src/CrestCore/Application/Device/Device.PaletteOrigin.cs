@@ -85,7 +85,7 @@ internal sealed partial class Device {
         var preferences = PersistentPreferences() ?? session.AppPreferences ?? AppPreferences.Default;
         var memory = MemoryOf(space is null ? spaceId : session.RecordsOwner(space).Id);
         return new(space is null ? null : session.Searched(space), excludedTab, workspace.Kind.IsPrivate, allowsInternalPages,
-            preferences, SearchCatalog, memory, others, now) { SearchesCommandTerms = searchesCommandTerms };
+            preferences, SearchCatalog, memory, others, now, searchesCommandTerms);
     }
 
     #endregion

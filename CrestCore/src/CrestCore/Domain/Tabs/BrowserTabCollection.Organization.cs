@@ -205,13 +205,14 @@ public sealed partial class BrowserTabCollection {
         var moving = nextFolders.Where(f => movingIds.Contains(f.Id)).Select(f => f with { Location = destination, ParentId = f.Id == id ? parent : f.ParentId, OrderAnchorTabId = f.Id == id ? anchor : f.OrderAnchorTabId })
             .Select(f => f with { IsGroup = f.IsGroup && FolderTree.PlacesGroup(f.Location, f.ParentId) }).ToArray();
         nextFolders.RemoveAll(f => movingIds.Contains(f.Id));
+        var within = parent is { } holder ? tree.Subtree(holder) : [];
         int folderInsertion = beforeFolder is { } bf ? nextFolders.FindIndex(f => f.Id == bf)
-            : parent is { } parentFolder ? nextFolders.FindLastIndex(f => tree.Subtree(parentFolder).Contains(f.Id)) + 1 : nextFolders.Count;
+            : parent is not null ? nextFolders.FindLastIndex(f => within.Contains(f.Id)) + 1 : nextFolders.Count;
         nextFolders.InsertRange(folderInsertion, moving);
         nextFolders = new FolderTree(nextFolders).DisplayOrder().ToList();
         int insertion;
         if (anchor is { } actual && remaining.FindIndex(t => t.Id == actual) is var at && at >= 0) insertion = at;
-        else if (parent is { } targetParent && remaining.FindLastIndex(t => t.FolderId is { } f && tree.Subtree(targetParent).Contains(f)) is var last && last >= 0)
+        else if (remaining.FindLastIndex(t => t.FolderId is { } f && within.Contains(f)) is var last && last >= 0)
             insertion = last + 1;
         else insertion = SectionEnd(remaining, destination);
         ValidateInsertion(remaining, insertion);
