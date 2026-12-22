@@ -12,7 +12,7 @@ internal sealed class WindowFollowUp(Window? window) {
 
     private readonly Dictionary<Guid, Guid?> tabs = [];
     private readonly List<(Guid SpaceId, Guid TabId)> dismissed = [];
-    private readonly List<(Guid SpaceId, Guid TabId)> behind = [];
+    private readonly List<(Guid SpaceId, Guid TabId, bool Counts)> behind = [];
     private readonly List<(Guid SpaceId, Guid From, Guid? To)> handedOver = [];
     private readonly List<(Guid WindowId, Guid SpaceId, Guid TabId)> departed = [];
 
@@ -30,8 +30,9 @@ internal sealed class WindowFollowUp(Window? window) {
     public IReadOnlyList<(Guid SpaceId, Guid TabId)> Dismissed => dismissed;
 
     /// The tabs the command opened behind the tab the window shows in their
-    /// Space, which remember it as their opener; see `Window.OpenBehind`.
-    public IReadOnlyList<(Guid SpaceId, Guid TabId)> Behind => behind;
+    /// Space, which remember it as their opener, each with whether opening it
+    /// counts as using it; see `Window.OpenBehind`.
+    public IReadOnlyList<(Guid SpaceId, Guid TabId, bool Counts)> Behind => behind;
 
     /// The tabs the command closed that the window had opened tabs behind,
     /// each with the tab those now count as opened behind, or none; see
@@ -59,8 +60,8 @@ internal sealed class WindowFollowUp(Window? window) {
         return this;
     }
 
-    public WindowFollowUp OpenBehind(Guid spaceId, Guid tabId) {
-        behind.Add((spaceId, tabId));
+    public WindowFollowUp OpenBehind(Guid spaceId, Guid tabId, bool counts) {
+        behind.Add((spaceId, tabId, counts));
         return this;
     }
 

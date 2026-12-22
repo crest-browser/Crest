@@ -33,6 +33,13 @@ internal sealed partial class Device {
                 window => window.HoldUnloaded(space, tabIds), session), changes);
     }
 
+    /// The page of `tabId` was unloaded, so no window over the workspace that
+    /// has not shown the tab yet keeps it among its recent tabs.
+    internal void PageUnloaded(Guid workspaceId, Guid tabId) {
+        lock (gate)
+            foreach (var window in open.Values.Where(window => window.WorkspaceId == workspaceId)) window.PutAway(tabId);
+    }
+
     #endregion
 
     #region Actions - Queries
@@ -124,12 +131,12 @@ internal sealed partial class Device {
 
     /// What `window` switches between in `space` (see `Window.RecentItems`):
     /// the shown item and the others whose pages `pages` holds loaded or that
-    /// show a native view, which has nothing to load, or that it opened behind
-    /// and has not shown yet. While
+    /// show a native view, which has nothing to load, or that await a visit
+    /// (see `Window.AwaitsVisit`). While
     /// it has listed no other tab there, as after a launch or in a new window,
     /// the Space's loaded tab used last stands second, a split as one item,
     /// unless another open window shows it. A Space with Sub-Spaces lists the
-    /// loaded tabs of its whole group instead (see `Window.GroupRecentItems`),
+    /// tabs of its whole group instead (see `Window.GroupRecentItems`),
     /// leaving out its locked Spaces. A locked Space lists nothing, as its
     /// palette offers none of its tabs. Called without the device lock, since
     /// it reads whether the Space is locked.

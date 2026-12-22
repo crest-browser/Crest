@@ -14,11 +14,24 @@ namespace CrestCore.Contracts;
 /// saved there. When `Shows`, the window that
 /// asked shows the tab and its Space; otherwise the tab opens behind the one
 /// that window shows, which a close returns to once it has walked the tabs
-/// opened behind it. Refused with `TabLimitReached` or
+/// opened behind it, and the window's recent tabs list it when the person or
+/// their page opened it. Refused with `TabLimitReached` or
 /// `PinnedTabsFull` when the Space or the section is full, and with
 /// `UnsupportedAddress` for an address a page cannot load.
 public sealed record OpenTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, TabContent Content, TabPlacement Placement,
     Guid? AfterTabId, bool Shows, bool PlacesAsNewTab = false, bool SavesInSavedFolder = false) : SessionIntent(WorkspaceId) {
+    #region Variables
+
+    /// Whether a page the person has open asked for the tab, as a link's menu
+    /// or a script does.
+    internal bool OpenedFromPage { get; init; }
+
+    /// Whether the tab, opened behind, counts as one the person used: they or
+    /// their page opened it, rather than an agent or an extension.
+    private bool CountsAsUsed => PlacesAsNewTab || OpenedFromPage;
+
+    #endregion
+
     #region Actions - Session
 
     /// Opens the tab, which the issuing window shows when the intent asks.
@@ -35,7 +48,7 @@ public sealed record OpenTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid
             edited.JoinFolderOf(from, tab.Id, turn.Now, SavesInSavedFolder);
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
         if (Shows) followUp.ShowTab(space.Id, tab.Id).ShowSpace(space.Id);
-        else followUp.OpenBehind(space.Id, tab.Id);
+        else followUp.OpenBehind(space.Id, tab.Id, CountsAsUsed);
         return new(turn.Basis.Replacing(edited.Capture(space)), SyncStaging.Creation, followUp,
             SessionTabEvents.None.Opening(WindowId, space.Id, tab.Id));
     }

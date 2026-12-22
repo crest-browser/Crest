@@ -4,7 +4,8 @@ namespace CrestCore.Contracts;
 
 /// Shows the second of the window's recent tabs (see `RecentTabs`), the one
 /// it showed or opened behind last before the one on screen, recording its
-/// use as `ShowTab` does.
+/// use as `ShowTab` does. Among tabs opened behind one page that goes from the
+/// latest to the first, then back to that page.
 /// A split is one item and shows the page used last. Publishes nothing when
 /// there is no other item to show.
 public sealed record ShowMostRecentTab(Guid WindowId) : WindowIntent {

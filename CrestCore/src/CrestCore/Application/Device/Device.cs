@@ -267,6 +267,7 @@ internal sealed partial class Device {
             changes.AddRange(Changing(open.Values.Where(window => window.WorkspaceId == workspaceId), window => {
                 if (followUp is not null && window.Id == followUp.Window?.Id) window.Apply(followUp);
                 window.Repair(previous, drawn, platform.Tabs.KeepsSplitProportions);
+                foreach (var away in events.PutAways ?? []) window.PutAway(away.TabId);
                 if (followUp is not null)
                     foreach (var (_, spaceId, tabId) in followUp.Departed.Where(gone => gone.WindowId == window.Id))
                         window.Depart(spaceId, tabId);

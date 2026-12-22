@@ -28,6 +28,7 @@ public sealed record ReportMemoryPressure(MemoryPressureLevel Level) : PageInten
             .ToArray();
         foreach (var page in candidates.Take(pages.Device.Platform.ReleaseLimit(Level, candidates.Length))) {
             pages.Remove(page.Id);
+            pages.Device.PageUnloaded(page.WorkspaceId, page.TabId!.Value);
             turn.Changes.Publish(new PageRemoved(page.Id));
             turn.Changes.Publish(new PageUnloaded(page.Id, page.WorkspaceId, page.TabId!.Value));
             pages.Close(page, keepsState: true, turn.Issue);
