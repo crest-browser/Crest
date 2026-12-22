@@ -30,9 +30,10 @@ internal sealed record StoredDeviceLayout(DeviceLayout? Layout, DeviceLayoutItem
 /// The document is read once, inside one guard: nothing in it can throw out
 /// of reading. Its schema is read first, and a document of a later shape is
 /// read no further than its schema and revision, as read-only, and never
-/// written over. A document that breaks this shape anywhere, that repeats an
-/// edge or an identity, or that holds a broken customized layout is damaged:
-/// it reads as no layout, and the next save keeps its bytes under `replaced`.
+/// written over. A document that breaks this shape anywhere, or that repeats
+/// an edge or an identity, is damaged: it reads as no layout, and the next
+/// save keeps its bytes under `replaced`. A customized layout that breaks
+/// this build's rules, as one another build made may, is repaired instead.
 ///
 /// An item whose kind this build does not know is read as a kept item. Each
 /// stored edge, row and piece a save keeps holds what a later build added to
@@ -109,6 +110,10 @@ internal static class DeviceLayoutDocument {
             var regions = Regions(value, identities, kept, records);
             var corners = Corners(value, identities, kept, records);
             var layout = new DeviceLayout(DeviceLayout.CurrentSchema, revision, customized, IsReadOnly: false, regions, corners);
+            // A layout made under another build's rules is brought up to this
+            // one's; one that holds nothing, or nothing can bring there, is
+            // damaged.
+            if (customized && layout.Pieces().Any()) layout = layout.Repaired();
             if (customized && layout.Problem() is not null) throw new DamagedLayoutException();
             return (value, new(layout, new(kept, records)));
         } catch (Exception error) when (error is DamagedLayoutException or JsonException or ArgumentException or InvalidOperationException

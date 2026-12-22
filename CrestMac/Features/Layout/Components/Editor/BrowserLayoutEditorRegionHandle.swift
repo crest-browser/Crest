@@ -14,21 +14,17 @@ struct BrowserLayoutEditorRegionHandle: View {
     static let length: CGFloat = 32
     /// How far across the edge the handle takes the pointer.
     static let reach: CGFloat = 16
+    /// How far the count, and the mark of a region that hides, stand from
+    /// the handle on the page's side.
+    private static let readoutGap: CGFloat = 4
+    private static let hiddenMarkGap: CGFloat = 14
 
     // MARK: - Variables
 
     let session: BrowserLayoutEditorSession
     let region: LayoutRegion
-    /// Takes how far the handle has been dragged toward the page, which
-    /// grows the region: across a side, or down a top bar and up a bottom
-    /// one.
-    let resize: (CGFloat) -> Void
-    let endResize: () -> Void
-    /// The columns or rows the region stands at while it is being sized,
-    /// by its grabber or by the edge's as it opens.
-    private var readout: Text?
-    /// Whether the drag has gone past where its region stops shrinking.
-    private var isAtLimit = false
+    /// How deep the region stands in the window, which a drag starts from.
+    let depth: CGFloat
 
     @State private var isHovering = false
     @State private var isHeld = false
@@ -36,17 +32,20 @@ struct BrowserLayoutEditorRegionHandle: View {
 
     private var isSide: Bool { region.edge.isSide }
     private var isPicked: Bool { session.selected == .region(region.edge) }
-
-    // MARK: - Mutators
-
-    /// The handle showing `readout`, the columns or rows its region stands
-    /// at, while the region is being sized, in red while `isAtLimit`, past
-    /// where the region stops.
-    func readout(_ readout: Text?, isAtLimit: Bool = false) -> Self {
-        var handle = self
-        handle.readout = readout
-        handle.isAtLimit = isAtLimit
-        return handle
+    /// The drag of this edge under way, by this grabber or by the grip that
+    /// opened it.
+    private var drag: BrowserLayoutEdgeDrag? {
+        session.edgeDrag.flatMap { $0.edge == region.edge ? $0 : nil }
+    }
+    /// Whether the drag has gone past where its region stops shrinking.
+    private var isAtLimit: Bool { drag?.isAtFloor ?? false }
+    /// The columns or rows the region stands at while it is dragged.
+    private var readout: Text? {
+        drag.map { drag in
+            isSide
+                ? Text("^[\(BrowserLayoutGrid.count(ofSide: CGFloat(drag.stop.depth))) column](inflect: true)")
+                : Text("^[\(Int(drag.stop.extent)) row](inflect: true)")
+        }
     }
 
     // MARK: - Actions - Presentation
@@ -56,7 +55,7 @@ struct BrowserLayoutEditorRegionHandle: View {
             isVertical: isSide, length: Self.length, isHovered: isHovering,
             isHeld: isHeld || isPicked || readout != nil, isAtLimit: isAtLimit
         )
-        .overlay(alignment: hiddenMarkAlignment) {
+        .overlay(alignment: region.edge.innerAlignment) {
             if let readout {
                 readoutChip(readout)
             } else if region.autoHides {
@@ -64,7 +63,7 @@ struct BrowserLayoutEditorRegionHandle: View {
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .fixedSize()
-                    .offset(hiddenMarkOffset)
+                    .offset(region.edge.inward(Self.hiddenMarkGap))
                     .help(Text("Hides until pointed at"))
             }
         }
@@ -79,13 +78,13 @@ struct BrowserLayoutEditorRegionHandle: View {
                 hover: { isHovering = $0 },
                 drag: { translation in
                     isHeld = true
-                    resize(growth(translation))
+                    session.dragEdge(region.edge, by: region.edge.reach(of: translation), from: depth)
                 },
-                dragEnd: { _ in
+                dragEnd: {
                     isHeld = false
-                    endResize()
+                    session.endEdge(region.edge)
                 },
-                click: { _ in session.selected = .region(region.edge) }
+                click: { session.selected = .region(region.edge) }
             )
         }
         .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: isHovering)
@@ -95,6 +94,9 @@ struct BrowserLayoutEditorRegionHandle: View {
         .accessibilityElement()
         .accessibilityLabel(Text(region.edge.title))
         .accessibilityValue(region.autoHides ? Text("Hides until pointed at") : Text("Always shown"))
+        .accessibilityAdjustableAction { direction in
+            session.stepEdge(region.edge, from: depth, back: direction == .decrement)
+        }
         .accessibilityAction(named: Text("Hide Until Pointed At")) {
             session.setAutoHides(region.edge, !region.autoHides)
         }
@@ -113,63 +115,9 @@ struct BrowserLayoutEditorRegionHandle: View {
             .crestElevation(.control)
             .fixedSize()
             // Hung from the grabber's page-side edge, it reaches onto the page.
-            .frame(width: isSide ? 0 : nil, height: isSide ? nil : 0, alignment: readoutAnchor)
-            .offset(readoutOffset)
+            .frame(width: isSide ? 0 : nil, height: isSide ? nil : 0, alignment: region.edge.alignment)
+            .offset(region.edge.inward(Self.readoutGap))
             .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
             .accessibilityHidden(true)
-    }
-
-    /// Where the count hangs from the grabber's page-side edge: by its own
-    /// edge toward the region, so it reaches away from it.
-    private var readoutAnchor: Alignment {
-        switch region.edge {
-        case .leading: .leading
-        case .trailing: .trailing
-        case .top: .top
-        default: .bottom
-        }
-    }
-
-    /// How far the count stands from the handle's edge on the page's side.
-    private var readoutOffset: CGSize {
-        let gap: CGFloat = 4
-        switch region.edge {
-        case .leading: return CGSize(width: gap, height: 0)
-        case .trailing: return CGSize(width: -gap, height: 0)
-        case .top: return CGSize(width: 0, height: gap)
-        default: return CGSize(width: 0, height: -gap)
-        }
-    }
-
-    /// How far `translation` reaches toward the page from the region's
-    /// inner edge.
-    private func growth(_ translation: CGSize) -> CGFloat {
-        switch region.edge {
-        case .leading: translation.width
-        case .trailing: -translation.width
-        case .top: translation.height
-        default: -translation.height
-        }
-    }
-
-    /// The side of the grabber away from the region, where the hidden mark
-    /// stands.
-    private var hiddenMarkAlignment: Alignment {
-        switch region.edge {
-        case .leading: .trailing
-        case .trailing: .leading
-        case .top: .bottom
-        default: .top
-        }
-    }
-
-    private var hiddenMarkOffset: CGSize {
-        let gap: CGFloat = 14
-        switch region.edge {
-        case .leading: return CGSize(width: gap, height: 0)
-        case .trailing: return CGSize(width: -gap, height: 0)
-        case .top: return CGSize(width: 0, height: gap)
-        default: return CGSize(width: 0, height: -gap)
-        }
     }
 }

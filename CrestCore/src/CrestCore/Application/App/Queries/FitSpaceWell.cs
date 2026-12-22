@@ -7,6 +7,12 @@ namespace CrestCore.Contracts;
 /// scale they fit at.
 public sealed record FitSpaceWell(LayoutPiece Piece, LayoutForm Form, int Spaces, double Width, LayoutSpaceWellFacts Facts)
     : Query<LayoutSpaceWellFit> {
+    #region Variables
+
+    internal override bool AnsweredUnderLock => false;
+
+    #endregion
+
     #region Actions - Answering
 
     internal override LayoutSpaceWellFit Answer(CrestApp app) => new LayoutSpaceSwitcher(Piece).Fit(Form, Spaces, Width, Facts);

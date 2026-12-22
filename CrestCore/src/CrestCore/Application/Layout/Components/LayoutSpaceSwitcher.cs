@@ -20,14 +20,6 @@ internal sealed class LayoutSpaceSwitcher(LayoutPiece piece) : LayoutComponent(p
 
     #endregion
 
-    #region Actions - Placing
-
-    public override LayoutPlacement Place(LayoutSlot slot) =>
-        Placed(slot, slot.Form.IsAcross ? slot.Given.CenteredDown(LayoutPieceKind.FieldPoints) : slot.Given,
-            radius: slot.ChipRadius);
-
-    #endregion
-
     #region Actions - Standing Down a Side
 
     /// Down a rail, as tall as its column of `facts`' Spaces; down a wide

@@ -28,18 +28,18 @@ struct BrowserLayoutEditorFrame {
     // MARK: - Initializers
 
     /// `plan`'s regions in a window `size` large, its sides' pieces laid
-    /// out `primaryWidth` and `secondaryWidth` wide, a side whose handle is
-    /// dragged as wide as `sideReaches` has it, and a bar its grabber is
-    /// dragging as deep as `barDepths` has it.
+    /// out `primaryWidth` and `secondaryWidth` wide, and the edge `dragged`
+    /// as deep as the pointer has taken it.
     @MainActor
     init(
         plan: BrowserLayoutPlan, size: CGSize, primaryWidth: CGFloat, secondaryWidth: CGFloat,
-        sideReaches: [LayoutEdge: CGFloat] = [:], barDepths: [LayoutEdge: CGFloat] = [:]
+        dragged: BrowserLayoutEdgeDrag? = nil
     ) {
+        let reach = { (edge: LayoutEdge?) in edge != nil && dragged?.edge == edge ? dragged?.reach : nil }
         self.size = size
         let primaryOnLeft = plan.primary?.edge != .trailing
-        let primaryReach = plan.primary.flatMap { sideReaches[$0.region.edge] } ?? primaryWidth
-        let secondaryReach = plan.secondary.flatMap { sideReaches[$0.region.edge] } ?? secondaryWidth
+        let primaryReach = reach(plan.primary?.region.edge) ?? primaryWidth
+        let secondaryReach = reach(plan.secondary?.region.edge) ?? secondaryWidth
         // Both sides stay on show to edit: in a window too narrow for them
         // and the page, each gives way in proportion to what it has above a
         // rail's width, whether or not the window shows it, and draws as a
@@ -61,8 +61,8 @@ struct BrowserLayoutEditorFrame {
         leftContent = hasSides ? left.1 : 0
         rightWidth = right.0
         rightContent = right.1
-        topHeight = barDepths[.top] ?? plan.top?.height ?? 0
-        bottomHeight = barDepths[.bottom] ?? plan.bottom?.height ?? 0
+        topHeight = reach(.top) ?? plan.top?.height ?? 0
+        bottomHeight = reach(.bottom) ?? plan.bottom?.height ?? 0
         var owners: [LayoutCorner: LayoutCornerOwner] = [:]
         for corner in LayoutCorner.all {
             guard plan.side(along: corner.side) != nil, plan.bar(along: corner.bar) != nil else { continue }
@@ -166,7 +166,7 @@ struct BrowserLayoutEditorFrame {
     /// The editor's controls, standing straight on the page's place, clear
     /// of the band round them. A piece dropped here leaves the layout.
     var tray: CGRect {
-        page.insetBy(dx: band, dy: band)
+        page.shrunk(by: band)
     }
 
     /// The middle of the band along `edge`, where its grip stands.

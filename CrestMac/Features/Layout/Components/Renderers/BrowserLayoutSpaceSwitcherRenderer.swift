@@ -48,6 +48,7 @@ struct BrowserLayoutSpaceSwitcherRenderer: BrowserLayoutComponentRenderer {
                         }
                         .buttonStyle(CrestChromeButtonStyle(controlSize: cell))
                         .help(Text(verbatim: space.settings.name))
+                        .accessibilityAddTraits(space.id == model.browser.selectedSpaceID ? .isSelected : [])
                         .id(space.id)
                     }
                 }

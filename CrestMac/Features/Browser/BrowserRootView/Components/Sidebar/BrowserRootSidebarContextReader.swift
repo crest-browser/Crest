@@ -40,7 +40,7 @@ struct BrowserRootSidebarContextReader<Content: View>: View {
             browser: model.browser,
             pages: model.pages,
             spaceAccess: model.spaceAccess,
-            showsUtilityPane: { [model] in model.showsUtilityPane }
+            showsUtilityPane: { [model] in model.showsUtilityPane(in: model.layoutPlan) }
         )
     }
 

@@ -60,15 +60,8 @@ struct BrowserSidebarLibraryFlyout: View {
     let browser: BrowserStore
     /// The shown Space's downloads as the corner offers them.
     let downloads: BrowserSidebarLibraryCorner
-    /// The Library button's frame in the space the list is laid out in.
-    let corner: CGRect
-    /// How the button stands, which the list leaves it by.
-    let form: BrowserLayoutPieceForm
-    /// The size of the space the list is laid out in.
-    let space: CGSize
-    /// Whether that space stands against the window's leading edge, so a
-    /// list beside a rail opens away from it.
-    let standsAtLeadingEdge: Bool
+    /// The region the list is laid out over, and the Library button in it.
+    let region: BrowserLayoutListRegion
     let presentation: BrowserSidebarLibraryFlyoutPresentation
     let openLibrary: () -> Void
 
@@ -119,8 +112,8 @@ struct BrowserSidebarLibraryFlyout: View {
         }
         // Grows away from the edge nearest the button, which a frame as
         // large as the space holds in place.
-        .offset(x: list.x, y: growsUp ? list.nearEdge - space.height : list.nearEdge)
-        .frame(width: space.width, height: space.height, alignment: growsUp ? .bottomLeading : .topLeading)
+        .offset(x: list.x, y: growsUp ? list.nearEdge - region.size.height : list.nearEdge)
+        .frame(width: region.size.width, height: region.size.height, alignment: growsUp ? .bottomLeading : .topLeading)
     }
 
     private var openLibraryRow: some View {
@@ -154,13 +147,11 @@ struct BrowserSidebarLibraryFlyout: View {
 
     /// Where the core places the list beside the button.
     private var placement: LayoutLibraryListPlacement {
-        let facts = LayoutButtonListFacts(
-            control: LayoutFrame(corner), form: form.layoutForm, inBar: form.isAcross && !form.isInSide,
-            width: space.width, height: space.height, opensTrailing: standsAtLeadingEdge)
         let query = OpenLibraryList(
-            facts: facts, nearestRowHeight: nearestRowHeight, piles: !downloads.stacked.isEmpty)
+            facts: region.facts, nearestRowHeight: Double(nearestRowHeight), piles: !downloads.stacked.isEmpty)
         return (try? browser.core.query(query))
             ?? LayoutLibraryListPlacement(
-                x: corner.minX, width: corner.width, nearEdge: corner.maxY, growsUp: false, inset: 0)
+                x: region.control.minX, width: region.control.width, nearEdge: region.control.maxY, growsUp: false,
+                inset: 0)
     }
 }

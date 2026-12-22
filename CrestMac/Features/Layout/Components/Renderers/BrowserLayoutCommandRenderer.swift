@@ -243,7 +243,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         )
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
-        .disabled(!model.showsUtilityPane)
+        .disabled(!model.showsUtilityPane(in: context.plan))
     }
 
     // MARK: - Actions - Outside a Piece

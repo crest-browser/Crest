@@ -28,6 +28,10 @@ struct BrowserLayoutPieceForm: Equatable {
     /// Whether the piece is a button the address field holds.
     var isHeld = false
 
+    /// Whether the piece lies across a bar, or in the address field, rather
+    /// than in a side.
+    var standsInBar: Bool { isAcross && !isInSide }
+
     /// The form the core sizes and measures the piece in: a rail's, a
     /// line's across a bar or a row, or a wide side's column.
     var layoutForm: LayoutForm { isRail ? .rail : isAcross ? .row : .column }

@@ -229,6 +229,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         session.follower = nil
         session.drafter = nil
         session.shaker = nil
+        session.gripReleaser = nil
     }
 
     // MARK: - Actions - Updating
@@ -243,6 +244,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         session.follower = { [weak self] point in self?.follow(point) }
         session.drafter = { [weak self] in self?.redraft() }
         session.shaker = { [weak self] ids in self?.shake(ids) }
+        session.gripReleaser = { [weak self] in self?.releaseGrip() ?? false }
         let redraws = drawnDark != painter.isDark
         drawnDark = painter.isDark
         place(redraws: redraws)
@@ -317,10 +319,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         var shown = Set<String>()
         let target = session.drag.flatMap { $0.problem == nil ? $0.target : nil }
         for (id, rect, isTargeted) in Self.sections(of: measure, target: target) {
-            let frame = rect.insetBy(dx: Self.sectionInset, dy: Self.sectionInset)
+            let frame = rect.shrunk(by: Self.sectionInset)
             // A side dragged closed leaves its section no room, and the
             // section goes with it.
-            guard !frame.isNull, !frame.isEmpty else { continue }
+            guard !frame.isEmpty else { continue }
             shown.insert(id)
             let fill = color(isTargeted ? CrestColor.hover : .primary.opacity(CrestOpacity.dropSlot))
             if let section = sections[id] {
@@ -336,7 +338,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             section.tint(fill, animated: false)
             addSubview(section)
             sections[id] = section
-            if spring != nil { section.enter(step: step) }
+            if spring != nil { section.enter(step: step, reducesMotion: false) }
         }
         for (id, section) in sections where !shown.contains(id) {
             section.leave(step: step)
@@ -419,7 +421,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
                 cell.frame = placement.frame
                 cell.layer?.zPosition = Depth.piece
                 addSubview(cell)
-                if spring != nil { cell.enter(step: step) }
+                if spring != nil { cell.enter(step: step, reducesMotion: scene.reduceMotion) }
             } else {
                 // The piece being sized stands at each size at once, as its
                 // edge follows the pointer; the others glide to make room.
@@ -512,7 +514,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             // Out of the tray: it grows in under the pointer.
             cell.frame = frame
             addSubview(cell)
-            cell.enter(step: step)
+            cell.enter(step: step, reducesMotion: scene.reduceMotion)
         } else if floating != drag.piece.id || cell.frame.size != size {
             cell.lie(at: frame, along: scene.reduceMotion ? nil : CrestMotion.dragReorderSpring, step: step)
         }
@@ -533,7 +535,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// the gap a field opens for a button carried into it.
     private func landingFrame(of id: UUID, in measure: Measure) -> CGRect? {
         if let placement = measure.frames.placement(of: id) {
-            return placement.frame.insetBy(dx: Self.plateInset, dy: Self.plateInset)
+            return placement.frame.shrunk(by: Self.plateInset)
         }
         for field in measure.frames.placements where field.piece.kind.holdsButtons {
             if let button = measure.frames.heldButtons(of: field, in: measure.plan).first(where: { $0.held.id == id }) {
@@ -563,7 +565,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         outline.tint(
             NSColor.clear.cgColor, border: Self.landingBorder, borderColor: color(painter.ink), animated: false)
         addSubview(outline)
-        if !scene.reduceMotion { outline.enter(step: step) }
+        outline.enter(step: step, reducesMotion: scene.reduceMotion)
         landing = outline
     }
 
@@ -735,6 +737,24 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         snapped = nil
         session.endSizing()
         refreshHover()
+    }
+
+    /// Lets go of a piece's grabber, or the line between two, while the button
+    /// is still down, so moving on sizes nothing until another press. Answers
+    /// whether it held one.
+    private func releaseGrip() -> Bool {
+        guard resizing != nil || sharing != nil else { return false }
+        resizing = nil
+        sharing = nil
+        snappedShare = nil
+        snapped = nil
+        isAtLimit = false
+        if stretch != nil {
+            stretch = nil
+            place(redraws: false)
+        }
+        placeShareLine()
+        return true
     }
 
     override func mouseMoved(with event: NSEvent) {

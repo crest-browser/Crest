@@ -13,7 +13,8 @@ struct BrowserLayoutSpaceSelectorRenderer: BrowserLayoutComponentRenderer {
         let context = slot.context
         BrowserLayoutSpaceSelector(
             browser: context.model.browser, form: slot.form, presentation: context.spaceSelector,
-            selectSpace: context.sidebar.selectSpace, isInEditor: context.isInEditor)
+            selectSpace: context.sidebar.selectSpace, swipe: context.isInEditor ? nil : context.model.layoutSwipe,
+            isInEditor: context.isInEditor)
     }
 
     // MARK: - Actions - Outside a Piece

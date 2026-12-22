@@ -59,6 +59,8 @@ final class BrowserLayoutPlatePresentation {
 
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var monitor: Any?
+    /// The window the list stands in, whose events alone close it.
+    @ObservationIgnored private weak var window: NSWindow?
 
     var isOpen: Bool { phase == .open }
 
@@ -119,9 +121,11 @@ final class BrowserLayoutPlatePresentation {
         if phase.isListed { controlFrame = frame }
     }
 
-    /// Takes the list away at once, as when the editor opens over it.
+    /// Takes the list away at once, as when the editor opens over it or its
+    /// region goes.
     func dismiss() {
         pending?.cancel()
+        guard phase != .closed || monitor != nil else { return }
         finish()
     }
 
@@ -185,6 +189,7 @@ final class BrowserLayoutPlatePresentation {
     /// for itself. A click on the control is left to the control, which
     /// closes it.
     private func watchEvents() {
+        window = NSApp.currentEvent?.window ?? NSApp.keyWindow
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) {
             [weak self] event in
@@ -197,7 +202,7 @@ final class BrowserLayoutPlatePresentation {
 
     /// Whether `event` closes the list, which then takes it.
     private func takes(_ event: NSEvent) -> Bool {
-        guard isOpen else { return false }
+        guard isOpen, event.window === window else { return false }
         if event.type == .keyDown {
             guard event.keyCode == UInt16(kVK_Escape) else { return false }
             close()

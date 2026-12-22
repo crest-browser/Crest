@@ -15,10 +15,6 @@ struct BrowserLayoutEditorEdgeGrip: View {
 
     let session: BrowserLayoutEditorSession
     let edge: LayoutEdge
-    /// Takes how far the grip has been dragged inward.
-    let pull: (CGFloat) -> Void
-    /// Takes how far inward the grip was let go.
-    let release: (CGFloat) -> Void
 
     @State private var isHovering = false
     @State private var isHeld = false
@@ -27,9 +23,9 @@ struct BrowserLayoutEditorEdgeGrip: View {
     private var isDragging: Bool { session.status != nil }
     /// Whether the grip's drag holds its region open, which then stands in
     /// the grip's place.
-    private var isOpening: Bool { session.opening != nil }
+    private var isOpening: Bool { session.edgeDrag?.edge == edge && session.opening != nil }
     /// Whether the dragged piece would land here.
-    private var isTargeted: Bool { session.status?.target == .openEdge(edge) }
+    private var isTargeted: Bool { session.status?.lands(at: .openEdge(edge)) == true }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -55,7 +51,8 @@ struct BrowserLayoutEditorEdgeGrip: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: gripAlignment) {
+        // Against the window's edge.
+        .overlay(alignment: edge.alignment) {
             BrowserLayoutEditorGrabber(
                 isVertical: edge.isSide, length: BrowserLayoutEditorRegionHandle.length,
                 isHovered: isHovering || isTargeted, isHeld: isHeld
@@ -70,13 +67,16 @@ struct BrowserLayoutEditorEdgeGrip: View {
                     hover: { isHovering = $0 },
                     drag: {
                         isHeld = true
-                        pull(inward($0))
+                        // The grabber stands short of the window's edge, which
+                        // the region grows from.
+                        session.dragEdge(
+                            edge, by: edge.reach(of: $0) + Self.edgeInset, from: 0, opens: true)
                     },
                     dragEnd: {
                         isHeld = false
-                        release(inward($0))
+                        session.endEdge(edge)
                     },
-                    click: { _ in session.open(edge) }
+                    click: { session.open(edge) }
                 )
             }
         }
@@ -87,25 +87,5 @@ struct BrowserLayoutEditorEdgeGrip: View {
         .accessibilityAction { session.open(edge) }
         .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: session.status?.target)
         .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: isHovering)
-    }
-
-    /// How far `translation` reaches into the window from the edge.
-    private func inward(_ translation: CGSize) -> CGFloat {
-        switch edge {
-        case .leading: translation.width
-        case .trailing: -translation.width
-        case .top: translation.height
-        default: -translation.height
-        }
-    }
-
-    /// Where the grabber stands in the band: against the window's edge.
-    private var gripAlignment: Alignment {
-        switch edge {
-        case .leading: .leading
-        case .trailing: .trailing
-        case .top: .top
-        default: .bottom
-        }
     }
 }

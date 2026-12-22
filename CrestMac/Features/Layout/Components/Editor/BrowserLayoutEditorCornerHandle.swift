@@ -71,11 +71,11 @@ struct BrowserLayoutEditorCornerHandle: View {
                 cursor: .openHand, dragDistance: Self.decidingDistance,
                 hover: { isHovering = $0 },
                 drag: { pending = choice(for: $0) },
-                dragEnd: { translation in
+                dragEnd: {
+                    if let pending { give(pending) }
                     pending = nil
-                    give(choice(for: translation))
                 },
-                click: { _ in session.selected = .corner(corner) }
+                click: { session.selected = .corner(corner) }
             )
         }
         .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: isOpen)

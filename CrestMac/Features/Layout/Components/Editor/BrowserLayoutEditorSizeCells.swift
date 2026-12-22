@@ -1,8 +1,3 @@
-//
-//  BrowserLayoutEditorSizeCells.swift
-//  CrestMac
-//
-
 import SwiftUI
 
 /// The size of the picked piece in the layout editor's settings column, as
@@ -93,6 +88,14 @@ struct BrowserLayoutEditorSizeCells: View {
         .accessibilityAdjustableAction { direction in
             let step = direction == .increment ? 1 : -1
             pick(min(max(size.across + step, across.lowerBound), across.upperBound), size.down)
+        }
+        .accessibilityActions {
+            if size.down < down.upperBound {
+                Button("Taller") { pick(size.across, size.down + 1) }
+            }
+            if size.down > down.lowerBound {
+                Button("Shorter") { pick(size.across, size.down - 1) }
+            }
         }
     }
 

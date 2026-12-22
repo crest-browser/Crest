@@ -16,16 +16,11 @@ internal sealed class LayoutPinnedTabs(LayoutPiece piece) : LayoutComponent(piec
 
     #region Actions - Sizing
 
-    /// The pins it holds, kept as its side turns from a wide side to a
-    /// rail or back: each row of their grid across a wide side is a row's
-    /// tiles down a rail, and back. A rail never grows, so it stops.
-    public override LayoutPiece Refitted(double oldWidth, double newWidth, LayoutEditFacts facts) {
-        var (wasRail, isRail) = (LayoutEdge.IsRailWidth(oldWidth), LayoutEdge.IsRailWidth(newWidth));
-        if (oldWidth <= 0 || newWidth <= 0 || wasRail == isRail || (isRail ? Kind.Rail : Kind.Side) is not { } span) return Piece;
-        var perRow = facts.PinRows.PerRow(isRail ? oldWidth : newWidth);
-        var held = isRail ? Piece.Units * perRow : (Piece.Units + perRow - 1) / perRow;
-        return Piece with { Units = Math.Clamp(held, span.Minimum, span.Maximum), Grows = Piece.Grows && !isRail };
-    }
+    protected override bool CountsCells => true;
+
+    /// Down a wide side, the tiles a row of the person's grid holds.
+    protected override int CellsPerRow(int breadth, double sideWidth, LayoutEditFacts facts) =>
+        facts.PinRows.PerRow(facts.Reach(breadth, sideWidth));
 
     #endregion
 
@@ -127,14 +122,6 @@ internal sealed class LayoutPinnedTabs(LayoutPiece piece) : LayoutComponent(piec
     /// How many pins a row of its grid holds in a plate as wide as it
     /// stands down a wide side.
     private static int PerRow(LayoutResizeFacts facts) => facts.PinRows.PerRow(facts.Width + 2 * LayoutPieceKind.SideInsetPoints);
-
-    #endregion
-
-    #region Actions - Placing
-
-    public override LayoutPlacement Place(LayoutSlot slot) =>
-        Placed(slot, slot.Form.IsAcross ? slot.Given.CenteredDown(LayoutPieceKind.FieldPoints) : slot.Given,
-            radius: slot.ChipRadius);
 
     #endregion
 }

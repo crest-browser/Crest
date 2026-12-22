@@ -8,6 +8,12 @@ namespace CrestCore.Contracts;
 /// knows of them.
 public sealed record PlaceSideBlocks(IReadOnlyList<LayoutItem> Items, double Width, bool InRail, LayoutColumnFacts Facts)
     : Query<LayoutColumnBlocks> {
+    #region Variables
+
+    internal override bool AnsweredUnderLock => false;
+
+    #endregion
+
     #region Actions - Answering
 
     internal override LayoutColumnBlocks Answer(CrestApp app) =>

@@ -83,11 +83,11 @@ internal sealed class LayoutRowFit {
         for (var index = 0; index < entries.Count; index++) {
             var id = entries[index].Component.Piece.Id;
             if (widths.TryGetValue(index, out var standing)) {
-                spots.Add(new(id, x, standing, LayoutPlacementState.Shown));
+                spots.Add(new(id, x, standing, IsFolded: false, IsHidden: false));
                 x += standing + gap;
             } else {
                 var isFolded = folded.Contains(index);
-                spots.Add(new(id, x, 0, new LayoutPlacementState(IsFolded: isFolded, IsHidden: !isFolded, DropsTitles: false)));
+                spots.Add(new(id, x, 0, isFolded, IsHidden: !isFolded));
             }
         }
         return new(spots, showsMore ? x : null);

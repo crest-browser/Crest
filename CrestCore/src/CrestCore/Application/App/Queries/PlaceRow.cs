@@ -12,7 +12,8 @@ public sealed record PlaceRow(LayoutRow Row, double Width, double Gap, bool Fold
     #region Actions - Answering
 
     internal override LayoutRowPlacement Answer(CrestApp app) {
-        var measured = Measures.ToDictionary(measure => measure.ComponentId);
+        Dictionary<Guid, LayoutMeasure> measured = [];
+        foreach (var measure in Measures) measured.TryAdd(measure.ComponentId, measure);
         var entries = Row.Items.OfType<LayoutPiece>()
             .Where(piece => measured.ContainsKey(piece.Id))
             .Select(piece => new LayoutRowFit.Entry(LayoutComponent.Of(piece), measured[piece.Id].Least, measured[piece.Id].Full,

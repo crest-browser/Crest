@@ -48,6 +48,10 @@ public sealed class LayoutEdge {
     /// The width a wide side starts at, as today's sidebar.
     public const double StandardSideWidth = 289;
 
+    /// How far each row of a bar after the first adds to its depth, which
+    /// sets the cells of two rows a side's inset apart.
+    public const double BarRowPitch = LayoutPieceKind.UnitPoints + LayoutPieceKind.SideInsetPoints;
+
     #endregion
 
     #region Variables
@@ -103,11 +107,14 @@ public sealed class LayoutEdge {
 
     /// The nearest width a side may keep to `width`: closed under half a rail,
     /// a rail one unit wide, or a wide side, whichever is nearer.
-    public static double SettledSideWidth(double width) {
+    internal static double SettledSideWidth(double width) {
         if (!double.IsFinite(width) || width < RailMinimumWidth / 2) return 0;
         if (width < (RailMinimumWidth + WideMinimumWidth) / 2) return RailMinimumWidth;
         return Math.Round(Math.Clamp(width, WideMinimumWidth, WideMaximumWidth));
     }
+
+    /// How deep a bar of `rows` rows stands: nothing where it has none.
+    internal static double BarDepth(int rows) => rows <= 0 ? 0 : UnitDepth + (rows - 1) * BarRowPitch;
 
     /// Whether a side `width` points wide draws its pieces as a rail.
     public static bool IsRailWidth(double width) => width > 0 && width <= RailMaximumWidth;

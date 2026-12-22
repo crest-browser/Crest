@@ -14,14 +14,8 @@ struct BrowserSidebarLibraryCornerLayer: View {
     // MARK: - Variables
 
     let context: BrowserSidebarContext
-    /// The Library button's frame in the space the layer is laid out in.
-    let corner: CGRect
-    /// How the button stands, which the list leaves it by.
-    var form = BrowserLayoutPieceForm.row
-    /// The size of the space the layer is laid out in.
-    let space: CGSize
-    /// Whether that space stands against the window's leading edge.
-    var standsAtLeadingEdge = true
+    /// The region the layer is laid out over, and the Library button in it.
+    let region: BrowserLayoutListRegion
     let presentation: BrowserSidebarLibraryFlyoutPresentation
 
     // MARK: - Actions - Drawing
@@ -31,8 +25,7 @@ struct BrowserSidebarLibraryCornerLayer: View {
         ZStack {
             if presentation.isShown {
                 BrowserSidebarLibraryFlyout(
-                    browser: context.browser, downloads: downloads, corner: corner, form: form, space: space,
-                    standsAtLeadingEdge: standsAtLeadingEdge, presentation: presentation,
+                    browser: context.browser, downloads: downloads, region: region, presentation: presentation,
                     openLibrary: {
                         presentation.dismiss()
                         context.utilityPresentation.present(.library)
@@ -43,13 +36,13 @@ struct BrowserSidebarLibraryCornerLayer: View {
                 .transition(.asymmetric(insertion: .identity, removal: .opacity))
             }
         }
-        .frame(width: space.width, height: space.height)
+        .frame(width: region.size.width, height: region.size.height)
         .overlayPreferenceValue(BrowserSidebarLibraryFlyout.RowAnchors.self) { anchors in
             let isCovered = presentation.isShown && !downloads.stacked.isEmpty
             GeometryReader { proxy in
                 ZStack {
                     BrowserSidebarLibraryStack(
-                        files: downloads.stacked, corner: corner, space: space,
+                        files: downloads.stacked, corner: region.control, space: region.size,
                         rows: presentation.isShown ? anchors.mapValues { proxy[$0] } : [:],
                         isRaised: presentation.isOnButton, pressedID: presentation.pressedID,
                         carriedID: presentation.carriedID
@@ -84,7 +77,7 @@ struct BrowserSidebarLibraryCornerLayer: View {
         let isTransferring = downloads.contains { $0.phase.isTransferring }
         if newCount > 0 || isTransferring {
             Color.clear
-                .frame(width: corner.width, height: corner.height)
+                .frame(width: region.control.width, height: region.control.height)
                 .overlay(alignment: .topTrailing) {
                     BrowserUtilityNotificationBadge(
                         count: newCount,
@@ -98,7 +91,7 @@ struct BrowserSidebarLibraryCornerLayer: View {
                         y: -BrowserUtilitySwitcherLayout.notificationBadgeOffset
                     )
                 }
-                .position(x: corner.midX, y: corner.midY)
+                .position(x: region.control.midX, y: region.control.midY)
         }
     }
 }

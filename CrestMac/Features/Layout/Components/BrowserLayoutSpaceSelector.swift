@@ -7,9 +7,9 @@ import SwiftUI
 ///
 /// A press opens the list and may travel into it to pick the Space it lets
 /// go over, as a menu's does. When it shows the name, as where its list
-/// opens, is the core's Space Selector's to say. As the shown Space changes, its crest and name
-/// roll to the new one, the way the Spaces lie, on the slide's own progress
-/// where the window's pages slide.
+/// opens, is the core's Space Selector's to say. As the shown Space changes,
+/// its crest and name roll to the new one, the way the Spaces lie, with the
+/// slide of the window's pages.
 struct BrowserLayoutSpaceSelector: View {
     // MARK: - Static Variables
 
@@ -25,19 +25,17 @@ struct BrowserLayoutSpaceSelector: View {
     let form: BrowserLayoutPieceForm
     let presentation: BrowserLayoutPlatePresentation
     let selectSpace: (UUID) -> Void
+    /// The slide between Spaces its crest and name roll with, or nil where
+    /// it stands still.
+    var swipe: BrowserLayoutSpaceSwipe?
     /// Whether it stands for the Selector in the layout editor, where it
     /// draws but does nothing.
     var isInEditor = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.spacePagerPresentation) private var pager
     @State private var isHovering = false
-    /// Where the pages' slide stands, which the crest and name roll with.
-    @State private var roll = BrowserLayoutSpaceRoll()
     /// Where the control stands in the window, which its list grows out of.
     @State private var frame = CGRect.zero
-    /// Whether the last change of Space went on along the Spaces' order.
-    @State private var rollsForward = true
 
     private var shown: BrowserSpaceIdentity? {
         browser.shownSpace.map(BrowserSpaceIdentity.init(space:))
@@ -78,13 +76,6 @@ struct BrowserLayoutSpaceSelector: View {
             if presentation.controlFrame.size == frame.size { presentation.controlMoved(to: frame) }
         }
         .frame(height: form.isRail ? BrowserLayoutPlan.unit : BrowserLayoutPlan.fieldHeight)
-        .onChange(of: browser.selectedSpaceID) { old, new in
-            let order = browser.availableSpaces.map(\.id)
-            rollsForward = (order.firstIndex(of: new) ?? 0) >= (order.firstIndex(of: old) ?? 0)
-        }
-        .onAppear { roll.connect(isInEditor ? nil : pager) }
-        .onChange(of: pager.map(ObjectIdentifier.init)) { roll.connect(isInEditor ? nil : pager) }
-        .onDisappear { roll.disconnect() }
         .accessibilityLabel(Text(LayoutPieceKind.spaceSelector.title))
         .accessibilityValue(Text(shown?.name ?? ""))
         .help(Text(LayoutPieceKind.spaceSelector.title))
@@ -147,28 +138,23 @@ struct BrowserLayoutSpaceSelector: View {
         .clipped()
     }
 
-    /// `content` for `space`, sliding in the way the Spaces lie as it
-    /// replaces the one before: `height` a Space, following the pages'
-    /// slide frame by frame where they slide, or on its own curve.
+    /// `content` for `space`, the shown one, or for the two Spaces a slide
+    /// has in view, one `height` below the other, as far along as the slide
+    /// is.
     private func rolling(
         _ space: BrowserSpaceIdentity, over height: CGFloat,
-        @ViewBuilder content: (BrowserSpaceIdentity) -> some View
+        @ViewBuilder content: @escaping (BrowserSpaceIdentity) -> some View
     ) -> some View {
-        ZStack {
-            if !reduceMotion, let between = roll.between, let first = identity(of: between.first),
-                let second = identity(of: between.second)
-            {
-                content(first).offset(y: -between.fraction * height)
-                content(second).offset(y: (1 - between.fraction) * height)
-            } else {
-                content(space)
-                    .id(space.id)
-                    .transition(
-                        reduceMotion || roll.isFollowing ? .identity : .push(from: rollsForward ? .bottom : .top))
+        let sample = reduceMotion ? nil : swipe?.sample
+        let ids = sample == nil ? [space.id] : swipe?.spaceIDs(shownID: space.id) ?? [space.id]
+        return ZStack {
+            ForEach(ids, id: \.self) { id in
+                if let identity = identity(of: id) {
+                    content(identity).offset(y: sample?.offset(of: id, step: height) ?? 0)
+                }
             }
         }
-        .animation(
-            roll.isFollowing ? nil : CrestMotion.spaceSwipe.unlessReducingMotion(reduceMotion), value: space.id)
+        .animation(swipe?.settleAnimation, value: sample)
     }
 
     /// Whether the field shows the Space's name beside its crest `width`

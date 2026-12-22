@@ -36,7 +36,7 @@ public sealed class LayoutPieceKind {
         symbol: "circle.grid.3x1",
         summary: "Close, minimize and zoom the window.",
         role: LayoutPieceRole.WindowControls,
-        isRequired: true, controlUnits: 2, foldPriority: 0, hasRailForm: false, keepsWindowCorner: true);
+        missing: LayoutProblem.MissingWindowButtons, controlUnits: 2, foldPriority: 0, hasRailForm: false, keepsWindowCorner: true);
 
     public static readonly LayoutPieceKind Back = new(name: "back", title: "Back",
         summary: "Goes back to the page before.",
@@ -88,7 +88,7 @@ public sealed class LayoutPieceKind {
     public static readonly LayoutPieceKind OpenTabs = new(name: "openTabs", title: "Open Tabs", symbol: "list.bullet.rectangle",
         summary: "The Space’s open tabs, folders and Split Views.",
         role: LayoutPieceRole.TabList,
-        isRequired: true, side: new(2, 4, 14, true), bar: new(5, 11, 40, true), sideColumns: 4, minimumWidth: 160,
+        missing: LayoutProblem.MissingOpenTabs, side: new(2, 4, 14, true), bar: new(5, 11, 40, true), sideColumns: 4, minimumWidth: 160,
         foldPriority: 0, isPerSpace: true);
 
     public static readonly LayoutPieceKind SpaceSwitcher = new(name: "spaceSwitcher", title: "Space Switcher",
@@ -146,7 +146,7 @@ public sealed class LayoutPieceKind {
     public static readonly LayoutPieceKind Widgets = new(name: "widgets", title: "Widgets", symbol: "rectangle.stack",
         summary: "What’s playing, a waiting update and other widgets, as one deck.",
         role: LayoutPieceRole.WidgetDeck,
-        isRequired: true, side: new(1, 1, 1, false), bar: new(4, 5, 8, false), sideColumns: 4, minimumWidth: 120,
+        missing: LayoutProblem.MissingWidgets, side: new(1, 1, 1, false), bar: new(4, 5, 8, false), sideColumns: 4, minimumWidth: 120,
         foldPriority: 8, isConditional: true, spansBarRows: true, hidesWhenEmpty: true);
 
     /// Empty room that pushes pieces apart, drawn only while editing. It is
@@ -243,7 +243,11 @@ public sealed class LayoutPieceKind {
     public string Summary { get; }
 
     /// Whether every layout keeps exactly one.
-    public bool IsRequired { get; }
+    public bool IsRequired => Missing is not null;
+
+    /// The rule a layout without the piece breaks, or null for a piece a
+    /// layout may leave out.
+    internal LayoutProblem? Missing { get; }
 
     /// Whether a layout may hold more than one.
     public bool AllowsMany { get; }
@@ -276,7 +280,7 @@ public sealed class LayoutPieceKind {
     public double MinimumWidth { get; }
 
     /// The order a full row folds pieces into its overflow menu: lower folds
-    /// first, and zero never folds.
+    /// first, and zero last of all.
     public int FoldPriority { get; }
 
     /// Whether the piece has a form for a rail, which draws it as an icon.
@@ -341,7 +345,7 @@ public sealed class LayoutPieceKind {
     #region Constructors
 
     private LayoutPieceKind(string name, string title, string summary, LayoutPieceRole role, string? symbol = null,
-        LayoutCommand? command = null, string? trailingSymbol = null, bool isRequired = false, bool allowsMany = false,
+        LayoutCommand? command = null, string? trailingSymbol = null, LayoutProblem? missing = null, bool allowsMany = false,
         int? controlUnits = null, LayoutSpan? side = null, LayoutSpan? rail = null, LayoutSpan? bar = null, int sideColumns = 0,
         double? minimumWidth = null, int foldPriority = 0, bool hasRailForm = true, bool isPerSpace = false,
         bool isConditional = false, bool holdsButtons = false, bool spansBarRows = false, bool hidesWhenEmpty = false,
@@ -360,7 +364,7 @@ public sealed class LayoutPieceKind {
         Role = role;
         Command = command;
         TrailingSymbol = trailingSymbol;
-        IsRequired = isRequired;
+        Missing = missing;
         AllowsMany = allowsMany;
         ControlUnits = controlUnits;
         Side = side;

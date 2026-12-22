@@ -26,6 +26,7 @@ enum CrestOpacity {
     static let darkSelectionBorder = 0.18
     static let chromeSurface = 0.055
     static let border = 0.12
+    static let shownGroupBorder = 0.22
     /// The hairline round a window Crest draws inside its own, such as
     /// setup's live window.
     static let windowOutline = 0.14

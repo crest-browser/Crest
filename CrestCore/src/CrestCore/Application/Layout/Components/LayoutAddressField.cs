@@ -110,21 +110,4 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
     }
 
     #endregion
-
-    #region Actions - Standing Down a Side
-
-    /// A field tall down a wide side, and a cell down a rail.
-    protected override double StandingHeight(bool inRail, int columns, LayoutColumnFacts facts) =>
-        inRail ? LayoutPieceKind.UnitPoints : LayoutPieceKind.FieldPoints;
-
-    public override double LeastColumnHeight(double height, bool inRail, double tabRowPitch) => height;
-
-    #endregion
-
-    #region Actions - Placing
-
-    public override LayoutPlacement Place(LayoutSlot slot) =>
-        Placed(slot, slot.Given.CenteredDown(LayoutPieceKind.FieldPoints), radius: slot.ChipRadius);
-
-    #endregion
 }

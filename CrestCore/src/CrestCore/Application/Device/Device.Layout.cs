@@ -110,14 +110,18 @@ internal sealed partial class Device {
         }
     }
 
-    /// The layout `preset` gives this device, its sidebar on the side the
-    /// person keeps it, as an editor draws it before it is chosen.
-    internal DeviceLayout PresetLayout(LayoutPreset preset) {
-        ArgumentNullException.ThrowIfNull(preset);
-        lock (gate) {
-            var primary = appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
-            var shown = ShownLayout();
-            return preset.Layout(primary, shown.Revision, shown).NamingHolds(appearance.Address.ShowsCopyUrlButton);
+    /// Every preset as it would lay this device out, its sidebar on the side
+    /// the person keeps it, and which the shown layout already is.
+    internal LayoutPresetOffers PresetOffers {
+        get {
+            lock (gate) {
+                var primary = appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
+                var shown = ShownLayout();
+                return new([.. LayoutPreset.All.Select(preset => {
+                    var layout = preset.Layout(primary, shown.Revision, shown).NamingHolds(appearance.Address.ShowsCopyUrlButton);
+                    return new LayoutPresetOffer(preset, layout, layout.ArrangesAlike(shown));
+                })]);
+            }
         }
     }
 

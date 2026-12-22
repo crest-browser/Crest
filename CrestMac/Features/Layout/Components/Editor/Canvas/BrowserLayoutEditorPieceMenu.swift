@@ -21,13 +21,13 @@ final class BrowserLayoutEditorPieceMenu: NSMenu {
                 add(
                     String(localized: "Grow"),
                     symbol: isAcross ? "arrow.left.and.right" : "arrow.up.and.down", isOn: piece.grows
-                ) { session.resize(piece.sized(grows: !piece.grows)) }
+                ) { session.resize(placement.growing(!piece.grows)) }
             }
             if span.maximum > span.minimum || span.grows {
                 add(
                     String(localized: "Default Size"), symbol: "arrow.counterclockwise", isOn: false,
-                    isEnabled: piece.units != span.standard || piece.grows
-                ) { session.resize(piece.sized(units: span.standard, grows: false, breadth: 0, weight: 1)) }
+                    isEnabled: session.canResetSize(piece)
+                ) { session.resetSize(piece) }
             }
         }
         guard !piece.kind.isRequired else { return }

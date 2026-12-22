@@ -286,7 +286,16 @@ struct BrowserLayoutEditorSettingsColumn: View {
         let edge = side.region.edge
         header(symbol: edge.symbol, title: edge.title, detail: Text(verbatim: readout(of: side, in: plan)))
         section("Width") {
-            note("Drag its handle. Its columns follow the width; narrow enough, it becomes a rail.")
+            Stepper {
+                Text(readout(of: side, in: plan))
+                    .font(CrestTypography.label)
+                    .monospacedDigit()
+            } onIncrement: {
+                session.stepEdge(edge, from: width(of: side, in: plan), back: false)
+            } onDecrement: {
+                session.stepEdge(edge, from: width(of: side, in: plan), back: true)
+            }
+            note("Or drag its handle. Its columns follow the width; narrow enough, it becomes a rail.")
         }
         section("Edge") {
             Picker("Edge", selection: Binding(get: { edge }, set: { if $0 != edge { session.mirror() } })) {
@@ -310,25 +319,24 @@ struct BrowserLayoutEditorSettingsColumn: View {
         let edge = bar.region.edge
         let holdsWindowButtons = BrowserLayoutPlan.startsWithWindowButtons(bar.region.items)
         header(symbol: edge.symbol, title: edge.title, detail: Text(verbatim: readout(of: bar)))
-        if let shown = session.shown {
-            let least = BrowserLayoutEdit.leastRows(of: edge, in: shown)
-            section("Rows") {
-                Picker(
-                    "Rows",
-                    selection: Binding(get: { bar.rows.count }, set: { session.setRows(of: edge, $0) })
-                ) {
-                    ForEach(1...LayoutEdge.maximumBarRows, id: \.self) { rows in
-                        Text(verbatim: rows.formatted()).tag(rows)
-                            .selectionDisabled(rows < least)
-                    }
+        // A bar keeps a row for each that holds pieces.
+        let least = bar.rows.filter(BrowserLayoutPlan.holdsPieces).count
+        section("Rows") {
+            Picker(
+                "Rows",
+                selection: Binding(get: { bar.rows.count }, set: { session.setRows(of: edge, $0) })
+            ) {
+                ForEach(1...LayoutEdge.maximumBarRows, id: \.self) { rows in
+                    Text(verbatim: rows.formatted()).tag(rows)
+                        .selectionDisabled(rows < least)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                note(
-                    bar.rows.count < LayoutEdge.maximumBarRows
-                        ? "Pieces past its end wrap onto a second row while the window is narrow."
-                        : "Pieces past its end fold into More.")
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            note(
+                bar.rows.count < LayoutEdge.maximumBarRows
+                    ? "Pieces past its end wrap onto a second row while the window is narrow."
+                    : "Pieces past its end fold into More.")
         }
         option(
             "Hide Until Pointed At",
@@ -541,12 +549,16 @@ struct BrowserLayoutEditorSettingsColumn: View {
     /// it is a rail.
     private func readout(of side: BrowserLayoutPlan.Side, in plan: BrowserLayoutPlan) -> String {
         guard !side.isRail else { return String(localized: "Rail") }
-        let width =
-            side.region.edge == plan.primary?.region.edge
-            ? plan.primaryWidth(keeping: model.sidebarWidth) : plan.secondaryWidth
+        let width = width(of: side, in: plan)
         let columns = BrowserLayoutGrid(width: width).count
         let readout = AttributedString(localized: "\(Int(width.rounded())) pt · ^[\(columns) column](inflect: true)")
         return String(readout.characters)
+    }
+
+    /// How wide `side` stands in the window.
+    private func width(of side: BrowserLayoutPlan.Side, in plan: BrowserLayoutPlan) -> CGFloat {
+        side.region.edge == plan.primary?.region.edge
+            ? plan.primaryWidth(keeping: model.sidebarWidth) : plan.secondaryWidth
     }
 
     private func readout(of bar: BrowserLayoutPlan.Bar) -> String {

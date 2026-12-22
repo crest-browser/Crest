@@ -20,10 +20,4 @@ internal sealed class LayoutFlexibleSpace(LayoutPiece piece) : LayoutComponent(p
     protected override bool GrowsAcrossRow => true;
 
     #endregion
-
-    #region Actions - Placing
-
-    public override LayoutPlacement Place(LayoutSlot slot) => Placed(slot, slot.Given, radius: 0);
-
-    #endregion
 }

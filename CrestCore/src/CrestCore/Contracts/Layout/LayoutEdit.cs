@@ -20,20 +20,48 @@ public sealed record LayoutPinRows(int Requested, double MinimumTileWidth, doubl
 }
 
 /// What a layout edit needs of the device beyond the layout: the gap the
-/// person's columns stand apart and their pinned tiles' rows.
-public sealed record LayoutEditFacts(double ColumnGap, LayoutPinRows PinRows) {
+/// person's columns stand apart, their pinned tiles' rows, and how wide the
+/// window draws a wide sidebar, which each window keeps for itself.
+public sealed record LayoutEditFacts(double ColumnGap, LayoutPinRows PinRows, double? SidebarWidth = null) {
+    #region Static Variables
+
+    /// What stands for a person's own sizes where none are known, as a kept
+    /// layout is repaired before any window opens.
+    internal static LayoutEditFacts Designed { get; } = new(LayoutGrid.DesignedGap, new(Requested: 4, MinimumTileWidth: 48,
+        TileSpacing: LayoutGrid.DesignedGap, TileInset: 0));
+
+    #endregion
+
     #region Actions - Counting
 
     /// How many columns a side `width` wide holds: one down a rail.
     public int Columns(double width) => LayoutEdge.IsRailWidth(width) ? 1 : LayoutGrid.Across(width, ColumnGap).Count;
 
+    /// How wide a side of its own as wide as `breadth` columns of one
+    /// `sideWidth` wide would stand, or `sideWidth` where none are named.
+    internal double Reach(int breadth, double sideWidth) =>
+        breadth > 0 ? Math.Min(sideWidth, LayoutGrid.Across(sideWidth, ColumnGap).Span(breadth) + 2 * LayoutGrid.Inset) : sideWidth;
+
+    /// How wide `region`, a side of `layout`, stands in the window: a wide
+    /// sidebar as the window keeps it, and any other as the layout says.
+    internal double Width(LayoutRegion region, DeviceLayout layout) =>
+        SidebarWidth is { } width && !region.IsRail && region.Edge == layout.Sidebar?.Edge ? width : region.Extent;
+
     #endregion
+}
+
+/// How a piece stood before it moved: whether alone down a side's column,
+/// and the cells it held where its size counts them. One new to the layout
+/// stood nowhere.
+internal sealed record LayoutStanding(bool InSideColumn, int? Cells) {
+    public static LayoutStanding Nowhere { get; } = new(InSideColumn: false, Cells: null);
 }
 
 /// Where a piece lands, as it sizes itself there: alone down a side's
 /// column or in a row, down a rail, holding `Cells` where its size counts
-/// them, beside a side `SideWidth` wide where it lands down one.
-internal sealed record LayoutLanding(bool InSideColumn, bool InRail, int? Cells, double? SideWidth);
+/// them, beside a side `SideWidth` wide where it lands down one, and whether
+/// it `StoodInColumn` before, whose columns its breadth counts.
+internal sealed record LayoutLanding(bool InSideColumn, bool InRail, int? Cells, double? SideWidth, bool StoodInColumn);
 
 /// A layout as an edit leaves it, and the first rule it breaks, or none
 /// where the device may keep it.
@@ -70,7 +98,7 @@ public sealed record AddLayoutPiece(LayoutPieceKind Kind, Guid Id) : LayoutEdit 
         // place's standard size.
         var piece = new LayoutPiece(Id, Kind, Units: 0, Grows: false);
         return layout.Places(piece).Select(target => layout.Moving(piece, target, facts))
-            .FirstOrDefault(candidate => check(candidate) is null) ?? layout;
+            .FirstOrDefault(candidate => candidate != layout && check(candidate) is null) ?? layout;
     }
 }
 
@@ -89,6 +117,13 @@ public sealed record RemoveLayoutPiece(Guid Id) : LayoutEdit {
 public sealed record SizeLayoutPiece(Guid Id, int Units, bool Grows, int Breadth, int Lead) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.Sizing(Id, Units, Grows, Breadth, Lead, facts);
+}
+
+/// The piece `Id` at the size it starts with where it stands, taking the
+/// width it is left and an even share of the room.
+public sealed record ResetLayoutPieceSize(Guid Id) : LayoutEdit {
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.ResettingSize(Id, facts);
 }
 
 /// The pieces `Id` and `OtherId`, which grow side by side, splitting the
@@ -121,13 +156,6 @@ public sealed record SetLayoutHeldButton(Guid Id, bool Leads, bool ShowsOnHover)
 public sealed record OpenLayoutEdge(LayoutEdge Edge, double Extent) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.Opening(Edge, LayoutGrid.SettledSideWidth(Extent, facts.ColumnGap));
-}
-
-/// The layout turned round: each side on the window's other side, its
-/// corners with it.
-public sealed record MirrorLayout : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.Mirrored();
 }
 
 /// The side along `Edge` as wide as it settles nearest `Extent`: a rail,

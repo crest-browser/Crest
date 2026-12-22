@@ -6,6 +6,12 @@ namespace CrestCore.Contracts;
 /// each as tall as it is, what grows sharing what is left, and where the
 /// side runs short, what grows giving way first, then the tallest.
 public sealed record PlaceColumn(IReadOnlyList<LayoutBlockMeasure> Blocks, double Room) : Query<LayoutColumnPlacement> {
+    #region Variables
+
+    internal override bool AnsweredUnderLock => false;
+
+    #endregion
+
     #region Actions - Answering
 
     internal override LayoutColumnPlacement Answer(CrestApp app) => new LayoutColumnShare(Blocks).Share(Room);

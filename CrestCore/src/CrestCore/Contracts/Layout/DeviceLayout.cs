@@ -48,7 +48,7 @@ public sealed record LayoutRegion(LayoutEdge Edge, double Extent, bool AutoHides
     /// wide for.
     internal bool StartsWithWindowButtons() {
         if (Edge.IsSide ? Extent < LayoutEdge.WideMinimumWidth : Edge != LayoutEdge.Top) return false;
-        return Items.FirstOrDefault() is LayoutRow { Items: [LayoutPiece { Kind: var kind }, ..] } && kind == LayoutPieceKind.WindowButtons;
+        return Items.FirstOrDefault() is LayoutRow { StartsWithWindowButtons: true };
     }
 
     /// The region without a side's empty rows of buttons, and a bar's
@@ -98,8 +98,7 @@ public sealed record LayoutCornerRegion(LayoutCorner Corner, LayoutCornerOwner O
     /// Whether the window buttons stand first in this corner, a top one of
     /// its own.
     internal bool StartsWithWindowButtons() =>
-        Owner.HoldsPieces && Corner.Bar == LayoutEdge.Top && Items.FirstOrDefault() is LayoutPiece { Kind: var kind }
-            && kind == LayoutPieceKind.WindowButtons;
+        Owner.HoldsPieces && Corner.Bar == LayoutEdge.Top && Items.FirstOrDefault()?.IsWindowButtons == true;
 
     #endregion
 
@@ -149,6 +148,16 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
     public LayoutCornerRegion Corner(LayoutCorner corner) =>
         Corners.FirstOrDefault(held => held.Corner == corner) ?? new(corner, LayoutCornerOwner.Side, []);
 
+    /// The side the window's sidebar stands on: the one holding the open
+    /// tabs, or else the first side open. Null in a layout with no side.
+    internal LayoutRegion? Sidebar {
+        get {
+            var sides = Regions.Where(region => region.Edge.IsSide && region.IsOpen).ToList();
+            return sides.FirstOrDefault(region =>
+                region.Items.SelectMany(item => item.Pieces()).Any(piece => piece.Kind == LayoutPieceKind.OpenTabs)) ?? sides.FirstOrDefault();
+        }
+    }
+
     /// Every piece the layout holds, in edge order, then its corners'.
     internal IEnumerable<LayoutPiece> Pieces() =>
         Regions.SelectMany(region => region.Items.SelectMany(item => item.Pieces()))
@@ -181,9 +190,7 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
         foreach (var corner in Corners)
             if (corner.Problem(this, kinds, identities) is { } problem) return problem;
         if (kinds.GroupBy(kind => kind).Any(group => !group.Key.AllowsMany && group.Count() > 1)) return LayoutProblem.RepeatedPiece;
-        if (!kinds.Contains(LayoutPieceKind.OpenTabs)) return LayoutProblem.MissingOpenTabs;
-        if (!kinds.Contains(LayoutPieceKind.WindowButtons)) return LayoutProblem.MissingWindowButtons;
-        if (!kinds.Contains(LayoutPieceKind.Widgets)) return LayoutProblem.MissingWidgets;
+        if (LayoutPieceKind.All.FirstOrDefault(kind => kind.IsRequired && !kinds.Contains(kind)) is { } left) return left.Missing;
         // A rail draws the address field as a search button, which shows no
         // site's requests. A field that names the buttons it holds shows
         // them through the Site Controls it holds, which count as placed.
@@ -231,6 +238,36 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
 
     #endregion
 
+    #region Actions - Comparing
+
+    /// Whether this layout and `other` place the same pieces alike: each edge
+    /// a rail or wide, hiding alike and holding the same kinds at the same
+    /// sizes in order, and each corner held alike, whatever their identities
+    /// and the exact widths of their sides.
+    internal bool ArrangesAlike(DeviceLayout other) {
+        var (own, others) = (Arrangement(), other.Arrangement());
+        return own.Regions.SequenceEqual(others.Regions) && own.Corners.SequenceEqual(others.Corners);
+    }
+
+    /// The layout with no identities and every wide side as wide as another.
+    private DeviceLayout Arrangement() {
+        static LayoutItem Plain(LayoutItem item) => item switch {
+            LayoutPiece piece => piece with { Id = Guid.Empty, Holds = piece.Holds is null ? null : [.. piece.Holds.Select(held => held with { Id = Guid.Empty })] },
+            LayoutRow row => row with { Id = Guid.Empty, Items = [.. row.Items.Select(Plain)] },
+            _ => item
+        };
+        return this with {
+            Regions = [.. LayoutEdge.All.Select(Region).Select(region => region with {
+                Extent = !region.Edge.IsSide || !region.IsOpen ? region.Extent
+                    : region.IsRail ? LayoutEdge.RailMinimumWidth : LayoutEdge.StandardSideWidth,
+                Items = [.. region.Items.Select(Plain)]
+            })],
+            Corners = [.. LayoutCorner.All.Select(Corner).Select(corner => corner with { Items = [.. corner.Items.Select(Plain)] })]
+        };
+    }
+
+    #endregion
+
     #region Actions - Held buttons
 
     /// This layout with each address field that names no buttons of its own
@@ -248,53 +285,32 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
 
     #region Actions - Compatibility
 
-    /// The layout today's settings describe, at `revision`: the sidebar on
-    /// its side holding the window buttons, navigation, address field,
-    /// pinned extensions, pins,
-    /// the Space's title over its tabs, the widgets, and the Library, Space
-    /// switcher and Space manager, or with the address bar on top, a top bar holding navigation
-    /// and the field. A top bar beside a sidebar on the right starts with
-    /// the window buttons, which stay in the window's left corner. Its
-    /// pieces keep the same identities each time, so an editor's changes
-    /// stay attached to them.
+    /// The layout today's settings describe, at `revision`: today's chrome
+    /// (`LayoutPreset.Today`), the sidebar on its side and the address field
+    /// in it or across the top. Its pieces keep the same identities each
+    /// time, so an editor's changes stay attached to them.
     public static DeviceLayout Compatible(DeviceAppearance appearance, long revision) {
         ArgumentNullException.ThrowIfNull(appearance);
         var primary = appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
-        var other = primary == LayoutEdge.Leading ? LayoutEdge.Trailing : LayoutEdge.Leading;
-        var onTop = appearance.AddressBarPlacement.ShowsBarInPageCards;
-        var barHoldsWindowButtons = onTop && appearance.SidebarOnRight;
-        List<LayoutItem> lights = barHoldsWindowButtons ? [] : [Piece(LayoutPieceKind.WindowButtons)];
-        lights.AddRange([Piece(LayoutPieceKind.SidebarButton), LayoutPieceKind.FlexibleSpace.Placed(LayoutFixedIds.LightsSpace, inSideColumn: false)]);
-        if (!onTop) lights.AddRange([Piece(LayoutPieceKind.Back), Piece(LayoutPieceKind.Forward), Piece(LayoutPieceKind.Reload)]);
-        List<LayoutItem> side = [new LayoutRow(LayoutFixedIds.LightsRow, [.. lights])];
-        if (!onTop) {
-            side.AddRange([
-                Piece(LayoutPieceKind.AddressField, inSideColumn: true), Piece(LayoutPieceKind.PinnedExtensions, inSideColumn: true)
-            ]);
-        }
-        side.AddRange([
-            Piece(LayoutPieceKind.PinnedTabs, inSideColumn: true), Piece(LayoutPieceKind.OpenTabs, inSideColumn: true),
-            Piece(LayoutPieceKind.Widgets, inSideColumn: true),
-            new LayoutRow(LayoutFixedIds.FootRow, [Piece(LayoutPieceKind.Library), Piece(LayoutPieceKind.SpaceSwitcher), Piece(LayoutPieceKind.SpaceManager)])
-        ]);
-        List<LayoutItem> bar = barHoldsWindowButtons ? [Piece(LayoutPieceKind.WindowButtons)] : [];
-        bar.AddRange([
-            Piece(LayoutPieceKind.Back), Piece(LayoutPieceKind.Forward), Piece(LayoutPieceKind.Reload),
-            Piece(LayoutPieceKind.AddressField), Piece(LayoutPieceKind.PinnedExtensions)
-        ]);
-        List<LayoutItem> top = onTop ? [new LayoutRow(LayoutFixedIds.BarRow, [.. bar])] : [];
+        var today = LayoutPreset.Today(primary, fieldOnTop: appearance.AddressBarPlacement.ShowsBarInPageCards);
         return new(CurrentSchema, revision, IsCustomized: false, IsReadOnly: false, [
-            new(primary, LayoutEdge.StandardSideWidth, false, side),
-            new(LayoutEdge.Top, top.Count, false, top),
-            new(LayoutEdge.Bottom, 0, false, []),
-            new(other, 0, false, [])
+            .. LayoutEdge.All.Select(edge => today.FirstOrDefault(region => region.Edge == edge) is { } region
+                ? region with { Items = [.. region.Items.Select((item, index) => Compatible(item, region, index))] }
+                : new LayoutRegion(edge, 0, false, []))
         ], []);
     }
 
-    /// The compatible layout's piece of `kind`, which keeps its identity
-    /// every time it is made.
-    private static LayoutPiece Piece(LayoutPieceKind kind, bool inSideColumn = false) =>
-        kind.Placed(LayoutFixedIds.Compatible(kind), inSideColumn);
+    /// `item`, standing `index` places into `region` of today's chrome, with
+    /// the identity it keeps every time it is made.
+    private static LayoutItem Compatible(LayoutItem item, LayoutRegion region, int index) => item switch {
+        LayoutPiece piece => piece with { Id = LayoutFixedIds.Compatible(piece.Kind) },
+        LayoutRow row => row with {
+            Id = !region.Edge.IsSide ? LayoutFixedIds.BarRow : index == 0 ? LayoutFixedIds.LightsRow : LayoutFixedIds.FootRow,
+            Items = [.. row.Items.Select(held => held is LayoutPiece { Kind.Role.IsEmptyRoom: true } room
+                ? room with { Id = LayoutFixedIds.LightsSpace } : Compatible(held, region, index))]
+        },
+        _ => item
+    };
 
     #endregion
 

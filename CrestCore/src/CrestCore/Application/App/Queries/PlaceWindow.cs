@@ -7,6 +7,12 @@ namespace CrestCore.Contracts;
 /// page. Nothing changes, so a window asks on every frame of a resize, and
 /// the layout editor asks for the layout it draws.
 public sealed record PlaceWindow(DeviceLayout Layout, WindowFacts Facts) : Query<WindowPlacement> {
+    #region Variables
+
+    internal override bool AnsweredUnderLock => false;
+
+    #endregion
+
     #region Actions - Answering
 
     internal override WindowPlacement Answer(CrestApp app) => new WindowLayoutPass(Layout, Facts).Run();

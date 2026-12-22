@@ -7,6 +7,12 @@ namespace CrestCore.Contracts;
 /// `PinCount` pinned tabs and `ExtensionPins` pinned extensions.
 public sealed record MeasureAcross(IReadOnlyList<LayoutPiece> Pieces, LayoutGridFacts Grid, int Lines, int PinCount,
     int ExtensionPins) : Query<LayoutAcrossMeasures> {
+    #region Variables
+
+    internal override bool AnsweredUnderLock => false;
+
+    #endregion
+
     #region Actions - Answering
 
     internal override LayoutAcrossMeasures Answer(CrestApp app) =>

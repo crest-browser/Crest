@@ -11,9 +11,6 @@ namespace CrestCore.Application;
 internal abstract class LayoutButtonList(LayoutButtonListFacts facts) {
     #region Static Variables
 
-    /// How wide a list stands beside a rail, and at most dropped from a bar.
-    private const double ApartWidth = 300;
-
     /// The room kept between a list and its region's ends.
     protected static double Margin => DesignSpacing.Small.Points;
 
@@ -25,8 +22,9 @@ internal abstract class LayoutButtonList(LayoutButtonListFacts facts) {
 
     protected LayoutFrame Control => facts.Control;
 
-    /// Whether the list drops from its button, in a bar or the address field.
-    protected bool Drops => facts.InBar;
+    /// Whether the list drops clear of its button, in a bar or the address
+    /// field, rather than standing over it.
+    protected virtual bool Drops => facts.InBar;
 
     /// Whether the list opens beside its button's rail.
     protected bool IsBeside => !Drops && facts.Form.IsRail;
@@ -35,10 +33,13 @@ internal abstract class LayoutButtonList(LayoutButtonListFacts facts) {
     /// region, as from a foot or a bottom bar, rather than down.
     protected bool GrowsUp => Control.MidY > facts.Height / 2;
 
+    /// How wide the list stands beside a rail, and at most dropped from a bar.
+    protected virtual double ApartWidth => 300;
+
     /// How wide the list stands: its set width beside a rail, at most that
     /// within the region's margins dropped from a bar, and otherwise across
     /// the side.
-    protected double Width =>
+    protected virtual double Width =>
         IsBeside ? ApartWidth
         : Drops ? Math.Min(ApartWidth, Math.Max(Control.Width, facts.Width - (2 * Margin)))
         : Math.Max(Control.Width, facts.Width - (2 * Margin));
@@ -49,11 +50,20 @@ internal abstract class LayoutButtonList(LayoutButtonListFacts facts) {
     protected double X {
         get {
             if (IsBeside) return facts.OpensTrailing ? Control.MaxX + Margin : Control.X - Margin - Width;
-            if (!Drops) return Margin;
-            var along = Control.MidX > facts.Width / 2 ? Control.MaxX - Width : Control.X;
-            return Math.Min(Math.Max(Margin, along), Math.Max(Margin, facts.Width - Margin - Width));
+            return Drops ? Within(Control.MidX > facts.Width / 2 ? Control.MaxX - Width : Control.X) : AlongSide;
         }
     }
+
+    /// Where the list's leading edge stands where it neither drops nor opens
+    /// beside a rail: in from the side it spans.
+    protected virtual double AlongSide => Margin;
+
+    #endregion
+
+    #region Actions - Placing
+
+    /// `x` as far as the list's width leaves it within the region's margins.
+    protected double Within(double x) => Math.Min(Math.Max(Margin, x), Math.Max(Margin, facts.Width - Margin - Width));
 
     #endregion
 }

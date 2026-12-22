@@ -20,16 +20,19 @@ struct BrowserLayoutPinsMenu: View {
         }
         let pins = open?.shownPins ?? []
         Menu {
-            ForEach(pins) { tab in
-                Button(tab.title, systemImage: folded.kind.symbol) {
-                    guard let assignment,
-                        model.browser.presentedUnlockedSpace(matching: assignment, accessController: model.spaceAccess)
-                            != nil
-                    else { return }
-                    model.browser.selectTab(tab.id)
-                    model.pages.select()
+            Group {
+                ForEach(pins) { tab in
+                    Button(tab.title, systemImage: folded.kind.symbol) {
+                        guard let assignment,
+                            model.browser.presentedUnlockedSpace(
+                                matching: assignment, accessController: model.spaceAccess) != nil
+                        else { return }
+                        model.browser.selectTab(tab.id)
+                        model.pages.select()
+                    }
                 }
             }
+            .crestMenuActionLabelStyle()
         } label: {
             Label(folded.title, systemImage: folded.kind.symbol)
         }

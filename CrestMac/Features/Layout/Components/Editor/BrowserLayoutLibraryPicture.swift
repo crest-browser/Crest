@@ -24,7 +24,9 @@ struct BrowserLayoutLibraryPicture: View {
                 if let corner {
                     GeometryReader { proxy in
                         BrowserSidebarLibraryCornerLayer(
-                            context: context.sidebar, corner: proxy[corner.bounds], space: proxy.size,
+                            context: context.sidebar,
+                            region: BrowserLayoutListRegion(
+                                control: proxy[corner.bounds], form: corner.form, in: proxy),
                             presentation: quietFlyout)
                     }
                 }

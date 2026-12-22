@@ -17,13 +17,16 @@ internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, int colu
     /// The items in lines, each with the share of what the side has left
     /// that it takes beside the other lines that grow.
     public LayoutSideLines Lines() => new([.. Placed().Select(line => new LayoutSideLine(
-        [.. line.Select(place => new LayoutLinePlace(place.Item.Id, place.First, place.Columns))], Weight(line)))]);
+        [.. line.Select(place => new LayoutLinePlace(place.Item.Id, place.First, place.Columns))], Weight(line), IsBand(line)))]);
 
     /// The share of what a wide side has left that `line` takes beside the
     /// other lines that grow: the largest of those of its pieces that grow.
     private static int Weight(IReadOnlyList<Place> line) =>
         line.Select(place => (place.Item as LayoutPiece)?.Component).OfType<LayoutComponent>()
             .Where(component => component.GrowsDown(inRail: false)).Select(component => component.Weight).DefaultIfEmpty(1).Max();
+
+    /// Whether `line` is a row's band, across a wide side.
+    private bool IsBand(IReadOnlyList<Place> line) => !inRail && line[0].Item is LayoutRow;
 
     #endregion
 
@@ -39,7 +42,7 @@ internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, int colu
             var count = Math.Max(1, row.Pieces().Count());
             var height = inRail ? LayoutPieceKind.Span(count) : LayoutPieceKind.RowPoints;
             return new([new(row.Id, line[0].First, line[0].Columns, height, Grows: false)], IsRow: true, height, height, Grows: false,
-                IsBand: !inRail, Weight: 1);
+                IsBand(line), Weight: 1);
         }
         var placed = line.Select(place => (place, component: (place.Item as LayoutPiece)?.Component)).ToList();
         var places = placed.Select(entry => new LayoutColumnPlace(entry.place.Item.Id, entry.place.First, entry.place.Columns,
@@ -50,6 +53,18 @@ internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, int colu
         var components = placed.Select(entry => entry.component).OfType<LayoutComponent>().ToList();
         return new(places, IsRow: false, tallest, least, components.Any(component => component.GrowsDown(inRail)), IsBand: false,
             Weight(line));
+    }
+
+    /// The room round the blocks down a side. A row's band keeps the room
+    /// round its cells itself, as the Space's pages do; every other block
+    /// stands `gap` from what it meets. A side under the window's title bar
+    /// that doesn't start with a row of buttons, or is a rail, leaves that
+    /// row's band empty, so the window moves by it.
+    internal static LayoutSideRoom Room(IReadOnlyList<bool> bands, bool inRail, bool reachesTop, bool startsWithRow, double gap) {
+        var clearsTitle = reachesTop && (inRail || !startsWithRow);
+        var top = clearsTitle ? LayoutPieceKind.RowPoints : bands.FirstOrDefault() ? 0 : gap;
+        var between = bands.Zip(bands.Skip(1), (above, below) => above || below ? 0 : gap);
+        return new(top, [.. between], bands.LastOrDefault() ? 0 : gap, clearsTitle);
     }
 
     /// The items in lines: each alone down a rail; across a wide side, the

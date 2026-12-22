@@ -31,6 +31,8 @@ final class BrowserRootModel {
     /// Where a Space swipe stands, for the layout's pieces that slide with
     /// it across a bar or down a rail.
     let layoutSwipe = BrowserLayoutSpaceSwipe()
+    /// The plans the window last drew its layout from.
+    let plans = BrowserLayoutPlans()
     /// The selection the layout glides between its pinned tiles and open
     /// tabs' chips, over the window.
     let layoutSelection = BrowserLayoutSelection()
@@ -169,8 +171,9 @@ final class BrowserRootModel {
         layoutSwipe.connect(chrome.spacePagerPresentation) { [weak browser] in browser?.shownSpace?.id }
         // The window's layout says how many pins it has room for.
         browser.pinnedTabsRoom = { [weak self] in
-            guard let self else { return nil }
-            return layoutPlan.pinsHeld(sidebarWidth: sidebarWidth)
+            guard let self, let layout = browser.core.state.deviceLayout else { return nil }
+            return try? browser.core.query(
+                CountPinsHeld(layout: layout, facts: .current(sidebarWidth: sidebarWidth)))
         }
     }
 
@@ -675,7 +678,7 @@ extension BrowserRootModel {
     func commandPaletteHandoff(reduceMotion: Bool) -> BrowserCommandPaletteHandoff {
         .resolve(
             isPaletteShown: isCommandPaletteShown,
-            isFieldOnScreen: layoutPlan.showsAddressField(sidebarShown: sidebarPresentation.showsSidebar),
+            isFieldOnScreen: windowPlan.showsAddressField(sidebarShown: sidebarPresentation.showsSidebar),
             animates: BrowserCommandSurfaceMorph.animatesCommandPalette(reduceMotion: reduceMotion)
         )
     }

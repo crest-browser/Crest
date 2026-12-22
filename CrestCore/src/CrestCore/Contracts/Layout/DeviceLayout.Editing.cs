@@ -29,11 +29,29 @@ public sealed partial record DeviceLayout {
 
     /// The layout with `piece` taken from wherever it stands and put at
     /// `target`, sized as it starts there: the piece as the layout holds
-    /// it, where it holds one, so a move changes nothing else of it.
+    /// it, where it holds one, so a move changes nothing else of it. The
+    /// layout stays as it is where it no longer has the target.
     internal DeviceLayout Moving(LayoutPiece piece, LayoutTarget target, LayoutEditFacts facts) {
         var own = Pieces().FirstOrDefault(placed => placed.Id == piece.Id) ?? piece;
-        var cells = own.Component.CellsHeld(this, facts);
-        return target.Receiving(own, Removing(piece.Id).Layout, facts, cells);
+        return target.Receiving(own, Removing(piece.Id).Layout, facts, Standing(own, facts)) ?? this;
+    }
+
+    /// How `piece` stands in the layout: alone down a side or in a row, with
+    /// the cells it holds there, or nowhere.
+    private LayoutStanding Standing(LayoutPiece piece, LayoutEditFacts facts) {
+        if (Pieces().All(placed => placed.Id != piece.Id)) return LayoutStanding.Nowhere;
+        var side = Regions.FirstOrDefault(region => region.Edge.IsSide && region.Items.Contains(piece));
+        var width = side is null ? 0 : facts.Width(side, this);
+        return new(side is not null, piece.Component.CellsHeld(side is not null, width, facts));
+    }
+
+    /// How many pinned tabs the layout has room for: as many as its Pinned
+    /// Tabs hold where they stand, or every one a Space may pin while they
+    /// grow, where the layout shows none, and until the person customizes it.
+    internal int PinsHeld(LayoutEditFacts facts) {
+        if (!IsCustomized || Pieces().FirstOrDefault(piece => piece.Kind == LayoutPieceKind.PinnedTabs) is not { Grows: false } pins)
+            return TabPlacement.PinnedCapacity;
+        return Math.Min(TabPlacement.PinnedCapacity, Standing(pins, facts).Cells ?? pins.Units);
     }
 
     /// The layout without the piece `id`, and the piece it took: one the
@@ -137,8 +155,7 @@ public sealed partial record DeviceLayout {
     private LayoutPiece? SideWindowButtons(LayoutEdge edge) {
         var region = Region(edge);
         if (region.Extent <= 0) return null;
-        return region.Items.FirstOrDefault() is LayoutRow { Items: [LayoutPiece { Kind: var kind } piece, ..] }
-            && kind == LayoutPieceKind.WindowButtons ? piece : null;
+        return region.Items.FirstOrDefault() is LayoutRow { StartsWithWindowButtons: true, Items: [LayoutPiece piece, ..] } ? piece : null;
     }
 
     /// The layout with `items` in the bar along `edge`'s row nearest the
@@ -154,7 +171,7 @@ public sealed partial record DeviceLayout {
             var (found, at) = edge == LayoutEdge.Top ? rows[0] : rows[^1];
             var row = (LayoutRow)found;
             List<LayoutItem> all = atStart ? [.. items, .. row.Items] : [.. row.Items, .. items];
-            var joined = all.Where(IsWindowButtons).Concat(all.Where(item => !IsWindowButtons(item))).ToList();
+            var joined = all.Where(item => item.IsWindowButtons).Concat(all.Where(item => !item.IsWindowButtons)).ToList();
             var regionItems = region.Items.ToList();
             regionItems[at] = row with { Items = joined };
             return region with { Items = regionItems };
@@ -173,8 +190,6 @@ public sealed partial record DeviceLayout {
             }
             return region with { Items = regionItems };
         });
-
-    private static bool IsWindowButtons(LayoutItem item) => item is LayoutPiece { Kind: var kind } && kind == LayoutPieceKind.WindowButtons;
 
     #endregion
 
@@ -207,12 +222,22 @@ public sealed partial record DeviceLayout {
         return breadth > 0 && layout.ReachesSideEnd(id, facts) ? layout.Resizing(sized with { Breadth = 0 }) : layout;
     }
 
+    /// The layout with the piece `id` as it starts where it stands.
+    internal DeviceLayout ResettingSize(Guid id, LayoutEditFacts facts) {
+        if (Pieces().FirstOrDefault(piece => piece.Id == id) is not { } piece) return this;
+        var side = Regions.FirstOrDefault(region => region.Edge.IsSide && region.Items.Contains(piece));
+        var landing = new LayoutLanding(InSideColumn: side is not null, InRail: side?.IsRail == true, Cells: null,
+            side is null ? null : facts.Width(side, this), StoodInColumn: false);
+        // A size no place allows, so it takes the place's own.
+        return Resizing((piece with { Units = 0, Grows = false, Weight = 1 }).Component.Landing(landing, facts));
+    }
+
     /// Whether the piece `id`, standing down a wide side, reaches the
     /// side's last column.
     private bool ReachesSideEnd(Guid id, LayoutEditFacts facts) {
         if (Regions.FirstOrDefault(region => region.Edge.IsSide && !region.IsRail && region.Items.Any(item => item.Id == id)) is not { } side)
             return false;
-        var columns = facts.Columns(side.Extent);
+        var columns = facts.Columns(facts.Width(side, this));
         var place = new LayoutSideColumn(side.Items, columns, inRail: false).Lines().Lines
             .SelectMany(line => line.Places).FirstOrDefault(place => place.ItemId == id);
         return place is not null && place.First + place.Columns >= columns;
@@ -247,7 +272,7 @@ public sealed partial record DeviceLayout {
     /// wide side to a rail or back, each piece keeps what it holds.
     internal DeviceLayout SettingWidth(LayoutEdge edge, double extent, LayoutEditFacts facts) =>
         Revising(edge, region => region with {
-            Items = [.. region.Items.Select(item => item is LayoutPiece piece ? piece.Component.Refitted(region.Extent, extent, facts) : item)],
+            Items = [.. region.Items.Select(item => item is LayoutPiece piece ? piece.Component.Refitted(facts.Width(region, this), extent, facts) : item)],
             Extent = extent,
         });
 
@@ -259,11 +284,11 @@ public sealed partial record DeviceLayout {
         if (edge.IsSide) return this;
         return Revising(edge, region => {
             var kept = region.Items.OfType<LayoutRow>().ToList();
-            var count = Math.Min(Math.Max(rows, kept.Count(HoldsPieces)), LayoutEdge.MaximumBarRows);
+            var count = Math.Min(Math.Max(rows, kept.Count(row => row.HoldsPieces)), LayoutEdge.MaximumBarRows);
             if (kept.Count == count) return region;
             while (kept.Count < count) kept.Add(new LayoutRow(Guid.NewGuid(), []));
             while (kept.Count > count) {
-                var room = kept.FindLastIndex(row => !HoldsPieces(row));
+                var room = kept.FindLastIndex(row => !row.HoldsPieces);
                 if (room < 0) break;
                 kept.RemoveAt(room);
             }
@@ -291,11 +316,10 @@ public sealed partial record DeviceLayout {
         if (spans) {
             var towardStart = index * 2 < items[held].Count - 1;
             items[held].RemoveAt(index);
-            static bool Spanning(LayoutItem item) =>
-                item is LayoutPiece spanning && spanning.Kind.SpansBarRows && spanning.Breadth == LayoutEdge.MaximumBarRows;
+            static bool Spanning(LayoutItem item) => item is LayoutPiece { SpansBarRows: true };
             var first = items[0];
             // The window's buttons keep the first row's start.
-            var at = towardStart && !StartsWithWindowButtons(region.Items)
+            var at = towardStart && !rows[0].StartsWithWindowButtons
                 ? first.TakeWhile(Spanning).Count()
                 : first.Count - Enumerable.Reverse(first).TakeWhile(Spanning).Count();
             items[0].Insert(at, sized);
@@ -304,14 +328,6 @@ public sealed partial record DeviceLayout {
         }
         return region with { Items = [.. rows.Zip(items, (row, kept) => row with { Items = kept })] };
     }
-
-    /// Whether `items` start with the window's buttons, first in their first
-    /// row.
-    private static bool StartsWithWindowButtons(IReadOnlyList<LayoutItem> items) =>
-        items.FirstOrDefault() is LayoutRow { Items: [var lead, ..] } && lead.Pieces().FirstOrDefault()?.Kind == LayoutPieceKind.WindowButtons;
-
-    /// Whether `row` holds more than Flexible Spaces.
-    private static bool HoldsPieces(LayoutRow row) => row.Items.Any(item => item is LayoutPiece piece && !piece.Kind.Role.IsEmptyRoom);
 
     #endregion
 }

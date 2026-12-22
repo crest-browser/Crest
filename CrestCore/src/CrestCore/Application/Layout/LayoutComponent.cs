@@ -2,11 +2,11 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// A piece of a window's chrome as the layout pass places it: the stored
-/// piece with the sizes it may take, how it gives way when its row runs out
-/// of room, and where it stands in the slot the pass hands it. Each kind of
-/// piece is one subclass, which the piece's role makes, and its settings are
-/// the piece's own fields.
+/// A piece of a window's chrome with its rules: the sizes it may take, how it
+/// gives way when its row runs out of room, how tall it stands down a side
+/// and how it lands where it is moved. Each kind of piece is one subclass,
+/// which the piece's role makes, and its settings are the piece's own
+/// fields.
 internal abstract class LayoutComponent {
     #region Static Variables
 
@@ -42,13 +42,6 @@ internal abstract class LayoutComponent {
 
     #endregion
 
-    #region Abstract Methods
-
-    /// Where it stands in `slot` and how.
-    public abstract LayoutPlacement Place(LayoutSlot slot);
-
-    #endregion
-
     #region Actions - Making
 
     /// The component `piece` is, as its role makes it.
@@ -57,9 +50,6 @@ internal abstract class LayoutComponent {
     #endregion
 
     #region Actions - Sizing
-
-    /// Whether it grows into the room its row leaves in `form`.
-    public bool Grows(LayoutForm form) => Piece.Grows && (form.Span(Kind)?.Grows ?? false);
 
     /// The narrowest it stands across a row, before it holds anything.
     public virtual double LeastWidth => Kind.MinimumWidth;
@@ -77,11 +67,6 @@ internal abstract class LayoutComponent {
     public double FullWidth(LayoutGrid grid) =>
         Kind.ControlUnits is { } units ? grid.Span(units) : grid.Span(Math.Max(LeastColumns(grid.Gap), Piece.Units));
 
-    /// How narrow it may stand across a row on `grid`: as wide as it stands
-    /// where it keeps its width, else its least columns.
-    public double NarrowestWidth(LayoutGrid grid) =>
-        Squeeze.Narrows || Piece.Grows ? grid.Span(LeastColumns(grid.Gap)) : FullWidth(grid);
-
     /// The piece sized as it starts at `landing`: the size it has kept
     /// where that place allows it, so moving a piece never undoes the size
     /// the person gave it, else the place's standard size. Only down a
@@ -91,7 +76,8 @@ internal abstract class LayoutComponent {
         Sized(landing, facts) with { Lead = 0 };
 
     private LayoutPiece Sized(LayoutLanding landing, LayoutEditFacts facts) {
-        var breadth = landing.InSideColumn && Kind.SideColumns > 0 && Piece.Breadth >= Kind.SideColumns ? Piece.Breadth : 0;
+        var breadth = landing.StoodInColumn && landing.InSideColumn && Kind.SideColumns > 0 && Piece.Breadth >= Kind.SideColumns
+            ? Piece.Breadth : 0;
         var along = landing.InRail ? Kind.Rail : Kind.Side;
         if (((landing.InSideColumn ? along : Kind.Bar) ?? Kind.Bar ?? Kind.Side) is not { } span)
             return Piece with { Units = 1, Grows = false, Breadth = 0 };
@@ -110,18 +96,33 @@ internal abstract class LayoutComponent {
     /// may.
     public virtual bool StartsGrowing(LayoutSpan span) => span.Grows;
 
-    /// How many cells it holds where it stands in `layout`, for a component
-    /// whose size counts them; null for one sized otherwise.
-    public virtual int? CellsHeld(DeviceLayout layout, LayoutEditFacts facts) => null;
+    /// Whether its size counts cells of what a Space holds, so it keeps as
+    /// many wherever it goes.
+    protected virtual bool CountsCells => false;
+
+    /// How many cells it holds where it stands, down a side `sideWidth` wide
+    /// or in `lines` of a bar's rows; null for one sized otherwise.
+    public int? CellsHeld(bool inSideColumn, double sideWidth, LayoutEditFacts facts) {
+        if (!CountsCells) return null;
+        if (!inSideColumn) return Piece.Units * (Piece.SpansBarRows ? LayoutEdge.MaximumBarRows : 1);
+        return LayoutEdge.IsRailWidth(sideWidth) ? Piece.Units : Piece.Units * CellsPerRow(Piece.Breadth, sideWidth, facts);
+    }
 
     /// The piece down a side turned from `oldWidth` wide to `newWidth`,
-    /// holding what it held.
-    public virtual LayoutPiece Refitted(double oldWidth, double newWidth, LayoutEditFacts facts) => Piece;
+    /// holding what it held: only one whose size counts cells changes, where
+    /// the side turns from a wide side to a rail or back. A rail never
+    /// grows, so one that did stops.
+    public LayoutPiece Refitted(double oldWidth, double newWidth, LayoutEditFacts facts) {
+        var isRail = LayoutEdge.IsRailWidth(newWidth);
+        if (oldWidth <= 0 || newWidth <= 0 || LayoutEdge.IsRailWidth(oldWidth) == isRail) return Piece;
+        if (CellsHeld(inSideColumn: true, oldWidth, facts) is not { } cells) return Piece;
+        return Sized(new(InSideColumn: true, isRail, cells, newWidth, StoodInColumn: true), facts);
+    }
 
     /// How many cells a row holds down a side `sideWidth` wide: one for each
     /// column a piece `breadth` columns wide takes, or each of the side's
     /// when it takes them all.
-    protected static int CellsPerRow(int breadth, double sideWidth, LayoutEditFacts facts) =>
+    protected virtual int CellsPerRow(int breadth, double sideWidth, LayoutEditFacts facts) =>
         Math.Max(1, breadth > 0 ? breadth : facts.Columns(sideWidth));
 
     #endregion
@@ -168,9 +169,14 @@ internal abstract class LayoutComponent {
         return StandingHeight(inRail, columns, facts);
     }
 
-    /// How tall it stands down a side as it stands itself: its units' cells.
-    protected virtual double StandingHeight(bool inRail, int columns, LayoutColumnFacts facts) =>
-        LayoutPieceKind.Span(Math.Max(1, Piece.Units));
+    /// How tall it stands down a side as it stands itself: a cell for one
+    /// that keeps its height, or a field's where it stands as one there; the
+    /// widgets' card; or its units' cells.
+    protected virtual double StandingHeight(bool inRail, int columns, LayoutColumnFacts facts) {
+        if (!inRail && Kind.Role.StandsAsFieldInColumn) return LayoutPieceKind.FieldPoints;
+        if (!inRail && Kind.Role.StandsAsCard) return facts.WidgetsHeight;
+        return Kind.Role.KeepsHeight ? LayoutPieceKind.UnitPoints : LayoutPieceKind.Span(Math.Max(1, Piece.Units));
+    }
 
     /// How tall its rows stand down a wide side where it may grow there but
     /// doesn't; null where it grows or draws its own height.
@@ -183,11 +189,13 @@ internal abstract class LayoutComponent {
     /// How far apart its rows stand down a wide side, where they are what
     /// it lists rather than grid cells, the open tabs' rows standing
     /// `tabRowPitch` apart; null where they are grid cells.
-    protected virtual double? RowPitch(double tabRowPitch) => null;
+    private double? RowPitch(double tabRowPitch) => Kind.Role.CountsTabRows ? tabRowPitch : null;
 
     /// The least it shrinks to from `height` where its side runs short: as
-    /// few rows as its form down the side allows.
+    /// few rows as its form down the side allows, or none where it keeps its
+    /// height.
     public virtual double LeastColumnHeight(double height, bool inRail, double tabRowPitch) {
+        if (Kind.Role.KeepsHeight) return height;
         if ((inRail ? Kind.Rail ?? Kind.Bar : Kind.Side) is not { } span) return height;
         var least = Math.Max(1, span.Minimum);
         var pitch = inRail ? null : RowPitch(tabRowPitch);
@@ -266,7 +274,7 @@ internal abstract class LayoutComponent {
 
     /// Whether it measures its own size from what it holds, so nothing sizes
     /// it but what it draws.
-    protected virtual bool SizesToContent => false;
+    private bool SizesToContent => Kind.Role.SizesToPins;
 
     /// The width it stands at: a held button's, a rail's cell, a control's
     /// columns, and across a row its units' where it neither grows nor sizes
@@ -371,14 +379,6 @@ internal abstract class LayoutComponent {
     /// How many pins it holds at its size where `facts` say it stands, or
     /// null where it holds none of the pinned tabs.
     protected virtual int? PinsHeld(LayoutResizeFacts facts) => null;
-
-    #endregion
-
-    #region Actions - Placing
-
-    /// Its placement at `frame` in `slot`, rounded by `radius`.
-    protected LayoutPlacement Placed(LayoutSlot slot, LayoutFrame frame, double radius, LayoutPlacementState? state = null) =>
-        new(Piece.Id, Kind, slot.Form, slot.Edge, frame, radius, state ?? LayoutPlacementState.Shown);
 
     #endregion
 }

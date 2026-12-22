@@ -248,8 +248,10 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     }
 
     /// Fades the cell in from nothing, grown from `CrestMotion.entranceScale`
-    /// of its size.
-    func enter(step: TimeInterval) {
+    /// of its size unless it `reducesMotion`.
+    func enter(step: TimeInterval, reducesMotion: Bool) {
+        fade(from: 0, to: 1, step: step)
+        guard !reducesMotion else { return }
         let spring = CrestMotion.collectionSpring
         let shrunk = CGSize(
             width: -frame.width * (1 - CrestMotion.entranceScale),
@@ -258,7 +260,6 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
             from: CGSize(width: -shrunk.width / 2, height: -shrunk.height / 2), velocity: .zero, along: spring,
             step: step)
         resize(from: shrunk, along: spring, step: step)
-        fade(from: 0, to: 1, step: step)
     }
 
     /// Fades the cell away and takes it out once it has gone.
@@ -363,7 +364,7 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
         let frame = CGRect(
             x: 0, y: plate.isFlipped ? 0 : bounds.height - size.height, width: size.width, height: size.height)
         if host.frame != frame { host.frame = frame }
-        let washFrame = bounds.insetBy(dx: plateInset, dy: plateInset)
+        let washFrame = bounds.shrunk(by: plateInset)
         if wash.frame != washFrame { wash.frame = washFrame }
         let reach = Self.ringGap + Self.ringWidth
         let ringFrame = washFrame.offsetBy(dx: plate.frame.minX, dy: plate.frame.minY)

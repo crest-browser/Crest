@@ -88,27 +88,10 @@ final class BrowserChromeState {
     /// Whether anything of a customized layout's stands over the page and
     /// takes the presses there. Read at each hit.
     var isLayoutFlyoutShown: Bool { isBarFlyoutShown || sideFlyouts.isShown }
-    /// Whether a customized layout's top bar that hides until pointed at
-    /// shows, because the pointer reached it.
-    var revealsTopBar: Bool {
-        get { observed(\.revealsTopBarStorage, as: \.revealsTopBar) }
-        set { publish(newValue, into: \.revealsTopBarStorage, as: \.revealsTopBar) }
-    }
-    @ObservationIgnored private var revealsTopBarStorage = false
-    /// Whether a customized layout's bottom bar that hides until pointed at
-    /// shows, because the pointer reached it.
-    var revealsBottomBar: Bool {
-        get { observed(\.revealsBottomBarStorage, as: \.revealsBottomBar) }
-        set { publish(newValue, into: \.revealsBottomBarStorage, as: \.revealsBottomBar) }
-    }
-    @ObservationIgnored private var revealsBottomBarStorage = false
-    /// Whether a customized layout's side across from the sidebar, while
-    /// it hides, shows because the pointer reached it.
-    var revealsSecondarySide: Bool {
-        get { observed(\.revealsSecondarySideStorage, as: \.revealsSecondarySide) }
-        set { publish(newValue, into: \.revealsSecondarySideStorage, as: \.revealsSecondarySide) }
-    }
-    @ObservationIgnored private var revealsSecondarySideStorage = false
+    /// What brings out each side and bar of the layout that hides until
+    /// pointed at.
+    private let edgeReveals = Dictionary(
+        LayoutEdge.all.map { ($0, BrowserLayoutEdgeReveal()) }, uniquingKeysWith: { first, _ in first })
     /// Whether the window shows its page only: the sidebar and every side
     /// and bar of a customized layout hide until the pointer reaches them.
     private(set) var showsPageOnly: Bool {
@@ -202,6 +185,13 @@ final class BrowserChromeState {
         utilityPresentation.handleInteraction(.webContent)
     }
 
+    // MARK: - Actions - Hiding Edges
+
+    /// What brings out the side or bar along `edge` while it hides.
+    func reveal(along edge: LayoutEdge) -> BrowserLayoutEdgeReveal {
+        edgeReveals[edge, default: BrowserLayoutEdgeReveal()]
+    }
+
     // MARK: - Actions - Layout Editor
 
     /// Lays the layout editor over the window, editing the layout `core`
@@ -218,6 +208,7 @@ final class BrowserChromeState {
     }
 
     func closeLayoutEditor() {
+        layoutEditor?.end()
         layoutEditor = nil
     }
 

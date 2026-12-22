@@ -3,18 +3,13 @@ import SwiftUI
 /// One entry of the open tabs across a bar, at the width the strip's fit
 /// gives it: a tab's chip; a folder's heading on a band of its colour, which
 /// its tabs follow on the band while it stands open, a folder inside on its
-/// own band; or a split's outline. A hairline stands between two resting tabs and goes
-/// beside a plate. Each is a row of the window's shared carry: while a lift
+/// own band; or a split's outline. A hairline stands between two resting
+/// tabs. Each is a row of the window's shared carry: while a lift
 /// passes or leaves the strip, the chips step aside as the core places them
 /// and a band reaches over the room they make; a chip the lift aims at the
 /// middle of opens its parts, and a closed folder it lands inside wears the
 /// sidebar's outline.
 struct BrowserLayoutStripEntry: View {
-    // MARK: - Static Variables
-
-    /// How tall the hairline between two resting tabs stands.
-    private static let seamHeight: CGFloat = 14
-
     // MARK: - Variables
 
     let model: BrowserRootModel
@@ -26,9 +21,7 @@ struct BrowserLayoutStripEntry: View {
     /// Whether a folder holding this entry is carried whole, so its chips
     /// wear none of the strip's selection.
     let isInsideCarried: Bool
-    /// The tab chip the pointer is over, if any, which wears a plate.
-    let hoveredID: UUID?
-    let hover: (UUID, Bool) -> Void
+    let hover: BrowserLayoutStripHover
     let willClose: () -> Void
 
     @Environment(\.browserLayoutStripHolder) private var holder
@@ -64,15 +57,12 @@ struct BrowserLayoutStripEntry: View {
                     showsTitle: fit.showsTitles, opensInRow: true, willClose: willClose
                 )
                 .frame(width: fit.share)
-                .onHover { hover(item.row.id, $0) }
+                .onHover { hover.pointer(isOver: $0, chip: item.row.id) }
                 .overlay(alignment: .leading) {
-                    if showsSeam {
-                        Rectangle()
-                            .fill(CrestColor.subtleBorder)
-                            .frame(width: CrestLayout.hairline, height: Self.seamHeight)
+                    // One stands between two tabs while none moves for a lift.
+                    if holder?.state.isDragging != true, let previous, previous.kind == .tab {
+                        BrowserLayoutStripSeam(hover: hover, tabs: [previous, item.row], space: space, model: model)
                             .offset(x: -BrowserLayoutPlan.gutter)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
                     }
                 }
                 .overlay { parts }
@@ -131,7 +121,7 @@ struct BrowserLayoutStripEntry: View {
                 BrowserLayoutStripEntry(
                     model: model, space: space, item: inside, fit: fit,
                     previous: index > 0 ? item.items[index - 1].row : nil,
-                    isInsideCarried: isInsideCarried || hides, hoveredID: hoveredID, hover: hover, willClose: willClose
+                    isInsideCarried: isInsideCarried || hides, hover: hover, willClose: willClose
                 )
                 .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
             }
@@ -164,15 +154,5 @@ struct BrowserLayoutStripEntry: View {
         .animation(
             Animation.spring(CrestMotion.dragReorderSpring).unlessReducingMotion(reduceMotion),
             value: holder?.reach(ofBand: itemID))
-    }
-
-    /// Whether a hairline stands before this tab: one follows a tab, and
-    /// neither wears a plate nor moves for a lift.
-    private var showsSeam: Bool {
-        guard holder?.state.isDragging != true, let previous, previous.kind == .tab, item.row.kind == .tab
-        else { return false }
-        return [previous, item.row].allSatisfy { row in
-            row.id != hoveredID && !BrowserLayoutTabChip.shows(row, in: space, of: model)
-        }
     }
 }

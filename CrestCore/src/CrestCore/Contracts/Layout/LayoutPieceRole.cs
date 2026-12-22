@@ -47,7 +47,7 @@ public sealed class LayoutPieceRole {
     /// The shown Space as a field that grows into a list of every Space to
     /// pick from.
     public static readonly LayoutPieceRole SpaceSelector = new(name: "spaceSelector", component: piece => new LayoutSpaceSelector(piece), standsAsField: true,
-        offersMenuRow: true);
+        standsAsFieldInColumn: true, keepsHeight: true, offersMenuRow: true);
 
     /// The widgets that show while they have something to show, as one deck:
     /// down a side its card, and across a bar its front widget's capsule.

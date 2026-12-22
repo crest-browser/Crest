@@ -49,6 +49,9 @@ public abstract record LayoutItem(Guid Id) {
     /// This item and every item it holds, in order.
     internal virtual IEnumerable<LayoutItem> Descendants() => [this];
 
+    /// Whether the item is the window's own buttons.
+    internal bool IsWindowButtons => this is LayoutPiece { Kind: var kind } && kind == LayoutPieceKind.WindowButtons;
+
     #endregion
 }
 
@@ -108,12 +111,29 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
     private bool LeadFits(LayoutPlace place) =>
         place.InSideColumn && Kind.SideColumns > 0 && Lead is > 0 and < MaximumBreadth;
 
+    /// The piece at the nearest size it may stand at `place`, without what
+    /// it may not keep there.
+    internal LayoutPiece Fitted(LayoutPlace place) {
+        var span = !place.InSideColumn ? Kind.Bar : place.InRail ? Kind.Rail : Kind.Side;
+        var fitted = this with {
+            Units = Kind.IsControl || span is null ? 1 : Math.Clamp(Units, span.Minimum, span.Maximum),
+            Grows = Grows && !Kind.IsControl && span?.Grows == true,
+            Weight = Math.Clamp(Weight, 1, MaximumWeight),
+            Breadth = Breadth != 0 && !BreadthFits(place) ? 0 : Breadth,
+            Lead = Lead != 0 && !LeadFits(place) ? 0 : Lead
+        };
+        return fitted.Component.HeldProblem(place, [], []) is null ? fitted : fitted with { Holds = null };
+    }
+
     internal override LayoutItem Pruned() => this;
 
     internal override IEnumerable<LayoutPiece> Pieces() => [this];
 
     /// The component this piece is, as its role makes it.
     internal LayoutComponent Component => LayoutComponent.Of(this);
+
+    /// Whether the piece takes both rows of a two-row bar.
+    internal bool SpansBarRows => Kind.SpansBarRows && Breadth == LayoutEdge.MaximumBarRows;
 
     internal override LayoutItem Identified(LayoutIdentities identities) => this with { Id = identities.Piece(this) };
 
@@ -123,10 +143,10 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
 
     public bool Equals(LayoutPiece? other) =>
         other is not null && Id == other.Id && Kind == other.Kind && Units == other.Units && Grows == other.Grows
-        && Breadth == other.Breadth && Weight == other.Weight && (Holds is null) == (other.Holds is null)
+        && Breadth == other.Breadth && Lead == other.Lead && Weight == other.Weight && (Holds is null) == (other.Holds is null)
         && (Holds is null || Holds.SequenceEqual(other.Holds!));
 
-    public override int GetHashCode() => HashCode.Combine(Id, Kind, Units, Grows, Breadth, Weight, Holds?.Count ?? -1);
+    public override int GetHashCode() => HashCode.Combine(Id, Kind, Units, Grows, Breadth, Lead, Weight, Holds?.Count ?? -1);
 
     #endregion
 }
@@ -165,6 +185,15 @@ public sealed record LayoutRow(Guid Id, IReadOnlyList<LayoutItem> Items) : Layou
     #endregion
 
     #region Actions - Contents
+
+    /// The row with `item` after its last.
+    internal LayoutRow With(LayoutItem item) => this with { Items = [.. Items, item] };
+
+    /// Whether the row starts with the window's buttons.
+    internal bool StartsWithWindowButtons => Items.FirstOrDefault()?.IsWindowButtons == true;
+
+    /// Whether the row holds anything but empty room.
+    internal bool HoldsPieces => Items.Any(item => item is not LayoutPiece { Kind.Role.IsEmptyRoom: true });
 
     internal override IEnumerable<LayoutItem> Descendants() => [this, .. Items.SelectMany(item => item.Descendants())];
 

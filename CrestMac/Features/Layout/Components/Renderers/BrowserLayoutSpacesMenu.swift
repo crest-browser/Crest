@@ -12,13 +12,16 @@ struct BrowserLayoutSpacesMenu: View {
     var body: some View {
         let sidebar = folded.context.sidebar
         Menu {
-            ForEach(sidebar.availableSpaces) { space in
-                Button {
-                    sidebar.selectSpace(space.id)
-                } label: {
-                    BrowserSpaceIdentityLabel(space: space, title: space.settings.name)
+            Group {
+                ForEach(sidebar.availableSpaces) { space in
+                    Button {
+                        sidebar.selectSpace(space.id)
+                    } label: {
+                        BrowserSpaceIdentityLabel(space: space, title: space.settings.name)
+                    }
                 }
             }
+            .crestMenuActionLabelStyle()
         } label: {
             Label(folded.title, systemImage: folded.kind.symbol)
         }

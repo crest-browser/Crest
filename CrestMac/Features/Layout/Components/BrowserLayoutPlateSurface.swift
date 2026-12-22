@@ -29,7 +29,7 @@ struct BrowserLayoutPlateSurface: ViewModifier {
                     .overlay { shape.strokeBorder(CrestBrandTheme.line(scheme), lineWidth: 0.5) }
                     .environment(\.colorScheme, scheme)
                     .opacity(isGrown ? 1 : 0)
-                    .shadow(color: .black.opacity(isGrown ? 0.5 : 0), radius: isGrown ? 20 : 0, y: isGrown ? 14 : 0)
+                    .crestElevation(isGrown ? .floatingPage : nil)
             }
     }
 }

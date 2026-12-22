@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// What the editor reads of a layout: its pieces in reading order, where
-/// each stands, and what keeps a bar its rows or a side wide. The core
-/// makes every change to it.
+/// each stands. The core makes every change to it.
 @MainActor
 enum BrowserLayoutEdit {
     // MARK: - Types
@@ -112,31 +111,6 @@ enum BrowserLayoutEdit {
         }
         return nil
     }
-
-    /// The fewest rows a drag leaves the bar along `edge` in `layout`: one
-    /// for each row holding more than Flexible Spaces.
-    static func leastRows(of edge: LayoutEdge, in layout: DeviceLayout) -> Int {
-        rows(of: edge, in: layout).filter(BrowserLayoutPlan.holdsPieces).count
-    }
-
-    /// The ids of what keeps the bar along `edge` in `layout` its rows:
-    /// every piece in it but its Flexible Spaces.
-    static func keptPieces(of edge: LayoutEdge, in layout: DeviceLayout) -> [UUID] {
-        rows(of: edge, in: layout).flatMap(\.items).compactMap(BrowserLayoutPlan.piece)
-            .filter { !$0.kind.role.isEmptyRoom }.map(\.id)
-    }
-
-    /// The pieces down the side along `edge` in `layout` that have no rail
-    /// form, such as the window's buttons, which keep it wide.
-    static func wideOnlyPieces(of edge: LayoutEdge, in layout: DeviceLayout) -> [UUID] {
-        (layout.regions.first { $0.edge == edge }?.items ?? []).flatMap(BrowserLayoutPlan.pieces)
-            .filter { !$0.kind.hasRailForm }.map(\.id)
-    }
-
-    /// The rows of the bar along `edge` in `layout`.
-    private static func rows(of edge: LayoutEdge, in layout: DeviceLayout) -> [LayoutRow] {
-        layout.regions.first { $0.edge == edge }?.items.compactMap(BrowserLayoutPlan.row) ?? []
-    }
 }
 
 extension LayoutPieceKind {
@@ -153,14 +127,13 @@ extension LayoutPieceKind {
 extension LayoutPiece {
     /// The piece with what it is given changed and the rest of its size
     /// kept: its units along its region, whether it grows, the columns it
-    /// takes across a side and those it leaves empty before it, and its
-    /// share beside other growers.
+    /// takes across a side and those it leaves empty before it.
     func sized(
-        units: Int? = nil, grows: Bool? = nil, breadth: Int? = nil, lead: Int? = nil, weight: Int? = nil
+        units: Int? = nil, grows: Bool? = nil, breadth: Int? = nil, lead: Int? = nil
     ) -> LayoutPiece {
         LayoutPiece(
             id: id, kind: kind, units: units ?? self.units, grows: grows ?? self.grows,
             breadth: breadth ?? self.breadth,
-            weight: weight ?? self.weight, holds: holds, lead: lead ?? self.lead)
+            weight: weight, holds: holds, lead: lead ?? self.lead)
     }
 }

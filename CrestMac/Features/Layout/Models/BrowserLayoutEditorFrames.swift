@@ -277,26 +277,20 @@ struct BrowserLayoutEditorFrames {
 
     private mutating func placeSide(_ side: BrowserLayoutPlan.Side, in rect: CGRect, plan: BrowserLayoutPlan) {
         guard rect.width > 0, rect.height > 0 else { return }
-        // A wide side given too little room for its rows draws as a rail.
-        let shown =
-            !side.isRail && rect.width < plan.leastWideWidth(of: side) - 0.5 ? side.narrowed : side
+        let shown = plan.side(side, drawn: rect.width)
         let inset = BrowserLayoutPlan.sideInset
         let gap = blockGap
         let reachesTop = plan.insets(of: shown).top == 0
-        // Under the window's title bar, a side that doesn't start with a row
-        // of buttons, and a rail, leave that row's band empty, so the window
-        // moves by it.
-        let clearsTitle = reachesTop && (shown.isRail || !shown.startsWithRow)
         let grid = BrowserLayoutGrid(width: rect.width)
         let groups = [shown.head, shown.spaceItems, shown.foot].map {
             blocks(of: $0, inRail: shown.isRail, width: rect.width, gap: grid.gap)
         }
         let order = groups.flatMap { $0 }
-        // A row's band keeps the room round its cells itself; everything
-        // else stands a side's inset from what it meets.
-        let top = clearsTitle ? BrowserLayoutPlan.rowHeight : order.first?.isBand == true ? 0 : gap
-        let bottom = order.last?.isBand == true ? 0 : gap
-        let gaps = zip(order, order.dropFirst()).map { $0.isBand || $1.isBand ? 0 : gap }
+        let around = BrowserLayoutPlan.room(
+            around: order.map(\.isBand), down: shown, reachesTop: reachesTop, gap: gap, core: core)
+        let top = CGFloat(around.top)
+        let bottom = CGFloat(around.bottom)
+        let gaps = around.gaps.map { CGFloat($0) }
         let room = rect.height - top - bottom - gaps.reduce(0, +)
         let blocks = groups.flatMap { $0 }.map {
             LayoutBlockMeasure(height: Double($0.height), least: Double($0.least), grows: $0.grows, weight: $0.weight)
@@ -313,11 +307,11 @@ struct BrowserLayoutEditorFrames {
             // own pieces, so the side's foot keeps to its bottom.
             if group == 2 { y += CGFloat(share?.leftover ?? 0) }
             for block in blocks {
-                if index > 0 { y += gaps[index - 1] }
+                if index > 0, gaps.indices.contains(index - 1) { y += gaps[index - 1] }
                 let height = heights[index]
                 place(
                     block, in: CGRect(x: rect.minX, y: y, width: rect.width, height: height), side: shown,
-                    isTitleRow: index == 0 && reachesTop && !clearsTitle, reach: reach, grid: grid)
+                    isTitleRow: index == 0 && reachesTop && !around.clearsTitle, reach: reach, grid: grid)
                 y += height
                 index += 1
             }
@@ -483,7 +477,7 @@ struct BrowserLayoutEditorFrames {
                 row: row, width: Double(rect.width), gap: Double(grid.gap), folds: false, moreWidth: 0,
                 measures: measures, keepsInReach: true))
         let byID = Dictionary(pieces.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        for spot in placement?.spots ?? [] where !spot.state.isHidden && !spot.state.isFolded {
+        for spot in placement?.spots ?? [] where !spot.isHidden && !spot.isFolded {
             guard let piece = byID[spot.componentID] else { continue }
             add(
                 piece, form: form,
@@ -528,7 +522,7 @@ struct BrowserLayoutEditorFrames {
             across: across.map(\.facts),
             firstColumn: place?.first ?? 0, mostPins: mostPins, pinnedPitch: Double(pinnedPitch),
             pinnedGap: Double(pinnedGap), tabRowPitch: Double(BrowserLayoutPlan.rowPitch(of: .openTabs) ?? 0),
-            pinRows: LayoutEditFacts.current.pinRows)
+            pinRows: .current)
         let resizing =
             (try? core?.query(MeasureResizing(piece: piece, facts: facts)))
             ?? LayoutResizing(

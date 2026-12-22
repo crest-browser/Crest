@@ -7,6 +7,12 @@ namespace CrestCore.Contracts;
 /// length from them, as a line eases between two Spaces' during a swipe.
 public sealed record MeasureReach(LayoutPiece Piece, LayoutForm Form, LayoutGridFacts Grid, int Lines, int Cells)
     : Query<double> {
+    #region Variables
+
+    internal override bool AnsweredUnderLock => false;
+
+    #endregion
+
     #region Actions - Answering
 
     internal override double Answer(CrestApp app) => Piece.Component.Reach(Form, Grid, Lines, Cells);

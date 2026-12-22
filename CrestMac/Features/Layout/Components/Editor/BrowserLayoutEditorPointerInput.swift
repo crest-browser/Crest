@@ -3,8 +3,7 @@ import SwiftUI
 
 /// The pointer over one of the layout editor's handles, taken in AppKit, as
 /// the canvas takes it over a piece: the hover, a press that moves into a
-/// drag, and a click, which gets the view to hang a menu from. The handle
-/// draws itself in SwiftUI underneath.
+/// drag, and a click. The handle draws itself in SwiftUI underneath.
 struct BrowserLayoutEditorPointerInput: NSViewRepresentable {
     // MARK: - Types
 
@@ -54,11 +53,11 @@ struct BrowserLayoutEditorPointerInput: NSViewRepresentable {
         }
 
         override func mouseDragged(with event: NSEvent) {
-            guard let press, let input, let drag = input.drag else { return }
+            guard let press, let input else { return }
             let translation = Self.translation(from: press, to: event.locationInWindow)
             if !isDragging, hypot(translation.width, translation.height) < input.dragDistance { return }
             isDragging = true
-            drag(translation)
+            input.drag(translation)
         }
 
         override func mouseUp(with event: NSEvent) {
@@ -66,11 +65,11 @@ struct BrowserLayoutEditorPointerInput: NSViewRepresentable {
                 press = nil
                 isDragging = false
             }
-            guard let press, let input else { return }
+            guard press != nil, let input else { return }
             if isDragging {
-                input.dragEnd(Self.translation(from: press, to: event.locationInWindow))
+                input.dragEnd()
             } else {
-                input.click(self)
+                input.click()
             }
         }
 
@@ -88,11 +87,10 @@ struct BrowserLayoutEditorPointerInput: NSViewRepresentable {
     /// How far a press moves before it is a drag.
     var dragDistance: CGFloat = 2
     var hover: (Bool) -> Void = { _ in }
-    /// Takes how far a drag has moved, or nil for a handle that only clicks.
-    var drag: ((CGSize) -> Void)?
-    var dragEnd: (CGSize) -> Void = { _ in }
-    /// Takes the view a click landed on, to hang a menu from.
-    var click: (NSView) -> Void = { _ in }
+    /// Takes how far a drag has moved.
+    var drag: (CGSize) -> Void
+    var dragEnd: () -> Void
+    var click: () -> Void
 
     // MARK: - Actions - Hosting
 

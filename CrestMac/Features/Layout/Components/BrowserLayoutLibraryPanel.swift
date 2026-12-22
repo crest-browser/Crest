@@ -8,8 +8,8 @@ import SwiftUI
 struct BrowserLayoutLibraryPanel: View {
     // MARK: - Static Variables
 
-    /// The card's width: Default's sidebar, with the room round its card.
-    static let width: CGFloat = 289
+    /// The card's width: a standard sidebar's, with the room round its card.
+    static let width = CGFloat(LayoutEdge.standardSideWidth)
 
     // MARK: - Variables
 

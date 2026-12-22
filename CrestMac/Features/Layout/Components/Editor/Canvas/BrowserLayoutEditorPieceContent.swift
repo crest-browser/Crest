@@ -39,7 +39,8 @@ struct BrowserLayoutEditorPieceContent: View {
                 // of its bar.
                 .environment(
                     \.browserLayoutSpansRows,
-                    form.isAcross && size.height > BrowserLayoutPlan.fieldHeight + CrestLayout.hairline)
+                    form.isAcross && size.height > BrowserLayoutPlan.fieldHeight + CrestLayout.hairline
+                )
                 .scaleEffect(scale)
                 .frame(width: proxy.size.width, height: proxy.size.height)
         }
@@ -55,7 +56,13 @@ struct BrowserLayoutEditorPieceContent: View {
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(piece.kind.title))
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(session.selection == piece.id ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { session.selected = .piece(piece.id) }
+        .accessibilityActions {
+            ForEach(LayoutEdge.all, id: \.tag) { edge in
+                Button("Move to \(Text(edge.title))") { session.move(piece, to: edge) }
+            }
+        }
         .accessibilityAction(named: Text("Move Earlier")) { session.step(piece, backwards: true) }
         .accessibilityAction(named: Text("Move Later")) { session.step(piece, backwards: false) }
         .accessibilityAction(named: Text("Remove")) { session.remove(piece) }

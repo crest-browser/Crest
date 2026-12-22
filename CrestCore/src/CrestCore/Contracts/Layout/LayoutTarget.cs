@@ -9,32 +9,30 @@ namespace CrestCore.Contracts;
 public abstract record LayoutTarget {
     #region Abstract Methods
 
-    /// The edge the target lies along, or null for the tray, a corner and
-    /// the address field.
-    internal abstract LayoutEdge? Along { get; }
-
     /// `layout` with `piece`, which stands nowhere in it, at this target,
-    /// sized as it starts here; `cells` is what a piece whose size counts
-    /// its cells held where it stood.
-    internal abstract DeviceLayout Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, int? cells);
+    /// sized as it starts here from how it `stood` before; or null where the
+    /// layout no longer has this target.
+    internal abstract DeviceLayout? Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, LayoutStanding stood);
+
+    #endregion
+
+    #region Actions - Placing
+
+    /// `piece` sized as it starts in a row, from how it `stood` before.
+    private protected static LayoutPiece InRow(LayoutPiece piece, LayoutEditFacts facts, LayoutStanding stood) =>
+        piece.Component.Landing(new(InSideColumn: false, InRail: false, stood.Cells, SideWidth: null, stood.InSideColumn), facts);
 
     #endregion
 }
 
 /// Down the side along `Edge`'s column, before the item at `Index`.
 public sealed record LayoutColumnTarget(LayoutEdge Edge, int Index) : LayoutTarget {
-    #region Variables
-
-    internal override LayoutEdge? Along => Edge;
-
-    #endregion
-
     #region Actions - Placing
 
-    internal override DeviceLayout Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, int? cells) {
+    internal override DeviceLayout? Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, LayoutStanding stood) {
         var region = layout.Region(Edge);
         var placed = piece.Component.Landing(
-            new(InSideColumn: !piece.Kind.IsControl, InRail: region.IsRail, cells, region.Extent), facts);
+            new(InSideColumn: !piece.Kind.IsControl, region.IsRail, stood.Cells, facts.Width(region, layout), stood.InSideColumn), facts);
         LayoutItem item = piece.Kind.IsControl ? new LayoutRow(Guid.NewGuid(), [placed]) : placed;
         return layout.Revising(Edge, region => region with { Items = DeviceLayout.Inserting(region.Items, item, Index) });
     }
@@ -45,41 +43,34 @@ public sealed record LayoutColumnTarget(LayoutEdge Edge, int Index) : LayoutTarg
 /// Into the row `RowId` of the edge along `Edge`, before the piece at
 /// `Index`.
 public sealed record LayoutRowTarget(LayoutEdge Edge, Guid RowId, int Index) : LayoutTarget {
-    #region Variables
-
-    internal override LayoutEdge? Along => Edge;
-
-    #endregion
-
     #region Actions - Placing
 
-    internal override DeviceLayout Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, int? cells) {
-        var region = layout.Region(Edge);
-        var placed = piece.Component.Landing(new(InSideColumn: false, InRail: false, cells, region.Extent), facts);
+    internal override DeviceLayout? Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, LayoutStanding stood) {
+        var rows = layout.Region(Edge).Items.OfType<LayoutRow>().ToList();
+        if (rows.FirstOrDefault(row => row.Id == RowId) is not { } into) return null;
+        var placed = InRow(piece, facts, stood);
+        // One that took both rows of a bar keeps them at either end of the
+        // first of two, where the bar draws such pieces.
+        if (piece.SpansBarRows && !Edge.IsSide && rows.Count == LayoutEdge.MaximumBarRows && into == rows[0]
+            && (into.Items.Take(Index).All(Spans) || into.Items.Skip(Index).All(Spans)))
+            placed = placed with { Breadth = piece.Breadth };
         return layout.Revising(Edge, region => region with {
-            Items = [.. region.Items.Select(item => item is LayoutRow row && row.Id == RowId
-                ? row with { Items = DeviceLayout.Inserting(row.Items, placed, Index) } : item)],
+            Items = [.. region.Items.Select(item => item == into ? into with { Items = DeviceLayout.Inserting(into.Items, placed, Index) } : item)],
         });
     }
+
+    private static bool Spans(LayoutItem item) => item is LayoutPiece { SpansBarRows: true };
 
     #endregion
 }
 
 /// A new row of the bar along `Edge`, before the row at `Index`.
 public sealed record LayoutNewRowTarget(LayoutEdge Edge, int Index) : LayoutTarget {
-    #region Variables
-
-    internal override LayoutEdge? Along => Edge;
-
-    #endregion
-
     #region Actions - Placing
 
-    internal override DeviceLayout Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, int? cells) {
-        var region = layout.Region(Edge);
-        var placed = piece.Component.Landing(new(InSideColumn: false, InRail: false, cells, region.Extent), facts);
+    internal override DeviceLayout? Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, LayoutStanding stood) {
         return layout.Revising(Edge, region => {
-            var items = DeviceLayout.Inserting(region.Items, new LayoutRow(Guid.NewGuid(), [placed]), Index);
+            var items = DeviceLayout.Inserting(region.Items, new LayoutRow(Guid.NewGuid(), [InRow(piece, facts, stood)]), Index);
             return region with { Items = items, Extent = items.Count };
         });
     }
@@ -91,18 +82,13 @@ public sealed record LayoutNewRowTarget(LayoutEdge Edge, int Index) : LayoutTarg
 /// side at the standard width, the piece alone down it, or a bar one row
 /// tall.
 public sealed record LayoutOpenEdgeTarget(LayoutEdge Edge) : LayoutTarget {
-    #region Variables
-
-    internal override LayoutEdge? Along => Edge;
-
-    #endregion
-
     #region Actions - Placing
 
-    internal override DeviceLayout Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, int? cells) {
+    internal override DeviceLayout? Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, LayoutStanding stood) {
+        if (layout.Region(Edge).Items.Count > 0) return null;
         var alone = Edge.IsSide && !piece.Kind.IsControl;
         var extent = Edge.IsSide ? LayoutEdge.StandardSideWidth : 1;
-        var placed = piece.Component.Landing(new(InSideColumn: alone, InRail: false, cells, extent), facts);
+        var placed = piece.Component.Landing(new(alone, InRail: false, stood.Cells, extent, stood.InSideColumn), facts);
         LayoutItem item = alone ? placed : new LayoutRow(Guid.NewGuid(), [placed]);
         return layout.Revising(Edge, region => region with { Items = [item], Extent = extent });
     }
@@ -113,18 +99,11 @@ public sealed record LayoutOpenEdgeTarget(LayoutEdge Edge) : LayoutTarget {
 /// The corner `Corner`, made one of its own if it isn't, before the piece
 /// at `Index`.
 public sealed record LayoutCornerTarget(LayoutCorner Corner, int Index) : LayoutTarget {
-    #region Variables
-
-    internal override LayoutEdge? Along => null;
-
-    #endregion
-
     #region Actions - Placing
 
-    internal override DeviceLayout Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, int? cells) {
-        var placed = piece.Component.Landing(new(InSideColumn: false, InRail: false, cells, SideWidth: null), facts);
+    internal override DeviceLayout? Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, LayoutStanding stood) {
         return layout.Giving(Corner, LayoutCornerOwner.Own).Revising(Corner,
-            corner => corner with { Items = DeviceLayout.Inserting(corner.Items, placed, Index) });
+            corner => corner with { Items = DeviceLayout.Inserting(corner.Items, InRow(piece, facts, stood), Index) });
     }
 
     #endregion
@@ -134,17 +113,11 @@ public sealed record LayoutCornerTarget(LayoutCorner Corner, int Index) : Layout
 /// piece after whatever it holds then, the side's window buttons included
 /// where they come with it.
 public sealed record LayoutCornerHandleTarget(LayoutCorner Corner) : LayoutTarget {
-    #region Variables
-
-    internal override LayoutEdge? Along => null;
-
-    #endregion
-
     #region Actions - Placing
 
-    internal override DeviceLayout Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, int? cells) {
+    internal override DeviceLayout? Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, LayoutStanding stood) {
         var own = layout.Giving(Corner, LayoutCornerOwner.Own);
-        return new LayoutCornerTarget(Corner, own.Corner(Corner).Items.Count).Receiving(piece, own, facts, cells);
+        return new LayoutCornerTarget(Corner, own.Corner(Corner).Items.Count).Receiving(piece, own, facts, stood);
     }
 
     #endregion
@@ -156,16 +129,10 @@ public sealed record LayoutCornerHandleTarget(LayoutCorner Corner) : LayoutTarge
 /// layout an edit is made to names each field's buttons, so the field keeps
 /// the others.
 public sealed record LayoutFieldTarget(Guid FieldId, bool Leads, int Index) : LayoutTarget {
-    #region Variables
-
-    internal override LayoutEdge? Along => null;
-
-    #endregion
-
     #region Actions - Placing
 
-    internal override DeviceLayout Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, int? cells) {
-        if (layout.Pieces().FirstOrDefault(placed => placed.Id == FieldId) is not { } field) return layout;
+    internal override DeviceLayout? Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, LayoutStanding stood) {
+        if (layout.Pieces().FirstOrDefault(placed => placed.Id == FieldId) is not { } field) return null;
         return layout.Resizing(field.Component.Holding(new LayoutHeldButton(piece.Id, piece.Kind, Leads, ShowsOnHover: false), Index));
     }
 
@@ -174,15 +141,9 @@ public sealed record LayoutFieldTarget(Guid FieldId, bool Leads, int Index) : La
 
 /// The tray, which takes the piece out of the layout.
 public sealed record LayoutTrayTarget : LayoutTarget {
-    #region Variables
-
-    internal override LayoutEdge? Along => null;
-
-    #endregion
-
     #region Actions - Placing
 
-    internal override DeviceLayout Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, int? cells) => layout;
+    internal override DeviceLayout? Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, LayoutStanding stood) => layout;
 
     #endregion
 }

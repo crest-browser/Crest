@@ -31,17 +31,13 @@ struct BrowserLayoutPlan {
         /// draws as a rail whatever width it keeps.
         private(set) var isNarrowed = false
         /// Whether the side hides for now, with the sidebar or for the page
-        /// only.
+        /// only, and whether it hides until the pointer reaches its edge, as
+        /// the core places the window.
         fileprivate(set) var isConcealed = false
+        fileprivate(set) var hides = false
         /// The pieces the side gives a top bar whenever it hides, as the
         /// core places the window.
         fileprivate(set) var lends: [LayoutPiece] = []
-
-        /// Whether the side hides until the pointer reaches its edge: as its
-        /// region says, or for now.
-        var hides: Bool {
-            isConcealed || region.autoHides
-        }
 
         /// Whether the side draws as a narrow rail of icons.
         var isRail: Bool {
@@ -131,8 +127,10 @@ struct BrowserLayoutPlan {
         /// the window.
         fileprivate(set) var placedLines: [LayoutRow]?
         /// Whether the bar hides for now, with the sidebar or for the page
-        /// only.
+        /// only, and whether it hides until the pointer reaches its edge, as
+        /// the core places the window.
         fileprivate(set) var isConcealed = false
+        fileprivate(set) var hides = false
         /// The window's buttons and the sidebar's button that the window's
         /// corner holds at the bar's start, lent from the head of the sidebar
         /// along that edge. They stand still as the sidebar comes and goes,
@@ -155,22 +153,9 @@ struct BrowserLayoutPlan {
             BrowserLayoutPlan.barHeight(rows: rowCount)
         }
 
-        /// Whether a corner of its own stands at one of the bar's ends.
-        let holdsOwnCorner: Bool
-
-        /// Whether the bar hides until pointed at. One beside a corner of
-        /// its own stays, as the corner would otherwise stand alone. A bar
-        /// that holds the window's buttons stays as its region says, as
-        /// they are the window's own, but goes for now with the sidebar or
-        /// for the page only, taking them along until it shows again.
-        @MainActor var hides: Bool {
-            guard !holdsOwnCorner else { return false }
-            return isConcealed || (region.autoHides && !holdsWindowButtons)
-        }
-
         /// How far presses reach the bar from its edge: all of it, unless
         /// it hides until pointed at and is hidden.
-        @MainActor func reach(revealed: Bool) -> CGFloat {
+        func reach(revealed: Bool) -> CGFloat {
             hides && !revealed ? BrowserLayoutPlan.revealStrip : height
         }
 
@@ -201,10 +186,9 @@ struct BrowserLayoutPlan {
             lead.contains { $0.kind == .windowButtons } || BrowserLayoutPlan.startsWithWindowButtons(region.items)
         }
 
-        @MainActor init(region: LayoutRegion, holdsOwnCorner: Bool) {
+        @MainActor init(region: LayoutRegion) {
             self.region = region
             rows = region.items.compactMap(BrowserLayoutPlan.row)
-            self.holdsOwnCorner = holdsOwnCorner
         }
     }
 
@@ -401,21 +385,7 @@ struct BrowserLayoutPlan {
         measures = try? core.query(MeasureLayout(layout: standing, columnGap: Double(BrowserLayoutGrid.spacedGap)))
     }
 
-    // MARK: - Actions - Hiding
-
-    /// The plan with the sides and bars marked to hide with the sidebar
-    /// hidden, while `sidebarHidden`, and every one hidden while the window
-    /// shows `pageOnly`. The sidebar's own side hides as the sidebar does.
-    func concealing(sidebarHidden: Bool, pageOnly: Bool) -> BrowserLayoutPlan {
-        func conceals(_ region: LayoutRegion) -> Bool {
-            pageOnly || (sidebarHidden && region.hidesWithSidebar)
-        }
-        var plan = self
-        if let top, conceals(top.region) { plan.top?.isConcealed = true }
-        if let bottom, conceals(bottom.region) { plan.bottom?.isConcealed = true }
-        if let secondary, conceals(secondary.region) { plan.secondary?.isConcealed = true }
-        return plan
-    }
+    // MARK: - Actions - Sidebar
 
     /// The sidebar with its rows as the core stands them, without the
     /// pieces it gives a top bar, and with those it gives whenever it hides.
@@ -428,7 +398,6 @@ struct BrowserLayoutPlan {
         }
         var side = Side(region: region, core: core)
         if primary.isNarrowed { side = side.narrowed }
-        side.isConcealed = primary.isConcealed
         side.lends = lends
         self.primary = side
     }
@@ -441,10 +410,11 @@ struct BrowserLayoutPlan {
 
     // MARK: - Actions - Wrapping
 
-    /// The plan as `placement` stands it: each bar's rows, a one-row bar's
-    /// in two where the window is too narrow for it, with what a top bar
-    /// holds in the window's corner or takes from the sidebar while it
-    /// hides, and the sidebar without them. Without one, each keeps its own.
+    /// The plan as `placement` stands it: what hides, and each bar's rows, a
+    /// one-row bar's in two where the window is too narrow for it, with what
+    /// a top bar holds in the window's corner or takes from the sidebar while
+    /// it hides, and the sidebar without them. Without one, as the layout
+    /// editor draws it, nothing hides and each keeps its own.
     @MainActor func placed(_ placement: WindowPlacement?) -> BrowserLayoutPlan {
         var plan = self
         plan.siteRoute = placement?.siteRoute
@@ -460,28 +430,42 @@ struct BrowserLayoutPlan {
             }
             if plan.bottom?.region.edge == edge.edge, !edge.rows.isEmpty { plan.bottom?.placedLines = edge.rows }
             if plan.primary?.region.edge == edge.edge { plan.placePrimary(rows: edge.rows, lends: edge.lends) }
+            plan.hide(edge)
         }
         plan.measure()
         return plan
+    }
+
+    /// Marks what stands along `placed`'s edge as the core hides it.
+    private mutating func hide(_ placed: LayoutEdgePlacement) {
+        for side in [\Self.primary, \.secondary] where self[keyPath: side]?.region.edge == placed.edge {
+            self[keyPath: side]?.hides = placed.hides
+            self[keyPath: side]?.isConcealed = placed.isConcealed
+        }
+        for bar in [\Self.top, \.bottom] where self[keyPath: bar]?.region.edge == placed.edge {
+            self[keyPath: bar]?.hides = placed.hides
+            self[keyPath: bar]?.isConcealed = placed.isConcealed
+        }
     }
 
     // MARK: - Actions - Window
 
     /// What the bars and the side across from the sidebar take from the
     /// page. A bar that hides until pointed at takes none of it, and takes
-    /// presses only along the edge until it shows.
+    /// presses only along the edge until it shows, as `isRevealed` says.
     @MainActor func stageInsets(
-        revealingTop: Bool, revealingBottom: Bool, revealingSecondary: Bool, sidebarWidth: CGFloat
+        sidebarWidth: CGFloat, isRevealed: (LayoutEdge) -> Bool
     ) -> BrowserShellStageInsets {
         let secondaryHides = secondary?.hides ?? false
+        let showsSecondary = secondary.map { isRevealed($0.region.edge) } ?? false
         return BrowserShellStageInsets(
             top: pageDepth(of: top),
             bottom: pageDepth(of: bottom),
             secondaryWidth: secondaryWidth,
             secondaryFloats: secondaryHides,
-            secondaryReach: secondaryHides && !revealingSecondary ? Self.revealStrip : nil,
-            topReach: top.map { $0.reach(revealed: revealingTop) } ?? 0,
-            bottomReach: bottom.map { $0.reach(revealed: revealingBottom) } ?? 0,
+            secondaryReach: secondaryHides && !showsSecondary ? Self.revealStrip : nil,
+            topReach: top.map { $0.reach(revealed: isRevealed($0.region.edge)) } ?? 0,
+            bottomReach: bottom.map { $0.reach(revealed: isRevealed($0.region.edge)) } ?? 0,
             pageFloor: pageFloor,
             reach: stageReach,
             topLead: topLeadWidth(on: barGrid(sidebarWidth: sidebarWidth)),
@@ -509,39 +493,13 @@ struct BrowserLayoutPlan {
         return max(0, bar.height - border)
     }
 
-    /// How many pins the layout's Pinned Tabs hold in a window whose
-    /// sidebar keeps `sidebarWidth`: down a wide side, as many rows of the
-    /// sidebar's grid as the piece takes, and a cell each along a bar, a
-    /// row or a rail, in both rows of a bar it takes both of. Nil where the
-    /// layout shows none.
-    @MainActor func pinsHeld(sidebarWidth: CGFloat) -> Int? {
-        for side in [primary, secondary].compactMap({ $0 }) where !side.isRail {
-            let width = side.edge == primary?.edge ? primaryWidth(keeping: sidebarWidth) : secondaryWidth
-            let grid = BrowserLayoutGrid(width: width)
-            for place in Self.lines(of: side.spaceItems, columns: grid.count, inRail: false, core: core).flatMap(
-                \.places)
-            {
-                guard let piece = Self.piece(place.item), piece.kind.role.standsAsPins else { continue }
-                let perRow = BrowserPinnedTabReorderLayout(ids: [])
-                    .applyingPreferences(width: grid.span(place.columns), touch: false).rowCapacity
-                return Int(piece.units) * max(1, perRow)
-            }
-        }
-        // Beside a two-row bar's rows, a cell each in both of them.
-        for bar in [top, bottom].compactMap({ $0 }) {
-            let split = bar.split(bar.rows)
-            if let piece = (split.leading + split.trailing).first(where: \.kind.role.standsAsPins) {
-                return Int(piece.units) * LayoutEdge.maximumBarRows
-            }
-        }
-        let items = layout.regions.flatMap(\.items) + ownCorners.flatMap(\.items)
-        return items.flatMap(Self.pieces(in:)).first(where: \.kind.role.standsAsPins).map { Int($0.units) }
-    }
-
-    /// The narrowest the page gets: the layout's floor, or wider where a bar
-    /// across it needs more columns for what its rows keep in view.
+    /// The narrowest a window keeps the page between its sides: the layout's
+    /// floor, or wider where a bar across it needs more columns for what its
+    /// rows keep in view. Until the person customizes their layout there is
+    /// none, and a window goes as narrow as it always has.
     var pageFloor: CGFloat {
-        CGFloat(measures?.pageFloor ?? Double(Self.minimumPageWidth))
+        guard layout.isCustomized else { return 0 }
+        return CGFloat(measures?.pageFloor ?? Double(Self.minimumPageWidth))
     }
 
     /// The width of the side across from the sidebar: the width the layout
@@ -583,11 +541,30 @@ struct BrowserLayoutPlan {
                 ?? Double(2 * BrowserLayoutGrid.inset))
     }
 
+    /// `side` as it draws `width` wide: a wide side given too little room
+    /// for its rows, as in full screen or a small window's editor, draws as
+    /// a rail, so every piece stays in reach.
+    func side(_ side: Side, drawn width: CGFloat) -> Side {
+        side.isRail || width >= leastWideWidth(of: side) - 0.5 ? side : side.narrowed
+    }
+
+    /// The room round the blocks down `side`, `bands` saying in order which
+    /// keep the room round themselves, as the core leaves it.
+    @MainActor static func room(
+        around bands: [Bool], down side: Side, reachesTop: Bool, gap: CGFloat, core: CrestCore?
+    ) -> LayoutSideRoom {
+        let query = MeasureSideRoom(
+            bands: bands, inRail: side.isRail, reachesTop: reachesTop, startsWithRow: side.startsWithRow,
+            gap: Double(gap))
+        return (try? core?.query(query)) ?? LayoutSideRoom(top: 0, gaps: [], bottom: 0, clearsTitle: false)
+    }
+
     /// The narrowest a person drags a wide side: as narrow as keeps every
     /// piece of its widest row on its columns, room that holds nothing
     /// aside.
     func dragFloor(of side: Side) -> CGFloat {
-        CGFloat(
+        guard layout.isCustomized else { return leastWideWidth(of: side) }
+        return CGFloat(
             measures?.sides.first(where: { $0.edge == side.region.edge })?.dragFloor ?? Double(leastWideWidth(of: side))
         )
     }
@@ -690,6 +667,11 @@ struct BrowserLayoutPlan {
         [primary, secondary].compactMap { $0 }.first { $0.region.edge == edge }
     }
 
+    /// The open region along `edge`, if any.
+    func region(along edge: LayoutEdge) -> LayoutRegion? {
+        edge.isSide ? side(along: edge)?.region : bar(along: edge)?.region
+    }
+
     /// Whether the Space's pinned tabs stand above `piece`, one of the
     /// Space's own, in its side's page.
     func followsPinnedTabs(_ piece: LayoutPiece) -> Bool {
@@ -778,11 +760,7 @@ struct BrowserLayoutPlan {
 
     @MainActor private static func bar(in layout: DeviceLayout, edge: LayoutEdge) -> Bar? {
         guard let region = layout.regions.first(where: { $0.edge == edge }), region.extent > 0 else { return nil }
-        let holdsOwnCorner = layout.corners.contains { corner in
-            corner.corner.bar == edge && corner.owner.holdsPieces
-                && layout.regions.contains { $0.edge == corner.corner.side && $0.extent > 0 }
-        }
-        let bar = Bar(region: region, holdsOwnCorner: holdsOwnCorner)
+        let bar = Bar(region: region)
         return bar.rows.isEmpty ? nil : bar
     }
 
@@ -841,6 +819,9 @@ struct BrowserLayoutPlan {
         /// The share of what a wide side has left the line takes beside the
         /// other lines that grow.
         var weight = 1
+        /// Whether the line is a row's band across the side, which keeps the
+        /// room round its cells itself.
+        var isBand = false
 
         var id: UUID { places[0].id }
 
@@ -864,7 +845,7 @@ struct BrowserLayoutPlan {
             let places: [Line.Place] = line.places.compactMap { place in
                 byID[place.itemID].map { .init(item: $0, id: place.itemID, first: place.first, columns: place.columns) }
             }
-            return places.isEmpty ? nil : Line(places: places, weight: line.weight)
+            return places.isEmpty ? nil : Line(places: places, weight: line.weight, isBand: line.isBand)
         }
     }
 

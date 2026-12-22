@@ -7,14 +7,7 @@ namespace CrestCore.Application;
 internal sealed class LayoutPinnedExtensions(LayoutPiece piece) : LayoutComponent(piece) {
     #region Actions - Sizing
 
-    /// The cells it holds: a unit's each across a bar, a row or a corner and
-    /// down a rail, and rows of its columns down a wide side.
-    public override int? CellsHeld(DeviceLayout layout, LayoutEditFacts facts) {
-        var side = layout.Regions.FirstOrDefault(region =>
-            region.Edge.IsSide && region.Items.Any(item => item is LayoutPiece held && held.Id == Piece.Id));
-        if (side is null || side.IsRail) return Piece.Units;
-        return Piece.Units * CellsPerRow(Piece.Breadth, side.Extent, facts);
-    }
+    protected override bool CountsCells => true;
 
     #endregion
 
@@ -54,27 +47,11 @@ internal sealed class LayoutPinnedExtensions(LayoutPiece piece) : LayoutComponen
 
     #endregion
 
-    #region Actions - Sizing Where It Draws
-
-    /// The room its pins take, which they measure themselves: the room its
-    /// size keeps while the Space has any, more for more.
-    protected override bool SizesToContent => true;
-
-    #endregion
-
     #region Actions - Resizing
 
     /// Down a wide side, its rows of cells stand the columns' spacing apart.
     protected override LayoutSteps? ColumnSteps(LayoutResizeFacts facts) =>
         facts.Across is { } across ? new(LayoutPieceKind.UnitPoints + across.Gap, across.Gap, 0) : null;
-
-    #endregion
-
-    #region Actions - Placing
-
-    public override LayoutPlacement Place(LayoutSlot slot) =>
-        Placed(slot, slot.Form.IsAcross ? slot.Given.CenteredDown(LayoutPieceKind.UnitPoints) : slot.Given,
-            radius: slot.ChipRadius);
 
     #endregion
 }

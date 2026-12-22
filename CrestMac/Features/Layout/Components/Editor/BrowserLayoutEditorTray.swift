@@ -330,9 +330,8 @@ struct BrowserLayoutEditorTray: View {
     /// Every preset in even rows across the left column, all in one where
     /// they fit, each a small window, the one the layout matches ringed.
     private var presets: some View {
-        let shown = session.shown.map(BrowserLayoutArrangement.init)
         let space = model.browser.shownSpace
-        let presets = LayoutPreset.all
+        let presets = session.presets
         // In even rows, so no preset stands alone under the rest.
         let fit = Self.columns(across: leftWidth, least: Self.presetWidth, most: presets.count)
         let columns = (1...fit).reversed().first { presets.count.isMultiple(of: $0) && 2 * $0 > fit } ?? fit
@@ -340,12 +339,10 @@ struct BrowserLayoutEditorTray: View {
         return Grid(horizontalSpacing: Self.tileSpacing, verticalSpacing: Self.tileSpacing) {
             ForEach(Array(stride(from: 0, to: presets.count, by: columns)), id: \.self) { start in
                 GridRow(alignment: .top) {
-                    ForEach(presets[start..<min(start + columns, presets.count)], id: \.tag) { preset in
-                        let layout = session.layout(of: preset)
-                        BrowserLayoutEditorPresetButton(
-                            preset: preset, layout: layout, space: space, height: width * Self.presetAspect,
-                            isCurrent: shown != nil && layout.map(BrowserLayoutArrangement.init) == shown,
-                            apply: { session.apply(preset) })
+                    ForEach(presets[start..<min(start + columns, presets.count)], id: \.preset.tag) { offer in
+                        BrowserLayoutEditorPresetButton(offer: offer, space: space, height: width * Self.presetAspect) {
+                            session.apply(offer.preset)
+                        }
                     }
                 }
             }
@@ -477,15 +474,13 @@ private struct BrowserLayoutEditorPresetButton: View {
 
     // MARK: - Variables
 
-    let preset: LayoutPreset
-    let layout: DeviceLayout?
+    let offer: LayoutPresetOffer
     let space: SpaceModel?
     /// How tall the window stands.
     let height: CGFloat
-    let isCurrent: Bool
     let apply: () -> Void
 
-    @State private var isHovering = false
+    private var isCurrent: Bool { offer.isCurrent }
 
     private var well: RoundedRectangle {
         RoundedRectangle(cornerRadius: CrestRadius.compact, style: .continuous)
@@ -496,20 +491,15 @@ private struct BrowserLayoutEditorPresetButton: View {
     var body: some View {
         Button(action: apply) {
             VStack(spacing: 6) {
-                Group {
-                    if let layout {
-                        BrowserLayoutPresetDiagram(layout: layout, space: space)
-                    } else {
-                        Color.clear
+                BrowserLayoutPresetDiagram(layout: offer.layout, space: space)
+                    .padding(3)
+                    .frame(height: height)
+                    .crestHoverSurface(cornerRadius: CrestRadius.compact)
+                    .background { well.fill(CrestColor.chromeSurface) }
+                    .overlay {
+                        if isCurrent { well.strokeBorder(CrestBrandTheme.accent, lineWidth: Self.ringWidth) }
                     }
-                }
-                .padding(3)
-                .frame(height: height)
-                .background { well.fill(isHovering ? CrestColor.selection : CrestColor.chromeSurface) }
-                .overlay {
-                    if isCurrent { well.strokeBorder(CrestBrandTheme.accent, lineWidth: Self.ringWidth) }
-                }
-                Text(preset.title)
+                Text(offer.preset.title)
                     .font(.caption.weight(isCurrent ? .semibold : .medium))
                     .foregroundStyle(isCurrent ? .primary : .secondary)
                     .lineLimit(1)
@@ -519,10 +509,8 @@ private struct BrowserLayoutEditorPresetButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { isHovering = $0 }
-        .animation(CrestMotion.hover, value: isHovering)
-        .help(Text(preset.note))
-        .accessibilityLabel(Text(preset.title))
+        .help(Text(offer.preset.note))
+        .accessibilityLabel(Text(offer.preset.title))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 }
@@ -592,7 +580,7 @@ private struct BrowserLayoutEditorTrayStatus: View {
     /// Whether a piece of the layout is held over the editor's controls,
     /// which take it out.
     static func takesDraggedPiece(in session: BrowserLayoutEditorSession) -> Bool {
-        guard let status = session.status, status.target == .tray else { return false }
+        guard let status = session.status, status.lands(at: .tray) else { return false }
         return places(status.piece, in: session)
     }
 

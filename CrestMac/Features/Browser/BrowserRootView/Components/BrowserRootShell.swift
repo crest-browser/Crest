@@ -26,17 +26,8 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         return BrowserChromeAppearance.sidebarEdge(onRight: sidebarOnRight, in: layoutDirection)
     }
 
-    /// The layout's plan as the window shows it now: what hides with the
-    /// sidebar, or for the page only, hidden, and its bars' rows as the core
-    /// places them for the window's size. Every piece of the window's
-    /// chrome comes from it.
-    private var plan: BrowserLayoutPlan {
-        model.layoutPlan
-            .concealing(
-                sidebarHidden: model.chrome.columnVisibility == .detailOnly, pageOnly: model.chrome.showsPageOnly
-            )
-            .placed(model.windowPlacement)
-    }
+    /// The layout's plan as the window shows it now.
+    private var plan: BrowserLayoutPlan { model.windowPlan }
 
     /// Where the sidebar shows: nowhere in a layout without a side.
     private var sidebarPresentation: BrowserSidebarPresentation {
@@ -258,9 +249,9 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             presentation: sidebarPresentation,
             width: plan.primaryWidth(keeping: model.sidebarWidth),
             edge: sidebarEdge, isApproachingDock: model.isSidebarApproachingDock)
-        let insets = plan.stageInsets(
-            revealingTop: model.chrome.revealsTopBar, revealingBottom: model.chrome.revealsBottomBar,
-            revealingSecondary: model.chrome.revealsSecondarySide, sidebarWidth: model.sidebarWidth)
+        let insets = plan.stageInsets(sidebarWidth: model.sidebarWidth) {
+            model.chrome.reveal(along: $0).isRevealed
+        }
         return ZStack(alignment: .leading) {
             BrowserShellStagePageBounds(placement: placement, insets: insets)
             BrowserShellStage(
@@ -301,7 +292,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                     // only, slides off its edge as the page takes its room.
                     ZStack {
                         if side.hides {
-                            BrowserLayoutHidingSide(edge: side.edge, width: plan.secondaryWidth, model: model) {
+                            BrowserLayoutHidingSide(edge: side.region.edge, width: plan.secondaryWidth, model: model) {
                                 secondarySide(side, in: plan)
                             }
                         } else {
@@ -531,7 +522,7 @@ private struct BrowserRootPermissionObserver: ViewModifier {
     private var prompt: Prompt {
         Prompt(
             requestID: model.pages.pendingPermissionRequestID,
-            asksInSidebar: model.layoutPlan.placed(model.windowPlacement).sidebarHoldsSiteRoute)
+            asksInSidebar: model.windowPlan.sidebarHoldsSiteRoute)
     }
 }
 

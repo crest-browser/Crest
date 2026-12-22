@@ -2,10 +2,6 @@ namespace CrestCore.Contracts;
 
 #region Records
 
-/// What the core says of a layout an editor proposes: the first rule it
-/// breaks, or none when it may be kept.
-public sealed record LayoutCheck(LayoutProblem? Problem);
-
 /// The kinds of button an address field may still take, in the editor's
 /// order.
 public sealed record FieldButtonOffers(IReadOnlyList<LayoutPieceKind> Kinds);
@@ -49,3 +45,10 @@ public sealed record LayoutReadOnly : Rejection {
 }
 
 #endregion
+
+/// A preset an editor offers: the layout it gives this device, and whether
+/// the shown layout already arranges the same pieces alike.
+public sealed record LayoutPresetOffer(LayoutPreset Preset, DeviceLayout Layout, bool IsCurrent);
+
+/// The presets an editor offers, in order.
+public sealed record LayoutPresetOffers(IReadOnlyList<LayoutPresetOffer> Presets);

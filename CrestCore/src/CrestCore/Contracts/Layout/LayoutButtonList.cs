@@ -7,13 +7,19 @@ namespace CrestCore.Contracts;
 public sealed record LayoutButtonListFacts(
     LayoutFrame Control, LayoutForm Form, bool InBar, double Width, double Height, bool OpensTrailing);
 
-/// Where the Extensions list stands once grown out of its button: `Frame`,
-/// growing up from a foot where `GrowsUp`, dropping from the button with no
-/// header of its own where `Drops`, else its header `HeaderHeight` tall over
-/// a `Hairline`, then its rows in `RowsHeight`, scrolling where they are
-/// taller.
-public sealed record LayoutExtensionsListPlacement(
-    LayoutFrame Frame, bool GrowsUp, bool Drops, double HeaderHeight, double Hairline, double RowsHeight);
+/// Where a button's own plate stands once grown into its list: `Frame`,
+/// growing up from a foot where `GrowsUp`; a header over the button's row,
+/// `HeaderHeight` tall, or none where the list `Drops` clear of the button;
+/// a `Hairline`; then its rows in `RowsHeight` of their `ContentHeight`,
+/// scrolling where that is more.
+public sealed record LayoutPlateListPlacement(
+    LayoutFrame Frame, bool GrowsUp, bool Drops, double HeaderHeight, double Hairline, double RowsHeight,
+    double ContentHeight);
+
+/// Where the Space Selector's list stands once grown, and its rows in it:
+/// each `RowHeight` tall and `RowGap` from the next, `Inset` inside the
+/// plate.
+public sealed record LayoutSpacesListPlacement(LayoutPlateListPlacement Plate, double RowHeight, double RowGap, double Inset);
 
 /// Where the Library's list of downloads stands beside its button: its
 /// leading edge at `X`, `Width` wide, its edge nearest the button at

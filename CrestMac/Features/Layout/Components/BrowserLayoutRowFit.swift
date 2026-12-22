@@ -102,7 +102,7 @@ struct BrowserLayoutRowFit: Layout {
             if index == overflow {
                 place(subviews[index], at: placement?.moreX, width: cache.full[index], in: bounds)
             } else if let id = subviews[index][PieceID.self], let spot = spots[id] {
-                place(subviews[index], at: spot.state.isFolded ? nil : spot.x, width: spot.width, in: bounds)
+                place(subviews[index], at: spot.isFolded ? nil : spot.x, width: spot.width, in: bounds)
             } else {
                 // Without the core's answer, every piece stands at its full
                 // width, one after another.
