@@ -63,7 +63,7 @@ final class BrowserMacPageKeptShortcut {
             command: command, shortcut: shortcut, timestamp: event.timestamp, receiver: event.window?.firstResponder)
         press = pressed
         let window = event.window
-        if BrowserMacCommand.of(command)?.managesPalette == true {
+        if command.managesPalette {
             BrowserCommandPaletteTypeahead.awaitPage(in: window)
         }
         Task { [weak self] in

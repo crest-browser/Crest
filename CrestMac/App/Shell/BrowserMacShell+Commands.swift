@@ -68,8 +68,8 @@ extension BrowserMacShell {
         if let command = application.shortcuts.command(for: event, isEnabled: canPerform) {
             if stage.viewSeesFirst, application.shortcuts.yieldsToTextEditing(command) { return false }
             if stage.pageSeesFirst, !runsBeforePage(command, pressed: event, shortcut: shortcut) { return false }
-            if let direction = BrowserMacCommand.of(command)?.recentTabDirection,
-                recentTabSwitcher.begin(direction: direction)
+            if let direction = command.recentTabDirection,
+                recentTabSwitcher.begin(direction: RecentTabSwitchDirection(direction))
             {
                 return true
             }
@@ -153,7 +153,7 @@ extension BrowserMacShell {
     /// The actions `command` runs with now: the page in front's for a command
     /// on a page, or else the key browser window's.
     func actions(for command: ShortcutCommand) -> BrowserCommandActions? {
-        BrowserMacCommand.of(command)?.actsOnPage == true ? pageActions : activeActions
+        BrowserMacCommand.runsOnPageInFront(command) ? pageActions : activeActions
     }
 
     // MARK: - Actions - Engine window requests

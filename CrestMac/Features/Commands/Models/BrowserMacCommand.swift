@@ -15,10 +15,9 @@ struct BrowserMacCommand {
         .newWindow, withoutWindow: .always { $0.open(.normal(sourceWindowID: nil), activation: .key) },
         run: { $0.openNewWindow() })
     static let newBlankWindow = BrowserMacCommand(.newBlankWindow) { $0.openBlankWindow() }
-    static let newTab = BrowserMacCommand(.newTab, managesPalette: true) { $0.openNewTab() }
+    static let newTab = BrowserMacCommand(.newTab) { $0.openNewTab() }
     static let openLocation = BrowserMacCommand(
-        .openLocation, actsOnPage: true, withoutWindow: .opensLocationInKeyQuickWindow, managesPalette: true,
-        run: { $0.openLocation() })
+        .openLocation, withoutWindow: .opensLocationInKeyQuickWindow, run: { $0.openLocation() })
     static let openFile = BrowserMacCommand(
         .openFile, isAvailable: { $0.supportsEngineCapability(.localFiles) },
         run: { $0.openFile() })
@@ -28,21 +27,20 @@ struct BrowserMacCommand {
         .newPrivateWindow, withoutWindow: .always { $0.openPrivateWindow() },
         run: { $0.openPrivateWindow() })
     static let closeTabOrWindow = BrowserMacCommand(
-        .closeTabOrWindow, withoutWindow: .closesShellWindow, managesPalette: true,
-        run: { $0.closeTabOrWindow() })
+        .closeTabOrWindow, withoutWindow: .closesShellWindow, run: { $0.closeTabOrWindow() })
     static let closeWindow = BrowserMacCommand(
         .closeWindow, withoutWindow: .closesShellWindow, run: { $0.closeKeyWindow() })
     static let back = BrowserMacCommand(
-        .back, actsOnPage: true, isAvailable: { $0.commandPage?.live.canGoBack == true },
+        .back, isAvailable: { $0.commandPage?.live.canGoBack == true },
         run: { $0.commandPage?.goBack() })
     static let forward = BrowserMacCommand(
-        .forward, actsOnPage: true, isAvailable: { $0.commandPage?.live.canGoForward == true },
+        .forward, isAvailable: { $0.commandPage?.live.canGoForward == true },
         run: { $0.commandPage?.goForward() })
-    static let reloadPage = BrowserMacCommand(.reloadPage, actsOnPage: true) { $0.reload(.standard) }
+    static let reloadPage = BrowserMacCommand(.reloadPage) { $0.reload(.standard) }
     static let stopLoading = BrowserMacCommand(
-        .stopLoading, actsOnPage: true, isAvailable: { $0.commandPage?.live.isLoading == true },
+        .stopLoading, isAvailable: { $0.commandPage?.live.isLoading == true },
         run: { $0.commandPage?.stopLoading() })
-    static let reloadFromOrigin = BrowserMacCommand(.reloadFromOrigin, actsOnPage: true) { $0.reload(.fromOrigin) }
+    static let reloadFromOrigin = BrowserMacCommand(.reloadFromOrigin) { $0.reload(.fromOrigin) }
     static let toggleSelectedTabPinned = BrowserMacCommand(
         .toggleSelectedTabPinned, isAvailable: { !$0.pinsAreFullForShownTab },
         title: { $0.pinsAreFullForShownTab ? "Pinned Tabs Is Full" : nil },
@@ -50,7 +48,7 @@ struct BrowserMacCommand {
     static let toggleSelectedTabSaved = BrowserMacCommand(.toggleSelectedTabSaved) { $0.toggleSelectedTabSaved() }
     static let returnToSavedAddress = BrowserMacCommand(
         .returnToSavedAddress, isAvailable: { $0.browser.shownTab?.isAwayFromSavedAddress == true },
-        waitsInPaletteUntilAvailable: true, run: { $0.returnSelectedTabToSavedAddress() })
+        run: { $0.returnSelectedTabToSavedAddress() })
     static let duplicateTab = BrowserMacCommand(.duplicateTab) { $0.duplicateSelectedTab() }
     static let reopenClosedTab = BrowserMacCommand(.reopenClosedTab) { $0.reopenClosedTab() }
     static let clearOtherTabs = BrowserMacCommand(.clearOtherTabs) { $0.clearCurrentTabs(keepingShownTab: true) }
@@ -58,10 +56,8 @@ struct BrowserMacCommand {
     static let archiveTab = BrowserMacCommand(.archiveTab) { $0.archiveSelectedTab() }
     static let previousTab = BrowserMacCommand(.previousTab) { $0.selectPreviousTab() }
     static let nextTab = BrowserMacCommand(.nextTab) { $0.selectNextTab() }
-    static let mostRecentTab = BrowserMacCommand(
-        .mostRecentTab, recentTabDirection: .forward, run: { $0.selectMostRecentTab() })
-    static let mostRecentTabBackward = BrowserMacCommand(
-        .mostRecentTabBackward, recentTabDirection: .backward, run: { $0.selectLeastRecentTab() })
+    static let mostRecentTab = BrowserMacCommand(.mostRecentTab) { $0.selectMostRecentTab() }
+    static let mostRecentTabBackward = BrowserMacCommand(.mostRecentTabBackward) { $0.selectLeastRecentTab() }
     static let splitWithNextTab = BrowserMacCommand(.splitWithNextTab) { $0.splitWithNextTab() }
     static let focusNextSplitCard = BrowserMacCommand(.focusNextSplitCard) { $0.focusAdjacentSplitCard(offset: 1) }
     static let focusPreviousSplitCard = BrowserMacCommand(.focusPreviousSplitCard) {
@@ -78,76 +74,76 @@ struct BrowserMacCommand {
     static let previousSpace = BrowserMacCommand(.previousSpace) { $0.selectPreviousSpace() }
     static let nextSpace = BrowserMacCommand(.nextSpace) { $0.selectNextSpace() }
     static let toggleReaderMode = BrowserMacCommand(
-        .toggleReaderMode, actsOnPage: true,
+        .toggleReaderMode,
         isAvailable: { $0.supportsPageCapability(.reader) && $0.shownPage?.readerModeState.canToggle == true },
         title: { ($0.shownPage?.readerModeState ?? .unavailable).actionTitle },
         run: { $0.shownPage?.toggleReaderMode() })
     static let toggleContentBlocking = BrowserMacCommand(
-        .toggleContentBlocking, actsOnPage: true,
+        .toggleContentBlocking,
         isAvailable: { $0.supportsEngineCapability(.contentBlocking) && $0.siteContentBlocking != nil },
         title: { $0.contentBlockingActionTitle }, run: { $0.toggleContentBlocking() })
     static let blockElement = BrowserMacCommand(
-        .blockElement, actsOnPage: true,
+        .blockElement,
         isAvailable: {
             $0.supportsEngineCapability(.contentBlocking) && $0.commandPageShowsSite
                 && $0.browser.core.state.filterLists.level.blocksContent
         },
         run: { $0.blockElement() })
     static let showBlockedElements = BrowserMacCommand(
-        .showBlockedElements, actsOnPage: true,
+        .showBlockedElements,
         isAvailable: { $0.supportsEngineCapability(.contentBlocking) && $0.commandPageBlockedElements.exist },
         run: { $0.showBlockedElements() })
     static let findInPage = BrowserMacCommand(
-        .findInPage, actsOnPage: true, isAvailable: { $0.canFind },
+        .findInPage, isAvailable: { $0.canFind },
         run: { $0.presentFind() })
     static let findNext = BrowserMacCommand(
-        .findNext, actsOnPage: true, isAvailable: { $0.canFindAgain }, waitsInPaletteUntilAvailable: true,
+        .findNext, isAvailable: { $0.canFindAgain },
         run: { $0.commandPage?.findAgain(.forward) })
     static let findPrevious = BrowserMacCommand(
-        .findPrevious, actsOnPage: true, isAvailable: { $0.canFindAgain }, waitsInPaletteUntilAvailable: true,
+        .findPrevious, isAvailable: { $0.canFindAgain },
         run: { $0.commandPage?.findAgain(.backward) })
-    static let zoomIn = BrowserMacCommand(.zoomIn, actsOnPage: true, isAvailable: { $0.canZoom }, run: { $0.zoomIn() })
+    static let zoomIn = BrowserMacCommand(.zoomIn, isAvailable: { $0.canZoom }, run: { $0.zoomIn() })
     static let zoomOut = BrowserMacCommand(
-        .zoomOut, actsOnPage: true, isAvailable: { $0.canZoom }, run: { $0.zoomOut() })
+        .zoomOut, isAvailable: { $0.canZoom }, run: { $0.zoomOut() })
     static let actualSize = BrowserMacCommand(
-        .actualSize, actsOnPage: true, isAvailable: { $0.canZoom }, run: { $0.resetZoom() })
+        .actualSize, isAvailable: { $0.canZoom }, run: { $0.resetZoom() })
     static let copyPageLink = BrowserMacCommand(
-        .copyPageLink, actsOnPage: true, isAvailable: { $0.hasCommandPage },
+        .copyPageLink, isAvailable: { $0.hasCommandPage },
         run: { $0.copyPageLink() })
     static let copyPageLinkAsMarkdown = BrowserMacCommand(
-        .copyPageLinkAsMarkdown, actsOnPage: true, isAvailable: { $0.hasCommandPage },
+        .copyPageLinkAsMarkdown, isAvailable: { $0.hasCommandPage },
         run: { $0.copyPageLinkAsMarkdown() })
     static let copyPageTitle = BrowserMacCommand(
-        .copyPageTitle, actsOnPage: true, isAvailable: { $0.commandPage?.live.title.isEmpty == false },
+        .copyPageTitle, isAvailable: { $0.commandPage?.live.title.isEmpty == false },
         run: { $0.copyPageTitle() })
     static let showPageQRCode = BrowserMacCommand(
-        .showPageQRCode, actsOnPage: true, isAvailable: { $0.commandPage?.linkToCopy != nil },
+        .showPageQRCode, isAvailable: { $0.commandPage?.linkToCopy != nil },
         run: { $0.showPageQRCode() })
     static let openPageInPrivateWindow = BrowserMacCommand(
-        .openPageInPrivateWindow, actsOnPage: true,
+        .openPageInPrivateWindow,
         isAvailable: { $0.hasCommandPage && !$0.browser.isPrivateBrowsing && $0.windows != nil },
         run: { $0.openPageInPrivateWindow() })
     static let sharePage = BrowserMacCommand(
-        .sharePage, actsOnPage: true, isAvailable: { $0.hasCommandPage },
+        .sharePage, isAvailable: { $0.hasCommandPage },
         run: { $0.sharePage() })
     static let exportPDF = BrowserMacCommand(
-        .exportPDF, actsOnPage: true, isAvailable: { $0.commandPageSupports(.pdf) },
+        .exportPDF, isAvailable: { $0.commandPageSupports(.pdf) },
         run: { $0.commandPage?.exportPDF() })
     static let saveWebArchive = BrowserMacCommand(
-        .saveWebArchive, actsOnPage: true, isAvailable: { $0.commandPageSupports(.webArchive) },
+        .saveWebArchive, isAvailable: { $0.commandPageSupports(.webArchive) },
         run: { $0.commandPage?.exportWebArchive() })
     static let printPage = BrowserMacCommand(
-        .printPage, actsOnPage: true, isAvailable: { $0.commandPageSupports(.print) },
+        .printPage, isAvailable: { $0.commandPageSupports(.print) },
         run: { $0.commandPage?.printPage() })
     static let capturePage = BrowserMacCommand(
-        .capturePage, actsOnPage: true, isAvailable: { $0.commandPage?.canCapture == true },
+        .capturePage, isAvailable: { $0.commandPage?.canCapture == true },
         isOn: { $0.commandPage?.isRegionCapturePresented == true },
         run: { $0.commandPage?.toggleRegionCapture() })
     static let clearSiteCookies = BrowserMacCommand(
-        .clearSiteCookies, actsOnPage: true, isAvailable: { $0.commandPageShowsSite },
+        .clearSiteCookies, isAvailable: { $0.commandPageShowsSite },
         run: { $0.clearCommandPageSiteData(.siteData) })
     static let clearSiteCache = BrowserMacCommand(
-        .clearSiteCache, actsOnPage: true, isAvailable: { $0.commandPageShowsSite },
+        .clearSiteCache, isAvailable: { $0.commandPageShowsSite },
         run: { $0.clearCommandPageSiteData(.cache) })
     static let toggleSidebar = BrowserMacCommand(
         .toggleSidebar, isAvailable: { $0.layoutHasSidebar }, title: { $0.sidebarToggleAction.title },
@@ -167,10 +163,10 @@ struct BrowserMacCommand {
         .showDownloads, isAvailable: { $0.supportsEngineCapability(.downloads) },
         isOn: { $0.showsUtility(.downloads) }, run: { $0.chrome.toggleUtility(.downloads) })
     static let showWebInspector = BrowserMacCommand(
-        .showWebInspector, actsOnPage: true, isAvailable: { $0.supportsPageCapability(.inspector) },
+        .showWebInspector, isAvailable: { $0.supportsPageCapability(.inspector) },
         run: { _ = $0.shownPage?.showWebInspector() })
     static let toggleTranslationToolbar = BrowserMacCommand(
-        .toggleTranslationToolbar, actsOnPage: true,
+        .toggleTranslationToolbar,
         isAvailable: { $0.supportsPageCapability(.translation) && $0.shownPage?.readerModeState.isActive != true },
         isOn: { $0.shownPage?.translation.showsToolbar == true },
         run: { actions in
@@ -178,14 +174,14 @@ struct BrowserMacCommand {
             page.translation.toggleToolbarVisibility()
         })
     static let toggleDeveloperToolbar = BrowserMacCommand(
-        .toggleDeveloperToolbar, isAvailable: { $0.pages.hasActivePage },
+        .toggleDeveloperToolbar, runsInQuickWindow: false, isAvailable: { $0.pages.hasActivePage },
         isOn: { $0.pages.activePage?.isDeveloperModeEnabled == true },
         run: { actions in
             guard let page = actions.pages.activePage else { return }
             page.setDeveloperToolbarVisible(!page.isDeveloperModeEnabled)
         })
     static let openNextExtension = BrowserMacCommand(
-        .openNextExtension, actsOnPage: true, isAvailable: { $0.canOpenNextExtension },
+        .openNextExtension, isAvailable: { $0.canOpenNextExtension },
         withoutWindow: .opensNextExtensionOverKeyPopup, run: { $0.openNextExtension() })
     /// ⌘1–⌘9 and ⌃1–⌃9: the stop or Space the core says the number leads to now.
     static let selectNumbered = BrowserMacCommand(
@@ -218,6 +214,10 @@ struct BrowserMacCommand {
         customizeLayout,
     ]
 
+    /// Each command by the kind it runs, which the menu bar looks up for every
+    /// item it validates.
+    private static let byKind = Dictionary(uniqueKeysWithValues: all.map { ($0.kind, $0) })
+
     // MARK: - Variables
 
     /// The kind of command this runs.
@@ -240,67 +240,41 @@ struct BrowserMacCommand {
     /// command that needs one.
     let withoutWindow: BrowserMacWindowlessCommand?
 
-    /// Whether the command acts on a page, which a Quick Window in front
-    /// shows too, so a key Quick Window runs it on its own page.
-    let actsOnPage: Bool
-
-    /// Whether the palette lists the command only while it can run, for a
-    /// command that means nothing until something else happens first, such
-    /// as finding again before any search.
-    let waitsInPaletteUntilAvailable: Bool
-
-    /// Which way the command goes through the recent tabs when a held key
-    /// begins it, or nil for a command that is not one of them. Chosen from
-    /// the menu bar or the palette it jumps at once.
-    let recentTabDirection: RecentTabSwitchDirection?
-
-    /// Whether the command opens or puts away the palette itself. Every other
-    /// command puts an open palette away before it runs, so the window shows
-    /// what the command did.
-    let managesPalette: Bool
+    /// Whether a key Quick Window runs the command on its own page, when the
+    /// command acts on a page at all.
+    let runsInQuickWindow: Bool
 
     // MARK: - Initializers
 
     private init(
         _ kind: ShortcutCommand.Kinds,
-        actsOnPage: Bool = false,
+        runsInQuickWindow: Bool = true,
         isAvailable: @escaping @MainActor (BrowserCommandActions) -> Bool = { _ in true },
         title: @escaping @MainActor (BrowserCommandActions) -> LocalizedStringResource? = { _ in nil },
         isOn: @escaping @MainActor (BrowserCommandActions) -> Bool? = { _ in nil },
         withoutWindow: BrowserMacWindowlessCommand? = nil,
-        waitsInPaletteUntilAvailable: Bool = false,
-        recentTabDirection: RecentTabSwitchDirection? = nil,
-        managesPalette: Bool = false,
         run: @escaping @MainActor (BrowserCommandActions) -> Void
     ) {
         self.init(
-            kind, actsOnPage: actsOnPage, isAvailable: { actions, _ in isAvailable(actions) }, title: title,
-            isOn: isOn, withoutWindow: withoutWindow, waitsInPaletteUntilAvailable: waitsInPaletteUntilAvailable,
-            recentTabDirection: recentTabDirection, managesPalette: managesPalette,
-            run: { actions, _ in run(actions) })
+            kind, runsInQuickWindow: runsInQuickWindow, isAvailable: { actions, _ in isAvailable(actions) },
+            title: title, isOn: isOn, withoutWindow: withoutWindow, run: { actions, _ in run(actions) })
     }
 
     private init(
         _ kind: ShortcutCommand.Kinds,
-        actsOnPage: Bool = false,
+        runsInQuickWindow: Bool = true,
         isAvailable: @escaping @MainActor (BrowserCommandActions, ShortcutCommand) -> Bool,
         title: @escaping @MainActor (BrowserCommandActions) -> LocalizedStringResource? = { _ in nil },
         isOn: @escaping @MainActor (BrowserCommandActions) -> Bool? = { _ in nil },
         withoutWindow: BrowserMacWindowlessCommand? = nil,
-        waitsInPaletteUntilAvailable: Bool = false,
-        recentTabDirection: RecentTabSwitchDirection? = nil,
-        managesPalette: Bool = false,
         run: @escaping @MainActor (BrowserCommandActions, ShortcutCommand) -> Void
     ) {
         self.kind = kind
-        self.actsOnPage = actsOnPage
+        self.runsInQuickWindow = runsInQuickWindow
         self.isAvailable = isAvailable
         self.title = title
         self.isOn = isOn
         self.withoutWindow = withoutWindow
-        self.waitsInPaletteUntilAvailable = waitsInPaletteUntilAvailable
-        self.recentTabDirection = recentTabDirection
-        self.managesPalette = managesPalette
         self.run = run
     }
 
@@ -309,7 +283,13 @@ struct BrowserMacCommand {
     /// What `command` does in the Mac shell, or nil for a kind of command the
     /// shell does not run, which it then never offers.
     static func of(_ command: ShortcutCommand) -> BrowserMacCommand? {
-        all.first { $0.kind == command.kind }
+        byKind[command.kind]
+    }
+
+    /// Whether `command` runs on the page in front, a key Quick Window's page
+    /// included.
+    static func runsOnPageInFront(_ command: ShortcutCommand) -> Bool {
+        command.actsOnPage && of(command)?.runsInQuickWindow == true
     }
 }
 

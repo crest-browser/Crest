@@ -59,12 +59,6 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         )
     }
 
-    /// Reopens the archived tab `id` in the Space it left, and shows it.
-    func reopenArchivedTab(_ id: UUID) {
-        browser.restoreArchivedTab(id)
-        pages.select()
-    }
-
     /// Whether the page the page commands act on shows a site, whose data
     /// the site commands clear.
     var commandPageShowsSite: Bool {
@@ -88,7 +82,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     func perform(_ command: ShortcutCommand) {
         guard windowAllows(command), let action = BrowserMacCommand.of(command), action.isAvailable(self, command)
         else { return }
-        if !action.managesPalette { chrome.dismissCommandPalette() }
+        if !command.managesPalette { chrome.dismissCommandPalette() }
         action.run(self, command)
     }
 
@@ -125,7 +119,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         // it closes, by the same command that opened it.
         if quickWindowPage == nil, chrome.layoutEditor != nil { return command == .customizeLayout }
         guard quickWindowPage != nil else { return browser.allows(command) }
-        return BrowserMacCommand.of(command)?.actsOnPage == true
+        return BrowserMacCommand.runsOnPageInFront(command)
     }
 
     /// What the menu bar calls `command` now, when that follows what the
@@ -464,7 +458,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         guard let toggle = siteContentBlocking, (try? browser.core.send(toggle.intent)) != nil else { return }
         Task {
             await pages.reconcileContentBlocking()
-            pages.reload(.standard)
+            reload(quickWindowPage, with: .standard)
         }
     }
 
@@ -484,7 +478,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     func showBlockedElements() {
         let elements = commandPageBlockedElements
         Task {
-            await elements.show(refresh: { await pages.reloadContentBlocking() }, reload: { pages.reload(.standard) })
+            await elements.show(refresh: { await pages.reloadContentBlocking() }, reload: { reload(.standard) })
         }
     }
 
@@ -506,7 +500,12 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// Reloads a Quick Window's page in front or a Peek open over the active
     /// tab, or else the tab, which the pool brings back when its page went.
     func reload(_ mode: BrowserPageReloadMode) {
-        if let page = quickWindowPage ?? pages.peekPage {
+        reload(quickWindowPage ?? pages.peekPage, with: mode)
+    }
+
+    /// Reloads `page`, or the tab the window shows when there is none.
+    private func reload(_ page: BrowserPage?, with mode: BrowserPageReloadMode) {
+        if let page {
             page.performReload(mode)
         } else {
             pages.reload(mode)
