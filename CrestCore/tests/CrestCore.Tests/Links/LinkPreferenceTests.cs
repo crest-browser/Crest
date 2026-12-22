@@ -271,7 +271,7 @@ public sealed class LinkPreferenceTests {
 
             // What only the maintained list names stays until a copy of it arrives.
             Assert.Equal(story, Copied(story));
-            app.Send(new FilterDownloadFetched(FilterLibrary.LinkTrackingId, list, null, null));
+            app.Send(new FilterDownloadFetched(FilterCopies.LinkTrackingId, list, null, null));
             Assert.Equal(cleanedStory, Copied(story));
             Assert.Equal("https://shop.example/item?id=1", Copied("https://shop.example/item?id=1&src=feed"));
             Assert.Equal("https://keeps.example/?utm_source=news", Copied("https://keeps.example/?utm_source=news&fbclid=IwAR0"));

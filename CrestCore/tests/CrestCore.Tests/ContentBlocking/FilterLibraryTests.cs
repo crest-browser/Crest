@@ -133,40 +133,40 @@ public sealed partial class FilterLibraryTests {
         german.Choices[FilterList.EasyListCookie] = true;
         Assert.False(IsOn(german, FilterList.EasyListGermany));
         Assert.True(IsOn(german, FilterList.EasyListCookie));
-        Assert.DoesNotContain(german.Filters.Due(), fetch => fetch.Id == FilterLibrary.IdOf(FilterList.EasyListGermany));
+        Assert.DoesNotContain(german.Filters.Due(), fetch => fetch.Id == FilterCopies.IdOf(FilterList.EasyListGermany));
     }
 
     [Fact]
     public void ListsAreDueUntilDownloadedThenWhenTheyExpireAndFailuresBackOff() {
         var library = new Library();
         var due = library.Filters.Due();
-        Assert.Equal([.. FilterList.All.Where(list => list.IsDefault).Select(FilterLibrary.IdOf), FilterLibrary.ResourcesId], due.Select(fetch => fetch.Id));
-        Assert.Equal(FilterLibrary.PublishedResourcesUrl, due[^1].Url);
+        Assert.Equal([.. FilterList.All.Where(list => list.IsDefault).Select(FilterCopies.IdOf), FilterCopies.ResourcesId], due.Select(fetch => fetch.Id));
+        Assert.Equal(FilterCopies.PublishedResourcesUrl, due[^1].Url);
         Assert.All(due, fetch => Assert.Null(fetch.EntityTag));
         // What was handed out is not handed out again at once.
         Assert.Empty(library.Filters.Due());
 
-        library.Filters.Fetched(FilterLibrary.IdOf(FilterList.EasyList), "! Expires: 1 day\n||ads.example^", "\"v1\"", null);
-        library.Filters.Failed(FilterLibrary.IdOf(FilterList.EasyPrivacy));
+        library.Filters.Fetched(FilterCopies.IdOf(FilterList.EasyList), "! Expires: 1 day\n||ads.example^", "\"v1\"", null);
+        library.Filters.Failed(FilterCopies.IdOf(FilterList.EasyPrivacy));
         library.Clock.Now = Start + TimeSpan.FromMinutes(31);
         var retried = library.Filters.Due();
-        Assert.Contains(retried, fetch => fetch.Id == FilterLibrary.IdOf(FilterList.EasyPrivacy));
-        Assert.DoesNotContain(retried, fetch => fetch.Id == FilterLibrary.IdOf(FilterList.EasyList));
+        Assert.Contains(retried, fetch => fetch.Id == FilterCopies.IdOf(FilterList.EasyPrivacy));
+        Assert.DoesNotContain(retried, fetch => fetch.Id == FilterCopies.IdOf(FilterList.EasyList));
         Assert.True(library.Filters.States().Lists.Single(state => state.List == FilterList.EasyPrivacy).IsFailing);
 
         // A list that asks for a day is kept at least twelve hours and asked
         // for again within a tenth past its day, with its validators.
         library.Clock.Now = Start + TimeSpan.FromHours(23);
-        Assert.DoesNotContain(library.Filters.Due(), fetch => fetch.Id == FilterLibrary.IdOf(FilterList.EasyList));
+        Assert.DoesNotContain(library.Filters.Due(), fetch => fetch.Id == FilterCopies.IdOf(FilterList.EasyList));
         library.Clock.Now = Start + TimeSpan.FromHours(27);
-        var again = Assert.Single(library.Filters.Due(), fetch => fetch.Id == FilterLibrary.IdOf(FilterList.EasyList));
+        var again = Assert.Single(library.Filters.Due(), fetch => fetch.Id == FilterCopies.IdOf(FilterList.EasyList));
         Assert.Equal("\"v1\"", again.EntityTag);
 
-        library.Filters.NotModified(FilterLibrary.IdOf(FilterList.EasyList));
+        library.Filters.NotModified(FilterCopies.IdOf(FilterList.EasyList));
         Assert.Equal(library.Clock.Now, library.Filters.States().Lists.Single(state => state.List == FilterList.EasyList).UpdatedAt);
         // A copy too large to use is refused; the one the device holds stays.
         var held = library.Filters.States().Lists.Single(state => state.List == FilterList.EasyList).UpdatedAt;
-        library.Filters.Fetched(FilterLibrary.IdOf(FilterList.EasyList), new string('x', FilterLibrary.MaximumListBytes + 1),
+        library.Filters.Fetched(FilterCopies.IdOf(FilterList.EasyList), new string('x', FilterLibrary.MaximumListBytes + 1),
             null, null);
         var refused = library.Filters.States().Lists.Single(state => state.List == FilterList.EasyList);
         Assert.True(refused.IsFailing);
@@ -178,7 +178,7 @@ public sealed partial class FilterLibraryTests {
         var storage = Directory.CreateTempSubdirectory("crest-filter-library-");
         var library = new Library(storageDirectory: storage.FullName);
         try {
-            var easyList = FilterLibrary.IdOf(FilterList.EasyList);
+            var easyList = FilterCopies.IdOf(FilterList.EasyList);
             string copy = Path.Combine(storage.FullName, "ContentFilter", "lists", "easylist.txt");
             library.Filters.Due();
             Assert.True(library.Filters.Fetched(easyList, "||first.example^", null, null));
@@ -226,7 +226,7 @@ public sealed partial class FilterLibraryTests {
         var list = new StringBuilder("! Title: Large\n");
         for (int index = 0; index < 150_000; index++) list.Append("||host").Append(index).Append(".example^\n");
         list.Append("@@||host1.example/allowed^\n@@||host149999.example/allowed^\n##.generic-ad\nnews.example##.site-ad\n");
-        library.Filters.Fetched(FilterLibrary.IdOf(FilterList.EasyList), list.ToString(), null, null);
+        library.Filters.Fetched(FilterCopies.IdOf(FilterList.EasyList), list.ToString(), null, null);
         var rules = library.NextRules();
 
         Assert.Equal(3, rules.Identifiers.Count);
@@ -256,7 +256,7 @@ public sealed partial class FilterLibraryTests {
     [Fact]
     public void TheCompiledFilterReachesTheSlotAndAnswersWhatADocumentHidesAndCollapses() {
         var library = new Library();
-        library.Filters.Fetched(FilterLibrary.IdOf(FilterList.EasyList), """
+        library.Filters.Fetched(FilterCopies.IdOf(FilterList.EasyList), """
             ! Title: Chromium
             ||ads.example^
             @@||ads.example/allowed^
@@ -374,10 +374,10 @@ public sealed partial class FilterLibraryTests {
               "content":"ZnVuY3Rpb24gc2V0Q29uc3RhbnQoYSwgYikgeyB3aW5kb3dbYV0gPSBiOyB9"}]
             """;
         var library = new Library(resourcesDigest: DigestOf(resources));
-        library.Filters.Fetched(FilterLibrary.IdOf(FilterList.EasyList), "news.example##+js(set, adsOff, true)\n||ads.example^",
+        library.Filters.Fetched(FilterCopies.IdOf(FilterList.EasyList), "news.example##+js(set, adsOff, true)\n||ads.example^",
             null, null);
         Assert.Equal("", library.Filters.Scriptlets("https://news.example/"));
-        library.Filters.Fetched(FilterLibrary.ResourcesId, resources, null, null);
+        library.Filters.Fetched(FilterCopies.ResourcesId, resources, null, null);
         Until(() => library.Filters.Scriptlets("https://news.example/").Contains("setConstant(", StringComparison.Ordinal),
             "The scriptlets never came with the resources.");
         Assert.Contains("adsOff", library.Filters.Scriptlets("https://news.example/"));
@@ -393,13 +393,13 @@ public sealed partial class FilterLibraryTests {
               "content":"ZnVuY3Rpb24gc2V0Q29uc3RhbnQoYSwgYikgeyB3aW5kb3dbYV0gPSBiOyB9"}]
             """;
         var library = new Library(resourcesDigest: DigestOf(resources));
-        library.Filters.Fetched(FilterLibrary.IdOf(FilterList.EasyList), "news.example##+js(set, adsOff, true)", null, null);
-        library.Filters.Fetched(FilterLibrary.ResourcesId, resources.Replace("adsOff", "other", StringComparison.Ordinal) + " ",
+        library.Filters.Fetched(FilterCopies.IdOf(FilterList.EasyList), "news.example##+js(set, adsOff, true)", null, null);
+        library.Filters.Fetched(FilterCopies.ResourcesId, resources.Replace("adsOff", "other", StringComparison.Ordinal) + " ",
             null, null);
         Thread.Sleep(500);
         Assert.Equal("", library.Filters.Scriptlets("https://news.example/"));
         library.Clock.Now += TimeSpan.FromDays(1);
-        var again = Assert.Single(library.Filters.Due(), fetch => fetch.Id == FilterLibrary.ResourcesId);
+        var again = Assert.Single(library.Filters.Due(), fetch => fetch.Id == FilterCopies.ResourcesId);
         Assert.Null(again.EntityTag);
     }
 
@@ -415,10 +415,10 @@ public sealed partial class FilterLibraryTests {
         var added = new CustomFilterList(Guid.NewGuid(), "https://lists.example/mine.txt", IsOn: true);
         library.CustomLists.Add(added);
         library.CustomFilters = "own.example##+js(trusted-set, fromOwn, 1)";
-        library.Filters.Fetched(FilterLibrary.IdOf(FilterList.EasyList), "chosen.example##+js(trusted-set, fromChosen, 1)",
+        library.Filters.Fetched(FilterCopies.IdOf(FilterList.EasyList), "chosen.example##+js(trusted-set, fromChosen, 1)",
             null, null);
         library.Filters.Fetched(added.Id, "added.example##+js(trusted-set, fromAdded, 1)", null, null);
-        library.Filters.Fetched(FilterLibrary.ResourcesId, resources, null, null);
+        library.Filters.Fetched(FilterCopies.ResourcesId, resources, null, null);
         Until(() => library.Filters.Scriptlets("https://chosen.example/").Contains("fromChosen", StringComparison.Ordinal),
             "The catalog's trusted scriptlet never ran.");
         Assert.DoesNotContain("fromAdded", library.Filters.Scriptlets("https://added.example/"));
@@ -436,12 +436,12 @@ public sealed partial class FilterLibraryTests {
         var library = new Library(resourcesDigest: DigestOf(resources));
         var filters = library.Filters;
         foreach (var list in FilterList.All) library.Choices[list] = list == FilterList.EasyList;
-        var catalogId = FilterLibrary.IdOf(FilterList.EasyList);
+        var catalogId = FilterCopies.IdOf(FilterList.EasyList);
         var custom = new CustomFilterList(catalogId, "https://lists.example/unreviewed.txt", IsOn: true);
         library.CustomLists.Add(custom);
         library.CustomFilters = "news.example##+js(set, fromOwn, true)";
         filters.Fetched(catalogId, catalogText, "\"legacy\"", null);
-        filters.Fetched(FilterLibrary.ResourcesId, resources, null, null);
+        filters.Fetched(FilterCopies.ResourcesId, resources, null, null);
 
         filters.EnableNativeDownloads(protectsScriptlets: true);
         Assert.Empty(filters.Due());
@@ -485,7 +485,7 @@ public sealed partial class FilterLibraryTests {
         try {
             filters.EnableNativeDownloads(protectsScriptlets: false);
             foreach (var due in filters.DueNative())
-                filters.Fetched(due.Id, due.Id == FilterLibrary.ResourcesId ? resources : "news.example##+js(set, fromCatalog, true)",
+                filters.Fetched(due.Id, due.Id == FilterCopies.ResourcesId ? resources : "news.example##+js(set, fromCatalog, true)",
                     null, null, due.Url);
             AwaitScriptlets(protectedPage: false);
 
