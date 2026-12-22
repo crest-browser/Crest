@@ -57,15 +57,16 @@ internal sealed partial class FilterLibrary {
                     }
                 }
             }
-        } catch (Exception error) when (error is InvalidOperationException or IOException or UnauthorizedAccessException
-            or DllNotFoundException or EntryPointNotFoundException) {
+        } catch (Exception error) when (error is InvalidOperationException or DllNotFoundException or EntryPointNotFoundException
+            || IsDeviceFailure(error)) {
+            // With no filter in force, the next ask builds it again.
         } finally {
             var chosen = preferences();
             bool superseded;
             lock (gate) {
                 buildingProtectedScriptlets = false;
                 superseded = key != EngineKey(ProtectedInputs(chosen));
-                if (!stopped && !superseded) {
+                if (built is not null && !stopped && !superseded) {
                     protectedScriptletKey = key;
                     protectedScriptlets = built;
                 } else {

@@ -460,6 +460,55 @@ public sealed partial class FilterLibraryTests {
         filters.Stop();
     }
 
+    /// A list the device could not read once must not leave protected pages
+    /// without scriptlets until a list changes.
+    [Fact]
+    public void AProtectedBuildThatFailedIsTriedAgainOnTheNextAsk() {
+        const string resources = """
+            [{"name":"set-constant.js","aliases":["set.js"],"kind":{"mime":"application/javascript"},
+              "content":"ZnVuY3Rpb24gc2V0Q29uc3RhbnQoYSwgYikgeyB3aW5kb3dbYV0gPSBiOyB9"}]
+            """;
+        const string page = "https://news.example/";
+        var storage = Directory.CreateTempSubdirectory("crest-filter-library-");
+        // A worker reads the choices again once its build ended.
+        using var buildEnded = new ManualResetEventSlim();
+        int asking = Environment.CurrentManagedThreadId;
+        var chosen = new FilterPreferences(ContentBlockingLevel.Balanced,
+            FilterList.All.ToDictionary(list => list, list => list == FilterList.EasyList), [], "", CleansCopiedLinks: false);
+        var filters = new FilterLibrary(storage.FullName, DevicePlatform.Desktop, ["en-US"], () => {
+            if (Environment.CurrentManagedThreadId != asking) buildEnded.Set();
+            return chosen;
+        }, _ => { }, new TestClock(Start), resourcesDigest: DigestOf(resources));
+        try {
+            filters.EnableNativeDownloads(protectsScriptlets: false);
+            foreach (var due in filters.DueNative())
+                filters.Fetched(due.Id, due.Id == FilterLibrary.ResourcesId ? resources : "news.example##+js(set, fromCatalog, true)",
+                    null, null, due.Url);
+            AwaitScriptlets(protectedPage: false);
+
+            string copy = Path.Combine(storage.FullName, "ContentFilter", "lists", "easylist.txt");
+            File.Move(copy, copy + ".away");
+            buildEnded.Reset();
+            filters.EnableNativeDownloads(protectsScriptlets: true);
+            filters.SlotAddress();
+            Assert.True(buildEnded.Wait(TimeSpan.FromSeconds(30)), "The protected scriptlets were never built.");
+            File.Move(copy + ".away", copy);
+            AwaitScriptlets(protectedPage: true);
+        } finally {
+            filters.Stop();
+            storage.Delete(recursive: true);
+        }
+
+        void AwaitScriptlets(bool protectedPage) {
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+            while (filters.Scriptlets(page, protectedPage).Length == 0) {
+                Assert.True(DateTime.UtcNow < deadline, "The scriptlets never became available.");
+                filters.SlotAddress();
+                Thread.Sleep(20);
+            }
+        }
+    }
+
     private static string DigestOf(string text) =>
         Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
 
