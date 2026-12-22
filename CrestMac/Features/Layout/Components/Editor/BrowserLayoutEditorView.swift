@@ -24,6 +24,7 @@ struct BrowserLayoutEditorView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.browserWindowControlsCenterY) private var windowControlsCenterY
     @State private var windowControls = BrowserWindowControlsAnchor()
     @FocusState private var isFocused: Bool
@@ -51,10 +52,10 @@ struct BrowserLayoutEditorView: View {
             }
         }
         .coordinateSpace(.named(Self.space))
-        .onGeometryChange(for: CGPoint.self) {
-            $0.frame(in: .global).origin
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .global)
         } action: {
-            session.origin = $0
+            session.stage = ($0, layoutDirection)
         }
         .background {
             // The editor keeps every press, so none moves the window.
@@ -78,7 +79,7 @@ struct BrowserLayoutEditorView: View {
         .onChange(of: session.shown?.revision) { session.follow() }
         // Tab picks a piece, and past the last goes on to the controls; the
         // arrow keys along its row or column move it, and Delete takes it
-        // out; Escape lets it go before it closes.
+        // out; Escape puts one thing away at a time before it closes.
         .onKeyPress(.tab, phases: .down) { press in
             guard session.takesChanges, session.drag == nil else { return .ignored }
             return session.selectNext(backwards: press.modifiers.contains(.shift), wraps: false) ? .handled : .ignored
@@ -86,17 +87,18 @@ struct BrowserLayoutEditorView: View {
         .onMoveCommand { direction in
             guard session.drag == nil else { return }
             session.stepSelection(
-                backwards: direction == .left || direction == .up,
+                backwards: direction == .up || direction == (layoutDirection == .leftToRight ? .left : .right),
                 isAcross: direction == .left || direction == .right)
         }
         .onDeleteCommand { session.removeSelection() }
-        .onExitCommand {
-            if session.cancelGesture() { return }
-            if session.selected != nil {
-                session.selected = nil
-            } else {
-                model.chrome.closeLayoutEditor()
-            }
+        .onExitCommand(perform: escape)
+        // Escape reaches the editor even where nothing in it holds the
+        // keyboard.
+        .background {
+            Button("Close", action: escape)
+                .keyboardShortcut(.cancelAction)
+                .opacity(0)
+                .accessibilityHidden(true)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Customize Layout"))
@@ -151,6 +153,11 @@ struct BrowserLayoutEditorView: View {
         // Space's ink, as the sidebar does.
         .modifier(SpacePagerColorScheme(spaces: pieces.sidebar.availableSpaces, shown: model.browser.shownSpace))
         .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: session.shown)
+    }
+
+    /// Puts one thing away, or closes the editor once nothing is left to.
+    private func escape() {
+        if !session.stepBack() { model.chrome.closeLayoutEditor() }
     }
 
     // MARK: - Actions - Regions

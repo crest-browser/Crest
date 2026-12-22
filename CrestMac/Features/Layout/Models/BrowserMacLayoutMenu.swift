@@ -3,9 +3,10 @@ import AppKit
 /// View › Layout: the core's layout presets, each of which lays the window's
 /// chrome out at once, the layout editor, and the default layout. The presets
 /// and the default go to the core, which keeps the one layout every window
-/// wears; the editor opens over the key window.
+/// wears; the editor opens over the key window. The preset the layout matches
+/// is checked.
 @MainActor
-final class BrowserMacLayoutMenu: NSObject, NSMenuItemValidation {
+final class BrowserMacLayoutMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     // MARK: - Variables
 
     private unowned let shell: BrowserMacShell
@@ -24,6 +25,7 @@ final class BrowserMacLayoutMenu: NSObject, NSMenuItemValidation {
         let item = NSMenuItem(title: String(localized: "Layout"), action: nil, keyEquivalent: "")
         item.image = NSImage(systemSymbolName: "rectangle.3.group", accessibilityDescription: nil)
         let layout = NSMenu(title: item.title)
+        layout.delegate = self
         if let customize {
             customize.menu?.removeItem(customize)
             layout.addItem(customize)
@@ -45,6 +47,17 @@ final class BrowserMacLayoutMenu: NSObject, NSMenuItemValidation {
         layout.addItem(reset)
         item.submenu = layout
         menu.addItem(item)
+    }
+
+    /// Checks the preset the core says the layout matches.
+    func menuWillOpen(_ menu: NSMenu) {
+        guard let core = shell.application?.browser.core else { return }
+        let offers = try? core.query(OfferLayoutPresets())
+        let current = offers?.presets.first(where: \.isCurrent)?.preset
+        for item in menu.items {
+            guard let preset = item.representedObject as? LayoutPreset else { continue }
+            item.state = preset == current ? .on : .off
+        }
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {

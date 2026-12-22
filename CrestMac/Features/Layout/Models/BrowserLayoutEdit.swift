@@ -49,7 +49,7 @@ enum BrowserLayoutEdit {
             let pieces = held.items.compactMap(BrowserLayoutPlan.piece)
             if let index = pieces.firstIndex(where: { $0.id == id }) {
                 return Place(
-                    piece: pieces[index], holder: held.corner.title, index: index, count: pieces.count,
+                    piece: pieces[index], holder: held.corner.seen.title, index: index, count: pieces.count,
                     isAcross: true, target: { .corner(held.corner, index: $0) }, among: pieces)
             }
         }
@@ -57,7 +57,7 @@ enum BrowserLayoutEdit {
             for (index, item) in region.items.enumerated() {
                 if let piece = BrowserLayoutPlan.piece(item), piece.id == id {
                     return Place(
-                        piece: piece, holder: region.edge.title, index: index, count: region.items.count,
+                        piece: piece, holder: region.edge.seen.title, index: index, count: region.items.count,
                         isAcross: !region.edge.isSide, target: { .column(region.edge, index: $0) },
                         among: region.items.compactMap(BrowserLayoutPlan.piece))
                 }
@@ -65,7 +65,7 @@ enum BrowserLayoutEdit {
                 let pieces = row.items.compactMap(BrowserLayoutPlan.piece)
                 if let inner = pieces.firstIndex(where: { $0.id == id }) {
                     return Place(
-                        piece: pieces[inner], holder: region.edge.title, index: inner, count: pieces.count,
+                        piece: pieces[inner], holder: region.edge.seen.title, index: inner, count: pieces.count,
                         isAcross: true, target: { .row(region.edge, rowID: row.id, index: $0) }, among: pieces)
                 }
             }

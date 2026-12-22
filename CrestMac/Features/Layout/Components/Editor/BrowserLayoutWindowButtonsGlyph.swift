@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The window's buttons as the layout editor draws them: three lights where
-/// the window's own stand, which hide while it edits.
+/// the window's own stand, which hide while it edits. In cells too tight
+/// for that they draw together, so all three always show.
 struct BrowserLayoutWindowButtonsGlyph: View {
     // MARK: - Static Variables
 
@@ -14,15 +15,21 @@ struct BrowserLayoutWindowButtonsGlyph: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        HStack(spacing: Self.spacing) {
-            ForEach(0..<3, id: \.self) { _ in
+        HStack(spacing: 0) {
+            room(BrowserLayoutPlan.windowButtonsStart - BrowserLayoutGrid.inset)
+            ForEach(0..<3, id: \.self) { index in
+                if index > 0 { room(Self.spacing) }
                 Circle()
                     .fill(Color.primary.opacity(0.28))
                     .frame(width: Self.diameter, height: Self.diameter)
             }
         }
-        .padding(.leading, BrowserLayoutPlan.windowButtonsStart - BrowserLayoutGrid.inset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityHidden(true)
+    }
+
+    /// Room as wide as `width`, which gives way where the cells are tight.
+    private func room(_ width: CGFloat) -> some View {
+        Color.clear.frame(minWidth: 0, maxWidth: width).frame(height: Self.diameter)
     }
 }

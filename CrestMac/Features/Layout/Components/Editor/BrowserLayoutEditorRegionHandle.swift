@@ -92,7 +92,7 @@ struct BrowserLayoutEditorRegionHandle: View {
         .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: isAtLimit)
         .help(Text(isSide ? "Drag to resize. Click for its settings." : "Drag for rows. Click for its settings."))
         .accessibilityElement()
-        .accessibilityLabel(Text(region.edge.title))
+        .accessibilityLabel(Text(region.edge.seen.title))
         .accessibilityValue(region.autoHides ? Text("Hides until pointed at") : Text("Always shown"))
         .accessibilityAdjustableAction { direction in
             session.stepEdge(region.edge, from: depth, back: direction == .decrement)

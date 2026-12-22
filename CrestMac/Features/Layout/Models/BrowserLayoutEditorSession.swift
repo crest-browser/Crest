@@ -107,6 +107,10 @@ final class BrowserLayoutEditorSession {
         }
         set { selected = newValue.map(Selection.piece) }
     }
+    /// Whether the editor asks before the layout goes back to the default.
+    var confirmsReset = false
+    /// What the tray's commands are narrowed to.
+    var commandSearch = ""
     /// What the core last refused, shown until the next change.
     private(set) var message: String?
     /// The revision this session last read, which every change it sends
@@ -138,8 +142,8 @@ final class BrowserLayoutEditorSession {
     /// The layout as the editor drew it when the drag began, which the drag
     /// aims by, so the room the pieces make for it never moves its aim.
     @ObservationIgnored private var aim: BrowserLayoutEditorTargeting?
-    /// Where the editor's top leading corner stands in its window.
-    @ObservationIgnored var origin: CGPoint = .zero
+    /// Where the editor stands in its window, and the way that window reads.
+    @ObservationIgnored var stage: (frame: CGRect, direction: LayoutDirection) = (.zero, .leftToRight)
     /// Follows the pointer while a piece is carried. The view a drag began
     /// in goes once the piece moves to another region, and its gesture with
     /// it, so the session follows the pointer to the release itself.
@@ -222,6 +226,25 @@ final class BrowserLayoutEditorSession {
         let sized = sizing != nil
         cancelSizing()
         return held || sized
+    }
+
+    /// Puts one thing away, as each press of Escape does: whatever the
+    /// pointer drags, the question before a reset, the commands' search, then
+    /// what is picked. Answers whether there was anything, so Escape closes
+    /// the editor only once there is nothing.
+    func stepBack() -> Bool {
+        if cancelGesture() { return true }
+        if confirmsReset {
+            withAnimation(CrestMotion.styleChange) { confirmsReset = false }
+            return true
+        }
+        if !commandSearch.isEmpty {
+            commandSearch = ""
+            return true
+        }
+        guard selected != nil else { return false }
+        selected = nil
+        return true
     }
 
     // MARK: - Actions - Following
@@ -373,7 +396,8 @@ final class BrowserLayoutEditorSession {
         guard let view = window.contentView else { return nil }
         let point = view.convert(location, from: nil)
         let y = view.isFlipped ? point.y : view.bounds.height - point.y
-        return CGPoint(x: point.x - origin.x, y: y - origin.y)
+        return CGPoint(x: point.x - stage.frame.minX, y: y - stage.frame.minY)
+            .mirrored(in: stage.frame.width, reading: stage.direction)
     }
 
     /// Ends the drag where it began, as Escape does. A drag cancelled with

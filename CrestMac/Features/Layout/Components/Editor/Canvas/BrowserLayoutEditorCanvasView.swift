@@ -33,7 +33,8 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
         let environment = context.environment
         let scene = BrowserLayoutEditorCanvas.Scene(
             measure: measure, selection: selection, takesChanges: takesChanges, samples: samples,
-            reduceMotion: environment.accessibilityReduceMotion, followsEdge: followsEdge)
+            reduceMotion: environment.accessibilityReduceMotion, direction: environment.layoutDirection,
+            followsEdge: followsEdge)
         let (pieces, session) = (pieces, session)
         let painter = BrowserLayoutEditorCanvas.Painter(
             piece: { drawing, plan in

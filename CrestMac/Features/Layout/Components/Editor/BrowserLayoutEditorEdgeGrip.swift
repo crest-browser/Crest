@@ -80,9 +80,9 @@ struct BrowserLayoutEditorEdgeGrip: View {
                 )
             }
         }
-        .help(Text("Drag inward to open \(Text(edge.title))"))
+        .help(Text("Drag inward to open \(Text(edge.seen.title))"))
         .accessibilityElement()
-        .accessibilityLabel(Text(edge.title))
+        .accessibilityLabel(Text(edge.seen.title))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { session.open(edge) }
         .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: session.status?.target)

@@ -39,7 +39,7 @@ struct BrowserLayoutGrownPlate<Header: View, Rows: View>: View {
             .frame(width: region.size.width, height: region.size.height, alignment: .topLeading)
             .animation(reduceMotion ? CrestMotion.reducedMotionFade : CrestMotion.plateMorph, value: isGrown)
             .onChange(of: open, initial: true) { _, open in
-                presentation.plateFrame = open.offsetBy(dx: region.frame.minX, dy: region.frame.minY)
+                presentation.plateFrame = region.inWindow(open)
             }
             .onAppear { take(presentation.phase) }
             .onChange(of: presentation.phase) { _, phase in take(phase) }

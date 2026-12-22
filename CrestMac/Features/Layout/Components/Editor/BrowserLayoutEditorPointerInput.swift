@@ -11,6 +11,8 @@ struct BrowserLayoutEditorPointerInput: NSViewRepresentable {
         // MARK: - Variables
 
         var input: BrowserLayoutEditorPointerInput?
+        /// The way the window reads.
+        var direction = LayoutDirection.leftToRight
         /// Where the press began, in the window, while the button is down.
         private var press: CGPoint?
         /// Whether the press has moved far enough to be a drag.
@@ -54,7 +56,7 @@ struct BrowserLayoutEditorPointerInput: NSViewRepresentable {
 
         override func mouseDragged(with event: NSEvent) {
             guard let press, let input else { return }
-            let translation = Self.translation(from: press, to: event.locationInWindow)
+            let translation = translation(from: press, to: event.locationInWindow)
             if !isDragging, hypot(translation.width, translation.height) < input.dragDistance { return }
             isDragging = true
             input.drag(translation)
@@ -74,9 +76,10 @@ struct BrowserLayoutEditorPointerInput: NSViewRepresentable {
         }
 
         /// How far the pointer has moved from `start` to `end`, across and
-        /// down, as SwiftUI measures a drag.
-        private static func translation(from start: CGPoint, to end: CGPoint) -> CGSize {
-            CGSize(width: end.x - start.x, height: start.y - end.y)
+        /// down from the leading edge, as the layout counts.
+        private func translation(from start: CGPoint, to end: CGPoint) -> CGSize {
+            let across = end.x - start.x
+            return CGSize(width: direction == .leftToRight ? across : -across, height: start.y - end.y)
         }
     }
 
@@ -101,6 +104,7 @@ struct BrowserLayoutEditorPointerInput: NSViewRepresentable {
     func updateNSView(_ view: Input, context: Context) {
         let cursorChanged = view.input?.cursor !== cursor
         view.input = self
+        view.direction = context.environment.layoutDirection
         if cursorChanged { view.window?.invalidateCursorRects(for: view) }
     }
 }

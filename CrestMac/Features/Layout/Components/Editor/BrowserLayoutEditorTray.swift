@@ -58,10 +58,6 @@ struct BrowserLayoutEditorTray: View {
     /// Whether the settings stand in the components' place, where the two
     /// take turns.
     @State private var showsSettings = false
-    /// What the commands are narrowed to.
-    @State private var commandSearch = ""
-    /// Whether the header asks before the layout goes back to the default.
-    @State private var confirmsReset = false
 
     /// Whether the page's place is too narrow for both columns.
     private var takesTurns: Bool {
@@ -166,8 +162,15 @@ struct BrowserLayoutEditorTray: View {
                 HStack(spacing: CrestSpacing.medium) {
                     Text(String(localized: Self.commandGroups.first?.title ?? "Commands")).crestCapsLabel()
                     Spacer(minLength: 0)
-                    CrestSearchField("Search Commands", text: $commandSearch)
-                        .frame(maxWidth: 220)
+                    CrestSearchField(
+                        "Search Commands",
+                        text: Binding {
+                            session.commandSearch
+                        } set: {
+                            session.commandSearch = $0
+                        }
+                    )
+                    .frame(maxWidth: 220)
                 }
             } content: {
                 commands
@@ -211,16 +214,17 @@ struct BrowserLayoutEditorTray: View {
         guard let shown = session.shown else { return "This Layout" }
         switch session.selected {
         case .piece(let id): return BrowserLayoutEdit.place(of: id, in: shown)?.piece.kind.title ?? "This Layout"
-        case .region(let edge): return edge.title
-        case .corner(let corner): return corner.title
+        case .region(let edge): return edge.seen.title
+        case .corner(let corner): return corner.seen.title
         case nil: return "This Layout"
         }
     }
 
     // MARK: - Actions - Header
 
-    /// The title and the buttons beside it, or under it where they don't
-    /// fit beside it.
+    /// The title and the buttons beside it, which shorten where the place is
+    /// narrow, and stand alone where it is narrower still, so Done is always
+    /// in reach.
     private var header: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 6) {
@@ -233,6 +237,10 @@ struct BrowserLayoutEditorTray: View {
                 Spacer(minLength: 8)
                 buttons(defaultLabel: .iconOnly, pairSpacing: 0)
             }
+            HStack(spacing: 6) {
+                Spacer(minLength: 0)
+                buttons(defaultLabel: .iconOnly, pairSpacing: 0, asksInFull: false)
+            }
         }
     }
 
@@ -244,11 +252,14 @@ struct BrowserLayoutEditorTray: View {
     }
 
     /// Undo and Redo, `pairSpacing` apart, the default layout's button
-    /// labelled `defaultLabel`, and Done.
+    /// labelled `defaultLabel`, and Done. The question before a reset is
+    /// only its buttons unless it `asksInFull`.
     @ViewBuilder
-    private func buttons(defaultLabel: some LabelStyle, pairSpacing: CGFloat = 6) -> some View {
-        if confirmsReset {
-            resetConfirmation
+    private func buttons(defaultLabel: some LabelStyle, pairSpacing: CGFloat = 6, asksInFull: Bool = true)
+        -> some View
+    {
+        if session.confirmsReset {
+            resetConfirmation(asksInFull: asksInFull)
         } else {
             undoRedo(pairSpacing: pairSpacing)
             defaultLayoutButton.labelStyle(defaultLabel)
@@ -270,19 +281,20 @@ struct BrowserLayoutEditorTray: View {
 
     /// Asks before the layout goes back to the default, in the header's
     /// place, which Undo brings back after.
-    private var resetConfirmation: some View {
+    private func resetConfirmation(asksInFull: Bool) -> some View {
         HStack(spacing: 6) {
-            Text("Replace it with the default layout?")
-                .font(.callout)
-                .lineLimit(1)
-                .fixedSize()
-            Button("Cancel") { withAnimation(CrestMotion.styleChange) { confirmsReset = false } }
+            if asksInFull {
+                Text("Replace it with the default layout?")
+                    .font(.callout)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            Button("Cancel") { withAnimation(CrestMotion.styleChange) { session.confirmsReset = false } }
                 .buttonStyle(.crestSecondary)
-                .keyboardShortcut(.cancelAction)
                 .fixedSize()
             Button("Reset") {
                 session.reset()
-                withAnimation(CrestMotion.styleChange) { confirmsReset = false }
+                withAnimation(CrestMotion.styleChange) { session.confirmsReset = false }
             }
             .buttonStyle(.crestDestructive(tint: CrestColor.danger))
             .fixedSize()
@@ -291,7 +303,7 @@ struct BrowserLayoutEditorTray: View {
 
     private var defaultLayoutButton: some View {
         Button {
-            withAnimation(CrestMotion.styleChange) { confirmsReset = true }
+            withAnimation(CrestMotion.styleChange) { session.confirmsReset = true }
         } label: {
             Label("Default Layout", systemImage: "arrow.counterclockwise")
         }
@@ -374,7 +386,7 @@ struct BrowserLayoutEditorTray: View {
 
     /// The commands the search finds, each a button as the canvas draws it.
     @ViewBuilder private var commands: some View {
-        let kinds = Self.commandGroups.flatMap { $0.members(matching: commandSearch) }
+        let kinds = Self.commandGroups.flatMap { $0.members(matching: session.commandSearch) }
         let tileWidth = Self.commandGroups.map(\.tileWidth).max() ?? 84
         if kinds.isEmpty {
             Text("No Commands Found")

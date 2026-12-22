@@ -16,6 +16,7 @@ struct BrowserLayoutRegionContent<Content: View>: View {
     @ViewBuilder let content: (BrowserLayoutPieceContext) -> Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var layoutDirection
     @State private var libraryFlyout = BrowserSidebarLibraryFlyoutPresentation()
     @State private var spaceSelector = BrowserLayoutPlatePresentation()
     @State private var extensionsList = BrowserLayoutPlatePresentation()
@@ -49,7 +50,7 @@ struct BrowserLayoutRegionContent<Content: View>: View {
                         BrowserSidebarLibraryCornerLayer(
                             context: context,
                             region: BrowserLayoutListRegion(
-                                control: proxy[corner.bounds], form: corner.form, in: proxy),
+                                control: proxy[corner.bounds], form: corner.form, in: proxy, reading: layoutDirection),
                             presentation: libraryFlyout)
                     }
                 }
@@ -61,7 +62,7 @@ struct BrowserLayoutRegionContent<Content: View>: View {
                     GeometryReader { proxy in
                         BrowserLayoutSpaceSelectorList(
                             browser: model.browser, presentation: spaceSelector,
-                            region: BrowserLayoutListRegion(of: spaceSelector, in: proxy),
+                            region: BrowserLayoutListRegion(of: spaceSelector, in: proxy, reading: layoutDirection),
                             selectSpace: context.selectSpace)
                     }
                 }
@@ -73,7 +74,7 @@ struct BrowserLayoutRegionContent<Content: View>: View {
                     GeometryReader { proxy in
                         BrowserLayoutExtensionsList(
                             context: pieceContext, presentation: extensionsList,
-                            region: BrowserLayoutListRegion(of: extensionsList, in: proxy))
+                            region: BrowserLayoutListRegion(of: extensionsList, in: proxy, reading: layoutDirection))
                     }
                 }
             }

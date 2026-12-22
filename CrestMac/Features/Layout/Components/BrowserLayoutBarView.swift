@@ -27,7 +27,7 @@ struct BrowserLayoutBarView: View {
         .padding(.horizontal, BrowserLayoutGrid.inset)
         .padding(.vertical, BrowserLayoutPlan.barRowInset)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(bar.region.edge.title))
+        .accessibilityLabel(Text(bar.region.edge.seen.title))
     }
 
     /// The pieces that stand beside the rows, taking both.

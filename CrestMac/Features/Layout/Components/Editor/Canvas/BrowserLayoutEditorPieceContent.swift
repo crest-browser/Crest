@@ -60,7 +60,7 @@ struct BrowserLayoutEditorPieceContent: View {
         .accessibilityAction { session.selected = .piece(piece.id) }
         .accessibilityActions {
             ForEach(LayoutEdge.all, id: \.tag) { edge in
-                Button("Move to \(Text(edge.title))") { session.move(piece, to: edge) }
+                Button("Move to \(Text(edge.seen.title))") { session.move(piece, to: edge) }
             }
         }
         .accessibilityAction(named: Text("Move Earlier")) { session.step(piece, backwards: true) }

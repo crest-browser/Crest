@@ -10,6 +10,7 @@ struct BrowserLayoutLibraryPicture: View {
     /// The size the button stands at where it is placed.
     let controlSize: CGSize
 
+    @Environment(\.layoutDirection) private var layoutDirection
     /// A list of downloads of the picture's own, which never opens, so the
     /// window's Library is left alone.
     @State private var quietFlyout = BrowserSidebarLibraryFlyoutPresentation()
@@ -26,7 +27,7 @@ struct BrowserLayoutLibraryPicture: View {
                         BrowserSidebarLibraryCornerLayer(
                             context: context.sidebar,
                             region: BrowserLayoutListRegion(
-                                control: proxy[corner.bounds], form: corner.form, in: proxy),
+                                control: proxy[corner.bounds], form: corner.form, in: proxy, reading: layoutDirection),
                             presentation: quietFlyout)
                     }
                 }

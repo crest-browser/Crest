@@ -22,6 +22,11 @@ struct BrowserLayoutGrid: Equatable, Sendable {
     /// How tall a button's plate stands in its column.
     static let plateHeight = CGFloat(LayoutPieceKind.unitPoints)
 
+    /// The columns of a sidebar of the standard width at the spacing it is
+    /// designed with.
+    fileprivate static let designed = BrowserLayoutGrid(
+        width: CGFloat(LayoutEdge.standardSideWidth), gap: designedGap)
+
     // MARK: - Variables
 
     /// How many columns the width holds.
@@ -92,8 +97,7 @@ struct BrowserLayoutGrid: Equatable, Sendable {
 extension EnvironmentValues {
     /// The columns the rows here stand on: their side's, or the sidebar's
     /// carried across a bar.
-    @Entry var browserLayoutGrid = BrowserLayoutGrid(
-        width: CGFloat(LayoutEdge.standardSideWidth), gap: BrowserLayoutGrid.designedGap)
+    @Entry var browserLayoutGrid = BrowserLayoutGrid.designed
     /// Whether the piece here takes both rows of a two-row bar.
     @Entry var browserLayoutSpansRows = false
 }

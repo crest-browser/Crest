@@ -155,7 +155,7 @@ struct BrowserLayoutSideContent: View {
             BrowserLayoutSpaceParts(side: shown, context: context, followsBand: stand.spaceFollowsBand)
         )
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(shown.region.edge.title))
+        .accessibilityLabel(Text(shown.region.edge.seen.title))
     }
 
     /// A line down the side: an item across the side's width, or those

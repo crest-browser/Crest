@@ -208,6 +208,7 @@ private struct BrowserLayoutPinSurfaces: View {
     /// The window's selection, which glides between these tiles and the
     /// open tabs' chips, if the tiles take it.
     @Environment(\.browserLayoutSelection) private var selection
+    @Environment(\.layoutDirection) private var layoutDirection
 
     // MARK: - Actions - Presentation
 
@@ -238,7 +239,7 @@ private struct BrowserLayoutPinSurfaces: View {
         of tile: BrowserSidebarTileUnderlay.Tile, in proxy: GeometryProxy, isSelected: Bool,
         appearance: BrowserTabAppearance, places: Bool = true
     ) -> some View {
-        let rect = proxy[tile.bounds]
+        let rect = proxy[tile.bounds].mirrored(in: proxy.size.width, reading: layoutDirection)
         return Color.clear
             .frame(width: rect.width, height: rect.height)
             .modifier(

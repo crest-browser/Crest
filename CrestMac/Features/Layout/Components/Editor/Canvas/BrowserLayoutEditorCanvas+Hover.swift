@@ -6,7 +6,7 @@ extension BrowserLayoutEditorCanvas {
 
     func refreshHover() {
         guard let window else { return }
-        updateHover(at: convert(window.mouseLocationOutsideOfEventStream, from: nil))
+        updateHover(at: read(convert(window.mouseLocationOutsideOfEventStream, from: nil)))
     }
 
     func updateHover(at point: CGPoint) {
@@ -136,7 +136,7 @@ extension BrowserLayoutEditorCanvas {
         }
         let badge = badge ?? host(painter.badge())
         self.badge = badge
-        badge.frame = rect
+        badge.frame = drawn(rect)
         badge.isHidden = false
     }
 
@@ -174,7 +174,7 @@ extension BrowserLayoutEditorCanvas {
             let view = grips[grip] ?? host(mark)
             grips[grip] = view
             view.rootView = mark
-            view.frame = frame
+            view.frame = drawn(frame)
             view.alphaValue = resizing == nil || isHeld ? 1 : Self.restingGripOpacity
             view.isHidden = false
         }
@@ -204,13 +204,13 @@ extension BrowserLayoutEditorCanvas {
     /// top, above one along its bottom, and beside one down a rail.
     var chipRect: CGRect? {
         guard grabbedPlacement != nil, let chip, !chip.isHidden else { return nil }
-        return chip.frame
+        return drawn(chip.frame)
     }
 
     /// Where Grow stands on the selected piece's chip.
     var growRect: CGRect? {
-        guard let chip = chipRect, let growFrame else { return nil }
-        return growFrame.offsetBy(dx: chip.minX, dy: chip.minY)
+        guard chipRect != nil, let chip, let growFrame else { return nil }
+        return drawn(growFrame.offsetBy(dx: chip.frame.minX, dy: chip.frame.minY))
     }
 
     func placeChip() {
@@ -279,20 +279,21 @@ extension BrowserLayoutEditorCanvas {
         }
         origin.x = min(max(origin.x, 4), bounds.maxX - size.width - 4)
         origin.y = min(max(origin.y, 4), bounds.maxY - size.height - 4)
-        chip.frame = CGRect(origin: origin, size: size)
+        chip.frame = drawn(CGRect(origin: origin, size: size))
         chip.isHidden = false
     }
 
     override func resetCursorRects() {
-        if let line = shareLine { addCursorRect(line.hitRect, cursor: line.cursor) }
-        if let rect = growRect { addCursorRect(rect, cursor: .pointingHand) }
+        if let line = shareLine { addCursorRect(drawn(line.hitRect), cursor: line.cursor) }
+        if let rect = growRect { addCursorRect(drawn(rect), cursor: .pointingHand) }
         // The corner's last, so it wins where it meets an edge's.
         for placement in [hoveredPlacement, grabbedPlacement].compactMap({ $0 }) {
             let ring = Self.ring(of: placement)
             let radius = Self.ringRadius(of: placement)
             for grip in Self.grips(of: placement).reversed() {
                 addCursorRect(
-                    grip.hitRect(of: placement, around: ring, radius: radius), cursor: grip.cursor(for: placement))
+                    drawn(grip.hitRect(of: placement, around: ring, radius: radius)),
+                    cursor: grip.cursor(for: placement))
             }
         }
     }

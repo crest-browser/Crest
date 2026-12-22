@@ -42,6 +42,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         /// there or nowhere shows.
         let samples: BrowserLayoutComponentSamples
         let reduceMotion: Bool
+        /// The way the window reads.
+        let direction: LayoutDirection
         /// Whether a bar's or a side's edge follows the pointer, which the
         /// canvas follows at once; let go, the region glides to the rows or
         /// the width it keeps.
@@ -249,7 +251,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         // chip stands by it, which a tooltip would cover.
         removeAllToolTips()
         for placement in measure?.frames.placements ?? [] where placement.piece.id != scene.selection {
-            addToolTip(placement.frame, owner: self, userData: nil)
+            addToolTip(drawn(placement.frame), owner: self, userData: nil)
         }
     }
 
@@ -316,7 +318,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         var shown = Set<String>()
         let target = session.drag.flatMap { $0.problem == nil ? $0.target : nil }
         for (id, rect, isTargeted) in Self.sections(of: measure, target: target) {
-            let frame = rect.shrunk(by: Self.sectionInset)
+            let frame = drawn(rect.shrunk(by: Self.sectionInset))
             // A side dragged closed leaves its section no room, and the
             // section goes with it.
             guard !frame.isEmpty else { continue }
@@ -412,17 +414,18 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
                 floating = nil
                 cell.elevate(false)
                 cell.lie(
-                    at: placement.frame, along: scene.reduceMotion ? nil : CrestMotion.dragReorderSpring, step: step)
+                    at: drawn(placement.frame), along: scene.reduceMotion ? nil : CrestMotion.dragReorderSpring,
+                    step: step)
                 cell.layer?.zPosition = Depth.piece
             } else if cell.superview == nil {
-                cell.frame = placement.frame
+                cell.frame = drawn(placement.frame)
                 cell.layer?.zPosition = Depth.piece
                 addSubview(cell)
                 if spring != nil { cell.enter(step: step, reducesMotion: scene.reduceMotion) }
             } else {
                 // The piece being sized stands at each size at once, as its
                 // edge follows the pointer; the others glide to make room.
-                cell.lie(at: placement.frame, along: id == resizing?.piece.id ? nil : spring, step: step)
+                cell.lie(at: drawn(placement.frame), along: id == resizing?.piece.id ? nil : spring, step: step)
             }
             tint(cell, for: placement, in: scene, animated: false)
         }
@@ -505,7 +508,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         cell.holdsContent = false
         let size =
             laidOut.map(Self.fittedSize) ?? Self.carriedSize(placement?.frame.size ?? restingSize(of: drag.piece))
-        let frame = CGRect(origin: origin(of: size, under: session.pointer, grab: drag.grab), size: size)
+        let frame = carriedFrame(size, under: session.pointer, grab: drag.grab)
         cell.layer?.zPosition = Depth.carried
         if cell.superview == nil {
             // Out of the tray: it grows in under the pointer.
@@ -545,7 +548,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// Outlines `frame`, where the carried piece would land, in the Space's
     /// ink, gliding as the place moves; nil takes the outline away.
     private func placeLanding(_ frame: CGRect?, scene: Scene, painter: Painter) {
-        guard let frame else {
+        guard let frame = frame.map(drawn) else {
             landing?.leave(step: step)
             landing = nil
             return
@@ -596,16 +599,17 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// Keeps the carried piece under the pointer at `point`.
     func follow(_ point: CGPoint) {
         guard let id = floating, let cell = cells[id], let drag = session.drag else { return }
-        cell.follow(to: origin(of: cell.frame.size, under: point, grab: drag.grab))
+        cell.follow(to: carriedFrame(cell.frame.size, under: point, grab: drag.grab).origin)
         positionCaption()
     }
 
-    /// Where a piece `size` large stands with the place it was picked up
+    /// Where a piece `size` large draws with the place it was picked up
     /// from under `point`, kept whole inside the canvas.
-    func origin(of size: CGSize, under point: CGPoint, grab: UnitPoint) -> CGPoint {
-        CGPoint(
+    private func carriedFrame(_ size: CGSize, under point: CGPoint, grab: UnitPoint) -> CGRect {
+        let origin = CGPoint(
             x: min(max(point.x - grab.x * size.width, 0), max(0, bounds.width - size.width)),
             y: min(max(point.y - grab.y * size.height, 0), max(0, bounds.height - size.height)))
+        return drawn(CGRect(origin: origin, size: size))
     }
 
     /// The size `piece` rests at across a bar, which it takes while carried
@@ -640,7 +644,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// other press through to the editor beneath.
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let superview, !isHidden else { return nil }
-        return claims(convert(point, from: superview)) ? self : nil
+        return claims(read(convert(point, from: superview))) ? self : nil
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -779,13 +783,29 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     func view(
         _ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?
     ) -> String {
-        guard let placement = measure?.frames.placement(at: point) else { return "" }
+        guard let placement = measure?.frames.placement(at: read(point)) else { return "" }
         return String(localized: placement.piece.kind.title)
     }
 
     private func location(of event: NSEvent) -> CGPoint {
-        convert(event.locationInWindow, from: nil)
+        read(convert(event.locationInWindow, from: nil))
     }
+
+    // MARK: - Actions - Reading
+
+    /// Where `rect` draws. The layout counts from the window's leading edge,
+    /// and AppKit from its left one.
+    func drawn(_ rect: CGRect) -> CGRect {
+        rect.mirrored(in: width, reading: scene?.direction ?? .leftToRight)
+    }
+
+    /// Where `point`, as AppKit gives it, stands in the layout.
+    func read(_ point: CGPoint) -> CGPoint {
+        point.mirrored(in: width, reading: scene?.direction ?? .leftToRight)
+    }
+
+    /// How wide the layout is drawn.
+    private var width: CGFloat { measure?.frame.size.width ?? bounds.width }
 
     // MARK: - Actions - Colors
 

@@ -29,7 +29,7 @@ extension BrowserLayoutEditorCanvas {
             return
         }
         let widened: CGFloat = sharing != nil || isShareHovered ? 1 : 0
-        let rect = line.rect.insetBy(dx: line.isAcross ? -widened : 0, dy: line.isAcross ? 0 : -widened)
+        let rect = drawn(line.rect).insetBy(dx: line.isAcross ? -widened : 0, dy: line.isAcross ? 0 : -widened)
         let mark = shareMark ?? makeShareMark()
         if mark.isHidden || mark.frame != rect { window?.invalidateCursorRects(for: self) }
         mark.frame = rect

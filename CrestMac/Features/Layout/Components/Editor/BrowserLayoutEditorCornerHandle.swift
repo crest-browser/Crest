@@ -112,8 +112,8 @@ struct BrowserLayoutEditorCornerHandle: View {
     /// What `owner` is called at `corner`: the side's and the bar's own
     /// names, or a corner of its own.
     static func title(of owner: LayoutCornerOwner, at corner: LayoutCorner) -> String {
-        if owner == .side { return String(localized: corner.side.title) }
-        if owner == .bar { return String(localized: corner.bar.title) }
+        if owner == .side { return String(localized: corner.side.seen.title) }
+        if owner == .bar { return String(localized: corner.bar.seen.title) }
         return String(localized: owner.title)
     }
 

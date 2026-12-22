@@ -43,7 +43,7 @@ struct BrowserSidebarLibraryCornerLayer: View {
                 ZStack {
                     BrowserSidebarLibraryStack(
                         files: downloads.stacked, corner: region.control, space: region.size,
-                        rows: presentation.isShown ? anchors.mapValues { proxy[$0] } : [:],
+                        rows: presentation.isShown ? rows(anchors, in: proxy) : [:],
                         isRaised: presentation.isOnButton, pressedID: presentation.pressedID,
                         carriedID: presentation.carriedID
                     )
@@ -59,9 +59,26 @@ struct BrowserSidebarLibraryCornerLayer: View {
         }
     }
 
+    /// Where each file's row keeps its picture, counted from the region's
+    /// leading edge as the pile is laid out.
+    private func rows(_ anchors: [UUID: Anchor<CGRect>], in proxy: GeometryProxy) -> [UUID: CGRect] {
+        anchors.mapValues { proxy[$0].mirrored(in: proxy.size.width, reading: region.direction) }
+    }
+
     /// The badge's return once the files have settled back onto the pile.
     private var badgeReturn: Animation {
         CrestMotion.utilityFanReveal.delay(CrestMotion.utilityFanRevealTransition / 2)
+    }
+
+    /// How far the badge stands out past the button's end, which keeps its
+    /// ring clear of the region's edge, as that may be the window's.
+    private var badgeReach: CGFloat {
+        min(
+            BrowserUtilitySwitcherLayout.notificationBadgeOffset,
+            max(
+                0,
+                region.size.width - region.control.maxX - BrowserUtilityNotificationBadge.ringReach
+                    - CrestSpacing.extraSmall))
     }
 
     /// The count of new downloads the pile does not show, at the button's
@@ -87,7 +104,7 @@ struct BrowserSidebarLibraryCornerLayer: View {
                     )
                     .animation(CrestMotion.contentState, value: isTransferring)
                     .offset(
-                        x: BrowserUtilitySwitcherLayout.notificationBadgeOffset,
+                        x: badgeReach,
                         y: -BrowserUtilitySwitcherLayout.notificationBadgeOffset
                     )
                 }

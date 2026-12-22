@@ -284,7 +284,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
     @ViewBuilder
     private func side(_ side: BrowserLayoutPlan.Side, plan: BrowserLayoutPlan) -> some View {
         let edge = side.region.edge
-        header(symbol: edge.symbol, title: edge.title, detail: Text(verbatim: readout(of: side, in: plan)))
+        header(symbol: edge.seen.symbol, title: edge.seen.title, detail: Text(verbatim: readout(of: side, in: plan)))
         section("Width") {
             Stepper {
                 Text(readout(of: side, in: plan))
@@ -300,7 +300,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
         section("Edge") {
             Picker("Edge", selection: Binding(get: { edge }, set: { if $0 != edge { session.mirror() } })) {
                 ForEach(LayoutEdge.all.filter(\.isSide), id: \.self) { edge in
-                    Text(edge.title).tag(edge)
+                    Text(edge.seen.title).tag(edge)
                 }
             }
             .pickerStyle(.segmented)
@@ -318,7 +318,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
     private func bar(_ bar: BrowserLayoutPlan.Bar, plan: BrowserLayoutPlan) -> some View {
         let edge = bar.region.edge
         let holdsWindowButtons = BrowserLayoutPlan.startsWithWindowButtons(bar.region.items)
-        header(symbol: edge.symbol, title: edge.title, detail: Text(verbatim: readout(of: bar)))
+        header(symbol: edge.seen.symbol, title: edge.seen.title, detail: Text(verbatim: readout(of: bar)))
         // A bar keeps a row for each that holds pieces.
         let least = bar.rows.filter(BrowserLayoutPlan.holdsPieces).count
         section("Rows") {
@@ -363,7 +363,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
     @ViewBuilder
     private func corner(_ corner: LayoutCorner, owner: LayoutCornerOwner) -> some View {
         header(
-            symbol: corner.symbol, title: corner.title,
+            symbol: corner.seen.symbol, title: corner.seen.title,
             detail: Text("Where the \(Text(corner.side.title)) meets the \(Text(corner.bar.title))"))
         section("Belongs To") {
             Picker("Belongs To", selection: Binding(get: { owner }, set: { session.give(corner, to: $0) })) {
@@ -579,9 +579,9 @@ private struct BrowserLayoutEditorRegionRow: View {
     var body: some View {
         Button(action: pick) {
             HStack(spacing: CrestSpacing.small) {
-                Image(systemName: edge.symbol)
+                Image(systemName: edge.seen.symbol)
                     .frame(width: 20)
-                Text(edge.title)
+                Text(edge.seen.title)
                     .fontWeight(.semibold)
                 Spacer(minLength: CrestSpacing.small)
                 Text(readout)
