@@ -252,9 +252,6 @@ public sealed record PickSplitGroupIcon(Guid SpaceId, Guid GroupId) : PlatformAc
 /// Opens the color picker for split `GroupId` in `SpaceId`.
 public sealed record PickSplitGroupColor(Guid SpaceId, Guid GroupId) : PlatformAction;
 
-/// Opens the crest editor for `SpaceId`.
-public sealed record EditSpaceCrest(Guid SpaceId) : PlatformAction;
-
 #endregion
 
 #region Confirmations

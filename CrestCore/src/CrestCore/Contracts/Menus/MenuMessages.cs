@@ -139,18 +139,9 @@ public sealed record MenuDownloadActionTitle(DownloadRowAction Action) : MenuTit
 [LocalizedSource(nameof(DownloadDestination.Title))]
 public sealed record MenuDownloadDestinationTitle(DownloadDestination Destination) : MenuTitle;
 
-/// A title naming a utility list's filter, `UtilityFilter.Title`.
-[LocalizedSource(nameof(UtilityFilter.Title))]
-public sealed record MenuUtilityFilterTitle(UtilityFilter Filter) : MenuTitle;
-
 /// A title naming a utility list, `UtilitySurface.Title`.
 [LocalizedSource(nameof(UtilitySurface.Title))]
 public sealed record MenuUtilitySurfaceTitle(UtilitySurface Surface) : MenuTitle;
-
-/// A title naming the destructive row a utility list's filter menu appends,
-/// `UtilitySurface.ClearActionTitle`, such as "Clear History".
-[LocalizedSource(nameof(UtilitySurface.ClearActionTitle))]
-public sealed record MenuUtilityClearTitle(UtilitySurface Surface) : MenuTitle;
 
 #endregion
 

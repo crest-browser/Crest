@@ -71,12 +71,11 @@ the `PageRequest`s the UI makes of a page's engine for view work (history,
 find, zoom, capture, export), answered at once, and the `EnginePresentation`s
 the binding sends back when work finishes later. They share the engine
 contract and its fingerprint so every binding answers the same requests, but
-the core never reads or writes them. The
-`OpenPage`, `MovePage`, `ReleasePage`, `Navigate` and `LeavePageFailure`
-intents on `crest_app_*` own page identity and loads: which tab or transient
-request owns each page, which engine hosts it, what an address the person
-typed resolves to, and the lock, deletion and one-page-per-tab rules. Pages are
-never saved or synced.
+the core never reads or writes them. The `OpenPage`, `MovePage`, `ReleasePage`
+and `Navigate` intents on `crest_app_*` own page identity and loads: which tab
+or transient request owns each page, which engine hosts it, what an address the
+person typed resolves to, and the lock, deletion and one-page-per-tab rules.
+Pages are never saved or synced.
 
 The application and domain have no native engine references.
 

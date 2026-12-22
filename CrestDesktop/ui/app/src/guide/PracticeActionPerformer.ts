@@ -140,8 +140,6 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public confirmSeparateSpace(_action: Actions.ConfirmSeparateSpace): void {}
 
-    public editSpaceCrest(_action: Actions.EditSpaceCrest): void {}
-
     public findNextInPage(_action: Actions.FindNextInPage): void {}
 
     public findPreviousInPage(_action: Actions.FindPreviousInPage): void {}

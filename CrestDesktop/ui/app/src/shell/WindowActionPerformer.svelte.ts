@@ -426,10 +426,6 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.sidebar.chooseSplitLook(action.spaceId, action.groupId, true);
     }
 
-    public editSpaceCrest(action: Actions.EditSpaceCrest): void {
-        if (!this.editInSpaceManager(action.spaceId, false)) this.parts.settings.openSpaceAppearance(action.spaceId);
-    }
-
     // #endregion
 
     // #region Actions - Confirmations

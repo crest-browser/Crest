@@ -190,8 +190,6 @@ public sealed partial class BrowserContractsTests {
         ("blocked download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Blocked)),
         ("finished download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished)),
         ("finished file", fixture => new DownloadFileMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished)),
-        .. UtilitySurface.All.Select(surface => ($"{surface.Name} filters", (Func<MenuFixture, Query<MenuAnswer>>)(fixture =>
-            new UtilityFilterMenu(fixture.Workspace, fixture.Window, fixture.Space, surface, surface.Filters[^1])))),
         ("library", fixture => new LibraryMenu(fixture.Workspace, fixture.Window, fixture.Space))
     ];
 
@@ -503,7 +501,6 @@ public sealed partial class BrowserContractsTests {
             new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Blocked),
             new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished),
             new DownloadFileMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished),
-            new UtilityFilterMenu(fixture.Workspace, fixture.Window, fixture.Space, UtilitySurface.History, UtilityFilter.Everything),
             new LibraryMenu(fixture.Workspace, fixture.Window, fixture.Space)
         ];
         // A command's row runs as the command does, by the command's own rules, so
