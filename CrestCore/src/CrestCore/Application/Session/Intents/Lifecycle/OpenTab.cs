@@ -22,13 +22,10 @@ public sealed record OpenTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid
     Guid? AfterTabId, bool Shows, bool PlacesAsNewTab = false, bool SavesInSavedFolder = false) : SessionIntent(WorkspaceId) {
     #region Variables
 
-    /// Whether a page the person has open asked for the tab, as a link's menu
-    /// or a script does.
-    internal bool OpenedFromPage { get; init; }
-
-    /// Whether the tab, opened behind, counts as one the person used: they or
-    /// their page opened it, rather than an agent or an extension.
-    private bool CountsAsUsed => PlacesAsNewTab || OpenedFromPage;
+    /// Whether the person or a page they use opened the tab, rather than an
+    /// agent or an extension, so that opening it behind counts as using it: as
+    /// `PlacesAsNewTab` says, unless a page asked for it (see `PageOffered`).
+    internal bool OpenedForPerson { get; init; } = PlacesAsNewTab;
 
     #endregion
 
@@ -48,7 +45,7 @@ public sealed record OpenTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid
             edited.JoinFolderOf(from, tab.Id, turn.Now, SavesInSavedFolder);
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
         if (Shows) followUp.ShowTab(space.Id, tab.Id).ShowSpace(space.Id);
-        else followUp.OpenBehind(space.Id, tab.Id, CountsAsUsed);
+        else followUp.OpenBehind(space.Id, tab.Id, OpenedForPerson);
         return new(turn.Basis.Replacing(edited.Capture(space)), SyncStaging.Creation, followUp,
             SessionTabEvents.None.Opening(WindowId, space.Id, tab.Id));
     }

@@ -86,7 +86,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
         try {
             workspace.Handle(new OpenTab(workspaceId, windowId, space.Id, tabId,
                 new TabContent(Url, View: null, Title: null), TabPlacement.Current, afterTabId, Foreground, PlacesAsNewTab) {
-                OpenedFromPage = source is not null
+                OpenedForPerson = source is { TabId: { } asking } ? !pages.Device.IsAgentsAlone(workspaceId, asking) : PlacesAsNewTab
             }, pages.Clock.Now, pages.Ids, pages);
         } catch (Rejected) {
             // The Space's tabs are full, or the address is one no tab shows.

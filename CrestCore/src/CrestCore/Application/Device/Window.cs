@@ -36,9 +36,10 @@ internal sealed class Window {
     /// The tabs in `openers` the window has not shown since it opened them.
     private readonly HashSet<(Guid SpaceId, Guid TabId)> unvisited;
     /// When the window last used each tab in `recent` or `unvisited`, as a
-    /// count of its uses: when it last showed the tab, opened it behind for
-    /// the person or their page, or counted it as what comes next (see
-    /// `Visit`). A tab in `unvisited` without one is not among the recent
+    /// count of its uses: when it last showed the tab in the Space on screen,
+    /// opened it behind for the person or their page, or counted it as what
+    /// comes next (see `Visit`). A tab it only shows in a Space out of sight
+    /// has none, and one in `unvisited` without any is not among the recent
     /// tabs. Kept in memory only.
     private readonly Dictionary<(Guid SpaceId, Guid TabId), long> used;
     private long uses;
@@ -207,12 +208,13 @@ internal sealed class Window {
     /// The tabs the window showed in `space` and the tabs that await a visit
     /// there (see `AwaitsVisit`), as the items a person switches between,
     /// the shown one first and then the rest in the order the window last
-    /// used them, the latest first, up to the limit. The members of a split
-    /// are one item, at the place of the member used last, which the item
-    /// focuses; a Start Page leaves out of every item but the shown
-    /// one, and so does an item none of whose pages is among the `loaded`
-    /// tabs, unless it awaits a visit, which loads it. A tab the Space no
-    /// longer holds drops out. A window that shows no tab in `space` has none.
+    /// used them, the latest first, up to the limit, and those it only showed
+    /// out of sight last. The members of a split are one item, at the place of
+    /// the member used last, which the item focuses. A Start Page stays out
+    /// unless it is the shown item, and so does an item none of whose pages is
+    /// among the `loaded` tabs, unless it awaits a visit, which loads it. A
+    /// tab the Space no longer holds drops out. A window that shows no tab in
+    /// `space` has none.
     public IReadOnlyList<RecentTabItem> RecentItems(SpaceState space, IReadOnlySet<Guid> loaded) {
         ArgumentNullException.ThrowIfNull(space);
         if (Tab(space.Id) is not { } shown || !Contains(space, shown)) return [];
@@ -220,7 +222,8 @@ internal sealed class Window {
         var history = recent.GetValueOrDefault(space.Id) ?? [];
         var candidates = space.Tabs
             .Where(tab => history.Contains(tab.Id) || AwaitsVisit((space.Id, tab.Id)))
-            .OrderByDescending(tab => used.GetValueOrDefault((space.Id, tab.Id)));
+            .OrderByDescending(tab => used.GetValueOrDefault((space.Id, tab.Id)))
+            .ThenByDescending(tab => history.IndexOf(tab.Id));
         foreach (var tab in candidates) {
             if (items.Count >= RecentLimit) break;
             if (tab.IsStartPage || unseen.Contains((space.Id, tab.Id))
@@ -288,8 +291,9 @@ internal sealed class Window {
     /// unloaded cards of a focused unloaded tab while the desktop opens
     /// the Space's Start Page.
     public void ShowSpace(SpaceState space, IReadOnlySet<Guid>? ready = null) {
+        bool arrives = ShownSpaceId != space.Id;
         ShownSpaceId = space.Id;
-        Present(space.Id, Entering(space));
+        Present(space.Id, Entering(space), arrives);
         if (ready is not null && Tab(space.Id) is { } shown && !ready.Contains(shown))
             heldUnloaded.UnionWith(Cards(space, shown).TabIds.Where(tabId => !ready.Contains(tabId)));
     }
@@ -441,12 +445,12 @@ internal sealed class Window {
     /// counts as used just before it, so the recent tabs go there next: the
     /// tabs opened behind the same tab that still await one, the latest opened
     /// first, or after the last of them their opener, the page they were all
-    /// opened from. Answers whether anything did, and leaves `tab` to be
-    /// counted after it.
+    /// opened from. A visit in a Space out of sight moves nothing. Answers
+    /// whether anything did, and leaves `tab` to be counted after it.
     private bool Visit((Guid SpaceId, Guid TabId) tab) {
         bool awaited = AwaitsVisit(tab);
         unvisited.Remove(tab);
-        if (!awaited) return false;
+        if (!awaited || tab.SpaceId != ShownSpaceId) return false;
         var opener = openers.GetValueOrDefault(tab);
         List<(Guid SpaceId, Guid TabId)> next = [.. unvisited.Where(other => other.SpaceId == tab.SpaceId && AwaitsVisit(other)
             && openers.GetValueOrDefault(other) == opener).OrderBy(other => used[other])];
@@ -461,11 +465,13 @@ internal sealed class Window {
         foreach (var (spaceId, from, to) in followUp.HandedOver) HandOver(spaceId, from, to);
         foreach (var (spaceId, tabId) in followUp.Dismissed)
             if (recent.TryGetValue(spaceId, out var history)) history.Remove(tabId);
+        bool arrives = followUp.SpaceId is { } destination && destination != ShownSpaceId;
+        if (followUp.SpaceId is { } space) ShownSpaceId = space;
         foreach (var (spaceId, tabId) in followUp.Tabs) {
             if (tabId is { } shown) departed.Remove((spaceId, shown));
             Present(spaceId, tabId);
         }
-        if (followUp.SpaceId is { } space) ShownSpaceId = space;
+        if (arrives) Remember(ShownSpaceId, counts: true);
     }
 
     /// The tab to show after `dismissed` leaves `space`: the tab the window
@@ -573,14 +579,17 @@ internal sealed class Window {
     }
 
     /// Keeps the tab the window shows in `spaceId` as the latest of its
-    /// history, and counts it as used when it `counts` or is new there.
+    /// history. In the Space on screen that uses the tab when it `counts`, is
+    /// new there or was never used; one out of sight is not used until the
+    /// window arrives in its Space.
     private void Remember(Guid spaceId, bool counts = false) {
         if (tabs.GetValueOrDefault(spaceId) is not { } tabId) return;
         unseen.Remove((spaceId, tabId));
         Visit((spaceId, tabId));
         if (!recent.TryGetValue(spaceId, out var history)) recent[spaceId] = history = [];
-        if (!counts && history.Count > 0 && history[^1] == tabId) return;
-        used[(spaceId, tabId)] = ++uses;
+        bool isLatest = history.Count > 0 && history[^1] == tabId;
+        if (spaceId == ShownSpaceId && (counts || !isLatest || !used.ContainsKey((spaceId, tabId)))) used[(spaceId, tabId)] = ++uses;
+        if (isLatest) return;
         history.Remove(tabId);
         history.Add(tabId);
     }

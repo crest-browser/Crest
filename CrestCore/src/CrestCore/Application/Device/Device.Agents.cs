@@ -168,6 +168,12 @@ internal sealed partial class Device {
         lock (gate) return agentSessions.All.Any(session => session.TabIds.Contains(tabId));
     }
 
+    /// Whether only an agent works in the tab `tabId`: one uses it and no
+    /// window over the workspace shows it, so the person isn't using its page.
+    /// Called without the device lock, since it reads the session.
+    internal bool IsAgentsAlone(Guid workspaceId, Guid tabId) =>
+        HoldsForAgent(tabId) && !OnScreenTabs(workspaceId).Contains(tabId);
+
     /// The Spaces agents reach now, each with whether this process may show
     /// it, or null while agents are off or the person's own session is not
     /// open. A Space of a group is reached while agents reach its primary,

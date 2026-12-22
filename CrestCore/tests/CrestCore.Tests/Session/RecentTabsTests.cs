@@ -154,6 +154,27 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal([f.C3, putAway, fourth, fifth, f.C2], RecentFocus(device, window));
         device.Send(new CloseTab(device.Workspace, device.Open(f.Space, (f.Space, f.C5)), f.Space, putAway));
         Assert.Equal([f.C3, fourth, fifth, f.C2, first], RecentFocus(device, window));
+
+        // Arriving in a Space uses the tab it shows, and software in a page an agent works in, out of sight, opens for no one.
+        Guid sixth = Behind(), agents = Behind(asked: false), agent = Guid.NewGuid();
+        var worked = device.ShowPage(window, f.Space, agents, PageSnapshot.Blank);
+        foreach (var intent in new Intent[] { new SetAgents(true), new AllowAgentSpace(f.Space, true),
+            new ApproveAgent(new ApprovedAgent(Claude, "claude")), new BeginAgentSession(agent, Claude, "claude"),
+            new ClaimAgentTab(agent, agents) })
+            device.Send(intent);
+        device.Send(new ShowSpace(window, f.Second));
+        Load(device, window, f.Second, f.SecondTab);
+        device.Send(new ShowSpace(window, f.Space));
+        Offered(worked);
+        ShowAll(device, window, f.Space, f.C5);
+        Guid[] visited = hasSubSpace ? [f.SecondTab] : [];
+        Assert.Equal([f.C5, f.C3, .. visited, sixth], RecentFocus(device, window)[..(3 + visited.Length)]);
+
+        // A window that copies this one never used the tabs it shows out of sight.
+        ShowAll(device, window, f.Space, f.C2);
+        var copy = Guid.NewGuid();
+        device.Send(new OpenWindow(copy, device.Workspace, Saved: false, window, ShowingSpaceId: null, [], RestoresTabs: true));
+        Assert.NotEqual(f.SecondTab, RecentFocus(device, copy)[1]);
     }
 
     /// Each window keeps its own list, whatever the other showed more recently.
