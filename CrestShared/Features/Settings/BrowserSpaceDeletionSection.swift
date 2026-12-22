@@ -107,7 +107,8 @@ struct BrowserSpaceDeletionSection: View {
             do {
                 try await plan.run(in: browser, successor: chosen, dataDeleter: dataDeleter)
             } catch {
-                errorMessage = "\(error.localizedDescription) The Space was kept so you can try again."
+                errorMessage = String(
+                    localized: "\(error.localizedDescription) The Space was kept so you can try again.")
             }
         }
     }

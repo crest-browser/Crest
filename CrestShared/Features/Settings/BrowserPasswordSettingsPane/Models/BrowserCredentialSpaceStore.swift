@@ -102,7 +102,7 @@ final class BrowserCredentialSpaceStore {
             }
             descriptors = []
             unreadableCount = 0
-            errorMessage = "Crest couldn’t read this Space’s saved-password metadata."
+            errorMessage = String(localized: "Crest couldn’t read this Space’s saved-password metadata.")
         }
     }
 
@@ -173,7 +173,7 @@ final class BrowserCredentialSpaceStore {
                 )
                 await load(in: spaceID, accessController: accessController)
             } catch {
-                errorMessage = "Crest couldn’t delete that password from this Space."
+                errorMessage = String(localized: "Crest couldn’t delete that password from this Space.")
             }
         }
     }
@@ -213,7 +213,7 @@ final class BrowserCredentialSpaceStore {
                 try await browser.setCrestPasswordSynchronization(enabled, in: spaceID)
                 await load(in: spaceID, accessController: accessController)
             } catch {
-                errorMessage = "Crest couldn’t update iCloud synchronization."
+                errorMessage = String(localized: "Crest couldn’t update iCloud synchronization.")
             }
         }
     }
@@ -256,13 +256,13 @@ final class BrowserCredentialSpaceStore {
             exportFilename = export.fileName
             return true
         } catch {
-            errorMessage = "Crest couldn’t authenticate and export this Space’s passwords."
+            errorMessage = String(localized: "Crest couldn’t authenticate and export this Space’s passwords.")
             return false
         }
     }
 
     func reportExportFailure() {
-        errorMessage = "Crest couldn’t export those passwords."
+        errorMessage = String(localized: "Crest couldn’t export those passwords.")
     }
 
     func prepareImport(
@@ -522,7 +522,7 @@ final class BrowserCredentialSpaceStore {
         descriptor.deletionMessage(
             spaceName: space?.settings.name
                 ?? browser.spaceModel(descriptor.spaceID)?.settings.name
-                ?? "this Space"
+                ?? String(localized: "this Space")
         )
     }
 

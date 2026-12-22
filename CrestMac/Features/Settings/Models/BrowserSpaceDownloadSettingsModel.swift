@@ -13,7 +13,7 @@ import SwiftUI
 @Observable
 @MainActor
 final class BrowserSpaceDownloadSettingsModel {
-    private static let systemDirectoryName = "Downloads"
+    private static let systemDirectoryName = String(localized: "Downloads")
 
     private(set) var asksWhereToSave = false
     private(set) var directoryName = BrowserSpaceDownloadSettingsModel
@@ -79,7 +79,7 @@ final class BrowserSpaceDownloadSettingsModel {
                 errorMessage = nil
                 refresh(for: space.id)
             } catch {
-                errorMessage = "Crest couldn’t retain access to this folder."
+                errorMessage = String(localized: "Crest couldn’t retain access to this folder.")
             }
         }
     }

@@ -20,13 +20,15 @@ extension CredentialDescriptor {
     /// under which authentication scope, out of which Space — and whether the delete
     /// reaches past this device.
     func deletionMessage(spaceName: String) -> String {
-        let synchronizationWarning =
-            isSynchronizable
-            ? " This also removes synchronized copies from Crest’s iCloud Keychain item."
-            : ""
-        let scopeLabel = scope.settingsLabel.map { " (\($0))" } ?? ""
-        return
-            "Delete \(username)’s password for \(origin.description)\(scopeLabel) from \(spaceName)?\(synchronizationWarning) This cannot be undone."
+        let site = scope.settingsLabel.map { "\(origin.description) (\($0))" } ?? origin.description
+        guard isSynchronizable else {
+            return String(
+                localized: "Delete \(username)’s password for \(site) from \(spaceName)? This cannot be undone.")
+        }
+        return String(
+            localized:
+                "Delete \(username)’s password for \(site) from \(spaceName)? This also removes synchronized copies from Crest’s iCloud Keychain item. This cannot be undone."
+        )
     }
 
     /// Whether this password comes before `other` in the manager: by site, then
