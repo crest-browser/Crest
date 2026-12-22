@@ -11,7 +11,6 @@ struct BrowserSearchProviderRow: View {
     @Binding var isExpanded: Bool
     let edit: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
@@ -80,11 +79,7 @@ struct BrowserSearchProviderRow: View {
     }
 
     private func toggleExpanded() {
-        withAnimation(
-            Animation.snappy(duration: CrestMotion.disclosureTransition).unlessReducingMotion(reduceMotion)
-        ) {
-            isExpanded.toggle()
-        }
+        CrestMotion.perform(.disclosure) { isExpanded.toggle() }
     }
 
     // MARK: - Actions

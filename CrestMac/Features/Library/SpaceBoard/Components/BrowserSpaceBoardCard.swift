@@ -234,7 +234,7 @@ struct BrowserSpaceBoardCard: View {
         let carried = press == .carrying
         press = .idle
         guard carried else { return }
-        withAnimation(CrestMotion.collection) {
+        CrestMotion.perform(.collection) {
             guard let result = context.drag.end() else { return }
             context.actions.commit(result.spaceID, placement: result.placement)
         }

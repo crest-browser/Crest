@@ -64,7 +64,7 @@ struct BrowserLayoutWidgetsRenderer: BrowserLayoutComponentRenderer {
                     "Look",
                     selection: Binding(
                         get: { appearance.widgetLook },
-                        set: { look in withAnimation(CrestMotion.spaceSwipe) { appearance.widgetLook = look } })
+                        set: { look in CrestMotion.perform(.spaceSwipe) { appearance.widgetLook = look } })
                 ) {
                     ForEach(WidgetLook.all, id: \.self) { choice in
                         Text(choice.title).tag(choice)

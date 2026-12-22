@@ -113,7 +113,7 @@ struct BrowserLayoutAddressFieldSettings: View {
         let address = appearance.address
         let display = Binding(
             get: { address.display },
-            set: { display in withAnimation(CrestMotion.styleChange) { address.display = display } })
+            set: { display in CrestMotion.perform(.styleChange) { address.display = display } })
         BrowserLayoutSettingsSection(title: "Address") {
             Picker("Address", selection: display) {
                 ForEach(AddressDisplay.all, id: \.self) { choice in

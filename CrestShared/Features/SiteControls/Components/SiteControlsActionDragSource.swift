@@ -90,6 +90,7 @@ struct SiteControlsDragPreview: View {
     let model: SiteControlsModel
     let drag: SiteControlsModel.ActionDrag
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.siteControlsMetrics) private var metrics
 
     var body: some View {
@@ -111,7 +112,7 @@ struct SiteControlsDragPreview: View {
             .opacity(removes ? 0.8 : 1)
             .crestElevation(.lifted)
             .scaleEffect(1.05)
-            .animation(CrestMotion.dragSource, value: removes)
+            .animation(CrestMotion.dragSource.unlessReducingMotion(reduceMotion), value: removes)
             .position(drag.center)
             .allowsHitTesting(false)
             .accessibilityHidden(true)

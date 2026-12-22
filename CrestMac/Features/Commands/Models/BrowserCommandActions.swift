@@ -583,9 +583,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// Collapses every open folder of the Space this window shows, with the
     /// sidebar's disclosure motion.
     func collapseAllFolders() {
-        withAnimation(
-            CrestMotion.disclosure.unlessReducingMotion(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
-        ) {
+        CrestMotion.perform(.disclosure) {
             _ = browser.collapseShownSpaceFolders(accessController: spaceAccess)
         }
     }

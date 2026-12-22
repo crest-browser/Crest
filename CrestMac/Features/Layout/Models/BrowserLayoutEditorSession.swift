@@ -235,7 +235,7 @@ final class BrowserLayoutEditorSession {
     func stepBack() -> Bool {
         if cancelGesture() { return true }
         if confirmsReset {
-            withAnimation(CrestMotion.styleChange) { confirmsReset = false }
+            CrestMotion.perform(.styleChange) { confirmsReset = false }
             return true
         }
         if !commandSearch.isEmpty {
@@ -486,7 +486,7 @@ final class BrowserLayoutEditorSession {
         guard let edgeDrag, edgeDrag.edge == edge else { return }
         let (stop, meetsFloor) = edgeDrag.move(by: growth)
         if let stop {
-            withAnimation(Self.settling) {
+            CrestMotion.perform(.collection) {
                 edgeDrag.settle(at: stop)
                 opening = draft(of: edgeDrag)
             }
@@ -502,7 +502,7 @@ final class BrowserLayoutEditorSession {
     func endEdge(_ edge: LayoutEdge) {
         cancelledEdge = nil
         guard let edgeDrag, edgeDrag.edge == edge else { return }
-        withAnimation(Self.settling) {
+        CrestMotion.perform(.collection) {
             self.edgeDrag = nil
             opening = nil
             keep(edgeDrag.nearest, of: edgeDrag)
@@ -515,7 +515,7 @@ final class BrowserLayoutEditorSession {
     private func cancelEdge() {
         guard let edgeDrag else { return }
         cancelledEdge = edgeDrag.edge
-        withAnimation(Self.settling) {
+        CrestMotion.perform(.collection) {
             self.edgeDrag = nil
             opening = nil
         }
@@ -580,11 +580,6 @@ final class BrowserLayoutEditorSession {
 
     private func isSidebar(_ edge: LayoutEdge, in layout: DeviceLayout) -> Bool {
         BrowserLayoutPlan(editing: layout).primary?.region.edge == edge
-    }
-
-    /// How an edge glides to a stop.
-    private static var settling: Animation? {
-        CrestMotion.collection.unlessReducingMotion(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
 
     /// Opens the closed region along `edge` at its standard depth, as a

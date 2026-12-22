@@ -10,6 +10,8 @@ struct BrowserCommandPaletteRowTrailing: View {
     var selectedOpening: PaletteOpening = .here
     var namesKind = false
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     @ViewBuilder
     var body: some View {
         Group {
@@ -48,7 +50,7 @@ struct BrowserCommandPaletteRowTrailing: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .animation(.snappy(duration: CrestMotion.hoverTransition), value: selectedOpening)
+        .animation(CrestMotion.paletteOpening.unlessReducingMotion(reduceMotion), value: selectedOpening)
     }
 }
 

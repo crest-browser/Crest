@@ -133,6 +133,7 @@ struct BrowserSpaceBoardGroupTray: View {
     let stride: CGFloat
     let cardSize: CGSize
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
@@ -153,7 +154,7 @@ struct BrowserSpaceBoardGroupTray: View {
                 width: CGFloat(members) * stride - BrowserSpaceBoardMetrics.gap + 2 * padding,
                 height: cardSize.height + 2 * padding
             )
-            .animation(CrestMotion.collection, value: members)
+            .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: members)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

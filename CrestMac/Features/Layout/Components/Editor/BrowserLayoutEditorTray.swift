@@ -288,12 +288,12 @@ struct BrowserLayoutEditorTray: View {
                     .lineLimit(1)
                     .fixedSize()
             }
-            Button("Cancel") { withAnimation(CrestMotion.styleChange) { session.confirmsReset = false } }
+            Button("Cancel") { CrestMotion.perform(.styleChange) { session.confirmsReset = false } }
                 .buttonStyle(.crestSecondary)
                 .fixedSize()
             Button("Reset") {
                 session.reset()
-                withAnimation(CrestMotion.styleChange) { session.confirmsReset = false }
+                CrestMotion.perform(.styleChange) { session.confirmsReset = false }
             }
             .buttonStyle(.crestDestructive(tint: CrestColor.danger))
             .fixedSize()
@@ -302,7 +302,7 @@ struct BrowserLayoutEditorTray: View {
 
     private var defaultLayoutButton: some View {
         Button {
-            withAnimation(CrestMotion.styleChange) { session.confirmsReset = true }
+            CrestMotion.perform(.styleChange) { session.confirmsReset = true }
         } label: {
             Label("Default Layout", systemImage: "arrow.counterclockwise")
         }
