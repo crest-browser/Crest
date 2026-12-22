@@ -20,6 +20,9 @@ struct BrowserMacDownloadTrayCard: View {
 
     /// The download's record, as the core last published it.
     let download: DownloadState
+    /// The Space's colour, which the progress ring wears as the Library's
+    /// badge does.
+    let accent: Color
     /// Takes the card out of the tray.
     let dismiss: () -> Void
 
@@ -105,7 +108,7 @@ struct BrowserMacDownloadTrayCard: View {
                     .foregroundStyle(.secondary)
                 if download.phase.isLive {
                     BrowserDownloadProgressRing(
-                        fraction: [download].notificationProgress, tint: .accentColor,
+                        fraction: [download].notificationProgress, tint: [download].badgeTint(otherwise: accent),
                         lineWidth: Self.progressLineWidth)
                 }
             }

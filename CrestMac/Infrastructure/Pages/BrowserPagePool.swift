@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Observation
+import SwiftUI
 import os
 
 @Observable
@@ -94,22 +95,12 @@ final class BrowserPagePool:
     /// The window's presentation installs it. Without one, such a page has
     /// nowhere to show and goes.
     @ObservationIgnored var popupWindowPresenter: ((BrowserQuickWindowRequest) -> Void)?
-    /// Whether a Peek is open for the person rather than staged while they
-    /// still drag its link; the window's transient browsing answers.
-    @ObservationIgnored var isPeekOpen: (BrowserPeekRequest) -> Bool = { _ in false }
-    /// Closes a Peek the window shows; the window's transient browsing does.
-    @ObservationIgnored var dismissPeek: (BrowserPeekRequest) -> Void = { _ in }
-    /// Every Peek of the window, over the tab it shows or another; the
-    /// window's transient browsing answers.
-    @ObservationIgnored var peekRequests: () -> [BrowserPeekRequest] = { [] }
-    /// Takes a Peek away at once, its card not returning to its link; the
-    /// window's transient browsing does.
-    @ObservationIgnored var removePeek: (BrowserPeekRequest) -> Void = { _ in }
+    /// The window's transient browsing, which its pages open Peeks through and
+    /// which says what Peeks it shows. Nil where nothing shows a Peek.
+    @ObservationIgnored private weak var transientBrowsing: BrowserTransientBrowsingCoordinator?
     /// The Peeks whose pages the window keeps.
     @ObservationIgnored private var retainedPeeks: [BrowserPeekRequest] = []
     @ObservationIgnored private let openModifiedLink: ModifiedLinkOpener
-    @ObservationIgnored private let openPeek: (BrowserPeekRequest) -> Void
-    @ObservationIgnored private let handleLinkDrag: (BrowserPeekInteractionEvent) -> Void
     @ObservationIgnored private let splitLinkHost: BrowserSplitLinkHost
     @ObservationIgnored let linkDestinationHost: BrowserLinkDestinationHost
     @ObservationIgnored private let hostedNotificationCenter: (any BrowserHostedWebNotificationCentering)?
@@ -145,8 +136,7 @@ final class BrowserPagePool:
             @escaping HTTPAuthenticationCredentialSaver = { _, _ in },
         tabStateArchive: (any BrowserTabStateArchiving)? = nil,
         openModifiedLink: @escaping ModifiedLinkOpener = { _, _, _ in nil },
-        openPeek: @escaping (BrowserPeekRequest) -> Void = { _ in },
-        handleLinkDrag: @escaping (BrowserPeekInteractionEvent) -> Void = { _ in },
+        transientBrowsing: BrowserTransientBrowsingCoordinator? = nil,
         splitLinkHost: BrowserSplitLinkHost = .unavailable,
         linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
         activateHostedNotificationSource:
@@ -175,8 +165,7 @@ final class BrowserPagePool:
         self.saveHTTPAuthenticationCredential = saveHTTPAuthenticationCredential
         contentBlocking = BrowserContentBlockingController(rules: core.engines.webKit?.contentRules)
         self.openModifiedLink = openModifiedLink
-        self.openPeek = openPeek
-        self.handleLinkDrag = handleLinkDrag
+        self.transientBrowsing = transientBrowsing
         self.splitLinkHost = splitLinkHost
         self.linkDestinationHost = linkDestinationHost
         self.activateHostedNotificationSource = activateHostedNotificationSource
@@ -363,8 +352,7 @@ final class BrowserPagePool:
             openModifiedLink: { [weak browser] url, spaceID, selecting in
                 browser?.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
-            openPeek: { [weak transientBrowsing] in transientBrowsing?.presentPeek($0) },
-            handleLinkDrag: { [weak transientBrowsing] in transientBrowsing?.handleLinkDrag($0) },
+            transientBrowsing: transientBrowsing,
             splitLinkHost: browser.splitLinkHost,
             linkDestinationHost: BrowserLinkDestinationHost(browser: browser, spaceAccess: spaceAccess),
             activateHostedNotificationSource: { [weak browser] spaceID, tabID in
@@ -769,7 +757,7 @@ final class BrowserPagePool:
 
     /// Opens `request` in Peek over its source tab, as a page's link does.
     func presentPeek(_ request: BrowserPeekRequest) {
-        openPeek(request)
+        transientBrowsing?.presentPeek(request)
     }
 
     /// Closes the Peek open over the active tab, which Close Tab closes
@@ -782,10 +770,30 @@ final class BrowserPagePool:
         return true
     }
 
+    /// Whether `request`'s Peek is open over the shown tab, not staged while
+    /// its link is still being dragged. A Peek opened over a pinned tab a
+    /// group shares belongs to the Space it opened in, so another Space
+    /// showing that tab doesn't show it.
+    private func isPeekOpen(_ request: BrowserPeekRequest) -> Bool {
+        request.isSelected(in: browser) && transientBrowsing?.presentationPhase(for: request) == .committed
+    }
+
+    /// Closes a Peek as its own Close button does: back into its link, where
+    /// the card removes itself once it lands, or with Reduce Motion a fade.
+    private func dismissPeek(_ request: BrowserPeekRequest) {
+        let reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        withAnimation(CrestMotion.peekDismissal.unlessReducingMotion(reducesMotion)) {
+            if !reducesMotion, transientBrowsing?.closePeekIntoSource(request) == true { return }
+            _ = transientBrowsing?.dismissPeek(request)
+        }
+    }
+
     /// A shared pin can have a separate Peek in each Space of the same
     /// window. Ask and release only the Peeks in the Space unloading it.
     private func peeks(over tab: BrowserTabRuntimeAssignment) -> [BrowserPeekRequest] {
-        peekRequests().filter { $0.sourceTabID == tab.tabID && $0.assignment == tab.spaceAssignment }
+        (transientBrowsing?.peekRequests ?? []).filter {
+            $0.sourceTabID == tab.tabID && $0.assignment == tab.spaceAssignment
+        }
     }
 
     func peekPages(over tab: BrowserTabRuntimeAssignment) -> [BrowserPage] {
@@ -801,7 +809,7 @@ final class BrowserPagePool:
 
     func releasePeeks(over tab: BrowserTabRuntimeAssignment) {
         for request in peeks(over: tab) {
-            removePeek(request)
+            transientBrowsing?.dismissPeek(request)
             host.releasePeekPage(for: request)
         }
     }
@@ -950,10 +958,6 @@ final class BrowserPagePool:
         activePage?.performReload(mode)
     }
 
-    func reloadOrStop() {
-        reload(.standard)
-    }
-
     func forceReload() {
         guard canReloadShownPage() else { return }
         activePage?.reload()
@@ -1057,8 +1061,8 @@ final class BrowserPagePool:
             openModifiedLink: { [weak routing, pageID = opened.page.id] url, spaceID, selecting in
                 routing?.pool?.openModifiedLink(url, in: spaceID, selecting: selecting, opener: pageID)
             },
-            openPeek: { [weak routing] in routing?.pool?.openPeek($0) },
-            handleLinkDrag: { [weak routing] in routing?.pool?.handleLinkDrag($0) },
+            openPeek: { [weak routing] in routing?.pool?.presentPeek($0) },
+            handleLinkDrag: { [weak routing] in routing?.pool?.transientBrowsing?.handleLinkDrag($0) },
             splitLinkHost: pageSplitLinkHost,
             linkDestinationHost: linkDestinationHost
         )

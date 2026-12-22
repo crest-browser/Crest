@@ -18,8 +18,7 @@ struct BrowserRootView: View {
         transientBrowsing: BrowserTransientBrowsingCoordinator,
         spaceAccess: BrowserSpaceAccessController = BrowserSpaceAccessController(),
         windowState: BrowserWindowStateStore? = nil,
-        spaceSettingsPresentation: BrowserSpaceSettingsPresentationState =
-            BrowserSpaceSettingsPresentationState(),
+        spaceSettingsPresentation: BrowserSpaceSettingsPresentationState,
         startupBehavior: StartupBehavior = .showStartPage,
         shortcuts: BrowserShortcutStore? = nil,
         initialSidebarWidth: Double? = nil,
@@ -130,6 +129,7 @@ private struct BrowserRootWindowTitle: ViewModifier {
             windowState: BrowserRootPreviewFixture.makeWindowState(
                 browser: browser
             ),
+            spaceSettingsPresentation: BrowserSpaceSettingsPresentationState(),
             initialSidebarWidth: Double(BrowserChromeLayout.sidebarIdealWidth),
             persistSidebarWidth: { _ in }
         )
@@ -148,6 +148,7 @@ private struct BrowserRootWindowTitle: ViewModifier {
             windowState: BrowserRootPreviewFixture.makeWindowState(
                 browser: browser
             ),
+            spaceSettingsPresentation: BrowserSpaceSettingsPresentationState(),
             initialSidebarWidth: Double(BrowserChromeLayout.sidebarIdealWidth),
             persistSidebarWidth: { _ in }
         )
@@ -166,6 +167,7 @@ private struct BrowserRootWindowTitle: ViewModifier {
             windowState: BrowserRootPreviewFixture.makeWindowState(
                 browser: browser
             ),
+            spaceSettingsPresentation: BrowserSpaceSettingsPresentationState(),
             initialSidebarWidth: Double(BrowserChromeLayout.sidebarIdealWidth),
             persistSidebarWidth: { _ in }
         )

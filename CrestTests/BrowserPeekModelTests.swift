@@ -13,15 +13,13 @@ final class BrowserPeekModelTests: XCTestCase {
         let child = try XCTUnwrap(seed.spaces.first { $0.membership?.primaryID == primary.id })
         seed.spaces[0].tabs.append(pin)
         let browser = BrowserStore.hostingPages(seed, showing: primary.id, tabs: [primary.id: pin.id])
-        let pages = BrowserPagePool(browser: browser)
+        let coordinator = BrowserTransientBrowsingCoordinator()
+        let pages = BrowserPagePool(browser: browser, transientBrowsing: coordinator)
         let mirror = BrowserPagePool(browser: browser.makeWindowStore(), runtimeStore: pages.runtimeStore)
         pages.select()
         mirror.select()
         let source = try XCTUnwrap(mirror.activePage)
         XCTAssertTrue(pages.activePage === source)
-        let coordinator = BrowserTransientBrowsingCoordinator()
-        pages.peekRequests = { coordinator.peekRequests }
-        pages.removePeek = { coordinator.dismissPeek($0) }
 
         func openPeek(in space: SpaceModel) throws -> BrowserTransientPageLease {
             XCTAssertNotNil(space.shownTab(pin.id))

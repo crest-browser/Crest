@@ -13,7 +13,6 @@ struct BrowserQuickWindowAddressControl: View {
     @Binding var addressText: String
     @Binding var isAddressEditing: Bool
     let addressFocusRequest: Int
-    let commandSurfaceNamespace: Namespace.ID
     let commandPaletteHandoff: BrowserCommandPaletteHandoff
 
     @Environment(\.scenePhase) private var scenePhase

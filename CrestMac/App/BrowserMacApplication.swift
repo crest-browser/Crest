@@ -14,7 +14,6 @@ final class BrowserMacApplication {
     let onboardingProgress: BrowserOnboardingProgressStore
     let pages: BrowserPagePool
     let chrome: BrowserChromeState
-    let transientBrowsing: BrowserTransientBrowsingCoordinator
     let windowCoordinator: BrowserMacWindowCoordinator
     private let pictureInPictureActivity: BrowserMacPictureInPictureActivity
     let privateBrowser: BrowserStore
@@ -152,7 +151,6 @@ final class BrowserMacApplication {
         core.syncJournalChangeHandler = { [weak cloudSync] in
             Task { await cloudSync?.localChangesDidStage() }
         }
-        let transientBrowsing = BrowserTransientBrowsingCoordinator()
         let privateTransientBrowsing = BrowserTransientBrowsingCoordinator()
         let spaceAccess = BrowserSpaceAccessController()
         spaceAccess.announce = { message in
@@ -235,8 +233,6 @@ final class BrowserMacApplication {
             openModifiedLink: { url, spaceID, selecting in
                 browser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
-            openPeek: { request in transientBrowsing.presentPeek(request) },
-            handleLinkDrag: { transientBrowsing.handleLinkDrag($0) },
             splitLinkHost: browser.splitLinkHost,
             linkDestinationHost: BrowserLinkDestinationHost(browser: browser, spaceAccess: spaceAccess),
             activateHostedNotificationSource: { spaceID, tabID in
@@ -252,8 +248,7 @@ final class BrowserMacApplication {
             openModifiedLink: { url, spaceID, selecting in
                 privateBrowser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
-            openPeek: { request in privateTransientBrowsing.presentPeek(request) },
-            handleLinkDrag: { privateTransientBrowsing.handleLinkDrag($0) },
+            transientBrowsing: privateTransientBrowsing,
             splitLinkHost: privateBrowser.splitLinkHost,
             linkDestinationHost: BrowserLinkDestinationHost(browser: privateBrowser, spaceAccess: spaceAccess)
         )
@@ -282,7 +277,6 @@ final class BrowserMacApplication {
         self.chrome = BrowserChromeState(
             sidebarIsPresented: initialLayout?.sidebarIsPresented ?? true
         )
-        self.transientBrowsing = transientBrowsing
         let windowCoordinator = BrowserMacWindowCoordinator(
             browser: browser, pages: pages, spaceAccess: spaceAccess, windowLayouts: windowLayouts)
         self.windowCoordinator = windowCoordinator
@@ -341,13 +335,13 @@ final class BrowserMacApplication {
 
     func settingsTabContent(
         browser: BrowserStore, pages: BrowserPagePool,
-        presentation: BrowserSpaceSettingsPresentationState? = nil
+        presentation: BrowserSpaceSettingsPresentationState
     ) -> BrowserSettingsTabContent {
         BrowserSettingsTabContent { [self] runtime in
             BrowserSettingsView(
                 browser: browser.profileSettingsBrowser, window: browser, pages: pages, cloudSync: cloudSync,
                 spaceAccess: spaceAccess, dataDeleter: pagePoolRegistry, shortcuts: shortcuts,
-                spaceSettingsPresentation: presentation ?? spaceSettingsPresentation,
+                spaceSettingsPresentation: presentation,
                 usesLiveSidebar: !browser.isTemporaryWorkspace,
                 tabState: runtime.model(BrowserSettingsTabState.self) { BrowserSettingsTabState() },
                 tabAssignment: runtime.assignment
@@ -402,6 +396,7 @@ final class BrowserMacApplication {
             pages: privatePages,
             chrome: privateChrome,
             transientBrowsing: privateTransientBrowsing,
+            spaceSettingsPresentation: spaceSettingsPresentation,
             startupBehavior: .lastActiveTab,
             shortcuts: shortcuts
         )
@@ -421,7 +416,9 @@ final class BrowserMacApplication {
         )
         .preferredColorScheme(.dark)
         .environment(
-            \.browserSettingsTabContent, settingsTabContent(browser: privateBrowser, pages: privatePages)
+            \.browserSettingsTabContent,
+            settingsTabContent(
+                browser: privateBrowser, pages: privatePages, presentation: spaceSettingsPresentation)
         )
         .environment(\.browserSiteControlAnchor, siteControlAnchor)
         .environment(\.filterListUpdater, filterLists)

@@ -13,6 +13,8 @@ struct BrowserMacDownloadTrayLayer: View {
     /// The downloads of the window's browsing mode, whose records say how far
     /// each one is.
     let downloadCenter: BrowserDownloadCenter
+    /// The colour of the window's Space.
+    let accent: Color
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -21,7 +23,7 @@ struct BrowserMacDownloadTrayLayer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CrestSpacing.small) {
             ForEach(shownDownloads) { download in
-                BrowserMacDownloadTrayCard(download: download) { tray.dismiss(download.id) }
+                BrowserMacDownloadTrayCard(download: download, accent: accent) { tray.dismiss(download.id) }
                     .transition(
                         reduceMotion
                             ? .opacity

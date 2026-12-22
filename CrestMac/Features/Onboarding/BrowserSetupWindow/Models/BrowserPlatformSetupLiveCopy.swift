@@ -11,6 +11,7 @@ struct BrowserPlatformSetupLiveCopy: Identifiable {
     let pages: BrowserPagePool
     let chrome = BrowserChromeState(sidebarIsPresented: true)
     let transientBrowsing = BrowserTransientBrowsingCoordinator()
+    let spaceSettingsPresentation = BrowserSpaceSettingsPresentationState()
 
     // MARK: - Initializers
 
