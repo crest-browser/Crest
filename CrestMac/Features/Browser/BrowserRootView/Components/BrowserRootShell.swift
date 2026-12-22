@@ -56,28 +56,12 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             // moves the chrome and the page into their new places.
             .animation(chromeAnimation(CrestMotion.collection), value: model.browser.core.state.deviceLayout)
             .animation(
-                model.sidebarAnimation(
-                    model.isSidebarApproachingDock
-                        ? CrestMotion.sidebarDockAttachment
-                        : CrestMotion.sidebarMorph,
-                    reduceMotion: reduceMotion
-                ),
+                model.sidebarAnimation(CrestMotion.sidebarMorph, reduceMotion: reduceMotion),
                 value: model.chrome.columnVisibility
             )
             .animation(
-                model.sidebarAnimation(
-                    model.isSidebarApproachingDock
-                        ? CrestMotion.sidebarDockAttachment
-                        : model.isSidebarMorphing
-                            ? CrestMotion.sidebarMorph
-                            : CrestMotion.floatingPane,
-                    reduceMotion: reduceMotion
-                ),
+                model.sidebarAnimation(CrestMotion.floatingPane, reduceMotion: reduceMotion),
                 value: model.isFloatingSidebarPresented
-            )
-            .animation(
-                model.sidebarAnimation(CrestMotion.sidebarDockApproach, reduceMotion: reduceMotion),
-                value: model.isSidebarApproachingDock
             )
             // A sidebar side the layout hides until the pointer reaches it
             // keeps out of the way as a hidden sidebar does, and docks again
@@ -248,7 +232,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         let placement = BrowserShellStagePlacement(
             presentation: sidebarPresentation,
             width: plan.primaryWidth(keeping: model.sidebarWidth),
-            edge: sidebarEdge, isApproachingDock: model.isSidebarApproachingDock)
+            edge: sidebarEdge)
         let insets = plan.stageInsets(sidebarWidth: model.sidebarWidth) {
             model.chrome.reveal(along: $0).isRevealed
         }
@@ -256,9 +240,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             BrowserShellStagePageBounds(placement: placement, insets: insets)
             BrowserShellStage(
                 placement: placement,
-                motion: BrowserShellStageMotion(
-                    slide: .chosen, reduceMotion: reduceMotion,
-                    approachingDock: model.isSidebarApproachingDock, morphing: model.isSidebarMorphing),
+                motion: BrowserShellStageMotion(slide: .chosen, reduceMotion: reduceMotion),
                 windowControls: windowControlsAnchor,
                 isInert: { [model] in
                     model.chrome.isCommandPalettePresented || model.spaceManager.isPresented
@@ -383,7 +365,6 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                     spaces: model.browser.availableSpaces,
                     isRevealedByPointer: false,
                     isResizing: false,
-                    isMorphing: false,
                     hoverChanged: { _ in },
                     content: {
                         BrowserLayoutSideContent(
@@ -433,7 +414,6 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             spaces: model.browser.availableSpaces,
             isRevealedByPointer: model.isFloatingSidebarRevealedByPointer,
             isResizing: model.sidebarWidthTransaction.isResizing,
-            isMorphing: model.isSidebarMorphing,
             topBarHeight: plan.floatingSidebarTop,
             hoverChanged: { model.sidebarSurfaceHoverChanged($0, reduceMotion: reduceMotion) },
             content: {
