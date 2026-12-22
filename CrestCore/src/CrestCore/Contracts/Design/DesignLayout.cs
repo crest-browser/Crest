@@ -25,6 +25,15 @@ public sealed class DesignLayout {
     /// Focus ring stroke width around keyboard-focused controls.
     public static readonly DesignLayout FocusRing = new(name: "focusRing", points: 3);
 
+    /// The least a control gives a pointer to land on.
+    public static readonly DesignLayout PointerHitTarget = new(name: "pointerHitTarget", points: SidebarPointerTarget);
+
+    /// The least a control gives a finger to land on.
+    public static readonly DesignLayout TouchHitTarget = new(name: "touchHitTarget", points: 44);
+
+    /// Drawn diameter of a glass icon control that stands alone.
+    public static readonly DesignLayout GlassIconButton = new(name: "glassIconButton", points: 44);
+
     /// Accent border width around a pinned tab tile.
     public static readonly DesignLayout PinnedAccentBorderWidth = new(name: "pinnedAccentBorderWidth", points: 2);
 
@@ -316,7 +325,7 @@ public sealed class DesignLayout {
         SiteControlsRowHeight, SiteControlsChipHeight, SidebarWidgetArtwork, SidebarWidgetBadge, SidebarWidgetFavicon,
         SidebarWidgetPlayback, SidebarWidgetControl, SidebarWidgetPeek, SidebarWidgetDot, SidebarWidgetDragThreshold,
         SidePanelWidth, SidePanelMinimum, SidePanelMaximum, SidePanelHeader, SiteControlsToggleHeight,
-        SiteControlsToggleSymbol, SiteControlsIcon
+        SiteControlsToggleSymbol, SiteControlsIcon, PointerHitTarget, TouchHitTarget, GlassIconButton
     ];
 
     #endregion

@@ -6,7 +6,8 @@ import SwiftUI
 /// titles, buttons and small caps labels, over SF Pro for body and
 /// supporting copy. Allo ships inside the app (``CrestDisplayFace``); SF Pro
 /// ships with macOS and iOS. Each role reads the size its text style has now,
-/// so text set in it follows the person's text size.
+/// so text set in it follows the person's text size. A size Crest sets itself is
+/// the core's `DesignTypography`.
 enum CrestTypography {
     static let controlTitle = Font.body.weight(.medium)
     /// A button's title: rounded and bold.
@@ -18,7 +19,7 @@ enum CrestTypography {
     static var largeButtonTitle: Font { display(.title3, weight: .heavy) }
     /// A small caps label over a section or a group, in rounded heavy; set
     /// with `crestCapsLabel()`, which adds its tracking and color.
-    static var capsLabel: Font { CrestDisplayFace.allo.font(size: 12, weight: .heavy) }
+    static var capsLabel: Font { CrestDisplayFace.allo.font(size: DesignTypography.capsLabel.size, weight: .heavy) }
     /// A settings or setup section's title: rounded heavy, at the size the
     /// platform gives section headers.
     static var sectionHeading: Font { display(.headline, weight: .heavy) }
@@ -32,14 +33,14 @@ enum CrestTypography {
     /// editor keeps for a pinned extension.
     static let placeGlyph = Font.system(size: 11, weight: .medium)
     /// Supporting copy at reading size, such as a guide's paragraphs.
-    static var supportingBody: Font { sans(14, relativeTo: .body) }
+    static var supportingBody: Font { sans(DesignTypography.supportingBody.size, relativeTo: .body) }
     /// A short label in the system face, semibold: a small heading over a
     /// window, a choice's title, a text button or a Space chip.
-    static var label: Font { sans(13, relativeTo: .body, weight: .semibold) }
+    static var label: Font { sans(DesignTypography.label.size, relativeTo: .body, weight: .semibold) }
     /// Small supporting copy: a note under a guide, a hint beside an action.
-    static var note: Font { sans(12, relativeTo: .footnote) }
+    static var note: Font { sans(DesignTypography.note.size, relativeTo: .footnote) }
     /// The line under a page's hero title, as on setup's welcome.
-    static var lead: Font { sans(20, relativeTo: .title3, weight: .medium) }
+    static var lead: Font { sans(DesignTypography.lead.size, relativeTo: .title3, weight: .medium) }
     static let metadata = Font.caption
     static let compactMetadata = Font.caption2
     static let badge = Font.caption2.monospaced().weight(.semibold)
@@ -121,9 +122,9 @@ enum CrestTypography {
     // MARK: - Named display roles
 
     /// Title of a single page or pane inside a Crest-authored flow.
-    static let displayPageSize: CGFloat = 24
+    static let displayPageSize = CGFloat(DesignTypography.displayPage.size)
     /// Heading that opens a group of rows inside a pane.
-    static let displaySectionSize: CGFloat = 17
+    static let displaySectionSize = CGFloat(DesignTypography.displaySection.size)
 
     static var displayPage: Font { display(displayPageSize, relativeTo: .title2) }
     static var displaySection: Font { display(displaySectionSize, relativeTo: .title3) }
