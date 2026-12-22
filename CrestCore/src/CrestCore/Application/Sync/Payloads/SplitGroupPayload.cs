@@ -34,6 +34,11 @@ internal sealed record SplitGroupPayload(
         StoredSessionCodec.Key.IconCollapseModifiedAt
     ];
 
+    /// The synced fields version from which the stored session keeps whether a
+    /// split is compact and whether it collapses to icons; see
+    /// `StoredSessionCodec.SyncedFieldsVersion`.
+    private const int CompactnessSince = 2;
+
     #endregion
 
     #region Actions - Coding
@@ -120,6 +125,26 @@ internal sealed record SplitGroupPayload(
     /// lacks or a strictly later one.
     private static bool Later(SyncTime? preferred, SyncTime? fallback) => fallback is { } other
         && (preferred is not { } own || other.ReferenceSeconds > own.ReferenceSeconds);
+
+    #endregion
+
+    #region Actions - Upgrading
+
+    /// Whether `group`, a split as a record holds it, has a field that a
+    /// session of the synced fields `version` could not hold.
+    public static bool HoldsAdded(JsonNode group, int version) => version < CompactnessSince
+        && (group[StoredSessionCodec.Key.CompactModifiedAt] ?? group[StoredSessionCodec.Key.IconCollapseModifiedAt]) is not null;
+
+    /// `held`, this split in a session of the synced fields `version`, with
+    /// what this record holds of the fields added since. Such a session may
+    /// still come from a build that kept them, with an edit its journal has
+    /// yet to stage, so the later edit of each stays.
+    public SplitGroupState Adopted(SplitGroupState held, int version) => version >= CompactnessSince ? held
+        : SplitGroupState.Merged([
+            new(Id, IsCompact: IsCompact, CompactModifiedAt: CompactModifiedAt?.Moment, IsCollapsedToIcons: IsCollapsedToIcons,
+                IconCollapseModifiedAt: IconCollapseModifiedAt?.Moment),
+            held
+        ]).Single();
 
     #endregion
 

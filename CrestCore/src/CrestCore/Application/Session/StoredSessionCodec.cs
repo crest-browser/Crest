@@ -24,7 +24,7 @@ internal static partial class StoredSessionCodec {
     /// build raises when it adds a synced field the stored session keeps. A
     /// session an earlier build saved could not hold a field added since, which
     /// the journal's record of it kept instead; see `SyncPayload.AddedField`.
-    internal const int SyncedFieldsVersion = 1;
+    internal const int SyncedFieldsVersion = 2;
 
     /// The stored member names, shared by every record that uses one.
     internal static class Key {
