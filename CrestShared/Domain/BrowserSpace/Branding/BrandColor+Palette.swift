@@ -16,7 +16,7 @@ extension BrandColor {
     static let ember = Tincture.ember.color
     static let rose = Tincture.rose.color
     static let sand = Tincture.sand.color
-    static let folderDefault = BrandColor(red: 0.43, green: 0.48, blue: 0.54, alpha: 1)
+    static let folderDefault = FolderState.defaultColor
 
     /// How bright a fully dimmed color draws, from its darkest to its
     /// brightest: a charcoal base tinted with its hue. The sidebar's layers
