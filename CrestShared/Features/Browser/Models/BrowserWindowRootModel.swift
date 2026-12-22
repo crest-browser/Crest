@@ -35,9 +35,11 @@ extension BrowserWindowRootModel {
         Task { await pages.reconcileContentBlocking() }
     }
 
+    /// Gives every page the core's new filter lists. A window still preparing
+    /// takes them as it finishes.
     func reloadContentBlocking() {
-        guard isBrowserPrepared else { return }
-        Task { await pages.reloadContentBlocking() }
+        pages.contentBlocking.invalidateRuleLists()
+        reconcileContentBlocking()
     }
 
     func relockProtectedSpaces(_ spaceIDs: Set<UUID>) {
