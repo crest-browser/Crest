@@ -20,6 +20,9 @@ public sealed class DesignOpacity {
     /// The edge a selected row or control wears.
     public static readonly DesignOpacity SelectionBorder = new(name: "selectionBorder", alpha: 0.1);
 
+    /// The outline round a group that holds the shown tab, such as a split.
+    public static readonly DesignOpacity ShownGroupBorder = new(name: "shownGroupBorder", alpha: 0.22);
+
     /// The subtle shadow beneath a selected interactive control.
     public static readonly DesignOpacity SelectionShadow = new(name: "selectionShadow", alpha: 0.08);
 
@@ -35,7 +38,7 @@ public sealed class DesignOpacity {
     /// The edge a selected tab wears over a dark sidebar.
     public static readonly DesignOpacity DarkSelectionBorder = new(name: "darkSelectionBorder", alpha: 0.18);
 
-    /// A disabled glyph, as named by the original desktop contract.
+    /// A disabled glyph, in the secondary label color, still visible against page and sidebar glass.
     public static readonly DesignOpacity Disabled = new(name: "disabled", alpha: 0.5);
 
     /// Chrome belonging to an unfocused part of the window that stays usable.
@@ -47,12 +50,28 @@ public sealed class DesignOpacity {
     /// A status color washed under a row or tag, beneath its own text.
     public static readonly DesignOpacity StatusFill = new(name: "statusFill", alpha: 0.18);
 
+    /// A disabled control, such as a filled button, faded as a whole.
     public static readonly DesignOpacity DisabledControl = new(name: "disabledControl", alpha: 0.42);
+
+    /// How opaque the sheet of paper under a selected tab is, unless the person chooses otherwise: enough to read as
+    /// paper, with what lies under it, such as a pin's site color, still showing through.
     public static readonly DesignOpacity SelectedTabPaper = new(name: "selectedTabPaper", alpha: 0.8);
+
+    /// How strongly a selected pin's color is washed over the paper laid on it, on top of what shows through the
+    /// paper, so the color still comes through solid paper.
     public static readonly DesignOpacity SelectedPinTint = new(name: "selectedPinTint", alpha: 0.3);
 
     /// Dims the browsing canvas behind a modal desktop sheet.
     public static readonly DesignOpacity SheetScrim = new(name: "sheetScrim", alpha: 0.55);
+
+    /// Dims the page behind a preview brought up over it, such as a Peek or Quick Window as it opens.
+    public static readonly DesignOpacity Scrim = new(name: "scrim", alpha: 0.28);
+
+    /// The hairline round a window Crest draws inside its own, such as Setup's live window.
+    public static readonly DesignOpacity WindowOutline = new(name: "windowOutline", alpha: 0.14);
+
+    /// The track a progress ring or bar fills along.
+    public static readonly DesignOpacity ProgressTrack = new(name: "progressTrack", alpha: 0.25);
 
     /// The faint fill of the slot where a dragged sidebar item would land.
     public static readonly DesignOpacity DropSlot = new(name: "dropSlot", alpha: 0.035);
@@ -133,7 +152,8 @@ public sealed class DesignOpacity {
         DisabledControl, SelectedTabPaper, SelectedPinTint, SheetScrim, DropSlot, UnloadedTab, FolderWash, FolderBorder,
         StatusSurface, ProminentStatusSurface, AddressLoading, PaletteAccent, PaletteAccentBorder, PaletteRow,
         CompletionRest, CompletionPeak, FailurePlate, QuietButtonRest, QuietButtonHover, QuietButtonPress,
-        ProminentButtonRest, ProminentButtonPress, PeekScrim, OpaquePeekScrim, PeekBorder
+        ProminentButtonRest, ProminentButtonPress, PeekScrim, OpaquePeekScrim, PeekBorder,
+        ShownGroupBorder, Scrim, WindowOutline, ProgressTrack
     ];
 
     #endregion
