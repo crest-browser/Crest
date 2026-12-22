@@ -131,9 +131,9 @@ public sealed record MirrorLayout : LayoutEdit {
 }
 
 /// The side along `Edge` as wide as it settles nearest `Extent`: a rail,
-/// or a wide side on a whole number of columns at the person's spacing.
-/// Turned from a wide side to a rail or back, its pieces keep what they
-/// hold.
+/// or a wide side on a whole number of columns at the person's spacing, or
+/// closed, where it holds nothing. Turned from a wide side to a rail or
+/// back, its pieces keep what they hold.
 public sealed record SetLayoutSideWidth(LayoutEdge Edge, double Extent) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.SettingWidth(Edge, LayoutGrid.SettledSideWidth(Extent, facts.ColumnGap), facts);

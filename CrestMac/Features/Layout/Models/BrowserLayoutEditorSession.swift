@@ -500,6 +500,14 @@ final class BrowserLayoutEditorSession {
         return problem(in: rail) == nil
     }
 
+    /// Whether the side along `edge` may close, as the core allows where it
+    /// holds nothing.
+    func allowsClosing(_ edge: LayoutEdge) -> Bool {
+        guard let shown else { return false }
+        let closed = editing(.setLayoutSideWidth(SetLayoutSideWidth(edge: edge, extent: 0)), in: shown)
+        return closed != shown && problem(in: closed) == nil
+    }
+
     /// Shows the side along `edge` `extent` wide while its handle is dragged:
     /// as a rail or a wide side where that turns it from the one to the
     /// other, its pieces taking the other form, or as it is.

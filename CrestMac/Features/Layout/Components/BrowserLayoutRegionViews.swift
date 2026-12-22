@@ -429,6 +429,9 @@ struct BrowserLayoutBarsLayer: View {
     var grid = BrowserLayoutGrid.standard
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The edges of the bars that hide until pointed at that the pointer is
+    /// reaching for: on the strip along one, or out of the window past it.
+    @State private var reachedEdges: Set<LayoutEdge> = []
 
     // MARK: - Actions - Presentation
 
@@ -441,6 +444,15 @@ struct BrowserLayoutBarsLayer: View {
                 .allowsHitTesting(false)
             if let bottom = plan.bottom {
                 bar(bottom)
+            }
+        }
+        // AppKit watches the pointer reach for a hiding bar's edge across
+        // the whole page, where the page itself and the window's resize
+        // border would keep a hover of SwiftUI's from it.
+        .background {
+            ZStack {
+                if let top = plan.top, top.hides { reachTracker(along: top.region.edge, edge: .top) }
+                if let bottom = plan.bottom, bottom.hides { reachTracker(along: bottom.region.edge, edge: .bottom) }
             }
         }
         .modifier(
@@ -477,7 +489,8 @@ struct BrowserLayoutBarsLayer: View {
     private func band(_ bar: BrowserLayoutPlan.Bar) -> some View {
         ZStack {
             if bar.hides {
-                BrowserLayoutHidingBar(bar: bar, context: context)
+                BrowserLayoutHidingBar(
+                    bar: bar, context: context, isReachedFor: reachedEdges.contains(bar.region.edge))
             } else {
                 HStack(spacing: 0) {
                     corner(of: bar, at: .leading)
@@ -490,6 +503,18 @@ struct BrowserLayoutBarsLayer: View {
             }
         }
         .animation(CrestMotion.chrome.unlessReducingMotion(reduceMotion), value: bar.hides)
+    }
+
+    /// Watches for the pointer reaching for the window's edge along
+    /// `layoutEdge`, `edge` in SwiftUI's terms, where a bar hides.
+    private func reachTracker(along layoutEdge: LayoutEdge, edge: Edge) -> some View {
+        BrowserEdgeRevealTracker(strip: BrowserLayoutPlan.revealStrip, edge: edge) { reached in
+            if reached {
+                reachedEdges.insert(layoutEdge)
+            } else {
+                reachedEdges.remove(layoutEdge)
+            }
+        }
     }
 
     /// The room over the side at `end` that a bar running only over the

@@ -37,8 +37,11 @@ struct BrowserRootShellControls: View {
             // through the sidebar's edge however fast it went.
             .overlay {
                 if revealMetrics.revealsOnHover {
-                    BrowserCollapsedSidebarHoverTracker(
-                        stripWidth: revealPointerWidth, edge: sidebarEdge,
+                    BrowserEdgeRevealTracker(
+                        strip: revealPointerWidth, edge: sidebarEdge == .leading ? .leading : .trailing,
+                        revealDelay: {
+                            SidebarRevealDelayPreference.delay(BrowserDeviceAppearanceStore.shared.sidebarRevealDelay)
+                        },
                         onHoverChange: collapsedSidebarHoverChanged
                     )
                 }

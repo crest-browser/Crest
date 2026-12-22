@@ -71,9 +71,11 @@ public sealed record LayoutGrid(int Count, double Column, double Gap) {
             .TakeWhile(width => width <= LayoutEdge.WideMaximumWidth).Where(width => width >= LayoutEdge.WideMinimumWidth)
     ];
 
-    /// The width a side settles at nearest `width`, its columns `gap` apart.
+    /// The width a side settles at nearest `width`, its columns `gap` apart,
+    /// or closed short of half a rail, where only a side that holds nothing
+    /// may stand.
     public static double SettledSideWidth(double width, double gap) =>
-        SideWidths(gap).MinBy(settled => Math.Abs(settled - width));
+        !(width >= LayoutEdge.RailMinimumWidth / 2) ? 0 : SideWidths(gap).MinBy(settled => Math.Abs(settled - width));
 
     #endregion
 }

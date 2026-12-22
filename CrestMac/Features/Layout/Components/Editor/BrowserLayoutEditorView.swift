@@ -539,10 +539,7 @@ struct BrowserLayoutEditorView: View {
         let start = widthStarts[edge] ?? width
         widthStarts[edge] = start
         let range = Self.widthRange(isPrimary: isPrimary)
-        let floor =
-            sideFloors[edge]
-            ?? (session.allowsRail(edge)
-                ? CGFloat(LayoutEdge.railMinimumWidth) : BrowserLayoutGrid.narrowestWide(in: range))
+        let floor = sideFloors[edge] ?? sideFloor(of: edge, in: range)
         sideFloors[edge] = floor
         let reach = start + taking(growth, along: edge, within: floor - start...range.upperBound - start)
         sideReaches[edge] = reach
@@ -556,10 +553,25 @@ struct BrowserLayoutEditorView: View {
                 sidesAtFloor.remove(edge)
             }
         }
-        let fits = BrowserLayoutGrid.fitting(reach, in: range, from: floor)
+        let fits = Self.closes(at: reach, from: floor) ? 0 : BrowserLayoutGrid.fitting(reach, in: range, from: floor)
         guard fits != widthDrafts[edge] else { return }
         session.draftExtent(of: edge, Double(fits))
         settle(edge, at: fits)
+    }
+
+    /// The narrowest the side along `edge` goes as its handle is dragged:
+    /// closed where it holds nothing, else a rail where its pieces take a
+    /// rail's form, else the narrowest wide side within `range`.
+    private func sideFloor(of edge: LayoutEdge, in range: ClosedRange<CGFloat>) -> CGFloat {
+        if session.allowsClosing(edge) { return 0 }
+        return session.allowsRail(edge)
+            ? CGFloat(LayoutEdge.railMinimumWidth) : BrowserLayoutGrid.narrowestWide(in: range)
+    }
+
+    /// Whether a side dragged to `reach` closes: one that may, short of half
+    /// a rail, as an edge's grip opens one past it.
+    private static func closes(at reach: CGFloat, from floor: CGFloat) -> Bool {
+        floor == 0 && reach < CGFloat(LayoutEdge.railMinimumWidth) / 2
     }
 
     /// The widths a side may take: the sidebar's, which keeps each window's
@@ -598,7 +610,9 @@ struct BrowserLayoutEditorView: View {
             sideReaches[edge] = nil
             let draft = widthDrafts.removeValue(forKey: edge)
             if let reach, draft != nil, began == session.shown?.revision {
-                let settled = BrowserLayoutGrid.settled(reach, in: Self.widthRange(isPrimary: isPrimary), from: floor)
+                let settled =
+                    Self.closes(at: reach, from: floor)
+                    ? 0 : BrowserLayoutGrid.settled(reach, in: Self.widthRange(isPrimary: isPrimary), from: floor)
                 keepWidth(of: edge, Double(settled), isPrimary: isPrimary)
             }
             session.endExtent()

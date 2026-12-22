@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The side across the window from the sidebar while it hides: it waits off
 /// the window's edge until the pointer reaches it, then slides in over the
-/// page, as a hidden sidebar does, and hides again once the pointer leaves.
+/// page, as a hidden sidebar does, and hides again once the pointer has left
+/// both it and its edge.
 struct BrowserLayoutHidingSide<Content: View>: View {
     // MARK: - Static Variables
 
@@ -19,6 +20,12 @@ struct BrowserLayoutHidingSide<Content: View>: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hiding: Task<Void, Never>?
+    /// Whether the pointer is on the strip along the edge, or on the whole
+    /// side while it shows.
+    @State private var isPointedAt = false
+    /// Whether the pointer is reaching for the side's edge, as AppKit sees
+    /// it: on the strip along it, or out of the window past it.
+    @State private var isReachedFor = false
 
     private var chrome: BrowserChromeState { model.chrome }
     private var isRevealed: Bool { chrome.revealsSecondarySide }
@@ -34,7 +41,13 @@ struct BrowserLayoutHidingSide<Content: View>: View {
                 .frame(width: isRevealed ? width : BrowserLayoutPlan.revealStrip)
                 .contentShape(Rectangle())
                 .onContinuousHover { phase in
-                    if case .active = phase { reveal() } else { hideSoon() }
+                    if case .active = phase {
+                        isPointedAt = true
+                        reveal()
+                    } else {
+                        isPointedAt = false
+                        hideUnlessHeld()
+                    }
                 }
             content
                 .frame(width: width)
@@ -48,10 +61,21 @@ struct BrowserLayoutHidingSide<Content: View>: View {
                 // Only the edge brings it out: a pointer resting where it hides,
                 // as the sidebar hides with it, leaves it hidden.
                 .onHover { inside in
-                    if !inside { hideSoon() } else if isRevealed { reveal() }
+                    if !inside { hideUnlessHeld() } else if isRevealed { reveal() }
                 }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+        // AppKit watches the pointer reach for the edge across the whole
+        // window, where the page itself and the window's resize border would
+        // keep a hover of SwiftUI's from it.
+        .background {
+            BrowserEdgeRevealTracker(strip: BrowserLayoutPlan.revealStrip, edge: edge == .leading ? .leading : .trailing) {
+                isReachedFor = $0
+            }
+        }
+        .onChange(of: isReachedFor) { _, reached in
+            if reached { reveal() } else { hideUnlessHeld() }
+        }
         .animation(CrestMotion.chrome.unlessReducingMotion(reduceMotion), value: isRevealed)
         .onDisappear { setRevealed(false) }
     }
@@ -62,6 +86,13 @@ struct BrowserLayoutHidingSide<Content: View>: View {
         hiding?.cancel()
         hiding = nil
         setRevealed(true)
+    }
+
+    /// Hides the side soon, unless the pointer is still on it or reaching
+    /// for its edge.
+    private func hideUnlessHeld() {
+        guard !isPointedAt, !isReachedFor else { return }
+        hideSoon()
     }
 
     private func hideSoon() {
