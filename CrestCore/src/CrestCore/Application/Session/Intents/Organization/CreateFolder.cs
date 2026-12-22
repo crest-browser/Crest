@@ -15,7 +15,8 @@ public sealed record CreateFolder(Guid WorkspaceId, Guid SpaceId, Guid FolderId,
     : SessionIntent(WorkspaceId) {
     #region Actions - Session
 
-    /// Creates the folder and files its tabs in one edit.
+    /// Creates the folder and files its tabs in one edit. Tabs taken out of
+    /// their splits leave split metadata no tab uses, which goes with them.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) =>
         workspace.Organizing(turn.Basis, SpaceId, SyncStaging.Creation, edited => {
             if (IsGroup && TabIds.Count == 0) throw new Rejected(new CannotBecomeGroup(FolderId));
@@ -24,6 +25,7 @@ public sealed record CreateFolder(Guid WorkspaceId, Guid SpaceId, Guid FolderId,
             if (Symbol is { } symbol) edited.SetFolderSymbol(FolderId, symbol);
             if (TabIds.Count > 0)
                 edited.FileTabs(TabIds, Placement, FolderId, turn.Now, null, null, LeavesSplits);
+            if (LeavesSplits) edited.PruneSplitMetadata();
         });
 
     #endregion

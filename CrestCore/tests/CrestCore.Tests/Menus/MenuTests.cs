@@ -577,6 +577,46 @@ public sealed partial class BrowserContractsTests {
         foreach (var row in dimmed) Assert.Empty(fixture.Choose(row.Choice));
     }
 
+    /// Save in Folder's New Folder takes only the tab it was chosen on out of a
+    /// split: a split of three goes on without it, and a split of two ends,
+    /// with what was chosen for it. The New Folder of the open tabs still
+    /// takes the whole split.
+    [Fact]
+    public void SavingASplitsTabInANewFolderLeavesTheOtherMembersWhereTheyWere() {
+        (MenuChoice Choice, bool IsEnabled) Row(MenuFixture fixture, TabMenuAction action) =>
+            Choosable(fixture.Answer(new TabContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Second,
+                InterfaceLayoutDirection.LeftToRight)).Rows)
+                .Single(row => row.Choice is TabMenuChoice choice && choice.Action == action);
+        TabState Tab(MenuFixture fixture, Guid tabId) =>
+            fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs.Single(tab => tab.Id == tabId);
+
+        foreach (bool hasThirdMember in new[] { true, false }) {
+            using var fixture = MenuFixture.Build();
+            if (hasThirdMember) {
+                fixture.Device.Send(new JoinSplit(fixture.Workspace, fixture.Window, fixture.Space, fixture.Shown, fixture.Second,
+                    Index: null));
+            }
+            fixture.Device.Send(new CollapseSplit(fixture.Workspace, fixture.Space, fixture.Split, IsCollapsed: true));
+            var row = Row(fixture, TabMenuAction.NewSavedFolder);
+            Assert.True(row.IsEnabled);
+            var named = Assert.IsType<BeginFolderRename>(Assert.Single(PlatformActionsIn(fixture.Choose(row.Choice))));
+
+            var saved = Tab(fixture, fixture.Second);
+            Assert.Equal((TabPlacement.Saved, named.FolderId, null), (saved.Placement, saved.FolderId, saved.SplitGroupId));
+            Guid[] others = hasThirdMember ? [fixture.Third, fixture.Shown] : [fixture.Third];
+            Guid? split = hasThirdMember ? fixture.Split : null;
+            Assert.All(others, id => Assert.Equal((TabPlacement.Current, null, split),
+                (Tab(fixture, id).Placement, Tab(fixture, id).FolderId, Tab(fixture, id).SplitGroupId)));
+            Assert.Equal(hasThirdMember,
+                fixture.Device.Authority.Current.Space(fixture.Space)!.SplitGroups.Any(group => group.Id == fixture.Split));
+        }
+
+        using var open = MenuFixture.Build();
+        open.Choose(Row(open, TabMenuAction.NewFolder).Choice);
+        Assert.NotNull(Tab(open, open.Second).FolderId);
+        Assert.Equal((Tab(open, open.Second).FolderId, open.Split), (Tab(open, open.Third).FolderId, Tab(open, open.Third).SplitGroupId));
+    }
+
     [Fact]
     public void SelectAllUsesTheScopeNamedByTheTabAndFolderMenus() {
         using var fixture = MenuFixture.Build(DevicePlatform.Windows);

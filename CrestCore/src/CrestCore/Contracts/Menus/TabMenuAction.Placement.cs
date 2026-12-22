@@ -36,7 +36,9 @@ public sealed partial class TabMenuAction {
     public static readonly TabMenuAction NewFolder = MakingFolder(name: "newFolder", MenuLabel.NewFolder,
         symbol: "folder.badge.plus", FolderKind.Folder, TabPlacement.Current, Organizes);
 
-    /// Saves the tab into a new folder, opens Saved Tabs and starts renaming the folder.
+    /// Saves the tab into a new folder, taking it alone out of its split as
+    /// Save in Folder's other folders do, then opens Saved Tabs and starts
+    /// renaming the folder.
     public static readonly TabMenuAction NewSavedFolder = MakingFolder(name: "newSavedFolder", MenuLabel.NewFolder,
         symbol: "folder.badge.plus", FolderKind.Folder, TabPlacement.Saved, offers: _ => true);
 
@@ -64,12 +66,14 @@ public sealed partial class TabMenuAction {
     /// open tab other than a Start Page.
     internal static bool Organizes(TabMenuSubject subject) => !subject.Tab.Placement.IsDurable && !subject.Tab.IsStartPage;
 
-    /// A row that files a tab into a new folder or group, then starts renaming it.
+    /// A row that files a tab into a new folder or group, then starts renaming
+    /// it. Filing among the open tabs moves the tab's split as a unit; saving
+    /// takes only the tab.
     private static TabMenuAction MakingFolder(string name, MenuLabel label, string symbol, FolderKind kind,
         TabPlacement placement, Func<TabMenuSubject, bool> offers) {
         SessionIntent Making(TabMenuSubject subject, Guid folderId, NewFolderTitles? titles) => new CreateFolder(subject.WorkspaceId, subject.SpaceId,
             folderId, placement, ParentId: null, kind.NewTitleIn(titles), FolderState.DefaultColor, FolderState.DefaultSymbol,
-            [subject.Tab.Id], LeavesSplits: false, kind.IsGroup);
+            [subject.Tab.Id], LeavesSplits: placement.IsDurable, kind.IsGroup);
         return new(name, label, symbol, offers,
             subject => subject.Scope.Allows(Making(subject, MenuSpace.CheckIds.Next(), titles: null)),
             (subject, turn) => {
