@@ -29,6 +29,8 @@ struct MobileBrowserCommandContext {
     /// Whether the device offers a command at all: the default engine or an
     /// engine a page is open on supports the command's feature.
     let isOffered: @MainActor (ShortcutCommand) -> Bool
+    /// Whether what the window shows allows a command, per the core.
+    let isAllowed: @MainActor (ShortcutCommand) -> Bool
     let readerModeActionTitle: LocalizedStringResource
     let canToggleReaderMode: Bool
     let canToggleTranslationToolbar: Bool

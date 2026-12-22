@@ -23,7 +23,7 @@ extension MobileBrowserCommandContext {
     @MainActor
     var paletteRegistry: BrowserCommandPaletteCommandRegistry {
         BrowserCommandPaletteCommandRegistry(
-            perform: performFromPalette,
+            perform: { perform($0) },
             openSettings: {
                 openSettings($0)
                 return true
@@ -46,14 +46,20 @@ extension MobileBrowserCommandContext {
         Task { await clearSiteData(category) }
     }
 
-    /// Runs `command` as the platform does, when it has an answer for it and
-    /// can run it now.
+    /// Whether the window can run `command` now, which the palette, the
+    /// hardware-keyboard menu and Site Controls all ask: the device offers it,
+    /// what the window shows allows it, and so does the command itself.
     @MainActor
-    private func performFromPalette(_ command: ShortcutCommand) -> Bool {
-        guard isOffered(command), let action = MobileBrowserCommand.of(command), action.isAvailable(self) else {
-            return false
-        }
-        action.run(self)
+    func canPerform(_ command: ShortcutCommand) -> Bool {
+        isOffered(command) && isAllowed(command) && MobileBrowserCommand.of(command)?.isEnabled(self) == true
+    }
+
+    /// Runs `command` as the platform does, when it can run now.
+    @MainActor
+    @discardableResult
+    func perform(_ command: ShortcutCommand) -> Bool {
+        guard canPerform(command) else { return false }
+        MobileBrowserCommand.of(command)?.run(self)
         return true
     }
 }

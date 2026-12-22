@@ -76,7 +76,7 @@ extension MobileBrowserRootContent {
                 if isPresented {
                     navigation.selectTab()
                 } else {
-                    navigation.dismissPageToTabViewer()
+                    navigation.showTabViewer()
                 }
             }
         )

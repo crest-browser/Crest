@@ -232,7 +232,7 @@ extension MobileBrowserRootModel {
     }
 
     func showTabViewer() {
-        navigation.dismissPageToTabViewer()
+        navigation.showTabViewer()
     }
 
     func activateSelectedTab() {

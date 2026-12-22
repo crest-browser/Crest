@@ -162,7 +162,7 @@ struct MobileBrowserCommands: Commands {
                     systemImage: ShortcutCommand.toggleTranslationToolbar.symbol)
             }
             .keyboardShortcut(shortcut(.toggleTranslationToolbar))
-            .disabled(context?.canToggleTranslationToolbar != true)
+            .disabled(context?.canPerform(.toggleTranslationToolbar) != true)
 
             button(.toggleSidebar)
             button(.collapseAllFolders)
@@ -182,27 +182,24 @@ struct MobileBrowserCommands: Commands {
                 action.menuTitle(context) ?? command.menuTitle ?? command.title,
                 systemImage: command.symbol
             ) {
-                if let context { action.run(context) }
+                context?.perform(command)
             }
             .keyboardShortcut(shortcut(command))
-            .disabled(context.map(action.isEnabled) != true)
+            .disabled(context?.canPerform(command) != true)
         }
     }
 
     /// A second chord for `command`, which runs and enables as the command's
     /// own item does.
-    @ViewBuilder
     private func alias(
         _ command: ShortcutCommand, _ title: LocalizedStringResource, _ key: KeyEquivalent,
         modifiers: EventModifiers
     ) -> some View {
-        if let action = MobileBrowserCommand.of(command) {
-            Button(title, systemImage: command.symbol) {
-                if let context { action.run(context) }
-            }
-            .keyboardShortcut(key, modifiers: modifiers)
-            .disabled(context.map(action.isEnabled) != true)
+        Button(title, systemImage: command.symbol) {
+            context?.perform(command)
         }
+        .keyboardShortcut(key, modifiers: modifiers)
+        .disabled(context?.canPerform(command) != true)
     }
 
     private func shortcut(

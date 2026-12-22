@@ -120,14 +120,13 @@ final class MobileBrowserNavigationState {
         compactPagePresentationPhase = .presentingPage
     }
 
+    /// The stable view state changes immediately while SwiftUI supplies only
+    /// the visual morph between a page and its tab row. There is no modal
+    /// dismissal phase to stall in.
     func showTabViewer() {
         compactToolbarIsHidden = false
         compactPagePresentationPhase = .tabViewer
         presentation.placeSidebarForTabViewer(on: self)
-    }
-
-    func prepareForSpaceSwitch() {
-        showTabViewer()
     }
 
     /// A lock is a privacy-state change inside the selected Space, not a new
@@ -181,17 +180,6 @@ final class MobileBrowserNavigationState {
     func completePagePresentation() {
         guard compactPagePresentationPhase == .presentingPage else { return }
         compactPagePresentationPhase = .page
-    }
-
-    /// The stable view state changes
-    /// immediately while SwiftUI supplies only the visual morph between it and
-    /// the selected tab row. There is no modal dismissal phase to stall in.
-    func dismissPageToTabViewer() {
-        showTabViewer()
-    }
-
-    func showSidebar() {
-        showTabViewer()
     }
 
     func showRegularSidebar() {
