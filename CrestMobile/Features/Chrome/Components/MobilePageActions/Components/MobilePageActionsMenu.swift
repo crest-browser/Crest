@@ -147,7 +147,8 @@ struct MobilePageActionsMenu: View {
             if waitsOnPermission {
                 String(localized: "Page Actions, permission request waiting")
             } else {
-                pages.blockedPopupNotice?.chromeAccessibilityLabel(surfaceName: "Page Actions") ?? "Page Actions"
+                pages.blockedPopupNotice?.chromeAccessibilityLabel(surfaceName: "Page Actions")
+                    ?? String(localized: "Page Actions")
             }
         if let downloadsAccess, downloadsAccess.newItemCount > 0 {
             label += ", \(downloadsAccess.unreadAccessibilityValue)"
@@ -157,9 +158,9 @@ struct MobilePageActionsMenu: View {
 
     private var accessibilityHint: String {
         guard !waitsOnPermission, pages.blockedPopupNotice != nil else {
-            return "Opens controls for this webpage"
+            return String(localized: "Opens controls for this webpage")
         }
-        return "Opens the Automatic Pop-ups permission and retry guidance"
+        return String(localized: "Opens the Automatic Pop-ups permission and retry guidance")
     }
 }
 

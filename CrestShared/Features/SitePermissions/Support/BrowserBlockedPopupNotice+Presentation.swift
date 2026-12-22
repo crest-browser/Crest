@@ -13,7 +13,7 @@ extension BrowserBlockedPopupNotice {
         String(localized: status.guidance)
     }
 
-    func chromeAccessibilityLabel(surfaceName: String) -> String {
-        "\(title). \(surfaceName)"
+    func chromeAccessibilityLabel(surfaceName: LocalizedStringResource) -> String {
+        "\(title). \(String(localized: surfaceName))"
     }
 }

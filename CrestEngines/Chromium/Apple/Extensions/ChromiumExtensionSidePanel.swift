@@ -65,7 +65,7 @@
                     return
                 }
                 ChromiumComposition.showNativeNotice(
-                    "This extension's side panel is unavailable on this page.",
+                    String(localized: "This extension's side panel is unavailable on this page."),
                     icon: "sidebar.right")
                 return
             }

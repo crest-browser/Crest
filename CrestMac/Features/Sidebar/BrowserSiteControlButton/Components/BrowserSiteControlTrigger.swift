@@ -55,7 +55,7 @@ struct BrowserSiteControlTrigger: View {
 
     private var accessibilityLabel: String {
         if waitsOnPermission { return String(localized: "Site Controls, permission request waiting") }
-        guard let blockedPopupNotice else { return "Site Controls" }
+        guard let blockedPopupNotice else { return String(localized: "Site Controls") }
         return blockedPopupNotice.chromeAccessibilityLabel(
             surfaceName: "Site Controls"
         )
@@ -63,8 +63,8 @@ struct BrowserSiteControlTrigger: View {
 
     private var accessibilityHint: String {
         guard !waitsOnPermission, blockedPopupNotice != nil else {
-            return "Opens controls for this website"
+            return String(localized: "Opens controls for this website")
         }
-        return "Opens the Automatic Pop-ups permission and retry guidance"
+        return String(localized: "Opens the Automatic Pop-ups permission and retry guidance")
     }
 }
