@@ -72,7 +72,17 @@ export class DrawnSymbol {
         ],
     );
 
+    /** A window's outline, rounded, which a layout's symbols fill a part of. */
+    private static readonly window =
+        "M2 1.5h8a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H2A1.5 1.5 0 0 1 .5 9V3A1.5 1.5 0 0 1 2 1.5Zm0 .9a.6.6 0 0 0-.6.6v6a.6.6 0 0 0 .6.6h8a.6.6 0 0 0 .6-.6V3a.6.6 0 0 0-.6-.6Z";
+
     public static readonly all: readonly DrawnSymbol[] = [
+        DrawnSymbol.windowFilled("rectangle.inset.topleft.filled", "M2 3h3.2v2.4H2Z"),
+        DrawnSymbol.windowFilled("rectangle.inset.topright.filled", "M6.8 3H10v2.4H6.8Z"),
+        DrawnSymbol.windowFilled("rectangle.inset.bottomleft.filled", "M2 6.6h3.2V9H2Z"),
+        DrawnSymbol.windowFilled("rectangle.inset.bottomright.filled", "M6.8 6.6H10V9H6.8Z"),
+        DrawnSymbol.windowFilled("rectangle.bottomthird.inset.filled", "M2 7h8v2H2Z"),
+        DrawnSymbol.windowFilled("sidebar.squares.left", "M2 3h1.6v1.6H2Zm0 2.2h1.6v1.6H2Zm0 2.2h1.6V9H2Z"),
         DrawnSymbol.lockFill,
         DrawnSymbol.lockOpenFill,
         DrawnSymbol.sliders,
@@ -324,6 +334,11 @@ export class DrawnSymbol {
         return new DrawnSymbol(name, { fill: "currentColor", "fill-rule": "evenodd" }, [
             { tag: "path", attributes: { d } },
         ]);
+    }
+
+    /** A window's outline with `fill`, the part of it the symbol names, filled in. */
+    private static windowFilled(name: string, fill: string): DrawnSymbol {
+        return DrawnSymbol.filled(name, `${DrawnSymbol.window} ${fill}`);
     }
 
     private static circleFill(name: string, cutout: string): DrawnSymbol {

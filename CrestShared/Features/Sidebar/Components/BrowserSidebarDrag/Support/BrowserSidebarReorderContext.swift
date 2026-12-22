@@ -40,12 +40,10 @@ struct BrowserSidebarReorderContext {
     }
 
     func plan(for item: BrowserSidebarReorderItem, prepared: PreparedSidebarLift) -> BrowserSidebarLiftPlan? {
-        let spaceID = item.spaceAssignment.spaceID
         guard let selection = item.selection?.selection ?? item.rowSelection(from: prepared.picks) else { return nil }
         return BrowserSidebarLiftPlan(
             selection: selection, targets: prepared.targets,
-            refusals: BrowserSidebarDropRefusals(browser: browser, spaceID: spaceID),
-            selectionRevision: browser.tabMultiSelection.interactionRevision)
+            selectionRevision: browser.tabMultiSelection.interactionRevision, browser: browser)
     }
 
     // MARK: - Actions - Dropping
@@ -53,7 +51,6 @@ struct BrowserSidebarReorderContext {
     /// Commits a released lift as the core's drop intent for where it landed.
     @discardableResult
     func commit(_ drop: BrowserSidebarReorderDrop) -> BrowserSidebarDropReceipt? {
-        guard let plan = drop.plan else { return nil }
-        return BrowserSidebarDropCommit(browser: browser).commit(drop.target, for: drop.item, plan: plan)
+        BrowserSidebarDropCommit(browser: browser).commit(drop)
     }
 }

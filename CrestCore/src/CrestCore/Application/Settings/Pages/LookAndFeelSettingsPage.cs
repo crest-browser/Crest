@@ -61,10 +61,15 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
         new(SettingsSection.LookAndFeelPreview, [
             new SurfaceRowDescription(SettingsItem.LookAndFeelPreview, SettingsSurface.LookAndFeelPreview)
         ], offered: context => context.Platform.Appearance.DrawsPreview),
-        new(SettingsSection.AddressBar, [AddressBarCards], offersReset: true),
-        new(SettingsSection.SpaceIcons, [SpaceIconCards], offersReset: true),
+        // The layout editor holds where the address field and the sidebar
+        // stand, and how the Space Switcher looks, where it has one.
+        new(SettingsSection.AddressBar, [AddressBarCards], offered: context => !context.Platform.SupportsLayoutEditor,
+            offersReset: true),
+        new(SettingsSection.SpaceIcons, [SpaceIconCards], offered: context => !context.Platform.SupportsLayoutEditor,
+            offersReset: true),
         new(SettingsSection.Window, [
-            Switch(SettingsItem.SidebarOnRight, AppearanceSwitch.SidebarOnRight),
+            Switch(SettingsItem.SidebarOnRight, AppearanceSwitch.SidebarOnRight,
+                offered: context => !context.Platform.SupportsLayoutEditor),
             AccentRow,
             Segments(SettingsItem.AppearanceMode, AppearanceMode.All, appearance => appearance.Mode,
                 mode => new SettingsAppearanceModeText(mode), mode => new ChooseAppearanceMode(mode),
@@ -83,12 +88,17 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
         new(SettingsSection.TabsAndPins, [
             CornerRadiusPresets(),
             new NumberRowDescription(SettingsItem.TabSize, AppearanceNumber.TabSize, SettingsReadout.TabSize),
+            // The layout editor holds the spacing where it has one.
             Segments(SettingsItem.SidebarSpacing, SidebarSpacing.All, appearance => appearance.SidebarSpacing,
-                spacing => new SettingsSidebarSpacingText(spacing), spacing => new ChooseSidebarSpacing(spacing)),
+                spacing => new SettingsSidebarSpacingText(spacing), spacing => new ChooseSidebarSpacing(spacing),
+                offered: context => !context.Platform.SupportsLayoutEditor),
+            // The layout editor holds the pins' layout on their piece where it has one.
             Menu(SettingsItem.PinLayout, PinLayout.All, appearance => appearance.PinLayout, layout => new SettingsPinLayoutText(layout),
-                layout => new ChoosePinLayout(layout)),
+                layout => new ChoosePinLayout(layout), offered: context => !context.Platform.SupportsLayoutEditor),
             Switch(SettingsItem.UsesWebsitePinColor, AppearanceSwitch.UsesWebsitePinColor),
-            Switch(SettingsItem.DimsUnloadedTabs, AppearanceSwitch.DimsUnloadedTabs)
+            Switch(SettingsItem.DimsUnloadedTabs, AppearanceSwitch.DimsUnloadedTabs),
+            Switch(SettingsItem.CompactSplits, AppearanceSwitch.CompactSplits,
+                offered: context => context.Platform.Sidebar.ShowsSplitsInOneRow)
         ], offersReset: true),
         new(SettingsSection.TabStatus, [
             Segments(SettingsItem.TabStatusStyle, TabStatusStyle.All, appearance => appearance.Tabs.StatusStyle,
@@ -101,8 +111,9 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
                 offered: context => context.Platform.Appearance.StylesAddressField),
             Switch(SettingsItem.TintsPaletteWithSpaceAccent, AppearanceSwitch.TintsPaletteWithSpaceAccent,
                 offered: context => context.Platform.Appearance.StylesAddressField),
+            // The layout editor holds the address field's buttons where it has one.
             Switch(SettingsItem.ShowsCopyUrlButton, AppearanceSwitch.ShowsCopyUrlButton,
-                offered: context => context.Platform.Appearance.OffersCopyUrlButton),
+                offered: context => context.Platform.Appearance.OffersCopyUrlButton && !context.Platform.SupportsLayoutEditor),
             new SwitchRowDescription(SettingsItem.CleansCopiedLinks, LinkBehavior.CleansCopiedLinks) {
                 Reset = new SettingsRowReset(
                     isDefault: context => LinkBehavior.CleansCopiedLinks.IsOn(context.Links)
@@ -182,6 +193,7 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
     /// The corner radius as named presets side by side, the one within reach
     /// of the radius chosen, "Custom" beside them while none is, and a reset
     /// to the standard radius, as the Mac's `BrowserAppearancePresetPicker`.
+    /// The layout editor holds it where there is one.
     private static SettingsRowDescription CornerRadiusPresets() {
         static CornerRadiusPreset? Matching(SettingsPageContext context) => CornerRadiusPreset.All.FirstOrDefault(preset =>
             Math.Abs(preset.Radius - context.Appearance.CornerRadius) <= CornerRadiusPreset.Tolerance);
@@ -191,7 +203,7 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
             isSelected: (context, preset) => Matching(context) == preset,
             title: preset => new SettingsCornerRadiusPresetText(preset),
             choosing: (_, preset) => new ChooseCornerRadius(preset),
-            offered: context => context.Platform.Sidebar.ShapesCorners) {
+            offered: context => context.Platform.Sidebar.ShapesCorners && !context.Platform.SupportsLayoutEditor) {
             Note = context => Matching(context) is null ? new SettingsLabelText(SettingsLabel.CustomValue) : null,
             Reset = new SettingsRowReset(isDefault: context => number.Value(context.Appearance) == number.Standard,
                 restoring: _ => new SetAppearanceNumber(number, number.Standard))

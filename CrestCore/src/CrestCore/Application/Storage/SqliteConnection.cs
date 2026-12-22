@@ -176,26 +176,31 @@ internal sealed partial class SqliteConnection : IDisposable {
 
     /// Everything the device store holds. A row whose identities or names do
     /// not read is left out.
-    public DeviceRecords ReadDevice() => new(ReadWindows(), ReadReopening(), ReadSitePermissions(), ReadSiteEngines(), ReadShortcuts(),
+    public DeviceRecords ReadDevice() {
+        var layout = DeviceLayoutDocument.Read(KeptLayout());
+        return new(ReadWindows(), ReadReopening(), ReadSitePermissions(), ReadSiteEngines(), ReadShortcuts(),
         ReadLinks(), ReadSetupDraft(), ReadSetupCompleted(), ReadAdoptions(), ReadTabGroups(), ReadDefaultEngine()) {
-        PaletteMemories = ReadPaletteMemories(),
-        SearchCatalog = ReadSearchCatalog(),
-        Agents = ReadAgents(),
-        ReopeningPages = ReadReopeningPages(),
-        LaunchedRelease = ReadLaunchedRelease(),
-        ContentBlockingLevel = ReadContentBlockingLevel(),
-        FilterListChoices = ReadFilterListChoices(),
-        BlockingSites = ReadBlockingSites(),
-        CustomFilterLists = ReadCustomFilterLists(),
-        CustomFilters = ReadCustomFilters(),
-        Pages = ReadPages(),
-        Downloads = ReadDownloads(),
-        SyncsWithICloud = ReadSyncsWithICloud(),
-        SiteControlTopActions = ReadSiteControlTopActions(),
-        SiteControlExtensionOrder = ReadSiteControlExtensionOrder(),
-        SiteZoom = ReadSiteZoom(),
-        Appearance = ReadAppearance()
-    };
+            PaletteMemories = ReadPaletteMemories(),
+            SearchCatalog = ReadSearchCatalog(),
+            Agents = ReadAgents(),
+            ReopeningPages = ReadReopeningPages(),
+            LaunchedRelease = ReadLaunchedRelease(),
+            ContentBlockingLevel = ReadContentBlockingLevel(),
+            FilterListChoices = ReadFilterListChoices(),
+            BlockingSites = ReadBlockingSites(),
+            CustomFilterLists = ReadCustomFilterLists(),
+            CustomFilters = ReadCustomFilters(),
+            Pages = ReadPages(),
+            Downloads = ReadDownloads(),
+            SyncsWithICloud = ReadSyncsWithICloud(),
+            SiteControlTopActions = ReadSiteControlTopActions(),
+            SiteControlExtensionOrder = ReadSiteControlExtensionOrder(),
+            SiteZoom = ReadSiteZoom(),
+            Appearance = ReadAppearance(),
+            Layout = layout.Layout,
+            LayoutItems = layout.Items
+        };
+    }
 
     /// How Crest looks on this device, or as a device starts until the store
     /// keeps it.
@@ -205,6 +210,13 @@ internal sealed partial class SqliteConnection : IDisposable {
     private string? KeptAppearance() {
         string? document = null;
         Rows("SELECT document FROM device_appearance", statement => document = Sqlite.ColumnText(statement, 0));
+        return document;
+    }
+
+    /// The layout document the store holds, or null before it holds one.
+    internal string? KeptLayout() {
+        string? document = null;
+        Rows("SELECT document FROM device_layout", statement => document = Sqlite.ColumnText(statement, 0));
         return document;
     }
 
@@ -742,6 +754,16 @@ internal sealed partial class SqliteConnection : IDisposable {
         string document = DeviceAppearanceDocument.Write(appearance, KeptAppearance());
         Execute("DELETE FROM device_appearance");
         Insert("INSERT INTO device_appearance(id, document) VALUES(0,?)", statement => Bind(statement, 1, document));
+    }
+
+    /// How this device lays out a window's chrome, over the document the store
+    /// holds, so what a later build added to it stays. A device that keeps no
+    /// layout of its own writes none. Each item this build does not know is
+    /// written as `items` holds it.
+    internal void WriteLayout(DeviceLayout? layout, DeviceLayoutItems items) {
+        if (layout is null || DeviceLayoutDocument.Write(layout, items, KeptLayout()) is not { } document) return;
+        Execute("DELETE FROM device_layout");
+        Insert("INSERT INTO device_layout(id, document) VALUES(0,?)", statement => Bind(statement, 1, document));
     }
 
     /// The zoom each profile keeps for its hosts, least recent first.

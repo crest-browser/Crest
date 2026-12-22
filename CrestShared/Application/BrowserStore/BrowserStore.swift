@@ -52,6 +52,10 @@ final class BrowserStore {
     @ObservationIgnored let linkPreferences: BrowserLinkPreferenceStore
     @ObservationIgnored var pendingMovedTabActivation: BrowserTabRuntimeAssignment?
     @ObservationIgnored weak var interactionObserver: (any BrowserStoreInteractionObserving)?
+    /// How many pins the window's layout has room for in the Space it
+    /// shows, or nil where it has room for as many as a Space holds. The
+    /// window's shell answers it from its layout.
+    @ObservationIgnored var pinnedTabsRoom: (@MainActor () -> Int?)?
     @ObservationIgnored weak var tabLinkProvider: (any BrowserTabLinkProviding)?
     @ObservationIgnored weak var tabCopying: (any BrowserTabCopying)?
     /// What offers to take back a clear of a Space's open tabs from this

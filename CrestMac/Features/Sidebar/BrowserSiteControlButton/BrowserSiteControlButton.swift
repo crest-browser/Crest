@@ -24,6 +24,9 @@ struct BrowserSiteControlButton: View {
     /// The open Site Controls, made when the popover opens and dropped when
     /// it closes, so each opening starts at the root.
     @State private var model: SiteControlsModel?
+    /// Where the button stands in the layout, which the popover opens from
+    /// toward the window's free room.
+    @State private var opening = BrowserLayoutAnchor()
     @Environment(\.browserSiteControlAnchor) private var anchor
     @Environment(\.browserWindowCommands) private var commands
 
@@ -33,7 +36,7 @@ struct BrowserSiteControlButton: View {
             blockedPopupNotice: configuration.page.blockedPopupNotice,
             waitsOnPermission: configuration.page.sitePermissionRequests.current != nil
         )
-        .crestPopover(isPresented: presentationBinding, arrowEdge: .top) {
+        .crestPopover(isPresented: presentationBinding, arrowEdge: opening.edge == nil ? .top : opening.openingEdge) {
             if let model {
                 SiteControlsView(model: model) {
                     BrowserEngineSiteControlsTiles(
@@ -55,8 +58,10 @@ struct BrowserSiteControlButton: View {
         .background {
             if let anchor { BrowserSiteControlAnchorHost(anchor: anchor) }
         }
-        .pagePermissionHost(configuration.page.sitePermissionRequests)
+        .background { BrowserLayoutAnchorHost(anchor: opening) }
+        .pagePermissionHost(configuration.presentsRequests ? configuration.page.sitePermissionRequests : nil)
         .onChange(of: configuration.page.sitePermissionRequests.current?.id) {
+            guard configuration.presentsRequests else { return }
             // A request opens Site Controls on its own, at the root where it
             // waits, and asks to be remembered as any new request does; once
             // it is answered, they close again unless the person opened them.
@@ -72,7 +77,7 @@ struct BrowserSiteControlButton: View {
         .onChange(of: commands?.actions.chrome.siteControlsRequest) { takeRequest() }
         .onAppear {
             presence.isOnScreen = true
-            if configuration.page.sitePermissionRequests.current != nil {
+            if configuration.presentsRequests, configuration.page.sitePermissionRequests.current != nil {
                 // A request that waited while the control was away opens it
                 // as it appears, which keeps what shows the control out.
                 openForRequest()
@@ -187,5 +192,16 @@ struct BrowserSiteControlButton: View {
             if !isPresented { model = nil }
             configuration.presentationChanged(isPresented)
         }
+    }
+}
+
+extension View {
+    /// Hosts the requests of the window's pages that may ask, its tab and the
+    /// Peek over it, beside a control that shows one of theirs: a request
+    /// waits its turn while the other's popover is open, rather than ending
+    /// for want of a place to ask.
+    func waitingPromptHosts(of pages: BrowserPagePool) -> some View {
+        pagePermissionHost(pages.activePage?.sitePermissionRequests)
+            .pagePermissionHost(pages.peekPage?.sitePermissionRequests)
     }
 }

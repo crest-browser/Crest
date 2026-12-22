@@ -31,23 +31,46 @@ internal sealed partial class FilterLibrary {
     private static void WriteAtomically(string path, byte[] bytes) {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string pending = path + ".pending";
-        File.WriteAllBytes(pending, bytes);
-        File.Move(pending, path, overwrite: true);
+        try {
+            File.WriteAllBytes(pending, bytes);
+            File.Move(pending, path, overwrite: true);
+        } catch (Exception error) when (IsDeviceFailure(error)) {
+            // A part-written file would only take room the device may lack.
+            Remove(pending);
+            throw;
+        }
     }
+
+    /// Deletes `path` if the device lets it. A file left behind takes room
+    /// but is never read, since nothing names it any more.
+    private static void Remove(string path) {
+        try {
+            File.Delete(path);
+        } catch (Exception error) when (IsDeviceFailure(error)) {
+            // The next write of the same name replaces it.
+        }
+    }
+
+    /// Whether `error` is the device failing content blocking rather than a
+    /// fault in it: storage that refuses a read or write, or no room for a
+    /// list's megabytes of text. Content blocking then keeps what it has and
+    /// tries again later; the app never stops for it.
+    private static bool IsDeviceFailure(Exception error) =>
+        error is IOException or UnauthorizedAccessException or OutOfMemoryException;
 
     /// Writes every copy's state, and the rules in force, unless the library
     /// closed. The caller holds the lock.
     private void SaveState() {
         if (folder is null || closed) return;
-        var lists = new JsonObject();
-        foreach (var (name, copy) in copies)
-            lists[name] = copy.Encoded();
         try {
+            var lists = new JsonObject();
+            foreach (var (name, copy) in copies)
+                lists[name] = copy.Encoded();
             WriteAtomically(Path.Combine(folder, "state.json"), Encoding.UTF8.GetBytes(new JsonObject { ["lists"] = lists }.ToJsonString()));
             if (publishedKey is not null)
                 WriteAtomically(Path.Combine(folder, "rules", publishedKey + ".count"),
                     Encoding.UTF8.GetBytes(published.Identifiers.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-        } catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
+        } catch (Exception error) when (IsDeviceFailure(error)) {
             // The copies stay in memory; the next save writes them.
         }
     }
