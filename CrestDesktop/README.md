@@ -546,11 +546,9 @@ between, and puts a search field and a filter menu where the address field
 stood. Each list comes from the read model (`ArchiveChanged`,
 `HistoryChanged`), searched and filtered on the spot and grouped by when:
 History is the Space's group's. An archived tab restores into the Space's open
-tabs (`RestoreArchivedTab`); a history entry opens in a new tab
-(`OpenTab`); the History filter menu clears the group's history after asking
-(`ClearHistory`). Show Archive, Show History (Ctrl+Y) and Show Downloads open
-or close their lists; a click on the page or the list's blank space puts it
-away.
+tabs (`RestoreArchivedTab`); a history entry opens in a new tab (`OpenTab`).
+Show Archive, Show History (Ctrl+Y) and Show Downloads open or close their
+lists; a click on the page or the list's blank space puts it away.
 
 Downloads are the core's records (`DownloadUpdated`, `DownloadsRemoved`),
 listed in the sidebar's Downloads list. The interface answers where

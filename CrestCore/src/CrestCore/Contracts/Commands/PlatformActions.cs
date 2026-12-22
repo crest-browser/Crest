@@ -259,9 +259,6 @@ public sealed record PickSplitGroupColor(Guid SpaceId, Guid GroupId) : PlatformA
 /// Prompts the person to confirm deleting `FolderId` in `SpaceId`.
 public sealed record ConfirmDeleteFolder(Guid SpaceId, Guid FolderId) : PlatformAction;
 
-/// Prompts the person to confirm clearing browsing history for `SpaceId`.
-public sealed record ConfirmClearHistory(Guid SpaceId) : PlatformAction;
-
 /// A Sub-Space that may take over a deleted primary's group, with the concrete
 /// intent the platform sends unchanged when the person chooses it.
 public sealed record SpaceDeletionSuccessor(Guid SpaceId, string Name, Intent Intent);

@@ -172,8 +172,6 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public clearSidebarSelection(_action: Actions.ClearSidebarSelection): void {}
 
-    public confirmClearHistory(_action: Actions.ConfirmClearHistory): void {}
-
     public confirmDeleteFolder(_action: Actions.ConfirmDeleteFolder): void {}
 
     public confirmDeleteSpace(_action: Actions.ConfirmDeleteSpace): void {}

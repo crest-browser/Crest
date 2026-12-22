@@ -58,10 +58,6 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
         this.sidebar.clearSelection(action.spaceId, action.expectedRevision);
     }
 
-    public confirmClearHistory(action: Actions.ConfirmClearHistory): void {
-        this.sidebar.confirmClearHistory(action.spaceId);
-    }
-
     public confirmDeleteFolder(action: Actions.ConfirmDeleteFolder): void {
         this.sidebar.confirmDeleteFolder(action.spaceId, action.folderId);
     }

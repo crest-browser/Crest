@@ -434,10 +434,6 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.sidebar.confirmDeleteFolder(action.spaceId, action.folderId);
     }
 
-    public confirmClearHistory(action: Actions.ConfirmClearHistory): void {
-        this.parts.sidebar.confirmClearHistory(action.spaceId);
-    }
-
     public confirmSeparateSpace(action: Actions.ConfirmSeparateSpace): void {
         this.parts.spaces.confirmSeparation(action);
     }

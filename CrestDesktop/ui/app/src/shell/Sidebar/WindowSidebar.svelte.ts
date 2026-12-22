@@ -17,7 +17,6 @@ import {
 import type { Session } from "../../Session";
 import { FolderDeletion } from "../FolderDeletion";
 import type { HeldModifiers } from "../HeldModifiers.svelte";
-import { HistoryClearing } from "../HistoryClearing";
 import type { WindowQuestions } from "../questions/WindowQuestions.svelte";
 import type { WindowContents } from "../WindowContents.svelte";
 import { SidebarElements } from "./SidebarElements";
@@ -361,12 +360,6 @@ export class WindowSidebar {
             ? this.contents.space?.folders.find((candidate) => candidate.id === folderId)
             : undefined;
         if (folder) void FolderDeletion.ask(this.session, this.questions, spaceId, folder);
-    }
-
-    /** Asks the person, on the window's question sheet, to confirm clearing a Space's history. */
-    public confirmClearHistory(spaceId: string): void {
-        const question = HistoryClearing.about(this.session, spaceId);
-        if (question) this.questions.ask(question);
     }
 
     // #endregion
