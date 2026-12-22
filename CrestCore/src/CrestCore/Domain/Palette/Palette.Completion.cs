@@ -36,8 +36,7 @@ public sealed partial class Palette {
             if (!typedWww) address = WithFragment(known, address);
             else if (!typedScheme) address = known[..known.IndexOf(':')] + address[url.Scheme.Length..];
         }
-        string host = url.Host.Length > 0 ? url.Host : resolution.Url;
-        return [PaletteRow.Of(PaletteRowKind.OpenAddress, $"Open {host}", address, address: address,
+        return [PaletteRow.Of(PaletteRowKind.OpenAddress, $"Open {WebAddress.HostTitleOf(url)}", address, address: address,
                 httpFallback: known is null ? resolution.HttpFallback : null),
             Searching(query.Text, context.Search.Search(query.Text))];
     }

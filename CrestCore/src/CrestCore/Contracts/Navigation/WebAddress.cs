@@ -69,8 +69,8 @@ public readonly record struct WebAddress(string Spelling) {
     public string? Host => Uri.TryCreate(Spelling, UriKind.Absolute, out var value) && value.Host.Length > 0 ? value.Host : null;
 
     /// What names the page while it gives itself no title: its host, or the
-    /// whole address when it names none.
-    public string HostTitle => Host ?? Spelling;
+    /// whole address when it names none; see `HostTitleOf`.
+    public string HostTitle => Uri.TryCreate(Spelling, UriKind.Absolute, out var value) ? HostTitleOf(value) : Spelling;
 
     /// The site the address is on, or null when it names no host; see `SiteOf`.
     public string? Site => Uri.TryCreate(Spelling, UriKind.Absolute, out var value) && value.Host.Length > 0 ? SiteOf(value) : null;
@@ -141,6 +141,10 @@ public readonly record struct WebAddress(string Spelling) {
     /// case without a leading `www.`, which names the same site as the bare
     /// host, while every other subdomain stays distinct.
     internal static string SiteOf(Uri address) => WithoutWww(address.Host.ToLowerInvariant());
+
+    /// The title of a page at `address` that gives itself none: its host, or
+    /// the whole address as spelled when it names none.
+    internal static string HostTitleOf(Uri address) => address.Host.Length > 0 ? address.Host : address.OriginalString;
 
     /// `host`, in lower case, without one leading `www.`.
     internal static string WithoutWww(string host) => host.StartsWith(WorldWideWeb, StringComparison.Ordinal) ? host[WorldWideWeb.Length..] : host;
