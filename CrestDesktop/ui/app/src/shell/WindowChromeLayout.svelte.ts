@@ -71,7 +71,10 @@ export class WindowChromeLayout {
     /** The sidebar's morph between the dock, floating card and reveal edge. */
     public readonly sidebarMorph: WindowSidebar["morph"];
 
-    /** The sidebar reveal edge's portal target, above the page area. */
+    /**
+     * The sidebar reveal edge's portal target: a layer after the page area,
+     * since Chromium lays each box's drag area over those before it.
+     */
     public edgeHost = $state<HTMLDivElement | null>(null);
 
     /** The element that takes the Space's chrome look. */

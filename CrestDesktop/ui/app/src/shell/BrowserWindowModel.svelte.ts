@@ -207,6 +207,17 @@ export class BrowserWindowModel implements CardHost {
         return this.palette.isOpen;
     }
 
+    /** Whether anything but a Peek, which previews its own links, stands over the pages. */
+    public get overlaid(): boolean {
+        return Boolean(
+            this.palette.isOpen ||
+            this.recentTabs.held ||
+            this.windowSidebar.dialog ||
+            this.menus.showsMenu ||
+            this.windowQuestions.current,
+        );
+    }
+
     /** Whether the workspace is private. */
     public get isPrivate(): boolean {
         return this.projection.isPrivate;
@@ -383,6 +394,7 @@ export class BrowserWindowModel implements CardHost {
         this.currentBindings = $derived(this.session.state.shortcuts?.bindings);
 
         const layout = new WindowChromeLayout(opened, projection, windowSidebar);
+        const model = this;
         const linkHover = new WindowLinkHover({
             get shownSpaceId() {
                 return projection.space?.id ?? null;
@@ -391,13 +403,7 @@ export class BrowserWindowModel implements CardHost {
                 return projection.shownTabId;
             },
             get overlayActive() {
-                return Boolean(
-                    palette.isOpen ||
-                    recentTabs.held ||
-                    windowSidebar.dialog ||
-                    windowMenus.showsMenu ||
-                    windowQuestions.current,
-                );
+                return model.overlaid;
             },
         });
         new WindowEngineReports(projection, pageFinds, linkHover, windowPeek, pictures, [

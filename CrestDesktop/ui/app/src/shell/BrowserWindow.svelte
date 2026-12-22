@@ -163,18 +163,10 @@
             <SidebarSlot
                 appearance={session.appearance}
                 paints={session.paints}
-                presentation={layout.sidebar}
-                onPresentation={(next) => layout.showSidebar(next)}
-                reservesPage={layout.sidebarReserved}
-                onReservation={(reserves) => layout.reserveSidebar(reserves)}
-                morph={layout.sidebarMorph}
-                width={layout.sidebarWidth}
-                onResize={(width) => layout.resizeSidebar(width)}
-                onResizeEnded={(width) => layout.commitSidebarWidth(width)}
+                {layout}
                 spaceId={space.id}
                 spaces={projection.spaces}
                 {shell}
-                edgeHost={layout.edgeHost}
                 menuLayer={props.menuLayer}
             >
                 <Sidebar
@@ -255,14 +247,7 @@
                         extensionPanels={model.extensionPanels}
                         reorder={{
                             spaceId: candidate.id,
-                            enabled:
-                                !layout.fullscreen.active &&
-                                !palette.isOpen &&
-                                !recentTabs.held &&
-                                !windowSidebar.dialog &&
-                                !windowMenus.showsMenu &&
-                                !windowQuestions.current &&
-                                !windowPeek.peek,
+                            enabled: !layout.fullscreen.active && !model.overlaid && !windowPeek.peek,
                         }}
                         onFocus={(tabId, byPointer) => focus.focusCard(tabId, byPointer)}
                     >

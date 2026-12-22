@@ -21,11 +21,11 @@
     <SidebarResizeHandle
         appearance={props.appearance}
         bind:grip={model.grip}
-        width={props.width}
+        width={props.layout.sidebarWidth}
         center={model.resizeCenter}
         floating={model.isFloating}
-        onResize={props.onResize}
-        onResizeEnded={props.onResizeEnded}
+        onResize={(width) => props.layout.resizeSidebar(width)}
+        onResizeEnded={(width) => props.layout.commitSidebarWidth(width)}
         onLeave={(event) => model.left(event)}
     />
 {/if}
@@ -84,7 +84,7 @@
     bind:this={model.slot}
     class={model.slotClass}
     class:tracking-retreat={model.tracksRetreat}
-    inert={props.presentation.isCollapsed}
+    inert={props.layout.sidebar.isCollapsed}
     onmouseleave={(event) => model.left(event)}
 >
     <div class="sidebar-card-dressing" aria-hidden="true">
