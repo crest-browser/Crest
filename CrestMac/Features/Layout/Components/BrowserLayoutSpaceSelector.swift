@@ -2,19 +2,17 @@ import SwiftUI
 
 /// The Space Selector piece closed: the shown Space as a field in the address
 /// field's shape, its crest, its name and a chevron, which opens the list of
-/// Spaces its plate grows into (``BrowserLayoutSpaceSelectorList``). Under
-/// three columns, and down a rail, it is a cell with the crest alone.
+/// Spaces its plate grows into (``BrowserLayoutSpaceSelectorList``). Too
+/// narrow for the name, and down a rail, it is a cell with the crest alone.
 ///
 /// A press opens the list and may travel into it to pick the Space it lets
-/// go over, as a menu's does. As the shown Space changes, its crest and name
+/// go over, as a menu's does. When it shows the name, as where its list
+/// opens, is the core's Space Selector's to say. As the shown Space changes, its crest and name
 /// roll to the new one, the way the Spaces lie, on the slide's own progress
 /// where the window's pages slide.
 struct BrowserLayoutSpaceSelector: View {
     // MARK: - Static Variables
 
-    /// How wide the control must be to show the Space's name beside its
-    /// crest: three columns.
-    static let leastLabelledWidth = BrowserLayoutPlan.span(3)
     static let crestSize: CGFloat = 20
     /// How far in the crest stands, and the name after it.
     static let crestInset: CGFloat = 10
@@ -49,7 +47,7 @@ struct BrowserLayoutSpaceSelector: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let isLabelled = !form.isRail && geometry.size.width >= Self.leastLabelledWidth
+            let isLabelled = showsName(width: geometry.size.width)
             Button {
                 presentation.toggle(from: frame, form: form)
             } label: {
@@ -171,6 +169,12 @@ struct BrowserLayoutSpaceSelector: View {
         }
         .animation(
             roll.isFollowing ? nil : CrestMotion.spaceSwipe.unlessReducingMotion(reduceMotion), value: space.id)
+    }
+
+    /// Whether the field shows the Space's name beside its crest `width`
+    /// wide, as the core's Space Selector says.
+    private func showsName(width: CGFloat) -> Bool {
+        (try? browser.core.query(SpaceSelectorShowsName(form: form.layoutForm, width: width))) ?? false
     }
 
     /// The Space with `id` as its crest and name show it.

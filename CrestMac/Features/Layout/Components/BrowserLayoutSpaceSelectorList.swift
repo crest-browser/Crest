@@ -3,11 +3,11 @@ import SwiftUI
 /// The Space Selector's list: the control's own plate grown into every Space
 /// to pick from, drawn over the region that holds the Selector.
 ///
-/// The plate grows toward the free room, up from the foot and down from the
-/// top, at least ``leastWidth`` wide, and its header is the control's own
-/// row, which stays put. Down a rail it opens beside the rail, level with the
-/// cell. The Spaces list in the Space Manager's order, a primary Space's
-/// Sub-Spaces set in under it. The rows come in after the plate, nearest the
+/// Where the plate stands once grown, and how tall its rows, is the core's
+/// Space Selector's to say: toward the free room, its header the control's
+/// own row, which stays put, or beside a rail, level with the cell. The
+/// Spaces list in the Space Manager's order, a primary Space's Sub-Spaces
+/// set in under it. The rows come in after the plate, nearest the
 /// control first, and fade before it folds back.
 struct BrowserLayoutSpaceSelectorList: View {
     // MARK: - Types
@@ -22,22 +22,11 @@ struct BrowserLayoutSpaceSelectorList: View {
 
     // MARK: - Static Variables
 
-    static let leastWidth: CGFloat = 212
-    static let rowHeight: CGFloat = 32
     static let rowCrestSize: CGFloat = 18
-    /// How far the plate's rows stand inside it.
-    static let inset: CGFloat = 6
-    /// The room between one row and the next.
-    static let rowGap: CGFloat = CrestSpacing.extraExtraSmall
     /// How far a Sub-Space's row stands in under its primary.
     static let subSpaceIndent: CGFloat = 14
     /// How far a row comes from as it settles into place.
     static let settleDistance: CGFloat = 10
-    /// The room kept between the plate and the region's ends.
-    static let margin: CGFloat = 8
-    /// How tall the rows may stand across a bar, which keeps no room of its
-    /// own for them: ten and a half rows, so a longer list shows it scrolls.
-    static let barRowsHeight: CGFloat = rowHeight * 10.5
 
     // MARK: - Variables
 
@@ -67,30 +56,24 @@ struct BrowserLayoutSpaceSelectorList: View {
     /// The Spaces in the Space Manager's order, each primary's Sub-Spaces
     /// set in under it.
     private var rows: [Row] {
-        let spaces = browser.availableSpaces.map(BrowserSpaceIdentity.init(space:))
-        return spaces.indices.map { index in
-            Row(space: spaces[index], isSubSpace: index > 0 && spaces[index - 1].profileID == spaces[index].profileID)
+        browser.availableSpaces.map {
+            Row(space: BrowserSpaceIdentity(space: $0), isSubSpace: browser.isSubSpace($0))
         }
     }
-
-    /// Whether the list grows up from a control in the lower half of its
-    /// region, as from a foot, rather than down.
-    private var growsUp: Bool { control.midY > space.height / 2 }
-
-    private var headerHeight: CGFloat { BrowserLayoutPlan.fieldHeight }
 
     // MARK: - Actions - Drawing
 
     var body: some View {
         let rows = rows
-        let rowsHeight = rowsHeight(for: rows.count)
-        let open = openFrame(rowsHeight: rowsHeight)
+        let list = opening(spaces: rows.count)
+        let open = list.frame.rect
         let frame = isGrown || reduceMotion ? open : control
         ZStack(alignment: .topLeading) {
-            plate(rows: rows, rowsHeight: rowsHeight, open: open)
+            plate(rows: rows, list: list)
                 // The rows keep their places as the plate uncovers them.
                 .offset(x: open.minX - frame.minX)
-                .frame(width: frame.width, height: frame.height, alignment: growsUp ? .bottomLeading : .topLeading)
+                .frame(
+                    width: frame.width, height: frame.height, alignment: list.growsUp ? .bottomLeading : .topLeading)
                 .clipShape(BrowserLayoutSpaceSelector.fieldShape)
                 .modifier(BrowserLayoutPlateSurface(isGrown: isGrown))
                 .opacity(reduceMotion && !isGrown ? 0 : 1)
@@ -121,24 +104,24 @@ struct BrowserLayoutSpaceSelectorList: View {
 
     /// The header, the hairline and the rows, laid out at the list's full
     /// size, so the plate uncovers them as it grows.
-    private func plate(rows: [Row], rowsHeight: CGFloat, open: CGRect) -> some View {
+    private func plate(rows: [Row], list: LayoutSpaceList) -> some View {
         VStack(spacing: 0) {
-            if growsUp {
-                list(rows: rows, height: rowsHeight)
+            if list.growsUp {
+                self.list(rows: rows, list: list)
                 Divider()
-                header
+                header(height: list.headerHeight)
             } else {
-                header
+                header(height: list.headerHeight)
                 Divider()
-                list(rows: rows, height: rowsHeight)
+                self.list(rows: rows, list: list)
             }
         }
-        .frame(width: open.width, height: open.height)
+        .frame(width: list.frame.width, height: list.frame.height)
     }
 
-    /// The control's row: the shown Space and the chevron, where the control
-    /// stands.
-    private var header: some View {
+    /// The control's row, `height` tall: the shown Space and the chevron,
+    /// where the control stands.
+    private func header(height: CGFloat) -> some View {
         Button(action: presentation.close) {
             HStack(spacing: 0) {
                 if let shown {
@@ -161,7 +144,7 @@ struct BrowserLayoutSpaceSelectorList: View {
                     .foregroundStyle(.secondary)
                     .padding(.trailing, BrowserLayoutSpaceSelector.chevronInset)
             }
-            .frame(height: headerHeight)
+            .frame(height: height)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -171,29 +154,31 @@ struct BrowserLayoutSpaceSelectorList: View {
                 presentation: presentation, frame: presentation.controlFrame, form: form, select: selectSpace))
     }
 
-    /// Every Space, scrolling where they outgrow the room.
-    private func list(rows: [Row], height: CGFloat) -> some View {
+    /// Every Space, as `list` stands them, scrolling where they outgrow the
+    /// room.
+    private func list(rows: [Row], list: LayoutSpaceList) -> some View {
         ScrollViewReader { reader in
             ScrollView(.vertical) {
-                VStack(spacing: Self.rowGap) {
+                VStack(spacing: list.rowGap) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        rowButton(row, order: growsUp ? rows.count - 1 - index : index)
+                        rowButton(row, order: list.growsUp ? rows.count - 1 - index : index, in: list)
                     }
                 }
-                .padding(Self.inset)
+                .padding(list.inset)
             }
             .scrollIndicators(.never)
-            .scrollDisabled(rowsHeight(for: rows.count) >= contentHeight(for: rows.count))
-            .frame(height: height)
+            .scrollDisabled(list.rowsHeight >= list.contentHeight)
+            .frame(height: list.rowsHeight)
             .onAppear {
                 if let id = shown?.id { reader.scrollTo(id, anchor: .center) }
             }
         }
     }
 
-    /// One Space's row, coming in `order` rows from the control. It lights
-    /// as the pointer is over it, and as a press from the control is.
-    private func rowButton(_ row: Row, order: Int) -> some View {
+    /// One Space's row, coming in `order` rows from the control, as `list`
+    /// stands it. It lights as the pointer is over it, and as a press from
+    /// the control is.
+    private func rowButton(_ row: Row, order: Int, in list: LayoutSpaceList) -> some View {
         let isSelected = row.id == (presentation.pickedID ?? shown?.id)
         let isTracked = presentation.trackedID == row.id
         return Button {
@@ -208,7 +193,7 @@ struct BrowserLayoutSpaceSelectorList: View {
                 Spacer(minLength: 0)
             }
             .padding(.leading, (row.isSubSpace ? Self.subSpaceIndent : 0) + 5)
-            .frame(height: Self.rowHeight)
+            .frame(height: list.rowHeight)
             .contentShape(Rectangle())
             .crestHoverSurface(cornerRadius: CrestRadius.compact)
             .background {
@@ -232,7 +217,7 @@ struct BrowserLayoutSpaceSelectorList: View {
         }
         .id(row.id)
         .opacity(showsRows ? 1 : 0)
-        .offset(y: showsRows || reduceMotion ? 0 : (growsUp ? Self.settleDistance : -Self.settleDistance))
+        .offset(y: showsRows || reduceMotion ? 0 : (list.growsUp ? Self.settleDistance : -Self.settleDistance))
         .animation(
             showsRows
                 ? (reduceMotion ? CrestMotion.reducedMotionFade : CrestMotion.plateRowIn(order + 2))
@@ -245,44 +230,16 @@ struct BrowserLayoutSpaceSelectorList: View {
 
     // MARK: - Actions - Sizing
 
-    /// How tall `count` rows stand with the room inside the plate.
-    private func contentHeight(for count: Int) -> CGFloat {
-        CGFloat(count) * Self.rowHeight + CGFloat(max(count - 1, 0)) * Self.rowGap + 2 * Self.inset
-    }
-
-    /// How tall the rows stand: all of them, or as many as the room the list
-    /// grows into holds.
-    private func rowsHeight(for count: Int) -> CGFloat {
-        let room: CGFloat
-        if form.isAcross && !form.isInSide {
-            room = Self.barRowsHeight
-        } else if form.isRail {
-            room = space.height - 2 * Self.margin - headerHeight - 1
-        } else if growsUp {
-            room = control.maxY - Self.margin - headerHeight - 1
-        } else {
-            room = space.height - control.minY - Self.margin - headerHeight - 1
-        }
-        return min(contentHeight(for: count), max(Self.rowHeight * 3, room))
-    }
-
-    /// Where the plate stands once grown: from the control's row toward the
-    /// free room, at least ``leastWidth`` wide and within the region, or
-    /// beside a rail, level with its cell.
-    private func openFrame(rowsHeight: CGFloat) -> CGRect {
-        let height = headerHeight + 1 + rowsHeight
-        let width = max(control.width, Self.leastWidth)
-        let x: CGFloat
-        let headerY: CGFloat
-        if form.isRail {
-            x = standsAtLeadingEdge ? control.maxX + Self.margin : control.minX - Self.margin - width
-            headerY = control.midY - headerHeight / 2
-        } else {
-            let reach = max(Self.margin, space.width - Self.margin - width)
-            x = width > control.width ? min(max(Self.margin, control.minX), reach) : control.minX
-            headerY = control.minY
-        }
-        let y = growsUp ? headerY + headerHeight - height : headerY
-        return CGRect(x: x, y: y, width: width, height: height)
+    /// Where the core's Space Selector stands the list of `spaces` Spaces
+    /// once grown out of the control, or the control alone where the core
+    /// can't say.
+    private func opening(spaces: Int) -> LayoutSpaceList {
+        let facts = LayoutSpaceListFacts(
+            control: LayoutFrame(control), form: form.layoutForm, inBar: form.isAcross && !form.isInSide,
+            width: space.width, height: space.height, opensTrailing: standsAtLeadingEdge, spaces: spaces)
+        return (try? browser.core.query(OpenSpaceList(facts: facts)))
+            ?? LayoutSpaceList(
+                frame: LayoutFrame(control), growsUp: false, headerHeight: control.height, hairline: 0, rowsHeight: 0,
+                contentHeight: 0, rowHeight: 0, rowGap: 0, inset: 0)
     }
 }
