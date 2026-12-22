@@ -51,9 +51,6 @@ public sealed record OfferedPageAdopted(Guid PageId, Guid WorkspaceId, Guid Wind
 public sealed record OfferedWindowAdopted(Guid PageId, Guid SourcePageId, Guid WorkspaceId, Guid WindowId, Guid SpaceId,
     string Url, bool SourceIsQuickWindow = false, Guid? ShellWindowId = null) : Change;
 
-/// A page moved to another owner, or its engine created, failed or closed it.
-public sealed record PageChanged(PageState Page) : Change;
-
 /// One page this device hosts: the workspace and Space it belongs to, the tab
 /// and window that own it, the engine that hosts it, where it stands there and its live
 /// state. A page without a tab belongs to a transient request: a Quick Window,
