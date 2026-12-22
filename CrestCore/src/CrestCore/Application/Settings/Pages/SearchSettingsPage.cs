@@ -71,8 +71,7 @@ internal sealed class SearchSettingsPage() : SettingsPageDescription(Sections) {
                     new SettingsLabelText(SettingsLabel.ClearLearnedChoices), IsDestructive: true, new ClearPaletteChoices()),
                 isDestructive: true)
         ], footnotes: [SettingsFootnote.LearnedChoicesStay]),
-        new(SettingsSection.SearchProviders, [new SurfaceRowDescription(SettingsItem.SearchProviders, SettingsSurface.SearchProviders)],
-            offered: context => context.Platform.SupportsEditingSearchProviders)
+        new(SettingsSection.SearchProviders, [new SurfaceRowDescription(SettingsItem.SearchProviders, SettingsSurface.SearchProviders)])
     ];
 
     #endregion

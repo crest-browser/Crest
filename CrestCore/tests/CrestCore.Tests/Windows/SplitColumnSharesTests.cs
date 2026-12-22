@@ -5,8 +5,7 @@ using Xunit;
 namespace CrestCore.Tests;
 
 /// Split column share arithmetic, write-boundary membership checks, per-window
-/// settled shares, and membership-preserving proportion repair gated by
-/// `DevicePlatform.Tabs.KeepsSplitProportions`.
+/// settled shares, and membership-preserving proportion repair.
 public sealed partial class BrowserContractsTests {
     /// `Seeded` and `Inserting` match the Mac's `BrowserSplitColumnLayout`
     /// outputs verbatim; `Accepted` enforces the write boundary; and `Reordered`

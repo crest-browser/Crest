@@ -17,7 +17,7 @@ public sealed record SpaceHeaderMenu(Guid WorkspaceId, Guid WindowId, Guid Space
         var context = new CommandContext(WindowId, PageId: null, InterfaceLayoutDirection.LeftToRight);
         var platform = scope.Platform;
         var menu = new MenuBuilder().Add(MenuCommandChoice.Row(app, context, ShortcutCommand.NewTab));
-        if (platform.SupportsCompactHeaderActions && platform.SupportsMultipleWindows)
+        if (platform.SupportsCompactHeaderActions)
             menu.Add(MenuCommandChoice.Row(app, context, ShortcutCommand.NewWindow));
         menu.Add(SpaceMenuAction.NewSavedFolder.Row(scope))
             .Add(MenuCommandChoice.Row(app, context, ShortcutCommand.CollapseAllFolders));

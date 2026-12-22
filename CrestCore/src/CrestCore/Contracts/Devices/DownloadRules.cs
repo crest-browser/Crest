@@ -41,16 +41,6 @@ internal sealed class DownloadRules {
     /// (Downloads.svelte.ts). The core's own rule, which no platform reads.
     internal bool AsksWhereToSave { get; }
 
-    /// Whether a Space's Browsing settings show where its downloads land,
-    /// with a way to choose another folder and to go back: the Mac does
-    /// (CrestMac's BrowserSpaceDownloadSettingsModel.swift:38-42), and iPhone
-    /// and iPad do with the Files picker (MobileSpaceDownloadSettingsModel
-    /// .swift:31-39), and Windows does with the system's folder dialog
-    /// (SpaceDownloadFolder.ts), handing the Space's folder to its shell
-    /// for each download (Downloads.svelte.ts). The core's own rule, which no
-    /// platform reads.
-    internal bool ChoosesSpaceFolder { get; }
-
     #endregion
 
     #region Constructors
@@ -62,15 +52,13 @@ internal sealed class DownloadRules {
         bool requiresDestinationFilename,
         bool answersDestinationsAcrossSpaces,
         bool requiresOwningWindowToCancelWhenPrompted,
-        bool asksWhereToSave,
-        bool choosesSpaceFolder) {
+        bool asksWhereToSave) {
         ByteSizeStyle = byteSizeStyle;
         Marking = marking;
         RequiresDestinationFilename = requiresDestinationFilename;
         AnswersDestinationsAcrossSpaces = answersDestinationsAcrossSpaces;
         RequiresOwningWindowToCancelWhenPrompted = requiresOwningWindowToCancelWhenPrompted;
         AsksWhereToSave = asksWhereToSave;
-        ChoosesSpaceFolder = choosesSpaceFolder;
     }
 
     #endregion

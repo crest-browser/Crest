@@ -15,11 +15,6 @@ internal sealed class UpdateRules {
     /// TestFlight deliver updates. The core's own rule, which no platform reads.
     internal bool SupportsSoftwareUpdates { get; }
 
-    /// Whether About links to this build's release notes on Crest's site,
-    /// where the platform ships a release-notes channel. The core's own rule,
-    /// which no platform reads.
-    internal bool SupportsReleaseNotes { get; }
-
     /// Whether the first window of a launch that follows an update opens the
     /// release's notes, as the Mac and Windows do. On iPhone and iPad, the App
     /// Store and TestFlight say what changed, so a launch opens none and About
@@ -55,7 +50,6 @@ internal sealed class UpdateRules {
     /// Sets the rules for one platform.
     internal UpdateRules(
         bool supportsSoftwareUpdates,
-        bool supportsReleaseNotes,
         bool opensReleaseNotesAfterUpdate,
         bool resetsChannelWhenRepackaged,
         bool refusesOlderDisplayedVersion,
@@ -63,7 +57,6 @@ internal sealed class UpdateRules {
         ReleasePageChannel defaultReleasePageChannel,
         IReadOnlyList<ReleasePageChannel> releasePageChannels) {
         SupportsSoftwareUpdates = supportsSoftwareUpdates;
-        SupportsReleaseNotes = supportsReleaseNotes;
         OpensReleaseNotesAfterUpdate = opensReleaseNotesAfterUpdate;
         ResetsChannelWhenRepackaged = resetsChannelWhenRepackaged;
         RefusesOlderDisplayedVersion = refusesOlderDisplayedVersion;

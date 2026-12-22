@@ -26,14 +26,6 @@ internal sealed class PageRules {
     /// platform reads.
     internal bool SupportsPerformanceSettings { get; }
 
-    /// Whether every page starts at the zoom the person chose for this device,
-    /// as on the Mac and iPhone and iPad
-    /// (BrowserDefaultPageZoomSettingsSection.swift:24-43). Windows opens
-    /// pages at the engine's own zoom: neither its shell nor its interface
-    /// reads the default when a page opens. The core's own rule, which no
-    /// platform reads.
-    internal bool StartsAtDefaultZoom { get; }
-
     /// Whether Reader commands require affirmative document facts from the host.
     internal bool RequiresReaderFacts { get; }
 
@@ -64,7 +56,6 @@ internal sealed class PageRules {
         bool supportsAutomaticPictureInPicture,
         bool usesCustomPictureInPictureWindow,
         bool supportsPerformanceSettings,
-        bool startsAtDefaultZoom,
         bool requiresReaderFacts,
         bool tracksOfferedWindowHandoffs,
         bool requiresMainFrameForElementPicker,
@@ -76,7 +67,6 @@ internal sealed class PageRules {
         SupportsAutomaticPictureInPicture = supportsAutomaticPictureInPicture;
         UsesCustomPictureInPictureWindow = usesCustomPictureInPictureWindow;
         SupportsPerformanceSettings = supportsPerformanceSettings;
-        StartsAtDefaultZoom = startsAtDefaultZoom;
         RequiresReaderFacts = requiresReaderFacts;
         TracksOfferedWindowHandoffs = tracksOfferedWindowHandoffs;
         RequiresMainFrameForElementPicker = requiresMainFrameForElementPicker;

@@ -9,10 +9,6 @@ internal sealed class SidebarRules {
     /// platform reads.
     internal bool SupportsCompactFloating { get; }
 
-    /// Whether the sidebar shows widgets, such as Now Playing, that a person
-    /// turns on or off. The core's own rule, which no platform reads.
-    internal bool SupportsWidgets { get; }
-
     /// Whether Settings uses the core-owned widget preferences.
     internal bool UsesCoreWidgetPreferences { get; }
 
@@ -22,12 +18,6 @@ internal sealed class SidebarRules {
     /// iPhone and iPad have no hidden sidebar to show, and nothing on Windows
     /// reads the choice. The core's own rule, which no platform reads.
     internal bool RevealsOnSpaceShortcut { get; }
-
-    /// Whether the sidebar is drawn on a material whose thickness and color
-    /// the person chooses, as the Mac and iPhone and iPad draw it
-    /// (BrowserWindowAppearanceGroup.swift:47-65). Windows layers these
-    /// treatments over the Space, using a native window backdrop where available.
-    internal bool DrawsSurfaceMaterial { get; }
 
     /// Whether the person chooses how round tabs, pins and the sidebar's
     /// other rows are, as on the Mac and iPhone and iPad
@@ -58,18 +48,14 @@ internal sealed class SidebarRules {
     /// Sets the rules for one platform.
     internal SidebarRules(
         bool supportsCompactFloating,
-        bool supportsWidgets,
         bool usesCoreWidgetPreferences,
         bool revealsOnSpaceShortcut,
-        bool drawsSurfaceMaterial,
         bool shapesCorners,
         bool holdsToPreviewTabs,
         bool showsSplitsInOneRow) {
         SupportsCompactFloating = supportsCompactFloating;
-        SupportsWidgets = supportsWidgets;
         UsesCoreWidgetPreferences = usesCoreWidgetPreferences;
         RevealsOnSpaceShortcut = revealsOnSpaceShortcut;
-        DrawsSurfaceMaterial = drawsSurfaceMaterial;
         ShapesCorners = shapesCorners;
         HoldsToPreviewTabs = holdsToPreviewTabs;
         ShowsSplitsInOneRow = showsSplitsInOneRow;

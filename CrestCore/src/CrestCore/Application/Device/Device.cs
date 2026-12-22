@@ -265,7 +265,7 @@ internal sealed partial class Device {
         lock (gate) {
             changes.AddRange(Changing(open.Values.Where(window => window.WorkspaceId == workspaceId), window => {
                 if (followUp is not null && window.Id == followUp.Window?.Id) window.Apply(followUp);
-                window.Repair(previous, next, platform.Tabs.KeepsSplitProportions);
+                window.Repair(previous, next);
                 if (followUp is not null)
                     foreach (var (_, spaceId, tabId) in followUp.Departed.Where(gone => gone.WindowId == window.Id))
                         window.Depart(spaceId, tabId);

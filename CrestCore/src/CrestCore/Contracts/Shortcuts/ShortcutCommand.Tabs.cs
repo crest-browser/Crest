@@ -117,7 +117,6 @@ public sealed partial class ShortcutCommand {
     public static readonly ShortcutCommand SplitWithNextTab = new(Kinds.SplitWithNextTab, name: "splitWithNextTab",
         ShortcutSection.Tabs, title: "Split With Next Tab", symbol: "rectangle.split.2x1",
         searchTerms: "split view cards side by side columns",
-        supportedOn: platform => platform.SupportsSplitView,
         availableWhen: (facts, _) => facts.HasSplitCandidate,
         perform: run => {
             if (run.Window is { } window && run.Workspace is { } workspace && run.ShownSpace is { } space
@@ -135,7 +134,6 @@ public sealed partial class ShortcutCommand {
         ShortcutSection.Tabs, title: "Focus Next Split Card", symbol: "rectangle.righthalf.filled",
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.RightArrow, Control | Command), windows: null),
         searchTerms: "split view cards focus cycle left right arrow",
-        supportedOn: platform => platform.SupportsSplitView,
         availableWhen: ShowingSplit, whenPageUsesKeys: ShortcutPreference.UseBoth,
         perform: run => ShownSplit.Of(run)?.Focus(AdjacentDirection.Next, run));
 
@@ -144,14 +142,12 @@ public sealed partial class ShortcutCommand {
         symbol: "rectangle.lefthalf.filled",
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.LeftArrow, Control | Command), windows: null),
         searchTerms: "split view cards focus cycle left right arrow",
-        supportedOn: platform => platform.SupportsSplitView,
         availableWhen: ShowingSplit, whenPageUsesKeys: ShortcutPreference.UseBoth,
         perform: run => ShownSplit.Of(run)?.Focus(AdjacentDirection.Previous, run));
 
     public static readonly ShortcutCommand RemoveTabFromSplit = new(Kinds.RemoveTabFromSplit, name: "removeTabFromSplit",
         ShortcutSection.Tabs, title: "Remove Tab From Split", symbol: "minus.rectangle",
         searchTerms: "split view card remove leave unsplit",
-        supportedOn: platform => platform.SupportsSplitView,
         availableWhen: ShowingSplit,
         perform: run => {
             if (run.ShownSpace is { } space && run.ShownTab is { } tab)
@@ -162,7 +158,6 @@ public sealed partial class ShortcutCommand {
         ShortcutSection.Tabs, title: "Separate All Tabs", symbol: "rectangle.split.2x1.slash",
         shortcuts: ElseOnWindows(Character("u", Command | Option), windows: null),
         searchTerms: "split view break up unsplit separate cards",
-        supportedOn: platform => platform.SupportsSplitView,
         availableWhen: ShowingSplit, whenPageUsesKeys: ShortcutPreference.UseBoth,
         perform: run => {
             if (run.ShownSpace is { } space && run.ShownTab is { SplitGroupId: { } groupId })
@@ -179,14 +174,14 @@ public sealed partial class ShortcutCommand {
         ShortcutSection.Tabs, title: "Move Split Card Left", symbol: "arrow.left.square",
         shortcuts: Everywhere(Special(ShortcutSpecialKey.LeftArrow, Command | Shift)),
         searchTerms: "split view cards move reorder rearrange left right arrow",
-        supportedOn: platform => platform.SupportsSplitView, availableWhen: ShowingSplit,
+        availableWhen: ShowingSplit,
         perform: run => ShownSplit.Of(run)?.Move(run.LayoutDirection.LeftOffset, run));
 
     public static readonly ShortcutCommand MoveSplitCardRight = new(Kinds.MoveSplitCardRight, name: "moveSplitCardRight",
         ShortcutSection.Tabs, title: "Move Split Card Right", symbol: "arrow.right.square",
         shortcuts: Everywhere(Special(ShortcutSpecialKey.RightArrow, Command | Shift)),
         searchTerms: "split view cards move reorder rearrange left right arrow",
-        supportedOn: platform => platform.SupportsSplitView, availableWhen: ShowingSplit,
+        availableWhen: ShowingSplit,
         perform: run => ShownSplit.Of(run)?.Move(run.LayoutDirection.RightOffset, run));
 
     // It came after people could customize, so it waits for the keys a person chooses.

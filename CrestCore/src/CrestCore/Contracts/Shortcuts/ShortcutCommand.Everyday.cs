@@ -10,7 +10,7 @@ public sealed partial class ShortcutCommand {
 
     public static readonly ShortcutCommand NewWindow = new(Kinds.NewWindow, name: "newWindow", ShortcutSection.Everyday,
         title: "New Window", symbol: "macwindow.badge.plus", shortcuts: Everywhere(Character("n", Command)), paletteRest: 1,
-        supportedOn: platform => platform.SupportsMultipleWindows, reservedFromPages: true, runsWithoutWindow: true,
+        reservedFromPages: true, runsWithoutWindow: true,
         perform: run => run.Request(new OpenNormalWindow(run.ShownSpace?.Id, InitialUrl: null)));
 
     public static readonly ShortcutCommand NewBlankWindow = new(Kinds.NewBlankWindow, name: "newBlankWindow",
@@ -37,14 +37,12 @@ public sealed partial class ShortcutCommand {
             new(DevicePlatform.Mobile, Character("n", Command | Option), YieldsToOverrides: false)
         ],
         searchTerms: "little arc quick lookup",
-        supportedOn: platform => platform.SupportsQuickWindows,
         availableWhen: ShowingSpace, reservedFromPages: true, runsWithoutWindow: true,
         perform: run => run.Request(new OpenQuickWindow(run.ShownSpace?.Id, InitialUrl: null)));
 
     public static readonly ShortcutCommand NewPrivateWindow = new(Kinds.NewPrivateWindow, name: "newPrivateWindow",
         ShortcutSection.Everyday, title: "New Private Window", symbol: "eyeglasses",
         shortcuts: Everywhere(Character("n", Command | Shift)), searchTerms: "incognito private browsing",
-        supportedOn: platform => platform.SupportsPrivateWindows,
         reservedFromPages: true, runsWithoutWindow: true,
         perform: run => run.Request(new OpenPrivateWindow(InitialUrl: null)));
 
@@ -102,7 +100,7 @@ public sealed partial class ShortcutCommand {
 
     public static readonly ShortcutCommand OpenFile = new(Kinds.OpenFile, name: "openFile", ShortcutSection.Everyday,
         title: "Open File", symbol: "folder", searchTerms: "open local file document html pdf archive webarchive mhtml",
-        menuTitle: "Open File…", supportedOn: platform => platform.SupportsLocalFiles, availableWhen: ShowingSpace,
+        menuTitle: "Open File…", availableWhen: ShowingSpace,
         perform: run => {
             if (run.ShownSpace is not null && run.SupportsEngineCapability(EngineCapability.LocalFiles))
                 run.Request(new OpenLocalFile());

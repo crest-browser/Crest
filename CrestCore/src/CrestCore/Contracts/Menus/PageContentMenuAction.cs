@@ -29,7 +29,7 @@ public sealed class PageContentMenuAction {
     /// rows have no tab to open after.
     public static readonly PageContentMenuAction QuickWindow = new(name: "quickWindow", symbol: "macwindow.badge.plus",
         isTrailing: false, title: _ => MenuLabel.OpenLinkInNewQuickWindow.Plain(),
-        offers: subject => subject.Link is not null && !subject.HasTab && subject.Platform.SupportsQuickWindows,
+        offers: subject => subject.Link is not null && !subject.HasTab,
         perform: (subject, turn) => turn.Request(new OpenQuickWindow(subject.Page.SpaceId, subject.Link)));
 
     /// Searches for the selected text with the Space's engine, in a new tab

@@ -60,7 +60,7 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [
         new(SettingsSection.LookAndFeelPreview, [
             new SurfaceRowDescription(SettingsItem.LookAndFeelPreview, SettingsSurface.LookAndFeelPreview)
-        ], offered: context => context.Platform.Appearance.DrawsPreview),
+        ]),
         // The layout editor holds where the address field and the sidebar
         // stand, and how the Space Switcher looks, where it has one.
         new(SettingsSection.AddressBar, [AddressBarCards], offered: context => !context.Platform.SupportsLayoutEditor,
@@ -102,15 +102,12 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
         ], offersReset: true),
         new(SettingsSection.TabStatus, [
             Segments(SettingsItem.TabStatusStyle, TabStatusStyle.All, appearance => appearance.Tabs.StatusStyle,
-                style => new SettingsTabStatusStyleText(style), style => new ChooseTabStatusStyle(style),
-                offered: context => context.Platform.Appearance.DrawsTabStatusStyles)
+                style => new SettingsTabStatusStyleText(style), style => new ChooseTabStatusStyle(style))
         ], offersReset: true),
         new(SettingsSection.AddressField, [
             Segments(SettingsItem.AddressDisplay, AddressDisplay.All, appearance => appearance.Address.Display,
-                display => new SettingsAddressDisplayText(display), display => new ChooseAddressDisplay(display),
-                offered: context => context.Platform.Appearance.StylesAddressField),
-            Switch(SettingsItem.TintsPaletteWithSpaceAccent, AppearanceSwitch.TintsPaletteWithSpaceAccent,
-                offered: context => context.Platform.Appearance.StylesAddressField),
+                display => new SettingsAddressDisplayText(display), display => new ChooseAddressDisplay(display)),
+            Switch(SettingsItem.TintsPaletteWithSpaceAccent, AppearanceSwitch.TintsPaletteWithSpaceAccent),
             // The layout editor holds the address field's buttons where it has one.
             Switch(SettingsItem.ShowsCopyUrlButton, AppearanceSwitch.ShowsCopyUrlButton,
                 offered: context => context.Platform.Appearance.OffersCopyUrlButton && !context.Platform.SupportsLayoutEditor),
@@ -123,18 +120,15 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
             }
         ], footnotes: [SettingsFootnote.SuperCopy], offersReset: true),
         new(SettingsSection.Folders, [
-            Switch(SettingsItem.FoldersIconOnly, AppearanceSwitch.FoldersIconOnly,
-                offered: context => context.Platform.Appearance.StylesFoldersAndGroups),
-            Switch(SettingsItem.FoldersShowTabCounts, AppearanceSwitch.FoldersShowTabCounts,
-                offered: context => context.Platform.Appearance.StylesFoldersAndGroups)
+            Switch(SettingsItem.FoldersIconOnly, AppearanceSwitch.FoldersIconOnly),
+            Switch(SettingsItem.FoldersShowTabCounts, AppearanceSwitch.FoldersShowTabCounts)
         ], offersReset: true),
         new(SettingsSection.Groups, [
-            Switch(SettingsItem.GroupsShowTabCounts, AppearanceSwitch.GroupsShowTabCounts,
-                offered: context => context.Platform.Appearance.StylesFoldersAndGroups)
+            Switch(SettingsItem.GroupsShowTabCounts, AppearanceSwitch.GroupsShowTabCounts)
         ], offersReset: true),
         new(SettingsSection.HoverPreviews, PreviewRows, offered: context => !context.Platform.Sidebar.HoldsToPreviewTabs, offersReset: true),
         new(SettingsSection.HoldPreviews, PreviewRows, offered: context => context.Platform.Sidebar.HoldsToPreviewTabs, offersReset: true),
-        new(SettingsSection.Page, [DefaultPageZoom()], offered: context => context.Platform.Pages.StartsAtDefaultZoom,
+        new(SettingsSection.Page, [DefaultPageZoom()],
             offersReset: true),
         new(SettingsSection.AppIcon, [new SurfaceRowDescription(SettingsItem.AppIcon, SettingsSurface.AppIcon)],
             offered: context => context.Platform.Appearance.ChangesAppIcon),

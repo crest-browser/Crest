@@ -440,16 +440,15 @@ internal sealed class Window {
     /// first remaining one on its fallback tab, split shares survive only while
     /// their group renders with as many columns, and the history forgets what
     /// is gone.
-    public void Repair(SessionState session) => Repair(previous: null, session, keepsSplitProportions: false);
+    public void Repair(SessionState session) => Repair(previous: null, session);
 
     /// Repairs the window after `session` replaced `previous`: when
-    /// `keepsSplitProportions` is true and `previous` is given, a split group
-    /// whose membership changed remaps its resized shares by surviving column
-    /// ids so joining, leaving and reordered columns keep their proportions in
-    /// the same turn; otherwise shares survive only while their group renders
-    /// with as many columns. Dissolved groups lose their stored shares either
-    /// way.
-    public void Repair(SessionState? previous, SessionState session, bool keepsSplitProportions) {
+    /// `previous` is given, a split group whose membership changed remaps its
+    /// resized shares by surviving column ids so joining, leaving and reordered
+    /// columns keep their proportions in the same turn; otherwise shares
+    /// survive only while their group renders with as many columns. Dissolved
+    /// groups lose their stored shares either way.
+    public void Repair(SessionState? previous, SessionState session) {
         var spaces = session.Spaces.Select(session.Viewed).ToDictionary(space => space.Id);
         foreach (var (spaceId, tabId) in tabs.ToArray()) {
             if (!spaces.TryGetValue(spaceId, out var space)) tabs.Remove(spaceId);
@@ -463,7 +462,7 @@ internal sealed class Window {
                 shares.Remove(groupId);
                 continue;
             }
-            if (!keepsSplitProportions || previous is null) {
+            if (previous is null) {
                 if (current.Count != shares[groupId].Count) shares.Remove(groupId);
                 continue;
             }

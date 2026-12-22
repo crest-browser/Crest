@@ -23,13 +23,9 @@ public sealed class DevicePlatform {
         downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInFinder],
         primaryDownloadDestination: DownloadDestination.RevealInFinder,
         supportsBlankWindows: true,
-        supportsQuickWindows: true,
-        supportsSystemShare: true,
         supportsTaskbarIntegration: false,
         supportsTabSharing: true,
         supportsTabTidying: true,
-        supportsMultipleWindows: true,
-        supportsSplitView: true,
         offersSplitInSiteControls: true,
         supportsMenuBar: true,
         supportsMenuSelectionActions: false,
@@ -41,15 +37,6 @@ public sealed class DevicePlatform {
         supportsMultipleEngines: true,
         supportsHomeScreenShortcuts: false,
         supportsCollapsibleToolbar: false,
-        supportsPrivateWindows: true,
-        supportsLocalFiles: true,
-        supportsElementBlocking: true,
-        supportsPdfExport: true,
-        supportsWebArchiveExport: true,
-        supportsPrinting: true,
-        supportsPageQrCode: true,
-        supportsExtensionPopupCycling: true,
-        supportsExtensionSidePanels: true,
         supportsSpaceManager: true,
         supportsLayoutEditor: true,
         supportsShortcutCustomization: true,
@@ -60,9 +47,7 @@ public sealed class DevicePlatform {
         supportsStartingOnNewTab: false,
         supportsQuitConfirmation: true,
         hasCommandKey: true,
-        supportsDataPortability: true,
         canRevokePreparedExportOnSpaceLock: true,
-        supportsEditingSearchProviders: true,
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
         listsSystemPermissions: true,
@@ -89,8 +74,7 @@ public sealed class DevicePlatform {
             requiresDestinationFilename: false,
             answersDestinationsAcrossSpaces: false,
             requiresOwningWindowToCancelWhenPrompted: false,
-            asksWhereToSave: true,
-            choosesSpaceFolder: true),
+            asksWhereToSave: true),
         extensionReviews: new ExtensionReviewRules(
             keepsEnded: false,
             listsAcrossSpaces: false,
@@ -98,7 +82,6 @@ public sealed class DevicePlatform {
             protectsEndedReviewSpaces: false),
         updates: new UpdateRules(
             supportsSoftwareUpdates: true,
-            supportsReleaseNotes: true,
             opensReleaseNotesAfterUpdate: true,
             resetsChannelWhenRepackaged: false,
             refusesOlderDisplayedVersion: true,
@@ -106,29 +89,20 @@ public sealed class DevicePlatform {
             defaultReleasePageChannel: ReleasePageChannel.Development,
             releasePageChannels: [ReleasePageChannel.Stable, ReleasePageChannel.Nightly, ReleasePageChannel.Development]),
         appearance: new AppearanceRules(
-            drawsPreview: true,
             offersDesktopWindowChoices: true,
-            drawsTabColorTreatments: true,
-            drawsTabStatusStyles: true,
-            stylesAddressField: true,
             offersCopyUrlButton: true,
-            stylesFoldersAndGroups: true,
             changesAppIcon: true),
         sidebar: new SidebarRules(
             supportsCompactFloating: false,
-            supportsWidgets: true,
             usesCoreWidgetPreferences: false,
             revealsOnSpaceShortcut: true,
-            drawsSurfaceMaterial: true,
             shapesCorners: true,
             holdsToPreviewTabs: false,
             showsSplitsInOneRow: true),
         tabs: new TabRules(
-            supportsSeparatePinnedTabClose: true,
             supportsFaviconReturnToSavedUrl: true,
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
-            keepsSplitProportions: true,
             preparesTabDismissal: false,
             managesTabPageResidency: false),
         peek: new PeekRules(
@@ -146,7 +120,6 @@ public sealed class DevicePlatform {
             supportsAutomaticPictureInPicture: true,
             usesCustomPictureInPictureWindow: true,
             supportsPerformanceSettings: true,
-            startsAtDefaultZoom: true,
             requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false,
             requiresMainFrameForElementPicker: false,
@@ -171,13 +144,9 @@ public sealed class DevicePlatform {
         downloadDestinations: [DownloadDestination.QuickLook, DownloadDestination.Share, DownloadDestination.Files],
         primaryDownloadDestination: DownloadDestination.QuickLook,
         supportsBlankWindows: false,
-        supportsQuickWindows: true,
-        supportsSystemShare: true,
         supportsTaskbarIntegration: false,
         supportsTabSharing: false,
         supportsTabTidying: true,
-        supportsMultipleWindows: true,
-        supportsSplitView: true,
         offersSplitInSiteControls: false,
         supportsMenuBar: false,
         supportsMenuSelectionActions: false,
@@ -189,15 +158,6 @@ public sealed class DevicePlatform {
         supportsMultipleEngines: false,
         supportsHomeScreenShortcuts: true,
         supportsCollapsibleToolbar: true,
-        supportsPrivateWindows: true,
-        supportsLocalFiles: true,
-        supportsElementBlocking: true,
-        supportsPdfExport: true,
-        supportsWebArchiveExport: true,
-        supportsPrinting: true,
-        supportsPageQrCode: true,
-        supportsExtensionPopupCycling: true,
-        supportsExtensionSidePanels: true,
         supportsSpaceManager: false,
         supportsLayoutEditor: false,
         supportsShortcutCustomization: false,
@@ -208,9 +168,7 @@ public sealed class DevicePlatform {
         supportsStartingOnNewTab: true,
         supportsQuitConfirmation: false,
         hasCommandKey: true,
-        supportsDataPortability: true,
         canRevokePreparedExportOnSpaceLock: true,
-        supportsEditingSearchProviders: true,
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
         listsSystemPermissions: false,
@@ -237,8 +195,7 @@ public sealed class DevicePlatform {
             requiresDestinationFilename: false,
             answersDestinationsAcrossSpaces: false,
             requiresOwningWindowToCancelWhenPrompted: false,
-            asksWhereToSave: false,
-            choosesSpaceFolder: true),
+            asksWhereToSave: false),
         extensionReviews: new ExtensionReviewRules(
             keepsEnded: false,
             listsAcrossSpaces: false,
@@ -246,7 +203,6 @@ public sealed class DevicePlatform {
             protectsEndedReviewSpaces: false),
         updates: new UpdateRules(
             supportsSoftwareUpdates: false,
-            supportsReleaseNotes: true,
             opensReleaseNotesAfterUpdate: false,
             resetsChannelWhenRepackaged: false,
             refusesOlderDisplayedVersion: false,
@@ -254,29 +210,20 @@ public sealed class DevicePlatform {
             defaultReleasePageChannel: ReleasePageChannel.TestFlight,
             releasePageChannels: [ReleasePageChannel.AppStore, ReleasePageChannel.TestFlight]),
         appearance: new AppearanceRules(
-            drawsPreview: true,
             offersDesktopWindowChoices: false,
-            drawsTabColorTreatments: true,
-            drawsTabStatusStyles: true,
-            stylesAddressField: true,
             offersCopyUrlButton: false,
-            stylesFoldersAndGroups: true,
             changesAppIcon: true),
         sidebar: new SidebarRules(
             supportsCompactFloating: true,
-            supportsWidgets: true,
             usesCoreWidgetPreferences: false,
             revealsOnSpaceShortcut: false,
-            drawsSurfaceMaterial: true,
             shapesCorners: true,
             holdsToPreviewTabs: true,
             showsSplitsInOneRow: false),
         tabs: new TabRules(
-            supportsSeparatePinnedTabClose: true,
             supportsFaviconReturnToSavedUrl: false,
             supportsSplitFocusFollowingPointer: false,
             supportsRecentTabSwitcher: false,
-            keepsSplitProportions: true,
             preparesTabDismissal: false,
             managesTabPageResidency: false),
         peek: new PeekRules(
@@ -294,7 +241,6 @@ public sealed class DevicePlatform {
             supportsAutomaticPictureInPicture: false,
             usesCustomPictureInPictureWindow: false,
             supportsPerformanceSettings: false,
-            startsAtDefaultZoom: true,
             requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false,
             requiresMainFrameForElementPicker: false,
@@ -317,13 +263,9 @@ public sealed class DevicePlatform {
         downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInExplorer, DownloadDestination.Share],
         primaryDownloadDestination: DownloadDestination.Open,
         supportsBlankWindows: true,
-        supportsQuickWindows: true,
-        supportsSystemShare: true,
         supportsTaskbarIntegration: true,
         supportsTabSharing: true,
         supportsTabTidying: false,
-        supportsMultipleWindows: true,
-        supportsSplitView: true,
         offersSplitInSiteControls: true,
         supportsMenuBar: false,
         supportsMenuSelectionActions: true,
@@ -335,15 +277,6 @@ public sealed class DevicePlatform {
         supportsMultipleEngines: false,
         supportsHomeScreenShortcuts: false,
         supportsCollapsibleToolbar: false,
-        supportsPrivateWindows: true,
-        supportsLocalFiles: true,
-        supportsElementBlocking: true,
-        supportsPdfExport: true,
-        supportsWebArchiveExport: true,
-        supportsPrinting: true,
-        supportsPageQrCode: true,
-        supportsExtensionPopupCycling: true,
-        supportsExtensionSidePanels: true,
         supportsSpaceManager: true,
         supportsLayoutEditor: false,
         supportsShortcutCustomization: true,
@@ -354,9 +287,7 @@ public sealed class DevicePlatform {
         supportsStartingOnNewTab: false,
         supportsQuitConfirmation: true,
         hasCommandKey: false,
-        supportsDataPortability: true,
         canRevokePreparedExportOnSpaceLock: false,
-        supportsEditingSearchProviders: true,
         publishesSiteControlDocuments: true,
         signInScope: _ => PromptLabel.SignInScope,
         listsSystemPermissions: false,
@@ -383,8 +314,7 @@ public sealed class DevicePlatform {
             requiresDestinationFilename: true,
             answersDestinationsAcrossSpaces: true,
             requiresOwningWindowToCancelWhenPrompted: true,
-            asksWhereToSave: true,
-            choosesSpaceFolder: true),
+            asksWhereToSave: true),
         extensionReviews: new ExtensionReviewRules(
             keepsEnded: true,
             listsAcrossSpaces: true,
@@ -392,7 +322,6 @@ public sealed class DevicePlatform {
             protectsEndedReviewSpaces: true),
         updates: new UpdateRules(
             supportsSoftwareUpdates: true,
-            supportsReleaseNotes: true,
             opensReleaseNotesAfterUpdate: true,
             resetsChannelWhenRepackaged: true,
             refusesOlderDisplayedVersion: true,
@@ -400,29 +329,20 @@ public sealed class DevicePlatform {
             defaultReleasePageChannel: ReleasePageChannel.Development,
             releasePageChannels: [ReleasePageChannel.Development]),
         appearance: new AppearanceRules(
-            drawsPreview: true,
             offersDesktopWindowChoices: true,
-            drawsTabColorTreatments: true,
-            drawsTabStatusStyles: true,
-            stylesAddressField: true,
             offersCopyUrlButton: true,
-            stylesFoldersAndGroups: true,
             changesAppIcon: false),
         sidebar: new SidebarRules(
             supportsCompactFloating: false,
-            supportsWidgets: true,
             usesCoreWidgetPreferences: true,
             revealsOnSpaceShortcut: true,
-            drawsSurfaceMaterial: true,
             shapesCorners: false,
             holdsToPreviewTabs: false,
             showsSplitsInOneRow: false),
         tabs: new TabRules(
-            supportsSeparatePinnedTabClose: true,
             supportsFaviconReturnToSavedUrl: true,
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
-            keepsSplitProportions: true,
             preparesTabDismissal: true,
             managesTabPageResidency: true),
         peek: new PeekRules(
@@ -442,7 +362,6 @@ public sealed class DevicePlatform {
             supportsAutomaticPictureInPicture: true,
             usesCustomPictureInPictureWindow: false,
             supportsPerformanceSettings: false,
-            startsAtDefaultZoom: true,
             requiresReaderFacts: true,
             tracksOfferedWindowHandoffs: true,
             requiresMainFrameForElementPicker: true,
@@ -499,12 +418,6 @@ public sealed class DevicePlatform {
     /// Whether the platform opens temporary blank windows.
     public bool SupportsBlankWindows { get; }
 
-    /// Whether the platform opens floating Quick Windows.
-    public bool SupportsQuickWindows { get; }
-
-    /// Whether the platform offers the system share sheet for pages.
-    public bool SupportsSystemShare { get; }
-
     /// Whether the shell integrates with the Windows taskbar and caption.
     public bool SupportsTaskbarIntegration { get; }
 
@@ -513,12 +426,6 @@ public sealed class DevicePlatform {
 
     /// Whether the platform offers on-device tab tidying.
     public bool SupportsTabTidying { get; }
-
-    /// Whether the platform opens more than one browser window at a time.
-    public bool SupportsMultipleWindows { get; }
-
-    /// Whether the platform offers side-by-side Split View controls.
-    public bool SupportsSplitView { get; }
 
     /// Whether Site Controls offer Split With Next Tab.
     public bool OffersSplitInSiteControls { get; }
@@ -553,33 +460,6 @@ public sealed class DevicePlatform {
 
     /// Whether the platform offers a collapsible compact page toolbar.
     public bool SupportsCollapsibleToolbar { get; }
-
-    /// Whether the platform opens private browsing windows.
-    public bool SupportsPrivateWindows { get; }
-
-    /// Whether the platform opens local files in tabs through a file picker.
-    public bool SupportsLocalFiles { get; }
-
-    /// Whether the platform offers an interactive element-blocking picker on pages.
-    public bool SupportsElementBlocking { get; }
-
-    /// Whether the platform exports pages as PDF documents.
-    public bool SupportsPdfExport { get; }
-
-    /// Whether the platform saves pages as Web Archives.
-    public bool SupportsWebArchiveExport { get; }
-
-    /// Whether the platform opens a print sheet for pages.
-    public bool SupportsPrinting { get; }
-
-    /// Whether the platform shows a QR code for the active page's address.
-    public bool SupportsPageQrCode { get; }
-
-    /// Whether the platform cycles through toolbar extension popups.
-    public bool SupportsExtensionPopupCycling { get; }
-
-    /// Whether the platform hosts extension side panels in a window.
-    public bool SupportsExtensionSidePanels { get; }
 
     /// Whether the platform draws the Space manager, the full-window board of
     /// every Space that `PresentSpaceManager` lays over a window.
@@ -623,17 +503,8 @@ public sealed class DevicePlatform {
     /// rule, which no platform reads.
     internal bool HasCommandKey { get; }
 
-    /// Whether Advanced Settings offers importing and exporting browser data
-    /// and exporting bookmarks. The core's own rule, which no platform reads.
-    internal bool SupportsDataPortability { get; }
-
     /// Whether the save flow can revoke a prepared export if a Space locks before the file is saved.
     internal bool CanRevokePreparedExportOnSpaceLock { get; }
-
-    /// Whether Settings lists every search provider, each opened to its
-    /// shortcuts and options and edited, with the ways to add one and to
-    /// restore the built-ins. The core's own rule, which no platform reads.
-    internal bool SupportsEditingSearchProviders { get; }
 
     /// Whether the Privacy page lists what the operating system lets Crest
     /// reach, each with the way to ask for it or open the system's settings,
@@ -743,21 +614,19 @@ public sealed class DevicePlatform {
         Func<LaunchEnvironment, bool> forcesSetup, bool offersAgents,
         IReadOnlyList<string> filterConditions, IReadOnlyList<string> engineConditions,
         IReadOnlyList<DownloadDestination> downloadDestinations, DownloadDestination primaryDownloadDestination,
-        bool supportsBlankWindows, bool supportsQuickWindows, bool supportsSystemShare, bool supportsTaskbarIntegration,
+        bool supportsBlankWindows, bool supportsTaskbarIntegration,
         bool supportsTabSharing,
-        bool supportsTabTidying, bool supportsMultipleWindows, bool supportsSplitView, bool offersSplitInSiteControls,
+        bool supportsTabTidying, bool offersSplitInSiteControls,
         bool supportsMenuBar, bool supportsMenuSelectionActions, bool supportsCompactHeaderActions, bool supportsDeveloperTools,
         bool supportsDeveloperToolbar, bool supportsPageCapture, bool supportsHardReload, bool supportsMultipleEngines,
-        bool supportsHomeScreenShortcuts, bool supportsCollapsibleToolbar, bool supportsPrivateWindows, bool supportsLocalFiles,
-        bool supportsElementBlocking, bool supportsPdfExport, bool supportsWebArchiveExport, bool supportsPrinting,
-        bool supportsPageQrCode, bool supportsExtensionPopupCycling, bool supportsExtensionSidePanels,
+        bool supportsHomeScreenShortcuts, bool supportsCollapsibleToolbar,
         bool supportsSpaceManager,
         bool supportsLayoutEditor,
         bool supportsShortcutCustomization, bool supportsCloudSync, bool supportsAutofill, bool supportsFeatureFlags,
         bool listsSpacesInSettings, bool supportsStartingOnNewTab,
         bool supportsQuitConfirmation,
         bool hasCommandKey,
-        bool supportsDataPortability, bool canRevokePreparedExportOnSpaceLock, bool supportsEditingSearchProviders,
+        bool canRevokePreparedExportOnSpaceLock,
         bool publishesSiteControlDocuments,
         Func<bool, PromptLabel> signInScope,
         bool listsSystemPermissions,
@@ -786,13 +655,9 @@ public sealed class DevicePlatform {
         DownloadDestinations = downloadDestinations;
         PrimaryDownloadDestination = primaryDownloadDestination;
         SupportsBlankWindows = supportsBlankWindows;
-        SupportsQuickWindows = supportsQuickWindows;
-        SupportsSystemShare = supportsSystemShare;
         SupportsTaskbarIntegration = supportsTaskbarIntegration;
         SupportsTabSharing = supportsTabSharing;
         SupportsTabTidying = supportsTabTidying;
-        SupportsMultipleWindows = supportsMultipleWindows;
-        SupportsSplitView = supportsSplitView;
         OffersSplitInSiteControls = offersSplitInSiteControls;
         SupportsMenuBar = supportsMenuBar;
         SupportsMenuSelectionActions = supportsMenuSelectionActions;
@@ -804,15 +669,6 @@ public sealed class DevicePlatform {
         SupportsMultipleEngines = supportsMultipleEngines;
         SupportsHomeScreenShortcuts = supportsHomeScreenShortcuts;
         SupportsCollapsibleToolbar = supportsCollapsibleToolbar;
-        SupportsPrivateWindows = supportsPrivateWindows;
-        SupportsLocalFiles = supportsLocalFiles;
-        SupportsElementBlocking = supportsElementBlocking;
-        SupportsPdfExport = supportsPdfExport;
-        SupportsWebArchiveExport = supportsWebArchiveExport;
-        SupportsPrinting = supportsPrinting;
-        SupportsPageQrCode = supportsPageQrCode;
-        SupportsExtensionPopupCycling = supportsExtensionPopupCycling;
-        SupportsExtensionSidePanels = supportsExtensionSidePanels;
         SupportsSpaceManager = supportsSpaceManager;
         SupportsLayoutEditor = supportsLayoutEditor;
         SupportsShortcutCustomization = supportsShortcutCustomization;
@@ -823,9 +679,7 @@ public sealed class DevicePlatform {
         SupportsStartingOnNewTab = supportsStartingOnNewTab;
         SupportsQuitConfirmation = supportsQuitConfirmation;
         HasCommandKey = hasCommandKey;
-        SupportsDataPortability = supportsDataPortability;
         CanRevokePreparedExportOnSpaceLock = canRevokePreparedExportOnSpaceLock;
-        SupportsEditingSearchProviders = supportsEditingSearchProviders;
         this.forcesSetup = forcesSetup;
         releaseLimits = new Dictionary<MemoryPressureLevel, Func<int, int>> {
             [MemoryPressureLevel.Warning] = warningReleaseLimit,

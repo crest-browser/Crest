@@ -13,7 +13,6 @@ public sealed partial class TabMenuAction {
         MenuLabel.SplitWithCurrentTab, symbol: "rectangle.split.2x1",
         (subject, _) => new JoinSplit(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Tab.Id,
             subject.Scope.ShownTabId ?? Guid.Empty, Index: null),
-        offers: subject => subject.Scope.Platform.SupportsSplitView,
         enables: subject => subject.Scope.ShownTabId is { } shown && shown != subject.Tab.Id);
 
     /// Moves the card one place to the person's left. The row stays while the

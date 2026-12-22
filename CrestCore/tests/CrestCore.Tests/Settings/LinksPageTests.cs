@@ -76,12 +76,9 @@ public sealed partial class BrowserContractsTests {
     [Theory]
     [InlineData("desktop")]
     [InlineData("windows")]
-    public void APlatformWithQuickWindowsOffersEveryDestinationAndKeepsTheQuickWindowByDefault(string platformName) {
-        var platform = DevicePlatform.Named(platformName)!;
-        Assert.Same(ExternalLinkDestination.QuickWindow, ExternalLinkDestination.QuickWindow.OpeningOn(platform));
-
+    public void EveryLinkDestinationIsOfferedAndTheQuickWindowIsTheDefault(string platformName) {
         // A device that never chose opens links from other apps in a Quick Window.
-        using var device = SettingsDevice(platform);
+        using var device = SettingsDevice(DevicePlatform.Named(platformName)!);
         var offered = Options(SettingsPage(device, SettingsDestination.Links), SettingsItem.ExternalLinkDestination);
         Assert.Equal(
             [.. ExternalLinkDestination.All.Select(destination => (SettingsText)new SettingsExternalLinkDestinationText(destination))],

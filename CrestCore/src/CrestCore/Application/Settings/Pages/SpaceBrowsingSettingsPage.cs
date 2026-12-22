@@ -49,8 +49,7 @@ internal sealed class SpaceBrowsingSettingsPage() : SettingsPageDescription(Sect
                 isOn: context => context.SpaceDownloads.AsksWhereToSave,
                 setting: (context, on) => new SetSpaceDownloads(context.SpaceDownloads with { AsksWhereToSave = on }),
                 offered: context => context.Platform.Downloads.AsksWhereToSave),
-            new SurfaceRowDescription(SettingsItem.DownloadLocation, SettingsSurface.DownloadLocation,
-                offered: context => context.Platform.Downloads.ChoosesSpaceFolder)
+            new SurfaceRowDescription(SettingsItem.DownloadLocation, SettingsSurface.DownloadLocation)
         ])
     ];
 
