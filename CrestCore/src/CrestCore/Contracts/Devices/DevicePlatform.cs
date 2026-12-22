@@ -52,8 +52,6 @@ public sealed class DevicePlatform {
         signInScope: KeptSignInScope,
         listsSystemPermissions: true,
         defaultBrowserRequest: DefaultBrowserRequest.Direct,
-        usesOptionKey: true,
-        usesTouchGuide: false,
         dragsSplitCards: true,
         setup: new SetupRules(
             holdsFirstWindow: true,
@@ -173,8 +171,6 @@ public sealed class DevicePlatform {
         signInScope: KeptSignInScope,
         listsSystemPermissions: false,
         defaultBrowserRequest: DefaultBrowserRequest.SystemSettings,
-        usesOptionKey: true,
-        usesTouchGuide: true,
         dragsSplitCards: false,
         setup: new SetupRules(
             holdsFirstWindow: false,
@@ -291,8 +287,6 @@ public sealed class DevicePlatform {
         signInScope: _ => PromptLabel.SignInScope,
         listsSystemPermissions: false,
         defaultBrowserRequest: DefaultBrowserRequest.SystemSettings,
-        usesOptionKey: false,
-        usesTouchGuide: false,
         dragsSplitCards: false,
         setup: new SetupRules(
             holdsFirstWindow: true,
@@ -511,14 +505,6 @@ public sealed class DevicePlatform {
     /// settings, where only the person may change it.
     internal DefaultBrowserRequest DefaultBrowserRequest { get; }
 
-    /// Whether the platform's modifier key for Clear All is Option rather than
-    /// Alt, so the Getting Started Clear lesson names the key the person has.
-    public bool UsesOptionKey { get; }
-
-    /// Whether Getting Started presents its touch lessons and touch buttons
-    /// rather than the pointer guide.
-    public bool UsesTouchGuide { get; }
-
     /// Whether holding Shift+Command lets a person drag Split View cards to
     /// rearrange them, which the Split View practice card describes only where
     /// the platform implements it.
@@ -600,7 +586,7 @@ public sealed class DevicePlatform {
         Func<bool, PromptLabel> signInScope,
         bool listsSystemPermissions,
         DefaultBrowserRequest defaultBrowserRequest,
-        bool usesOptionKey, bool usesTouchGuide, bool dragsSplitCards,
+        bool dragsSplitCards,
         SetupRules setup,
         PromptRules prompts,
         DownloadRules downloads,
@@ -657,8 +643,6 @@ public sealed class DevicePlatform {
         this.signInScope = signInScope;
         ListsSystemPermissions = listsSystemPermissions;
         DefaultBrowserRequest = defaultBrowserRequest;
-        UsesOptionKey = usesOptionKey;
-        UsesTouchGuide = usesTouchGuide;
         DragsSplitCards = dragsSplitCards;
         Setup = setup;
         Prompts = prompts;

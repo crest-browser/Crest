@@ -1,10 +1,10 @@
 namespace CrestCore.Contracts;
 
-/// A lesson of the Getting Started tabs chapter, as the Mac's
-/// `BrowserGettingStartedLesson` teaches it with a pointer and the touch guide
-/// teaches it with a finger: its number, titles, descriptions, action buttons,
-/// pointer hint and navigation neighbours. A lesson travels as its index in
-/// `All`, so `All` is append-only.
+/// A lesson of the Getting Started tabs chapter, as the Mac and desktop guides
+/// teach it with a pointer and the iPhone and iPad guide teaches it with a
+/// finger: its number, titles, descriptions, action buttons, pointer hint and
+/// navigation neighbours. Each guide draws its own wording. A lesson travels as
+/// its index in `All`, so `All` is append-only.
 public sealed class GuideLesson {
     #region Static Variables
 
@@ -93,12 +93,12 @@ public sealed class GuideLesson {
     [Localized]
     public string TouchTitle { get; }
 
-    /// The lesson's explanation in the pointer guide on platforms with Option.
+    /// The lesson's explanation in the pointer guide, naming Option.
     [Localized]
     public string Detail { get; }
 
-    /// The lesson's explanation in the pointer guide on platforms with Alt instead
-    /// of Option, or null when the wording does not name that modifier key.
+    /// The lesson's explanation in the desktop's pointer guide, naming Alt, or
+    /// null when the wording names no modifier key.
     [Localized]
     public string? AltKeyDetail { get; }
 
@@ -153,36 +153,6 @@ public sealed class GuideLesson {
 
     /// The lesson with spelling `name`, or null when none matches.
     public static GuideLesson? Named(string? name) => All.FirstOrDefault(lesson => lesson.Name == name);
-
-    /// The lesson after this one, or null on the last lesson.
-    public GuideLesson? Next() => Named(NextName);
-
-    /// The lesson before this one, or null on the first lesson.
-    public GuideLesson? Previous() => Named(PreviousName);
-
-    /// The title this lesson shows on `platform`.
-    public string TitleFor(DevicePlatform platform) {
-        ArgumentNullException.ThrowIfNull(platform);
-        return platform.UsesTouchGuide ? TouchTitle : Title;
-    }
-
-    /// The description this lesson shows on `platform`.
-    public string DetailFor(DevicePlatform platform) {
-        ArgumentNullException.ThrowIfNull(platform);
-        return platform.UsesTouchGuide ? TouchDetail : platform.UsesOptionKey ? Detail : AltKeyDetail ?? Detail;
-    }
-
-    /// The action buttons this lesson offers on `platform`.
-    public IReadOnlyList<PracticeAction> ActionsFor(DevicePlatform platform) {
-        ArgumentNullException.ThrowIfNull(platform);
-        return platform.UsesTouchGuide ? TouchActions : Actions;
-    }
-
-    /// The hint shown beside this lesson on `platform`, or null when none applies.
-    public string? HintFor(DevicePlatform platform) {
-        ArgumentNullException.ThrowIfNull(platform);
-        return platform.UsesTouchGuide ? null : PointerHint;
-    }
 
     #endregion
 }

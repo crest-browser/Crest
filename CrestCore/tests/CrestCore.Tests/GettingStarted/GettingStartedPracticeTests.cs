@@ -9,9 +9,8 @@ namespace CrestCore.Tests;
 public sealed class GettingStartedPracticeTests {
     #region Actions - Practice Actions
 
-    /// Each practice action leaves the exact workspace state the Mac's
-    /// `BrowserGettingStartedLessonActions` and `BrowserGettingStartedPractice`
-    /// leave, and re-running idempotent actions emits no further changes.
+    /// Each practice action leaves the exact workspace state every guide
+    /// teaches, and re-running idempotent actions emits no further changes.
     [Fact]
     public void PracticeActionsLeaveMacStateAndAreIdempotent() {
         using var app = NewApp();
