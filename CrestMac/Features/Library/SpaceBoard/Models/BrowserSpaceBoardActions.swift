@@ -90,14 +90,14 @@ struct BrowserSpaceBoardActions {
         browser.spaceModels.count > 1 && !browser.isDeleting(spaceID)
     }
 
-    /// Asks to delete the Space, as its plan describes, before it goes with
+    /// Asks to delete the Space, as the core puts it, before it goes with
     /// its data.
     func deleteSpace(_ spaceID: UUID) {
         guard canDelete(spaceID) else { return }
         requestDeletion(BrowserSpaceDeletionRequest(spaceID: spaceID))
     }
 
-    /// Asks to delete what `request` names, as its plan describes.
+    /// Asks to delete what `request` names, as the core puts it.
     func requestDeletion(_ request: BrowserSpaceDeletionRequest) {
         model.spaceManager.pendingDeletion = request
     }
@@ -115,15 +115,17 @@ struct BrowserSpaceBoardActions {
         let order = placement.order + browser.spaceModels.map(\.id).filter { !placement.order.contains($0) }
         if let primaryID = placement.joins, let space = browser.spaceModel(spaceID),
             let primary = browser.spaceModel(primaryID),
-            let change = BrowserSpaceGroupChange.joining(space, into: primary, in: browser)
+            var change = BrowserSpaceGroupChange.joining(space, into: primary, in: browser)
         {
-            model.spaceBoardDrag?.pendingGroupChange = change.followed { $0.orderSpaces(order) }
+            change.followUp = { $0.orderSpaces(order) }
+            model.spaceBoardDrag?.pendingGroupChange = change
             return
         }
         if let id = placement.separates, let space = browser.spaceModel(id),
-            let change = BrowserSpaceGroupChange.separating(space, in: browser)
+            var change = BrowserSpaceGroupChange.separating(space, in: browser)
         {
-            model.spaceBoardDrag?.pendingGroupChange = change.followed { $0.orderSpaces(order) }
+            change.followUp = { $0.orderSpaces(order) }
+            model.spaceBoardDrag?.pendingGroupChange = change
             return
         }
         guard order != browser.spaceModels.map(\.id) else { return }

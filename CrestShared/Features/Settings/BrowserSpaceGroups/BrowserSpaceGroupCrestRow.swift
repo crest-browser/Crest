@@ -37,7 +37,7 @@ struct BrowserSpaceGroupCrestRow: View {
     }
 
     var body: some View {
-        let members = browser.groupMembers(of: space)
+        let members = space.groupMembers
         let style = shapedStyle
         HStack(spacing: CrestSpacing.small) {
             HStack(spacing: 0) {
@@ -49,7 +49,7 @@ struct BrowserSpaceGroupCrestRow: View {
             .background {
                 CrestSpaceIconPickerShape(style: style).fill(tone.wellColor)
             }
-            if !browser.isPrivateBrowsing, let last = members.last {
+            if !browser.isPrivateBrowsing, let last = members.last, !browser.isDeleting(last.id) {
                 Button("New Sub-Space", systemImage: "plus") { addSubSpace(last.id) }
                     .labelStyle(.iconOnly)
                     .buttonStyle(CrestChromeButtonStyle(controlSize: CGSize(width: style.height, height: style.height)))

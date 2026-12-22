@@ -14,10 +14,10 @@ struct BrowserSpaceDeletionSection: View {
         let plan = BrowserSpaceDeletionPlan(BrowserSpaceDeletionRequest(spaceID: spaceID), in: browser)
         Section {
             // A primary that leads Sub-Spaces names the one that takes its group over.
-            if let plan, !plan.successors.isEmpty {
+            if let plan, !plan.asked.successors.isEmpty {
                 Picker("Keeps the Group", selection: successor(in: plan)) {
-                    ForEach(plan.successors) { space in
-                        Text(space.settings.name).tag(Optional(space.id))
+                    ForEach(plan.asked.successors, id: \.spaceID) { successor in
+                        Text(successor.name).tag(Optional(successor.spaceID))
                     }
                 }
                 .accessibilityIdentifier("space-deletion-successor")
@@ -50,18 +50,18 @@ struct BrowserSpaceDeletionSection: View {
                 .accessibilityIdentifier("space-deletion-disclosure")
         }
         .alert(
-            plan?.title ?? "",
+            plan?.asked.question.title ?? "",
             isPresented: $isConfirmingDeletion,
             presenting: plan
         ) { plan in
-            Button(plan.confirmation, role: .destructive) {
+            Button(plan.asked.question.confirmTitle, role: .destructive) {
                 deleteSpace(plan)
             }
             .accessibilityIdentifier("confirm-delete-space")
 
             Button("Cancel", role: .cancel) {}
         } message: { plan in
-            Text(plan.message)
+            Text(plan.asked.question.message)
         }
     }
 
@@ -73,8 +73,8 @@ struct BrowserSpaceDeletionSection: View {
     private func successor(in plan: BrowserSpaceDeletionPlan) -> Binding<UUID?> {
         Binding(
             get: {
-                successorID.flatMap { id in plan.successors.contains { $0.id == id } ? id : nil }
-                    ?? plan.successors.first?.id
+                successorID.flatMap { id in plan.asked.successors.contains { $0.spaceID == id } ? id : nil }
+                    ?? plan.asked.successors.first?.spaceID
             },
             set: { successorID = $0 })
     }
@@ -88,7 +88,7 @@ struct BrowserSpaceDeletionSection: View {
             return String(
                 localized: "Deletes this Sub-Space’s tabs. Its group keeps its sign-ins, history and passwords.")
         }
-        if plan?.successors.isEmpty == false {
+        if plan?.asked.successors.isEmpty == false {
             return String(
                 localized: """
                     Deletes this Space’s tabs. The Space chosen above keeps its group’s sign-ins, history and \
