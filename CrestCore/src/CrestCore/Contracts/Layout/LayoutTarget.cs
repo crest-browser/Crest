@@ -1,9 +1,10 @@
 namespace CrestCore.Contracts;
 
 /// Where a piece lands in a layout: down a side's column, into a row, in a
-/// new row of a bar, on an edge that is closed, in a corner, among the
-/// buttons the address field holds, or in the tray, which takes it out. Each target puts a piece in its place itself, so an
-/// editor names one and the layout does the rest.
+/// new row of a bar, on an edge that is closed, in a corner or on its
+/// handle, among the buttons the address field holds, or in the tray, which
+/// takes it out. Each target puts a piece in its place itself, so an editor
+/// names one and the layout does the rest.
 [ContractUnion(HasVisitor = true)]
 public abstract record LayoutTarget {
     #region Abstract Methods
@@ -124,6 +125,26 @@ public sealed record LayoutCornerTarget(LayoutCorner Corner, int Index) : Layout
         var placed = piece.Component.Landing(new(InSideColumn: false, InRail: false, cells, SideWidth: null), facts);
         return layout.Giving(Corner, LayoutCornerOwner.Own).Revising(Corner,
             corner => corner with { Items = DeviceLayout.Inserting(corner.Items, placed, Index) });
+    }
+
+    #endregion
+}
+
+/// The handle of the corner `Corner`: the corner made one of its own, the
+/// piece after whatever it holds then, the side's window buttons included
+/// where they come with it.
+public sealed record LayoutCornerHandleTarget(LayoutCorner Corner) : LayoutTarget {
+    #region Variables
+
+    internal override LayoutEdge? Along => null;
+
+    #endregion
+
+    #region Actions - Placing
+
+    internal override DeviceLayout Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, int? cells) {
+        var own = layout.Giving(Corner, LayoutCornerOwner.Own);
+        return new LayoutCornerTarget(Corner, own.Corner(Corner).Items.Count).Receiving(piece, own, facts, cells);
     }
 
     #endregion

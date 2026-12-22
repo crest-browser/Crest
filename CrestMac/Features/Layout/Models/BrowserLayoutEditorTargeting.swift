@@ -60,7 +60,7 @@ struct BrowserLayoutEditorTargeting {
             for corner in frame.handledCorners {
                 let handle = frame.handle(of: corner)
                 if hypot(point.x - handle.x, point.y - handle.y) <= Self.handleReach, !holdsOwn(corner) {
-                    return .corner(corner, index: Int.max)
+                    return .cornerHandle(corner)
                 }
             }
             for corner in frame.handledCorners where frame.owners[corner] == .own {

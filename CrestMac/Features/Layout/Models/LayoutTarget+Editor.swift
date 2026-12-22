@@ -7,12 +7,26 @@ extension LayoutTarget {
     @MainActor
     private struct EdgeReader: LayoutTargetVisitor {
         func layoutColumnTarget(_ value: LayoutColumnTarget) -> LayoutEdge? { value.edge }
+        func layoutCornerHandleTarget(_ value: LayoutCornerHandleTarget) -> LayoutEdge? { nil }
         func layoutCornerTarget(_ value: LayoutCornerTarget) -> LayoutEdge? { nil }
         func layoutFieldTarget(_ value: LayoutFieldTarget) -> LayoutEdge? { nil }
         func layoutNewRowTarget(_ value: LayoutNewRowTarget) -> LayoutEdge? { value.edge }
         func layoutOpenEdgeTarget(_ value: LayoutOpenEdgeTarget) -> LayoutEdge? { value.edge }
         func layoutRowTarget(_ value: LayoutRowTarget) -> LayoutEdge? { value.edge }
         func layoutTrayTarget(_ value: LayoutTrayTarget) -> LayoutEdge? { nil }
+    }
+
+    /// Reads the corner a target is, in it or on its handle.
+    @MainActor
+    private struct CornerReader: LayoutTargetVisitor {
+        func layoutColumnTarget(_ value: LayoutColumnTarget) -> LayoutCorner? { nil }
+        func layoutCornerHandleTarget(_ value: LayoutCornerHandleTarget) -> LayoutCorner? { value.corner }
+        func layoutCornerTarget(_ value: LayoutCornerTarget) -> LayoutCorner? { value.corner }
+        func layoutFieldTarget(_ value: LayoutFieldTarget) -> LayoutCorner? { nil }
+        func layoutNewRowTarget(_ value: LayoutNewRowTarget) -> LayoutCorner? { nil }
+        func layoutOpenEdgeTarget(_ value: LayoutOpenEdgeTarget) -> LayoutCorner? { nil }
+        func layoutRowTarget(_ value: LayoutRowTarget) -> LayoutCorner? { nil }
+        func layoutTrayTarget(_ value: LayoutTrayTarget) -> LayoutCorner? { nil }
     }
 
     // MARK: - Static Variables
@@ -26,11 +40,9 @@ extension LayoutTarget {
     /// address field.
     @MainActor var edge: LayoutEdge? { visit(with: EdgeReader()) }
 
-    /// The corner the target is, or nil for any other.
-    var corner: LayoutCorner? {
-        guard case .layoutCornerTarget(let target) = self else { return nil }
-        return target.corner
-    }
+    /// The corner the target is, in it or on its handle, or nil for any
+    /// other.
+    @MainActor var corner: LayoutCorner? { visit(with: CornerReader()) }
 
     /// The address field the target puts a button in, or nil for any other.
     var field: UUID? {
@@ -64,6 +76,12 @@ extension LayoutTarget {
     /// piece at `index`.
     static func corner(_ corner: LayoutCorner, index: Int) -> LayoutTarget {
         .layoutCornerTarget(LayoutCornerTarget(corner: corner, index: index))
+    }
+
+    /// The handle of the corner `corner`, made one of its own, after
+    /// whatever it holds then.
+    static func cornerHandle(_ corner: LayoutCorner) -> LayoutTarget {
+        .layoutCornerHandleTarget(LayoutCornerHandleTarget(corner: corner))
     }
 
     /// Among the buttons the address field `field` holds, at its start when
