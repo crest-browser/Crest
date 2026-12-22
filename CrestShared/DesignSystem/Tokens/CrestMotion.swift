@@ -53,6 +53,8 @@ enum CrestMotion {
     static let onboardingBackdropChange = DesignMotion.onboardingBackdropChange.animation
     static let onboardingSheet = DesignMotion.onboardingSheet.animation
     static let onboardingHandOver = DesignMotion.onboardingHandOver.animation
+    static let setupChips = DesignMotion.setupChips.animation
+    static let setupChipFeedback = DesignMotion.setupChipFeedback.animation
 
     static let navigation = DesignMotion.navigation.animation
     static let contentNavigation = DesignMotion.contentNavigation.animation
@@ -75,6 +77,7 @@ enum CrestMotion {
     static let selectionGlide = DesignMotion.selectionGlide.animation
     static let utilityFanReveal = DesignMotion.utilityFanReveal.animation
     static let spaceManagerFocus = DesignMotion.spaceManagerFocus.animation
+    static let tabPreview = DesignMotion.tabPreview.animation
 
     static let peekEntrance = DesignMotion.peekEntrance.animation
     static let quickPeekEntrance = DesignMotion.peekScrim.animation
@@ -102,6 +105,7 @@ enum CrestMotion {
     static let spaceBoardDealSpring = DesignMotion.spaceBoardDeal.spring
     static let spaceManagerCrossfadeSpring = DesignMotion.spaceManagerCrossfade.spring
     static let spaceManagerFocusSpring = DesignMotion.spaceManagerFocus.spring
+    static let tabPreviewSpring = DesignMotion.tabPreview.spring
 
     // MARK: - Lengths
 

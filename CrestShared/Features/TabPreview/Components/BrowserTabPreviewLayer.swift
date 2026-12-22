@@ -95,8 +95,6 @@ private struct BrowserTabPreviewCardSlot: View {
     private static let estimatedCardSize = CGSize(width: BrowserTabPreviewSurface.width, height: 220)
     /// The widest a held card grows across a narrow window.
     private static let heldMaximumWidth: CGFloat = 360
-    /// How the card grows out of its row.
-    private static let opening = Spring(duration: 0.22, bounce: 0.12)
 
     // MARK: - Variables
 
@@ -151,7 +149,7 @@ private struct BrowserTabPreviewCardSlot: View {
     /// How long the card takes to settle once it shows: the time its
     /// opening takes, or none where it only fades in.
     private var openingTime: Duration {
-        reduceMotion ? .zero : .seconds(Self.opening.settlingDuration)
+        reduceMotion ? .zero : .seconds(CrestMotion.tabPreviewSpring.settlingDuration)
     }
 
     /// The tab's card, or the folder's.
@@ -226,7 +224,7 @@ private struct BrowserTabPreviewCardSlot: View {
         let growth = AnyTransition.modifier(
             active: BrowserTabPreviewGrowth(progress: 0, anchor: placement.anchor, origin: placement.origin),
             identity: BrowserTabPreviewGrowth(progress: 1, anchor: placement.anchor, origin: placement.origin))
-        return .asymmetric(insertion: growth.combined(with: .opacity).animation(.spring(Self.opening)), removal: fade)
+        return .asymmetric(insertion: growth.combined(with: .opacity).animation(CrestMotion.tabPreview), removal: fade)
     }
 }
 
