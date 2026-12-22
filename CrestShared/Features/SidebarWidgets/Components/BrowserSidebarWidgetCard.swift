@@ -10,8 +10,11 @@ struct BrowserSidebarWidgetCard: View {
     let activateMediaSession: (BrowserTabRuntimeAssignment) -> Void
     let ownerFaviconData: (BrowserTabRuntimeAssignment) -> Data?
 
+    @State private var isHovering = false
+
     var body: some View {
         presentation
+            .environment(\.browserSidebarWidgetCardIsHovered, isHovering && depth == 0)
             .padding(CrestSpacing.medium)
             .frame(maxWidth: .infinity, alignment: .top)
             .frame(height: fixedHeight, alignment: .top)
@@ -20,29 +23,15 @@ struct BrowserSidebarWidgetCard: View {
             .clipShape(BrowserSidebarWidgetDeckStyle.cardShape)
             .modifier(BrowserSidebarWidgetCardChrome(depth: depth))
             .contentShape(BrowserSidebarWidgetDeckStyle.cardShape)
+            .onHover { isHovering = $0 }
             .accessibilityElement(children: .contain)
     }
 
-    @ViewBuilder
     private var presentation: some View {
-        switch instance.presentation {
-        case .nowPlaying(let session):
-            BrowserNowPlayingSidebarWidget(
-                instance: instance,
-                session: session,
-                faviconData: ownerFaviconData(session.owner),
-                perform: perform,
-                activate: activateMediaSession
-            )
-        case .softwareUpdate(let update):
-            BrowserSoftwareUpdateSidebarWidget(
-                instance: instance,
-                update: update,
-                perform: perform
-            )
-        }
+        BrowserSidebarWidgetCardContent(
+            instance: instance, perform: perform, activateMediaSession: activateMediaSession,
+            ownerFaviconData: ownerFaviconData)
     }
-
 }
 
 /// Fades rear-card controls before the clipping edge.

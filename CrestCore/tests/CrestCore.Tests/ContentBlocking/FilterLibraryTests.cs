@@ -26,8 +26,9 @@ public sealed partial class FilterLibraryTests {
         public readonly BlockingCollection<ContentRuleListSet> Announced = new();
         public readonly FilterLibrary Filters;
 
-        public Library(IReadOnlyList<string>? languages = null, DevicePlatform? platform = null, string? resourcesDigest = null) {
-            Filters = new(null, platform ?? DevicePlatform.Desktop, languages ?? ["en-US"], () => new FilterPreferences(Level, Choices, CustomLists, CustomFilters, CleansCopiedLinks: false), change => {
+        public Library(IReadOnlyList<string>? languages = null, DevicePlatform? platform = null, string? resourcesDigest = null,
+            string? storageDirectory = null) {
+            Filters = new(storageDirectory, platform ?? DevicePlatform.Desktop, languages ?? ["en-US"], () => new FilterPreferences(Level, Choices, CustomLists, CustomFilters, CleansCopiedLinks: false), change => {
                 if (change is ContentRuleListsChanged changed) Announced.Add(changed.Lists);
             }, Clock, resourcesDigest: resourcesDigest);
         }
@@ -158,6 +159,39 @@ public sealed partial class FilterLibraryTests {
         var refused = library.Filters.States().Lists.Single(state => state.List == FilterList.EasyList);
         Assert.True(refused.IsFailing);
         Assert.Equal(held, refused.UpdatedAt);
+    }
+
+    [Fact]
+    public void ADownloadTheDeviceCannotWriteLeavesTheCopyItHoldsAndIsTriedAgain() {
+        var storage = Directory.CreateTempSubdirectory("crest-filter-library-");
+        var library = new Library(storageDirectory: storage.FullName);
+        try {
+            var easyList = FilterLibrary.IdOf(FilterList.EasyList);
+            string copy = Path.Combine(storage.FullName, "ContentFilter", "lists", "easylist.txt");
+            library.Filters.Due();
+            Assert.True(library.Filters.Fetched(easyList, "||first.example^", null, null));
+            var held = library.Filters.States().Lists.Single(state => state.List == FilterList.EasyList).UpdatedAt;
+
+            // A folder where the new copy is written makes the write fail, as
+            // storage that refuses it would.
+            Directory.CreateDirectory(copy + ".pending");
+            library.Clock.Now = Start + TimeSpan.FromHours(30);
+            Assert.True(library.Filters.Fetched(easyList, "||second.example^", null, null));
+            var refused = library.Filters.States().Lists.Single(state => state.List == FilterList.EasyList);
+            Assert.True(refused.IsFailing);
+            Assert.Equal(held, refused.UpdatedAt);
+            Assert.Equal("||first.example^", File.ReadAllText(copy));
+
+            Directory.Delete(copy + ".pending");
+            library.Clock.Now += TimeSpan.FromMinutes(31);
+            Assert.Contains(library.Filters.Due(), fetch => fetch.Id == easyList);
+            Assert.True(library.Filters.Fetched(easyList, "||second.example^", null, null));
+            Assert.False(library.Filters.States().Lists.Single(state => state.List == FilterList.EasyList).IsFailing);
+            Assert.Equal("||second.example^", File.ReadAllText(copy));
+        } finally {
+            library.Filters.Stop();
+            storage.Delete(recursive: true);
+        }
     }
 
     [Fact]

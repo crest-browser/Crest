@@ -96,6 +96,14 @@ internal sealed record DeviceRecords(IReadOnlyList<SavedWindow> Windows, IReadOn
     /// How Crest looks on this device.
     public DeviceAppearance Appearance { get; init; } = DeviceAppearance.Default;
 
+    /// How this device lays out a window's chrome, or null until it keeps a
+    /// layout of its own.
+    public DeviceLayout? Layout { get; init; }
+
+    /// What the store held for each layout item, by identity, as the device
+    /// read it when it started.
+    internal DeviceLayoutItems LayoutItems { get; init; } = DeviceLayoutItems.None;
+
     #endregion
 
     #region Actions - Adoption

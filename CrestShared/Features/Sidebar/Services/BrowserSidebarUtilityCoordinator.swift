@@ -15,6 +15,9 @@ struct BrowserSidebarUtilityCoordinator {
     let downloadCenter: BrowserDownloadCenter
     let spaceAccess: BrowserSpaceAccessController
     let platformActions: BrowserSidebarUtilityPlatformActions
+    /// Whether the window shows the pane the utility surfaces open in; a
+    /// window without it acknowledges no download nobody saw.
+    var showsUtilityPane: @MainActor () -> Bool = { true }
 
     var selectedDownloads: [DownloadState] {
         guard let space = browser.shownSpace, !spaceAccess.isLocked(space) else { return [] }
@@ -32,7 +35,9 @@ struct BrowserSidebarUtilityCoordinator {
     }
 
     func acknowledgeDownloads(ifPresented surface: BrowserUtilitySurface?) {
-        guard surface?.reads(.downloads) == true, let space = browser.shownSpace, !spaceAccess.isLocked(space) else {
+        guard surface?.reads(.downloads) == true, showsUtilityPane(), let space = browser.shownSpace,
+            !spaceAccess.isLocked(space)
+        else {
             return
         }
         downloadCenter.acknowledgeItems(for: space.profileID)

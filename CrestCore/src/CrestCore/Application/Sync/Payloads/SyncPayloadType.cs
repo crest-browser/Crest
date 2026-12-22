@@ -37,6 +37,11 @@ internal abstract class SyncPayloadType {
     /// `SyncPayload.AddedField`.
     public virtual IReadOnlyList<SyncPayload.AddedField> Added => [];
 
+    /// Whether `value` holds a field that a session of the synced fields
+    /// `version` could not; see `StoredSessionCodec.SyncedFieldsVersion`.
+    public virtual bool HoldsAdded(JsonObject value, int version) =>
+        Added.Any(field => field.Since > version && value[field.Name] is not null);
+
     #endregion
 
     #region Constructors
@@ -192,6 +197,9 @@ internal abstract class SyncPayloadType {
                 LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.IconModifiedAt, StoredSessionCodec.Key.CustomIconSymbol);
                 LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.TintModifiedAt, StoredSessionCodec.Key.Tint);
                 LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.CollapseModifiedAt, StoredSessionCodec.Key.IsCollapsed);
+                LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.CompactModifiedAt, StoredSessionCodec.Key.IsCompact);
+                LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.IconCollapseModifiedAt,
+                    StoredSessionCodec.Key.IsCollapsedToIcons);
             }
             return (JsonNode)group;
         }).ToArray());
@@ -213,6 +221,9 @@ internal abstract class SyncPayloadType {
 
     private sealed class SpaceType() : SyncPayloadType(SyncRecordKind.Space, SpacePayload.Read) {
         public override bool SyncsUnder(JsonNode preferences, JsonObject value) => true;
+
+        public override bool HoldsAdded(JsonObject value, int version) => value[StoredSessionCodec.Key.SplitGroups] is JsonArray groups
+            && groups.Any(group => group is not null && SplitGroupPayload.HoldsAdded(group, version));
 
         /// A Space merges each choice someone made with a clock to its later
         /// side, and its splits' metadata field by field.

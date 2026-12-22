@@ -18,6 +18,7 @@ struct BrowserTabPreviewSource: ViewModifier {
 
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction: BrowserSidebarInteractionState?
     @Environment(\.browserTabPreviewState) private var previewOverride
+    @Environment(\.browserTabPreviewStandsInBar) private var standsInBar
     @State private var internalPointerOver = false
     /// The tab or folder as it was reported entered, until it is reported
     /// left.
@@ -103,6 +104,7 @@ struct BrowserTabPreviewSource: ViewModifier {
         guard isRested, let preview, let context, !frame.isEmpty else { return }
         var target = BrowserTabPreviewTarget(subject: subject, context: context, frame: frame)
         target.isRestedByPointer = !isRestedByKeyboard
+        target.standsInBar = standsInBar
         if entered == target.key {
             preview.move(target)
         } else {
@@ -123,6 +125,9 @@ extension EnvironmentValues {
     /// The preview the rows under this view report to in place of their
     /// window's, as a folder card's rows report to that card's own.
     @Entry var browserTabPreviewState: BrowserTabPreviewState? = nil
+    /// Whether the rows and tiles here stand in a bar along the page's top
+    /// or bottom, whose cards open off the bar.
+    @Entry var browserTabPreviewStandsInBar = false
 }
 
 extension View {

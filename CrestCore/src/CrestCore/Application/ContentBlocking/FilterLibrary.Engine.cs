@@ -147,8 +147,8 @@ internal sealed partial class FilterLibrary {
                 built = ContentFilter.Compile(chosen, added, resources);
                 SaveEngine(key, built);
             }
-        } catch (Exception error) when (error is InvalidOperationException or IOException or UnauthorizedAccessException
-            or DllNotFoundException or EntryPointNotFoundException) {
+        } catch (Exception error) when (error is InvalidOperationException or DllNotFoundException or EntryPointNotFoundException
+            || IsDeviceFailure(error)) {
             built?.Dispose();
             built = null;
         } finally {

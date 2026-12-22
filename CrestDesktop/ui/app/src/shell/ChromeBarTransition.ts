@@ -5,7 +5,7 @@ import { motion as tokens } from "@crest/design";
 import { Presence } from "../animation/Presence";
 import { Timed } from "../animation/Timed";
 
-/** The address and navigation glides of BrowserWindowChromeMorph. */
+/** The glides of the address and navigation as the address bar changes places. */
 export class ChromeBarTransition {
     // #region Actions - Placement
 
