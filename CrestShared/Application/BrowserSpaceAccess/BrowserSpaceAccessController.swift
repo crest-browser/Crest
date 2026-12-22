@@ -71,10 +71,6 @@ final class BrowserSpaceAccessController {
         isAuthenticating(space.assignment)
     }
 
-    func isAuthenticating(_ space: SpaceModel) -> Bool {
-        isAuthenticating(BrowserSpaceRuntimeAssignment(space: space))
-    }
-
     private func isAuthenticating(_ assignment: BrowserSpaceRuntimeAssignment) -> Bool {
         access(of: assignment.spaceID)?.isAuthenticating == true
     }

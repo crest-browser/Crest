@@ -11,7 +11,6 @@ struct BrowserSavedCard: Identifiable, Equatable, Sendable {
     let lastFour: String
     let expiryMonth: Int
     let expiryYear: Int
-    let updatedAt: Date
 
     /// The card as the person names it: its nickname, or its network and
     /// last four.
@@ -159,7 +158,7 @@ private struct StoredCardMetadata: Codable {
     var card: BrowserSavedCard? {
         BrowserSavedCard(
             id: id, nickname: nickname, network: CardNetwork.named(network) ?? .unknown, lastFour: lastFour,
-            expiryMonth: expiryMonth, expiryYear: expiryYear, updatedAt: updatedAt)
+            expiryMonth: expiryMonth, expiryYear: expiryYear)
     }
 }
 

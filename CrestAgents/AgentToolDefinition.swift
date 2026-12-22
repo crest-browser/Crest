@@ -232,10 +232,4 @@ struct AgentToolDefinition: Sendable {
             ]),
         ])
     }
-
-    // MARK: - Actions - Lookup
-
-    static func named(_ name: String) -> Self? {
-        all.first { $0.name == name }
-    }
 }

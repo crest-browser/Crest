@@ -19,10 +19,6 @@ extension SpaceBranding {
         color(for: .accent) ?? backgroundColor
     }
 
-    var secondaryColor: BrandColor {
-        color(for: .pattern) ?? primaryColor
-    }
-
     // MARK: - Actions - Text
 
     /// The tone that reads best over the colors the sidebar paints, unless

@@ -12,40 +12,6 @@ final class BrowserCredentialSavePromptModel {
 
     @ObservationIgnored private var candidateID: UUID?
 
-    var confirmationAction: BrowserCredentialSavePromptAction? {
-        switch phase {
-        case .create:
-            .create
-        case .update:
-            .update
-        case .saving(let action):
-            action
-        case .failed(.commit(let action)):
-            action
-        case .preparing, .alreadyStored, .saved, .failed(.preparation):
-            nil
-        }
-    }
-
-    var isBusy: Bool {
-        if systemPasswordOfferPhase == .offering {
-            return true
-        }
-        return switch phase {
-        case .preparing, .saving:
-            true
-        case .create, .update, .alreadyStored, .saved, .failed:
-            false
-        }
-    }
-
-    var hasFailure: Bool {
-        if case .failed = phase {
-            return true
-        }
-        return false
-    }
-
     func prepare(
         candidate: BrowserCredentialSaveCandidate,
         in spaceID: UUID,

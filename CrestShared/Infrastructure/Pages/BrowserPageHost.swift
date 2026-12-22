@@ -140,10 +140,10 @@ final class BrowserPageHost {
     /// gives it; nil when the tab has no page of the Space and profile
     /// `assignment` names, or it went while the icon loaded.
     func pullFavicon(
-        for tabID: UUID, matching assignment: BrowserSpaceRuntimeAssignment? = nil
+        for tabID: UUID, matching assignment: BrowserSpaceRuntimeAssignment
     ) async -> (data: Data, iconAccent: BrowserTabIconAccent?)? {
         guard let page = runtimes[tabID]?.page,
-            assignment.map({ serves(page, tabID: tabID, spaceID: $0.spaceID, profileID: $0.profileID) }) ?? true,
+            serves(page, tabID: tabID, spaceID: assignment.spaceID, profileID: assignment.profileID),
             let data = await page.pullFavicon(),
             runtimes[tabID]?.page === page
         else { return nil }
@@ -354,16 +354,6 @@ final class BrowserPageHost {
         return true
     }
 
-    /// Releases a Space's resident and leased pages without keeping their
-    /// state. Switching or locking a Space keeps its pages resident.
-    func unloadPages(in spaceID: UUID) {
-        let nativeTabIDs = nativeTabs.tabIDs(in: spaceID)
-        nativeTabs.remove(in: spaceID)
-        let tabIDs = Set(runtimes.compactMap { $0.value.page.spaceID == spaceID ? $0.key : nil })
-        releasePages(for: tabIDs.union(nativeTabIDs))
-        releaseTransientPages(in: spaceID)
-    }
-
     /// Lets go of the tab's page and native content, keeping its engine state
     /// when `preservingTabState`.
     func evictPage(_ tabID: UUID, preservingTabState: Bool = true) {
@@ -464,11 +454,6 @@ final class BrowserPageHost {
 
     // MARK: - Actions - Leases
 
-    var retainedTransientPageCount: Int {
-        pruneTransientLeases()
-        return transientLeases.values.compactMap(\.value).filter { $0.page != nil }.count
-    }
-
     /// The Peek's lease for `request`: the one it already holds while it can
     /// still show its page, or a new one `makeLease` opens.
     func peekPageLease(
@@ -555,11 +540,6 @@ final class BrowserPageHost {
         else { return false }
         transientLeases.removeValue(forKey: entry.key)
         return true
-    }
-
-    /// Whether a lease holds `page`.
-    func leases(_ page: BrowserPlatformPage) -> Bool {
-        transientLeases.values.contains { $0.value?.page === page }
     }
 
     /// Every live lease.

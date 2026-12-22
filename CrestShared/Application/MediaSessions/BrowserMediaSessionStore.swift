@@ -185,22 +185,6 @@ final class BrowserMediaSessionStore: BrowserSidebarWidgetEventSource {
         return decision
     }
 
-    func invalidate(
-        owner: BrowserTabRuntimeAssignment,
-        endpoint: any BrowserMediaSessionCommandEndpoint
-    ) {
-        let endpointID = ObjectIdentifier(endpoint)
-        let matching = ownersByID.keys.filter { id in
-            guard ownersByID[id] == owner,
-                let existing = endpointsByID[id]?.value
-            else { return false }
-            return ObjectIdentifier(existing) == endpointID
-        }
-        guard !matching.isEmpty else { return }
-        for id in matching { retire(id) }
-        publishIfChanged()
-    }
-
     func invalidate(endpoint: any BrowserMediaSessionCommandEndpoint) {
         let endpointID = ObjectIdentifier(endpoint)
         let matching: [BrowserMediaSessionID] = endpointsByID.compactMap {

@@ -25,7 +25,7 @@ final class BrowserPeekModelTests: XCTestCase {
             XCTAssertNotNil(space.shownTab(pin.id))
             let request = BrowserPeekRequest(
                 url: blank, sourceTabID: pin.id, sourceTitle: pin.title,
-                spaceAssignment: BrowserSpaceRuntimeAssignment(space: space), trigger: .modifierClick)
+                spaceAssignment: BrowserSpaceRuntimeAssignment(space: space))
             coordinator.presentPeek(request)
             return try XCTUnwrap(pages.makePeekPageLease(request: request, in: space, onDownloadOnlyNavigation: {}))
         }
@@ -115,8 +115,7 @@ final class BrowserPeekModelTests: XCTestCase {
             url: try XCTUnwrap(URL(string: "about:blank")),
             sourceTabID: sourceTabID,
             sourceTitle: source.settings.name,
-            spaceAssignment: BrowserSpaceRuntimeAssignment(space: source),
-            trigger: .modifierClick
+            spaceAssignment: BrowserSpaceRuntimeAssignment(space: source)
         )
         let coordinator = BrowserTransientBrowsingCoordinator()
         coordinator.presentPeek(request)

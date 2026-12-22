@@ -101,7 +101,7 @@ struct BrowserPageContextMenuAction {
             page.openPeek(
                 BrowserPeekRequest(
                     url: linkURL, sourceTabID: context.tabID, sourceTitle: context.title,
-                    spaceAssignment: context.assignment, trigger: .contextMenu))
+                    spaceAssignment: context.assignment))
             return true
         }
     }

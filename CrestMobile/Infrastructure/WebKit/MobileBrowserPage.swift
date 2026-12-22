@@ -1154,7 +1154,6 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
             downloadSourceStore.record(
                 BrowserDownloadSourceCapture(
                     destinationURL: destinationURL,
-                    normalizedSourceRect: normalizedSourceRect,
                     normalizedTouchPoint:
                         event.normalizedTouchPoint
                         ?? CGPoint(

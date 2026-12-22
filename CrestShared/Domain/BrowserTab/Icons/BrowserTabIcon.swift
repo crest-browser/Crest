@@ -1,10 +1,6 @@
 import Foundation
 
 struct BrowserTabIconAccent: Codable, Equatable, Hashable, Sendable {
-    // MARK: - Static Variables
-
-    static let white = BrowserTabIconAccent(red: 1, green: 1, blue: 1)
-
     // MARK: - Variables
 
     var red: Double

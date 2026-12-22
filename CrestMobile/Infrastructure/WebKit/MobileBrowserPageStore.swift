@@ -412,7 +412,7 @@ final class MobileBrowserPageStore:
     ) -> MobileBrowserTransientPageLease? {
         let transientTab = BrowserPageTab.transient(showing: url)
         return host.makeTransientPageLease(
-            url: url, in: space, presentation: presentation, engineNavigation: engineNavigation,
+            url: url, engineNavigation: engineNavigation,
             contentBlockingPolicy: browser.core.state.contentBlockingPolicy,
             balancedContentRuleLists: contentBlocking.balancedRuleLists ?? [], onUserActivity: onUserActivity,
             onDownloadOnlyNavigation: onDownloadOnlyNavigation

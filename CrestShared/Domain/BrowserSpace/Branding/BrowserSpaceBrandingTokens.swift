@@ -10,16 +10,9 @@ enum BrowserSpaceForegroundTone: Equatable, Sendable {
 struct BrowserSpaceBrandColorRole: Hashable, Identifiable, Sendable {
     // MARK: - Static Variables
 
-    static let background = BrowserSpaceBrandColorRole(
-        slot: 0, name: "background", title: "Background", caption: "The sidebar behind your tabs",
-        addTitle: "Add Background Color", removeTitle: "Remove Background Color")
-    static let accent = BrowserSpaceBrandColorRole(
-        slot: 1, name: "accent", title: "Accent",
-        caption: "Selected tabs, pins, the address field and the Space picker",
-        addTitle: "Add Accent Color", removeTitle: "Remove Accent Color")
-    static let pattern = BrowserSpaceBrandColorRole(
-        slot: 2, name: "pattern", title: "Pattern", caption: "The pattern’s last band and the gradient’s end",
-        addTitle: "Add Pattern Color", removeTitle: "Remove Pattern Color")
+    static let background = BrowserSpaceBrandColorRole(slot: 0, name: "background", title: "Background")
+    static let accent = BrowserSpaceBrandColorRole(slot: 1, name: "accent", title: "Accent")
+    static let pattern = BrowserSpaceBrandColorRole(slot: 2, name: "pattern", title: "Pattern")
 
     /// Every role, in palette order.
     static let all: [BrowserSpaceBrandColorRole] = [background, accent, pattern]
@@ -31,25 +24,14 @@ struct BrowserSpaceBrandColorRole: Hashable, Identifiable, Sendable {
     let name: String
     let title: LocalizedStringResource
 
-    /// What the color paints, in one line.
-    let caption: LocalizedStringResource
-    let addTitle: LocalizedStringResource
-    let removeTitle: LocalizedStringResource
-
     var id: Int { slot }
 
     // MARK: - Initializers
 
-    private init(
-        slot: Int, name: String, title: LocalizedStringResource, caption: LocalizedStringResource,
-        addTitle: LocalizedStringResource, removeTitle: LocalizedStringResource
-    ) {
+    private init(slot: Int, name: String, title: LocalizedStringResource) {
         self.slot = slot
         self.name = name
         self.title = title
-        self.caption = caption
-        self.addTitle = addTitle
-        self.removeTitle = removeTitle
     }
 
     // MARK: - Actions - Identity

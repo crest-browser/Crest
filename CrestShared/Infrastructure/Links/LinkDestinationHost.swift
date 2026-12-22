@@ -47,7 +47,7 @@ struct BrowserLinkDestinationHost {
                 SelectionSearch(workspaceID: browser.family.workspaceID, spaceID: source.spaceID, text: text)),
             let url = search.url.flatMap(URL.init(string:))
         else { return nil }
-        return BrowserSelectionSearchDestination(url: url, engineTitle: search.engineTitle, source: source)
+        return BrowserSelectionSearchDestination(url: url, engineTitle: search.engineTitle)
     }
 
     @discardableResult
@@ -74,5 +74,4 @@ struct BrowserSelectionSearchDestination: Equatable, Sendable {
     let url: URL
     /// The name of the engine that runs the search.
     let engineTitle: String
-    let source: BrowserTabRuntimeAssignment
 }

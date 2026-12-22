@@ -264,21 +264,12 @@ extension BrowserPageOwner {
 // MARK: - Residency and tab state
 
 extension BrowserPageOwner {
-    /// Every page resident in the host's tabs.
-    var residentPages: [BrowserPlatformPage] { host.residentPages }
-
-    var retainedTransientPageCount: Int { host.retainedTransientPageCount }
-
     func containsResidentPage(for tabID: UUID) -> Bool {
         host.residentTabIDs.contains(tabID)
     }
 
     func containsResidentPage(matching assignment: BrowserTabRuntimeAssignment) -> Bool {
         host.residentTabIDs.contains(assignment.tabID) && host.page(matching: assignment) != nil
-    }
-
-    func siteThemeIconAccent(for tabID: UUID) -> BrowserTabIconAccent? {
-        host.page(for: tabID)?.siteThemeIconAccent
     }
 
     func siteThemeIconAccent(matching assignment: BrowserTabRuntimeAssignment) -> BrowserTabIconAccent? {
@@ -306,12 +297,6 @@ extension BrowserPageOwner {
         return unloaded
     }
 
-    /// Releases a Space's resident pages without archiving them. Normal Space
-    /// switching and locking preserve residency and do not call this teardown.
-    func unloadPages(in spaceID: UUID) {
-        host.unloadPages(in: spaceID)
-    }
-
     func relievePlatformMemoryPressure(_ level: MemoryPressureLevel) {}
 
     func isPresentedElsewhere(_ tabID: UUID) -> Bool { false }
@@ -327,10 +312,6 @@ extension BrowserPageOwner {
 
     func flushPendingTabStateWrites() async {
         await host.flushPendingTabStateWrites()
-    }
-
-    func pullFavicon(for tabID: UUID) async -> (data: Data, iconAccent: BrowserTabIconAccent?)? {
-        await host.pullFavicon(for: tabID)
     }
 
     func pullFavicon(
@@ -371,10 +352,6 @@ extension BrowserPageOwner {
     func retainPeekPages(for requests: [BrowserPeekRequest]) {
         host.retainPeekPages(for: requests)
     }
-
-    func pruneTransientLeases() {
-        host.pruneTransientLeases()
-    }
 }
 
 // MARK: - Page commands
@@ -389,38 +366,14 @@ extension BrowserPageOwner {
         (activePage?.pageZoom ?? 1).pageZoomPercentage
     }
 
-    var readerModeState: BrowserReaderModeState {
-        activePage?.readerModeState ?? .unavailable
-    }
-
-    var readerModeActionTitle: LocalizedStringResource {
-        readerModeState.actionTitle
-    }
-
     func goBack() { activePage?.goBack() }
     func goForward() { activePage?.goForward() }
     func goBack(to item: BrowserNavigationHistoryItem) { activePage?.goToHistory(item) }
     func goForward(to item: BrowserNavigationHistoryItem) { activePage?.goToHistory(item) }
 
-    func stopLoading() {
-        activePage?.stopLoading()
-    }
-
-    func presentFind() {
-        activePage?.presentFind()
-    }
-
-    func toggleReaderMode() {
-        activePage?.toggleReaderMode()
-    }
-
     @discardableResult
     func copyPageLinkAsMarkdown() -> Bool {
         activePage?.copyPageLinkAsMarkdown() == true
-    }
-
-    func printPage() {
-        activePage?.printPage()
     }
 
     /// Gives every page the host keeps the new default zoom.

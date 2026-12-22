@@ -47,7 +47,6 @@ struct BrowserSidebarWidgetRegistration: Equatable, Identifiable, Sendable {
     let requiredCapabilities: BrowserSidebarWidgetCapabilities
     let instanceLimit: BrowserSidebarWidgetInstanceLimit
     let visibility: BrowserSidebarWidgetVisibility
-    let backgroundActivityID: String?
 }
 
 extension BrowserSidebarWidgetRegistration {
@@ -58,8 +57,7 @@ extension BrowserSidebarWidgetRegistration {
         platforms: .all,
         requiredCapabilities: [.mediaSessions],
         instanceLimit: .multiple,
-        visibility: .userControllable,
-        backgroundActivityID: "crest.media-session-observation"
+        visibility: .userControllable
     )
 
     static let softwareUpdate = Self(
@@ -69,8 +67,7 @@ extension BrowserSidebarWidgetRegistration {
         platforms: .macOS,
         requiredCapabilities: [.directSoftwareUpdates],
         instanceLimit: .single,
-        visibility: .mandatory,
-        backgroundActivityID: "crest.software-update-observation"
+        visibility: .mandatory
     )
 }
 
