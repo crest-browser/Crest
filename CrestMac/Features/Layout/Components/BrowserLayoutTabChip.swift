@@ -121,19 +121,18 @@ struct BrowserLayoutTabChip: View {
     @ViewBuilder private var menu: some View {
         if let context {
             if let folder {
-                BrowserFolderOrganizationMenu(
-                    folder: folder, context: context, assignment: folderAssignment(folder),
-                    createNestedFolder: { nestFolder(in: folder) },
-                    renameFolder: { model.sidebarInteraction.beginRenaming(folder: folder.id, in: space) },
-                    changeColor: { editedField = .color }, changeIcon: { editedField = .icon },
+                BrowserSidebarMenu(
+                    subject: .folder(folder.id), context: context, assignment: assignment,
+                    editing: BrowserSidebarMenuEditing(
+                        rename: { model.sidebarInteraction.beginRenaming(folder: folder.id, in: space) },
+                        changeIcon: { editedField = .icon }, changeColor: { editedField = .color },
+                        nameNestedFolder: { nameNestedFolder($0, in: folder) }),
                     confirmDeletion: { isConfirmingDeletion = true })
-            } else if row.kind == .tab, let tab = space.shownTab(row.id) {
-                BrowserTabOrganizationMenu(
-                    tab: tab, context: context,
-                    assignment: BrowserTabRuntimeAssignment(
-                        tabID: tab.id, spaceID: space.id, profileID: space.profileID),
-                    isLoaded: context.isLoaded(tab.id), renameTab: { editedField = .name },
-                    changeIcon: { editedField = .icon })
+            } else if row.kind == .tab {
+                BrowserSidebarMenu(
+                    subject: .tab(row.id), context: context, assignment: assignment,
+                    editing: BrowserSidebarMenuEditing(
+                        rename: { editedField = .name }, changeIcon: { editedField = .icon }))
             }
         }
     }
@@ -362,9 +361,9 @@ struct BrowserLayoutTabChip: View {
         folder.map { model.sidebarInteraction.editingFolderRequest == folderAssignment($0) } ?? false
     }
 
-    /// Makes a folder inside `folder`, shows it there and asks for its name.
-    private func nestFolder(in folder: FolderStateModel) {
-        guard let nestedID = model.browser.addFolder(parentID: folder.id, matching: assignment) else { return }
+    /// Shows the folder `nestedID`, just made inside `folder`, there and asks
+    /// for its name.
+    private func nameNestedFolder(_ nestedID: UUID, in folder: FolderStateModel) {
         if item != nil {
             model.browser.setFolderCollapsed(folder.id, matching: assignment, isCollapsed: false)
         } else {

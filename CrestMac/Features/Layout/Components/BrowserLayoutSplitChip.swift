@@ -80,10 +80,15 @@ struct BrowserLayoutSplitChip: View {
 
     /// The menu the split's header offers in the sidebar.
     @ViewBuilder private var groupMenu: some View {
-        if let configuration {
-            BrowserSidebarSplitGroupContextMenu(
-                configuration: configuration, beginRenaming: { editedField = .name },
-                beginChangingIcon: { editedField = .icon }, beginChangingTint: { editedField = .color })
+        if let window = model.browser.windowModel {
+            BrowserSidebarMenu(
+                subject: .split(row.id, firstMemberID: row.members.first),
+                context: BrowserSidebarListContext.layout(
+                    of: space, window: window, in: model, interaction: model.sidebarInteraction),
+                assignment: BrowserSpaceRuntimeAssignment(space: space),
+                editing: BrowserSidebarMenuEditing(
+                    rename: { editedField = .name }, changeIcon: { editedField = .icon },
+                    changeColor: { editedField = .color }))
         }
     }
 

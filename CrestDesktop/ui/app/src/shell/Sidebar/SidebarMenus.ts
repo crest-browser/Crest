@@ -57,18 +57,28 @@ export class SidebarMenus {
         const layoutDirection = this.presenter.layoutDirection;
         const isShared = PageTabSharing.shared.tabTakesPart(this.session, tabId);
         const isNativeResident = residentNativeTabs.has(tabId);
+        const surface = null;
         this.row(
             event,
             spaceId,
             SidebarItem.tab(tabId),
-            TabContextMenu({ workspaceId, windowId, spaceId, tabId, layoutDirection, isShared, isNativeResident }),
+            TabContextMenu({
+                workspaceId,
+                windowId,
+                spaceId,
+                tabId,
+                layoutDirection,
+                isShared,
+                isNativeResident,
+                surface,
+            }),
         );
     }
 
     /** The folder or group menu from its header's ellipsis. */
     public folderActions(anchor: Element, spaceId: string, folderId: string): void {
         const { workspaceId, windowId } = this.session;
-        const own = FolderContextMenu({ workspaceId, windowId, spaceId, folderId });
+        const own = FolderContextMenu({ workspaceId, windowId, spaceId, folderId, surface: null });
         this.presenter.openBelow(anchor, this.rowQuestion(spaceId, SidebarItem.folder(folderId), own));
     }
 
@@ -79,7 +89,7 @@ export class SidebarMenus {
             event,
             spaceId,
             SidebarItem.folder(folderId),
-            FolderContextMenu({ workspaceId, windowId, spaceId, folderId }),
+            FolderContextMenu({ workspaceId, windowId, spaceId, folderId, surface: null }),
         );
     }
 
@@ -89,14 +99,14 @@ export class SidebarMenus {
      */
     public splitGroup(event: MouseEvent, spaceId: string, groupId: string, firstMemberId: string): void {
         const { workspaceId, windowId } = this.session;
-        const question = SplitGroupContextMenu({ workspaceId, windowId, spaceId, groupId });
+        const question = SplitGroupContextMenu({ workspaceId, windowId, spaceId, groupId, surface: null });
         this.row(event, spaceId, SidebarItem.tab(firstMemberId), question);
     }
 
     /** The split's own menu, from the button at the end of its header. */
     public splitGroupActions(anchor: Element, spaceId: string, groupId: string, firstMemberId: string): void {
         const { workspaceId, windowId } = this.session;
-        const own = SplitGroupContextMenu({ workspaceId, windowId, spaceId, groupId });
+        const own = SplitGroupContextMenu({ workspaceId, windowId, spaceId, groupId, surface: null });
         this.presenter.openBelow(anchor, this.rowQuestion(spaceId, SidebarItem.tab(firstMemberId), own));
     }
 
@@ -147,6 +157,7 @@ export class SidebarMenus {
             spaceId,
             tabIds: named.filter(({ kind }) => !kind.opensList).map(({ id }) => id),
             folderIds: named.filter(({ kind }) => kind.opensList).map(({ id }) => id),
+            surface: null,
         });
     }
 

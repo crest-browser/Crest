@@ -127,7 +127,6 @@ struct PinnedTabTile: View {
                         tab: tab,
                         context: context,
                         assignment: runtimeAssignment,
-                        isLoaded: loaded,
                         dragState: grid.dragState,
                         renameTab: renameTab,
                         changeIcon: beginChangingIcon

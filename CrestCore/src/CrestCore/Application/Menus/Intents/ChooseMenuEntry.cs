@@ -6,14 +6,15 @@ namespace CrestCore.Contracts;
 /// page `Context` names, in one turn: the core commits what it owns and asks
 /// the platform, through `PlatformActionRequested`, for what only the platform
 /// can do. The choice checks afresh whether the action is still offered, or
-/// available as a shortcut. A refusal the person should hear about is
-/// published as `ShowRejectionNotice`, so no platform decides whether to
-/// announce one.
-public sealed record ChooseMenuEntry(MenuChoice Choice, CommandContext Context) : Intent {
+/// available as a shortcut, on the `Surface` that showed a sidebar menu as it
+/// stands now: room for a pin can go while the menu is open. A refusal the
+/// person should hear about is published as `ShowRejectionNotice`, so no
+/// platform decides whether to announce one.
+public sealed record ChooseMenuEntry(MenuChoice Choice, CommandContext Context, SidebarMenuSurface? Surface = null) : Intent {
     #region Actions - Routing
 
     internal sealed override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => {
-        Choice.Perform(MenuTurn.Create(app, Context, changes));
+        Choice.Perform(MenuTurn.Create(app, this, changes));
         app.Pages.RecoverShown(changes, app.Issue);
     });
 

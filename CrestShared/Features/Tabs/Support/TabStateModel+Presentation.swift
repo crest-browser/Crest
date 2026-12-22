@@ -11,10 +11,6 @@ extension TabStateModel {
         surface == .startPage
     }
 
-    var isWebPage: Bool {
-        surface == .webPage
-    }
-
     /// The address the tab shows, as the platform reads addresses.
     var address: URL? {
         url.flatMap(URL.init(address:))

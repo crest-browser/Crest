@@ -103,11 +103,10 @@ struct BrowserLayoutSplitSegment: View {
     /// the split or takes it out.
     @ViewBuilder private func menu(_ context: BrowserSidebarListContext?) -> some View {
         if let context {
-            BrowserTabOrganizationMenu(
-                tab: tab, context: context,
-                assignment: BrowserTabRuntimeAssignment(tabID: tab.id, spaceID: space.id, profileID: space.profileID),
-                isLoaded: context.isLoaded(tab.id), renameTab: { editedField = .name },
-                changeIcon: { editedField = .icon })
+            BrowserSidebarMenu(
+                subject: .tab(tab.id), context: context, assignment: BrowserSpaceRuntimeAssignment(space: space),
+                editing: BrowserSidebarMenuEditing(
+                    rename: { editedField = .name }, changeIcon: { editedField = .icon }))
         }
     }
 

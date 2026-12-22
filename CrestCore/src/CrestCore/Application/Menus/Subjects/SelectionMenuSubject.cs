@@ -17,6 +17,9 @@ internal sealed class SelectionMenuSubject {
     /// What the picks hold.
     internal SelectedTabs Selected { get; }
 
+    /// What the surface that shows the menu can do for its rows.
+    internal SidebarMenuSurface Surface { get; private init; } = SidebarMenuSurface.Full;
+
     internal Guid WorkspaceId => Scope.WorkspaceId;
 
     internal Guid SpaceId => Scope.Space.Id;
@@ -48,10 +51,10 @@ internal sealed class SelectionMenuSubject {
     /// the window `windowId` picked them, or null when the window or Space is
     /// gone, the Space is locked, or nothing picked is there any more.
     internal static SelectionMenuSubject? Of(CrestApp app, Guid workspaceId, Guid? windowId, Guid spaceId,
-        IReadOnlyList<Guid> tabIds, IReadOnlyList<Guid> folderIds) {
+        IReadOnlyList<Guid> tabIds, IReadOnlyList<Guid> folderIds, SidebarMenuSurface? surface = null) {
         if (windowId is not { } window || MenuSpace.Unlocked(app, workspaceId, window, spaceId) is not { } scope) return null;
         var selected = new SelectionPreview(workspaceId, spaceId, tabIds, folderIds).Answer(app);
-        return selected.Roots.Count > 0 ? new(scope, window, selected) : null;
+        return selected.Roots.Count > 0 ? new(scope, window, selected) { Surface = surface ?? SidebarMenuSurface.Full } : null;
     }
 
     /// Whether every picked tab is in `placement`'s section.

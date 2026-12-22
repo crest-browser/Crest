@@ -12,22 +12,12 @@ struct BrowserTabBatch {
     /// Whether the action closes the selected tabs' pages, which may first
     /// ask the person to leave them.
     let closesPages: Bool
-    /// The Space the action moves the tabs to, which the window follows them
-    /// to when the core moves it there.
-    let destination: BrowserSpaceRuntimeAssignment?
-    /// How many tabs the action pins in the Space the window shows, which
-    /// the window's layout may have no room for.
-    var pins = 0
 
     // MARK: - Initializers
 
-    init(
-        _ intent: any SessionIntent, reselection: BrowserTabReselection, closesPages: Bool = false,
-        destination: BrowserSpaceRuntimeAssignment? = nil
-    ) {
+    init(_ intent: any SessionIntent, reselection: BrowserTabReselection, closesPages: Bool = false) {
         self.intent = intent
         self.reselection = reselection
         self.closesPages = closesPages
-        self.destination = destination
     }
 }

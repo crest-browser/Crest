@@ -31,26 +31,6 @@ struct BrowserTabOrganizationAction {
         return browser.tabLinkProvider?.liveLinkURL(for: assignment) ?? tab.address
     }
 
-    /// Copies the tab's address, without its trackers while Super Copy is on.
-    @discardableResult
-    func copyLinkURL(for assignment: BrowserTabRuntimeAssignment) -> Bool {
-        BrowserPageLinkClipboard.copy(linkURL(for: assignment).map(browser.core.linkToCopy))
-    }
-
-    @discardableResult
-    func delete(
-        _ assignment: BrowserTabRuntimeAssignment,
-        expectedPlacement: TabPlacement
-    ) -> Bool {
-        guard expectedPlacement.isDurable,
-            let spaceAssignment = liveSpaceAssignment(
-                for: assignment,
-                expectedPlacement: expectedPlacement
-            )
-        else { return false }
-        return browser.deleteTab(assignment.tabID, matching: spaceAssignment)
-    }
-
     private func liveSpaceAssignment(
         for assignment: BrowserTabRuntimeAssignment,
         expectedPlacement: TabPlacement

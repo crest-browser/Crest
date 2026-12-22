@@ -284,10 +284,6 @@ extension BrowserStore {
             .pulled, faviconData: faviconData, iconAccent: iconAccent, tabID: id, in: assignment.spaceID)
     }
 
-    func clearTabIcon(for id: UUID, in spaceID: UUID) {
-        guard setSessionTabIcon(.automatic, tabID: id, in: spaceID) else { return }
-    }
-
     @discardableResult
     func clearTabIcon(
         for id: UUID,
@@ -295,14 +291,6 @@ extension BrowserStore {
     ) -> Bool {
         guard spaceModel(matching: assignment)?.shownTab(id) != nil else { return false }
         return setSessionTabIcon(.automatic, tabID: id, in: assignment.spaceID)
-    }
-
-    @discardableResult
-    func replaceTabSavedLocationWithCurrent(
-        _ id: UUID,
-        in spaceID: UUID
-    ) -> Bool {
-        replaceSessionSavedAddress(tabID: id, in: spaceID)
     }
 
     @discardableResult
@@ -345,33 +333,4 @@ extension BrowserStore {
 // MARK: - Residency
 
 extension BrowserStore {
-    @discardableResult
-    func setTabKeepsPageLoaded(
-        _ keepsPageLoaded: Bool,
-        for id: UUID,
-        in spaceID: UUID
-    ) -> Bool {
-        guard
-            setSessionTabResidency(
-                keepsPageLoaded,
-                tabID: id,
-                in: spaceID
-            )
-        else { return false }
-        return true
-    }
-
-    @discardableResult
-    func setTabKeepsPageLoaded(
-        _ keepsPageLoaded: Bool,
-        for id: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard spaceModel(matching: assignment)?.shownTab(id) != nil else { return false }
-        return setTabKeepsPageLoaded(
-            keepsPageLoaded,
-            for: id,
-            in: assignment.spaceID
-        )
-    }
 }
