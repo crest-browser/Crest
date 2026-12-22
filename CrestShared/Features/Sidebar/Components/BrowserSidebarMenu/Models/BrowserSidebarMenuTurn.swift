@@ -35,7 +35,9 @@ struct BrowserSidebarMenuTurn {
         let shownSpaceID = browser.selectedSpaceID
         guard
             let sent = browser.family.perform(
-                ChooseMenuEntry(choice: choice, context: commandContext(agreedTabIDs: agreedTabIDs)), from: browser)
+                ChooseMenuEntry(
+                    choice: choice, context: commandContext(agreedTabIDs: agreedTabIDs), surface: host.surface),
+                from: browser)
         else { return false }
         browser.prepareAcceptedCopies(
             sent.changes.compactMap(\.tabCopied).filter { $0.workspaceID == browser.family.workspaceID }, from: sources)

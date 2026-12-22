@@ -31,6 +31,9 @@ internal sealed class MenuTurn {
     /// The window, page and reading direction the platform named.
     internal CommandContext Context { get; }
 
+    /// What the surface that showed the menu can do now, when it said.
+    internal SidebarMenuSurface? Surface { get; }
+
     /// The window that chose the row, when it is still open.
     internal Guid? WindowId { get; }
 
@@ -38,10 +41,11 @@ internal sealed class MenuTurn {
 
     #region Constructors
 
-    private MenuTurn(CrestApp app, MenuChoice choice, CommandContext context, ChangeFeed changes, Guid? windowId) {
+    private MenuTurn(CrestApp app, ChooseMenuEntry entry, ChangeFeed changes, Guid? windowId) {
         App = app;
-        Choice = choice;
-        Context = context;
+        Choice = entry.Choice;
+        Context = entry.Context;
+        Surface = entry.Surface;
         Changes = changes;
         WindowId = windowId;
     }
@@ -50,11 +54,11 @@ internal sealed class MenuTurn {
 
     #region Actions - Creation
 
-    /// The turn `ChooseMenuEntry` runs `choice` in, for the window `context`
-    /// names when it is open.
-    internal static MenuTurn Create(CrestApp app, MenuChoice choice, CommandContext context, ChangeFeed changes) {
-        Guid? windowId = context.WindowId is { } id ? app.Device.OpenWindow(id)?.Id : null;
-        return new(app, choice, context, changes, windowId);
+    /// The turn `entry` runs its choice in, for the window its context names
+    /// when it is open.
+    internal static MenuTurn Create(CrestApp app, ChooseMenuEntry entry, ChangeFeed changes) {
+        Guid? windowId = entry.Context.WindowId is { } id ? app.Device.OpenWindow(id)?.Id : null;
+        return new(app, entry, changes, windowId);
     }
 
     #endregion

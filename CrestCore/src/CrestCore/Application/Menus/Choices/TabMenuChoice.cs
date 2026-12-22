@@ -9,7 +9,7 @@ public sealed record TabMenuChoice(Guid WorkspaceId, Guid SpaceId, Guid TabId, T
 
     internal override void Perform(MenuTurn turn) {
         if (TabMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, TabId, turn.Context.LayoutDirection,
-                IsNativeResident) is { } subject)
+                IsNativeResident, turn.Surface) is { } subject)
             Action.Run(subject, turn);
     }
 

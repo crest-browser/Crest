@@ -107,13 +107,15 @@ public sealed partial class SelectionMenuAction {
 
     /// A row that commits the intent `intent` makes and then has the window
     /// select what `reselection` leaves, enabled when `enables` holds and the
-    /// session would take the intent.
+    /// session would take the intent. It does nothing once `enables` no longer
+    /// holds.
     private static SelectionMenuAction Committing(string name, MenuLabel label, string symbol,
         Func<SelectionMenuSubject, SessionIntent> intent, SidebarReselection reselection,
         Func<SelectionMenuSubject, bool> offers, bool isDestructive = false, bool hasShortcut = false,
         Func<SelectionMenuSubject, bool>? enables = null) =>
         new(name, label, symbol, offers, subject => enables?.Invoke(subject) != false && subject.Scope.Allows(intent(subject)),
             (subject, turn) => {
+                if (enables?.Invoke(subject) == false) return;
                 var before = turn.Mark();
                 if (turn.TryCommit(intent(subject), announces: true)) reselection.Apply(turn, subject, before);
             },

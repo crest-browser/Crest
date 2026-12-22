@@ -840,6 +840,26 @@ public sealed partial class BrowserContractsTests {
         Assert.False(pin.IsEnabled);
     }
 
+    /// A pin chosen from a menu that was open while its window's last room
+    /// went pins nothing, for one tab as for a selection.
+    [Fact]
+    public void APinChosenAfterTheRoomWentPinsNothing() {
+        using var fixture = MenuFixture.Build();
+        var one = new TabMenuChoice(fixture.Workspace, fixture.Space, fixture.Shown, TabMenuAction.Pin);
+        var several = SelectionRow(fixture, [fixture.Shown, fixture.Filed], [], SelectionMenuAction.Pin);
+        void Choose(MenuChoice choice, int room) =>
+            fixture.Device.Send(new ChooseMenuEntry(choice, fixture.Context(), new SidebarMenuSurface(PinnedRoom: room)));
+        int Pins() => fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs.Count(tab => tab.Placement == TabPlacement.Pinned);
+
+        int before = Pins();
+        Choose(one, room: 0);
+        Choose(several, room: 1);
+        Assert.Equal(before, Pins());
+
+        Choose(several, room: 2);
+        Assert.Equal(before + 2, Pins());
+    }
+
     /// A platform that asks its pages itself closes nothing until they agree:
     /// a closing row names the tabs to ask, closes them when it is chosen
     /// again with exactly those, and closes nothing once others would go. A
