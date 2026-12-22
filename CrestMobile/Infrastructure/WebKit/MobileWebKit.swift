@@ -13,29 +13,7 @@ enum MobileWebKit {
     /// Keeps every video, including ones a page adds later, playing inline
     /// rather than taking over the screen.
     static let inlineVideoScript = WKUserScript(
-        source: """
-            (() => {
-              const keepInline = (root) => {
-                if (root instanceof HTMLVideoElement) {
-                  root.setAttribute('playsinline', '');
-                  root.setAttribute('webkit-playsinline', '');
-                }
-                root.querySelectorAll?.('video').forEach((video) => {
-                  video.setAttribute('playsinline', '');
-                  video.setAttribute('webkit-playsinline', '');
-                });
-              };
-
-              keepInline(document);
-              new MutationObserver((records) => {
-                records.forEach((record) => {
-                  record.addedNodes.forEach((node) => {
-                    if (node instanceof Element) keepInline(node);
-                  });
-                });
-              }).observe(document.documentElement, { childList: true, subtree: true });
-            })();
-            """,
+        source: BrowserPageScript("inline-video").source,
         injectionTime: .atDocumentStart,
         forMainFrameOnly: false
     )
