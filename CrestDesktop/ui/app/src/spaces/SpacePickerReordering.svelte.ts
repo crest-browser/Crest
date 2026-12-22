@@ -45,8 +45,7 @@ interface SpaceDrag {
 
 /**
  * Temporary horizontal drag reordering for Space crests in the Space switcher,
- * matching the Mac's `CrestSpacePickerReordering` and `CrestSpaceIconPicker`:
- * lifts the dragged crest, displaces neighbors, autoscrolls near lane edges,
+ * which the Mac's `CrestSpaceIconPicker` does without: lifts the dragged crest, displaces neighbors, autoscrolls near lane edges,
  * and commits the new Space order on release.
  */
 export class SpacePickerReordering {
@@ -113,7 +112,7 @@ export class SpacePickerReordering {
         return this.active?.sourceId === spaceId;
     }
 
-    /** How far `spaceId` moves during an active drag, matching `CrestSpacePickerReordering.offset`. */
+    /** How far `spaceId` moves during an active drag. */
     public offsetOf(spaceId: string): SpaceDragOffset {
         const drag = this.active;
         if (!drag) return SpacePickerReordering.zeroOffset;
@@ -319,7 +318,7 @@ export class SpacePickerReordering {
         return boxes;
     }
 
-    /** Horizontal lane scroll near its edges, matching `CrestSpacePickerReordering.autoscrollStep`. */
+    /** Horizontal lane scroll near its edges. */
     private autoscrollStep(pointerX: number, pointerY: number, viewport: DOMRect): number {
         if (viewport.width <= 0 || viewport.height <= 0) return 0;
         if (

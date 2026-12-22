@@ -10,7 +10,6 @@ struct BrowserSpaceSwitcherCompactPicker: View {
     let metrics: BrowserSpacePickerMetrics
     let selectSpace: (UUID) -> Void
     let allocation: BrowserSpaceSwitcherCompactAllocation
-    var moveSpace: ((UUID, UUID) -> Void)? = nil
     /// The picker's style, before its corners take the tabs' radius.
     var style: CrestSpaceIconPickerStyle = .compact
 
@@ -48,11 +47,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
                 revealSelection(reader, animated: false)
             }
             .onChange(of: spaces.map(\.id)) {
-                // Customization drags have already scrolled to their drop slot.
-                // Keep that viewport; only an explicit selection should recenter it.
-                if moveSpace == nil {
-                    revealSelection(reader, animated: false)
-                }
+                revealSelection(reader, animated: false)
             }
         }
         .accessibilitySortPriority(BrowserSpaceSwitcherLayout.pickerAccessibilityPriority)
@@ -66,8 +61,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
             ? BrowserSpaceDot.Field(
                 profiles: Dictionary(spaces.map { ($0.id, $0.profileID) }, uniquingKeysWith: { first, _ in first }),
                 selectedSpaceID: selectedSpaceID) : nil
-        let tracksSelection = moveSpace == nil && spacePagerPresentation != nil
-        let overrides = showsDots ? [:] : symbolColors(tracksSelection: tracksSelection)
+        let overrides = showsDots ? [:] : symbolColors(tracksSelection: spacePagerPresentation != nil)
         return ScrollView(.horizontal) {
             CrestSpaceIconPicker(
                 spaces: spaces,
@@ -75,9 +69,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
                 selectSpace: selectSpace,
                 style: style,
                 accessibilityIdentifier: "space-switcher-picker",
-                moveSpace: moveSpace,
-                reorderViewport: viewport,
-                selectionPresentation: moveSpace == nil ? spacePagerPresentation : nil,
+                selectionPresentation: spacePagerPresentation,
                 segmentSize: CGSize(width: segmentWidth, height: style.segmentHeight),
                 drawsSurfaces: !showsDots
             ) { space in
@@ -189,8 +181,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
     private func revealSelection(_ reader: ScrollViewProxy, animated: Bool) {
         // The native leaf follows the pager's tracking and release timeline.
         // A second scrollTo animation would lag that handoff.
-        guard spacePagerPresentation == nil || moveSpace != nil else { return }
-        guard
+        guard spacePagerPresentation == nil,
             let target = BrowserSpaceSwitcherLayout.compactScrollTarget(
                 spaceIDs: spaces.map(\.id),
                 selectedSpaceID: selectedSpaceID
