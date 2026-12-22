@@ -26,7 +26,7 @@ extension BrowserStore {
 
     /// Whether `space` may become a Sub-Space of another group.
     func canJoinGroup(_ space: SpaceModel) -> Bool {
-        !isPrivateBrowsing && space.group?.members.contains { $0.spaceID == space.id && $0.mayJoinAnother } == true
+        space.group?.members.contains { $0.spaceID == space.id && $0.mayJoinAnother } == true
     }
 
     /// The groups `space` may join, by the Space each is shown as, its

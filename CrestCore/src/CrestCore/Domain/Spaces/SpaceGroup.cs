@@ -29,9 +29,6 @@ internal sealed record SpaceGroup(SpaceState Primary, IReadOnlyList<SpaceState> 
     /// The member a person used last: the one whose tab was shown most recently.
     public SpaceState LastUsed => Members.MaxBy(member => member.LastShownAt)!;
 
-    /// The group as a workspace publishes it.
-    public SpaceGroupState Published => new(Primary.Id, [.. Members.Select(member => new SpaceGroupMember(member.Id, MayJoinAnother(member)))]);
-
     #endregion
 
     #region Actions - Reading
@@ -43,6 +40,11 @@ internal sealed record SpaceGroup(SpaceState Primary, IReadOnlyList<SpaceState> 
         return [.. spaces.Where(space => space.PrimaryId is null && (!pending.Contains(space.Id) || led.ContainsKey(space.Id)))
             .Select(primary => new SpaceGroup(primary, led.GetValueOrDefault(primary.Id) ?? []))];
     }
+
+    /// The group as its workspace publishes it. No Space of a private one
+    /// may join another.
+    internal SpaceGroupState Published(bool isPrivate) =>
+        new(Primary.Id, [.. Members.Select(member => new SpaceGroupMember(member.Id, !isPrivate && MayJoinAnother(member)))]);
 
     #endregion
 

@@ -3,7 +3,7 @@ namespace CrestCore.Contracts;
 #region Types
 
 /// A Space of a group, and whether it may become a Sub-Space of another
-/// group, outside private browsing, where no Space shares.
+/// group, which no Space of private browsing may.
 public sealed record SpaceGroupMember(Guid SpaceId, bool MayJoinAnother);
 
 #endregion

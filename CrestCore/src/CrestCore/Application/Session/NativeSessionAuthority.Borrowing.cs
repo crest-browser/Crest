@@ -45,7 +45,7 @@ public sealed partial class NativeSessionAuthority {
             if (original.ProfileId != profileId) throw new Rejected(new SpaceProfileChanged(spaceId));
             if (IsLockedUnderGate(original)) throw new Rejected(new SpaceLocked(spaceId));
             var borrowed = Alone(original) with { Folders = [], Tabs = [], SplitGroups = [], ArchivedTabs = [], History = [] };
-            return new(new([borrowed], original.Id, null, [], null), this, spaceId, profileId);
+            return new(new([borrowed], original.Id, null, [], null) { IsPrivate = session.IsPrivate }, this, spaceId, profileId);
         }
     }
 

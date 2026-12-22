@@ -253,6 +253,7 @@ public sealed class SubSpaceOperationTests {
         using var device = new TestDevice(OneSpaceSession(), WorkspaceKind.Private);
         var space = device.Authority.Current.Spaces[0].Id;
 
+        Assert.Equal([new(space, [new(space, false)])], device.Authority.Current.SpaceGroups);
         Assert.IsType<PrivateSpaceCannotShare>(Assert.Throws<Rejected>(() =>
             device.Send(new AddSubSpace(device.Workspace, Guid.NewGuid(), Guid.NewGuid(), space))).Rejection);
         Assert.IsType<PrivateSpaceCannotShare>(Assert.Throws<Rejected>(() =>

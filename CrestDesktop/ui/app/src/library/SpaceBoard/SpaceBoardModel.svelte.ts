@@ -619,11 +619,11 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
         return result;
     }
 
-    /** Whether the Space may become a Sub-Space of another group, which no Space of private browsing may. */
+    /** Whether the Space may become a Sub-Space of another group. */
     private canJoinGroup(spaceId: string): boolean {
         const { state, workspaceId } = this.session;
         const member = state.spaceGroup(workspaceId, spaceId)?.members.find((entry) => entry.spaceId === spaceId);
-        return !state.workspaces.get(workspaceId)?.kind.isPrivate && (member?.mayJoinAnother ?? false);
+        return member?.mayJoinAnother ?? false;
     }
 
     /**

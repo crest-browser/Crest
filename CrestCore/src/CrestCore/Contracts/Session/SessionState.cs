@@ -43,7 +43,11 @@ public sealed record SessionState(
 
     /// The groups the Spaces form, in order.
     [Resolved]
-    public IReadOnlyList<SpaceGroupState> SpaceGroups => [.. Groups.Select(group => group.Published)];
+    public IReadOnlyList<SpaceGroupState> SpaceGroups => [.. Groups.Select(group => group.Published(IsPrivate))];
+
+    /// Whether the session is a private workspace's, whose Spaces never share.
+    /// The workspace says so as it opens, and nothing stores it.
+    internal bool IsPrivate { get; init; }
 
     #endregion
 
