@@ -46,6 +46,7 @@ extension BrowserWindowRootModel {
         // outlives the resident pages an ID alone can find.
         for space in browser.spaceModels where spaceIDs.contains(space.id) {
             pages.relockProtectedSpace(space)
+            browser.libraryLists.clear(for: space.id)
         }
     }
 }

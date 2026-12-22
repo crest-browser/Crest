@@ -40,6 +40,8 @@ final class BrowserStore {
     let workspaceKind: WorkspaceKind
     let tabMultiSelection = BrowserTabMultiSelection()
     let family: BrowserStoreFamily
+    /// What this window's Library lists show.
+    @ObservationIgnored let libraryLists: BrowserUtilityListModel
     /// The process's core, which every window of every browsing mode shares.
     @ObservationIgnored let core: CrestCore
     @ObservationIgnored let credentialVault: any CredentialVault
@@ -136,6 +138,7 @@ final class BrowserStore {
         self.credentialVault = credentialVault
         self.workspaceKind = workspaceKind
         self.family = family
+        libraryLists = BrowserUtilityListModel(workspaceID: family.workspaceID, core: core)
         localSyncErrorDescription = nil
         lastWindow = WindowState(
             id: opening.id, workspaceID: UUID(), shownSpaceID: UUID(), shownTabs: [], splitColumnShares: [], cards: [],
@@ -315,6 +318,7 @@ final class BrowserStore {
         guard !isClosed else { return }
         lastWindow = window
         isClosed = true
+        libraryLists.clear()
         _ = try? core.send(CloseWindow(windowID: windowID))
     }
 
@@ -333,6 +337,7 @@ extension BrowserStore {
     func resetPrivateBrowsingSession() {
         guard isPrivateBrowsing else { return }
         credentialSaveOperations.removeAll()
+        libraryLists.clear()
         family.resetDeletionState()
         interactionObserver?.browserWillResetSession()
         guard
