@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "tab-drop-split-or-folder",
+      "category": "improved",
+      "message": "Drop a tab on another to make a split on either side of it, or a folder in the middle, with each choice shown on the tab as you hold it there. Saved tabs offer the same.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    },
+    {
+      "id": "compact-splits",
+      "category": "improved",
+      "message": "A split shows in one row, its tabs side by side, with a chevron that opens it out. Compact splits, in Appearance, sets which way splits show, and each split's chevron changes that split alone.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

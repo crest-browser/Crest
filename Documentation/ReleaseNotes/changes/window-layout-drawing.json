@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "layout-every-window",
+      "category": "improved",
+      "message": "The sidebar's buttons line up on even columns, a bar that runs out of room folds its buttons into a More menu, and what a button opens comes out toward the middle of the window.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-one-top-bar",
+      "category": "improved",
+      "message": "With the address bar on top, one bar serves the focused card of a split, instead of a bar on every card.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

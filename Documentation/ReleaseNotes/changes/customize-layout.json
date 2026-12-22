@@ -3,200 +3,31 @@
     {
       "id": "customize-layout",
       "category": "new",
-      "message": "Arrange Crest your way with View › Layout › Customize Layout. Drag the address field, buttons, tabs and Spaces to any edge of the window, start a bar or a side by dropping a piece on an empty edge or by dragging the grabber at that edge into the window, drag a side's grabber through each column from a one-column rail to a full sidebar and a bar's, or the grabber at a closed edge, from no rows to two and back in the same drag, the count showing beside the grabber as you go (only rows of Flexible Spaces close: a row holding anything else stays, its pieces shaking), drag the handle on a piece's edge to snap it between sizes on the grid, and press Grow beside it to let it fill its row or column. Click a piece, a side, a bar or a corner to see its settings in a column beside the components, and right-click a piece for Grow, Default Size and Remove. Each corner can belong to the sidebar, to the bar beside it, or to itself: drag the joint at its tip along the bar, along the sidebar or out toward the window's corner. A bar can then run the full width of the window, and the window buttons can sit in a corner of their own. Widgets, such as a waiting update and what's playing, are one piece that shows as the widget deck down a side and as the front widget across a bar. Presets set up a top bar, a tab strip, an icon rail, a bottom bar or a minimal window in one step. Tabs in a tab strip drag into a new order, and with the keyboard, Tab picks a piece, the arrow keys move it and Delete removes it.",
+      "message": "Arrange Crest your way. Choose View › Layout › Customize Layout, then drag the address field, tabs, buttons and Spaces to any edge of the window, or start from a preset such as a tab strip or an icon rail.",
       "platforms": [
         "mac"
       ]
     },
     {
-      "id": "sidebar-buttons-on-columns",
-      "category": "improved",
-      "message": "The sidebar's buttons line up on even columns, each button's highlight filling its column: the window buttons, the sidebar button, back, forward and reload along the top, and the Library and the Space manager at the bottom. Dragging the sidebar narrower than its buttons fit now stops it with a shake, and a sidebar left narrower than that from before keeps back, forward and reload and leaves out the sidebar button.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-spacing-and-corners",
-      "category": "improved",
-      "message": "Spacing and Corners now live in Customize Layout, with the rest of how the window is arranged, instead of in Look and Feel.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-editor-selection",
-      "category": "improved",
-      "message": "In Customize Layout, the selected piece has a ring around it in the Space's own colours, clear of what it shows, with a grabber on the edge that resizes it and redraws it at each size, and its size and Grow stay under it to click. Pinned tabs sit inside their card. A bar's row is as tall as the title bar, as deep as a rail is wide, so its buttons sit level with the window's own buttons with even room above and below.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-piece-widths-and-shares",
-      "category": "improved",
-      "message": "In Customize Layout, a piece down a sidebar can take only some of its columns, and pieces that fit stand side by side, a Flexible Space beside the open tabs for example. Drag the grabber on a piece's trailing edge to change its columns, the one on its bottom edge to change its rows, or the one on its corner for both, or click its size in the piece's settings. A grabber stops with a shake at the least a piece can be. When two pieces grow down the same side, Share sets how the room they leave is split between them, from a quarter to three quarters.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-pins-in-a-line",
-      "category": "improved",
-      "platforms": [
-        "mac"
-      ],
-      "message": "The size of Pinned Tabs is how many pins it holds. Down a side, each row fills up to Pins per Row before the next begins, and the pins take only the rows they need. In a bar, a row or a rail they are the sidebar's own pins, one to a column: the selection glides between them, and they keep the sidebar's menu, previews and drag to reorder. With no pins, Pinned Tabs takes no room until you pick up a tab, then opens a place to drop it. A full Pinned Tabs shakes instead of taking another pin, and Pin Tab reads Pinned Tabs Is Full. In a bar or a rail the pins slide with a Space swipe, and the room beside them follows. The pins sit evenly in a bar, as far from the page as from the window's edge. Pins per Row and Fill the Row now live on the Pinned Tabs piece in Customize Layout, and Customize Layout shows how many pins each size holds."
-    },
-    {
-      "id": "layout-new-pieces",
+      "id": "layout-sizes-and-hiding",
       "category": "new",
-      "message": "Customize Layout has new pieces. The Space Selector shows the Space you're in and opens into a list of every Space, switching as soon as one is clicked, or as you let go over one after dragging down from it. The Extensions button lists the Space's extensions, offers Install on a store page and has Manage Extensions at its foot. Pinned Extensions is a piece of its own, placed under the address field by default, centred or held to the left or right. Archive and History open the Library on their list and close it when pressed again, Downloads collects new files as the Library button does, and Copy Link and Share are buttons of their own.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-address-field-buttons",
-      "category": "improved",
-      "message": "The address field can hold buttons at either end, such as Site Controls and Copy Link, each showing always or only while the pointer is over the field. The field's own settings, what the address shows, its fill and border, and how it opens the palette, are now on the Address Field piece in Customize Layout. Beside the Library, the address field becomes the Library's search while the Library is open.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-library-in-any-layout",
-      "category": "improved",
-      "message": "In a layout with no sidebar for it, the Library slides in over the page as a card of its own, from the edge nearest the button that opened it, and stays open as you switch Spaces. The Library, Archive, History and Downloads buttons and commands now work in every layout.",
+      "message": "Sides and bars take the size you drag them to, and each can hide until you point at its edge of the window. View › Page Only hides them all at once.",
       "platforms": [
         "mac"
       ]
     },
     {
       "id": "layout-tab-strip",
-      "category": "improved",
-      "message": "Open Tabs in a bar is a strip of tabs that share its room, drop their titles as it fills and then scroll, with New Tab at the end. The tabs wear the sidebar's selection, which glides between them and the pinned tabs over whatever lies between, wherever the layout puts each, named in a Space with no tabs. An open folder stands as a band headed with its name in its colour, and a split as an outline led by its emoji or its tabs' icons, which collapse it. Tabs carry into and out of folders, drop into a closed folder, and offer the same split and folder choices as in the sidebar when held over another tab. A mouse wheel scrolls a bar's tabs and pins sideways.",
+      "category": "new",
+      "message": "Put your open tabs across the top or bottom as a strip, with folders and splits in it, and drag tabs freely between the strip, the pinned tabs and the sidebar.",
       "platforms": [
         "mac"
       ]
     },
     {
-      "id": "layout-tabs-move-anywhere",
-      "category": "improved",
-      "message": "Tabs move freely between a bar's tab strip, the pinned tabs and the sidebar, wherever the layout puts each: drag a tab from the strip into the pins or the sidebar's list, or back, and the tabs step aside to make room for it as they do in the sidebar. Held over a tab in the strip for a moment, a carried tab offers the same split and folder choices as in the sidebar. Over a tab too narrow for them, such as one showing only its icon, the choices come out of it in a small panel beside it, with the name of the one under the pointer.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-bars-and-sides",
-      "category": "improved",
-      "message": "In a narrow window a one-row bar carries what no longer fits onto a second row, and a row that runs out of room folds its buttons into a More menu. Where no side stands beside the page, its edges match all round, and Spaces still slide as you switch. Swipe across any empty part of a bar or side to switch Spaces, or drag it to move the window, at any window size. A bar keeps an empty row, and a side its width while empty, to drop pieces into. Pinned Tabs, Pinned Extensions and Widgets can take both rows of a two-row bar, and a rail holds up to twelve pinned tabs. A side or bar can hide with the sidebar, and View › Page Only hides every side and bar until the pointer reaches the window's edge.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-space-swipes",
-      "category": "improved",
-      "message": "Wherever a layout puts them, the pinned tabs, open tabs, pinned extensions and the Library slide with a Space swipe, and the address field stays in place while the address inside it slides.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-changes-move",
-      "category": "improved",
-      "message": "Choosing a preset, moving the address bar or resetting the layout now moves the window's bars, sides, buttons and page into their new places instead of redrawing them at once, and the window buttons stay in their corner as the sidebar slides beside a top bar.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-every-window",
-      "category": "improved",
-      "message": "Every window now draws its sidebar, bars and buttons from its layout, the one Appearance's settings describe included. With the address bar on top, the top bar serves the focused card of a split, and the command palette grows out of the address field wherever it stands.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-editor-settings-and-grabbers",
-      "category": "improved",
-      "message": "In Customize Layout, each piece's settings say what it does and what is true of it, such as each Space having its own, and a back button returns to the layout's settings. The edges of sides and bars, and of Pinned Tabs and Open Tabs down a side, follow the pointer as you drag and settle on the nearest size when you let go.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "tab-drop-split-or-folder",
-      "category": "improved",
-      "message": "Dropping a tab on another now offers a split on either side or a folder in the middle, named in a bubble under the carried tab, and a tab dropped on a split joins it at either end. Saved tabs offer the same, making the split or folder right in Saved. The rows hold still under a carried tab, so the choices stay under the pointer.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "compact-splits",
-      "category": "improved",
-      "message": "A split shows in one row, its tabs side by side, with a chevron at its edge to open it out. Compact splits, under Tabs and pins in Appearance, sets whether splits show this way, and a split's own chevron changes that split alone.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "extension-popups-inside-window",
-      "category": "fixed",
-      "message": "An extension's popup stays inside its window, so one opened from a button near the window's edge no longer hangs past it.",
-      "platforms": [
-        "mac",
-        "windows"
-      ]
-    },
-    {
-      "id": "layout-editor-from-settings",
-      "category": "improved",
-      "message": "Settings has a Layout row beside Spaces that opens Customize Layout over the window, as Spaces opens the Space manager.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-editor-component-groups",
-      "category": "improved",
-      "message": "In Customize Layout, components sit in groups for the page, tabs, Spaces and extras, side by side across the editor, each drawn both down a sidebar and across a bar as it looks when you first place it, and buttons that run a command have a section of their own with a search. Presets are drawn as small windows of the layout each one makes.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-field-buttons-drag",
-      "category": "improved",
-      "message": "In Customize Layout, drag a button onto the address field to put it there, a gap opening where it will land, or drag one out of the field to anywhere else in the window.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-pinned-tabs-grow",
-      "category": "improved",
-      "message": "Pinned Tabs down a sidebar can grow: it takes a share of the room beside Open Tabs and holds every pin.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-share-line",
-      "category": "improved",
-      "message": "In Customize Layout, drag the line between two growing pieces to set how they split their room, in quarters and thirds. A piece pushed below what it holds turns its size red and shakes its pins.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-space-switcher-rows",
-      "category": "improved",
-      "message": "Down a sidebar, the Space Switcher can take more than one row, its Spaces wrapping into them, with the selection moving across and down at once. Down a rail, one plate glides to the Space you pick, and the ends fade while it scrolls. The Space Selector's crest and name roll with the slide between Spaces.",
+      "id": "layout-new-pieces",
+      "category": "new",
+      "message": "Add a Space Selector, an Extensions list, Downloads, Archive, History, Share or Copy Link anywhere in the window, or hold buttons inside the address field.",
       "platforms": [
         "mac"
       ]
@@ -204,55 +35,7 @@
     {
       "id": "layout-settings-in-editor",
       "category": "improved",
-      "message": "Where the address field and sidebar stand, how the Space Switcher looks, and the Copy Link button are set in Customize Layout now, so Appearance no longer lists them.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-reset-asks-first",
-      "category": "improved",
-      "message": "Resetting the layout asks first, in the editor and from the View menu.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-left-grabbers",
-      "category": "improved",
-      "message": "In Customize Layout, a piece that takes only some of a sidebar's columns now has grabbers on its left edge and its bottom-left corner too. Dragging the left edge moves only that edge, so the piece keeps the place you leave it in its line, and the window draws it there.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-drop-outline",
-      "category": "improved",
-      "message": "In Customize Layout, a piece you carry stays small under the pointer, drawn as it looks down a sidebar or across a bar wherever it would land, and an outline shows exactly where it will drop, a button's place in the address field included.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "split-name-gap-on-touch",
-      "category": "fixed",
-      "message": "On iPhone and iPad, a Split View in a short tab list no longer leaves a wide gap above and below its name.",
-      "platforms": [
-        "ios"
-      ]
-    },
-    {
-      "id": "layout-opens-toward-the-window",
-      "category": "improved",
-      "message": "Whatever a button opens comes out of the button toward the middle of the window, wherever the layout puts it: the share sheet, Site Controls, the Downloads and Library list, a widget's card and a folder's tabs open below a button in the top bar, above one in the bottom bar, and beside one in a narrow sidebar.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "layout-undo-across-windows",
-      "category": "improved",
-      "message": "Undo and Redo in Customize Layout reach the last changes made to the layout in any window, rather than starting over when another window changes it, and moving the sidebar to the window's other side undoes in one step. Removing the last Site Controls puts them back in the address field.",
+      "message": "The sidebar's side, the address bar's place, spacing, corners and pins per row are set in Customize Layout now, instead of in Appearance.",
       "platforms": [
         "mac"
       ]
