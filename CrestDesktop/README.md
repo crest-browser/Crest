@@ -66,6 +66,12 @@ Open `http://127.0.0.1:5173`. A frame shows only sites that allow being
 framed; the engine contract, page lifecycle and every core rule are the real
 ones.
 
+`BrowserBoot` starts every window by the same steps, and a `BootHost` answers
+those that differ by where the document is: Crest's Chromium, an ordinary
+browser, or the comparison host below. `npm run build` makes the product
+bundle, which leaves the last two and their engines out, so it runs only
+inside Crest's Chromium.
+
 `npm ci` and every core build run the contract generator, which writes the
 untracked TypeScript models beside the Swift and C++ ones. After changing a
 contract record, run `mise run generate`, or `mise run generate --check` to
