@@ -103,7 +103,7 @@ internal sealed class CommandPage {
     internal void ShowBlockedElements(CommandExecution run) {
         if (!Supports(EngineCapability.ContentBlocking)) return;
         if (SiteAddress is not { } address || WebOriginOf(address) is null) return;
-        if (!new UnblockElements(address).RemoveFilters(run.App)) return;
+        if (!new UnblockElements(address).Commit(run.App)) return;
         run.Changes.Publish(new FilterListsChanged(run.App.Filters.States()));
         run.Request(new ReloadHostPage(page.Id));
     }
