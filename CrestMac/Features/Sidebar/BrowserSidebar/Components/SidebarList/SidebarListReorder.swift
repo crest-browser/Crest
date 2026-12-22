@@ -44,6 +44,8 @@ final class SidebarListReorder {
     private var pointer = CGPoint.zero
     private var isDragging = false
     private var lastOriginY: CGFloat?
+    /// Where the list's viewport stood as a lift last saw it.
+    private var lastViewportY: CGFloat?
     private lazy var autoscrollClock = BrowserDragAutoscrollClock { [weak self] scale in
         self?.advanceScroll(scale: scale)
     }
@@ -96,6 +98,7 @@ final class SidebarListReorder {
     func registerScrollRegion() {
         guard let list, let state, let space, !list.viewportFrame.isEmpty else { return }
         state.register(scrollRegionFrame: list.viewportFrame, for: list.regionID)
+        didMoveViewport(of: list, in: state)
         if list.drag == nil { reportRows(of: list, in: space) }
     }
 
@@ -112,6 +115,19 @@ final class SidebarListReorder {
         registerZones()
         followDrag(state.isDragging)
         takeReveal()
+    }
+
+    /// The place a Space with no pins opens for the first one pushes the list
+    /// down as a lift begins, and the lift's rows with it. Nothing else moves
+    /// the list under a lift that the core doesn't lay out itself, as it does
+    /// the pins' own rows as they come and go.
+    private func didMoveViewport(of list: SidebarListView, in state: BrowserSidebarReorderState) {
+        let viewportY = list.viewportFrame.minY
+        defer { lastViewportY = viewportY }
+        guard isDragging || state.isDragging, let lastViewportY, lastViewportY != viewportY,
+            list.configuration?.context.space.shownPins.isEmpty == true
+        else { return }
+        state.scrollableContentDidMove(in: list.regionID, by: viewportY - lastViewportY)
     }
 
     /// The list scrolled: a lift's rows move with it.

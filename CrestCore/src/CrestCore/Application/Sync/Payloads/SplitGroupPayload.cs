@@ -5,7 +5,7 @@ using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
-/// One split's synced metadata: its name, emoji icon, tint and collapse, each
+/// One split's synced metadata: its name, emoji icon, tint, collapse and compactness, each
 /// with the clock of its last edit, so edits on different devices merge per
 /// field.
 internal sealed record SplitGroupPayload(
@@ -17,7 +17,11 @@ internal sealed record SplitGroupPayload(
     BrandColor? Tint,
     SyncTime? TintModifiedAt,
     bool IsCollapsed,
-    SyncTime? CollapseModifiedAt) {
+    SyncTime? CollapseModifiedAt,
+    bool? IsCompact,
+    SyncTime? CompactModifiedAt,
+    bool IsCollapsedToIcons,
+    SyncTime? IconCollapseModifiedAt) {
     #region Static Variables
 
     /// The members a split's metadata carries; a record keeps what a newer
@@ -25,8 +29,15 @@ internal sealed record SplitGroupPayload(
     public static IReadOnlyList<string> Members { get; } = [
         StoredSessionCodec.Key.Id, StoredSessionCodec.Key.CustomTitle, StoredSessionCodec.Key.TitleModifiedAt,
         StoredSessionCodec.Key.CustomIconSymbol, StoredSessionCodec.Key.IconModifiedAt, StoredSessionCodec.Key.Tint,
-        StoredSessionCodec.Key.TintModifiedAt, StoredSessionCodec.Key.IsCollapsed, StoredSessionCodec.Key.CollapseModifiedAt
+        StoredSessionCodec.Key.TintModifiedAt, StoredSessionCodec.Key.IsCollapsed, StoredSessionCodec.Key.CollapseModifiedAt,
+        StoredSessionCodec.Key.IsCompact, StoredSessionCodec.Key.CompactModifiedAt, StoredSessionCodec.Key.IsCollapsedToIcons,
+        StoredSessionCodec.Key.IconCollapseModifiedAt
     ];
+
+    /// The synced fields version from which the stored session keeps whether a
+    /// split is compact and whether it collapses to icons; see
+    /// `StoredSessionCodec.SyncedFieldsVersion`.
+    private const int CompactnessSince = 2;
 
     #endregion
 
@@ -61,7 +72,11 @@ internal sealed record SplitGroupPayload(
             value.Value[StoredSessionCodec.Key.Tint] is { } tint ? SpacePayload.Color(tint) : null,
             value.OptionalTime(StoredSessionCodec.Key.TintModifiedAt)?.ToWholeMilliseconds(),
             value.OptionalFlag(StoredSessionCodec.Key.IsCollapsed) ?? false,
-            value.OptionalTime(StoredSessionCodec.Key.CollapseModifiedAt)?.ToWholeMilliseconds());
+            value.OptionalTime(StoredSessionCodec.Key.CollapseModifiedAt)?.ToWholeMilliseconds(),
+            value.OptionalFlag(StoredSessionCodec.Key.IsCompact),
+            value.OptionalTime(StoredSessionCodec.Key.CompactModifiedAt)?.ToWholeMilliseconds(),
+            value.OptionalFlag(StoredSessionCodec.Key.IsCollapsedToIcons) ?? false,
+            value.OptionalTime(StoredSessionCodec.Key.IconCollapseModifiedAt)?.ToWholeMilliseconds());
     }
 
     public JsonObject Encode(SyncPayloadForm form) {
@@ -74,6 +89,11 @@ internal sealed record SplitGroupPayload(
         if (TintModifiedAt is { } tinted) value[StoredSessionCodec.Key.TintModifiedAt] = form.Seconds(tinted);
         if (IsCollapsed) value[StoredSessionCodec.Key.IsCollapsed] = true;
         if (CollapseModifiedAt is { } collapsedAt) value[StoredSessionCodec.Key.CollapseModifiedAt] = form.Seconds(collapsedAt);
+        if (IsCompact is { } compact) value[StoredSessionCodec.Key.IsCompact] = compact;
+        if (CompactModifiedAt is { } compactedAt) value[StoredSessionCodec.Key.CompactModifiedAt] = form.Seconds(compactedAt);
+        if (IsCollapsedToIcons) value[StoredSessionCodec.Key.IsCollapsedToIcons] = true;
+        if (IconCollapseModifiedAt is { } iconCollapsedAt)
+            value[StoredSessionCodec.Key.IconCollapseModifiedAt] = form.Seconds(iconCollapsedAt);
         return value;
     }
 
@@ -83,6 +103,8 @@ internal sealed record SplitGroupPayload(
         var iconed = Later(IconModifiedAt, older.IconModifiedAt) ? older : this;
         var tinted = Later(TintModifiedAt, older.TintModifiedAt) ? older : this;
         var collapsed = Later(CollapseModifiedAt, older.CollapseModifiedAt) ? older : this;
+        var compacted = Later(CompactModifiedAt, older.CompactModifiedAt) ? older : this;
+        var iconCollapsed = Later(IconCollapseModifiedAt, older.IconCollapseModifiedAt) ? older : this;
         return this with {
             CustomTitle = titled.CustomTitle,
             TitleModifiedAt = titled.TitleModifiedAt,
@@ -91,7 +113,11 @@ internal sealed record SplitGroupPayload(
             Tint = tinted.Tint,
             TintModifiedAt = tinted.TintModifiedAt,
             IsCollapsed = collapsed.IsCollapsed,
-            CollapseModifiedAt = collapsed.CollapseModifiedAt
+            CollapseModifiedAt = collapsed.CollapseModifiedAt,
+            IsCompact = compacted.IsCompact,
+            CompactModifiedAt = compacted.CompactModifiedAt,
+            IsCollapsedToIcons = iconCollapsed.IsCollapsedToIcons,
+            IconCollapseModifiedAt = iconCollapsed.IconCollapseModifiedAt
         };
     }
 
@@ -99,6 +125,26 @@ internal sealed record SplitGroupPayload(
     /// lacks or a strictly later one.
     private static bool Later(SyncTime? preferred, SyncTime? fallback) => fallback is { } other
         && (preferred is not { } own || other.ReferenceSeconds > own.ReferenceSeconds);
+
+    #endregion
+
+    #region Actions - Upgrading
+
+    /// Whether `group`, a split as a record holds it, has a field that a
+    /// session of the synced fields `version` could not hold.
+    public static bool HoldsAdded(JsonNode group, int version) => version < CompactnessSince
+        && (group[StoredSessionCodec.Key.CompactModifiedAt] ?? group[StoredSessionCodec.Key.IconCollapseModifiedAt]) is not null;
+
+    /// `held`, this split in a session of the synced fields `version`, with
+    /// what this record holds of the fields added since. Such a session may
+    /// still come from a build that kept them, with an edit its journal has
+    /// yet to stage, so the later edit of each stays.
+    public SplitGroupState Adopted(SplitGroupState held, int version) => version >= CompactnessSince ? held
+        : SplitGroupState.Merged([
+            new(Id, IsCompact: IsCompact, CompactModifiedAt: CompactModifiedAt?.Moment, IsCollapsedToIcons: IsCollapsedToIcons,
+                IconCollapseModifiedAt: IconCollapseModifiedAt?.Moment),
+            held
+        ]).Single();
 
     #endregion
 

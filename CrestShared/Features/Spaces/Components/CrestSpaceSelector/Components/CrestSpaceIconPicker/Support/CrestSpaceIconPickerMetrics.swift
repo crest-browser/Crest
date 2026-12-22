@@ -56,9 +56,28 @@ struct CrestSpaceIconPickerStyle: Hashable, Sendable {
     /// Whether the segments widen to share the whole width the picker has.
     private(set) var fillsSegments: Bool
 
+    /// Whether the track keeps its height as its crests shrink, so only its
+    /// segments narrow: a well that is a layout's piece keeps its row's
+    /// height.
+    private(set) var keepsHeight = false
+
+    /// How many rows the track stands its Spaces in, a padding apart: more
+    /// than one where a layout's Space Switcher takes more than one row.
+    private(set) var rows = 1
+
     /// The height of one segment inside the track.
     var segmentHeight: CGFloat {
         height - 2 * trackPadding
+    }
+
+    /// How tall the track stands with its rows.
+    var trackHeight: CGFloat {
+        CGFloat(rows) * segmentHeight + CGFloat(rows + 1) * trackPadding
+    }
+
+    /// How many Spaces of `count` stand in each row.
+    func perRow(of count: Int) -> Int {
+        max(1, Int((Double(count) / Double(rows)).rounded(.up)))
     }
 
     // MARK: - Initializers
@@ -87,6 +106,8 @@ struct CrestSpaceIconPickerStyle: Hashable, Sendable {
     /// `CrestSpaceIconPickerShape` draws every part with it.
     func cornerRadius(forHeight height: CGFloat) -> CGFloat {
         let segment = min(segmentCornerRadius ?? segmentHeight / 2, segmentHeight / 2)
+        // A track of rows keeps the corners of a track of one.
+        let height = min(height, self.height)
         return min(height / 2, max(0, segment + (height - segmentHeight) / 2))
     }
 
@@ -109,6 +130,11 @@ struct CrestSpaceIconPickerStyle: Hashable, Sendable {
     /// padding a whole one, so a track of any size, and the crests centred in
     /// it, centre on the same point as the controls beside it.
     func scaled(by scale: CGFloat) -> CrestSpaceIconPickerStyle {
+        if keepsHeight, scale <= 1 {
+            var style = self
+            style.minimumSegmentWidth = max(smallestSegment.width, Self.evenPoints(minimumSegmentWidth * scale))
+            return style
+        }
         let segmentHeight = max(smallestSegment.height, Self.evenPoints(self.segmentHeight * scale))
         let shape = segmentHeight / self.segmentHeight
         var style = self
@@ -116,6 +142,22 @@ struct CrestSpaceIconPickerStyle: Hashable, Sendable {
         style.height = segmentHeight + 2 * style.trackPadding
         style.segmentCornerRadius = segmentCornerRadius.map { $0 * shape }
         style.minimumSegmentWidth = max(smallestSegment.width, Self.evenPoints(minimumSegmentWidth * scale))
+        return style
+    }
+
+    /// This style for a well that keeps its height as its Spaces shrink, as
+    /// a layout's Space Switcher keeps its row's.
+    func keepingHeight() -> CrestSpaceIconPickerStyle {
+        var style = self
+        style.keepsHeight = true
+        return style
+    }
+
+    /// This style standing its Spaces in `rows` rows, as a layout's Space
+    /// Switcher taking that many does.
+    func inRows(_ rows: Int) -> CrestSpaceIconPickerStyle {
+        var style = self
+        style.rows = max(1, rows)
         return style
     }
 
@@ -146,7 +188,7 @@ struct CrestSpaceIconPickerStyle: Hashable, Sendable {
 
     static func == (lhs: CrestSpaceIconPickerStyle, rhs: CrestSpaceIconPickerStyle) -> Bool {
         lhs.name == rhs.name && lhs.height == rhs.height && lhs.minimumSegmentWidth == rhs.minimumSegmentWidth
-            && lhs.segmentCornerRadius == rhs.segmentCornerRadius
+            && lhs.segmentCornerRadius == rhs.segmentCornerRadius && lhs.rows == rhs.rows
     }
 
     func hash(into hasher: inout Hasher) {
@@ -154,6 +196,7 @@ struct CrestSpaceIconPickerStyle: Hashable, Sendable {
         hasher.combine(height)
         hasher.combine(minimumSegmentWidth)
         hasher.combine(segmentCornerRadius)
+        hasher.combine(rows)
     }
 }
 

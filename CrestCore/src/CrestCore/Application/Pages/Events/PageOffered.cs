@@ -43,8 +43,8 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
         // The shell handles these navigations with the initiating document.
         // An empty target for one must never adopt the address as a search.
         if (pages.Device.Platform.Prompts.HandlesExternalApplications &&
-            Uri.TryCreate(Url, UriKind.Absolute, out var url) &&
-            UrlScheme.DispositionOf(url.Scheme, isAppInitiated: false) == ExternalSchemeDisposition.HandOff &&
+            UrlScheme.SpelledIn(Url) is { } scheme &&
+            UrlScheme.DispositionOf(scheme, isAppInitiated: false) == ExternalSchemeDisposition.HandOff &&
             AddressResolution.Held(Url, allowsInternalPages: true) is null) {
             turn.Issue(engine, new RejectOfferedPage(OfferId));
             return;

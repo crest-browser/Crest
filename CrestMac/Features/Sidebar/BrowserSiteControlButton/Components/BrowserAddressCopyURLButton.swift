@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The link button a live site puts in the address field's trailing slot, beside
-/// Site Controls, when the person turned it on in Appearance.
+/// Copy Link where the layout puts it in the address field: it copies the
+/// page's cleaned link, and waits while the page has none to copy.
 struct BrowserAddressCopyURLButton: View {
     let page: BrowserPage
 
@@ -26,9 +26,10 @@ struct BrowserAddressCopyURLButton: View {
             )
         )
         .foregroundStyle(.secondary)
-        .accessibilityLabel("Copy URL")
+        .disabled(page.live.documentURL == nil)
+        .accessibilityLabel(Text(LayoutPieceKind.copyLink.title))
         .accessibilityIdentifier("browser-address-copy-url")
-        .help("Copy URL")
+        .help(Text(LayoutPieceKind.copyLink.title))
     }
 
     private func copy() {

@@ -77,6 +77,13 @@ public sealed class AppearanceSwitch {
         isOn: appearance => appearance.Tabs.DimsUnloadedTabs,
         setting: (appearance, on) => appearance with { Tabs = appearance.Tabs with { DimsUnloadedTabs = on } });
 
+    /// A split shows as one row that holds its tabs side by side, unless the
+    /// person opened it out; off, each split lists its tabs under its header
+    /// unless the person made it compact.
+    public static readonly AppearanceSwitch CompactSplits = new(name: "compactSplits", standard: true,
+        isOn: appearance => appearance.CompactSplits,
+        setting: (appearance, on) => appearance with { CompactSplits = on });
+
     /// A tab playing sound shows bars across it.
     public static readonly AppearanceSwitch ShowsAudioVisualizer = new(name: "showsAudioVisualizer", standard: true,
         isOn: appearance => appearance.Tabs.ShowsAudioVisualizer,
@@ -205,7 +212,7 @@ public sealed class AppearanceSwitch {
         PreviewsFoldersOnHover, OutlinesSelectedTabs, TintsSelectedPins, UsesWebsitePinColor, DimsUnloadedTabs, ShowsAudioVisualizer,
         UsesAccentWhenEditing, AnimatesIntoCommandPalette, TintsPaletteWithSpaceAccent, ShowsCopyUrlButton, FoldersAlwaysVisible,
         FoldersShowTabCounts, FoldersShowBorders, FoldersIconOnly, FoldersTintTitle, GroupsAlwaysVisible, GroupsShowTabCounts,
-        GroupsShowBorders, GroupsTintTitle, AnimatesTabSelection, LeftHandedLayout, LeftHandedPageBar,
+        GroupsShowBorders, GroupsTintTitle, AnimatesTabSelection, CompactSplits, LeftHandedLayout, LeftHandedPageBar,
         LeftHandedAddressBarButtons, LeftHandedTabListButtons, LeftHandedSpacePicker
     ];
 

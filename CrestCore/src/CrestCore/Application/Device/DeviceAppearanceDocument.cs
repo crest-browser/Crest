@@ -27,6 +27,8 @@ internal static class DeviceAppearanceDocument {
     private const string TabStatusStyleKey = "tabStatusStyle";
     private const string AddressDisplayKey = "addressDisplay";
     private const string LibraryLayoutKey = "libraryLayout";
+    private const string PinnedExtensionAlignmentKey = "pinnedExtensionAlignment";
+    private const string WidgetLookKey = "widgetLook";
     private const string NumbersKey = "numbers";
     private const string SwitchesKey = "switches";
     private const string ColorsKey = "colors";
@@ -61,7 +63,10 @@ internal static class DeviceAppearanceDocument {
             Address = standard.Address with {
                 Display = AddressDisplay.Named(Text(value[AddressDisplayKey])) ?? standard.Address.Display
             },
-            LibraryLayout = LibraryLayout.Named(Text(value[LibraryLayoutKey])) ?? standard.LibraryLayout
+            LibraryLayout = LibraryLayout.Named(Text(value[LibraryLayoutKey])) ?? standard.LibraryLayout,
+            PinnedExtensionAlignment =
+                PinnedExtensionAlignment.Named(Text(value[PinnedExtensionAlignmentKey])) ?? standard.PinnedExtensionAlignment,
+            WidgetLook = WidgetLook.Named(Text(value[WidgetLookKey])) ?? standard.WidgetLook
         };
         var numbers = value[NumbersKey] as JsonObject ?? [];
         appearance = AppearanceNumber.All.Aggregate(appearance, (current, number) =>
@@ -108,6 +113,8 @@ internal static class DeviceAppearanceDocument {
         document[TabStatusStyleKey] = appearance.Tabs.StatusStyle.Name;
         document[AddressDisplayKey] = appearance.Address.Display.Name;
         document[LibraryLayoutKey] = appearance.LibraryLayout.Name;
+        document[PinnedExtensionAlignmentKey] = appearance.PinnedExtensionAlignment.Name;
+        document[WidgetLookKey] = appearance.WidgetLook.Name;
         if (appearance.SpaceIcons is { } icons) document[SpaceIconsKey] = icons.Name;
         else document.Remove(SpaceIconsKey);
         var numbers = Member(document, NumbersKey);

@@ -42,7 +42,8 @@ internal sealed class MoreCustomizationSettingsPage() : SettingsPageDescription(
                 offered: context => context.Platform.Appearance.OffersDesktopWindowChoices)
         ], offersReset: true),
         new(SettingsSection.TabsAndPins, [
-            LookAndFeelSettingsPage.Switch(SettingsItem.PinsFillRow, AppearanceSwitch.PinsFillRow),
+            LookAndFeelSettingsPage.Switch(SettingsItem.PinsFillRow, AppearanceSwitch.PinsFillRow,
+                offered: context => !context.Platform.SupportsLayoutEditor),
             LookAndFeelSettingsPage.Segments(SettingsItem.TabBorders, TabBorderScope.All, appearance => appearance.Tabs.Borders,
                 scope => new SettingsTabBorderScopeText(scope), scope => new ChooseTabBorders(scope),
                 offered: context => context.Platform.Appearance.DrawsTabColorTreatments),

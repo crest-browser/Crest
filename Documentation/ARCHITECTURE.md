@@ -64,6 +64,17 @@ A window a page asks for, such as a sign-in popup, opens as a Quick Window over 
 
 Crest's windows stay movable, so Move & Resize, the green button's tiling, the Globe-Control tiling keys and a display change all move them. The window's content extends under the title bar, where the window server would otherwise drag the window by a press at the very top of a page. While the pointer is on a page under the title bar, or 32 points below it, or on a control there such as a Quick Window's address field, a `BrowserTitleBarPointerTracker` claims the window's `BrowserWindowTitleBarGuard`, which makes the window unmovable until the pointer leaves; holding Globe and Control hands the window back for the tiling keys. A control there also stands on a `BrowserWindowTitleBarControlArea`, which leaves its frame out of the window server's drag strip before any pointer arrives, so a press that beats the pointer's arrival still reaches the control. A bar under the title bar sets `guardsTitleBarInput` for its content, and each enabled button in `CrestChromeButtonStyle` there brings an area of its own. Crest's own chrome, the navigation strip and the backdrop, acts as the title bar (`BrowserWindowTitleBarSurface`): it moves the window and runs the double-click action the person chose in System Settings.
 
+## Window layout on macOS
+
+A Mac window draws its sidebar, bars and buttons from the device's layout: four edges round the page, each holding pieces, and the corners where they meet. The layout is device state (`Contracts/Layout/DeviceLayout.cs`). It never syncs, and until a person customizes it, it is the one their settings describe.
+
+- **The core owns the rules.** Each piece has a kind (`LayoutPieceKind`), and its kind's role makes one component (`Application/Layout/Components`) that holds everything true of it: the sizes it takes, how it gives way in a full row, how it lands where it is dropped. `WindowLayoutPass` says how each edge stands at a window's size. The app measures text, asks, and draws the answer.
+- **Changes are named edits.** An editor sends a `LayoutEdit` with the revision it read. The core makes the change, checks the whole layout, and keeps its undo history. The editor asks for the same edit's result as a query to draw a drag before it is let go.
+- **A kept layout outlives the rules.** The device store keeps pieces and fields a later build added. When a build's rules change, `DeviceLayout.Repaired` brings a person's layout up to them rather than discarding it, so a rule may tighten without anyone losing theirs.
+- **A renderer per role.** On the Mac, each role has one renderer (`CrestMac/Features/Layout/Components/Renderers`), reached through a visitor, so a role added to the core does not compile until the Mac draws it.
+
+To add a component, add its kind, a role if it behaves like no other, that role's component in the core and its renderer. To offer the editor on another platform, draw the roles there and turn on `DevicePlatform.SupportsLayoutEditor`.
+
 ## Scenes on iPhone and iPad
 
 The mobile app declares a `WindowGroup` keyed by `MobileWindowRequest` and supports multiple scenes on iPad. Each scene shows its own selections over the shared workspace, so tab and Space edits reach other scenes immediately. Each scene owns a separate `MobileBrowserPageStore`, live WebKit views, native tab runtimes, and private browsing session. Sharing tab records does not share a live page or its form state between mobile scenes.

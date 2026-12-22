@@ -56,6 +56,11 @@ final class BrowserDragPreviewWindowHostView: NSView {
     private var panel: NSPanel?
     private var panelObserver: NSObjectProtocol?
     private var hostingView: NSHostingView<BrowserDragPreviewWindowFloatingContent>?
+    /// The parts a carried tab floats out of a row, over the lift's art in
+    /// a layer of their own, so tall art never hides the part the pointer is
+    /// over: they stand still in the window while the art's layer follows
+    /// the pointer and flies to land.
+    private var partsView: NSHostingView<BrowserDragPreviewWindowFloatingParts>?
     private var windowObservers: [NSObjectProtocol] = []
     private weak var sidebarReorder: BrowserSidebarReorderState?
     private var pointerObserverID: UUID?
@@ -158,6 +163,7 @@ final class BrowserDragPreviewWindowHostView: NSView {
                 } ?? false
             presentation.content = content
             presentation.canvasFrame = Self.canvasFrame(of: sourceFrame, in: panel.frame)
+            showFloatingParts(of: content, in: presentation)
             if case .sidebarLift(let sidebar) = content {
                 renderedSidebarPointer = sidebar.lift.presentationPointer
                 renderedDrawingBounds = drawingBounds
@@ -177,6 +183,7 @@ final class BrowserDragPreviewWindowHostView: NSView {
         } else {
             let presentation = BrowserDragPreviewWindowPresentation(
                 content: content, canvasFrame: Self.canvasFrame(of: sourceFrame, in: panel.frame))
+            showFloatingParts(of: content, in: presentation)
             self.presentation = presentation
             if case .sidebarLift(let sidebar) = content {
                 renderedSidebarPointer = sidebar.lift.presentationPointer
@@ -185,20 +192,42 @@ final class BrowserDragPreviewWindowHostView: NSView {
             }
             let hostingView = NSHostingView(
                 rootView: BrowserDragPreviewWindowFloatingContent(presentation: presentation))
+            let partsView = NSHostingView(rootView: BrowserDragPreviewWindowFloatingParts(presentation: presentation))
             let canvas = NSView(frame: CGRect(origin: .zero, size: panel.frame.size))
             canvas.wantsLayer = true
-            hostingView.wantsLayer = true
-            hostingView.frame = canvas.bounds
-            hostingView.autoresizingMask = [.width, .height]
-            canvas.addSubview(hostingView)
+            for view in [hostingView, partsView] as [NSView] {
+                view.wantsLayer = true
+                view.frame = canvas.bounds
+                view.autoresizingMask = [.width, .height]
+                canvas.addSubview(view)
+            }
             panel.contentView = canvas
             self.hostingView = hostingView
+            self.partsView = partsView
         }
         if panel.parent !== parent {
+            partsView?.layoutSubtreeIfNeeded()
             hostingView?.layoutSubtreeIfNeeded()
             parent.addChildWindow(panel, ordered: .above)
             presentation?.canvasFrame = Self.canvasFrame(of: sourceFrame, in: panel.frame)
         }
+    }
+
+    /// Shows the parts `content` floats out of a row, still in the window,
+    /// in `presentation`, or none where it floats none.
+    private func showFloatingParts(
+        of content: BrowserDragPreviewWindowContent, in presentation: BrowserDragPreviewWindowPresentation
+    ) {
+        let (parts, reducesMotion) = content.floatingParts
+        if presentation.reducesMotion != reducesMotion { presentation.reducesMotion = reducesMotion }
+        if presentation.floatingParts != parts { presentation.floatingParts = parts }
+    }
+
+    /// Takes the floated parts away at once, as the panel goes.
+    private func dropFloatingParts() {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { presentation?.floatingParts = nil }
     }
 
     private func resetHostingLayer(_ hostingView: NSView) {
@@ -353,6 +382,7 @@ final class BrowserDragPreviewWindowHostView: NSView {
         panel.parent?.removeChildWindow(panel)
         panel.orderOut(nil)
         presentation?.content = nil
+        dropFloatingParts()
         if let hostingView {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
@@ -368,6 +398,7 @@ final class BrowserDragPreviewWindowHostView: NSView {
         panelObserver = nil
         panel.contentView = nil
         hostingView = nil
+        partsView = nil
         presentation = nil
         self.panel = nil
         lastRequestedPanelFrame = .zero
@@ -430,6 +461,8 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
         else { return false }
         landingID = landing.id
         landingOwner = reorder
+        // The parts floated out of a row go back into it as the lift lands.
+        presentation.floatingParts = nil
         // Nothing the panel draws may outlast a landing whose surface never
         // flies or ends it.
         let id = landing.id

@@ -23,6 +23,13 @@ struct BrowserNotice: Equatable, Hashable {
         systemImage: "arrow.down.circle"
     )
 
+    /// The layout editor waits while a site asks for a permission, so the
+    /// request keeps the place it asks from.
+    static let layoutWaitsOnPermission = BrowserNotice(
+        message: String(localized: "Answer the site’s request before customizing the layout"),
+        systemImage: "hand.raised"
+    )
+
     /// A palette or Start Page field could not open what the person picked.
     static let pickRefused = failure(String(localized: "Couldn’t open that"))
 

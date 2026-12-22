@@ -444,6 +444,19 @@ final class BrowserDeviceAppearanceStore {
     var pinsFillRow: Bool {
         didSet { saveSoon() }
     }
+    /// Where pinned extensions stand in the room their piece keeps.
+    var pinnedExtensionAlignment: PinnedExtensionAlignment {
+        didSet { saveSoon() }
+    }
+    /// How the widget deck shows its widgets: compact capsules or full cards.
+    var widgetLook: WidgetLook {
+        didSet { saveSoon() }
+    }
+    /// Whether a split shows as one row of its tabs side by side until the
+    /// person chooses for that split.
+    var compactSplits: Bool {
+        didSet { saveSoon() }
+    }
     /// Whether folders keep their highlight when the pointer is elsewhere and
     /// none of their tabs is selected.
     var foldersAlwaysVisible: Bool {
@@ -603,6 +616,10 @@ final class BrowserDeviceAppearanceStore {
         pinsFillRow =
             defaults.object(forKey: BrowserSidebarDensityPreference.pinsFillRowKey) as? Bool
             ?? BrowserLookAndFeelDefaults.pinsFillRow
+        // Never kept anywhere but the core, which brings in the person's choice.
+        pinnedExtensionAlignment = DeviceAppearance.default.pinnedExtensionAlignment
+        widgetLook = DeviceAppearance.default.widgetLook
+        compactSplits = DeviceAppearance.default.compactSplits
         foldersAlwaysVisible =
             defaults.object(forKey: BrowserFolderAppearancePreference.alwaysVisibleKey) as? Bool
             ?? BrowserLookAndFeelDefaults.foldersAlwaysVisible
@@ -759,6 +776,9 @@ final class BrowserDeviceAppearanceStore {
         seed.peekOpenLength = peekOpenDuration
         seed.spaceManagerOpenLength = spaceManagerOpenLength
         seed.libraryLayout = libraryLayout
+        seed.pinnedExtensionAlignment = pinnedExtensionAlignment
+        seed.widgetLook = widgetLook
+        seed.compactSplits = compactSplits
         seed.tabs.selectedTabOpacity = tabs.selectedTabOpacity
         seed.tabs.pinFill = tabs.pinFill
         seed.tabs.pinGlow = tabs.pinGlow
@@ -771,7 +791,7 @@ final class BrowserDeviceAppearanceStore {
         seed.addressBarPlacement = AddressBarPlacement.named(addressBarPlacement.name) ?? .sidebar
         seed.sidebarSpacing = SidebarSpacing.named(sidebarSpacing.name) ?? .standard
         seed.pinLayout = PinLayout.all.first { $0.preferredColumns == pinColumns } ?? .balanced
-        seed.spaceIconSizing = SpaceIconSizing.named(spaceIconSizing.name) ?? .automatic
+        seed.spaceIconSizing = spaceIconSizing.contract
         seed.spaceIcons = SpaceIconDisplay.named(chosenSpaceIcons?.name)
         seed.tabs.borders = TabBorderScope.named(tabs.borders.rawValue) ?? .selected
         seed.tabs.selectedTabStyle = SelectedTabStyle.named(tabs.selectedTabStyle.name) ?? .white
@@ -838,6 +858,9 @@ final class BrowserDeviceAppearanceStore {
         update(\.peekOpenDuration, appearance.peekOpenLength)
         update(\.spaceManagerOpenLength, appearance.spaceManagerOpenLength)
         update(\.libraryLayout, appearance.libraryLayout)
+        update(\.pinnedExtensionAlignment, appearance.pinnedExtensionAlignment)
+        update(\.widgetLook, appearance.widgetLook)
+        update(\.compactSplits, appearance.compactSplits)
         update(\.tabs.selectedTabOpacity, appearance.tabs.selectedTabOpacity)
         update(\.tabs.pinFill, appearance.tabs.pinFill)
         update(\.tabs.pinGlow, appearance.tabs.pinGlow)
@@ -941,6 +964,9 @@ final class BrowserDeviceAppearanceStore {
         append(\.sidebarSpacing) { ChooseSidebarSpacing(spacing: $0) }
         append(\.pinLayout) { ChoosePinLayout(layout: $0) }
         append(\.libraryLayout) { ChooseLibraryLayout(layout: $0) }
+        append(\.pinnedExtensionAlignment) { ChoosePinnedExtensionAlignment(alignment: $0) }
+        append(\.widgetLook) { ChooseWidgetLook(look: $0) }
+        append(\.compactSplits) { SetAppearanceSwitch(choice: .compactSplits, isOn: $0) }
         append(\.spaceIconSizing) { ChooseSpaceIconSizing(sizing: $0) }
         append(\.spaceIcons) { display in
             if let display { return ChooseSpaceIconDisplay(display: display) }
