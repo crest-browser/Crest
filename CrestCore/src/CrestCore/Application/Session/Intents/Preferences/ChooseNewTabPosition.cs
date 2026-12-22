@@ -1,15 +1,10 @@
-using CrestCore.Application;
-
 namespace CrestCore.Contracts;
 
 /// Chooses where among the open tabs a new tab the person opens goes.
-public sealed record ChooseNewTabPosition(Guid WorkspaceId, NewTabPosition Position) : SessionIntent(WorkspaceId) {
-    #region Actions - Session
+public sealed record ChooseNewTabPosition(Guid WorkspaceId, NewTabPosition Position) : AppPreferenceIntent(WorkspaceId) {
+    #region Actions - Changing
 
-    internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
-        workspace.RequirePreferenceOwner();
-        return workspace.Preferred(turn.Basis, workspace.Preferences(turn.Basis) with { NewTabPosition = Position });
-    }
+    internal override AppPreferences Changed(AppPreferences preferences) => preferences with { NewTabPosition = Position };
 
     #endregion
 }

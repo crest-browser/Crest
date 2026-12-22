@@ -16,7 +16,7 @@ public sealed partial class NativeSessionAuthority {
     /// it with `UnpreparedImport` rather than failing the app.
     internal SessionEdit Importing(SessionState basis, ImportWorkspace intent, IReadOnlyList<SpaceState> spaces, bool previewed,
         DateTimeOffset now, IIdSource ids, Action<NativeWorkspaceImport> apply) {
-        if (!workspaceKind.KeepsAppPreferences) throw new Rejected(new PersistentWorkspaceRequired(workspaceId));
+        RequirePersistent();
         var followUp = new WindowFollowUp(IssuingWindow(intent.WindowId));
         try {
             var import = new NativeWorkspaceImport(basis, spaces);

@@ -97,7 +97,7 @@ internal sealed partial class Device {
         SetupFlowState flow;
         lock (gate) flow = Idle(setupFlow ?? throw new Rejected(new NoSetup()));
         var authority = Attached(flow.WorkspaceId) ?? throw new Rejected(new NoSetup());
-        if (!authority.Kind.KeepsAppPreferences) throw new Rejected(new PersistentWorkspaceRequired(flow.WorkspaceId));
+        authority.RequirePersistent();
         lock (gate) {
             var draft = setupDraft?.WorkspaceId == flow.WorkspaceId ? setupDraft : null;
             return new(flow.WorkspaceId, draft is not null, flow.Entry.OpensGuide(setupCompleted), draft?.Spaces.Count(space => space.IsNew) ?? 0);

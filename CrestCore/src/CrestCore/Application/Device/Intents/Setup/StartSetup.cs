@@ -17,7 +17,7 @@ public sealed record StartSetup(Guid WorkspaceId, SetupEntry Entry) : SetupFlowI
     /// platform keeps one and the entry does not start it over.
     internal override void Apply(Device device, DeviceTurn turn) {
         var authority = device.Workspace(WorkspaceId);
-        if (!authority.Kind.KeepsAppPreferences) throw new Rejected(new PersistentWorkspaceRequired(WorkspaceId));
+        authority.RequirePersistent();
         var session = authority.Current;
         lock (device.Gate) {
             if (Entry.StartsManualSetupOver || !device.Platform.KeepsSetupDraft) device.KeepSetup(null, turn.Changes);
