@@ -4,11 +4,50 @@ import UIKit
 import UniformTypeIdentifiers
 import WebKit
 
+/// Shows alerts, share sheets and pickers over the window that asked for
+/// them: the one its view is in, or its scene's while the view is in none.
+/// Only what belongs to no window, such as a finished download's notice,
+/// shows over the window the person is using.
 @MainActor
-enum MobileBrowserDialogPresenter {
+struct MobileBrowserDialogPresenter {
+    // MARK: - Static Variables
+
+    /// The key window of a scene in front, or of any scene without one.
+    private static var windowInUse: UIWindow? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.filter { $0.activationState == .foregroundActive }.compactMap(\.keyWindow).first
+            ?? scenes.compactMap(\.keyWindow).first
+    }
+
+    // MARK: - Variables
+
+    private weak var view: UIView?
+    private let anchor: MobileWindowAnchor?
+
+    private var window: UIWindow? { view?.window ?? anchor?.window ?? Self.windowInUse }
+
+    /// The view controller nothing covers in the window, or nil without a
+    /// window to show anything over.
+    var topViewController: UIViewController? {
+        var current = window?.rootViewController
+        while let presented = current?.presentedViewController {
+            current = presented
+        }
+        return current
+    }
+
+    // MARK: - Initializers
+
+    init(for view: UIView? = nil, in anchor: MobileWindowAnchor?) {
+        self.view = view
+        self.anchor = anchor
+    }
+
+    // MARK: - Actions - Prompts
+
     // A `dismissal` closes the alert once its question no longer waits.
 
-    static func presentAlert(
+    func presentAlert(
         message: String,
         request: URLRequest,
         display: PromptDisplay? = nil,
@@ -16,7 +55,7 @@ enum MobileBrowserDialogPresenter {
         completion: @escaping @MainActor @Sendable () -> Void
     ) {
         let alert = UIAlertController(
-            title: display?.title ?? PromptLabel.scriptSource.formatted(sourceLabel(for: request)),
+            title: display?.title ?? PromptLabel.scriptSource.formatted(Self.sourceLabel(for: request)),
             message: message,
             preferredStyle: .alert
         )
@@ -28,7 +67,7 @@ enum MobileBrowserDialogPresenter {
         present(alert, dismissal: dismissal, fallback: completion)
     }
 
-    static func presentConfirmation(
+    func presentConfirmation(
         message: String,
         request: URLRequest,
         display: PromptDisplay? = nil,
@@ -36,7 +75,7 @@ enum MobileBrowserDialogPresenter {
         completion: @escaping @MainActor @Sendable (Bool) -> Void
     ) {
         let alert = UIAlertController(
-            title: display?.title ?? PromptLabel.scriptSource.formatted(sourceLabel(for: request)),
+            title: display?.title ?? PromptLabel.scriptSource.formatted(Self.sourceLabel(for: request)),
             message: message,
             preferredStyle: .alert
         )
@@ -53,7 +92,7 @@ enum MobileBrowserDialogPresenter {
         present(alert, dismissal: dismissal) { completion(false) }
     }
 
-    static func presentPrompt(
+    func presentPrompt(
         message: String,
         defaultText: String?,
         request: URLRequest,
@@ -62,7 +101,7 @@ enum MobileBrowserDialogPresenter {
         completion: @escaping @MainActor @Sendable (String?) -> Void
     ) {
         let alert = UIAlertController(
-            title: display?.title ?? PromptLabel.scriptSource.formatted(sourceLabel(for: request)),
+            title: display?.title ?? PromptLabel.scriptSource.formatted(Self.sourceLabel(for: request)),
             message: message,
             preferredStyle: .alert
         )
@@ -84,7 +123,7 @@ enum MobileBrowserDialogPresenter {
 
     /// Keeps the originating web request alive while the person repairs the
     /// app-level permission in Settings, then lets the coordinator recheck it.
-    static func recoverGeolocationSystemAuthorization() async {
+    func recoverGeolocationSystemAuthorization() async {
         guard
             let settingsURL = URL(
                 string: UIApplication.openSettingsURLString
@@ -130,7 +169,7 @@ enum MobileBrowserDialogPresenter {
     /// Asks before Crest leaves the browser for another application. Cancelling
     /// is not offered as a saved block, so declining refuses this one hand-off
     /// rather than silently muting the site for good.
-    static func presentExternalApplicationPermission(
+    func presentExternalApplicationPermission(
         origin: SiteOrigin,
         destinationURL: URL,
         spaceName: String
@@ -141,7 +180,7 @@ enum MobileBrowserDialogPresenter {
                 title: String(localized: "Open this “\(scheme)” link in another app?"),
                 message: String(
                     localized:
-                        "\(origin.host) wants to leave Crest and open \(externalDestinationLabel(for: destinationURL)). The choice belongs only to the \(spaceName) Space."
+                        "\(origin.host) wants to leave Crest and open \(Self.externalDestinationLabel(for: destinationURL)). The choice belongs only to the \(spaceName) Space."
                 ),
                 preferredStyle: .alert
             )
@@ -175,7 +214,7 @@ enum MobileBrowserDialogPresenter {
         return trimmed.isEmpty ? url.absoluteString : "\(scheme):\(trimmed)"
     }
 
-    static func presentHTTPAuthentication(
+    func presentHTTPAuthentication(
         prompt: BrowserHTTPAuthenticationPrompt,
         spaceName: String,
         dismissal: BrowserPromptDismissal? = nil
@@ -232,7 +271,7 @@ enum MobileBrowserDialogPresenter {
             alert.addAction(
                 UIAlertAction(title: String(localized: "Sign In Once"), style: .default) { [weak alert] _ in
                     answer.resume(
-                        authenticationResponse(
+                        Self.authenticationResponse(
                             from: alert,
                             shouldSave: false
                         ))
@@ -241,7 +280,7 @@ enum MobileBrowserDialogPresenter {
                 alert.addAction(
                     UIAlertAction(title: String(localized: "Sign In & Save"), style: .default) { [weak alert] _ in
                         answer.resume(
-                            authenticationResponse(
+                            Self.authenticationResponse(
                                 from: alert,
                                 shouldSave: true
                             ))
@@ -266,16 +305,16 @@ enum MobileBrowserDialogPresenter {
 
     /// Hands the finished download at `url` to `destination`, or says the
     /// file is gone when it is no longer there.
-    static func openDownloadedFile(at url: URL, in destination: BrowserUtilityDownloadDestination) {
+    func openDownloadedFile(at url: URL, in destination: BrowserUtilityDownloadDestination) {
         guard FileManager.default.fileExists(atPath: url.path) else {
             BrowserNoticeCenter.shared.post(
                 .failure(String(localized: "Crest can’t find this file. It may have been moved or deleted.")))
             return
         }
-        destination.send(url, to: MobileBrowserFilePresenter(temporaryDirectoryURL: nil))
+        destination.send(url, to: MobileBrowserFilePresenter(dialogPresenter: self, temporaryDirectoryURL: nil))
     }
 
-    static func exportDocument(
+    func exportDocument(
         _ data: Data,
         filename: String,
         to destination: MobileBrowserFileExportDestination
@@ -302,7 +341,7 @@ enum MobileBrowserDialogPresenter {
         )
     }
 
-    static func presentError(title: String, message: String) {
+    func presentError(title: String, message: String) {
         let alert = UIAlertController(
             title: title,
             message: message,
@@ -312,12 +351,12 @@ enum MobileBrowserDialogPresenter {
         present(alert, fallback: {})
     }
 
-    private static func present(
+    private func present(
         _ alert: UIAlertController,
         dismissal: BrowserPromptDismissal? = nil,
         fallback: @escaping @MainActor @Sendable () -> Void
     ) {
-        guard let presenter = topViewController() else {
+        guard let presenter = topViewController else {
             fallback()
             return
         }
@@ -329,7 +368,7 @@ enum MobileBrowserDialogPresenter {
 
     /// Presents `viewController` over the top view controller, or calls
     /// `fallback` when there is none to present it over.
-    static func present(
+    func present(
         _ viewController: UIViewController,
         fallback: @escaping @MainActor @Sendable () -> Void
     ) {
@@ -340,12 +379,12 @@ enum MobileBrowserDialogPresenter {
     /// `fallback` when there is none to present it over. Where it shows as a
     /// popover, it points at `source`, a frame in the window, or floats at the
     /// bottom of the window without one.
-    static func present(
+    func present(
         _ viewController: UIViewController,
         from source: CGRect?,
         fallback: @escaping @MainActor @Sendable () -> Void
     ) {
-        guard let presenter = topViewController() else {
+        guard let presenter = topViewController else {
             fallback()
             return
         }
@@ -367,13 +406,14 @@ enum MobileBrowserDialogPresenter {
         presenter.present(viewController, animated: true)
     }
 
-    private static func presentFile(
+    private func presentFile(
         at fileURL: URL,
         temporaryDirectoryURL: URL?,
         to destination: MobileBrowserFileExportDestination
     ) {
         destination.download.send(
-            fileURL, to: MobileBrowserFilePresenter(temporaryDirectoryURL: temporaryDirectoryURL))
+            fileURL,
+            to: MobileBrowserFilePresenter(dialogPresenter: self, temporaryDirectoryURL: temporaryDirectoryURL))
     }
 
     /// The page's server as a dialog names it, which the core formats: its
@@ -385,19 +425,6 @@ enum MobileBrowserDialogPresenter {
         guard let port = url.port else { return host }
         return AuthenticationSource.label(
             host: host, port: port, scheme: url.scheme, emptyHostLabel: ProductIdentity.name)
-    }
-
-    private static func topViewController() -> UIViewController? {
-        let root = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap { scene in scene.windows }
-            .first { window in window.isKeyWindow }?
-            .rootViewController
-        var current = root
-        while let presented = current?.presentedViewController {
-            current = presented
-        }
-        return current
     }
 }
 

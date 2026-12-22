@@ -92,7 +92,7 @@ struct MobileRegularPageSurface: View {
                     model.navigation.handleRegularPageInteraction()
                 },
                 frameInsets: controlPlacement.pageInsets,
-                content: MobileBrowserDetailSurface(
+                content: MobileBrowserDetailView(
                     browser: model.browser,
                     pages: model.pages,
                     spaceAccess: model.spaceAccess,

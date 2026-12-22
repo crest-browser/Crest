@@ -114,10 +114,11 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     /// The URL Crest asked this page to load, as opposed to one web content
     /// asked for. Only an app-initiated load may reach a `file:` URL.
     @ObservationIgnored var appInitiatedURL: URL?
-    @ObservationIgnored let openPeek: (BrowserPeekRequest) -> Void
-    @ObservationIgnored private let stagePeek: ((BrowserPeekRequest) -> Void)?
-    @ObservationIgnored private let commitPeek: ((BrowserPeekRequest) -> Void)?
-    @ObservationIgnored private let cancelStagedPeek: ((UUID) -> Void)?
+    /// Shows the page's Peeks, or nil for a page that opens none.
+    @ObservationIgnored private let transientBrowsing: BrowserTransientBrowsingCoordinator?
+    /// Shows the page's dialogs over the window it is in, or its scene's
+    /// while it is in none.
+    @ObservationIgnored let dialogPresenter: MobileBrowserDialogPresenter
     @ObservationIgnored var contextMenuPreviewCommit: (() -> Void)?
     @ObservationIgnored var navigationContext: BrowserPageNavigationContext?
     @ObservationIgnored var activeNavigation: WKNavigation?
@@ -210,7 +211,6 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         allowsCredentialAccess: Bool = true,
         isCredentialAccessEnabled: Bool = true,
         defaultPageZoom: CGFloat = BrowserDefaultPageZoomStore.defaultLevel,
-        loadsInitialURL: Bool = true,
         loadHTTPAuthenticationCredential:
             @escaping BrowserHTTPAuthenticationSession.LoadCredential = { _ in nil },
         saveHTTPAuthenticationCredential:
@@ -219,10 +219,8 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         openModifiedLink: @escaping MobileBrowserPageStore.ModifiedLinkOpener = {
             _, _, _ in nil
         },
-        openPeek: @escaping (BrowserPeekRequest) -> Void = { _ in },
-        stagePeek: ((BrowserPeekRequest) -> Void)? = nil,
-        commitPeek: ((BrowserPeekRequest) -> Void)? = nil,
-        cancelStagedPeek: ((UUID) -> Void)? = nil,
+        transientBrowsing: BrowserTransientBrowsingCoordinator? = nil,
+        windowAnchor: MobileWindowAnchor? = nil,
         opensExternalURL: @escaping (URL) -> Void = { UIApplication.shared.open($0) }
     ) {
         self.corePage = corePage
@@ -235,10 +233,9 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         self.serverTrustOverrides = serverTrustOverrides
         self.linkDestinationHost = linkDestinationHost
         self.openModifiedLink = openModifiedLink
-        self.openPeek = openPeek
-        self.stagePeek = stagePeek
-        self.commitPeek = commitPeek
-        self.cancelStagedPeek = cancelStagedPeek
+        self.transientBrowsing = transientBrowsing
+        let dialogPresenter = MobileBrowserDialogPresenter(for: webKitPage.webView, in: windowAnchor)
+        self.dialogPresenter = dialogPresenter
         contentRuleSession = BrowserPageContentRuleSession(
             ruleLists: webKitPage.contentRuleLists,
             additionalRuleList: contentRuleList,
@@ -259,7 +256,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
             spaceName: space.settings.name,
             permissionCenter: permissionCenter,
             prompt: { origin, destinationURL, requestedSpaceName in
-                await MobileBrowserDialogPresenter.presentExternalApplicationPermission(
+                await dialogPresenter.presentExternalApplicationPermission(
                     origin: origin,
                     destinationURL: destinationURL,
                     spaceName: requestedSpaceName
@@ -370,10 +367,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
             },
             recoverSystemAuthorization:
                 recoverGeolocationSystemAuthorization
-                ?? {
-                    await MobileBrowserDialogPresenter
-                        .recoverGeolocationSystemAuthorization()
-                }
+                ?? { await dialogPresenter.recoverGeolocationSystemAuthorization() }
         )
         if ownsUserContentController {
             blockedPopupMessageProxy = BrowserBlockedPopupContentBridge.install(
@@ -414,9 +408,6 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         // Last, so a page the core brings back restores into a page that
         // hears its navigations.
         webKitPage.attach(self)
-        if loadsInitialURL, webView.url == nil, let url = tab.url {
-            load(url)
-        }
     }
 
     // MARK: - Actions - Navigation
@@ -761,7 +752,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     /// the window.
     func addToHomeScreen(from source: CGRect?) {
         guard canAddToHomeScreen else { return }
-        MobileBrowserDialogPresenter.present(
+        dialogPresenter.present(
             MobileBrowserHomeScreenActivityController(webView: webView, title: live.title, favicon: faviconData),
             from: source, fallback: {})
     }
@@ -778,13 +769,13 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
             guard let self else { return }
             do {
                 let data = try await pdfData()
-                try await MobileBrowserDialogPresenter.exportDocument(
+                try await dialogPresenter.exportDocument(
                     data,
                     filename: suggestedFilename,
                     to: destination
                 )
             } catch {
-                MobileBrowserDialogPresenter.presentError(
+                dialogPresenter.presentError(
                     title: "The page couldn’t be exported.",
                     message: error.localizedDescription
                 )
@@ -806,13 +797,13 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
             guard let self else { return }
             do {
                 let data = try await webArchiveData()
-                try await MobileBrowserDialogPresenter.exportDocument(
+                try await dialogPresenter.exportDocument(
                     data,
                     filename: suggestedFilename,
                     to: destination
                 )
             } catch {
-                MobileBrowserDialogPresenter.presentError(
+                dialogPresenter.presentError(
                     title: "The page couldn’t be saved as a web archive.",
                     message: error.localizedDescription
                 )
@@ -1211,7 +1202,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
             request: request,
             stage: { [weak self] request in
                 guard request.sourcePresentation != nil else { return }
-                self?.stagePeek?(request)
+                self?.transientBrowsing?.stagePeek(request)
             },
             commit: { [weak self] request in
                 guard let self else { return }
@@ -1221,18 +1212,23 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
                 feedback.impactOccurred(intensity: 0.82)
                 // Only a link with its place in the page grew a Peek to
                 // commit; one in a frame opens its Peek outright.
-                if request.sourcePresentation != nil, stagePeek != nil, let commitPeek {
-                    commitPeek(request)
+                if request.sourcePresentation != nil {
+                    transientBrowsing?.commitPeek(request)
                 } else {
                     openPeek(request)
                 }
             },
             cancelStaged: { [weak self] requestID in
-                self?.cancelStagedPeek?(requestID)
+                self?.transientBrowsing?.cancelStagedPeek(id: requestID)
             }
         )
         // The page holds only a press Crest heard.
         MobileLinkActivationContentBridge.heardPress(event.pressID, in: webView, frame: frame)
+    }
+
+    /// Opens the Peek `request` asks for.
+    func openPeek(_ request: BrowserPeekRequest) {
+        transientBrowsing?.presentPeek(request)
     }
 
     /// Closes WebKit's link preview and menu, open or about to open, for a

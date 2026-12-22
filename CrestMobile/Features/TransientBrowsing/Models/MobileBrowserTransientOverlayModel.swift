@@ -13,7 +13,7 @@ final class MobileBrowserTransientOverlayModel {
     /// kept so the core still knows what it showed until the snapshot goes.
     @ObservationIgnored private var unloadedPage: CorePage?
     @ObservationIgnored let browser: BrowserStore
-    @ObservationIgnored private let pages: MobileBrowserPageStore?
+    @ObservationIgnored let pages: MobileBrowserPageStore?
     @ObservationIgnored let coordinator: BrowserTransientBrowsingCoordinator
     @ObservationIgnored let spaceAccess: BrowserSpaceAccessController
     @ObservationIgnored private let preferences: BrowserTransientBrowsingPreferences

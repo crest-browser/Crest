@@ -13,6 +13,7 @@ struct MobileBrowserFilePresenter: BrowserFileDestinationOpener {
 
     // MARK: - Variables
 
+    let dialogPresenter: MobileBrowserDialogPresenter
     let temporaryDirectoryURL: URL?
 
     // MARK: - Actions - Presenting
@@ -30,7 +31,7 @@ struct MobileBrowserFilePresenter: BrowserFileDestinationOpener {
             shareFile(fileURL)
             return
         }
-        MobileBrowserDialogPresenter.present(MobileBrowserFilePreviewController(fileURL: fileURL), fallback: {})
+        dialogPresenter.present(MobileBrowserFilePreviewController(fileURL: fileURL), fallback: {})
     }
 
     func shareFile(_ fileURL: URL) {
@@ -38,7 +39,7 @@ struct MobileBrowserFilePresenter: BrowserFileDestinationOpener {
             fileURL: fileURL,
             temporaryDirectoryURL: temporaryDirectoryURL
         )
-        MobileBrowserDialogPresenter.present(controller) {
+        dialogPresenter.present(controller) {
             controller.cleanupTemporaryFiles()
         }
     }
@@ -49,7 +50,7 @@ struct MobileBrowserFilePresenter: BrowserFileDestinationOpener {
                 fileURL: fileURL,
                 temporaryDirectoryURL: temporaryDirectoryURL
             )
-            MobileBrowserDialogPresenter.present(controller) {
+            dialogPresenter.present(controller) {
                 controller.cleanupTemporaryFiles()
             }
             return
@@ -59,6 +60,6 @@ struct MobileBrowserFilePresenter: BrowserFileDestinationOpener {
             asCopy: true
         )
         controller.shouldShowFileExtensions = true
-        MobileBrowserDialogPresenter.present(controller, fallback: {})
+        dialogPresenter.present(controller, fallback: {})
     }
 }

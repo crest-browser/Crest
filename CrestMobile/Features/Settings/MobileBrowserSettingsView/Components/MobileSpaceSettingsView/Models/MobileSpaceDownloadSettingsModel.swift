@@ -26,14 +26,15 @@ final class MobileSpaceDownloadSettingsModel {
 
     // MARK: - Actions - Settings
 
-    /// The section's whole input for `space`.
-    func settings(for space: SpaceModel) -> BrowserSpaceDownloadSettings {
+    /// The section's whole input for `space`, whose folder picker shows where
+    /// `presenter` shows things.
+    func settings(for space: SpaceModel, over presenter: MobileBrowserDialogPresenter) -> BrowserSpaceDownloadSettings {
         BrowserSpaceDownloadSettings(
             asksWhereToSave: nil,
             directoryName: chosenDirectoryName ?? String(localized: "Crest"),
             usesCustomDirectory: chosenDirectoryName != nil,
             errorMessage: errorMessage,
-            chooseDirectory: { [self] in chooseDirectory(for: space.id) },
+            chooseDirectory: { [self] in chooseDirectory(for: space.id, over: presenter) },
             resetTitle: "Use Crest Folder",
             resetDirectory: { [self] in resetDirectory(for: space.id) })
     }
@@ -50,7 +51,7 @@ final class MobileSpaceDownloadSettingsModel {
 
     /// Opens the Files picker for a folder, which it keeps for the Space it
     /// was chosen for, which the section may no longer show by then.
-    private func chooseDirectory(for spaceID: UUID) {
+    private func chooseDirectory(for spaceID: UUID, over presenter: MobileBrowserDialogPresenter) {
         let picker = MobileDownloadFolderPickerController { [weak self] url in
             guard let self, let url else { return }
             let isShown = spaceID == shownSpaceID
@@ -62,7 +63,7 @@ final class MobileSpaceDownloadSettingsModel {
             }
             if isShown { refresh(for: spaceID) }
         }
-        MobileBrowserDialogPresenter.present(picker, fallback: {})
+        presenter.present(picker, fallback: {})
     }
 
     private func resetDirectory(for spaceID: UUID) {

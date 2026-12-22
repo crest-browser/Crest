@@ -32,7 +32,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
     @State var addressFocusRequest = 0
     @State var commandPaletteMode: BrowserCommandPaletteMode?
     /// This browser's window, which holds keys typed for its new tabs.
-    @State var paletteTypeaheadAnchor = BrowserCommandPaletteTypeahead.Anchor()
+    @State var paletteTypeaheadAnchor = MobileWindowAnchor()
     @State var presentedListSheet: MobileBrowserSidebarSpaceSheet?
     @State var storedRegularSidebarWidth: Double
     @State var availableRootSize = CGSize.zero
@@ -69,8 +69,8 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
     }
 
     var body: some View {
-        // One reading of the window's commands serves the scene's menu and
-        // both Start Page paths.
+        // One reading of the window's commands serves the scene's menu, both
+        // Start Page paths and the palette.
         let commandContext = mobileBrowserCommandContext
         MobileBrowserRootSurface(
             presentation: presentation,
@@ -213,7 +213,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                             model.selectedPage?.underPageColor,
                         space: browser.shownSpace
                     ),
-                    detail: MobileBrowserDetailSurface(
+                    detail: MobileBrowserDetailView(
                         browser: browser,
                         pages: pages,
                         spaceAccess: spaceAccess,
@@ -373,7 +373,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                     space: browser.shownSpace,
                     selectedTabID: browser.shownTab?.id,
                     didCommit: model.paletteDidCommit,
-                    commands: mobileBrowserCommandContext.paletteRegistry,
+                    commands: commandContext.paletteRegistry,
                     isSourceAvailable: model.isPaletteSourceAvailable,
                     dismiss: dismissCommandPalette,
                     morphNamespace: compactChromeNamespace,
@@ -382,7 +382,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
             }
         )
         .environment(\.spacePagerPresentation, spacePagerPresentation)
-        .background { BrowserCommandPaletteTypeahead.Marker(anchor: paletteTypeaheadAnchor) }
+        .background { MobileWindowAnchor.Marker(anchor: paletteTypeaheadAnchor) }
         .focusedSceneValue(
             \.mobileBrowserCommandContext,
             commandContext

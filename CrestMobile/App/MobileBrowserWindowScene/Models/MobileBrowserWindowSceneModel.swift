@@ -43,9 +43,11 @@ final class MobileBrowserWindowSceneModel {
     let pageStoreRegistry: MobileBrowserPageStoreRegistry
     let spaceAccess: BrowserSpaceAccessController
     let startupBehavior: StartupBehavior
+    /// The window this scene is shown in, which its pages' dialogs show over.
+    let windowAnchor: MobileWindowAnchor
     /// Whether the window's palettes leave the keyboard down while Crest
     /// opens.
-    let openingKeyboard = MobileOpeningKeyboard()
+    let openingKeyboard: MobileOpeningKeyboard
 
     @ObservationIgnored private let privateDownloads: MobileBrowserDownloads?
     @ObservationIgnored private let cloudSyncLifecycle: MobileCloudSyncLifecycle
@@ -89,20 +91,23 @@ final class MobileBrowserWindowSceneModel {
             allowsCompactFloatingSidebar: BrowserDeviceAppearanceStore.shared.allowsFloatingSidebar
         )
         let transientBrowsing = BrowserTransientBrowsingCoordinator()
+        let windowAnchor = MobileWindowAnchor()
         let pages = MobileBrowserPageStore(
             window: browser, usesEphemeralWebsiteDataStores: usesEphemeralWebsiteDataStores,
             permissionCenter: permissionCenter,
             mediaSessionStore: mediaSessionStore, downloads: downloads, tabStateArchive: tabStateArchive,
-            spaceAccess: spaceAccess, transientBrowsing: transientBrowsing)
+            spaceAccess: spaceAccess, transientBrowsing: transientBrowsing, windowAnchor: windowAnchor)
         browser.tabLinkProvider = pages
         browser.tabCopying = pages
         self.browser = browser
         self.navigation = navigation
         self.pages = pages
         self.transientBrowsing = transientBrowsing
+        self.windowAnchor = windowAnchor
+        openingKeyboard = MobileOpeningKeyboard(anchor: windowAnchor)
         privateRuntime = Self.openPrivateBrowsing(
             core: rootBrowser.core, sidebarIsPresented: sidebarIsPresented, spaceAccess: spaceAccess,
-            downloads: privateDownloads)
+            downloads: privateDownloads, windowAnchor: windowAnchor)
         self.privateDownloads = privateDownloads
         self.windowState = windowState
         self.pageStoreRegistry = pageStoreRegistry
@@ -243,7 +248,7 @@ final class MobileBrowserWindowSceneModel {
     /// A new private workspace in `core` and what shows it in this window.
     private static func openPrivateBrowsing(
         core: CrestCore, sidebarIsPresented: Bool, spaceAccess: BrowserSpaceAccessController,
-        downloads: MobileBrowserDownloads?
+        downloads: MobileBrowserDownloads?, windowAnchor: MobileWindowAnchor
     ) -> PrivateBrowsingRuntime {
         let privateBrowser = BrowserStore.privateBrowsing(core: core)
         let privateNavigation = MobileBrowserNavigationState(
@@ -260,18 +265,8 @@ final class MobileBrowserWindowSceneModel {
             openModifiedLink: { url, spaceID, selecting in
                 privateBrowser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
-            openPeek: { request in
-                privateTransientBrowsing.presentPeek(request)
-            },
-            stagePeek: { request in
-                privateTransientBrowsing.stagePeek(request)
-            },
-            commitPeek: { request in
-                privateTransientBrowsing.commitPeek(request)
-            },
-            cancelStagedPeek: { id in
-                privateTransientBrowsing.cancelStagedPeek(id: id)
-            }
+            transientBrowsing: privateTransientBrowsing,
+            windowAnchor: windowAnchor
         )
 
         privateBrowser.tabLinkProvider = privatePages
@@ -299,7 +294,7 @@ final class MobileBrowserWindowSceneModel {
         isClosed = false
         privateRuntime = Self.openPrivateBrowsing(
             core: browser.core, sidebarIsPresented: windowState.sidebarIsPresented ?? true, spaceAccess: spaceAccess,
-            downloads: privateDownloads)
+            downloads: privateDownloads, windowAnchor: windowAnchor)
     }
 
     /// Private downloads share one confirmation across windows; this window
