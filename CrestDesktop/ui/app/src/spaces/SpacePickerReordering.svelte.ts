@@ -45,8 +45,9 @@ interface SpaceDrag {
 
 /**
  * Temporary horizontal drag reordering for Space crests in the Space switcher,
- * which the Mac's `CrestSpaceIconPicker` does without: lifts the dragged crest, displaces neighbors, autoscrolls near lane edges,
- * and commits the new Space order on release.
+ * which the Mac's `CrestSpaceIconPicker` does without: lifts the dragged crest,
+ * displaces neighbors, autoscrolls near lane edges, and commits the new Space
+ * order on release.
  */
 export class SpacePickerReordering {
     // #region Static Variables
