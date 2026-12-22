@@ -232,7 +232,7 @@ final class BrowserDesktopWebView: WKWebView {
                 menuHost.contextMenuActions(linkURL: $0.linkURL, selectionText: $0.selectionText)
             } ?? [],
             host: menuHost, view: self
-        ).insert(into: menu, leading: newTab)
+        ).insert(into: menu, leading: newTab, opening: context?.linkURL)
         guard let context else { return }
         if context.isEditable, let paste = menu.webKitPasteItem {
             let item = NSMenuItem(

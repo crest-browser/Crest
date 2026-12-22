@@ -468,7 +468,7 @@
             BrowserPageContextMenu(
                 actions: pageHost.contextMenuActions(linkURL: link, selectionText: selection), host: pageHost,
                 view: surface
-            ).insert(into: menu, leading: newTab)
+            ).insert(into: menu, leading: newTab, opening: link)
         }
 
         /// Starts Crest's own drag of the link to `url` out of the page; false

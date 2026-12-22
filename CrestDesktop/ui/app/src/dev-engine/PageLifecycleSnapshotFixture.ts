@@ -16,6 +16,7 @@ import {
     PageSnapshotStatics,
     PageStateChanged,
     ReleasePage,
+    TabOpening,
     TabPlacement,
 } from "@crest/contracts";
 import type { RegisteredEngine } from "@crest/core-client";
@@ -139,8 +140,7 @@ export class PageLifecycleSnapshotFixture {
                 placement: TabPlacement.current,
                 afterTabId: null,
                 shows: true,
-                placesAsNewTab: false,
-                savesInSavedFolder: false,
+                opening: TabOpening.beside,
             }),
         );
         return tabId;

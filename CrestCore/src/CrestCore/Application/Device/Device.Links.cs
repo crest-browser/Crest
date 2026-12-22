@@ -101,10 +101,11 @@ internal sealed partial class Device {
         return destination != sourceSpaceId ? destination : null;
     }
 
-    /// Opens an internal route as a fresh navigation in the destination Space's browsing profile.
+    /// Opens an internal route as a fresh navigation in the destination Space's browsing profile,
+    /// placed there as `opening` says.
     internal static void OpenRoutedLink(CrestApp app, ChangeFeed changes, Guid workspaceId, Guid windowId, Guid spaceId, Guid tabId,
-        string url, bool foreground) => new OpenTab(workspaceId, windowId, spaceId, tabId, new TabContent(url, View: null, Title: null),
-            TabPlacement.Current, AfterTabId: null, Shows: foreground, PlacesAsNewTab: true).Commit(app, changes);
+        string url, bool foreground, TabOpening opening) => new OpenTab(workspaceId, windowId, spaceId, tabId, new TabContent(url, View: null, Title: null),
+            TabPlacement.Current, AfterTabId: null, Shows: foreground, opening).Commit(app, changes);
 
     #endregion
 }

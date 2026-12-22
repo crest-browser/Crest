@@ -120,7 +120,7 @@ public sealed partial class BrowserContractsTests {
         Guid Behind(bool asked = true) {
             var id = Guid.NewGuid();
             device.Send(new OpenTab(device.Workspace, window, f.Space, id, new TabContent($"https://behind.example/{id}",
-                View: null, Title: null), TabPlacement.Current, AfterTabId: f.C3, Shows: false, PlacesAsNewTab: asked));
+                View: null, Title: null), TabPlacement.Current, AfterTabId: f.C3, Shows: false, asked ? TabOpening.Link : TabOpening.Beside));
             return id;
         }
         PageState Offered(Guid? from) => Assert.Single(device.Report(new PageOffered(Guid.NewGuid(), profile, from, window,

@@ -8,8 +8,10 @@ namespace CrestCore.Contracts;
 /// an unloaded saved tab stays as it is or offers to be deleted, whether Split
 /// View focus follows the pointer, whether local pages open with the developer
 /// toolbar, whether holding a Most Recent Tab shortcut shows the recent tabs,
-/// where among the open tabs a new tab opens and whether one opened from a tab
-/// in a folder opens in that folder instead, whether quitting from the
+/// where among the open tabs a new tab opens, where one opened from a link
+/// does, which is where new tabs open until the person chooses one of its own,
+/// and whether a tab opened from a tab in a folder opens in that folder
+/// instead, whether quitting from the
 /// keyboard or the Quit menu item asks first, how the command palette ranks
 /// and arranges what it offers, and whether the sidebar offers Tidy or shows
 /// Now Playing. Translation rules are in
@@ -21,7 +23,8 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
     bool UnloadedSavedTabsStay, bool SplitFocusFollowsMouse, bool AutomaticallyShowsDeveloperToolbar, bool ShowsRecentTabs,
     NewTabPosition NewTabPosition, bool NewTabsJoinFolder, bool ConfirmsQuit,
     PalettePreferences Palette, bool FloatsVideoOnAppSwitch, bool FloatsVideoOnDesktopSwitch,
-    bool RedocksVideoOnFocus, bool OffersTabTidying = false, bool FloatsMutedVideo = false, bool HidesNowPlaying = false) {
+    bool RedocksVideoOnFocus, bool OffersTabTidying = false, bool FloatsMutedVideo = false, bool HidesNowPlaying = false,
+    NewTabPosition? LinkTabPosition = null) {
     #region Static Variables
 
     /// The documented defaults for a person who never chose, which a platform
@@ -44,6 +47,16 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
         get;
         init => field = [.. value];
     } = [.. TranslationRules];
+
+    /// Where a tab opened from a link goes now: where the person chose, or
+    /// where new tabs open while they never did.
+    internal NewTabPosition PositionForLinks => LinkTabPosition ?? NewTabPosition;
+
+    /// Where a link picked from a page's menu goes: where the person chose for
+    /// links, or, while they never did, null for beside its page, whichever
+    /// end new tabs open at. New tabs that open after the current one bring
+    /// these links with them, in the order they were picked.
+    internal NewTabPosition? PositionForMenuLinks => LinkTabPosition ?? (NewTabPosition.PlacesAfterCurrent ? NewTabPosition : null);
 
     #endregion
 
@@ -81,7 +94,8 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
         && RedocksVideoOnFocus == other.RedocksVideoOnFocus
         && OffersTabTidying == other.OffersTabTidying
         && FloatsMutedVideo == other.FloatsMutedVideo
-        && HidesNowPlaying == other.HidesNowPlaying;
+        && HidesNowPlaying == other.HidesNowPlaying
+        && LinkTabPosition == other.LinkTabPosition;
 
     public override int GetHashCode() => HashCode.Combine(Startup, OffersTranslation, AutomaticallyTranslates,
         TranslationRules.Count, ChecksSpelling, AutomaticallyEntersPictureInPicture,
@@ -89,7 +103,7 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
         HashCode.Combine(SavedTabFaviconReturnsToSavedUrl, UnloadedSavedTabsStay, SplitFocusFollowsMouse,
             AutomaticallyShowsDeveloperToolbar, ShowsRecentTabs, NewTabPosition, NewTabsJoinFolder,
             HashCode.Combine(ConfirmsQuit, Palette, FloatsVideoOnAppSwitch, FloatsVideoOnDesktopSwitch,
-                RedocksVideoOnFocus, FloatsMutedVideo, HidesNowPlaying)));
+                RedocksVideoOnFocus, FloatsMutedVideo, HashCode.Combine(HidesNowPlaying, LinkTabPosition))));
 
     #endregion
 }

@@ -13,8 +13,10 @@ namespace CrestCore.Contracts;
 /// person asked for, a new Start Page goes where the app's preferences put a
 /// new tab, as `OpenTab` places one, and, while they open new tabs in their
 /// folder, a tab the window shows inside a folder has the Start Page in that
-/// folder instead: the one it holds, or a new one at its end, saved with a
-/// saved folder.
+/// folder instead: the one it holds, or a new one, saved with a saved folder.
+/// While new tabs open after the current tab, one the Space already has moves
+/// there first, unless it is in a split. One in a folder new tabs don't open
+/// in stays there, and a new one opens.
 public sealed record ShowStartPage(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, bool OutsideSplits,
     bool PlacesAsNewTab = false) : SessionIntent(WorkspaceId) {
     #region Actions - Session
@@ -31,19 +33,35 @@ public sealed record ShowStartPage(Guid WorkspaceId, Guid WindowId, Guid SpaceId
         var elsewhere = workspace.TabsShownElsewhere(WindowId, space.Id);
         var folder = PlacesAsNewTab && shown is { } shownId && workspace.NewTabsJoinFolder(turn.Basis)
             ? space.Tabs.FirstOrDefault(tab => tab.Id == shownId)?.FolderId : null;
+        // A Start Page never leaves a folder to follow the shown tab, since a
+        // folder it left empty would go.
+        var followsShown = PlacesAsNewTab && workspace.PositionForNewTabs(turn.Basis).PlacesAfterCurrent;
         bool Reusable(TabState tab) => tab.IsStartPage && !elsewhere.Contains(tab.Id)
             && (!OutsideSplits || edited.SplitMembers(tab.Id).Count < SplitGroupState.MinimumMembers);
         var draft = folder is { } joined ? space.Tabs.FirstOrDefault(tab => Reusable(tab) && tab.FolderId == joined)
-            : space.Tabs.FirstOrDefault(tab => Reusable(tab) && !tab.Placement.IsDurable);
+            : space.Tabs.FirstOrDefault(tab => Reusable(tab) && !tab.Placement.IsDurable
+                && (!followsShown || tab.FolderId is null || tab.Id == shown));
         if (draft is null)
             return new OpenTab(WorkspaceId, WindowId, space.Id, TabId,
                 new TabContent(Address: null, View: null, Title: null), TabPlacement.Current,
-                AfterTabId: shown, Shows: true, PlacesAsNewTab, SavesInSavedFolder: true).Edit(workspace, turn);
+                AfterTabId: shown, Shows: true, PlacesAsNewTab ? TabOpening.NewTab : TabOpening.Beside).Edit(workspace, turn);
+        var placed = followsShown && shown is { } current && current != draft.Id && draft.SplitGroupId is null
+                ? Moved(edited, space, draft.Id, current, joinsFolder: folder is not null, turn.Now) : space;
         followUp.ShowTab(space.Id, draft.Id).ShowSpace(space.Id);
         var used = StoredSessionCodec.Date(StoredSessionCodec.Seconds(turn.Now));
-        var tabs = space.Tabs.Select(tab => tab.Id == draft.Id ? tab with { LastActivatedAt = used } : tab);
-        return new(turn.Basis.Replacing(space with { Tabs = [.. tabs] }),
-            SyncStaging.TabUse, followUp);
+        var tabs = placed.Tabs.Select(tab => tab.Id == draft.Id ? tab with { LastActivatedAt = used } : tab);
+        return new(turn.Basis.Replacing(placed with { Tabs = [.. tabs] }),
+            ReferenceEquals(placed, space) ? SyncStaging.TabUse : SyncStaging.Edit, followUp);
+    }
+
+    /// The Space once the Start Page `draft` sits where a new tab opened from
+    /// `current` would, or `space` itself when it already does.
+    private static SpaceState Moved(BrowserTabCollection edited, SpaceState space, Guid draft, Guid current, bool joinsFolder,
+        DateTimeOffset now) {
+        edited.MoveAfter(draft, current, now);
+        if (joinsFolder) edited.JoinFolderOf(current, draft, now, savesInSavedFolder: true, followsOrigin: true);
+        return edited.TabStates.Select(tab => (tab.Id, tab.FolderId)).SequenceEqual(space.Tabs.Select(tab => (tab.Id, tab.FolderId)))
+            ? space : edited.Capture(space);
     }
 
     #endregion

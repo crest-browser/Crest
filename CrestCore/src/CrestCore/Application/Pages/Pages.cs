@@ -323,6 +323,13 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// hosts none, or null when no page shows the tab.
     public PageLiveState? Showing(Guid workspaceId, Guid windowId, Guid tabId) => PageShowing(workspaceId, windowId, tabId)?.Live;
 
+    /// The tab page of window `windowId` in the profile `profileId` whose menu
+    /// the person picked `url` from, on the engine that opened a tab for it,
+    /// or null when none did.
+    internal Page? PageOfMenuLink(Engine engine, Guid profileId, Guid windowId, string url) =>
+        open.Values.FirstOrDefault(page => page.TabId is not null && page.WindowId == windowId && page.ProfileId == profileId
+            && ReferenceEquals(page.Engine, engine) && page.PickedMenuLink(url));
+
     /// The hosted page that shows `tabId` of a workspace in `windowId`, or in
     /// another window of the workspace when that window hosts none, or null
     /// when no page shows the tab.

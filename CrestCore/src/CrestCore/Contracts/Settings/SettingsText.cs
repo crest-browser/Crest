@@ -36,7 +36,7 @@ public sealed record SettingsFootnoteText(SettingsFootnote Footnote) : SettingsT
 /// What a new window shows first, `StartupBehavior.Title`.
 public sealed record SettingsStartupBehaviorText(StartupBehavior Behavior) : SettingsText;
 
-/// Where a new tab goes, `NewTabPosition.Title`.
+/// Where a new tab or a link opens, `NewTabPosition.Title`.
 public sealed record SettingsNewTabPositionText(NewTabPosition Position) : SettingsText;
 
 /// Where a closed pinned or saved tab opens, `SavedTabClosePolicy.Title`.

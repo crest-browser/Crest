@@ -137,7 +137,8 @@ struct BrowserPageContextMenuAction {
             guard let context, let source,
                 let search = page.linkDestinationHost.selectionSearch(for: selectionText, from: source)
             else { return false }
-            return page.linkDestinationHost.openLink(search.url, from: source, in: context.assignment)
+            return page.linkDestinationHost.openLink(
+                search.url, from: source, in: context.assignment, opening: .beside)
         }
     }
 }
@@ -182,6 +183,43 @@ struct BrowserPageContextMenu {
         }
     }
 
+    /// The engine's own row that opens the menu's link in a new tab, which
+    /// Crest's item stands in for. It tells the core which link the person
+    /// picked, so the tab goes where they open links, before the engine runs
+    /// its row, which keeps the link's referrer and opener.
+    @MainActor
+    private final class NewTabRow: NSObject {
+        let link: URL
+        let engineItem: NSMenuItem
+        weak var host: BrowserPage?
+
+        init(opening link: URL, with engineItem: NSMenuItem, host: BrowserPage) {
+            self.link = link
+            self.engineItem = engineItem
+            self.host = host
+        }
+
+        /// The item the menu shows in place of the engine's.
+        func item() -> NSMenuItem {
+            let item = NSMenuItem(
+                title: engineItem.title, action: #selector(run(_:)), keyEquivalent: engineItem.keyEquivalent)
+            item.keyEquivalentModifierMask = engineItem.keyEquivalentModifierMask
+            item.identifier = engineItem.identifier
+            item.image = engineItem.image
+            item.isEnabled = engineItem.isEnabled
+            item.target = self
+            // The menu item keeps its row alive.
+            item.representedObject = self
+            return item
+        }
+
+        @objc(runNewTabRow:) func run(_ sender: NSMenuItem) {
+            guard let action = engineItem.action else { return }
+            host?.corePage.pickMenuLink(link)
+            NSApp.sendAction(action, to: engineItem.target, from: engineItem)
+        }
+    }
+
     // MARK: - Variables
 
     let actions: [BrowserPageContextMenuAction]
@@ -194,7 +232,8 @@ struct BrowserPageContextMenu {
     /// Puts the rows ahead of what `menu` holds, with a separator between,
     /// after `newTab`, the engine's own row that opens the link in a new tab
     /// of the page's Space, which leads the menu wherever the engine put it.
-    func insert(into menu: NSMenu, leading newTab: NSMenuItem? = nil) {
+    /// `link` is the link it opens, when the page reported it.
+    func insert(into menu: NSMenu, leading newTab: NSMenuItem? = nil, opening link: URL? = nil) {
         var items: [NSMenuItem] = []
         if let newTab, host.opensLinksInCurrentSpace, menu.index(of: newTab) >= 0 {
             menu.removeItem(newTab)
@@ -202,7 +241,7 @@ struct BrowserPageContextMenu {
             if newTab.image == nil {
                 newTab.image = NSImage(systemSymbolName: "plus.square.on.square", accessibilityDescription: nil)
             }
-            items.append(newTab)
+            items.append(link.map { NewTabRow(opening: $0, with: newTab, host: host).item() } ?? newTab)
         }
         var spaces: NSMenu?
         var previousSpace: BrowserPageContextMenuAction?

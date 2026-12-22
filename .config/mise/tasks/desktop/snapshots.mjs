@@ -2502,8 +2502,7 @@ class SceneCatalog {
             placement: { tag: 2 },
             afterTabId: null,
             shows: false,
-            placesAsNewTab: false,
-            savesInSavedFolder: false,
+            opening: { tag: 0 },
         });
         const wrongWorkspace = "24d76198-51bb-44e7-997c-83f3cc176739";
         const check = (page, tabIds) => page.waitForCondition(`(() => {
@@ -2639,8 +2638,7 @@ class SceneCatalog {
             placement: { tag: 2 },
             afterTabId: null,
             shows,
-            placesAsNewTab: false,
-            savesInSavedFolder: false,
+            opening: { tag: 0 },
         });
         const open = async (page, index) => {
             await send(page, [tab(index)]);
@@ -3936,8 +3934,7 @@ class SceneCatalog {
             placement: currentPlacement,
             afterTabId: null,
             shows: false,
-            placesAsNewTab: false,
-            savesInSavedFolder: false,
+            opening: { tag: 0 },
             ...options,
         });
         const openFolder = (folderId, title, tabIds, parentId = null, isGroup = false) => ({
@@ -4408,8 +4405,7 @@ class SceneCatalog {
             placement: { tag: 2 },
             afterTabId: null,
             shows: false,
-            placesAsNewTab: false,
-            savesInSavedFolder: false,
+            opening: { tag: 0 },
         });
         const named = (page, spaceId, name) =>
             page.callSnapshot(`async (snapshot) => {
@@ -5903,7 +5899,7 @@ class SceneCatalog {
                     for (const [tabId, address] of [[first, ${JSON.stringify(url)}], [second, ${JSON.stringify(beta.url)}]]) {
                         await snapshot.send({ $kind: "OpenTab", workspaceId, windowId, spaceId, tabId,
                             content: { address, view: null, title: null }, placement: { tag: 2 }, afterTabId: null,
-                            shows: true, placesAsNewTab: true, savesInSavedFolder: false });
+                            shows: true, opening: { tag: 1 } });
                     }
                     await snapshot.send({ $kind: "JoinSplit", workspaceId, windowId, spaceId, tabId: first, targetTabId: second, index: null });
                     await snapshot.send({ $kind: "ShowTab", windowId, spaceId, tabId: second });
@@ -10816,8 +10812,7 @@ class SceneCatalog {
             placement: currentPlacement,
             afterTabId: null,
             shows: false,
-            placesAsNewTab: false,
-            savesInSavedFolder: false,
+            opening: { tag: 0 },
             ...options,
         });
         const settled = async (page, expression, label) => {
@@ -10870,8 +10865,7 @@ class SceneCatalog {
                     placement: { tag: 2 },
                     afterTabId: null,
                     shows: true,
-                    placesAsNewTab: false,
-                    savesInSavedFolder: false,
+                    opening: { tag: 0 },
                 });
                 return true;
             })()`);

@@ -1,4 +1,4 @@
-import { type HistoryUtilityRow, OpenTab, type SpaceState, TabPlacement } from "@crest/contracts";
+import { type HistoryUtilityRow, OpenTab, type SpaceState, TabOpening, TabPlacement } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../Session";
@@ -60,8 +60,7 @@ export class HistoryRowModel {
                     placement: TabPlacement.current,
                     afterTabId: this.shownTabId,
                     shows: true,
-                    placesAsNewTab: false,
-                    savesInSavedFolder: false,
+                    opening: TabOpening.beside,
                 }),
             )
             .catch((error: unknown) => {

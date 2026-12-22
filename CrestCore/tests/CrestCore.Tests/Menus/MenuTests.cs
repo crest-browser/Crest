@@ -62,7 +62,7 @@ public sealed partial class BrowserContractsTests {
             Guid Open(TabPlacement placement, bool shows, string address) {
                 var tabId = Guid.NewGuid();
                 device.Send(new OpenTab(device.Workspace, window, space, tabId, new TabContent(address, null, address), placement,
-                    AfterTabId: null, Shows: shows, PlacesAsNewTab: false, SavesInSavedFolder: false));
+                    AfterTabId: null, Shows: shows, TabOpening.Beside));
                 return tabId;
             }
             var shown = Open(TabPlacement.Current, shows: true, "https://shown.example/");

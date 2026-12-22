@@ -6,6 +6,7 @@ import {
     OpenTab,
     PracticeAction,
     ShowTab,
+    TabOpening,
     TabPlacement,
     TabSurface,
 } from "@crest/contracts";
@@ -190,8 +191,7 @@ export class GettingStartedGuide {
                           placement: TabPlacement.saved,
                           afterTabId: null,
                           shows: true,
-                          placesAsNewTab: false,
-                          savesInSavedFolder: false,
+                          opening: TabOpening.beside,
                       }),
             )
             .catch(() => undefined);

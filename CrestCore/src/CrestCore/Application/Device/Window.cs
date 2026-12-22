@@ -33,8 +33,11 @@ internal sealed class Window {
     /// that tab, their opener, or none once their opener closed while the
     /// window had no tab to go back to. Kept in memory only.
     private readonly Dictionary<(Guid SpaceId, Guid TabId), Guid?> openers;
-    /// The tabs in `openers` the window has not shown since it opened them.
-    private readonly HashSet<(Guid SpaceId, Guid TabId)> unvisited;
+    /// The tabs the window opened without showing them and has not shown
+    /// since, each with the tab it was placed after, which never changes, or
+    /// none for one placed at an end of the list. One opened in a Space the
+    /// window shows no tab in has no opener.
+    private readonly Dictionary<(Guid SpaceId, Guid TabId), Guid?> unvisited;
     /// When the window last used each tab in `recent` or `unvisited`, as a
     /// count of its uses: when it last showed the tab in the Space on screen,
     /// opened it behind for the person or their page, or counted it as what
@@ -63,7 +66,7 @@ internal sealed class Window {
     private Window(Guid id, Guid workspaceId, bool saved, Guid shownSpaceId, Dictionary<Guid, Guid?> tabs,
         Dictionary<Guid, IReadOnlyList<double>> shares, Dictionary<Guid, List<Guid>> recent,
         HashSet<(Guid SpaceId, Guid TabId)> unseen, HashSet<(Guid SpaceId, Guid TabId)> departed,
-        Dictionary<(Guid SpaceId, Guid TabId), Guid?> openers, HashSet<(Guid SpaceId, Guid TabId)> unvisited,
+        Dictionary<(Guid SpaceId, Guid TabId), Guid?> openers, Dictionary<(Guid SpaceId, Guid TabId), Guid?> unvisited,
         Dictionary<(Guid SpaceId, Guid TabId), long> used) {
         Id = id;
         WorkspaceId = workspaceId;
@@ -183,7 +186,7 @@ internal sealed class Window {
     /// A copy a command reads while the device keeps editing the window.
     public Window Snapshot() => new(Id, WorkspaceId, Saved, ShownSpaceId, new(tabs), new(shares),
         recent.ToDictionary(entry => entry.Key, entry => new List<Guid>(entry.Value)), [.. unseen], [.. departed],
-        new(openers), [.. unvisited], new(used)) { ShowsSpaceManager = ShowsSpaceManager, uses = uses };
+        new(openers), new(unvisited), new(used)) { ShowsSpaceManager = ShowsSpaceManager, uses = uses };
 
     #endregion
 
@@ -280,7 +283,7 @@ internal sealed class Window {
         if (Tab(space.Id) is not { } shown) return null;
         var shownItem = Cards(space, shown).TabIds;
         return space.Tabs.Where(tab => !tab.IsStartPage && !shownItem.Contains(tab.Id)
-                && !departed.Contains((space.Id, tab.Id)) && !unvisited.Contains((space.Id, tab.Id))
+                && !departed.Contains((space.Id, tab.Id)) && !unvisited.ContainsKey((space.Id, tab.Id))
                 && !Cards(space, tab.Id).TabIds.Any(elsewhere.Contains) && Cards(space, tab.Id).TabIds.Any(loaded.Contains))
             .MaxBy(tab => tab.LastActivatedAt) is { } last ? new(space.Id, Cards(space, last.Id).TabIds, last.Id) : null;
     }
@@ -374,14 +377,16 @@ internal sealed class Window {
         unvisited.Remove((spaceId, tabId));
     }
 
-    /// Records that the window opened `tabId` in `spaceId` behind the tab it
-    /// shows there, its opener, and has not shown it yet. When `counts`, as
-    /// for a tab the person or their page opened, that uses the tab, which
-    /// then awaits a visit among the recent tabs.
-    public void OpenBehind(Guid spaceId, Guid tabId, bool counts) {
-        if (Tab(spaceId) is not { } opener || opener == tabId) return;
-        openers[(spaceId, tabId)] = opener;
-        unvisited.Add((spaceId, tabId));
+    /// Records that the window opened `tabId` in `spaceId` without showing it,
+    /// behind the tab it shows there, its opener, when it shows one. `after`
+    /// is the tab it was placed after, or null for one at an end of the list.
+    /// When `counts`, as for a tab the person or their page opened, that uses
+    /// the tab, which then awaits a visit among the recent tabs.
+    public void OpenBehind(Guid spaceId, Guid tabId, Guid? after, bool counts) {
+        var opener = Tab(spaceId);
+        if (opener == tabId) return;
+        unvisited[(spaceId, tabId)] = after;
+        if (opener is { } shown) openers[(spaceId, tabId)] = shown;
         if (counts) used[(spaceId, tabId)] = ++uses;
     }
 
@@ -389,24 +394,31 @@ internal sealed class Window {
     /// page away or it was unloaded before the window showed it. The window
     /// still walks through it as a tab opened behind once its page is back.
     public void PutAway(Guid tabId) {
-        foreach (var entry in unvisited.Where(entry => entry.TabId == tabId)) used.Remove(entry);
+        foreach (var entry in unvisited.Keys.Where(entry => entry.TabId == tabId)) used.Remove(entry);
     }
 
     /// Whether `tab` is among the recent tabs before the window ever showed
     /// it: it opened behind for the person or their page, and nothing put its
     /// page away since.
-    private bool AwaitsVisit((Guid SpaceId, Guid TabId) tab) => unvisited.Contains(tab) && used.ContainsKey(tab);
+    private bool AwaitsVisit((Guid SpaceId, Guid TabId) tab) => unvisited.ContainsKey(tab) && used.ContainsKey(tab);
 
     /// Whether the window opened `tab` behind and has not shown it, and the
     /// recent tabs leave it out, as one an agent or an extension opened.
-    private bool IsUncounted((Guid SpaceId, Guid TabId) tab) => unvisited.Contains(tab) && !used.ContainsKey(tab);
+    private bool IsUncounted((Guid SpaceId, Guid TabId) tab) => unvisited.ContainsKey(tab) && !used.ContainsKey(tab);
 
     /// The tabs `available` holds that the window opened behind `opener` in
     /// `spaceId`, or whose opener closed with no tab to go back to when it is
     /// null, and has not shown since.
     public IReadOnlySet<Guid> UnvisitedBehind(Guid spaceId, Guid? opener, IReadOnlySet<Guid> available) =>
-        unvisited.Where(entry => entry.SpaceId == spaceId && available.Contains(entry.TabId)
+        unvisited.Keys.Where(entry => entry.SpaceId == spaceId && available.Contains(entry.TabId)
             && openers.TryGetValue(entry, out var recorded) && recorded == opener).Select(entry => entry.TabId).ToHashSet();
+
+    /// The tabs the window opened in `spaceId` without showing them, placed after
+    /// one of `sources`, and has not shown since. A tab stays placed after its
+    /// source once that closes, whichever tab then counts as its opener.
+    public IReadOnlySet<Guid> UnvisitedAfter(Guid spaceId, IReadOnlySet<Guid> sources) =>
+        unvisited.Where(entry => entry.Key.SpaceId == spaceId && entry.Value is { } source && sources.Contains(source))
+            .Select(entry => entry.Key.TabId).ToHashSet();
 
     /// The tabs `available` holds that the window opened behind the same tab
     /// as `dismissed` and has not shown since, when `returnsTo`, the tab the
@@ -452,7 +464,7 @@ internal sealed class Window {
         unvisited.Remove(tab);
         if (!awaited || tab.SpaceId != ShownSpaceId) return false;
         var opener = openers.GetValueOrDefault(tab);
-        List<(Guid SpaceId, Guid TabId)> next = [.. unvisited.Where(other => other.SpaceId == tab.SpaceId && AwaitsVisit(other)
+        List<(Guid SpaceId, Guid TabId)> next = [.. unvisited.Keys.Where(other => other.SpaceId == tab.SpaceId && AwaitsVisit(other)
             && openers.GetValueOrDefault(other) == opener).OrderBy(other => used[other])];
         if (next.Count == 0 && opener is { } page) next.Add((tab.SpaceId, page));
         foreach (var entry in next) used[entry] = ++uses;
@@ -461,7 +473,7 @@ internal sealed class Window {
 
     /// Applies what a command chose for this window to show next.
     public void Apply(WindowFollowUp followUp) {
-        foreach (var (spaceId, tabId, counts) in followUp.Behind) OpenBehind(spaceId, tabId, counts);
+        foreach (var (spaceId, tabId, after, counts) in followUp.Behind) OpenBehind(spaceId, tabId, after, counts);
         foreach (var (spaceId, from, to) in followUp.HandedOver) HandOver(spaceId, from, to);
         foreach (var (spaceId, tabId) in followUp.Dismissed)
             if (recent.TryGetValue(spaceId, out var history)) history.Remove(tabId);
@@ -545,13 +557,13 @@ internal sealed class Window {
             if (!spaces.TryGetValue(spaceId, out var space)) recent.Remove(spaceId);
             else history.RemoveAll(tabId => !Contains(space, tabId));
         }
-        foreach (var opened in openers.Keys.ToArray())
+        foreach (var opened in openers.Keys.Union(unvisited.Keys).ToArray())
             if (!spaces.TryGetValue(opened.SpaceId, out var space) || !Contains(space, opened.TabId)) {
                 openers.Remove(opened);
                 unvisited.Remove(opened);
             }
         foreach (var entry in used.Keys.ToArray())
-            if (!unvisited.Contains(entry) && !(recent.TryGetValue(entry.SpaceId, out var kept) && kept.Contains(entry.TabId)))
+            if (!unvisited.ContainsKey(entry) && !(recent.TryGetValue(entry.SpaceId, out var kept) && kept.Contains(entry.TabId)))
                 used.Remove(entry);
         foreach (var spaceId in tabs.Keys) Remember(spaceId);
     }

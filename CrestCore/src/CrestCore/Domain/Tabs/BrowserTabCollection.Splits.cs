@@ -136,5 +136,10 @@ public sealed partial class BrowserTabCollection {
         return tabs.GetRange(first, last - first + 1);
     }
 
+    /// The tabs side by side with `id` in its split, itself included, or none
+    /// for a tab this Space does not hold.
+    public IReadOnlySet<Guid> SplitWith(Guid id) =>
+        tabs.Any(tab => tab.Id == id) ? SplitMembers(id).Select(tab => tab.Id).ToHashSet() : [];
+
     #endregion
 }

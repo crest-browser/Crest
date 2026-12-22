@@ -142,13 +142,13 @@ public sealed partial class BrowserContractsTests {
         var startPageId = Guid.NewGuid();
         device.Send(new OpenTab(device.Workspace, window, spaceId, ordinaryId,
             new TabContent("https://ordinary.example/", null, "Ordinary"), TabPlacement.Current,
-            AfterTabId: null, Shows: false, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            AfterTabId: null, Shows: false, TabOpening.Beside));
         device.Send(new OpenTab(device.Workspace, window, spaceId, pinnedId,
             new TabContent("https://pinned.example/", null, "Pinned"), TabPlacement.Pinned,
-            AfterTabId: null, Shows: false, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            AfterTabId: null, Shows: false, TabOpening.Beside));
         device.Send(new OpenTab(device.Workspace, window, spaceId, savedId,
             new TabContent("https://saved.example/", null, "Saved"), TabPlacement.Saved,
-            AfterTabId: null, Shows: false, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            AfterTabId: null, Shows: false, TabOpening.Beside));
         device.Send(new ShowStartPage(device.Workspace, window, spaceId, startPageId, OutsideSplits: true));
 
         // Start Page with other tabs present closes the Start Page rather than the window.
@@ -207,7 +207,7 @@ public sealed partial class BrowserContractsTests {
         var tabId = Guid.NewGuid();
         device.Send(new OpenTab(device.Workspace, window, spaceId, tabId,
             new TabContent("https://current.example/", null, "Current"), TabPlacement.Current,
-            AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            AfterTabId: null, Shows: true, TabOpening.Beside));
 
         device.Send(new PerformCommand(ShortcutCommand.ToggleSelectedTabSaved, ContextFor(window)));
         Assert.Equal(TabPlacement.Saved, device.Authority.Current.Space(spaceId)!.Tabs.Single(tab => tab.Id == tabId).Placement);
@@ -237,13 +237,13 @@ public sealed partial class BrowserContractsTests {
         var window = device.Open(spaceId, (spaceId, seedTabId));
         device.Send(new OpenTab(device.Workspace, window, spaceId, first,
             new TabContent("https://one.example/", null, "One"), TabPlacement.Current,
-            AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            AfterTabId: null, Shows: true, TabOpening.Beside));
         device.Send(new OpenTab(device.Workspace, window, spaceId, second,
             new TabContent("https://two.example/", null, "Two"), TabPlacement.Current,
-            AfterTabId: first, Shows: false, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            AfterTabId: first, Shows: false, TabOpening.Beside));
         device.Send(new OpenTab(device.Workspace, window, spaceId, third,
             new TabContent("https://three.example/", null, "Three"), TabPlacement.Current,
-            AfterTabId: second, Shows: false, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            AfterTabId: second, Shows: false, TabOpening.Beside));
         device.Send(new JoinSplit(device.Workspace, window, spaceId, second, first, Index: null));
         device.Send(new JoinSplit(device.Workspace, window, spaceId, third, first, Index: null));
         device.Send(new ShowTab(window, spaceId, second));
@@ -282,13 +282,13 @@ public sealed partial class BrowserContractsTests {
         var window = device.Open(spaceId, (spaceId, seedTabId));
         device.Send(new OpenTab(device.Workspace, window, spaceId, first,
             new TabContent("https://one.example/", null, "One"), TabPlacement.Current,
-            AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            AfterTabId: null, Shows: true, TabOpening.Beside));
         device.Send(new OpenTab(device.Workspace, window, spaceId, second,
             new TabContent("https://two.example/", null, "Two"), TabPlacement.Current,
-            AfterTabId: first, Shows: false, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            AfterTabId: first, Shows: false, TabOpening.Beside));
         device.Send(new OpenTab(device.Workspace, window, spaceId, third,
             new TabContent("https://three.example/", null, "Three"), TabPlacement.Current,
-            AfterTabId: second, Shows: false, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            AfterTabId: second, Shows: false, TabOpening.Beside));
         device.Send(new JoinSplit(device.Workspace, window, spaceId, second, first, Index: null));
         device.Send(new JoinSplit(device.Workspace, window, spaceId, third, first, Index: null));
         device.Send(new ShowTab(window, spaceId, first));
@@ -320,7 +320,7 @@ public sealed partial class BrowserContractsTests {
         var secondTab = Guid.NewGuid();
         device.Send(new OpenTab(device.Workspace, window, firstSpace, firstTab,
             new TabContent("https://one.example/", null, "One"), TabPlacement.Current,
-            AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            AfterTabId: null, Shows: true, TabOpening.Beside));
         foreach (var existing in device.Authority.Current.Space(firstSpace)!.Tabs
             .Where(tab => tab.Id != firstTab)
             .Select(tab => tab.Id)
@@ -329,7 +329,7 @@ public sealed partial class BrowserContractsTests {
         }
         device.Send(new OpenTab(device.Workspace, window, firstSpace, secondTab,
             new TabContent("https://two.example/", null, "Two"), TabPlacement.Current,
-            AfterTabId: firstTab, Shows: false, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            AfterTabId: firstTab, Shows: false, TabOpening.Beside));
         device.Send(new ShowTab(window, firstSpace, firstTab));
 
         device.Send(new PerformCommand(ShortcutCommand.SelectTab2, ContextFor(window)));
@@ -583,7 +583,7 @@ public sealed partial class BrowserContractsTests {
         for (int index = 0; index < TabPlacement.Pinned.Capacity!.Value; index++) {
             device.Send(new OpenTab(device.Workspace, window, spaceId, Guid.NewGuid(),
                 new TabContent($"https://pin{index}.example/", null, $"Pin {index}"), TabPlacement.Pinned,
-                AfterTabId: null, Shows: false, PlacesAsNewTab: false, SavesInSavedFolder: false));
+                AfterTabId: null, Shows: false, TabOpening.Beside));
         }
         device.Send(new ShowTab(window, spaceId, tabId));
         var pinChanges = device.Send(new PerformCommand(ShortcutCommand.ToggleSelectedTabPinned, ContextFor(window)));
@@ -602,7 +602,7 @@ public sealed partial class BrowserContractsTests {
         var other = Guid.NewGuid();
         device.Send(new OpenTab(device.Workspace, window, spaceId, other,
             new TabContent("https://second.example/", null, "Second"), TabPlacement.Current,
-            AfterTabId: null, Shows: false, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            AfterTabId: null, Shows: false, TabOpening.Beside));
 
         var cleared = device.Send(new PerformCommand(ShortcutCommand.ClearOtherTabs, ContextFor(window)));
         var undo = Assert.IsType<OfferClearUndo>(Assert.Single(PlatformActionsIn(cleared)));

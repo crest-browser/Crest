@@ -68,7 +68,7 @@ public sealed partial class BrowserContractsTests {
         using var disposal = app;
         var (second, tab, page) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         app.Send(new OpenTab(workspace, first, fixture.Space, tab, new TabContent("https://saved.example/", null, null),
-            TabPlacement.Saved, AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            TabPlacement.Saved, AfterTabId: null, Shows: true, TabOpening.Beside));
         app.Send(new OpenWindow(second, workspace, Saved: false, null, fixture.Space, [new ShownTab(fixture.Space, tab)],
             RestoresTabs: true));
         app.Send(new OpenPage(page, workspace, fixture.Space, tab, first));
@@ -212,7 +212,7 @@ public sealed partial class BrowserContractsTests {
         var tab = Guid.NewGuid();
         var page = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, fixture.Space, tab, new TabContent("https://example.test/", null, null),
-            TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
         app.Send(new OpenPage(page, workspace, fixture.Space, tab, window));
         app.Report(engine, new PageCreated(page));
         foreach (var url in new[] { "https://example.test/", "https://example.test/next" }) {
@@ -282,7 +282,7 @@ public sealed partial class BrowserContractsTests {
         var tab = Guid.NewGuid();
         var page = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, fixture.Space, tab, new TabContent("https://example.test/", null, null),
-            TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
         app.Send(new OpenPage(page, workspace, fixture.Space, tab, window));
         app.Report(engine, new PageCreated(page));
         app.Drain();

@@ -151,7 +151,7 @@ public sealed partial class BrowserContractsTests {
             using var disposal = app;
             space = SpaceId(spaces[0]!);
             app.Send(new OpenTab(workspace, Guid.NewGuid(), space, saved, new TabContent("https://example.com/", View: null, "Example"),
-                TabPlacement.Saved, AfterTabId: null, Shows: false));
+                TabPlacement.Saved, AfterTabId: null, Shows: false, TabOpening.Beside));
             app.Send(new ExpandSavedTabs(workspace, space, IsExpanded: false));
             var shown = Layout(app.Send(new AdoptDeviceLayout()));
             var tabs = Piece(shown, LayoutPieceKind.OpenTabs);

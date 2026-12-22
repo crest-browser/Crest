@@ -30,14 +30,24 @@ public sealed partial class BrowserTabCollection {
 
     #region Actions - Copying
 
-    /// Copies the selected tabs to the end of the open tabs, in order, and
-    /// answers each source with its copy. The copies of a split's members form
-    /// a split of their own that keeps the source split's name, icon and tint.
-    public IReadOnlyList<(Guid Source, Guid Copy)> DuplicateSelected(ResolvedSelection selection, IIdSource ids, DateTimeOffset now) {
+    /// Copies the selected tabs to the end of the open tabs, in order, or,
+    /// when `followsSources`, each after its own source, a split's together
+    /// after the whole split, in the source's folder of the open tabs while
+    /// `joinsFolder`. Answers each source with its copy, in order. The copies
+    /// of a split's members form a split of their own that keeps the source
+    /// split's name, icon and tint.
+    public IReadOnlyList<(Guid Source, Guid Copy)> DuplicateSelected(ResolvedSelection selection, bool followsSources, bool joinsFolder,
+        IIdSource ids, DateTimeOffset now) {
         RequireSelectedTabs(selection);
         List<(Guid Source, Guid Copy)> copies = [];
-        foreach (var tab in selection.Members)
-            copies.Add((tab.Id, DuplicateTab(tab.Id, ids, now, requestedIndex: tabs.Count).Id));
+        // Sources that share a place for their copies, as a split's members and
+        // saved tabs do, keep their order when the last of them goes there first.
+        foreach (var tab in followsSources ? selection.Members.Reverse() : selection.Members) {
+            var copy = DuplicateTab(tab.Id, ids, now, requestedIndex: followsSources ? InsertionIndexAfter(tab.Id) : tabs.Count);
+            if (followsSources && joinsFolder) JoinFolderOf(tab.Id, copy.Id, now, followsOrigin: true);
+            copies.Add((tab.Id, copy.Id));
+        }
+        if (followsSources) copies.Reverse();
         foreach (var group in SelectedGroups(selection)) {
             Guid[] copied = [.. selection.Members.Where(tab => tab.SplitGroupId == group)
                 .Select(tab => copies.Single(pair => pair.Source == tab.Id).Copy)];

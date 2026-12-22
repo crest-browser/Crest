@@ -139,6 +139,15 @@ public sealed class FolderTree(IReadOnlyList<FolderState> folders) {
         return result;
     }
 
+    /// The outermost folder that holds the folder, or the folder itself at the
+    /// top level. Refused with `UnknownFolder` for one the tree does not hold.
+    public Guid Outermost(Guid id) {
+        var folder = Folder(id);
+        HashSet<Guid> seen = [id];
+        while (folder.ParentId is { } parent && seen.Add(parent)) folder = Folder(parent);
+        return folder.Id;
+    }
+
     /// How many folders hold the folder. Refused with `UnknownFolder` for one
     /// the tree does not hold; throws `BrowserRuleException` with
     /// `InvalidFolderTree` when a folder above it is missing, in a cycle or

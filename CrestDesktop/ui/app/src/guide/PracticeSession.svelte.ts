@@ -13,6 +13,7 @@ import {
     PracticeTab,
     ShowTab,
     type SpaceState,
+    TabOpening,
     TabPlacement,
     type TabState,
     type WindowState,
@@ -230,8 +231,7 @@ export class PracticeSession {
                 placement: TabPlacement.current,
                 afterTabId: null,
                 shows: true,
-                placesAsNewTab: false,
-                savesInSavedFolder: false,
+                opening: TabOpening.beside,
             }),
         );
     }

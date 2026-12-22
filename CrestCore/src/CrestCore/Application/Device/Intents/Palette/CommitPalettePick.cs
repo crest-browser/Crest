@@ -147,7 +147,7 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
         var tab = app.Ids.Next();
         new OpenTab(context.Workspace.WorkspaceId, Origin.WindowId, Origin.SpaceId, tab,
             new TabContent(target.Address, View: null, Title: null), TabPlacement.Current, AfterTabId: shown,
-            Shows: shows, PlacesAsNewTab: true, SavesInSavedFolder: true).Commit(app, context.Changes);
+            Shows: shows, TabOpening.NewTab).Commit(app, context.Changes);
         ArmFallback(target, context, tab);
     }
 
@@ -158,7 +158,7 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
         var tab = app.Ids.Next();
         new OpenTab(context.Workspace.WorkspaceId, Origin.WindowId, Origin.SpaceId, tab,
             new TabContent(target.Address, View: null, Title: null), TabPlacement.Current, AfterTabId: Origin.TabId,
-            Shows: false, PlacesAsNewTab: true, SavesInSavedFolder: true).Commit(app, context.Changes);
+            Shows: false, TabOpening.NewTab).Commit(app, context.Changes);
         ArmFallback(target, context, tab);
     }
 
@@ -167,7 +167,8 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
         var app = context.App;
         if (app.Device.InternalLinkDestination(context.Workspace, context.Space.Id, target.Address) is not { } space) return false;
         var tab = app.Ids.Next();
-        Device.OpenRoutedLink(app, context.Changes, context.Workspace.WorkspaceId, Origin.WindowId, space, tab, target.Address, foreground);
+        Device.OpenRoutedLink(app, context.Changes, context.Workspace.WorkspaceId, Origin.WindowId, space, tab, target.Address, foreground,
+            TabOpening.NewTab);
         ArmFallback(target, context, tab, space);
         return true;
     }

@@ -40,7 +40,7 @@ public sealed partial class BrowserContractsTests {
         Assert.True(app.Query(new WindowCloseQuits(frame)));
         var tab = Guid.NewGuid();
         app.Send(new OpenTab(workspaceId, frame, space.Id, tab, new TabContent("https://example.org/", null, "Borrowed"),
-            TabPlacement.Current, null, true));
+            TabPlacement.Current, null, true, TabOpening.Beside));
 
         var reloaded = app.Send(open);
         var reopened = Assert.Single(reloaded.OfType<WorkspaceOpened>());
@@ -76,7 +76,7 @@ public sealed partial class BrowserContractsTests {
         var page = Guid.NewGuid();
         app.Send(new OpenWindow(source, owner, Saved: false, null, space.Id, [], RestoresTabs: false));
         app.Send(new OpenTab(owner, source, space.Id, tab, new TabContent("https://example.org/", null, "Tab"),
-            TabPlacement.Current, null, true));
+            TabPlacement.Current, null, true, TabOpening.Beside));
         app.Send(new OpenPage(page, owner, space.Id, tab, source));
         app.Report(engine, new PageCreated(page));
         var borrowed = TestWorkspaces.Opened(app.Send(new OpenBorrowedWindow(destination, owner, space.Id, space.ProfileId)));

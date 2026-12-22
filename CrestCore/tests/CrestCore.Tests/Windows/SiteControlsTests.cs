@@ -581,7 +581,7 @@ public sealed partial class BrowserContractsTests {
             if (hostsTab) {
                 tab = Guid.NewGuid();
                 App.Send(new OpenTab(Workspace, Window, Space, tab.Value, new TabContent(Address: "https://news.example/", View: null, Title: null),
-                    TabPlacement.Current, AfterTabId: null, Shows: true));
+                    TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
             }
             App.Send(new OpenPage(PageId: Page, WorkspaceId: Workspace, SpaceId: Space, TabId: tab, WindowId: Window));
             App.Report(Engine, new PageCreated(PageId: Page));

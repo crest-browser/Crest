@@ -7,6 +7,7 @@ import {
     ReloadPage,
     StepHistory,
     StopLoading,
+    TabOpening,
     TabPlacement,
 } from "@crest/contracts";
 
@@ -87,8 +88,7 @@ export class Browsing {
                 placement: TabPlacement.current,
                 afterTabId: null,
                 shows: true,
-                placesAsNewTab: true,
-                savesInSavedFolder: false,
+                opening: TabOpening.link,
             }),
         );
     }

@@ -82,6 +82,9 @@ public sealed class SettingsItem {
     public static readonly SettingsItem NewTabPosition = new(name: "newTabPosition", title: "Open new tabs at",
         accessibilityIdentifier: "new-tab-position");
 
+    public static readonly SettingsItem LinkTabPosition = new(name: "linkTabPosition", title: "Open links at",
+        accessibilityIdentifier: "link-tab-position");
+
     public static readonly SettingsItem NewTabsJoinFolder = new(name: "newTabsJoinFolder", title: "Open new tabs in the current folder",
         accessibilityIdentifier: "new-tabs-join-folder-toggle");
 
@@ -600,7 +603,8 @@ public sealed class SettingsItem {
         GroupsAlwaysVisible, GroupsShowBorders, SpaceSearch, SpaceSearchSuggestions, CurrentTabCleanup, ArchiveCurrentTabsNow,
         SpaceAutofill, SeparatePinnedTabs, AsksWhereToSaveDownloads, DownloadLocation, SpaceLock, KeepsHistory, KeepsArchivedTabs,
         KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions,
-        ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AnimatesTabSelection
+        ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AnimatesTabSelection,
+        LinkTabPosition
     ];
 
     #endregion

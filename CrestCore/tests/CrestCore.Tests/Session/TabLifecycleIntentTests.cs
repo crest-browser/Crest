@@ -93,13 +93,13 @@ public sealed partial class BrowserContractsTests {
         Guid Opened() {
             var id = Guid.NewGuid();
             device.Send(new OpenTab(device.Workspace, window, fixture.Space, id, new TabContent($"https://links.example/{id}",
-                View: null, Title: null), TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: true));
+                View: null, Title: null), TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Link));
             return id;
         }
         Guid Behind(Guid opener, bool loads = true) {
             var id = Guid.NewGuid();
             device.Send(new OpenTab(device.Workspace, window, fixture.Space, id, new TabContent($"https://behind.example/{id}",
-                View: null, Title: null), TabPlacement.Current, AfterTabId: opener, Shows: false, PlacesAsNewTab: true));
+                View: null, Title: null), TabPlacement.Current, AfterTabId: opener, Shows: false, TabOpening.Link));
             if (loads) Load(device, window, fixture.Space, id);
             return id;
         }
@@ -215,7 +215,7 @@ public sealed partial class BrowserContractsTests {
         Guid Behind(bool loads = true) {
             var id = Guid.NewGuid();
             device.Send(new OpenTab(device.Workspace, window, fixture.Space, id, new TabContent($"https://behind.example/{id}",
-                View: null, Title: null), TabPlacement.Current, AfterTabId: fixture.Pinned, Shows: false, PlacesAsNewTab: true));
+                View: null, Title: null), TabPlacement.Current, AfterTabId: fixture.Pinned, Shows: false, TabOpening.Link));
             if (loads) Load(device, window, fixture.Space, id);
             return id;
         }
@@ -254,7 +254,7 @@ public sealed partial class BrowserContractsTests {
         Guid Behind() {
             var id = Guid.NewGuid();
             device.Send(new OpenTab(device.Workspace, window, fixture.Space, id, new TabContent($"https://behind.example/{id}",
-                View: null, Title: null), TabPlacement.Current, AfterTabId: fixture.Pinned, Shows: false, PlacesAsNewTab: true));
+                View: null, Title: null), TabPlacement.Current, AfterTabId: fixture.Pinned, Shows: false, TabOpening.Link));
             Load(device, window, fixture.Space, id);
             return id;
         }
@@ -293,6 +293,117 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(fixture.Pinned, device.Tab(window, fixture.Space));
     }
 
+    /// While tabs open after the current tab, links opened behind a page keep
+    /// the order they were clicked in, after the ones its window has not shown
+    /// yet, one from a tab in a folder leaves the folder in place once that
+    /// tab closes, and New Tab brings the Space's unused Start Page along,
+    /// except out of a folder, which would go with its last tab.
+    [Fact]
+    public void TabsOpenedAfterTheCurrentTabKeepTheirOrderAndMoveNoFolder() {
+        var fixture = new BatchSpace();
+        using var device = new TestDevice(fixture.Session);
+        var window = device.Open(fixture.Space, (fixture.Space, fixture.Open));
+        device.Send(new SetAppPreferences(device.Workspace, AppPreferences.Default with { NewTabPosition = NewTabPosition.AfterCurrent }));
+        Guid Opened(Guid from, bool shows = false) {
+            var id = Guid.NewGuid();
+            device.Send(new OpenTab(device.Workspace, window, fixture.Space, id, new TabContent($"https://link.example/{id}",
+                View: null, Title: null), TabPlacement.Current, AfterTabId: from, Shows: shows, TabOpening.Link));
+            return id;
+        }
+        void Show(Guid tab) => device.Send(new ShowTab(window, fixture.Space, tab));
+        void NewTab(Guid id) => device.Send(new ShowStartPage(device.Workspace, window, fixture.Space, id, OutsideSplits: false,
+            PlacesAsNewTab: true));
+        Guid[] Row() => [.. device.Authority.Current.Spaces[0].Tabs.Where(tab => tab.Placement == TabPlacement.Current).Select(tab => tab.Id)];
+
+        // One read in front of them stays next to the page; one the window has
+        // shown no longer holds the next one back.
+        Guid first = Opened(fixture.Open), second = Opened(fixture.Open), front = Opened(fixture.Open, shows: true);
+        Show(fixture.Open);
+        var third = Opened(fixture.Open);
+        Assert.Equal([fixture.Open, front, first, second, third, fixture.Left, fixture.Right, fixture.Last, fixture.Filed], Row());
+        foreach (var read in new[] { first, second, third, fixture.Open }) Show(read);
+        var fourth = Opened(fixture.Open);
+        Assert.Equal([fixture.Open, fourth, front, first, second, third], Row().Take(6));
+
+        // Either side of a split opens after the whole split, in one order.
+        Show(fixture.Left);
+        Guid left = Opened(fixture.Left), right = Opened(fixture.Right);
+        Assert.Equal([fixture.Left, fixture.Right, left, right, fixture.Last, fixture.Filed], Row().Skip(6));
+
+        // The unused Start Page follows the tab New Tab is opened from.
+        var start = Guid.NewGuid();
+        Show(fixture.Last);
+        NewTab(start);
+        Assert.Equal(Array.IndexOf(Row(), fixture.Last) + 1, Array.IndexOf(Row(), start));
+        Show(fixture.Left);
+        NewTab(Guid.NewGuid());
+        Assert.Equal(start, device.Tab(window, fixture.Space));
+        Assert.Equal([fixture.Left, fixture.Right, start, left, right, fixture.Last, fixture.Filed], Row().Skip(6));
+
+        // A folder sits where its first tab does, so a tab opened from that
+        // one goes after everything the folder holds.
+        var filed = Guid.NewGuid();
+        device.Send(new OpenTab(device.Workspace, window, fixture.Space, filed, new TabContent("https://filed.example/", View: null,
+            Title: null), TabPlacement.Current, AfterTabId: null, Shows: false, TabOpening.Beside));
+        device.Send(new MoveTab(device.Workspace, fixture.Space, filed, TabPlacement.Current, fixture.OpenFolder, null, LeavesSplit: false));
+        Show(fixture.Filed);
+        var outside = Opened(fixture.Filed);
+        Assert.Equal([fixture.Filed, filed, outside], Row().TakeLast(3));
+
+        // A Start Page alone in its folder stays there, and the folder with it.
+        device.Send(new MoveTab(device.Workspace, fixture.Space, start, TabPlacement.Current, fixture.OpenFolder, null, LeavesSplit: false));
+        device.Send(new CloseTab(device.Workspace, window, fixture.Space, filed));
+        device.Send(new CloseTab(device.Workspace, window, fixture.Space, fixture.Filed));
+        Show(fixture.Last);
+        var fresh = Guid.NewGuid();
+        NewTab(fresh);
+        Assert.Equal(fresh, device.Tab(window, fixture.Space));
+        Assert.Equal(Array.IndexOf(Row(), fixture.Last) + 1, Array.IndexOf(Row(), fresh));
+        Assert.Contains(device.Authority.Current.Spaces[0].Folders, folder => folder.Id == fixture.OpenFolder);
+
+        // Links a rule sends behind to a Space the window has not shown yet
+        // keep their order too, after the tab it would show there.
+        Guid[] routed = [.. Enumerable.Range(0, 3).Select(_ => Guid.NewGuid())];
+        foreach (var id in routed)
+            device.Send(new OpenTab(device.Workspace, window, fixture.Other, id, new TabContent($"https://routed.example/{id}",
+                View: null, Title: null), TabPlacement.Current, AfterTabId: null, Shows: false, TabOpening.Link));
+        Assert.Equal([fixture.Resident, .. routed], device.Authority.Current.Spaces[1].Tabs.Select(tab => tab.Id));
+    }
+
+    /// Copies of several selected tabs go to the end of the open tabs, or,
+    /// while new tabs open after the current tab, each after its own source: a
+    /// split's together after the whole split, those of a folder's tabs in the
+    /// folder when new tabs open there, and those of tabs outside the open tabs
+    /// at the top, all in the sidebar's order.
+    [Fact]
+    public void CopiesOfSelectedTabsFollowTheirSourcesOnlyWhileNewTabsOpenAfterTheCurrentTab() {
+        var fixture = new BatchSpace();
+        Guid[] selected = [fixture.Pinned, fixture.Saved, fixture.Open, fixture.Left, fixture.Right, fixture.Filed];
+        (Guid[] Row, Guid[] Copies, SpaceState Space) Duplicated(NewTabPosition position) {
+            using var device = new TestDevice(fixture.Session);
+            var window = device.Open(fixture.Space, (fixture.Space, fixture.Open));
+            device.Send(new SetAppPreferences(device.Workspace,
+                AppPreferences.Default with { NewTabPosition = position, NewTabsJoinFolder = true }));
+            var changes = device.Send(new DuplicateTabs(device.Workspace, window, fixture.Space, new TabSelection(selected, [], selected)));
+            var copies = changes.OfType<TabCopied>().ToDictionary(copy => copy.SourceTabId, copy => copy.CopyTabId);
+            var space = device.Authority.Current.Spaces[0];
+            return ([.. space.Tabs.Where(tab => tab.Placement == TabPlacement.Current).Select(tab => tab.Id)],
+                [.. selected.Select(source => copies[source])], space);
+        }
+
+        var (row, copy, _) = Duplicated(NewTabPosition.Top);
+        Assert.Equal([fixture.Open, fixture.Left, fixture.Right, fixture.Last, fixture.Filed, .. copy], row);
+
+        (row, copy, var space) = Duplicated(NewTabPosition.AfterCurrent);
+        Assert.Equal([copy[0], copy[1], fixture.Open, copy[2], fixture.Left, fixture.Right, copy[3], copy[4], fixture.Last,
+            fixture.Filed, copy[5]], row);
+        TabState Held(Guid id) => space.Tabs.Single(tab => tab.Id == id);
+        Assert.Equal(fixture.OpenFolder, Held(copy[5]).FolderId);
+        Assert.NotNull(Held(copy[3]).SplitGroupId);
+        Assert.Equal(Held(copy[3]).SplitGroupId, Held(copy[4]).SplitGroupId);
+        Assert.NotEqual(fixture.Split, Held(copy[3]).SplitGroupId);
+    }
+
     [Fact]
     public void ClosingATabThatOpenedTabsBehindItShowsTheNearestOfThemFirst() {
         var fixture = new BatchSpace();
@@ -301,7 +412,7 @@ public sealed partial class BrowserContractsTests {
         Guid Behind() {
             var id = Guid.NewGuid();
             device.Send(new OpenTab(device.Workspace, window, fixture.Space, id, new TabContent($"https://behind.example/{id}",
-                View: null, Title: null), TabPlacement.Current, AfterTabId: fixture.Last, Shows: false, PlacesAsNewTab: true));
+                View: null, Title: null), TabPlacement.Current, AfterTabId: fixture.Last, Shows: false, TabOpening.Link));
             Load(device, window, fixture.Space, id);
             return id;
         }
@@ -490,7 +601,7 @@ public sealed partial class BrowserContractsTests {
         // it showed when it cleared.
         var opened = Guid.NewGuid();
         device.Send(new OpenTab(device.Workspace, window, fixture.Space, opened, new TabContent("https://opened.example/", View: null,
-            Title: null), TabPlacement.Current, AfterTabId: fixture.Open, Shows: true));
+            Title: null), TabPlacement.Current, AfterTabId: fixture.Open, Shows: true, TabOpening.Beside));
         var reopened = device.Send(new RestoreClearedTabs(device.Workspace, window, fixture.Space, clear));
         var restored = device.Authority.Current.KnownSpace(fixture.Space);
         Assert.Equal([fixture.Pinned, fixture.Saved, fixture.Open, fixture.Left, fixture.Right, fixture.Last, fixture.Filed, opened],
@@ -541,7 +652,7 @@ public sealed partial class BrowserContractsTests {
         var opened = Guid.NewGuid();
 
         var changes = device.Send(new OpenTab(device.Workspace, window, fixture.Space, opened,
-            new TabContent("https://opened.example/", View: null, Title: null), TabPlacement.Current, AfterTabId: null, Shows: false));
+            new TabContent("https://opened.example/", View: null, Title: null), TabPlacement.Current, AfterTabId: null, Shows: false, TabOpening.Beside));
         Assert.Equal([new OpenedTab(fixture.Space, opened)], changes.OfType<TabsOpened>().Single(change => change.WindowId == window).Tabs);
         Assert.DoesNotContain(changes.OfType<TabsOpened>(), change => change.WindowId == other);
 
