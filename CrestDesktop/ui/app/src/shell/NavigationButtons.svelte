@@ -16,7 +16,7 @@
      * Back, forward, and reload or stop, for the page the window shows, as the
      * Mac's sidebar draws them at its top trailing side: thin chevrons and the
      * circular arrow at the Mac's 15-point symbol size in 30-point targets,
-     * bright while they can act. Back and Forward list their history when
+     * bright while they can act, which none can while the Space is locked. Back and Forward list their history when
      * right-clicked or held.
      */
     let {
@@ -45,7 +45,7 @@
             return windowId;
         },
         get page() {
-            return page;
+            return page && !browsing.hides(page) ? page : null;
         },
     });
     const reload = new PageReloadModel(model);
