@@ -131,7 +131,7 @@ internal sealed class Window {
         IReadOnlyList<ShownCards> cards = [.. session.Spaces.OrderBy(candidate => candidate.Id).Select(session.Viewed)
             .Select(candidate => Entered(candidate) is { } tabId ? Published(candidate, tabId) : null)
             .OfType<ShownCards>()];
-        var facts = CommandFacts(session, isPrivate, cards);
+        var facts = CommandFacts(session, isPrivate, pinCapacity);
         return new(Id, WorkspaceId, ShownSpaceId,
             [.. tabs.OrderBy(entry => entry.Key).Select(entry => new ShownTab(entry.Key, entry.Value))],
             [.. shares.OrderBy(entry => entry.Key).Select(entry => new SplitColumnShares(entry.Key, entry.Value))],
@@ -140,24 +140,39 @@ internal sealed class Window {
             new PinRoom(session.ViewedSpace(ShownSpaceId)?.Tabs.Count(tab => tab.IsPinned) ?? 0, pinCapacity).Left);
     }
 
-    /// What the window shows over `session`, as commands judge availability.
-    public WindowCommandFacts CommandFacts(SessionState session, bool isPrivate) {
+    /// What the window shows over `session`, a session as the layout draws it,
+    /// as the commands judge what they can do: in the Space `spaceId`, or in
+    /// the one it shows. `hasRecentTab` says whether it has another recent tab
+    /// to go to, which follows which pages are loaded. Without it the window
+    /// has one while another tab could have a page, so what it publishes stays
+    /// true as pages load.
+    public WindowCommandFacts CommandFacts(SessionState session, bool isPrivate, int pinCapacity, Guid? spaceId = null,
+        bool? hasRecentTab = null) {
         ArgumentNullException.ThrowIfNull(session);
-        var space = Showable(session).FirstOrDefault(candidate => candidate.Id == ShownSpaceId);
+        var spaces = Showable(session).ToArray();
+        var space = spaces.FirstOrDefault(candidate => candidate.Id == (spaceId ?? ShownSpaceId));
         var shown = space is not null && Tab(space.Id) is { } tabId ? space.Tabs.FirstOrDefault(tab => tab.Id == tabId) : null;
-        int shownCards = space is not null && shown is not null ? Cards(space, shown.Id).TabIds.Count : 0;
-        return new(space is not null, isPrivate, shown, space?.ArchivedTabs.Count > 0,
-            space is not null && shown is not null && space.SplitCandidate(shown.Id) is not null, shownCards,
-            space?.Folders.Any(folder => folder.CollapsesWithAll) == true);
+        var stops = space?.Stops();
+        IReadOnlyList<Guid> cards = space is not null && shown is not null ? Cards(space, shown.Id).TabIds : [];
+        var pins = new PinRoom(space?.Tabs.Count(tab => tab.IsPinned) ?? 0, pinCapacity);
+        return new(space?.Id, isPrivate, shown, space?.ArchivedTabs.Count > 0,
+            TabCount: stops?.Rows.Count ?? 0,
+            StepsToTab: shown is not null && stops?.Step(shown.Id, AdjacentDirection.Next) is not null,
+            SpaceCount: spaces.Length,
+            HasRecentTab: hasRecentTab ?? (space is not null && shown is not null && HoldsOtherPage(session, space, cards)),
+            ClearsOtherTabs: space is not null && ClearCurrentTabs.Cleared(space.Tabs, shown?.Id, keepsShownTab: true).Length > 0,
+            ClearsTabs: space is not null && ClearCurrentTabs.Cleared(space.Tabs, shown?.Id, keepsShownTab: false).Length > 0,
+            HasSplitCandidate: space is not null && shown is not null && space.SplitCandidate(shown.Id) is not null,
+            new SplitRoom(shown is null ? 0 : cards.TakeWhile(card => card != shown.Id).Count(), cards.Count),
+            HasOpenFolder: space?.Folders.Any(folder => folder.CollapsesWithAll) == true,
+            HasPinnedRoom: pins.Holds(1), pinCapacity);
     }
 
-    private WindowCommandFacts CommandFacts(SessionState session, bool isPrivate, IReadOnlyList<ShownCards> cards) {
-        var space = Showable(session).FirstOrDefault(candidate => candidate.Id == ShownSpaceId);
-        var shown = space is not null && Tab(space.Id) is { } tabId ? space.Tabs.FirstOrDefault(tab => tab.Id == tabId) : null;
-        int shownCards = shown is null ? 0 : cards.First(candidate => candidate.SpaceId == ShownSpaceId).TabIds.Count;
-        return new(space is not null, isPrivate, shown, space?.ArchivedTabs.Count > 0,
-            space is not null && shown is not null && space.SplitCandidate(shown.Id) is not null, shownCards,
-            space?.Folders.Any(folder => folder.CollapsesWithAll) == true);
+    /// Whether `space`, or the rest of its Sub-Space group, holds a tab with a
+    /// page beside the `cards` shown.
+    private static bool HoldsOtherPage(SessionState session, SpaceState space, IReadOnlyList<Guid> cards) {
+        var spaces = session.GroupOf(space.Id) is { SubSpaces.Count: > 0 } group ? group.Members : [space];
+        return spaces.Any(member => member.Tabs.Any(tab => !tab.IsStartPage && !cards.Contains(tab.Id)));
     }
 
     /// The tabs the window's content shows on screen over `session`: the cards

@@ -19,6 +19,7 @@ public sealed partial class BrowserCommand {
                 "macbook.and.iphone", facts.IsDeveloperModeEnabled, canShow);
         },
         formerNames: ["showDeveloperToolbar"],
+        needs: [CommandNeed.ShownPage],
         perform: turn => {
             if (turn.Place.ShownPage is { } page) turn.Request(new ToggleDeveloperToolbar(page.Id));
         });
@@ -30,10 +31,9 @@ public sealed partial class BrowserCommand {
         shortcuts: ElseOnWindows(Character("i", Command | Option), Special(ShortcutSpecialKey.F12, ShortcutModifiers.None)),
         searchTerms: "developer tools inspect element webkit safari", whenPageUsesKeys: ShortcutPreference.UseBoth,
         supportedOn: platform => platform.SupportsDeveloperTools, actsOnPage: true,
-        availableWhen: (_, page) => page?.HasDocument ?? true,
+        needs: [CommandNeed.Document, CommandNeed.ShownEngine(EngineCapability.Inspector)],
         perform: turn => {
-            if (turn.Place.ShownPage is { HasDocument: true } page && page.Supports(EngineCapability.Inspector))
-                turn.Request(new ShowWebInspector(page.Id));
+            if (turn.Place.ShownPage is { } page) turn.Request(new ShowWebInspector(page.Id));
         });
 
     #endregion

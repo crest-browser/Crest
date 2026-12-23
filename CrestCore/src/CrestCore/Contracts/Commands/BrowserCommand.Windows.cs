@@ -15,10 +15,9 @@ public sealed partial class BrowserCommand {
         shortcuts: [new(DevicePlatform.Desktop, Character("n", Command | Option))],
         searchTerms: "temporary disposable unsynced window",
         supportedOn: platform => platform.SupportsBlankWindows,
-        availableWhen: (facts, _) => facts.ShowsSpace && !facts.IsPrivate, reservedFromPages: true,
+        needs: [CommandNeed.Space, CommandNeed.NotPrivate, CommandNeed.Unlocked], reservedFromPages: true,
         perform: turn => {
-            if (turn.Place.ShownSpace is { } space && !turn.Place.IsPrivate && !turn.Place.IsShownSpaceLocked)
-                turn.Request(new OpenBlankWindow(space.Id));
+            if (turn.Place.ShownSpace is { } space) turn.Request(new OpenBlankWindow(space.Id));
         });
 
     // The Mac moves the Quick Window one modifier up to make room for the blank window.
@@ -29,7 +28,7 @@ public sealed partial class BrowserCommand {
             new(DevicePlatform.Mobile, Character("n", Command | Option))
         ],
         searchTerms: "little arc quick lookup",
-        availableWhen: ShowingSpace, reservedFromPages: true, runsWithoutWindow: true,
+        needs: [CommandNeed.Space], reservedFromPages: true, runsWithoutWindow: true,
         perform: turn => turn.Request(new OpenQuickWindow(turn.Place.ShownSpace?.Id, InitialUrl: null)));
 
     public static readonly BrowserCommand NewPrivateWindow = new(Kinds.NewPrivateWindow, name: "newPrivateWindow",

@@ -10,6 +10,7 @@ public sealed partial class BrowserCommand {
         shortcuts: Everywhere(Special(ShortcutSpecialKey.LeftArrow, Command | Option)),
         searchTerms: "switch cycle spaces left right arrow", whenPageUsesKeys: ShortcutPreference.PreferCrest,
         spaceDirection: AdjacentDirection.Previous, repeatsWhileHeld: true,
+        needs: [CommandNeed.OtherSpace],
         perform: turn => {
             if (turn.WindowId is { } windowId) turn.Commit(new ShowAdjacentSpace(windowId, AdjacentDirection.Previous));
         });
@@ -19,6 +20,7 @@ public sealed partial class BrowserCommand {
         shortcuts: Everywhere(Special(ShortcutSpecialKey.RightArrow, Command | Option)),
         searchTerms: "switch cycle spaces left right arrow", whenPageUsesKeys: ShortcutPreference.PreferCrest,
         spaceDirection: AdjacentDirection.Next, repeatsWhileHeld: true,
+        needs: [CommandNeed.OtherSpace],
         perform: turn => {
             if (turn.WindowId is { } windowId) turn.Commit(new ShowAdjacentSpace(windowId, AdjacentDirection.Next));
         });
@@ -29,7 +31,7 @@ public sealed partial class BrowserCommand {
         title: "Show Spaces", symbol: "rectangle.split.3x1",
         shortcuts: Everywhere(Character("s", Command | Option)),
         searchTerms: "space manager arrange order move tabs folders between spaces board cards",
-        supportedOn: platform => platform.SupportsSpaceManager, availableWhen: ShowingSpace,
+        supportedOn: platform => platform.SupportsSpaceManager, needs: [CommandNeed.Space],
         shortTitle: "Space Manager", summary: "Lays every Space out over the window.", formerNames: ["spaceManager"],
         tags: [CommandTag.Organizing],
         perform: turn => {
@@ -54,6 +56,7 @@ public sealed partial class BrowserCommand {
     /// opens a taskbar app, Alt+1–Alt+9.
     private static BrowserCommand SelectingSpace(string name, int number) => new(Kinds.SelectNumbered, name,
         CommandSection.Spaces, title: "Select Space %lld", symbol: "rectangle.3.group",
+        needs: [CommandNeed.SpaceAt(number)],
         perform: turn => NumberedSelectionTarget.Space.Select(turn, number),
         shortcuts: ElseOnWindows(Character(Digit(number), Control), Character(Digit(number), Option)),
         selects: NumberedSelectionTarget.Space, number: number,

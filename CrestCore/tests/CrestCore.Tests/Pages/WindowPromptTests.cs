@@ -810,7 +810,9 @@ public sealed class WindowPromptTests {
         // it, so the window's own change comes with it.
         var added = Guid.NewGuid();
         Step(typeof(SpacesChanged), app.Send(new CreateSpace(workspace, Guid.NewGuid(), added)), alongside: typeof(WindowChanged));
-        Step(typeof(WorkspaceChanged), app.Send(new BeginDeletingSpace(workspace, Guid.NewGuid(), added, Guid.NewGuid())));
+        // With one Space left, the window can no longer go to another.
+        Step(typeof(WorkspaceChanged), app.Send(new BeginDeletingSpace(workspace, Guid.NewGuid(), added, Guid.NewGuid())),
+            alongside: typeof(WindowChanged));
     }
 
     #endregion

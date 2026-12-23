@@ -272,8 +272,13 @@ public sealed partial class BrowserCommand {
     /// Whether a platform offers the command, asked of its capabilities.
     private readonly Func<DevicePlatform, bool> supportedOn;
 
-    /// Whether a window (and optional live page facts) can run the command now.
-    private readonly Func<WindowCommandFacts, CommandPageFacts?, bool> availableWhen;
+    /// What the command needs before it would do anything, in the order a
+    /// person would be told what is missing.
+    private readonly IReadOnlyList<CommandNeed> needs;
+
+    /// What the command is called where it is asked, when that follows what
+    /// the window shows, or null for its own title.
+    private readonly Func<CommandPlace, MenuTitle?>? titled;
 
     private readonly Func<DevicePlatform, CommandPageFacts?, Page?, CommandPageToggle?>? pageToggle;
 
@@ -297,7 +302,7 @@ public sealed partial class BrowserCommand {
         EngineCapability? requiredCapability = null, NumberedSelectionTarget? selects = null, int? number = null,
         int? paletteRest = null, bool offersInPalette = true, bool offersInShortcuts = true,
         Func<DevicePlatform, bool>? supportedOn = null,
-        Func<WindowCommandFacts, CommandPageFacts?, bool>? availableWhen = null,
+        IReadOnlyList<CommandNeed>? needs = null, Func<CommandPlace, MenuTitle?>? titled = null,
         bool reservedFromPages = false, ShortcutPreference? whenPageUsesKeys = null, bool optionAlternate = false,
         bool actsOnPage = false, bool managesPalette = false, bool waitsInPaletteUntilAvailable = false,
         AdjacentDirection? recentTabDirection = null, bool runsWithoutWindow = false,
@@ -338,7 +343,8 @@ public sealed partial class BrowserCommand {
         RunsWithoutWindow = runsWithoutWindow;
         this.supportedOn = supportedOn ?? (_ => true);
         Platforms = [.. DevicePlatform.All.Where(SupportsPlatform)];
-        this.availableWhen = availableWhen ?? ((_, _) => true);
+        this.needs = needs ?? [];
+        this.titled = titled;
         this.pageToggle = pageToggle;
         this.perform = perform;
         Tags = CommandTag.Of(this, tags ?? []);
@@ -387,15 +393,19 @@ public sealed partial class BrowserCommand {
 
     #region Actions - Availability
 
-    /// Whether a window whose facts are `facts` can run the command now.
-    public bool IsAvailable(WindowCommandFacts facts) => IsAvailable(facts, page: null);
-
-    /// Whether a window whose facts are `facts` and live page facts are `page`
-    /// can run the command now.
-    public bool IsAvailable(WindowCommandFacts facts, CommandPageFacts? page) {
+    /// Whether a window whose facts are `facts` can run the command now, as far
+    /// as the window knows: what the page in front says is asked at a place.
+    public bool IsAvailable(WindowCommandFacts facts) {
         ArgumentNullException.ThrowIfNull(facts);
-        return availableWhen(facts, page);
+        return Missing(new(facts)) is null;
     }
+
+    /// The first thing the command needs that `conditions` don't meet, or null
+    /// while it can run.
+    internal CommandNeed? Missing(CommandConditions conditions) => needs.FirstOrDefault(need => !need.IsMet(conditions));
+
+    /// What the command is called at `place` now, or null for its own title.
+    internal MenuTitle? TitleAt(CommandPlace place) => titled?.Invoke(place);
 
     /// Whether the command turns something about the shown page on or off.
     internal bool HasPageToggle => pageToggle is not null;
@@ -406,11 +416,6 @@ public sealed partial class BrowserCommand {
 
     /// Runs the command in `turn`.
     internal void Perform(CommandTurn turn) => perform(turn);
-
-    private static bool ShowingSpace(WindowCommandFacts facts, CommandPageFacts? _) => facts.ShowsSpace;
-
-    private static bool ShowingWebPage(WindowCommandFacts facts, CommandPageFacts? page) =>
-        page is not null ? page.HasDocument : facts.ShownTab?.Surface.ShowsPage == true;
 
     #endregion
 

@@ -117,14 +117,14 @@ export class WindowShortcuts {
     /**
      * The shell's table of the keys each command answers to, its other chords
      * after the ones it shows, without the commands this window has no use
-     * for now.
+     * for now. A key no page may have stays the window's all the same.
      */
     public static commandBindings(
         bindings: readonly ShortcutBinding[],
         unavailable: readonly BrowserCommand[] = [],
     ): ShellShortcut[] {
         return bindings
-            .filter((binding) => !unavailable.includes(binding.command))
+            .filter((binding) => binding.command.isReservedFromPages || !unavailable.includes(binding.command))
             .flatMap((binding) => {
                 const alternates = binding.alternates.map((alternate) => alternate.keys);
                 return (binding.keys ? [binding.keys, ...alternates] : alternates).flatMap((keys) =>

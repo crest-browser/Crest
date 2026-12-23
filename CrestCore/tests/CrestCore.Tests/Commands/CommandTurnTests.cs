@@ -441,13 +441,14 @@ public sealed class CommandTurnTests {
                 Assert.Empty(windowsApp.Send(new PerformSiteControlAction(action, ContextFor(window, pageId))));
             }
 
+            var able = ContextFor(window, pageId, pageFacts: new(HasDocument: true, CanCapture: true, CanOpenNextExtension: true));
             foreach (var command in builtOnWindows) {
                 Assert.True(command.SupportsPlatform(DevicePlatform.Windows));
-                Assert.NotEmpty(PlatformActionsIn(windowsApp.Send(new PerformCommand(command, ContextFor(window, pageId)))));
+                Assert.NotEmpty(PlatformActionsIn(windowsApp.Send(new PerformCommand(command, able))));
             }
             foreach (var action in siteActionsBuiltOnWindows) {
                 Assert.True(action.IsOffered(DevicePlatform.Windows));
-                Assert.NotEmpty(PlatformActionsIn(windowsApp.Send(new PerformSiteControlAction(action, ContextFor(window, pageId)))));
+                Assert.NotEmpty(PlatformActionsIn(windowsApp.Send(new PerformSiteControlAction(action, able))));
             }
 
             var share = Assert.IsType<ShareHostPage>(Assert.Single(PlatformActionsIn(
@@ -557,11 +558,10 @@ public sealed class CommandTurnTests {
         Assert.False(SiteControlAction.SplitWithNextTab.IsOffered(DevicePlatform.Mobile));
     }
 
-    /// Pinning past the pinned limit announces `ShowRejectionNotice` instead of
-    /// throwing, and Site Controls actions without a command run their own
-    /// behavior directly.
+    /// Pinning past the pinned limit does nothing, and Site Controls actions
+    /// without a command run their own behavior directly.
     [Fact]
-    public void TogglePinAnnouncesRejectionAndSiteControlActionsRunTheirOwnBehavior() {
+    public void TogglePinStopsAtTheLimitAndSiteControlActionsRunTheirOwnBehavior() {
         var session = SavedSession().Document["session"]!;
         using var device = new TestDevice(session);
         device.Register(EngineCapability.Inspector, EngineCapability.Zoom);
@@ -575,16 +575,15 @@ public sealed class CommandTurnTests {
         var consoleChanges = device.Send(new PerformSiteControlAction(SiteControlAction.ToggleConsole, ContextFor(window, pageId)));
         Assert.Equal([new ShowWebInspectorPanel(pageId, InspectorPanel.Console)], PlatformActionsIn(consoleChanges));
 
-        // Fill the pinned section to its limit, then ToggleSelectedTabPinned announces PinnedTabsFull.
+        // Fill the pinned section to its limit, which leaves ToggleSelectedTabPinned nothing to do.
         for (int index = 0; index < TabPlacement.Pinned.Capacity!.Value; index++) {
             device.Send(new OpenTab(device.Workspace, window, spaceId, Guid.NewGuid(),
                 new TabContent($"https://pin{index}.example/", null, $"Pin {index}"), TabPlacement.Pinned,
                 AfterTabId: null, Shows: false, TabOpening.Beside));
         }
         device.Send(new ShowTab(window, spaceId, tabId));
-        var pinChanges = device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabPinned, ContextFor(window)));
-        var notice = Assert.IsType<ShowRejectionNotice>(Assert.Single(PlatformActionsIn(pinChanges)));
-        Assert.IsType<PinnedTabsFull>(notice.Rejection);
+        Assert.Contains(BrowserCommand.ToggleSelectedTabPinned, device.Shown(window).UnavailableCommands);
+        Assert.Empty(device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabPinned, ContextFor(window))));
     }
 
     /// A clear the commands make offers the window its Undo, carrying the

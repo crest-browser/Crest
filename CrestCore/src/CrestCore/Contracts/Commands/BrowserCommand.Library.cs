@@ -22,7 +22,7 @@ public sealed partial class BrowserCommand {
         perform: turn => turn.Request(new ToggleUtility(UtilitySurface.History)));
 
     public static readonly BrowserCommand ShowArchive = new(Kinds.ShowArchive, name: "showArchive", CommandSection.Library,
-        title: "Show Archive", symbol: "archivebox", searchTerms: "closed tabs archive", availableWhen: ShowingSpace,
+        title: "Show Archive", symbol: "archivebox", searchTerms: "closed tabs archive", needs: [CommandNeed.Space],
         shortTitle: "Archive", summary: "Opens this Space’s archive of closed tabs.",
         button: new(CommandButtonView.Plain, OpensLibrary: true), formerNames: ["archive"],
         perform: turn => turn.Request(new ToggleUtility(UtilitySurface.Archive)));
@@ -33,10 +33,8 @@ public sealed partial class BrowserCommand {
         searchTerms: "download files transfers", paletteRest: 4, whenPageUsesKeys: ShortcutPreference.UseBoth,
         shortTitle: "Downloads", summary: "Opens your downloads in the Library. New files gather on it.",
         button: new(CommandButtonView.Downloads, OpensLibrary: true), formerNames: ["downloads"],
-        perform: turn => {
-            if (turn.Place.SupportsEngineCapability(EngineCapability.Downloads))
-                turn.Request(new ToggleUtility(UtilitySurface.Downloads));
-        });
+        needs: [CommandNeed.WindowEngine(EngineCapability.Downloads)],
+        perform: turn => turn.Request(new ToggleUtility(UtilitySurface.Downloads)));
 
     #endregion
 }

@@ -7,7 +7,7 @@ public sealed partial class BrowserCommand {
     // people could customize, so it waits for the keys a person chooses.
     public static readonly BrowserCommand CollapseAllFolders = new(Kinds.CollapseAllFolders, name: "collapseAllFolders",
         CommandSection.Folders, title: "Collapse All Folders", symbol: "rectangle.compress.vertical",
-        searchTerms: "close fold folders sidebar tidy", availableWhen: (facts, _) => facts.HasOpenFolder,
+        searchTerms: "close fold folders sidebar tidy", needs: [CommandNeed.OpenFolder],
         tags: [CommandTag.Organizing],
         perform: turn => {
             if (turn.Place.ShownSpace is { } space) turn.TryCommit(new CollapseAllFolders(turn.Place.WorkspaceId, space.Id), announces: false);

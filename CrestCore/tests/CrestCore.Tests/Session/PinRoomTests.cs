@@ -76,9 +76,10 @@ public sealed class PinRoomTests {
 
         foreach (var pinning in new SessionIntent[] { Toggling(window), Moving(f.Last, null, window), Filing(window, f.Last), Opening(window), Dropping(window) })
             AssertFull(Room, Assert.Throws<Rejected>(() => device.Send(pinning)).Rejection);
-        var notice = Assert.Single(device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabPinned, Asking(window)))
-            .OfType<PlatformActionRequested>());
-        AssertFull(Room, Assert.IsType<ShowRejectionNotice>(notice.Action).Rejection);
+        // The command has nothing to do there, so it is dimmed and does nothing.
+        Assert.Contains(BrowserCommand.ToggleSelectedTabPinned, device.Shown(window).UnavailableCommands);
+        Assert.DoesNotContain(BrowserCommand.ToggleSelectedTabPinned, device.Shown(unreported).UnavailableCommands);
+        Assert.Empty(device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabPinned, Asking(window))));
         Assert.False(PinRow(window).IsEnabled);
         Assert.Equal(TabMenuAction.PinnedTabsFull, PinAction(window));
         // The row a menu showed before the room went pins nothing either.

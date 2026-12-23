@@ -150,12 +150,45 @@ public enum ShortcutModifiers {
     Shift = 1 << 3
 }
 
-/// What a window shows, as the commands that act on it read it: whether it
-/// shows a Space, in a private workspace or not, the tab it shows there, and
-/// what that Space and tab allow, such as whether the Space has a folder open.
-/// Commands carry their own rule over these facts; see
-/// `BrowserCommand.IsAvailable`.
-public sealed record WindowCommandFacts(bool ShowsSpace, bool IsPrivate, TabState? ShownTab, bool HasArchivedTabs,
-    bool HasSplitCandidate, int CardCount, bool HasOpenFolder);
+/// Where the shown tab's card stands in its split: the `Index` among the
+/// `Count` cards the window shows side by side, one for a tab in no split.
+public sealed record SplitRoom(int Index, int Count) {
+    #region Actions - Room
+
+    /// Whether the card has a slot `offset` cards along to move to.
+    public bool HasRoom(int offset) => InterfaceLayoutDirection.CanStep(Index, Count, offset);
+
+    #endregion
+}
+
+/// What a window shows, as the commands that act on it read it: the Space it
+/// shows, in a private workspace or not, the tab it shows there, and what that
+/// Space and tab allow. Commands carry their own needs over these facts; see
+/// `CommandNeed`.
+/// `SpaceId`: The Space shown, or null while the window shows none.
+/// `TabCount`: How many tabs a number or a step reaches, a split as one.
+/// `StepsToTab`: Whether a step from the shown tab reaches another.
+/// `SpaceCount`: How many Spaces the window may show.
+/// `HasRecentTab`: Whether the window has another recent tab to go to.
+/// `ClearsOtherTabs`: Whether the Space holds an open tab beside those shown.
+/// `ClearsTabs`: Whether the Space holds an open tab.
+/// `SplitRoom`: Where the shown card stands in its split.
+/// `HasPinnedRoom`: Whether the Space and the window's layout have room for
+/// one more pinned tab, of the `PinnedCapacity` they hold.
+public sealed record WindowCommandFacts(Guid? SpaceId, bool IsPrivate, TabState? ShownTab, bool HasArchivedTabs, int TabCount,
+    bool StepsToTab, int SpaceCount, bool HasRecentTab, bool ClearsOtherTabs, bool ClearsTabs, bool HasSplitCandidate,
+    SplitRoom SplitRoom, bool HasOpenFolder, bool HasPinnedRoom, int PinnedCapacity) {
+    #region Variables
+
+    public bool ShowsSpace => SpaceId is not null;
+
+    /// The Space shown, for a reason that names it.
+    internal Guid ShownSpaceId => SpaceId ?? Guid.Empty;
+
+    /// The tab shown, for a reason that names it.
+    internal Guid ShownTabId => ShownTab?.Id ?? Guid.Empty;
+
+    #endregion
+}
 
 #endregion

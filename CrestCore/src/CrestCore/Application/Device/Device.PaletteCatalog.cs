@@ -69,10 +69,8 @@ internal sealed partial class Device {
 
     /// Applies the command catalog's window availability rules to the current question.
     internal IReadOnlyList<SearchedCommand> PaletteCommands(Window window, NativeSessionAuthority workspace, PaletteCatalog catalog,
-        CommandPageFacts? pageFacts, Page? page) {
-        var session = workspace.Current;
-        WindowCommandFacts facts;
-        lock (gate) facts = window.CommandFacts(session, workspace.IsPrivateBrowsing);
+        CommandPageFacts? pageFacts, Page? page, Pages pages) {
+        var facts = CommandFacts(window, workspace, pages);
         var commands = new List<SearchedCommand>();
         foreach (var entry in catalog.Commands) {
             if (entry.Command.WaitsInPaletteUntilAvailable && !entry.Command.IsAvailable(facts)) continue;

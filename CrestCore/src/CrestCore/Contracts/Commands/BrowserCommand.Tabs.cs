@@ -22,7 +22,7 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand ToggleSelectedTabPinned = new(Kinds.ToggleSelectedTabPinned,
         name: "toggleSelectedTabPinned", CommandSection.Tabs, title: "Pin or Unpin Current Tab", symbol: "pin",
         shortcuts: Everywhere(Character("d", Command)), searchTerms: "favorite bookmark pin unpin",
-        menuTitle: "Pin or Unpin Tab", availableWhen: (facts, _) => facts.ShownTab is not null,
+        menuTitle: "Pin or Unpin Tab", needs: [CommandNeed.Tab, CommandNeed.PinnedRoom],
         whenPageUsesKeys: ShortcutPreference.UseBoth,
         formerNames: ["pinTab"],
         tags: [CommandTag.Organizing],
@@ -35,15 +35,13 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand ToggleSelectedTabSaved = new(Kinds.ToggleSelectedTabSaved,
         name: "toggleSelectedTabSaved", CommandSection.Tabs, title: "Save or Unsave Current Tab", symbol: "bookmark",
         searchTerms: "saved tabs keep bookmark unsave current", menuTitle: "Save or Unsave Tab",
-        availableWhen: (facts, _) => facts.ShownTab is { IsStartPage: false },
+        needs: [CommandNeed.PageTab],
         whenPageUsesKeys: ShortcutPreference.UseBoth,
         formerNames: ["saveTab"],
         tags: [CommandTag.Organizing],
         perform: turn => {
             if (turn.Place.Workspace is not { } workspace || turn.Place.ShownSpace is not { } space
-                || turn.Place.ShownTab is not { IsStartPage: false } tab) {
-                return;
-            }
+                || turn.Place.ShownTab is not { } tab) return;
             var destination = tab.Placement == TabPlacement.Saved ? TabPlacement.Current : TabPlacement.Saved;
             turn.TryCommit(new MoveTab(workspace.WorkspaceId, space.Id, tab.Id, destination, FolderId: null, BeforeTabId: null,
                 LeavesSplit: false), announces: false);
@@ -51,9 +49,9 @@ public sealed partial class BrowserCommand {
 
     public static readonly BrowserCommand DuplicateTab = new(Kinds.DuplicateTab, name: "duplicateTab", CommandSection.Tabs,
         title: "Duplicate Tab", symbol: "plus.square.on.square",
-        availableWhen: (facts, _) => facts.ShownTab is { IsStartPage: false },
+        needs: [CommandNeed.PageTab],
         perform: turn => {
-            if (turn.WindowId is { } windowId && turn.Place.ShownSpace is { } space && turn.Place.ShownTab is { IsStartPage: false } tab)
+            if (turn.WindowId is { } windowId && turn.Place.ShownSpace is { } space && turn.Place.ShownTab is { } tab)
                 turn.TryCommit(new DuplicateTab(turn.Place.WorkspaceId, windowId, space.Id, tab.Id, Placement: null, Shows: true),
                     announces: false);
         });
@@ -61,7 +59,7 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand ReopenClosedTab = new(Kinds.ReopenClosedTab, name: "reopenClosedTab",
         CommandSection.Tabs, title: "Reopen Last Closed Tab", symbol: "arrow.uturn.backward",
         shortcuts: Everywhere(Character("t", Command | Shift)), menuTitle: "Reopen Closed Tab", paletteRest: 2,
-        availableWhen: (facts, _) => facts.HasArchivedTabs, reservedFromPages: true,
+        needs: [CommandNeed.ClosedTab], reservedFromPages: true,
         perform: turn => {
             if (turn.WindowId is { } windowId && turn.Place.ShownSpace is { } space)
                 turn.TryCommit(new ReopenClosedTab(turn.Place.WorkspaceId, windowId, space.Id), announces: false);
@@ -75,14 +73,12 @@ public sealed partial class BrowserCommand {
             new(DevicePlatform.Mobile, Character("e", Command)),
             new(DevicePlatform.Windows, Character("e", Command | Shift))
         ],
-        availableWhen: (facts, _) => facts.ShownTab is { IsStartPage: false } shown && !shown.Placement.IsDurable,
+        needs: [CommandNeed.PageTab, CommandNeed.CurrentTab],
         tags: [CommandTag.CleanUp],
         perform: turn => {
-            if (turn.WindowId is { } windowId && turn.Place.ShownSpace is { } space && turn.Place.ShownTab is { IsStartPage: false } tab
-                && !tab.Placement.IsDurable) {
+            if (turn.WindowId is { } windowId && turn.Place.ShownSpace is { } space && turn.Place.ShownTab is { } tab)
                 turn.Dismiss(new(space.Id, new CloseTab(turn.Place.WorkspaceId, windowId, space.Id, tab.Id), Closing: [tab.Id],
                     Unloading: []), announces: false);
-            }
         });
 
     // Clear keeps the tab the window shows. It is still stored under the name
@@ -91,6 +87,7 @@ public sealed partial class BrowserCommand {
         CommandSection.Tabs, title: "Clear Other Tabs", symbol: "sparkles",
         shortcuts: Everywhere(Character("k", Command | Shift)), searchTerms: "clean archive unpinned open tabs",
         tags: [CommandTag.CleanUp],
+        needs: [CommandNeed.OtherTabsToClear],
         perform: turn => ClearTabs(turn, keepsShownTab: true));
 
     // Clear with Option: it archives the shown tab too.
@@ -100,6 +97,7 @@ public sealed partial class BrowserCommand {
             new ShortcutDefault(platform, Character("k", Command | Shift | Option)))],
         searchTerms: "clean archive unpinned open tabs every current", optionAlternate: true,
         tags: [CommandTag.CleanUp],
+        needs: [CommandNeed.TabsToClear],
         perform: turn => ClearTabs(turn, keepsShownTab: false));
 
     // A pinned or saved tab that has wandered goes back to its saved address.
@@ -109,7 +107,7 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand ReturnToSavedAddress = new(Kinds.ReturnToSavedAddress,
         name: "returnToSavedAddress", CommandSection.Tabs, title: "Return to Saved URL", symbol: "arrow.uturn.backward",
         searchTerms: "reset tab original pinned saved home address",
-        availableWhen: (facts, _) => facts.ShownTab is { SavedAddress: not null },
+        needs: [CommandNeed.SavedAddress, CommandNeed.AwayFromSavedAddress],
         whenPageUsesKeys: ShortcutPreference.UseBoth, waitsInPaletteUntilAvailable: true,
         perform: ReturnSelectedTabToSavedAddress);
 
@@ -119,6 +117,7 @@ public sealed partial class BrowserCommand {
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.UpArrow, Command | Option), Special(ShortcutSpecialKey.PageUp, Command)),
         alternates: [new(DevicePlatform.Mobile, Character("[", Command | Shift))],
         searchTerms: "switch cycle tabs up down arrow", reservedFromPages: true, repeatsWhileHeld: true,
+        needs: [CommandNeed.OtherTab],
         perform: turn => {
             if (turn.WindowId is { } windowId) turn.Commit(new ShowAdjacentTab(windowId, AdjacentDirection.Previous));
         });
@@ -128,6 +127,7 @@ public sealed partial class BrowserCommand {
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.DownArrow, Command | Option), Special(ShortcutSpecialKey.PageDown, Command)),
         alternates: [new(DevicePlatform.Mobile, Character("]", Command | Shift))],
         searchTerms: "switch cycle tabs up down arrow", reservedFromPages: true, repeatsWhileHeld: true,
+        needs: [CommandNeed.OtherTab],
         perform: turn => {
             if (turn.WindowId is { } windowId) turn.Commit(new ShowAdjacentTab(windowId, AdjacentDirection.Next));
         });
@@ -138,6 +138,7 @@ public sealed partial class BrowserCommand {
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.Tab, Control), Special(ShortcutSpecialKey.Tab, Command)),
         searchTerms: "toggle recent switch tabs", reservedFromPages: true, recentTabDirection: AdjacentDirection.Next,
         repeatsWhileHeld: true,
+        needs: [CommandNeed.RecentTab],
         perform: turn => {
             if (turn.WindowId is { } windowId) turn.Commit(new ShowMostRecentTab(windowId));
         });
@@ -152,6 +153,7 @@ public sealed partial class BrowserCommand {
         ],
         searchTerms: "toggle recent switch tabs oldest back", reservedFromPages: true,
         recentTabDirection: AdjacentDirection.Previous, repeatsWhileHeld: true,
+        needs: [CommandNeed.RecentTab],
         perform: turn => {
             if (turn.WindowId is { } windowId) turn.Commit(new ShowLeastRecentTab(windowId));
         });
@@ -173,6 +175,7 @@ public sealed partial class BrowserCommand {
     /// ⌘1–⌘9 select the Nth stop of the shown Space's sidebar.
     private static BrowserCommand SelectingTab(string name, int number) => new(Kinds.SelectNumbered, name, CommandSection.Tabs,
         title: "Select Tab %lld", symbol: "square.on.square",
+        needs: [CommandNeed.TabAt(number)],
         perform: turn => NumberedSelectionTarget.Tab.Select(turn, number),
         shortcuts: Everywhere(Character(Digit(number), Command)),
         selects: NumberedSelectionTarget.Tab, number: number, offersInPalette: false, whenPageUsesKeys: ShortcutPreference.UseBoth,
@@ -204,11 +207,8 @@ public sealed partial class BrowserCommand {
     /// Returns a saved or pinned tab that has wandered back to its saved
     /// address, loading it in the hosted page when one is open.
     private static void ReturnSelectedTabToSavedAddress(CommandTurn turn) {
-        if (turn.Place.Window is not { } window || turn.Place.Workspace is not { } workspace || turn.Place.ShownSpace is not { } space
+        if (turn.Place.Workspace is not { } workspace || turn.Place.ShownSpace is not { } space
             || turn.Place.ShownTab is not { SavedAddress: { } savedUrl } tab) {
-            return;
-        }
-        if (!new CanReturnToSavedAddress(workspace.WorkspaceId, window.Id, space.Id, tab.Id).Answer(turn.App).ChangesPage) {
             return;
         }
         if (!turn.TryCommit(new ReturnToSavedAddress(workspace.WorkspaceId, space.Id, tab.Id), announces: false)) return;

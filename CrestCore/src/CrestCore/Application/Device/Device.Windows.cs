@@ -129,6 +129,19 @@ internal sealed partial class Device {
                 ? PinCapacity(window) : TabPlacement.PinnedCapacity);
     }
 
+    /// What `window` over `workspace` shows in the Space `spaceId`, or in the
+    /// one it shows, as the commands judge what they can do, with `pages`
+    /// saying which recent tabs are loaded. Called without the device lock,
+    /// as `RecentItems` is.
+    internal WindowCommandFacts CommandFacts(Window window, NativeSessionAuthority workspace, Pages pages, Guid? spaceId = null) {
+        var session = workspace.Current;
+        Guid shown;
+        lock (gate) shown = spaceId ?? window.ShownSpaceId;
+        bool hasRecentTab = Available(session, shown) is { } space && RecentItems(window, space, pages).Count > 1;
+        var drawn = Drawn(session);
+        lock (gate) return window.CommandFacts(drawn, workspace.IsPrivateBrowsing, PinCapacity(window), shown, hasRecentTab);
+    }
+
     /// How many pinned tabs the layout has places for in `window`, at the
     /// sizes it last reported. The caller holds the device lock.
     private int PinCapacity(Window window) =>

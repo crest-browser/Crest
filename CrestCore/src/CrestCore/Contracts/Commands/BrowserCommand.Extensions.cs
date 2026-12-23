@@ -9,11 +9,12 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand ListExtensions = new(Kinds.ListExtensions, name: "listExtensions",
         CommandSection.Extensions, title: "Extensions", symbol: "puzzlepiece.extension",
         requiredCapability: EngineCapability.Extensions, offersInPalette: false, offersInShortcuts: false,
-        supportedOn: platform => platform.DrawsWindowLayout, availableWhen: ShowingSpace, actsOnPage: true,
+        supportedOn: platform => platform.DrawsWindowLayout, needs: [CommandNeed.Space, CommandNeed.Unlocked],
+        actsOnPage: true,
         summary: "Lists this Space’s extensions, to run, pin and manage them.",
         button: new(CommandButtonView.Extensions), formerNames: ["extensions"],
         perform: turn => {
-            if (!turn.Place.IsShownSpaceLocked && turn.Place.CommandPageId is { } pageId) turn.Request(new PresentExtensions(pageId));
+            if (turn.Place.CommandPageId is { } pageId) turn.Request(new PresentExtensions(pageId));
         });
 
     // Each press opens the next extension's popup, the pinned ones from left to
@@ -25,12 +26,9 @@ public sealed partial class BrowserCommand {
             new(DevicePlatform.Windows, Character("e", Command))
         ],
         searchTerms: "extensions popup menu cycle pinned toolbar", requiredCapability: EngineCapability.Extensions,
-        availableWhen: (facts, page) => ShowingSpace(facts, page) && (page?.CanOpenNextExtension ?? true),
+        needs: [CommandNeed.Space, CommandNeed.Unlocked, CommandNeed.NextExtension],
         actsOnPage: true, runsWithoutWindow: true,
-        perform: turn => {
-            if (!turn.Place.IsShownSpaceLocked && turn.Place.PageAllows(facts => facts.CanOpenNextExtension))
-                turn.Request(new OpenNextExtension());
-        });
+        perform: turn => turn.Request(new OpenNextExtension()));
 
     #endregion
 }

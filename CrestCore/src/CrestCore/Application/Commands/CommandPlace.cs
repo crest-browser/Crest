@@ -57,8 +57,8 @@ internal sealed class CommandPlace {
             lock (app.Device.Gate) {
                 spaceId = Window.ShownSpaceId;
                 tabId = Window.Tab(spaceId);
-                windowFacts = Window.CommandFacts(session, Workspace.IsPrivateBrowsing);
             }
+            windowFacts = app.Device.CommandFacts(Window, Workspace, app.Pages);
             ShownSpace = Device.Available(session, spaceId);
             ShownTab = tabId is { } shownId ? ShownSpace?.Tabs.FirstOrDefault(tab => tab.Id == shownId) : null;
         } else if (named is not null && Workspace is not null) {
@@ -78,21 +78,33 @@ internal sealed class CommandPlace {
     #region Actions - Availability
 
     /// Whether the window and page as they stand allow `command` to run.
-    internal bool Allows(BrowserCommand command) {
-        if (CommandPage is { TabId: null } && command.ActsOnPage) {
-            var transientFacts = new WindowCommandFacts(
-                ShowsSpace: ShownSpace is not null,
-                IsPrivate: IsPrivate,
-                ShownTab: null,
-                HasArchivedTabs: ShownSpace?.ArchivedTabs.Count > 0,
-                HasSplitCandidate: false,
-                CardCount: 0,
-                HasOpenFolder: false);
-            var pageFacts = Context.PageFacts ?? new CommandPageFacts(HasDocument: CommandPage.DocumentAddress is not null);
-            return command.IsAvailable(transientFacts, pageFacts);
-        }
-        return windowFacts is not null ? command.IsAvailable(windowFacts, Context.PageFacts) : command.RunsWithoutWindow;
+    internal bool Allows(BrowserCommand command) => Obstacle(command) is null;
+
+    /// Why `command` would do nothing here: the first thing it needs that is
+    /// missing, or null while it can run.
+    internal Rejection? Obstacle(BrowserCommand command) {
+        if (Conditions(command) is not { } conditions) return command.RunsWithoutWindow ? null : new NoWindowOpen();
+        return command.Missing(conditions)?.Obstacle(conditions);
     }
+
+    /// What `command` reads to know whether it can run here, or null where no
+    /// window is open for it. A page outside any window, such as a Quick
+    /// Window's, still has the commands that act on it.
+    private CommandConditions? Conditions(BrowserCommand command) =>
+        (windowFacts ?? (CommandPage is not null && command.ActsOnPage ? BarePage : null)) is { } window
+            ? new(window, PageFacts, this) : null;
+
+    /// A page alone, with no tab, split or folder about it.
+    private WindowCommandFacts BarePage => new(ShownSpace?.Id, IsPrivate, ShownTab: null, HasArchivedTabs: false, TabCount: 0,
+        StepsToTab: false, SpaceCount: 0, HasRecentTab: false, ClearsOtherTabs: false, ClearsTabs: false, HasSplitCandidate: false,
+        new SplitRoom(Index: 0, Count: 0), HasOpenFolder: false, HasPinnedRoom: false, PinnedCapacity: 0);
+
+    /// What the platform says of the page a page's command acts on, or what
+    /// the core knows of it where the platform says nothing. A fact nobody
+    /// gave is a no, but for Reader where the platform finds out only once it
+    /// is asked for.
+    private CommandPageFacts PageFacts => Context.PageFacts ?? new(HasDocument: CommandPage?.HasDocument == true,
+        CanToggleReaderMode: !App.Device.Platform.Pages.RequiresReaderFacts);
 
     /// Whether `action` can run: the page's own engine offers it, and the
     /// window and page allow it.
@@ -105,11 +117,6 @@ internal sealed class CommandPlace {
     /// page, or `defaultWhenAbsent` when it gave none.
     internal bool PageAllows(Func<CommandPageFacts, bool> predicate, bool defaultWhenAbsent = true) =>
         Context.PageFacts is { } facts ? predicate(facts) : defaultWhenAbsent;
-
-    /// Whether the shown page's engine supports `capability`, or the default
-    /// engine where no page is shown.
-    internal bool SupportsEngineCapability(EngineCapability capability) =>
-        ShownPage?.Supports(capability) ?? App.Engines.Default?.Supports(capability) == true;
 
     #endregion
 }

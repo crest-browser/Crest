@@ -75,14 +75,18 @@ public sealed class PageZoomStep {
     /// The whole-number percentage shown in the zoom indicator for `factor`.
     public static int Percent(double factor) => (int)Math.Round(factor * 100.0, MidpointRounding.AwayFromZero);
 
+    /// Whether the step changes the size of the page `place` names, which is
+    /// true of one whose engine doesn't zoom, for its own need to say.
+    internal bool HasRoom(CommandPlace place) {
+        double defaultZoom = place.App.Device.Pages.DefaultZoom;
+        return place.CommandPage is not { } page || Target(page.CurrentZoom(place.App, defaultZoom), defaultZoom) is not null;
+    }
+
     /// Steps the command page's zoom in `turn`, persisting the host's zoom in
     /// the page's profile when it shows an HTTP(S) site and requesting
     /// `ApplyPageZoom` from the host page.
     internal void Apply(CommandTurn turn) {
-        if (turn.Place.CommandPage is not { HasDocument: true } page || !page.Supports(EngineCapability.Zoom)
-            || !turn.Place.PageAllows(facts => !facts.HasDeveloperViewport)) {
-            return;
-        }
+        if (turn.Place.CommandPage is not { } page) return;
         double defaultZoom = turn.App.Device.Pages.DefaultZoom;
         double current = page.CurrentZoom(turn.App, defaultZoom);
         if (Target(current, defaultZoom) is not { } next) return;

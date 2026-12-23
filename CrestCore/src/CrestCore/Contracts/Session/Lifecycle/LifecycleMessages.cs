@@ -49,7 +49,15 @@ public sealed record ClearedTabsGone(Guid ClearId) : Rejection {
 public sealed record LastStartPage(Guid TabId) : Rejection;
 
 /// The Space has no open tab to clear.
-public sealed record NoCurrentTabs(Guid SpaceId) : Rejection;
+public sealed record NoCurrentTabs(Guid SpaceId) : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "There are no tabs to clear.";
+
+    #endregion
+}
 
 /// The Space has room for `Capacity` pinned tabs, and pinning more would pass
 /// it. `InLayout` says it is the layout of the window that asked that has no
