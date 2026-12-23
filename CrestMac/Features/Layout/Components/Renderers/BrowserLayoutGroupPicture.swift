@@ -69,6 +69,8 @@ struct BrowserLayoutGroupPicture: View {
             }
         }
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        // A tooltip opens past them all, as the group's do in the window.
+        .modifier(CrestTooltipCrowding(axis: .vertical))
         .coordinateSpace(.named(picture))
         .frame(maxWidth: .infinity)
         .animation(motion, value: piece)
@@ -96,13 +98,13 @@ struct BrowserLayoutGroupPicture: View {
                 }
             }
             .contentShape(.rect)
+            .commandHelp(button.part.command, titled: String(localized: button.part.title))
             .offset(isCarried ? offset : .zero)
             .gesture(carrying(button))
             .onTapGesture { session.pick(button.id) }
             .padding(.leading, frame.minX)
             .padding(.top, frame.minY)
             .zIndex(isCarried ? 1 : 0)
-            .help(Text(button.part.title))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(button.part.title))
             .accessibilityAddTraits(button.id == picked ? [.isButton, .isSelected] : .isButton)
