@@ -11,6 +11,12 @@ export interface PointerPlace {
 
 /** What a drag moves: it measures, draws and places it, while `PointerDrag` runs the gesture. */
 export interface PointerDragSource {
+    /**
+     * Whether a lifted thing lands where it is when a move comes with the
+     * button up, which means the release went unheard, as over a page.
+     * Otherwise it goes back.
+     */
+    readonly landsUnheardRelease?: boolean;
     /** Whether `pressed` can be carried at all. A press that cannot stays a plain click, and its pointer stays free. */
     canLift(pressed: HTMLElement): boolean;
     /**
@@ -114,6 +120,8 @@ export class PointerDrag {
         pressed.setPointerCapture(pointerId);
         this.point(press);
         this.track(press);
+        // A press that need not move at all lifts at once.
+        this.carry(press, event);
     }
 
     /** Whether `event` is a click of its own, rather than the end of a drag. A key's always is. */
@@ -149,9 +157,8 @@ export class PointerDrag {
 
     private move(press: HeldPress, event: PointerEvent): void {
         if (event.pointerId !== press.pointerId) return;
-        // The release went elsewhere, so nobody can say where it was meant to land.
-        if (!(event.buttons & PointerDrag.primaryHeld)) this.cancel();
-        else this.carry(press, event);
+        if (event.buttons & PointerDrag.primaryHeld) this.carry(press, event);
+        else this.missRelease(press);
     }
 
     /** Lifts what was pressed once the pointer is far enough, and has it follow every move after. */
@@ -200,6 +207,16 @@ export class PointerDrag {
             this.end(press);
             return;
         }
+        this.letGo(press);
+    }
+
+    /** The release went elsewhere: only what lands wherever it is can say where it was meant to land. */
+    private missRelease(press: HeldPress): void {
+        if (this.lifted && this.source.landsUnheardRelease) this.letGo(press);
+        else this.cancel();
+    }
+
+    private letGo(press: HeldPress): void {
         this.endedDrag = true;
         press.pointing.abort();
         void this.drop(press);
@@ -230,7 +247,7 @@ export class PointerDrag {
 
     /** A held button still reports to the window, so only a pointer lost with it up ends the drag. */
     private loseCapture(press: HeldPress, event: PointerEvent): void {
-        if (!(event.buttons & PointerDrag.primaryHeld)) this.lose(press, event);
+        if (event.pointerId === press.pointerId && !(event.buttons & PointerDrag.primaryHeld)) this.missRelease(press);
     }
 
     /** Escape puts a lifted thing back and does nothing else; without one it is the window's. */

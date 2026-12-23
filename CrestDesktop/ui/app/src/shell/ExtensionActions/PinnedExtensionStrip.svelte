@@ -46,6 +46,9 @@
             get live() {
                 return live;
             },
+            get pinned() {
+                return actions.pinnedHere;
+            },
         },
     );
     const actions = untrack(
@@ -69,18 +72,25 @@
 </script>
 
 {#if pinned.length > 0}
-    <div class="extension-strip" role="toolbar" aria-label="Pinned Extensions" data-extension-space={space.id}>
-        {#each pinned as action (action.id)}
+    <!-- The tiles run left to right in every language, as on the Mac. -->
+    <div
+        class={["extension-strip", drag.strip.glides && "glides"]}
+        dir="ltr"
+        role="toolbar"
+        aria-label="Pinned Extensions"
+        data-extension-space={space.id}
+    >
+        {#each pinned as action, slot (action.id)}
             <button
                 type="button"
-                class={["extension-tile", !action.enabled && "unavailable", drag.carries(action.id) && "carried"]}
-                style:translate={drag.position(action.id)}
+                class={["extension-tile", !action.enabled && "unavailable", drag.strip.carries(slot) && "carried"]}
+                style:translate={drag.position(slot)}
                 data-extension-pin={action.id}
                 aria-label={action.name}
                 title={action.name}
-                onpointerdown={(event) => drag.begin(event)}
+                onpointerdown={(event) => drag.begin(event, slot)}
                 onclick={(event) =>
-                    drag.pointer.activates(event) &&
+                    drag.strip.pointer.activates(event) &&
                     void actions.run(action, pageId, event.currentTarget.getBoundingClientRect())}
                 oncontextmenu={(event) => void actionMenus.open(event, space, action, () => pageId)}
             >
@@ -91,17 +101,25 @@
 {/if}
 
 <style>
-    .extension-strip {
-        direction: ltr;
-    }
-
     .extension-tile {
         touch-action: pan-y;
+    }
+
+    .glides > .extension-tile:not(.carried) {
+        transition:
+            translate var(--crest-drag-source-duration) var(--crest-drag-source-easing),
+            background-color 100ms ease-in-out;
     }
 
     .extension-tile.carried {
         position: relative;
         z-index: 1;
         cursor: grabbing;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .glides > .extension-tile:not(.carried) {
+            transition: background-color 100ms ease-in-out;
+        }
     }
 </style>
