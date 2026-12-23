@@ -19,9 +19,14 @@ struct BrowserLayoutActionSettings: View {
     private var session: BrowserLayoutEditorSession { editing.session }
     private var piece: LayoutPiece { editing.piece }
 
-    /// Whether the group stands in one of a bar's two rows, too low to stack
-    /// its buttons.
-    private var sharesBar: Bool { editing.placement?.sharesBar == true }
+    /// How the group's buttons stand where its place leaves them one way to,
+    /// whatever their arrangement: in one of a bar's two rows, too low to
+    /// stack them, and down a rail, too narrow for two. Nil anywhere else.
+    private var onlyWay: LocalizedStringResource? {
+        if editing.placement?.sharesBar == true { return "In one of a bar’s two rows they stand side by side." }
+        if editing.form?.isRail == true { return "In a rail they stand one above another." }
+        return nil
+    }
 
     /// The button the settings are of: the one picked in a group, or its
     /// first, and a plain button itself.
@@ -48,7 +53,7 @@ struct BrowserLayoutActionSettings: View {
                         note: "The others fill its place while it can’t be used. It comes back once you’ve moved away.")
                 }
             }
-            if offers.count > 1 || sharesBar {
+            if offers.count > 1 || onlyWay != nil {
                 arrangements(offers)
             }
             joining
@@ -114,7 +119,8 @@ struct BrowserLayoutActionSettings: View {
     }
 
     /// The ways the buttons may share their room, each as a picture of it,
-    /// where there is more than one, and what a bar's row makes of them.
+    /// where there is more than one, and how they stand where it makes no
+    /// difference.
     private func arrangements(_ offers: [LayoutSplitOffer]) -> some View {
         BrowserLayoutSettingsSection(title: "Arrangement") {
             if offers.count > 1 {
@@ -124,8 +130,8 @@ struct BrowserLayoutActionSettings: View {
                     }
                 }
             }
-            if sharesBar {
-                Text("In one of a bar’s two rows they stand side by side.")
+            if let onlyWay {
+                Text(onlyWay)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
