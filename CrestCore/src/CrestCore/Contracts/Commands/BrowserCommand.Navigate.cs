@@ -46,7 +46,7 @@ public sealed partial class BrowserCommand {
         perform: run => (run.CommandPage is { Live.IsLoading: true } ? StopLoading : ReloadPage).Perform(run));
 
     public static readonly BrowserCommand ReloadFromOrigin = new(Kinds.ReloadFromOrigin, name: "reloadFromOrigin",
-        CommandSection.Navigate, title: "Reload from Origin", symbol: "arrow.clockwise",
+        CommandSection.Navigate, title: "Reload from Origin", symbol: "arrow.trianglehead.2.clockwise.rotate.90",
         shortcuts: Everywhere(Character("r", Command | Shift)), availableWhen: ShowingWebPage, actsOnPage: true,
         formerNames: ["reloadIgnoringCache"],
         perform: run => {

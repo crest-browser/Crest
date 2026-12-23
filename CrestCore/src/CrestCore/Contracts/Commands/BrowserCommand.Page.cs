@@ -22,7 +22,7 @@ public sealed partial class BrowserCommand {
     // browsers do; iPad has neither. The Mac's came after people could
     // customize, so they yield to keys someone already chose.
     public static readonly BrowserCommand FindNext = new(Kinds.FindNext, name: "findNext", CommandSection.Page,
-        title: "Find Next", symbol: "chevron.down", searchTerms: "next match search again",
+        title: "Find Next", symbol: "arrow.down", searchTerms: "next match search again",
         shortcuts: [
             new(DevicePlatform.Desktop, Character("g", Command), YieldsToOverrides: true),
             new(DevicePlatform.Windows, Special(ShortcutSpecialKey.F3, ShortcutModifiers.None), YieldsToOverrides: false)
@@ -37,7 +37,7 @@ public sealed partial class BrowserCommand {
         });
 
     public static readonly BrowserCommand FindPrevious = new(Kinds.FindPrevious, name: "findPrevious", CommandSection.Page,
-        title: "Find Previous", symbol: "chevron.up", searchTerms: "previous match search again back",
+        title: "Find Previous", symbol: "arrow.up", searchTerms: "previous match search again back",
         shortcuts: [
             new(DevicePlatform.Desktop, Character("g", Command | Shift), YieldsToOverrides: true),
             new(DevicePlatform.Windows, Special(ShortcutSpecialKey.F3, Shift), YieldsToOverrides: false)

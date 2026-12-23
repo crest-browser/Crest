@@ -39,7 +39,7 @@ public sealed partial class BrowserCommand {
         perform: run => run.Request(new OpenPrivateWindow(InitialUrl: null)));
 
     public static readonly BrowserCommand CloseWindow = new(Kinds.CloseWindow, name: "closeWindow", CommandSection.Windows,
-        title: "Close Window", symbol: "xmark.square", shortcuts: Everywhere(Character("w", Command | Shift)),
+        title: "Close Window", symbol: "xmark.rectangle", shortcuts: Everywhere(Character("w", Command | Shift)),
         reservedFromPages: true, runsWithoutWindow: true,
         perform: run => run.Request(new CloseHostWindow()));
 

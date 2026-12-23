@@ -6,7 +6,7 @@ public sealed partial class BrowserCommand {
     #region Static Variables
 
     public static readonly BrowserCommand PreviousSpace = new(Kinds.PreviousSpace, name: "previousSpace",
-        CommandSection.Spaces, title: "Previous Space", symbol: "chevron.up",
+        CommandSection.Spaces, title: "Previous Space", symbol: "chevron.backward.2",
         shortcuts: Everywhere(Special(ShortcutSpecialKey.LeftArrow, Command | Option)),
         searchTerms: "switch cycle spaces left right arrow", whenPageUsesKeys: ShortcutPreference.PreferCrest,
         spaceDirection: AdjacentDirection.Previous,
@@ -15,7 +15,7 @@ public sealed partial class BrowserCommand {
         });
 
     public static readonly BrowserCommand NextSpace = new(Kinds.NextSpace, name: "nextSpace", CommandSection.Spaces,
-        title: "Next Space", symbol: "chevron.down",
+        title: "Next Space", symbol: "chevron.forward.2",
         shortcuts: Everywhere(Special(ShortcutSpecialKey.RightArrow, Command | Option)),
         searchTerms: "switch cycle spaces left right arrow", whenPageUsesKeys: ShortcutPreference.PreferCrest,
         spaceDirection: AdjacentDirection.Next,
