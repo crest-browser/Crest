@@ -83,6 +83,10 @@ public sealed class LayoutGroupTests {
         Leads(LayoutSplit.Columns, "ab", "b", .5, .1, LayoutSplit.Rows, "ba");
         Leads(LayoutSplit.Line, "abc", "c", .12, .5, LayoutSplit.Line, "cab");
 
+        // The others keep their places as one leaves, and one takes its room.
+        var four = Group(LayoutSplit.Columns, "abcd").Actions!;
+        Assert.Equal((LayoutSplit.Rows, "bcd"), (four.Without(Button('a'))!.Split, Names(four.Without(Button('a'))!)));
+
         // Wherever the pointer is, what is dragged lands under it, the others
         // stay in order, and it stays there while the pointer does.
         var ways = 0;

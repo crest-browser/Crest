@@ -101,11 +101,10 @@ public sealed record LayoutActions(LayoutSplit Split, IReadOnlyList<LayoutAction
     /// divides it or else the first that does. They keep their split where
     /// none does. Null where no piece is left.
     internal LayoutActions? Without(Guid id) {
-        if (Keeping(cell => cell.Id != id) is not { IsGroup: true } left) return Keeping(cell => cell.Id != id);
+        var left = Keeping(cell => cell.Id != id);
+        if (left is not { Cells.Count: > 1 } || left.Cells.Count == Cells.Count) return left;
         var at = Cells.ToList().FindIndex(cell => cell.Id == id);
-        return at < 0 ? this : left with {
-            Split = Split.First(split => Arrangement.Divides(split.Arrangement(left.Cells.Count), at, 1)) ?? Split
-        };
+        return left with { Split = Split.First(split => Arrangement.Divides(split.Arrangement(left.Cells.Count), at, 1)) ?? Split };
     }
 
     /// The buttons with `id` at `index` among the others, held to their ends.
