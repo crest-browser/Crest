@@ -66,7 +66,7 @@ struct BrowserSplitPageSurface: View {
             frameInsets: BrowserChromeAppearance.device(windowCornerRadius: nil).pageInsets(
                 docked: model.sidebarDocksBesidePage, direction: layoutDirection
             ),
-            accent: space.settings.look.primaryColor.color,
+            accent: space.settings.paint.primary.color,
             placeholderIndex: placeholderIndex,
             liftedTabID: isSelectedSpace ? model.splitCardLift.carriedTabID : nil,
             widthTransaction: widthTransaction,

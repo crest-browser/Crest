@@ -85,6 +85,6 @@ struct SpaceSidebarUtilityContent: View {
     /// The accent the Space's tabs wear, which the picker's chosen view lies
     /// on.
     private var tabAccent: Color {
-        (appearance.tabs.color ?? presentation?.branding.primaryColor ?? SpaceBranding.fallbackColor).color
+        (appearance.tabs.color ?? presentation?.accent ?? SpaceBranding.fallbackColor).color
     }
 }

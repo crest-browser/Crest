@@ -20,7 +20,7 @@ struct BrowserQuickWindowToolbar: View {
             metrics: .quickWindow,
             windowControlsClearance: BrowserQuickWindowLayout.windowControlClearance,
             port: port,
-            branding: model.spaceModel?.settings.look
+            space: model.spaceModel
         ) {
             BrowserQuickWindowAddressControl(
                 model: model,

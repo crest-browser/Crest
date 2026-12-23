@@ -69,7 +69,7 @@ extension SpaceBranding {
     // MARK: - Functions
 
     /// The well of `role`: the Space's Background, Accent or Pattern.
-    func wellFill(_ role: BrowserSpaceBrandColorRole) -> CrestColorFill {
+    func wellFill(_ role: SpaceWell) -> CrestColorFill {
         role == .background ? backgroundFill : (role == .accent ? accentFill : patternFill)
     }
 
@@ -94,7 +94,7 @@ extension SpaceBranding {
     // MARK: - Mutators
 
     /// Sets the well of `role`, as its well does.
-    mutating func setWellFill(_ fill: CrestColorFill, of role: BrowserSpaceBrandColorRole) {
+    mutating func setWellFill(_ fill: CrestColorFill, of role: SpaceWell) {
         if role == .background {
             backgroundFill = fill
         } else if role == .accent {

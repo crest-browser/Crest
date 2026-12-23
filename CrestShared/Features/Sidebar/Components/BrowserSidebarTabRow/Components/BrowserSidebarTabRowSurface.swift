@@ -222,12 +222,8 @@ private struct BrowserSidebarTabRowAppearance: ViewModifier {
     }
 
     private var accent: Color {
-        (BrowserDeviceAppearanceStore.shared.tabs.color ?? branding?.primaryColor ?? SpaceBranding.fallbackColor).color
-    }
-
-    private var branding: SpaceBranding? {
-        configuration.spacePresentation?.branding
-            ?? configuration.context.space.settings.look
+        let own = configuration.spacePresentation?.accent ?? configuration.context.space.settings.paint.primary
+        return (BrowserDeviceAppearanceStore.shared.tabs.color ?? own).color
     }
 }
 

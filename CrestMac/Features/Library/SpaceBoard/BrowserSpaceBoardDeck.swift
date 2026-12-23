@@ -143,7 +143,7 @@ struct BrowserSpaceBoardGroupTray: View {
         BrowserFloatingSidebarCardBackground(space: space)
             .clipShape(shape)
             .overlay {
-                shape.strokeBorder(space.settings.look.primaryColor.color.opacity(strain), lineWidth: 2)
+                shape.strokeBorder(space.settings.paint.primary.color.opacity(strain), lineWidth: 2)
             }
             .background {
                 if !reduceTransparency {

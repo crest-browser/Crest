@@ -13,6 +13,8 @@ struct BrowserSpaceAppearance: Equatable, Identifiable {
 
     var id: UUID { identity.id }
     var branding: SpaceBranding { identity.branding }
+    /// The look as chosen, which every preview shows whatever the windows dim.
+    var look: PaintedLook { identity.look }
 
     // MARK: - Initializers
 

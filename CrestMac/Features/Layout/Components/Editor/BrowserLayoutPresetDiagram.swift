@@ -49,7 +49,7 @@ struct BrowserLayoutPresetDiagram: View {
             // The marks take their levels from the Space's ink, not the
             // tray's labels.
             .modifier(SpaceForegroundBlend(spaces: space.map { [$0] } ?? [], selectedSpaceID: space?.id))
-            .modifier(SpaceColorScheme(branding: space?.settings.look))
+            .modifier(SpaceColorScheme(space: space))
             .clipShape(RoundedRectangle(cornerRadius: CrestRadius.compact - 2, style: .continuous))
         }
         .accessibilityHidden(true)

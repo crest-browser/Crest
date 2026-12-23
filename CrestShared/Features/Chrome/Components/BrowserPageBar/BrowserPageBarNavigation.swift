@@ -16,8 +16,8 @@ struct BrowserPageBarNavigation: View {
 
     /// The page the controls act on, read at call time.
     let port: BrowserSidebarNavigationPort
-    /// The look of the Space the page belongs to.
-    let branding: SpaceBranding?
+    /// The Space the page belongs to.
+    let space: SpaceModel?
 
     var body: some View {
         HStack(spacing: Self.metrics.controlSpacing) {
@@ -26,6 +26,6 @@ struct BrowserPageBarNavigation: View {
         }
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: Self.metrics.controlSize))
-        .modifier(SpaceColorScheme(branding: branding))
+        .modifier(SpaceColorScheme(space: space))
     }
 }

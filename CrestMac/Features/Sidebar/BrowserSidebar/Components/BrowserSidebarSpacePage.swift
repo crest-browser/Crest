@@ -111,7 +111,7 @@ struct BrowserSidebarSpacePage: View {
         .onChange(of: isLocked) { _, locked in
             if locked, isSelected { browser.tabMultiSelection.clear() }
         }
-        .modifier(SpaceColorScheme(branding: space.settings.look))
+        .modifier(SpaceColorScheme(space: space))
         .modifier(BrowserSidebarLockedSpaceEffect(isLocked: isLocked))
         .allowsHitTesting(isSelected && !isLocked)
         // Retained offscreen pages must not participate when AppKit rebuilds

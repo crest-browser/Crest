@@ -41,8 +41,7 @@ struct BrowserFolderArtworkContent: View {
     }
 
     private var faceForeground: Color {
-        let scheme = color.foregroundTone.colorScheme
-        return scheme == .dark ? .white : .black
+        color.readableTone.readsLight ? .white : .black
     }
 
     static func customGlyph(for symbol: String) -> Text? {

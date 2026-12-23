@@ -6,6 +6,29 @@ extension EnvironmentValues {
     @Entry var folderBackgroundColor: BrandColor? = nil
 }
 
+extension SpaceTextColorMode {
+    /// The scheme a Space's text keeps whatever lies under it, over content
+    /// in `scheme`, or nil when it is worked out from the colors.
+    fileprivate func keptScheme(over scheme: ColorScheme) -> ColorScheme? {
+        switch kind {
+        case .automatic: nil
+        case .light: .dark
+        case .dark: .light
+        case .system: scheme
+        }
+    }
+}
+
+extension SpaceBranding {
+    /// The text color mode a folder in this look draws with now: a dimmed
+    /// look works its text out from its colors. It tracks whether the windows
+    /// dim Space colors, not how far.
+    @MainActor
+    var shownTextColorMode: SpaceTextColorMode {
+        BrowserDeviceAppearanceStore.shared.dimsSpaceColors ? .automatic : textColorMode
+    }
+}
+
 /// Shared by live folder groups and the inline settings preview.
 struct BrowserFolderHighlightSurface: ViewModifier {
     let color: BrandColor
@@ -36,11 +59,9 @@ struct BrowserFolderHighlightSurface: ViewModifier {
     @Environment(\.browserSidebarSelectionGlide) private var selectionGlide
 
     private var foregroundScheme: ColorScheme {
-        if let override = textColorMode.foregroundTone(system: BrowserSpaceForegroundTone(readingIn: colorScheme)) {
-            return override == .light ? .dark : .light
-        }
+        if let kept = textColorMode.keptScheme(over: colorScheme) { return kept }
         guard showsFill, intensity > 0 else { return colorScheme }
-        return compositedColor.foregroundTone.colorScheme
+        return compositedColor.readableTone.colorScheme
     }
 
     private var compositedColor: BrandColor {

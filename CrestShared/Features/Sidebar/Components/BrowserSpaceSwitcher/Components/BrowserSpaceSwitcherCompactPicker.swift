@@ -12,6 +12,9 @@ struct BrowserSpaceSwitcherCompactPicker: View {
     let allocation: BrowserSpaceSwitcherCompactAllocation
     /// The picker's style, before its corners take the tabs' radius.
     var style: CrestSpaceIconPickerStyle = .compact
+    /// The selected Space's look as the sidebar the picker lies on draws it,
+    /// or nil where it draws the Space's own.
+    var sidebarLook: PaintedLook? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.self) private var environment
@@ -109,27 +112,22 @@ struct BrowserSpaceSwitcherCompactPicker: View {
 
     private func symbolColors(tracksSelection: Bool) -> [UUID: BrandColor] {
         guard let selectedIndex = spaces.firstIndex(where: { $0.id == selectedSpaceID }) else { return [:] }
-        let branding = spaces[selectedIndex].branding
+        let selected = spaces[selectedIndex]
         var windowEnvironment = environment
         windowEnvironment.colorScheme = environment.deviceColorScheme ?? environment.colorScheme
-        #if os(macOS)
-            let sidebarBranding = branding.shown
-        #else
-            let sidebarBranding = branding
-        #endif
-        let sidebar = BrowserSpaceBannerBackground.colorSamples(
-            branding: sidebarBranding, environment: windowEnvironment)
+        let paint = sidebarLook?.paint ?? selected.paint
+        let sidebar = BrowserSpaceBannerBackground.colorSamples(of: paint, environment: windowEnvironment)
         let wellTone = CrestSpaceIconPickerTone.over(environment.colorScheme)
         let selectorTone =
             tracksSelection
-            ? CrestSpaceIconPickerTone.over(branding.colorScheme(over: windowEnvironment.colorScheme)) : wellTone
+            ? CrestSpaceIconPickerTone.over(selected.paint.colorScheme(over: windowEnvironment.colorScheme)) : wellTone
         let outline = SpacePickerGroupOutline(profileIDs: spaces.map(\.profileID))
         let primary = outline.primary(of: selectedIndex)
         let groupTone: CrestSpaceIconPickerTone? =
             tracksSelection && outline.outlinesGroups && outline.isGrouped(selectedIndex)
-            ? .over(spaces[primary].branding.colorScheme(over: windowEnvironment.colorScheme)) : nil
+            ? .over(spaces[primary].paint.colorScheme(over: windowEnvironment.colorScheme)) : nil
 
-        let foreground = sidebarBranding.foregroundTone(over: windowEnvironment.colorScheme)
+        let foreground = paint.tone(over: windowEnvironment.colorScheme)
         return Dictionary(
             uniqueKeysWithValues: spaces.enumerated().compactMap { index, space in
                 let group = outline.primary(of: index) == primary ? groupTone : nil

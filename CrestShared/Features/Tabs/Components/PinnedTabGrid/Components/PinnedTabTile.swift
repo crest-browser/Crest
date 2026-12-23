@@ -49,7 +49,7 @@ struct PinnedTabTile: View {
                 grid.select(runtimeAssignment)
             },
             isMultiSelected: context.map { BrowserSidebarSelection.showsSelected(.tab(tab.id), in: $0) } ?? false,
-            branding: context.map(\.space.settings.look),
+            ownAccent: context?.space.settings.paint.primary,
             statusSource: statusSource,
             iconCustomization: iconCustomization
         )

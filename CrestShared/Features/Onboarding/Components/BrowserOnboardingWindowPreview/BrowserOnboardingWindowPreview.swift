@@ -33,7 +33,7 @@ struct BrowserOnboardingWindowPreview<Page: View>: View {
     var body: some View {
         let space = space
         ZStack {
-            BrowserSpaceBannerBackground(branding: branding)
+            BrowserSpaceBannerBackground(look: branding.painted)
             HStack(spacing: 0) {
                 sidebar(space)
                     .frame(width: BrowserChromeLayout.sidebarIdealWidth)
@@ -46,7 +46,7 @@ struct BrowserOnboardingWindowPreview<Page: View>: View {
                 .strokeBorder(.primary.opacity(CrestOpacity.windowOutline), lineWidth: CrestLayout.hairline)
         }
         .crestElevation(.window)
-        .environment(\.colorScheme, branding.colorScheme(over: colorScheme))
+        .environment(\.colorScheme, branding.paint.colorScheme(over: colorScheme))
         .environment(\.sidebarSpacePresentation, SidebarSpacePresentation(space: space, isUnlocked: true))
         .accessibilityElement(children: editableName == nil ? .ignore : .contain)
         .accessibilityLabel("Preview of \(space.settings.name) in a Crest window")
@@ -158,7 +158,7 @@ struct BrowserOnboardingWindowPreview<Page: View>: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 12)
         .frame(height: BrowserChromeLayout.addressHeight)
-        .browserAddressFieldSurface(progress: 0, isLoading: false, isEditing: false, branding: branding)
+        .browserAddressFieldSurface(progress: 0, isLoading: false, isEditing: false, ownAccent: branding.paint.primary)
         .accessibilityHidden(true)
     }
 

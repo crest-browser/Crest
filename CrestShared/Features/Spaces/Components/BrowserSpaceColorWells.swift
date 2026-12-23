@@ -24,19 +24,19 @@ struct BrowserSpaceColorWells: View {
     }
 
     /// Background and Accent, and Pattern while the sidebar shows one.
-    private var roles: [BrowserSpaceBrandColorRole] {
-        branding.showsPattern ? BrowserSpaceBrandColorRole.all : [.background, .accent]
+    private var roles: [SpaceWell] {
+        branding.showsPattern ? SpaceWell.all : [.background, .accent]
     }
 
     // MARK: - Actions - Drawing
 
     var body: some View {
-        ForEach(roles) { role in
+        ForEach(roles, id: \.self) { role in
             row(role)
         }
     }
 
-    private func row(_ role: BrowserSpaceBrandColorRole) -> some View {
+    private func row(_ role: SpaceWell) -> some View {
         // The title and the well share one center line, as the well is taller
         // than a line of text.
         HStack(spacing: CrestSpacing.small) {

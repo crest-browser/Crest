@@ -221,7 +221,7 @@ struct BrowserCrestForge: View {
         return BrowserCrestStudioChoice(title: pattern.title, selected: isWorn) {
             context.branding.editorUpdate { $0.wearPattern(pattern) }
         } artwork: {
-            BrowserSpaceBannerBackground(branding: context.preview { $0.wearPattern(pattern) })
+            BrowserSpaceBannerBackground(look: context.preview { $0.wearPattern(pattern) }.painted)
                 .frame(width: 56, height: 48)
                 .clipShape(.rect(cornerRadius: CrestRadius.compact))
         }

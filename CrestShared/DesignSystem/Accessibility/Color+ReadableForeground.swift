@@ -27,7 +27,7 @@ extension Color {
         let resolved = resolve(in: environment)
         let color = BrandColor(
             clampingRed: Double(resolved.red), green: Double(resolved.green), blue: Double(resolved.blue), alpha: 1)
-        return color.foregroundTone == .light ? .white : .black
+        return color.readableTone.readsLight ? .white : .black
     }
 
     /// The contrast of this foreground, composited by its own opacity, over

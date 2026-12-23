@@ -121,7 +121,7 @@ struct SpaceSidebarAddressBand: View {
             spaceID: shownSpace.id,
             spaceHasAddress: selectedTab?.url?.isEmpty == false,
             commandPaletteHandoff: commandPaletteHandoff,
-            branding: shownSpace.settings.look,
+            ownAccent: shownSpace.settings.paint.primary,
             heldButtons: heldButtons
         )
     }

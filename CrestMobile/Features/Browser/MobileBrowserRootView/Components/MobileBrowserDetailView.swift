@@ -545,19 +545,13 @@ struct MobileBrowserDetailView: View {
         }
     }
 
-    /// The look of the Space this window shows, or nil for none.
-    private var shownBranding: SpaceBranding? {
-        browser.shownSpace.map(\.settings.look)
-    }
-
     /// The appearance the start page's header reads its text tone from.
     ///
     /// Touch draws that header over the Space's branding, so the text follows
     /// the branding rather than the system appearance. Without a Space there is
     /// no brand to follow and the header inherits the environment's appearance.
     private var startPageHeaderColorScheme: ColorScheme? {
-        guard let branding = shownBranding else { return nil }
-        return branding.colorScheme(over: colorScheme)
+        browser.shownSpace?.settings.paint.colorScheme(over: colorScheme)
     }
 
     /// The profile WebKit builds a page ahead for while this window is in

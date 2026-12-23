@@ -44,7 +44,7 @@ final class BrowserCommandPaletteModel {
     /// of paper as the sidebar's selected tab is.
     var selectionAccent: Color? {
         guard BrowserDeviceAppearanceStore.shared.address.tintsPaletteWithSpaceAccent else { return nil }
-        return space?.settings.look.primaryColor.color
+        return space?.settings.paint.primary.color
     }
     let selectedTabID: UUID?
     let commands: BrowserCommandPaletteCommandRegistry?

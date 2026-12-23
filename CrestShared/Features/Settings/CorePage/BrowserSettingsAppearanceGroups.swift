@@ -129,7 +129,7 @@ struct BrowserSettingsAppearanceGroups: View {
         )
         return BrowserAppearanceAccentRow(
             color: CrestSettingValue(color),
-            fallback: space?.branding.primaryColor ?? SpaceBranding.fallbackColor,
+            fallback: space?.look.paint.primary ?? SpaceBranding.fallbackColor,
             identifier: "follows-space-accent"
         )
     }

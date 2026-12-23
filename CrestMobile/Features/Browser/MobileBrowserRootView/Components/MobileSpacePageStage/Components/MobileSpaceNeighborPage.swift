@@ -70,7 +70,7 @@ struct MobileSpaceNeighborPage: View {
             focusedTabID: shownTab?.id,
             frameInsets: controlPlacement.pageInsets(
                 appearance.pageInsets(docked: adjoinsSidebar, direction: layoutDirection)),
-            accent: space.settings.look.primaryColor.color,
+            accent: space.settings.paint.primary.color,
             placeholderIndex: nil,
             liftedTabID: nil,
             widthTransaction: .constant(BrowserSplitWidthTransaction(persistedFractions: [])),
@@ -112,7 +112,7 @@ struct MobileSpaceNeighborPage: View {
                 isSourceAvailable: { _ in false },
                 isCommandPaletteObscured: false,
                 layout: .mobileRegularPage,
-                headerColorScheme: space.settings.look.colorScheme(over: colorScheme)
+                headerColorScheme: space.settings.paint.colorScheme(over: colorScheme)
             )
         } else {
             Color.clear

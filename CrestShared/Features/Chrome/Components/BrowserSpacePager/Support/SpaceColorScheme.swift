@@ -15,16 +15,15 @@ extension EnvironmentValues {
 /// this modifier: the sidebar under it re-renders only when the scheme itself
 /// changes.
 struct SpaceColorScheme: ViewModifier {
-    /// The look of the Space the content belongs to, or nil for none, which
-    /// draws dark.
-    let branding: SpaceBranding?
+    /// The Space the content belongs to, or nil for none, which draws dark.
+    let space: SpaceModel?
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.deviceColorScheme) private var deviceColorScheme
 
     func body(content: Content) -> some View {
         content
-            .environment(\.colorScheme, branding?.shown.colorScheme(over: colorScheme) ?? .dark)
+            .environment(\.colorScheme, space?.shown.paint.colorScheme(over: colorScheme) ?? .dark)
             .environment(\.deviceColorScheme, deviceColorScheme ?? colorScheme)
     }
 }

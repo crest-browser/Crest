@@ -11,7 +11,8 @@ struct PinnedTabSelectionButton: View {
     let siteTheme: BrowserTabIconAccent?
     let select: () -> Void
     var isMultiSelected = false
-    var branding: SpaceBranding? = nil
+    /// The accent of the Space the tile belongs to.
+    var ownAccent: BrandColor? = nil
     /// The tab's page, whose statuses dress the tile while they last.
     var statusSource: BrowserTabStatusSource? = nil
     let iconCustomization: BrowserIconCustomizationPresentation
@@ -75,7 +76,7 @@ struct PinnedTabSelectionButton: View {
                         isSelected: look.drawsSurface,
                         isHovering: isHovering && !isLed || isMultiSelected,
                         isMultiSelected: isMultiSelected,
-                        branding: branding,
+                        ownAccent: ownAccent,
                         statusSource: statusSource
                     )
                 )

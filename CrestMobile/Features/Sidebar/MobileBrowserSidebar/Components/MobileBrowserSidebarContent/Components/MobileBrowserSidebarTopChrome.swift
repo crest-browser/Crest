@@ -144,7 +144,7 @@ struct MobileBrowserSidebarTopChrome: View {
             spaceID: selectedSpaceID,
             spaceHasAddress: spaceHasAddress,
             commandPaletteHandoff: configuration.commandPaletteHandoff,
-            branding: configuration.context.browser.shownSpace.map(\.settings.look)
+            ownAccent: configuration.context.browser.shownSpace?.settings.paint.primary
         )
     }
 

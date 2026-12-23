@@ -49,7 +49,8 @@ struct BrowserSidebarAddressFieldConfiguration {
     var addressAccessibilityIdentifier = "address-field"
     var addressDisplayAccessibilityIdentifier = "address-display"
     var prompt: LocalizedStringKey = "Search or enter website"
-    var branding: SpaceBranding? = nil
+    /// The accent of the Space the field belongs to.
+    var ownAccent: BrandColor? = nil
     /// The buttons the layout puts in the field besides its own.
     var heldButtons = BrowserAddressHeldButtons.none
 

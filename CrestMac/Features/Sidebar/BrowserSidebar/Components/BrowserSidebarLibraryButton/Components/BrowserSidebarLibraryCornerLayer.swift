@@ -99,7 +99,7 @@ struct BrowserSidebarLibraryCornerLayer: View {
                     BrowserUtilityNotificationBadge(
                         count: newCount,
                         tint: downloads.badgeTint(
-                            otherwise: space?.settings.look.primaryColor.color ?? CrestBrandTheme.accent),
+                            otherwise: space?.settings.paint.primary.color ?? CrestBrandTheme.accent),
                         progress: downloads.notificationProgress, isTransferring: isTransferring
                     )
                     .animation(CrestMotion.contentState, value: isTransferring)

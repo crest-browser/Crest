@@ -11,7 +11,9 @@ struct PinnedTabInteractionSurface: ViewModifier {
     let isSelected: Bool
     let isHovering: Bool
     var isMultiSelected = false
-    var branding: SpaceBranding? = nil
+    /// The accent of the Space the tile belongs to, where no page of a Space
+    /// holds it.
+    var ownAccent: BrandColor? = nil
     /// The tab's page, whose statuses dress the tile while they last.
     var statusSource: BrowserTabStatusSource? = nil
 
@@ -84,7 +86,7 @@ struct PinnedTabInteractionSurface: ViewModifier {
     }
 
     private var selectionAccent: Color {
-        (appearance.color ?? (presentation?.branding ?? branding)?.primaryColor ?? SpaceBranding.fallbackColor).color
+        (appearance.color ?? presentation?.accent ?? ownAccent ?? SpaceBranding.fallbackColor).color
     }
 
     private var appearance: BrowserTabAppearance { BrowserDeviceAppearanceStore.shared.tabs }

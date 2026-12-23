@@ -134,7 +134,7 @@ struct BrowserSpaceAccessView: View {
             } else {
                 Rectangle().fill(CrestBrandTheme.canvas)
             }
-            BrowserSpaceBannerBackground(branding: space.branding)
+            BrowserSpaceBannerBackground(look: space.look)
                 .opacity(
                     reduceTransparency
                         ? BrowserSpaceAccessLayout.opaqueBackgroundOpacity : BrowserSpaceAccessLayout.backgroundOpacity)

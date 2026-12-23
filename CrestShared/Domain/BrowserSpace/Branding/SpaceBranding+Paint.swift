@@ -1,0 +1,43 @@
+import Foundation
+
+/// What the core works out from a look alone, for a look no Space of the read
+/// model wears: a setup draft, a preview or a template. A Space's own paint
+/// comes with it, as `SpaceSettingsModel.paint`.
+extension SpaceBranding {
+    // MARK: - Static Variables
+
+    /// The color a Space whose palette is empty, or a view with no Space,
+    /// draws with.
+    static let fallbackColor = BrandColor.indigo
+
+    private static let paints = CoreAnswerTable<LookPaint>(capacity: 256)
+
+    // MARK: - Variables
+
+    /// This look's paint, as the core works it out.
+    var paint: SpacePaint { Self.paints.answer(to: LookPaint(look: self)) }
+
+    /// This look with its paint.
+    var painted: PaintedLook { PaintedLook(look: self, paint: paint) }
+
+    // MARK: - Actions - Normalizing
+
+    /// This look with the core's branding rules applied, announcing the
+    /// readability and rendering vocabulary it needs, as a Space keeps it. A
+    /// core that cannot answer keeps the look as it is.
+    func normalized() -> SpaceBranding {
+        (try? CrestCore.answer(NormalizeBranding(branding: self)))?.branding ?? self
+    }
+}
+
+extension LookPaint: Hashable {
+    /// Looks differ first by their colors, pattern and strengths; equality
+    /// settles the rest.
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(look.colors.colors)
+        hasher.combine(look.bannerPattern)
+        hasher.combine(look.bannerStrength)
+        hasher.combine(look.readabilityFade)
+        hasher.combine(look.gradientAngle)
+    }
+}

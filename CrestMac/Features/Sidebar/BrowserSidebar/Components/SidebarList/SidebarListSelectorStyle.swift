@@ -100,8 +100,8 @@ struct SidebarListSelectorStyle: Equatable {
     /// The accent a row in `context`'s Space draws its selection with.
     @MainActor
     static func accent(of context: BrowserSidebarListContext, presentation: SidebarSpacePresentation?) -> Color {
-        let branding = presentation?.branding ?? context.space.settings.look
-        return (BrowserDeviceAppearanceStore.shared.tabs.color ?? branding.primaryColor).color
+        let own = presentation?.accent ?? context.space.settings.paint.primary
+        return (BrowserDeviceAppearanceStore.shared.tabs.color ?? own).color
     }
 }
 

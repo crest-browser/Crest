@@ -39,9 +39,7 @@ struct BrowserSpaceSidebarTabRowContent: View {
         .modifier(
             BrowserTabAppearanceSurface(
                 appearance: appearance,
-                accent: (appearance.color ?? presentation?.branding.primaryColor
-                    ?? .indigo)
-                    .color,
+                accent: (appearance.color ?? presentation?.accent ?? .indigo).color,
                 isPinned: false, isSelected: isSelected, isHovering: false))
     }
 }

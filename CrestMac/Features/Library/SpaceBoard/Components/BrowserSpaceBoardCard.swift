@@ -140,7 +140,7 @@ struct BrowserSpaceBoardCard: View {
                 .padding(.horizontal, CrestSpacing.small)
             }
         }
-        .modifier(SpaceColorScheme(branding: space.settings.look))
+        .modifier(SpaceColorScheme(space: space))
         .contextMenu {
             if !isLocked { menu }
         }

@@ -109,13 +109,13 @@ final class SpacePickerPresentationView: NSView {
         outline = SpacePickerGroupOutline(profileIDs: spaces.map(\.profileID))
         if self.frames != frames { needsInitialPosition = true }
         self.frames = frames
-        let system = BrowserSpaceForegroundTone(
-            readingIn: effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light)
+        let appearance: ColorScheme =
+            effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
         colors = [:]
         groupColors = [:]
         for space in spaces {
             let tone: CrestSpaceIconPickerTone =
-                space.branding.foregroundTone(system: system) == .light ? .onDark : .onLight
+                space.paint.tone(over: appearance).readsLight ? .onDark : .onLight
             colors[space.id] = NSColor(white: 1, alpha: tone.selector)
             groupColors[space.id] = NSColor(white: 1, alpha: tone.group)
         }

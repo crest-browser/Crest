@@ -40,7 +40,7 @@ struct BrowserLookAndFeelSidebarCrop: View {
             RoundedRectangle(cornerRadius: BrowserLookAndFeelPreviewMetrics.cardCornerRadius, style: .continuous)
                 .strokeBorder(.primary.opacity(CrestOpacity.border))
         }
-        .environment(\.colorScheme, branding.colorScheme(over: colorScheme))
+        .environment(\.colorScheme, look.paint.colorScheme(over: colorScheme))
         .animation(
             CrestMotion.collection.unlessReducingMotion(reduceMotion),
             value: BrowserDeviceAppearanceStore.shared.sidebarOnRight
@@ -83,7 +83,7 @@ struct BrowserLookAndFeelSidebarCrop: View {
         }
         .frame(width: width, height: height, alignment: .topLeading)
         .background {
-            BrowserSpaceBannerBackground(branding: branding)
+            BrowserSpaceBannerBackground(look: look)
         }
     }
 
@@ -115,7 +115,7 @@ struct BrowserLookAndFeelSidebarCrop: View {
     /// behind it to the pixel; while the sidebar travels, the shift animates
     /// with it and the panel stays opaque.
     private func travellingAtmosphere(cropWidth: CGFloat, sidebarWidth: CGFloat) -> some View {
-        BrowserSpaceBannerBackground(branding: branding)
+        BrowserSpaceBannerBackground(look: look)
             .frame(width: cropWidth)
             .offset(x: edge == .leading ? 0 : -(cropWidth - sidebarWidth))
             .frame(width: sidebarWidth, alignment: .leading)
@@ -158,8 +158,8 @@ struct BrowserLookAndFeelSidebarCrop: View {
 
     private var edge: HorizontalEdge { appearance.sidebarEdge(in: layoutDirection) }
 
-    private var branding: SpaceBranding {
-        space?.branding ?? SpaceHouse.crest.look
+    private var look: PaintedLook {
+        space?.look ?? SpaceHouse.crest.look.painted
     }
 
     private var stateDescription: String {

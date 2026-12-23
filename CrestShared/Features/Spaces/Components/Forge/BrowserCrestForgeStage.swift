@@ -115,7 +115,7 @@ struct BrowserCrestForgeStage: View {
     /// The Space's own sidebar field, shaded toward the colors so they read.
     private func field(shadeFrom start: UnitPoint, to end: UnitPoint) -> some View {
         ZStack {
-            BrowserSpaceBannerBackground(branding: branding)
+            BrowserSpaceBannerBackground(look: branding.painted)
             LinearGradient(
                 stops: [
                     .init(color: .black.opacity(0.05), location: 0),

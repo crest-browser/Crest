@@ -39,7 +39,7 @@ struct BrowserCrestForgeLayer: Hashable, Identifiable, Sendable {
     /// The Space color the layer wears while the crest follows the Space:
     /// the field a shade off the sidebar, the emblem, band and border the
     /// Accent, and the second field and edge the Background.
-    let role: BrowserSpaceBrandColorRole
+    let role: SpaceWell
 
     /// The step that gives a crest this layer, and what to do there, for a
     /// crest that doesn't draw it.
@@ -58,7 +58,7 @@ struct BrowserCrestForgeLayer: Hashable, Identifiable, Sendable {
 
     private init(
         slot: Int, title: LocalizedStringResource, index: WritableKeyPath<SpaceCrest, Int> & Sendable,
-        role: BrowserSpaceBrandColorRole, crestStep: BrowserCrestStudioStep, crestHint: LocalizedStringResource,
+        role: SpaceWell, crestStep: BrowserCrestStudioStep, crestHint: LocalizedStringResource,
         draws: @escaping @Sendable (SpaceCrest) -> Bool, isIconFigure: Bool = false
     ) {
         self.slot = slot

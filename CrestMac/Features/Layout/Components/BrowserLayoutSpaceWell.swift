@@ -62,7 +62,8 @@ struct BrowserLayoutSpaceWell: View {
                 allocation: BrowserSpaceSwitcherCompactAllocation(
                     pickerViewportWidth: width, pickerContentWidth: style.contentWidth(spaceCount: fit.perRow),
                     overflowButtonWidth: style.overflowButtonWidth),
-                style: style
+                style: style,
+                sidebarLook: browser.availableSpaces.first { $0.id == browser.selectedSpaceID }?.shown
             )
             .frame(width: width, height: geometry.size.height)
         }

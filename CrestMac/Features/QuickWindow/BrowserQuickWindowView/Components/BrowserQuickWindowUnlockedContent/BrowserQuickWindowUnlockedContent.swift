@@ -46,7 +46,7 @@ struct BrowserQuickWindowUnlockedContent: View {
             if let downloadCenter = model.pages?.downloadCenter {
                 BrowserMacDownloadTrayLayer(
                     tray: model.downloadTray, downloadCenter: downloadCenter,
-                    accent: model.spaceModel?.settings.look.primaryColor.color ?? CrestBrandTheme.accent
+                    accent: model.spaceModel?.settings.paint.primary.color ?? CrestBrandTheme.accent
                 )
                 .padding(.top, BrowserQuickWindowLayout.toolbarHeight)
                 // Keeps the cards inside the page surface's frame.

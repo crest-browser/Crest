@@ -56,7 +56,7 @@ struct BrowserSidebarAddressField<LeadingAccessory: View, TrailingAccessory: Vie
             progressProvider: configuration.progressProvider,
             isLoading: configuration.isLoading,
             isEditing: configuration.isEditing.wrappedValue,
-            branding: configuration.branding,
+            ownAccent: configuration.ownAccent,
             activate: configuration.surfaceActivation
         )
 

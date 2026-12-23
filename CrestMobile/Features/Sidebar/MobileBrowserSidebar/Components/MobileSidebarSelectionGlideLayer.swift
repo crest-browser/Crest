@@ -89,13 +89,13 @@ struct MobileSidebarSelectionGlideLayer: View {
         let appearance = BrowserDeviceAppearanceStore.shared.tabs
         let isSplitMember = tab.splitGroupID != nil
         let separation = BrowserSidebarDensity.current.rowSeparation(hasBorders: appearance.borders.bordersEveryTab)
-        let branding = spacePresentation?.branding ?? context.space.settings.look
+        let ownAccent = spacePresentation?.accent ?? context.space.settings.paint.primary
         return BrowserSidebarSelectionGlide.Pose(
             frame: row.insetBy(
                 dx: isSplitMember ? 0 : BrowserSidebarMetrics.layerInset, dy: CGFloat(separation) / 2),
             cornerRadius: BrowserSidebarMetrics.layerCornerRadius(
                 depth: context.space.folderChain(from: tab.folderID).count + (isSplitMember ? 1 : 0)),
-            accent: (appearance.color ?? branding.primaryColor).color,
+            accent: (appearance.color ?? ownAccent).color,
             isPinned: false)
     }
 }

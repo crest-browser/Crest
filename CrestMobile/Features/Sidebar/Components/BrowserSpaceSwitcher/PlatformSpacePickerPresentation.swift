@@ -75,11 +75,9 @@ final class SpacePickerPresentationView: UIView {
         if ids != spaces.map(\.id) || abs(oldWidth - newWidth) > 0.5 { needsInitialPosition = true }
         ids = spaces.map(\.id)
         outline = SpacePickerGroupOutline(profileIDs: spaces.map(\.profileID))
-        let system = BrowserSpaceForegroundTone(readingIn: ColorScheme(traitCollection.userInterfaceStyle) ?? .light)
+        let appearance = ColorScheme(traitCollection.userInterfaceStyle) ?? .light
         tones = spaces.map {
-            .init(
-                id: $0.id,
-                white: $0.branding.foregroundTone(system: system) == .light ? 1 : 0)
+            .init(id: $0.id, white: $0.paint.tone(over: appearance).readsLight ? 1 : 0)
         }
         self.frames = frames
         // The background representable joins its enclosing native scroll view

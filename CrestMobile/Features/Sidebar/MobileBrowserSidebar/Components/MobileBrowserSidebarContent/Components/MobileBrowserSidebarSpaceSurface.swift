@@ -42,7 +42,7 @@ struct MobileBrowserSidebarSpaceSurface: View {
     /// than from the system appearance, as every compact placement does, so
     /// they keep agreeing.
     private var spaceColorScheme: ColorScheme {
-        space.settings.look.colorScheme(over: colorScheme)
+        space.settings.paint.colorScheme(over: colorScheme)
     }
 
     private func selectUnlockedSpace(_ assignment: BrowserSpaceRuntimeAssignment) {

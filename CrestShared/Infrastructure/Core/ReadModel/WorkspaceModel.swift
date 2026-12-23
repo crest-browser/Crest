@@ -61,6 +61,9 @@ final class WorkspaceModel: Identifiable {
     /// Whether a change of the batch being applied changed the session.
     @ObservationIgnored private var changedInBatch = false
 
+    /// How its Spaces draw while the windows dim Space colors.
+    @ObservationIgnored private(set) lazy var paints = SpacePaints(workspace: self)
+
     /// Every tab the workspace holds, open or archived.
     var tabIDs: [UUID] {
         spaces.models.flatMap(\.tabIDs)

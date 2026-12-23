@@ -33,7 +33,7 @@ struct BrowserSidebarCustomizationPreview: View {
 
     var body: some View {
         let context = sample.listContext(capabilities: capabilities)
-        let branding = context.map(\.space.settings.look) ?? sample.fallbackBranding
+        let look = context?.space.chosen ?? sample.fallbackLook
         VStack(spacing: CrestSpacing.small) {
             if let context {
                 if showsPins {
@@ -54,9 +54,9 @@ struct BrowserSidebarCustomizationPreview: View {
         }
         .padding(.vertical, CrestSpacing.medium)
         .frame(maxWidth: BrowserChromeLayout.sidebarMaximumWidth)
-        .background { background(for: branding) }
+        .background { background(for: look) }
         .clipShape(.rect(cornerRadius: showsBackground ? Self.cornerRadius : 0))
-        .environment(\.colorScheme, branding.colorScheme(over: colorScheme))
+        .environment(\.colorScheme, look.paint.colorScheme(over: colorScheme))
         .environment(\.sidebarSpacePresentation, context.map { presentation(of: $0) })
         .environment(\.browserInteractionCapabilities, capabilities)
         .environment(sample.sidebarInteraction)
@@ -72,9 +72,9 @@ struct BrowserSidebarCustomizationPreview: View {
     }
 
     @ViewBuilder
-    private func background(for branding: SpaceBranding) -> some View {
+    private func background(for look: PaintedLook) -> some View {
         if showsBackground {
-            BrowserSpaceBannerBackground(branding: branding)
+            BrowserSpaceBannerBackground(look: look)
         }
     }
 }
@@ -150,7 +150,7 @@ private final class BrowserAppearancePreviewState {
     }
 
     /// The look before the sample Space reaches the read model.
-    var fallbackBranding: SpaceBranding { SpaceHouse.crest.look }
+    var fallbackLook: PaintedLook { SpaceHouse.crest.look.painted }
 
     var assignment: BrowserSpaceRuntimeAssignment {
         guard let space = browser.workspaceModel?.spaces.models.first else {

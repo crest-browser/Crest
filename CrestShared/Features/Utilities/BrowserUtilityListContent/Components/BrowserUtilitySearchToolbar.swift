@@ -96,7 +96,7 @@ struct BrowserUtilitySearchToolbar: View {
             }
             .browserAddressFieldSurface(
                 metrics: metrics, progress: 0, isLoading: false, isEditing: isSearchFocused,
-                branding: space.branding)
+                ownAccent: space.paint.primary)
         } else {
             CrestSearchField(
                 text: $searchText, isFocused: $isSearchFocused, height: BrowserChromeLayout.addressHeight

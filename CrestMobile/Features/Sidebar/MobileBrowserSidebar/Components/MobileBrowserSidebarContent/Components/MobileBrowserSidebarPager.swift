@@ -24,7 +24,7 @@ struct MobileBrowserSidebarPager: View {
                     selectedSpace: configuration.context.browser.shownSpace
                 ) { space in
                     if let space {
-                        BrowserSpaceBannerBackground(branding: space.settings.look)
+                        BrowserSpaceBannerBackground(look: space.chosen)
                     } else {
                         Color(uiColor: .systemBackground)
                     }

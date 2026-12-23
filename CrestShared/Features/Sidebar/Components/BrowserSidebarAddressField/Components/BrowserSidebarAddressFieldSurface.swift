@@ -18,7 +18,8 @@ struct BrowserSidebarAddressFieldSurface: ViewModifier {
     var progressProvider: (@MainActor () -> Double)? = nil
     let isLoading: Bool
     let isEditing: Bool
-    var branding: SpaceBranding? = nil
+    /// The accent of the Space the field belongs to.
+    var ownAccent: BrandColor? = nil
     /// What a click on the surface means where nothing inside the field takes
     /// it, such as the band above and below a one-line address. Nil leaves
     /// the surface inert, as a picture of the field is.
@@ -32,7 +33,7 @@ struct BrowserSidebarAddressFieldSurface: ViewModifier {
 
     private var appearance: BrowserAddressAppearance { BrowserDeviceAppearanceStore.shared.address }
     private var accent: Color {
-        appearance.color?.color ?? spaceAccent ?? (branding?.primaryColor ?? SpaceBranding.fallbackColor).color
+        appearance.color?.color ?? spaceAccent ?? (ownAccent ?? SpaceBranding.fallbackColor).color
     }
 
     private var fieldShape: RoundedRectangle {
@@ -152,7 +153,7 @@ extension View {
         progressProvider: (@MainActor () -> Double)? = nil,
         isLoading: Bool,
         isEditing: Bool,
-        branding: SpaceBranding? = nil,
+        ownAccent: BrandColor? = nil,
         activate: (() -> Void)? = nil
     ) -> some View {
         modifier(
@@ -163,7 +164,7 @@ extension View {
                 progressProvider: progressProvider,
                 isLoading: isLoading,
                 isEditing: isEditing,
-                branding: branding,
+                ownAccent: ownAccent,
                 activate: activate
             )
         )
