@@ -22,7 +22,12 @@ public sealed class StandingLayoutTests {
                 PinCount: 3, ExtensionPins: 2, StretchId: null, StretchLength: 0, Drawing.SpaceCount),
             new LayoutEditorFacts(BlockGap: 8, TitleLine: null, MostPins: 3, PinnedPitch: 56, PinnedGap: 8,
                 new LayoutPinRows(Requested: 4, MinimumTileWidth: 48, TileSpacing: 8, TileInset: 4)),
-            stretch));
+            stretch, Carried: null));
+
+    /// Whether two pieces stand the same, the buttons of a group among them,
+    /// whose list a record tells apart by which list it is.
+    private static bool StandAlike(StandingPiece one, StandingPiece other) =>
+        one with { Buttons = other.Buttons } == other && one.Buttons.SequenceEqual(other.Buttons);
 
     private static IEnumerable<Guid> Pieces(LayoutRegion region) => region.Items.SelectMany(item => item.Pieces()).Select(piece => piece.Id);
 
@@ -63,12 +68,12 @@ public sealed class StandingLayoutTests {
         var dragged = Standing(app, layout, 1280, new LayoutStretch(LayoutEdge.Leading, Reach: 310, Stop: LayoutEdge.StandardSideWidth));
         Assert.Equal(310, dragged.Window.Edges.Single().Frame.Width);
         Assert.Equal(310, dragged.Window.Stage.Page.X);
-        Assert.Equal(settled.Pieces, dragged.Pieces);
+        Assert.Equal(settled.Pieces, dragged.Pieces, StandAlike);
 
         // A closed bar pulled open takes its room before it holds a row.
         var opening = Standing(app, layout, 1280, new LayoutStretch(LayoutEdge.Top, Reach: 20, Stop: 0));
         Assert.Equal(20, opening.Window.Stage.Page.Y);
         Assert.Empty(opening.Window.Corners);
-        Assert.Equal(settled.Pieces, opening.Pieces);
+        Assert.Equal(settled.Pieces, opening.Pieces, StandAlike);
     }
 }

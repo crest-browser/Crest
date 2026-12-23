@@ -17,12 +17,25 @@ public sealed record LayoutEditorFacts(
 /// rows its layout gives it.
 public sealed record LayoutStretch(LayoutEdge Edge, double Reach, double Stop);
 
-/// A piece where the layout editor draws it: how it stands there, how it
-/// sizes there and how a person may size it. One that is `IsFolded` has no
-/// room in its row, as room that holds nothing gives way first, so it stands
-/// nowhere in sight.
+/// A button of a group where the layout editor draws it.
+public sealed record StandingButton(Guid CellId, LayoutFrame Frame);
+
+/// A piece where the layout editor draws it: how it stands there, whether
+/// `InSide`, along a side of the window; `Reach`, the room its row or its
+/// column spans, which a piece that grows fills; `Grid`, the columns of its
+/// row or its side, and down a wide side the first of them it stands over,
+/// counting from zero, and how many; how many of a bar's rows it stands in,
+/// and whether it `SharesBar`, standing in one of a bar's two; how it sizes
+/// there and how a person may size it; and the buttons of a group, in order.
+/// One that is `IsFolded` has no room in its row, as room that holds nothing
+/// gives way first, so it stands nowhere in sight.
 public sealed record StandingPiece(
-    Guid Id, LayoutFrame Frame, LayoutForm Form, LayoutPieceSizing Sizing, LayoutResizing Resizing, bool IsFolded);
+    Guid Id, LayoutFrame Frame, LayoutFrame Reach, LayoutForm Form, bool InSide, LayoutGrid Grid, int FirstColumn, int Columns, int Lines,
+    bool SharesBar, LayoutPieceSizing Sizing, LayoutResizing Resizing, IReadOnlyList<StandingButton> Buttons, bool IsFolded);
+
+/// A row where the layout editor draws it: in a side, its whole band from edge
+/// to edge, and in a bar or a corner, the room its pieces stand in.
+public sealed record StandingRow(Guid Id, LayoutFrame Frame);
 
 #endregion
 
@@ -30,7 +43,13 @@ public sealed record StandingPiece(
 /// corners and page stand there: every edge on show, each with its own pieces
 /// and rows, and both sides giving way in proportion in a window too narrow
 /// for them. While an edge is dragged, its frame reaches as far as it does
-/// and its form and columns are those of its stop. The sizes in it are those
-/// of a window that draws the layout so. `Pieces` is every piece that stands
-/// in it, in the sides, then the bars, then the corners of their own.
-public sealed record StandingLayout(WindowPlacement Window, IReadOnlyList<StandingPiece> Pieces);
+/// and its form and columns are those of its stop. A side's depth is its own
+/// width, or that stop, before it gives way. The sizes in it are those of a
+/// window that draws the layout so. `Pieces` is every piece that stands in
+/// it, in the sides, then the bars, then the corners of their own, and `Rows`
+/// every row, in the same order. `Landing` is where the piece a person
+/// carries stands in it: its own frame, or the room its buttons take in the
+/// group they went in with; null where nothing is carried, or an address
+/// field holds it.
+public sealed record StandingLayout(
+    WindowPlacement Window, IReadOnlyList<StandingPiece> Pieces, IReadOnlyList<StandingRow> Rows, LayoutFrame? Landing);

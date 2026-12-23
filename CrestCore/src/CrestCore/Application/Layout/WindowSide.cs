@@ -35,6 +35,10 @@ internal sealed record WindowSide(LayoutRegion Region, LayoutLength Width, Layou
     /// as a person dragging it in the layout editor has taken it.
     public LayoutLength? Reach { get; init; }
 
+    /// How wide the corners at its ends stand: as far as its edge reaches, or
+    /// as wide as it is before it gives way to the page.
+    public LayoutLength CornerWidth => Reach ?? Width;
+
     /// How much of the window's width it takes from the page.
     public LayoutLength Reserve => Docks ? Reach ?? DrawnWidth : 0;
 

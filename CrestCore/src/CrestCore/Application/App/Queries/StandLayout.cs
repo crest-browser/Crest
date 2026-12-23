@@ -6,10 +6,12 @@ namespace CrestCore.Contracts;
 /// `Facts` give, whatever that window shows or hides, while `Stretch`, where
 /// any, is being dragged. `Column` is what the platform knows of the pieces
 /// down a side, the piece whose edge follows its grabber among them, and
-/// `Editor` what it knows of the editor itself. Nothing changes, so an editor
-/// asks for each layout it draws, and for a picture of one.
+/// `Editor` what it knows of the editor itself. `Carried`, where any, is the
+/// piece a person carries, which the layout holds where it would land. Nothing
+/// changes, so an editor asks for each layout it draws, and for a picture of
+/// one.
 public sealed record StandLayout(DeviceLayout Layout, WindowFacts Facts, LayoutColumnFacts Column, LayoutEditorFacts Editor,
-    LayoutStretch? Stretch) : Query<StandingLayout> {
+    LayoutStretch? Stretch, LayoutPiece? Carried) : Query<StandingLayout> {
     #region Variables
 
     internal override bool AnsweredUnderLock => false;
@@ -19,7 +21,7 @@ public sealed record StandLayout(DeviceLayout Layout, WindowFacts Facts, LayoutC
     #region Actions - Answering
 
     internal override StandingLayout Answer(CrestApp app) =>
-        WindowLayoutPass.Editing(Layout, Facts, app.Device.Platform.WindowButtons, Stretch).Stand(Column, Editor);
+        WindowLayoutPass.Editing(Layout, Facts, app.Device.Platform.WindowButtons, Stretch).Stand(Column, Editor, Carried);
 
     #endregion
 }
