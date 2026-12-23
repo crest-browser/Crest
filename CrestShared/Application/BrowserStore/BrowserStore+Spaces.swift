@@ -177,16 +177,10 @@ extension BrowserStore {
 // MARK: - Folders
 
 extension BrowserStore {
-    /// Whether the window shows `space`'s saved tabs: unfolded, or in a
-    /// layout that stands the open tabs without the title that folds them.
-    /// The Space manager's cards keep their titles in every layout, so there
-    /// the fold alone says.
+    /// Whether the window shows `space`'s saved tabs, folded away or not, as
+    /// the core answers for the layout and the Space manager.
     func showsSavedTabs(in space: SpaceModel) -> Bool {
-        if space.settings.isSavedTabsExpanded { return true }
-        guard !showsSpaceManager, let layout = core.state.deviceLayout,
-            let description = try? CrestCore.answer(DescribeLayout(layout: layout))
-        else { return false }
-        return !description.showsSpaceTitle
+        (try? core.query(ShowsSavedTabs(windowID: windowID, spaceID: space.id))) ?? space.settings.isSavedTabsExpanded
     }
 
     @discardableResult

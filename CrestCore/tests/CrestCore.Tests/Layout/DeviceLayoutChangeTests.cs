@@ -229,11 +229,19 @@ public sealed class DeviceLayoutChangeTests {
         }
         Guid? Entered() => device.Shown(elsewhere).Cards.SingleOrDefault(cards => cards.SpaceId == fixture.Space)?.TabIds.Single();
 
+        bool ShowsSaved() => device.Query(new ShowsSavedTabs(window, fixture.Space));
+
         Assert.Null(Closing(fixture.Last));
+        Assert.False(ShowsSaved());
         var shown = Layout(device.Send(new AdoptDeviceLayout()));
         void Change(LayoutEdit edit) => shown = Layout(device.Send(new ChangeDeviceLayout(edit, LayoutFacts, shown.Revision)));
         Change(new HideLayoutTitle(Piece(shown, LayoutPieceKind.OpenTabs).Id, Hides: true));
         Assert.Equal(fixture.Saved, Closing(fixture.Open));
+        Assert.True(ShowsSaved());
+        // The Space manager's cards keep the title that folds them.
+        device.Send(new PresentSpaceManager(window, Shows: true));
+        Assert.False(ShowsSaved());
+        device.Send(new PresentSpaceManager(window, Shows: false));
 
         // With no open tab left, the saved one is what the Space falls back
         // to and what another window enters it on, until its title is back.
