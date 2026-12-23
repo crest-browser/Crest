@@ -8,7 +8,6 @@ import SwiftUI
 struct SiteControlsActionsPage: View {
     let model: SiteControlsModel
 
-
     var body: some View {
         VStack(alignment: .leading, spacing: CrestSpacing.large) {
             ForEach(SiteControlActionGroup.all, id: \.self) { group in
