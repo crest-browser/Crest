@@ -23,9 +23,13 @@ internal sealed class EditedPieces(LayoutDrawingFacts drawing, LayoutColumnFacts
 
     private readonly List<StandingPiece> standing = [];
     private readonly List<StandingRow> rows = [];
+    private readonly List<StandingPiece> groups = [];
 
     /// Every piece stood so far, in order.
     public IReadOnlyList<StandingPiece> Standing => standing;
+
+    /// The groups among the pieces in sight, in order.
+    public IReadOnlyList<StandingPiece> Groups => groups;
 
     /// Every row stood so far, in order.
     public IReadOnlyList<StandingRow> Rows => rows;
@@ -188,8 +192,10 @@ internal sealed class EditedPieces(LayoutDrawingFacts drawing, LayoutColumnFacts
         var resizing = piece.Component.Resizing(new(place.Form, place.InSide, frame.Width, place.Lines, place.Form.IsAcross ? grid : null,
             place.Form == LayoutForm.Column ? grid : null, place.FirstColumn, Math.Max(column.PinCount, editor.MostPins), column.PinCount,
             editor.PinnedPitch, editor.PinnedGap, column.TabRowPitch, editor.PinRows));
-        standing.Add(new(piece.Id, frame, place.Reach, place.Form, place.InSide, place.Grid, place.FirstColumn, place.Columns, place.Lines,
-            place.SharesBar, Sizing(piece, place), resizing, Buttons(piece, place, frame), isFolded));
+        StandingPiece stood = new(piece.Id, frame, place.Reach, place.Form, place.InSide, place.Grid, place.FirstColumn, place.Columns, place.Lines,
+            place.SharesBar, Sizing(piece, place), resizing, Buttons(piece, place, frame), isFolded);
+        standing.Add(stood);
+        if (piece.Actions is { IsGroup: true } && !isFolded) groups.Add(stood);
     }
 
     private LayoutPieceSizing Sizing(LayoutPiece piece, Place place) => piece.Component.Sizing(Facts(place, place.Grid));

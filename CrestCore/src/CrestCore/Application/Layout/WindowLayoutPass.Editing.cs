@@ -62,7 +62,10 @@ internal sealed partial class WindowLayoutPass {
         }
         foreach (var bar in window.Edges.Where(edge => !edge.Edge.IsSide)) pieces.StandBar(bar, window.BarGrid);
         foreach (var corner in window.Corners) pieces.StandCorner(corner, window.BarGrid);
-        return new(window, pieces.Standing, pieces.Rows, carried is null ? null : pieces.Landing(carried));
+        // A bar pulled open has no handle before it holds a row.
+        var handles = window.Edges.Where(edge => layout.Region(edge.Edge).IsOpen).ToList();
+        var grips = new GroupGrips(Window, handles, window.Corners, [.. pieces.Standing.Where(piece => !piece.IsFolded)], editor.Grip);
+        return new(window, pieces.Standing, pieces.Rows, carried is null ? null : pieces.Landing(carried), [.. pieces.Groups.Select(grips.Place).OfType<StandingGrip>()]);
     }
 
     /// Whether `side` runs to the window's top, with no bar or corner of its

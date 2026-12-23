@@ -138,6 +138,9 @@ struct BrowserLayoutEditorFrames {
     /// its buttons take in the group they went in with. Nil where nothing is
     /// carried or an address field takes it.
     let landing: CGRect?
+    /// The grip that moves each group whole, where the canvas has room for
+    /// one.
+    private let grips: [StandingGrip]
     /// What the core stands them by, or nil before the editor draws.
     private let facts: BrowserLayoutEditorFacts?
 
@@ -149,6 +152,7 @@ struct BrowserLayoutEditorFrames {
         pieces = [:]
         rows = [:]
         landing = nil
+        grips = []
         facts = nil
     }
 
@@ -165,6 +169,7 @@ struct BrowserLayoutEditorFrames {
         rows = Dictionary(
             (standing?.rows ?? []).map { ($0.id, $0.frame.rect) }, uniquingKeysWith: { first, _ in first })
         landing = standing?.landing?.rect
+        grips = standing?.grips ?? []
         self.facts = facts
     }
 
@@ -243,6 +248,13 @@ struct BrowserLayoutEditorFrames {
                 with: stood.piece, for: carried, form: stood.form, sharesBar: stood.sharesBar && stood.lines < 2,
                 drawnAt: frame, at: point, after: last, asking: $0.core)
         }
+    }
+
+    /// Where the grip that moves `group` whole draws, where a press takes it,
+    /// and the way there, which keeps the grip on show while the pointer
+    /// crosses it; nil where the canvas has no room for it.
+    func moveGrip(of group: Placement) -> (frame: CGRect, hitRect: CGRect, way: CGRect)? {
+        grips.first { $0.pieceID == group.piece.id }.map { ($0.frame.rect, $0.hitFrame.rect, $0.way.rect) }
     }
 
     /// Where a group drawn here draws the button `id`, or nil where none

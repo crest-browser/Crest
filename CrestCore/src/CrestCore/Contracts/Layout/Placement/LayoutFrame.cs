@@ -71,6 +71,10 @@ public sealed record LayoutFrame(double X, double Y, double Width, double Height
     public LayoutFrame Inset(double top = 0, double leading = 0, double bottom = 0, double trailing = 0) =>
         new(X + leading, Y + top, Math.Max(0, Width - leading - trailing), Math.Max(0, Height - top - bottom));
 
+    /// The frame reaching `across` further at each side and `down` further
+    /// above and below; short of them where either is negative.
+    public LayoutFrame Grown(double across, double down) => Inset(-down, -across, -down, -across);
+
     /// The frame's first `length` points across it, from its leading end.
     public LayoutFrame Leading(double length) => this with { Width = Math.Min(Width, Math.Max(0, length)) };
 

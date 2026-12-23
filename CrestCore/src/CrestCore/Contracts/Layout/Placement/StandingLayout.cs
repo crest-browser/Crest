@@ -7,9 +7,24 @@ namespace CrestCore.Contracts;
 /// the window's own buttons stand on, from the window's top, or null where it
 /// shows none; the most pins any Space has, since every Space's pins stand in
 /// their piece; how far one row of the pinned grid stands from the next and
-/// the room between; and how the grid fills its rows.
+/// the room between; how the grid fills its rows; and how it draws the grip
+/// that moves a group.
 public sealed record LayoutEditorFacts(
-    double BlockGap, double? TitleLine, int MostPins, double PinnedPitch, double PinnedGap, LayoutPinRows PinRows);
+    double BlockGap, double? TitleLine, int MostPins, double PinnedPitch, double PinnedGap, LayoutPinRows PinRows, LayoutGripFacts Grip);
+
+/// How a platform draws the grip that moves a group whole in the layout
+/// editor, and what it keeps clear of there: how far past a piece's edge the
+/// line of the ring round its plate runs, which the grip stands on; how thick
+/// the grip is, the longest and shortest it draws, how far round it a press
+/// takes it, and how far it keeps from the group's corners; how far within its
+/// frame a piece draws its plate; how far either side of the ring's line the
+/// grabber that sizes the group takes a press; how far along an edge of the
+/// window and across it the handle there takes one, and how far across one at
+/// a corner; and how large the badge that removes the group is, and how far
+/// past its corner it reaches.
+public sealed record LayoutGripFacts(
+    double RingLine, double Thickness, double Length, double Least, double Reach, double Clearance, double PlateInset, double GrabberReach,
+    double HandleLength, double HandleDepth, double CornerHandle, double Badge, double BadgeReach);
 
 /// The window's edge a person drags in the editor: how deep it draws, as far
 /// as the pointer has taken it, and `Stop`, the depth of the last stop it has
@@ -37,6 +52,14 @@ public sealed record StandingPiece(
 /// to edge, and in a bar or a corner, the room its pieces stand in.
 public sealed record StandingRow(Guid Id, LayoutFrame Frame);
 
+/// Where the grip that moves the group `PieceId` whole draws in the layout
+/// editor, clear of all that takes a press round it, and where a press takes
+/// it: round it, and as far as the group's edge, so the pointer reaches it
+/// without leaving the group. `Way` is the group and the grip with what lies
+/// between them and a little round them, which the pointer crosses from one to
+/// the other where the grip stands past the end of the group's edge.
+public sealed record StandingGrip(Guid PieceId, LayoutFrame Frame, LayoutFrame HitFrame, LayoutFrame Way);
+
 #endregion
 
 /// A layout as its editor shows it. `Window` is how the window's edges,
@@ -50,6 +73,7 @@ public sealed record StandingRow(Guid Id, LayoutFrame Frame);
 /// every row, in the same order. `Landing` is where the piece a person
 /// carries stands in it: its own frame, or the room its buttons take in the
 /// group they went in with; null where nothing is carried, or an address
-/// field holds it.
+/// field holds it. `Grips` is where the grip of each group in sight stands.
 public sealed record StandingLayout(
-    WindowPlacement Window, IReadOnlyList<StandingPiece> Pieces, IReadOnlyList<StandingRow> Rows, LayoutFrame? Landing);
+    WindowPlacement Window, IReadOnlyList<StandingPiece> Pieces, IReadOnlyList<StandingRow> Rows, LayoutFrame? Landing,
+    IReadOnlyList<StandingGrip> Grips);

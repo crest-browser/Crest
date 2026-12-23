@@ -40,7 +40,7 @@ struct BrowserLayoutEditorFacts {
             blockGap: BrowserLayoutPlan.blockGap, titleLine: titleLine.map { Double($0) },
             mostPins: browser.availableSpaces.map(\.shownPins.count).max() ?? 0,
             pinnedPitch: Double((pins?.tileHeight ?? BrowserLayoutPlan.unit) + gap), pinnedGap: Double(gap),
-            pinRows: .current)
+            pinRows: .current, grip: .current)
         self.pins = pins
         self.extensionPins = extensionPins
     }
