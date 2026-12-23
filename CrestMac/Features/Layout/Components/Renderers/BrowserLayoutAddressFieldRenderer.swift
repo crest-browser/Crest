@@ -24,7 +24,7 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
         if context.isInEditor, !form.isRail {
             BrowserLayoutAddressPicture(context: context, piece: piece)
         } else if context.isInEditor {
-            BrowserLayoutFieldStandIn(kind: kind, form: form)
+            BrowserLayoutFieldStandIn(part: piece.part, form: form)
         } else {
             addressField
                 .modifier(BrowserLayoutLockedPiece(isLocked: context.isSpaceLocked))
@@ -176,7 +176,7 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
     /// Opens the palette where the field would.
     static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> some View {
         let model = folded.context.model
-        return Button(String(localized: "Open Location"), systemImage: folded.kind.symbol) {
+        return Button(String(localized: "Open Location"), systemImage: folded.part.symbol) {
             model.chrome.openLocation(model.address)
         }
     }

@@ -139,10 +139,10 @@ public sealed class DeviceLayoutChangeTests {
             var shown = Layout(relaunched.Send(new AdoptDeviceLayout()));
             Assert.Equal(Lines(kept), Lines(shown));
             // Beside a button the two make a row, and the room stays before it.
-            shown = Changed(relaunched, shown, new MoveLayoutPiece(new(Guid.NewGuid(), LayoutPieceKind.History, Units: 0, Grows: false),
+            shown = Changed(relaunched, shown, new MoveLayoutPiece(LayoutPiece.Running(Guid.NewGuid(), BrowserCommand.ShowHistory),
                 new LayoutLineTarget(LayoutEdge.Leading, space, 0, Column: 4, Over: 4)));
             var row = Assert.Single(shown.Region(LayoutEdge.Leading).Items.OfType<LayoutRow>(), row => row.Pieces().Any(piece => piece.Id == space));
-            Assert.Equal([LayoutPieceKind.FlexibleSpace, LayoutPieceKind.History], row.Pieces().Select(piece => piece.Kind));
+            Assert.Equal([new(LayoutPieceKind.FlexibleSpace), LayoutPart.Of(BrowserCommand.ShowHistory)], row.Pieces().SelectMany(piece => piece.Parts));
             Assert.Equal([(selector, 2, 2)], Lines(shown)[^1]);
         }
     }
@@ -273,14 +273,14 @@ public sealed class DeviceLayoutChangeTests {
         var row = (LayoutRow)shown.Region(LayoutEdge.Top).Items[0];
         var kept = app.Query(new DescribeLayout(shown)).KeptInView;
         var measures = row.Pieces().Select(piece => new LayoutMeasure(piece.Id, 40, 40, Grows: false)).ToList();
-        List<LayoutPieceKind> folded = [];
+        List<LayoutPart> folded = [];
         for (var width = 400; width >= 40; width -= 20) {
             var spots = app.Query(new PlaceRow(row, width, 0, Folds: true, 40, kept, measures, KeepsInReach: false)).Spots;
-            var gone = spots.Where(spot => spot.IsFolded).Select(spot => row.Pieces().Single(piece => piece.Id == spot.ComponentId).Kind);
-            folded.AddRange(gone.Except(folded).OrderBy(kind => kind.FoldPriority).ToList());
+            var gone = spots.Where(spot => spot.IsFolded).Select(spot => row.Pieces().Single(piece => piece.Id == spot.ComponentId));
+            folded.AddRange(gone.OrderBy(piece => piece.Component.FoldPriority).SelectMany(piece => piece.Parts).Except(folded).ToList());
         }
-        Assert.Equal([LayoutPieceKind.Library, LayoutPieceKind.Reload, LayoutPieceKind.SpaceSwitcher, LayoutPieceKind.PinnedExtensions,
-            LayoutPieceKind.Forward, LayoutPieceKind.Back], folded);
+        Assert.Equal([LayoutPart.Of(BrowserCommand.ToggleLibrary), LayoutPart.Of(BrowserCommand.ReloadOrStop), new(LayoutPieceKind.SpaceSwitcher),
+            new(LayoutPieceKind.PinnedExtensions), LayoutPart.Of(BrowserCommand.Forward), LayoutPart.Of(BrowserCommand.Back)], folded);
     }
 
     [Fact]

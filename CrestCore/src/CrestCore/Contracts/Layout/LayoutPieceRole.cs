@@ -19,7 +19,7 @@ public sealed class LayoutPieceRole {
     /// draws where the piece stands.
     public static readonly LayoutPieceRole WindowControls = new(name: "windowControls", component: piece => new LayoutWindowButtons(piece), keepsHeight: true);
 
-    /// A button a cell wide that runs its kind's command.
+    /// A button a cell wide that runs its piece's command.
     public static readonly LayoutPieceRole Command = new(name: "command", component: piece => new LayoutCommandButton(piece), keepsHeight: true, offersMenuRow: true);
 
     /// The field that shows the page's address and opens the command

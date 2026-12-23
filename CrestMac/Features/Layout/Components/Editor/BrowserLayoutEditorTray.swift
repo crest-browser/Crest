@@ -12,10 +12,10 @@ import SwiftUI
 struct BrowserLayoutEditorTray: View {
     // MARK: - Static Variables
 
-    /// The groups down the components, and the one of commands, which a
-    /// search narrows.
-    private static let componentGroups = LayoutPieceGroup.all.filter { !$0.isSearchable }
-    private static let commandGroups = LayoutPieceGroup.all.filter(\.isSearchable)
+    /// The narrowest a component's tile gets, which shows what a piece of it
+    /// holds, and a command's.
+    private static let componentWidth: CGFloat = 200
+    private static let commandWidth: CGFloat = 84
 
     /// The most components across, and the most commands.
     private static let mostComponents = 4
@@ -159,7 +159,7 @@ struct BrowserLayoutEditorTray: View {
             }
             section {
                 HStack(spacing: CrestSpacing.medium) {
-                    Text(String(localized: Self.commandGroups.first?.title ?? "Commands")).crestCapsLabel()
+                    Text("Commands").crestCapsLabel()
                     Spacer(minLength: 0)
                     CrestSearchField(
                         "Search Commands",
@@ -212,7 +212,7 @@ struct BrowserLayoutEditorTray: View {
     private var selectionTitle: LocalizedStringResource {
         guard let shown = session.shown else { return "This Layout" }
         switch session.selected {
-        case .piece(let id): return BrowserLayoutEdit.place(of: id, in: shown)?.piece.kind.title ?? "This Layout"
+        case .piece(let id): return BrowserLayoutEdit.place(of: id, in: shown)?.piece.part.title ?? "This Layout"
         case .region(let edge): return edge.seen.title
         case .corner(let corner): return corner.seen.title
         case nil: return "This Layout"
@@ -359,9 +359,8 @@ struct BrowserLayoutEditorTray: View {
     /// side by side across the left column as far as their tiles fit, so
     /// the tiles fill it as the commands do.
     private var components: some View {
-        let groups = Self.componentGroups.map { ($0, $0.members) }.filter { !$0.1.isEmpty }
-        let least = groups.map(\.0.tileWidth).max() ?? 0
-        let fit = Self.columns(across: leftWidth, least: least, most: Self.mostComponents)
+        let groups = LayoutPieceGroup.all.map { ($0, $0.members.map { BrowserLayoutPart($0) }) }
+        let fit = Self.columns(across: leftWidth, least: Self.componentWidth, most: Self.mostComponents)
         // Whole groups to a row, so no row ends in an empty column.
         let span = min(fit, groups.map(\.1.count).max() ?? 1)
         let columns = max(span, fit - fit % span)
@@ -370,12 +369,12 @@ struct BrowserLayoutEditorTray: View {
             ForEach(Self.rows(of: groups.map(\.1.count), across: columns), id: \.self) { row in
                 HStack(alignment: .top, spacing: Self.tileSpacing) {
                     ForEach(row, id: \.self) { index in
-                        let (group, kinds) = groups[index]
+                        let (group, parts) = groups[index]
                         VStack(alignment: .leading, spacing: CrestSpacing.small) {
                             Text(group.title)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.secondary)
-                            tiles(kinds, columns: min(kinds.count, columns), width: width)
+                            tiles(parts, columns: min(parts.count, columns), width: width)
                         }
                     }
                 }
@@ -385,28 +384,27 @@ struct BrowserLayoutEditorTray: View {
 
     /// The commands the search finds, each a button as the canvas draws it.
     @ViewBuilder private var commands: some View {
-        let kinds = Self.commandGroups.flatMap { $0.members(matching: session.commandSearch) }
-        let tileWidth = Self.commandGroups.map(\.tileWidth).max() ?? 84
-        if kinds.isEmpty {
+        let parts = BrowserLayoutPart.actions(matching: session.commandSearch)
+        if parts.isEmpty {
             Text("No Commands Found")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: BrowserLayoutEditorComponentTile.buttonHeight)
         } else {
-            let columns = Self.columns(across: leftWidth, least: tileWidth, most: Self.mostCommands)
-            tiles(kinds, columns: columns, width: Self.width(of: columns, across: leftWidth))
+            let columns = Self.columns(across: leftWidth, least: Self.commandWidth, most: Self.mostCommands)
+            tiles(parts, columns: columns, width: Self.width(of: columns, across: leftWidth))
         }
     }
 
-    /// `kinds` in rows `columns` across, each tile `width` wide.
-    private func tiles(_ kinds: [LayoutPieceKind], columns: Int, width: CGFloat) -> some View {
+    /// `parts` in rows `columns` across, each tile `width` wide.
+    private func tiles(_ parts: [BrowserLayoutPart], columns: Int, width: CGFloat) -> some View {
         let placed = session.shown.map { BrowserLayoutPlan(editing: $0) }
         return Grid(alignment: .topLeading, horizontalSpacing: Self.tileSpacing, verticalSpacing: Self.tileSpacing) {
-            ForEach(Array(stride(from: 0, to: kinds.count, by: columns)), id: \.self) { start in
+            ForEach(Array(stride(from: 0, to: parts.count, by: columns)), id: \.self) { start in
                 GridRow {
-                    ForEach(kinds[start..<min(start + columns, kinds.count)], id: \.tag) { kind in
+                    ForEach(parts[start..<min(start + columns, parts.count)], id: \.self) { part in
                         BrowserLayoutEditorComponentTile(
-                            kind: kind, isPlaced: placed?.places(kind) ?? false, session: session,
+                            part: part, isPlaced: placed?.places(part) ?? false, session: session,
                             pieces: pieces, editor: editor, width: width, samples: samples
                         )
                         .equatable()
@@ -561,7 +559,7 @@ private struct BrowserLayoutEditorTrayStatus: View {
                 Label(message, systemImage: "info.circle")
             } else if let status = session.status {
                 if isTaking {
-                    Label("Release to remove \(Text(status.piece.kind.title))", systemImage: "tray.and.arrow.down")
+                    Label("Release to remove \(Text(status.piece.part.title))", systemImage: "tray.and.arrow.down")
                 } else if Self.places(status.piece, in: session) {
                     Label("Drop it here to remove it", systemImage: "tray.and.arrow.down")
                 } else {

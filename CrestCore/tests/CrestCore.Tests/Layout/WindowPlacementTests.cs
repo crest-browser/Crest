@@ -30,10 +30,11 @@ public sealed class WindowPlacementTests {
     private static List<(LayoutEdge Edge, LayoutFrame Frame, double Reserve, double Start, double End, double Lead)> Edges(WindowPlacement placed) =>
         [.. placed.Edges.Select(edge => (edge.Edge, edge.Frame, edge.Reserve, edge.StartInset, edge.EndInset, edge.LeadWidth))];
 
-    private static List<LayoutPieceKind> Kinds(IEnumerable<LayoutItem> items) => [.. items.SelectMany(item => item.Pieces()).Select(piece => piece.Kind)];
+    private static List<LayoutPart> Parts(IEnumerable<LayoutItem> items) =>
+        [.. items.SelectMany(item => item.Pieces()).SelectMany(piece => piece.Parts)];
 
-    private static LayoutPieceSizing? Sizing(DeviceLayout layout, WindowPlacement placed, LayoutPieceKind kind) {
-        var id = layout.Pieces().Single(piece => piece.Kind == kind).Id;
+    private static LayoutPieceSizing? Sizing(DeviceLayout layout, WindowPlacement placed, LayoutPart part) {
+        var id = layout.Pieces().Single(piece => piece.Parts.Contains(part)).Id;
         return placed.Sizings.SingleOrDefault(sizing => sizing.ComponentId == id)?.Sizing;
     }
 
@@ -52,18 +53,24 @@ public sealed class WindowPlacementTests {
         Assert.Equal(LayoutForm.Column, side.Form);
         Assert.Equal(6, side.Grid.Count);
         Assert.Equal(placed.BarGrid, side.Grid);
-        Assert.Equal([LayoutPieceKind.WindowButtons, LayoutPieceKind.SidebarButton, LayoutPieceKind.FlexibleSpace, LayoutPieceKind.Back,
-            LayoutPieceKind.Forward, LayoutPieceKind.Reload, LayoutPieceKind.AddressField], Kinds(side.Parts.Head));
-        Assert.Equal([LayoutPieceKind.PinnedExtensions, LayoutPieceKind.PinnedTabs, LayoutPieceKind.OpenTabs], Kinds(side.Parts.Body));
-        Assert.Equal([LayoutPieceKind.Widgets, LayoutPieceKind.Library, LayoutPieceKind.SpaceSwitcher, LayoutPieceKind.SpaceManager],
-            Kinds(side.Parts.Foot));
+        Assert.Equal([
+            new(LayoutPieceKind.WindowButtons), LayoutPart.Of(BrowserCommand.ToggleSidebar), new(LayoutPieceKind.FlexibleSpace),
+            LayoutPart.Of(BrowserCommand.Back), LayoutPart.Of(BrowserCommand.Forward), LayoutPart.Of(BrowserCommand.ReloadOrStop),
+            new(LayoutPieceKind.AddressField)
+        ], Parts(side.Parts.Head));
+        Assert.Equal([new(LayoutPieceKind.PinnedExtensions), new(LayoutPieceKind.PinnedTabs), new(LayoutPieceKind.OpenTabs)],
+            Parts(side.Parts.Body));
+        Assert.Equal([
+            new(LayoutPieceKind.Widgets), LayoutPart.Of(BrowserCommand.ToggleLibrary), new(LayoutPieceKind.SpaceSwitcher),
+            LayoutPart.Of(BrowserCommand.ShowSpaces)
+        ], Parts(side.Parts.Foot));
 
         // A button takes its column, the open tabs what the side leaves, and
         // the field's own button the size a platform draws it at. The pinned
         // tabs reach as far as each Space's, so they have no size here.
-        Assert.Equal(side.Grid.Span(1), Sizing(layout, placed, LayoutPieceKind.Back)!.FixedWidth);
-        Assert.True(Sizing(layout, placed, LayoutPieceKind.OpenTabs)!.GrowsDown);
-        Assert.Null(Sizing(layout, placed, LayoutPieceKind.PinnedTabs));
+        Assert.Equal(side.Grid.Span(1), Sizing(layout, placed, LayoutPart.Of(BrowserCommand.Back))!.FixedWidth);
+        Assert.True(Sizing(layout, placed, new(LayoutPieceKind.OpenTabs))!.GrowsDown);
+        Assert.Null(Sizing(layout, placed, new(LayoutPieceKind.PinnedTabs)));
         var held = layout.Pieces().SelectMany(piece => piece.Holds ?? []).First();
         Assert.Equal(Drawing.HeldWidth, placed.Sizings.Single(sizing => sizing.ComponentId == held.Id).Sizing.FixedWidth);
 
@@ -106,9 +113,9 @@ public sealed class WindowPlacementTests {
         ], placed.Corners.Select(corner => (corner.Corner, corner.Owner, corner.Frame)));
         var own = Assert.Single(placed.Corners, corner => corner.Row is not null).Row!;
         Assert.Equal(LayoutCorner.TopTrailing.RowId, own.Id);
-        Assert.Equal([LayoutPieceKind.AddressField], Kinds([own]));
-        Assert.Equal([LayoutPieceKind.WindowButtons, LayoutPieceKind.SidebarButton], Kinds(placed.Edges[0].Lead));
-        Assert.True(Sizing(layout, placed, LayoutPieceKind.AddressField)!.GrowsAcross);
+        Assert.Equal([new(LayoutPieceKind.AddressField)], Parts([own]));
+        Assert.Equal([new(LayoutPieceKind.WindowButtons), LayoutPart.Of(BrowserCommand.ToggleSidebar)], Parts(placed.Edges[0].Lead));
+        Assert.True(Sizing(layout, placed, new(LayoutPieceKind.AddressField))!.GrowsAcross);
 
         // Without the sidebar the bar's own pieces move up to those the
         // corner holds, the sidebar waits under the bar, and the far side

@@ -20,13 +20,14 @@ public sealed record LayoutSpan(int Minimum, int Standard, int Maximum, bool Gro
 #endregion
 
 /// A kind of piece the window's chrome is built from. Each kind says what it
-/// is called and what it does, what it is to the window and what its button
-/// runs, how it sizes in a side and in a bar, whether every layout must keep
-/// it, what the editor says is true of it, and in which order a row that
-/// runs out of room folds it into its overflow menu. A control is a fixed-size button that sits in a bar or in a
-/// button row of a side. The device store spells a kind as its `Name`, so a
-/// name never changes, and a kind travels as its index in `All`, so `All` is
-/// append-only.
+/// is called and what it does, what it is to the window, how it sizes in a
+/// side and in a bar, whether every layout must keep it, what the editor says
+/// is true of it, and in which order a row that runs out of room folds it
+/// into its overflow menu. Every button that runs a command is one kind, and
+/// the command says the rest. A control is a fixed-size button that sits in a
+/// bar or in a button row of a side. The device store spells a kind as its
+/// `Name`, so a name never changes, and a kind travels as its index in `All`,
+/// which means something only within one build.
 public sealed class LayoutPieceKind {
     #region Static Variables
 
@@ -37,35 +38,6 @@ public sealed class LayoutPieceKind {
         summary: "Close, minimize and zoom the window.",
         role: LayoutPieceRole.WindowControls,
         missing: LayoutProblem.MissingWindowButtons, controlUnits: 2, foldPriority: 0, hasRailForm: false, keepsWindowCorner: true);
-
-    public static readonly LayoutPieceKind Back = new(name: "back", title: "Back",
-        summary: "Goes back to the page before.",
-        role: LayoutPieceRole.Command, command: LayoutCommand.GoBack,
-        controlUnits: 1, foldPriority: 11);
-
-    public static readonly LayoutPieceKind Forward = new(name: "forward", title: "Forward",
-        summary: "Goes forward to the page after.",
-        role: LayoutPieceRole.Command, command: LayoutCommand.GoForward,
-        controlUnits: 1, foldPriority: 10);
-
-    public static readonly LayoutPieceKind Reload = new(name: "reload", title: "Reload",
-        summary: "Loads the page again, or stops it loading.",
-        role: LayoutPieceRole.Command, command: LayoutCommand.ReloadOrStop,
-        controlUnits: 1, foldPriority: 3);
-
-    /// Docks and hides the side that holds the open tabs.
-    public static readonly LayoutPieceKind SidebarButton = new(name: "sidebarButton", title: "Sidebar Button",
-        summary: "Shows or hides the sidebar, as ⌘S does.",
-        role: LayoutPieceRole.Command, command: LayoutCommand.ToggleSidebar, trailingSymbol: "sidebar.right",
-        controlUnits: 1, foldPriority: 1, keepsWindowCorner: true);
-
-    /// The site's controls: its permissions, identity and passwords. A layout
-    /// without an address field keeps it, so a site can always ask.
-    public static readonly LayoutPieceKind SiteControls = new(name: "siteControls", title: "Site Controls",
-        symbol: "slider.horizontal.3",
-        summary: "The site’s permissions, identity and passwords.",
-        role: LayoutPieceRole.Command, command: LayoutCommand.ShowSiteControls,
-        controlUnits: 1, foldPriority: 0, asksForSite: true);
 
     /// The address field, which opens the command palette in place.
     public static readonly LayoutPieceKind AddressField = new(name: "addressField", title: "Address Field",
@@ -108,34 +80,6 @@ public sealed class LayoutPieceKind {
         side: new(1, 1, 4, false), rail: new(1, 4, 12, false), bar: new(1, 4, 11, false), sideColumns: 1, minimumWidth: Span(1),
         foldPriority: 7, isPerSpace: true, spansBarRows: true, hidesWhenEmpty: true);
 
-    public static readonly LayoutPieceKind NewTab = new(name: "newTab", title: "New Tab",
-        summary: "Opens a new tab in this Space.",
-        role: LayoutPieceRole.Command, command: LayoutCommand.OpenNewTab,
-        controlUnits: 1, foldPriority: 2);
-
-    /// Opens the Library: the Space's archive, history and downloads.
-    public static readonly LayoutPieceKind Library = new(name: "library", title: "Library", symbol: "books.vertical",
-        summary: "Opens the Library: this Space’s archive, history and downloads.",
-        role: LayoutPieceRole.Command, command: LayoutCommand.ToggleLibrary,
-        controlUnits: 1, foldPriority: 2);
-
-    /// Lays every Space out over the window, as Show Spaces does.
-    public static readonly LayoutPieceKind SpaceManager = new(name: "spaceManager", title: "Space Manager",
-        summary: "Lays every Space out over the window.",
-        role: LayoutPieceRole.Command, command: LayoutCommand.ShowSpaceManager,
-        controlUnits: 1, foldPriority: 2);
-
-    public static readonly LayoutPieceKind Downloads = new(name: "downloads", title: "Downloads",
-        summary: "Opens your downloads in the Library. New files gather on it.",
-        role: LayoutPieceRole.Command, command: LayoutCommand.ShowDownloads,
-        controlUnits: 1, foldPriority: 2);
-
-    /// Shares the shown page's cleaned link.
-    public static readonly LayoutPieceKind Share = new(name: "share", title: "Share",
-        summary: "Shares the page’s link, cleaned of trackers.",
-        role: LayoutPieceRole.Command, command: LayoutCommand.SharePage,
-        controlUnits: 1, foldPriority: 2);
-
     /// The widgets that show while they have something to show, such as a
     /// waiting update and what's playing in a tab, as one deck: newest in
     /// front, its dots stepping between them. Down a side it is the deck's
@@ -169,38 +113,17 @@ public sealed class LayoutPieceKind {
         side: new(1, 1, 1, false), rail: new(1, 1, 1, false), bar: new(1, 5, 8, true), sideColumns: 1, minimumWidth: Span(1),
         foldPriority: 5);
 
-    /// Copies the page's address as a link, cleaned of what tracks a person.
-    public static readonly LayoutPieceKind CopyLink = new(name: "copyLink", title: "Copy Link",
-        summary: "Copies the page’s link, cleaned of trackers.",
-        role: LayoutPieceRole.Command, command: LayoutCommand.CopyLink,
-        controlUnits: 1, foldPriority: 2);
-
-    /// Opens the shown Space's Library on its archive of closed tabs, or
-    /// closes it.
-    public static readonly LayoutPieceKind Archive = new(name: "archive", title: "Archive",
-        summary: "Opens this Space’s archive of closed tabs.",
-        role: LayoutPieceRole.Command, command: LayoutCommand.ShowArchive,
-        controlUnits: 1, foldPriority: 2);
-
-    /// Opens the shown Space's Library on its history, or closes it.
-    public static readonly LayoutPieceKind History = new(name: "history", title: "History",
-        summary: "Opens this Space’s history.",
-        role: LayoutPieceRole.Command, command: LayoutCommand.ShowHistory,
-        controlUnits: 1, foldPriority: 2);
-
-    /// Opens the list of every extension the shown Space has, where the
-    /// engine runs extensions: each runs, pins and holds its menu there, with
-    /// Manage Extensions at its foot.
-    public static readonly LayoutPieceKind Extensions = new(name: "extensions", title: "Extensions",
-        symbol: "puzzlepiece.extension",
-        summary: "Lists this Space’s extensions, to run, pin and manage them.",
-        role: LayoutPieceRole.Command, command: LayoutCommand.ListExtensions,
-        controlUnits: 1, foldPriority: 2);
+    /// A button that runs a command, which its piece names. The command says
+    /// what the button is called and draws, and how it stands; the kind says
+    /// it only for a button whose command a later build added.
+    public static readonly LayoutPieceKind Actions = new(name: "actions", title: "Actions", symbol: "square.dashed",
+        summary: "Buttons, each of which runs one action.",
+        role: LayoutPieceRole.Command,
+        controlUnits: 1, foldPriority: CommandButton.Plain.FoldPriority);
 
     public static IReadOnlyList<LayoutPieceKind> All { get; } = [
-        WindowButtons, Back, Forward, Reload, SidebarButton, SiteControls, AddressField, PinnedTabs, OpenTabs, SpaceSwitcher,
-        PinnedExtensions, NewTab, Library, SpaceManager, Downloads, Share, Widgets, FlexibleSpace, SpaceSelector, CopyLink,
-        Archive, History, Extensions
+        WindowButtons, AddressField, PinnedTabs, OpenTabs, SpaceSwitcher, PinnedExtensions, Widgets, FlexibleSpace, SpaceSelector,
+        Actions
     ];
 
     /// One grid unit, in points: a button's cell, as today's sidebar draws
@@ -234,8 +157,7 @@ public sealed class LayoutPieceKind {
     [Localized]
     public string Title { get; }
 
-    /// The SF Symbol that stands for the piece, and the icon a rail draws:
-    /// for a button the menu bar runs too, that command's.
+    /// The SF Symbol that stands for the piece, and the icon a rail draws.
     public string Symbol { get; }
 
     /// What the piece is and does, which the editor shows under its name.
@@ -297,10 +219,6 @@ public sealed class LayoutPieceKind {
     /// Whether the piece holds buttons at its ends, as the address field does.
     public bool HoldsButtons { get; }
 
-    /// Whether a page's prompts ask from the piece wherever it stands, as
-    /// they do from the Site Controls.
-    internal bool AsksForSite { get; }
-
     /// Whether the piece takes no room while it has nothing to show, as the
     /// Space's pins while it has none and the widgets while none has
     /// anything to show. The editor draws where it goes all the same.
@@ -312,30 +230,13 @@ public sealed class LayoutPieceKind {
     public bool SpansBarRows { get; }
 
     /// Whether the piece keeps its place in the window's corner as the
-    /// sidebar that leads with it comes and goes, as the window's buttons and
-    /// the sidebar's own button do: a top bar holds it there while the
-    /// sidebar hides.
-    public bool KeepsWindowCorner { get; }
+    /// sidebar that leads with it comes and goes, as the window's buttons do:
+    /// a top bar holds it there while the sidebar hides.
+    internal bool KeepsWindowCorner { get; }
 
     /// What the piece is to the window, which says how it stands among the
     /// others and how each platform draws it.
     public LayoutPieceRole Role { get; }
-
-    /// What the piece's button does, for a piece that is a button; nil for
-    /// any other.
-    public LayoutCommand? Command { get; }
-
-    /// The SF Symbol the piece draws instead beside a side on the window's
-    /// right, where it points at that side, or nil to draw `Symbol` there.
-    public string? TrailingSymbol { get; }
-
-    /// Whether a row's More menu does what the piece does once the row folds
-    /// it away.
-    public bool OffersMenuRow => Role.OffersMenuRow && (Command?.WorksFromMenu ?? true);
-
-    /// Whether a piece that holds buttons may hold this one: a one-cell
-    /// button.
-    public bool FitsInField => ControlUnits == 1;
 
     /// Whether a row of buttons down a side takes the piece: a button, or
     /// one that stands a row tall there.
@@ -352,26 +253,16 @@ public sealed class LayoutPieceKind {
 
     #region Constructors
 
-    private LayoutPieceKind(string name, string title, string summary, LayoutPieceRole role, string? symbol = null,
-        LayoutCommand? command = null, string? trailingSymbol = null, LayoutProblem? missing = null, bool allowsMany = false,
-        int? controlUnits = null, LayoutSpan? side = null, LayoutSpan? rail = null, LayoutSpan? bar = null, int sideColumns = 0,
+    private LayoutPieceKind(string name, string title, string summary, LayoutPieceRole role, string symbol,
+        LayoutProblem? missing = null, bool allowsMany = false, int? controlUnits = null, LayoutSpan? side = null, LayoutSpan? rail = null, LayoutSpan? bar = null, int sideColumns = 0,
         double? minimumWidth = null, int foldPriority = 0, bool hasRailForm = true, bool isPerSpace = false,
         bool isConditional = false, bool holdsButtons = false, bool spansBarRows = false, bool hidesWhenEmpty = false,
-        bool keepsWindowCorner = false, bool asksForSite = false) {
-        // A button runs a command; nothing else does.
-        if (role == LayoutPieceRole.Command != command is not null)
-            throw new InvalidOperationException($"{name}: a button names its command, and only a button does.");
-        // A button the menu bar runs too draws the menu bar's symbol; every
-        // other piece names its own.
-        if (symbol is null == command?.Shortcut is null)
-            throw new InvalidOperationException($"{name}: a piece names its symbol unless it runs a menu bar command.");
+        bool keepsWindowCorner = false) {
         Name = name;
         Title = title;
-        Symbol = command?.Shortcut?.Symbol ?? symbol!;
+        Symbol = symbol;
         Summary = summary;
         Role = role;
-        Command = command;
-        TrailingSymbol = trailingSymbol;
         Missing = missing;
         AllowsMany = allowsMany;
         ControlUnits = controlUnits;
@@ -386,7 +277,6 @@ public sealed class LayoutPieceKind {
         SpansBarRows = spansBarRows;
         IsConditional = isConditional;
         HoldsButtons = holdsButtons;
-        AsksForSite = asksForSite;
         HidesWhenEmpty = hidesWhenEmpty;
         KeepsWindowCorner = keepsWindowCorner;
     }

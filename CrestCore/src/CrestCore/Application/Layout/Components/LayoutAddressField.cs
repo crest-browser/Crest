@@ -4,7 +4,7 @@ namespace CrestCore.Application;
 
 /// The address field: a field as tall as a row's fields, wide enough for
 /// the buttons it holds beyond its least width. It holds buttons at its two
-/// ends, each a one-cell command the layout doesn't place elsewhere, each
+/// ends, each a command the layout doesn't place elsewhere, each
 /// kept at its edge or shown over the address on hover. Down a rail it is a
 /// button that shows none of them.
 internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(piece) {
@@ -25,8 +25,10 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
     /// ask from it, as where the layout's own stand in a bar that hides,
     /// unless it holds its own.
     public override LayoutHeldButton? AskingSiteControls =>
-        Held.Any(held => held.Kind.AsksForSite)
-            ? null : new(LayoutFixedIds.Asking(Piece.Id), LayoutPieceKind.SiteControls, Leads: false, ShowsOnHover: false);
+        HoldsSiteControls
+            ? null : new(LayoutFixedIds.Asking(Piece.Id), BrowserCommand.ShowSiteControls, Leads: false, ShowsOnHover: false);
+
+    private bool HoldsSiteControls => Held.Any(held => held.Command.Button?.View.AsksForSite == true);
 
     /// The least width, widened for each button it holds in view beyond the
     /// first, in whole designed columns.
@@ -47,26 +49,23 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
     /// The field holding today's buttons at its end where it names none of
     /// its own: Copy Link where `showsCopyLink`, then the Site Controls,
     /// each unless the layout places one of its own.
-    public override LayoutPiece Named(IReadOnlySet<LayoutPieceKind> placed, bool showsCopyLink) {
+    public override LayoutPiece Named(IReadOnlySet<LayoutPart> placed, bool showsCopyLink) {
         if (Piece.Holds is not null) return Piece;
         List<LayoutHeldButton> holds = [];
-        if (showsCopyLink && !placed.Contains(LayoutPieceKind.CopyLink)) holds.Add(Todays(LayoutPieceKind.CopyLink));
-        if (!placed.Contains(LayoutPieceKind.SiteControls)) holds.Add(Todays(LayoutPieceKind.SiteControls));
+        if (showsCopyLink && !placed.Contains(LayoutPart.Of(BrowserCommand.CopyPageLink))) holds.Add(Todays(BrowserCommand.CopyPageLink));
+        if (!placed.Contains(LayoutPart.Of(BrowserCommand.ShowSiteControls))) holds.Add(Todays(BrowserCommand.ShowSiteControls));
         return Piece with { Holds = holds };
     }
 
-    /// Today's button of `kind` at the field's end, the same each time it
-    /// is named, so an edit made to it stays attached to it.
-    private LayoutHeldButton Todays(LayoutPieceKind kind) =>
-        new(LayoutFixedIds.Held(Piece.Id, kind), kind, Leads: false, ShowsOnHover: false);
+    /// Today's button that runs `command` at the field's end, the same each
+    /// time it is named, so an edit made to it stays attached to it.
+    private LayoutHeldButton Todays(BrowserCommand command) =>
+        new(LayoutFixedIds.Held(Piece.Id, command), command, Leads: false, ShowsOnHover: false);
 
-    /// Each kind of one-cell command the layout places nowhere, standing or
-    /// held, while the field has room for another, in the editor's order.
-    public override IReadOnlyList<LayoutPieceKind> Offers(DeviceLayout layout) {
-        if (Held.Count >= MostHeld) return [];
-        var placed = layout.Pieces().SelectMany(piece => (piece.Holds ?? []).Select(held => held.Kind).Append(piece.Kind)).ToHashSet();
-        return [.. LayoutPieceGroup.All.SelectMany(group => group.Members).Where(kind => kind.FitsInField && !placed.Contains(kind))];
-    }
+    /// A command that may stand in a layout and this one places nowhere,
+    /// standing or held, while the field has room for another.
+    public override bool Takes(BrowserCommand command, DeviceLayout layout) =>
+        Held.Count < MostHeld && command.Button is not null && layout.Button(command) is null;
 
     /// The field holding `held` at the end it leads from, `index` places in
     /// among the buttons there: at its start counted from the edge, at its
@@ -94,21 +93,25 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
         return Piece with { Holds = holds };
     }
 
+    public override LayoutPiece Hiding(Guid id, bool hides) => Piece with {
+        Holds = [.. Held.Select(button => button.Id == id ? button with { Hides = hides && LayoutActionCell.MayHide(button.Command) } : button)]
+    };
+
     public override LayoutPiece Without(Guid id) => Piece with { Holds = [.. Held.Where(button => button.Id != id)] };
 
     /// A field asks through the button it holds for it, as today's does, and
     /// down a rail it shows none.
-    public override bool AsksForSite(bool inRail) => !inRail && (Piece.Holds is null || Held.Any(held => held.Kind.AsksForSite));
+    public override bool AsksForSite(bool inRail) => !inRail && (Piece.Holds is null || HoldsSiteControls);
 
-    /// No more than `MostHeld`, each a one-cell button no other names. Down
-    /// a rail the field is a button that shows none, so they count as
-    /// placed nowhere there.
-    internal override LayoutProblem? HeldProblem(LayoutPlace place, List<LayoutPieceKind> kinds, HashSet<Guid> identities) {
+    /// No more than `MostHeld`, each one no other names, that may stand in a
+    /// layout and hides only where it may. Down a rail the field is a button
+    /// that shows none, so they count as placed nowhere there.
+    internal override LayoutProblem? HeldProblem(LayoutPlace place, List<LayoutPart> parts, HashSet<Guid> identities) {
         if (Held.Count > MostHeld) return LayoutProblem.TooManyPieces;
         foreach (var held in Held) {
             if (!identities.Add(held.Id)) return LayoutProblem.RepeatedIdentity;
-            if (!held.Kind.FitsInField) return LayoutProblem.NoForm;
-            if (!place.InRail) kinds.Add(held.Kind);
+            if (held.Command.Button is null || (held.Hides && !LayoutActionCell.MayHide(held.Command))) return LayoutProblem.NoForm;
+            if (!place.InRail) parts.Add(LayoutPart.Of(held.Command));
         }
         return null;
     }

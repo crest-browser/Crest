@@ -55,7 +55,7 @@ struct BrowserLayoutEditorPieceContent: View {
             SpacePagerColorScheme(spaces: context.sidebar.availableSpaces, shown: context.model.browser.shownSpace)
         )
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(piece.kind.title))
+        .accessibilityLabel(Text(piece.part.title))
         .accessibilityAddTraits(session.selection == piece.id ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { session.selected = .piece(piece.id) }
         .accessibilityActions {

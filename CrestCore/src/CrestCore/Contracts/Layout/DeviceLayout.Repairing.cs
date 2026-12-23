@@ -15,18 +15,20 @@ public sealed partial record DeviceLayout {
     /// only once standing once, and every piece a layout keeps placed.
     internal DeviceLayout Repaired() {
         if (Problem() is null) return this;
-        HashSet<LayoutPieceKind> placed = [];
+        HashSet<LayoutPart> placed = [];
         var layout = this with { Regions = [.. LayoutEdge.All.Select(edge => Repaired(Region(edge), placed))] };
         layout = layout with { Corners = [.. Corners.Select(corner => layout.Repaired(corner, placed))] };
-        foreach (var kind in LayoutPieceKind.All.Where(kind => kind.IsRequired && !placed.Contains(kind))) layout = layout.Placing(kind);
+        foreach (var kind in LayoutPieceKind.All.Where(kind => kind.IsRequired && !placed.Contains(new(kind))))
+            layout = layout.Placing(new LayoutPiece(Guid.NewGuid(), kind, Units: 0, Grows: false));
         layout = layout.LeadingWithWindowButtons();
-        if (layout.Problem() == LayoutProblem.MissingSiteRoute) layout = layout.Placing(LayoutPieceKind.SiteControls);
+        if (layout.Problem() == LayoutProblem.MissingSiteRoute)
+            layout = layout.Placing(LayoutPiece.Running(Guid.NewGuid(), BrowserCommand.ShowSiteControls));
         return layout.Pruned();
     }
 
     /// `region` at a width or a depth it may keep, holding each of its items
-    /// as it may stand there, `placed` the kinds the layout holds so far.
-    private static LayoutRegion Repaired(LayoutRegion region, HashSet<LayoutPieceKind> placed) {
+    /// as it may stand there, `placed` the parts the layout holds so far.
+    private static LayoutRegion Repaired(LayoutRegion region, HashSet<LayoutPart> placed) {
         if (!region.Edge.IsSide) {
             var rows = region.Items.Select(item => item as LayoutRow ?? new LayoutRow(Guid.NewGuid(), [item])).ToList();
             var kept = rows.Take(LayoutEdge.MaximumBarRows).ToList();
@@ -42,7 +44,7 @@ public sealed partial record DeviceLayout {
     /// `corner`, which holds pieces only while it is one of its own between
     /// a wide side and a bar that are both open; its pieces go otherwise, as
     /// the pieces every layout keeps are placed again.
-    private LayoutCornerRegion Repaired(LayoutCornerRegion corner, HashSet<LayoutPieceKind> placed) {
+    private LayoutCornerRegion Repaired(LayoutCornerRegion corner, HashSet<LayoutPart> placed) {
         var side = Region(corner.Corner.Side);
         var stands = corner.Owner.HoldsPieces && side.IsOpen && !side.IsRail && Region(corner.Corner.Bar).IsOpen;
         if (!stands) return corner.Owner.HoldsPieces ? new(corner.Corner, LayoutCornerOwner.Side, []) : corner with { Items = [] };
@@ -50,29 +52,28 @@ public sealed partial record DeviceLayout {
         return corner with { Items = row.Items };
     }
 
-    private static LayoutRow Repaired(LayoutRow row, LayoutPlace place, HashSet<LayoutPieceKind> placed) => row with {
+    private static LayoutRow Repaired(LayoutRow row, LayoutPlace place, HashSet<LayoutPart> placed) => row with {
         Items = [.. row.Items.SelectMany(item => item is LayoutRow inner ? inner.Items : [item])
             .Select(item => Repaired(item, place, placed)).OfType<LayoutItem>().Take(LayoutRow.MaximumItems)]
     };
 
     /// `item` as it may stand at `place`, or null where it may not stand
     /// there at all, or stands elsewhere already and may stand only once.
-    private static LayoutItem? Repaired(LayoutItem item, LayoutPlace place, HashSet<LayoutPieceKind> placed) {
+    private static LayoutItem? Repaired(LayoutItem item, LayoutPlace place, HashSet<LayoutPart> placed) {
         if (item is LayoutRow row) return Repaired(row, place with { InSideColumn = false, InRow = true }, placed);
         if (item is not LayoutPiece piece) return item;
-        if (!piece.Kind.AllowsMany && placed.Contains(piece.Kind)) return null;
+        if (!piece.Kind.AllowsMany && piece.Parts.Any(placed.Contains)) return null;
         if (piece.Problem(place, [], []) is not null) {
             // Its options go before it does.
             piece = piece.Fitted(place);
             if (piece.Problem(place, [], []) is not null) return null;
         }
-        placed.Add(piece.Kind);
+        placed.UnionWith(piece.Parts);
         return piece;
     }
 
-    /// The layout with a new piece of `kind` where it first fits.
-    private DeviceLayout Placing(LayoutPieceKind kind) {
-        var piece = new LayoutPiece(Guid.NewGuid(), kind, Units: 0, Grows: false);
+    /// The layout with the new `piece` where it first fits.
+    private DeviceLayout Placing(LayoutPiece piece) {
         var problem = Problem();
         return Places(piece).Select(target => Moving(piece, target, LayoutEditFacts.Designed))
             .FirstOrDefault(candidate => candidate != this && candidate.Problem() != problem) ?? this;

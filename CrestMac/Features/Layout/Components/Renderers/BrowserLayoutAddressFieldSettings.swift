@@ -39,16 +39,17 @@ struct BrowserLayoutAddressFieldSettings: View {
     /// The buttons at one end of `field`, and a menu adding one of `offers`
     /// there, the buttons the core says it may still take.
     private func heldButtons(
-        _ holds: [LayoutHeldButton], leading: Bool, in field: LayoutPiece, offers: [LayoutPieceKind]
+        _ holds: [LayoutHeldButton], leading: Bool, in field: LayoutPiece, offers: [BrowserCommand]
     ) -> some View {
         VStack(alignment: .leading, spacing: CrestSpacing.small) {
             ForEach(holds.filter { $0.leads == leading }) { held in
                 heldRow(held)
             }
             Menu {
-                ForEach(offers, id: \.tag) { kind in
-                    Button(String(localized: kind.title), systemImage: kind.symbol) {
-                        editing.session.hold(kind, in: field, leads: leading)
+                ForEach(offers.map { BrowserLayoutPart($0) }, id: \.self) { part in
+                    Button(String(localized: part.title), systemImage: part.symbol) {
+                        guard let command = part.command else { return }
+                        editing.session.hold(command, in: field, leads: leading)
                     }
                 }
                 .crestMenuActionLabelStyle()
@@ -65,9 +66,9 @@ struct BrowserLayoutAddressFieldSettings: View {
     private func heldRow(_ held: LayoutHeldButton) -> some View {
         HStack(spacing: CrestSpacing.small) {
             Label {
-                Text(held.kind.title)
+                Text(held.part.title)
             } icon: {
-                Image(systemName: held.kind.symbol)
+                Image(systemName: held.part.symbol)
             }
             .fontWeight(.semibold)
             .lineLimit(1)
@@ -104,7 +105,7 @@ struct BrowserLayoutAddressFieldSettings: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .accessibilityLabel(Text("More for \(Text(held.kind.title))"))
+            .accessibilityLabel(Text("More for \(Text(held.part.title))"))
         }
     }
     /// What the address field shows and how it looks: the settings that were

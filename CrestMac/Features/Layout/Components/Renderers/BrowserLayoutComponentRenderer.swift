@@ -24,22 +24,22 @@ struct BrowserLayoutComponentSlot {
     let spansRows: Bool
 }
 
-/// A piece a row folded into its More menu: its kind, the window its row
+/// A piece a row folded into its More menu: what it is, the window its row
 /// stands in, and the window's commands a button runs.
 struct BrowserLayoutFoldedPiece {
-    let kind: LayoutPieceKind
+    let part: BrowserLayoutPart
     let context: BrowserLayoutPieceContext
     let commands: BrowserWindowCommands?
 
-    var title: String { String(localized: kind.title) }
+    var title: String { String(localized: part.title) }
 }
 
-/// A command's button as the editor's tray shows it: its kind and the
+/// A command's button as the editor's tray shows it: what it is and the
 /// window it draws in.
 struct BrowserLayoutComponentPicture {
     // MARK: - Variables
 
-    let kind: LayoutPieceKind
+    let part: BrowserLayoutPart
     let pieces: BrowserLayoutPieceContext
 
     /// The columns the button stands on across a bar.
@@ -47,14 +47,14 @@ struct BrowserLayoutComponentPicture {
 
     /// The button across a bar as a piece starts.
     @MainActor var sample: LayoutPiece {
-        kind.unsized(id: UUID(uuid: UUID_NULL)).sized(units: units)
+        part.unsized(id: UUID(uuid: UUID_NULL), cellID: UUID(uuid: UUID_NULL)).sized(units: units)
     }
 
     /// How wide the button draws across a bar.
     @MainActor var width: CGFloat { grid.span(units) }
 
     /// How many columns the button takes.
-    private var units: Int { kind.controlUnits ?? 1 }
+    private var units: Int { part.kind.controlUnits ?? 1 }
 }
 
 /// One kind of a layout's pieces as the Mac draws it. The core sizes,

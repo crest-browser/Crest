@@ -42,14 +42,14 @@ struct BrowserLayoutExtensionsList: View {
     private func header(_ list: LayoutExtensionsListPlacement) -> some View {
         Button(action: presentation.close) {
             ZStack(alignment: .leading) {
-                Text(LayoutPieceKind.extensions.title)
+                Text(BrowserCommand.listExtensions.title)
                     .font(CrestTypography.label.weight(.semibold))
                     .lineLimit(1)
                     .frame(width: CGFloat(list.titleWidth), alignment: .leading)
                     .offset(x: CGFloat(list.titleX))
                 if !region.form.isRail {
                     // Over the button itself, which the plate covers.
-                    Image(systemName: LayoutPieceKind.extensions.symbol)
+                    Image(systemName: BrowserCommand.listExtensions.symbol)
                         .frame(width: region.control.width, height: region.control.height)
                         .background {
                             RoundedRectangle(cornerRadius: CrestRadius.compact, style: .continuous)

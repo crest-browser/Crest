@@ -3,7 +3,7 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// Fits a row's pieces along the room it has. Room that holds nothing goes
-/// first, the last first; then pieces fold away in their kinds' order, those
+/// first, the last first; then pieces fold away in their own order, those
 /// the row's More menu offers before those it drops, from the row's end, and
 /// whatever the window keeps in view never folds. What is left narrows, each
 /// piece giving up room in proportion to what it may give, or else those
@@ -74,7 +74,7 @@ internal sealed class LayoutRowFit {
             if (LeastNeeded() <= width + Tolerance) break;
             if (!shown.Remove(index)) continue;
             folded.Add(index);
-            showsMore |= entries[index].Component.Kind.OffersMenuRow;
+            showsMore |= entries[index].Component.OffersMenuRow;
         }
         var widths = Widths(shown, width - (showsMore ? more + gap : 0));
         if (keepsInReach) Keep(widths, width - Math.Max(0, shown.Count - 1) * gap);
@@ -134,16 +134,16 @@ internal sealed class LayoutRowFit {
         foreach (var index in widths.Keys.ToList()) widths[index] *= scale;
     }
 
-    /// The order the row folds its pieces in: their kinds' order, then those
+    /// The order the row folds its pieces in: their own order, then those
     /// its More menu offers, then the rest, each from the row's end.
     private IEnumerable<int> FoldOrder() =>
         Enumerable.Range(0, entries.Count)
             .Where(index => entries[index].Shows && !keepsInView(entries[index].Component.Piece))
-            .OrderBy(index => Rank(entries[index].Component.Kind))
+            .OrderBy(index => Rank(entries[index].Component))
             .ThenByDescending(index => index);
 
-    private static int Rank(LayoutPieceKind kind) =>
-        kind.FoldPriority > 0 ? kind.FoldPriority : kind.OffersMenuRow ? int.MaxValue - 1 : int.MaxValue;
+    private static int Rank(LayoutComponent component) =>
+        component.FoldPriority > 0 ? component.FoldPriority : component.OffersMenuRow ? int.MaxValue - 1 : int.MaxValue;
 
     #endregion
 }

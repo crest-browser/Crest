@@ -25,7 +25,7 @@ struct BrowserLayoutEditorComponentTile: View {
 
     // MARK: - Variables
 
-    let kind: LayoutPieceKind
+    let part: BrowserLayoutPart
     let isPlaced: Bool
     let session: BrowserLayoutEditorSession
     let pieces: BrowserLayoutPieceContext
@@ -41,16 +41,16 @@ struct BrowserLayoutEditorComponentTile: View {
     /// changes, any component a layout may hold many of, or one it doesn't
     /// hold yet.
     private var takesMore: Bool {
-        editor != nil && (kind.allowsMany || !isPlaced)
+        editor != nil && (!part.standsOnce || !isPlaced)
     }
 
     /// Whether the layout already holds the one piece of the component it
     /// may.
-    private var isUsedUp: Bool { isPlaced && !kind.allowsMany }
+    private var isUsedUp: Bool { isPlaced && part.standsOnce }
 
     /// Whether the tile shows the component down a sidebar, rather than a
     /// command's button.
-    private var showsColumn: Bool { BrowserLayoutComponentSamples.standsInBothForms(kind) }
+    private var showsColumn: Bool { BrowserLayoutComponentSamples.standsInBothForms(part.kind) }
 
     /// The plate's shape, the canvas's.
     private var plate: RoundedRectangle {
@@ -76,7 +76,7 @@ struct BrowserLayoutEditorComponentTile: View {
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: showsColumn ? Self.columnHeight : Self.buttonHeight)
-            Text(kind.title)
+            Text(part.title)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(isUsedUp ? .secondary : .primary)
                 .lineLimit(1)
@@ -87,15 +87,15 @@ struct BrowserLayoutEditorComponentTile: View {
         .contentShape(Rectangle())
         .overlay {
             BrowserLayoutEditorTileGrip(
-                kind: kind, takesMore: takesMore, session: session, editor: editor,
+                part: part, takesMore: takesMore, session: session, editor: editor,
                 hoverChanged: { isHovering = $0 })
         }
         .animation(CrestMotion.hover, value: isHovering)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(kind.title))
+        .accessibilityLabel(Text(part.title))
         .accessibilityValue(isPlaced ? Text("In the layout") : Text(""))
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { if takesMore { session.add(kind) } }
+        .accessibilityAction { if takesMore { session.add(part) } }
     }
 
     /// The component on the Space's colours, down a sidebar or as a command's
@@ -105,11 +105,11 @@ struct BrowserLayoutEditorComponentTile: View {
         Group {
             if showsColumn {
                 BrowserLayoutComponentColumnSample(
-                    kind: kind, size: samples.columnSize(of: kind),
+                    kind: part.kind, size: samples.columnSize(of: part.kind),
                     room: CGSize(width: width, height: Self.columnHeight), pieces: pieces)
             } else {
                 BrowserLayoutComponentRegistry(
-                    kind, .picture(BrowserLayoutComponentPicture(kind: kind, pieces: pieces)))
+                    part.kind, .picture(BrowserLayoutComponentPicture(part: part, pieces: pieces)))
             }
         }
         .background { plate.fill(isHovering && takesMore ? CrestColor.hover : CrestColor.chromeSurface) }
@@ -130,7 +130,7 @@ extension BrowserLayoutEditorComponentTile: @MainActor Equatable {
     /// A tile is equal to one of the same component, placed alike, as wide,
     /// in the same editor: what it draws of the Space it reads itself.
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.kind == rhs.kind && lhs.isPlaced == rhs.isPlaced && lhs.session === rhs.session
+        lhs.part == rhs.part && lhs.isPlaced == rhs.isPlaced && lhs.session === rhs.session
             && (lhs.editor == nil) == (rhs.editor == nil) && lhs.width == rhs.width
     }
 }
@@ -145,7 +145,7 @@ private struct BrowserLayoutEditorTileGrip: NSViewRepresentable {
     final class Grip: NSView {
         // MARK: - Variables
 
-        var kind: LayoutPieceKind?
+        var part: BrowserLayoutPart?
         var takesMore = false
         var session: BrowserLayoutEditorSession?
         var editor: BrowserLayoutEditorContext?
@@ -186,7 +186,7 @@ private struct BrowserLayoutEditorTileGrip: NSViewRepresentable {
         }
 
         override func mouseDragged(with event: NSEvent) {
-            guard let press, let kind, let session, let editor, let window,
+            guard let press, let part, let session, let editor, let window,
                 hypot(event.locationInWindow.x - press.x, event.locationInWindow.y - press.y)
                     >= BrowserLayoutEditorTileGrip.liftDistance,
                 let start = session.point(press, in: window),
@@ -195,14 +195,14 @@ private struct BrowserLayoutEditorTileGrip: NSViewRepresentable {
             self.press = nil
             hoverChanged?(false)
             // Once lifted, the session follows the pointer to the release.
-            editor.lift(kind.unsized(id: UUID()), at: location, pressedAt: start)
+            editor.lift(part.unsized(id: UUID()), at: location, pressedAt: start)
             editor.move(to: location)
         }
 
         override func mouseUp(with event: NSEvent) {
             defer { press = nil }
-            guard press != nil, let kind, let session else { return }
-            session.add(kind)
+            guard press != nil, let part, let session else { return }
+            session.add(part)
         }
     }
 
@@ -213,7 +213,7 @@ private struct BrowserLayoutEditorTileGrip: NSViewRepresentable {
 
     // MARK: - Variables
 
-    let kind: LayoutPieceKind
+    let part: BrowserLayoutPart
     let takesMore: Bool
     let session: BrowserLayoutEditorSession
     let editor: BrowserLayoutEditorContext?
@@ -226,11 +226,11 @@ private struct BrowserLayoutEditorTileGrip: NSViewRepresentable {
     }
 
     func updateNSView(_ grip: Grip, context: Context) {
-        grip.kind = kind
+        grip.part = part
         grip.takesMore = takesMore
         grip.session = session
         grip.editor = editor
         grip.hoverChanged = hoverChanged
-        grip.toolTip = String(localized: kind.title)
+        grip.toolTip = String(localized: part.title)
     }
 }

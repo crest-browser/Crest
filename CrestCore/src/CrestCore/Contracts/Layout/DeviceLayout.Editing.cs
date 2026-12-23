@@ -39,9 +39,16 @@ public sealed partial record DeviceLayout {
     /// it, where it holds one, so a move changes nothing else of it. The
     /// layout stays as it is where it no longer has the target.
     internal DeviceLayout Moving(LayoutPiece piece, LayoutTarget target, LayoutEditFacts facts) {
-        var own = Pieces().FirstOrDefault(placed => placed.Id == piece.Id) is { } placed ? AsItStands(placed, facts) : piece;
+        var own = Pieces().FirstOrDefault(placed => placed.Id == piece.Id) is { } placed
+            ? AsItStands(placed, facts) : Holder(piece.Id)?.Held.Standing() ?? piece;
         return target.Receiving(own, Lifting(piece.Id, facts), facts, Standing(own, facts)) ?? this;
     }
+
+    /// The layout with the new `piece` where it first fits, as `check` finds,
+    /// or as it was where it fits nowhere.
+    internal DeviceLayout Adding(LayoutPiece piece, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+        Places(piece).Select(target => Moving(piece, target, facts))
+            .FirstOrDefault(candidate => candidate != this && check(candidate) is null) ?? this;
 
     /// `piece` naming the columns it takes where it stands narrower than its
     /// side, so it keeps its width where it goes: one that takes the width
@@ -80,10 +87,7 @@ public sealed partial record DeviceLayout {
     /// The layout without the piece `id`, and the piece it took: one the
     /// address field holds comes out of the field.
     internal (DeviceLayout Layout, LayoutPiece? Piece) Removing(Guid id) {
-        if (Holder(id) is var (field, held)) {
-            var piece = new LayoutPiece(held.Id, held.Kind, Units: 1, Grows: false);
-            return (Resizing(field.Component.Without(id)), piece);
-        }
+        if (Holder(id) is var (field, held)) return (Resizing(field.Component.Without(id)), held.Standing());
         return (Revising(piece => piece.Id == id ? null : piece), Pieces().FirstOrDefault(piece => piece.Id == id));
     }
 
@@ -95,15 +99,14 @@ public sealed partial record DeviceLayout {
         var standsAlone = Holder(id) is null;
         var taken = Pieces().FirstOrDefault(piece => piece.Id == id);
         var layout = Lifting(id, facts);
-        if (!standsAlone || taken is not { Kind.AsksForSite: true } || layout.Problem() != LayoutProblem.MissingSiteRoute)
+        if (!standsAlone || taken is not { IsSiteControls: true } || taken.Held(leads: false) is not { } held
+            || layout.Problem() != LayoutProblem.MissingSiteRoute)
             return layout;
         var shown = layout.Regions.Where(region => !region.IsRail).SelectMany(region => region.Items)
             .Concat(layout.Corners.SelectMany(corner => corner.Items));
         var field = shown.SelectMany(item => item.Pieces())
-            .FirstOrDefault(piece => piece.Component.Offers(layout).Contains(taken.Kind));
-        if (field is null) return layout;
-        LayoutHeldButton held = new(taken.Id, taken.Kind, Leads: false, ShowsOnHover: false);
-        return layout.Resizing(field.Component.Holding(held, int.MaxValue));
+            .FirstOrDefault(piece => piece.Component.Takes(held.Command, layout));
+        return field is null ? layout : layout.Resizing(field.Component.Holding(held, int.MaxValue));
     }
 
     /// The field that names `id` among the buttons it holds, and that button.
@@ -287,6 +290,15 @@ public sealed partial record DeviceLayout {
     /// `leads` and `showsOnHover` say, as the field sets it.
     internal DeviceLayout SettingHeld(Guid id, bool leads, bool showsOnHover) =>
         Holder(id) is var (field, _) ? Resizing(field.Component.Setting(id, leads, showsOnHover)) : this;
+
+    /// The layout with the button `id`, standing or held, leaving its row
+    /// while its command can't run when `hides`, where it may.
+    internal DeviceLayout HidingAction(Guid id, bool hides) {
+        if (Holder(id) is var (field, _)) return Resizing(field.Component.Hiding(id, hides));
+        return Pieces().FirstOrDefault(piece => piece.Id == id) is { Actions: { } actions } piece
+            ? Resizing(piece with { Actions = (actions with { Cells = [.. actions.Cells.Select(cell => cell with { Hides = hides })] }).Fitted() })
+            : this;
+    }
 
     /// The layout with the piece `id` hiding the Space's title when `hides`.
     internal DeviceLayout HidingTitle(Guid id, bool hides) =>

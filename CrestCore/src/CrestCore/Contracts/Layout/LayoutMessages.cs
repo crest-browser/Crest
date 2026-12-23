@@ -2,9 +2,18 @@ namespace CrestCore.Contracts;
 
 #region Records
 
-/// The kinds of button an address field may still take, in the editor's
-/// order.
-public sealed record FieldButtonOffers(IReadOnlyList<LayoutPieceKind> Kinds);
+/// The commands an address field may still take a button for, by section.
+public sealed record FieldButtonOffers(IReadOnlyList<BrowserCommand> Commands);
+
+/// Every action a layout may hold, by section, in the order people read them.
+public sealed record LayoutActionOffers(IReadOnlyList<LayoutActionSection> Sections);
+
+/// The actions of `Section` a layout may hold.
+public sealed record LayoutActionSection(CommandSection Section, IReadOnlyList<LayoutActionOffer> Actions);
+
+/// A button that runs `Command`, and the piece or held button of the layout
+/// that already does, or null where a person may still place it.
+public sealed record LayoutActionOffer(BrowserCommand Command, Guid? PlacedId);
 
 /// What the device's layout history holds: whether there is a change to
 /// take back, and one taken back to make again; and whether the layout is

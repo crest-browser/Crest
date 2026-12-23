@@ -28,15 +28,15 @@ struct BrowserLayoutExtensionsButton: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        let kind = LayoutPieceKind.extensions
-        Button(String(localized: kind.title), systemImage: kind.symbol) {
+        let command = BrowserCommand.listExtensions
+        Button(String(localized: command.title), systemImage: command.symbol) {
             presentation.toggle(from: frame, form: form)
         }
         .labelStyle(.iconOnly)
         .font(form.isHeld ? .system(size: BrowserTabTrailingControlMetrics.pointer.glyphSize, weight: .medium) : nil)
         .foregroundStyle(form.isHeld ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate, isSelected: presentation.phase.isListed))
-        .help(Text(kind.title))
+        .help(Text(command.title))
         .disabled(!offers)
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)

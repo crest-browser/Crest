@@ -2,9 +2,7 @@ import SwiftUI
 
 /// One button an address field holds, drawn for the page the field shows:
 /// the site's own buttons act on that page, so they draw here; every other
-/// command draws as its piece does in a bar, held in the field. Each command
-/// says what its held button is, so one the core adds fails to compile until
-/// the field draws it.
+/// command draws as its piece does in a bar, held in the field.
 struct SpaceSidebarAddressHeldButton: View, BrowserLayoutCommandDrawing {
     // MARK: - Variables
 
@@ -22,9 +20,7 @@ struct SpaceSidebarAddressHeldButton: View, BrowserLayoutCommandDrawing {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        if let command = held.kind.command {
-            command.button(drawnBy: self)
-        }
+        held.command.drawn(by: self)
     }
 
     // MARK: - Actions - The Site's Own Buttons
@@ -33,7 +29,7 @@ struct SpaceSidebarAddressHeldButton: View, BrowserLayoutCommandDrawing {
     /// so the popover open for one page never shows another's. On the page of
     /// a Space beside the shown one they only draw, as nothing asks from
     /// there.
-    @ViewBuilder func showSiteControls() -> some View {
+    @ViewBuilder func siteControls(_ command: BrowserCommand) -> some View {
         if let siteControl, pieces?.isBeside == true {
             BrowserSiteControlTrigger(
                 isPresented: .constant(false), blockedPopupNotice: siteControl.page.blockedPopupNotice)
@@ -44,32 +40,28 @@ struct SpaceSidebarAddressHeldButton: View, BrowserLayoutCommandDrawing {
         }
     }
 
-    @ViewBuilder func copyLink() -> some View {
-        if let page {
+    /// Copy Link copies the link of the page the field shows.
+    @ViewBuilder func plain(_ command: BrowserCommand) -> some View {
+        if command != .copyPageLink {
+            asPiece
+        } else if let page {
             BrowserAddressCopyURLButton(page: page)
         }
     }
 
     // MARK: - Actions - Commands as Their Pieces Draw Them
 
-    func goBack() -> some View { asPiece }
-    func goForward() -> some View { asPiece }
-    func reloadOrStop() -> some View { asPiece }
-    func toggleSidebar() -> some View { asPiece }
-    func openNewTab() -> some View { asPiece }
-    func toggleLibrary() -> some View { asPiece }
-    func showSpaceManager() -> some View { asPiece }
-    func showDownloads() -> some View { asPiece }
-    func sharePage() -> some View { asPiece }
-    func showArchive() -> some View { asPiece }
-    func showHistory() -> some View { asPiece }
-    func listExtensions() -> some View { asPiece }
+    func historyStep(_ command: BrowserCommand) -> some View { asPiece }
+    func reload(_ command: BrowserCommand) -> some View { asPiece }
+    func library(_ command: BrowserCommand) -> some View { asPiece }
+    func downloads(_ command: BrowserCommand) -> some View { asPiece }
+    func extensions(_ command: BrowserCommand) -> some View { asPiece }
 
     /// The command's piece, one cell, held in the field.
     @ViewBuilder private var asPiece: some View {
         if let pieces {
             BrowserLayoutPieceView(
-                piece: held.kind.unsized(id: held.id).sized(units: 1), form: .held, context: pieces)
+                piece: held.part.unsized(id: held.id, cellID: held.id).sized(units: 1), form: .held, context: pieces)
         }
     }
 }

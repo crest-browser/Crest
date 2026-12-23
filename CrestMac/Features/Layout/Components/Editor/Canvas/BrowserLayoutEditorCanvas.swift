@@ -386,15 +386,15 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     ) {
         let carried = session.drag?.piece.id
         // A preset, or the default layout, gives every piece a new identity:
-        // a piece of a kind the layout holds once keeps its cell, which
+        // a piece the layout holds once keeps its cell, which
         // glides to where it now stands, rather than fading out while a
         // twin fades in.
         let placed = Set(measure.frames.placements.map(\.piece.id))
         var spare = Self.spares(
             in: cells.keys.filter { !placed.contains($0) && $0 != carried && $0 != floating },
-            kinds: drawn.mapValues(\.piece.kind))
+            parts: drawn.mapValues(\.piece.part))
         for placement in measure.frames.placements where cells[placement.piece.id] == nil {
-            guard let old = spare.removeValue(forKey: placement.piece.kind) else { continue }
+            guard let old = spare.removeValue(forKey: placement.piece.part) else { continue }
             cells[placement.piece.id] = cells.removeValue(forKey: old)
             drawn[placement.piece.id] = drawn.removeValue(forKey: old)
         }
@@ -440,13 +440,13 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         }
     }
 
-    /// Of `ids` leaving the canvas, those of a kind a layout holds once, by
-    /// their kind.
-    private static func spares(in ids: [UUID], kinds: [UUID: LayoutPieceKind]) -> [LayoutPieceKind: UUID] {
-        var spares: [LayoutPieceKind: UUID] = [:]
+    /// Of `ids` leaving the canvas, those a layout holds once, by what they
+    /// are.
+    private static func spares(in ids: [UUID], parts: [UUID: BrowserLayoutPart]) -> [BrowserLayoutPart: UUID] {
+        var spares: [BrowserLayoutPart: UUID] = [:]
         for id in ids {
-            guard let kind = kinds[id], !kind.allowsMany else { continue }
-            spares[kind] = id
+            guard let part = parts[id], part.standsOnce else { continue }
+            spares[part] = id
         }
         return spares
     }
@@ -475,7 +475,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         cell.round(Self.plateRadius(of: piece.kind, in: form))
         // A button new files pile on draws their count over its corner, as
         // the sidebar draws it.
-        cell.clipsContent = piece.kind.command?.carriesNewFiles != true
+        cell.clipsContent = piece.part.command?.button?.view.carriesNewFiles != true
         cell.direction = layerDirection
         cells[piece.id] = cell
         drawn[piece.id] = drawing
@@ -695,7 +695,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             return
         }
         if let measure, let hit = measure.frames.heldButton(at: point, in: measure.plan) {
-            press = Press(id: hit.field.piece.id, point: point, held: hit.held.kind.unsized(id: hit.held.id))
+            press = Press(id: hit.field.piece.id, point: point, held: hit.held.part.unsized(id: hit.held.id))
             return
         }
         guard let placement = measure?.frames.placement(at: point) else { return }
@@ -790,7 +790,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         _ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?
     ) -> String {
         guard let placement = measure?.frames.placement(at: read(point)) else { return "" }
-        return String(localized: placement.piece.kind.title)
+        return String(localized: placement.piece.part.title)
     }
 
     private func location(of event: NSEvent) -> CGPoint {

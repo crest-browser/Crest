@@ -22,7 +22,18 @@ internal abstract class LayoutComponent {
     public LayoutPieceKind Kind => Piece.Kind;
 
     /// How it gives way where its row runs out of room.
-    public virtual LayoutSqueeze Squeeze => Kind.OffersMenuRow ? LayoutSqueeze.FoldsIntoMore : LayoutSqueeze.Drops;
+    public virtual LayoutSqueeze Squeeze => OffersMenuRow ? LayoutSqueeze.FoldsIntoMore : LayoutSqueeze.Drops;
+
+    /// The order its row folds it away in: lower first, and zero last of all.
+    public virtual int FoldPriority => Kind.FoldPriority;
+
+    /// Whether its row's More menu does what it does once the row folds it
+    /// away.
+    public virtual bool OffersMenuRow => Kind.Role.OffersMenuRow;
+
+    /// Whether it keeps its place in the window's corner as the sidebar that
+    /// leads with it comes and goes.
+    public virtual bool KeepsWindowCorner => Kind.KeepsWindowCorner;
 
     /// Its share of the room left over among the components that grow
     /// beside it.
@@ -157,13 +168,13 @@ internal abstract class LayoutComponent {
     #region Actions - Held Buttons
 
     /// The piece with today's buttons named, where it holds buttons and
-    /// names none of its own, `placed` the kinds the layout places itself.
+    /// names none of its own, `placed` the parts the layout places itself.
     /// One that holds no buttons stays as it is.
-    public virtual LayoutPiece Named(IReadOnlySet<LayoutPieceKind> placed, bool showsCopyLink) => Piece;
+    public virtual LayoutPiece Named(IReadOnlySet<LayoutPart> placed, bool showsCopyLink) => Piece;
 
-    /// The kinds of button it may still take in `layout`, in the editor's
-    /// order: none, for one that holds no buttons.
-    public virtual IReadOnlyList<LayoutPieceKind> Offers(DeviceLayout layout) => [];
+    /// Whether it may still take a button that runs `command` in `layout`:
+    /// never, for one that holds no buttons.
+    public virtual bool Takes(BrowserCommand command, DeviceLayout layout) => false;
 
     /// The piece holding `held` too, `index` places in from the edge it
     /// stands at among the buttons there, or after them. One that holds no
@@ -173,17 +184,21 @@ internal abstract class LayoutComponent {
     /// The piece with its button `id` set as `leads` and `showsOnHover` say.
     public virtual LayoutPiece Setting(Guid id, bool leads, bool showsOnHover) => Piece;
 
+    /// The piece with its button `id` leaving it while its command can't run
+    /// when `hides`, where that button may.
+    public virtual LayoutPiece Hiding(Guid id, bool hides) => Piece;
+
     /// The piece without its button `id`.
     public virtual LayoutPiece Without(Guid id) => Piece;
 
     /// Whether a page's prompts have a place to ask from it, standing down a
     /// rail when `inRail`.
-    public virtual bool AsksForSite(bool inRail) => Kind.AsksForSite;
+    public virtual bool AsksForSite(bool inRail) => Piece.IsSiteControls;
 
     /// The first rule the buttons it holds break, counting each into
-    /// `identities`, and into `kinds` where it shows them: one that holds
+    /// `identities`, and into `parts` where it shows them: one that holds
     /// no buttons holds none.
-    internal virtual LayoutProblem? HeldProblem(LayoutPlace place, List<LayoutPieceKind> kinds, HashSet<Guid> identities) =>
+    internal virtual LayoutProblem? HeldProblem(LayoutPlace place, List<LayoutPart> parts, HashSet<Guid> identities) =>
         Piece.Holds is { Count: > 0 } ? LayoutProblem.NoForm : null;
 
     #endregion

@@ -35,13 +35,20 @@ internal sealed record StoredDeviceLayout(DeviceLayout? Layout, DeviceLayoutItem
 /// save keeps its bytes under `replaced`. A customized layout that breaks
 /// this build's rules, as one another build made may, is repaired instead.
 ///
-/// An item whose kind this build does not know is read as a kept item. Each
-/// stored edge, row and piece a save keeps holds what a later build added to
-/// it, and so does one a save left out and a later one gives back. An edge
-/// this build does not know stays as the store held it. A layout that follows
-/// today's settings leaves the stored edges alone, so a reset can be taken
-/// back. A corner a layout gives away from its side is kept the same way,
-/// under `corners`.
+/// An item whose kind this build does not know is read as a kept item, and
+/// so is a piece of actions this build can't read whole: one that splits its
+/// buttons, holds more of them than this build does, or gives a command a
+/// value. A button whose command this build does not know keeps its piece
+/// where it stands, and its command's name. Earlier builds made each button a
+/// kind of piece of its own, under a name its command still answers to; one is
+/// read as the action it runs, and written as one.
+///
+/// Each stored edge, row and piece a save keeps holds what a later build
+/// added to it, and so does one a save left out and a later one gives back.
+/// An edge this build does not know stays as the store held it. A layout that
+/// follows today's settings leaves the stored edges alone, so a reset can be
+/// taken back. A corner a layout gives away from its side is kept the same
+/// way, under `corners`.
 internal static class DeviceLayoutDocument {
     #region Static Variables
 
@@ -74,6 +81,11 @@ internal static class DeviceLayoutDocument {
     private const string HoldsKey = "holds";
     private const string LeadsKey = "leads";
     private const string OnHoverKey = "onHover";
+    private const string CellsKey = "cells";
+    private const string CommandKey = "command";
+    private const string ArgumentKey = "argument";
+    private const string HidesKey = "hides";
+    private const string SplitKey = "split";
 
     /// The deepest a document of this build's shape may nest.
     private const int MaximumDepth = 512;
@@ -179,9 +191,9 @@ internal static class DeviceLayoutDocument {
     }
 
     /// One stored item: a row, which holds a row and no kind, a piece of a
-    /// kind this build knows, or a kept item, which is noted with what the
-    /// store holds for it. A piece or kept item nested too deep to move into
-    /// a row is damaged.
+    /// kind this build knows, an earlier build's button, or a kept item, which
+    /// is noted with what the store holds for it. A piece or kept item nested
+    /// too deep to move into a row is damaged.
     private static LayoutItem Item(Guid id, JsonObject item, HashSet<Guid> identities, Dictionary<Guid, string> kept,
         Dictionary<Guid, string> records) {
         if (item.ContainsKey(RowKey)) {
@@ -191,7 +203,10 @@ internal static class DeviceLayoutDocument {
             return row;
         }
         if (Text(item[KindKey]) is not { } name || Depth(item) > MaximumItemDepth) throw new DamagedLayoutException();
-        if (LayoutPieceKind.Named(name) is not { } kind) {
+        // A name no kind has may be an earlier build's button.
+        var kind = LayoutPieceKind.Named(name) ?? LayoutPieceKind.Actions;
+        var actions = kind == LayoutPieceKind.Actions ? Actions(id, item) : null;
+        if (kind == LayoutPieceKind.Actions && (actions is null || actions.Cells.Any(cell => !identities.Add(cell.Id)))) {
             kept[id] = item.ToJsonString();
             return new LayoutKeptItem(id);
         }
@@ -212,21 +227,59 @@ internal static class DeviceLayoutDocument {
         var holds = item[HoldsKey] is null ? null : Held(item[HoldsKey], identities);
         records[id] = item.ToJsonString();
         return new LayoutPiece(id, kind, (int)units, grows, (int)breadth, (int)weight, holds, (int)lead, startsLine, hidesTitle, keepsRoom,
-            limitsPins, iconSize);
+            limitsPins, iconSize, actions);
     }
 
-    /// The buttons a stored piece holds. A button whose kind this build does
-    /// not know is left out, and the piece's record keeps it.
+    /// The buttons the stored piece `id` of actions runs, or an earlier
+    /// build's one, whose command its kind names; null where this build can't
+    /// read them whole.
+    private static LayoutActions? Actions(Guid id, JsonObject item) {
+        if (Text(item[KindKey]) != LayoutPieceKind.Actions.Name)
+            return Button(item) is { } command ? new([new(LayoutFixedIds.Cell(id), command, Hides: false)]) : null;
+        if (item[SplitKey] is not null || item[CellsKey] is not JsonArray { Count: > 0 and <= LayoutActions.MaximumCells } stored) return null;
+        List<LayoutActionCell> cells = [];
+        foreach (var node in stored) {
+            if (node is not JsonObject cell || !Guid.TryParse(Text(cell[IdKey]), out var cellId) || Text(cell[CommandKey]) is null
+                || Hides(cell) is not { } hides)
+                return null;
+            var command = Runs(cell);
+            if (command is not null && cell[ArgumentKey] is not null) return null;
+            cells.Add(new(cellId, command, hides));
+        }
+        return new(cells);
+    }
+
+    /// The command a stored button runs, an earlier build's own piece or one
+    /// a field holds, or null where this build does not know it, or a value or
+    /// a setting the button gives it.
+    private static BrowserCommand? Button(JsonObject button) {
+        if (Text(button[KindKey]) == LayoutPieceKind.Actions.Name)
+            return button[ArgumentKey] is null && Hides(button) is not null ? Runs(button) : null;
+        return LayoutPieceKind.Named(Text(button[KindKey])) is null ? Standing(Text(button[KindKey])) : null;
+    }
+
+    /// The command `button` names, or null for one this build does not know.
+    private static BrowserCommand? Runs(JsonObject button) => Standing(Text(button[CommandKey]));
+
+    /// The command stored as `name` that may stand in a layout.
+    private static BrowserCommand? Standing(string? name) => BrowserCommand.Named(name) is { Button: not null } command ? command : null;
+
+    /// Whether a stored button leaves its row while its command can't run, or
+    /// null where that reads as neither.
+    private static bool? Hides(JsonObject button) => button[HidesKey] is null ? false : Boolean(button[HidesKey]);
+
+    /// The buttons a stored piece holds. A button whose command this build
+    /// does not know is left out, and the piece's record keeps it.
     private static List<LayoutHeldButton> Held(JsonNode? node, HashSet<Guid> identities) {
         if (node is not JsonArray array) throw new DamagedLayoutException();
         List<LayoutHeldButton> held = [];
         foreach (var entry in array) {
             if (entry is not JsonObject button || !Guid.TryParse(Text(button[IdKey]), out var id) || !identities.Add(id)
-                || Text(button[KindKey]) is not { } name)
+                || Text(button[KindKey]) is null)
                 throw new DamagedLayoutException();
             var leads = button[LeadsKey] is null ? false : Boolean(button[LeadsKey]) ?? throw new DamagedLayoutException();
             var onHover = button[OnHoverKey] is null ? false : Boolean(button[OnHoverKey]) ?? throw new DamagedLayoutException();
-            if (LayoutPieceKind.Named(name) is { } kind) held.Add(new(id, kind, leads, onHover));
+            if (Button(button) is { } command) held.Add(new(id, command, leads, onHover, Hides(button) == true));
         }
         return held;
     }
@@ -329,7 +382,7 @@ internal static class DeviceLayoutDocument {
         };
 
     private static JsonObject PieceNode(LayoutPiece piece, Dictionary<Guid, JsonObject> storedItems, DeviceLayoutItems held) {
-        var node = Stored(piece.Id, storedItems, held, was => !was.ContainsKey(RowKey) && Text(was[KindKey]) == piece.Kind.Name);
+        var node = Stored(piece.Id, storedItems, held, was => !was.ContainsKey(RowKey) && IsStored(piece, was));
         node[IdKey] = piece.Id.ToString();
         node[KindKey] = piece.Kind.Name;
         node[UnitsKey] = piece.Units;
@@ -349,12 +402,43 @@ internal static class DeviceLayoutDocument {
         else node.Remove(IconSizeKey);
         node[WeightKey] = piece.Weight;
         HeldNodes(node, piece.Holds);
+        if (piece.Actions is { } actions) CellNodes(node, actions);
         return node;
     }
 
+    /// Whether `was` is what the store held for `piece`: a piece of its kind,
+    /// or of actions, one that runs the same, as an earlier build may have
+    /// kept it.
+    private static bool IsStored(LayoutPiece piece, JsonObject was) => piece.Actions is { } actions
+        ? Actions(piece.Id, was) is { } stored && stored.Cells.Select(cell => (cell.Id, cell.Command))
+            .SequenceEqual(actions.Cells.Select(cell => (cell.Id, cell.Command)))
+        : Text(was[KindKey]) == piece.Kind.Name;
+
+    /// Writes the buttons a piece of actions runs into its `node`, each over
+    /// the stored one of the same identity. One whose command this build does
+    /// not know keeps what the store holds for it.
+    private static void CellNodes(JsonObject node, LayoutActions actions) {
+        var stored = node[CellsKey] is JsonArray was ? was.OfType<JsonObject>().ToList() : [];
+        JsonArray nodes = [];
+        foreach (var cell in actions.Cells) {
+            var match = stored.FirstOrDefault(button => Guid.TryParse(Text(button[IdKey]), out var id) && id == cell.Id);
+            var button = match is null ? [] : (JsonObject)match.DeepClone();
+            button[IdKey] = cell.Id.ToString();
+            if (cell.Command is { } command) button[CommandKey] = command.Name;
+            HidesNode(button, cell.Hides);
+            nodes.Add((JsonNode)button);
+        }
+        node[CellsKey] = nodes;
+    }
+
+    private static void HidesNode(JsonObject button, bool hides) {
+        if (hides) button[HidesKey] = true;
+        else button.Remove(HidesKey);
+    }
+
     /// Writes the buttons a piece holds into its `node`, each over the stored
-    /// one of the same identity and kind, after which the stored buttons of
-    /// kinds this build does not know stay. A piece that names none leaves
+    /// one of the same identity and command, after which the stored buttons
+    /// whose command this build does not know stay. A piece that names none leaves
     /// the field as today's settings make it.
     private static void HeldNodes(JsonObject node, IReadOnlyList<LayoutHeldButton>? holds) {
         var stored = node[HoldsKey] is JsonArray was ? was.OfType<JsonObject>().ToList() : [];
@@ -364,15 +448,17 @@ internal static class DeviceLayoutDocument {
         }
         JsonArray nodes = [];
         foreach (var held in holds) {
-            var match = stored.FirstOrDefault(button => Text(button[IdKey]) == held.Id.ToString() && Text(button[KindKey]) == held.Kind.Name);
+            var match = stored.FirstOrDefault(button => Text(button[IdKey]) == held.Id.ToString() && Button(button) == held.Command);
             var button = match is null ? [] : (JsonObject)match.DeepClone();
             button[IdKey] = held.Id.ToString();
-            button[KindKey] = held.Kind.Name;
+            button[KindKey] = LayoutPieceKind.Actions.Name;
+            button[CommandKey] = held.Command.Name;
             button[LeadsKey] = held.Leads;
             button[OnHoverKey] = held.ShowsOnHover;
+            HidesNode(button, held.Hides);
             nodes.Add((JsonNode)button);
         }
-        foreach (var button in stored.Where(button => LayoutPieceKind.Named(Text(button[KindKey])) is null))
+        foreach (var button in stored.Where(button => Button(button) is null))
             nodes.Add(button.DeepClone());
         node[HoldsKey] = nodes;
     }

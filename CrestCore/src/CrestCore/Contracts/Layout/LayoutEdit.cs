@@ -92,13 +92,17 @@ public sealed record MoveLayoutPiece(LayoutPiece Piece, LayoutTarget Target) : L
 /// the top bar's last row, the sidebar's first row and column, then every
 /// other edge. The layout stays as it was where it fits nowhere.
 public sealed record AddLayoutPiece(LayoutPieceKind Kind, Guid Id) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) {
-        // No size a place allows, so wherever it lands it starts at that
-        // place's standard size.
-        var piece = new LayoutPiece(Id, Kind, Units: 0, Grows: false);
-        return layout.Places(piece).Select(target => layout.Moving(piece, target, facts))
-            .FirstOrDefault(candidate => candidate != layout && check(candidate) is null) ?? layout;
-    }
+    // No size a place allows, so wherever it lands it starts at that place's
+    // standard size.
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.Adding(new LayoutPiece(Id, Kind, Units: 0, Grows: false), facts, check);
+}
+
+/// A new button that runs `Command`, identified `Id`, where it first fits, as
+/// `AddLayoutPiece` finds it.
+public sealed record AddLayoutAction(BrowserCommand Command, Guid Id) : LayoutEdit {
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.Adding(LayoutPiece.Running(Id, Command), facts, check);
 }
 
 /// The piece `Id` taken out of the layout; one the address field holds
@@ -134,12 +138,12 @@ public sealed record ShareLayoutRoom(Guid Id, Guid OtherId, LayoutShare Share) :
         layout.Weighing(Id, Share.Weight).Weighing(OtherId, Share.OtherWeight);
 }
 
-/// A new button of `Kind`, identified `Id`, held by the address field
-/// `FieldId` at its start when `Leads`, or else at its end, nearest the
+/// A new button that runs `Command`, identified `Id`, held by the address
+/// field `FieldId` at its start when `Leads`, or else at its end, nearest the
 /// address, where it keeps its room.
-public sealed record HoldLayoutButton(Guid FieldId, LayoutPieceKind Kind, Guid Id, bool Leads) : LayoutEdit {
+public sealed record HoldLayoutButton(Guid FieldId, BrowserCommand Command, Guid Id, bool Leads) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.Moving(new LayoutPiece(Id, Kind, Units: 1, Grows: false), new LayoutFieldTarget(FieldId, Leads, Leads ? int.MaxValue : 0), facts);
+        layout.Moving(LayoutPiece.Running(Id, Command), new LayoutFieldTarget(FieldId, Leads, Leads ? int.MaxValue : 0), facts);
 }
 
 /// The button `Id` an address field holds standing at the field's start
@@ -149,6 +153,14 @@ public sealed record HoldLayoutButton(Guid FieldId, LayoutPieceKind Kind, Guid I
 public sealed record SetLayoutHeldButton(Guid Id, bool Leads, bool ShowsOnHover) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.SettingHeld(Id, Leads, ShowsOnHover);
+}
+
+/// The button `Id`, standing or held by an address field, leaving its row
+/// while its command can't run when `Hides`, or dimming there again. The Site
+/// Controls always show, since a page's prompts ask from them.
+public sealed record HideLayoutAction(Guid Id, bool Hides) : LayoutEdit {
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.HidingAction(Id, Hides);
 }
 
 /// The open tabs `Id` standing without the shown Space's title over them

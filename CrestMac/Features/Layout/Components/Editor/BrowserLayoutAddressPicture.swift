@@ -27,7 +27,7 @@ struct BrowserLayoutAddressPicture: View {
             } trailingAccessory: {
                 EmptyView()
             } heldButton: { button in
-                Image(systemName: button.held.kind.symbol)
+                Image(systemName: button.held.part.symbol)
                     .font(.system(size: BrowserTabTrailingControlMetrics.pointer.glyphSize, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(

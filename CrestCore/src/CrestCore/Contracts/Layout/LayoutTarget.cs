@@ -170,8 +170,8 @@ public sealed record LayoutFieldTarget(Guid FieldId, bool Leads, int Index) : La
     #region Actions - Placing
 
     internal override DeviceLayout? Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, LayoutStanding stood) {
-        if (layout.Pieces().FirstOrDefault(placed => placed.Id == FieldId) is not { } field) return null;
-        return layout.Resizing(field.Component.Holding(new LayoutHeldButton(piece.Id, piece.Kind, Leads, ShowsOnHover: false), Index));
+        if (layout.Pieces().FirstOrDefault(placed => placed.Id == FieldId) is not { } field || piece.Held(Leads) is not { } held) return null;
+        return layout.Resizing(field.Component.Holding(held, Index));
     }
 
     #endregion

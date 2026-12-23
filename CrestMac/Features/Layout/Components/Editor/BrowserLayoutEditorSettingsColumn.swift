@@ -116,8 +116,8 @@ struct BrowserLayoutEditorSettingsColumn: View {
         let placement = session.frames.placement(of: piece.id)
         let span = placement?.span
         header(
-            symbol: piece.kind.symbol, title: piece.kind.title, detail: Text(place.holder),
-            summary: Text(piece.kind.summary))
+            symbol: piece.part.symbol, title: piece.part.title, detail: Text(place.holder),
+            summary: Text(piece.part.summary))
         // Pins may hold a size's floor up to the most it takes; the size
         // still shows, to say so.
         let sizes = { (span: LayoutSpan) in span.maximum > span.minimum || placement?.holdsPins == true }
@@ -276,7 +276,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            note(Text("Of the room left beside \(Text(other.kind.title))."))
+            note(Text("Of the room left beside \(Text(other.part.title))."))
         }
     }
 

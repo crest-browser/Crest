@@ -61,14 +61,16 @@ public sealed class DeviceLayoutTests {
                 LayoutPieceKind.OpenTabs, piece => piece with { Weight = 3 });
             // The field holds Back at its start and, at its end, the Site Controls and Copy Link on hover.
             LayoutHeldButton[] holds = [
-                new(Guid.NewGuid(), LayoutPieceKind.Back, Leads: true, ShowsOnHover: false),
-                new(Guid.NewGuid(), LayoutPieceKind.SiteControls, Leads: false, ShowsOnHover: false),
-                new(Guid.NewGuid(), LayoutPieceKind.CopyLink, Leads: false, ShowsOnHover: true)
+                new(Guid.NewGuid(), BrowserCommand.Back, Leads: true, ShowsOnHover: false),
+                new(Guid.NewGuid(), BrowserCommand.ShowSiteControls, Leads: false, ShowsOnHover: false),
+                new(Guid.NewGuid(), BrowserCommand.CopyPageLink, Leads: false, ShowsOnHover: true)
             ];
             var holding = WithPiece(sized, LayoutPieceKind.AddressField, piece => piece with { Holds = holds });
             // A button the field holds is placed: the layout may not place it again.
             Assert.Equal(LayoutProblem.RepeatedPiece, holding.Problem());
-            holding = WithPiece(holding, LayoutPieceKind.Back, piece => piece with { Kind = LayoutPieceKind.Downloads });
+            var placedBack = holding.Pieces().Single(piece => piece.Parts.Contains(LayoutPart.Of(BrowserCommand.Back)));
+            holding = WithPiece(holding, LayoutPieceKind.Actions, piece =>
+                piece.Id == placedBack.Id ? LayoutPiece.Running(piece.Id, BrowserCommand.ShowDownloads) : piece);
             customized = Layout(app.Send(new ReviseDeviceLayout(holding, onTop.Revision)));
             Assert.Equal(2, customized.Pieces().Single(piece => piece.Kind == LayoutPieceKind.PinnedTabs).Breadth);
             Assert.Equal(holds, customized.Pieces().Single(piece => piece.Kind == LayoutPieceKind.AddressField).Holds);
@@ -123,8 +125,8 @@ public sealed class DeviceLayoutTests {
                 Assert.All(LayoutPieceKind.All.Where(kind => kind.IsRequired), kind => Assert.Contains(kind, kinds));
                 // A piece the preset places again stays the same piece, so a
                 // window moves it rather than making it again.
-                var before = shown.Pieces().GroupBy(piece => piece.Kind).ToDictionary(group => group.Key, group => group.First().Id);
-                Assert.All(applied.Pieces().Where(piece => before.ContainsKey(piece.Kind)).GroupBy(piece => piece.Kind),
+                var before = shown.Pieces().GroupBy(piece => piece.Parts.Single()).ToDictionary(group => group.Key, group => group.First().Id);
+                Assert.All(applied.Pieces().Where(piece => before.ContainsKey(piece.Parts.Single())).GroupBy(piece => piece.Parts.Single()),
                     group => Assert.Equal(before[group.Key], group.First().Id));
             }
         }
@@ -160,7 +162,7 @@ public sealed class DeviceLayoutTests {
         var side = spacerFirst.Region(LayoutEdge.Leading);
         var moved = spacerFirst with {
             Regions = [.. spacerFirst.Regions.Select(region => region.Edge == LayoutEdge.Leading
-                ? region with { Items = [new LayoutRow(Guid.NewGuid(), [new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.NewTab, 1, false)]), .. side.Items] }
+                ? region with { Items = [new LayoutRow(Guid.NewGuid(), [LayoutPiece.Running(Guid.NewGuid(), BrowserCommand.NewTab)]), .. side.Items] }
                 : region)]
         };
         Assert.Equal(LayoutProblem.WindowButtonsPlace, app.Query(new CheckDeviceLayout(moved)).Problem);
@@ -201,10 +203,10 @@ public sealed class DeviceLayoutTests {
 
             // Only a corner of its own holds pieces, between an open side and
             // an open bar.
-            var held = kept with { Corners = [.. kept.Corners, new(LayoutCorner.BottomTrailing, LayoutCornerOwner.Bar, [new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.NewTab, 1, false)])] };
+            var held = kept with { Corners = [.. kept.Corners, new(LayoutCorner.BottomTrailing, LayoutCornerOwner.Bar, [LayoutPiece.Running(Guid.NewGuid(), BrowserCommand.NewTab)])] };
             Assert.Equal(LayoutProblem.CornerPlace, app.Query(new CheckDeviceLayout(held)).Problem);
             var beside = kept with {
-                Corners = [.. kept.Corners, new(LayoutCorner.TopTrailing, LayoutCornerOwner.Own, [new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.NewTab, 1, false)])]
+                Corners = [.. kept.Corners, new(LayoutCorner.TopTrailing, LayoutCornerOwner.Own, [LayoutPiece.Running(Guid.NewGuid(), BrowserCommand.NewTab)])]
             };
             Assert.Equal(LayoutProblem.CornerPlace, app.Query(new CheckDeviceLayout(beside)).Problem);
 
@@ -347,15 +349,19 @@ public sealed class DeviceLayoutTests {
         var first = row["row"]!.AsArray()[0]!.AsObject();
         first["glow"] = true;
         row["row"]!.AsArray().Add(new JsonObject { ["id"] = weather.ToString(), ["kind"] = "weather", ["city"] = "Lisbon" });
-        row["row"]!.AsArray().First(piece => (string?)piece!["kind"] == "back")!["hint"] = "hold";
+        row["row"]!.AsArray().First(Runs(BrowserCommand.Back))!["hint"] = "hold";
         var top = document["regions"]!.AsArray().First(region => (string?)region!["edge"] == "top")!["items"]!.AsArray();
         top[^1]!["label"] = "bar";
         top[^1]!["row"]!.AsArray()[0]!["glow"] = true;
         document["regions"]!.AsArray().Add(new JsonObject { ["edge"] = "notch", ["items"] = new JsonArray() });
         StoreLayout(directory, document.ToJsonString());
-        var back = DeviceLayoutDocument.Read(StoredLayout(directory)).Layout!.Pieces().First(piece => piece.Kind == LayoutPieceKind.Back).Id;
+        var back = DeviceLayoutDocument.Read(StoredLayout(directory)).Layout!.Pieces().First(piece => piece.Parts.Contains(LayoutPart.Of(BrowserCommand.Back))).Id;
         return (weather, back);
     }
+
+    /// Whether a stored item is the button that runs `command`.
+    private static Func<JsonNode?, bool> Runs(BrowserCommand command) =>
+        item => (string?)item!["cells"]?[0]!["command"] == command.Name;
 
     private static void AssertLaterBuildKept(string stored, Guid weather) {
         var document = JsonNode.Parse(stored)!.AsObject();
@@ -367,7 +373,7 @@ public sealed class DeviceLayoutTests {
         Assert.True((bool?)row["row"]!.AsArray()[0]!["glow"]);
         var kept = Assert.Single(row["row"]!.AsArray(), item => (string?)item!["id"] == weather.ToString())!;
         Assert.Equal("Lisbon", (string?)kept["city"]);
-        Assert.Equal("hold", (string?)row["row"]!.AsArray().First(piece => (string?)piece!["kind"] == "back")!["hint"]);
+        Assert.Equal("hold", (string?)row["row"]!.AsArray().First(Runs(BrowserCommand.Back))!["hint"]);
         var top = document["regions"]!.AsArray().First(region => (string?)region!["edge"] == "top")!["items"]!.AsArray();
         Assert.Equal("bar", (string?)top[^1]!["label"]);
         Assert.True((bool?)top[^1]!["row"]!.AsArray()[0]!["glow"]);
@@ -387,6 +393,62 @@ public sealed class DeviceLayoutTests {
         }
         AssertLaterBuildKept(StoredLayout(directory), weather);
         Assert.Equal(300, DeviceLayoutDocument.Read(StoredLayout(directory)).Layout!.Region(LayoutEdge.Leading).Extent);
+    }
+
+    [Fact]
+    public void ASaveKeepsALaterBuildsSplitValueAndCommandOfAButton() {
+        using var directory = new StorageDirectory();
+        SeedLaterBuild(directory);
+        JsonObject Actions(params JsonNode[] cells) =>
+            new() { ["id"] = Guid.NewGuid().ToString(), ["kind"] = "actions", ["units"] = 1, ["cells"] = new JsonArray(cells) };
+        JsonObject Cell(string command) => new() { ["id"] = Guid.NewGuid().ToString(), ["command"] = command };
+        var (later, split, valued) = (Actions(Cell("foldTime")), Actions(Cell("printPage"), Cell("exportPDF")), Actions(Cell("printPage")));
+        later["cells"]![0]!["argument"] = "noon";
+        later["cells"]![0]!["hides"] = true;
+        split["split"] = "stacked";
+        valued["cells"]![0]!["argument"] = "color";
+        var held = new JsonObject {
+            ["id"] = Guid.NewGuid().ToString(),
+            ["kind"] = "actions",
+            ["command"] = "foldTime",
+            ["leads"] = true,
+            ["onHover"] = false
+        };
+        // As an earlier build kept the field's own.
+        var siteControls = new JsonObject {
+            ["id"] = Guid.NewGuid().ToString(),
+            ["kind"] = "siteControls",
+            ["leads"] = false,
+            ["onHover"] = false
+        };
+        var document = JsonNode.Parse(StoredLayout(directory))!.AsObject();
+        var items = document["regions"]!.AsArray();
+        var row = items.First(region => (string?)region!["edge"] == "top")!["items"]!.AsArray()[^1]!["row"]!.AsArray();
+        foreach (var piece in new[] { later, split, valued }) row.Add(piece.DeepClone());
+        var field = items.SelectMany(region => region!["items"]!.AsArray()).SelectMany(item => item!["row"] is JsonArray inner ? inner.ToArray() : [item])
+            .First(piece => (string?)piece!["kind"] == "addressField")!;
+        field["holds"] = new JsonArray(siteControls, held.DeepClone());
+        StoreLayout(directory, document.ToJsonString());
+        {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            var shown = Layout(app.Send(new AdoptDeviceLayout()));
+            // The later command keeps its button in the row, as one this build can't name.
+            Assert.True(shown.IsCustomized);
+            Assert.Null(shown.Problem());
+            var placed = ((LayoutRow)shown.Region(LayoutEdge.Top).Items[^1]).Items;
+            var cell = Assert.Single(placed.OfType<LayoutPiece>().SelectMany(piece => piece.Actions?.Cells ?? []));
+            Assert.Null(cell.Command);
+            Assert.True(cell.Hides);
+            Assert.Equal([(string)split["id"]!, (string)valued["id"]!], placed.OfType<LayoutKeptItem>().Select(item => item.Id.ToString()));
+            app.Send(new ReviseDeviceLayout(WithLeading(shown, region => region with { Extent = 300 }), shown.Revision));
+        }
+        var saved = JsonNode.Parse(StoredLayout(directory))!["regions"]!.AsArray();
+        var kept = saved.First(region => (string?)region!["edge"] == "top")!["items"]!.AsArray()[^1]!["row"]!.AsArray();
+        Assert.True(JsonNode.DeepEquals(later["cells"], kept.Single(piece => (string?)piece!["id"] == (string?)later["id"])!["cells"]));
+        Assert.True(JsonNode.DeepEquals(split, kept.Single(piece => (string?)piece!["id"] == (string?)split["id"])));
+        Assert.True(JsonNode.DeepEquals(valued, kept.Single(piece => (string?)piece!["id"] == (string?)valued["id"])));
+        Assert.Contains(held.ToJsonString(), StoredLayout(directory), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -419,7 +481,7 @@ public sealed class DeviceLayoutTests {
                 Regions = [.. current.Regions.Select(region => region with {
                     Items = [.. region.Items.Select(item => item is LayoutRow row
                         ? row with { Items = [.. row.Items.Select(inner => inner.Id == back ? new LayoutKeptItem(back) : inner.Id == weather
-                            ? new LayoutPiece(weather, LayoutPieceKind.Back, 1, false) : inner)] }
+                            ? LayoutPiece.Running(weather, BrowserCommand.Back) : inner)] }
                         : item)]
                 })]
             };
@@ -517,9 +579,9 @@ public sealed class DeviceLayoutTests {
         var noBottom = shown with { Regions = [.. shown.Regions.Where(region => region.Edge != LayoutEdge.Bottom)] };
         Assert.Equal(LayoutProblem.MissingEdge, app.Query(new CheckDeviceLayout(noBottom)).Problem);
 
-        var growingWidget = WithTopRow(shown, new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.Share, 2, true));
+        var growingWidget = WithTopRow(shown, LayoutPiece.Running(Guid.NewGuid(), BrowserCommand.SharePage) with { Units = 2, Grows = true });
         Assert.Equal(LayoutProblem.SizeOutOfRange, app.Query(new CheckDeviceLayout(growingWidget)).Problem);
-        var growingButton = WithTopRow(shown, new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.NewTab, 1, true));
+        var growingButton = WithTopRow(shown, LayoutPiece.Running(Guid.NewGuid(), BrowserCommand.NewTab) with { Units = 1, Grows = true });
         Assert.Equal(LayoutProblem.SizeOutOfRange, app.Query(new CheckDeviceLayout(growingButton)).Problem);
         var crowded = WithTopRow(shown, [.. Enumerable.Range(0, 13).Select(_ => new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.FlexibleSpace, 1, true))]);
         Assert.Equal(LayoutProblem.TooManyPieces, app.Query(new CheckDeviceLayout(crowded)).Problem);
@@ -643,7 +705,7 @@ public sealed class DeviceLayoutTests {
         var retyped = WithLeading(shown, region => region with {
             Items = [((LayoutRow)region.Items[0]) with {
                 Items = [.. ((LayoutRow)region.Items[0]).Items.Select(item =>
-                    item.Id == back ? (LayoutItem)new LayoutPiece(back, LayoutPieceKind.Share, 1, false) : item)]
+                    item.Id == back ? (LayoutItem)LayoutPiece.Running(back, BrowserCommand.SharePage) : item)]
             }, .. region.Items.Skip(1)]
         });
         var share = Layout(app.Send(new ReviseDeviceLayout(retyped, shown.Revision)));
@@ -658,7 +720,7 @@ public sealed class DeviceLayoutTests {
         using var app = new CrestApp();
         var shown = Layout(app.Send(new AdoptDeviceLayout()));
         Assert.Equal(LayoutProblem.SizeOutOfRange,
-            app.Query(new CheckDeviceLayout(WithTopRow(shown, new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.Share, -1, false)))).Problem);
+            app.Query(new CheckDeviceLayout(WithTopRow(shown, LayoutPiece.Running(Guid.NewGuid(), BrowserCommand.SharePage) with { Units = -1, Grows = false }))).Problem);
         Assert.Equal(LayoutProblem.SizeOutOfRange,
             app.Query(new CheckDeviceLayout(WithTopRow(shown, new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.FlexibleSpace, -5, true)))).Problem);
         Assert.Equal(LayoutProblem.UnknownKeptItem,

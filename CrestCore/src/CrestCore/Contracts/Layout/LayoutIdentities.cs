@@ -2,14 +2,15 @@ namespace CrestCore.Contracts;
 
 /// The identities a shown layout hands on to the pieces and rows of a layout
 /// that replaces it, as a preset does: each piece takes the identity of the
-/// first piece of its kind not yet taken, and each row that of the row its
-/// first piece stood in. What only moves stays the same piece, so a window
-/// moves it to its new place rather than making it again.
+/// first piece not yet taken that is the same part, a button as the person set
+/// it, and each row that of the row its first piece stood in. What only moves
+/// stays the same piece, so a window moves it to its new place rather than
+/// making it again.
 internal sealed class LayoutIdentities {
     #region Variables
 
-    /// The identities of the shown pieces of each kind not yet taken, in order.
-    private readonly Dictionary<LayoutPieceKind, Queue<Guid>> pieces = [];
+    /// The shown pieces that are each part, not yet taken, in order.
+    private readonly Dictionary<LayoutPart, Queue<LayoutPiece>> pieces = [];
 
     /// The shown row each item stood in, by the item's identity.
     private readonly Dictionary<Guid, Guid> rows = [];
@@ -22,10 +23,11 @@ internal sealed class LayoutIdentities {
     #region Constructors
 
     internal LayoutIdentities(DeviceLayout shown) {
-        foreach (var piece in shown.Pieces()) {
-            if (!pieces.TryGetValue(piece.Kind, out var kept)) pieces[piece.Kind] = kept = new();
-            kept.Enqueue(piece.Id);
-        }
+        foreach (var piece in shown.Pieces())
+            foreach (var part in piece.Parts) {
+                if (!pieces.TryGetValue(part, out var kept)) pieces[part] = kept = new();
+                kept.Enqueue(piece);
+            }
         foreach (var row in shown.Descendants().OfType<LayoutRow>())
             foreach (var item in row.Items) rows.TryAdd(item.Id, row.Id);
     }
@@ -34,8 +36,11 @@ internal sealed class LayoutIdentities {
 
     #region Actions - Identifying
 
-    /// The identity `piece` takes.
-    internal Guid Piece(LayoutPiece piece) => pieces.TryGetValue(piece.Kind, out var kept) && kept.TryDequeue(out var id) ? id : piece.Id;
+    /// The shown piece whose identity `piece` takes, or null where none is
+    /// left that is the same part.
+    internal LayoutPiece? Piece(LayoutPiece piece) =>
+        piece.Parts.Select(part => pieces.TryGetValue(part, out var kept) && kept.TryDequeue(out var shown) ? shown : null)
+            .FirstOrDefault(shown => shown is not null);
 
     /// The identity `row` takes, its items already given theirs.
     internal Guid Row(LayoutRow row) =>

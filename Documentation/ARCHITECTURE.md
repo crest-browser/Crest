@@ -78,12 +78,12 @@ Crest's windows stay movable, so Move & Resize, the green button's tiling, the G
 
 A Mac window draws its sidebar, bars and buttons from the device's layout: four edges round the page, each holding pieces, and the corners where they meet. The layout is device state (`Contracts/Layout/DeviceLayout.cs`). It never syncs, and until a person customizes it, it is the one their settings describe.
 
-- **The core owns the rules.** Each piece has a kind (`LayoutPieceKind`), and its kind's role makes one component (`Application/Layout/Components`) that holds everything true of it: the sizes it takes, how it gives way in a full row, how it lands where it is dropped. `WindowLayoutPass` says how each edge stands at a window's size. The app measures text, asks, and draws the answer.
+- **The core owns the rules.** Each piece has a kind (`LayoutPieceKind`), and its kind's role makes one component (`Application/Layout/Components`) that holds everything true of it: the sizes it takes, how it gives way in a full row, how it lands where it is dropped. Every button is one kind, whose piece names the command it runs (`LayoutActions`), and the command says how its button draws and stands (`CommandButton`). `WindowLayoutPass` says how each edge stands at a window's size. The app measures text, asks, and draws the answer.
 - **Changes are named edits.** An editor sends a `LayoutEdit` with the revision it read. The core makes the change, checks the whole layout, and keeps its undo history. The editor asks for the same edit's result as a query to draw a drag before it is let go.
 - **A kept layout outlives the rules.** The device store keeps pieces and fields a later build added. When a build's rules change, `DeviceLayout.Repaired` brings a person's layout up to them rather than discarding it, so a rule may tighten without anyone losing theirs.
 - **A renderer per role.** On the Mac, each role has one renderer (`CrestMac/Features/Layout/Components/Renderers`), reached through a visitor, so a role added to the core does not compile until the Mac draws it.
 
-To add a component, add its kind, a role if it behaves like no other, that role's component in the core and its renderer. To offer the editor on another platform, draw the roles there and turn on `DevicePlatform.SupportsLayoutEditor`.
+To add a button, add its command. To add any other component, add its kind, a role if it behaves like no other, that role's component in the core and its renderer. To offer the editor on another platform, draw the roles there and turn on `DevicePlatform.SupportsLayoutEditor`.
 
 ## Scenes on iPhone and iPad
 

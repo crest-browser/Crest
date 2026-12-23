@@ -709,22 +709,24 @@ final class BrowserLayoutEditorSession {
         change(.removeLayoutPiece(RemoveLayoutPiece(id: id)))
     }
 
-    /// Adds a piece of `kind` where it first fits: the top bar, then the
+    /// Adds a piece that is `part` where it first fits: the top bar, then the
     /// sidebar, then the other edges.
-    func add(_ kind: LayoutPieceKind) {
+    func add(_ part: BrowserLayoutPart) {
         guard let shown else { return }
-        let edit = LayoutEdit.addLayoutPiece(AddLayoutPiece(kind: kind, id: UUID()))
+        let edit =
+            part.command.map { LayoutEdit.addLayoutAction(AddLayoutAction(command: $0, id: UUID())) }
+            ?? .addLayoutPiece(AddLayoutPiece(kind: part.kind, id: UUID()))
         guard editing(edit, in: shown).layout == shown else {
             change(edit)
             return
         }
-        message = String(localized: "There’s no room for \(String(localized: kind.title)).")
+        message = String(localized: "There’s no room for \(String(localized: part.title)).")
     }
 
-    /// Has `field` hold a new button of `kind` at its start when `leads`, or
-    /// else at its end, nearest the address.
-    func hold(_ kind: LayoutPieceKind, in field: LayoutPiece, leads: Bool) {
-        change(.holdLayoutButton(HoldLayoutButton(fieldID: field.id, kind: kind, id: UUID(), leads: leads)))
+    /// Has `field` hold a new button that runs `command` at its start when
+    /// `leads`, or else at its end, nearest the address.
+    func hold(_ command: BrowserCommand, in field: LayoutPiece, leads: Bool) {
+        change(.holdLayoutButton(HoldLayoutButton(fieldID: field.id, command: command, id: UUID(), leads: leads)))
     }
 
     /// Stands the button `held` at its field's start when `leads`, or else
@@ -849,11 +851,14 @@ final class BrowserLayoutEditorSession {
             ?? LayoutEdited(layout: layout, problem: nil)
     }
 
-    /// The kinds of button `field` may still take in the shown layout, as
-    /// the core offers them: none while there is no layout to show.
-    func offers(for field: LayoutPiece) -> [LayoutPieceKind] {
-        guard let shown else { return [] }
-        return (try? core.query(OfferFieldButtons(layout: shown, fieldID: field.id)))?.kinds ?? []
+    /// The commands `field` may still take a button for in the shown layout,
+    /// of those the editor offers and the core takes there: none while there
+    /// is no layout to show.
+    func offers(for field: LayoutPiece) -> [BrowserCommand] {
+        guard let shown, let offers = try? core.query(OfferFieldButtons(layout: shown, fieldID: field.id)) else {
+            return []
+        }
+        return BrowserLayoutPart.actions.compactMap(\.command).filter(offers.commands.contains)
     }
 
     /// Has the core make `edit` to the layout this session read, or to the

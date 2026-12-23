@@ -141,9 +141,9 @@ struct SpaceSidebarAddressBand: View {
     /// gives way in a narrow field only where it has room or the pointer is
     /// over it, and every other where the layout's pieces draw it.
     private func shows(_ held: LayoutHeldButton) -> Bool {
-        guard let command = held.kind.command, command.showsWithSite else { return heldPieces != nil }
+        guard let button = held.command.button, button.showsWithSite else { return heldPieces != nil }
         guard !isEditing.wrappedValue, siteControl != nil else { return false }
-        return !command.givesWayWhenNarrow || held.showsOnHover || isHovering || hasRoomForCopyURLButton
+        return !button.givesWayWhenNarrow || held.showsOnHover || isHovering || hasRoomForCopyURLButton
     }
 
     /// The Space the field shows: the one the pager is on its way to while

@@ -96,10 +96,9 @@ internal sealed partial class WindowLayoutPass {
                 .Concat(new[] { primary, secondary }.OfType<WindowSide>().Where(side => side.Hides).Select(side => side.Region))
                 .SelectMany(region => region.Items).SelectMany(item => item.Pieces()).Select(piece => piece.Id).ToHashSet();
             return layout.Pieces()
-                .SelectMany(piece => (piece.Holds ?? []).Select(held => (held.Kind, held.Id, IsHidden: hidden.Contains(piece.Id)))
-                    .Prepend((piece.Kind, piece.Id, IsHidden: hidden.Contains(piece.Id))))
-                .Where(button => button.Kind.Command?.CarriesNewFiles == true)
-                .OrderBy(button => button.IsHidden).ThenBy(button => button.Kind.Command != LayoutCommand.ShowDownloads)
+                .SelectMany(piece => piece.Buttons.Select(button => (button.Command, button.Id, IsHidden: hidden.Contains(piece.Id))))
+                .Where(button => button.Command.Button?.View.CarriesNewFiles == true)
+                .OrderBy(button => button.IsHidden).ThenBy(button => button.Command != BrowserCommand.ShowDownloads)
                 .Select(button => (Guid?)button.Id).FirstOrDefault();
         }
     }
@@ -126,8 +125,8 @@ internal sealed partial class WindowLayoutPass {
         static IEnumerable<LayoutPiece> Pieces(IEnumerable<LayoutItem> items) => items.SelectMany(item => item.Pieces());
         var shown = Pieces([.. sides.SelectMany(side => side.Region.Items), .. bars.Where(bar => !bar.Hides).SelectMany(bar => bar.Region.Items), .. owned]);
         var fields = Pieces([.. sides.Where(side => !side.IsRail).SelectMany(side => side.Region.Items), .. bars.SelectMany(bar => bar.Region.Items), .. owned]);
-        return shown.FirstOrDefault(piece => piece.Kind.AsksForSite) ?? fields.FirstOrDefault(piece => piece.Kind.HoldsButtons)
-            ?? layout.Pieces().FirstOrDefault(piece => piece.Kind.AsksForSite);
+        return shown.FirstOrDefault(piece => piece.IsSiteControls) ?? fields.FirstOrDefault(piece => piece.Kind.HoldsButtons)
+            ?? layout.Pieces().FirstOrDefault(piece => piece.IsSiteControls);
     }
 
     /// The window's side the Library's own sidebar slides in from: that of
@@ -137,8 +136,7 @@ internal sealed partial class WindowLayoutPass {
     /// row with none, toward the nearer end. Without one, the sidebar's.
     private LayoutEdge LibraryEdge {
         get {
-            static bool Opens(LayoutPiece piece) =>
-                piece.Kind.Command?.OpensLibrary == true || (piece.Holds ?? []).Any(held => held.Kind.Command?.OpensLibrary == true);
+            static bool Opens(LayoutPiece piece) => piece.Buttons.Any(button => button.Command.Button?.OpensLibrary == true);
             foreach (var side in new[] { primary, secondary }.OfType<WindowSide>())
                 if (side.Region.Items.SelectMany(item => item.Pieces()).Any(Opens)) return side.Region.Edge;
             foreach (var bar in new[] { top, bottom }.OfType<WindowBar>()) {
@@ -262,7 +260,7 @@ internal sealed partial class WindowLayoutPass {
         if (side is null || facts.PageOnly || row is null || BarHides(topRegion)
             || side.Items.FirstOrDefault() is not LayoutRow head)
             return none;
-        var lent = head.Items.TakeWhile(item => item is LayoutPiece { Kind.KeepsWindowCorner: true }).ToList();
+        var lent = head.Items.TakeWhile(item => item is LayoutPiece { Component.KeepsWindowCorner: true }).ToList();
         if (lent.Count == 0) return none;
         var dropped = side with { Items = [head with { Items = [.. head.Items.Skip(lent.Count)] }, .. side.Items.Skip(1)] };
         IReadOnlyList<LayoutPiece> lends = [.. lent.OfType<LayoutPiece>()];

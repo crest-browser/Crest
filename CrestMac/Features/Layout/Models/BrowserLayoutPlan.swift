@@ -452,24 +452,24 @@ struct BrowserLayoutPlan {
         return primary.region.items.flatMap(Self.pieces).contains { $0.id == siteRoute }
     }
 
-    /// Whether the layout places a piece of `kind` anywhere, a button the
-    /// address field holds among them.
-    func places(_ kind: LayoutPieceKind) -> Bool {
+    /// Whether the layout places `part` anywhere, a button the address field
+    /// holds among them.
+    func places(_ part: BrowserLayoutPart) -> Bool {
         let items = layout.regions.flatMap(\.items) + layout.corners.flatMap(\.items)
         return items.contains { item in
             Self.pieces(in: item).contains { piece in
-                piece.kind == kind || heldButtons(of: piece).contains { $0.kind == kind }
+                piece.part == part || heldButtons(of: piece).contains { $0.part == part }
             }
         }
     }
 
     // MARK: - Actions - Symbols
 
-    /// The symbol a piece of `kind` draws: the one the core gives it for a
+    /// The symbol a piece that is `part` draws: the one the core gives it for a
     /// side on the window's right while the side it shows and hides stands
     /// there, so it points at that side, and its own symbol otherwise.
-    func symbol(of kind: LayoutPieceKind) -> String {
-        primary?.edge == .trailing ? kind.trailingSymbol ?? kind.symbol : kind.symbol
+    func symbol(of part: BrowserLayoutPart) -> String {
+        primary?.edge == .trailing ? part.command?.button?.trailingSymbol ?? part.symbol : part.symbol
     }
 
     // MARK: - Actions - Library

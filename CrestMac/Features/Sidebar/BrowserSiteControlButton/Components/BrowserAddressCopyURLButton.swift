@@ -27,9 +27,9 @@ struct BrowserAddressCopyURLButton: View {
         )
         .foregroundStyle(.secondary)
         .disabled(page.live.documentURL == nil)
-        .accessibilityLabel(Text(LayoutPieceKind.copyLink.title))
+        .accessibilityLabel(Text(BrowserLayoutPart(.copyPageLink).title))
         .accessibilityIdentifier("browser-address-copy-url")
-        .help(Text(LayoutPieceKind.copyLink.title))
+        .help(Text(BrowserLayoutPart(.copyPageLink).title))
     }
 
     private func copy() {

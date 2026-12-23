@@ -9,12 +9,20 @@ namespace CrestCore.Contracts;
 /// whether that side draws as a rail.
 internal sealed record LayoutPlace(LayoutEdge Edge, bool InSideColumn, bool InRail, bool InRow);
 
-/// A button the address field holds at one of its ends: at its start, before
-/// the lock, when it `Leads`, or else at its end, after the address. One that
-/// `ShowsOnHover` floats over the address while the pointer is over the
-/// field, as a tab's close button floats over its title; any other keeps its
-/// room at the field's edge.
-public sealed record LayoutHeldButton(Guid Id, LayoutPieceKind Kind, bool Leads, bool ShowsOnHover);
+/// A button the address field holds at one of its ends, which runs `Command`:
+/// at its start, before the lock, when it `Leads`, or else at its end, after
+/// the address. One that `ShowsOnHover` floats over the address while the
+/// pointer is over the field, as a tab's close button floats over its title;
+/// any other keeps its room at the field's edge. One that `Hides` leaves the
+/// field while its command can't run, as it does standing on its own.
+public sealed record LayoutHeldButton(Guid Id, BrowserCommand Command, bool Leads, bool ShowsOnHover, bool Hides = false) {
+    #region Actions - Standing
+
+    /// The button as a piece of its own, outside the field.
+    internal LayoutPiece Standing() => LayoutPiece.Running(Id, Command, Hides);
+
+    #endregion
+}
 
 #endregion
 
@@ -27,9 +35,9 @@ public abstract record LayoutItem(Guid Id) {
     #region Abstract Methods
 
     /// The first rule this item breaks standing at `place`, counting every
-    /// piece it holds into `kinds` and every identity into `identities`, or
+    /// part it holds into `parts` and every identity into `identities`, or
     /// null when it breaks none.
-    internal abstract LayoutProblem? Problem(LayoutPlace place, List<LayoutPieceKind> kinds, HashSet<Guid> identities);
+    internal abstract LayoutProblem? Problem(LayoutPlace place, List<LayoutPart> parts, HashSet<Guid> identities);
 
     /// This item without the rows it holds that hold nothing, or null when it
     /// is itself such a row. A conditional piece or a kept item is something.
@@ -85,10 +93,11 @@ public abstract record LayoutItem(Guid Id) {
 /// only as large as the Space's pins, and those that `LimitsPins`, since the
 /// person sized them, show no more than their size holds. `IconSize` is how
 /// large a way between Spaces draws their icons, or null for its own size.
+/// `Actions` is what a piece of actions runs, and null for any other.
 public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool Grows, int Breadth = 0, int Weight = 1,
     IReadOnlyList<LayoutHeldButton>? Holds = null, int Lead = 0, bool StartsLine = false,
     bool HidesTitle = false, bool KeepsRoom = false, bool LimitsPins = false,
-    LayoutIconSize? IconSize = null) : LayoutItem(Id) {
+    LayoutIconSize? IconSize = null, LayoutActions? Actions = null) : LayoutItem(Id) {
     #region Static Variables
 
     /// The most units any piece is held to, whatever its kind.
@@ -103,12 +112,47 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
 
     #endregion
 
+    #region Variables
+
+    /// What the piece is to its layout, which holds each part once unless its
+    /// kind allows many. A button whose command a later build added is no part
+    /// this build can tell from another.
+    internal IEnumerable<LayoutPart> Parts =>
+        Actions is null ? [new(Kind)] : Actions.Cells.Select(cell => cell.Command).OfType<BrowserCommand>().Select(LayoutPart.Of);
+
+    /// Every button the piece is or holds that this build can run, by the
+    /// identity a window finds it by.
+    internal IEnumerable<(Guid Id, BrowserCommand Command)> Buttons =>
+        [.. Parts.Select(part => part.Command).OfType<BrowserCommand>().Select(command => (Id, command)),
+            .. (Holds ?? []).Select(held => (held.Id, held.Command))];
+
+    /// Whether the piece is the Site Controls, which a page's prompts ask
+    /// from wherever they stand.
+    internal bool IsSiteControls => Parts.Any(part => part.Command?.Button?.View.AsksForSite == true);
+
+    #endregion
+
+    #region Actions - Making
+
+    /// A button that runs `command`, standing on its own.
+    internal static LayoutPiece Running(Guid id, BrowserCommand command, bool hides = false) =>
+        new(id, LayoutPieceKind.Actions, Units: 1, Grows: false, Actions: new([new(LayoutFixedIds.Cell(id), command, hides)]));
+
+    /// The piece as a button an address field holds, at its start when
+    /// `leads`, where it keeps its room; null for one a field can't hold.
+    internal LayoutHeldButton? Held(bool leads) =>
+        Actions is { Cells: [{ Command: { } command } cell] } ? new(Id, command, leads, ShowsOnHover: false, cell.Hides) : null;
+
+    #endregion
+
     #region Actions - Checking
 
-    internal override LayoutProblem? Problem(LayoutPlace place, List<LayoutPieceKind> kinds, HashSet<Guid> identities) {
+    internal override LayoutProblem? Problem(LayoutPlace place, List<LayoutPart> parts, HashSet<Guid> identities) {
         if (!identities.Add(Id)) return LayoutProblem.RepeatedIdentity;
-        kinds.Add(Kind);
-        if (Component.HeldProblem(place, kinds, identities) is { } held) return held;
+        if (Kind == LayoutPieceKind.Actions != Actions is not null) return LayoutProblem.NoForm;
+        if (Actions?.Problem(identities) is { } broken) return broken;
+        parts.AddRange(Parts);
+        if (Component.HeldProblem(place, parts, identities) is { } held) return held;
         if (Units is < 1 or > MaximumUnits) return LayoutProblem.SizeOutOfRange;
         if (Weight is < 1 or > MaximumWeight) return LayoutProblem.SizeOutOfRange;
         if (Breadth != 0 && !BreadthFits(place)) return LayoutProblem.SizeOutOfRange;
@@ -153,7 +197,8 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
             HidesTitle = HidesTitle && Component.HasTitle,
             KeepsRoom = KeepsRoom && Kind.Role.SizesToPins,
             LimitsPins = LimitsPins && Kind.Role.SizesToPins,
-            IconSize = Component.DrawsSpaceIcons ? IconSize : null
+            IconSize = Component.DrawsSpaceIcons ? IconSize : null,
+            Actions = Actions?.Fitted()
         };
         return fitted.Component.HeldProblem(place, [], []) is null ? fitted : fitted with { Holds = null };
     }
@@ -164,8 +209,11 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
 
     internal override IEnumerable<LayoutPiece> Pieces() => [this];
 
-    internal override LayoutItem Anonymous() =>
-        this with { Id = Guid.Empty, Holds = Holds is null ? null : [.. Holds.Select(held => held with { Id = Guid.Empty })] };
+    internal override LayoutItem Anonymous() => this with {
+        Id = Guid.Empty,
+        Holds = Holds is null ? null : [.. Holds.Select(held => held with { Id = Guid.Empty })],
+        Actions = Actions?.Anonymous()
+    };
 
     /// The component this piece is, as its role makes it.
     internal LayoutComponent Component => LayoutComponent.Of(this);
@@ -173,7 +221,8 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
     /// Whether the piece takes both rows of a two-row bar.
     internal bool SpansBarRows => Kind.SpansBarRows && Breadth == LayoutEdge.MaximumBarRows;
 
-    internal override LayoutItem Identified(LayoutIdentities identities) => this with { Id = identities.Piece(this) };
+    internal override LayoutItem Identified(LayoutIdentities identities) =>
+        identities.Piece(this) is { } shown ? this with { Id = shown.Id, Actions = shown.Actions } : this;
 
     #endregion
 
@@ -183,11 +232,12 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
         other is not null && Id == other.Id && Kind == other.Kind && Units == other.Units && Grows == other.Grows
         && Breadth == other.Breadth && Lead == other.Lead && StartsLine == other.StartsLine && Weight == other.Weight
         && HidesTitle == other.HidesTitle && KeepsRoom == other.KeepsRoom && LimitsPins == other.LimitsPins && IconSize == other.IconSize
+        && Actions == other.Actions
         && (Holds is null) == (other.Holds is null)
         && (Holds is null || Holds.SequenceEqual(other.Holds!));
 
     public override int GetHashCode() => HashCode.Combine(Id, Kind, Units, Grows, Breadth, HashCode.Combine(Lead, StartsLine, HidesTitle, KeepsRoom, LimitsPins, IconSize),
-        Weight, Holds?.Count ?? -1);
+        Weight, HashCode.Combine(Holds?.Count ?? -1, Actions));
 
     #endregion
 }
@@ -204,13 +254,13 @@ public sealed record LayoutRow(Guid Id, IReadOnlyList<LayoutItem> Items) : Layou
 
     #region Actions - Checking
 
-    internal override LayoutProblem? Problem(LayoutPlace place, List<LayoutPieceKind> kinds, HashSet<Guid> identities) {
+    internal override LayoutProblem? Problem(LayoutPlace place, List<LayoutPart> parts, HashSet<Guid> identities) {
         if (place.InRow) return LayoutProblem.NestedRow;
         if (!identities.Add(Id)) return LayoutProblem.RepeatedIdentity;
         if (Items.Count > MaximumItems) return LayoutProblem.TooManyPieces;
         var inside = place with { InSideColumn = false, InRow = true };
         foreach (var item in Items)
-            if (item.Problem(inside, kinds, identities) is { } problem) return problem;
+            if (item.Problem(inside, parts, identities) is { } problem) return problem;
         return null;
     }
 
@@ -259,7 +309,7 @@ public sealed record LayoutRow(Guid Id, IReadOnlyList<LayoutItem> Items) : Layou
 public sealed record LayoutKeptItem(Guid Id) : LayoutItem(Id) {
     #region Actions - Checking
 
-    internal override LayoutProblem? Problem(LayoutPlace place, List<LayoutPieceKind> kinds, HashSet<Guid> identities) =>
+    internal override LayoutProblem? Problem(LayoutPlace place, List<LayoutPart> parts, HashSet<Guid> identities) =>
         identities.Add(Id) ? null : LayoutProblem.RepeatedIdentity;
 
     internal override LayoutItem Pruned() => this;

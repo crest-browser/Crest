@@ -16,16 +16,16 @@ public sealed class LayoutPreset {
     public static readonly LayoutPreset TopBar = new(name: "topBar", title: "Top Bar", note: "Address field across the top",
         symbol: "rectangle.topthird.inset.filled", regions: primary => [
             .. Today(primary, fieldOnTop: true).Select(region => region.Edge.IsSide ? region
-                : region with { Items = [.. region.Items.Select(item => ((LayoutRow)item).With(Bar(LayoutPieceKind.Share)))] })
+                : region with { Items = [.. region.Items.Select(item => ((LayoutRow)item).With(Bar(BrowserCommand.SharePage)))] })
         ]);
 
     /// No sidebar: the tabs in a row along the top.
     public static readonly LayoutPreset TabStrip = new(name: "tabStrip", title: "Tab Strip", note: "No sidebar, tabs in a row",
         symbol: "rectangle.split.3x1", regions: _ => [
             new(LayoutEdge.Top, 2, false, [
-                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload), Bar(LayoutPieceKind.AddressField),
+                Row(Bar(LayoutPieceKind.WindowButtons), Bar(BrowserCommand.Back), Bar(BrowserCommand.Forward), Bar(BrowserCommand.ReloadOrStop), Bar(LayoutPieceKind.AddressField),
                     Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.Widgets), Bar(LayoutPieceKind.SpaceSwitcher, units: 4, grows: false),
-                    Bar(LayoutPieceKind.Library)),
+                    Bar(BrowserCommand.ToggleLibrary)),
                 Row(Bar(LayoutPieceKind.PinnedTabs, units: 4), Bar(LayoutPieceKind.OpenTabs))
             ])
         ]);
@@ -36,8 +36,8 @@ public sealed class LayoutPreset {
             Side(primary, LayoutEdge.RailMinimumWidth, [Column(LayoutPieceKind.PinnedTabs, units: 3), Column(LayoutPieceKind.OpenTabs),
                 Column(LayoutPieceKind.Widgets), Column(LayoutPieceKind.SpaceSwitcher, units: 3)]),
             new(LayoutEdge.Top, 1, false, [
-                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload),
-                    Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.Library))
+                Row(Bar(LayoutPieceKind.WindowButtons), Bar(BrowserCommand.ToggleSidebar), Bar(BrowserCommand.Back), Bar(BrowserCommand.Forward), Bar(BrowserCommand.ReloadOrStop),
+                    Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.PinnedExtensions), Bar(BrowserCommand.ToggleLibrary))
             ])
         ]);
 
@@ -47,7 +47,7 @@ public sealed class LayoutPreset {
             // Its foot's buttons stand in the bar.
             .. Today(primary, fieldOnTop: false).Select(region => region with { Items = [.. region.Items.SkipLast(1)] }),
             new(LayoutEdge.Bottom, 1, false, [
-                Row(Bar(LayoutPieceKind.FlexibleSpace), Bar(LayoutPieceKind.NewTab), Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.Downloads), Bar(LayoutPieceKind.Share),
+                Row(Bar(LayoutPieceKind.FlexibleSpace), Bar(BrowserCommand.NewTab), Bar(BrowserCommand.ToggleLibrary), Bar(BrowserCommand.ShowDownloads), Bar(BrowserCommand.SharePage),
                     Bar(LayoutPieceKind.SpaceSwitcher, units: 5, grows: false), Bar(LayoutPieceKind.FlexibleSpace))
             ])
         ]);
@@ -118,11 +118,11 @@ public sealed class LayoutPreset {
     private static DeviceLayout HoldingButtons(DeviceLayout layout, DeviceLayout shown) {
         if (shown.Pieces().FirstOrDefault(piece => piece.Holds is not null) is not { Holds: { } held }
             || layout.Pieces().FirstOrDefault(piece => piece.Kind.HoldsButtons) is not { } field) return layout;
-        var placed = layout.Pieces().Select(piece => piece.Kind).ToHashSet();
+        var placed = layout.Pieces().SelectMany(piece => piece.Parts).ToHashSet();
         var identities = layout.Pieces().Select(piece => piece.Id).ToHashSet();
-        List<LayoutHeldButton> kept = [.. held.Where(button => !placed.Contains(button.Kind) && identities.Add(button.Id))];
-        if (!placed.Contains(LayoutPieceKind.SiteControls) && kept.All(button => button.Kind != LayoutPieceKind.SiteControls))
-            kept.Add(new(Guid.NewGuid(), LayoutPieceKind.SiteControls, Leads: false, ShowsOnHover: false));
+        List<LayoutHeldButton> kept = [.. held.Where(button => !placed.Contains(LayoutPart.Of(button.Command)) && identities.Add(button.Id))];
+        if (!placed.Contains(LayoutPart.Of(BrowserCommand.ShowSiteControls)) && kept.All(button => button.Command != BrowserCommand.ShowSiteControls))
+            kept.Add(new(Guid.NewGuid(), BrowserCommand.ShowSiteControls, Leads: false, ShowsOnHover: false));
         return layout.Resizing(field with { Holds = kept });
     }
 
@@ -133,17 +133,17 @@ public sealed class LayoutPreset {
     /// bar. The window's buttons keep the window's leading corner: at the
     /// head of a sidebar there, or else at the bar's start.
     internal static IReadOnlyList<LayoutRegion> Today(LayoutEdge primary, bool fieldOnTop) {
-        LayoutPiece[] navigation = [Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload)];
+        LayoutPiece[] navigation = [Bar(BrowserCommand.Back), Bar(BrowserCommand.Forward), Bar(BrowserCommand.ReloadOrStop)];
         LayoutPiece[] buttons = [Bar(LayoutPieceKind.WindowButtons)];
         var barLeads = fieldOnTop && primary != LayoutEdge.Leading;
         var side = Side(primary, LayoutEdge.StandardSideWidth, [
             Row([
-                .. barLeads ? [] : buttons, Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.FlexibleSpace),
+                .. barLeads ? [] : buttons, Bar(BrowserCommand.ToggleSidebar), Bar(LayoutPieceKind.FlexibleSpace),
                 .. fieldOnTop ? [] : navigation
             ]),
             .. fieldOnTop ? [] : new LayoutItem[] { Column(LayoutPieceKind.AddressField), Column(LayoutPieceKind.PinnedExtensions) },
             Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.OpenTabs), Column(LayoutPieceKind.Widgets),
-            Row(Bar(LayoutPieceKind.Library), Bar(LayoutPieceKind.SpaceSwitcher), Bar(LayoutPieceKind.SpaceManager))
+            Row(Bar(BrowserCommand.ToggleLibrary), Bar(LayoutPieceKind.SpaceSwitcher), Bar(BrowserCommand.ShowSpaces))
         ]);
         if (!fieldOnTop) return [side];
         return [side, new(LayoutEdge.Top, 1, false, [
@@ -154,6 +154,9 @@ public sealed class LayoutPreset {
     private static LayoutRegion Side(LayoutEdge edge, double extent, IReadOnlyList<LayoutItem> items) => new(edge, extent, false, items);
 
     private static LayoutRow Row(params LayoutItem[] items) => new(Guid.NewGuid(), items);
+
+    /// The button that runs `command`, in a bar or a row.
+    private static LayoutPiece Bar(BrowserCommand command) => LayoutPiece.Running(Guid.NewGuid(), command);
 
     /// A piece as it starts in a bar or a row.
     private static LayoutPiece Bar(LayoutPieceKind kind, int? units = null, bool? grows = null) => Placed(kind, false, units, grows);

@@ -22,7 +22,7 @@ struct BrowserLayoutRowOverflow: View {
 
     /// The folded pieces the menu has a row for.
     private var acting: [LayoutPiece] {
-        folded.filter(\.kind.offersMenuRow)
+        folded.filter(\.part.offersMenuRow)
     }
 
     // MARK: - Actions - Presentation
@@ -31,7 +31,7 @@ struct BrowserLayoutRowOverflow: View {
         Menu {
             Group {
                 ForEach(acting) { piece in
-                    item(for: piece.kind)
+                    item(for: piece.part)
                 }
             }
             .crestMenuActionLabelStyle()
@@ -55,14 +55,14 @@ struct BrowserLayoutRowOverflow: View {
 
     // MARK: - Actions - Items
 
-    /// What the menu does for a folded piece of `kind`, as its component
+    /// What the menu does for a folded piece that is `part`, as its component
     /// says: a button runs its command, the field opens the palette, and the
     /// Space's pins and the ways between Spaces list what they hold.
-    private func item(for kind: LayoutPieceKind) -> some View {
+    private func item(for part: BrowserLayoutPart) -> some View {
         BrowserLayoutComponentRegistry(
-            kind,
+            part.kind,
             .foldedItem(
                 BrowserLayoutFoldedPiece(
-                    kind: kind, context: context, commands: windowCommands)))
+                    part: part, context: context, commands: windowCommands)))
     }
 }

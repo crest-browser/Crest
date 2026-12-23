@@ -116,14 +116,6 @@ enum BrowserLayoutEdit {
 extension LayoutPieceKind {
     /// Whether the piece is a button, which stands in a row.
     var isControl: Bool { controlUnits != nil }
-
-    /// A new piece of this kind with no size yet, a size no place allows, so
-    /// wherever it lands it starts at that place's standard size.
-    func unsized(id: UUID) -> LayoutPiece {
-        LayoutPiece(
-            id: id, kind: self, units: 0, grows: false, breadth: 0, weight: 1, holds: nil, lead: 0, startsLine: false,
-            hidesTitle: false, keepsRoom: false, limitsPins: false, iconSize: nil)
-    }
 }
 
 extension LayoutPiece {
@@ -137,7 +129,8 @@ extension LayoutPiece {
             id: id, kind: kind, units: units ?? self.units, grows: grows ?? self.grows,
             breadth: breadth ?? self.breadth,
             weight: weight, holds: holds, lead: lead ?? self.lead, startsLine: startsLine,
-            hidesTitle: hidesTitle, keepsRoom: keepsRoom, limitsPins: limitsPins, iconSize: iconSize)
+            hidesTitle: hidesTitle, keepsRoom: keepsRoom, limitsPins: limitsPins, iconSize: iconSize,
+            actions: actions)
     }
 
     /// How large the piece draws a Space's crest where its own size is

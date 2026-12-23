@@ -19,7 +19,7 @@ internal sealed partial class WindowLayoutPass {
                 if (form.IsRail) continue;
                 var asking = piece.Id == route?.Id ? piece.Component.AskingSiteControls : null;
                 foreach (var held in (piece.Holds ?? []).Concat(asking is null ? [] : [asking]))
-                    sizings.Add(new(held.Id, new LayoutPiece(held.Id, held.Kind, Units: 1, Grows: false).Component.Sizing(where with { IsHeld = true })));
+                    sizings.Add(new(held.Id, held.Standing().Component.Sizing(where with { IsHeld = true })));
             }
         }
         foreach (var edge in edges) {

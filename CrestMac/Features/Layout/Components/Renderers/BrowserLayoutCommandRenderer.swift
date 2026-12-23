@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// The button that runs a piece's command, as each command draws its own
+/// The button that runs a piece's command, as the command says it draws
 /// (``BrowserLayoutCommandDrawing``), some with more of their own: a page's
 /// history behind Back and Forward, a local page's menu beside Reload, and
 /// new files piling on Downloads and the Library. In the editor a button
 /// draws its glyph where it stands, which does nothing of its own there, or
-/// a picture of what it shows.
+/// a picture of what it shows. One whose command a later Crest added keeps
+/// its cell, empty.
 struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayoutCommandDrawing {
     // MARK: - Variables
 
@@ -18,15 +19,19 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
 
     private var model: BrowserRootModel { slot.context.model }
     private var context: BrowserLayoutPieceContext { slot.context }
-    private var kind: LayoutPieceKind { slot.piece.kind }
+    private var part: BrowserLayoutPart { slot.piece.part }
     private var form: BrowserLayoutPieceForm { slot.form }
     private var plate: CGSize { slot.plate }
 
     // MARK: - Actions - Presentation
 
     var body: some View {
-        if let command = kind.command {
-            command.button(drawnBy: self)
+        if let command = part.command {
+            command.drawn(by: self)
+        } else if context.isInEditor {
+            controlPicture(glyphSize: nil)
+        } else {
+            Color.clear.accessibilityHidden(true)
         }
     }
 
@@ -46,7 +51,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     /// at `glyphSize` where its button draws it so, which does nothing of
     /// its own there.
     private func controlPicture(glyphSize: CGFloat?) -> some View {
-        Label(String(localized: kind.title), systemImage: context.plan.symbol(of: kind))
+        Label(String(localized: part.title), systemImage: context.plan.symbol(of: part))
             .labelStyle(.iconOnly)
             .font(glyphSize.map { .system(size: $0) })
             .foregroundStyle(.primary)
@@ -55,44 +60,50 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
 
     // MARK: - Actions - Commands
 
-    /// Back, with the page's history behind it.
-    func goBack() -> some View {
-        live { historyControl(.back) }
+    /// The command's glyph. Share's sheet comes out of the button toward the
+    /// window's middle, and the Space manager's button is the sidebar's own.
+    @ViewBuilder func plain(_ command: BrowserCommand) -> some View {
+        live {
+            if command == .showSpaces {
+                BrowserSidebarSpaceManagerButton()
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
+            } else if command == .sharePage {
+                actionButton(command, origin: shareAnchor)
+                    .background { BrowserLayoutAnchorHost(anchor: shareAnchor) }
+            } else if command == .toggleSidebar {
+                actionButton(command).accessibilityIdentifier("browser-sidebar-toggle")
+            } else {
+                actionButton(command)
+            }
+        }
     }
 
-    /// Forward, with the page's history behind it.
-    func goForward() -> some View {
-        live { historyControl(.forward) }
+    /// Back or Forward, with the page's history behind it.
+    func historyStep(_ command: BrowserCommand) -> some View {
+        live { historyControl(command == .forward ? .forward : .back) }
     }
 
     /// Reload, or Stop while the page loads, with a local page's menu beside
     /// it. The editor draws its glyph as large as the button does.
-    func reloadOrStop() -> some View {
+    func reload(_ command: BrowserCommand) -> some View {
         live(glyphSize: metrics.reloadSymbolPointSize) { reloadControl }
-    }
-
-    func toggleSidebar() -> some View {
-        live { actionButton(.toggleSidebar).accessibilityIdentifier("browser-sidebar-toggle") }
     }
 
     /// The page's Site Controls, which the editor draws as it stands in for
     /// the address field.
-    @ViewBuilder func showSiteControls() -> some View {
+    @ViewBuilder func siteControls(_ command: BrowserCommand) -> some View {
         if context.isInEditor {
-            BrowserLayoutFieldStandIn(kind: kind, form: form)
+            BrowserLayoutFieldStandIn(part: part, form: form)
         } else {
             siteControls
         }
     }
 
-    func openNewTab() -> some View {
-        live { actionButton(.openNewTab) }
-    }
-
     /// The Library's button, which the editor draws as a picture of it, as
     /// does a page beside the shown one: the window's files pile on the shown
     /// page's alone.
-    @ViewBuilder func toggleLibrary() -> some View {
+    @ViewBuilder func library(_ command: BrowserCommand) -> some View {
         if context.isInEditor {
             BrowserLayoutLibraryPicture(context: context, controlSize: plate)
         } else if context.isBeside {
@@ -102,15 +113,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         }
     }
 
-    func showSpaceManager() -> some View {
-        live {
-            BrowserSidebarSpaceManagerButton()
-                .labelStyle(.iconOnly)
-                .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
-        }
-    }
-
-    @ViewBuilder func showDownloads() -> some View {
+    @ViewBuilder func downloads(_ command: BrowserCommand) -> some View {
         if context.isBeside {
             libraryPicture(of: .downloads)
                 .disabled(!model.showsUtilityPane(in: context.plan))
@@ -127,44 +130,17 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
             carriesDownloads: context.plan.carriesNewFiles(slot.piece), form: form)
     }
 
-    /// Share, whose sheet comes out of the button toward the window's
-    /// middle.
-    func sharePage() -> some View {
-        live {
-            actionButton(.sharePage, origin: shareAnchor)
-                .background { BrowserLayoutAnchorHost(anchor: shareAnchor) }
-        }
-    }
-
-    func copyLink() -> some View {
-        live { actionButton(.copyLink) }
-    }
-
-    func showArchive() -> some View {
-        live { actionButton(.showArchive) }
-    }
-
-    func showHistory() -> some View {
-        live { actionButton(.showHistory) }
-    }
-
-    func listExtensions() -> some View {
+    func extensions(_ command: BrowserCommand) -> some View {
         live { BrowserLayoutExtensionsButton(context: context, form: form, plate: plate) }
     }
 
     // MARK: - Actions - Controls
 
-    /// What `command` does in this window, as its button and the More
-    /// menu run it, opening what it opens out of `origin`.
-    private func action(_ command: LayoutCommand, origin: BrowserLayoutAnchor? = nil) -> BrowserLayoutCommandAction {
-        BrowserLayoutCommandAction(
-            kind: kind, command: command, context: context, commands: windowCommands, origin: origin)
-    }
-
-    /// The button running `command` as its action says, marked while what
-    /// it shows is showing.
-    private func actionButton(_ command: LayoutCommand, origin: BrowserLayoutAnchor? = nil) -> some View {
-        let action = action(command, origin: origin)
+    /// The button running `command` as its action says, opening what it opens
+    /// out of `origin`, marked while what it shows is showing.
+    private func actionButton(_ command: BrowserCommand, origin: BrowserLayoutAnchor? = nil) -> some View {
+        let action = BrowserLayoutCommandAction(
+            command: command, context: context, commands: windowCommands, origin: origin)
         return BrowserLayoutGlyphButton(title: action.title, symbol: action.symbol, slot: slot, action: action.perform)
             .symbolVariant(action.isOn ? .fill : .none)
             .disabled(!action.isEnabled)
@@ -239,7 +215,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
             .id(ObjectIdentifier(page))
             .waitingPromptHosts(of: model.pages)
         } else {
-            Image(systemName: kind.symbol)
+            Image(systemName: part.symbol)
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
         }
@@ -272,9 +248,9 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
 
     /// The command, run from the menu as the button runs it.
     @ViewBuilder static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> some View {
-        if let command = folded.kind.command {
+        if let command = folded.part.command {
             let action = BrowserLayoutCommandAction(
-                kind: folded.kind, command: command, context: folded.context, commands: folded.commands)
+                command: command, context: folded.context, commands: folded.commands)
             Button(action.title, systemImage: action.symbol, action: action.perform)
                 .disabled(!action.isEnabled)
         }

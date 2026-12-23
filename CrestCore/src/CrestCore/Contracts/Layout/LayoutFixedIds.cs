@@ -5,8 +5,8 @@ namespace CrestCore.Contracts;
 
 /// Every identity the layout gives something it makes again each time it is
 /// asked, rather than keeping one it made once: the layout today's settings
-/// describe, the buttons a field holds without naming them, a bar's wrapped
-/// row and a corner's row. Each is named here, and made from its name, so
+/// describe, a piece's one button, the buttons a field holds without naming
+/// them, a bar's wrapped row and a corner's row. Each is named here, and made from its name, so
 /// one is the same every time, an edit made to it stays attached to it, and
 /// no identity is written out anywhere else.
 internal static class LayoutFixedIds {
@@ -32,12 +32,16 @@ internal static class LayoutFixedIds {
 
     #region Actions - Identifying
 
-    /// The compatible layout's piece of `kind`.
-    public static Guid Compatible(LayoutPieceKind kind) => Compatible(kind.Name);
+    /// The compatible layout's piece that is `part`.
+    public static Guid Compatible(LayoutPart part) => Compatible(part.Name);
 
-    /// The button of `kind` the field `field` holds while it names none of
-    /// its own.
-    public static Guid Held(Guid field, LayoutPieceKind kind) => Named($"held.{field}.{kind.Name}");
+    /// The one button of the piece of actions `piece`, whose place in the
+    /// layout is the piece's.
+    public static Guid Cell(Guid piece) => Named($"cell.{piece}");
+
+    /// The button that runs `command` the field `field` holds while it names
+    /// none of its own.
+    public static Guid Held(Guid field, BrowserCommand command) => Named($"held.{field}.{command.Name}");
 
     /// The Site Controls the field `field` holds while a page's prompts ask
     /// from it though it holds none.

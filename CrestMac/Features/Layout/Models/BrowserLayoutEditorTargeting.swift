@@ -117,7 +117,7 @@ struct BrowserLayoutEditorTargeting {
         /// whose middle lies past it. Near the field's own ends the point
         /// stays its row's, so a button still lands beside the field.
         private func fieldTarget(at point: CGPoint) -> BrowserLayoutEditorSession.Target? {
-            guard let dragged, dragged.kind.fitsInField else { return nil }
+            guard let dragged, dragged.part.command != nil else { return nil }
             let fields = frames.placements.filter { placement in
                 placement.piece.kind.holdsButtons && !placement.form.isRail && placement.piece.id != dragged.id
             }
