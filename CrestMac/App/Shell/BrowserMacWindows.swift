@@ -683,7 +683,11 @@ final class BrowserMacWindows {
     ) {
         let controller = BrowserMacWindowController(
             kind: kind, windowID: id, closeGate: closeGate,
-            content: { window in content(window).environment(\.browserMacWindows, self) }, closed: closed)
+            content: { window in
+                content(window)
+                    .environment(\.browserMacWindows, self)
+                    .environment(\.browserShortcuts, application.shortcuts)
+            }, closed: closed)
         controllers.append(controller)
         controller.place(cascadingFrom: source)
         place?(controller.window)

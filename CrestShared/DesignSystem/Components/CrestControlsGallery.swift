@@ -119,7 +119,15 @@
                     CrestKeyCaps(caps: caps)
                     CrestKeyCaps(caps: caps, size: .compact)
                     CrestKeyCaps(caps: caps).disabled(true)
+                    Button("Tooltip") {}
+                        .buttonStyle(.crestSecondary)
+                        .commandHelp(.showHistory)
+                    Button("Tooltip") {}
+                        .buttonStyle(.crestSecondary)
+                        .disabled(true)
+                        .commandHelp(.showHistory, reason: "Why the control is off")
                 }
+                .environment(\.browserShortcuts, BrowserShortcutStore())
             }
         }
 
