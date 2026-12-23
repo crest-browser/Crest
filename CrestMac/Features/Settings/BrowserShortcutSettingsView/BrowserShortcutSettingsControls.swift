@@ -43,7 +43,9 @@ struct BrowserShortcutSettingsControls: View {
 }
 
 /// Stands where the search field does while the person looks for a
-/// combination: it waits for the keys, then shows them.
+/// combination: it waits for the keys, shows them, and takes the next ones in
+/// their place, so none of them runs an action. Once the keyboard went to
+/// something else, pressing it waits again.
 private struct BrowserShortcutKeySearchField: View {
     // MARK: - Variables
 
@@ -62,12 +64,6 @@ private struct BrowserShortcutKeySearchField: View {
             } else {
                 Text(SettingsLabel.pressKeysToFind.text)
                     .foregroundStyle(.secondary)
-                    .background {
-                        BrowserShortcutKeyCatcher(
-                            receive: { shortcut in shortcut.map(model.search) },
-                            clear: nil,
-                            end: model.endKeySearch)
-                    }
             }
             Spacer(minLength: 0)
             Button(action: model.toggleKeySearch) {
@@ -77,6 +73,16 @@ private struct BrowserShortcutKeySearchField: View {
             }
             .buttonStyle(CrestChromeButtonStyle.circle(diameter: CrestFieldMetrics.clearControlDiameter))
         }
-        .crestFieldSurface(isFocused: search.holders == nil, minHeight: CrestFieldMetrics.pointerSearchHeight)
+        .background {
+            if search.isWaiting {
+                BrowserShortcutKeyCatcher(
+                    receive: { shortcut in shortcut.map(model.search) },
+                    clear: nil,
+                    end: model.endKeySearch)
+            }
+        }
+        .crestFieldSurface(isFocused: search.isWaiting, minHeight: CrestFieldMetrics.pointerSearchHeight)
+        .contentShape(.rect)
+        .onTapGesture(perform: model.resumeKeySearch)
     }
 }

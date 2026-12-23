@@ -115,15 +115,24 @@ final class BrowserShortcutSettingsModel {
     /// Finds who holds `shortcut`.
     func search(for shortcut: BrowserShortcut) {
         let holders = shortcuts.holders(of: shortcut)
-        keySearch = BrowserShortcutKeySearch(shortcut: shortcut, holders: holders)
+        keySearch?.shortcut = shortcut
+        keySearch?.holders = holders
         let titles = groups.flatMap(\.rows).map { String(localized: $0.title) }
         let answer = titles.isEmpty ? [String(localized: SettingsLabel.noActionUsesKeys.text)] : titles
         announce([holders.caps.spokenDescription()] + answer)
     }
 
+    /// Waits again for a combination to look for in place of the one found.
+    func resumeKeySearch() {
+        guard keySearch != nil else { return }
+        stopAsking()
+        keySearch?.isWaiting = true
+    }
+
     /// Ends the wait for a combination, keeping the one already found.
     func endKeySearch() {
         if keySearch?.holders == nil { keySearch = nil }
+        keySearch?.isWaiting = false
     }
 
     /// Looks up again what the person looks for, so a row that no longer
@@ -267,8 +276,10 @@ struct BrowserShortcutAnnouncement: Identifiable, Equatable, Sendable {
     let text: String
 }
 
-/// A search by pressing keys: waiting for them, or who holds those pressed.
+/// A search by pressing keys: who holds those last pressed, and whether the
+/// next ones are looked for in their place.
 struct BrowserShortcutKeySearch: Equatable, Sendable {
+    var isWaiting = true
     var shortcut: BrowserShortcut?
     var holders: ShortcutHolders?
 }
