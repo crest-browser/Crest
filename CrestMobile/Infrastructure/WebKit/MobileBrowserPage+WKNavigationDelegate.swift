@@ -38,10 +38,6 @@ extension MobileBrowserPage: WKNavigationDelegate {
         sitePermissionSession.resetMediaGrants()
         sitePermissionRequests.cancelAll()
         activeNavigation = navigation
-        // Reloads and history traversal do not necessarily pass through the
-        // app-level load path. Retire the old document's session as soon as
-        // WebKit starts any replacement navigation.
-        mediaSessionCoordinator?.prepareForNavigation()
         elementPicker.cancel()
         isAwaitingPopupNavigation = false
         beginBlockedPopupNavigation()
@@ -220,7 +216,6 @@ extension MobileBrowserPage: WKNavigationDelegate {
         invalidateFindDocument()
         translation.reset()
         readerModeSession.invalidate()
-        mediaSessionCoordinator?.webContentProcessDidTerminate()
         httpAuthenticationSession.authenticationFailed()
         recordWebContentTermination()
     }

@@ -72,11 +72,11 @@ extension BrowserSidebarWidgetRegistration {
 }
 
 struct BrowserMediaSessionID: Hashable, Identifiable, Sendable {
-    let tabID: UUID
+    let pageID: UUID
     let documentIdentifier: String
 
     var id: String {
-        "\(tabID.uuidString.lowercased()):\(documentIdentifier)"
+        "\(pageID.uuidString.lowercased()):\(documentIdentifier)"
     }
 }
 
@@ -97,6 +97,12 @@ struct BrowserMediaSessionSnapshot: Equatable, Identifiable, Sendable {
     let isMuted: Bool
     let availableActions: Set<MediaSessionAction>
     let orderingOrdinal: UInt64
+    /// The person hid the session's card. The session goes on, and so does its
+    /// tab's mark.
+    var isHidden = false
+    /// What the tab's mark says about the sound its page plays, or nil while it
+    /// plays none.
+    var status: TabStatusKind?
 
     var ownerDisplayTitle: String { ownerTitle ?? String(localized: "Media tab") }
 

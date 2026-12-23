@@ -7,7 +7,7 @@ import WebKit
 
 @Observable
 @MainActor
-final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
+final class MobileBrowserPage: NSObject {
     // MARK: - Variables
 
     /// The core's page, which `release(keepingState:)` ends.
@@ -318,7 +318,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         if let mediaSessionStore {
             let coordinator = BrowserMediaSessionPageCoordinator(
                 webView: webView,
-                endpoint: self,
+                page: corePage,
                 store: mediaSessionStore,
                 owner: { [weak self] in
                     guard let self else { return nil }
@@ -328,7 +328,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
                         profileID: profileID
                     )
                 },
-                fallbackTitle: { [weak self] in
+                ownerTitle: { [weak self] in
                     guard let self else { return nil }
                     return self.navigationContext?.mediaSessionOwnerTitle(
                         observedPageTitle: self.live.title
@@ -785,7 +785,6 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
             },
             webView.observe(\.title, options: [.initial, .new]) { [weak self] _, _ in
                 Task { @MainActor in
-                    self?.mediaSessionCoordinator?.ownerTitleDidChange()
                     self?.refreshNavigationState()
                     self?.reporter.titleChanged()
                 }
@@ -932,7 +931,6 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         sitePermissionRequests.cancelAll()
         translation.reset()
         readerModeSession.invalidate()
-        mediaSessionCoordinator?.prepareForNavigation()
         // The picker belongs to the document the page leaves.
         elementPicker.cancel()
         beginBlockedPopupNavigation()

@@ -120,7 +120,7 @@ private final class BrowserMobileApplication {
         // An isolated launch keeps its engine session state behind the same
         // boundary as Crest's browser-session and sync owners.
         let tabStateArchive = BrowserTabStateArchive.forLaunch(launchEnvironment)
-        let mediaSessions = BrowserMediaSessionStore()
+        let mediaSessions = BrowserMediaSessionStore(core: core)
         let sidebarWidgetPreferences = BrowserSidebarWidgetPreferenceStore.launch(
             environment: launchEnvironment
         )

@@ -24,7 +24,7 @@ struct BrowserAgentPointer: Equatable, Sendable {
 
 @Observable
 @MainActor
-final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
+final class BrowserPage: NSObject {
     // MARK: - Static Variables
 
     @ObservationIgnored static let lifecycleSignposter = DiagnosticLog.webKitLifecycle.signposter
@@ -308,7 +308,7 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         }
     }
 
-    var mediaSessionFallbackTitle: @MainActor () -> String? {
+    var mediaSessionOwnerTitle: @MainActor () -> String? {
         { [weak self] in
             guard let self else { return nil }
             let title = self.live.title
@@ -1291,7 +1291,6 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         pictureInPicture?.invalidate()
         linkHover?.beginNavigation()
         focusRestoration.invalidate()
-        mediaSessionCoordinator?.prepareForNavigation()
         beginBlockedPopupNavigation()
         synchronizePopupPermission(for: url)
         faviconSession?.invalidate()

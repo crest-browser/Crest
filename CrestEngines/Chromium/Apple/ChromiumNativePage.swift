@@ -216,10 +216,6 @@
         private(set) var contentReceivers: [String: @MainActor (BrowserContentMessage) -> Void] = [:]
         var contentScripting: (any BrowserPageContentScripting)? { self }
 
-        /// The committed document's address, which the page's Media Session
-        /// names.
-        var mediaSessionLocation: String?
-
         /// The extension actions the page's toolbar offers, with each one's state
         /// for the page's own tab.
         var extensions: [BrowserExtensionActionPresentation] {
@@ -686,7 +682,7 @@
             case .paused: playback = .paused
             }
             self.init(
-                documentIdentifier: session.document, sequence: UInt64(max(session.sequence, 0)),
+                documentIdentifier: session.document, sequence: session.sequence,
                 location: session.location, isInvalidated: false, hasActiveSession: session.active,
                 title: bounded(session.title), artist: bounded(session.artist), album: bounded(session.album),
                 artworkData: session.artwork.flatMap {

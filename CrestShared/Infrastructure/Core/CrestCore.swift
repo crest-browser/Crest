@@ -420,6 +420,8 @@ final class CrestCore {
         // The page's owner hosts it on its new engine before anyone hears it moved.
         if !batch.movedPages.isEmpty { engines.pagesMoved(batch.movedPages) }
         tell(batch.take(PageRehosted.self))
+        tell(batch.take(PageDocumentChanged.self))
+        tell(batch.take(MediaSessionsChanged.self))
         tell(batch.take(OfferedPageAdopted.self))
         tell(batch.take(TabsOpened.self))
         tell(batch.take(WindowBroughtForward.self))

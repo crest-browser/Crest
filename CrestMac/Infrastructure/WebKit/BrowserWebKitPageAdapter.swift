@@ -117,8 +117,8 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
             page?.receiveMediaSessionMessage(message)
         }
         return BrowserMediaSessionPageCoordinator(
-            webView: webView, endpoint: page, store: store,
-            owner: page.mediaSessionOwner, fallbackTitle: page.mediaSessionFallbackTitle)
+            webView: webView, page: page.corePage, store: store,
+            owner: page.mediaSessionOwner, ownerTitle: page.mediaSessionOwnerTitle)
     }
 
     func attach(to page: BrowserPage, allowsCredentialAccess: Bool) {

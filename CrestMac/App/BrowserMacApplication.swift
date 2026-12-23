@@ -178,7 +178,7 @@ final class BrowserMacApplication {
         let tabStateArchive = BrowserTabStateArchive.forLaunch(launchEnvironment)
         // The engines publish to macOS Now Playing and handle its commands.
         // Crest observes their sessions for its own media controls.
-        let mediaSessions = BrowserMediaSessionStore()
+        let mediaSessions = BrowserMediaSessionStore(core: core)
         let isolatedSoftwareUpdateFeed =
             launchEnvironment.isolatedSoftwareUpdateFeedURL
         let updatePreferences =
