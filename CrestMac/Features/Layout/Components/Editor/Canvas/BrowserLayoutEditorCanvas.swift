@@ -308,9 +308,11 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         drawnDark = painter.isDark
         place(redraws: redraws)
         // The selected piece names itself in the settings column, and its
-        // chip stands by it, which a tooltip would cover.
+        // chip stands by it, which a tooltip would cover. A group's buttons
+        // name themselves, and the group only while it holds none.
         removeAllToolTips()
-        for tile in measure?.tiles ?? [] where tile.isMember || tile.placement.piece.id != scene.selection {
+        for tile in measure?.tiles ?? []
+        where tile.isMember || (!tile.holdsButtons && tile.placement.piece.id != scene.selection) {
             addToolTip(drawn(tile.frame), owner: self, userData: nil)
         }
     }
@@ -951,7 +953,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let fill: CGColor =
             isLit ? color(CrestColor.hover) : isPlated ? color(CrestColor.chromeSurface) : NSColor.clear.cgColor
         cell.tint(
-            fill, border: isGroup && !tile.piece.buttons.isEmpty ? CrestLayout.hairline : 0,
+            fill, border: tile.holdsButtons ? CrestLayout.hairline : 0,
             borderColor: color(CrestColor.subtleBorder), animated: animated)
         cell.ring(isSelected ? color(painter?.ink ?? .primary) : nil)
         cell.layer?.zPosition = tile.isMember ? Depth.member : isSelected ? Depth.selected : Depth.piece
