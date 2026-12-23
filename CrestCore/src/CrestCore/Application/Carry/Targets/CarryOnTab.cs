@@ -36,6 +36,12 @@ public sealed record CarryOnTab(CarryRowId Row, IReadOnlyList<CarryTabPart> Part
 
     #endregion
 
+    #region Actions - Reflecting
+
+    internal override CarryOnTab Reflected() => this with { Floating = Floating?.Reflected() };
+
+    #endregion
+
     #region Actions - Settling
 
     /// On the part of the tab's row the pointer lights, the parts sharing

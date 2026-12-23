@@ -49,6 +49,15 @@ public sealed record LayoutFrame(double X, double Y, double Width, double Height
 
     #endregion
 
+    #region Actions - Reflecting
+
+    /// The frame in a mirror stood along the window's left edge, which turns
+    /// what reads right to left into what reads left to right. Its own
+    /// inverse.
+    internal LayoutFrame Reflected() => this with { X = -MaxX };
+
+    #endregion
+
     #region Actions - Shaping
 
     /// The frame drawn in by `top`, `leading`, `bottom` and `trailing`, never

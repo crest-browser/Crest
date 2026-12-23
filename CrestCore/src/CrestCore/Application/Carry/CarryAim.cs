@@ -112,7 +112,7 @@ internal sealed class CarryAim {
     }
 
     /// The slot among the cards the page shows for `spaceId` the pointer has
-    /// passed, left to right.
+    /// passed, in the order the page reads them.
     internal CarryTarget? SplitInsertTarget(Guid spaceId) {
         List<LayoutFrame> cards = [.. scene.Cards.Where(card => card.SpaceId == spaceId && !card.Frame.IsEmpty)
             .Select(card => card.Frame).OrderBy(frame => frame.X)];

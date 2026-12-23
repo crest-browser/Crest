@@ -45,6 +45,15 @@ public abstract record CarryTarget {
 
     #endregion
 
+    #region Actions - Reflecting
+
+    /// The landing as `CarryScene.Reflected` turns the scene it was aimed
+    /// over, which leaves all but the frames it draws as they are. Its own
+    /// inverse.
+    internal virtual CarryTarget Reflected() => this;
+
+    #endregion
+
     #region Actions - Settling
 
     /// Where a carry let go here settles as `pass` makes room for it: on the

@@ -2,10 +2,6 @@ namespace CrestCore.Contracts;
 
 #region Scene
 
-/// A point in a window, in points from its top-left corner, where a carry's
-/// pointer and every frame a platform measures for it stand.
-public sealed record CarryPoint(double X, double Y);
-
 /// A row a carry passes over: a tab, a folder, or a split shown as one row,
 /// named by the tab, folder or split group it shows.
 public sealed record CarryRowId(SidebarRowKind Kind, Guid Id);
@@ -51,7 +47,8 @@ public sealed record CarryCard(Guid SpaceId, LayoutFrame Frame);
 
 /// A component that draws rows for a carry, named as its rows name their
 /// holder, or null for the window's sidebar, and the edge of the window it
-/// stands along, from which the parts of its narrow tab rows float inward.
+/// stands along as the layout counts edges, the leading one where reading
+/// starts, from which the parts of its narrow tab rows float inward.
 public sealed record CarryHolder(Guid? Id, LayoutEdge Edge);
 
 /// The platform's measures a carry reads: the height of one sidebar row,
@@ -109,13 +106,6 @@ public sealed record CarryInEmptyList() : CarryAnchor;
 public sealed record CarryGap(CarrySection Section, Guid SpaceId, CarryAnchor Anchor, LayoutFrame Frame,
     IReadOnlyList<Guid> ContainingFolders, Guid? Holder, CarryArrangement Arrangement);
 
-/// The parts of a tab's row too short across for them to lie on it, floated
-/// out of it as one cluster toward the window's middle and laid along the
-/// line its holder's rows run: where the cluster stands, where each part
-/// stands in it, in the order the row offers them, and where the row they
-/// come out of stands.
-public sealed record CarryFloatingParts(LayoutFrame Frame, IReadOnlyList<LayoutFrame> Parts, LayoutFrame Row);
-
 /// A tile layout the carry passes, which grows or shrinks by `HeightDelta`
 /// as it takes or gives up a tile, moving the rows below it.
 public sealed record CarryGrid(LayoutFrame Frame, double HeightDelta);
@@ -125,40 +115,16 @@ public sealed record CarryGrid(LayoutFrame Frame, double HeightDelta);
 /// with.
 public sealed record CarryPinSlots(Guid SpaceId, IReadOnlyList<CarryRowId> LiftedIds, int? InsertionIndex);
 
-/// How far a row moves aside, across and down, and how much longer it grows
-/// along its line, as a folder's band does around room it opens: each row of
-/// a holder whose rows step aside, as the core lays the carry out, and the
-/// rows of the list aimed into for a carry the core cannot lay out, such as
-/// one whose row was never measured.
+/// How far a row moves aside, across from its line's leading end and down, as
+/// an interface that mirrors what it places reads an offset, and how much
+/// longer it grows along its line, as a folder's band does around room it
+/// opens: each row of a holder whose rows step aside, as the core lays the
+/// carry out, and the rows of the list aimed into for a carry the core cannot
+/// lay out, such as one whose row was never measured.
 public sealed record CarryRowShift(CarryRowId Row, double X, double Y, double Grows);
 
-/// How far a mark a holder draws among its rows moves aside, across and
-/// down, with them.
+/// How far a mark a holder draws among its rows moves aside with them, across
+/// from its line's leading end and down.
 public sealed record CarryMarkShift(Guid Mark, double X, double Y);
-
-/// A carry after one step, which a platform sends back with the next.
-///
-/// The carry holds `Pointer`, its last vertical `Direction` (-1, 0 or 1), the
-/// carried row's frame when it began and where the pointer grabbed it, the
-/// rows that ride along with it, the Space it is aimed into, what it aims at,
-/// the landing the open room was laid out for, its `Layout` (null while the
-/// core cannot lay it out), the shape it shows and the shape it last showed
-/// over a target, the rule that refuses where it aims, and whether it has
-/// entered the page's cards.
-///
-/// The rest is what views read, which the core works out again on every step:
-/// the folder it aims into, the tab row it aims at, the split slot, the slots
-/// each Space's tiles open, how the rows and marks of holders whose rows step
-/// aside move, and for a carry the core cannot lay out, how rows move aside,
-/// where the insertion line stands, and the room a list reserves for a row
-/// arriving from another; and, for a carry let go now, the `Landing` it
-/// settles in and the `Place` `PlaceSidebarLift` lands it at, null where a
-/// rule refuses it or it aims at nothing.
-public sealed record CarryState(CarryPoint Pointer, int Direction, LayoutFrame Lifted, CarryPoint Grab,
-    IReadOnlyList<CarryRow> Carried, Guid? AimedSpaceId, CarryTarget? Target, CarryTarget? GapTarget,
-    CarryLayout? Layout, CarryShape? Shape, CarryShape? LastShape, Rejection? Refusal, bool EnteredPage,
-    Guid? TargetedFolderId, CarryOnTab? TabDrop, CarryIntoSplit? SplitInsertion, IReadOnlyList<CarryPinSlots> Pins,
-    IReadOnlyList<CarryRowShift> Shifts, IReadOnlyList<CarryMarkShift> MarkShifts, CarryAnchor? Marker,
-    double Reservation, LayoutFrame? Landing, SidebarLandingPlace? Place);
 
 #endregion

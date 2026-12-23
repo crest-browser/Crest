@@ -27,7 +27,7 @@ public sealed class CarryAimTests {
     private static CarryScene Scene(Guid space, IReadOnlyList<CarryRow> rows, IReadOnlyList<CarryZone> zones, params CarryCard[] cards) => new(
         rows, Marks: [], zones, [new CarryColumn(space, new(0, 0, 200, 800), ViewportId: null)], Viewports: [], ScrollRegions: [], cards,
         [new CarryHolder(null, LayoutEdge.Leading)], new(0, 0, 200, 800),
-        new CarryMetrics(CarryRowHeight, 16, CarryRowHeight, 90, 24, 40, 8));
+        new CarryMetrics(CarryRowHeight, 16, CarryRowHeight, 90, 24, 40, 8), ReadsRightToLeft: false);
 
     /// Carries the tab `tab` of `scene` through `points`, from the first.
     private static CarryState Carry(TestDevice device, Guid window, Guid space, Guid tab, CarryScene scene, params CarryPoint[] points) =>
@@ -135,5 +135,74 @@ public sealed class CarryAimTests {
             Assert.True(lands == state.Place, $"{carry} lands at {state.Place}, not {lands}.");
             if (state.Place is { } place) device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, selection, place));
         }
+    }
+
+    /// In a window that reads right to left the first row of a line stands at
+    /// its right end. A row carried past the next one's middle, reading that
+    /// way, lands after it, and settles under the pointer that carried it, as
+    /// it does the other way round.
+    [Theory]
+    [InlineData("listDown")]
+    [InlineData("stripAcross")]
+    [InlineData("grid")]
+    [InlineData("lineDown")]
+    [InlineData("chipsAcross")]
+    [InlineData("chipsDown")]
+    public void ARowCarriedAlongALineThatReadsRightToLeftLandsUnderThePointer(string arranged) {
+        var arrangement = CarryArrangement.All.Single(arrangement => arrangement.Name == arranged);
+        var f = new OrderSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.C1));
+        var pinned = arrangement.RestingShape == CarryShape.Tile;
+        var holder = arrangement.StepsAside ? Guid.NewGuid() : (Guid?)null;
+        CarrySection section = new CarryTabsSection(pinned ? TabPlacement.Pinned : TabPlacement.Current, null);
+        Guid[] tabs = pinned ? [f.P1, f.P2] : [f.C1, f.C2, f.C5];
+        double across = arrangement.RunsAcross ? 100 : 0, down = arrangement.RunsAcross ? 0 : 50, right = 900;
+        LayoutFrame Slot(int index) => new(right - 100 - (index * across), 100 + (index * down), 100, 50);
+        var line = new LayoutFrame(right - 100 - (across * (tabs.Length - 1)), 100, 100 + (across * (tabs.Length - 1)),
+            50 + (down * (tabs.Length - 1)));
+        var tiles = pinned
+            ? new CarryTiles(tabs.Length, FillsLastLine: false, Scale: 1, TileHeight: 50, TileSpacing: 0, MinimumTileWidth: 40,
+                arrangement == CarryArrangement.Grid ? null : new(arrangement.RunsAcross, 100, 50, Spacing: 0, Lines: 1, LineSpacing: 0),
+                Holds: null, ShowsPlaces: false, OpensPlace: false)
+            : null;
+        var scene = Scene(f.Space, [.. tabs.Select((tab, index) => new CarryRow(new(SidebarRowKind.Tab, tab), f.Space, section, Slot(index),
+            Parent: null, ScrollRegionId: null, Shown: true, holder, arrangement))],
+            [new CarryZone(new CarrySectionZone(section), line, MinimumHeight: 12, f.Space, ScrollRegionId: null, ViewportId: null, holder,
+                arrangement, tiles, ArrivingLength: null)]) with {
+            Columns = [new CarryColumn(f.Space, new(700, 0, 200, 800), ViewportId: null)],
+            Bounds = new(0, 0, right, 800),
+            ReadsRightToLeft = true,
+        };
+        var pointer = arrangement.RunsAcross ? new CarryPoint(right - 170, 120) : new CarryPoint(right - 50, 195);
+
+        var state = Carry(device, window, f.Space, tabs[0], scene, new(right - 60, 120), pointer);
+
+        var insertion = Assert.IsType<CarryInsert>(state.Target);
+        Assert.Equal(1, insertion.Index);
+        Assert.Equal(tabs.Length > 2 ? new CarryRowId(SidebarRowKind.Tab, tabs[2]) : null, insertion.Before);
+        Assert.True(state.Landing!.Contains(pointer.X, pointer.Y), $"{arranged} lands at {state.Landing}.");
+        Assert.Equal(Slot(0), state.Lifted);
+        Assert.Equal(new CarryPoint(40, 20), state.Grab);
+    }
+
+    /// The first card of a split stands at the page's right end where it reads
+    /// right to left, so a tab carried there goes before it.
+    [Fact]
+    public void ATabCarriedAmongCardsThatReadRightToLeftTakesTheSlotUnderThePointer() {
+        var f = new OrderSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.A));
+        var scene = Scene(f.Space, [CarriedRow(f.Space, f.C1, TabPlacement.Current, y: 100, x: 700)],
+            [new CarryZone(new CarryPageZone(f.Space), new(0, 0, 600, 800), MinimumHeight: 0, SpaceId: null, ScrollRegionId: null, ViewportId: null,
+                Holder: null, CarryArrangement.ListDown, Tiles: null, ArrivingLength: null)],
+            new(f.Space, new(300, 0, 300, 800)), new(f.Space, new(0, 0, 300, 800))) with {
+            Columns = [new CarryColumn(f.Space, new(700, 0, 200, 800), ViewportId: null)],
+            ReadsRightToLeft = true,
+        };
+
+        int? SlotAt(double x) => Carry(device, window, f.Space, f.C1, scene, new(800, 120), new(x, 400)).SplitInsertion?.Index;
+
+        Assert.Equal([0, 1, 1, 2], new[] { SlotAt(550), SlotAt(400), SlotAt(200), SlotAt(50) });
     }
 }
