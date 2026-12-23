@@ -499,7 +499,7 @@ export class WindowSidebar {
 
     private add(item: string): void {
         const active = this.contents.tabId ? SidebarItem.tab(this.contents.tabId) : null;
-        this.selection.click(item, true, false, active);
+        this.selection.add(item, active);
     }
 
     // #endregion

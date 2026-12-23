@@ -23,6 +23,10 @@ export class SidebarMultiSelection {
     private basis: SidebarProjection | null;
     private selection: SidebarSelectionState;
     private changes: number;
+
+    /** The picks a row's menu let go, and the revision they went with. */
+    private released: { readonly picks: SidebarSelectionState; readonly revision: number } | null;
+
     private engaged: boolean;
 
     /** The ordered units of the sidebar being drawn. */
@@ -51,6 +55,7 @@ export class SidebarMultiSelection {
         this.selection = $state.raw({ items: new Set(), anchor: null, focused: null, engaged: false, rangeBase: null });
         this.engaged = $state(false);
         this.changes = 0;
+        this.released = null;
     }
 
     // #endregion
@@ -148,6 +153,21 @@ export class SidebarMultiSelection {
     /** Clears every pick and endpoint if the caller still owns the captured revision. */
     public clear(expected: number | null = null): void {
         this.select({ items: new Set(), anchor: null, focused: null, engaged: false, rangeBase: null }, expected);
+    }
+
+    /** Lets the picks go as the menu of a row outside them opens, whose Add to Selection has them back. */
+    public release(): void {
+        const picks = this.selection;
+        this.clear();
+        this.released = picks.engaged ? { picks, revision: this.changes } : null;
+    }
+
+    /** Adds the unit of the row whose menu this was chosen in, as Ctrl-click does, to the picks that menu let go. */
+    public add(item: string, active: string | null): void {
+        if (this.released?.revision === this.changes) {
+            this.keep({ ...this.released.picks, items: this.reconciled(this.released.picks.items) });
+        }
+        this.click(item, true, false, active);
     }
 
     /** Keeps only visible picks and repairs incomplete split units without advancing the user revision. */

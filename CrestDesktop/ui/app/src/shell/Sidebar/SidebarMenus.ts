@@ -26,7 +26,7 @@ import type { WindowSidebar } from "./WindowSidebar.svelte";
  * the Space header's actions and the empty area's. A row the engaged
  * selection holds offers the selection's menu instead of its own, as the
  * Mac's right click does; a row it does not hold lets the selection go and
- * offers its own. This is the one place that choice is made.
+ * offers its own, whose Add to Selection has it back. This is the one place that choice is made.
  */
 export class SidebarMenus {
     // #region Variables
@@ -145,7 +145,7 @@ export class SidebarMenus {
 
     private rowQuestion(spaceId: string, item: string, own: MenuQuestion): MenuQuestion {
         const picked = this.sidebar.selection.pickedWith(item);
-        if (!picked) this.sidebar.selection.clear();
+        if (!picked) this.sidebar.selection.release();
         return picked ? this.selectionQuestion(spaceId, picked) : own;
     }
 
