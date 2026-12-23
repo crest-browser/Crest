@@ -126,6 +126,7 @@ public sealed class AnswerRefreshTests {
         return [
             device.Hold(new BrowsingDataClearing(workspace, space, Guid.NewGuid(), BrowsingDataRange.AllTime, BrowsingDataCategory.All)),
             device.Hold(new CanPreviewSpace(workspace, space)),
+            device.Hold(new CommandReadings(ContextFor(window) with { PageFacts = new CommandPageFacts(HasDocument: true) })),
             device.Hold(new DimmedSpaces(workspace)),
             device.Hold(new DownloadBadge(profile)),
             device.Hold(new FindShortcuts("unassigned", ShortcutFilter.Everything)),

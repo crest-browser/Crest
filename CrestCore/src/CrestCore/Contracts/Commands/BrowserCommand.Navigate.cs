@@ -46,8 +46,8 @@ public sealed partial class BrowserCommand {
         offersInShortcuts: false, supportedOn: platform => platform.DrawsWindowLayout, needs: [CommandNeed.WebPage],
         actsOnPage: true, shortTitle: "Reload", summary: "Loads the page again, or stops it loading.",
         button: new(CommandButtonView.Reload, FoldPriority: 3), formerNames: ["reload"],
-        standsFor: [ReloadPage, StopLoading],
-        perform: turn => (turn.Place.CommandPage is { Live.IsLoading: true } ? StopLoading : ReloadPage).Perform(turn));
+        standsFor: [ReloadPage, StopLoading], faced: place => new CommandFace(ReloadingOrStopping(place)),
+        perform: turn => ReloadingOrStopping(turn.Place).Perform(turn));
 
     public static readonly BrowserCommand ReloadFromOrigin = new(Kinds.ReloadFromOrigin, name: "reloadFromOrigin",
         CommandSection.Navigate, title: "Reload from Origin", symbol: "arrow.clockwise",
@@ -68,6 +68,14 @@ public sealed partial class BrowserCommand {
         title: "Open File", symbol: "folder", searchTerms: "open local file document html pdf archive webarchive mhtml",
         menuTitle: "Open File…", needs: [CommandNeed.Space, CommandNeed.WindowEngine(EngineCapability.LocalFiles)],
         perform: turn => turn.Request(new OpenLocalFile()));
+
+    #endregion
+
+    #region Actions - Loading
+
+    /// The one of the two the page needs now: a page that loads can stop.
+    private static BrowserCommand ReloadingOrStopping(CommandPlace place) =>
+        place.CommandPage is { Live.IsLoading: true } ? StopLoading : ReloadPage;
 
     #endregion
 }

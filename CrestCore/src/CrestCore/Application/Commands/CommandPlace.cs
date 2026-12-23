@@ -89,7 +89,15 @@ internal sealed class CommandPlace {
     internal Rejection? Obstacle(BrowserCommand command) {
         if (InFront.Select(front => front.Obstacle(command)).OfType<Rejection>().FirstOrDefault() is { } covered) return covered;
         if (Conditions(command) is not { } conditions) return command.RunsWithoutWindow ? null : new NoWindowOpen();
-        return command.Missing(conditions)?.Obstacle(conditions);
+        return command.Missing(conditions)?.Obstacle(conditions)
+            ?? (command.ToggleAt(this) is { CanRun: false } ? new NoPageShown() : null);
+    }
+
+    /// What `call` would do here now, and how what shows it draws it.
+    internal CommandReading Reading(CommandCall call) {
+        var (face, obstacle) = (call.Command.FaceAt(this), Obstacle(call.Command));
+        return new(call, face?.IsOn, obstacle, ObstacleLasts: obstacle is EngineLacksCapability, face?.Title,
+            face is null || face.Symbol == call.Command.Symbol ? null : new SymbolMenuIcon(face.Symbol));
     }
 
     /// What `command` reads to know whether it can run here, or null where no

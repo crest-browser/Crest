@@ -43,17 +43,17 @@ internal sealed class CommandMenuSubject {
     /// The row that runs `command`, titled as the command names itself in
     /// menus, with the keys it answers to on this device, enabled while the
     /// window could run it; or null where the device does not offer it.
-    internal MenuRow? Row(BrowserCommand command) => Row(command, new MenuCommandTitle(command));
+    internal MenuRow? Row(BrowserCommand command) => Row(command, title: null);
 
-    /// The row that runs `command` titled `title`, as `Row` makes it.
-    internal MenuRow? Row(BrowserCommand command, MenuTitle title) {
+    /// The row that runs `command` titled `title`, or as the command is called
+    /// here now, as `Row` makes it.
+    internal MenuRow? Row(BrowserCommand command, MenuTitle? title) {
         if (!bindings.TryGetValue(command, out var binding)) return null;
-        var choice = new MenuCommandChoice(command);
-        if (command.PageToggle(App.Device.Platform, Place.Context.PageFacts, Place.ShownPage?.Page) is { } toggle)
-            return new MenuToggleRow(new MenuLiteralTitle(toggle.ActionTitle), new SymbolMenuIcon(toggle.Symbol),
-                choice, toggle.IsActive, toggle.CanRun && Place.Allows(command), binding.Keys);
-        return new MenuActionRow(title, new SymbolMenuIcon(command.Symbol), choice, Place.Allows(command),
-            IsDestructive: false, binding.Keys, command.IsOptionAlternate);
+        var (choice, face) = (new MenuCommandChoice(command), command.FaceAt(Place));
+        if (face is not null && command.ToggleAt(Place) is { } toggle)
+            return new MenuToggleRow(face.Title, new SymbolMenuIcon(face.Symbol), choice, toggle.IsActive, Place.Allows(command), binding.Keys);
+        return new MenuActionRow(title ?? face?.Title ?? new MenuCommandTitle(command), new SymbolMenuIcon(face?.Symbol ?? command.Symbol),
+            choice, Place.Allows(command), IsDestructive: false, binding.Keys, command.IsOptionAlternate);
     }
 
     #endregion

@@ -276,9 +276,9 @@ public sealed partial class BrowserCommand {
     /// person would be told what is missing.
     private readonly IReadOnlyList<CommandNeed> needs;
 
-    /// What the command is called where it is asked, when that follows what
-    /// the window shows, or null for its own title.
-    private readonly Func<CommandPlace, MenuTitle?>? titled;
+    /// What the command is called and drawn with where it is asked, when that
+    /// follows what the window shows, or null for its own.
+    private readonly Func<CommandPlace, CommandFace?>? faced;
 
     private readonly Func<DevicePlatform, CommandPageFacts?, Page?, CommandPageToggle?>? pageToggle;
 
@@ -302,7 +302,7 @@ public sealed partial class BrowserCommand {
         EngineCapability? requiredCapability = null, NumberedSelectionTarget? selects = null, int? number = null,
         int? paletteRest = null, bool offersInPalette = true, bool offersInShortcuts = true,
         Func<DevicePlatform, bool>? supportedOn = null,
-        IReadOnlyList<CommandNeed>? needs = null, Func<CommandPlace, MenuTitle?>? titled = null,
+        IReadOnlyList<CommandNeed>? needs = null, Func<CommandPlace, CommandFace?>? faced = null,
         bool reservedFromPages = false, ShortcutPreference? whenPageUsesKeys = null, bool optionAlternate = false,
         bool actsOnPage = false, bool managesPalette = false, bool waitsInPaletteUntilAvailable = false,
         AdjacentDirection? recentTabDirection = null, bool runsWithoutWindow = false,
@@ -344,7 +344,7 @@ public sealed partial class BrowserCommand {
         this.supportedOn = supportedOn ?? (_ => true);
         Platforms = [.. DevicePlatform.All.Where(SupportsPlatform)];
         this.needs = needs ?? [];
-        this.titled = titled;
+        this.faced = faced;
         this.pageToggle = pageToggle;
         this.perform = perform;
         Tags = CommandTag.Of(this, tags ?? []);
@@ -404,8 +404,15 @@ public sealed partial class BrowserCommand {
     /// while it can run.
     internal CommandNeed? Missing(CommandConditions conditions) => needs.FirstOrDefault(need => !need.IsMet(conditions));
 
-    /// What the command is called at `place` now, or null for its own title.
-    internal MenuTitle? TitleAt(CommandPlace place) => titled?.Invoke(place);
+    /// What the command is called and drawn with at `place` now, or null for
+    /// its own title and symbol.
+    internal CommandFace? FaceAt(CommandPlace place) =>
+        ToggleAt(place) is { } toggle ? new(new MenuLiteralTitle(toggle.ActionTitle), toggle.Symbol, toggle.IsActive)
+            : faced?.Invoke(place);
+
+    /// The command's live toggle presentation at `place`, when the platform uses it.
+    internal CommandPageToggle? ToggleAt(CommandPlace place) =>
+        PageToggle(place.App.Device.Platform, place.Context.PageFacts, place.ShownPage?.Page);
 
     /// Whether the command turns something about the shown page on or off.
     internal bool HasPageToggle => pageToggle is not null;

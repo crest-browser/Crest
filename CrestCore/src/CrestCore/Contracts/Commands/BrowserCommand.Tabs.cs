@@ -26,6 +26,7 @@ public sealed partial class BrowserCommand {
         whenPageUsesKeys: ShortcutPreference.UseBoth,
         formerNames: ["pinTab"],
         tags: [CommandTag.Organizing],
+        faced: PinningFace,
         perform: turn => {
             if (turn.Place.ShownSpace is { } space && turn.Place.ShownTab is { } tab)
                 turn.TryCommit(new TogglePin(turn.Place.WorkspaceId, space.Id, tab.Id, turn.WindowId), announces: true);
@@ -39,6 +40,7 @@ public sealed partial class BrowserCommand {
         whenPageUsesKeys: ShortcutPreference.UseBoth,
         formerNames: ["saveTab"],
         tags: [CommandTag.Organizing],
+        faced: SavingFace,
         perform: turn => {
             if (turn.Place.Workspace is not { } workspace || turn.Place.ShownSpace is not { } space
                 || turn.Place.ShownTab is not { } tab) return;
@@ -166,6 +168,19 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand SelectTab7 = SelectingTab(name: "selectTab7", number: 7);
     public static readonly BrowserCommand SelectTab8 = SelectingTab(name: "selectTab8", number: 8);
     public static readonly BrowserCommand SelectTab9 = SelectingTab(name: "selectTab9", number: 9);
+
+    #endregion
+
+    #region Actions - Faces
+
+    /// Pin or Unpin Tab as the shown tab's own menu names it.
+    private static CommandFace? PinningFace(CommandPlace place) => place.ShownTab is not { } tab ? null
+        : tab.IsPinned ? new(TabMenuAction.Unpin, isOn: true)
+        : new(place.Obstacle(ToggleSelectedTabPinned) is PinnedTabsFull ? TabMenuAction.PinnedTabsFull : TabMenuAction.Pin, isOn: false);
+
+    /// Save or Unsave Tab as the shown tab's own menu names it.
+    private static CommandFace? SavingFace(CommandPlace place) => place.ShownTab is not { } tab ? null
+        : tab.Placement == TabPlacement.Saved ? new(TabMenuAction.Unsave, isOn: true) : new(TabMenuAction.Save, isOn: false);
 
     #endregion
 
