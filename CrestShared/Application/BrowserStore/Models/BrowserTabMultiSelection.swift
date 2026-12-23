@@ -152,6 +152,13 @@ final class BrowserTabMultiSelection {
         ownsKeyboardFocus = false
     }
 
+    /// Forgets the row a plain press marked for a later Command or Shift click,
+    /// once the press turned out to carry it: nothing shows that row picked.
+    func forgetPress() {
+        guard !isEngaged else { return }
+        clear()
+    }
+
     /// Shakes the pins `ids`, which have no room for one more.
     func shake(pins ids: [UUID]) {
         rejectedPinnedIDs = Set(ids)

@@ -204,6 +204,7 @@ final class BrowserSidebarReorderInputSession {
     /// takes it, and otherwise where it landed in the sidebar.
     func release(source: Source, reorder: BrowserSidebarReorderContext, windowDrop: BrowserSidebarWindowDrop?) {
         guard holdsLift(from: source, in: reorder) else { return }
+        reorder.browser.tabMultiSelection.forgetPress()
         let state = reorder.state
         if let lift = state.liftPreview, windowDrop?.perform(lift) == true {
             cancel(in: state)
