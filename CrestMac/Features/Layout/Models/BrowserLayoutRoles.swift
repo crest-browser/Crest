@@ -24,6 +24,20 @@ enum BrowserLayoutRole {
         self = role.visit(with: Visitor())
     }
 
+    // MARK: - Actions - Paging
+
+    /// How far the Spaces of a group show a piece of this role alike, which
+    /// the pager holds still as it slides between them: what stands for the
+    /// whole window, and the extensions a group pins together, always; its
+    /// pinned tabs while it shares them; what shows one Space's own, never.
+    var sharing: SpaceSidebarBands.Sharing {
+        switch self {
+        case .windowControls, .command, .spaceSwitcher, .widgetDeck, .emptyRoom, .pinnedCells: .group
+        case .pinnedTiles: .pins
+        case .addressField, .tabList, .spaceSelector: .none
+        }
+    }
+
     // MARK: - Types
 
     private struct Visitor: LayoutPieceRoleVisitor {

@@ -161,7 +161,7 @@ export class CoreMenuPresenter {
      */
     public choose(choice: MenuChoice): void {
         void this.session.core
-            .send(ChooseMenuEntry({ choice, context: this.context.current() }))
+            .send(ChooseMenuEntry({ choice, context: this.context.current(), surface: null }))
             .catch((error: unknown) => {
                 if (!(error instanceof CoreRejection)) throw error;
             });

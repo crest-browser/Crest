@@ -9,22 +9,6 @@ extension BrowserStore {
     /// The name a new group takes, in the app's language.
     static var newGroupTitle: String { String(localized: "New Group") }
 
-    /// Turns a folder into a group, or a group back into a folder, and answers
-    /// whether the core accepted it.
-    @discardableResult
-    func setSessionFolderGroup(_ folderID: UUID, in spaceID: UUID, isGroup: Bool) -> Bool {
-        family.send(setFolderGroup(folderID, in: spaceID, isGroup: isGroup), from: self)
-    }
-
-    /// Whether the core would turn the folder into a group, or back.
-    func canSetSessionFolderGroup(_ folderID: UUID, in spaceID: UUID, isGroup: Bool) -> Bool {
-        family.canSend(setFolderGroup(folderID, in: spaceID, isGroup: isGroup), from: self)
-    }
-
-    private func setFolderGroup(_ folderID: UUID, in spaceID: UUID, isGroup: Bool) -> SetFolderGroup {
-        SetFolderGroup(workspaceID: family.workspaceID, spaceID: spaceID, folderID: folderID, isGroup: isGroup)
-    }
-
     /// Files the Space's loose open tabs into a Group for each of Tidy's
     /// `topics`, in one edit. Throws the rule that refused it, such as a tab
     /// that moved while the topics were found.
@@ -47,24 +31,21 @@ extension BrowserStore {
     }
 
     /// Opens a tab showing `content` in `placement`'s section and answers its
-    /// identity, or nil when the core refused it. The core places a tab
-    /// opened from `origin` after it and outside its split, or, when
-    /// `placesAsNewTab`, where the app's preferences put a new tab: at the top
-    /// or bottom of the open tabs, or at the end of the folder `origin` sits
-    /// in, a saved one too when `savesInSavedFolder`; it resolves its address
-    /// and names a page it was given no title for.
+    /// identity, or nil when the core refused it. `opening` says why it opens,
+    /// by which the core places it: after `origin` and outside its split, or
+    /// where the app's preferences put links or new tabs. The core resolves
+    /// its address and names a page it was given no title for.
     @discardableResult
     func openSessionTab(
         _ content: TabContent, in spaceID: UUID, placement: TabPlacement = .current,
-        insertingAfter origin: UUID? = nil, shouldSelect: Bool = true, placesAsNewTab: Bool = false,
-        savesInSavedFolder: Bool = false
+        insertingAfter origin: UUID? = nil, shouldSelect: Bool = true, opening: TabOpening = .beside
     ) -> UUID? {
         let id = UUID()
-        let opening = OpenTab(
+        let tab = OpenTab(
             workspaceID: family.workspaceID, windowID: windowID, spaceID: spaceID, tabID: id,
             content: content, placement: placement, afterTabID: origin, shows: shouldSelect,
-            placesAsNewTab: placesAsNewTab, savesInSavedFolder: savesInSavedFolder)
-        return family.perform(opening, from: self) == nil ? nil : id
+            opening: opening)
+        return family.perform(tab, from: self) == nil ? nil : id
     }
 
     /// Closes a tab the way its section closes one: the core archives an open

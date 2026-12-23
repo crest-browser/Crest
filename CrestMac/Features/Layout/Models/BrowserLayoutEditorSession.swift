@@ -294,7 +294,7 @@ final class BrowserLayoutEditorSession {
     /// it stood when the drag began.
     func target(at point: CGPoint) -> Target? {
         guard let shown, let aim else { return nil }
-        return aim.target(at: point, base: shown, dragged: drag?.piece)
+        return aim.target(at: point, base: shown, dragged: drag?.piece, grab: drag?.grab ?? .center)
     }
 
     /// Moves the dragged piece to `location`, over `target`. Only another
@@ -728,6 +728,12 @@ final class BrowserLayoutEditorSession {
     /// at its end, floating over the address when `showsOnHover`.
     func set(_ held: LayoutHeldButton, leads: Bool, showsOnHover: Bool) {
         change(.setLayoutHeldButton(SetLayoutHeldButton(id: held.id, leads: leads, showsOnHover: showsOnHover)))
+    }
+
+    /// Stands the open tabs `piece` without the Space's title when `hides`,
+    /// or under it again.
+    func setHidesTitle(of piece: LayoutPiece, _ hides: Bool) {
+        change(.hideLayoutTitle(HideLayoutTitle(id: piece.id, hides: hides)))
     }
 
     /// Keeps `piece` at the size it now has.

@@ -94,8 +94,7 @@ struct BrowserSidebarSplitGroupHeader: View {
         )
         .contextMenu {
             if configuration.capabilities.supportsOrganization {
-                BrowserSidebarSplitGroupContextMenu(configuration: configuration, interaction: interaction)
-                    .tint(.primary)
+                BrowserSidebarMenu(splitOf: configuration, interaction: interaction)
                     .onAppear {
                         configuration.sidebarInteraction.sidebarReorderState.yieldToCompetingInteraction()
                     }
@@ -140,7 +139,7 @@ struct BrowserSidebarSplitGroupHeader: View {
     /// The group's actions, the same ones its context menu holds.
     private var actionsMenu: some View {
         Menu {
-            BrowserSidebarSplitGroupContextMenu(configuration: configuration, interaction: interaction)
+            BrowserSidebarMenu(splitOf: configuration, interaction: interaction)
         } label: {
             Image(systemName: "ellipsis")
                 .frame(width: headerMetrics.iconWidth, height: headerMetrics.iconWidth)

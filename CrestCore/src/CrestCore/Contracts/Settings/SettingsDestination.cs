@@ -30,7 +30,7 @@ public sealed class SettingsDestination {
         name: "tabs",
         title: "Tabs",
         subtitle: "New, pinned and saved tabs",
-        searchTerms: "focus switch new tabs follow move between Spaces Command-click middle-click Shift pinned saved close resume restore root URL favicon Split View focus follows mouse pointer sidebar widgets Now Playing media cards",
+        searchTerms: "focus switch new tabs links position top bottom after current tab follow move between Spaces Command-click middle-click Shift pinned saved close resume restore root URL favicon Split View focus follows mouse pointer sidebar widgets Now Playing media cards",
         symbol: "square.fill.on.square.fill",
         color: DesignBrandPalette.Sky,
         placement: SettingsSidebarPlacement.Leading,

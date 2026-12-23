@@ -67,8 +67,12 @@ public abstract record MenuIcon;
 /// A monochrome SF Symbol icon.
 public sealed record SymbolMenuIcon(string Symbol) : MenuIcon;
 
-/// An SF Symbol icon tinted with a brand color, such as a folder icon.
+/// An SF Symbol icon tinted with a brand color, such as a group's.
 public sealed record TintedSymbolMenuIcon(string Symbol, BrandColor Tint) : MenuIcon;
+
+/// A folder as the sidebar draws it: its artwork in `Tint`, wearing the symbol
+/// the person chose for it.
+public sealed record FolderMenuIcon(string Symbol, BrandColor Tint) : MenuIcon;
 
 /// A Space's crest rendered with its symbol and branding.
 public sealed record SpaceCrestMenuIcon(string Symbol, SpaceBranding Branding) : MenuIcon {

@@ -47,7 +47,7 @@ struct BrowserLayoutComponentPicture {
     @MainActor var sample: LayoutPiece {
         LayoutPiece(
             id: UUID(uuid: UUID_NULL), kind: kind, units: units, grows: false, breadth: 0, weight: 1, holds: nil,
-            lead: 0)
+            lead: 0, startsLine: false, hidesTitle: false)
     }
 
     /// How wide the button draws across a bar.

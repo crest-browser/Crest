@@ -30,9 +30,14 @@ struct SpaceSidebarAddressHeldButton: View, BrowserLayoutCommandDrawing {
     // MARK: - Actions - The Site's Own Buttons
 
     /// The page's Site Controls. A new page to ask for makes a new control,
-    /// so the popover open for one page never shows another's.
+    /// so the popover open for one page never shows another's. On the page of
+    /// a Space beside the shown one they only draw, as nothing asks from
+    /// there.
     @ViewBuilder func showSiteControls() -> some View {
-        if let siteControl {
+        if let siteControl, pieces?.isBeside == true {
+            BrowserSiteControlTrigger(
+                isPresented: .constant(false), blockedPopupNotice: siteControl.page.blockedPopupNotice)
+        } else if let siteControl {
             BrowserSiteControlButton(configuration: siteControl)
                 .id(ObjectIdentifier(siteControl.page))
                 .waitingPromptHosts(of: pages)
@@ -65,7 +70,8 @@ struct SpaceSidebarAddressHeldButton: View, BrowserLayoutCommandDrawing {
         if let pieces {
             BrowserLayoutPieceView(
                 piece: LayoutPiece(
-                    id: held.id, kind: held.kind, units: 1, grows: false, breadth: 0, weight: 1, holds: nil, lead: 0),
+                    id: held.id, kind: held.kind, units: 1, grows: false, breadth: 0, weight: 1, holds: nil, lead: 0,
+                    startsLine: false, hidesTitle: false),
                 form: .held, context: pieces)
         }
     }

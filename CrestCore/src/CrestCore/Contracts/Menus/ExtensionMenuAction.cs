@@ -143,7 +143,7 @@ public sealed class ExtensionMenuAction {
         Func<ExtensionMenuSubject, string> address, Func<ExtensionMenuSubject, bool> offers) {
         OpenTab Open(ExtensionMenuSubject subject, Guid tabId) => new(subject.Scope.WorkspaceId, subject.WindowId, subject.SpaceId,
             tabId, new TabContent(address(subject), View: null, Title: null), TabPlacement.Current, AfterTabId: null, Shows: true,
-            PlacesAsNewTab: true, SavesInSavedFolder: false);
+            TabOpening.Link);
         return new(name, label, symbol, offers, subject => subject.Scope.Allows(Open(subject, MenuSpace.CheckIds.Next())),
             (subject, turn) => turn.TryCommit(Open(subject, turn.App.Ids.Next()), announces: false));
     }

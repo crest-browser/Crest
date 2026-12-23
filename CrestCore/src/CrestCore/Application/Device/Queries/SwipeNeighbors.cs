@@ -20,7 +20,7 @@ public sealed record SwipeNeighbors(Guid WindowId) : Query<SwipeNeighborTabs> {
             shown = window.Tab(spaceId);
         }
         if (Device.Available(session, spaceId) is not { } space || shown is not { } tabId) return new(PreviousTabId: null, NextTabId: null);
-        var stops = space.Stops();
+        var stops = app.Device.Drawn(space).Stops();
         return new(stops.Swipe(tabId, AdjacentDirection.Previous), stops.Swipe(tabId, AdjacentDirection.Next));
     }
 

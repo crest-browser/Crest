@@ -21,6 +21,9 @@ internal sealed class TabMenuSubject {
     /// moves left or right.
     internal InterfaceLayoutDirection LayoutDirection { get; }
 
+    /// What the surface that shows the menu can do for its rows.
+    internal SidebarMenuSurface Surface { get; private init; } = SidebarMenuSurface.Full;
+
     internal Guid WorkspaceId => Scope.WorkspaceId;
 
     internal Guid SpaceId => Scope.Space.Id;
@@ -66,10 +69,11 @@ internal sealed class TabMenuSubject {
     /// `windowId` shows it, or null when the window, Space or tab is gone or
     /// the Space is locked.
     internal static TabMenuSubject? Of(CrestApp app, Guid workspaceId, Guid? windowId, Guid spaceId, Guid tabId,
-        InterfaceLayoutDirection layoutDirection, bool isNativeResident = false) {
+        InterfaceLayoutDirection layoutDirection, bool isNativeResident = false,
+        SidebarMenuSurface? surface = null) {
         if (windowId is not { } window || MenuSpace.Unlocked(app, workspaceId, window, spaceId) is not { } scope) return null;
         return scope.Space.Tabs.FirstOrDefault(tab => tab.Id == tabId) is { } found
-            ? new(scope, found, window, layoutDirection, isNativeResident)
+            ? new(scope, found, window, layoutDirection, isNativeResident) { Surface = surface ?? SidebarMenuSurface.Full }
             : null;
     }
 

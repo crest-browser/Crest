@@ -64,7 +64,7 @@ public sealed class MenuTests {
             Guid Open(TabPlacement placement, bool shows, string address) {
                 var tabId = Guid.NewGuid();
                 device.Send(new OpenTab(device.Workspace, window, space, tabId, new TabContent(address, null, address), placement,
-                    AfterTabId: null, Shows: shows, PlacesAsNewTab: false, SavesInSavedFolder: false));
+                    AfterTabId: null, Shows: shows, TabOpening.Beside));
                 return tabId;
             }
             var shown = Open(TabPlacement.Current, shows: true, "https://shown.example/");
@@ -578,6 +578,46 @@ public sealed class MenuTests {
         foreach (var row in dimmed) Assert.Empty(fixture.Choose(row.Choice));
     }
 
+    /// Save in Folder's New Folder takes only the tab it was chosen on out of a
+    /// split: a split of three goes on without it, and a split of two ends,
+    /// with what was chosen for it. The New Folder of the open tabs still
+    /// takes the whole split.
+    [Fact]
+    public void SavingASplitsTabInANewFolderLeavesTheOtherMembersWhereTheyWere() {
+        (MenuChoice Choice, bool IsEnabled) Row(MenuFixture fixture, TabMenuAction action) =>
+            Choosable(fixture.Answer(new TabContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Second,
+                InterfaceLayoutDirection.LeftToRight)).Rows)
+                .Single(row => row.Choice is TabMenuChoice choice && choice.Action == action);
+        TabState Tab(MenuFixture fixture, Guid tabId) =>
+            fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs.Single(tab => tab.Id == tabId);
+
+        foreach (bool hasThirdMember in new[] { true, false }) {
+            using var fixture = MenuFixture.Build();
+            if (hasThirdMember) {
+                fixture.Device.Send(new JoinSplit(fixture.Workspace, fixture.Window, fixture.Space, fixture.Shown, fixture.Second,
+                    Index: null));
+            }
+            fixture.Device.Send(new CollapseSplit(fixture.Workspace, fixture.Space, fixture.Split, IsCollapsed: true));
+            var row = Row(fixture, TabMenuAction.NewSavedFolder);
+            Assert.True(row.IsEnabled);
+            var named = Assert.IsType<BeginFolderRename>(Assert.Single(PlatformActionsIn(fixture.Choose(row.Choice))));
+
+            var saved = Tab(fixture, fixture.Second);
+            Assert.Equal((TabPlacement.Saved, named.FolderId, null), (saved.Placement, saved.FolderId, saved.SplitGroupId));
+            Guid[] others = hasThirdMember ? [fixture.Third, fixture.Shown] : [fixture.Third];
+            Guid? split = hasThirdMember ? fixture.Split : null;
+            Assert.All(others, id => Assert.Equal((TabPlacement.Current, null, split),
+                (Tab(fixture, id).Placement, Tab(fixture, id).FolderId, Tab(fixture, id).SplitGroupId)));
+            Assert.Equal(hasThirdMember,
+                fixture.Device.Authority.Current.Space(fixture.Space)!.SplitGroups.Any(group => group.Id == fixture.Split));
+        }
+
+        using var open = MenuFixture.Build();
+        open.Choose(Row(open, TabMenuAction.NewFolder).Choice);
+        Assert.NotNull(Tab(open, open.Second).FolderId);
+        Assert.Equal((Tab(open, open.Second).FolderId, open.Split), (Tab(open, open.Third).FolderId, Tab(open, open.Third).SplitGroupId));
+    }
+
     [Fact]
     public void SelectAllUsesTheScopeNamedByTheTabAndFolderMenus() {
         using var fixture = MenuFixture.Build(DevicePlatform.Windows);
@@ -669,7 +709,10 @@ public sealed class MenuTests {
         }
         using (var fixture = MenuFixture.Build()) {
             var delete = SelectionRow(fixture, [fixture.Shown, fixture.Pinned], [], SelectionMenuAction.Delete);
-            Assert.Equal([new ClearSidebarSelection(fixture.Space, revision)], PlatformActionsIn(fixture.Choose(delete, revision)));
+            var asked = Assert.IsType<PrepareTabDismissal>(Assert.Single(PlatformActionsIn(fixture.Choose(delete, revision))));
+            var deleted = fixture.Device.Send(new ChooseMenuEntry(asked.Choice,
+                fixture.Context(revision) with { AgreedTabIds = asked.TabIds }));
+            Assert.Equal([new ClearSidebarSelection(fixture.Space, revision)], PlatformActionsIn(deleted));
             Assert.DoesNotContain(fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs,
                 tab => tab.Id == fixture.Shown || tab.Id == fixture.Pinned);
         }
@@ -707,15 +750,14 @@ public sealed class MenuTests {
 
         using (var mac = MenuFixture.Build()) {
             var tab = TabActions(mac);
-            Assert.DoesNotContain(TabMenuAction.AddToSelection, tab);
-            Assert.DoesNotContain(TabMenuAction.SelectAllTabs, tab);
+            Assert.Contains(TabMenuAction.AddToSelection, tab);
+            Assert.Contains(TabMenuAction.SelectAllTabs, tab);
             Assert.Contains(TabMenuAction.StopSharing, tab);
             Assert.Contains(TabMenuAction.SplitWithCurrentTab, tab);
             Assert.Contains(SelectionMenuAction.CombineInSplitView, SelectionActions(mac));
             Assert.Contains(ExtensionMenuAction.OpenSidePanel, ExtensionActions(mac));
-            Assert.DoesNotContain(FolderMenuAction.AddToSelection, FolderActions(mac));
+            Assert.Contains(FolderMenuAction.AddToSelection, FolderActions(mac));
             Assert.DoesNotContain(SpaceMenuAction.OpenSettings, HeaderActions(mac));
-            Assert.Empty(mac.Choose(new TabMenuChoice(mac.Workspace, mac.Space, mac.Shown, TabMenuAction.AddToSelection)));
             Assert.Contains(DownloadDestination.RevealInFinder, Destinations(mac));
             Assert.DoesNotContain(DownloadDestination.RevealInExplorer, Destinations(mac));
             Assert.DoesNotContain(DownloadDestination.QuickLook, Destinations(mac));
@@ -759,6 +801,96 @@ public sealed class MenuTests {
             Assert.DoesNotContain(DownloadDestination.Open, Destinations(mobile));
             Assert.Empty(mobile.Choose(Destination(mobile, DownloadDestination.Open)));
         }
+    }
+
+    /// A surface leaves out what it cannot carry out: a chip that edits
+    /// nothing in place offers no renaming, icon or color, one that picks no
+    /// items offers no selection rows, and a window without room for another
+    /// pinned tab says so instead of pinning.
+    [Fact]
+    public void ASurfaceIsOfferedOnlyTheRowsItCanCarryOut() {
+        using var fixture = MenuFixture.Build();
+        var chip = new SidebarMenuSurface(EditsInPlace: false, SelectsItems: false, PinnedRoom: 0);
+        var tab = Actions<TabMenuChoice, TabMenuAction>(fixture.Answer(new TabContextMenu(fixture.Workspace, fixture.Window,
+            fixture.Space, fixture.Shown, InterfaceLayoutDirection.LeftToRight, Surface: chip)), choice => choice.Action);
+        TabMenuAction[] absent = [
+            TabMenuAction.Rename, TabMenuAction.ChangeIcon, TabMenuAction.Pin, TabMenuAction.AddToSelection, TabMenuAction.SelectAllTabs
+        ];
+        Assert.DoesNotContain(tab, absent.Contains);
+        Assert.Contains(TabMenuAction.PinnedTabsFull, tab);
+        Assert.Contains(TabMenuAction.Close, tab);
+
+        var folder = Actions<FolderMenuChoice, FolderMenuAction>(fixture.Answer(new FolderContextMenu(fixture.Workspace,
+            fixture.Window, fixture.Space, fixture.Folder, chip)), choice => choice.Action);
+        FolderMenuAction[] absentFromFolder = [
+            FolderMenuAction.NewNestedFolder, FolderMenuAction.RenameFolder, FolderMenuAction.FolderIcon, FolderMenuAction.FolderColor,
+            FolderMenuAction.AddToSelection, FolderMenuAction.SelectAllItems
+        ];
+        Assert.DoesNotContain(folder, absentFromFolder.Contains);
+        Assert.Contains(FolderMenuAction.DeleteFolder, folder);
+
+        Assert.Equal([SplitGroupMenuAction.SeparateAllTabs, SplitGroupMenuAction.CloseSplit],
+            Actions<SplitGroupMenuChoice, SplitGroupMenuAction>(fixture.Answer(new SplitGroupContextMenu(fixture.Workspace,
+                fixture.Window, fixture.Space, fixture.Split, chip)), choice => choice.Action));
+
+        var pin = Choosable(fixture.Answer(new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space,
+            [fixture.Shown, fixture.Filed], [], new SidebarMenuSurface(PinnedRoom: 1))).Rows).Single(row =>
+                row.Choice is SelectionMenuChoice choice && choice.Action == SelectionMenuAction.Pin);
+        Assert.False(pin.IsEnabled);
+    }
+
+    /// A pin chosen from a menu that was open while its window's last room
+    /// went pins nothing, for one tab as for a selection.
+    [Fact]
+    public void APinChosenAfterTheRoomWentPinsNothing() {
+        using var fixture = MenuFixture.Build();
+        var one = new TabMenuChoice(fixture.Workspace, fixture.Space, fixture.Shown, TabMenuAction.Pin);
+        var several = SelectionRow(fixture, [fixture.Shown, fixture.Filed], [], SelectionMenuAction.Pin);
+        void Choose(MenuChoice choice, int room) =>
+            fixture.Device.Send(new ChooseMenuEntry(choice, fixture.Context(), new SidebarMenuSurface(PinnedRoom: room)));
+        int Pins() => fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs.Count(tab => tab.Placement == TabPlacement.Pinned);
+
+        int before = Pins();
+        Choose(one, room: 0);
+        Choose(several, room: 1);
+        Assert.Equal(before, Pins());
+
+        Choose(several, room: 2);
+        Assert.Equal(before + 2, Pins());
+    }
+
+    /// A platform that asks its pages itself closes nothing until they agree:
+    /// a closing row names the tabs to ask, closes them when it is chosen
+    /// again with exactly those, and closes nothing once others would go. A
+    /// page put away keeps its tab, and is the platform's to unload.
+    [Fact]
+    public void ClosingRowsWaitForThePagesAPlatformAsksItself() {
+        using var fixture = MenuFixture.Build();
+        IReadOnlyList<Change> Agree(MenuChoice choice, params Guid[] tabIds) =>
+            fixture.Device.Send(new ChooseMenuEntry(choice, fixture.Context() with { AgreedTabIds = tabIds }));
+        bool Holds(Guid tabId) => fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs.Any(tab => tab.Id == tabId);
+
+        MenuChoice[] closing = [
+            new TabMenuChoice(fixture.Workspace, fixture.Space, fixture.Shown, TabMenuAction.Close),
+            new TabMenuChoice(fixture.Workspace, fixture.Space, fixture.Saved, TabMenuAction.Delete),
+            new SplitGroupMenuChoice(fixture.Workspace, fixture.Space, fixture.Split, SplitGroupMenuAction.CloseSplit),
+            new FolderMenuChoice(fixture.Workspace, fixture.Space, fixture.Folder, FolderMenuAction.ArchiveTabs),
+            SelectionRow(fixture, [fixture.Grouped], [], SelectionMenuAction.Delete)
+        ];
+        foreach (var choice in closing) {
+            var asked = Assert.IsType<PrepareTabDismissal>(Assert.Single(PlatformActionsIn(fixture.Choose(choice))));
+            Assert.Equal(choice, asked.Choice);
+            Assert.All(asked.TabIds, tabId => Assert.True(Holds(tabId)));
+            Assert.Empty(Agree(choice, fixture.Pinned));
+            Assert.All(asked.TabIds, tabId => Assert.True(Holds(tabId)));
+            Agree(choice, [.. asked.TabIds]);
+            Assert.All(asked.TabIds, tabId => Assert.False(Holds(tabId)));
+        }
+        fixture.Device.ShowPage(fixture.Window, fixture.Space, fixture.Pinned, PageSnapshot.Blank with { Url = "https://pinned.example/" });
+        var unloading = Assert.IsType<UnloadHostTabs>(Assert.Single(PlatformActionsIn(fixture.Choose(new TabMenuChoice(
+            fixture.Workspace, fixture.Space, fixture.Pinned, TabMenuAction.PutPageAway)))));
+        Assert.Equal([fixture.Pinned], unloading.TabIds);
+        Assert.True(Holds(fixture.Pinned));
     }
 
     /// A saved folder's header button unloads its loaded tabs together and

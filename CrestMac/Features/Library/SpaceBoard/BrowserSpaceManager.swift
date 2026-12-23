@@ -179,7 +179,7 @@ struct BrowserSpaceManagerBar: View {
         .padding(.trailing, BrowserSpaceBoardMetrics.margin)
         .frame(height: BrowserChromeLayout.sidebarTitlebarHeight)
         .modifier(BrowserWindowControlsCenterLine(bandCenterY: BrowserChromeLayout.sidebarTitlebarHeight / 2))
-        .background { BrowserWindowTitleBarSurface() }
+        .background { BrowserWindowTitleBarSurface(customizesLayout: false) }
         .modifier(BrowserSpaceBoardWindowScheme())
     }
 }

@@ -31,6 +31,8 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     ///   showing it, which going back from its first entry closes back to.
     ///   A pinned tab a group shares keeps one page for the group, so the
     ///   Space its window shows takes what it opens while it shows that page.
+    /// - The link the person picked from a tab page's menu opens the same way,
+    ///   even when the engine names no page for it.
     /// - Any other page joins the window that holds it: the Space its engine
     ///   window was reserved for, or else the Space the window shows, after
     ///   the tab the window shows there.
@@ -52,7 +54,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
         var source = SourcePageId is { } sourceId && pages.Hosted(sourceId) is { } opener
             && ReferenceEquals(opener.Engine, engine) && opener.ProfileId == ProfileId
                 ? opener
-                : null;
+                : WindowId is { } holder && SpaceId is null ? pages.PageOfMenuLink(engine, ProfileId, holder, Url) : null;
         if (source is not null && SpaceId is not null) {
             if (!AdoptedAsWindow(pages, engine, source, turn)) turn.Issue(engine, new RejectOfferedPage(OfferId));
             return;
@@ -66,8 +68,9 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     }
 
     /// Opens the offered page's tab and gives the page to it, and answers
-    /// whether a Space took it. A modified click follows the new-tab
-    /// preferences in that Space.
+    /// whether a Space took it. A modified click goes where links open in that
+    /// Space, and so does the link the person picked from the page's menu
+    /// once they chose a place for links.
     private bool Adopted(Pages pages, Engine engine, Page? source, PageTurn turn) {
         Guid workspaceId, windowId, spaceId;
         Guid? afterTabId;
@@ -83,10 +86,13 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
         var space = source is not null ? OpenerSpace(pages.Device, workspace, source) : Hostable(workspace, spaceId);
         if (space is null || space.ProfileId != ProfileId) return false;
         var tabId = pages.Ids.Next();
+        var opening = PlacesAsNewTab ? TabOpening.Link
+            : source?.TakesMenuLink(Url) == true ? TabOpening.MenuLink : TabOpening.Beside;
         try {
             workspace.Handle(new OpenTab(workspaceId, windowId, space.Id, tabId,
-                new TabContent(Url, View: null, Title: null), TabPlacement.Current, afterTabId, Foreground, PlacesAsNewTab),
-                pages.Clock.Now, pages.Ids, pages);
+                new TabContent(Url, View: null, Title: null), TabPlacement.Current, afterTabId, Foreground, opening) {
+                OpenedForPerson = source is { TabId: { } asking } ? !pages.Device.IsAgentsAlone(workspaceId, asking) : opening.IsPersons
+            }, pages.Clock.Now, pages.Ids, pages);
         } catch (Rejected) {
             // The Space's tabs are full, or the address is one no tab shows.
             return false;

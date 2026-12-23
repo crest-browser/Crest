@@ -90,8 +90,7 @@ struct BrowserSidebarSplitGroupLine: View {
         )
         .contextMenu {
             if configuration.capabilities.supportsOrganization {
-                BrowserSidebarSplitGroupContextMenu(configuration: configuration, interaction: interaction)
-                    .tint(.primary)
+                BrowserSidebarMenu(splitOf: configuration, interaction: interaction)
                     .onAppear {
                         configuration.sidebarInteraction.sidebarReorderState.yieldToCompetingInteraction()
                     }

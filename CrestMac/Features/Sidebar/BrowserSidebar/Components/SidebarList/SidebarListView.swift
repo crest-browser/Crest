@@ -356,6 +356,10 @@ final class SidebarListView: NSView {
     /// Takes what SwiftUI hands the list and draws its rows from it.
     func update(_ configuration: Configuration) {
         let spaceChanged = self.configuration.map { $0.context.space !== configuration.context.space } ?? false
+        let foldChanged =
+            self.configuration.map {
+                $0.context.alwaysShowsSavedTabs != configuration.context.alwaysShowsSavedTabs
+            } ?? false
         let hostedEveryRow = hostsEveryRow
         self.configuration = configuration
         if isPicture { standAsPicture() }
@@ -369,6 +373,11 @@ final class SidebarListView: NSView {
             // Another Space's rows, measured and read afresh.
             heights = [:]
             track(animated: false)
+            redrawCells()
+        } else if foldChanged {
+            // The Space's title came or went, and with it whether its saved
+            // tabs fold.
+            track(animated: true)
             redrawCells()
         } else {
             // The environment may have changed what every row draws.

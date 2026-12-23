@@ -12,26 +12,32 @@ final class BrowserDurableTabCloseTests: XCTestCase {
         let access = BrowserSpaceAccessController()
         let pages = BrowserSidebarPageAccess(
             pages: BrowserPagePool(browser: browser), browser: browser, spaceAccess: access)
-        let actions = BrowserTabBatchActions(browser: browser, spaceAccess: access)
+        let list = try XCTUnwrap(
+            browser.sidebarListContext(for: context.assignment.spaceID, spaceAccess: access, pageAccess: pages))
+        let menu = BrowserSidebarMenuHost(
+            context: list, assignment: list.assignment,
+            layoutDirection: .leftToRight, allowsMultiSelection: true, sidebarInteraction: nil, editing: nil,
+            confirmDeletion: nil)
         let selection = browser.tabMultiSelection
         let units = [[context.tab.id], [context.copy.id]]
         selection.selectAll(units: units)
-        let request = try XCTUnwrap(BrowserSidebarSelection.capture(for: .tab(context.tab.id), in: browser))
+        let unload = try XCTUnwrap(
+            menu.rows(for: .tab(context.tab.id)).compactMap(\.unloadChoice).first)
         let original = selection.selectedItems
 
-        actions.unload(request, using: pages)
+        menu.choose(unload)
         XCTAssertNotNil(gate.pending)
         XCTAssertEqual(selection.selectedItems, original)
         XCTAssertFalse(gate.resolve(false))
         XCTAssertEqual(selection.selectedItems, original)
 
-        actions.unload(request, using: pages)
+        menu.choose(unload)
         selection.selectForKeyboard(context.copy.id, units: units)
         XCTAssertTrue(gate.resolve(true))
         XCTAssertEqual(selection.selectedItems, [.tab(context.copy.id)])
 
         selection.selectAll(units: units)
-        actions.unload(request, using: pages)
+        menu.choose(unload)
         XCTAssertTrue(gate.resolve(true))
         XCTAssertTrue(selection.selectedItems.isEmpty)
     }
@@ -146,5 +152,15 @@ final class BrowserDurableTabCloseTests: XCTestCase {
         let browser: BrowserStore
         let tab: TabState.Seed
         let copy: TabState.Seed
+    }
+}
+
+extension MenuRow {
+    /// The choice of the row that unloads a selection's pages, or nil for any other row.
+    fileprivate var unloadChoice: MenuChoice? {
+        guard case .menuActionRow(let row) = self, case .selectionMenuChoice(let choice) = row.choice,
+            choice.action == .unload
+        else { return nil }
+        return row.choice
     }
 }

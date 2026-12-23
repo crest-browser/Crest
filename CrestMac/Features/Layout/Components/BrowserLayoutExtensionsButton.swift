@@ -18,9 +18,9 @@ struct BrowserLayoutExtensionsButton: View {
 
     private var presentation: BrowserLayoutPlatePresentation { context.extensionsList }
 
-    /// Whether the shown Space has extensions to list here.
+    /// Whether the Space has extensions to list here.
     private var offers: Bool {
-        guard let space = context.model.browser.shownSpace, !context.isShownSpaceLocked else { return false }
+        guard let space = context.space, !context.isSpaceLocked else { return false }
         return BrowserEngineExtensionsList.offers(
             space, page: context.page(shownIn: space), browser: context.model.browser)
     }
@@ -42,6 +42,8 @@ struct BrowserLayoutExtensionsButton: View {
             $0.frame(in: .global)
         } action: { frame in
             self.frame = frame
+            // The list opens from the shown page's button alone.
+            guard !context.isBeside else { return }
             if presentation.controlFrame.size == frame.size { presentation.controlMoved(to: frame) }
         }
     }

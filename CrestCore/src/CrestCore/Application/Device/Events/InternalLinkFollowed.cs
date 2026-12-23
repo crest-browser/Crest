@@ -15,7 +15,7 @@ public sealed record InternalLinkFollowed(Guid PageId, string Url, bool Foregrou
             && app.Device.InternalLinkDestination(page, Url) == Placement.DestinationSpaceId) {
             try {
                 Device.OpenRoutedLink(app, changes, page.WorkspaceId, Placement.WindowId, Placement.DestinationSpaceId, app.Ids.Next(),
-                    Url, Foreground);
+                    Url, Foreground, TabOpening.Link);
                 return;
             } catch (Rejected) {
                 // The destination may stop accepting tabs before the session can commit.

@@ -21,8 +21,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel TabsSelected = new(name: "tabsSelected", text: "%lld tabs selected");
     public static readonly MenuLabel DeleteSpace = new(name: "deleteSpace", text: "Delete “%@”…");
 
-    // A tab's menu (BrowserTabOrganizationMenuContent, BrowserTabEditActions,
-    // BrowserTabIconActions, BrowserSidebarSelectionMenu).
+    // A tab's menu.
     public static readonly MenuLabel RenameTab = new(name: "renameTab", text: "Rename Tab…");
     public static readonly MenuLabel EditTab = new(name: "editTab", text: "Edit Tab");
     public static readonly MenuLabel ReplaceWithCurrentUrl = new(name: "replaceWithCurrentUrl", text: "Replace with Current URL");
@@ -58,7 +57,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel AddToSelection = new(name: "addToSelection", text: "Add to Selection");
     public static readonly MenuLabel SelectAllTabs = new(name: "selectAllTabs", text: "Select All Tabs");
 
-    // A folder's or group's menu (BrowserFolderOrganizationMenuContent, BrowserFolderKind).
+    // A folder's or group's menu.
     public static readonly MenuLabel NewNestedFolder = new(name: "newNestedFolder", text: "New Nested Folder");
     public static readonly MenuLabel RenameFolder = new(name: "renameFolder", text: "Rename Folder");
     public static readonly MenuLabel RenameGroup = new(name: "renameGroup", text: "Rename Group");
@@ -84,7 +83,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel Ungroup = new(name: "ungroup", text: "Ungroup");
     public static readonly MenuLabel SelectAllItems = new(name: "selectAllItems", text: "Select All Items");
 
-    // The menu of a selection of tabs and folders (BrowserTabBatchMenu).
+    // The menu of a selection of tabs and folders.
     public static readonly MenuLabel ItemsSelected = new(name: "itemsSelected", text: "%lld items selected");
     public static readonly MenuLabel CopyLinkUrls = new(name: "copyLinkUrls", text: "Copy Link URLs");
     public static readonly MenuLabel UnpinTabs = new(name: "unpinTabs", text: "Unpin %lld Tabs");
@@ -105,7 +104,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel DeleteTabs = new(name: "deleteTabs", text: "Delete %lld Tabs");
     public static readonly MenuLabel DeselectAll = new(name: "deselectAll", text: "Deselect All");
 
-    // A split's menu (BrowserSidebarSplitGroupContextMenu).
+    // A split's menu.
     public static readonly MenuLabel RenameSplitView = new(name: "renameSplitView", text: "Rename Split View…");
     public static readonly MenuLabel ChangeColor = new(name: "changeColor", text: "Change Color…");
     public static readonly MenuLabel SeparateAllTabs = new(name: "separateAllTabs", text: "Separate All Tabs");
@@ -230,6 +229,8 @@ public sealed class MenuLabel {
     public static readonly MenuLabel RemoveHistoryEntry = new(name: "removeHistoryEntry", text: "Remove from History");
     public static readonly MenuLabel RemoveArchivedTab = new(name: "removeArchivedTab", text: "Remove from Archive");
 
+    public static readonly MenuLabel PinnedTabsIsFull = new(name: "pinnedTabsIsFull", text: "Pinned Tabs Is Full");
+
     public static IReadOnlyList<MenuLabel> All { get; } = [
         StopSharing, CopyLinkUrl, PinTab, PinTabs, TabsSelected, DeleteSpace,
         RenameTab, EditTab, ReplaceWithCurrentUrl, ReturnToSavedUrl, PullNewIcon, ClearIcon, ChangeIcon, UnpinTab, UnsaveTab,
@@ -257,7 +258,7 @@ public sealed class MenuLabel {
         OpenLinkInPeek, OpenLinkInSplitView, OpenLinkIn, OpenLinkInNewQuickWindow, SearchWith, BlockElement,
         Edit, Undo, Redo, Cut, Copy, Paste, PasteAndMatchStyle, Delete, SelectAll, Find, FindEllipsis, EnterFullScreen,
         ExitFullScreen, Window, Minimize, Maximize, Restore, BringAllToFront, QuitCrest, Spelling, CheckSpellingWhileTyping,
-        OnlyWebsite, ExcludeWebsite, RemoveHistoryEntry, RemoveArchivedTab
+        OnlyWebsite, ExcludeWebsite, RemoveHistoryEntry, RemoveArchivedTab, PinnedTabsIsFull
     ];
 
     #endregion

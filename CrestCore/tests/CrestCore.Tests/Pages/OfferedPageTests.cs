@@ -18,9 +18,13 @@ namespace CrestCore.Tests;
 /// engine and profile.
 public sealed class OfferedPageTests {
     [Theory]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    public void ModifiedLinkOffersFollowTheNewTabPositionAndKeepTheirOpener(bool bottom, bool foreground) {
+    [InlineData("top", null, true)]
+    [InlineData("bottom", null, false)]
+    [InlineData("afterCurrent", null, false)]
+    [InlineData("bottom", "afterCurrent", false)]
+    [InlineData("afterCurrent", "top", false)]
+    public void ModifiedLinkOffersFollowTheLinkPositionOrElseTheNewTabPositionAndKeepTheirOpener(string newTabs, string? links,
+        bool foreground) {
         var (space, profile, otherSpace) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var (head, sourceTab, tail) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var session = SessionOf(
@@ -29,7 +33,8 @@ public sealed class OfferedPageTests {
         var (app, engine, binding, workspace, window) = PageHost(session, engineKind: EngineKind.Chromium);
         using var disposal = app;
         app.Send(new SetAppPreferences(workspace, AppPreferences.Default with {
-            NewTabPosition = bottom ? NewTabPosition.Bottom : NewTabPosition.Top
+            NewTabPosition = NewTabPosition.Named(newTabs)!,
+            LinkTabPosition = NewTabPosition.Named(links)
         }));
         app.Send(new ShowTab(window, space, sourceTab));
         var source = Guid.NewGuid();
@@ -47,7 +52,11 @@ public sealed class OfferedPageTests {
         Assert.Equal(sourceTab, app.Pages.Hosted(adopted.PageId)?.OpenerTabId);
         Assert.Equal(foreground ? adopted.TabId : sourceTab, app.Device.Snapshot(workspace, window)?.Tab(space));
         Assert.Equal(space, app.Device.Snapshot(workspace, window)?.ShownSpaceId);
-        Guid[] expected = bottom ? [head, sourceTab, tail, adopted.TabId] : [adopted.TabId, head, sourceTab, tail];
+        Guid[] expected = new Dictionary<string, Guid[]> {
+            ["top"] = [adopted.TabId, head, sourceTab, tail],
+            ["bottom"] = [head, sourceTab, tail, adopted.TabId],
+            ["afterCurrent"] = [head, sourceTab, adopted.TabId, tail]
+        }[links ?? newTabs];
         Assert.Equal(expected, CurrentTabs(app, workspace, space).Select(tab => tab.Id));
         Assert.Equal(otherTabs, CurrentTabs(app, workspace, otherSpace));
 
@@ -57,6 +66,49 @@ public sealed class OfferedPageTests {
         var explicitPlacement = expected.ToList();
         explicitPlacement.Insert(explicitPlacement.IndexOf(sourceTab) + 1, pageOffer.TabId);
         Assert.Equal(explicitPlacement, CurrentTabs(app, workspace, space).Select(tab => tab.Id));
+    }
+
+    /// A link picked from a page's own menu opens beside its page, the latest
+    /// first, until the person chooses a place for links or opens new tabs
+    /// after the current one, and then goes there in the order they were
+    /// picked. A tab the page opens by itself never does.
+    [Theory]
+    [InlineData("top", null, new[] { 0, 3, 2, 1, 4 })]
+    [InlineData("bottom", null, new[] { 0, 3, 2, 1, 4 })]
+    [InlineData("top", "bottom", new[] { 0, 4, 1, 2, 3 })]
+    [InlineData("top", "afterCurrent", new[] { 0, 1, 2, 3, 4 })]
+    [InlineData("afterCurrent", null, new[] { 0, 1, 2, 3, 4 })]
+    public void LinksPickedFromAPageMenuGoWhereLinksOpenOnceChosen(string newTabs, string? links, int[] expected) {
+        var (space, profile, sourceTab, tail) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (app, engine, _, workspace, window) = PageHost(
+            SessionOf(SpaceOf(space, profile, "Work", tabs: [TabOf(sourceTab), TabOf(tail)])));
+        using var disposal = app;
+        app.Send(new SetAppPreferences(workspace, AppPreferences.Default with {
+            NewTabPosition = NewTabPosition.Named(newTabs)!,
+            LinkTabPosition = NewTabPosition.Named(links)
+        }));
+        app.Send(new ShowTab(window, space, sourceTab));
+        var source = Guid.NewGuid();
+        app.Send(new OpenPage(source, workspace, space, sourceTab, window));
+        app.Report(engine, new PageCreated(source));
+        app.Drain();
+        Guid Offered(string url, bool namesSource = true) {
+            app.Report(engine, new PageOffered(Guid.NewGuid(), profile, namesSource ? source : null, window, SpaceId: null, url,
+                Foreground: false));
+            return Assert.Single(app.Drain().OfType<OfferedPageAdopted>()).TabId;
+        }
+        // An engine may name no page for a link picked from its menu.
+        Guid Picked(int link) {
+            app.Send(new PickMenuLink(source, $"https://menu.example/{link}"));
+            return Offered($"https://menu.example/{link}", namesSource: link != 2);
+        }
+
+        List<Guid> tabs = [sourceTab, Picked(1), Picked(2), Picked(3), tail];
+        Assert.Equal(expected.Select(index => tabs[index]), CurrentTabs(app, workspace, space).Select(tab => tab.Id));
+
+        app.Send(new PickMenuLink(source, "https://menu.example/unanswered"));
+        var own = Offered("https://page-offer.example/");
+        Assert.Equal([sourceTab, own], CurrentTabs(app, workspace, space).Take(2).Select(tab => tab.Id));
     }
 
     /// A pinned tab a group shares keeps one page, which the Space its window
@@ -120,7 +172,7 @@ public sealed class OfferedPageTests {
         const string address = "https://restored.example/";
         var (tab, page) = (Guid.NewGuid(), Guid.NewGuid());
         app.Send(new OpenTab(workspace, window, space, tab, new TabContent(address, View: null, Title: null),
-            TabPlacement.Current, AfterTabId: null, Shows: true));
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
         app.Send(new RestoreTabPage(page, workspace, space, tab, window));
 
         Assert.Equal(page, Assert.IsType<CreatePage>(binding.Commands[^2]).PageId);

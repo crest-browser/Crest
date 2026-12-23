@@ -64,6 +64,11 @@ internal sealed class Page {
 
     /// Whether `url` is the address `StartPageAddress` names, however the engine spells it.
     internal bool IsStartPageAddress(string url) => StartPageAddress is { } picked && Canonical(picked).IsSamePage(Canonical(url));
+
+    /// The address of the link the person last picked from the page's own menu to open in a new tab, while the page has
+    /// not opened it.
+    internal string? MenuLink { get; set; }
+
     internal bool HasQuickWindowFrame => WindowHandoff is not null || QuickWindowFrameId is not null;
     internal bool IsStandaloneQuickWindow => QuickWindowFrameId == WindowId;
     internal Guid NativeWindowId => QuickWindowFrameId ?? WindowId;
@@ -623,6 +628,17 @@ internal sealed class Page {
         return began == asked
             || asked is not null && asked == new SiteOrigin(WebScheme.Http.Name, asked.Host, WebScheme.Http.DefaultPort)
                 && began == new SiteOrigin(WebScheme.Https.Name, asked.Host, WebScheme.Https.DefaultPort);
+    }
+
+    /// Whether `url`, which an engine opened a tab for, is the link the person picked from the page's menu, however
+    /// the engine spells it.
+    internal bool PickedMenuLink(string url) => MenuLink is { } picked && Canonical(picked).IsSamePage(Canonical(url));
+
+    /// Whether `url` is the link the person picked from the page's menu. The page opens a picked link once.
+    internal bool TakesMenuLink(string url) {
+        if (!PickedMenuLink(url)) return false;
+        MenuLink = null;
+        return true;
     }
 
     /// `url` spelled as its absolute address, so a host spelled without a path names the same page as with one.

@@ -110,15 +110,13 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
     /// the long press are the same gesture up to the moment one of them wins,
     /// and a menu that opens over a live drag leaves the list mid-reorder.
     private var organizationMenu: some View {
-        BrowserTabOrganizationMenu(
-            tab: configuration.tab,
+        BrowserSidebarMenu(
+            subject: .tab(configuration.tab.id),
             context: configuration.context,
-            assignment: configuration.runtimeAssignment,
-            isLoaded: configuration.isLoaded,
-            renameTab: interaction.beginRenaming,
-            changeIcon: interaction.beginChangingIcon
+            assignment: configuration.assignment,
+            editing: BrowserSidebarMenuEditing(
+                rename: interaction.beginRenaming, changeIcon: interaction.beginChangingIcon)
         )
-        .tint(.primary)
         .onAppear {
             // The touch lift has no session left to hear from once this menu
             // has the press.

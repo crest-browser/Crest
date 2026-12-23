@@ -1,10 +1,12 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
-/// Where a piece lands in a layout: down a side's column, into a row, in a
-/// new row of a bar, on an edge that is closed, in a corner or on its
-/// handle, among the buttons the address field holds, or in the tray, which
-/// takes it out. Each target puts a piece in its place itself, so an editor
-/// names one and the layout does the rest.
+/// Where a piece lands in a layout: down a side's column, beside what stands
+/// on a line there, into a row, in a new row of a bar, on an edge that is
+/// closed, in a corner or on its handle, among the buttons the address field
+/// holds, or in the tray, which takes it out. Each target puts a piece in its
+/// place itself, so an editor names one and the layout does the rest.
 [ContractUnion(HasVisitor = true)]
 public abstract record LayoutTarget {
     #region Abstract Methods
@@ -25,16 +27,52 @@ public abstract record LayoutTarget {
     #endregion
 }
 
-/// Down the side along `Edge`'s column, before the item at `Index`.
-public sealed record LayoutColumnTarget(LayoutEdge Edge, int Index) : LayoutTarget {
+/// Down the side along `Edge`'s column, before the item at `Index`. Given a
+/// `Column` of a wide side, a piece stands on a line of its own, its leading
+/// edge as near that column as its width lets it; given none, it stands
+/// where the items' order puts it.
+public sealed record LayoutColumnTarget(LayoutEdge Edge, int Index, int? Column) : LayoutTarget {
     #region Actions - Placing
 
     internal override DeviceLayout? Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, LayoutStanding stood) {
         var region = layout.Region(Edge);
+        var width = facts.Width(region, stood.Before);
         var placed = piece.Component.Landing(
-            new(InSideColumn: !piece.Kind.IsControl, region.IsRail, stood.Cells, facts.Width(region, layout), stood.InSideColumn), facts);
+            new(InSideColumn: !piece.Kind.IsControl, region.IsRail, stood.Cells, width, stood.InSideColumn), facts);
         LayoutItem item = piece.Kind.IsControl ? new LayoutRow(Guid.NewGuid(), [placed]) : placed;
-        return layout.Revising(Edge, region => region with { Items = DeviceLayout.Inserting(region.Items, item, Index) });
+        if (region.IsRail || Column is not { } column)
+            return layout.Revising(Edge, region => region with { Items = DeviceLayout.Inserting(region.Items, item, Index) });
+        var lines = new LayoutSideArrangement(region.Items, facts.Columns(width));
+        lines.Stand(item, Index, column);
+        return layout.Revising(Edge, region => region with { Items = lines.Items() });
+    }
+
+    #endregion
+}
+
+/// Beside what stands on the line that holds the item `ItemId`, down the
+/// wide side along `Edge`: over the columns nothing stands on under the
+/// pointer, which is over the column `Over`, its leading edge as near
+/// `Column` as they let it. A button beside pieces one row tall makes the
+/// line a row. Where the line has no room, the piece stands on a line of its
+/// own before the item at `Index`, as a column target puts it.
+public sealed record LayoutLineTarget(LayoutEdge Edge, Guid ItemId, int Index, int Column, int Over) : LayoutTarget {
+    #region Actions - Placing
+
+    internal override DeviceLayout? Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, LayoutStanding stood) {
+        // The line as it stood, so a piece that came off it finds the others
+        // where they were.
+        var region = (stood.InSideColumn ? stood.Before : layout).Region(Edge);
+        var width = facts.Width(region, stood.Before);
+        var lines = new LayoutSideArrangement(region.Items, facts.Columns(width));
+        lines.Lift(piece.Id);
+        bool Stands() => piece.Kind.IsControl
+            ? lines.StandInRow(ItemId, InRow(piece, facts, stood), Over)
+            : lines.StandBeside(ItemId,
+                piece.Component.Landing(new(InSideColumn: true, InRail: false, stood.Cells, width, stood.InSideColumn), facts), Column, Over);
+        return !region.IsRail && Stands()
+            ? layout.Revising(Edge, region => region with { Items = lines.Items() })
+            : new LayoutColumnTarget(Edge, Index, Column).Receiving(piece, layout, facts, stood);
     }
 
     #endregion

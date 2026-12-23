@@ -2009,6 +2009,9 @@
     "Add" : {
 
     },
+    "Add a Space Selector to hide it." : {
+
+    },
     "Add a Sub-Space to %@" : {
 
     },
@@ -2280,6 +2283,9 @@
           }
         }
       }
+    },
+    "After current tab" : {
+
     },
     "Agents" : {
 
@@ -7182,7 +7188,7 @@
         }
       }
     },
-    "focus switch new tabs follow move between Spaces Command-click middle-click Shift pinned saved close resume restore root URL favicon Split View focus follows mouse pointer sidebar widgets Now Playing media cards" : {
+    "focus switch new tabs links position top bottom after current tab follow move between Spaces Command-click middle-click Shift pinned saved close resume restore root URL favicon Split View focus follows mouse pointer sidebar widgets Now Playing media cards" : {
 
     },
     "Focus this card" : {
@@ -7643,6 +7649,9 @@
           }
         }
       }
+    },
+    "Hide Space Title" : {
+
     },
     "Hide Toolbar" : {
       "localizations" : {
@@ -9729,7 +9738,7 @@
     "Not signed in" : {
 
     },
-    "Not while it holds the window’s buttons." : {
+    "Not while a corner beside it holds its own pieces." : {
 
     },
     "Not yet" : {
@@ -10094,6 +10103,9 @@
       }
     },
     "Open Location Settings" : {
+
+    },
+    "Open links at" : {
 
     },
     "Open new tabs at" : {
@@ -15500,6 +15512,9 @@
 
     },
     "The Space is no longer available." : {
+
+    },
+    "The Space Selector shows the Space. Saved tabs stay open." : {
 
     },
     "The Space that opened this Peek is no longer available." : {

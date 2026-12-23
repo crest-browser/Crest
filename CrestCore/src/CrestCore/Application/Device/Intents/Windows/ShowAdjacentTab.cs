@@ -23,8 +23,8 @@ public sealed record ShowAdjacentTab(Guid WindowId, AdjacentDirection Direction)
             spaceId = window.ShownSpaceId;
             shown = window.Tab(spaceId);
         }
-        if (Device.Available(session, spaceId) is not { } space || shown is not { } tabId || space.Stops().Step(tabId, Direction) is not { } next)
-            return;
+        if (Device.Available(session, spaceId) is not { } space || shown is not { } tabId
+            || device.Drawn(space).Stops().Step(tabId, Direction) is not { } next) return;
         new ShowTab(WindowId, space.Id, next).Apply(device, turn);
     }
 

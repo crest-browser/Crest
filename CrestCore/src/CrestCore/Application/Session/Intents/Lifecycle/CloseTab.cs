@@ -41,7 +41,7 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
     /// again.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         var space = workspace.Editable(turn.Basis, SpaceId);
-        var edited = BrowserTabCollection.Restore(space);
+        var edited = workspace.Restoring(space);
         var tab = edited.Tab(TabId);
         var action = TabDismissalAction.Of(tab.Placement, tab.Content.IsStartPage, space.Tabs.Count);
         if (action.ClosesWindow) throw new Rejected(new LastStartPage(tab.Id));
@@ -52,7 +52,7 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
         var cards = space.Tabs.Where(candidate => group is not null && candidate.SplitGroupId == group && candidate.Id != tab.Id)
             .Select(candidate => candidate.Id).Where(loaded.Contains).ToHashSet();
         var ready = loaded.Where(id => id != tab.Id && !(action.KeepsTab && cards.Contains(id))).ToHashSet();
-        var fallback = Fallback(followUp, space, ready, action.KeepsTab ? new HashSet<Guid>() : cards, walksOpened: group is null);
+        var fallback = Fallback(followUp, workspace.Drawn(space), ready, action.KeepsTab ? new HashSet<Guid>() : cards, walksOpened: group is null);
         Guid? selected;
         SessionTabEvents? events = null;
         if (action.KeepsTab) {
@@ -72,8 +72,9 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
         return new(turn.Basis.Replacing(edited.Capture(space)), SyncStaging.Creation, followUp, events);
     }
 
-    /// The tab a window that showed the closed tab shows next among `ready`,
-    /// the tabs it shows without loading a page: `ReturnTabId` when it is
+    /// The tab a window that showed the closed tab shows next in `space`, as
+    /// it draws it, among `ready`, the tabs it shows without loading a page:
+    /// `ReturnTabId` when it is
     /// one; else the nearest of `cards`, the other cards of the closed card's
     /// split. When `walksOpened`, it next tries the nearest tab the window
     /// opened behind the closed one and has not shown yet, handing those tabs

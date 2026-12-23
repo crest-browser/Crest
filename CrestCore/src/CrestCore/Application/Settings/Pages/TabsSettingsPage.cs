@@ -17,6 +17,11 @@ internal sealed class TabsSettingsPage() : SettingsPageDescription(Sections) {
                 isSelected: (context, position) => context.Preferences.NewTabPosition == position,
                 title: position => new SettingsNewTabPositionText(position),
                 choosing: (context, position) => new ChooseNewTabPosition(context.PreferencesWorkspaceId, position)),
+            new MenuChoiceRowDescription<NewTabPosition>(SettingsItem.LinkTabPosition,
+                options: _ => NewTabPosition.All,
+                isSelected: (context, position) => context.Preferences.PositionForLinks == position,
+                title: position => new SettingsNewTabPositionText(position),
+                choosing: (context, position) => new ChooseLinkTabPosition(context.PreferencesWorkspaceId, position)),
             new SwitchRowDescription(SettingsItem.NewTabsJoinFolder, AppPreferenceSwitch.NewTabsJoinFolder)
         ]),
         new(SettingsSection.PinnedAndSavedTabs, [

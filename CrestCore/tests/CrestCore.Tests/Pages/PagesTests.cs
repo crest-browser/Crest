@@ -414,7 +414,7 @@ public sealed class PagesTests {
         app.Report(engine, new PageCreated(offered.PageId));
         var (followedTab, followed) = (Guid.NewGuid(), Guid.NewGuid());
         app.Send(new OpenTab(workspace, window, space, followedTab, new TabContent("https://followed.example/", View: null, Title: null),
-            TabPlacement.Current, openerTab, Shows: false));
+            TabPlacement.Current, openerTab, Shows: false, TabOpening.Beside));
         app.Send(new OpenPage(followed, workspace, space, followedTab, window, OpenerPageId: opener));
         app.Report(engine, new PageCreated(followed));
         foreach (var (tab, page) in new[] { (offered.TabId, offered.PageId), (followedTab, followed) }) {

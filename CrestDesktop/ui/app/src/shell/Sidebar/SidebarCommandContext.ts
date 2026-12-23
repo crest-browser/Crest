@@ -37,6 +37,8 @@ export class SidebarCommandContext implements MenuCommandContext {
             layoutDirection: InterfaceLayoutDirection.leftToRight,
             pageFacts: null,
             selectionRevision: this.sidebar.selection.revision,
+            folderTitles: null,
+            agreedTabIds: null,
         };
     }
 

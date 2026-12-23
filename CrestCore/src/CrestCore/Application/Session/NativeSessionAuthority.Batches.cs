@@ -31,7 +31,7 @@ public sealed partial class NativeSessionAuthority {
         var followUp = new WindowFollowUp(IssuingWindow(windowId));
         if (followUp.Window?.Presents(basis, spaceId) != true) throw new Rejected(new SelectionChanged());
         var space = Editable(basis, spaceId);
-        var edited = BrowserTabCollection.Restore(space);
+        var edited = Restoring(space);
         return new(space, edited, followUp, edited.Select(selection));
     }
 

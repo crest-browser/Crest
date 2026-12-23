@@ -110,7 +110,7 @@ struct BrowserFolderGroup: View {
             collapsedTabVisibility: Binding(
                 get: { collapsedTabVisibility }, set: { collapsedTabVisibility = $0 }),
             folderColor: folderColorBinding,
-            beginCreatingChild: beginCreatingChild,
+            nameNestedFolder: nameNestedFolder,
             beginRenaming: beginRenaming,
             toggleExpansion: toggleExpansion,
             closeAllTabs: closeAllTabs,
@@ -259,33 +259,17 @@ struct BrowserFolderGroup: View {
 
     // MARK: - Actions - Organization
 
-    private func beginCreatingChild() {
+    private func nameNestedFolder(_ childID: UUID) {
         guard configuration.isCurrentAndUnlocked else { return }
-        guard
-            let childID = context.browser.addFolder(
-                parentID: folder.id,
-                matching: configuration.assignment
-            )
-        else {
-            return
+        if inheritedKeptTabIDs != nil {
+            context.browser.expandFolders(around: folder.id, matching: configuration.assignment)
         }
-        if inheritedKeptTabIDs != nil { expandFoldersAround() }
         isExpanded.wrappedValue = true
         sidebarInteraction.editingFolderRequest = BrowserFolderRuntimeAssignment(
             folderID: childID,
             spaceID: configuration.spaceID,
             profileID: configuration.profileID
         )
-    }
-
-    /// Opens every collapsed folder that holds this one. A folder drawn on a
-    /// collapsed folder's way to its kept tabs shows only that way, so a child
-    /// made here would stay hidden, and its title could never start editing,
-    /// until the folders around it open.
-    private func expandFoldersAround() {
-        for parent in context.space.folderChain(from: folder.parentID) where parent.isCollapsed {
-            context.browser.setFolderCollapsed(parent.id, matching: configuration.assignment, isCollapsed: false)
-        }
     }
 
     private func beginRenaming() {

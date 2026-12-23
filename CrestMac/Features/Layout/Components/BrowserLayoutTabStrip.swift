@@ -4,8 +4,9 @@ import SwiftUI
 /// for each tab, for each folder, which opens to its tabs, and for each
 /// split, which shows its tabs side by side. Across a bar the tabs share its
 /// room as the core fits them, `FitOpenTabs`, a folder opens in the row on its
-/// band, and the strip scrolls once its chips reach their narrowest; after a
-/// Close the chips keep their widths while the pointer stays on the strip.
+/// band and closes to the tabs it keeps, and the strip scrolls once its chips
+/// reach their narrowest; after a Close the chips keep their widths while the
+/// pointer stays on the strip.
 ///
 /// The shown Space's strip holds its chips in the window's shared carry, as
 /// the sidebar holds its rows: a chip lifts as the sidebar's rows do, and a
@@ -22,17 +23,18 @@ struct BrowserLayoutTabStrip: View {
 
     // MARK: - Variables
 
-    let model: BrowserRootModel
+    /// What the piece draws from, whose Space or swipe it follows.
+    let pieces: BrowserLayoutPieceContext
     let form: BrowserLayoutPieceForm
-    /// Whether each Space a swipe has in view pages through the strip, as
-    /// it does outside the editor.
-    var pages = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserWindowCommands) private var windowCommands
     /// The fit the shown Space's chips keep after a Close, until the pointer
     /// leaves the strip, so the next Close lands under it.
     @State private var heldFit: LayoutStripFit?
     @State private var hover = BrowserLayoutStripHover()
+
+    private var model: BrowserRootModel { pieces.model }
 
     private var isRail: Bool { form.isRail }
 
@@ -49,10 +51,13 @@ struct BrowserLayoutTabStrip: View {
 
     var body: some View {
         let shownID = model.browser.shownSpace?.id
-        let softens = pages && model.layoutSwipe.sample != nil && !reduceMotion
+        let swipe = pieces.swipe
+        let softens = swipe?.sample != nil && !reduceMotion
         GeometryReader { proxy in
-            BrowserLayoutSpacePages(model: model, follows: pages, step: proxy.size.width + BrowserLayoutPlan.gutter) {
-                space, _ in
+            BrowserLayoutSpacePages(
+                browser: model.browser, space: pieces.space, swipe: swipe,
+                step: proxy.size.width + BrowserLayoutPlan.gutter
+            ) { space, _ in
                 page(of: space, in: proxy.size)
                     // The shown Space's chips take the window's selection,
                     // which glides to and from them.
@@ -64,7 +69,7 @@ struct BrowserLayoutTabStrip: View {
                     .frame(width: proxy.size.width, height: proxy.size.height)
             }
         }
-        .modifier(BrowserLayoutSpacePageEnds(travel: model.layoutSwipe.travel, softens: softens))
+        .modifier(BrowserLayoutSpacePageEnds(travel: swipe?.travel ?? 0, softens: softens))
         .onHover { isOver in
             guard !isOver, heldFit != nil else { return }
             CrestMotion.perform(.selectionGlide) { heldFit = nil }
@@ -82,6 +87,18 @@ struct BrowserLayoutTabStrip: View {
             BrowserLayoutBrowsingStandIn(kind: .openTabs, form: form, isLocked: true)
         } else {
             strip(of: space, in: size)
+                .background { reconciler(of: space) }
+        }
+    }
+
+    /// Keeps the tabs `space`'s closed folders show, and the selection, with
+    /// its lists, as the sidebar's list does where it stands. The layout
+    /// editor's picture leaves them be.
+    @ViewBuilder private func reconciler(of space: SpaceModel) -> some View {
+        if !pieces.isInEditor, let window = model.browser.windowModel {
+            BrowserSidebarSelectionReconciler(
+                context: .layout(of: space, window: window, in: model, interaction: model.sidebarInteraction),
+                interaction: model.sidebarInteraction)
         }
     }
 
@@ -106,6 +123,10 @@ struct BrowserLayoutTabStrip: View {
             } else {
                 tabs(of: space, saved: saved, current: current, items: items, fit: fit, shownRowID: shownRowID)
             }
+        }
+        // A folder that opens or closes changes what the held widths were for.
+        .onChange(of: items.flatMap(\.openFolderIDs)) {
+            if takesSelection(space.id) { heldFit = nil }
         }
     }
 
@@ -137,6 +158,8 @@ struct BrowserLayoutTabStrip: View {
             )
             .modifier(BrowserLayoutPlainScrollEdges())
             .modifier(BrowserLayoutStripEnds(isAcross: form.isAcross))
+            // The room past the chips is empty chrome, as the bar's is.
+            .contextMenu { customizeLayoutButton.crestMenuActionLabelStyle() }
             .onAppear { if let shownRowID { reader.scrollTo(shownRowID) } }
             .onChange(of: shownRowID) { _, shownRowID in
                 guard let shownRowID else { return }
@@ -251,6 +274,14 @@ struct BrowserLayoutTabStrip: View {
             .help(Text("New Tab"))
     }
 
+    /// Opens the layout editor, in a window that has one.
+    @ViewBuilder private var customizeLayoutButton: some View {
+        if let commands = windowCommands?.actions {
+            Button(ShortcutCommand.customizeLayout) { commands.perform(.customizeLayout) }
+                .disabled(!commands.canPerform(.customizeLayout))
+        }
+    }
+
     /// New Tab with its name, as tall as a chip.
     private var namedNewTabButton: some View {
         Button(action: model.openNewTab) {
@@ -271,7 +302,7 @@ struct BrowserLayoutTabStrip: View {
     /// Whether `spaceID`'s page takes the window's selection and the shared
     /// carry: the shown Space's, outside the editor.
     private func takesSelection(_ spaceID: UUID) -> Bool {
-        pages && spaceID == model.browser.shownSpace?.id
+        !pieces.isInEditor && spaceID == model.browser.shownSpace?.id
     }
 
     /// How `items` share `room` across the bar, as the core fits them.
@@ -290,15 +321,26 @@ struct BrowserLayoutTabStrip: View {
     }
 
     /// What the strip shows for `row`: a folder with what it shows on its
-    /// band while open, a split as the person left it, or a tab.
-    private func item(for row: SidebarRow, in space: SpaceModel) -> BrowserLayoutStripItem {
+    /// band, a split as the person left it, or a tab. A closed folder keeps
+    /// the tabs the sidebar keeps under it, `kept` those of a closed folder
+    /// around this row, which shows only the way to them.
+    private func item(
+        for row: SidebarRow, in space: SpaceModel, keeping kept: Set<UUID>? = nil
+    ) -> BrowserLayoutStripItem {
         if row.kind == .folder, let folder = space.folders.model(row.id) {
-            let items = folder.isCollapsed ? [] : space.sidebar.inside(row.id).rows.map { item(for: $0, in: space) }
+            let visibility = model.sidebarInteraction.collapsedFolderVisibility(
+                for: BrowserFolderRuntimeAssignment(folderID: row.id, spaceID: space.id, profileID: space.profileID)
+            ).state
+            let isOpen = BrowserFolderGroupConfiguration.showsAllContents(
+                isCollapsed: folder.isCollapsed, inheritedKeptTabIDs: kept,
+                isOpenInClosedFolder: visibility.isOpenInClosedFolder)
+            let keeping = isOpen ? nil : kept ?? visibility.keptTabIDs
+            let items = space.rows(of: space.sidebar.inside(row.id), keeping: keeping)
+                .map { item(for: $0, in: space, keeping: keeping) }
             return .folder(
-                row, items: items, isOpen: !folder.isCollapsed,
+                row, items: items, isOpen: isOpen, isInClosedFolder: kept != nil,
                 titledWidth: BrowserLayoutTabChip.headingWidth(
-                    of: folder, count: space.tabIDs(inFolder: row.id).count,
-                    holdsShownTab: BrowserLayoutTabChip.shows(row, in: space, of: model)))
+                    of: folder, in: space, isOpen: isOpen, leadsBand: isOpen || !items.isEmpty))
         }
         if row.kind == .split {
             return .split(row, isCollapsed: space.splitGroups.first { $0.id == row.id }?.isCollapsedToIcons ?? false)

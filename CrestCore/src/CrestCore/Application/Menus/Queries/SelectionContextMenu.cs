@@ -3,13 +3,12 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The menu of the tabs and folders the sidebar of the window `WindowId`
-/// picked in a Space (`TabIds`, `FolderIds`), as the Mac's
-/// `BrowserTabBatchMenu` lays it out: what the picks hold, then what moves,
+/// picked in a Space (`TabIds`, `FolderIds`): what the picks hold, then what moves,
 /// keeps, copies, archives or deletes them, each enabled only when the core
 /// would take it. Picks that hold a folder move whole, so their menu offers
 /// only where they go. A locked Space, or picks that are gone, answer no rows.
 public sealed record SelectionContextMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceId, IReadOnlyList<Guid> TabIds,
-    IReadOnlyList<Guid> FolderIds) : Query<MenuAnswer> {
+    IReadOnlyList<Guid> FolderIds, SidebarMenuSurface? Surface = null) : Query<MenuAnswer> {
     #region Static Variables
 
     private static readonly MenuIcon NoteIcon = new SymbolMenuIcon("checkmark.circle.fill");
@@ -19,7 +18,7 @@ public sealed record SelectionContextMenu(Guid WorkspaceId, Guid WindowId, Guid 
     #region Actions - Answering
 
     internal override MenuAnswer Answer(CrestApp app) {
-        if (SelectionMenuSubject.Of(app, WorkspaceId, WindowId, SpaceId, TabIds, FolderIds) is not { } subject) return new([]);
+        if (SelectionMenuSubject.Of(app, WorkspaceId, WindowId, SpaceId, TabIds, FolderIds, Surface) is not { } subject) return new([]);
         var space = subject.Scope.Space;
         var menu = new MenuBuilder();
         menu.Add(subject.HoldsFolders

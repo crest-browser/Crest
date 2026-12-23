@@ -136,7 +136,7 @@ struct BrowserLayoutEditorView: View {
             }
             BrowserLayoutEditorCanvasView(
                 session: session, pieces: pieces.lifted, layout: session.shown,
-                measure: measure(size: frame.size, extensionPins: pieces.shownExtensionPins),
+                measure: measure(size: frame.size, extensionPins: pieces.extensionPins),
                 selection: session.selection, takesChanges: pieces.editor != nil, samples: samples,
                 followsEdge: session.edgeDrag != nil
             )
@@ -302,7 +302,7 @@ struct BrowserLayoutEditorView: View {
                     BrowserPinnedTabArrangement(holds: holds, showsPlaces: true).arranging($0).height
                 },
                 pinnedRows: grid.map { (tile: $0.tileHeight, spacing: $0.tileSpacing) }, pinCount: grid?.ids.count ?? 0,
-                extensionPins: pieces.shownExtensionPins, spaceCount: model.browser.availableSpaces.count))
+                extensionPins: pieces.extensionPins, spaceCount: model.browser.availableSpaces.count))
     }
 
     /// The shown Space's pinned tabs as the sidebar lays them out, or nil

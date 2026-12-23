@@ -45,37 +45,6 @@ struct BrowserTabBatchActions {
         }
     }
 
-    /// Files the selection into a new folder, or group, of `placement`'s
-    /// section and answers that folder, so a caller can open its name for
-    /// editing. The saved section opens once the folder exists, so the name
-    /// never edits out of sight, and an action the core refuses leaves the
-    /// section as the person had it. Answers nil when the core refused.
-    func makeFolder(
-        in placement: TabPlacement, isGroup: Bool = false, reselection: BrowserTabReselection = .items,
-        for request: BrowserCapturedSelection
-    ) -> UUID? {
-        let folderID = UUID()
-        let batch = browser.filingInNewFolder(
-            request, folderID: folderID, in: placement, isGroup: isGroup, reselection: reselection)
-        guard perform(batch, for: request) else { return nil }
-        if placement == .saved { browser.setSavedTabsExpanded(true, matching: request.assignment) }
-        return folderID
-    }
-
-    /// A refusal keeps the selection. If the person picked other rows while
-    /// a page was asking to leave, approval keeps that new selection too.
-    func unload(_ request: BrowserCapturedSelection, using pages: BrowserSidebarPageAccess) {
-        let selection = browser.tabMultiSelection
-        if let reason = reason(browser.keepingLoaded(request, false)) {
-            selection.message = reason
-            return
-        }
-        let revision = selection.interactionRevision
-        pages.unloadPages(request.ids, request.assignment) {
-            if selection.interactionRevision == revision { selection.clear() }
-        }
-    }
-
     /// Copies the selected pages' addresses, when every selected tab is a
     /// page the core would keep loaded.
     func copyLinks(_ request: BrowserCapturedSelection) {

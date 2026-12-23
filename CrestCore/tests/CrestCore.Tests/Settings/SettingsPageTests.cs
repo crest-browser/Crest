@@ -40,6 +40,8 @@ public sealed class SettingsPageTests {
     public void EveryCommitOnTheGeneralAndTabsPagesChangesItsOwnRowAndNoOther(string platformName) {
         var platform = DevicePlatform.Named(platformName)!;
         using var device = SettingsDevice(platform);
+        // Links open where new tabs do until they have a place of their own.
+        device.Send(new ChooseLinkTabPosition(device.Workspace, NewTabPosition.Top));
         foreach (var destination in new[] { SettingsDestination.General, SettingsDestination.Tabs }) {
             var rows = SettingsPage(device, destination).Sections.SelectMany(section => section.Rows)
                 .Where(row => row.Control is not SettingsSurfaceControl);

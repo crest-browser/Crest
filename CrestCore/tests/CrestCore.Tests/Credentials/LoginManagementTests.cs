@@ -114,7 +114,7 @@ public sealed class LoginManagementTests {
         using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
         var manager = new LoginManagement(host.App, host.Profile.Vault, host.Window);
         host.App.Send(new OpenTab(host.Workspace, host.Window, host.Space, Guid.NewGuid(),
-            new TabContent(null, NativeView.Settings, null), TabPlacement.Current, null, Shows: true));
+            new TabContent(null, NativeView.Settings, null), TabPlacement.Current, null, Shows: true, TabOpening.Beside));
         Assert.True(manager.ShowsSettings());
 
         const string code = "otpauth://totp/Fixture?secret=JBSWY3DPEHPK3PXP";
@@ -187,7 +187,7 @@ public sealed class LoginManagementTests {
         using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
         var manager = new LoginManagement(host.App, host.Profile.Vault, host.Window);
         host.App.Send(new OpenTab(host.Workspace, host.Window, host.Space, Guid.NewGuid(),
-            new TabContent(null, NativeView.Settings, null), TabPlacement.Current, null, Shows: true));
+            new TabContent(null, NativeView.Settings, null), TabPlacement.Current, null, Shows: true, TabOpening.Beside));
         byte[] saved = "invented-current"u8.ToArray();
         Assert.Equal(LoginVaultStatus.Success, manager.Save(host.Space, null, "account.test", "fixture", saved));
         var space = Assert.IsType<LoginFileSpace>(manager.FileSpace(host.Space, importing: true));

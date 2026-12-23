@@ -50,17 +50,26 @@ struct BrowserLinkDestinationHost {
         return BrowserSelectionSearchDestination(url: url, engineTitle: search.engineTitle)
     }
 
+    /// Opens `url` in a shown tab of `destination`: a link picked from the menu
+    /// of the page in `source`, which the core places where such links open,
+    /// or, for `opening` `.beside`, what Crest opens next to that page itself.
+    /// Only a tab in the page's own Space names the page as its source.
     @discardableResult
     func openLink(
         _ url: URL,
         from source: BrowserTabRuntimeAssignment,
-        in destination: BrowserSpaceRuntimeAssignment
+        in destination: BrowserSpaceRuntimeAssignment,
+        opening: TabOpening = .menuLink
     ) -> Bool {
         guard ExternalWebLink.accepts(url),
             canOpenLink(from: source), let browser, let spaceAccess,
             browser.unlockedSpace(matching: destination, accessController: spaceAccess) != nil
         else { return false }
-        guard let tabID = browser.openNewTab(url: url, matching: destination) else { return false }
+        guard
+            let tabID = browser.openSessionTab(
+                .page(url), in: destination.spaceID,
+                insertingAfter: destination.spaceID == source.spaceID ? source.tabID : nil, opening: opening)
+        else { return false }
         if destination.spaceID != source.spaceID {
             // Space entry must show this explicit opening, even before its page is resident.
             browser.pendingMovedTabActivation = BrowserTabRuntimeAssignment(

@@ -81,6 +81,33 @@ public sealed class AppPreferenceTests {
             (restored.PinnedTabClose, restored.SavedTabClose));
     }
 
+    /// A record from before links had a position of their own opens them where
+    /// new tabs open, also once those move, and gains no member an older
+    /// release would not know until the person chooses one.
+    [Theory]
+    [InlineData("top")]
+    [InlineData("bottom")]
+    public void LinksOpenWhereNewTabsDoUntilThePersonChoosesAPlaceForThem(string stored) {
+        var session = SavedSession().Document["session"]!;
+        session["appPreferences"] = new JsonObject { ["newTabPosition"] = stored };
+        using var device = new TestDevice(session);
+        AppPreferences Kept() => device.Authority.Current.AppPreferences!;
+        JsonObject Record() => JsonNode.Parse(device.Authority.Checkpoint().Read("core"))!["appPreferences"]!.AsObject();
+        Assert.Equal(NewTabPosition.Named(stored), Kept().PositionForLinks);
+
+        device.Send(new ChooseNewTabPosition(device.Workspace, NewTabPosition.AfterCurrent));
+        Assert.Equal(NewTabPosition.AfterCurrent, Kept().PositionForLinks);
+        Assert.False(Record().ContainsKey("linkTabPosition"));
+
+        device.Send(new ChooseLinkTabPosition(device.Workspace, NewTabPosition.Bottom));
+        device.Send(new ChooseNewTabPosition(device.Workspace, NewTabPosition.Top));
+        Assert.Equal(("top", "bottom"),
+            (Record()["newTabPosition"]!.GetValue<string>(), Record()["linkTabPosition"]!.GetValue<string>()));
+        using var relaunched = new TestDevice(JsonNode.Parse(device.Authority.Checkpoint().Read("core"))!);
+        var restored = relaunched.Authority.Current.AppPreferences!;
+        Assert.Equal((NewTabPosition.Top, NewTabPosition.Bottom), (restored.NewTabPosition, restored.PositionForLinks));
+    }
+
     [Fact]
     public void PictureInPictureSwitchPreferencesPersistIndependentlyOfTheTabSwitch() {
         var session = SavedSession().Document["session"]!;

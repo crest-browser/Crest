@@ -44,10 +44,10 @@ struct BrowserSidebarRevealRequest: Equatable {
     /// out, an open folder around it leads the list toward it, or else where
     /// the row falls among the rows the list draws.
     @MainActor func location(
-        in space: SpaceModel, reorder: BrowserSidebarReorderState, scrollRegionID: UUID
+        in space: SpaceModel, showsSavedTabs: Bool, reorder: BrowserSidebarReorderState, scrollRegionID: UUID
     ) -> Location? {
         guard spaceID == space.id, let tab = space.tabs.model(tabID), !tab.placement.isGrid,
-            !tab.placement.isCollapsible || space.settings.isSavedTabsExpanded
+            !tab.placement.isCollapsible || showsSavedTabs
         else { return nil }
         let assignment = BrowserSpaceRuntimeAssignment(space: space)
         func frame(_ item: BrowserSidebarReorderItemID) -> CGRect? {
@@ -56,7 +56,7 @@ struct BrowserSidebarRevealRequest: Equatable {
         let enclosing = space.folderChain(from: tab.folderID)
         let collapsed = enclosing.lastIndex(where: \.isCollapsed)
         let rowID = collapsed.map { enclosing[$0].id } ?? tabID
-        guard let estimate = Self.placement(of: rowID, in: space) else { return nil }
+        guard let estimate = Self.placement(of: rowID, in: space, showsSavedTabs: showsSavedTabs) else { return nil }
         guard let viewport = reorder.scrollRegionFrame(for: scrollRegionID) else { return .estimated(estimate) }
         if let row = frame(.tab(tabID)) ?? tab.splitGroupID.flatMap({ frame(.splitGroup($0)) }) {
             return .placed(row, viewport: viewport)
@@ -75,7 +75,9 @@ struct BrowserSidebarRevealRequest: Equatable {
     /// from 0 at the top to 1 at the foot, or nil when the list draws none:
     /// the saved section while it is open, then the open one, each with the
     /// inside of every open folder.
-    @MainActor private static func placement(of rowID: UUID, in space: SpaceModel) -> Double? {
+    @MainActor private static func placement(
+        of rowID: UUID, in space: SpaceModel, showsSavedTabs: Bool
+    ) -> Double? {
         var rows: [SidebarRow] = []
         func visit(_ list: SidebarListModel) {
             for row in list.rows {
@@ -85,7 +87,7 @@ struct BrowserSidebarRevealRequest: Equatable {
                 }
             }
         }
-        if space.settings.isSavedTabsExpanded { visit(space.sidebar.section(.saved)) }
+        if showsSavedTabs { visit(space.sidebar.section(.saved)) }
         visit(space.sidebar.section(.current))
         guard let index = rows.firstIndex(where: { $0.id == rowID || $0.members.contains(rowID) }) else { return nil }
         return (Double(index) + 0.5) / Double(rows.count)

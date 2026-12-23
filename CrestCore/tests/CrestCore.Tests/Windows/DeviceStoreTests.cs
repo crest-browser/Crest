@@ -104,7 +104,7 @@ public sealed class DeviceStoreTests {
         var other = opened.ShownSpaceId;
         var loaded = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, other, loaded, new TabContent("https://other.test/", null, null),
-            TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
         var loadedPage = Guid.NewGuid();
         app.Send(new RestoreTabPage(loadedPage, workspace, other, loaded, window));
         app.Report(engine, new PageCreated(loadedPage));
@@ -116,10 +116,10 @@ public sealed class DeviceStoreTests {
         var placement = pins ? TabPlacement.Pinned : TabPlacement.Saved;
         var saved = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, space, saved, new TabContent("https://saved.test/", null, null),
-            placement, AfterTabId: null, Shows: false, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            placement, AfterTabId: null, Shows: false, TabOpening.Beside));
         var second = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, space, second, new TabContent("https://second.test/", null, null),
-            placement, AfterTabId: saved, Shows: false, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            placement, AfterTabId: saved, Shows: false, TabOpening.Beside));
         app.Send(new CloseTab(workspace, window, space, initial));
         var draft = Guid.NewGuid();
         app.Send(new ShowStartPage(workspace, window, space, draft, OutsideSplits: false, PlacesAsNewTab: true));
@@ -157,7 +157,7 @@ public sealed class DeviceStoreTests {
         app.Send(new CreateSpace(workspace, window, space));
         var unloaded = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, space, unloaded, new TabContent("https://locked.test/", null, null),
-            TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
         app.Send(new SetSpaceAccess(workspace, space, SpaceAccessPolicy.DeviceOwnerAuthentication));
         app.Send(new ShowSpace(window, other));
         app.Send(new LockSpace(space));

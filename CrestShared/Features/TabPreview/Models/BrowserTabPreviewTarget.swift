@@ -31,7 +31,7 @@ struct BrowserTabPreviewTarget {
     /// beside the sidebar it would cover the bar.
     var standsInBar = false
     /// The folder's own menu, which a held folder's card offers behind "…".
-    var folderMenu: BrowserFolderOrganizationMenu?
+    var folderMenu: BrowserSidebarMenu?
 
     /// The tab or folder in its Space.
     @MainActor var key: BrowserTabPreviewKey {

@@ -13,12 +13,31 @@ internal sealed partial class Device {
         foreach (var change in published) changes.Publish(change);
     }
 
+    /// Publishes every window that shows something else than was last
+    /// published for it. Called with no lock held.
+    private void PublishWindows(ChangeFeed changes) {
+        NativeSessionAuthority[] sessions;
+        lock (gate) sessions = [.. workspaces.Values];
+        foreach (var authority in sessions) {
+            var session = authority.Current;
+            lock (gate)
+                Publish(Changing(open.Values.Where(window => window.WorkspaceId == authority.WorkspaceId), _ => { }, session), changes);
+        }
+    }
+
     /// Keeps the affected cards selected while their explicitly unloaded pages go.
     internal void HoldUnloaded(Guid workspaceId, SpaceState space, IReadOnlySet<Guid> tabIds, ChangeFeed changes) {
         var session = Workspace(workspaceId).Current;
         lock (gate)
             Publish(Changing(open.Values.Where(window => window.WorkspaceId == workspaceId),
                 window => window.HoldUnloaded(space, tabIds), session), changes);
+    }
+
+    /// The page of `tabId` was unloaded, so no window over the workspace that
+    /// has not shown the tab yet keeps it among its recent tabs.
+    internal void PageUnloaded(Guid workspaceId, Guid tabId) {
+        lock (gate)
+            foreach (var window in open.Values.Where(window => window.WorkspaceId == workspaceId)) window.PutAway(tabId);
     }
 
     #endregion
@@ -112,11 +131,12 @@ internal sealed partial class Device {
 
     /// What `window` switches between in `space` (see `Window.RecentItems`):
     /// the shown item and the others whose pages `pages` holds loaded or that
-    /// show a native view, which has nothing to load. While
+    /// show a native view, which has nothing to load, or that await a visit
+    /// (see `Window.AwaitsVisit`). While
     /// it has listed no other tab there, as after a launch or in a new window,
     /// the Space's loaded tab used last stands second, a split as one item,
     /// unless another open window shows it. A Space with Sub-Spaces lists the
-    /// loaded tabs of its whole group instead (see `Window.GroupRecentItems`),
+    /// tabs of its whole group instead (see `Window.GroupRecentItems`),
     /// leaving out its locked Spaces. A locked Space lists nothing, as its
     /// palette offers none of its tabs. Called without the device lock, since
     /// it reads whether the Space is locked.

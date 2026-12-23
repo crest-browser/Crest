@@ -30,6 +30,8 @@ internal sealed class LayoutOpenTabs(LayoutPiece piece) : LayoutComponent(piece)
 
     public override LayoutSqueeze Squeeze => LayoutSqueeze.Keeps;
 
+    public override bool HasTitle => true;
+
     #endregion
 
     #region Actions - Standing Down a Side

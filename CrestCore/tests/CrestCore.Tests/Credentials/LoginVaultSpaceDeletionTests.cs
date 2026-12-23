@@ -259,7 +259,7 @@ public sealed class LoginVaultSpaceDeletionTests {
         }));
 
         restarted.Send(new OpenTab(reopened, reopenedWindow, finalSuccessor, Guid.NewGuid(),
-            new TabContent(null, NativeView.Settings, null), TabPlacement.Current, null, Shows: true));
+            new TabContent(null, NativeView.Settings, null), TabPlacement.Current, null, Shows: true, TabOpening.Beside));
         var fileSpace = Assert.IsType<LoginFileSpace>(manager.FileSpace(finalSuccessor, importing: false));
         var export = Assert.IsType<CredentialExportFile>(manager.Export(finalSuccessor, fileSpace.Profile, []));
         Assert.Equal(LoginVault.MaximumRecordsPerSpace + 2, CredentialFile.Read(export.Contents).Credentials.Count);

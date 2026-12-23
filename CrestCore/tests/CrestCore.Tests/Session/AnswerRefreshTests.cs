@@ -107,7 +107,7 @@ public sealed class AnswerRefreshTests {
             answers => Assert.True(answers.Any(answer => answer.HasMoved), $"Nothing here moved {answers.Key.Name}."));
 
         Intent Opening(Guid id, string address, bool shows) => new OpenTab(workspace, window, space, id,
-            new TabContent(address, View: null, Title: null), TabPlacement.Current, AfterTabId: null, Shows: shows);
+            new TabContent(address, View: null, Title: null), TabPlacement.Current, AfterTabId: null, Shows: shows, TabOpening.Beside);
         void Send(params Intent[] intents) {
             foreach (var intent in intents) device.Send(intent);
         }

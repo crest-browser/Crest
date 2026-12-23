@@ -31,11 +31,11 @@ public sealed partial class NativeSessionAuthority {
     private static string PageTitle(Uri address, string? title) =>
         !string.IsNullOrEmpty(title) ? title : WebAddress.HostTitleOf(address);
 
-    /// Where among the open tabs a new tab the person opens goes.
+    /// Where among the open tabs a new tab the person asked for goes.
     internal NewTabPosition PositionForNewTabs(SessionState basis) => Preferences(basis).NewTabPosition;
 
-    /// Whether a new tab the person opens from a tab in a folder opens at the
-    /// end of that folder, rather than among the open tabs.
+    /// Whether a tab the person opens from a tab in a folder opens in that
+    /// folder, rather than among the open tabs.
     internal bool NewTabsJoinFolder(SessionState basis) => Preferences(basis).NewTabsJoinFolder;
 
     #endregion

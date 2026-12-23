@@ -126,16 +126,26 @@ public sealed partial class BrowserTabCollection {
             if (group.Count() < SplitGroupState.MinimumMembers) foreach (var tab in group) { tab.SetSplit(null); tab.MarkPosition(now); }
     }
 
-    /// Files `tabId`, a tab just opened from `origin`, at the end of the folder
-    /// `origin` sits in, when it sits in one: among the open tabs for a folder
-    /// of the open tabs or a group, and, when `savesInSavedFolder`, as for a
-    /// new tab the person asked for, saved with a saved folder. A tab opened
-    /// from a saved folder's tab otherwise stays among the open tabs.
-    public void JoinFolderOf(Guid origin, Guid tabId, DateTimeOffset now, bool savesInSavedFolder = false) {
-        if (tabs.FirstOrDefault(tab => tab.Id == origin)?.FolderId is not { } folder || folders.All(f => f.Id != folder)) return;
-        var location = KnownFolder(folder).Location;
-        if (location.IsDurable && !savesInSavedFolder) return;
-        FileTabs([tabId], location, folder, now);
+    /// Files `tabId`, a tab just opened from `origin`, in the folder `origin`
+    /// sits in, when it sits in one: among the open tabs for a folder of the
+    /// open tabs or a group, and, when `savesInSavedFolder`, as for a new tab
+    /// the person asked for, saved with a saved folder. A tab opened from a
+    /// saved folder's tab otherwise stays among the open tabs. It goes at the
+    /// folder's end, or, when `followsOrigin`, directly after `origin` and its
+    /// split and the last of `behind` further down in that folder.
+    public void JoinFolderOf(Guid origin, Guid tabId, DateTimeOffset now, bool savesInSavedFolder = false,
+        bool followsOrigin = false, IReadOnlySet<Guid>? behind = null) {
+        if (tabs.Find(tab => tab.Id == origin) is not { FolderId: { } id } source || folders.Find(f => f.Id == id) is not { } folder) return;
+        if (folder.Location.IsDurable && !savesInSavedFolder) return;
+        FileTabs([tabId], folder.Location, folder.Id, now,
+            before: followsOrigin ? NextInFolder(folder, AfterLast(behind, AfterSplit(source), folder), tabId) : null);
+    }
+
+    /// The first tab from `index` on that `folder` holds, however deep, other
+    /// than `except`, or null past its last.
+    private Guid? NextInFolder(FolderState folder, int index, Guid except) {
+        var held = new FolderTree(folders).Subtree(folder.Id);
+        return tabs.Skip(index).FirstOrDefault(tab => tab.Id != except && tab.FolderId is { } id && held.Contains(id))?.Id;
     }
 
     public void FileTabs(IReadOnlyCollection<Guid> requested, TabPlacement location, Guid? folder,

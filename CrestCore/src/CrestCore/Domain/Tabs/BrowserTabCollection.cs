@@ -40,11 +40,13 @@ public sealed partial class BrowserTabCollection {
 
     #region Actions - Persistence
 
-    /// The Space's organization for one edit.
-    public static BrowserTabCollection Restore(SpaceState space) {
+    /// The Space's organization for one edit. A selection falls back among the
+    /// tabs `drawn`'s sidebar shows, the Space as a window draws it, or the
+    /// Space itself where none is given.
+    public static BrowserTabCollection Restore(SpaceState space, SpaceState? drawn = null) {
         ArgumentNullException.ThrowIfNull(space);
         var collection = Restore(space.Tabs, space.Folders, space.SplitGroups);
-        collection.showsSection = space.Shows;
+        collection.showsSection = (drawn ?? space).Shows;
         return collection;
     }
 

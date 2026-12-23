@@ -1,0 +1,32 @@
+import Foundation
+
+extension PlatformAction {
+    /// Performs an action a sidebar menu's row asks of the window. No row of
+    /// these menus asks for any other.
+    @MainActor func perform(on turn: BrowserSidebarMenuTurn) {
+        switch self {
+        case .addFolderToSidebarSelection(let action): action.perform(on: turn)
+        case .addTabToSidebarSelection(let action): action.perform(on: turn)
+        case .beginFolderRename(let action): action.perform(on: turn)
+        case .beginSplitGroupRename(let action): action.perform(on: turn)
+        case .beginTabRename(let action): action.perform(on: turn)
+        case .clearSidebarSelection(let action): action.perform(on: turn)
+        case .confirmDeleteFolder(let action): action.perform(on: turn)
+        case .copyLinkURLs(let action): action.perform(on: turn)
+        case .pickFolderColor(let action): action.perform(on: turn)
+        case .pickFolderIcon(let action): action.perform(on: turn)
+        case .pickSplitGroupColor(let action): action.perform(on: turn)
+        case .pickSplitGroupIcon(let action): action.perform(on: turn)
+        case .pickTabIcon(let action): action.perform(on: turn)
+        case .prepareTabDismissal(let action): action.perform(on: turn)
+        case .refreshHostPageIcon(let action): action.perform(on: turn)
+        case .reselectSidebarItems(let action): action.perform(on: turn)
+        case .returnHostTabToSavedAddress(let action): action.perform(on: turn)
+        case .selectAllSidebarItems(let action): action.perform(on: turn)
+        case .showRejectionNotice(let action): action.perform(on: turn)
+        case .stopHostTabSharing(let action): action.perform(on: turn)
+        case .unloadHostTabs(let action): action.perform(on: turn)
+        default: break
+        }
+    }
+}

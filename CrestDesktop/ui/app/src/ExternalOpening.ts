@@ -1,4 +1,11 @@
-import { ExternalWebLink, OpenTab, RouteExternalLink, RouteLocalDocument, TabPlacement } from "@crest/contracts";
+import {
+    ExternalWebLink,
+    OpenTab,
+    RouteExternalLink,
+    RouteLocalDocument,
+    TabOpening,
+    TabPlacement,
+} from "@crest/contracts";
 import type { CrestCore, ShellTransport } from "@crest/core-client";
 
 import { LocalDocuments } from "./LocalDocuments";
@@ -196,8 +203,7 @@ export class ExternalOpening {
                     placement: TabPlacement.current,
                     afterTabId,
                     shows: true,
-                    placesAsNewTab: false,
-                    savesInSavedFolder: false,
+                    opening: TabOpening.beside,
                 }),
             );
             return tabId;

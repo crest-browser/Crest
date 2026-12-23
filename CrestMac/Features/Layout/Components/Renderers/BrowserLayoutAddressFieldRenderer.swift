@@ -27,12 +27,12 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
             BrowserLayoutFieldStandIn(kind: kind, form: form)
         } else {
             addressField
-                .modifier(BrowserLayoutLockedPiece(isLocked: context.isShownSpaceLocked))
+                .modifier(BrowserLayoutLockedPiece(isLocked: context.isSpaceLocked))
         }
     }
 
     @ViewBuilder private var addressField: some View {
-        if let space = model.browser.shownSpace {
+        if let space = context.space {
             if form.isRail {
                 BrowserLayoutGlyphButton(title: String(localized: kind.title), symbol: kind.symbol, slot: slot) {
                     model.chrome.openLocation(model.address)
@@ -47,7 +47,7 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
                         librarySearch(surface, in: space)
                             .transition(.opacity)
                     } else {
-                        pagedAddress(space)
+                        pagedAddress
                             .transition(.opacity)
                     }
                 }
@@ -55,7 +55,7 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
                     CrestMotion.spaceSwipe.unlessReducingMotion(reduceMotion),
                     value: context.sidebar.utilityPresentation.surface != nil)
             } else {
-                pagedAddress(space)
+                pagedAddress
             }
         }
     }
@@ -63,26 +63,35 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
     /// The field as a Space swipe pages it: the field stays, and each Space
     /// the swipe has in view draws its address and buttons in it, sliding
     /// through as the swipe goes, so the address the swipe leaves slides out
-    /// and the arriving one slides in behind it.
-    private func pagedAddress(_ space: SpaceModel) -> some View {
-        let swipe = model.layoutSwipe
-        return GeometryReader { proxy in
-            // The field keeps the shown Space's ink as its contents slide.
-            BrowserLayoutSpacePages(model: model, inks: false, step: proxy.size.width) { shown, _ in
-                addressBand(space, showing: shown)
-                    .frame(width: proxy.size.width, height: proxy.size.height)
+    /// and the arriving one slides in behind it. On a Space's page it shows
+    /// that Space's.
+    @ViewBuilder private var pagedAddress: some View {
+        if let space = model.browser.shownSpace {
+            let swipe = context.swipe
+            GeometryReader { proxy in
+                // The field keeps the shown Space's ink as its contents slide.
+                BrowserLayoutSpacePages(
+                    browser: model.browser, space: context.space, swipe: swipe, inks: false, step: proxy.size.width
+                ) { shown, _ in
+                    addressBand(space, showing: shown)
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                }
             }
+            .environment(\.browserAddressFieldDrawsSurface, false)
+            .modifier(
+                BrowserLayoutSpacePageEnds(
+                    travel: swipe?.travel ?? 0, softens: swipe?.sample != nil && !reduceMotion)
+            )
+            .background { addressSurface(context.space ?? space) }
         }
-        .environment(\.browserAddressFieldDrawsSurface, false)
-        .modifier(BrowserLayoutSpacePageEnds(travel: swipe.travel, softens: swipe.sample != nil && !reduceMotion))
-        .background { addressSurface(space) }
     }
 
     /// The field's surface under the contents a swipe pages, which stays as
     /// they slide: the shown page loading across it, its ring while the
-    /// field is edited, and a click on it opening the field.
+    /// field is edited, and a click on it opening the field. None of that is
+    /// the field's on a page beside the shown one.
     private func addressSurface(_ space: SpaceModel) -> some View {
-        let page = model.pages.activePage
+        let page = context.isBeside ? nil : model.pages.activePage
         let handoff = model.commandPaletteHandoff(reduceMotion: reduceMotion)
         return Color.clear
             .browserAddressFieldSurface(
@@ -90,7 +99,7 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
                 progress: 0,
                 progressProvider: { page?.estimatedProgress ?? 0 },
                 isLoading: page?.live.isLoading == true,
-                isEditing: model.isAddressEditingBinding.wrappedValue,
+                isEditing: !context.isBeside && model.isAddressEditingBinding.wrappedValue,
                 branding: space.settings.look,
                 activate: { model.chrome.openLocation(model.address) }
             )
@@ -114,7 +123,7 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
             space: space.identity,
             focusRequest: sidebar.utilityPresentation.searchFocusRequest,
             consumeFocusRequest: { request, surface in
-                guard !sidebar.spaceAccess.isLocked(space) else { return false }
+                guard !context.isBeside, !sidebar.spaceAccess.isLocked(space) else { return false }
                 return sidebar.utilityPresentation.consumeSearchFocusRequest(request, for: surface)
             }
         )

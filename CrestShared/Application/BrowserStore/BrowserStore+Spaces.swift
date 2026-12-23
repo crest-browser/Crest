@@ -177,6 +177,18 @@ extension BrowserStore {
 // MARK: - Folders
 
 extension BrowserStore {
+    /// Whether the window shows `space`'s saved tabs: unfolded, or in a
+    /// layout that stands the open tabs without the title that folds them.
+    /// The Space manager's cards keep their titles in every layout, so there
+    /// the fold alone says.
+    func showsSavedTabs(in space: SpaceModel) -> Bool {
+        if space.settings.isSavedTabsExpanded { return true }
+        guard !showsSpaceManager, let layout = core.state.deviceLayout,
+            let description = try? CrestCore.answer(DescribeLayout(layout: layout))
+        else { return false }
+        return !description.showsSpaceTitle
+    }
+
     @discardableResult
     func setSavedTabsExpanded(
         _ isExpanded: Bool,
@@ -187,18 +199,6 @@ extension BrowserStore {
             ExpandSavedTabs(
                 workspaceID: profileSettingsBrowser.family.workspaceID, spaceID: assignment.spaceID,
                 isExpanded: isExpanded))
-    }
-
-    /// Whether a folder may be created inside `parentID`. The core answers
-    /// with its folder count and depth limits.
-    func canAddFolder(inside parentID: UUID, matching assignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        guard spaceModel(matching: assignment) != nil else { return false }
-        return family.canSend(
-            CreateFolder(
-                workspaceID: family.workspaceID, spaceID: assignment.spaceID, folderID: UUID(),
-                placement: .saved, parentID: parentID, title: nil, color: nil, symbol: nil, tabIDs: [],
-                leavesSplits: false, isGroup: false),
-            from: self)
     }
 
     @discardableResult
@@ -279,6 +279,17 @@ extension BrowserStore {
             from: self)
     }
 
+    /// Opens every collapsed folder that holds `folderID`. A folder drawn on a
+    /// collapsed folder's way to its kept tabs shows only that way, so a child
+    /// made in it would stay hidden, and its title could never start editing,
+    /// until the folders around it open.
+    func expandFolders(around folderID: UUID, matching assignment: BrowserSpaceRuntimeAssignment) {
+        guard let space = spaceModel(matching: assignment) else { return }
+        for parent in space.folderChain(from: space.folders.model(folderID)?.parentID) where parent.isCollapsed {
+            setFolderCollapsed(parent.id, matching: assignment, isCollapsed: false)
+        }
+    }
+
     /// Collapses every open folder of the Space, however deep, as the core's
     /// rule says; groups keep their state and every tab stays where it is.
     @discardableResult
@@ -301,90 +312,6 @@ extension BrowserStore {
     func collapseShownSpaceFolders(accessController: BrowserSpaceAccessController) -> Bool {
         guard let space = shownSpace, !accessController.isLocked(space) else { return false }
         return collapseAllFolders(matching: BrowserSpaceRuntimeAssignment(space: space))
-    }
-
-    /// Whether a folder may move under `parentID`. The core's folder rules
-    /// answer (no cycles, the depth limit including the moving subtree).
-    func canMoveFolder(
-        _ folderID: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment,
-        into parentID: UUID?
-    ) -> Bool {
-        guard let space = spaceModel(matching: assignment), space.folders.contains(folderID)
-        else { return false }
-        return family.canSend(movingFolder(folderID, in: assignment.spaceID, into: parentID), from: self)
-    }
-
-    @discardableResult
-    func moveFolder(
-        _ folderID: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment,
-        into parentID: UUID?
-    ) -> Bool {
-        guard canMoveFolder(folderID, matching: assignment, into: parentID) else { return false }
-        return family.send(movingFolder(folderID, in: assignment.spaceID, into: parentID), from: self)
-    }
-
-    private func movingFolder(_ folderID: UUID, in spaceID: UUID, into parentID: UUID?) -> MoveFolder {
-        MoveFolder(
-            workspaceID: family.workspaceID, spaceID: spaceID, folderID: folderID, placement: nil,
-            parentID: parentID, beforeFolderID: nil, beforeTabID: nil)
-    }
-
-    /// Whether the core would move the folder to `destination`.
-    func canMoveFolder(
-        _ folderID: UUID,
-        matching source: BrowserSpaceRuntimeAssignment,
-        toSpace destination: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard !isDeleting(source.spaceID), !isDeleting(destination.spaceID),
-            let space = spaceModel(matching: source), space.folders.contains(folderID),
-            spaceModel(matching: destination) != nil
-        else { return false }
-        return family.canSend(movingFolder(folderID, from: source, toSpace: destination), from: self)
-    }
-
-    /// Moves a folder, with everything inside it, to the Space `destination`.
-    @discardableResult
-    func moveFolder(
-        _ folderID: UUID,
-        matching source: BrowserSpaceRuntimeAssignment,
-        toSpace destination: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard !isDeleting(source.spaceID), !isDeleting(destination.spaceID),
-            let space = spaceModel(matching: source), space.folders.contains(folderID),
-            spaceModel(matching: destination) != nil,
-            family.send(movingFolder(folderID, from: source, toSpace: destination), from: self)
-        else { return false }
-        // The core has the window follow the folder's tabs when the person's
-        // link preferences say so, and this window then shows one there.
-        if selectedSpaceID == destination.spaceID, let tabID = selectedTabID(in: destination.spaceID) {
-            pendingMovedTabActivation = BrowserTabRuntimeAssignment(
-                tabID: tabID, spaceID: destination.spaceID, profileID: destination.profileID)
-        }
-        return true
-    }
-
-    private func movingFolder(
-        _ folderID: UUID,
-        from source: BrowserSpaceRuntimeAssignment,
-        toSpace destination: BrowserSpaceRuntimeAssignment
-    ) -> MoveFolderToSpace {
-        MoveFolderToSpace(
-            workspaceID: family.workspaceID, windowID: windowID, spaceID: source.spaceID, folderID: folderID,
-            destinationSpaceID: destination.spaceID)
-    }
-
-    @discardableResult
-    func deleteFolder(
-        _ folderID: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard let space = spaceModel(matching: assignment), space.folders.contains(folderID)
-        else { return false }
-        return family.send(
-            DeleteFolder(workspaceID: family.workspaceID, spaceID: assignment.spaceID, folderID: folderID),
-            from: self)
     }
 
     /// Deletes a folder and everything inside it, its tabs into the archive.

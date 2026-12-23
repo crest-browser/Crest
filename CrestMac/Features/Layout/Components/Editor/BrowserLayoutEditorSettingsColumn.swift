@@ -45,7 +45,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
         switch session.selected {
         case .piece(let id):
             if let place = BrowserLayoutEdit.place(of: id, in: shown) {
-                piece(place)
+                piece(place, plan: plan)
             } else {
                 layout(shown, plan: plan)
             }
@@ -111,7 +111,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
     // MARK: - Actions - A Piece
 
     @ViewBuilder
-    private func piece(_ place: BrowserLayoutEdit.Place) -> some View {
+    private func piece(_ place: BrowserLayoutEdit.Place, plan: BrowserLayoutPlan) -> some View {
         let piece = place.piece
         let placement = session.frames.placement(of: piece.id)
         let span = placement?.span
@@ -154,7 +154,8 @@ struct BrowserLayoutEditorSettingsColumn: View {
         // What the component itself offers: its buttons and look, how its
         // pins fill their rows, and the like.
         BrowserLayoutComponentRegistry(
-            piece.kind, .settings(BrowserLayoutPieceSettings(piece: piece, placement: placement, session: session)))
+            piece.kind,
+            .settings(BrowserLayoutPieceSettings(piece: piece, placement: placement, plan: plan, session: session)))
         about(piece, at: placement)
         if !piece.kind.isRequired {
             Button(role: .destructive) {
@@ -317,7 +318,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
     @ViewBuilder
     private func bar(_ bar: BrowserLayoutPlan.Bar, plan: BrowserLayoutPlan) -> some View {
         let edge = bar.region.edge
-        let holdsWindowButtons = BrowserLayoutPlan.startsWithWindowButtons(bar.region.items)
+        let staysShown = plan.keptShown.contains(edge)
         header(symbol: edge.seen.symbol, title: edge.seen.title, detail: Text(verbatim: readout(of: bar)))
         // A bar keeps a row for each that holds pieces.
         let least = bar.rows.filter(BrowserLayoutPlan.holdsPieces).count
@@ -340,24 +341,32 @@ struct BrowserLayoutEditorSettingsColumn: View {
         }
         option(
             "Hide Until Pointed At",
-            note: holdsWindowButtons
-                ? "Not while it holds the window’s buttons." : "Slides in over the page from the window’s edge.",
+            note: staysShown
+                ? "Not while a corner beside it holds its own pieces."
+                : "Slides in over the page from the window’s edge.",
             isOn: autoHides(of: bar.region)
         )
-        .disabled(holdsWindowButtons)
+        .disabled(staysShown)
         hidesWithSidebar(bar.region, in: plan)
     }
 
     /// The switch that takes `region` away with the sidebar, which a layout
     /// without one has no use for.
     private func hidesWithSidebar(_ region: LayoutRegion, in plan: BrowserLayoutPlan) -> some View {
-        option(
-            "Hide with Sidebar",
-            note: plan.primary == nil
-                ? "This layout has no sidebar." : "Goes when the Sidebar Button or ⌘S hides the sidebar.",
+        let staysShown = plan.keptShown.contains(region.edge)
+        let note: LocalizedStringResource =
+            if plan.primary == nil {
+                "This layout has no sidebar."
+            } else if staysShown {
+                "Not while a corner beside it holds its own pieces."
+            } else {
+                "Goes when the Sidebar Button or ⌘S hides the sidebar."
+            }
+        return option(
+            "Hide with Sidebar", note: note,
             isOn: Binding(get: { region.hidesWithSidebar }, set: { session.setHidesWithSidebar(region.edge, $0) })
         )
-        .disabled(plan.primary == nil)
+        .disabled(plan.primary == nil || staysShown)
     }
 
     @ViewBuilder

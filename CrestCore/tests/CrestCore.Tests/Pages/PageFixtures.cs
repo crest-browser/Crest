@@ -51,7 +51,7 @@ internal static class PageFixtures {
         string url = "https://source.example/") {
         var (tab, page) = (Guid.NewGuid(), Guid.NewGuid());
         app.Send(new OpenTab(workspace, window, space, tab, new TabContent(url, View: null, Title: null),
-            TabPlacement.Current, AfterTabId: null, Shows: true));
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
         app.Send(new OpenPage(page, workspace, space, tab, window));
         app.Report(engine, new PageCreated(page));
         return (tab, page);
@@ -64,7 +64,7 @@ internal static class PageFixtures {
         clock.Now += TimeSpan.FromMinutes(1);
         var (tab, page) = (Guid.NewGuid(), Guid.NewGuid());
         app.Send(new OpenTab(workspace, window, space, tab, new TabContent(address, null, "Page"), TabPlacement.Current, null,
-            Shows: true));
+            Shows: true, TabOpening.Beside));
         app.Send(new OpenPage(page, workspace, space, tab, window));
         app.Report(engine, new PageCreated(page));
         if (!blank) app.Report(engine, new PageStateChanged(page, Showing(address)));

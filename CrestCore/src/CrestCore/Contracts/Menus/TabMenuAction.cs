@@ -3,8 +3,7 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// A row of a tab's menu, as the Mac's `BrowserTabOrganizationMenuContent`
-/// offers it: its label and symbol, whether it destroys what it acts on,
+/// A row of a tab's menu: its label and symbol, whether it destroys what it acts on,
 /// when the tab offers it, when it can run, and what choosing it does. A row
 /// that commits an intent is enabled exactly when the session would take
 /// that intent. `All` is append-only, since a row travels as its index.
@@ -49,7 +48,7 @@ public sealed partial class TabMenuAction {
             StopSharing, CopyLinkUrl, Rename, ReplaceWithCurrentUrl, ReturnToSavedUrl, PullNewIcon, ClearIcon, ChangeIcon,
             Pin, Unpin, Unsave, Save, NewGroup, NewFolder, RemoveFromFolder, RemoveFromGroup, SaveToSavedTabs, MoveToCurrentTabs,
             SplitWithCurrentTab, MoveLeft, MoveRight, RemoveFromSplit, KeepLoaded, StopKeepingLoaded, Unload, PutPageAway,
-            Duplicate, Close, Delete, AddToSelection, SelectAllTabs, NewSavedFolder
+            Duplicate, Close, Delete, AddToSelection, SelectAllTabs, NewSavedFolder, PinnedTabsFull
         ];
     }
 
@@ -102,6 +101,14 @@ public sealed partial class TabMenuAction {
             subject => enabled(subject) && subject.Scope.Allows(intent(subject, MenuSpace.CheckIds)),
             (subject, turn) => turn.TryCommit(intent(subject, turn.App.Ids), announces: false), isDestructive);
     }
+
+    /// A destructive row that commits the intent `intent` makes once the
+    /// tab's page agrees to go, enabled while the session would take it.
+    private static TabMenuAction Dismissing(string name, MenuLabel label, string symbol,
+        Func<TabMenuSubject, SessionIntent> intent, Func<TabMenuSubject, bool> offers) =>
+        new(name, label, symbol, offers, subject => subject.Scope.Allows(intent(subject)),
+            (subject, turn) => turn.TryDismiss(subject.Scope, intent(subject), [subject.Tab.Id], announces: false),
+            isDestructive: true);
 
     /// A row that asks the platform for the action `action` makes.
     private static TabMenuAction Requesting(string name, MenuLabel label, string symbol,

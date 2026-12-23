@@ -12,7 +12,7 @@ internal sealed class WindowFollowUp(Window? window) {
 
     private readonly Dictionary<Guid, Guid?> tabs = [];
     private readonly List<(Guid SpaceId, Guid TabId)> dismissed = [];
-    private readonly List<(Guid SpaceId, Guid TabId)> behind = [];
+    private readonly List<(Guid SpaceId, Guid TabId, Guid? After, bool Counts)> behind = [];
     private readonly List<(Guid SpaceId, Guid From, Guid? To)> handedOver = [];
     private readonly List<(Guid WindowId, Guid SpaceId, Guid TabId)> departed = [];
 
@@ -29,9 +29,11 @@ internal sealed class WindowFollowUp(Window? window) {
     public IReadOnlyDictionary<Guid, Guid?> Tabs => tabs;
     public IReadOnlyList<(Guid SpaceId, Guid TabId)> Dismissed => dismissed;
 
-    /// The tabs the command opened behind the tab the window shows in their
-    /// Space, which remember it as their opener; see `Window.OpenBehind`.
-    public IReadOnlyList<(Guid SpaceId, Guid TabId)> Behind => behind;
+    /// The tabs the command opened without showing them, behind the tab the
+    /// window shows in their Space, if any, each with the tab it was placed
+    /// after, if any, and whether opening it counts as using it; see
+    /// `Window.OpenBehind`.
+    public IReadOnlyList<(Guid SpaceId, Guid TabId, Guid? After, bool Counts)> Behind => behind;
 
     /// The tabs the command closed that the window had opened tabs behind,
     /// each with the tab those now count as opened behind, or none; see
@@ -59,8 +61,11 @@ internal sealed class WindowFollowUp(Window? window) {
         return this;
     }
 
-    public WindowFollowUp OpenBehind(Guid spaceId, Guid tabId) {
-        behind.Add((spaceId, tabId));
+    /// Records that `tabId` opened in `spaceId` without the window showing it,
+    /// placed after the tab `after`, or at an end of the list, and whether
+    /// that `counts` as using it.
+    public WindowFollowUp OpenBehind(Guid spaceId, Guid tabId, Guid? after, bool counts) {
+        behind.Add((spaceId, tabId, after, counts));
         return this;
     }
 
@@ -107,6 +112,12 @@ internal sealed class WindowFollowUp(Window? window) {
     /// `Window.UnvisitedBehind`. None for a command issued without a window.
     public IReadOnlySet<Guid> UnvisitedBehind(Guid spaceId, Guid tabId, IReadOnlySet<Guid> available) =>
         Window?.UnvisitedBehind(spaceId, tabId, available) ?? new HashSet<Guid>();
+
+    /// The tabs the window opened without showing them, placed after one of
+    /// `sources`, and has not shown since: see `Window.UnvisitedAfter`. None
+    /// for a command issued without a window.
+    public IReadOnlySet<Guid> UnvisitedAfter(Guid spaceId, IReadOnlySet<Guid> sources) =>
+        Window?.UnvisitedAfter(spaceId, sources) ?? new HashSet<Guid>();
 
     /// The tabs the window opened behind the same tab as `tabId` and has not
     /// shown since, when it would go back to that tab, `returnsTo`: see

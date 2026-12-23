@@ -116,6 +116,7 @@ internal static partial class StoredSessionCodec {
         public const string LegacySelectedSpace = "selectedSpaceID";
         public const string LegacySelectedTab = "selectedTabID";
         public const string Limit = "limit";
+        public const string LinkTabPosition = "linkTabPosition";
         public const string Location = "location";
         public const string MadeByTidy = "madeByTidy";
         public const string MembershipModifiedAt = "membershipModifiedAt";

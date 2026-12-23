@@ -210,8 +210,19 @@ public sealed record RefreshHostPageIcon(Guid PageId) : PlatformAction;
 /// Stops active tab sharing for `TabId`.
 public sealed record StopHostTabSharing(Guid TabId) : PlatformAction;
 
-/// Unloads the live host pages for `TabIds`.
-public sealed record UnloadHostTabs(IReadOnlyList<Guid> TabIds) : PlatformAction;
+/// Unloads the live host pages for `TabIds`, once each page that may ask to
+/// stay agrees to go, keeping their tabs, then performs `AfterUnload`. A page
+/// that stays keeps all of them, and `AfterUnload` waits for another try.
+public sealed record UnloadHostTabs(IReadOnlyList<Guid> TabIds, ClearSidebarSelection? AfterUnload = null) : PlatformAction;
+
+/// Asks the pages of `TabIds` in `SpaceId` whether they may go, on a platform
+/// that asks them itself, and once all agree chooses `Choice` again with
+/// `TabIds` as the context's `AgreedTabIds`, which closes them.
+public sealed record PrepareTabDismissal(Guid SpaceId, IReadOnlyList<Guid> TabIds, MenuChoice Choice) : PlatformAction;
+
+/// Returns `TabId` in `SpaceId` to its saved address and shows it, on a
+/// platform that hosts its pages itself.
+public sealed record ReturnHostTabToSavedAddress(Guid SpaceId, Guid TabId) : PlatformAction;
 
 #endregion
 

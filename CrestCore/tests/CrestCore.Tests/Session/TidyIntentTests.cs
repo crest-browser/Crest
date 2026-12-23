@@ -121,7 +121,7 @@ public sealed class TidyIntentTests {
         var tabs = Enumerable.Range(0, count).Select(_ => Guid.NewGuid()).ToArray();
         foreach (var (tab, index) in tabs.Select((tab, index) => (tab, index)))
             device.Send(new OpenTab(device.Workspace, window, space, tab,
-                new TabContent($"https://example.org/{index}", null, $"Page {index}"), TabPlacement.Current, null, Shows: false));
+                new TabContent($"https://example.org/{index}", null, $"Page {index}"), TabPlacement.Current, null, Shows: false, TabOpening.Beside));
         return tabs;
     }
 

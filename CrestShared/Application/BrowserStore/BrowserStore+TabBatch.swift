@@ -1,8 +1,9 @@
 import Foundation
 
 /// The actions a window takes on the tabs and folders its sidebar selected.
-/// Each is one intent whose rules the core owns: a menu asks `canSend` before
-/// it offers one, and `send` shows the window what the core did.
+/// Each is one intent whose rules the core owns: a caller asks `canSend` before
+/// it offers one, and `send` shows the window what the core did. The menus'
+/// rows run in the core instead, through `BrowserSidebarMenuTurn`.
 extension BrowserStore {
     // MARK: - Actions - Batches
 
@@ -33,28 +34,6 @@ extension BrowserStore {
             reselection: .copies)
     }
 
-    /// Combines the selected tabs in the split of `target`, or of the first
-    /// selected tab, from member `index` on.
-    func splitting(_ request: BrowserCapturedSelection, joining target: UUID? = nil, at index: Int? = nil)
-        -> BrowserTabBatch
-    {
-        BrowserTabBatch(
-            SplitTabs(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: request.spaceID,
-                selection: request.selection,
-                targetTabID: target, index: index),
-            reselection: .cleared)
-    }
-
-    /// Dissolves the splits the selected tabs belong to.
-    func separatingSplits(_ request: BrowserCapturedSelection) -> BrowserTabBatch {
-        BrowserTabBatch(
-            SeparateSplits(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: request.spaceID,
-                selection: request.selection),
-            reselection: .items)
-    }
-
     /// Keeps the selected tabs' pages loaded, or lets them unload.
     func keepingLoaded(_ request: BrowserCapturedSelection, _ keeps: Bool) -> BrowserTabBatch {
         BrowserTabBatch(
@@ -65,79 +44,23 @@ extension BrowserStore {
             reselection: .items)
     }
 
-    /// Moves the selected tabs to another Space, which the core has the
-    /// window follow them to when the person's link preferences say so.
-    func moving(_ request: BrowserCapturedSelection, to destination: BrowserSpaceRuntimeAssignment) -> BrowserTabBatch {
-        BrowserTabBatch(
-            MoveTabsToSpace(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: request.spaceID,
-                selection: request.selection,
-                destinationSpaceID: destination.spaceID),
-            reselection: .cleared, destination: destination)
-    }
-
-    /// Files the selection into `folder` or at the top level of `placement`'s
-    /// section, before the tab `before` or the folder `beforeFolder`.
-    func filing(
-        _ request: BrowserCapturedSelection, _ placement: TabPlacement, folder: UUID? = nil, before: UUID? = nil,
-        beforeFolder: UUID? = nil
-    ) -> BrowserTabBatch {
-        var batch = BrowserTabBatch(
-            FileTabs(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: request.spaceID,
-                selection: request.selection,
-                placement: placement, folderID: folder, beforeTabID: before,
-                beforeFolderID: beforeFolder, leavesSplits: false),
-            reselection: .items)
-        if placement == .pinned, let space = shownSpace, space.id == request.spaceID {
-            batch.pins = request.selection.tabIDs.filter { space.shownTab($0)?.placement != .pinned }.count
-        }
-        return batch
-    }
-
-    /// Files the selection into the new folder `folderID` at the top level of
-    /// `placement`'s section, or a new group of open tabs when `isGroup`. A
-    /// caller that acts on one tab's own menu rather than on the selection
-    /// passes `reselection: .unchanged`, so the action leaves the person's
-    /// picks alone.
-    func filingInNewFolder(
-        _ request: BrowserCapturedSelection, folderID: UUID = UUID(), in placement: TabPlacement, isGroup: Bool = false,
-        reselection: BrowserTabReselection = .items
-    ) -> BrowserTabBatch {
-        BrowserTabBatch(
-            FolderTabs(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: request.spaceID,
-                folderID: folderID, selection: request.selection,
-                placement: placement, title: isGroup ? Self.newGroupTitle : Self.newFolderTitle, isGroup: isGroup),
-            reselection: reselection)
-    }
-
     // MARK: - Actions - Sending
 
     /// Whether the core would accept the action now.
     func canSend(_ batch: BrowserTabBatch) -> Bool {
-        !pinnedTabsAreFull(adding: batch.pins) && family.canSend(batch.intent, from: self)
+        family.canSend(batch.intent, from: self)
     }
 
     /// The rule that would refuse the action now, or nil when the core would take it.
     func refusal(of batch: BrowserTabBatch) -> Rejection? { family.refusal(of: batch.intent, from: self) }
 
-    /// Sends the action, and then prepares the pages of the copies it made,
-    /// selects what the action leaves selected, and remembers the tab the
-    /// window follows to another Space. Throws the rule that refused it.
+    /// Sends the action, and then prepares the pages of the copies it made and
+    /// selects what the action leaves selected. Throws the rule that refused it.
     func send(_ batch: BrowserTabBatch, for request: BrowserCapturedSelection) throws(Rejection) {
-        guard !refusesPin(adding: batch.pins) else { return }
         let sources = spaceModel(matching: request.assignment).map(BrowserTabCopySources.init)
         let changes = try family.commit(batch.intent, from: self)
         let copies = changes.compactMap(\.tabCopied).filter { $0.workspaceID == family.workspaceID }
         if let sources { prepareAcceptedCopies(copies, from: sources) }
-        // The window followed the tabs when the core moved it to their Space.
-        pendingMovedTabActivation = batch.destination.flatMap { destination in
-            guard selectedSpaceID == destination.spaceID else { return nil }
-            return selectedTabID(in: destination.spaceID).map {
-                BrowserTabRuntimeAssignment(tabID: $0, spaceID: destination.spaceID, profileID: destination.profileID)
-            }
-        }
         batch.reselection.apply(tabMultiSelection, copies, request)
     }
 }

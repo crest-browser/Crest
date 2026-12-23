@@ -3,9 +3,8 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// A row of a folder's or group's menu, as the Mac's
-/// `BrowserFolderOrganizationMenuContent` offers it, worded and offered as
-/// the folder's kind says (`BrowserFolderKind`): a group holds no folders and
+/// A row of a folder's or group's menu, worded and offered as the
+/// folder's kind says (`FolderKind`): a group holds no folders and
 /// sits in none, so it offers neither. Each row carries its label and symbol,
 /// whether it destroys what it acts on, when the folder offers it, when it can
 /// run, and what choosing it does; a row that commits an intent is enabled
@@ -124,6 +123,11 @@ public sealed partial class FolderMenuAction {
         (subject, _) => new MoveFolder(subject.WorkspaceId, subject.SpaceId, subject.Folder.Id, placement, ParentId: null,
             BeforeFolderId: null, BeforeTabId: null),
         offers);
+
+    /// Whether the folder is of `kind` and the menu's surface edits it where
+    /// it stands.
+    private static Func<FolderMenuSubject, bool> EditingInPlace(FolderKind kind) =>
+        subject => subject.Kind == kind && subject.Surface.EditsInPlace;
 
     /// Whether the folder is of `kind`.
     private static Func<FolderMenuSubject, bool> Of(FolderKind kind) => subject => subject.Kind == kind;

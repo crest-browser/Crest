@@ -41,7 +41,6 @@ struct BrowserFolderGroupSurface: View {
             BrowserFolderMenuOrCard(opensCard: holdOpensCard, hold: showCardForHold) {
                 if configuration.capabilities.supportsOrganization {
                     organizationMenu
-                        .tint(.primary)
                         // A long press opens this menu out of the same gesture that would
                         // otherwise lift the folder, and once the menu has the press no
                         // drag session reports back to the lift, so the lift gives way.
@@ -76,8 +75,8 @@ struct BrowserFolderGroupSurface: View {
     }
 
     /// The folder's menu, in the system's menu or behind its card's "…".
-    private var organizationMenu: BrowserFolderOrganizationMenu {
-        BrowserFolderOrganizationMenu(configuration: configuration, interaction: interaction)
+    private var organizationMenu: BrowserSidebarMenu {
+        BrowserSidebarMenu(folderOf: configuration, interaction: interaction)
     }
 
     /// Whether the header shows one of the presentations its menu raises,

@@ -28,6 +28,10 @@ internal abstract class LayoutComponent {
     /// beside it.
     public int Weight => Piece.Weight;
 
+    /// Whether down a wide side it stands under the shown Space's title,
+    /// which it may hide.
+    public virtual bool HasTitle => false;
+
     /// The Site Controls it holds while a page's prompts ask from it though
     /// the layout's own can't show them, or nil where it holds no buttons.
     public virtual LayoutHeldButton? AskingSiteControls => null;
@@ -73,7 +77,27 @@ internal abstract class LayoutComponent {
     /// side's column does a piece take part of the width, and wherever it
     /// lands it stands where it is dropped, leaving no columns before it.
     public LayoutPiece Landing(LayoutLanding landing, LayoutEditFacts facts) =>
-        Sized(landing, facts) with { Lead = 0 };
+        Sized(landing, facts) with { Lead = 0, StartsLine = false };
+
+    /// Whether it stands one row tall down a wide side, so a button beside
+    /// it makes the two a row.
+    public virtual bool StandsOneRow =>
+        Kind.SharesRows && !GrowsDown(inRail: false) && (Kind.Role.KeepsHeight || Piece.Units == 1);
+
+    /// The piece across a row in place of the `columns` of a wide side it
+    /// stood over: as wide there where it may be, and growing where it took
+    /// the width its line left it.
+    public LayoutPiece AcrossRow(int columns) {
+        if (Kind.Bar is not { } span) return Piece;
+        return Piece with {
+            Units = Math.Clamp(columns, span.Minimum, span.Maximum),
+            Grows = span.Grows && (Piece.Breadth <= 0 || !span.Holds(columns)),
+            Breadth = 0,
+            Weight = 1,
+            Lead = 0,
+            StartsLine = false
+        };
+    }
 
     private LayoutPiece Sized(LayoutLanding landing, LayoutEditFacts facts) {
         var breadth = landing.StoodInColumn && landing.InSideColumn && Kind.SideColumns > 0 && Piece.Breadth >= Kind.SideColumns

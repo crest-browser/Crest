@@ -3,8 +3,7 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The rows that share a tab, copy its address, rename it, and edit its saved
-/// address and icon, as `BrowserTabOrganizationMenuContent`,
-/// `BrowserTabEditActions` and `BrowserTabIconActions` offer them.
+/// address and icon.
 public sealed partial class TabMenuAction {
     #region Static Variables
 
@@ -19,12 +18,12 @@ public sealed partial class TabMenuAction {
     /// leaves it. A row runs only while it is enabled, so the tab has an
     /// address when it does.
     public static readonly TabMenuAction CopyLinkUrl = Requesting(name: "copyLinkUrl", MenuLabel.CopyLinkUrl, symbol: "link",
-        subject => new CopyLinkUrls([CopiedLink.FromUrl(subject.Scope.App, subject.Tab.Url!, subject.Tab.DisplayTitle)]),
-        offers: subject => subject.Tab.Surface.ShowsPage, enables: subject => subject.Tab.Url is not null);
+        subject => new CopyLinkUrls([CopiedLink.FromUrl(subject.Scope.App, subject.Scope.Address(subject.Tab)!, subject.Tab.DisplayTitle)]),
+        offers: subject => subject.Tab.Surface.ShowsPage, enables: subject => subject.Scope.Address(subject.Tab) is not null);
 
     /// Starts renaming the tab where it stands.
     public static readonly TabMenuAction Rename = Requesting(name: "rename", MenuLabel.RenameTab, symbol: "pencil",
-        subject => new BeginTabRename(subject.SpaceId, subject.Tab.Id));
+        subject => new BeginTabRename(subject.SpaceId, subject.Tab.Id), offers: subject => subject.Surface.EditsInPlace);
 
     /// Makes the address a pinned or saved tab shows now its saved one, once
     /// it has wandered from it.
@@ -35,12 +34,17 @@ public sealed partial class TabMenuAction {
 
     /// Takes a pinned or saved tab that has wandered back to its saved
     /// address, and its page there with it, as Return to Saved URL does for
-    /// the tab a window shows.
+    /// the tab a window shows. A platform that hosts its pages itself does
+    /// both, and shows the tab.
     public static readonly TabMenuAction ReturnToSavedUrl = new(name: "returnToSavedUrl", MenuLabel.ReturnToSavedUrl,
         symbol: "arrow.uturn.backward", offers: EditsSavedAddress,
         allows: subject => subject.Tab.IsAwayFromSavedAddress
             && subject.Scope.Allows(new ReturnToSavedAddress(subject.WorkspaceId, subject.SpaceId, subject.Tab.Id)),
         perform: (subject, turn) => {
+            if (!subject.Scope.Platform.Tabs.ManagesTabPageResidency) {
+                turn.Request(new ReturnHostTabToSavedAddress(subject.SpaceId, subject.Tab.Id));
+                return;
+            }
             if (!turn.TryCommit(new ReturnToSavedAddress(subject.WorkspaceId, subject.SpaceId, subject.Tab.Id), announces: false))
                 return;
             if (subject.Tab.SavedAddress is { } saved && subject.Page is { } page && page.Live.PendingUrl != saved)
@@ -61,7 +65,7 @@ public sealed partial class TabMenuAction {
 
     /// Opens the picker that chooses the tab's icon.
     public static readonly TabMenuAction ChangeIcon = Requesting(name: "changeIcon", MenuLabel.ChangeIcon, symbol: "face.smiling",
-        subject => new PickTabIcon(subject.SpaceId, subject.Tab.Id));
+        subject => new PickTabIcon(subject.SpaceId, subject.Tab.Id), offers: subject => subject.Surface.EditsInPlace);
 
     #endregion
 

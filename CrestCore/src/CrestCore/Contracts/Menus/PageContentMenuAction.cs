@@ -39,7 +39,7 @@ public sealed class PageContentMenuAction {
         offers: subject => subject.Search is not null,
         perform: (subject, turn) => turn.TryCommit(new OpenTab(subject.Space!.WorkspaceId, subject.WindowId!.Value,
             subject.Space.Space.Id, turn.App.Ids.Next(), new TabContent(subject.Search!.Url, View: null, Title: null),
-            TabPlacement.Current, AfterTabId: subject.Page.TabId, Shows: true), announces: true));
+            TabPlacement.Current, AfterTabId: subject.Page.TabId, Shows: true, TabOpening.Beside), announces: true));
 
     /// Starts the element picker on what the person right-clicked, to block
     /// it on the page's site from now on.

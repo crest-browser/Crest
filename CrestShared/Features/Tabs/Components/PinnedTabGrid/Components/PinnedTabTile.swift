@@ -121,15 +121,11 @@ struct PinnedTabTile: View {
                 isEnabled: grid.capabilities.supportsOrganization && context != nil
             ) {
                 if let context {
-                    BrowserTabOrganizationMenu(
-                        tab: tab,
-                        context: context,
-                        assignment: runtimeAssignment,
-                        isLoaded: loaded,
-                        renameTab: renameTab,
-                        changeIcon: beginChangingIcon
-                    )
-                    .tint(.primary)
+                    BrowserSidebarMenu(
+                        subject: .tab(tab.id), context: context,
+                        assignment: BrowserSpaceRuntimeAssignment(
+                            spaceID: runtimeAssignment.spaceID, profileID: runtimeAssignment.profileID),
+                        editing: BrowserSidebarMenuEditing(rename: renameTab, changeIcon: beginChangingIcon))
                 }
             }
         )

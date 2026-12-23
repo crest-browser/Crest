@@ -7,7 +7,8 @@ public sealed record FolderMenuChoice(Guid WorkspaceId, Guid SpaceId, Guid Folde
     #region Actions - Choosing
 
     internal override void Perform(MenuTurn turn) {
-        if (FolderMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, FolderId) is { } subject) Action.Run(subject, turn);
+        if (FolderMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, FolderId, turn.Surface) is { } subject)
+            Action.Run(subject, turn);
     }
 
     #endregion

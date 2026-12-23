@@ -301,6 +301,7 @@ final class SidebarListReorder {
         guard let list, let configuration = list.configuration, let state else { return }
         let interaction = configuration.interaction
         let space = configuration.context.space
+        let showsSavedTabs = configuration.context.showsSavedTabs
         guard let request = interaction.revealRequest, request.spaceID == space.id, !request.isStale,
             request.id != takenRevealID
         else { return }
@@ -323,7 +324,8 @@ final class SidebarListReorder {
                 // out and the row registers where it lies on the next.
                 try? await Task.sleep(for: attempt == 0 ? Self.revealFirstWait : Self.revealRetryWait)
                 guard let self, !Task.isCancelled, !isHeld(by: interaction),
-                    let location = request.location(in: space, reorder: state, scrollRegionID: regionID)
+                    let location = request.location(
+                        in: space, showsSavedTabs: showsSavedTabs, reorder: state, scrollRegionID: regionID)
                 else { return }
                 switch location {
                 case .placed(let row, let viewport):
