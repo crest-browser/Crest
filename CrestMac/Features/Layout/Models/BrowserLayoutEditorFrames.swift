@@ -518,7 +518,7 @@ struct BrowserLayoutEditorFrames {
             height: BrowserLayoutPlan.spanningHeight)
         // The pieces that take both rows stand beside them, at the start
         // and the end, and the rows take what is left between.
-        let split = bar.split(bar.rows)
+        let split = bar.split
         var start = inner.minX
         let lines = LayoutEdge.maximumBarRows
         let widths = acrossWidths(of: split.leading + split.trailing, grid: grid, lines: lines)

@@ -60,7 +60,7 @@ internal sealed partial class WindowLayoutPass {
             pieces.StandSide(edge, edge.Edge.Strip(edge.Frame, side.DrawnWidth), ReachesTop(side));
         }
         foreach (var bar in window.Edges.Where(edge => !edge.Edge.IsSide)) pieces.StandBar(bar);
-        foreach (var corner in window.Corners) pieces.StandCorner(corner, window.BarGrid);
+        foreach (var corner in window.Corners) pieces.StandCorner(corner, window.BarGrid.Facts);
         return new(window, pieces.Standing);
     }
 

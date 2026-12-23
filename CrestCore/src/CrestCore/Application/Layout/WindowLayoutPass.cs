@@ -101,7 +101,7 @@ internal sealed partial class WindowLayoutPass {
         IReadOnlyList<LayoutCornerPlacement> corners = [.. LayoutCorner.All.Select(Corner).OfType<LayoutCornerPlacement>()];
         var route = SiteRoute();
         return new(edges, route?.AskingId, route?.Component.AskingSiteControls, LibraryEdge, LibrarySearch, NewFilesCarrier, corners, Stage,
-            BarGrid.Facts, Measuring.Measures(), Sizings(edges, corners, route), buttons.Stand(this), Hold());
+            BarGrid, Measuring.Measures(), Sizings(edges, corners, route), buttons.Stand(this), Hold());
     }
 
     /// The page's room between the edges that take some, whether the address
@@ -395,7 +395,7 @@ internal sealed partial class WindowLayoutPass {
     /// holds none.
     private LayoutLength LeadWidth(IReadOnlyList<LayoutPiece> lead) =>
         lead.Count == 0 ? 0 : LayoutGrid.Inset + lead.Aggregate(new LayoutLength(0),
-            (reach, piece) => reach + (Span(piece.Component.FullColumns(BarGrid.Gap)) + BarGrid.Gap));
+            (reach, piece) => reach + Span(piece.Component.FullColumns(BarGrid.Gap))) + lead.Count * BarGrid.Gap;
 
     /// How wide `columns` of the bars' columns stand, which widen with a wide
     /// sidebar's.

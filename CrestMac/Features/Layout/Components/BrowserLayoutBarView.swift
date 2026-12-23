@@ -12,7 +12,7 @@ struct BrowserLayoutBarView: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        let split = bar.split(bar.lines)
+        let split = bar.split
         HStack(spacing: grid.gap) {
             spanning(split.leading)
             VStack(spacing: BrowserLayoutPlan.rowGap) {

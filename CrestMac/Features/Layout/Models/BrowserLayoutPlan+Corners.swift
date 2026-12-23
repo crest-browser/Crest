@@ -3,16 +3,13 @@ import SwiftUI
 extension BrowserLayoutPlan {
     // MARK: - Actions - Corners
 
-    /// The corner `corner` as the window draws it, once what is open
-    /// decides: a corner with its side or its bar closed is its side's, as
-    /// is one its bar would run across while the bar hides.
+    /// The corner `corner` as the window draws it: its side's where its side
+    /// or its bar is closed, as is one its bar would run across while the bar
+    /// hides.
     @MainActor func corner(_ corner: LayoutCorner) -> LayoutCornerRegion {
-        let sides = LayoutCornerRegion(corner: corner, owner: .side, items: [])
-        guard side(along: corner.side) != nil, let bar = bar(along: corner.bar),
-            let held = layout.corners.first(where: { $0.corner == corner })
-        else { return sides }
-        if held.owner == .bar, bar.hides { return sides }
-        return held
+        guard let placement else { return unplacedCorner(corner) }
+        let placed = placement.corners.first { $0.corner == corner }
+        return LayoutCornerRegion(corner: corner, owner: placed?.owner ?? .side, items: placed?.row?.items ?? [])
     }
 
     /// The corners of its own the window draws, each with its pieces.

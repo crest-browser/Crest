@@ -52,7 +52,7 @@ public sealed class WindowPlacementTests {
         var side = placed.Edges[0];
         Assert.Equal(LayoutForm.Column, side.Form);
         Assert.Equal(6, side.Grid.Count);
-        Assert.Equal(placed.BarGrid, side.Grid);
+        Assert.Equal(placed.BarGrid.Facts, side.Grid);
         Assert.Equal([
             new(LayoutPieceKind.WindowButtons), LayoutPart.Of(BrowserCommand.ToggleSidebar), new(LayoutPieceKind.FlexibleSpace),
             LayoutPart.Of(BrowserCommand.Back), LayoutPart.Of(BrowserCommand.Forward), LayoutPart.Of(BrowserCommand.ReloadOrStop),
@@ -96,8 +96,8 @@ public sealed class WindowPlacementTests {
         })
             layout = Layout(app.Send(new ChangeDeviceLayout(edit, EditFacts, layout.Revision)));
 
-        // The far side narrows from 289 so the page keeps its 320, while its
-        // corner keeps the width the layout gives the side.
+        // The far side narrows from 289 so the page keeps its 320, while it
+        // still says, and its corner keeps, the width the layout gives it.
         var placed = Placed(app, layout, width: 860, showsSidebar: true);
         Assert.Equal([
             (LayoutEdge.Top, new LayoutFrame(289, 0, 282, 52), 52, 289, 289, 148.5),
@@ -105,6 +105,7 @@ public sealed class WindowPlacementTests {
             (LayoutEdge.Leading, new LayoutFrame(0, 0, 289, 748), 289, 0, 52, 0),
             (LayoutEdge.Trailing, new LayoutFrame(609, 52, 251, 696), 251, 52, 52, 0)
         ], Edges(placed));
+        Assert.Equal([52, 52, 289, 289], placed.Edges.Select(edge => edge.Depth));
         Assert.Equal(new LayoutStage(new LayoutFrame(289, 52, 320, 696), ShowsAddressField: true, LibraryStandsAlone: false), placed.Stage);
         Assert.Equal([
             (LayoutCorner.TopLeading, LayoutCornerOwner.Side, new LayoutFrame(0, 0, 289, 52)),

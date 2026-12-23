@@ -38,22 +38,25 @@ public sealed record LayoutEdgeParts(
 /// pointer reveals it, and whether it does so for now, with the sidebar or
 /// for the page only, whatever its region says.
 ///
-/// `Frame` is where it stands, a bar's where its own rows do, and where one
-/// that hides comes out; `Reserve` is how much of the window it takes from
-/// the page, nothing while it floats or is away. A sidebar the window docks
-/// while it shows its page only takes its width, though `Hides` and
-/// `IsConcealed` still say it hides. `Form` is how its pieces stand in it, a
-/// side too narrow for its rows drawing as a rail, on the columns of `Grid`.
-/// `StartInset` and `EndInset` are how far it stops short of the window's
-/// edges along its own length, for what holds the corners there, and
-/// `LeadWidth` how far in from the window's edge the pieces in `Lead` reach.
-/// `Parts` are its items as it draws them. A side that reaches the window's
-/// top starts its first row `HeadStartInset` in from the window's edge, past
-/// what a top bar holds in the corner for it, and `HeadEndInset` is how much
-/// of that row the window's own buttons stand over, at its end.
+/// `Frame` is where it stands, a bar's where its own rows do, and where
+/// one that hides comes out; `Depth` is how far in from the window's edge
+/// the layout and the window stand it, a bar's rows or a side's width
+/// before a far side gives way to the page; `Reserve` is how much of the
+/// window it takes from the page, nothing while it floats or is away. A
+/// sidebar the window docks while it shows its page only takes its width,
+/// though `Hides` and `IsConcealed` still say it hides. `Form` is how its
+/// pieces stand in it, a side too narrow for its rows drawing as a rail,
+/// on the columns of `Grid`. `StartInset` and `EndInset` are how far it
+/// stops short of the window's edges along its own length, for what holds
+/// the corners there, and `LeadWidth` how far in from the window's edge
+/// the pieces in `Lead` reach. `Parts` are its items as it draws them. A
+/// side that reaches the window's top starts its first row
+/// `HeadStartInset` in from the window's edge, past what a top bar holds
+/// in the corner for it, and `HeadEndInset` is how much of that row the
+/// window's own buttons stand over, at its end.
 public sealed record LayoutEdgePlacement(
     LayoutEdge Edge, IReadOnlyList<LayoutRow> Rows, IReadOnlyList<LayoutPiece> Lead, IReadOnlyList<LayoutPiece> Lends, bool Hides,
-    bool IsConcealed, LayoutFrame Frame, double Reserve, LayoutForm Form, LayoutGridFacts Grid, double StartInset, double EndInset,
+    bool IsConcealed, LayoutFrame Frame, double Depth, double Reserve, LayoutForm Form, LayoutGridFacts Grid, double StartInset, double EndInset,
     double LeadWidth, LayoutEdgeParts Parts, double HeadStartInset, double HeadEndInset);
 
 /// A corner where an open side meets an open bar: who holds it for now, as a
@@ -293,5 +296,5 @@ public sealed record LayoutGroupAim(LayoutGroupTarget? Target);
 public sealed record WindowPlacement(
     IReadOnlyList<LayoutEdgePlacement> Edges, Guid? SiteRoute, LayoutHeldButton? AskingSiteControls, LayoutEdge LibraryEdge,
     Guid? LibrarySearch, Guid? NewFilesCarrier, IReadOnlyList<LayoutCornerPlacement> Corners, LayoutStage Stage,
-    LayoutGridFacts BarGrid, LayoutMeasures Measures, IReadOnlyList<LayoutComponentSizing> Sizings,
+    LayoutGrid BarGrid, LayoutMeasures Measures, IReadOnlyList<LayoutComponentSizing> Sizings,
     WindowButtonsPlacement? Buttons, LayoutHold Hold);

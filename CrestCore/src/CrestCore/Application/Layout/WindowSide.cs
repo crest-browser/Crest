@@ -79,8 +79,8 @@ internal sealed record WindowSide(LayoutRegion Region, LayoutLength Width, Layou
     public LayoutEdgePlacement Placed(LayoutFrame window, double start, double end, IReadOnlyList<LayoutPiece> lends, double headStart,
         double headEnd) =>
         new(Region.Edge, [.. Region.Items.OfType<LayoutRow>()], Lead: [], lends, Hides, IsConcealed,
-            Region.Edge.Strip(window.Inset(top: start, bottom: end), Reach ?? DrawnWidth), Reserve, Form, LayoutGrid.Across(DrawnWidth, Gap).Facts,
-            start, end, LeadWidth: 0, Parts, headStart, headEnd);
+            Region.Edge.Strip(window.Inset(top: start, bottom: end), Reach ?? DrawnWidth), Width, Reserve, Form,
+            LayoutGrid.Across(DrawnWidth, Gap).Facts, start, end, LeadWidth: 0, Parts, headStart, headEnd);
 
     private static bool IsSpacePiece(LayoutItem item) => item is LayoutPiece { Kind.IsPerSpace: true };
 

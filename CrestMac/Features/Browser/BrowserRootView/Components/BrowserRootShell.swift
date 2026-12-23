@@ -234,7 +234,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             presentation: sidebarPresentation,
             width: plan.primaryWidth(keeping: model.sidebarWidth),
             edge: sidebarEdge)
-        let insets = plan.stageInsets(sidebarWidth: model.sidebarWidth) {
+        let insets = plan.stageInsets {
             model.chrome.reveal(along: $0).isRevealed
         }
         return ZStack(alignment: .leading) {
@@ -307,7 +307,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             }
             // A layout without a side has no sidebar to resize or reveal,
             // and a rail keeps the width its layout gives it.
-            if let primary = plan.primary, plan.primaryRailWidth == nil {
+            if let primary = plan.primary, !primary.isRail {
                 shellControls
                     // Clear of a bar or a corner of its own that takes the
                     // sidebar's corner.
