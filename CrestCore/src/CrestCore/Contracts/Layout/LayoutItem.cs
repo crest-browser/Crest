@@ -70,12 +70,13 @@ public abstract record LayoutItem(Guid Id) {
 /// The open tabs that `HidesTitle` stand down a wide side without the shown
 /// Space's title over them. The pinned extensions that `KeepsRoom` hold the
 /// room of their whole size in every Space that pins any, where others stand
-/// only as large as the Space's pins, up to that size. `IconSize` is how
-/// large a way between Spaces draws their icons, or null for the size of the
-/// buttons beside it.
+/// only as large as the Space's pins, and those that `LimitsPins`, since the
+/// person sized them, show no more than their size holds. `IconSize` is how
+/// large a way between Spaces draws their icons, or null for its own size.
 public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool Grows, int Breadth = 0, int Weight = 1,
     IReadOnlyList<LayoutHeldButton>? Holds = null, int Lead = 0, bool StartsLine = false,
-    bool HidesTitle = false, bool KeepsRoom = false, LayoutIconSize? IconSize = null) : LayoutItem(Id) {
+    bool HidesTitle = false, bool KeepsRoom = false, bool LimitsPins = false,
+    LayoutIconSize? IconSize = null) : LayoutItem(Id) {
     #region Static Variables
 
     /// The most units any piece is held to, whatever its kind.
@@ -102,7 +103,7 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
         if (Lead != 0 && !LeadFits(place)) return LayoutProblem.SizeOutOfRange;
         if (StartsLine && !SharesLines(place)) return LayoutProblem.SizeOutOfRange;
         if (HidesTitle && !Component.HasTitle) return LayoutProblem.NoForm;
-        if (KeepsRoom && !Component.MayKeepRoom) return LayoutProblem.NoForm;
+        if ((KeepsRoom || LimitsPins) && !Kind.Role.SizesToPins) return LayoutProblem.NoForm;
         if (IconSize is not null && !Component.DrawsSpaceIcons) return LayoutProblem.NoForm;
         if (place.InRail && !Kind.HasRailForm) return LayoutProblem.NoForm;
         if (Kind.IsControl) return place.InSideColumn ? LayoutProblem.ControlOutsideRow : Grows ? LayoutProblem.SizeOutOfRange : null;
@@ -138,7 +139,8 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
             Lead = Lead != 0 && !LeadFits(place) ? 0 : Lead,
             StartsLine = StartsLine && SharesLines(place),
             HidesTitle = HidesTitle && Component.HasTitle,
-            KeepsRoom = KeepsRoom && Component.MayKeepRoom,
+            KeepsRoom = KeepsRoom && Kind.Role.SizesToPins,
+            LimitsPins = LimitsPins && Kind.Role.SizesToPins,
             IconSize = Component.DrawsSpaceIcons ? IconSize : null
         };
         return fitted.Component.HeldProblem(place, [], []) is null ? fitted : fitted with { Holds = null };
@@ -163,10 +165,12 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
     public bool Equals(LayoutPiece? other) =>
         other is not null && Id == other.Id && Kind == other.Kind && Units == other.Units && Grows == other.Grows
         && Breadth == other.Breadth && Lead == other.Lead && StartsLine == other.StartsLine && Weight == other.Weight
-        && HidesTitle == other.HidesTitle && KeepsRoom == other.KeepsRoom && IconSize == other.IconSize && (Holds is null) == (other.Holds is null)
+        && HidesTitle == other.HidesTitle && KeepsRoom == other.KeepsRoom && LimitsPins == other.LimitsPins && IconSize == other.IconSize
+        && (Holds is null) == (other.Holds is null)
         && (Holds is null || Holds.SequenceEqual(other.Holds!));
 
-    public override int GetHashCode() => HashCode.Combine(Id, Kind, Units, Grows, Breadth, HashCode.Combine(Lead, StartsLine, HidesTitle, KeepsRoom, IconSize), Weight, Holds?.Count ?? -1);
+    public override int GetHashCode() => HashCode.Combine(Id, Kind, Units, Grows, Breadth, HashCode.Combine(Lead, StartsLine, HidesTitle, KeepsRoom, LimitsPins, IconSize),
+        Weight, Holds?.Count ?? -1);
 
     #endregion
 }

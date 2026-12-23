@@ -10,10 +10,9 @@ namespace CrestCore.Contracts;
 public sealed class LayoutPieceGroup {
     #region Static Variables
 
-    /// The address field, the page's own buttons and the extensions pinned
-    /// beside them.
+    /// The address field and the extensions pinned beside it.
     public static readonly LayoutPieceGroup Page = new(name: "page", title: "Page", isSearchable: false,
-        members: [LayoutPieceKind.AddressField, LayoutPieceKind.Navigation, LayoutPieceKind.PinnedExtensions]);
+        members: [LayoutPieceKind.AddressField, LayoutPieceKind.PinnedExtensions]);
 
     public static readonly LayoutPieceGroup Tabs = new(name: "tabs", title: "Tabs", isSearchable: false,
         members: [LayoutPieceKind.OpenTabs, LayoutPieceKind.PinnedTabs]);

@@ -69,7 +69,7 @@ struct SpaceSidebarAddressHeldButton: View, BrowserLayoutCommandDrawing {
     @ViewBuilder private var asPiece: some View {
         if let pieces {
             BrowserLayoutPieceView(
-                piece: held.kind.button(id: held.id), form: .held, context: pieces)
+                piece: held.kind.unsized(id: held.id).sized(units: 1), form: .held, context: pieces)
         }
     }
 }

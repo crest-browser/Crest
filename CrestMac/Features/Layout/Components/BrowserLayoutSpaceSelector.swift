@@ -32,7 +32,7 @@ struct BrowserLayoutSpaceSelector: View {
     /// it stands still.
     var swipe: BrowserLayoutSpaceSwipe?
     /// How large the crest draws where it stands alone.
-    var cellCrest = BrowserLayoutPlan.crestSize
+    var cellCrest = BrowserLayoutPlan.railCrest
     /// Whether it draws but does nothing: in the layout editor, and on the
     /// page of a Space beside the shown one.
     var isStill = false

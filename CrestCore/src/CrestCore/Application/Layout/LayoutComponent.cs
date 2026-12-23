@@ -32,16 +32,8 @@ internal abstract class LayoutComponent {
     /// which it may hide.
     public virtual bool HasTitle => false;
 
-    /// Whether it may keep the room of its whole size where what it holds
-    /// takes less.
-    public virtual bool MayKeepRoom => false;
-
     /// Whether it draws Spaces' icons, at a size of the person's choosing.
     public virtual bool DrawsSpaceIcons => false;
-
-    /// How many cells it takes in a row that a rail stands one above
-    /// another.
-    public virtual int RailCells => 1;
 
     /// The Site Controls it holds while a page's prompts ask from it though
     /// the layout's own can't show them, or nil where it holds no buttons.
@@ -69,13 +61,9 @@ internal abstract class LayoutComponent {
     /// The narrowest it stands across a row, before it holds anything.
     public virtual double LeastWidth => Kind.MinimumWidth;
 
-    /// How many columns it takes across a row where it is a control, or null
-    /// for one that sizes in units of its own.
-    public virtual int? ControlUnits => Kind.ControlUnits;
-
     /// The fewest columns it takes across a row on columns `gap` apart.
     public int LeastColumns(double gap) {
-        if (ControlUnits is { } units) return units;
+        if (Kind.ControlUnits is { } units) return units;
         var least = Kind.MinimumWidth > 0 ? LayoutGrid.Columns(reaching: LeastWidth, gap) : 0;
         if (Piece.Grows || Kind.Role.IsEmptyRoom) return least;
         return Math.Min(least, Math.Max(1, Piece.Units));
@@ -84,7 +72,7 @@ internal abstract class LayoutComponent {
     /// How wide it stands across a row on `grid` when the row has room: its
     /// units, or its least columns where it grows.
     public double FullWidth(LayoutGrid grid) =>
-        ControlUnits is { } units ? grid.Span(units) : grid.Span(Math.Max(LeastColumns(grid.Gap), Piece.Units));
+        Kind.ControlUnits is { } units ? grid.Span(units) : grid.Span(Math.Max(LeastColumns(grid.Gap), Piece.Units));
 
     /// The piece sized as it starts at `landing`: the size it has kept
     /// where that place allows it, so moving a piece never undoes the size
@@ -188,14 +176,6 @@ internal abstract class LayoutComponent {
     /// The piece without its button `id`.
     public virtual LayoutPiece Without(Guid id) => Piece;
 
-    /// The kinds of button it gathers into itself, which stand nowhere else
-    /// in the layout, so it takes in those that do as it is placed.
-    public virtual IReadOnlyList<LayoutPieceKind> Gathered => [];
-
-    /// The piece without the buttons `placed` elsewhere in a layout, as one
-    /// is repaired, or null where nothing of it is left.
-    internal virtual LayoutPiece? Sparing(IReadOnlySet<LayoutPieceKind> placed) => Piece;
-
     /// The first rule the buttons it holds break, counting each into
     /// `identities`, and into `kinds` where it shows them: one that holds
     /// no buttons holds none.
@@ -271,20 +251,20 @@ internal abstract class LayoutComponent {
 
     /// How wide it stands across a row on `grid` as an editor draws it, its
     /// cells in `lines` of a bar's rows, where a Space has `pinCount` pinned
-    /// tabs: a control at its columns, a piece that grows from its least, and
-    /// anything else at its units or as many cells as it holds, giving way to
-    /// its least.
-    public LayoutMeasure AcrossMeasure(LayoutGridFacts grid, int lines, int pinCount) {
+    /// tabs and `extensionPins` pinned extensions: a control at its columns,
+    /// a piece that grows from its least, and anything else at its units or
+    /// as many cells as it holds, giving way to its least.
+    public LayoutMeasure AcrossMeasure(LayoutGridFacts grid, int lines, int pinCount, int extensionPins) {
         if (GrowsAcrossRow) return new(Piece.Id, LeastWidth, LeastWidth, Grows: true);
-        if (ControlUnits is { } units) return new(Piece.Id, grid.Span(units), grid.Span(units), Grows: false);
-        var cells = (CellsAcross(pinCount) + Math.Max(1, lines) - 1) / Math.Max(1, lines);
+        if (Kind.ControlUnits is { } units) return new(Piece.Id, grid.Span(units), grid.Span(units), Grows: false);
+        var cells = (CellsAcross(pinCount, extensionPins) + Math.Max(1, lines) - 1) / Math.Max(1, lines);
         var full = grid.Span(Math.Max(Math.Max(1, Piece.Units), cells));
         return new(Piece.Id, Math.Min(LeastWidth, full), full, Grows: false);
     }
 
     /// The cells it takes across a row for what a Space holds, where it
     /// stands a cell for each pin.
-    protected virtual int CellsAcross(int pinCount) => 0;
+    protected virtual int CellsAcross(int pinCount, int extensionPins) => 0;
 
     #endregion
 
@@ -329,7 +309,7 @@ internal abstract class LayoutComponent {
     private double? FixedWidth(LayoutSizingFacts facts, bool growsAcross) {
         if (facts.IsHeld) return facts.HeldWidth;
         if (facts.Form.IsRail) return LayoutPieceKind.UnitPoints;
-        if (ControlUnits is { } units) return facts.Grid.Span(units);
+        if (Kind.ControlUnits is { } units) return facts.Grid.Span(units);
         if (!facts.Form.IsAcross || growsAcross || SizesToContent) return null;
         return AcrossWidth(facts);
     }

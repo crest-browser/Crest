@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// How large a piece draws the Spaces' icons, in the editor's column: level
-/// with the buttons beside it, or a step smaller or larger.
+/// How large a piece draws the Spaces' icons, in the editor's column: at its
+/// own size, or a step smaller or larger.
 struct BrowserLayoutIconSizeSetting: View {
     // MARK: - Variables
 

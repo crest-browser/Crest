@@ -148,8 +148,8 @@ struct SpaceSidebarBrowsingContent: View {
             } else {
                 titledList(listContext)
             }
-        case .windowControls, .command, .navigation, .addressField, .pinnedCells, .spaceSwitcher, .spaceSelector,
-            .widgetDeck, .emptyRoom:
+        case .windowControls, .command, .addressField, .pinnedCells, .spaceSwitcher, .spaceSelector, .widgetDeck,
+            .emptyRoom:
             // The Space's own pins stand in the layout's side, which draws
             // them; nothing else is the Space's own.
             EmptyView()

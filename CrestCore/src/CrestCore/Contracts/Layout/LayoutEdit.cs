@@ -113,7 +113,9 @@ public sealed record RemoveLayoutPiece(Guid Id) : LayoutEdit {
 /// `Breadth` of its columns after `Lead` it leaves empty, a breadth that
 /// reaches the side's end taking the width it is left. A piece that stops
 /// growing gives up its share of the room; nothing else of it changes.
-public sealed record SizeLayoutPiece(Guid Id, int Units, bool Grows, int Breadth, int Lead) : LayoutEdit {
+/// Null `Units` size only how wide it stands. The pinned extensions show
+/// every pin until they are given units, and no more than those hold after.
+public sealed record SizeLayoutPiece(Guid Id, int? Units, bool Grows, int Breadth, int Lead) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.Sizing(Id, Units, Grows, Breadth, Lead, facts);
 }
@@ -132,10 +134,9 @@ public sealed record ShareLayoutRoom(Guid Id, Guid OtherId, LayoutShare Share) :
         layout.Weighing(Id, Share.Weight).Weighing(OtherId, Share.OtherWeight);
 }
 
-/// A new button of `Kind`, identified `Id`, held by the piece `FieldId`: an
-/// address field at its start when `Leads`, or else at its end, nearest the
-/// address, where it keeps its room, or a piece that gathers buttons in
-/// their own order.
+/// A new button of `Kind`, identified `Id`, held by the address field
+/// `FieldId` at its start when `Leads`, or else at its end, nearest the
+/// address, where it keeps its room.
 public sealed record HoldLayoutButton(Guid FieldId, LayoutPieceKind Kind, Guid Id, bool Leads) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.Moving(new LayoutPiece(Id, Kind, Units: 1, Grows: false), new LayoutFieldTarget(FieldId, Leads, Leads ? int.MaxValue : 0), facts);
@@ -159,7 +160,7 @@ public sealed record HideLayoutTitle(Guid Id, bool Hides) : LayoutEdit {
 
 /// The pinned extensions `Id` holding the room of their whole size in every
 /// Space that pins any when `Keeps`, or taking only the room the shown
-/// Space's pins need, up to that size.
+/// Space's pins need.
 public sealed record KeepLayoutPieceRoom(Guid Id, bool Keeps) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.KeepingRoom(Id, Keeps);

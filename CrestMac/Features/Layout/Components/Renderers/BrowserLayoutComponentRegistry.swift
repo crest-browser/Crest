@@ -51,7 +51,6 @@ struct BrowserLayoutComponentRegistry: View {
         switch role {
         case .windowControls: drawn(by: BrowserLayoutWindowButtonsRenderer.self)
         case .command: drawn(by: BrowserLayoutCommandRenderer.self)
-        case .navigation: drawn(by: BrowserLayoutNavigationRenderer.self)
         case .addressField: drawn(by: BrowserLayoutAddressFieldRenderer.self)
         case .pinnedTiles: drawn(by: BrowserLayoutPinnedTabsRenderer.self)
         case .pinnedCells: drawn(by: BrowserLayoutPinnedExtensionsRenderer.self)

@@ -75,7 +75,7 @@ struct BrowserLayoutEditorPieceContent: View {
     /// elsewhere.
     private func grid(across width: CGFloat) -> BrowserLayoutGrid {
         let gap = BrowserLayoutGrid.spacedGap
-        guard form.isAcross, let units = piece.controlColumns, units > 0 else { return line ?? .standard }
+        guard form.isAcross, let units = piece.kind.controlUnits, units > 0 else { return line ?? .standard }
         return BrowserLayoutGrid(column: (width - CGFloat(units - 1) * gap) / CGFloat(units), gap: gap)
     }
 }

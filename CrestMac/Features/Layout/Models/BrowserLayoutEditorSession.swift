@@ -414,10 +414,11 @@ final class BrowserLayoutEditorSession {
     // MARK: - Actions - Sizing
 
     /// Shows `piece` at the size it now has, in its run and across its side,
-    /// while its handle is dragged, where the core keeps it so.
-    func size(_ piece: LayoutPiece) {
+    /// while its handle is dragged, where the core keeps it so: only how
+    /// wide it stands unless the handle sizes it `alongRun`.
+    func size(_ piece: LayoutPiece, alongRun: Bool) {
         guard let shown, drag == nil else { return }
-        let edit = Self.sizing(piece)
+        let edit = Self.sizing(piece, alongRun: alongRun)
         let edited = editing(edit, in: shown)
         guard edited.problem == nil else { return }
         draftSizing(edit, edited.layout == shown ? nil : edited.layout)
@@ -459,11 +460,13 @@ final class BrowserLayoutEditorSession {
 
     /// The edit that sizes the piece `piece` names as it now stands: its
     /// units, whether it grows, and the columns it takes and leaves empty
-    /// before it, and nothing else of it.
-    private static func sizing(_ piece: LayoutPiece) -> LayoutEdit {
+    /// before it, and nothing else of it. One not sized `alongRun` keeps the
+    /// units it has.
+    private static func sizing(_ piece: LayoutPiece, alongRun: Bool = true) -> LayoutEdit {
         .sizeLayoutPiece(
             SizeLayoutPiece(
-                id: piece.id, units: piece.units, grows: piece.grows, breadth: piece.breadth, lead: piece.lead))
+                id: piece.id, units: alongRun ? piece.units : nil, grows: piece.grows, breadth: piece.breadth,
+                lead: piece.lead))
     }
 
     // MARK: - Actions - Edges
@@ -727,16 +730,6 @@ final class BrowserLayoutEditorSession {
     /// else at its end, nearest the address.
     func hold(_ kind: LayoutPieceKind, in field: LayoutPiece, leads: Bool) {
         change(.holdLayoutButton(HoldLayoutButton(fieldID: field.id, kind: kind, id: UUID(), leads: leads)))
-    }
-
-    /// Shows the button of `kind` in `piece`, which gathers it, or takes it
-    /// out.
-    func setGathers(_ kind: LayoutPieceKind, in piece: LayoutPiece, _ shows: Bool) {
-        if shows {
-            hold(kind, in: piece, leads: false)
-        } else if let held = piece.holds?.first(where: { $0.kind == kind }) {
-            remove(id: held.id)
-        }
     }
 
     /// Stands the button `held` at its field's start when `leads`, or else

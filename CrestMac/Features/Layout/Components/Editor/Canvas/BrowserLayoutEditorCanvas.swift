@@ -619,7 +619,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// The size `piece` rests at across a bar, which it takes while carried
     /// where it would land nowhere.
     private func restingSize(of piece: LayoutPiece) -> CGSize {
-        let units = piece.controlColumns ?? piece.kind.bar?.standard ?? Int(piece.units)
+        let units = piece.kind.controlUnits ?? piece.kind.bar?.standard ?? piece.units
         return CGSize(width: BrowserLayoutGrid.standard.span(max(1, Int(units))), height: BrowserLayoutPlan.unit)
     }
 

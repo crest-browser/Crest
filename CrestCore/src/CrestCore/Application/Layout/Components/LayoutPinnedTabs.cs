@@ -51,7 +51,7 @@ internal sealed class LayoutPinnedTabs(LayoutPiece piece) : LayoutComponent(piec
     #region Actions - Measuring Across
 
     /// A cell for each pinned tab.
-    protected override int CellsAcross(int pinCount) => pinCount;
+    protected override int CellsAcross(int pinCount, int extensionPins) => pinCount;
 
     #endregion
 

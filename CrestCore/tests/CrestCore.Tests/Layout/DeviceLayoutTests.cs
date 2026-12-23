@@ -67,7 +67,7 @@ public sealed partial class BrowserContractsTests {
             var holding = WithPiece(sized, LayoutPieceKind.AddressField, piece => piece with { Holds = holds });
             // A button the field holds is placed: the layout may not place it again.
             Assert.Equal(LayoutProblem.RepeatedPiece, holding.Problem());
-            holding = WithPiece(holding, LayoutPieceKind.Navigation, piece => piece.Component.Without(piece.Holds!.Single(held => held.Kind == LayoutPieceKind.Back).Id));
+            holding = WithPiece(holding, LayoutPieceKind.Back, piece => piece with { Kind = LayoutPieceKind.Downloads });
             customized = Layout(app.Send(new ReviseDeviceLayout(holding, onTop.Revision)));
             Assert.Equal(2, customized.Pieces().Single(piece => piece.Kind == LayoutPieceKind.PinnedTabs).Breadth);
             Assert.Equal(holds, customized.Pieces().Single(piece => piece.Kind == LayoutPieceKind.AddressField).Holds);
@@ -341,7 +341,7 @@ public sealed partial class BrowserContractsTests {
     /// A customized layout in the store whose root, leading side, first row
     /// and its first piece carry a member a later build added, with a piece
     /// this build does not know in that row and an edge it does not know.
-    private static (Guid Weather, Guid Navigation) SeedLaterBuild(StorageDirectory directory) {
+    private static (Guid Weather, Guid Back) SeedLaterBuild(StorageDirectory directory) {
         {
             var (app, _, _) = DeviceApp(directory);
             using var disposal = app;
@@ -358,14 +358,14 @@ public sealed partial class BrowserContractsTests {
         var first = row["row"]!.AsArray()[0]!.AsObject();
         first["glow"] = true;
         row["row"]!.AsArray().Add(new JsonObject { ["id"] = weather.ToString(), ["kind"] = "weather", ["city"] = "Lisbon" });
-        row["row"]!.AsArray().First(piece => (string?)piece!["kind"] == "navigation")!["hint"] = "hold";
+        row["row"]!.AsArray().First(piece => (string?)piece!["kind"] == "back")!["hint"] = "hold";
         var top = document["regions"]!.AsArray().First(region => (string?)region!["edge"] == "top")!["items"]!.AsArray();
         top[^1]!["label"] = "bar";
         top[^1]!["row"]!.AsArray()[0]!["glow"] = true;
         document["regions"]!.AsArray().Add(new JsonObject { ["edge"] = "notch", ["items"] = new JsonArray() });
         StoreLayout(directory, document.ToJsonString());
-        var navigation = DeviceLayoutDocument.Read(StoredLayout(directory)).Layout!.Pieces().First(piece => piece.Kind == LayoutPieceKind.Navigation).Id;
-        return (weather, navigation);
+        var back = DeviceLayoutDocument.Read(StoredLayout(directory)).Layout!.Pieces().First(piece => piece.Kind == LayoutPieceKind.Back).Id;
+        return (weather, back);
     }
 
     private static void AssertLaterBuildKept(string stored, Guid weather) {
@@ -378,7 +378,7 @@ public sealed partial class BrowserContractsTests {
         Assert.True((bool?)row["row"]!.AsArray()[0]!["glow"]);
         var kept = Assert.Single(row["row"]!.AsArray(), item => (string?)item!["id"] == weather.ToString())!;
         Assert.Equal("Lisbon", (string?)kept["city"]);
-        Assert.Equal("hold", (string?)row["row"]!.AsArray().First(piece => (string?)piece!["kind"] == "navigation")!["hint"]);
+        Assert.Equal("hold", (string?)row["row"]!.AsArray().First(piece => (string?)piece!["kind"] == "back")!["hint"]);
         var top = document["regions"]!.AsArray().First(region => (string?)region!["edge"] == "top")!["items"]!.AsArray();
         Assert.Equal("bar", (string?)top[^1]!["label"]);
         Assert.True((bool?)top[^1]!["row"]!.AsArray()[0]!["glow"]);
@@ -403,7 +403,7 @@ public sealed partial class BrowserContractsTests {
     [Fact]
     public void AKeptItemComesBackWholeAfterASaveLeftItOutAndNoOtherItemTakesItsPlace() {
         using var directory = new StorageDirectory();
-        var (weather, navigation) = SeedLaterBuild(directory);
+        var (weather, back) = SeedLaterBuild(directory);
         {
             var (app, _, _) = DeviceApp(directory);
             using var disposal = app;
@@ -429,7 +429,7 @@ public sealed partial class BrowserContractsTests {
             var retyped = current with {
                 Regions = [.. current.Regions.Select(region => region with {
                     Items = [.. region.Items.Select(item => item is LayoutRow row
-                        ? row with { Items = [.. row.Items.Select(inner => inner.Id == navigation ? new LayoutKeptItem(navigation) : inner.Id == weather
+                        ? row with { Items = [.. row.Items.Select(inner => inner.Id == back ? new LayoutKeptItem(back) : inner.Id == weather
                             ? new LayoutPiece(weather, LayoutPieceKind.Back, 1, false) : inner)] }
                         : item)]
                 })]
@@ -548,19 +548,19 @@ public sealed partial class BrowserContractsTests {
     [Fact]
     public void APieceOrRowALaterSaveGivesBackKeepsWhatALaterBuildAddedToIt() {
         using var directory = new StorageDirectory();
-        var (weather, navigation) = SeedLaterBuild(directory);
+        var (weather, back) = SeedLaterBuild(directory);
         {
             var (app, _, _) = DeviceApp(directory);
             using var disposal = app;
             var shown = Layout(app.Send(new AdoptDeviceLayout()));
 
-            // Navigation leaves its row and the top bar's row leaves with its last piece.
-            var withoutNavigation = WithLeading(shown, region => region with {
-                Items = [((LayoutRow)region.Items[0]) with { Items = [.. ((LayoutRow)region.Items[0]).Items.Where(item => item.Id != navigation)] },
+            // Back leaves its row and the top bar's row leaves with its last piece.
+            var withoutBack = WithLeading(shown, region => region with {
+                Items = [((LayoutRow)region.Items[0]) with { Items = [.. ((LayoutRow)region.Items[0]).Items.Where(item => item.Id != back)] },
                     .. region.Items.Skip(1)]
             });
-            var without = withoutNavigation with {
-                Regions = [.. withoutNavigation.Regions.Select(region => region.Edge == LayoutEdge.Top ? region with { Extent = 0, Items = [] } : region)]
+            var without = withoutBack with {
+                Regions = [.. withoutBack.Regions.Select(region => region.Edge == LayoutEdge.Top ? region with { Extent = 0, Items = [] } : region)]
             };
             var left = Layout(app.Send(new ReviseDeviceLayout(without, shown.Revision)));
             AwaitStored(app, directory, stored => !stored.Contains("\"hint\"", StringComparison.Ordinal));
@@ -647,14 +647,14 @@ public sealed partial class BrowserContractsTests {
     [Fact]
     public void AnIdentityAnotherKindTookInBetweenGetsItsOwnFieldsBack() {
         using var directory = new StorageDirectory();
-        var (weather, navigation) = SeedLaterBuild(directory);
+        var (weather, back) = SeedLaterBuild(directory);
         var (app, _, _) = DeviceApp(directory);
         using var disposal = app;
         var shown = Layout(app.Send(new AdoptDeviceLayout()));
         var retyped = WithLeading(shown, region => region with {
             Items = [((LayoutRow)region.Items[0]) with {
                 Items = [.. ((LayoutRow)region.Items[0]).Items.Select(item =>
-                    item.Id == navigation ? (LayoutItem)new LayoutPiece(navigation, LayoutPieceKind.Share, 1, false) : item)]
+                    item.Id == back ? (LayoutItem)new LayoutPiece(back, LayoutPieceKind.Share, 1, false) : item)]
             }, .. region.Items.Skip(1)]
         });
         var share = Layout(app.Send(new ReviseDeviceLayout(retyped, shown.Revision)));

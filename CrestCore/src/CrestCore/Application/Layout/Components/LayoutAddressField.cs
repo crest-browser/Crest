@@ -96,9 +96,6 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
 
     public override LayoutPiece Without(Guid id) => Piece with { Holds = [.. Held.Where(button => button.Id != id)] };
 
-    internal override LayoutPiece Sparing(IReadOnlySet<LayoutPieceKind> placed) =>
-        Held.Any(held => placed.Contains(held.Kind)) ? Piece with { Holds = [.. Held.Where(held => !placed.Contains(held.Kind))] } : Piece;
-
     /// No more than `MostHeld`, each a one-cell button no other names. Down
     /// a rail the field is a button that shows none, so they count as
     /// placed nowhere there.

@@ -170,27 +170,40 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
             .disabled(!action.isEnabled)
     }
 
-    private var metrics: BrowserSidebarNavigationControlMetrics { context.navigationMetrics }
+    private var navigationPort: BrowserSidebarNavigationPort {
+        BrowserSidebarNavigationPort(
+            pages: model.pages, browser: model.browser, showHistory: { model.chrome.presentUtility(.history) })
+    }
+
+    private var metrics: BrowserSidebarNavigationControlMetrics {
+        BrowserInteractionCapabilities().navigationControlMetrics
+    }
 
     private func historyControl(_ direction: BrowserSidebarNavigationControl) -> some View {
-        BrowserSidebarNavigationHistoryControl(direction: direction, port: context.navigationPort, metrics: metrics)
+        BrowserSidebarNavigationHistoryControl(direction: direction, port: navigationPort, metrics: metrics)
             .labelStyle(.iconOnly)
             .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
     }
 
+    /// Whether the shown page is a local one, whose reload offers a menu.
+    private var isDeveloperMode: Bool {
+        navigationPort.activeURL()?.isLocalDevelopmentAddress == true
+    }
+
     private var reloadControl: some View {
-        let port = context.navigationPort
-        let menuWidth = context.reloadMenuWidth
+        let port = navigationPort
         return BrowserReloadControl(
             isLoading: port.isLoading(),
-            isDeveloperMode: menuWidth > 0,
+            isDeveloperMode: isDeveloperMode,
             reloadOrStop: port.reloadOrStop,
             reload: port.reload,
             reloadFromOrigin: port.reloadFromOrigin,
             clearCookiesAndReload: port.clearCookiesAndReload,
             isEnabled: port.hasActivePage(),
             // A local page's menu shares the column with the button.
-            reloadControlSize: CGSize(width: max(0, plate.width - menuWidth), height: plate.height),
+            reloadControlSize: isDeveloperMode
+                ? CGSize(width: max(0, plate.width - metrics.reloadMenuControlSize.width), height: plate.height)
+                : plate,
             menuControlSize: metrics.reloadMenuControlSize,
             symbolPointSize: metrics.reloadSymbolPointSize
         )

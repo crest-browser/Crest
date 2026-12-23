@@ -44,11 +44,12 @@ public sealed record LayoutBlockMeasure(double Height, double Least, bool Grows,
 /// What placing the pieces down a side needs that only the platform knows:
 /// the gap its columns stand apart, how far apart a list's tab rows stand,
 /// how tall the shown Space's pinned grid stands and the room round it, how
-/// tall the widget deck stands, how many pins the shown Space has, while an
-/// editor sizes one, the piece `StretchId` that stands `StretchLength` long,
-/// and how many Spaces the window switches between.
+/// tall the widget deck stands, how many pins and pinned extensions the
+/// shown Space has, while an editor sizes one, the piece `StretchId` that
+/// stands `StretchLength` long, and how many Spaces the window switches
+/// between.
 public sealed record LayoutColumnFacts(double ColumnGap, double TabRowPitch, double PinnedHeight, double TileInset,
-    double WidgetsHeight, int PinCount, Guid? StretchId, double StretchLength, int SpaceCount);
+    double WidgetsHeight, int PinCount, int ExtensionPins, Guid? StretchId, double StretchLength, int SpaceCount);
 
 /// An item down a side over the columns it takes: the first of a wide
 /// side's columns it stands over, counting from zero, and how many, how
@@ -59,10 +60,9 @@ public sealed record LayoutColumnPlace(Guid ItemId, int First, int Columns, doub
 /// as tall as its tallest, growing where one of them does, no shorter than
 /// the least any of them takes, a row's band across a wide side keeping the
 /// room round its cells itself, and its share of what the side leaves
-/// beside the other blocks that grow. `RailHeights` is how tall each piece
-/// of a rail's row stands, one above another, and none for any other.
+/// beside the other blocks that grow.
 public sealed record LayoutColumnBlock(IReadOnlyList<LayoutColumnPlace> Places, bool IsRow, double Height, double Least,
-    bool Grows, bool IsBand, int Weight, IReadOnlyList<double> RailHeights);
+    bool Grows, bool IsBand, int Weight);
 
 /// The blocks down a side, in order.
 public sealed record LayoutColumnBlocks(IReadOnlyList<LayoutColumnBlock> Blocks);

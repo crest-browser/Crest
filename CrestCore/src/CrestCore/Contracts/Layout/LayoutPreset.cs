@@ -23,7 +23,7 @@ public sealed class LayoutPreset {
     public static readonly LayoutPreset TabStrip = new(name: "tabStrip", title: "Tab Strip", note: "No sidebar, tabs in a row",
         symbol: "rectangle.split.3x1", regions: _ => [
             new(LayoutEdge.Top, 2, false, [
-                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.Navigation), Bar(LayoutPieceKind.AddressField),
+                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload), Bar(LayoutPieceKind.AddressField),
                     Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.Widgets), Bar(LayoutPieceKind.SpaceSwitcher, units: 4, grows: false),
                     Bar(LayoutPieceKind.Library)),
                 Row(Bar(LayoutPieceKind.PinnedTabs, units: 4), Bar(LayoutPieceKind.OpenTabs))
@@ -36,7 +36,7 @@ public sealed class LayoutPreset {
             Side(primary, LayoutEdge.RailMinimumWidth, [Column(LayoutPieceKind.PinnedTabs, units: 3), Column(LayoutPieceKind.OpenTabs),
                 Column(LayoutPieceKind.Widgets), Column(LayoutPieceKind.SpaceSwitcher, units: 3)]),
             new(LayoutEdge.Top, 1, false, [
-                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.Navigation),
+                Row(Bar(LayoutPieceKind.WindowButtons), Bar(LayoutPieceKind.SidebarButton), Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload),
                     Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.Library))
             ])
         ]);
@@ -116,9 +116,9 @@ public sealed class LayoutPreset {
     /// any `layout` places itself, and the Site Controls where it would
     /// otherwise show them nowhere.
     private static DeviceLayout HoldingButtons(DeviceLayout layout, DeviceLayout shown) {
-        if (shown.Pieces().FirstOrDefault(piece => piece.Kind.HoldsButtons) is not { Holds: { } held }
+        if (shown.Pieces().FirstOrDefault(piece => piece.Holds is not null) is not { Holds: { } held }
             || layout.Pieces().FirstOrDefault(piece => piece.Kind.HoldsButtons) is not { } field) return layout;
-        var placed = layout.Pieces().SelectMany(piece => piece.Component.Gathered.Prepend(piece.Kind)).ToHashSet();
+        var placed = layout.Pieces().Select(piece => piece.Kind).ToHashSet();
         var identities = layout.Pieces().Select(piece => piece.Id).ToHashSet();
         List<LayoutHeldButton> kept = [.. held.Where(button => !placed.Contains(button.Kind) && identities.Add(button.Id))];
         if (!placed.Contains(LayoutPieceKind.SiteControls) && kept.All(button => button.Kind != LayoutPieceKind.SiteControls))
@@ -133,7 +133,7 @@ public sealed class LayoutPreset {
     /// bar. The window's buttons keep the window's leading corner: at the
     /// head of a sidebar there, or else at the bar's start.
     internal static IReadOnlyList<LayoutRegion> Today(LayoutEdge primary, bool fieldOnTop) {
-        LayoutPiece[] navigation = [Bar(LayoutPieceKind.Navigation)];
+        LayoutPiece[] navigation = [Bar(LayoutPieceKind.Back), Bar(LayoutPieceKind.Forward), Bar(LayoutPieceKind.Reload)];
         LayoutPiece[] buttons = [Bar(LayoutPieceKind.WindowButtons)];
         var barLeads = fieldOnTop && primary != LayoutEdge.Leading;
         var side = Side(primary, LayoutEdge.StandardSideWidth, [

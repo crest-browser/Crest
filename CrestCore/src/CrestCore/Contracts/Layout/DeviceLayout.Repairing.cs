@@ -24,25 +24,6 @@ public sealed partial record DeviceLayout {
         return layout.Pruned();
     }
 
-    /// The layout with each piece `earlier` picks at least the size it starts
-    /// at where it stands: one saved while its size was the least it took,
-    /// which would hide what it showed now that it is the most.
-    internal DeviceLayout Raising(Func<LayoutPiece, bool> earlier) {
-        var layout = this;
-        foreach (var region in Regions)
-            foreach (var item in region.Items) {
-                var isAcross = item is LayoutRow || !region.Edge.IsSide;
-                foreach (var piece in item.Pieces().Where(earlier))
-                    layout = layout.Raising(piece, isAcross ? piece.Kind.Bar : region.IsRail ? piece.Kind.Rail : piece.Kind.Side);
-            }
-        foreach (var piece in Corners.SelectMany(corner => corner.Items).SelectMany(item => item.Pieces()).Where(earlier))
-            layout = layout.Raising(piece, piece.Kind.Bar);
-        return layout;
-    }
-
-    private DeviceLayout Raising(LayoutPiece piece, LayoutSpan? span) =>
-        span is null || piece.Units >= span.Standard ? this : Resizing(piece with { Units = span.Standard });
-
     /// `region` at a width or a depth it may keep, holding each of its items
     /// as it may stand there, `placed` the kinds the layout holds so far.
     private static LayoutRegion Repaired(LayoutRegion region, HashSet<LayoutPieceKind> placed) {
@@ -80,17 +61,12 @@ public sealed partial record DeviceLayout {
         if (item is LayoutRow row) return Repaired(row, place with { InSideColumn = false, InRow = true }, placed);
         if (item is not LayoutPiece piece) return item;
         if (!piece.Kind.AllowsMany && placed.Contains(piece.Kind)) return null;
-        if (piece.Component.Sparing(placed) is not { } spared) return null;
-        piece = spared;
-        // Its own kind and those of the buttons it shows.
-        List<LayoutPieceKind> kinds = [];
-        if (piece.Problem(place, kinds, []) is not null) {
+        if (piece.Problem(place, [], []) is not null) {
             // Its options go before it does.
             piece = piece.Fitted(place);
-            kinds = [];
-            if (piece.Problem(place, kinds, []) is not null) return null;
+            if (piece.Problem(place, [], []) is not null) return null;
         }
-        placed.UnionWith(kinds);
+        placed.Add(piece.Kind);
         return piece;
     }
 

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 
+using CrestCore.Application;
 using CrestCore.Contracts;
 
 using Xunit;
@@ -273,125 +274,65 @@ public sealed partial class BrowserContractsTests {
             var gone = spots.Where(spot => spot.IsFolded).Select(spot => row.Pieces().Single(piece => piece.Id == spot.ComponentId).Kind);
             folded.AddRange(gone.Except(folded).OrderBy(kind => kind.FoldPriority).ToList());
         }
-        Assert.Equal([LayoutPieceKind.Library, LayoutPieceKind.SpaceSwitcher, LayoutPieceKind.PinnedExtensions, LayoutPieceKind.Navigation],
-            folded);
+        Assert.Equal([LayoutPieceKind.Library, LayoutPieceKind.Reload, LayoutPieceKind.SpaceSwitcher, LayoutPieceKind.PinnedExtensions,
+            LayoutPieceKind.Forward, LayoutPieceKind.Back], folded);
     }
 
     [Fact]
-    public void NavigationTakesInItsButtonsAndEachStandsInOnePlaceAcrossARelaunch() {
+    public void PinnedExtensionsShowEveryPinUntilSizedAndThenLeaveNoneOutOfReach() {
+        using var directory = new StorageDirectory();
+        LayoutPiece Pins(int? sized = null) {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            var shown = Layout(app.Send(new AdoptDeviceLayout()));
+            var pins = Piece(shown, LayoutPieceKind.PinnedExtensions);
+            if (sized is { } units) shown = Changed(app, shown, new SizeLayoutPiece(pins.Id, units, Grows: false, pins.Breadth, pins.Lead));
+            return Piece(shown, LayoutPieceKind.PinnedExtensions);
+        }
+        static LayoutPinnedCells Down(LayoutPiece piece, int pins) =>
+            new LayoutPinnedExtensions(piece).Fit(LayoutForm.Column, columns: 4, lines: 1, pins);
+
+        // As every layout stands before anyone sizes them, an earlier build's among them.
+        var unsized = Pins();
+        Assert.Equal(new(Shown: 3, Cells: 3, Room: 4), Down(unsized, 3));
+        Assert.Equal(new(Shown: 9, Cells: 9, Room: 12), Down(unsized, 9));
+
+        Pins(sized: 1);
+        var sized = Pins();
+        Assert.Equal(new(Shown: 4, Cells: 4, Room: 4), Down(sized, 4));
+        // The last cell holds the rest.
+        Assert.Equal(new(Shown: 3, Cells: 4, Room: 4), Down(sized, 9));
+        Assert.Equal(new(Shown: 0, Cells: 1, Room: 1),
+            new LayoutPinnedExtensions(sized).Fit(LayoutForm.Rail, columns: 1, lines: 1, pins: 2));
+        // One that keeps its room does in every Space that pins any.
+        Assert.Equal(new(Shown: 1, Cells: 4, Room: 4), Down(sized with { KeepsRoom = true }, 1));
+        Assert.Equal(0, Down(sized with { KeepsRoom = true }, 0).Cells);
+    }
+
+    [Fact]
+    public void AWiderPieceLimitsNoPinsAndOneAtItsStartingSizeStopsLimitingThem() {
         using var directory = new StorageDirectory();
         DeviceLayout made;
         {
             var (app, _, _) = DeviceApp(directory);
             using var disposal = app;
             var shown = Layout(app.Send(new AdoptDeviceLayout()));
-            static IEnumerable<LayoutPieceKind> Buttons(DeviceLayout layout) => Piece(layout, LayoutPieceKind.Navigation).Holds!.Select(held => held.Kind);
-            LayoutProblem? Adding(LayoutPieceKind kind) => app.Query(new CheckDeviceLayout(WithTopRow(shown, new LayoutPiece(Guid.NewGuid(), kind, 1, false)))).Problem;
-            Assert.Equal([LayoutPieceKind.Back, LayoutPieceKind.Forward, LayoutPieceKind.Reload], Buttons(shown));
-            Assert.Equal(LayoutProblem.RepeatedPiece, Adding(LayoutPieceKind.Reload));
+            var pins = Piece(shown, LayoutPieceKind.PinnedExtensions).Id;
+            shown = Changed(app, shown, new SizeLayoutPiece(pins, Units: null, Grows: false, Breadth: 3, Lead: 0));
+            Assert.False(Piece(shown, LayoutPieceKind.PinnedExtensions).LimitsPins);
+            shown = Changed(app, shown, new SizeLayoutPiece(pins, Units: 2, Grows: false, Breadth: 3, Lead: 0));
+            Assert.True(Piece(shown, LayoutPieceKind.PinnedExtensions).LimitsPins);
+            shown = Changed(app, shown, new ResetLayoutPieceSize(pins));
+            Assert.False(Piece(shown, LayoutPieceKind.PinnedExtensions).LimitsPins);
 
-            // On their own, and one in the address field.
-            shown = Changed(app, shown, new RemoveLayoutPiece(Piece(shown, LayoutPieceKind.Navigation).Id));
-            shown = Changed(app, shown, new AddLayoutPiece(LayoutPieceKind.Back, Guid.NewGuid()));
-            shown = Changed(app, shown, new HoldLayoutButton(Piece(shown, LayoutPieceKind.AddressField).Id, LayoutPieceKind.Reload, Guid.NewGuid(), Leads: true));
-            shown = Changed(app, shown, new AddLayoutPiece(LayoutPieceKind.Navigation, Guid.NewGuid()));
-            Assert.Equal([LayoutPieceKind.Back, LayoutPieceKind.Forward, LayoutPieceKind.Reload], Buttons(shown));
-            Assert.DoesNotContain(shown.Pieces(), piece => piece.Kind == LayoutPieceKind.Back);
-            Assert.DoesNotContain(Piece(shown, LayoutPieceKind.AddressField).Holds!, held => held.Kind == LayoutPieceKind.Reload);
-
-            // One it leaves out may stand elsewhere, until it takes it in again.
-            Guid Held(LayoutPieceKind kind) => Piece(shown, LayoutPieceKind.Navigation).Holds!.Single(held => held.Kind == kind).Id;
-            shown = Changed(app, shown, new RemoveLayoutPiece(Held(LayoutPieceKind.Back)));
-            shown = Changed(app, shown, new AddLayoutPiece(LayoutPieceKind.Back, Guid.NewGuid()));
-            Assert.Null(shown.Problem());
-            shown = Changed(app, shown, new HoldLayoutButton(Piece(shown, LayoutPieceKind.Navigation).Id, LayoutPieceKind.Back, Guid.NewGuid(), Leads: false));
-            Assert.Equal([LayoutPieceKind.Back, LayoutPieceKind.Forward, LayoutPieceKind.Reload], Buttons(shown));
-            Assert.DoesNotContain(shown.Pieces(), piece => piece.Kind == LayoutPieceKind.Back);
-
-            // It keeps its last button.
-            shown = Changed(app, shown, new RemoveLayoutPiece(Held(LayoutPieceKind.Back)));
-            shown = Changed(app, shown, new RemoveLayoutPiece(Held(LayoutPieceKind.Forward)));
-            Assert.Throws<Rejected>(() => Changed(app, shown, new RemoveLayoutPiece(Held(LayoutPieceKind.Reload))));
-            made = Layout(app.Send(new AdoptDeviceLayout()));
+            shown = Changed(app, shown, new KeepLayoutPieceRoom(pins, Keeps: true));
+            made = Changed(app, shown, new SizeLayoutIcons(Piece(shown, LayoutPieceKind.SpaceSwitcher).Id, LayoutIconSize.Large));
         }
-        {
-            var (relaunched, _, _) = DeviceApp(directory);
-            using var disposal = relaunched;
-            Assert.Equal(made, Layout(relaunched.Send(new AdoptDeviceLayout())));
-        }
-        // An earlier build that doesn't know Navigation may have added a button of its own beside it.
-        var stored = JsonNode.Parse(StoredLayout(directory))!.AsObject();
-        var side = stored["regions"]!.AsArray().Single(region => (string?)region!["edge"] == "leading")!["items"]!.AsArray();
-        side[0]!["row"]!.AsArray().Add(new JsonObject { ["id"] = Guid.NewGuid().ToString(), ["kind"] = "reload" });
-        StoreLayout(directory, stored.ToJsonString());
-        {
-            var (relaunched, _, _) = DeviceApp(directory);
-            using var disposal = relaunched;
-            var kept = Layout(relaunched.Send(new AdoptDeviceLayout()));
-            Assert.True(kept.IsCustomized);
-            Assert.Null(kept.Problem());
-            Assert.Single(kept.Pieces().SelectMany(piece => (piece.Holds ?? []).Select(held => held.Kind).Append(piece.Kind)), LayoutPieceKind.Reload);
-        }
-    }
-
-    [Fact]
-    public void PinnedExtensionsTakeNoMoreThanTheirSizeAndLeaveNoneOutOfReach() {
-        using var directory = new StorageDirectory();
-        {
-            var (app, _, _) = DeviceApp(directory);
-            using var disposal = app;
-            var shown = Layout(app.Send(new AdoptDeviceLayout()));
-            var pins = Piece(shown, LayoutPieceKind.PinnedExtensions) with { Units = 1 };
-            LayoutPinnedCells Down(LayoutPiece piece, int count) => app.Query(new FitPinnedExtensions(piece, LayoutForm.Column, Columns: 4, Lines: 1, count));
-            Assert.Equal(new(3, 3), Down(pins, 3));
-            Assert.Equal(new(4, 4), Down(pins, 4));
-            // The last cell holds the rest.
-            Assert.Equal(new(3, 4), Down(pins, 5));
-            Assert.Equal(new(0, 1), app.Query(new FitPinnedExtensions(pins, LayoutForm.Rail, Columns: 1, Lines: 1, 2)));
-            // One that keeps its room does in every Space that pins any.
-            Assert.Equal(new(1, 4), Down(pins with { KeepsRoom = true }, 1));
-            Assert.Equal(new(0, 0), Down(pins with { KeepsRoom = true }, 0));
-
-            shown = Changed(app, shown, new KeepLayoutPieceRoom(pins.Id, Keeps: true));
-            Changed(app, shown, new SizeLayoutIcons(Piece(shown, LayoutPieceKind.SpaceSwitcher).Id, LayoutIconSize.Large));
-        }
-        {
-            var (relaunched, _, _) = DeviceApp(directory);
-            using var disposal = relaunched;
-            var kept = Layout(relaunched.Send(new AdoptDeviceLayout()));
-            Assert.True(Piece(kept, LayoutPieceKind.PinnedExtensions).KeepsRoom);
-            Assert.Equal(LayoutIconSize.Large, Piece(kept, LayoutPieceKind.SpaceSwitcher).IconSize);
-        }
-    }
-
-    [Fact]
-    public void PinnedExtensionsSavedBeforeTheirSizeWasTheMostTheyTookStandNoSmallerThanNewOnes() {
-        using var directory = new StorageDirectory();
-        int Relaunched(int? sized = null) {
-            var (app, _, _) = DeviceApp(directory);
-            using var disposal = app;
-            var shown = Layout(app.Send(new AdoptDeviceLayout()));
-            var pins = Piece(shown, LayoutPieceKind.PinnedExtensions);
-            if (sized is { } units) Changed(app, shown, new SizeLayoutPiece(pins.Id, units, Grows: false, Breadth: 0, Lead: 0));
-            return pins.Units;
-        }
-        // An earlier build's layout doesn't say whether its pins keep their room.
-        void StoreEarlier(int units) {
-            var stored = JsonNode.Parse(StoredLayout(directory))!.AsObject();
-            var pins = stored["regions"]!.AsArray().SelectMany(region => region!["items"]!.AsArray())
-                .Single(item => (string?)item!["kind"] == "pinnedExtensions")!.AsObject();
-            pins["units"] = units;
-            pins.Remove("keepsRoom");
-            StoreLayout(directory, stored.ToJsonString());
-        }
-        var starts = Relaunched(sized: 1);
-        Assert.True(starts > 1);
-
-        // A size chosen since stays, however small.
-        Assert.Equal(1, Relaunched());
-        StoreEarlier(units: 1);
-        Assert.Equal(starts, Relaunched());
-        StoreEarlier(units: starts + 1);
-        Assert.Equal(starts + 1, Relaunched());
+        var (relaunched, _, _) = DeviceApp(directory);
+        using var closing = relaunched;
+        var kept = Layout(relaunched.Send(new AdoptDeviceLayout()));
+        Assert.Equal(made, kept);
+        Assert.True(Piece(kept, LayoutPieceKind.PinnedExtensions).KeepsRoom);
+        Assert.Equal(LayoutIconSize.Large, Piece(kept, LayoutPieceKind.SpaceSwitcher).IconSize);
     }
 }

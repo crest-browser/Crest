@@ -32,9 +32,6 @@ struct BrowserLayoutEditorComponentTile: View {
     let editor: BrowserLayoutEditorContext?
     /// How wide the tile stands.
     let width: CGFloat
-    /// How tall the room its picture stands in is, as tall as those beside
-    /// it in its row, so their names line up.
-    let pictureHeight: CGFloat
     /// How the component stands down a sidebar.
     let samples: BrowserLayoutComponentSamples
 
@@ -60,13 +57,6 @@ struct BrowserLayoutEditorComponentTile: View {
         RoundedRectangle(cornerRadius: BrowserLayoutPlan.plateRadius, style: .continuous)
     }
 
-    // MARK: - Static Actions
-
-    /// How tall the room the pictures of `kinds` stand in is, side by side.
-    static func pictureHeight(of kinds: some Sequence<LayoutPieceKind>) -> CGFloat {
-        kinds.contains(where: BrowserLayoutComponentSamples.standsInBothForms) ? columnHeight : buttonHeight
-    }
-
     // MARK: - Actions - Presentation
 
     var body: some View {
@@ -85,7 +75,7 @@ struct BrowserLayoutEditorComponentTile: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .frame(height: pictureHeight)
+                .frame(height: showsColumn ? Self.columnHeight : Self.buttonHeight)
             Text(kind.title)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(isUsedUp ? .secondary : .primary)
@@ -142,7 +132,6 @@ extension BrowserLayoutEditorComponentTile: @MainActor Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.kind == rhs.kind && lhs.isPlaced == rhs.isPlaced && lhs.session === rhs.session
             && (lhs.editor == nil) == (rhs.editor == nil) && lhs.width == rhs.width
-            && lhs.pictureHeight == rhs.pictureHeight
     }
 }
 

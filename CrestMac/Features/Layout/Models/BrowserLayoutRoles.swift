@@ -9,7 +9,6 @@ import SwiftUI
 enum BrowserLayoutRole {
     case windowControls
     case command
-    case navigation
     case addressField
     case pinnedTiles
     case pinnedCells
@@ -33,7 +32,7 @@ enum BrowserLayoutRole {
     /// pinned tabs while it shares them; what shows one Space's own, never.
     var sharing: SpaceSidebarBands.Sharing {
         switch self {
-        case .windowControls, .command, .navigation, .spaceSwitcher, .widgetDeck, .emptyRoom, .pinnedCells: .group
+        case .windowControls, .command, .spaceSwitcher, .widgetDeck, .emptyRoom, .pinnedCells: .group
         case .pinnedTiles: .pins
         case .addressField, .tabList, .spaceSelector: .none
         }
@@ -44,7 +43,6 @@ enum BrowserLayoutRole {
     private struct Visitor: LayoutPieceRoleVisitor {
         func windowControls() -> BrowserLayoutRole { .windowControls }
         func command() -> BrowserLayoutRole { .command }
-        func navigation() -> BrowserLayoutRole { .navigation }
         func addressField() -> BrowserLayoutRole { .addressField }
         func pinnedTiles() -> BrowserLayoutRole { .pinnedTiles }
         func pinnedCells() -> BrowserLayoutRole { .pinnedCells }

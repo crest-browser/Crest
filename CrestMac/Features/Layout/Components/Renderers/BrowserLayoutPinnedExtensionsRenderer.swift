@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The Space's pinned extensions, a cell each, as many as the piece's size
-/// takes and the rest behind a button in its last cell, which slide with
-/// their Space and run on the page of its shown tab. The editor draws the
-/// shown Space's own and a place in each other cell of the piece's size.
+/// The Space's pinned extensions, a cell each, which slide with their Space
+/// and run on the page of its shown tab. A piece the person sized shows no
+/// more than its size takes, the rest behind a button in its last cell. The
+/// editor draws the shown Space's own and a place in each other cell of the
+/// piece's room.
 struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
     // MARK: - Variables
 
@@ -72,16 +73,14 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
 
     /// The editor's picture of the pinned extensions: the shown Space's own
     /// where the window shows them, and a place in each cell of the piece's
-    /// size that none of them takes.
+    /// room that none of them takes.
     private var extensionPlaces: some View {
         let pins = context.extensionPins
-        let room = BrowserLayoutExtensionRoom(
-            arrangement: { arrangement(of: pins, on: editorGrid($0), columns: slot.columns) }, units: Int(piece.units))
-        return room {
+        return BrowserLayoutExtensionRoom(arrangement: { editorArrangement(of: pins, width: $0) }) {
             GeometryReader { proxy in
                 let width = proxy.size.width
-                let cells = room.cells(width: width)
-                let arrangement = editorArrangement(of: pins, cells: cells, width: width)
+                let arrangement = editorArrangement(of: pins, width: width)
+                let cells = arrangement.cells
                 let drawn = min(pins, (arrangement.shown ?? pins) + 1)
                 let taken = (0..<drawn).map {
                     arrangement.frame(ofSlot: $0, count: drawn, width: width, from: .zero).insetBy(dx: 1, dy: 1)
@@ -113,31 +112,26 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
         .accessibilityLabel(Text(kind.title))
     }
 
-    /// The columns the editor stands the pinned extensions on in room
-    /// `width` wide. Down a side its cell is as wide as the piece's columns,
-    /// which the piece measures from its own width.
-    private func editorGrid(_ width: CGFloat?) -> BrowserLayoutGrid {
-        guard form == .column, let width else { return grid }
-        return BrowserLayoutGrid(width: width + 2 * BrowserLayoutGrid.inset, gap: grid.gap)
-    }
-
-    /// How the editor stands `pins` pinned extensions in the piece's whole
-    /// size, `cells` cells in room `width` wide.
-    private func editorArrangement(of pins: Int, cells: Int, width: CGFloat) -> BrowserPinnedExtensionArrangement {
-        let grid = editorGrid(width)
-        var arrangement = arrangement(of: pins, on: grid, columns: cells / max(1, Int(piece.units)))
-        arrangement.cells = cells
-        return arrangement
+    /// How the editor stands `pins` pinned extensions in room `width` wide,
+    /// every cell of it kept. Down a side its cell is as wide as the piece's
+    /// columns, which the piece measures from its own width.
+    private func editorArrangement(of pins: Int, width: CGFloat?) -> BrowserPinnedExtensionArrangement {
+        guard form == .column, let width else {
+            return arrangement(of: pins, on: grid, columns: slot.columns, inEditor: true)
+        }
+        let grid = BrowserLayoutGrid(width: width + 2 * BrowserLayoutGrid.inset, gap: grid.gap)
+        return arrangement(of: pins, on: grid, columns: grid.count, inEditor: true)
     }
 
     /// How `pins` pinned extensions stand: a cell each, as the line's
     /// buttons are, one line across a bar or a row, down a side as many to a
     /// row as its `columns`, and down a rail one cell under another; as many
-    /// of them as the core fits in the piece's size, and in the room it
-    /// keeps. Where they line up shows only where a row has room to spare.
-    private func arrangement(of pins: Int, on grid: BrowserLayoutGrid, columns: Int)
-        -> BrowserPinnedExtensionArrangement
-    {
+    /// of them as the core shows, in the room it keeps, or in the editor
+    /// all its room. Where they line up shows only where a row has room to
+    /// spare.
+    private func arrangement(
+        of pins: Int, on grid: BrowserLayoutGrid, columns: Int, inEditor: Bool = false
+    ) -> BrowserPinnedExtensionArrangement {
         let unit = BrowserLayoutPlan.unit
         let fit = try? model.browser.core.query(
             FitPinnedExtensions(piece: piece, form: form.layoutForm, columns: columns, lines: lines, pins: pins))
@@ -146,7 +140,7 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
             spacing: form.isRail ? BrowserLayoutPlan.gutter : grid.gap, wraps: !form.isAcross,
             alignment: Self.aligns(piece, in: form)
                 ? BrowserDeviceAppearanceStore.shared.pinnedExtensionAlignment : .leading,
-            cells: fit?.cells ?? 0, shown: fit?.shown, lines: lines,
+            cells: Int((inEditor ? fit?.room : fit?.cells) ?? 0), shown: fit?.shown, lines: lines,
             lineSpacing: lines > 1 ? BrowserLayoutPlan.barLineSpacing : nil)
     }
 

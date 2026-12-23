@@ -74,10 +74,10 @@ internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, int colu
 
     private LayoutColumnBlock Block(IReadOnlyList<Place> line, LayoutColumnFacts facts) {
         if (line[0].Item is LayoutRow row) {
-            var cells = row.Pieces().Select(piece => piece.Component.RailCells).ToList();
-            var height = inRail ? LayoutPieceKind.Span(Math.Max(1, cells.Sum())) : LayoutPieceKind.RowPoints;
+            var count = Math.Max(1, row.Pieces().Count());
+            var height = inRail ? LayoutPieceKind.Span(count) : LayoutPieceKind.RowPoints;
             return new([new(row.Id, line[0].First, line[0].Columns, height, Grows: false)], IsRow: true, height, height, Grows: false,
-                IsBand(line), Weight: 1, inRail ? [.. cells.Select(LayoutPieceKind.Span)] : []);
+                IsBand(line), Weight: 1);
         }
         var placed = line.Select(place => (place, component: (place.Item as LayoutPiece)?.Component)).ToList();
         var places = placed.Select(entry => new LayoutColumnPlace(entry.place.Item.Id, entry.place.First, entry.place.Columns,
@@ -87,7 +87,7 @@ internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, int colu
             .DefaultIfEmpty(tallest).Max();
         var components = placed.Select(entry => entry.component).OfType<LayoutComponent>().ToList();
         return new(places, IsRow: false, tallest, least, components.Any(component => component.GrowsDown(inRail)), IsBand: false,
-            Weight(line), RailHeights: []);
+            Weight(line));
     }
 
     /// The room round the blocks down a side. A row's band keeps the room

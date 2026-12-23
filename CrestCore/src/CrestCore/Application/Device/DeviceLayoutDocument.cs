@@ -63,6 +63,7 @@ internal static class DeviceLayoutDocument {
     private const string StartsLineKey = "startsLine";
     private const string HidesTitleKey = "hidesTitle";
     private const string KeepsRoomKey = "keepsRoom";
+    private const string LimitsPinsKey = "limitsPins";
     private const string IconSizeKey = "iconSize";
     private const string WeightKey = "weight";
     private const string RowKey = "row";
@@ -119,19 +120,12 @@ internal static class DeviceLayoutDocument {
             // damaged.
             if (customized && layout.Pieces().Any()) layout = layout.Repaired();
             if (customized && layout.Problem() is not null) throw new DamagedLayoutException();
-            layout = layout.Raising(piece => piece.Component.MayKeepRoom && !SaysWhetherItKeepsRoom(piece.Id, records));
             return (value, new(layout, new(kept, records)));
         } catch (Exception error) when (error is DamagedLayoutException or JsonException or ArgumentException or InvalidOperationException
             or FormatException or OverflowException) {
             return (null, StoredDeviceLayout.None);
         }
     }
-
-    /// Whether the stored piece `id` says if it keeps its room, as every one
-    /// does since its size became the most it takes. An earlier build stood
-    /// pins past that size, and says nothing.
-    private static bool SaysWhetherItKeepsRoom(Guid id, Dictionary<Guid, string> records) =>
-        records.TryGetValue(id, out var record) && Parse(record)?.ContainsKey(KeepsRoomKey) == true;
 
     private static List<LayoutRegion> Regions(JsonObject value, HashSet<Guid> identities, Dictionary<Guid, string> kept,
         Dictionary<Guid, string> records) {
@@ -211,13 +205,14 @@ internal static class DeviceLayoutDocument {
         var startsLine = item[StartsLineKey] is null ? false : Boolean(item[StartsLineKey]) ?? throw new DamagedLayoutException();
         var hidesTitle = item[HidesTitleKey] is null ? false : Boolean(item[HidesTitleKey]) ?? throw new DamagedLayoutException();
         var keepsRoom = item[KeepsRoomKey] is null ? false : Boolean(item[KeepsRoomKey]) ?? throw new DamagedLayoutException();
+        var limitsPins = item[LimitsPinsKey] is null ? false : Boolean(item[LimitsPinsKey]) ?? throw new DamagedLayoutException();
         var iconSize = LayoutIconSize.Named(Text(item[IconSizeKey]));
         var weight = item[WeightKey] is null ? 1 : Integer(item[WeightKey]) ?? throw new DamagedLayoutException();
         if (weight is < 1 or > LayoutPiece.MaximumWeight) throw new DamagedLayoutException();
         var holds = item[HoldsKey] is null ? null : Held(item[HoldsKey], identities);
         records[id] = item.ToJsonString();
         return new LayoutPiece(id, kind, (int)units, grows, (int)breadth, (int)weight, holds, (int)lead, startsLine, hidesTitle, keepsRoom,
-            iconSize);
+            limitsPins, iconSize);
     }
 
     /// The buttons a stored piece holds. A button whose kind this build does
@@ -346,8 +341,10 @@ internal static class DeviceLayoutDocument {
         else node.Remove(StartsLineKey);
         if (piece.HidesTitle) node[HidesTitleKey] = true;
         else node.Remove(HidesTitleKey);
-        if (piece.Component.MayKeepRoom) node[KeepsRoomKey] = piece.KeepsRoom;
+        if (piece.KeepsRoom) node[KeepsRoomKey] = true;
         else node.Remove(KeepsRoomKey);
+        if (piece.LimitsPins) node[LimitsPinsKey] = true;
+        else node.Remove(LimitsPinsKey);
         if (piece.IconSize is { } iconSize) node[IconSizeKey] = iconSize.Name;
         else node.Remove(IconSizeKey);
         node[WeightKey] = piece.Weight;

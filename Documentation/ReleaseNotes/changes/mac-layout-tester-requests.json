@@ -3,7 +3,7 @@
     {
       "id": "mac-pinned-extensions-up-to-size",
       "category": "improved",
-      "message": "Pinned Extensions in a customized layout take only the room their Space needs, up to the size you give them, with the rest behind a button. Fixed Size keeps their whole room in every Space.",
+      "message": "Pinned Extensions in a customized layout take only the room their Space needs. Give them a size in Customize Layout and they stay within it, the rest behind a button. Fixed Size keeps their whole room in every Space.",
       "platforms": [
         "mac"
       ]
@@ -19,15 +19,7 @@
     {
       "id": "mac-layout-space-icon-size",
       "category": "improved",
-      "message": "Space icons match the size of the buttons beside them, and Icon Size makes them smaller or larger.",
-      "platforms": [
-        "mac"
-      ]
-    },
-    {
-      "id": "mac-layout-navigation-piece",
-      "category": "new",
-      "message": "Back, Forward and Reload stand close together as one Navigation piece, and you choose which of them it shows.",
+      "message": "Icon Size in Customize Layout draws Space icons smaller, level with the buttons beside them, or larger.",
       "platforms": [
         "mac"
       ]
