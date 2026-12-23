@@ -79,7 +79,8 @@ private struct BrowserSidebarSelectionAccessibilityActions: ViewModifier {
                 ) {
                     browser.tabMultiSelection.click(
                         item,
-                        units: BrowserSidebarSelection.itemUnits(in: browser), command: true)
+                        units: BrowserSidebarSelection.itemUnits(in: browser), command: true,
+                        activeItem: browser.selectedTabID(in: browser.selectedSpaceID).map(BrowserSelectionItemID.tab))
                 }
                 .accessibilityAction(named: "Select Range to Here") {
                     browser.tabMultiSelection.click(
