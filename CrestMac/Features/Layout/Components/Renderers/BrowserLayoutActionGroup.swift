@@ -1,18 +1,19 @@
 import SwiftUI
 
-/// A group's buttons in the room they share, each where the core places it:
-/// bare icons close together, and behind them a quiet plate while the pointer
-/// is on the group. Presses meet between two buttons and reach the edges of
-/// the band the group stands in, so none falls between them. As one leaves
-/// its row the others fill the group, which keeps its size. In the editor a
-/// button set to hide wears its mark, all of them draw smaller where a crowded
-/// row narrows the group, and one being carried leaves a gap.
+/// A group's buttons in the room they share, each where the core places it.
+/// The group only holds them together and draws nothing of its own: each
+/// button is the one that stands alone elsewhere, on its own plate over its
+/// own cell, and lights, presses and dims by itself. Presses meet between two
+/// buttons and reach the edges of the band the group stands in, so the
+/// pointer is always on one of them. As one leaves its row the others fill
+/// the group, which keeps its size. In the editor a button set to hide wears
+/// its mark, all of them draw smaller where a crowded row narrows the group,
+/// and one being carried leaves a gap.
 struct BrowserLayoutActionGroup: View {
     // MARK: - Variables
 
     let slot: BrowserLayoutComponentSlot
 
-    @State private var isHovering = false
     @Environment(\.browserLayoutCarried) private var carried
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -22,7 +23,6 @@ struct BrowserLayoutActionGroup: View {
 
     var body: some View {
         let buttons = slot.buttons
-        let reach = reach(of: buttons.map(\.place))
         let scale = scale(of: buttons)
         ZStack(alignment: .topLeading) {
             ForEach(buttons, id: \.button.id) { button, place in
@@ -38,11 +38,6 @@ struct BrowserLayoutActionGroup: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .crestInteractiveSurface(isSelected: false, isHovering: isHovering)
-        .padding(reach)
-        .contentShape(.rect)
-        .onHover { isHovering = $0 }
-        .padding(reach.givenBack)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(slot.piece.title))
     }
@@ -60,15 +55,5 @@ struct BrowserLayoutActionGroup: View {
         guard isInEditor else { return 1 }
         return buttons.map { BrowserLayoutEditorButtonFit.scale(of: $0.place.frame.rect.size, hides: $0.button.hides) }
             .min() ?? 1
-    }
-
-    /// How far past the group the presses of the buttons at `places` reach.
-    private func reach(of places: [LayoutActionPlace]) -> EdgeInsets {
-        guard let first = places.first?.press else { return EdgeInsets() }
-        let bounds = places.dropFirst().reduce(first.rect) { $0.union($1.press.rect) }
-        let group = places.dropFirst().reduce(places[0].frame.rect) { $0.union($1.frame.rect) }
-        return EdgeInsets(
-            top: group.minY - bounds.minY, leading: group.minX - bounds.minX, bottom: bounds.maxY - group.maxY,
-            trailing: bounds.maxX - group.maxX)
     }
 }
