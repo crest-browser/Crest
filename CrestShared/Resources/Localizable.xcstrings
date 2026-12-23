@@ -239,9 +239,6 @@
         }
       }
     },
-    "%@ focuses the previous or next card." : {
-
-    },
     "%@ folder" : {
       "localizations" : {
         "ar" : {
@@ -288,9 +285,6 @@
       "comment" : "The bar on a page an agent uses."
     },
     "%@ Keeps the Group" : {
-
-    },
-    "%@ moves the focused card." : {
 
     },
     "%@ new downloads" : {
@@ -2109,9 +2103,6 @@
 
     },
     "Archive All Tabs in %@" : {
-
-    },
-    "Archive applies to current tabs. Use Unload Pages to close saved or pinned pages, or Delete Tabs to remove their saved entries." : {
 
     },
     "Archive current tabs" : {
@@ -10834,6 +10825,9 @@
     "Press the Keys to Find" : {
 
     },
+    "Press the new keys. Delete removes the shortcut, and Escape leaves it as it is." : {
+
+    },
     "Preview" : {
 
     },
@@ -12517,6 +12511,9 @@
           }
         }
       }
+    },
+    "Saved and pinned tabs stay in the sidebar. Use Unload Pages to close their pages, or Delete Tabs to remove them." : {
+
     },
     "Saved for" : {
 
