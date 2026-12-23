@@ -19,6 +19,9 @@ struct BrowserReloadControl: View {
         width: CrestLayout.minimumHitTarget,
         height: CrestLayout.minimumHitTarget
     )
+    /// How far past the control its presses reach, the button's and its
+    /// menu's meeting where they do.
+    var pressReach = EdgeInsets()
     var symbolPointSize = BrowserChromeSymbolLabel.defaultPointSize
     /// What the button says as the pointer rests on it where its shell names
     /// the keys the person set, or nil for its name and first keys.
@@ -46,7 +49,13 @@ struct BrowserReloadControl: View {
                     feedbackDidComplete: finishReloadFeedback
                 )
             }
-            .buttonStyle(CrestChromeButtonStyle(controlSize: reloadControlSize))
+            .buttonStyle(
+                CrestChromeButtonStyle(
+                    controlSize: reloadControlSize,
+                    pressReach: EdgeInsets(
+                        top: pressReach.top, leading: pressReach.leading, bottom: pressReach.bottom,
+                        trailing: isDeveloperMode ? 0 : pressReach.trailing))
+            )
             .accessibilityLabel(isLoading ? "Stop" : "Reload")
             .accessibilityIdentifier("reload-control")
             .help(help.map { Text(verbatim: $0) } ?? (isLoading ? Text("Stop") : Text("Reload (⌘R)")))
@@ -85,7 +94,12 @@ struct BrowserReloadControl: View {
                 .crestMenuActionLabelStyle()
                 .menuIndicator(.hidden)
                 .menuStyle(.button)
-                .buttonStyle(CrestChromeButtonStyle(controlSize: menuControlSize))
+                .buttonStyle(
+                    CrestChromeButtonStyle(
+                        controlSize: menuControlSize,
+                        pressReach: EdgeInsets(
+                            top: pressReach.top, leading: 0, bottom: pressReach.bottom, trailing: pressReach.trailing))
+                )
                 .accessibilityLabel("Reload options")
                 .accessibilityIdentifier("developer-reload-menu")
                 .help("Reload Options")

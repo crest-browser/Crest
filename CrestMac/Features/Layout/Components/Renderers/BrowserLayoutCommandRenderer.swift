@@ -6,7 +6,8 @@ import SwiftUI
 /// new files piling on Downloads and the Library. In the editor a button
 /// draws its glyph where it stands, which does nothing of its own there, or
 /// a picture of what it shows. One whose command a later Crest added keeps
-/// its cell, empty.
+/// its cell, empty. A group draws each of its buttons so
+/// (``BrowserLayoutActionGroup``).
 struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayoutCommandDrawing {
     // MARK: - Variables
 
@@ -26,7 +27,9 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     // MARK: - Actions - Presentation
 
     var body: some View {
-        if let command = part.command {
+        if slot.piece.isGroup {
+            BrowserLayoutActionGroup(slot: slot)
+        } else if let command = part.command {
             command.drawn(by: self)
         } else if context.isInEditor {
             controlPicture(glyphSize: nil)
@@ -145,7 +148,9 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
 
     func extensions(_ command: BrowserCommand) -> some View {
         live(command) {
-            BrowserLayoutExtensionsButton(context: context, form: form, plate: plate, help: action(for: command).help)
+            BrowserLayoutExtensionsButton(
+                context: context, form: form, plate: plate, pressReach: slot.pressReach(),
+                help: action(for: command).help)
         }
     }
 
@@ -182,13 +187,13 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
             direction: direction, port: navigationPort, metrics: metrics, help: help
         )
         .labelStyle(.iconOnly)
-        .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
+        .buttonStyle(CrestChromeButtonStyle(controlSize: plate, pressReach: slot.pressReach()))
     }
 
     /// Whether the page Reload acts on is a local one, whose reload offers a
-    /// menu.
+    /// menu, where its column has room for one.
     private var isDeveloperMode: Bool {
-        navigationPort.activeURL()?.isLocalDevelopmentAddress == true
+        plate.width >= BrowserLayoutPlan.unit && navigationPort.activeURL()?.isLocalDevelopmentAddress == true
     }
 
     private func reloadControl(help: String) -> some View {
@@ -205,12 +210,22 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
             reloadControlSize: isDeveloperMode
                 ? CGSize(width: max(0, plate.width - metrics.reloadMenuControlSize.width), height: plate.height)
                 : plate,
-            menuControlSize: metrics.reloadMenuControlSize,
+            menuControlSize: CGSize(
+                width: metrics.reloadMenuControlSize.width,
+                height: min(metrics.reloadMenuControlSize.height, plate.height)),
+            pressReach: slot.pressReach(),
             symbolPointSize: metrics.reloadSymbolPointSize,
             help: help
         )
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
+    }
+
+    /// How large the Site Controls' button stands: the field's own, or as
+    /// much of it as its cell in a group has room for.
+    private var siteControlSize: CGSize {
+        let size = BrowserSiteControlMetrics.triggerSize
+        return CGSize(width: min(size.width, plate.width), height: min(size.height, plate.height))
     }
 
     /// The Site Controls of the page a site's request waits on, or else of the
@@ -220,7 +235,8 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         if context.isBeside, context.showsSite {
             // Beside the shown page they only draw, as nothing asks from
             // there.
-            BrowserSiteControlTrigger(isPresented: .constant(false), blockedPopupNotice: nil)
+            BrowserSiteControlTrigger(
+                isPresented: .constant(false), blockedPopupNotice: nil, size: siteControlSize)
         } else if !context.isBeside, let space = model.browser.shownSpace, let page = model.pages.promptPage,
             page.live.displayURL != nil,
             !model.browser.isDeleting(space.id)
@@ -234,7 +250,8 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
                     },
                     // In a bar that hides, the field asks instead, where
                     // one stands to.
-                    presentsRequests: context.plan.siteRoute == nil || context.plan.asksFrom(slot.piece))
+                    presentsRequests: context.plan.siteRoute == nil || context.plan.asksFrom(slot.piece)),
+                size: siteControlSize, pressReach: slot.pressReach(past: siteControlSize)
             )
             // A new page to ask for makes a new control, so the popover open
             // for one page never shows another's.
@@ -258,7 +275,8 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         return
             button
             .labelStyle(.iconOnly)
-            .buttonStyle(CrestChromeButtonStyle(controlSize: plate, isSelected: action.isOn))
+            .buttonStyle(
+                CrestChromeButtonStyle(controlSize: plate, isSelected: action.isOn, pressReach: slot.pressReach()))
     }
 
     // MARK: - Actions - Outside a Piece

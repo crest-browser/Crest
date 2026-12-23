@@ -39,8 +39,10 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
         let painter = BrowserLayoutEditorCanvas.Painter(
             piece: { drawing, plan in
                 BrowserLayoutEditorPieceContent(
-                    piece: drawing.piece, form: drawing.form, line: drawing.line, laidOut: drawing.laidOut,
-                    carried: drawing.carried, context: pieces.planned(plan), session: session, environment: environment)
+                    piece: drawing.piece, form: drawing.form, line: drawing.line, lines: drawing.lines,
+                    band: drawing.band,
+                    laidOut: drawing.laidOut, carried: drawing.carried, context: pieces.planned(plan), session: session,
+                    environment: environment)
             },
             badge: { BrowserLayoutEditorRemoveBadge() },
             caption: { BrowserLayoutEditorProblemCaption(message: $0, environment: environment) },

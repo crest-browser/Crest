@@ -60,6 +60,13 @@ struct BrowserLayoutGrid: Equatable, Sendable {
         self.gap = gap
     }
 
+    /// The columns a piece `width` wide that takes `columns` of them stands
+    /// in, at the person's spacing.
+    @MainActor init(piece width: CGFloat, across columns: Int) {
+        let gap = Self.spacedGap
+        self.init(column: (width - CGFloat(columns - 1) * gap) / CGFloat(max(1, columns)), gap: gap)
+    }
+
     /// The columns a side `width` wide holds at the person's spacing.
     @MainActor init(width: CGFloat) {
         self.init(width: width, gap: Self.spacedGap)
@@ -92,6 +99,30 @@ struct BrowserLayoutGrid: Equatable, Sendable {
     }
 }
 
+/// The band a run of buttons stands in: how deep it is across the run, all of
+/// which a button's press reaches over, and whether it is one of a bar's two
+/// rows, which holds no buttons one over another.
+struct BrowserLayoutBand: Equatable, Sendable {
+    // MARK: - Static Variables
+
+    /// Nowhere a press reaches past its button.
+    static let none = BrowserLayoutBand(depth: 0)
+
+    // MARK: - Variables
+
+    let depth: CGFloat
+    var sharesBar = false
+
+    // MARK: - Actions - Making
+
+    /// The band of a bar's row where the bar stands `rows` of them.
+    static func row(of rows: Int) -> BrowserLayoutBand {
+        rows > 1
+            ? BrowserLayoutBand(depth: CGFloat(LayoutEdge.barRowPitch), sharesBar: true)
+            : BrowserLayoutBand(depth: BrowserLayoutPlan.titleBarHeight)
+    }
+}
+
 // MARK: - Environment
 
 extension EnvironmentValues {
@@ -103,4 +134,6 @@ extension EnvironmentValues {
     @Entry var browserLayoutColumns: Int?
     /// Whether the piece here takes both rows of a two-row bar.
     @Entry var browserLayoutSpansRows = false
+    /// The band the run of the pieces here stands in.
+    @Entry var browserLayoutBand = BrowserLayoutBand.none
 }

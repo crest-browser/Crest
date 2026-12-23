@@ -15,7 +15,7 @@ final class BrowserLayoutEditorPieceMenu: NSMenu {
     init(placement: BrowserLayoutEditorFrames.Placement, session: BrowserLayoutEditorSession) {
         super.init(title: "")
         let piece = placement.piece
-        if piece.kind.controlUnits == nil, let span = placement.span {
+        if let span = placement.span {
             if span.grows {
                 let isAcross = placement.form.isAcross
                 add(

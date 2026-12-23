@@ -19,6 +19,7 @@ struct BrowserLayoutBarLead: View {
                 BrowserLayoutPieceView(piece: piece, form: .bar, context: context)
             }
         }
+        .environment(\.browserLayoutBand, .row(of: bar.lines.count))
         .frame(height: BrowserLayoutPlan.fieldHeight)
         .modifier(BrowserLayoutTitleLine(isOn: bar.region.edge == .top, band: BrowserLayoutPlan.titleBarHeight))
         .padding(.leading, BrowserLayoutGrid.inset)

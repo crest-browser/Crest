@@ -133,7 +133,7 @@ struct BrowserLayoutPlan {
     /// Whether `piece` takes both rows of a two-row bar, as a piece with a
     /// form for that does at that breadth.
     nonisolated static func spansRows(_ piece: LayoutPiece) -> Bool {
-        piece.kind.spansBarRows && piece.breadth == LayoutEdge.maximumBarRows
+        (piece.kind.spansBarRows || piece.isGroup) && piece.breadth == LayoutEdge.maximumBarRows
     }
 
     // MARK: - Variables
@@ -144,6 +144,9 @@ struct BrowserLayoutPlan {
     /// The pieces a row's More menu has a row for once the row folds them
     /// away, as the core names them.
     let offeredInMore: [UUID]
+    /// The pieces that may take both rows of a two-row bar, as the core
+    /// names them.
+    let maySpanRows: [UUID]
     /// The bars that always show, whatever their regions say of hiding, as
     /// the core names them.
     let keptShown: [LayoutEdge]
@@ -195,6 +198,7 @@ struct BrowserLayoutPlan {
         let description = try? CrestCore.answer(DescribeLayout(layout: layout))
         keptInView = description?.keptInView ?? []
         offeredInMore = description?.offeredInMore ?? []
+        maySpanRows = description?.maySpanRows ?? []
         keptShown = description?.keptShown ?? []
         showsSpaceTitle = description?.showsSpaceTitle ?? true
         let sides = layout.regions.filter { $0.edge.isSide && $0.extent > 0 }.map { Side(region: $0, core: nil) }
@@ -319,7 +323,7 @@ struct BrowserLayoutPlan {
     /// none.
     @MainActor func topLeadWidth(on grid: BrowserLayoutGrid) -> CGFloat {
         guard let lead = top?.lead, !lead.isEmpty else { return 0 }
-        let spans = lead.map { grid.span($0.kind.controlUnits ?? max(1, Int($0.units))) }
+        let spans = lead.map { grid.span($0.controlColumns ?? max(1, Int($0.units))) }
         return BrowserLayoutGrid.inset + spans.reduce(0, +) + grid.gap * CGFloat(spans.count)
     }
 
@@ -453,7 +457,7 @@ struct BrowserLayoutPlan {
     /// ask from stands in it.
     var sidebarHoldsSiteRoute: Bool {
         guard let primary, let siteRoute else { return false }
-        return primary.region.items.flatMap(Self.pieces).contains { $0.id == siteRoute }
+        return primary.region.items.flatMap(Self.pieces).contains { $0.includes(siteRoute) }
     }
 
     /// Whether the layout places `part` anywhere, a button the address field
@@ -462,7 +466,8 @@ struct BrowserLayoutPlan {
         let items = layout.regions.flatMap(\.items) + layout.corners.flatMap(\.items)
         return items.contains { item in
             Self.pieces(in: item).contains { piece in
-                piece.part == part || heldButtons(of: piece).contains { $0.part == part }
+                piece.part == part || piece.buttons.contains { $0.part == part }
+                    || heldButtons(of: piece).contains { $0.part == part }
             }
         }
     }

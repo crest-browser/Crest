@@ -10,6 +10,8 @@ struct BrowserLayoutExtensionsButton: View {
     let form: BrowserLayoutPieceForm
     /// The plate the button fills.
     let plate: CGSize
+    /// How far past it the button's presses reach.
+    let pressReach: EdgeInsets
     /// What it says as the pointer rests on it.
     let help: String
 
@@ -28,7 +30,10 @@ struct BrowserLayoutExtensionsButton: View {
         .labelStyle(.iconOnly)
         .font(form.isHeld ? .system(size: BrowserTabTrailingControlMetrics.pointer.glyphSize, weight: .medium) : nil)
         .foregroundStyle(form.isHeld ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-        .buttonStyle(CrestChromeButtonStyle(controlSize: plate, isSelected: presentation.phase.isListed))
+        .buttonStyle(
+            CrestChromeButtonStyle(
+                controlSize: plate, isSelected: presentation.phase.isListed, pressReach: pressReach)
+        )
         .help(Text(verbatim: help))
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)

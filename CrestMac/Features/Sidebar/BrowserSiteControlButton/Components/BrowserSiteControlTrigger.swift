@@ -6,6 +6,9 @@ struct BrowserSiteControlTrigger: View {
     /// Whether a permission request waits on the person, which the dot
     /// shows as a blocked pop-up does.
     var waitsOnPermission = false
+    var size = BrowserSiteControlMetrics.triggerSize
+    /// How far past the button its presses reach.
+    var pressReach = EdgeInsets()
 
     /// Whether something waits on the person under Site Controls' actions.
     private var waits: Bool {
@@ -35,17 +38,10 @@ struct BrowserSiteControlTrigger: View {
                         .accessibilityHidden(true)
                 }
             }
-            .frame(
-                width: BrowserSiteControlMetrics.triggerSize.width,
-                height: BrowserSiteControlMetrics.triggerSize.height
-            )
+            .frame(width: size.width, height: size.height)
             .contentShape(.rect)
         }
-        .buttonStyle(
-            CrestChromeButtonStyle(
-                controlSize: BrowserSiteControlMetrics.triggerSize
-            )
-        )
+        .buttonStyle(CrestChromeButtonStyle(controlSize: size, pressReach: pressReach))
         .foregroundStyle(waits ? CrestColor.warning : Color.secondary)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityHint(accessibilityHint)

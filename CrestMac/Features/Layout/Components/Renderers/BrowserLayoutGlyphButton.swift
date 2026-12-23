@@ -26,7 +26,10 @@ struct BrowserLayoutGlyphButton: View {
                     ? .system(size: BrowserTabTrailingControlMetrics.pointer.glyphSize, weight: .medium) : nil
             )
             .foregroundStyle(slot.form.isHeld ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-            .buttonStyle(CrestChromeButtonStyle(controlSize: slot.plate, isSelected: isSelected))
+            .buttonStyle(
+                CrestChromeButtonStyle(
+                    controlSize: slot.plate, isSelected: isSelected, pressReach: slot.pressReach())
+            )
             .help(Text(verbatim: help))
     }
 }

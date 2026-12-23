@@ -83,6 +83,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let piece: LayoutPiece
         let form: BrowserLayoutPieceForm
         let line: BrowserLayoutGrid?
+        /// How many of a bar's rows it stands across, and the band it stands
+        /// in.
+        let lines: Int
+        let band: BrowserLayoutBand
         /// The size the piece lays itself out at, scaled down to fit the
         /// cell, or nil for the cell's own.
         let laidOut: CGSize?
@@ -90,9 +94,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         /// Whether the open tabs stand under the Space's title, which another
         /// piece naming the Space may hide.
         let showsSpaceTitle: Bool
-        /// The button carried out of or into a field, which the field leaves
-        /// a gap for.
-        let carried: UUID?
+        /// The buttons carried out of or into a field or a group, which it
+        /// leaves a gap for.
+        let carried: Set<UUID>
     }
 
     /// A press on a piece, before it moves far enough to pick the piece up.
@@ -101,9 +105,12 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         /// holds.
         let id: UUID
         let point: CGPoint
-        /// The button an address field holds under the press, which a drag
-        /// lifts out of the field rather than the field.
+        /// The button an address field holds under the press, or one of the
+        /// picked group's, which a drag lifts out rather than the piece.
         var held: LayoutPiece?
+        /// The button of a group under the press, which a click picks in the
+        /// group's settings.
+        var button: UUID?
     }
 
     // MARK: - Static Variables
@@ -403,8 +410,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             let id = placement.piece.id
             shown.insert(id)
             let cell = cell(
-                for: placement.piece, form: placement.form, line: placement.line, in: measure.plan, painter: painter,
-                redraws: redraws)
+                for: placement.piece, form: placement.form, line: placement.line, lines: placement.lines,
+                band: placement.band, in: measure.plan, painter: painter, redraws: redraws)
             // While a piece is carried or sized, what each piece draws keeps
             // its size, so nothing in it is laid out again as it moves; one
             // whose edge follows its grabber lays out every row it shows,
@@ -456,30 +463,37 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// again only when what it draws changes.
     func cell(
         for piece: LayoutPiece, form: BrowserLayoutPieceForm, line: BrowserLayoutGrid? = nil,
-        laidOut: CGSize? = nil, in plan: BrowserLayoutPlan, painter: Painter, redraws: Bool
+        lines: Int = 1, band: BrowserLayoutBand = .none, laidOut: CGSize? = nil, in plan: BrowserLayoutPlan,
+        painter: Painter, redraws: Bool
     ) -> PieceCell {
         let drawing = Drawing(
-            piece: piece, form: form, line: line, laidOut: laidOut,
+            piece: piece, form: form, line: line, lines: lines, band: band, laidOut: laidOut,
             followsPinnedTabs: piece.kind.role.countsTabRows && plan.followsPinnedTabs(piece),
             showsSpaceTitle: piece.kind.role.countsTabRows && plan.showsSpaceTitle,
-            carried: piece.kind.holdsButtons ? session.drag?.piece.id : nil)
+            carried: piece.kind.holdsButtons || piece.isGroup ? session.drag?.carried(in: piece) ?? [] : [])
         if let cell = cells[piece.id] {
             if redraws || drawn[piece.id] != drawing {
                 cell.show(painter.piece(drawing, plan))
                 cell.round(Self.plateRadius(of: piece.kind, in: form))
+                cell.clipsContent = Self.clipsContent(of: piece)
                 drawn[piece.id] = drawing
             }
             return cell
         }
         let cell = PieceCell(content: painter.piece(drawing, plan), plateInset: Self.plateInset)
         cell.round(Self.plateRadius(of: piece.kind, in: form))
-        // A button new files pile on draws their count over its corner, as
-        // the sidebar draws it.
-        cell.clipsContent = piece.part.command?.button?.view.carriesNewFiles != true
+        cell.clipsContent = Self.clipsContent(of: piece)
         cell.direction = layerDirection
         cells[piece.id] = cell
         drawn[piece.id] = drawing
         return cell
+    }
+
+    /// Whether `piece` draws nothing past its plate: any but a button new files
+    /// pile on, which draws their count over its corner, as the sidebar
+    /// draws it.
+    private static func clipsContent(of piece: LayoutPiece) -> Bool {
+        !piece.buttons.contains { $0.part.command?.button?.view.carriesNewFiles == true }
     }
 
     /// The corners of the plate under `kind` in `form`: round the tiles of
@@ -509,11 +523,13 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let laidOut = showsSample ? scene.samples.columnSize(of: drag.piece.kind) : nil
         let cell = cell(
             for: showsSample ? BrowserLayoutComponentSamples.columnPiece(like: drag.piece) : drag.piece,
-            form: showsSample ? .column : placement?.form ?? .bar, line: placement?.line, laidOut: laidOut,
+            form: showsSample ? .column : placement?.form ?? .bar, line: placement?.line, lines: placement?.lines ?? 1,
+            band: placement?.band ?? .none, laidOut: laidOut,
             in: measure.plan, painter: painter, redraws: false)
         cell.holdsContent = false
         let size =
-            laidOut.map(Self.fittedSize) ?? Self.carriedSize(placement?.frame.size ?? restingSize(of: drag.piece))
+            laidOut.map(Self.fittedSize)
+            ?? Self.carriedSize(placement?.frame.size ?? restingSize(of: drag.piece, in: measure))
         let frame = carriedFrame(size, under: session.pointer, grab: drag.grab)
         cell.layer?.zPosition = Depth.carried
         if cell.superview == nil {
@@ -533,15 +549,20 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         cell.ring(nil)
         placeCaption(problem?.message, painter: painter)
         placeLanding(
-            problem == nil && drag.target != nil ? landingFrame(of: drag.piece.id, in: measure) : nil, scene: scene,
+            problem == nil && drag.target != nil ? landingFrame(of: drag.piece, in: measure) : nil, scene: scene,
             painter: painter)
     }
 
-    /// Where the carried piece `id` would land in `measure`: its plate, or
-    /// the gap a field opens for a button carried into it.
-    private func landingFrame(of id: UUID, in measure: Measure) -> CGRect? {
+    /// Where the carried `piece` would land in `measure`: its plate, or the
+    /// gap a field or a group opens for a button carried into it.
+    private func landingFrame(of piece: LayoutPiece, in measure: Measure) -> CGRect? {
+        let id = piece.id
         if let placement = measure.frames.placement(of: id) {
             return placement.frame.shrunk(by: Self.plateInset)
+        }
+        let joined = (piece.actions?.cells ?? []).compactMap { measure.frames.button($0.id) }
+        if let first = joined.first {
+            return joined.dropFirst().reduce(first) { $0.union($1) }
         }
         for field in measure.frames.placements where field.piece.kind.holdsButtons {
             if let button = measure.frames.heldButtons(of: field, in: measure.plan).first(where: { $0.held.id == id }) {
@@ -620,9 +641,11 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     /// The size `piece` rests at across a bar, which it takes while carried
     /// where it would land nowhere.
-    private func restingSize(of piece: LayoutPiece) -> CGSize {
-        let units = piece.kind.controlUnits ?? piece.kind.bar?.standard ?? piece.units
-        return CGSize(width: BrowserLayoutGrid.standard.span(max(1, Int(units))), height: BrowserLayoutPlan.unit)
+    private func restingSize(of piece: LayoutPiece, in measure: Measure) -> CGSize {
+        let units = piece.controlColumns ?? piece.kind.bar?.standard ?? piece.units
+        return CGSize(
+            width: BrowserLayoutGrid.standard.span(max(1, Int(units))),
+            height: measure.frames.height(of: piece, form: .bar))
     }
 
     /// `size`, cut to no wider or taller than a carried piece draws under
@@ -697,11 +720,17 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         if let measure, let hit = measure.frames.heldButton(at: point, in: measure.plan) {
             press = Press(
                 id: hit.field.piece.id, point: point,
-                held: hit.held.part.unsized(id: hit.held.id, hides: hit.held.hides))
+                held: hit.held.part.unsized(id: hit.held.id, hides: hit.held.hides), button: hit.held.id)
             return
         }
-        guard let placement = measure?.frames.placement(at: point) else { return }
-        press = Press(id: placement.piece.id, point: point)
+        guard let frames = measure?.frames, let placement = frames.placement(at: point) else { return }
+        let button = frames.buttons(of: placement).first { $0.frame.contains(point) }?.button
+        // A drag moves a group whole, and once the group is picked, takes the
+        // button under it out.
+        let taken = scene.selection == placement.piece.id && button?.part.command != nil ? button : nil
+        press = Press(
+            id: placement.piece.id, point: point,
+            held: taken.map { $0.part.unsized(id: UUID(), cellID: $0.id, hides: $0.hides) }, button: button?.id)
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -729,7 +758,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     override func mouseUp(with event: NSEvent) {
         // A press that never lifted its piece picks it.
-        if let press, session.drag == nil { session.selected = .piece(press.id) }
+        if let press, session.drag == nil { session.pick(press.button ?? press.id) }
         press = nil
         if sharing != nil {
             sharing = nil
@@ -792,7 +821,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         _ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?
     ) -> String {
         guard let placement = measure?.frames.placement(at: read(point)) else { return "" }
-        return String(localized: placement.piece.part.title)
+        return String(localized: placement.piece.title)
     }
 
     private func location(of event: NSEvent) -> CGPoint {

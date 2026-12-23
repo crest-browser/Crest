@@ -16,6 +16,7 @@ struct BrowserLayoutCornerView: View {
         let row = BrowserLayoutPlan.row(of: corner)
         BrowserLayoutRow(row: row, form: .bar, context: context)
             .frame(height: BrowserLayoutPlan.fieldHeight)
+            .environment(\.browserLayoutBand, .row(of: 1))
             .modifier(BrowserLayoutTitleLine(isOn: isTop, band: BrowserLayoutPlan.titleBarHeight))
             .padding(.horizontal, BrowserLayoutGrid.inset)
             .padding(.vertical, BrowserLayoutPlan.barRowInset)

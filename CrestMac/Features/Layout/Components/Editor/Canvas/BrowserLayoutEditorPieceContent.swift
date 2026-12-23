@@ -12,13 +12,17 @@ struct BrowserLayoutEditorPieceContent: View {
     let form: BrowserLayoutPieceForm
     /// The columns of the row the piece stands across, nil anywhere else.
     let line: BrowserLayoutGrid?
+    /// How many of a bar's rows the piece stands across.
+    let lines: Int
+    /// The band the piece stands in.
+    let band: BrowserLayoutBand
     /// The size the piece lays itself out at, scaled down whole to fit the
     /// cell, as a picture of it carried under the pointer is; nil, the
     /// cell's own size.
     var laidOut: CGSize?
-    /// The button carried out of or into a field, which a field leaves a
-    /// gap for. Handed in, so the field draws again the moment it changes.
-    var carried: UUID?
+    /// The buttons carried out of or into a field or a group, which it leaves
+    /// a gap for. Handed in, so the piece draws again the moment they change.
+    var carried: Set<UUID> = []
     /// What the piece draws from, outside the editor's own editing.
     let context: BrowserLayoutPieceContext
     let session: BrowserLayoutEditorSession
@@ -35,19 +39,15 @@ struct BrowserLayoutEditorPieceContent: View {
                 .frame(width: size.width, height: size.height)
                 // The cell is as wide as the piece's columns where it stands.
                 .environment(\.browserLayoutGrid, grid(across: size.width))
-                // A cell taller than a row's field stands across both rows
-                // of its bar.
-                .environment(
-                    \.browserLayoutSpansRows,
-                    form.isAcross && size.height > BrowserLayoutPlan.fieldHeight + CrestLayout.hairline
-                )
+                .environment(\.browserLayoutSpansRows, form.isAcross && lines > 1)
+                .environment(\.browserLayoutBand, band)
                 .scaleEffect(scale)
                 .frame(width: proxy.size.width, height: proxy.size.height)
-                .modifier(BrowserLayoutEditorHidingMark(isOn: piece.hides))
+                .modifier(BrowserLayoutEditorHidingMark(isOn: piece.hides && !piece.isGroup))
         }
         .allowsHitTesting(false)
         .environment(\.browserLayoutIsPicture, true)
-        .environment(\.browserLayoutCarriedPiece, carried)
+        .environment(\.browserLayoutCarried, carried)
         .modifier(
             SpaceForegroundBlend(
                 spaces: context.sidebar.availableSpaces, selectedSpaceID: context.model.browser.selectedSpaceID)
@@ -56,7 +56,7 @@ struct BrowserLayoutEditorPieceContent: View {
             SpacePagerColorScheme(spaces: context.sidebar.availableSpaces, shown: context.model.browser.shownSpace)
         )
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(piece.part.title))
+        .accessibilityLabel(Text(piece.title))
         .accessibilityValue(piece.hides ? Text(BrowserLayoutActionSettings.title) : Text(""))
         .accessibilityAddTraits(session.selection == piece.id ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { session.selected = .piece(piece.id) }
@@ -76,8 +76,7 @@ struct BrowserLayoutEditorPieceContent: View {
     /// there take the cells the piece is given; a standard sidebar's
     /// elsewhere.
     private func grid(across width: CGFloat) -> BrowserLayoutGrid {
-        let gap = BrowserLayoutGrid.spacedGap
-        guard form.isAcross, let units = piece.kind.controlUnits, units > 0 else { return line ?? .standard }
-        return BrowserLayoutGrid(column: (width - CGFloat(units - 1) * gap) / CGFloat(units), gap: gap)
+        guard form.isAcross, let columns = piece.controlColumns else { return line ?? .standard }
+        return BrowserLayoutGrid(piece: width, across: columns)
     }
 }

@@ -19,10 +19,17 @@ struct BrowserLayoutRowOverflow: View {
 
     @Environment(\.browserWindowCommands) private var windowCommands
     @Environment(\.browserLayoutGrid) private var grid
+    @Environment(\.browserLayoutHiddenButtons) private var hiddenButtons
 
-    /// The folded pieces the menu has a row for.
+    /// The folded pieces the menu has a row for, a group's buttons each with
+    /// one of their own: those that work from a menu and aren't left out.
     private var acting: [LayoutPiece] {
-        folded.filter { context.plan.offeredInMore.contains($0.id) }
+        folded.filter { context.plan.offeredInMore.contains($0.id) }.flatMap { piece in
+            guard piece.isGroup else { return [piece] }
+            return piece.buttons.filter { button in
+                button.part.command?.button?.view.worksFromMenu == true && hiddenButtons?.leavesOut(button) != true
+            }
+        }
     }
 
     // MARK: - Actions - Presentation

@@ -18,6 +18,9 @@ struct BrowserSiteControlButton: View {
     // MARK: - Variables
 
     let configuration: BrowserSiteControlConfiguration
+    var size = BrowserSiteControlMetrics.triggerSize
+    /// How far past the button its presses reach.
+    var pressReach = EdgeInsets()
 
     @State private var isPresented = false
     @State private var presence = Presence()
@@ -34,7 +37,9 @@ struct BrowserSiteControlButton: View {
         BrowserSiteControlTrigger(
             isPresented: presentationBinding,
             blockedPopupNotice: configuration.page.blockedPopupNotice,
-            waitsOnPermission: configuration.page.sitePermissionRequests.current != nil
+            waitsOnPermission: configuration.page.sitePermissionRequests.current != nil,
+            size: size,
+            pressReach: pressReach
         )
         .crestPopover(isPresented: presentationBinding, arrowEdge: opening.edge == nil ? .top : opening.openingEdge) {
             if let model {

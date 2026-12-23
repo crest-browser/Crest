@@ -23,6 +23,13 @@ final class BrowserLayoutHiddenButtons {
     /// How the run's pieces move as it takes its new shape.
     @ObservationIgnored var animation: Animation?
 
+    // MARK: - Actions - Reading
+
+    /// Whether `piece` is out of the run now: each button it is.
+    func leavesOut(_ piece: LayoutPiece) -> Bool {
+        piece.hides && piece.buttons.allSatisfy { ids.contains($0.id) }
+    }
+
     // MARK: - Actions - Hiding
 
     /// Leaves `ids` out: at once as the run first shows, and from then on

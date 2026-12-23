@@ -42,6 +42,9 @@ struct BrowserLayoutSideItem: View {
                 }
             }
             .frame(maxWidth: .infinity)
+            .environment(
+                \.browserLayoutBand,
+                BrowserLayoutBand(depth: min(CGFloat(side.region.extent), CGFloat(LayoutEdge.railMaximumWidth))))
         } else {
             BrowserLayoutRow(row: row, form: .row, context: context)
                 .frame(height: BrowserLayoutPlan.fieldHeight)
@@ -49,6 +52,7 @@ struct BrowserLayoutSideItem: View {
                 .modifier(BrowserLayoutTitleLine(isOn: isTitleRow, band: BrowserLayoutPlan.rowHeight))
                 .padding(.horizontal, BrowserLayoutGrid.inset)
                 .frame(height: BrowserLayoutPlan.rowHeight)
+                .environment(\.browserLayoutBand, BrowserLayoutBand(depth: BrowserLayoutPlan.rowHeight))
                 // The room round the row moves the window as the row does.
                 .background { BrowserLayoutChromeSurface(isInEditor: context.isInEditor) }
         }

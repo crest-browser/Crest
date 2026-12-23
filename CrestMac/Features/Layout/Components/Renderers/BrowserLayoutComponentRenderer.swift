@@ -22,6 +22,40 @@ struct BrowserLayoutComponentSlot {
     let columns: Int
     /// Whether the piece takes both rows of a two-row bar.
     let spansRows: Bool
+    /// Where each button the piece is stands and takes a press, in order,
+    /// without those its run leaves out.
+    let places: [LayoutActionPlace]
+
+    // MARK: - Actions - Buttons
+
+    /// The buttons the piece draws, each with where it stands in the piece.
+    var buttons: [(button: LayoutPiece, place: LayoutActionPlace)] {
+        let buttons = piece.buttons
+        guard piece.isGroup else { return Array(zip(buttons, places)) }
+        return places.compactMap { place in buttons.first { $0.id == place.cellID }.map { ($0, place) } }
+    }
+
+    /// The slot of one `button` of a group, standing where `place` puts it.
+    func holding(_ button: LayoutPiece, at place: LayoutActionPlace) -> BrowserLayoutComponentSlot {
+        BrowserLayoutComponentSlot(
+            piece: button, form: form, context: context, grid: grid,
+            plate: CGSize(width: place.frame.width, height: place.frame.height), lines: lines, columns: columns,
+            spansRows: spansRows, places: [place])
+    }
+
+    /// How far past what the piece's button draws, `size` large in the middle
+    /// of its plate, its presses reach: halfway to the button beside it, and
+    /// to the edges of the band it stands in. Nil `size` fills the plate.
+    func pressReach(past size: CGSize? = nil) -> EdgeInsets {
+        guard let place = places.first, places.count == 1 else { return EdgeInsets() }
+        let across = size.map { max(0, plate.width - $0.width) / 2 } ?? 0
+        let down = size.map { max(0, plate.height - $0.height) / 2 } ?? 0
+        let (frame, press) = (place.frame, place.press)
+        return EdgeInsets(
+            top: CGFloat(frame.y - press.y) + down, leading: CGFloat(frame.x - press.x) + across,
+            bottom: CGFloat(press.y + press.height - frame.y - frame.height) + down,
+            trailing: CGFloat(press.x + press.width - frame.x - frame.width) + across)
+    }
 }
 
 /// A piece a row folded into its More menu: what it is, the window its row

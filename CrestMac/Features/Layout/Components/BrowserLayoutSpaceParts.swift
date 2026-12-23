@@ -86,7 +86,7 @@ extension EnvironmentValues {
     /// Whether what draws here is the layout editor's picture of a piece,
     /// which stands for it and answers no pointer.
     @Entry var browserLayoutIsPicture = false
-    /// The piece the layout editor carries, which a field it was carried out
-    /// of or into leaves a gap for.
-    @Entry var browserLayoutCarriedPiece: UUID?
+    /// The piece the layout editor carries and the buttons it is, which a
+    /// field or a group they were carried out of or into leaves a gap for.
+    @Entry var browserLayoutCarried: Set<UUID> = []
 }

@@ -16,6 +16,7 @@ struct BrowserLayoutPieceView: View {
     @Environment(\.browserLayoutGrid) private var grid
     @Environment(\.browserLayoutColumns) private var columns
     @Environment(\.browserLayoutSpansRows) private var spansRows
+    @Environment(\.browserLayoutBand) private var band
     @Environment(\.browserLayoutHiddenButtons) private var hiddenButtons
 
     private var model: BrowserRootModel { context.model }
@@ -26,11 +27,11 @@ struct BrowserLayoutPieceView: View {
     var body: some View {
         // A widget across a bar or down a rail shows only while it has
         // something to show, and keeps no room while it hasn't. Nor does a
-        // button its run leaves out.
+        // button its run leaves out, or a group it leaves out whole.
         if !isAbsentWidget, !isLeftOut {
             let reach = pinReach
             if reach != 0 {
-                sized(sizing(reachingPins: reach))
+                sized(by: facts(reachingPins: reach))
                     .transition(
                         piece.hides ? .scale(scale: CrestMotion.entranceScale).combined(with: .opacity) : .opacity)
             }
@@ -39,18 +40,30 @@ struct BrowserLayoutPieceView: View {
 
     /// Whether the piece is a button its run leaves out while it can't run.
     private var isLeftOut: Bool {
-        piece.hides && !context.isInEditor && hiddenButtons?.ids.contains(piece.id) == true
+        !context.isInEditor && hiddenButtons?.leavesOut(piece) == true
     }
 
     /// The piece as its role's renderer draws it, and in the editor as it
     /// stands in for what it shows, within the slot it gives: the piece, where
-    /// it stands, and what `sizing` gives a control's plate and its pins'
-    /// lines.
-    private func content(_ sizing: LayoutPieceSizing) -> some View {
+    /// it stands, what `sizing` gives a control's plate and its pins' lines,
+    /// and where `facts` have the core place its buttons.
+    private func content(_ sizing: LayoutPieceSizing, by facts: LayoutSizingFacts) -> some View {
         BrowserLayoutComponentRegistry(
             slot: BrowserLayoutComponentSlot(
                 piece: piece, form: form, context: context, grid: grid, plate: plate(sizing), lines: lines,
-                columns: columns ?? grid.count, spansRows: spansRows))
+                columns: columns ?? grid.count, spansRows: spansRows, places: places(by: facts)))
+    }
+
+    /// Where each button the piece is stands and takes a press, as the core
+    /// places them where `facts` say the piece draws, without those its run
+    /// leaves out. None for a piece that is no button, or one a field holds.
+    private func places(by facts: LayoutSizingFacts) -> [LayoutActionPlace] {
+        guard piece.actions != nil, !form.isHeld else { return [] }
+        let hidden = context.isInEditor ? [] : hiddenButtons?.ids ?? []
+        let query = PlaceActions(
+            piece: piece, facts: facts, hidden: piece.buttons.map(\.id).filter(hidden.contains),
+            band: Double(band.depth))
+        return (try? model.browser.core.query(query))?.places ?? []
     }
 
     /// Whether the piece is a widget across a bar or down a rail with
@@ -66,10 +79,11 @@ struct BrowserLayoutPieceView: View {
     /// units across its row as wide as they reach, and down a rail, or a
     /// side in the editor, as tall as they reach, or shorter where its side
     /// runs short.
-    private func sized(_ sizing: LayoutPieceSizing) -> some View {
+    private func sized(by facts: LayoutSizingFacts) -> some View {
+        let sizing = sizing(by: facts)
         let unitsWidth = sizing.unitsWidth.map { CGFloat($0) }
         let unitsHeight = sizing.unitsHeight.map { CGFloat($0) }
-        return content(sizing)
+        return content(sizing, by: facts)
             .frame(
                 width: unitsWidth == nil ? sizing.fixedWidth.map { CGFloat($0) } : nil,
                 height: sizing.fixedHeight.map { CGFloat($0) }
@@ -84,15 +98,20 @@ struct BrowserLayoutPieceView: View {
     /// the core: the width and height it stands at, or those its units
     /// reach while there is room and the least it gives way to, and whether
     /// it takes what its row or its column leaves.
-    private func sizing(reachingPins pinReach: CGFloat?) -> LayoutPieceSizing {
-        let facts = LayoutSizingFacts(
-            form: form.layoutForm, isHeld: form.isHeld, grid: grid.facts,
-            spansRows: spansRows, sharesBar: false, inEditor: context.isInEditor, pinReach: pinReach.map { Double($0) },
-            drawing: BrowserLayoutPlan.drawingFacts(spaceCount: context.sidebar.availableSpaces.count))
-        return (try? model.browser.core.query(MeasureSizing(piece: piece, facts: facts)))
+    private func sizing(by facts: LayoutSizingFacts) -> LayoutPieceSizing {
+        (try? model.browser.core.query(MeasureSizing(piece: piece, facts: facts)))
             ?? LayoutPieceSizing(
                 fixedWidth: nil, unitsWidth: nil, leastWidth: nil, growsAcross: false, growsDown: false,
                 fixedHeight: nil, unitsHeight: nil, leastHeight: nil)
+    }
+
+    /// Where the piece draws, which the core sizes it and places its buttons
+    /// by, its pins reaching as far as `pinReach`.
+    private func facts(reachingPins pinReach: CGFloat?) -> LayoutSizingFacts {
+        LayoutSizingFacts(
+            form: form.layoutForm, isHeld: form.isHeld, grid: grid.facts, spansRows: spansRows,
+            sharesBar: band.sharesBar, inEditor: context.isInEditor, pinReach: pinReach.map { Double($0) },
+            drawing: BrowserLayoutPlan.drawingFacts(spaceCount: context.sidebar.availableSpaces.count))
     }
 
     /// The plate a control's button fills: its columns across a row or a

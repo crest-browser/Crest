@@ -178,7 +178,7 @@ extension BrowserLayoutEditorFrames.Placement {
     /// Whether the piece takes more than one size along its run where it
     /// stands, which its grabber there sets.
     var sizesRun: Bool {
-        guard piece.kind.controlUnits == nil, let span else { return false }
+        guard let span else { return false }
         return span.maximum > span.minimum || span.grows
     }
 }

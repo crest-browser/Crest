@@ -24,6 +24,11 @@ struct CrestChromeButtonStyle: ButtonStyle {
     /// How far past its surface the control takes presses on every side, for
     /// a small control that still needs a full hit target.
     var hitOutset: CGFloat = 0
+    /// How far past its surface the control takes presses and shows the
+    /// pointer on it on each side, taking no room for it, for a control whose
+    /// presses meet its neighbours' and reach the edges of the bar it stands
+    /// in.
+    var pressReach = EdgeInsets()
     /// The color the control's glyph and title draw in while it is enabled,
     /// for a control that leads its group, or nil for the text's own color.
     var tint: Color? = nil
@@ -58,6 +63,7 @@ struct CrestChromeButtonStyle: ButtonStyle {
                     restsOnMaterial: restsOnMaterial,
                     isSelected: isSelected,
                     hitOutset: hitOutset,
+                    pressReach: pressReach,
                     tint: tint
                 )
             )
@@ -72,10 +78,12 @@ private struct CrestChromeButtonSurface: ViewModifier {
     let restsOnMaterial: Bool
     let isSelected: Bool
     let hitOutset: CGFloat
+    let pressReach: EdgeInsets
     let tint: Color?
 
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.guardsTitleBarInput) private var guardsTitleBarInput
+    @State private var isHovering = false
 
     func body(content: Content) -> some View {
         content
@@ -86,10 +94,11 @@ private struct CrestChromeButtonSurface: ViewModifier {
             )
             .frame(width: controlSize?.width, height: controlSize?.height)
             .contentShape(.rect)
-            .crestHoverSurface(
+            .crestInteractiveSurface(
                 isSelected: isSelected,
+                isHovering: isHovering && isEnabled,
                 cornerRadius: cornerRadius,
-                isPressed: isPressed,
+                isPressed: isPressed && isEnabled,
                 showsRestingSurface: restsOnMaterial
             )
             .background {
@@ -97,9 +106,15 @@ private struct CrestChromeButtonSurface: ViewModifier {
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(.quaternary)
                 }
             }
+            .padding(pressReach)
+            .contentShape(.rect)
+            .onHover { isHovering = $0 }
+            .padding(pressReach.givenBack)
             .padding(hitOutset)
+            .padding(pressReach)
             .contentShape(.rect)
             .background { titleBarInputGuard }
+            .padding(pressReach.givenBack)
     }
 
     /// Keeps an enabled button's presses from moving the window it heads.
@@ -111,6 +126,14 @@ private struct CrestChromeButtonSurface: ViewModifier {
                     .accessibilityHidden(true)
             }
         #endif
+    }
+}
+
+extension EdgeInsets {
+    /// The padding that gives this much back, so what it padded takes no more
+    /// room than before.
+    var givenBack: EdgeInsets {
+        EdgeInsets(top: -top, leading: -leading, bottom: -bottom, trailing: -trailing)
     }
 }
 

@@ -23,6 +23,7 @@ struct BrowserLayoutBarView: View {
             }
             spanning(split.trailing)
         }
+        .environment(\.browserLayoutBand, .row(of: bar.lines.count))
         .modifier(BrowserLayoutTitleLine(isOn: bar.region.edge == .top, band: BrowserLayoutPlan.titleBarHeight))
         .padding(.horizontal, BrowserLayoutGrid.inset)
         .padding(.vertical, BrowserLayoutPlan.barRowInset)
@@ -39,6 +40,7 @@ struct BrowserLayoutBarView: View {
         ForEach(pieces) { piece in
             BrowserLayoutPieceView(piece: piece, form: .bar, context: context)
                 .environment(\.browserLayoutSpansRows, true)
+                .environment(\.browserLayoutBand, BrowserLayoutBand(depth: bar.height))
         }
     }
 }

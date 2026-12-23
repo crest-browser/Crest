@@ -12,6 +12,7 @@ struct BrowserLayoutRow: View {
     /// The pieces the row folded away, which its overflow button offers.
     @State private var folded: Set<UUID> = []
     @Environment(\.browserLayoutGrid) private var grid
+    @Environment(\.browserLayoutBand) private var band
     @Environment(\.browserLayoutHiddenButtons) private var hiddenButtons
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -55,13 +56,15 @@ struct BrowserLayoutRow: View {
         // Pins make room as a tab is picked up and give it back as it is
         // let go, the row's other pieces moving with them.
         .animation(CrestMotion.dragSource.unlessReducingMotion(reduceMotion), value: makesRoomForPins)
-        // The editor folds nothing, and its pieces' badges reach past the row.
-        .clipShape(Rectangle().inset(by: context.isInEditor ? -60 : 0))
+        // Buttons one over another stand taller than the row's fields, and
+        // every button takes presses over the row's whole band. The editor
+        // folds nothing, and its pieces' badges reach past the row.
+        .clipShape(BrowserLayoutRowBounds(depth: band.depth, outset: context.isInEditor ? 60 : 0))
     }
 
     /// Whether the row folded `piece` away, rather than left it out for now.
     private func isFolded(_ piece: LayoutPiece) -> Bool {
-        folded.contains(piece.id) && !(piece.hides && hiddenButtons?.ids.contains(piece.id) == true)
+        folded.contains(piece.id) && hiddenButtons?.leavesOut(piece) != true
     }
 
     private var growsAcross: Bool {
@@ -72,5 +75,21 @@ struct BrowserLayoutRow: View {
     private var makesRoomForPins: Bool {
         context.model.sidebarInteraction.carriesTab
             && BrowserLayoutPlan.pieces(in: .layoutRow(row)).contains(where: \.kind.role.standsAsPins)
+    }
+}
+
+/// What a row shows of its pieces: all of its band across it, `depth` deep,
+/// and nothing past its ends, where the pieces it folds away stand.
+private struct BrowserLayoutRowBounds: Shape {
+    // MARK: - Variables
+
+    let depth: CGFloat
+    /// How far past its ends and its band it shows them all the same.
+    let outset: CGFloat
+
+    // MARK: - Actions - Drawing
+
+    nonisolated func path(in rect: CGRect) -> Path {
+        Path(rect.insetBy(dx: -outset, dy: min(0, (rect.height - depth) / 2) - outset))
     }
 }

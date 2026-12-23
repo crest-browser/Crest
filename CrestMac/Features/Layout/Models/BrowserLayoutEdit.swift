@@ -88,10 +88,10 @@ enum BrowserLayoutEdit {
 
     // MARK: - Actions - Measuring
 
-    /// Whether `layout` holds the piece `id`, or a field holds it among its
-    /// buttons.
+    /// Whether `layout` holds the piece `id`, or a group or a field holds it
+    /// among its buttons.
     static func holds(_ id: UUID, in layout: DeviceLayout) -> Bool {
-        readingOrder(of: layout).contains { $0.id == id || $0.holds?.contains { $0.id == id } == true }
+        readingOrder(of: layout).contains { $0.includes(id) }
     }
 
     /// Whether the side along `edge` of `layout` stands as a rail.
