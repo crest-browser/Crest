@@ -8,7 +8,6 @@ struct BrowserSettingsControlView: View {
     let surfaces: BrowserSettingsSurfaceViews
     let openDestination: (SettingsDestination) -> Void
     let openSpace: ((UUID, SettingsSpaceTab) -> Void)?
-    var isAppearanceRow = false
 
     private struct ChoiceIndex: Hashable, Identifiable {
         let id: Int

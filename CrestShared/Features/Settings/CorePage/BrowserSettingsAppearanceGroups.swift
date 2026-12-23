@@ -108,7 +108,7 @@ struct BrowserSettingsAppearanceGroups: View {
                 BrowserSettingsControlView(
                     row: row, presenter: presenter,
                     surfaces: BrowserSettingsSurfaceViews(appearanceAccentView: accent),
-                    openDestination: { _ in }, openSpace: nil, isAppearanceRow: true
+                    openDestination: { _ in }, openSpace: nil
                 )
             }
         }
