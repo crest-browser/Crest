@@ -8,6 +8,7 @@ struct BrowserShortcutList: View {
 
     @Environment(\.browserSettingsTabState) private var tabState
     @State private var standaloneScroll = BrowserNativeScrollState()
+    @State private var keysWidth = BrowserShortcutSettingsMetrics.keysWidth
 
     // MARK: - Actions - Drawing
 
@@ -16,12 +17,18 @@ struct BrowserShortcutList: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: CrestSpacing.large) {
                 ForEach(groups) { group in
-                    BrowserShortcutCard(group: group, model: model)
+                    BrowserShortcutCard(group: group, keysWidth: keysWidth, model: model)
                 }
             }
         }
         .browserNativeScrollState(tabState?.scroll(for: .shortcuts) ?? standaloneScroll)
         .scrollContentBackground(.hidden)
+        .onGeometryChange(for: CGFloat.self) { page in
+            page.size.width < BrowserShortcutSettingsMetrics.narrowPageWidth
+                ? BrowserShortcutSettingsMetrics.narrowKeysWidth : BrowserShortcutSettingsMetrics.keysWidth
+        } action: {
+            keysWidth = $0
+        }
         .overlay {
             if groups.isEmpty { empty }
         }
@@ -46,6 +53,7 @@ private struct BrowserShortcutCard: View {
     // MARK: - Variables
 
     let group: BrowserShortcutGroup
+    let keysWidth: CGFloat
     let model: BrowserShortcutSettingsModel
 
     // MARK: - Actions - Drawing
@@ -67,6 +75,7 @@ private struct BrowserShortcutCard: View {
                         row: row,
                         recording: model.recording.flatMap { $0.rowID == row.id ? $0 : nil },
                         question: model.question.flatMap { $0.request.rowID == row.id ? $0 : nil },
+                        keysWidth: keysWidth,
                         model: model
                     )
                     .equatable()
