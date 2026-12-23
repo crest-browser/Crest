@@ -11,6 +11,9 @@ struct BrowserLayoutEditorActions: View {
     /// How tall the room of a search that finds nothing stands.
     private static let emptyHeight: CGFloat = 48
 
+    /// How tall the strip a section's title stands in is, the title at its foot.
+    private nonisolated static let titleHeight: CGFloat = 28
+
     // MARK: - Variables
 
     @Bindable var session: BrowserLayoutEditorSession
@@ -76,18 +79,12 @@ struct BrowserLayoutEditorActions: View {
         }
     }
 
-    /// A section's title, on a plate the tiles scroll under.
+    /// A section's title, as the components' groups have theirs.
     private func title(of section: CommandSection) -> some View {
         Text(section.title)
             .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, CrestSpacing.small)
-            .padding(.vertical, CrestSpacing.extraSmall)
-            .background {
-                Capsule()
-                    .fill(CrestBrandTheme.flyout)
-                    .overlay { Capsule().strokeBorder(CrestColor.subtleBorder, lineWidth: CrestLayout.hairline) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, minHeight: Self.titleHeight, alignment: .bottomLeading)
             .accessibilityAddTraits(.isHeader)
     }
 }
