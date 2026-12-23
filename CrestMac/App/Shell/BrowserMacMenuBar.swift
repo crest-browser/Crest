@@ -273,7 +273,11 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         refreshAlternates()
     }
 
+    /// Gives `item` the keys of `shortcut`, as Crest runs them and Settings
+    /// shows them. AppKit would otherwise turn arrows and brackets around in
+    /// a right-to-left language.
     private func bind(_ item: NSMenuItem, to shortcut: BrowserShortcut?) {
+        item.allowsAutomaticKeyEquivalentMirroring = false
         item.keyEquivalent = shortcut.map { String($0.key.keyEquivalent.character) } ?? ""
         item.keyEquivalentModifierMask = shortcut?.modifiers.appKitModifierFlags ?? []
     }
