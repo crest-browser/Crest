@@ -23,20 +23,19 @@ struct BrowserLayoutStripEnds: ViewModifier {
 
     @State private var overflow = Overflow()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.layoutDirection) private var layoutDirection
 
     // MARK: - Actions - Drawing
 
     func body(content: Content) -> some View {
         content
             .onScrollGeometryChange(for: Overflow.self) { geometry in
-                // Counted from the left, while the ends stand by the reading.
-                let visible = geometry.visibleRect.mirrored(
-                    in: geometry.contentSize.width, reading: layoutDirection)
+                // Counted from the leading end, however the window reads. A
+                // strip with room to spare has nothing past either.
+                let visible = geometry.visibleRect
+                let (start, end) = isAcross ? (visible.minX, visible.maxX) : (visible.minY, visible.maxY)
                 let length = isAcross ? geometry.contentSize.width : geometry.contentSize.height
-                return Overflow(
-                    leading: (isAcross ? visible.minX : visible.minY) > 0.5,
-                    trailing: (isAcross ? visible.maxX : visible.maxY) < length - 0.5)
+                guard length > end - start + 0.5 else { return Overflow() }
+                return Overflow(leading: start > 0.5, trailing: end < length - 0.5)
             } action: { _, overflow in
                 withAnimation(CrestMotion.surface.unlessReducingMotion(reduceMotion)) { self.overflow = overflow }
             }

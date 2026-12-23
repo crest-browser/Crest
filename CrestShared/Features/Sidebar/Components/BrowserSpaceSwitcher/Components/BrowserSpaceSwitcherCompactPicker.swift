@@ -17,7 +17,6 @@ struct BrowserSpaceSwitcherCompactPicker: View {
     var sidebarLook: PaintedLook? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.self) private var environment
     @Environment(\.spacePagerPresentation) private var spacePagerPresentation
     private let appearance = BrowserDeviceAppearanceStore.shared
@@ -102,9 +101,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
         }
         .onScrollGeometryChange(for: BrowserSpacePickerOverflow.self) { geometry in
             BrowserSpacePickerOverflow(
-                // Counted from the left, while the Spaces stand by the reading.
-                visibleRect: BrowserChromeAppearance.placementFrame(
-                    for: geometry.visibleRect, in: geometry.contentSize.width, direction: layoutDirection),
+                visibleRect: geometry.visibleRect,
                 contentWidth: geometry.contentSize.width,
                 spaceCount: spaces.count, segmentWidth: segmentWidth, style: style
             )
