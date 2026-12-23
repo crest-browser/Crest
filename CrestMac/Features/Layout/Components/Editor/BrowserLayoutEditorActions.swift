@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The actions in the editor's tray, by section: those a search finds of the
 /// ones a pop-up lists, each section's title staying in view while its tiles
-/// scroll under it. Only the tiles in view are made.
+/// fade as they reach it. Only the tiles in view are made.
 struct BrowserLayoutEditorActions: View {
     // MARK: - Static Variables
 
@@ -94,12 +94,14 @@ struct BrowserLayoutEditorActions: View {
         min(1, max(0, (top - titleHeight + titleFade) / titleFade))
     }
 
-    /// A section's title, as the components' groups have theirs.
+    /// A section's title, as the components' groups have theirs. Its strip is
+    /// empty canvas, so a press there never reaches a tile that faded under it.
     private func title(of section: CommandSection) -> some View {
         Text(section.title)
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, minHeight: Self.titleHeight, alignment: .bottomLeading)
             .accessibilityAddTraits(.isHeader)
+            .background { BrowserLayoutEditorEmptyCanvas(session: session) }
     }
 }
