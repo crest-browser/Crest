@@ -420,8 +420,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             // While a piece is carried or sized, what each piece draws keeps
             // its size, so nothing in it is laid out again as it moves; one
             // whose edge follows its grabber lays out every row it shows,
-            // the edge covering those past it.
-            cell.holdsContent = holds
+            // the edge covering those past it. A group lays its buttons out
+            // over the size it has now, as one leaves it or joins it.
+            cell.holdsContent = holds && !placement.piece.isGroup
             cell.heldHeight = stretch?.id == id ? placement.length(of: Int(placement.piece.units)) : nil
             guard id != carried else { continue }
             if floating == id {
