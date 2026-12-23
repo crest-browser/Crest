@@ -165,14 +165,11 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     static let chipGap: CGFloat = 8
     /// How far past its piece's corner the remove badge reaches.
     static let badgeReach: CGFloat = 11
-    /// The room between the remove badge and the grabber below it.
+    /// The room between the remove badge and the grabber below it, and from
+    /// the ends of a group's edge to its grip.
     static let handleClearance: CGFloat = 2
     /// How far a grabber's drawing reaches past its line, for its shadow.
     static let gripOutset: CGFloat = 6
-    /// How long the grip that moves a group draws, at the most, and how far
-    /// round it a press takes it.
-    static let moveGripLength: CGFloat = 24
-    static let moveGripReach: CGFloat = 4
     /// How faint the selected piece's other grabbers draw while one is held.
     static let restingGripOpacity: CGFloat = 0.35
     /// The narrowest flexible space that shows a plate; narrower, it is the
@@ -766,7 +763,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     private func claims(_ point: CGPoint) -> Bool {
         guard let scene, scene.takesChanges, session.drag == nil else { return false }
-        let chrome = [badgeRect, moveRect, chipRect, shareLine?.hitRect]
+        let chrome = [badgeRect, moveGripPlace?.hitRect, chipRect, shareLine?.hitRect]
         if chrome.contains(where: { $0?.contains(point) == true }) { return true }
         if grip(at: point) != nil { return true }
         return measure?.frames.placement(at: point) != nil
@@ -793,7 +790,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             placeShareLine()
             return
         }
-        if let group = movedPlacement, moveRect?.contains(point) == true {
+        if let group = movedPlacement, moveGripPlace?.hitRect.contains(point) == true {
             press = Press(id: group.piece.id, point: point)
             return
         }
