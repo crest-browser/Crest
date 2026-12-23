@@ -34,41 +34,17 @@ struct BrowserLayoutFoldedPiece {
     var title: String { String(localized: part.title) }
 }
 
-/// A command's button as the editor's tray shows it: what it is and the
-/// window it draws in.
-struct BrowserLayoutComponentPicture {
-    // MARK: - Variables
-
-    let part: BrowserLayoutPart
-    let pieces: BrowserLayoutPieceContext
-
-    /// The columns the button stands on across a bar.
-    @MainActor var grid: BrowserLayoutGrid { .standard }
-
-    /// The button across a bar as a piece starts.
-    @MainActor var sample: LayoutPiece {
-        part.unsized(id: UUID(uuid: UUID_NULL), cellID: UUID(uuid: UUID_NULL)).sized(units: units)
-    }
-
-    /// How wide the button draws across a bar.
-    @MainActor var width: CGFloat { grid.span(units) }
-
-    /// How many columns the button takes.
-    private var units: Int { part.kind.controlUnits ?? 1 }
-}
-
 /// One kind of a layout's pieces as the Mac draws it. The core sizes,
 /// resizes and moves every piece; a renderer draws its content within the
 /// slot its host gives it, in the form it stands in there, does what that
 /// content does when it is used, and says what the component adds outside a
-/// placed piece: its own settings, what a row's More menu does for it, its
-/// picture in the editor's tray and its mark in a preset's picture. A
+/// placed piece: its own settings, what a row's More menu does for it and
+/// its mark in a preset's picture. A
 /// component with nothing of one of these leaves it to the defaults.
 /// ``BrowserLayoutComponentRegistry`` names the renderer of each role.
 protocol BrowserLayoutComponentRenderer: View {
     associatedtype Settings: View = EmptyView
     associatedtype FoldedItem: View = EmptyView
-    associatedtype Picture: View = BrowserLayoutComponentSample
     associatedtype RowMark: View = BrowserLayoutDiagramDot
     associatedtype ColumnMark: View = BrowserLayoutDiagramLine
 
@@ -80,10 +56,6 @@ protocol BrowserLayoutComponentRenderer: View {
 
     /// What a row's More menu does for a folded piece of the component.
     @ViewBuilder static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> FoldedItem
-
-    /// The component's button in the editor's tray, as it looks across a
-    /// bar, where it is a command's.
-    @ViewBuilder static func picture(_ picture: BrowserLayoutComponentPicture) -> Picture
 
     /// The component's mark across a row of a preset's picture.
     @ViewBuilder static func rowMark() -> RowMark
@@ -100,13 +72,6 @@ extension BrowserLayoutComponentRenderer where Settings == EmptyView {
 extension BrowserLayoutComponentRenderer where FoldedItem == EmptyView {
     /// Nothing to do from a menu.
     static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> EmptyView { EmptyView() }
-}
-
-extension BrowserLayoutComponentRenderer where Picture == BrowserLayoutComponentSample {
-    /// The button as it draws across a bar.
-    static func picture(_ picture: BrowserLayoutComponentPicture) -> BrowserLayoutComponentSample {
-        BrowserLayoutComponentSample(picture: picture)
-    }
 }
 
 extension BrowserLayoutComponentRenderer where RowMark == BrowserLayoutDiagramDot {

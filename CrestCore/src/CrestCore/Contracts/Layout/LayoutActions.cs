@@ -9,7 +9,7 @@ public sealed record LayoutActionCell(Guid Id, BrowserCommand? Command, bool Hid
 
     /// Whether the button may leave its row: any but the site's, which a
     /// page's prompts ask from.
-    internal static bool MayHide(BrowserCommand? command) => command?.Button?.View.AsksForSite != true;
+    internal static bool MayHide(BrowserCommand? command) => command?.Button?.View.MayHide != false;
 
     #endregion
 }

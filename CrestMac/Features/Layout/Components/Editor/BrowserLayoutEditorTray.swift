@@ -3,23 +3,23 @@ import SwiftUI
 /// The layout editor's controls, standing straight on the page's place in
 /// the Space's colours: Undo, Redo, the default layout and Done along the
 /// top; down the left the presets, each drawn as a small window of the
-/// layout it makes, the components in their groups and the commands, which
-/// a search narrows, each a piece as the canvas draws it, to drag out onto
-/// an edge, click to add, or drag a piece back onto to remove; past a
-/// hairline, the column that holds the settings of what is picked. Where the
-/// page's place is too narrow for both, a switch turns between the
+/// layout it makes, the components in their groups, each a piece as the
+/// canvas draws it, and the actions by section, which a search narrows, to
+/// drag out onto an edge, click to add, or drag a piece back onto to remove;
+/// past a hairline, the column that holds the settings of what is picked.
+/// Where the page's place is too narrow for both, a switch turns between the
 /// components and the settings.
 struct BrowserLayoutEditorTray: View {
     // MARK: - Static Variables
 
     /// The narrowest a component's tile gets, which shows what a piece of it
-    /// holds, and a command's.
+    /// holds, and an action's.
     private static let componentWidth: CGFloat = 200
-    private static let commandWidth: CGFloat = 84
+    private static let actionWidth: CGFloat = 96
 
-    /// The most components across, and the most commands.
+    /// The most components across, and the most actions.
     private static let mostComponents = 4
-    private static let mostCommands = 8
+    private static let mostActions = 8
     /// The narrowest a preset gets, and how tall it stands for its width,
     /// a window's proportions.
     private static let presetWidth: CGFloat = 120
@@ -106,7 +106,7 @@ struct BrowserLayoutEditorTray: View {
         }
     }
 
-    /// The presets, the components and the commands, scrolling where the
+    /// The presets, the components and the actions, scrolling where the
     /// place is short.
     private var left: some View {
         scrolling(isCanvas: true) { catalog }
@@ -132,8 +132,7 @@ struct BrowserLayoutEditorTray: View {
         }
     }
 
-    /// The presets, then the components in their groups, then the
-    /// commands.
+    /// The presets, then the components in their groups, then the actions.
     private var catalog: some View {
         VStack(alignment: .leading, spacing: CrestSpacing.extraLarge) {
             section {
@@ -157,23 +156,10 @@ struct BrowserLayoutEditorTray: View {
             } content: {
                 components
             }
-            section {
-                HStack(spacing: CrestSpacing.medium) {
-                    Text("Commands").crestCapsLabel()
-                    Spacer(minLength: 0)
-                    CrestSearchField(
-                        "Search Commands",
-                        text: Binding {
-                            session.commandSearch
-                        } set: {
-                            session.commandSearch = $0
-                        }
-                    )
-                    .frame(maxWidth: 220)
-                }
-            } content: {
-                commands
-            }
+            BrowserLayoutEditorActions(
+                session: session, editor: editor,
+                columns: Self.columns(across: leftWidth, least: Self.actionWidth, most: Self.mostActions),
+                spacing: Self.tileSpacing)
         }
     }
 
@@ -357,7 +343,7 @@ struct BrowserLayoutEditorTray: View {
 
     /// Every component, in its group under the group's name, the groups
     /// side by side across the left column as far as their tiles fit, so
-    /// the tiles fill it as the commands do.
+    /// the tiles fill it as the actions do.
     private var components: some View {
         let groups = LayoutPieceGroup.all.map { ($0, $0.members.map { BrowserLayoutPart($0) }) }
         let fit = Self.columns(across: leftWidth, least: Self.componentWidth, most: Self.mostComponents)
@@ -379,20 +365,6 @@ struct BrowserLayoutEditorTray: View {
                     }
                 }
             }
-        }
-    }
-
-    /// The commands the search finds, each a button as the canvas draws it.
-    @ViewBuilder private var commands: some View {
-        let parts = BrowserLayoutPart.actions(matching: session.commandSearch)
-        if parts.isEmpty {
-            Text("No Commands Found")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: BrowserLayoutEditorComponentTile.buttonHeight)
-        } else {
-            let columns = Self.columns(across: leftWidth, least: Self.commandWidth, most: Self.mostCommands)
-            tiles(parts, columns: columns, width: Self.width(of: columns, across: leftWidth))
         }
     }
 

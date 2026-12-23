@@ -109,8 +109,10 @@ final class BrowserLayoutEditorSession {
     }
     /// Whether the editor asks before the layout goes back to the default.
     var confirmsReset = false
-    /// What the tray's commands are narrowed to.
-    var commandSearch = ""
+    /// What the tray's actions are narrowed to: what is searched for, of the
+    /// ones its pop-up lists.
+    var actionSearch = ""
+    var actionShelf = BrowserLayoutActionShelf.all
     /// What the core last refused, shown until the next change.
     private(set) var message: String?
     /// The revision this session last read, which every change it sends
@@ -154,6 +156,15 @@ final class BrowserLayoutEditorSession {
     @ObservationIgnored private weak var model: BrowserRootModel?
     /// The presets the core offers over the layout they were last asked for.
     @ObservationIgnored private var offered: (layout: DeviceLayout, presets: [LayoutPresetOffer])?
+    /// The actions the core offers over the layout they were last asked for,
+    /// by what was searched for.
+    @ObservationIgnored private var offeredActions: (layout: DeviceLayout, found: [String: [LayoutActionSection]])?
+    /// What the tray calls each action, which the core searches by.
+    private static let actionNames = BrowserCommand.all.filter { $0.button != nil }.map {
+        PaletteCommandAlias(
+            command: $0, title: String(localized: BrowserLayoutPart($0).title),
+            sectionTitle: String(localized: $0.section.title))
+    }
 
     /// What the core's edits need of this window.
     private var facts: LayoutEditFacts {
@@ -229,7 +240,7 @@ final class BrowserLayoutEditorSession {
     }
 
     /// Puts one thing away, as each press of Escape does: whatever the
-    /// pointer drags, the question before a reset, the commands' search, then
+    /// pointer drags, the question before a reset, the actions' search, then
     /// what is picked. Answers whether there was anything, so Escape closes
     /// the editor only once there is nothing.
     func stepBack() -> Bool {
@@ -238,8 +249,8 @@ final class BrowserLayoutEditorSession {
             CrestMotion.perform(.styleChange) { confirmsReset = false }
             return true
         }
-        if !commandSearch.isEmpty {
-            commandSearch = ""
+        if !actionSearch.isEmpty {
+            actionSearch = ""
             return true
         }
         guard selected != nil else { return false }
@@ -696,6 +707,16 @@ final class BrowserLayoutEditorSession {
         change(.moveLayoutPiece(MoveLayoutPiece(piece: place.piece, target: place.target(index))))
     }
 
+    // MARK: - Actions - Picking
+
+    /// Picks the piece `id`, or the address field that holds the button `id`,
+    /// whose settings the editor's column then shows.
+    func pick(_ id: UUID) {
+        guard let shown else { return }
+        let pieces = BrowserLayoutEdit.readingOrder(of: shown)
+        selection = pieces.first { $0.id == id || $0.holds?.contains { $0.id == id } == true }?.id
+    }
+
     // MARK: - Actions - Changes
 
     /// Takes `piece` out of the layout.
@@ -851,14 +872,25 @@ final class BrowserLayoutEditorSession {
             ?? LayoutEdited(layout: layout, problem: nil)
     }
 
-    /// The commands `field` may still take a button for in the shown layout,
-    /// of those the editor offers and the core takes there: none while there
-    /// is no layout to show.
-    func offers(for field: LayoutPiece) -> [BrowserCommand] {
-        guard let shown, let offers = try? core.query(OfferFieldButtons(layout: shown, fieldID: field.id)) else {
-            return []
-        }
-        return BrowserLayoutPart.actions.compactMap(\.command).filter(offers.commands.contains)
+    /// The actions a layout may hold that `search` finds, by section, with
+    /// the button that already runs each in the shown one, as the core
+    /// offers them.
+    func actions(matching search: String) -> [LayoutActionSection] {
+        guard let shown else { return [] }
+        if offeredActions?.layout != shown { offeredActions = (shown, [:]) }
+        if let found = offeredActions?.found[search] { return found }
+        let offers = try? core.query(OfferLayoutActions(layout: shown, search: search, names: Self.actionNames))
+        let sections = offers?.sections ?? []
+        offeredActions?.found[search] = sections
+        return sections
+    }
+
+    /// The actions `field` may still take a button for in the shown layout,
+    /// by section, as the core offers them there: none while there is no
+    /// layout to show.
+    func offers(for field: LayoutPiece) -> [LayoutActionSection] {
+        guard let shown else { return [] }
+        return (try? core.query(OfferFieldButtons(layout: shown, fieldID: field.id)))?.sections ?? []
     }
 
     /// Has the core make `edit` to the layout this session read, or to the

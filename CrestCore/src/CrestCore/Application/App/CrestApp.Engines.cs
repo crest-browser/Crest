@@ -59,6 +59,14 @@ public sealed partial class CrestApp {
     /// The caller holds the lock.
     internal EngineRoster RegisteredEngines() => engines.Roster(pages.HostingEngines);
 
+    /// The commands a layout may hold a button for on this device, in the
+    /// order people read them: those the platform supports and whose whole
+    /// feature the engines offer. The caller holds the lock.
+    internal IEnumerable<BrowserCommand> OfferedButtons() {
+        var offered = RegisteredEngines().Offered;
+        return BrowserCommand.All.Where(command => command.Button is not null && command.IsOffered(device.Platform, offered.Contains));
+    }
+
     /// Hands `publish` the engines when they changed since the core last
     /// published them: one registered or went away, or what they offer
     /// changed because a page opened on an engine no page used or an engine's

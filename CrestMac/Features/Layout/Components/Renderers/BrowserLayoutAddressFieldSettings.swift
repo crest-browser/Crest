@@ -37,19 +37,24 @@ struct BrowserLayoutAddressFieldSettings: View {
         }
     }
     /// The buttons at one end of `field`, and a menu adding one of `offers`
-    /// there, the buttons the core says it may still take.
+    /// there, by section, the actions the core says it may still take.
     private func heldButtons(
-        _ holds: [LayoutHeldButton], leading: Bool, in field: LayoutPiece, offers: [BrowserCommand]
+        _ holds: [LayoutHeldButton], leading: Bool, in field: LayoutPiece, offers: [LayoutActionSection]
     ) -> some View {
         VStack(alignment: .leading, spacing: CrestSpacing.small) {
             ForEach(holds.filter { $0.leads == leading }) { held in
                 heldRow(held)
             }
             Menu {
-                ForEach(offers.map { BrowserLayoutPart($0) }, id: \.self) { part in
-                    Button(String(localized: part.title), systemImage: part.symbol) {
-                        guard let command = part.command else { return }
-                        editing.session.hold(command, in: field, leads: leading)
+                ForEach(offers, id: \.section) { section in
+                    Menu(String(localized: section.section.title), systemImage: section.section.symbol) {
+                        ForEach(section.actions.map { BrowserLayoutPart($0.command) }, id: \.self) { part in
+                            Button(String(localized: part.title), systemImage: part.symbol) {
+                                guard let command = part.command else { return }
+                                editing.session.hold(command, in: field, leads: leading)
+                            }
+                        }
+                        .crestMenuActionLabelStyle()
                     }
                 }
                 .crestMenuActionLabelStyle()

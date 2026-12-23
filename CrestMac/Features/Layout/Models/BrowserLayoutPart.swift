@@ -4,15 +4,6 @@ import SwiftUI
 /// button the command it runs, which says what the button is called, draws
 /// and does. A button whose command a later Crest added goes by its kind.
 struct BrowserLayoutPart: Hashable {
-    // MARK: - Static Variables
-
-    /// The actions the editor offers a button for, in the order its tray
-    /// shows them.
-    static let actions: [BrowserLayoutPart] = [
-        BrowserCommand.back, .forward, .reloadOrStop, .toggleSidebar, .showSiteControls, .copyPageLink, .sharePage,
-        .newTab, .toggleLibrary, .showArchive, .showHistory, .showDownloads, .showSpaces, .listExtensions,
-    ].map { BrowserLayoutPart($0) }
-
     // MARK: - Variables
 
     let kind: LayoutPieceKind
@@ -45,18 +36,6 @@ struct BrowserLayoutPart: Hashable {
     init(_ command: BrowserCommand) {
         kind = .actions
         self.command = command
-    }
-
-    // MARK: - Actions - Reading
-
-    /// The actions the editor offers that `search` finds by name or by what
-    /// they do, every one while it is empty.
-    static func actions(matching search: String) -> [BrowserLayoutPart] {
-        let search = search.trimmingCharacters(in: .whitespaces)
-        return actions.filter { part in
-            search.isEmpty || String(localized: part.title).localizedStandardContains(search)
-                || String(localized: part.summary).localizedStandardContains(search)
-        }
     }
 
     // MARK: - Actions - Making

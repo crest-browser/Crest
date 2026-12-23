@@ -58,9 +58,7 @@ public sealed record PaletteMatches(PaletteOrigin Origin, string Text, PaletteNa
             var commandText = aliases.Commands.ToLookup(alias => alias.Command);
             var settingsText = aliases.Settings.ToLookup(alias => alias.Destination.Name);
             inputs = inputs with {
-                Commands = [.. inputs.Commands.Select(command => commandText[command.Command].FirstOrDefault() is { } alias
-                    ? command with { Title = alias.Title, SectionTitle = alias.SectionTitle, ExtraTerms = $"{command.Title} {command.SectionTitle}" }
-                    : command)],
+                Commands = [.. inputs.Commands.Select(command => command.Named(commandText[command.Command].FirstOrDefault()))],
                 SettingsPages = [.. inputs.SettingsPages.Select(page => settingsText[page.Name].FirstOrDefault() is { } alias
                     ? page with { Title = alias.Title, Terms = $"{alias.Terms} {page.Title} {page.Terms}" } : page)]
             };

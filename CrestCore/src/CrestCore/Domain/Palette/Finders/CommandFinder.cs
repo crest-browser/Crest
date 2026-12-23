@@ -13,11 +13,7 @@ internal sealed class CommandFinder : PaletteFinder {
         PaletteRankingInput question, bool narrowed) {
         if (!narrowed && query.Text.Length < 2) yield break;
         foreach (var command in question.Commands.Where(command => command.Command.OffersInPalette)) {
-            string terms = context.SearchesCommandTerms && command.Command.SearchTerms is { } extra
-                ? $"{command.SectionTitle} {extra}" : command.SectionTitle;
-            if (command.ExtraTerms is { } aliases) terms = $"{terms} {aliases}";
-            int? score = query.IsEmpty ? 0 : query.Score(command.Title, terms) ?? query.Abbreviates(command.Title);
-            if (score is not { } matched) continue;
+            if (command.Score(query, context.SearchesCommandTerms) is not { } matched) continue;
             var row = Row(command);
             yield return Scored(context, source, row, context.Matched(query, row, matched), place: null, fallback: null);
         }

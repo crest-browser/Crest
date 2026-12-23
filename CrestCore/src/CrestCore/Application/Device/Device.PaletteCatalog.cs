@@ -37,7 +37,7 @@ internal sealed partial class Device {
         var settings = new SettingsCatalog().Answer(app).Offered
             .Where(destination => Platform.Palette.OffersExpandedAppearanceSettings || destination != SettingsDestination.MoreCustomization);
         return paletteCatalog = new(engines.Offered,
-            [.. commands.Select(command => new PaletteCommand(command, command.Title, command.Section.Title))],
+            [.. commands.Select(command => new PaletteCommand(command))],
             [.. settings.Select(destination =>
                 new PaletteSettingsPage(destination.Name, destination.Title, $"{destination.Subtitle} {destination.SearchTerms}"))]);
     }

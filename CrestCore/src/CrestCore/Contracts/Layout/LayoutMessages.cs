@@ -2,14 +2,22 @@ namespace CrestCore.Contracts;
 
 #region Records
 
-/// The commands an address field may still take a button for, by section.
-public sealed record FieldButtonOffers(IReadOnlyList<BrowserCommand> Commands);
-
-/// Every action a layout may hold, by section, in the order people read them.
+/// The actions a layout or its address field may hold, by section, in the
+/// order people read them.
 public sealed record LayoutActionOffers(IReadOnlyList<LayoutActionSection> Sections);
 
 /// The actions of `Section` a layout may hold.
-public sealed record LayoutActionSection(CommandSection Section, IReadOnlyList<LayoutActionOffer> Actions);
+public sealed record LayoutActionSection(CommandSection Section, IReadOnlyList<LayoutActionOffer> Actions) {
+    #region Actions - Offering
+
+    /// `commands` by section, each with what already runs it in `layout`.
+    internal static IReadOnlyList<LayoutActionSection> Of(IEnumerable<BrowserCommand> commands, DeviceLayout layout) => [
+        .. commands.GroupBy(command => command.Section)
+            .Select(section => new LayoutActionSection(section.Key, [.. section.Select(command => new LayoutActionOffer(command, layout.Button(command)))]))
+    ];
+
+    #endregion
+}
 
 /// A button that runs `Command`, and the piece or held button of the layout
 /// that already does, or null where a person may still place it.
