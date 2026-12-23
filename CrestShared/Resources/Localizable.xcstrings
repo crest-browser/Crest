@@ -1061,7 +1061,7 @@
 
     },
     "%lld tabs selected" : {
-      "comment" : "Selected tab count in the browser-import review.",
+      "comment" : "How many tabs are selected, at the top of the context menu for them.",
       "localizations" : {
         "ar" : {
           "variations" : {
@@ -1118,517 +1118,6 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld tabs selected"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld tabs selected · %lld passwords" : {
-      "comment" : "Browser-import review summary. The first count is tabs; the second is passwords.",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@tabs@ · %#@passwords@"
-          },
-          "substitutions" : {
-            "passwords" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "few" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld كلمات سر"
-                    }
-                  },
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld كلمة سر"
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "كلمة سر واحدة"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld كلمة سر"
-                    }
-                  },
-                  "two" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "كلمتا سر"
-                    }
-                  },
-                  "zero" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "لا كلمات سر"
-                    }
-                  }
-                }
-              }
-            },
-            "tabs" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "few" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامات تبويب"
-                    }
-                  },
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامة تبويب"
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد علامة تبويب واحدة"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامة تبويب"
-                    }
-                  },
-                  "two" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد علامتي تبويب"
-                    }
-                  },
-                  "zero" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "لم يتم تحديد أي علامة تبويب"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@tabs@ · %#@passwords@"
-          },
-          "substitutions" : {
-            "passwords" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "1 password"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld passwords"
-                    }
-                  }
-                }
-              }
-            },
-            "tabs" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "1 tab selected"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld tabs selected"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld tabs selected · %lld passwords · %lld pinned tabs move to a saved folder" : {
-      "comment" : "Browser-import review summary. Counts are selected tabs, passwords, then pinned tabs that must become saved tabs.",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@tabs@ · %#@passwords@ · %#@overflow@"
-          },
-          "substitutions" : {
-            "overflow" : {
-              "argNum" : 3,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "few" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل %lld علامات تبويب مثبّتة إلى مجلد محفوظ"
-                    }
-                  },
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل %lld علامة تبويب مثبّتة إلى مجلد محفوظ"
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل علامة تبويب مثبّتة واحدة إلى مجلد محفوظ"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل %lld علامة تبويب مثبّتة إلى مجلد محفوظ"
-                    }
-                  },
-                  "two" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل علامتا تبويب مثبّتتان إلى مجلد محفوظ"
-                    }
-                  },
-                  "zero" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "لن تُنقل أي علامات تبويب مثبّتة إلى مجلد محفوظ"
-                    }
-                  }
-                }
-              }
-            },
-            "passwords" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "few" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld كلمات سر"
-                    }
-                  },
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld كلمة سر"
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "كلمة سر واحدة"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld كلمة سر"
-                    }
-                  },
-                  "two" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "كلمتا سر"
-                    }
-                  },
-                  "zero" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "لا كلمات سر"
-                    }
-                  }
-                }
-              }
-            },
-            "tabs" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "few" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامات تبويب"
-                    }
-                  },
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامة تبويب"
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد علامة تبويب واحدة"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامة تبويب"
-                    }
-                  },
-                  "two" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد علامتي تبويب"
-                    }
-                  },
-                  "zero" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "لم يتم تحديد أي علامة تبويب"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@tabs@ · %#@passwords@ · %#@overflow@"
-          },
-          "substitutions" : {
-            "overflow" : {
-              "argNum" : 3,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "1 pinned tab moves to a saved folder"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld pinned tabs move to a saved folder"
-                    }
-                  }
-                }
-              }
-            },
-            "passwords" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "1 password"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld passwords"
-                    }
-                  }
-                }
-              }
-            },
-            "tabs" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "1 tab selected"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld tabs selected"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld tabs selected · %lld pinned tabs move to a saved folder" : {
-      "comment" : "Browser-import review summary. The first count is selected tabs; the second is pinned tabs that must become saved tabs.",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@tabs@ · %#@overflow@"
-          },
-          "substitutions" : {
-            "overflow" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "few" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل %lld علامات تبويب مثبّتة إلى مجلد محفوظ"
-                    }
-                  },
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل %lld علامة تبويب مثبّتة إلى مجلد محفوظ"
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل علامة تبويب مثبّتة واحدة إلى مجلد محفوظ"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل %lld علامة تبويب مثبّتة إلى مجلد محفوظ"
-                    }
-                  },
-                  "two" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل علامتا تبويب مثبّتتان إلى مجلد محفوظ"
-                    }
-                  },
-                  "zero" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "لن تُنقل أي علامات تبويب مثبّتة إلى مجلد محفوظ"
-                    }
-                  }
-                }
-              }
-            },
-            "tabs" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "few" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامات تبويب"
-                    }
-                  },
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامة تبويب"
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد علامة تبويب واحدة"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامة تبويب"
-                    }
-                  },
-                  "two" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد علامتي تبويب"
-                    }
-                  },
-                  "zero" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "لم يتم تحديد أي علامة تبويب"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@tabs@ · %#@overflow@"
-          },
-          "substitutions" : {
-            "overflow" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "1 pinned tab moves to a saved folder"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld pinned tabs move to a saved folder"
-                    }
-                  }
-                }
-              }
-            },
-            "tabs" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "1 tab selected"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld tabs selected"
-                    }
-                  }
                 }
               }
             }
@@ -2031,6 +1520,9 @@
     "Add Accent Color" : {
 
     },
+    "Add Action…" : {
+
+    },
     "Add Address" : {
 
     },
@@ -2343,6 +1835,9 @@
         }
       }
     },
+    "All Actions" : {
+
+    },
     "All Categories" : {
 
     },
@@ -2585,9 +2080,6 @@
 
     },
     "Apple Translation requires a physical device. It is not available in Simulator." : {
-
-    },
-    "Apple’s native web engine, with system integration and protected media playback." : {
 
     },
     "Applied" : {
@@ -3339,16 +2831,6 @@
         }
       }
     },
-    "Branding preview of %@" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "معاينة الهوية المرئية لـ %@"
-          }
-        }
-      }
-    },
     "Brass" : {
 
     },
@@ -3421,6 +2903,9 @@
     "Browsing and startup" : {
 
     },
+    "Buttons" : {
+
+    },
     "Buttons along the bottom" : {
 
     },
@@ -3431,6 +2916,9 @@
 
     },
     "Buttons go in a bar or in a button row." : {
+
+    },
+    "Buttons, each of which runs one action." : {
 
     },
     "Cache" : {
@@ -3871,9 +3359,6 @@
     "Chromium WebKit hybrid default browser engine websites rules protected video DRM compatibility" : {
 
     },
-    "Chromium without Google’s data collection. Smooth browsing and extensions." : {
-
-    },
     "Cinder" : {
 
     },
@@ -3940,16 +3425,6 @@
     },
     "Clear Cookies for This Site" : {
 
-    },
-    "Clear History" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مسح السجل"
-          }
-        }
-      }
     },
     "Clear history for %@?" : {
       "localizations" : {
@@ -4304,6 +3779,9 @@
     "Colors" : {
 
     },
+    "Columns" : {
+
+    },
     "Combine in Split View" : {
 
     },
@@ -4340,9 +3818,6 @@
 
     },
     "Command-click opens a new tab, or Option-click when Command opens Peek. Hold Option to drag the link itself." : {
-
-    },
-    "Commands" : {
 
     },
     "Comments" : {
@@ -4517,6 +3992,9 @@
 
     },
     "Copy" : {
+
+    },
+    "Copy and Share" : {
 
     },
     "Copy Code" : {
@@ -6675,16 +6153,6 @@
     "Everyday" : {
 
     },
-    "Everyday Use" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الاستخدام اليومي"
-          }
-        }
-      }
-    },
     "Everything in its Space" : {
 
     },
@@ -7694,6 +7162,9 @@
     "Hide Update" : {
 
     },
+    "Hide When Unavailable" : {
+
+    },
     "Hide with Sidebar" : {
 
     },
@@ -8109,6 +7580,9 @@
     "In %@" : {
 
     },
+    "In one of a bar’s two rows they stand side by side." : {
+
+    },
     "In Progress" : {
       "localizations" : {
         "ar" : {
@@ -8123,6 +7597,9 @@
 
     },
     "In the layout" : {
+
+    },
+    "In This Layout" : {
 
     },
     "Include" : {
@@ -8234,6 +7711,9 @@
 
     },
     "It can read and act on tabs and history in the Spaces you choose in Settings › Agents, and open windows. Every tab it uses shows its badge." : {
+
+    },
+    "It leaves its place while it can’t be used, and comes back once you’ve moved away." : {
 
     },
     "It opens %@ in the %@ Space." : {
@@ -9487,6 +8967,9 @@
     "Nightly" : {
 
     },
+    "No Actions Found" : {
+
+    },
     "No agents yet" : {
 
     },
@@ -9509,9 +8992,6 @@
           }
         }
       }
-    },
-    "No Commands Found" : {
-
     },
     "No Crest passwords are saved for this site in this Space." : {
       "localizations" : {
@@ -11844,6 +11324,9 @@
         }
       }
     },
+    "Reload or Stop" : {
+
+    },
     "Reload Page" : {
       "localizations" : {
         "ar" : {
@@ -12218,26 +11701,6 @@
     },
     "Repositories" : {
 
-    },
-    "Request Desktop Website" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "طلب موقع سطح المكتب"
-          }
-        }
-      }
-    },
-    "Request Mobile Website" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "طلب موقع الهاتف المحمول"
-          }
-        }
-      }
     },
     "Requesting passkey access" : {
       "localizations" : {
@@ -13099,6 +12562,9 @@
         }
       }
     },
+    "Search Actions" : {
+
+    },
     "Search addresses" : {
 
     },
@@ -13111,9 +12577,6 @@
           }
         }
       }
-    },
-    "Search Commands" : {
-
     },
     "Search Downloads…" : {
       "localizations" : {
@@ -13349,9 +12812,6 @@
           }
         }
       }
-    },
-    "Select this Space, or drag to reorder" : {
-
     },
     "Select this Space, or drop a tab to move it here" : {
       "localizations" : {
@@ -14377,7 +13837,7 @@
       }
     },
     "Split View" : {
-      "comment" : "The title of a split view no one has named.",
+      "comment" : "The name of split views: the title of one no one has named, and of the actions, settings and guide chapter about them.",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -15128,6 +14588,9 @@
 
     },
     "Tabs Cleared" : {
+
+    },
+    "Take Out of Group" : {
 
     },
     "Takes a share of the room the other pieces leave." : {
@@ -16091,6 +15554,9 @@
         }
       }
     },
+    "Three Across" : {
+
+    },
     "Throttle" : {
 
     },
@@ -16220,9 +15686,6 @@
 
     },
     "Touch and hold an action to drag it in, out and along the row, or choose a slot and then an action." : {
-
-    },
-    "Touch and hold for options to reorder Spaces" : {
 
     },
     "Touch and hold Gmail, then choose Pin Tab. Pinned tabs stay at the top for your everyday apps." : {
@@ -16805,6 +16268,9 @@
     "Up to date" : {
 
     },
+    "Up to four actions share one place. Another goes beside them." : {
+
+    },
     "Update" : {
 
     },
@@ -17107,16 +16573,6 @@
     },
     "View" : {
 
-    },
-    "View & Tools" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "العرض والأدوات"
-          }
-        }
-      }
     },
     "View on Chrome Web Store" : {
 
@@ -17437,6 +16893,9 @@
 
     },
     "Window, tabs, zoom and motion" : {
+
+    },
+    "Windows" : {
 
     },
     "Windows, open tabs, and pinned tabs" : {
