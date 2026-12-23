@@ -27,8 +27,9 @@ struct BrowserLayoutGlyphButton: View {
             )
             .foregroundStyle(slot.form.isHeld ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
             .buttonStyle(
-                CrestChromeButtonStyle(
-                    controlSize: slot.plate, isSelected: isSelected, pressReach: slot.pressReach())
+                CrestReachingButtonStyle(
+                    style: CrestChromeButtonStyle(
+                        controlSize: slot.plate, isSelected: isSelected, pressReach: slot.pressReach()))
             )
             .help(Text(verbatim: help))
     }

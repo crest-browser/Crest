@@ -41,7 +41,9 @@ struct BrowserSiteControlTrigger: View {
             .frame(width: size.width, height: size.height)
             .contentShape(.rect)
         }
-        .buttonStyle(CrestChromeButtonStyle(controlSize: size, pressReach: pressReach))
+        .buttonStyle(
+            CrestReachingButtonStyle(style: CrestChromeButtonStyle(controlSize: size, pressReach: pressReach))
+        )
         .foregroundStyle(waits ? CrestColor.warning : Color.secondary)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityHint(accessibilityHint)

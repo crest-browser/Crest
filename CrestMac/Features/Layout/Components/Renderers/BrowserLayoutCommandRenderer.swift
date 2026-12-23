@@ -187,7 +187,9 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
             direction: direction, port: navigationPort, metrics: metrics, help: help
         )
         .labelStyle(.iconOnly)
-        .buttonStyle(CrestChromeButtonStyle(controlSize: plate, pressReach: slot.pressReach()))
+        .buttonStyle(
+            CrestReachingButtonStyle(style: CrestChromeButtonStyle(controlSize: plate, pressReach: slot.pressReach()))
+        )
     }
 
     /// Whether the page Reload acts on is a local one, whose reload offers a
@@ -277,7 +279,9 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
             button
             .labelStyle(.iconOnly)
             .buttonStyle(
-                CrestChromeButtonStyle(controlSize: plate, isSelected: action.isOn, pressReach: slot.pressReach()))
+                CrestReachingButtonStyle(
+                    style: CrestChromeButtonStyle(
+                        controlSize: plate, isSelected: action.isOn, pressReach: slot.pressReach())))
     }
 
     // MARK: - Actions - Outside a Piece

@@ -50,11 +50,12 @@ struct BrowserReloadControl: View {
                 )
             }
             .buttonStyle(
-                CrestChromeButtonStyle(
-                    controlSize: reloadControlSize,
-                    pressReach: EdgeInsets(
-                        top: pressReach.top, leading: pressReach.leading, bottom: pressReach.bottom,
-                        trailing: isDeveloperMode ? 0 : pressReach.trailing))
+                CrestReachingButtonStyle(
+                    style: CrestChromeButtonStyle(
+                        controlSize: reloadControlSize,
+                        pressReach: EdgeInsets(
+                            top: pressReach.top, leading: pressReach.leading, bottom: pressReach.bottom,
+                            trailing: isDeveloperMode ? 0 : pressReach.trailing)))
             )
             .accessibilityLabel(isLoading ? "Stop" : "Reload")
             .accessibilityIdentifier("reload-control")
@@ -94,12 +95,8 @@ struct BrowserReloadControl: View {
                 .crestMenuActionLabelStyle()
                 .menuIndicator(.hidden)
                 .menuStyle(.button)
-                .buttonStyle(
-                    CrestChromeButtonStyle(
-                        controlSize: menuControlSize,
-                        pressReach: EdgeInsets(
-                            top: pressReach.top, leading: 0, bottom: pressReach.bottom, trailing: pressReach.trailing))
-                )
+                .buttonStyle(CrestChromeButtonStyle(controlSize: menuControlSize, pressReach: menuPressReach))
+                .padding(menuPressReach.givenBack)
                 .accessibilityLabel("Reload options")
                 .accessibilityIdentifier("developer-reload-menu")
                 .help("Reload Options")
@@ -116,6 +113,11 @@ struct BrowserReloadControl: View {
         .task(id: isLoading) {
             await showStop(isLoading)
         }
+    }
+
+    /// How far past the menu's control its presses reach: up to the button's.
+    private var menuPressReach: EdgeInsets {
+        EdgeInsets(top: pressReach.top, leading: 0, bottom: pressReach.bottom, trailing: pressReach.trailing)
     }
 
     /// Stop while a load runs, unless the reload feedback is still turning.
