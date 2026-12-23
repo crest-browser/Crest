@@ -47,22 +47,46 @@ struct BrowserLayoutEditorActions: View {
 
     /// All Actions, those in this layout, or one section's.
     private var shelfPicker: some View {
-        Picker("Show", selection: $session.actionShelf) {
-            shelfRow(.all)
-            shelfRow(.placed)
-            Divider()
-            ForEach(session.actions(matching: "").map(\.section)) { shelfRow(.section($0)) }
+        Menu {
+            Picker("Show", selection: $session.actionShelf) {
+                shelfLabel(.all).tag(BrowserLayoutActionShelf.all)
+                shelfLabel(.placed).tag(BrowserLayoutActionShelf.placed)
+                Divider()
+                ForEach(session.actions(matching: "").map(\.section)) { section in
+                    shelfLabel(.section(section)).tag(BrowserLayoutActionShelf.section(section))
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            .crestMenuActionLabelStyle()
+        } label: {
+            HStack(spacing: CrestSpacing.small) {
+                shelfLabel(session.actionShelf)
+                    .labelStyle(.titleAndIcon)
+                    .lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down")
+                    .imageScale(.small)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, CrestFieldMetrics.horizontalPadding)
+            // As tall and as round as the search beside it, which the
+            // system's own pop-up is not.
+            .frame(height: CrestFieldMetrics.pointerSearchHeight)
+            .contentShape(.rect)
         }
-        .pickerStyle(.menu)
-        .labelsHidden()
-        // As tall and as round as the search beside it.
-        .controlSize(.large)
-        .buttonBorderShape(.roundedRectangle(radius: CrestFieldMetrics.cornerRadius))
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(
+            CrestChromeButtonStyle(
+                controlSize: nil, cornerRadius: CrestFieldMetrics.cornerRadius, restsOnMaterial: true)
+        )
         .fixedSize()
+        .accessibilityLabel(Text("Show"))
+        .accessibilityValue(Text(session.actionShelf.title))
     }
 
-    private func shelfRow(_ shelf: BrowserLayoutActionShelf) -> some View {
-        Label(String(localized: shelf.title), systemImage: shelf.symbol).tag(shelf)
+    private func shelfLabel(_ shelf: BrowserLayoutActionShelf) -> some View {
+        Label(String(localized: shelf.title), systemImage: shelf.symbol)
     }
 
     private func tiles(_ sections: [LayoutActionSection]) -> some View {
