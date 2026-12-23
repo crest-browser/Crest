@@ -91,7 +91,7 @@ const pins = async () => {
         { space: { id: "space", profileId: "profile" }, live: true, pinned: [{ id: "a" }, { id: "b" }, { id: "c" }] },
     );
     const { places } = stripOf(3);
-    return { drag, begin: () => drag.begin(press(places[0]), 0) };
+    return { drag, begin: (slot = 0, values = {}) => drag.begin({ ...press(places[slot]), ...values }, slot) };
 };
 const pageExtensions = async () => {
     const { SiteExtensionDrag } = await server.ssrLoadModule("/src/shell/ExtensionActions/SiteExtensionDrag.svelte.ts");
@@ -158,6 +158,18 @@ test("an item lands once, by the answer to where it was let go, even away from t
     // It waits in its new place until the strip's own order follows.
     assert.equal(drag.position(0), "100px");
     drag.strip.cancel();
+});
+
+test("a second finger or another button on an item leaves the one pressed first to be carried", async () => {
+    for (const other of [{ isPrimary: false }, { button: 2 }]) {
+        asked = [];
+        const { drag, begin } = await pins();
+        begin();
+        begin(2, { ...other, pointerId: 2 });
+        moveTo(180);
+        assert.equal(asked[0].question.lifted, 0);
+        drag.strip.cancel();
+    }
 });
 
 test("Escape and a lost window put an item back, let go or not, and the late answer moves nothing", async () => {

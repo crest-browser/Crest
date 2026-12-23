@@ -97,9 +97,14 @@ export class PointerDrag {
 
     // #region Actions - Pressing
 
+    /** Whether `event` is a press that can start a drag: not a second finger's, nor another button's. */
+    public static takes(event: PointerEvent): boolean {
+        return event.isPrimary && event.button === PointerDrag.primaryButton;
+    }
+
     /** Takes a primary press, which lifts once it moves far enough. */
     public begin(event: PointerEvent & { currentTarget: HTMLElement }): void {
-        if (!event.isPrimary || event.button !== PointerDrag.primaryButton) return;
+        if (!PointerDrag.takes(event)) return;
         this.cancel();
         this.endedDrag = false;
         const pressed = event.currentTarget;
