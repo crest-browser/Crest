@@ -99,10 +99,13 @@ struct BrowserLayoutEditorTray: View {
         }
         .frame(width: room.width, height: room.height, alignment: .topLeading)
         .background { BrowserLayoutEditorTrayWash(session: session) }
-        // Picking something turns to its settings, and clicking the empty
-        // canvas turns back.
+        // Picking something turns to its settings, as does picking another
+        // button of the picked group, and clicking the empty canvas turns back.
         .onChange(of: session.selected) { _, selected in
             showsSettings = selected != nil
+        }
+        .onChange(of: session.button) { _, button in
+            if button != nil { showsSettings = true }
         }
     }
 
