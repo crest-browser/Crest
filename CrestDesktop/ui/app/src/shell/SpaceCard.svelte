@@ -103,7 +103,7 @@
 
 {#snippet failure()}
     {#if model.failure}
-        <PageFailureView subject={model.failure} {passive} />
+        <PageFailureView subject={model.failure} {passive} keysActHere={card.focused} />
     {/if}
 {/snippet}
 
@@ -154,7 +154,7 @@
             <InfoBarStack bars={host.infoBars} pageId={model.infoBarPageId} />
         {/if}
         {#if model.findSession}
-            <FindBar session={model.findSession} />
+            <FindBar session={model.findSession} keysActHere={card.focused} />
         {/if}
         <LinkHoverPreview hover={model.linkHover} />
         {#if model.elementPicker}

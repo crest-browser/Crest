@@ -4957,21 +4957,6 @@ embed.page-frame {
     color: var(--pal-accent-text);
 }
 
-.palette-shortcut {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    min-height: 20px;
-    padding: 0 6px;
-    border-radius: 5px;
-    background: rgb(var(--pal-primary) / 0.07);
-    color: var(--pal-secondary);
-    /* The system's font, as the Mac sets its key glyphs, not a typewriter's. */
-    font-family: var(--crest-font-system);
-    font: var(--crest-type-note);
-    font-weight: 500;
-}
-
 .palette-row-end,
 .palette-row-trailing {
     display: grid;

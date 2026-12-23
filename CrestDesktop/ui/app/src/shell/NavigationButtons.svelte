@@ -24,7 +24,15 @@
         menus,
         windowId,
         page,
-    }: { browsing: Browsing; menus: CoreMenuPresenter; windowId: string; page: PageState | null } = $props();
+        keysActHere = true,
+    }: {
+        browsing: Browsing;
+        menus: CoreMenuPresenter;
+        windowId: string;
+        page: PageState | null;
+        /** Whether the window's keys act on `page`, as they do on the focused card of a split. */
+        keysActHere?: boolean;
+    } = $props();
 
     const model = new NavigationButtonsModel({
         get browsing() {
@@ -58,7 +66,9 @@
         >
             <ChromeButton
                 symbol={control.symbol}
-                label={control.label}
+                label={control.command.title}
+                command={control.command}
+                {keysActHere}
                 disabled={!model.isAvailable(control)}
                 className="navigation-button"
                 role={glyphs.toolbar}
@@ -69,6 +79,8 @@
     {/each}
     <ChromeButton
         label={model.reloadLabel}
+        command={model.reloadCommand}
+        {keysActHere}
         disabled={!model.hasPage}
         className="navigation-button"
         onClick={() => reload.activate()}

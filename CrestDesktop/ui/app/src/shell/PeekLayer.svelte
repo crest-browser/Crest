@@ -5,9 +5,10 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { PeekLabel, SettingsSection } from "@crest/contracts";
+    import { FixedShortcut, PeekLabel, SettingsSection } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import DeveloperPage from "./DeveloperTools/DeveloperPage.svelte";
@@ -79,8 +80,8 @@
             <button
                 class="peek-close"
                 aria-label={PeekLabel.close.text}
-                title={PeekLabel.closeHelp.text}
                 onclick={() => model.close()}
+                {@attach CommandTooltip.of(() => ({ fixed: FixedShortcut.closePeek, title: PeekLabel.close.text }))}
             >
                 <SymbolIcon name="xmark" size={glyphs.toolbar.size} strokeWidth={glyphs.toolbar.strokeWidth} />
             </button>

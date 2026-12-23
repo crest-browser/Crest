@@ -140,6 +140,7 @@
                         pageId={developerPageId}
                         failure={developerFailure?.subject}
                         active={!passive}
+                        keysActHere={focused}
                         {showsFailure}
                         toolbarInAddressBar={developerToolbarInAddressBar}
                         {menus}

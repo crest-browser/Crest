@@ -64,6 +64,7 @@
     space={space.id}
     {showsAddress}
     activate={() => model.activateAddress()}
+    keysActHere={focused}
     displayAddress={model.displayAddress}
     route={model.displayRoute}
     oneLine={model.inlinesRoute}

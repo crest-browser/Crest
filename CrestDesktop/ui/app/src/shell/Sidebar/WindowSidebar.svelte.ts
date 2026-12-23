@@ -28,6 +28,11 @@ import { type SidebarProjection, VisibleSidebar } from "./VisibleSidebar.svelte"
 
 // #region Types
 
+/** What can stand in front of the shown tab, which Close closes before the tab. */
+export interface TabCover {
+    readonly isShown: boolean;
+}
+
 /** A question the sidebar asks over the page, as the Mac's sidebar asks it in a dialog. */
 export interface SidebarDialog {
     readonly spaceId: string;
@@ -137,6 +142,14 @@ export class WindowSidebar {
 
     /** The question the sidebar asks over the page, or null. */
     public dialog = $state.raw<SidebarDialog | null>(null);
+
+    /** The window's Peek, which stands in front of the shown tab, once the window has one. */
+    public tabCover: TabCover | null = null;
+
+    /** Whether Close, run by its keys now, closes the tab the window shows, with nothing to close before it. */
+    public get closesShownTab(): boolean {
+        return !this.selection.current.engaged && !this.tabCover?.isShown;
+    }
 
     /** Whether a tab, folder or split is being renamed. */
     public get isRenaming(): boolean {

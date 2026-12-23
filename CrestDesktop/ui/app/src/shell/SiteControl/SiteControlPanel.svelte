@@ -5,6 +5,7 @@
     import { glyphs } from "@crest/design";
 
     import { Presence } from "../../animation/Presence";
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import { Button } from "../../settings/controls";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import MenuIconView from "../ContextMenu/MenuIconView.svelte";
@@ -249,6 +250,7 @@
                             {@const blocking = nav.blocking}
                             <SiteControlToggleTile
                                 title={blocking.link.title.text}
+                                command={BrowserCommand.toggleContentBlocking}
                                 symbol={blocking.link.symbol}
                                 isOn={content.blocking?.switch.isOn ?? false}
                                 state={blocking.state}
@@ -266,6 +268,7 @@
                             <div class="toggles">
                                 <SiteControlToggleTile
                                     title={reader.siteControlsTitle}
+                                    command={BrowserCommand.toggleReaderMode}
                                     symbol={reader.symbol}
                                     isOn={reader.isActive}
                                     state={reader.siteControlsStatus}
@@ -286,6 +289,7 @@
                                                 aria-label={BrowserCommand.zoomOut.title}
                                                 onclick={() =>
                                                     model.actions.command(BrowserCommand.zoomOut, content.target)}
+                                                {@attach CommandTooltip.of(() => ({ command: BrowserCommand.zoomOut }))}
                                             >
                                                 <SymbolIcon name="minus" role={glyphs.compactControl} />
                                             </button>
@@ -293,11 +297,13 @@
                                                 type="button"
                                                 class="quiet-button zoom-value"
                                                 disabled={!nav.zoom?.canReset}
-                                                title={BrowserCommand.actualSize.title}
                                                 aria-label={BrowserCommand.actualSize.title}
                                                 {...{ "aria-description": `${nav.zoom?.percentage}%` }}
                                                 onclick={() =>
                                                     model.actions.command(BrowserCommand.actualSize, content.target)}
+                                                {@attach CommandTooltip.of(() => ({
+                                                    command: BrowserCommand.actualSize,
+                                                }))}
                                             >
                                                 {nav.zoom?.percentage}%
                                             </button>
@@ -308,6 +314,7 @@
                                                 aria-label={BrowserCommand.zoomIn.title}
                                                 onclick={() =>
                                                     model.actions.command(BrowserCommand.zoomIn, content.target)}
+                                                {@attach CommandTooltip.of(() => ({ command: BrowserCommand.zoomIn }))}
                                             >
                                                 <SymbolIcon name="plus" role={glyphs.compactControl} />
                                             </button>
@@ -391,6 +398,7 @@
                     <SiteControlRow
                         title={action.title}
                         symbol={action.symbol}
+                        command={action.action.command}
                         inactive={!action.isAvailable}
                         onClick={() => model.actions.press(action, content.target)}
                     />
@@ -443,6 +451,7 @@
             <SiteControlRow
                 title={SiteControlLabel.showAllDownloads.text}
                 symbol="arrow.down.circle"
+                command={BrowserCommand.showDownloads}
                 onClick={() => model.actions.command(BrowserCommand.showDownloads, content.target, true)}
             />
         </div>

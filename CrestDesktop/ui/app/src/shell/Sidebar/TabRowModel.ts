@@ -34,6 +34,10 @@ export class TabRowModel {
     private static readonly iconSelector = ".tab-icon";
     private static readonly trailingSlotSelector = ".row-close";
 
+    /** What the mark on a tab away from its saved address says, as the Mac's BrowserTabSavedLocationIndicator. */
+    public static readonly savedLocationTitle = "Away from saved location";
+    public static readonly savedLocationHint = "Double-click to return to the saved URL";
+
     // #endregion
 
     // #region Variables
@@ -41,12 +45,14 @@ export class TabRowModel {
     private readonly session: Session;
     private readonly source: TabRowSource;
 
-    /** The Mac's BrowserTabSavedLocationIndicator explains the double-click on hover. */
-    public readonly savedLocationHint = "Away from saved location — double-click to return";
-
     public get showsSavedLocation(): boolean {
         const { tab } = this.source;
         return !!this.source.sidebar && tab.placement === TabPlacement.saved && tab.isAwayFromSavedAddress;
+    }
+
+    /** Whether Close's keys, pressed now, close the row's tab while the window shows it. */
+    public get closesByKeys(): boolean {
+        return this.source.sidebar?.owner.closesShownTab ?? false;
     }
 
     public get faviconReturns(): boolean {

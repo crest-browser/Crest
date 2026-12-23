@@ -1,6 +1,7 @@
 <script lang="ts" module>
     import type { TabState } from "@crest/contracts";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import type { Session } from "../../Session";
     import { PreviewState } from "../PreviewState.svelte";
     import type { SidebarElements } from "./SidebarElements";
@@ -47,6 +48,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
+    import { BrowserCommand } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -151,7 +153,18 @@
     <TabStatusSurfaces {status} />
     <TabIcon {session} {tab} {pageId} size={model.iconSize} hidden={status.replacesIcon} />
     {#if model.showsSavedLocation}
-        <span class="saved-location-indicator" title={model.savedLocationHint} aria-hidden="true">/</span>
+        <span
+            class="saved-location-indicator"
+            aria-hidden="true"
+            {@attach CommandTooltip.of(() => ({
+                command: BrowserCommand.returnToSavedAddress,
+                title: TabRowModel.savedLocationTitle,
+                reason: TabRowModel.savedLocationHint,
+                showsKeys: selected,
+            }))}
+        >
+            /
+        </span>
     {/if}
     <TabStatusBadge {status} />
     {#if renaming}
@@ -165,10 +178,14 @@
             class="row-close"
             data-roving-action
             aria-label={model.actionName(action)}
-            title={action.tooltip?.text}
             onpointerdown={(event) => model.stopRowGesture(event)}
             onclick={(event) => model.actionClick(event, action)}
             ondblclick={(event) => model.stopRowGesture(event)}
+            {@attach CommandTooltip.of(() => ({
+                command: action?.command,
+                title: action?.tooltip.text,
+                showsKeys: selected && model.closesByKeys,
+            }))}
         >
             <SymbolIcon name={action.symbol} role={glyphs.rowClose} />
         </button>

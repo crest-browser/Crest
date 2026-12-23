@@ -1,7 +1,8 @@
 <script lang="ts">
-    import { DesignGlyph } from "@crest/contracts";
+    import { BrowserCommand, DesignGlyph } from "@crest/contracts";
 
     import { Presence } from "../../animation/Presence";
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { PageFailureModel } from "./PageFailureModel.svelte";
     import type { PageFailureSubject } from "./PageFailureSubject";
@@ -15,10 +16,13 @@
     let {
         subject,
         passive,
+        keysActHere,
         element = $bindable(),
     }: {
         subject: PageFailureSubject;
         passive: boolean;
+        /** Whether the window's keys act on the page that failed. */
+        keysActHere: boolean;
         element?: HTMLElement;
     } = $props();
 
@@ -73,9 +77,10 @@
                 <button
                     type="button"
                     class="action"
-                    title={model.backHint}
+                    {...{ "aria-description": model.backHint }}
                     data-testid="navigation-failure-back"
                     onclick={() => model.goBack()}
+                    {@attach CommandTooltip.of(() => ({ command: BrowserCommand.back, showsKeys: keysActHere }))}
                 >
                     <SymbolIcon name="chevron.backward" size={DesignGlyph.menu.size} strokeWidth={2} />
                     {model.backTitle}
@@ -85,9 +90,10 @@
             <button
                 type="button"
                 class="action primary"
-                title={model.retryHint}
+                {...{ "aria-description": model.retryHint }}
                 data-testid="navigation-failure-retry"
                 onclick={() => model.retry()}
+                {@attach CommandTooltip.of(() => ({ command: BrowserCommand.reloadPage, showsKeys: keysActHere }))}
             >
                 <SymbolIcon name="arrow.clockwise" size={DesignGlyph.menu.size} strokeWidth={2} />
                 {model.retryTitle}

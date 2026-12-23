@@ -14,7 +14,6 @@ import {
 } from "@crest/contracts";
 
 import { LiftDistance } from "../../core/LiftDistance";
-import { ShortcutKeys } from "../../core/ShortcutKeys";
 import { SpecialKey } from "../../core/SpecialKey";
 import { type CarriedStrip, StripDrag, type StripPress } from "../../core/StripDrag.svelte";
 import type { Session } from "../../Session";
@@ -75,15 +74,6 @@ export class SiteControlActionStrip implements CarriedStrip<ActionPress> {
     // #endregion
 
     // #region Actions - Editing
-
-    public help(item: SiteControlActionReading): string {
-        const keys = this.keys(item);
-        return keys ? `${item.title} (${keys})` : item.title;
-    }
-
-    public keys(item: SiteControlActionReading): string | null {
-        return ShortcutKeys.menuText(item.keys);
-    }
 
     public choiceName(item: SiteControlActionReading, rank: number): string {
         const place = SiteControlLabel.putInSlot.text

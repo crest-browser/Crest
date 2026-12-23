@@ -1,7 +1,8 @@
 <script lang="ts">
-    import type { CopiedLink } from "@crest/contracts";
+    import { BrowserCommand, type CopiedLink, SiteControlAction } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { PageQrCode } from "./PageQrCode";
 
@@ -49,7 +50,17 @@
                 <path d={code.path} fill="currentColor" />
             </svg>
         </div>
-        <button type="button" class="text-button" onclick={onCopy}>Copy Link</button>
+        <button
+            type="button"
+            class="text-button"
+            onclick={onCopy}
+            {@attach CommandTooltip.of(() => ({
+                command: BrowserCommand.copyPageLink,
+                title: SiteControlAction.copyLink.title,
+            }))}
+        >
+            {SiteControlAction.copyLink.title}
+        </button>
     {:else}
         <p class="empty">This page has no address to share.</p>
     {/if}

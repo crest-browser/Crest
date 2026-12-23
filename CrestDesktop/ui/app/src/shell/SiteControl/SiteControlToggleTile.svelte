@@ -1,6 +1,8 @@
 <script lang="ts">
+    import type { BrowserCommand } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
 
     /**
@@ -12,6 +14,7 @@
      */
     let {
         title,
+        command,
         symbol,
         isOn,
         state,
@@ -21,6 +24,8 @@
         onToggle,
     }: {
         title: string;
+        /** The command that toggles the same, whose keys the tile's tooltip shows. */
+        command: BrowserCommand;
         symbol: string;
         isOn: boolean;
         state: string;
@@ -41,6 +46,7 @@
         {...{ "aria-description": state }}
         disabled={!enabled}
         onclick={onToggle}
+        {@attach CommandTooltip.of(() => ({ command, title }))}
     >
         <span class={["symbol", isOn && "on"]} aria-hidden="true">
             <SymbolIcon name={symbol} role={glyphs.compactControl} />

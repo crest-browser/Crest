@@ -2,6 +2,7 @@
     import { type SiteControlActionReading, SiteControlLabel, type SiteControlTarget } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { SiteControlPanelModel } from "./SiteControlPanelModel.svelte";
 
@@ -32,12 +33,16 @@
                   ? item.isOn
                   : undefined}
             aria-disabled={model.editing ? index > (model.content?.actions.length ?? 0) : !item?.isAvailable}
-            title={item ? strip.help(item) : name}
             data-site-slot
             onpointerdown={(event) => item && strip.begin(event, item, index)}
             onkeydown={(event) => strip.keyDown(event, item, index)}
             oncontextmenu={(event) => item && model.openSlotMenu(event, index, item, target)}
             onclick={(event) => model.activateSlot(event, index, item, target)}
+            {@attach CommandTooltip.of(() => ({
+                command: item?.action.command,
+                title: item?.title ?? name,
+                showsKeys: !model.editing,
+            }))}
         >
             {#if model.editing}<span class="rank" aria-hidden="true">{index + 1}</span>{/if}
             {#if item}

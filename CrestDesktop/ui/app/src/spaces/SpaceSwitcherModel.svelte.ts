@@ -1,7 +1,7 @@
 import { type Snippet, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
-import { SpacePickerLabel, type SpaceState } from "@crest/contracts";
+import { BrowserCommand, NumberedSelectionTarget, SpacePickerLabel, type SpaceState } from "@crest/contracts";
 import { motion as tokens } from "@crest/design";
 
 import { Timed } from "../animation/Timed";
@@ -215,6 +215,13 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
     /** Whether the segment depicts the Space the pager shows at rest. */
     public isSelected(space: SpaceState): boolean {
         return space.id === this.restingId;
+    }
+
+    /** The command that shows the Space at `index` by its number, or null past the last number. */
+    public selecting(index: number): BrowserCommand | null {
+        const isSelecting = ({ selects, number }: BrowserCommand): boolean =>
+            selects === NumberedSelectionTarget.space && number === index + 1;
+        return BrowserCommand.all.find(isSelecting) ?? null;
     }
 
     /** The Mac's value and hint for a Space's accessible segment. */

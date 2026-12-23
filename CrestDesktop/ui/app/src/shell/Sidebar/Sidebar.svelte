@@ -44,7 +44,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { SidebarChromeLabel } from "@crest/contracts";
+    import { BrowserCommand, SidebarChromeLabel } from "@crest/contracts";
 
     import { Presence } from "../../animation/Presence";
     import SpacePageStrip from "../../spaces/SpacePageStrip.svelte";
@@ -221,7 +221,12 @@
             <LibraryButton presentation={utilities} menus={model.menus.presenter} {corner} />
         {/snippet}
         {#snippet dockButton()}
-            <ChromeButton symbol={model.dockButtonSymbol} label={model.dockButtonLabel} onClick={onToggleDock} />
+            <ChromeButton
+                symbol={model.dockButtonSymbol}
+                label={model.dockButtonLabel}
+                command={BrowserCommand.toggleSidebar}
+                onClick={onToggleDock}
+            />
         {/snippet}
         <SpaceSwitcher
             {spaces}

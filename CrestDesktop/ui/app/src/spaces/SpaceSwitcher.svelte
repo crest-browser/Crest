@@ -2,6 +2,7 @@
     import { SidebarLabel, SpacePickerLabel } from "@crest/contracts";
 
     import { Presence } from "../animation/Presence";
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import { RovingFocus } from "../shell/RovingFocus";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { SpaceSymbolArtwork } from "./SpaceIdentity";
@@ -94,7 +95,7 @@
                         style:background={selection.background}
                     ></span>
                 {/if}
-                {#each props.spaces as space (space.id)}
+                {#each props.spaces as space, index (space.id)}
                     {@const { name, look, paint, symbol, requiresAuthentication: locked } = space.settings}
                     {@const selected = model.isSelected(space)}
                     {@const lifted = model.reordering.isLifted(space.id)}
@@ -109,7 +110,6 @@
                         style:width="{model.style.segmentWidth}px"
                         style:height="{model.style.segmentHeight}px"
                         style:transform={model.reordering.transformOf(space.id)}
-                        title={name}
                         aria-label={name}
                         {...{ "aria-description": model.description(locked, selected) }}
                         role="tab"
@@ -120,6 +120,7 @@
                         onpointerdown={(event) => model.reordering.press(space, event)}
                         oncontextmenu={(event) => model.contextMenu(space, event)}
                         onclick={() => model.select(space)}
+                        {@attach CommandTooltip.of(() => ({ command: model.selecting(index), title: name }))}
                     >
                         {#if model.showsDots}
                             <span

@@ -284,6 +284,7 @@ export class BrowserWindowModel implements CardHost {
             };
         });
         const windowPeek = new WindowPeek(opened, contents);
+        windowSidebar.tabCover = windowPeek;
         const recentTabs = new RecentTabHold(opened);
         const pageFinds = new WindowFindPages(opened);
         const spaceQuestions = new SpaceQuestions(opened, windowQuestions);

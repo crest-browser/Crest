@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { type PageState, type SpaceState } from "@crest/contracts";
+    import { BrowserCommand, type PageState, type SpaceState } from "@crest/contracts";
 
     import SpaceBoard from "../library/SpaceBoard/SpaceBoard.svelte";
     import { CommandPalette } from "../palette/CommandPalette";
@@ -79,14 +79,21 @@
         <ChromeButton
             symbol={layout.dockSymbol}
             label={layout.dockLabel}
+            command={BrowserCommand.toggleSidebar}
             className="page-bar-dock"
             onClick={() => layout.toggleDock()}
         />
     {/if}
-    <NavigationButtons {browsing} menus={windowMenus} windowId={session.windowId} page={barPage} />
+    <NavigationButtons
+        {browsing}
+        menus={windowMenus}
+        windowId={session.windowId}
+        page={barPage}
+        keysActHere={focused}
+    />
     {#if developerPage}
         {#key developerPage}
-            <DeveloperToolbar model={developerPage} inAddressBar />
+            <DeveloperToolbar model={developerPage} inAddressBar keysActHere={focused} />
         {/key}
     {/if}
     <div class="page-address-host address-area" class:accessories-only={!!developerPage}>
