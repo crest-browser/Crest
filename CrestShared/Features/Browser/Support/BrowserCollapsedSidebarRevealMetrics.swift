@@ -39,10 +39,10 @@ struct BrowserCollapsedSidebarRevealMetrics: Equatable, Sendable {
     /// A touch shell: a strip wide enough to aim a finger at, opened only by
     /// an inward swipe at the top or bottom of the edge.
     ///
-    /// Hover is deliberately unspent here even where a trackpad is attached.
-    /// The same strip still has to answer a finger, and a pointer brushing the
-    /// leading edge on its way into the page would otherwise throw the sidebar
-    /// over whatever it was reaching for.
+    /// The strip itself takes no hover, even where a trackpad is attached: it
+    /// is as wide as a finger needs, and a pointer on its way into the page
+    /// would brush it. A shell that also takes a pointer follows it on its own,
+    /// over the narrower strip and the delay a pointer has.
     static let touch = BrowserCollapsedSidebarRevealMetrics(
         width: 26,
         swipeDistance: 10,

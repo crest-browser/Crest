@@ -44,6 +44,14 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
     /// Whether a narrow window may float its sidebar over the page, as the
     /// person chose it.
     private var allowsFloatingSidebar: Bool { BrowserDeviceAppearanceStore.shared.allowsFloatingSidebar }
+    /// Whether what the person is doing in a floating sidebar keeps it up. A
+    /// card it shows does while it is read, and so do Site Controls opened
+    /// from it.
+    private var keepsSidebarVisible: Bool {
+        isAddressEditing || sidebarInteraction.sidebarReorderState.isDragging
+            || sidebarInteraction.tabPreview.shown != nil || floatingSidebarPreview.shown != nil
+            || siteControlsHoldSidebar
+    }
 
     init(
         model: MobileBrowserRootModel,
@@ -261,7 +269,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                 MobileRegularBrowserLayout(
                     layout: layout,
                     sidebarPresentation:
-                        navigation.regularSidebarPresentation,
+                        navigation.visibleRegularSidebarPresentation,
                     preferredSidebarWidth: model.sidebarWidthBinding,
                     reduceTransparency: reduceTransparency,
                     layoutDirection: layoutDirection,
@@ -345,6 +353,15 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                         \.browserSettingsUsesLiveSidebar,
                         navigation.regularSidebarIsDocked && layout.reservesSidebarWidth)
                 )
+                .modifier(
+                    MobileSidebarPointerReveal(
+                        navigation: navigation,
+                        sidebarWidth: layout.sidebarWidth,
+                        isAllowed: commandPaletteMode == nil && !model.showsSettings
+                            && transientBrowsing.quickWindowRequest == nil,
+                        keepsSidebarVisible: keepsSidebarVisible
+                    )
+                )
                 .onChange(of: layout.splitsPagesAtFold, initial: true) { _, splits in
                     navigation.adaptToFoldedSplit(splits)
                 }
@@ -420,15 +437,8 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
         .onChange(of: allowsFloatingSidebar, initial: true) { _, allows in
             navigation.allowsCompactFloatingSidebar = allows
         }
-        // A card a sidebar shows keeps that sidebar up while it is read, and
-        // so do Site Controls opened from it.
         .onPreferenceChange(MobileSiteControlsHoldsSidebarKey.self) { siteControlsHoldSidebar = $0 }
-        .onChange(
-            of: isAddressEditing || sidebarInteraction.sidebarReorderState.isDragging
-                || sidebarInteraction.tabPreview.shown != nil || floatingSidebarPreview.shown != nil
-                || siteControlsHoldSidebar,
-            initial: true
-        ) { _, keepsSidebarVisible in
+        .onChange(of: keepsSidebarVisible, initial: true) { _, keepsSidebarVisible in
             navigation.setTransientSidebarDismissalPaused(keepsSidebarVisible)
         }
         .onGeometryChange(for: CGSize.self) { proxy in

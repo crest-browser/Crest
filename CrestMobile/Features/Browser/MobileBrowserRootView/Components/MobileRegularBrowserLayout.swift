@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The regular-width mobile shell uses the same sidebar surface and reservation
-/// components as macOS. Mobile owns only the touch reveal control and the
-/// narrow-window decision that a docked sidebar cannot consume an unusable page.
+/// components as macOS. Mobile owns only the touch reveal control, the pointer's
+/// reveal in `MobileSidebarPointerReveal`, and the narrow-window decision that a
+/// docked sidebar cannot consume an unusable page.
 struct MobileRegularBrowserLayout<Sidebar: View, Detail: View>: View,
     BrowserChromeAnimating
 {

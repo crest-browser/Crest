@@ -262,7 +262,7 @@ final class BrowserDeviceAppearanceStore {
         didSet { saveSoon() }
     }
     /// How wide, in points, the strip along the window's edge is that shows a
-    /// hidden sidebar when the pointer rests on it. Only the Mac has one.
+    /// hidden sidebar when the pointer rests on it, on the Mac and on iPad.
     var sidebarRevealWidth: Double {
         didSet { saveSoon() }
     }
