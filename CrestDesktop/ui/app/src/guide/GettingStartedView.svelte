@@ -125,7 +125,10 @@
             {/each}
         </div>
 
-        <div class="guide-stage" style:height="{layout.stageHeight(guide.chapter)}px">
+        <div
+            class={["guide-stage", layout.isOverhung(guide.chapter) && "overhung"]}
+            style:height="{layout.stageHeight(guide.chapter)}px"
+        >
             {#if guide.chapter.showsLessons}
                 <div
                     class="guide-instructions"
