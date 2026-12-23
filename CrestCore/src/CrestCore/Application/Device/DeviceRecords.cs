@@ -104,6 +104,10 @@ internal sealed record DeviceRecords(IReadOnlyList<SavedWindow> Windows, IReadOn
     /// read it when it started.
     internal DeviceLayoutItems LayoutItems { get; init; } = DeviceLayoutItems.None;
 
+    /// How the platform stands a window's buttons, which the rules the layout
+    /// is written by are.
+    internal WindowButtonsRule WindowButtons { get; init; } = WindowButtonsRule.Leading;
+
     #endregion
 
     #region Actions - Adoption

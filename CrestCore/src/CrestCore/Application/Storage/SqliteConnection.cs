@@ -199,7 +199,8 @@ internal sealed partial class SqliteConnection : IDisposable {
             SiteZoom = ReadSiteZoom(),
             Appearance = ReadAppearance(),
             Layout = layout.Layout,
-            LayoutItems = layout.Items
+            LayoutItems = layout.Items,
+            WindowButtons = buttons
         };
     }
 
@@ -565,10 +566,9 @@ internal sealed partial class SqliteConnection : IDisposable {
 
     /// Writes `records` over what the device store holds, rewriting only the
     /// parts that differ from `written`, which the store holds now; with null,
-    /// every part. `buttons` say how the platform stands a window's. The
-    /// caller runs it inside a transaction.
-    public void WriteDevice(DeviceRecords records, DeviceRecords? written, WindowButtonsRule buttons) {
-        foreach (var part in DevicePart.All) part.Write(this, records, written, buttons);
+    /// every part. The caller runs it inside a transaction.
+    public void WriteDevice(DeviceRecords records, DeviceRecords? written) {
+        foreach (var part in DevicePart.All) part.Write(this, records, written);
     }
 
     internal void WritePages(PagePreferences pages) {

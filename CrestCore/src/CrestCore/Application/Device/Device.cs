@@ -402,7 +402,8 @@ internal sealed partial class Device {
         SiteZoom = [.. keptSiteZoom.Choices],
         Appearance = appearance,
         Layout = keptLayout,
-        LayoutItems = keptLayoutItems
+        LayoutItems = keptLayoutItems,
+        WindowButtons = Platform.WindowButtons
     };
 
     #endregion
