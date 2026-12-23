@@ -30,6 +30,8 @@ import SwiftUI
 /// which keeps its tab row and history current.
 struct BrowserSplitCardView: View {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
+    /// Whether the layout has no place to ask, so each page asks for itself.
+    @Environment(\.pagesAskForThemselves) private var asksForItself
 
     let tab: TabStateModel
     let space: SpaceModel
@@ -75,8 +77,8 @@ struct BrowserSplitCardView: View {
             makeCommands: makeCommands
         )
         .overlay(alignment: .topTrailing) {
-            if anchorsPermissionRequests, let page, page.sitePermissionRequests.current != nil,
-                page.live.displayURL != nil
+            if anchorsPermissionRequests, !asksForItself, let page,
+                page.sitePermissionRequests.current != nil, page.live.displayURL != nil
             {
                 // Mounted only while the page asks, so it holds the request
                 // for as long as the card shows, focused or not.
