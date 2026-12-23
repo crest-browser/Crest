@@ -13,7 +13,8 @@ final class BrowserDurableTabCloseTests: XCTestCase {
         let pages = BrowserSidebarPageAccess(
             pages: BrowserPagePool(browser: browser), browser: browser, spaceAccess: access)
         let list = try XCTUnwrap(
-            browser.sidebarListContext(for: context.assignment.spaceID, spaceAccess: access, pageAccess: pages))
+            browser.sidebarListContext(
+                for: XCTUnwrap(browser.shownSpace).id, spaceAccess: access, pageAccess: pages))
         let menu = BrowserSidebarMenuHost(
             context: list, assignment: list.assignment,
             layoutDirection: .leftToRight, allowsMultiSelection: true, sidebarInteraction: nil,
