@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 namespace CrestCore.Contracts;
 
@@ -31,9 +32,12 @@ public sealed record ListedPassword(Guid Id, CredentialOrigin Origin, IReadOnlyL
     }
 
     /// `text` with each sharp s as the double s it stands for, which the
-    /// runtime's search keeps apart.
+    /// runtime's search keeps apart, then composed, since the search on iPhone
+    /// and iPad fails where two texts compose the same letters differently.
+    /// The runtime won't compose text holding U+FFFE, which stands for no
+    /// character, so it becomes the replacement character first.
     private static string SpelledOut(string text) => text.Replace("ß", "ss", StringComparison.Ordinal)
-        .Replace("ẞ", "SS", StringComparison.Ordinal);
+        .Replace("ẞ", "SS", StringComparison.Ordinal).Replace('\uFFFE', '\uFFFD').Normalize(NormalizationForm.FormC);
 
     #endregion
 

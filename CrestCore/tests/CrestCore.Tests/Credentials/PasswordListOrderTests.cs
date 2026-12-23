@@ -56,10 +56,12 @@ public sealed class PasswordListOrderTests {
     public void ASearchLooksInEverythingTheLoginSaysAndKeepsItsConcern() {
         ListedPassword[] entries = [Listed("a.test", "one", notes: "Hausnummer 4, Große Straße"), Listed("b.test", "JOSÉ"),
             Listed("c.test", "three", name: "Bank", concern: PasswordConcern.Weak),
-            Listed("d.test", "four", authentication: "Realm Office") with { Sites = [new("https", "added.test", 8443)] }];
+            Listed("d.test", "four", authentication: "Realm Office") with { Sites = [new("https", "added.test", 8443)] },
+            Listed("e.test", "five", notes: "\uFFFEti\u00EA\u0301ng")];
         Assert.Equal(["one@a.test"], Shown(entries, " grosse strasse "));
         Assert.Equal(["JOSÉ@b.test"], Shown(entries, "josé"));
         Assert.Empty(Shown(entries, "jose"));
+        Assert.Equal(["five@e.test"], Shown(entries, "ti\u1EBFng"));
         Assert.Equal(["three@c.test"], Shown(entries, "bank"));
         Assert.Equal(["four@d.test"], Shown(entries, "added.test:8443"));
         Assert.Equal(["four@d.test"], Shown(entries, "office"));
