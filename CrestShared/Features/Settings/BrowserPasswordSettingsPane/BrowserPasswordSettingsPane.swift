@@ -285,6 +285,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
 
                 if layout.showsSavedPasswords {
                     let descriptors = filteredDescriptors
+                    let totalCount = credentials.descriptors.count
                     Section {
                         listBar(space: space)
                         healthChips
@@ -307,8 +308,9 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
                     } header: {
                         Text("Saved passwords")
                     } footer: {
-                        if !credentials.descriptors.isEmpty {
-                            Text(passwordCountLabel).crestFormFootnote()
+                        if totalCount > 0 {
+                            Text(passwordCountLabel(visibleCount: descriptors.count, totalCount: totalCount))
+                                .crestFormFootnote()
                         }
                     }
 
@@ -629,8 +631,14 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
         )
     }
 
-    private var passwordCountLabel: String {
-        String(localized: "\(credentials.descriptors.count) passwords")
+    private func passwordCountLabel(visibleCount: Int, totalCount: Int) -> String {
+        if visibleCount == totalCount {
+            return String(localized: "\(totalCount) passwords")
+        }
+        return String(
+            localized: "\(visibleCount) of \(totalCount) passwords",
+            comment: "Saved-passwords footnote showing the number of matching entries and the total."
+        )
     }
 
     private var deletionAlertIsPresented: Binding<Bool> {
