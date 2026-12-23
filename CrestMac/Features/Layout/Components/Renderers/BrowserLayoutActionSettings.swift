@@ -19,6 +19,10 @@ struct BrowserLayoutActionSettings: View {
     private var session: BrowserLayoutEditorSession { editing.session }
     private var piece: LayoutPiece { editing.piece }
 
+    /// Whether the group stands in one of a bar's two rows, too low to stack
+    /// its buttons.
+    private var sharesBar: Bool { editing.placement?.sharesBar == true }
+
     /// The button the settings are of: the one picked in a group, or its
     /// first, and a plain button itself.
     private var button: LayoutPiece? {
@@ -44,7 +48,7 @@ struct BrowserLayoutActionSettings: View {
                         note: "The others fill its place while it can’t be used. It comes back once you’ve moved away.")
                 }
             }
-            if offers.count > 1 {
+            if offers.count > 1 || sharesBar {
                 arrangements(offers)
             }
             joining
@@ -109,15 +113,18 @@ struct BrowserLayoutActionSettings: View {
         }
     }
 
-    /// The ways the buttons may share their room, each as a picture of it.
+    /// The ways the buttons may share their room, each as a picture of it,
+    /// where there is more than one, and what a bar's row makes of them.
     private func arrangements(_ offers: [LayoutSplitOffer]) -> some View {
         BrowserLayoutSettingsSection(title: "Arrangement") {
-            HStack(spacing: CrestSpacing.small) {
-                ForEach(offers, id: \.split) { offer in
-                    BrowserLayoutSplitTile(offer: offer) { session.arrange(piece, as: offer.split) }
+            if offers.count > 1 {
+                HStack(spacing: CrestSpacing.small) {
+                    ForEach(offers, id: \.split) { offer in
+                        BrowserLayoutSplitTile(offer: offer) { session.arrange(piece, as: offer.split) }
+                    }
                 }
             }
-            if editing.placement?.sharesBar == true {
+            if sharesBar {
                 Text("In one of a bar’s two rows they stand side by side.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
