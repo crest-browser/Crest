@@ -71,8 +71,14 @@ struct BrowserChromeAppearance: Equatable {
     }
 
     /// The edge a sidebar on the right, or on the left, takes in `direction`.
+    /// The Mac's window layout counts its sides from the leading edge, so its
+    /// sidebar crosses the window with the reading direction.
     static func sidebarEdge(onRight: Bool, in direction: LayoutDirection) -> HorizontalEdge {
-        onRight == (direction == .leftToRight) ? .trailing : .leading
+        #if os(macOS)
+            onRight ? .trailing : .leading
+        #else
+            onRight == (direction == .leftToRight) ? .trailing : .leading
+        #endif
     }
 
     static func contentInsets(for rect: CGRect, in size: CGSize, direction: LayoutDirection) -> EdgeInsets {
