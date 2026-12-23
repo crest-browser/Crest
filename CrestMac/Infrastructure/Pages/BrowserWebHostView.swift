@@ -321,7 +321,9 @@ final class BrowserWebHostView: NSView {
     /// the drags and the release with it out of the window.
     override func hitTest(_ point: NSPoint) -> NSView? {
         let hit = super.hitTest(point)
-        guard let replacedWebView, let hostedWebView, let hit, hit.isDescendant(of: replacedWebView) else { return hit }
+        guard let replacedWebView, let hit, hit.isDescendant(of: replacedWebView) else { return hit }
+        // Another host can have taken the page shown here in the meantime.
+        guard let hostedWebView, hostedWebView.superview === self else { return self }
         return hostedWebView.hitTest(convert(point, from: superview))
     }
 
