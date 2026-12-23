@@ -100,11 +100,17 @@ final class BrowserRootModel {
     var chromeOwnsFocus: Bool {
         !isWindowFocused || isAddressEditing || chrome.isCommandPalettePresented
     }
+    /// Stored before it is announced, so what shows the width never draws the
+    /// one before.
     var sidebarWidthTransaction: BrowserSidebarWidthTransaction {
-        didSet {
-            if oldValue.persistedWidth != sidebarWidthTransaction.persistedWidth { reportRoom() }
+        get { observed(\.sidebarWidthTransactionStorage, as: \.sidebarWidthTransaction) }
+        set {
+            let before = sidebarWidthTransactionStorage.persistedWidth
+            publish(newValue, into: \.sidebarWidthTransactionStorage, as: \.sidebarWidthTransaction)
+            if before != newValue.persistedWidth { reportRoom() }
         }
     }
+    @ObservationIgnored private var sidebarWidthTransactionStorage: BrowserSidebarWidthTransaction
     /// How many times a drag met the sidebar's floor; each shakes the
     /// sidebar once.
     var sidebarFloorHits = 0
@@ -140,7 +146,7 @@ final class BrowserRootModel {
         layoutPersistence = BrowserWindowLayoutPersistence(windowState: windowState)
         self.startupBehavior = startupBehavior
         // A sidebar narrower than the least its columns hold widens to it.
-        sidebarWidthTransaction = BrowserSidebarWidthTransaction(
+        sidebarWidthTransactionStorage = BrowserSidebarWidthTransaction(
             persistedWidth: max(persistedSidebarWidth, Self.leastSidebarWidth)
         )
         _ = addressBinding
