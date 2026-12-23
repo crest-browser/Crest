@@ -23,6 +23,8 @@ enum BrowserShortcutSettingsMetrics {
     static let keysHeight: CGFloat = 28
     /// The page under which the keys give some of their room to the titles.
     static let narrowPageWidth: CGFloat = 400
+    /// How much of a row that waits for keys has to show.
+    static let recordingVisibility = 0.2
     static let promptScale: CGFloat = 0.75
     static let resetDiameter: CGFloat = 18
     static let resetOutset: CGFloat = 5

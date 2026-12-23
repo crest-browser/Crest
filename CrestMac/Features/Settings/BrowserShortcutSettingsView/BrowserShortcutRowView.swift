@@ -267,7 +267,12 @@ private struct BrowserShortcutKeyButton: View {
         .background {
             if isRecording {
                 BrowserShortcutKeyCatcher(
-                    receive: model.record, clear: model.clearRecorded, end: { model.endRecording(in: row.id) })
+                    receive: model.record, clear: model.clearRecorded, end: endRecording, endsWhenPressedOutside: true
+                )
+                .onScrollVisibilityChange(threshold: BrowserShortcutSettingsMetrics.recordingVisibility) { isVisible in
+                    if !isVisible { endRecording() }
+                }
+                .onDisappear(perform: endRecording)
             }
         }
         .help(Text(SettingsLabel.shortcutRecorderHelp.text))
@@ -276,6 +281,10 @@ private struct BrowserShortcutKeyButton: View {
         .accessibilityHint(Text(SettingsLabel.shortcutRecorderHelp.text))
         .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.recorderPrefix + row.id)
     }
+
+    /// Leaves the row's keys as they are: the person went elsewhere, or
+    /// scrolled the row away.
+    private func endRecording() { model.endRecording(in: row.id) }
 
     @ViewBuilder
     private var keys: some View {
