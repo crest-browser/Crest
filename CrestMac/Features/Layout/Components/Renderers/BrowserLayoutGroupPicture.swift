@@ -36,7 +36,8 @@ struct BrowserLayoutGroupPicture: View {
     // MARK: - Variables
 
     let piece: LayoutPiece
-    let picked: UUID
+    /// The button picked in the group, or nil while the group itself is.
+    let picked: UUID?
     let session: BrowserLayoutEditorSession
 
     @State private var drag: Drag?
