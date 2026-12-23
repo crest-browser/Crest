@@ -15,6 +15,7 @@
         subtitle,
         value,
         command,
+        keysActHere = true,
         page,
         inactive = false,
         onClick,
@@ -26,13 +27,15 @@
         value?: string | null;
         /** The command the row runs, whose keys it shows at its end. */
         command?: BrowserCommand | null;
+        /** Whether those keys do the same as the row now. */
+        keysActHere?: boolean;
         page?: string;
         inactive?: boolean;
         onClick?: () => void;
         trailing?: Snippet;
     } = $props();
 
-    const keys = $derived(CommandKeys.shared.of(command ?? null));
+    const keys = $derived(CommandKeys.shared.of(keysActHere ? (command ?? null) : null));
 </script>
 
 {#snippet face()}

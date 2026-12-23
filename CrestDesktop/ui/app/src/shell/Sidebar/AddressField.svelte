@@ -41,6 +41,7 @@
         progress,
         activate,
         keysActHere = true,
+        pageKeysActHere = true,
     }: {
         /** The Space the field shows, whose change swaps its parts. */
         space: string;
@@ -64,8 +65,10 @@
         accent: string;
         progress: number;
         activate?: () => void;
-        /** Whether the window's keys act on the page the field is for. */
+        /** Whether the window's keys act on the tab the field is for, as Open Location's and Reader's do. */
         keysActHere?: boolean;
+        /** Whether the keys of a page's command act on that tab's page, rather than on a Peek over it. */
+        pageKeysActHere?: boolean;
     } = $props();
 
     // A Space showing only the prompt swaps nothing with another that does.
@@ -160,7 +163,7 @@
                 symbol="link"
                 label="Copy URL"
                 command={BrowserCommand.copyPageLink}
-                {keysActHere}
+                keysActHere={pageKeysActHere}
                 className="address-copy-url"
                 onClick={() => owner === swap && showsCopyUrl && copyUrl?.()}
             />

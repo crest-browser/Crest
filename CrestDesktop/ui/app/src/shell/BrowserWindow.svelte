@@ -390,6 +390,7 @@
                             menus={windowMenus}
                             windowId={session.windowId}
                             page={projection.page}
+                            keysActHere={windowSidebar.pageKeysActOnShownTab}
                         />
                     </div>
                 {/if}

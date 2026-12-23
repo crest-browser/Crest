@@ -81,7 +81,10 @@ export class ShortcutsModel {
     /** Which search the newest answer is for, and which change of keys. */
     private searches = 0;
     private changes = 0;
-    /** Whether the person asked for Reset All, after which the rows it put back no longer answer the search. */
+    /**
+     * Whether Reset All is the last thing the person asked for. The rows it
+     * puts back no longer answer the search.
+     */
     private awaitsReset = $state(false);
     /** The commands the window offers now, by name, since a search finds only those. */
     private readonly offered = $derived(this.bindings.map((binding) => binding.command.name).join());
@@ -408,6 +411,7 @@ export class ShortcutsModel {
         this.changes += 1;
         this.recordingNow = null;
         this.asked = null;
+        this.awaitsReset = false;
     }
 
     private announce(caps: readonly KeyCap[], parts: readonly string[]): void {

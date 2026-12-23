@@ -172,7 +172,13 @@
     {#if !practice && showsNavigation}
         <div class="sidebar-toolbar" transition:ChromeBarTransition.sidebar={session.appearance.current.sidebarOnRight}>
             <span class="window-drag"></span>
-            <NavigationButtons {browsing} menus={model.menus.presenter} windowId={session.windowId} {page} />
+            <NavigationButtons
+                {browsing}
+                menus={model.menus.presenter}
+                windowId={session.windowId}
+                {page}
+                keysActHere={model.owner.pageKeysActOnShownTab}
+            />
         </div>
     {/if}
     {#if !practice && addressInSidebar}
@@ -196,6 +202,7 @@
                         worn={model.wornSpace}
                         {page}
                         tab={model.shownTab}
+                        pageKeysActHere={model.owner.pageKeysActOnShownTab}
                     />
                 </div>
             {/if}

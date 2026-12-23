@@ -41,7 +41,7 @@
             {@attach CommandTooltip.of(() => ({
                 command: item?.action.command,
                 title: item?.title ?? name,
-                showsKeys: !model.editing,
+                showsKeys: !model.editing && model.keysActHere(item?.action.command),
             }))}
         >
             {#if model.editing}<span class="rank" aria-hidden="true">{index + 1}</span>{/if}

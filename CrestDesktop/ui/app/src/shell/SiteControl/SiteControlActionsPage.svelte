@@ -58,6 +58,7 @@
                             title={item.title}
                             symbol={item.symbol}
                             command={item.action.command}
+                            keysActHere={model.keysActHere(item.action.command)}
                             inactive={!item.isAvailable}
                             onClick={() => model.actions.press(item, content.target)}
                         />

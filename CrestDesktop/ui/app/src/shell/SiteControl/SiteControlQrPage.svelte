@@ -17,11 +17,14 @@
         host,
         onBack,
         onCopy,
+        keysActHere,
     }: {
         link: CopiedLink;
         host: string | null;
         onBack: () => void;
         onCopy: () => void;
+        /** Whether Copy Page Link's keys copy this page's link. */
+        keysActHere: boolean;
     } = $props();
 
     const code = $derived(PageQrCode.of(link.cleanedUrl));
@@ -57,6 +60,7 @@
             {@attach CommandTooltip.of(() => ({
                 command: BrowserCommand.copyPageLink,
                 title: SiteControlAction.copyLink.title,
+                showsKeys: keysActHere,
             }))}
         >
             {SiteControlAction.copyLink.title}
