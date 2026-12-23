@@ -40,6 +40,7 @@
      * does.
      */
     const keys = $derived(row.command ? bindings.find((binding) => binding.command === row.command)?.keys : null);
+    const action = $derived(row.kind.action ? (ranked.primary.opening.title ?? row.kind.action) : null);
     const endSymbol = $derived(opening?.symbol ?? (intent ? ranked.primary.opening.symbol : "arrow.right"));
 </script>
 
@@ -92,7 +93,7 @@
                 {#if ranked.showsCategory}
                     <span class="palette-row-kind">{row.kind.label}</span>
                 {:else}
-                    {#if row.kind.action}<span class="palette-row-kind">{row.kind.action}</span>{/if}
+                    {#if action}<span class="palette-row-kind">{action}</span>{/if}
                 {/if}
             {/if}
         {/if}

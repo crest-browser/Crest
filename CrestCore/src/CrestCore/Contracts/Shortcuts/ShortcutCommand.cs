@@ -101,7 +101,8 @@ public sealed partial class ShortcutCommand {
         ReturnToSavedAddress,
         ShowSpaces,
         CustomizeLayout,
-        TogglePageOnly
+        TogglePageOnly,
+        SplitWithNewTab
     }
 
     #endregion
@@ -238,7 +239,7 @@ public sealed partial class ShortcutCommand {
             SeparateSplitTabs, MoveSplitCardLeft, MoveSplitCardRight, ToggleDeveloperToolbar, ToggleTranslationToolbar, OpenFile,
             FindNext, FindPrevious, CapturePage, MostRecentTabBackward, ClearSiteCookies, ClearSiteCache, ToggleSelectedTabSaved,
             OpenNextExtension, ClearAllTabs, CollapseAllFolders, CopyPageTitle, ShowPageQRCode, OpenPageInPrivateWindow,
-            ReturnToSavedAddress, ShowSpaces, CustomizeLayout, TogglePageOnly
+            ReturnToSavedAddress, ShowSpaces, CustomizeLayout, TogglePageOnly, SplitWithNewTab
         ];
     }
 

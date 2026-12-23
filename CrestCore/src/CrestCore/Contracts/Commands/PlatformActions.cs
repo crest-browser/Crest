@@ -29,6 +29,10 @@ public sealed record CloseHostWindow() : PlatformAction;
 /// Opens the command palette ready to open a new tab.
 public sealed record OpenNewTabPalette() : PlatformAction;
 
+/// Opens the command palette ready to open what the person picks beside the
+/// shown tab, in Split View.
+public sealed record OpenNewSplitPalette() : PlatformAction;
+
 /// Opens the location palette, optionally prefilled with `InitialAddress`.
 public sealed record OpenLocationPalette(string? InitialAddress) : PlatformAction;
 

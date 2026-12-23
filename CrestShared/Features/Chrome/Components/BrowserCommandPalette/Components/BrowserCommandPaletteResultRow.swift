@@ -40,6 +40,7 @@ struct BrowserCommandPaletteResultRow: View, Equatable {
                     row: item.row,
                     isSelected: isSelected,
                     selectedOpening: selectedOpening,
+                    primaryOpening: item.ranked.primary.opening,
                     namesKind: namesKind
                 )
 

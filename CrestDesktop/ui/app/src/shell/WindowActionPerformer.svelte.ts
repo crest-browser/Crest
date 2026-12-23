@@ -137,6 +137,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.palette.toggleNewTab();
     }
 
+    public openNewSplitPalette(_action: Actions.OpenNewSplitPalette): void {
+        this.parts.palette.toggleNewSplit();
+    }
+
     public openLocationPalette(action: Actions.OpenLocationPalette): void {
         this.parts.palette.toggleLocation(action.initialAddress);
     }

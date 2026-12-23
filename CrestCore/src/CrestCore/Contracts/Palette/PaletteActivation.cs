@@ -9,9 +9,9 @@ namespace CrestCore.Contracts;
 internal sealed class PaletteActivation {
     #region Static Variables
 
-    /// Shows a live tab.
+    /// Shows a live tab, or joins it to the source's split.
     public static readonly PaletteActivation SwitchesToTab = new((projection, row, remember) =>
-            PaletteProjection.Primary(new PaletteCommitMove(projection.Commit(new PaletteTabTarget(row.TabId!.Value), remember))));
+            projection.Tab(new PaletteTabTarget(row.TabId!.Value), remember));
 
     /// Opens an address.
     public static readonly PaletteActivation OpensAddress = new((projection, row, remember) =>
@@ -33,9 +33,9 @@ internal sealed class PaletteActivation {
     public static readonly PaletteActivation ShowsSpace = new((projection, row, remember) =>
             PaletteProjection.Primary(projection.Space(row, remember)));
 
-    /// Restores an archived tab.
+    /// Restores an archived tab, and joins it to the source's split where the surface does.
     public static readonly PaletteActivation ReopensArchivedTab = new((projection, row, remember) =>
-            PaletteProjection.Primary(new PaletteCommitMove(projection.Commit(new PaletteArchiveTarget(row.SubjectId!.Value), remember))));
+            projection.Tab(new PaletteArchiveTarget(row.SubjectId!.Value), remember));
 
     /// Copies a literal calculation result.
     public static readonly PaletteActivation CopiesAnswer = new((projection, row, remember) =>

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "split-with-new-tab",
+      "category": "new",
+      "message": "Split With New Tab, in the Tabs menu, opens the command palette and puts the page or tab you pick beside the current tab. Choose its keys in Settings › Shortcuts. Thanks to Joost Buskermolen (@JoooostB).",
+      "platforms": ["mac", "windows", "linux"]
+    }
+  ]
+}

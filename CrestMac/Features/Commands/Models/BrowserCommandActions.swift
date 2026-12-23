@@ -644,6 +644,11 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         browser.shownCards
     }
 
+    /// Opens the palette, whose pick opens beside the shown tab.
+    func openNewSplit() {
+        chrome.toggleNewSplit()
+    }
+
     /// Adds the next eligible tab in the selected tab's own section to its
     /// split, creating the group when there is none yet.
     func splitWithNextTab() {

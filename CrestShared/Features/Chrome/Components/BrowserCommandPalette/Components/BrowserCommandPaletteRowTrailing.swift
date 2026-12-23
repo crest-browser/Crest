@@ -8,6 +8,9 @@ struct BrowserCommandPaletteRowTrailing: View {
     let row: PaletteRow
     var isSelected = false
     var selectedOpening: PaletteOpening = .here
+    /// Where the row opens with no keys held, whose title, if it has one, says
+    /// more than the kind's action.
+    var primaryOpening: PaletteOpening = .here
     var namesKind = false
 
     @ViewBuilder
@@ -43,7 +46,7 @@ struct BrowserCommandPaletteRowTrailing: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if let action = row.kind.action {
-                Text(action)
+                Text(primaryOpening.title ?? action)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

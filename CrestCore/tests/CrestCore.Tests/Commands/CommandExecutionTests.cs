@@ -222,6 +222,31 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(TabPlacement.Current, device.Authority.Current.Space(spaceId)!.Tabs.Single(tab => tab.Id == startPageId).Placement);
     }
 
+    /// Split With New Tab asks the window for its palette only while the shown tab's split can take another card: not
+    /// from a Start Page, and not from a split of four.
+    [Fact]
+    public void SplitWithNewTabAsksForThePaletteWhileTheSplitHasRoom() {
+        var session = SavedSession().Document["session"]!;
+        using var device = new TestDevice(session);
+        var spaceId = SpaceId(session["spaces"]![0]!);
+        var window = device.Open(spaceId, (spaceId, TabId(session["spaces"]![0]!, 0)));
+        IReadOnlyList<PlatformAction> Asked() =>
+            [.. PlatformActionsIn(device.Send(new PerformCommand(ShortcutCommand.SplitWithNewTab, ContextFor(window))))];
+
+        Guid first = Guid.NewGuid();
+        for (int card = 0; card < SplitGroupState.MaximumMembers; card++) {
+            var tab = card == 0 ? first : Guid.NewGuid();
+            if (card > 0) Assert.Equal([new OpenNewSplitPalette()], Asked());
+            device.Send(new OpenTab(device.Workspace, window, spaceId, tab, new TabContent($"https://{card}.example/", null, null),
+                TabPlacement.Current, AfterTabId: null, Shows: card == 0, TabOpening.Beside));
+            if (card > 0) device.Send(new JoinSplit(device.Workspace, window, spaceId, tab, first, Index: null));
+        }
+        Assert.Empty(Asked());
+
+        device.Send(new ShowStartPage(device.Workspace, window, spaceId, Guid.NewGuid(), OutsideSplits: true));
+        Assert.Empty(Asked());
+    }
+
     /// Moving a split card left/right honors reading direction: left steps
     /// toward the head in LTR and toward the tail in RTL (from
     /// `BrowserSplitCardMoveDirection.memberOffset(layoutDirection:)`).
@@ -551,6 +576,9 @@ public sealed partial class BrowserContractsTests {
             ShortcutCommand.MoveSplitCardRight
         ];
         foreach (var split in splitCommands) Assert.Contains(split, mobile);
+        Assert.DoesNotContain(ShortcutCommand.SplitWithNewTab, mobile);
+        Assert.Contains(ShortcutCommand.SplitWithNewTab, BindingsOn(DevicePlatform.Desktop));
+        Assert.Contains(ShortcutCommand.SplitWithNewTab, BindingsOn(DevicePlatform.Windows));
         Assert.DoesNotContain(ShortcutCommand.CapturePage, mobile);
         Assert.DoesNotContain(ShortcutCommand.NewBlankWindow, mobile);
         Assert.DoesNotContain(ShortcutCommand.ShowWebInspector, mobile);

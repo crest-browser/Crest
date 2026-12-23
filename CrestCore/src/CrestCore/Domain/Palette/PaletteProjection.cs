@@ -71,7 +71,14 @@ internal sealed class PaletteProjection(PaletteOrigin origin, DevicePlatform pla
         IReadOnlyList<PaletteKeyChoice> alternates = context.Space is not null
             ? [.. PaletteOpening.All.Where(opening => opening.IsAlternate(platform, origin)).Select(opening => opening.Choice(pick, target))]
             : [];
-        return (PaletteOpening.Here.Choice(pick, target), alternates);
+        return (origin.Surface.DefaultOpening.Choice(pick, target), alternates);
+    }
+
+    /// Commits a tab the surface shows, or joins to its source, naming the opening that says which.
+    internal (PaletteKeyChoice Primary, IReadOnlyList<PaletteKeyChoice> Alternates) Tab(PalettePickTarget target,
+        RememberPalettePick? remember) {
+        var opening = origin.Surface.DefaultOpening;
+        return (new(ShortcutModifiers.None, opening, new PaletteCommitMove(Commit(target, remember) with { Opening = opening })), []);
     }
 
     /// Binds a command move to the memory the host sends after executing it.

@@ -228,6 +228,16 @@ final class BrowserChromeState {
         }
     }
 
+    /// Opens the palette for a tab beside the shown one, or puts it away when
+    /// it is already open for one, as running the command again does.
+    func toggleNewSplit() {
+        if commandPaletteMode == .newSplit {
+            dismissCommandPalette()
+        } else {
+            open(.newSplit)
+        }
+    }
+
     func presentCommandPalette() {
         open(.newTab)
     }

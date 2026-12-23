@@ -39,11 +39,12 @@ export interface StartPageFocus {
 
 /**
  * A window's command palette, as the Mac's: New Tab opens it with nothing
- * typed, Open Location with the shown tab's address, and the same keys put it
- * away again; on a Start Page, New Tab gives the page's own palette the
- * keyboard instead. A palette speaks for the Space and tab the window showed
- * when it opened, so another Space or tab puts it away. It is the host of
- * the palette it shows: the commands it lists and runs are the window's.
+ * typed, Split With New Tab does the same for a tab beside the shown one, Open
+ * Location with the shown tab's address, and the same keys put it away again;
+ * on a Start Page, New Tab gives the page's own palette the keyboard instead.
+ * A palette speaks for the Space and tab the window showed when it opened, so
+ * another Space or tab puts it away. It is the host of the palette it shows:
+ * the commands it lists and runs are the window's.
  */
 export class WindowPalette implements PaletteHost {
     // #region Variables
@@ -56,7 +57,6 @@ export class WindowPalette implements PaletteHost {
     private readonly clipboard: WindowClipboard;
     private readonly modifiers: HeldModifiers;
     private readonly window: HostWindow;
-    private opensNewTab: boolean;
     private startPageTabId: string | null = null;
 
     /** The handoff shared by the overlay and its address fields. */
@@ -104,7 +104,6 @@ export class WindowPalette implements PaletteHost {
         this.clipboard = clipboard;
         this.modifiers = modifiers;
         this.window = new HostWindow(session);
-        this.opensNewTab = false;
         this.morph = new PaletteMorph(session.appearance);
         $effect(() => this.dismissWhenMoved());
         $effect.pre(() => this.promoteStartPage());
@@ -117,7 +116,7 @@ export class WindowPalette implements PaletteHost {
     /** Opens the palette for a new tab, or puts away one open for a new tab, as New Tab does. */
     public toggleNewTab(): void {
         if (this.startPageTakesNewTab()) return;
-        if (this.model && this.opensNewTab) {
+        if (this.model?.origin.surface === PaletteSurface.newTab) {
             this.dismiss();
             return;
         }
@@ -126,31 +125,39 @@ export class WindowPalette implements PaletteHost {
 
     /** Opens the palette on `address`, or puts away one open on a location, as Open Location does. */
     public toggleLocation(address: string | null): void {
-        if (this.model && !this.opensNewTab) {
+        if (this.model?.origin.surface === PaletteSurface.location) {
             this.dismiss();
             return;
         }
         this.openLocation(address);
     }
 
+    /** Opens the palette for a tab beside the shown one, or puts away one open for that, as Split With New Tab does. */
+    public toggleNewSplit(): void {
+        if (this.model?.origin.surface === PaletteSurface.newSplit) {
+            this.dismiss();
+            return;
+        }
+        this.open(PaletteSurface.newSplit, "");
+    }
+
     /** Opens the palette with nothing typed, or gives a Start Page's own palette the keyboard. */
     public openNewTab(): void {
         if (this.startPageTakesNewTab()) return;
-        this.open(true, "");
+        this.open(PaletteSurface.newTab, "");
     }
 
     /** Opens the palette on the given address or that of the shown tab. */
     public openLocation(address: string | null): void {
-        this.open(false, address ?? this.contents.tab?.url ?? this.contents.page?.live.url ?? "");
+        this.open(PaletteSurface.location, address ?? this.contents.tab?.url ?? this.contents.page?.live.url ?? "");
     }
 
-    private open(opensNewTab: boolean, text: string): void {
+    private open(surface: PaletteSurface, text: string): void {
         const space = this.contents.space;
         if (!space) return;
         const active = document.activeElement;
         if (!this.model) this.returnFocus = active instanceof HTMLElement ? active : null;
         this.model?.close();
-        this.opensNewTab = opensNewTab;
         this.model = new PaletteInteraction(
             this,
             {
@@ -158,7 +165,7 @@ export class WindowPalette implements PaletteHost {
                 spaceId: space.id,
                 tabId: this.contents.tabId,
                 pageId: null,
-                surface: opensNewTab ? PaletteSurface.newTab : PaletteSurface.location,
+                surface,
             },
             text,
             true,

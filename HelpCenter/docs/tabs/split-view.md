@@ -20,6 +20,7 @@ Use any of these paths:
 - Drag a sidebar tab onto the current page.
 - Open the tab context menu and choose the Split View action.
 - Right-click or touch and hold a page link, then choose **Open Link in Split View**.
+- On Mac, Windows or Linux, choose **Split With New Tab** from the Tabs menu, or assign it a shortcut, then pick an address, a search or an open tab in the command palette. It opens beside the current tab; **Escape** leaves the tab as it was.
 - Run **Split With Next Tab** from the command palette or assign it a shortcut.
 
 A one-card placeholder lets you add the next tab without losing the first page.

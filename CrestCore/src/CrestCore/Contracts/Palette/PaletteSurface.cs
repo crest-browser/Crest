@@ -35,8 +35,13 @@ public sealed class PaletteSurface {
         offersRestingCommands: false, offersSettings: true, offersAlternateOpenings: false, followsWindow: false, requiresStartPage: false,
         opensNatively: false, usesRememberedTabAsStandIn: true);
 
+    /// A window overlay that opens what the person picks beside the tab the window shows, in Split View.
+    public static readonly PaletteSurface NewSplit = new(name: "newSplit", startsNewTab: true, offersCommands: true,
+        offersRestingCommands: true, offersSettings: true, offersAlternateOpenings: true, followsWindow: true, requiresStartPage: false,
+        opensNatively: false, usesRememberedTabAsStandIn: false, opensBesideSource: true);
+
     /// The surfaces in wire order.
-    public static IReadOnlyList<PaletteSurface> All { get; } = [NewTab, Location, Embedded, Detached, Compact, Preview];
+    public static IReadOnlyList<PaletteSurface> All { get; } = [NewTab, Location, Embedded, Detached, Compact, Preview, NewSplit];
 
     #endregion
 
@@ -72,13 +77,20 @@ public sealed class PaletteSurface {
     /// The source is the tab the window shows on entering the Space, for a read-only Start Page preview.
     internal bool UsesRememberedTabAsStandIn { get; }
 
+    /// Picked addresses and tabs join the source tab's split.
+    internal bool OpensBesideSource { get; }
+
+    /// The opening a pick takes with no keys held.
+    internal PaletteOpening DefaultOpening => OpensBesideSource ? PaletteOpening.SplitView : PaletteOpening.Here;
+
     #endregion
 
     #region Constructors
 
     /// Creates one surface with its navigation and host facts.
     private PaletteSurface(string name, bool startsNewTab, bool offersCommands, bool offersRestingCommands, bool offersSettings,
-        bool offersAlternateOpenings, bool followsWindow, bool requiresStartPage, bool opensNatively, bool usesRememberedTabAsStandIn) {
+        bool offersAlternateOpenings, bool followsWindow, bool requiresStartPage, bool opensNatively, bool usesRememberedTabAsStandIn,
+        bool opensBesideSource = false) {
         Name = name;
         StartsNewTab = startsNewTab;
         OffersCommands = offersCommands;
@@ -89,6 +101,7 @@ public sealed class PaletteSurface {
         RequiresStartPage = requiresStartPage;
         OpensNatively = opensNatively;
         UsesRememberedTabAsStandIn = usesRememberedTabAsStandIn;
+        OpensBesideSource = opensBesideSource;
     }
 
     #endregion

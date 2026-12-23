@@ -45,17 +45,33 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
 
     #region Actions - Selection
 
-    /// Shows a tab still in the Space where it ranked.
+    /// Shows a tab still in the Space where it ranked, or joins it to the source's split where the surface does.
     internal void ShowTab(Guid tabId, PaletteCommitContext context) {
         if (!context.Space.Tabs.Any(tab => tab.Id == tabId)) throw new Rejected(new UnknownTab(tabId));
         var app = context.App;
+        if (Joining(tabId, context) is { } join) {
+            join.Commit(app, context.Changes);
+            return;
+        }
         new ShowTab(Origin.WindowId, Origin.SpaceId, tabId).Apply(app.Device, app.DeviceTurn(context.Changes));
         app.Pages.RecoverShown(context.Changes, app.Issue);
     }
 
-    /// Restores a tab through the session's archive operation.
-    internal void Restore(Guid tabId, PaletteCommitContext context) =>
-        new RestoreArchivedTab(context.Workspace.WorkspaceId, Origin.WindowId, Origin.SpaceId, tabId).Commit(context.App, context.Changes);
+    /// Restores a tab through the session's archive operation, then joins it to the source's split where the surface
+    /// does. Restoring already stands by then, so a split with no room left leaves the tab open on its own.
+    internal void Restore(Guid tabId, PaletteCommitContext context) {
+        var app = context.App;
+        new RestoreArchivedTab(context.Workspace.WorkspaceId, Origin.WindowId, Origin.SpaceId, tabId).Commit(app, context.Changes);
+        if (Joining(tabId, context) is { } join && Device.Refusal(context.Workspace, join, app.Clock.Now, app.Pages) is null)
+            join.Commit(app, context.Changes);
+    }
+
+    /// What joins `tabId` to the source's split where the surface opens beside its source, or null where it doesn't
+    /// or the split already holds the tab.
+    private JoinSplit? Joining(Guid tabId, PaletteCommitContext context) =>
+        Origin.Surface.OpensBesideSource && Origin.TabId is { } source
+            && !BrowserTabCollection.Restore(context.Space).SplitWith(source).Contains(tabId)
+            ? new(context.Workspace.WorkspaceId, Origin.WindowId, Origin.SpaceId, tabId, source, Index: null) : null;
 
     /// Moves the palette's window to a Space that is still available.
     internal void ShowSpace(Guid spaceId, PaletteCommitContext context) {

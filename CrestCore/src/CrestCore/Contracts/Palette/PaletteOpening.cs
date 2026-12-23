@@ -87,22 +87,25 @@ public sealed class PaletteOpening {
     /// Finds an opening by its stable name.
     public static PaletteOpening? Named(string? name) => All.FirstOrDefault(opening => opening.Name == name);
 
-    /// Whether the origin and its platform offer this alternate.
+    /// Whether the origin and its platform offer this alternate. The surface's default needs no keys, so it is none.
     internal bool IsAlternate(DevicePlatform platform, PaletteOrigin origin) =>
-        Modifiers != ShortcutModifiers.None && origin.Surface.OffersAlternateOpenings && offered(platform, origin);
+        Modifiers != ShortcutModifiers.None && this != origin.Surface.DefaultOpening
+        && origin.Surface.OffersAlternateOpenings && offered(platform, origin);
 
     private static bool OffersTabOpening(DevicePlatform platform, PaletteOrigin origin) =>
         origin.TabId is not null || platform.Palette.OffersTabOpeningWithoutSource;
 
-    /// Builds the key choice for an address pick.
+    /// Builds the key choice for an address pick, which the surface's default opening takes with no keys held.
     internal PaletteKeyChoice Choice(CommitPalettePick pick, PaletteAddressTarget target) =>
-        new(Modifiers, this, move(pick with { Opening = this }, target));
+        new(this == pick.Origin.Surface.DefaultOpening ? ShortcutModifiers.None : Modifiers, this,
+            move(pick with { Opening = this }, target));
 
     /// Runs the opening's operation inside the current turn. Once the origin changed, the address opens in a new tab
     /// of the origin's window and Space instead, behind the tab it shows when the opening opens behind.
     internal void Apply(CommitPalettePick pick, PaletteAddressTarget target, PaletteCommitContext context) {
         if (open is null || pick.Origin.Surface.OpensNatively
-            || Modifiers != ShortcutModifiers.None && !IsAlternate(context.App.Device.Platform, pick.Origin))
+            || Modifiers != ShortcutModifiers.None && this != pick.Origin.Surface.DefaultOpening
+            && !IsAlternate(context.App.Device.Platform, pick.Origin))
             throw new Rejected(new PaletteOpeningUnavailable(this));
         if (context.SourceChanged) pick.OpenInNewTab(target, context, shows: this != BackgroundTab);
         else open(pick, target, context);

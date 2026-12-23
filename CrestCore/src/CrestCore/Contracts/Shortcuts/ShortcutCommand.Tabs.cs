@@ -126,6 +126,15 @@ public sealed partial class ShortcutCommand {
             }
         });
 
+    // It came after people could customize, so it waits for the keys a person chooses.
+    public static readonly ShortcutCommand SplitWithNewTab = new(Kinds.SplitWithNewTab, name: "splitWithNewTab",
+        ShortcutSection.Tabs, title: "Split With New Tab", symbol: "rectangle.split.2x1",
+        searchTerms: "split view cards side by side columns add open", offersInPalette: false,
+        supportedOn: platform => platform.SupportsSplitView && platform.Palette.OffersSplitOpening,
+        availableWhen: (facts, _) => facts.ShownTab is { IsStartPage: false } && facts.CardCount < SplitGroupState.MaximumMembers,
+        whenPageUsesKeys: ShortcutPreference.UseBoth, managesPalette: true,
+        perform: run => run.Request(new OpenNewSplitPalette()));
+
     // ⌃⌘←/→ is the one arrow pair left free: ⌥⌘←/→ switch Spaces and ⌥⌘↑/↓ tabs.
     // Splitting a single card stays menu-only because ⌘⇧+ collides with
     // zoom and ⌘W already closes the focused card. On Windows the same keys

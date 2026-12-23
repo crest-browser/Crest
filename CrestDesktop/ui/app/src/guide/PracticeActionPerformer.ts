@@ -154,6 +154,8 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public offerClearUndo(_action: Actions.OfferClearUndo): void {}
 
+    public openNewSplitPalette(_action: Actions.OpenNewSplitPalette): void {}
+
     public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {}
 
     public openNormalWindow(_action: Actions.OpenNormalWindow): void {}

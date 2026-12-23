@@ -200,6 +200,8 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public openLocalFile(_action: Actions.OpenLocalFile): void {}
 
+    public openNewSplitPalette(_action: Actions.OpenNewSplitPalette): void {}
+
     public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {}
 
     public openSpaceAppearance(_action: Actions.OpenSpaceAppearance): void {}

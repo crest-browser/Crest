@@ -14688,6 +14688,9 @@
         }
       }
     },
+    "Split With New Tab" : {
+
+    },
     "Split With Next Tab" : {
       "localizations" : {
         "ar" : {

@@ -1,9 +1,11 @@
 import Foundation
 
-/// What opened the palette: a new tab, or editing the address of the tab a
-/// window shows, which starts the query at that address.
+/// What opened the palette: a new tab, a new tab beside the shown one in
+/// Split View, or editing the address of the tab a window shows, which starts
+/// the query at that address.
 enum BrowserCommandPaletteMode: Equatable, Hashable, Sendable {
     case newTab
+    case newSplit
     case editLocation(String)
 
     // MARK: - Variables
@@ -11,13 +13,14 @@ enum BrowserCommandPaletteMode: Equatable, Hashable, Sendable {
     var surface: PaletteSurface {
         switch self {
         case .newTab: .newTab
+        case .newSplit: .newSplit
         case .editLocation: .location
         }
     }
 
     var initialQuery: String {
         switch self {
-        case .newTab: ""
+        case .newTab, .newSplit: ""
         case .editLocation(let address): address
         }
     }
@@ -26,7 +29,7 @@ enum BrowserCommandPaletteMode: Equatable, Hashable, Sendable {
     /// with, whatever address the mode carries.
     func initialQuery(over address: String) -> String {
         switch self {
-        case .newTab: ""
+        case .newTab, .newSplit: ""
         case .editLocation: address
         }
     }

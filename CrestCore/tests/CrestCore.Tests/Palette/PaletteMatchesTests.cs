@@ -514,6 +514,79 @@ public sealed partial class BrowserContractsTests {
         Assert.IsType<SpaceLocked>(Assert.Throws<Rejected>(() => device.Send(later.Commit)).Rejection);
     }
 
+    /// What Return picks from Split With New Tab's palette becomes a card beside the source: an address in a new tab, an
+    /// open tab itself, and a copy of a saved tab, which stays where it is.
+    [Theory]
+    [InlineData("destination.example", false)]
+    [InlineData("other.example", false)]
+    [InlineData("other.example", true)]
+    public void APickForANewSplitJoinsTheSourcesSplit(string text, bool isSaved) {
+        var shown = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var (session, space) = PaletteSession([
+            OpenTab(shown, "Home", "https://home.example/"), OpenTab(other, "Other", "https://other.example/")]);
+        using var device = new TestDevice(session);
+        var window = device.Open(space, (space, shown));
+        if (isSaved) device.Send(new MoveTab(device.Workspace, space, other, TabPlacement.Saved, FolderId: null, BeforeTabId: null, LeavesSplit: false));
+        var primary = Ranked(device.Query(Matching(new(window, space, shown, null, PaletteSurface.NewSplit), text)))[0].Primary;
+        Assert.Equal((ShortcutModifiers.None, PaletteOpening.SplitView), (primary.Modifiers, primary.Opening));
+
+        device.Send(Assert.IsType<PaletteCommitMove>(primary.Move).Commit);
+
+        var joined = device.Tab(window, space)!.Value;
+        Assert.Equal([shown, joined], device.Shown(window).Cards.Single(cards => cards.SpaceId == space).TabIds);
+        var tabs = device.Authority.Current.ViewedSpace(space)!.Tabs;
+        Assert.StartsWith($"https://{text}", tabs.Single(tab => tab.Id == joined).Url, StringComparison.Ordinal);
+        Assert.Equal(text == "other.example" && !isSaved, joined == other);
+        Assert.Equal(isSaved ? TabPlacement.Saved : TabPlacement.Current, tabs.Single(tab => tab.Id == other).Placement);
+    }
+
+    /// An archived tab picked for a new split reopens into it, or on its own when another window filled the split.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnArchivedTabPickedForANewSplitReopensAndJoinsWhileThereIsRoom(bool isFull) {
+        var shown = Guid.NewGuid();
+        var archived = Guid.NewGuid();
+        Guid[] others = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
+        var (session, space) = PaletteSession([OpenTab(shown, "Home", "https://home.example/"),
+            OpenTab(archived, "Archived", "https://archived.example/"),
+            .. others.Select((id, index) => OpenTab(id, $"Card {index}", $"https://card{index}.example/"))]);
+        using var device = new TestDevice(session);
+        var window = device.Open(space, (space, shown));
+        device.Send(new CloseTab(device.Workspace, window, space, archived));
+        var origin = new PaletteOrigin(window, space, shown, null, PaletteSurface.NewSplit);
+        if (isFull)
+            foreach (var other in others) device.Send(new JoinSplit(device.Workspace, window, space, other, shown, Index: null));
+        device.Send(new ShowTab(window, space, shown));
+
+        device.Send(new CommitPalettePick(origin, "", new PaletteArchiveTarget(archived), PaletteOpening.SplitView, Remember: null));
+
+        Assert.Equal(archived, device.Tab(window, space));
+        Assert.Equal(isFull ? [archived] : [shown, archived],
+            device.Shown(window).Cards.Single(cards => cards.SpaceId == space).TabIds);
+    }
+
+    /// An address picked for a new split after its window moved to another tab opens on its own, splitting neither tab.
+    [Fact]
+    public void AnAddressPickedForANewSplitAfterItsWindowChangedTabsSplitsNothing() {
+        var shown = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var (session, space) = PaletteSession([
+            OpenTab(shown, "Home", "https://home.example/"), OpenTab(other, "Other", "https://other.example/")]);
+        using var device = new TestDevice(session);
+        var window = device.Open(space, (space, shown));
+        var origin = new PaletteOrigin(window, space, shown, null, PaletteSurface.NewSplit);
+        var move = Assert.IsType<PaletteCommitMove>(Ranked(device.Query(Matching(origin, "destination.example")))[0].Primary.Move);
+
+        device.Send(new ShowTab(window, space, other));
+        device.Send(move.Commit);
+
+        var tabs = device.Authority.Current.ViewedSpace(space)!.Tabs;
+        Assert.Equal("https://destination.example", tabs.Single(tab => tab.Id == device.Tab(window, space)).Url);
+        Assert.All(tabs, tab => Assert.Null(tab.SplitGroupId));
+    }
+
     /// A Start Page two windows already share, as an older session could leave them, opens what the window without its
     /// page types in a new tab of that window, and the other window keeps its Start Page and page.
     [Fact]

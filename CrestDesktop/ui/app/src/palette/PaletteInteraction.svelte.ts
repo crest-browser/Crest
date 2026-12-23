@@ -484,7 +484,9 @@ export class PaletteInteraction implements PaletteMovePerformer {
             this.text.length === 0 &&
             !this.provider &&
             !this.scope &&
-            (this.origin.surface === PaletteSurface.newTab || this.origin.surface === PaletteSurface.location);
+            (this.origin.surface === PaletteSurface.newTab ||
+                this.origin.surface === PaletteSurface.newSplit ||
+                this.origin.surface === PaletteSurface.location);
         // Keep the nearest selectable position on a resting refresh, as BrowserCommandPaletteModel does.
         const position = keepsPosition ? this.ranked.findIndex((row) => row.id === selected) : 0;
         const rows = frame.groups.flatMap((group) => group.rows);
