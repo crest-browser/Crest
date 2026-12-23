@@ -42,8 +42,8 @@ struct MobileRegularPageSurface: View {
             isLocked: space.map(model.spaceAccess.isLocked) ?? false,
             cards: model.browser.shownCards,
             hasEnteredSplitContent:
-                model.sidebarInteraction.sidebarReorderState.hasEnteredSplitContent,
-            resolvedTarget: model.sidebarInteraction.sidebarReorderState.resolvedTarget,
+                model.sidebarInteraction.sidebarReorderState.picture.hasEnteredSplitContent,
+            resolvedTarget: model.sidebarInteraction.sidebarReorderState.picture.resolvedTarget,
             presentsTrailingPanel: false
         )
     }

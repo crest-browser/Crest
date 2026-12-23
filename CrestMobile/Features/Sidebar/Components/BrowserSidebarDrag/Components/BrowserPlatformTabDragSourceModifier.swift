@@ -27,7 +27,7 @@ struct BrowserPlatformTabDragSourceModifier: ViewModifier {
         if !isEnabled {
             content
         } else if let reorder {
-            let shape = reorder.state.liftTargetShape ?? .resting(for: tab.placement)
+            let shape = reorder.state.picture.previewShape ?? .resting(for: tab.placement)
             // The lift comes from drag-and-drop, not a gesture: a row carries a
             // context menu, and UIKit cancels a competing gesture the moment the
             // menu claims the touch. Holding still opens the menu, pulling lifts

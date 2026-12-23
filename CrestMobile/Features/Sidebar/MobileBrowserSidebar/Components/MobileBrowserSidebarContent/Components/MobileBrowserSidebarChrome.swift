@@ -35,7 +35,7 @@ struct MobileBrowserSidebarChrome: View {
         // Space refuses the tab is shown here, under the picker, while the finger
         // is over it. Releasing ends the drag and clears it with the refusal.
         .overlay(alignment: .bottom) {
-            if let message = sidebarInteraction.sidebarReorderState.constraintMessage {
+            if let message = sidebarInteraction.sidebarReorderState.picture.constraintMessage {
                 Label(message, systemImage: "nosign")
                     .font(CrestTypography.metadata)
                     .padding(CrestSpacing.small)

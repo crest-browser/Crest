@@ -99,7 +99,7 @@ struct BrowserLayoutStripEntry: View {
     /// Whether this entry is, or holds on its band, the chip whose parts the
     /// lift lights.
     private var showsParts: Bool {
-        guard let rowID = holder?.state.tabDropHighlight?.rowID.rowID else { return false }
+        guard let rowID = holder?.state.picture.tabDropHighlight?.rowID.rowID else { return false }
         return item.holds(rowID)
     }
 

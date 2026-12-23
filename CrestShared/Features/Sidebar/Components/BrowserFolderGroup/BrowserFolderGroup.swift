@@ -63,7 +63,7 @@ struct BrowserFolderGroup: View {
     }
 
     private var isReceivingLanding: Bool {
-        sidebarInteraction.sidebarReorderState.holdsLandingHeight(
+        sidebarInteraction.sidebarReorderState.landing.holdsHeight(
             for: BrowserFolderRuntimeAssignment(
                 folderID: folder.id, spaceID: context.space.id, profileID: context.space.profileID)
         )

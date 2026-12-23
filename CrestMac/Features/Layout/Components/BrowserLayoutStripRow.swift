@@ -53,7 +53,7 @@ struct BrowserLayoutStripRow: ViewModifier {
                 .animation(nil, value: hides)
                 .modifier(
                     BrowserSidebarLandingReadinessObserver(
-                        landingRevealID: holder.isActive ? state.landingRevealID(for: source.item) : nil,
+                        landingRevealID: holder.isActive ? state.landing.revealID(for: source.item) : nil,
                         state: state)
                 )
         }

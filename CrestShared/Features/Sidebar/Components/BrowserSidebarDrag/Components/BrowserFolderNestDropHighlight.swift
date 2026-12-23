@@ -42,7 +42,7 @@ struct BrowserFolderNestDropHighlight: View {
 
     /// Whether releasing the lift would file it inside the row this marks.
     private var isTargeted: Bool {
-        state.isTargetedFolder(folderID) && (state.lift?.item.showsFolderNestOutline ?? false)
+        state.picture.isTargetedFolder(folderID) && (state.lift?.item.showsFolderNestOutline ?? false)
     }
 
     // MARK: - Actions - Presentation

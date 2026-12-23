@@ -62,7 +62,8 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
     /// Whether a tab carried from elsewhere is aimed into `space`'s pins,
     /// which open a place for it only then.
     func aimsTab(into space: SpaceModel) -> Bool {
-        carriesTab(into: space) && sidebarReorderState.aimsIntoPins(of: BrowserSpaceRuntimeAssignment(space: space))
+        carriesTab(into: space)
+            && sidebarReorderState.picture.aimsIntoPins(of: BrowserSpaceRuntimeAssignment(space: space))
     }
 
     // MARK: - Actions - Selection

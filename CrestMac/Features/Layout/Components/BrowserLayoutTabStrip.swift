@@ -351,7 +351,7 @@ struct BrowserLayoutTabStrip: View {
     /// Whether one of `rows`, or a chip on its band, is the chip whose parts
     /// a lift lights.
     private func holdsParts(_ rows: [SidebarRow], items: [UUID: BrowserLayoutStripItem]) -> Bool {
-        guard let rowID = reorder.state.tabDropHighlight?.rowID.rowID else { return false }
+        guard let rowID = reorder.state.picture.tabDropHighlight?.rowID.rowID else { return false }
         return rows.contains { items[$0.id]?.holds(rowID) == true }
     }
 }

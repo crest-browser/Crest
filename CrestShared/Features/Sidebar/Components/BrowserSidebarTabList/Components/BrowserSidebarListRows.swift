@@ -113,7 +113,7 @@ struct BrowserSidebarListRows<Trailing: View>: View {
                         VStack(spacing: 0) { rows(run.items, deferrals: deferrals) }
                     } else {
                         let lazyStackRowStride =
-                            sidebarInteraction?.sidebarReorderState.isLayoutActive == true ? nil : rowStride
+                            sidebarInteraction?.sidebarReorderState.picture.isLayoutActive == true ? nil : rowStride
                         LazyVStack(spacing: 0) { rows(run.items, deferrals: deferrals) }
                             .frame(
                                 height: lazyStackRowStride.map { CGFloat(run.items.count) * $0 },

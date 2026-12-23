@@ -44,7 +44,7 @@ final class BrowserMobileReorderDropView: UIView, UIDropInteractionDelegate {
         -> UIDropProposal
     {
         track(session)
-        return UIDropProposal(operation: state?.resolvedTarget == nil ? .forbidden : .move)
+        return UIDropProposal(operation: state?.picture.resolvedTarget == nil ? .forbidden : .move)
     }
 
     func dropInteraction(_ interaction: UIDropInteraction, performDrop session: any UIDropSession) {

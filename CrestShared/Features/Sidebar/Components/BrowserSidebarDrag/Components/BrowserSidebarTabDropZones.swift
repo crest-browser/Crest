@@ -8,7 +8,7 @@ import SwiftUI
 /// the row, and the lit plate glides from part to part.
 ///
 /// Which parts stand, and which is lit, is resolved by
-/// `BrowserSidebarReorderState` from the core's drop targets and the measured
+/// `BrowserSidebarCarryPicture` from the core's drop targets and the measured
 /// geometry; this view reads the answer itself, so only it redraws as the
 /// pointer moves, never the row it lies over.
 struct BrowserSidebarTabDropZones: View {
@@ -27,7 +27,7 @@ struct BrowserSidebarTabDropZones: View {
 
     var body: some View {
         ZStack {
-            if let highlight = state.tabDropHighlight, highlight.rowID == rowID {
+            if let highlight = state.picture.tabDropHighlight, highlight.rowID == rowID {
                 BrowserSidebarTabDropParts(
                     highlight: highlight, cornerRadius: cornerRadius, glide: glide,
                     namesLitPart: capabilities.supportsTouch
@@ -35,7 +35,9 @@ struct BrowserSidebarTabDropZones: View {
                 .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
             }
         }
-        .animation(CrestMotion.selection.unlessReducingMotion(reduceMotion), value: state.tabDropHighlight?.rowID)
+        .animation(
+            CrestMotion.selection.unlessReducingMotion(reduceMotion), value: state.picture.tabDropHighlight?.rowID
+        )
         .padding(.horizontal, inset)
         .allowsHitTesting(false)
         .accessibilityHidden(true)

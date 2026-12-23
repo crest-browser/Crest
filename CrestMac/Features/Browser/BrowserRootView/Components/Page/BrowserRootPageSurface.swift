@@ -69,8 +69,9 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
             isLocked: model.spaceAccess.isLocked(space),
             cards: model.browser.cards(in: space),
             hasEnteredSplitContent:
-                isSelectedSpace && model.sidebarInteraction.sidebarReorderState.hasEnteredSplitContent,
-            resolvedTarget: isSelectedSpace ? model.sidebarInteraction.sidebarReorderState.splitInsertionTarget : nil,
+                isSelectedSpace && model.sidebarInteraction.sidebarReorderState.picture.hasEnteredSplitContent,
+            resolvedTarget: isSelectedSpace
+                ? model.sidebarInteraction.sidebarReorderState.picture.splitInsertionTarget : nil,
             presentsTrailingPanel: isSelectedSpace && model.extensionSidePanel.panel != nil,
             // A lone page is a row of one card, so a card joining or leaving
             // it, or the address bar moving into the cards, only resizes and

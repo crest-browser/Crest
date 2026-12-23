@@ -23,7 +23,7 @@ struct BrowserFolderSectionSurface: ViewModifier {
     /// Whether the surface steps itself in from the sidebar's edges, as a
     /// folder's does; a Split View's row already stands in place.
     var insetsSurface = true
-    private var isTargeted: Bool { folderID.map(reorder.isTargetedFolder) ?? false }
+    private var isTargeted: Bool { folderID.map(reorder.picture.isTargetedFolder) ?? false }
 
     @Environment(\.folderPreviewShowsHighlight) private var previewShowsHighlight
     @State private var isHovered = false

@@ -218,9 +218,9 @@ final class BrowserSidebarReorderInputSession {
         withTransaction(transaction) {
             if let drop = state.end() {
                 let receipt = reorder.commit(drop)
-                if let presentation { state.land(presentation, receipt: receipt) }
+                if let presentation { state.landing.begin(presentation, receipt: receipt) }
             } else if let presentation {
-                state.land(
+                state.landing.begin(
                     presentation,
                     receipt: BrowserSidebarDropReceipt(
                         assignment: presentation.item.spaceAssignment, rows: presentation.item.selectionRowIDs))
