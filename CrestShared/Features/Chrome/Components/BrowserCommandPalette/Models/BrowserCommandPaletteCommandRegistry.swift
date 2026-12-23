@@ -1,11 +1,13 @@
 import Foundation
 
-/// The host operations and shortcut labels that the core cannot present itself.
+/// The host operations and shortcut keys that the core cannot present itself.
 @MainActor
 struct BrowserCommandPaletteCommandRegistry {
     // MARK: - Variables
 
-    var shortcut: (BrowserCommand) -> BrowserShortcut? = { _ in nil }
+    /// The keys a command has now, as the platform writes them: none for a
+    /// command without any, or where the palette shows none.
+    var keyCaps: (BrowserCommand) -> [KeyCap] = { _ in [] }
     var perform: (BrowserCommand) -> Bool
     var openSettings: (BrowserSettingsDestination) -> Bool = { _ in false }
     var switchSpace: (UUID) -> Bool = { _ in false }

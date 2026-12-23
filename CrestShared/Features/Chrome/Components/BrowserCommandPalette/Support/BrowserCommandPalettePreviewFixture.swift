@@ -46,12 +46,11 @@ enum BrowserCommandPalettePreviewFixture {
     )
 
     static let registry = BrowserCommandPaletteCommandRegistry(
-        shortcut: { command in
-            guard command == .showHistory else { return nil }
-            return BrowserShortcut(
-                key: .character("y"),
-                modifiers: [.command, .shift]
-            )
+        keyCaps: { command in
+            guard command == .showHistory else { return [] }
+            return [
+                KeyCap(text: "⇧", name: .shift), KeyCap(text: "⌘", name: .command), KeyCap(text: "Y", name: nil),
+            ]
         },
         perform: { _ in true }
     )

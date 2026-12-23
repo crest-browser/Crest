@@ -659,6 +659,13 @@ final class BrowserCommandPaletteModel {
 
     // MARK: - Actions - Presentation
 
+    /// The keys of the command `row` runs, or nil for a row that runs none or
+    /// one without keys.
+    func keyCaps(for row: PaletteRow) -> [KeyCap]? {
+        guard let caps = row.command.flatMap({ commands?.keyCaps($0) }), !caps.isEmpty else { return nil }
+        return caps
+    }
+
     /// The tab a row shows, for its icon.
     func tab(for row: PaletteRow) -> TabStateModel? {
         row.tabID.flatMap { space?.shownTab($0) }

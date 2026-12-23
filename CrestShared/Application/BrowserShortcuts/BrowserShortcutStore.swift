@@ -69,6 +69,12 @@ final class BrowserShortcutStore {
         core.state.shortcuts[command]?.keys.flatMap(BrowserShortcut.init(boundKeys:))
     }
 
+    /// `command`'s keys now, as the platform writes them: none while it has
+    /// none.
+    func keyCaps(for command: BrowserCommand) -> [KeyCap] {
+        core.state.shortcuts[command]?.caps ?? []
+    }
+
     func isCustomized(_ command: BrowserCommand) -> Bool {
         core.state.shortcuts[command]?.isCustomized == true
     }

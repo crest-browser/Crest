@@ -59,7 +59,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         openSettings: @escaping (BrowserSettingsDestination) -> Bool = { _ in false }
     ) -> BrowserCommandPaletteCommandRegistry {
         BrowserCommandPaletteCommandRegistry(
-            shortcut: { shortcuts?.shortcut(for: $0) },
+            keyCaps: { shortcuts?.keyCaps(for: $0) ?? [] },
             perform: performFromPalette,
             openSettings: openSettings,
             copy: copy,

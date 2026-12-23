@@ -46,10 +46,5 @@ enum BrowserCommandPaletteMetrics {
     static let intentSymbolPointSize: CGFloat = 18
     static let rowIconBackgroundOpacity = 0.08
 
-    static let shortcutHorizontalPadding: CGFloat = 6
-    static let shortcutMinimumHeight: CGFloat = 20
-    static let shortcutCornerRadius: CGFloat = 5
-    static let shortcutBackgroundOpacity = 0.07
-
     static let scrimOpacity = 0.18
 }
