@@ -171,6 +171,10 @@ final class BrowserLayoutEditorSession {
     /// The layout as the editor drew it when the drag began, which the drag
     /// aims by, so the room the pieces make for it never moves its aim.
     @ObservationIgnored private var aim: BrowserLayoutEditorTargeting?
+    /// How far past the pointer the spot a group opened for the carried piece
+    /// begins, as the group grew to open it. The drag aims that much further
+    /// on until the pointer gets there, so the spot stays the one it picked.
+    @ObservationIgnored private var lead = CGSize.zero
     /// Where the editor stands in its window, and the way that window reads.
     @ObservationIgnored var stage: (frame: CGRect, direction: LayoutDirection) = (.zero, .leftToRight)
     /// Follows the pointer while a piece is carried. The view a drag began
@@ -316,6 +320,7 @@ final class BrowserLayoutEditorSession {
         selection = nil
         sizing = nil
         self.aim = aim
+        lead = .zero
         pointer = location
         let cell = piece.actions?.cells.first?.id
         let group = aim.frames.placements.lazy.map(\.piece).first {
@@ -340,32 +345,38 @@ final class BrowserLayoutEditorSession {
 
     /// Where the dragged piece would land at `point`, aimed by the layout as
     /// it stood when the drag began. A group that has opened a spot for the
-    /// piece draws larger than it stood, so while the pointer is over it as it
-    /// draws now, moving into that spot keeps it, and moving over the buttons
-    /// round it aims among them.
+    /// piece draws larger than it stood, so once the pointer leaves what picked
+    /// that spot, while it is over the group, it aims by the group as it draws
+    /// now.
     func target(at point: CGPoint) -> Target? {
         guard let shown, let aim else { return nil }
-        let rested = { (point: CGPoint) in
-            aim.target(
-                at: point, base: shown, dragged: self.drag?.piece, grab: self.drag?.grab ?? .center,
-                after: self.drag?.target)
-        }
-        let target = rested(point)
-        guard let drag, drag.candidate != nil, target != drag.target, let group = drag.target?.group,
+        let rested = aim.target(
+            at: point, base: shown, dragged: drag?.piece, grab: drag?.grab ?? .center, after: drag?.target)
+        guard let drag, drag.candidate != nil, rested != drag.target, let group = drag.target?.group,
             let stood = aim.frames.placement(of: group), let open = frames.placement(of: group),
             open.frame.contains(point)
-        else { return target }
-        if frames.room(for: drag.piece, in: open)?.contains(point) == true { return drag.target }
-        if let spot = frames.groupTarget(
-            for: drag.piece, in: stood, drawnAt: open.frame, at: point, after: drag.target)
-        {
-            return spot
+        else { return rested }
+        return frames.groupTarget(
+            for: drag.piece, in: stood, drawnAt: open.frame,
+            at: CGPoint(x: point.x + lead.width, y: point.y + lead.height), after: drag.target) ?? rested
+    }
+
+    /// Takes in how far the spot the group under the pointer opened begins past
+    /// it: all the way where it `opened` just now, and otherwise only ever
+    /// less, as the pointer nears it, until it is there.
+    private func followSpot(opened: Bool) {
+        let group = drag?.target?.group.flatMap(frames.placement(of:))
+        guard let drag, let group, let room = frames.room(for: drag.piece, in: group) else {
+            lead = .zero
+            return
         }
-        // Past an end of the open group, as past that end where it stood.
-        return rested(
-            CGPoint(
-                x: stood.frame.minX + (point.x - open.frame.minX) / open.frame.width * stood.frame.width,
-                y: stood.frame.minY + (point.y - open.frame.minY) / open.frame.height * stood.frame.height))
+        func left(_ lead: CGFloat, to past: CGFloat) -> CGFloat {
+            if opened { return past }
+            return lead * past > 0 ? min(abs(lead), abs(past)) * (past < 0 ? -1 : 1) : 0
+        }
+        lead = CGSize(
+            width: left(lead.width, to: min(max(pointer.x, room.minX), room.maxX) - pointer.x),
+            height: left(lead.height, to: min(max(pointer.y, room.minY), room.maxY) - pointer.y))
     }
 
     /// Moves the dragged piece to `location`, over `target`. Only another
@@ -377,7 +388,8 @@ final class BrowserLayoutEditorSession {
             return
         }
         pointer = location
-        if drag.target != target {
+        let isNew = drag.target != target
+        if isNew {
             drag.target = target
             let edited = target.map { editing(drag.edit(to: $0), in: shown) }
             drag.problem = edited?.problem
@@ -385,6 +397,7 @@ final class BrowserLayoutEditorSession {
             self.drag = drag
             drafter?()
         }
+        followSpot(opened: isNew)
         follower?(location)
     }
 
