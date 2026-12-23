@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record OpenPrivateWindowWorkspace(Guid WindowId) : TurnIntent {
     #region Actions - Routing
 
-    internal override void Run(CoreTurn turn) => turn.App.OpenPrivateWindowWorkspace(WindowId, turn.Changes);
+    internal override void Run(CoreTurn turn) => turn.App.OpenPrivateWindowWorkspace(WindowId, turn);
 
     #endregion
 }

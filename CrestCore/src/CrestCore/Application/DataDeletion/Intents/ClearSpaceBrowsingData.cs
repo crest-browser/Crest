@@ -21,7 +21,7 @@ public sealed record ClearSpaceBrowsingData(Guid WorkspaceId, Guid SpaceId, Guid
         var deletion = new DeleteBrowsingData(RequestId, space.ProfileId, workspace.Kind.IsPrivate, Range, Categories);
         deletion.Guard(app.Device);
         if (Categories.Any(category => category.ClearsHistory)) new ClearHistory(WorkspaceId, SpaceId, Range).Commit(app, turn.Changes);
-        app.DataDeletions.Handle(deletion, turn.Changes, turn.Issue);
+        app.DataDeletions.Handle(deletion, turn);
     }
 
     #endregion

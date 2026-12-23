@@ -8,9 +8,8 @@ public abstract record DataDeletionIntent(Guid RequestId) : TurnIntent {
     #region Abstract Methods
 
     /// Asks every registered engine for its part of the deletion, handing it
-    /// to `issue`. A deletion no engine is asked about ends at once, publishing
-    /// to `changes`.
-    internal abstract void Apply(DataDeletions deletions, ChangeFeed changes, Action<Engine, EngineCommand> issue);
+    /// to `turn`. A deletion no engine is asked about ends at once.
+    internal abstract void Apply(DataDeletions deletions, CoreTurn turn);
 
     #endregion
 
@@ -26,7 +25,7 @@ public abstract record DataDeletionIntent(Guid RequestId) : TurnIntent {
 
     internal sealed override void Run(CoreTurn turn) {
         Guard(turn.App.Device);
-        turn.App.DataDeletions.Handle(this, turn.Changes, turn.Issue);
+        turn.App.DataDeletions.Handle(this, turn);
     }
 
     #endregion

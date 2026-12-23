@@ -12,12 +12,12 @@ public sealed record DeleteBrowsingData(Guid RequestId, Guid ProfileId, bool Eph
     #region Actions - Data deletion
 
     /// Refused with `NoBrowsingDataCategory` when no category is chosen.
-    internal override void Apply(DataDeletions deletions, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Apply(DataDeletions deletions, CoreTurn turn) {
         var categories = BrowsingDataCategory.All.Where(Categories.Contains).ToArray();
         if (categories.Length == 0) throw new Rejected(new NoBrowsingDataCategory());
-        var since = Range.Since(deletions.Clock.Now);
+        var since = Range.Since(turn.Now);
         deletions.Start(new(RequestId, profileId: null),
-            erasure => new EraseBrowsingData(ProfileId, Ephemeral, since, categories, erasure), changes, issue);
+            erasure => new EraseBrowsingData(ProfileId, Ephemeral, since, categories, erasure), turn);
     }
 
     #endregion

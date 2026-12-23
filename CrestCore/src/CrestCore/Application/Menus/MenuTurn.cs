@@ -119,7 +119,7 @@ internal sealed class MenuTurn {
     /// route asks.
     internal void Commit(DataDeletionIntent intent) {
         intent.Guard(App.Device);
-        App.DataDeletions.Handle(intent, Changes, App.Issue);
+        App.DataDeletions.Handle(intent, Turn);
     }
 
     /// Commits an extension intent in this turn.

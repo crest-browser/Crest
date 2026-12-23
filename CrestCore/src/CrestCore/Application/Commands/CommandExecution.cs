@@ -184,7 +184,7 @@ internal sealed class CommandExecution {
     }
 
     /// Runs a data deletion intent inside the current turn.
-    internal void CommitDataDeletion(DataDeletionIntent intent) => App.DataDeletions.Handle(intent, Changes, turn.Issue);
+    internal void CommitDataDeletion(DataDeletionIntent intent) => App.DataDeletions.Handle(intent, turn);
 
     #endregion
 

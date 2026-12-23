@@ -79,10 +79,10 @@ public sealed partial class CrestApp {
 
     /// The host has one private frame at a time. A new identity proves that
     /// the previous frame went away, even when its renderer never confirmed close.
-    internal void OpenPrivateWindowWorkspace(Guid windowId, ChangeFeed changes) {
+    internal void OpenPrivateWindowWorkspace(Guid windowId, CoreTurn turn) {
         foreach (var previous in privateWindowWorkspaces.Keys.Where(id => id != windowId).ToArray())
-            ClosePrivateWindow(previous, changes);
-        EraseClosedPrivateProfiles(changes);
+            ClosePrivateWindow(previous, turn);
+        EraseClosedPrivateProfiles(turn);
         if (privateWindowWorkspaces.TryGetValue(windowId, out var existing) && device.Attached(existing) is { } opened) {
             Announce(opened.Opened());
             return;
@@ -93,12 +93,12 @@ public sealed partial class CrestApp {
         privateWindowWorkspaces[windowId] = workspaceId;
     }
 
-    internal void ClosePrivateWindowWorkspace(Guid windowId, ChangeFeed changes) {
-        ClosePrivateWindow(windowId, changes);
-        EraseClosedPrivateProfiles(changes);
+    internal void ClosePrivateWindowWorkspace(Guid windowId, CoreTurn turn) {
+        ClosePrivateWindow(windowId, turn);
+        EraseClosedPrivateProfiles(turn);
     }
 
-    private void ClosePrivateWindow(Guid windowId, ChangeFeed changes) {
+    private void ClosePrivateWindow(Guid windowId, CoreTurn turn) {
         if (!privateWindowWorkspaces.Remove(windowId, out var workspaceId) || device.Attached(workspaceId) is not { } workspace)
             return;
         var session = workspace.Current;
@@ -108,16 +108,14 @@ public sealed partial class CrestApp {
             .Distinct().ToArray();
         closedPrivateProfiles.UnionWith(profileIds);
         Close(workspaceId);
-        foreach (var profileId in profileIds) new RemoveProfileDownloads(profileId).Run(this, changes);
+        foreach (var profileId in profileIds) new RemoveProfileDownloads(profileId).Run(this, turn.Changes);
     }
 
     /// A refused erasure stays pending for the next private window operation.
-    private void EraseClosedPrivateProfiles(ChangeFeed changes) {
+    private void EraseClosedPrivateProfiles(CoreTurn turn) {
         closedPrivateProfiles.RemoveWhere(dataDeletions.Erased);
-        foreach (var profileId in closedPrivateProfiles.Where(id => !dataDeletions.Erasing(id))) {
-            var deletion = new DeleteProfileData(ids.Next(), profileId, Ephemeral: true);
-            dataDeletions.Handle(deletion, changes, Issue);
-        }
+        foreach (var profileId in closedPrivateProfiles.Where(id => !dataDeletions.Erasing(id)))
+            turn.Commit(new DeleteProfileData(turn.Ids.Next(), profileId, Ephemeral: true));
     }
 
     /// Opens a window and its borrowed workspace in one turn. Reloading the
@@ -144,7 +142,7 @@ public sealed partial class CrestApp {
     /// Discards the workspace of a transient native frame that has gone away.
     /// The interface may already have closed it or never opened it.
     public IReadOnlyList<Change> TransientFrameRemoved(Guid windowId) => Turn(turn => {
-        if (privateWindowWorkspaces.ContainsKey(windowId)) ClosePrivateWindowWorkspace(windowId, turn.Changes);
+        if (privateWindowWorkspaces.ContainsKey(windowId)) ClosePrivateWindowWorkspace(windowId, turn);
         else CloseBorrowedWindow(windowId);
     });
 

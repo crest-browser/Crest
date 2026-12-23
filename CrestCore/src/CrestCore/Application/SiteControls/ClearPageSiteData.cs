@@ -12,7 +12,7 @@ public sealed record ClearPageSiteData(SiteControlTarget Target, BrowsingDataCat
         var intent = new DeleteSiteData(RequestId: RequestId, ProfileId: page.ProfileId, Ephemeral: app.Device.IsPrivate(page.SpaceId),
             Hosts: [origin.Host], Categories: [Category]);
         intent.Guard(app.Device);
-        app.DataDeletions.Handle(intent, changes, app.Issue);
+        app.DataDeletions.Handle(intent, new CoreTurn(app, changes));
     }
 
     #endregion
