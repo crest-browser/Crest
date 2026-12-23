@@ -9,14 +9,16 @@ struct BrowserLibraryPage: Hashable, Identifiable, Sendable {
 
     /// Every Space as a card over the window, to arrange the Spaces and move
     /// what they hold between them. Its tile closes them again.
-    static let spaces = BrowserLibraryPage(name: "spaces", title: "Spaces", systemImage: "rectangle.split.3x1", command: .showSpaces)
-    { browser in
+    static let spaces = BrowserLibraryPage(
+        name: "spaces", title: "Spaces", systemImage: "rectangle.split.3x1", command: .showSpaces
+    ) { browser in
         browser.presentSpaceManager(!browser.showsSpaceManager)
         return false
     }
     /// Settings, for Crest and for each Space, in its tab.
-    static let settings = BrowserLibraryPage(name: "settings", title: "Settings", systemImage: "gearshape", fixedKeys: .settings) {
-        browser in
+    static let settings = BrowserLibraryPage(
+        name: "settings", title: "Settings", systemImage: "gearshape", fixedKeys: .settings
+    ) { browser in
         browser.openSettings() != nil
     }
 
