@@ -11,6 +11,7 @@
     import FullscreenDisclosure from "../shell/FullscreenDisclosure.svelte";
     import NavigationButtons from "../shell/NavigationButtons.svelte";
     import Notices from "../shell/Notices.svelte";
+    import { NoticesModel } from "../shell/NoticesModel.svelte";
     import QuestionSheets from "../shell/questions/QuestionSheets.svelte";
     import ShareSourcePicker from "../shell/ScreenSharing/ShareSourcePicker.svelte";
     import AddressField from "../shell/Sidebar/AddressField.svelte";
@@ -32,6 +33,14 @@
         untrack(() => session),
         untrack(() => menuLayer),
     );
+    const notices = new NoticesModel({
+        get shell() {
+            return model.shell;
+        },
+        get core() {
+            return session.core;
+        },
+    });
     const space = $derived(model.space);
     const palette = $derived(model.palette.model);
 </script>
@@ -153,7 +162,7 @@
     </div>
     <QuestionSheets questions={model.questions} />
     <div class="quick-overlay">
-        <Notices shell={model.shell} core={session.core} />
+        <Notices model={notices} />
     </div>
     {#if palette}
         <CommandPalette
