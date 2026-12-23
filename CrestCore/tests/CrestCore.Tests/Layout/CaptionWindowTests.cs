@@ -212,5 +212,21 @@ public sealed class CaptionWindowTests {
         hiding = hiding with { Regions = [.. hiding.Regions.Select(region => region.Edge == LayoutEdge.Top ? region with { AutoHides = true } : region)] };
         Assert.False(Placed(app, hiding).Buttons!.Hides);
         Assert.True(Placed(app, hiding, pageOnly: true).Buttons!.Hides);
+
+        // A bar that hides gives the side its corner back, so a narrow side
+        // under one is wide enough for its row beside them too, at all times.
+        var under = WithFarSide(bar, 100, LayoutCornerOwner.Bar, share);
+        DeviceLayout Top(Func<LayoutRegion, LayoutRegion> change) => under with {
+            Regions = [.. under.Regions.Select(region => region.Edge == LayoutEdge.Top ? change(region) : region)]
+        };
+        foreach (var (layout, shown, pageOnly) in new[] {
+            (under, true, false), (under, true, true), (Top(region => region with { AutoHides = true }), true, false),
+            (Top(region => region with { HidesWithSidebar = true }), true, false), (Top(region => region with { HidesWithSidebar = true }), false, false)
+        }) {
+            Assert.Null(layout.Problem(WindowButtonsRule.Caption));
+            var far = Placed(app, layout, shown, pageOnly: pageOnly).Edges.Single(edge => edge.Edge == LayoutEdge.Trailing);
+            Assert.Equal(219, far.Frame.Width);
+            Assert.Equal(pageOnly || layout.Region(LayoutEdge.Top).AutoHides || !shown ? 138 : 0, far.HeadEndInset);
+        }
     }
 }

@@ -28,13 +28,24 @@ internal sealed class LayoutMeasuring(DeviceLayout layout, double gap, double bu
         }
     }
 
-    /// Whether a side holds the window's top right corner, so the window's
-    /// own buttons stand over it rather than over the page.
+    /// The top right corner, where the window's own buttons stand.
+    private LayoutCornerRegion ButtonCorner => layout.Corner(LayoutCorner.TopTrailing);
+
+    /// Whether the side beside the window's own buttons reaches their corner
+    /// at any time: the corner is its own, or its bar's, which gives it back
+    /// whenever it hides, as any bar may for the page only.
+    private bool SideReachesButtons =>
+        !ButtonCorner.Owner.TakesFromSide || (!ButtonCorner.Owner.HoldsPieces && !layout.KeepsShown(LayoutEdge.Top));
+
+    /// Whether a side always holds the window's top right corner, so the
+    /// window's own buttons stand over it rather than over the page. A bar
+    /// that hides on its own leaves the corner to the side for good.
     private bool ButtonsStandOnSide {
         get {
             var side = layout.Region(LayoutCorner.TopTrailing.Side);
-            var owner = layout.Corner(LayoutCorner.TopTrailing).Owner;
-            return side.IsOpen && !side.IsRail && (owner.HoldsPieces || (!owner.TakesFromSide && side.Items.FirstOrDefault() is LayoutRow));
+            var owner = ButtonCorner.Owner;
+            var holds = !owner.TakesFromSide || (SideReachesButtons && layout.Region(LayoutEdge.Top).AutoHides);
+            return side.IsOpen && !side.IsRail && (owner.HoldsPieces || (holds && side.Items.FirstOrDefault() is LayoutRow));
         }
     }
 
@@ -61,10 +72,9 @@ internal sealed class LayoutMeasuring(DeviceLayout layout, double gap, double bu
     }
 
     /// The columns the window's own buttons take of `row` in `region`: some
-    /// for the first row of a side that holds the window's top right corner.
+    /// for the first row of a side that reaches the window's top right corner.
     private int ButtonColumns(LayoutRegion region, LayoutRow row) =>
-        region.Edge == LayoutCorner.TopTrailing.Side && row == region.Items[0] && !layout.Corner(LayoutCorner.TopTrailing).Owner.TakesFromSide
-            ? ButtonColumnCount : 0;
+        region.Edge == LayoutCorner.TopTrailing.Side && row == region.Items[0] && SideReachesButtons ? ButtonColumnCount : 0;
 
     /// The columns the window's own buttons take of `corner`.
     private int ButtonColumns(LayoutCornerRegion corner) => corner.Corner == LayoutCorner.TopTrailing ? ButtonColumnCount : 0;
