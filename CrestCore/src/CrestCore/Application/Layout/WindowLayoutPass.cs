@@ -56,6 +56,7 @@ internal sealed partial class WindowLayoutPass {
     #region Constructors
 
     public WindowLayoutPass(DeviceLayout layout, WindowFacts facts, WindowButtonsRule buttons) {
+        layout = layout.InWindow();
         this.layout = layout;
         this.facts = facts;
         this.buttons = buttons;

@@ -1,24 +1,30 @@
 import SwiftUI
 
-/// What a piece is to the person who places it: a kind of piece, or for a
-/// button the command it runs, which says what the button is called, draws
-/// and does. A button whose command a later Crest added goes by its kind.
+/// What a piece is to the person who places it: a kind of piece, which for
+/// one of actions is a group of buttons, or for a button the command it runs,
+/// which says what the button is called, draws and does. A button whose
+/// command a later Crest added goes by what the core calls one.
 struct BrowserLayoutPart: Hashable {
     // MARK: - Variables
 
     let kind: LayoutPieceKind
     /// The command a button runs, or nil for any other piece.
     let command: BrowserCommand?
+    /// The button whose command a later Crest added, or nil for any other
+    /// part.
+    private var unknown: UUID?
 
     var title: LocalizedStringResource {
-        guard let command else { return kind.title }
+        guard let command else {
+            return unknown.map { LayoutActionCell(id: $0, command: nil, hides: false).unknownTitle } ?? kind.title
+        }
         return command.shortTitle ?? command.title
     }
 
-    var symbol: String { command?.symbol ?? kind.symbol }
+    var symbol: String { command?.symbol ?? (unknown == nil ? kind.symbol : LayoutActionCell.unknownSymbol) }
 
     /// Whether a layout holds the part no more than once. It may hold many
-    /// buttons it can't name.
+    /// groups, and many buttons it can't name.
     var standsOnce: Bool {
         !kind.allowsMany && (command != nil || kind != .actions)
     }
@@ -35,18 +41,32 @@ struct BrowserLayoutPart: Hashable {
         self.command = command
     }
 
+    init(_ button: LayoutActionCell) {
+        kind = .actions
+        command = button.command
+        unknown = button.command == nil ? button.id : nil
+    }
+
     // MARK: - Actions - Making
 
     /// A new piece of this part with no size yet, a size no place allows, so
     /// wherever it lands it starts at that place's standard size. A button
-    /// that `hides` leaves its row while it can't run.
+    /// that `hides` leaves its row while it can't run. One of actions that
+    /// names none is an empty group.
     func unsized(id: UUID, cellID: UUID = UUID(), hides: Bool = false) -> LayoutPiece {
         LayoutPiece(
             id: id, kind: kind, units: 0, grows: false, breadth: 0, weight: 1, holds: nil, lead: 0, startsLine: false,
             hidesTitle: false, keepsRoom: false, limitsPins: false, iconSize: nil,
-            actions: command.map {
-                LayoutActions(split: .columns, cells: [LayoutActionCell(id: cellID, command: $0, hides: hides)])
-            })
+            actions: actions(cellID: cellID, hides: hides))
+    }
+
+    /// What a new piece of this part runs: its one button, or nothing yet in a
+    /// group, which stays one; nil for a piece of any other kind.
+    private func actions(cellID: UUID, hides: Bool) -> LayoutActions? {
+        guard kind == .actions else { return nil }
+        guard command != nil || unknown != nil else { return LayoutActions(split: .columns, cells: [], stays: true) }
+        let button = LayoutActionCell(id: cellID, command: command, hides: hides)
+        return LayoutActions(split: .columns, cells: [button], stays: false)
     }
 }
 
@@ -59,14 +79,15 @@ extension LayoutPiece {
     }
 
     /// What the piece is to the person who placed it, a group by its first
-    /// button.
+    /// button, or as a group while it holds none.
     var part: BrowserLayoutPart {
-        actions?.cells.first?.command.map { BrowserLayoutPart($0) } ?? BrowserLayoutPart(kind)
+        actions?.cells.first.map { BrowserLayoutPart($0) } ?? BrowserLayoutPart(kind)
     }
 
-    /// What the piece is called: a group, by each of its buttons in turn.
+    /// What the piece is called: a group, by each of its buttons in turn, or
+    /// as a group while it holds none.
     var title: LocalizedStringResource {
-        guard isGroup else { return part.title }
+        guard isGroup, !buttons.isEmpty else { return part.title }
         let names = buttons.map { String(localized: $0.part.title) }
         // The names are localized already, so the list of them has no words
         // of its own to look up.
@@ -81,8 +102,9 @@ extension LayoutPiece {
         return actions.cells.first?.command?.summary
     }
 
-    /// Whether the piece is more than one button, sharing its room.
-    var isGroup: Bool { (actions?.cells.count ?? 0) > 1 }
+    /// Whether the piece is a group of buttons sharing its room, rather than a
+    /// plain button: more than one, or placed as a group, whatever it holds.
+    var isGroup: Bool { actions.map { $0.stays || $0.cells.count > 1 } ?? false }
 
     /// The buttons the piece is, each as a piece of its own by the identity a
     /// window finds it by: a plain button's own, and in a group each cell's.
@@ -90,15 +112,12 @@ extension LayoutPiece {
     var buttons: [LayoutPiece] {
         guard let actions else { return [] }
         guard isGroup else { return [self] }
-        return actions.cells.map { cell in
-            (cell.command.map { BrowserLayoutPart($0) } ?? BrowserLayoutPart(kind))
-                .unsized(id: cell.id, cellID: cell.id, hides: cell.hides)
-        }
+        return actions.cells.map { BrowserLayoutPart($0).unsized(id: $0.id, cellID: $0.id, hides: $0.hides) }
     }
 
     /// Whether the piece is a button that leaves its row while its command
     /// can't run, or a group of nothing else.
-    var hides: Bool { actions?.cells.allSatisfy(\.hides) == true }
+    var hides: Bool { actions.map { !$0.cells.isEmpty && $0.cells.allSatisfy(\.hides) } ?? false }
 
     /// How many of its row's columns a control takes, a group those its
     /// buttons' arrangement was given; nil for a piece sized in units.

@@ -22,7 +22,7 @@ public sealed partial record DeviceLayout {
         var layout = this with { Regions = [.. LayoutEdge.All.Select(edge => Repaired(offered.Region(edge), placed))] };
         layout = layout with { Corners = [.. offered.Corners.Select(corner => layout.Repaired(corner, placed))] };
         foreach (var kind in Required(buttons).Where(kind => !placed.Contains(new(kind))))
-            layout = layout.Placing(new LayoutPiece(Guid.NewGuid(), kind, Units: 0, Grows: false), buttons);
+            layout = layout.Placing(LayoutPiece.New(Guid.NewGuid(), kind), buttons);
         layout = layout.LeadingWithWindowButtons(buttons);
         if (layout.Problem(buttons) == LayoutProblem.MissingSiteRoute)
             layout = layout.Placing(LayoutPiece.Running(Guid.NewGuid(), BrowserCommand.ShowSiteControls), buttons);

@@ -78,9 +78,8 @@ internal sealed class LayoutCommandButton(LayoutPiece piece) : LayoutComponent(p
     /// another down a rail, side by side where a bar's row shares the bar with
     /// another, and anywhere else as its split says.
     private LayoutCellArrangement Arranged(int count, LayoutSizingFacts facts) =>
-        facts.Form.IsRail ? LayoutCellArrangement.InStack(count)
-        : facts.SharesBar && !facts.SpansRows ? LayoutCellArrangement.InLine(count)
-        : (Piece.Actions?.Split ?? LayoutSplit.Columns).Arrangement(count);
+        LayoutCellArrangement.InRun(count, facts.Form, oneLine: facts.SharesBar && !facts.SpansRows)
+        ?? (Piece.Actions?.Split ?? LayoutSplit.Columns).Arrangement(count);
 
     /// `room` with half the gap to the next piece on either side along its
     /// run, and all of `band` across it.

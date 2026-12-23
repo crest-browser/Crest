@@ -160,7 +160,7 @@ public sealed class DeviceLayoutChangeTests {
 
         // Back leaves the piece it shared, which Forward then stands as.
         var piece = Standing(BrowserCommand.Back);
-        Move(Standing(BrowserCommand.Forward), new LayoutGroupTarget(piece));
+        Move(Standing(BrowserCommand.Forward), new LayoutGroupTarget(piece, 1, LayoutSplit.Columns));
         TakeOut(BrowserCommand.Back);
         Move(piece, new LayoutFieldTarget(field, Leads: true, Index: 0));
         Move(piece, Row());
@@ -170,7 +170,7 @@ public sealed class DeviceLayoutChangeTests {
         // out of it as a piece of their own, before the button they shared with.
         Move(shown.Button(BrowserCommand.ShowSiteControls)!.Value, Row());
         piece = Standing(BrowserCommand.ShowSiteControls);
-        Move(Standing(BrowserCommand.ReloadOrStop), new LayoutGroupTarget(piece));
+        Move(Standing(BrowserCommand.ReloadOrStop), new LayoutGroupTarget(piece, 1, LayoutSplit.Columns));
         shown = Changed(app, shown, new RemoveLayoutPiece(shown.Button(BrowserCommand.ShowSiteControls)!.Value));
         Move(piece, new LayoutFieldTarget(field, Leads: true, Index: 0));
         var site = shown.Button(BrowserCommand.ShowSiteControls)!.Value;

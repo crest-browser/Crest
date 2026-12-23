@@ -145,6 +145,11 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
 
     #region Actions - Making
 
+    /// A piece of `kind` with no size a place allows, so wherever it lands it
+    /// starts at that place's standard size. One of actions is an empty group.
+    internal static LayoutPiece New(Guid id, LayoutPieceKind kind) =>
+        new(id, kind, Units: 0, Grows: false, Actions: kind == LayoutPieceKind.Actions ? LayoutActions.EmptyGroup : null);
+
     /// A button that runs `command`, standing on its own.
     internal static LayoutPiece Running(Guid id, BrowserCommand command, bool hides = false) =>
         Running(id, new LayoutActionCell(LayoutFixedIds.Cell(id), command, hides));
@@ -157,7 +162,7 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
     /// `leads`, where it keeps its room; null for one a field can't hold, as
     /// it holds plain buttons only.
     internal LayoutHeldButton? Held(bool leads) =>
-        Actions is { Cells: [{ Command: { } command } cell] } ? new(Id, command, leads, ShowsOnHover: false, cell.Hides) : null;
+        Actions is { IsGroup: false, Cells: [{ Command: { } command } cell] } ? new(Id, command, leads, ShowsOnHover: false, cell.Hides) : null;
 
     /// The Site Controls the piece is or holds in its group, as an address
     /// field holds them at its end; null for a piece without them.
@@ -179,8 +184,8 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
         return actions.Arrangement == Actions?.Arrangement ? grouped : grouped with { Units = actions.Arrangement.LeastColumns };
     }
 
-    /// The piece without its button `id`, or null where it was the last.
-    internal LayoutPiece? Without(Guid id) => Actions?.Keeping(cell => cell.Id != id) is { } kept ? Grouping(kept) : null;
+    /// The piece without its button `id`, or null where nothing of it is left.
+    internal LayoutPiece? Without(Guid id) => Actions?.Without(id) is { } kept ? Grouping(kept) : null;
 
     #endregion
 

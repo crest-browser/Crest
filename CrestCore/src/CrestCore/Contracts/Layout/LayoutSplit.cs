@@ -25,7 +25,19 @@ public sealed class LayoutSplit {
         LayoutCellArrangement.Whole, LayoutCellArrangement.LeftAndRight, LayoutCellArrangement.ThreeAcross, LayoutCellArrangement.TwoByTwo
     ]);
 
-    public static IReadOnlyList<LayoutSplit> All { get; } = [Columns, Rows, Line];
+    /// Two over one another before a tall one. Two are as in columns, and
+    /// four are two beside two, read down each side in turn.
+    public static readonly LayoutSplit LargeLast = new(name: "largeLast", title: "Large Last", offeredFrom: 3, offeredTo: 3, arrangements: [
+        LayoutCellArrangement.Whole, LayoutCellArrangement.LeftAndRight, LayoutCellArrangement.LargeLast, LayoutCellArrangement.TwoBesideTwo
+    ]);
+
+    /// Two side by side over a wide one. Two are as in rows, and four are as
+    /// in columns.
+    public static readonly LayoutSplit LargeBelow = new(name: "largeBelow", title: "Large Below", offeredFrom: 3, offeredTo: 3, arrangements: [
+        LayoutCellArrangement.Whole, LayoutCellArrangement.TopAndBottom, LayoutCellArrangement.LargeBelow, LayoutCellArrangement.TwoByTwo
+    ]);
+
+    public static IReadOnlyList<LayoutSplit> All { get; } = [Columns, Rows, Line, LargeLast, LargeBelow];
 
     #endregion
 
@@ -68,6 +80,13 @@ public sealed class LayoutSplit {
 
     /// How it arranges `count` buttons.
     internal LayoutCellArrangement Arrangement(int count) => arrangements[Math.Clamp(count, 1, arrangements.Count) - 1];
+
+    /// Every split, this one first, as what keeps a group's own goes before
+    /// what changes it.
+    internal IEnumerable<LayoutSplit> BeforeOthers() => All.Where(split => split != this).Prepend(this);
+
+    /// This split where it `fits`, or else the first that does, or null.
+    internal LayoutSplit? First(Func<LayoutSplit, bool> fits) => BeforeOthers().FirstOrDefault(fits);
 
     /// Whether a person may choose it for `count` buttons.
     internal bool IsOffered(int count) => count >= offeredFrom && count <= offeredTo;

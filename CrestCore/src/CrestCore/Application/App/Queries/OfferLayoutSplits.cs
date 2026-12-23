@@ -14,7 +14,7 @@ public sealed record OfferLayoutSplits(LayoutPiece Piece) : Query<LayoutSplitOff
 
     #region Actions - Answering
 
-    internal override LayoutSplitOffers Answer(CrestApp app) => new([.. Piece.Actions?.SplitOffers() ?? []]);
+    internal override LayoutSplitOffers Answer(CrestApp app) => new([.. Piece.Actions?.SplitOffers() ?? []], Piece.Actions?.Parts ?? []);
 
     #endregion
 }

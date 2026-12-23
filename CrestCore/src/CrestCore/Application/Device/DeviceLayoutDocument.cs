@@ -87,6 +87,7 @@ internal static class DeviceLayoutDocument {
     private const string ArgumentKey = "argument";
     private const string HidesKey = "hides";
     private const string SplitKey = "split";
+    private const string StaysKey = "stays";
 
     /// The deepest a document of this build's shape may nest.
     private const int MaximumDepth = 512;
@@ -241,7 +242,10 @@ internal static class DeviceLayoutDocument {
         if (Text(item[KindKey]) != LayoutPieceKind.Actions.Name)
             return Button(item) is { } command ? LayoutActions.Alone(new(LayoutFixedIds.Cell(id), command, Hides: false)) : null;
         var split = item[SplitKey] is null ? LayoutSplit.Columns : LayoutSplit.Named(Text(item[SplitKey]));
-        if (split is null || item[CellsKey] is not JsonArray { Count: > 0 and <= LayoutActions.MaximumCells } stored) return null;
+        var stays = item[StaysKey] is null ? false : Boolean(item[StaysKey]);
+        if (split is null || stays is null || item[CellsKey] is not JsonArray { Count: <= LayoutActions.MaximumCells } stored
+            || (stored.Count == 0 && stays == false))
+            return null;
         List<LayoutActionCell> cells = [];
         foreach (var node in stored) {
             if (node is not JsonObject cell || !Guid.TryParse(Text(cell[IdKey]), out var cellId) || Text(cell[CommandKey]) is null
@@ -251,7 +255,7 @@ internal static class DeviceLayoutDocument {
             if (command is not null && cell[ArgumentKey] is not null) return null;
             cells.Add(new(cellId, command, hides));
         }
-        return new(split, cells);
+        return new(split, cells, stays.Value);
     }
 
     /// The command a stored button runs, an earlier build's own piece or one
@@ -413,10 +417,11 @@ internal static class DeviceLayoutDocument {
 
     /// Whether `was` is what the store held for `piece`: a piece of its kind,
     /// or of actions, one that ran any of the same, as an earlier build may
-    /// have kept it, or a group a button has since joined or left.
+    /// have kept it, or a group a button has since joined or left; or a group
+    /// that stays, whatever it holds.
     private static bool IsStored(LayoutPiece piece, JsonObject was) => piece.Actions is { } actions
-        ? Actions(piece.Id, was) is { } stored && stored.Cells.Select(cell => (cell.Id, cell.Command))
-            .Intersect(actions.Cells.Select(cell => (cell.Id, cell.Command))).Any()
+        ? Actions(piece.Id, was) is { } stored && ((stored.Stays && actions.Stays) || stored.Cells.Select(cell => (cell.Id, cell.Command))
+            .Intersect(actions.Cells.Select(cell => (cell.Id, cell.Command))).Any())
         : Text(was[KindKey]) == piece.Kind.Name;
 
     /// Writes the buttons a piece of actions runs, and how a group's divide it,
@@ -426,6 +431,8 @@ internal static class DeviceLayoutDocument {
     private static void ActionNodes(JsonObject node, LayoutActions actions, Dictionary<Guid, JsonObject> storedItems, DeviceLayoutItems held) {
         if (actions.IsGroup || actions.Split != LayoutSplit.Columns) node[SplitKey] = actions.Split.Name;
         else node.Remove(SplitKey);
+        if (actions.Stays) node[StaysKey] = true;
+        else node.Remove(StaysKey);
         JsonArray nodes = [];
         foreach (var cell in actions.Cells) {
             var button = Stored(cell.Id, storedItems, held, was => Text(was[CommandKey]) is not null && Runs(was) == cell.Command);

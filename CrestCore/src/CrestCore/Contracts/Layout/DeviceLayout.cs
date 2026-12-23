@@ -238,6 +238,24 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
 
     #endregion
 
+    #region Actions - Showing
+
+    /// The layout as a window draws it: without the groups that hold nothing,
+    /// which take no room there, and the rows of a side they leave empty.
+    internal DeviceLayout InWindow() {
+        static bool HoldsNothing(LayoutPiece piece) => piece.Actions is { Cells.Count: 0 };
+        if (!Pieces().Any(HoldsNothing)) return this;
+        var emptied = Descendants().OfType<LayoutRow>().Where(row => row.Items.Count > 0 && row.Items.All(item => item is LayoutPiece piece && HoldsNothing(piece)))
+            .Select(row => row.Id).ToHashSet();
+        var layout = Revising(piece => HoldsNothing(piece) ? null : piece);
+        return layout with {
+            Regions = [.. layout.Regions.Select(region => !region.Edge.IsSide ? region
+                : region with { Items = [.. region.Items.Where(item => !emptied.Contains(item.Id))] })]
+        };
+    }
+
+    #endregion
+
     #region Actions - Comparing
 
     /// Whether this layout and `other` place the same pieces alike: each edge

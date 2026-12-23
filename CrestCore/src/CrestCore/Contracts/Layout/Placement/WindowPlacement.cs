@@ -179,10 +179,12 @@ public sealed record LayoutMeasures(double PageFloor, IReadOnlyList<LayoutSideMe
 /// no row folds away, the pieces a row's More menu has a row for once the
 /// row folds them away, the pieces that may take both rows of a two-row bar,
 /// the bars that always show, whatever their regions
-/// say of hiding, and whether the open tabs stand under the shown Space's
-/// title, which folds its saved tabs away.
+/// say of hiding, whether the open tabs stand under the shown Space's title,
+/// which folds its saved tabs away, and `InWindow`, the layout as a window
+/// draws it where that is not all of it, as a group that holds no button shows
+/// only in the editor.
 public sealed record LayoutDescription(LayoutEdge? Sidebar, IReadOnlyList<Guid> KeptInView, IReadOnlyList<Guid> OfferedInMore,
-    IReadOnlyList<Guid> MaySpanRows, IReadOnlyList<LayoutEdge> KeptShown, bool ShowsSpaceTitle);
+    IReadOnlyList<Guid> MaySpanRows, IReadOnlyList<LayoutEdge> KeptShown, bool ShowsSpaceTitle, DeviceLayout? InWindow);
 
 /// A run of columns or cells: how many there are, the room between two, and
 /// how far one's start stands from the next.
@@ -257,8 +259,14 @@ public sealed record LayoutActionPlaces(IReadOnlyList<LayoutActionPlace> Places)
 /// buttons stand that way now.
 public sealed record LayoutSplitOffer(LayoutSplit Split, IReadOnlyList<LayoutFrame> Cells, bool IsCurrent);
 
-/// The splits a person may choose from, in order; none for a plain button.
-public sealed record LayoutSplitOffers(IReadOnlyList<LayoutSplitOffer> Splits);
+/// The splits a person may choose from, in order; none for fewer than two
+/// buttons. `Cells` is where each button stands now, in order, in a square one
+/// point wide.
+public sealed record LayoutSplitOffers(IReadOnlyList<LayoutSplitOffer> Splits, IReadOnlyList<LayoutFrame> Cells);
+
+/// Where what is dragged over a group goes in it, or null where the pointer
+/// means beside it.
+public sealed record LayoutGroupAim(LayoutGroupTarget? Target);
 
 #endregion
 

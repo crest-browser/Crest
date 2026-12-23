@@ -38,12 +38,13 @@ struct BrowserLayoutActionSettings: View {
 
     var body: some View {
         if piece.isGroup, let button {
-            let offers = (try? session.core.query(OfferLayoutSplits(piece: piece)))?.splits ?? []
+            let answer = try? session.core.query(OfferLayoutSplits(piece: piece))
+            let offers = answer?.splits ?? []
             BrowserLayoutSettingsSection(title: "Buttons") {
                 VStack(alignment: .leading, spacing: CrestSpacing.small) {
-                    if let current = offers.first(where: \.isCurrent) {
+                    if let answer {
                         BrowserLayoutGroupPicture(
-                            buttons: piece.buttons, frames: current.cells.map(\.rect), picked: button.id,
+                            buttons: piece.buttons, frames: answer.cells.map(\.rect), picked: button.id,
                             pick: { session.pick($0) }, reorder: { session.reorder($0, to: $1) },
                             carries: { session.buttonReleaser = $0 })
                     }

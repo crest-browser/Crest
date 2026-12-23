@@ -32,6 +32,14 @@ internal sealed class LayoutCellArrangement {
     public static readonly LayoutCellArrangement LargeOnTop =
         new(across: 2, down: 2, spots: [new(0, 0, Columns: 2), new(0, 1), new(1, 1)], leastColumns: 2, mostColumns: 2);
 
+    /// Two one over the other, with a tall one after them.
+    public static readonly LayoutCellArrangement LargeLast =
+        new(across: 2, down: 2, spots: [new(0, 0), new(0, 1), new(1, 0, Rows: 2)], leastColumns: 2, mostColumns: 2);
+
+    /// Two side by side over a wide one.
+    public static readonly LayoutCellArrangement LargeBelow =
+        new(across: 2, down: 2, spots: [new(0, 0), new(1, 0), new(0, 1, Columns: 2)], leastColumns: 2, mostColumns: 2);
+
     /// Three side by side.
     public static readonly LayoutCellArrangement ThreeAcross =
         new(across: 3, down: 1, spots: [new(0, 0), new(1, 0), new(2, 0)], leastColumns: 2, mostColumns: 2);
@@ -39,6 +47,13 @@ internal sealed class LayoutCellArrangement {
     /// Two over two.
     public static readonly LayoutCellArrangement TwoByTwo =
         new(across: 2, down: 2, spots: [new(0, 0), new(1, 0), new(0, 1), new(1, 1)], leastColumns: 2, mostColumns: 2);
+
+    /// Two beside two, each pair one over the other.
+    public static readonly LayoutCellArrangement TwoBesideTwo =
+        new(across: 2, down: 2, spots: [new(0, 0), new(0, 1), new(1, 0), new(1, 1)], leastColumns: 2, mostColumns: 2);
+
+    /// How far apart two edges stand and still count as one, for rounding.
+    private const double Rounding = 1e-6;
 
     #endregion
 
@@ -52,6 +67,9 @@ internal sealed class LayoutCellArrangement {
 
     /// Whether any button stands over another.
     public bool IsStacked => down > 1;
+
+    /// Where each button stands in a square one point wide.
+    public IReadOnlyList<LayoutFrame> Parts => Frames(new(0, 0, 1, 1), gap: 0);
 
     private readonly int across;
     private readonly int down;
@@ -78,6 +96,56 @@ internal sealed class LayoutCellArrangement {
 
     /// `count` buttons one over another, as down a rail.
     public static LayoutCellArrangement InStack(int count) => new(across: 1, count, [.. Enumerable.Range(0, count).Select(at => new LayoutCellSpot(0, at))]);
+
+    /// How `count` buttons stand where `form` draws them one after another
+    /// whatever their split: one over another down a rail, and side by side
+    /// where only `oneLine` of them fits. Null where their split says.
+    public static LayoutCellArrangement? InRun(int count, LayoutForm form, bool oneLine) =>
+        form.IsRail ? InStack(count) : oneLine ? InLine(count) : null;
+
+    #endregion
+
+    #region Actions - Comparing
+
+    /// Whether as many buttons stand in the same places in `other`, whichever
+    /// is read first.
+    public bool StandsAs(LayoutCellArrangement other) => across == other.across && down == other.down && spots.ToHashSet().SetEquals(other.spots);
+
+    /// Whether this is one run of buttons and `fewer` the same way along.
+    public bool Continues(LayoutCellArrangement fewer) => (down == 1 && fewer.down == 1) || (across == 1 && fewer.across == 1);
+
+    /// Whether this is `fewer` with `count` more buttons from `index`, each of
+    /// the rest keeping to its own room: only smaller, for those the new ones
+    /// divide.
+    public bool Divides(LayoutCellArrangement fewer, int index, int count) =>
+        Kept(fewer, index, count).All(kept => Holds(kept.Was, kept.Now));
+
+    /// How many of `fewer`'s buttons change size or place as `count` more
+    /// join from `index`.
+    public int Moves(LayoutCellArrangement fewer, int index, int count) =>
+        Kept(fewer, index, count).Count(kept => !Holds(kept.Was, kept.Now) || !Holds(kept.Now, kept.Was));
+
+    /// How far `fewer`'s buttons move in all, middle to middle, as `count`
+    /// more join from `index`.
+    public double Travel(LayoutCellArrangement fewer, int index, int count) =>
+        Kept(fewer, index, count).Sum(kept => Math.Abs(kept.Now.MidX - kept.Was.MidX) + Math.Abs(kept.Now.MidY - kept.Was.MidY));
+
+    /// Whether the `count` buttons from `index` fill one block between them,
+    /// or are too many for a stack to hold them in one.
+    public bool StandsTogether(int index, int count) {
+        if (count > across && count % across != 0) return true;
+        var parts = Parts.Skip(index).Take(count).ToList();
+        var (width, height) = (parts.Max(part => part.MaxX) - parts.Min(part => part.X), parts.Max(part => part.MaxY) - parts.Min(part => part.Y));
+        return Math.Abs(width * height - parts.Sum(part => part.Width * part.Height)) < Rounding;
+    }
+
+    /// The room of each of `fewer`'s buttons, and what it has here once `count`
+    /// more stand from `index`.
+    private IEnumerable<(LayoutFrame Was, LayoutFrame Now)> Kept(LayoutCellArrangement fewer, int index, int count) =>
+        fewer.Parts.Zip(Parts.Take(index).Concat(Parts.Skip(index + count)));
+
+    private static bool Holds(LayoutFrame outer, LayoutFrame inner) =>
+        inner.X >= outer.X - Rounding && inner.MaxX <= outer.MaxX + Rounding && inner.Y >= outer.Y - Rounding && inner.MaxY <= outer.MaxY + Rounding;
 
     #endregion
 

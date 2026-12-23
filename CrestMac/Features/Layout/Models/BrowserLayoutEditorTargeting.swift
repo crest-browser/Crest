@@ -109,7 +109,9 @@ struct BrowserLayoutEditorTargeting {
         /// in. Over the quarter at either end it stays beside them, and the
         /// core stands one too many for a group beside it too.
         private func groupTarget(at point: CGPoint) -> BrowserLayoutEditorSession.Target? {
-            joinable(at: point).map { .group($0.id) }
+            joinable(at: point).flatMap { piece in
+                piece.actions.map { .group(piece.id, index: $0.cells.count, split: $0.split) }
+            }
         }
 
         /// The button or group whose middle half lies under `point`, where a

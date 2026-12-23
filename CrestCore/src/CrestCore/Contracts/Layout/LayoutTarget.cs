@@ -20,8 +20,9 @@ public abstract record LayoutTarget {
 
     #region Actions - Placing
 
-    /// Whether a button taken out of the group `group` goes back into it here.
-    internal virtual bool Returns(Guid group) => false;
+    /// The buttons of `group` with the one taken out of it, `cell`, back in it
+    /// here, or null where this target puts it anywhere else.
+    internal virtual LayoutActions? Returning(LayoutPiece group, Guid cell) => null;
 
     /// `piece` sized as it starts in a row, from how it `stood` before.
     private protected static LayoutPiece InRow(LayoutPiece piece, LayoutEditFacts facts, LayoutStanding stood) =>
@@ -164,20 +165,23 @@ public sealed record LayoutCornerHandleTarget(LayoutCorner Corner) : LayoutTarge
     #endregion
 }
 
-/// In a group with the button or buttons of the piece `PieceId`, after them.
-/// Only actions go in, and no more than a group holds: anything else, and a
-/// button too many, lands beside the piece.
-public sealed record LayoutGroupTarget(Guid PieceId) : LayoutTarget {
+/// In a group with the button or buttons of the piece `PieceId`, before the
+/// one at `Index`, the group divided as `Split` says. A button taken out of
+/// that group goes back in it here, at `Index` among the others. Only buttons
+/// go in, and no more than a group holds: anything else, a group that holds
+/// none, and a button too many land beside the piece.
+public sealed record LayoutGroupTarget(Guid PieceId, int Index, LayoutSplit Split) : LayoutTarget {
     #region Actions - Placing
 
     internal override DeviceLayout? Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, LayoutStanding stood) {
         if (layout.Pieces().FirstOrDefault(placed => placed.Id == PieceId) is not { } group) return null;
-        return piece.Actions is { } joining && group.Actions?.Joined(joining) is { } joined
+        return piece.Actions is { } joining && group.Actions?.Joined(joining, Index, Split) is { } joined
             ? layout.Resizing(group.Grouping(joined))
             : layout.Beside(PieceId)?.Receiving(piece, layout, facts, stood);
     }
 
-    internal override bool Returns(Guid group) => group == PieceId;
+    internal override LayoutActions? Returning(LayoutPiece group, Guid cell) =>
+        group.Id == PieceId && group.Actions is { } actions ? actions.Reordering(cell, Index) with { Split = Split } : null;
 
     #endregion
 }

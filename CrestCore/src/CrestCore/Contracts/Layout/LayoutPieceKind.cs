@@ -113,11 +113,12 @@ public sealed class LayoutPieceKind {
         side: new(1, 1, 1, false), rail: new(1, 1, 1, false), bar: new(1, 5, 8, true), sideColumns: 1, minimumWidth: Span(1),
         foldPriority: 5);
 
-    /// A button that runs a command, which its piece names. The command says
-    /// what the button is called and draws, and how it stands; the kind says
-    /// it only for a button whose command a later build added.
-    public static readonly LayoutPieceKind Actions = new(name: "actions", title: "Actions", symbol: "square.dashed",
-        summary: "Buttons, each of which runs one action.",
+    /// Up to four buttons that each run a command, which the piece names. A
+    /// command says what its button is called and draws, and how it stands;
+    /// the kind says what a group of them is, as the tray offers one to put
+    /// buttons in.
+    public static readonly LayoutPieceKind Actions = new(name: "actions", title: "Button Group", symbol: "square.grid.2x2",
+        summary: "Up to four buttons that stand together and move as one. Drag buttons in and out of it.",
         role: LayoutPieceRole.Command,
         controlUnits: 1, foldPriority: CommandButton.Plain.FoldPriority);
 

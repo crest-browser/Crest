@@ -156,11 +156,17 @@ public sealed partial record DeviceLayout {
     internal DeviceLayout TakingOut(Guid cell, Guid id, LayoutTarget? target, LayoutEditFacts facts) {
         if (Group(cell) is not { Actions: { } actions } group) return this;
         if (group.Without(cell) is not { } rest) return target is null ? this : Moving(group, target, facts);
-        if (target?.Returns(group.Id) == true) return Reordering(cell, int.MaxValue);
+        if (target?.Returning(group, cell) is { } returned) return Resizing(group.Grouping(returned));
         var taken = LayoutPiece.Running(id, actions.Cells.First(held => held.Id == cell));
         var left = Resizing(rest);
         return (target ?? left.Beside(group.Id))?.Receiving(taken, left, facts, Standing(taken, facts)) ?? this;
     }
+
+    /// The layout with the new button `piece` in a group with those of the
+    /// piece `id`, after them, divided as they are.
+    internal DeviceLayout Joining(LayoutPiece piece, Guid id, LayoutEditFacts facts) =>
+        Pieces().FirstOrDefault(placed => placed.Id == id) is { Actions: { } actions }
+            ? Moving(piece, new LayoutGroupTarget(id, actions.Cells.Count, actions.Split), facts) : this;
 
     /// The layout with the button `cell` at `index` among the others of its
     /// group.

@@ -98,9 +98,10 @@ extension LayoutTarget {
         .layoutCornerHandleTarget(LayoutCornerHandleTarget(corner: corner))
     }
 
-    /// In a group with the button or buttons of the piece `piece`.
-    static func group(_ piece: UUID) -> LayoutTarget {
-        .layoutGroupTarget(LayoutGroupTarget(pieceID: piece))
+    /// In a group with the button or buttons of the piece `piece`, before the
+    /// one at `index`, the group divided as `split` says.
+    static func group(_ piece: UUID, index: Int, split: LayoutSplit) -> LayoutTarget {
+        .layoutGroupTarget(LayoutGroupTarget(pieceID: piece, index: index, split: split))
     }
 
     /// Among the buttons the address field `field` holds, at its start when

@@ -90,12 +90,11 @@ public sealed record MoveLayoutPiece(LayoutPiece Piece, LayoutTarget Target) : L
 
 /// A new piece of `Kind`, identified `Id`, where it first fits: the end of
 /// the top bar's last row, the sidebar's first row and column, then every
-/// other edge. The layout stays as it was where it fits nowhere.
+/// other edge. The layout stays as it was where it fits nowhere. A piece of
+/// actions is a group that holds nothing yet, which stays until it is removed.
 public sealed record AddLayoutPiece(LayoutPieceKind Kind, Guid Id) : LayoutEdit {
-    // No size a place allows, so wherever it lands it starts at that place's
-    // standard size.
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.Adding(new LayoutPiece(Id, Kind, Units: 0, Grows: false), facts, check);
+        layout.Adding(LayoutPiece.New(Id, Kind), facts, check);
 }
 
 /// A new button that runs `Command`, identified `Id`, where it first fits, as
@@ -106,17 +105,18 @@ public sealed record AddLayoutAction(BrowserCommand Command, Guid Id) : LayoutEd
 }
 
 /// A new button that runs `Command`, identified `Id`, in a group with the
-/// button or buttons of the piece `PieceId`, after them; beside the piece where
-/// it holds as many as a group does.
+/// button or buttons of the piece `PieceId`, after them, divided as they are;
+/// beside the piece where it holds as many as a group does.
 public sealed record JoinLayoutAction(Guid PieceId, BrowserCommand Command, Guid Id) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.Moving(LayoutPiece.Running(Id, Command), new LayoutGroupTarget(PieceId), facts);
+        layout.Joining(LayoutPiece.Running(Id, Command), PieceId, facts);
 }
 
 /// The button `CellId` taken out of its group and put at `Target`, or beside
 /// the group where none is named, a piece of its own identified `Id` wherever
-/// it doesn't join another group. The buttons left take the group's room as
-/// their split arranges them, and one left alone is a plain button.
+/// it doesn't join another group or go back into its own. The buttons left
+/// take its room, and one left alone is a plain button, but in a group placed
+/// as one, which stays with none.
 public sealed record TakeOutLayoutAction(Guid CellId, Guid Id, LayoutTarget? Target) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.TakingOut(CellId, Id, Target, facts);

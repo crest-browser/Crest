@@ -188,14 +188,20 @@ struct BrowserLayoutPlan {
     /// the window its layout, which it does before any window opens.
     @MainActor init(_ layout: DeviceLayout?) {
         let none = DeviceLayout(schema: 1, revision: 0, isCustomized: false, isReadOnly: true, regions: [], corners: [])
-        self.init(editing: layout ?? none)
+        let layout = layout ?? none
+        let description = try? CrestCore.answer(DescribeLayout(layout: layout))
+        self.init(description?.inWindow ?? layout, as: description)
     }
 
-    /// The plan for `layout` whatever it follows, as the window and the
-    /// layout editor draw it.
+    /// The plan for `layout` as the layout editor draws it, with what only
+    /// the editor shows.
     @MainActor init(editing layout: DeviceLayout) {
+        self.init(layout, as: try? CrestCore.answer(DescribeLayout(layout: layout)))
+    }
+
+    /// The plan for `layout` as the core describes it.
+    private init(_ layout: DeviceLayout, as description: LayoutDescription?) {
         self.layout = layout
-        let description = try? CrestCore.answer(DescribeLayout(layout: layout))
         keptInView = description?.keptInView ?? []
         offeredInMore = description?.offeredInMore ?? []
         maySpanRows = description?.maySpanRows ?? []
