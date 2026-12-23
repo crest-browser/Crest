@@ -17,8 +17,6 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     private static let identifiers: [BrowserCommand: String] = [
         .toggleSidebar: "browser-sidebar-toggle", .showSpaces: "space-manager-button",
     ]
-    /// The narrowest Reload's icon and its menu's arrow stand side by side.
-    private static let reloadWithMenuWidth: CGFloat = 29
 
     // MARK: - Variables
 
@@ -210,8 +208,11 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
 
     private var reloadControl: some View {
         let port = navigationPort
-        let menuWidth = metrics.reloadMenuControlSize.width
-        let menuOverlap = slot.isInGroup ? min(menuWidth, max(0, plate.width - Self.reloadWithMenuWidth)) : 0
+        // In a group the menu's arrow takes only the room beside the icon.
+        let menuWidth = min(
+            metrics.reloadMenuControlSize.width,
+            slot.isInGroup ? max(0, plate.width - metrics.reloadSymbolPointSize) / 2 : .infinity)
+        let menuOverlap = slot.isInGroup ? menuWidth : 0
         return BrowserReloadControl(
             isLoading: port.isLoading(),
             isDeveloperMode: isDeveloperMode,
