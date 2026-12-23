@@ -13,7 +13,7 @@ namespace CrestCore.Contracts;
 public sealed record RestoreSearchCatalog(string? Language, string? Region) : SearchCatalogIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.RestoreSearchCatalog(turn.Changes, Language, Region);
+    internal override void Apply(Device device, CoreTurn turn) => device.RestoreSearchCatalog(turn.Changes, Language, Region);
 
     #endregion
 

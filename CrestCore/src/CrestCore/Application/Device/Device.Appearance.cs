@@ -20,7 +20,7 @@ internal sealed partial class Device {
     #region Actions - Appearance intents
 
     /// Runs one appearance intent, publishing what it changed.
-    public void Handle(DeviceAppearanceIntent intent, DeviceTurn turn) => intent.Apply(this, turn);
+    public void Handle(DeviceAppearanceIntent intent, CoreTurn turn) => intent.Apply(this, turn);
 
     /// Keeps the appearance `revise` makes of the device's own, every number
     /// held to its range and step, and publishes it when it changed.

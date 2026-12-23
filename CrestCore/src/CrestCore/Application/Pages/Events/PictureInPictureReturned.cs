@@ -19,7 +19,7 @@ public sealed record PictureInPictureReturned(Guid PageId) : PageEvent(PageId) {
         if (page.TabId is not { } tabId || pages.Tab(page) is null || pages.Shown(page) is null
             || pages.Device.ReturnWindow(page.WorkspaceId, page.SpaceId, page.WindowId) is not { } windowId)
             return;
-        new ShowTab(windowId, page.SpaceId, tabId).Apply(pages.Device, turn.App.DeviceTurn(turn.Changes));
+        new ShowTab(windowId, page.SpaceId, tabId).Apply(pages.Device, turn);
         // The engine returned the video itself, so the page coming back on
         // screen asks it for nothing more.
         page.Seen(isShown: true, pages.Clock.Now);

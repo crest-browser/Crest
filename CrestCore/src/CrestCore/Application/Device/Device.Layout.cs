@@ -43,7 +43,7 @@ internal sealed partial class Device {
     /// Runs one layout intent, publishing what it changed: the layout, then
     /// each window that would enter a Space on another tab, now that the
     /// Space's title came or went.
-    public void Handle(DeviceLayoutIntent intent, DeviceTurn turn) {
+    public void Handle(DeviceLayoutIntent intent, CoreTurn turn) {
         var showedTitle = Layout.ShowsSpaceTitle;
         intent.Apply(this, turn);
         if (Layout.ShowsSpaceTitle != showedTitle) PublishWindows(turn.Changes);

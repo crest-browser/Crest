@@ -10,7 +10,7 @@ public sealed record ShowLeastRecentTab(Guid WindowId) : WindowIntent {
     #region Actions - Device
 
     /// Shows the last recent item's focused tab the way `ShowTab` does.
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var window = device.Opened(WindowId);
         var session = device.Workspace(window.WorkspaceId).Current;
         Guid spaceId;

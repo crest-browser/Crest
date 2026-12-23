@@ -131,7 +131,7 @@ public sealed partial class CrestApp {
         var borrowed = existing?.WorkspaceId ?? ids.Next();
         if (existing is null) device.Attach(Workspace(workspaceId).BorrowForWindow(spaceId, profileId), borrowed);
         device.Handle(new OpenWindow(windowId, borrowed, Saved: false, CopyingWindowId: null, ShowingSpaceId: spaceId,
-            ShowingTabs: [], RestoresTabs: false), DeviceTurn(turn.Changes));
+            ShowingTabs: [], RestoresTabs: false), turn);
         pages.RecoverShown(turn.Changes, Issue);
     }
 

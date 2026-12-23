@@ -25,7 +25,7 @@ internal sealed partial class Device {
     #region Actions - Link intents
 
     /// Runs one link intent, publishing the preferences when they changed.
-    public void Handle(LinkIntent intent, DeviceTurn turn) => intent.Apply(this, turn);
+    public void Handle(LinkIntent intent, CoreTurn turn) => intent.Apply(this, turn);
 
     /// Keeps the preferences `revise` makes of the device's own, and publishes
     /// them when they changed.

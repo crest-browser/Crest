@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record AdoptDeviceLayout : DeviceLayoutIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => turn.Changes.Publish(device.LayoutChanged);
+    internal override void Apply(Device device, CoreTurn turn) => turn.Changes.Publish(device.LayoutChanged);
 
     #endregion
 }

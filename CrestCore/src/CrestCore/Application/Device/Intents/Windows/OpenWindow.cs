@@ -16,7 +16,7 @@ public sealed record OpenWindow(Guid WindowId, Guid WorkspaceId, bool Saved, Gui
     IReadOnlyList<ShownTab> ShowingTabs, bool RestoresTabs) : WindowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var authority = device.Workspace(WorkspaceId);
         var session = authority.Current;
         lock (device.Gate) {

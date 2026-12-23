@@ -25,7 +25,7 @@ public sealed record AnswerPermission(Guid PromptId, bool Grants, bool Remembers
             var decision = Grants ? SitePermissionDecision.GrantPersistently : SitePermissionDecision.DenyPersistently;
             try {
                 app.Device.Handle(new DecideSitePermission(page.SpaceId, permission.Origin, permission.Permission, Detail: null, decision),
-                    app.DeviceTurn(changes));
+                    new CoreTurn(app, changes));
             } catch (Rejected) {
                 // A Space that locked keeps nothing; the request is still answered.
             }

@@ -13,7 +13,7 @@ namespace CrestCore.Contracts;
 public sealed record AdoptDeviceAppearance(DeviceAppearance? Legacy) : DeviceAppearanceIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         device.Adopt(this);
         turn.Changes.Publish(new DeviceAppearanceChanged(device.Appearance));
     }

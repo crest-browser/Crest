@@ -9,7 +9,7 @@ public abstract record WindowIntent : TurnIntent {
 
     /// Runs the intent on the device's windows, publishing what it changed to
     /// the turn's changes.
-    internal abstract void Apply(Device device, DeviceTurn turn);
+    internal abstract void Apply(Device device, CoreTurn turn);
 
     #endregion
 
@@ -19,7 +19,7 @@ public abstract record WindowIntent : TurnIntent {
     /// saw it brings the page back.
     internal sealed override void Run(CoreTurn turn) {
         var app = turn.App;
-        app.Device.Handle(this, app.DeviceTurn(turn.Changes));
+        app.Device.Handle(this, turn);
         app.Pages.RecoverShown(turn.Changes, turn.Issue);
     }
 

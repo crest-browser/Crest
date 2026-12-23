@@ -9,7 +9,7 @@ namespace CrestCore.Contracts;
 public sealed record ResetDeviceAppearance() : DeviceAppearanceIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseAppearance(turn.Changes,
             appearance => LookAndFeelGroup.All.Aggregate(appearance, (restored, group) => group.Restoring(restored)));
 

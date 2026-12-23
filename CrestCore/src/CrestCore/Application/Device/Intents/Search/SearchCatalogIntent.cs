@@ -8,13 +8,13 @@ public abstract record SearchCatalogIntent : TurnIntent {
     #region Abstract Methods
 
     /// Runs the intent on the device's catalog, publishing it when it changed.
-    internal abstract void Apply(Device device, DeviceTurn turn);
+    internal abstract void Apply(Device device, CoreTurn turn);
 
     #endregion
 
     #region Actions - Routing
 
-    internal override void Run(CoreTurn turn) => turn.App.Device.Handle(this, turn.App.DeviceTurn(turn.Changes));
+    internal override void Run(CoreTurn turn) => turn.App.Device.Handle(this, turn);
 
     #endregion
 }

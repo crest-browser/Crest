@@ -8,13 +8,13 @@ public abstract record LinkIntent : TurnIntent {
 
     /// Runs the intent on the device's link preferences, publishing them to
     /// the turn's changes when they changed.
-    internal abstract void Apply(Device device, DeviceTurn turn);
+    internal abstract void Apply(Device device, CoreTurn turn);
 
     #endregion
 
     #region Actions - Routing
 
-    internal sealed override void Run(CoreTurn turn) => turn.App.Device.Handle(this, turn.App.DeviceTurn(turn.Changes));
+    internal sealed override void Run(CoreTurn turn) => turn.App.Device.Handle(this, turn);
 
     #endregion
 }

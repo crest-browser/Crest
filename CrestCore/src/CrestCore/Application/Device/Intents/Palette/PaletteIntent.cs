@@ -8,13 +8,13 @@ public abstract record PaletteIntent : TurnIntent {
     #region Abstract Methods
 
     /// Runs the intent on what the device's palettes remember.
-    internal abstract void Apply(Device device, DeviceTurn turn);
+    internal abstract void Apply(Device device, CoreTurn turn);
 
     #endregion
 
     #region Actions - Routing
 
-    internal sealed override void Run(CoreTurn turn) => turn.App.Device.Handle(this, turn.App.DeviceTurn(turn.Changes));
+    internal sealed override void Run(CoreTurn turn) => turn.App.Device.Handle(this, turn);
 
     #endregion
 }

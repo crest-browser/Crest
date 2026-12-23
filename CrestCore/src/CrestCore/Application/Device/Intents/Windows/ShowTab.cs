@@ -13,7 +13,7 @@ public sealed record ShowTab(Guid WindowId, Guid SpaceId, Guid? TabId) : WindowI
     /// Showing a tab records its use first, as its own change to the
     /// workspace, so cleanup never archives what a window just showed. A
     /// workspace that takes no edits records nothing and still shows it.
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var window = device.Opened(WindowId);
         var authority = device.Workspace(window.WorkspaceId);
         if (Device.Available(authority.Current, SpaceId) is not { } space) return;

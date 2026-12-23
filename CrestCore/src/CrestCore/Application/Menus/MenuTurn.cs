@@ -96,7 +96,7 @@ internal sealed class MenuTurn {
     }
 
     /// Commits a window intent in this turn.
-    internal void Commit(WindowIntent intent) => App.Device.Handle(intent, App.DeviceTurn(Changes));
+    internal void Commit(WindowIntent intent) => App.Device.Handle(intent, Turn);
 
     /// Commits a page intent in this turn, and publishes the engines it
     /// changed.
@@ -111,10 +111,10 @@ internal sealed class MenuTurn {
         App.Device.Handle(intent, new ShortcutTurn(Changes, Engines.OfferedCommands(App.RegisteredEngines(), App.Device.Platform)));
 
     /// Commits an intent about the manual setup in this turn.
-    internal void Commit(SetupDraftIntent intent) => App.Device.Handle(intent, App.DeviceTurn(Changes));
+    internal void Commit(SetupDraftIntent intent) => App.Device.Handle(intent, Turn);
 
     /// Commits a site permission intent in this turn.
-    internal void Commit(SitePermissionIntent intent) => App.Device.Handle(intent, App.DeviceTurn(Changes));
+    internal void Commit(SitePermissionIntent intent) => App.Device.Handle(intent, Turn);
 
     /// Commits a data deletion intent in this turn, after the guard its own
     /// route asks.
@@ -127,7 +127,7 @@ internal sealed class MenuTurn {
     internal void Commit(ExtensionIntent intent) => App.Extensions.Handle(intent, Changes, App.Issue);
 
     /// Commits an agent intent in this turn.
-    internal void Commit(AgentIntent intent) => App.Device.Handle(intent, App.DeviceTurn(Changes));
+    internal void Commit(AgentIntent intent) => App.Device.Handle(intent, Turn);
 
     #endregion
 

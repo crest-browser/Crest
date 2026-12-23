@@ -14,7 +14,7 @@ public sealed record ShowAdjacentTab(Guid WindowId, AdjacentDirection Direction)
 
     /// Steps the window's tab through its Space's sidebar, showing the tab the
     /// step reaches the way `ShowTab` does.
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var window = device.Opened(WindowId);
         var session = device.Workspace(window.WorkspaceId).Current;
         Guid spaceId;

@@ -11,13 +11,13 @@ public abstract record SitePermissionIntent : TurnIntent {
 
     /// Runs the intent on the device's site permission choices, publishing
     /// each Space it changed to the turn's changes.
-    internal abstract void Apply(Device device, DeviceTurn turn);
+    internal abstract void Apply(Device device, CoreTurn turn);
 
     #endregion
 
     #region Actions - Routing
 
-    internal sealed override void Run(CoreTurn turn) => turn.App.Device.Handle(this, turn.App.DeviceTurn(turn.Changes));
+    internal sealed override void Run(CoreTurn turn) => turn.App.Device.Handle(this, turn);
 
     #endregion
 }

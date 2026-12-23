@@ -37,7 +37,7 @@ internal sealed partial class Device {
     #region Actions - Agent intents
 
     /// Runs one agent intent, publishing what it changed.
-    public void Handle(AgentIntent intent, DeviceTurn turn) {
+    public void Handle(AgentIntent intent, CoreTurn turn) {
         if (!platform.OffersAgents) throw new Rejected(new AgentsUnavailable());
         intent.Apply(this, turn);
     }

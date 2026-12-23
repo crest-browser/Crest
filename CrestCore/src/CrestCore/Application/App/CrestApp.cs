@@ -200,10 +200,6 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         return published;
     }
 
-    /// What a device intent reads in a turn that publishes to `changes`: the
-    /// core's time and identity source, and the pages the windows host.
-    internal DeviceTurn DeviceTurn(ChangeFeed changes) => new(changes, clock.Now, ids, pages);
-
     #endregion
 
     #region Actions - Queries

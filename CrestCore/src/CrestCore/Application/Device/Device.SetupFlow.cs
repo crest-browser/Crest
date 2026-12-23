@@ -32,7 +32,7 @@ internal sealed partial class Device {
     #region Actions - Setup flow intents
 
     /// Runs one setup flow intent, publishing the flow it leaves.
-    public void Handle(SetupFlowIntent intent, DeviceTurn turn) => intent.Apply(this, turn);
+    public void Handle(SetupFlowIntent intent, CoreTurn turn) => intent.Apply(this, turn);
 
     /// Moves the setup open on this device to the flow `revise` makes of it,
     /// over the session setup works on, and publishes it. Throws `Rejected`

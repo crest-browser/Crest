@@ -6,15 +6,6 @@ using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
-#region Types
-
-/// What one device intent needs: where it publishes what it changed, the
-/// core's time and identity source, and the pages the windows host, which
-/// finishing setup hands the session it applies.
-internal sealed record DeviceTurn(ChangeFeed Changes, DateTimeOffset Now, IIdSource Ids, Pages Pages);
-
-#endregion
-
 /// This device's windows and what each shows. It is saved in the device store
 /// beside the session and never synced.
 ///

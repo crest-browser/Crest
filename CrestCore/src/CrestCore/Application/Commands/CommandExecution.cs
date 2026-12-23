@@ -174,7 +174,7 @@ internal sealed class CommandExecution {
     }
 
     /// Runs a window intent inside the current turn.
-    internal void CommitWindow(WindowIntent intent) => App.Device.Handle(intent, App.DeviceTurn(Changes));
+    internal void CommitWindow(WindowIntent intent) => App.Device.Handle(intent, turn);
 
     /// Runs a page intent inside the current turn and updates the published
     /// engine roster if needed.

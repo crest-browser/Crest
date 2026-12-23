@@ -9,7 +9,7 @@ public sealed class SiteControlSlotEdit {
     public static readonly SiteControlSlotEdit Replace = new(name: "replace", label: SiteControlLabel.ReplaceWith,
         symbol: "arrow.left.arrow.right", apply: (turn, choice) => {
             if (choice.Replacement is { } action)
-                new PlaceSiteControlTopAction(action, choice.Slot).Apply(turn.App.Device, turn.App.DeviceTurn(turn.Changes));
+                new PlaceSiteControlTopAction(action, choice.Slot).Apply(turn.App.Device, turn.Turn);
         });
 
     public static readonly SiteControlSlotEdit MoveLeft = new(name: "moveLeft", label: SiteControlLabel.MoveLeft,
@@ -19,14 +19,14 @@ public sealed class SiteControlSlotEdit {
 
     public static readonly SiteControlSlotEdit Remove = new(name: "remove", label: SiteControlLabel.RemoveFromActions,
         symbol: "minus.circle", apply: (turn, choice) =>
-            new RemoveSiteControlTopAction(choice.Expected).Apply(turn.App.Device, turn.App.DeviceTurn(turn.Changes)));
+            new RemoveSiteControlTopAction(choice.Expected).Apply(turn.App.Device, turn.Turn));
 
     public static readonly SiteControlSlotEdit Edit = new(name: "edit", label: SiteControlLabel.EditActions,
         symbol: "pencil", opensEditor: true, apply: (_, _) => { });
 
     public static readonly SiteControlSlotEdit Reset = new(name: "reset", label: SiteControlLabel.ResetActions,
         symbol: "arrow.uturn.backward", apply: (turn, _) =>
-            new ResetSiteControlTopActions().Apply(turn.App.Device, turn.App.DeviceTurn(turn.Changes)));
+            new ResetSiteControlTopActions().Apply(turn.App.Device, turn.Turn));
 
     public static IReadOnlyList<SiteControlSlotEdit> All { get; } = [Replace, MoveLeft, MoveRight, Remove, Edit, Reset];
 
@@ -67,7 +67,7 @@ public sealed class SiteControlSlotEdit {
     private static void Move(MenuTurn turn, SiteControlSlotChoice choice) {
         int index = choice.Slot + choice.Edit.offset;
         if (index < 0 || index >= turn.App.Device.SiteControlTopActions.Actions.Count) return;
-        new MoveSiteControlTopAction(choice.Expected, index).Apply(turn.App.Device, turn.App.DeviceTurn(turn.Changes));
+        new MoveSiteControlTopAction(choice.Expected, index).Apply(turn.App.Device, turn.Turn);
     }
 
     #endregion

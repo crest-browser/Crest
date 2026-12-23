@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record ShowSpace(Guid WindowId, Guid SpaceId) : WindowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var window = device.Opened(WindowId);
         var workspace = device.Workspace(window.WorkspaceId);
         var session = workspace.Current;

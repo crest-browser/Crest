@@ -11,7 +11,7 @@ public sealed record DismissShownTab(Guid WindowId, Guid SpaceId, Guid TabId) : 
 
     /// The window returns to the tab it showed before, recording its use the
     /// way showing a tab does, or shows nothing in that Space.
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var window = device.Opened(WindowId);
         var authority = device.Workspace(window.WorkspaceId);
         if (Device.Available(authority.Current, SpaceId) is not { } space) return;

@@ -7,7 +7,7 @@ internal sealed partial class Device {
     #region Actions - Intents
 
     /// Runs one window intent, publishing what it changed to the turn's changes.
-    public void Handle(WindowIntent intent, DeviceTurn turn) => intent.Apply(this, turn);
+    public void Handle(WindowIntent intent, CoreTurn turn) => intent.Apply(this, turn);
 
     internal static void Publish(IEnumerable<Change> published, ChangeFeed changes) {
         foreach (var change in published) changes.Publish(change);
