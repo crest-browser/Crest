@@ -68,19 +68,23 @@ public sealed partial class SpaceColorTests {
         var rows = Rows("chains");
         Assert.Equal(recipe["count"]!.GetValue<int>(), rows.Count);
         StandaloneAnswers answers = new();
+        ColorFill Added(ColorFill fill, bool crestPlacedSecond) {
+            FillStop[] stops = [.. fill.Colors.Select((_, at) => new FillStop(at, PlacedByCrest: at == 1 && crestPlacedSecond))];
+            return answers.Query(new EditedFillDraft(new FillDraft(fill, stops, stops.Length, Shape: null), new AddFillColor())).Fill;
+        }
         for (int chain = 0; chain < rows.Count; chain++) {
             var row = rows[chain]!.AsArray();
             var first = Inputs.Colors[((stride * chain) + offset) % Inputs.Colors.Count];
             var moved = Inputs.Colors[((stride * chain) + offset + movedOffset) % Inputs.Colors.Count];
             ColorFill one = new([first], SpaceGradientKind.Named(kinds[chain % kinds.Length])!, degrees[chain % degrees.Length]);
             string where = $"chain {chain} from {first}";
-            var two = answers.Query(new HarmonizedFill(one, CrestPlacedSecond: false));
-            adding.Case().Same(two, answers.Query(new HarmonizedFill(one, CrestPlacedSecond: true)), $"{where}: a second whoever placed it");
-            var three = answers.Query(new HarmonizedFill(two, CrestPlacedSecond: true));
-            var full = answers.Query(new HarmonizedFill(three, CrestPlacedSecond: true));
-            adding.Same(full, answers.Query(new HarmonizedFill(three, CrestPlacedSecond: false)), $"{where}: nothing past three");
-            var movedThird = answers.Query(new HarmonizedFill(two with { Colors = [first, moved] }, CrestPlacedSecond: false));
-            var ownThird = answers.Query(new HarmonizedFill(one with { Colors = [moved, first] }, CrestPlacedSecond: false));
+            var two = Added(one, crestPlacedSecond: false);
+            adding.Case().Same(two, Added(one, crestPlacedSecond: true), $"{where}: a second whoever placed it");
+            var three = Added(two, crestPlacedSecond: true);
+            var full = Added(three, crestPlacedSecond: true);
+            adding.Same(full, Added(three, crestPlacedSecond: false), $"{where}: nothing past three");
+            var movedThird = Added(two with { Colors = [first, moved] }, crestPlacedSecond: false);
+            var ownThird = Added(one with { Colors = [moved, first] }, crestPlacedSecond: false);
             ColorFill[] made = [two, three, full, movedThird, ownThird];
             string[] steps = ["second", "third from Crest's run", "past three", "third after a moved second", "third after two placed"];
             for (int step = 0; step < made.Length; step++) {
