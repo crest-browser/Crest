@@ -62,17 +62,11 @@ final class BrowserLinkDragController: BrowserLinkPullReceiver {
         guard nativeMouseDownMonitor == nil else { return }
         nativeMouseDownMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
             MainActor.assumeIsolated {
-                guard let self, let view = self.nativeView, event.window === view.window,
-                    let content = view.window?.contentView
-                else { return }
-                // Monitors run in no set order, so a press can bring its page
-                // to rest after this looked for it. The last press's answer
-                // never stands for that one.
-                self.mouseDownAllowsNativeDrag = false
-                let point = content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow
-                guard let hit = content.hitTest(point),
-                    hit === view || hit.isDescendant(of: view)
-                else { return }
+                // Every press in the window counts, not only one that finds the
+                // page now: a Space's page can still be on its way under the
+                // pointer when this runs, and the engine asks about a link only
+                // after a press on its own page.
+                guard let self, let window = self.nativeView?.window, event.window === window else { return }
                 self.mouseDown(event)
                 let flags = event.modifierFlags
                 self.mouseDownAllowsNativeDrag =
@@ -110,7 +104,9 @@ final class BrowserLinkDragController: BrowserLinkPullReceiver {
 
     func contextDidChange() {
         if pullHandler.validateSource() { return }
-        cancel()
+        // A press that has yet to drag a link stays: it can itself change the
+        // page's context, as one that focuses a split card does.
+        if gesture != nil { cancel() }
         for frame in frames.values { configure(frame) }
     }
 
