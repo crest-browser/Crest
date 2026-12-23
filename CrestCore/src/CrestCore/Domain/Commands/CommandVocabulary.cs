@@ -63,11 +63,25 @@ internal sealed class CommandVocabulary {
 
     private static string Joined(IEnumerable<string?> texts) => string.Join(' ', texts.Where(text => !string.IsNullOrEmpty(text)));
 
-    /// The commands of `bindings` that `text` finds, by their names, by their
+    /// What `text` finds among the commands of `bindings` and the keys of
+    /// `reserved`, which the platform keeps. Only where it finds nothing does
+    /// a command count for holding its letters scattered through its name.
+    public ShortcutMatches Find(string text, IReadOnlyList<ShortcutBinding> bindings, IReadOnlyList<FixedShortcutBinding> reserved,
+        DevicePlatform platform) {
+        var query = new PaletteQuery(text);
+        var found = Named(query, bindings, platform);
+        var fixedKeys = Named(query, reserved, platform);
+        if (found.Count > 0 || fixedKeys.Count > 0) return new(found, fixedKeys);
+        return new([
+            .. bindings.Where(binding => this[binding.Command].LooseScore(query) is not null)
+                .Select(binding => new CommandMatch(binding.Command, FoundBy: null))
+        ], fixedKeys);
+    }
+
+    /// The commands of `bindings` that `query` finds, by their names, by their
     /// keys as written or read, or by having none, each with the word outside
     /// its title that found it.
-    public IReadOnlyList<CommandMatch> Find(string text, IReadOnlyList<ShortcutBinding> bindings, DevicePlatform platform) {
-        var query = new PaletteQuery(text);
+    private List<CommandMatch> Named(PaletteQuery query, IReadOnlyList<ShortcutBinding> bindings, DevicePlatform platform) {
         List<CommandMatch> found = [];
         foreach (var binding in bindings) {
             var command = this[binding.Command];
@@ -77,15 +91,12 @@ internal sealed class CommandVocabulary {
         return found;
     }
 
-    /// Those of `bindings`, the keys the platform keeps, that `text` finds by
-    /// what they do or as a command's keys are found.
-    public IReadOnlyList<FixedShortcut> Find(string text, IReadOnlyList<FixedShortcutBinding> bindings, DevicePlatform platform) {
-        var query = new PaletteQuery(text);
-        return [
-            .. bindings.Where(binding => query.IsEmpty || !query.IsOneKey && query.Score(kept[binding.Shortcut]) is not null
-                || NamesKeys(query, binding.Caps, platform)).Select(binding => binding.Shortcut)
-        ];
-    }
+    /// Those of `bindings`, the keys the platform keeps, that `query` finds
+    /// by what they do or as a command's keys are found.
+    private IReadOnlyList<FixedShortcut> Named(PaletteQuery query, IReadOnlyList<FixedShortcutBinding> bindings, DevicePlatform platform) => [
+        .. bindings.Where(binding => query.IsEmpty || !query.IsOneKey && query.Score(kept[binding.Shortcut]) is not null
+            || NamesKeys(query, binding.Caps, platform)).Select(binding => binding.Shortcut)
+    ];
 
     /// Whether `query` names `command`. One letter or digit means a key here,
     /// so it names only the command of that number, such as Select Tab 3.

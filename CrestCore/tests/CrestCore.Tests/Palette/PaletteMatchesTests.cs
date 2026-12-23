@@ -152,6 +152,22 @@ public sealed class PaletteMatchesTests {
         Assert.Equal([FixedShortcut.Quit], device.Query(new FindShortcuts("quitter", ShortcutFilter.SetBySystem)).Fixed);
     }
 
+    /// Every search of commands leaves out a name that only holds the letters
+    /// typed scattered, once another is named, and finds it where none is.
+    [Fact]
+    public void LettersScatteredInANameFindItOnlyWhereNothingIsNamed() {
+        using var app = new CrestApp();
+        var layout = LayoutFixtures.Layout(app.Send(new AdoptDeviceLayout()));
+        IEnumerable<BrowserCommand> Offered(string text) =>
+            app.Query(new OfferLayoutActions(layout, text)).Sections.SelectMany(section => section.Actions).Select(offer => offer.Command);
+        IEnumerable<BrowserCommand> Listed(string text) =>
+            app.Query(new FindShortcuts(text, ShortcutFilter.Everything)).Matches.Select(match => match.Command);
+        foreach (var found in new[] { Offered("histor"), Listed("histor") }) Assert.Equal([BrowserCommand.ShowHistory], found);
+        foreach (var found in new[] { Offered("htlbr"), Listed("htlbr") }) Assert.Contains(BrowserCommand.ToggleTranslationToolbar, found);
+        // The best found leads, whatever its section's place.
+        Assert.Equal(BrowserCommand.ShowDownloads, Offered("down").First());
+    }
+
     /// A preview ranks for the Space's remembered card, which it lists as the Start Page shown in its place does, and cannot
     /// activate or learn a result.
     [Fact]

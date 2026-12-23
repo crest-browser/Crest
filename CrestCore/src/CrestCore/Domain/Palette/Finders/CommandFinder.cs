@@ -11,8 +11,7 @@ internal sealed class CommandFinder : PaletteFinder {
     internal override IEnumerable<PaletteCandidate> Find(PaletteContext context, PaletteSource source, PaletteQuery query,
         PaletteRankingInput question, bool narrowed) {
         if (!narrowed && query.Text.Length < 2) yield break;
-        foreach (var command in question.Commands.Where(command => command.Command.OffersInPalette)) {
-            if (command.Score(query) is not { } matched) continue;
+        foreach (var (command, matched) in SearchedCommand.Found([.. question.Commands.Where(command => command.Command.OffersInPalette)], query)) {
             var row = Row(command);
             yield return Scored(context, source, row, context.Matched(query, row, matched), place: null, fallback: null);
         }

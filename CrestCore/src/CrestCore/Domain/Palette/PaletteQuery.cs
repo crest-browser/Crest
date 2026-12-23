@@ -45,6 +45,9 @@ public sealed class PaletteQuery {
     /// One letter or digit alone, which among shortcuts means the key it types.
     internal bool IsOneKey => terms is [{ Length: 1 } term] && !IsBoundary(term[0]);
 
+    /// The one typed word long enough to abbreviate a title, or null.
+    private Rune[]? Abbreviation => terms is [{ Length: >= 2 } term] ? term : null;
+
     private readonly Rune[][] terms;
 
     #endregion
@@ -137,20 +140,29 @@ public sealed class PaletteQuery {
     }
 
     /// How well one typed word abbreviates `title`: as the initials of its
-    /// words ("tsv" for Toggle Split View), or as letters it holds in order;
-    /// null for neither, or for more than one word or a single letter.
-    public int? Abbreviates(string title) {
+    /// words, or as letters it holds in order; null for neither.
+    public int? Abbreviates(string title) => Initials(title) ?? Scatters(title);
+
+    /// How well one typed word is the initials of `title`'s words, as "tsv"
+    /// is Toggle Split View's; null when it is not.
+    public int? Initials(string title) {
         ArgumentNullException.ThrowIfNull(title);
-        if (terms.Length != 1 || terms[0].Length < 2) return null;
-        var term = terms[0];
+        if (Abbreviation is not { } term) return null;
         List<Rune> initials = [];
         Rune? previous = null;
         foreach (var rune in title.EnumerateRunes()) {
             if (!IsBoundary(rune) && (previous is not { } before || IsBoundary(before))) initials.Add(rune);
             previous = rune;
         }
-        if (initials.Count >= term.Length && term.Select((rune, index) => IsSameLetter(initials[index], rune)).All(matches => matches))
-            return InitialsPoints;
+        return initials.Count >= term.Length && term.Select((rune, index) => IsSameLetter(initials[index], rune)).All(matches => matches)
+            ? InitialsPoints : null;
+    }
+
+    /// How well `title` holds the letters of one typed word in order, whatever
+    /// stands between them; null when it does not.
+    public int? Scatters(string title) {
+        ArgumentNullException.ThrowIfNull(title);
+        if (Abbreviation is not { } term) return null;
         int found = 0;
         foreach (var rune in title.EnumerateRunes())
             if (found < term.Length && IsSameLetter(rune, term[found])) found++;

@@ -3,7 +3,7 @@ namespace CrestCore.Contracts;
 #region Records
 
 /// The actions a layout or its address field may hold, by section, in the
-/// order people read them.
+/// order people read them, or the best found first while searching.
 public sealed record LayoutActionOffers(IReadOnlyList<LayoutActionSection> Sections);
 
 /// The actions of `Section` a layout may hold.

@@ -67,7 +67,7 @@ internal sealed partial class Device {
         ShortcutsChanged shown;
         lock (gate) shown = Shortcuts(offered);
         var listed = BrowserCommand.All.Join(shown.Bindings, command => command, binding => binding.Command, (_, binding) => binding);
-        return new(words.Find(text, filter.Listing([.. listed]), platform), words.Find(text, filter.Listing(shown.Fixed), platform));
+        return words.Find(text, filter.Listing([.. listed]), filter.Listing(shown.Fixed), platform);
     }
 
     /// Applies the command catalog's window availability rules to the current question.
