@@ -284,15 +284,47 @@ struct BrowserLayoutEditorFrames {
     /// The buttons of the group drawn at `group`, each where the group draws
     /// it, as the core places them; none for any other piece.
     func buttons(of group: Placement) -> [(button: LayoutPiece, frame: CGRect)] {
-        guard group.piece.isGroup, let columns = group.piece.controlColumns else { return [] }
+        buttons(
+            of: group.piece, form: group.form, in: group.frame, lines: group.lines, sharesBar: group.sharesBar)
+    }
+
+    /// The buttons of the group `piece` where it stands in `form` at `frame`,
+    /// across `lines` of a bar's rows, one of two where it `sharesBar`.
+    func buttons(
+        of piece: LayoutPiece, form: BrowserLayoutPieceForm, in frame: CGRect, lines: Int, sharesBar: Bool
+    ) -> [(button: LayoutPiece, frame: CGRect)] {
+        guard piece.isGroup, !piece.buttons.isEmpty, let columns = piece.controlColumns else { return [] }
         let facts = sizingFacts(
-            form: group.form, grid: BrowserLayoutGrid(piece: group.frame.width, across: columns),
-            spansRows: group.lines > 1, sharesBar: group.sharesBar)
-        let places = try? core?.query(PlaceActions(piece: group.piece, facts: facts, hidden: [], band: 0))
+            form: form, grid: BrowserLayoutGrid(piece: frame.width, across: columns), spansRows: lines > 1,
+            sharesBar: sharesBar)
+        let places = try? core?.query(PlaceActions(piece: piece, facts: facts, hidden: [], band: 0))
         let frames = Dictionary(
             (places?.places ?? []).map { ($0.cellID, $0.frame.rect) }, uniquingKeysWith: { first, _ in first })
-        return group.piece.buttons.compactMap { button in
-            frames[button.id].map { (button, $0.offsetBy(dx: group.frame.minX, dy: group.frame.minY)) }
+        return piece.buttons.compactMap { button in
+            frames[button.id].map { (button, $0.offsetBy(dx: frame.minX, dy: frame.minY)) }
+        }
+    }
+
+    /// The room the buttons of `piece` take in the group drawn at `group`, or
+    /// nil where it holds none of them.
+    func room(for piece: LayoutPiece, in group: Placement) -> CGRect? {
+        let ids = Set((piece.actions?.cells ?? []).map(\.id))
+        let frames = buttons(of: group).filter { ids.contains($0.button.id) }.map(\.frame)
+        return frames.first.map { frames.dropFirst().reduce($0) { $0.union($1) } }
+    }
+
+    /// Where `carried`, a button or a group of them, goes in with the button
+    /// or the group `stood`, with the pointer at `point`, as the core aims it
+    /// over `frame`, where that draws, having last aimed at `last`. Nil where
+    /// it goes beside them, or either is no button.
+    func groupTarget(
+        for carried: LayoutPiece, in stood: Placement, drawnAt frame: CGRect, at point: CGPoint,
+        after last: LayoutTarget?
+    ) -> LayoutTarget? {
+        core.flatMap {
+            LayoutTarget.group(
+                with: stood.piece, for: carried, form: stood.form, sharesBar: stood.sharesBar && stood.lines < 2,
+                drawnAt: frame, at: point, after: last, asking: $0)
         }
     }
 

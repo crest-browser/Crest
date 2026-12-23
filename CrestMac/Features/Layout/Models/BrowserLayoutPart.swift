@@ -136,6 +136,13 @@ extension LayoutPiece {
 
     // MARK: - Actions - Reading
 
+    /// The button `id` of the group on its own, as a new piece `pieceID` with
+    /// no size yet.
+    func standing(_ id: UUID, as pieceID: UUID) -> LayoutPiece? {
+        actions?.cells.first { $0.id == id }
+            .map { BrowserLayoutPart($0).unsized(id: pieceID, cellID: $0.id, hides: $0.hides) }
+    }
+
     /// Whether `id` names the piece, or a button it is or holds.
     func includes(_ id: UUID) -> Bool {
         self.id == id || actions?.cells.contains { $0.id == id } == true || holds?.contains { $0.id == id } == true

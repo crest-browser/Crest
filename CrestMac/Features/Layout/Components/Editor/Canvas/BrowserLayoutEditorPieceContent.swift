@@ -4,11 +4,14 @@ import SwiftUI
 /// as it stands where it is placed, on the Space's colors, standing for its
 /// control rather than acting. The cell draws the plate under it, and the
 /// canvas takes every press over it, so the piece answers the pointer as
-/// one.
+/// one. A group's buttons draw on cells of their own, so the group itself
+/// draws only where a first one goes.
 struct BrowserLayoutEditorPieceContent: View {
     // MARK: - Variables
 
     let piece: LayoutPiece
+    /// Whether the piece is a button of a group.
+    var isMember = false
     let form: BrowserLayoutPieceForm
     /// The columns of the row the piece stands across, nil anywhere else.
     let line: BrowserLayoutGrid?
@@ -20,8 +23,8 @@ struct BrowserLayoutEditorPieceContent: View {
     /// cell, as a picture of it carried under the pointer is; nil, the
     /// cell's own size.
     var laidOut: CGSize?
-    /// The buttons carried out of or into a field or a group, which it leaves
-    /// a gap for. Handed in, so the piece draws again the moment they change.
+    /// The buttons carried out of or into a field, which it leaves a gap for.
+    /// Handed in, so the piece draws again the moment they change.
     var carried: Set<UUID> = []
     /// What the piece draws from, outside the editor's own editing.
     let context: BrowserLayoutPieceContext
@@ -29,51 +32,47 @@ struct BrowserLayoutEditorPieceContent: View {
     /// The environment SwiftUI gave the canvas.
     let environment: EnvironmentValues
 
-    /// Whether the piece is one button. A group fits each of its own.
+    /// Whether the piece is one button.
     private var isButton: Bool { piece.actions != nil && !piece.isGroup }
 
     // MARK: - Actions - Presentation
 
     var body: some View {
-        GeometryReader { proxy in
-            let size = laidOut ?? proxy.size
-            let scale = min(1, proxy.size.width / max(size.width, 1), proxy.size.height / max(size.height, 1))
-            BrowserLayoutPieceView(piece: piece, form: form, context: context)
-                .frame(width: size.width, height: size.height)
-                // The cell is as wide as the piece's columns where it stands.
-                .environment(\.browserLayoutGrid, grid(across: size.width))
-                .environment(\.browserLayoutSpansRows, form.isAcross && lines > 1)
-                .environment(\.browserLayoutBand, band)
-                .scaleEffect(scale)
-                .modifier(
-                    BrowserLayoutEditorButtonFit(
-                        size: proxy.size, hides: isButton && piece.hides, scale: fit(in: proxy.size))
-                )
-        }
-        .allowsHitTesting(false)
-        .environment(\.browserLayoutIsPicture, true)
-        .environment(\.browserLayoutCarried, carried)
-        .modifier(
-            SpaceForegroundBlend(
-                spaces: context.sidebar.availableSpaces, selectedSpaceID: context.model.browser.selectedSpaceID)
-        )
-        .modifier(
-            SpacePagerColorScheme(spaces: context.sidebar.availableSpaces, shown: context.model.browser.shownSpace)
-        )
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(piece.title))
-        .accessibilityValue(piece.hides ? Text(BrowserLayoutActionSettings.title) : Text(""))
-        .accessibilityAddTraits(session.selection == piece.id ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { session.selected = .piece(piece.id) }
-        .accessibilityActions {
-            ForEach(LayoutEdge.all, id: \.tag) { edge in
-                Button("Move to \(Text(edge.seen.title))") { session.move(piece, to: edge) }
+        drawn
+            .allowsHitTesting(false)
+            .environment(\.browserLayoutIsPicture, true)
+            .environment(\.browserLayoutCarried, carried)
+            .modifier(
+                SpaceForegroundBlend(
+                    spaces: context.sidebar.availableSpaces, selectedSpaceID: context.model.browser.selectedSpaceID)
+            )
+            .modifier(
+                SpacePagerColorScheme(spaces: context.sidebar.availableSpaces, shown: context.model.browser.shownSpace)
+            )
+            .modifier(BrowserLayoutEditorPieceAccessibility(piece: piece, isMember: isMember, session: session))
+            .environment(\.self, environment)
+    }
+
+    @ViewBuilder private var drawn: some View {
+        if piece.isGroup {
+            BrowserLayoutEditorGroupMark()
+        } else {
+            GeometryReader { proxy in
+                let size = laidOut ?? proxy.size
+                let scale = min(1, proxy.size.width / max(size.width, 1), proxy.size.height / max(size.height, 1))
+                BrowserLayoutPieceView(piece: piece, form: form, context: context)
+                    .frame(width: size.width, height: size.height)
+                    // The cell is as wide as the piece's columns where it stands.
+                    .environment(\.browserLayoutGrid, grid(across: size.width))
+                    .environment(\.browserLayoutSpansRows, form.isAcross && lines > 1)
+                    .environment(\.browserLayoutBand, band)
+                    .scaleEffect(scale)
+                    .modifier(
+                        BrowserLayoutEditorButtonFit(
+                            size: proxy.size, hides: isButton && piece.hides, scale: fit(in: proxy.size))
+                    )
             }
         }
-        .accessibilityAction(named: Text("Move Earlier")) { session.step(piece, backwards: true) }
-        .accessibilityAction(named: Text("Move Later")) { session.step(piece, backwards: false) }
-        .accessibilityAction(named: Text("Remove")) { session.remove(piece) }
-        .environment(\.self, environment)
     }
 
     // MARK: - Actions - Measuring
@@ -90,5 +89,49 @@ struct BrowserLayoutEditorPieceContent: View {
     private func grid(across width: CGFloat) -> BrowserLayoutGrid {
         guard form.isAcross, let columns = piece.controlColumns else { return line ?? .standard }
         return BrowserLayoutGrid(piece: width, across: columns)
+    }
+}
+
+/// What VoiceOver reads of a piece on the canvas and may do with it: a piece
+/// moves along its row or to another edge, and a button of a group among the
+/// others or out of it.
+private struct BrowserLayoutEditorPieceAccessibility: ViewModifier {
+    // MARK: - Variables
+
+    let piece: LayoutPiece
+    let isMember: Bool
+    let session: BrowserLayoutEditorSession
+
+    private var isPicked: Bool {
+        isMember ? session.selection != nil && session.button == piece.id : session.selection == piece.id
+    }
+
+    // MARK: - Actions - Presentation
+
+    func body(content: Content) -> some View {
+        let element =
+            content
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(piece.title))
+            .accessibilityValue(piece.hides ? Text(BrowserLayoutActionSettings.title) : Text(""))
+            .accessibilityAddTraits(isPicked ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { session.pick(piece.id) }
+        if isMember {
+            element
+                .accessibilityAction(named: Text("Move Earlier")) { session.reorder(piece.id, by: -1) }
+                .accessibilityAction(named: Text("Move Later")) { session.reorder(piece.id, by: 1) }
+                .accessibilityAction(named: Text("Take Out of Group")) { session.takeOut(piece.id) }
+                .accessibilityAction(named: Text("Remove")) { session.remove(id: piece.id) }
+        } else {
+            element
+                .accessibilityActions {
+                    ForEach(LayoutEdge.all, id: \.tag) { edge in
+                        Button("Move to \(Text(edge.seen.title))") { session.move(piece, to: edge) }
+                    }
+                }
+                .accessibilityAction(named: Text("Move Earlier")) { session.step(piece, backwards: true) }
+                .accessibilityAction(named: Text("Move Later")) { session.step(piece, backwards: false) }
+                .accessibilityAction(named: Text("Remove")) { session.remove(piece) }
+        }
     }
 }

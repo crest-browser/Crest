@@ -54,6 +54,13 @@ extension LayoutTarget {
         return target.fieldID
     }
 
+    /// The button or the group the target puts buttons in with, or nil for any
+    /// other.
+    var group: UUID? {
+        guard case .layoutGroupTarget(let target) = self else { return nil }
+        return target.pieceID
+    }
+
     // MARK: - Actions - Making
 
     /// Down the side along `edge`'s column, before the item at `index`, on a
@@ -98,10 +105,21 @@ extension LayoutTarget {
         .layoutCornerHandleTarget(LayoutCornerHandleTarget(corner: corner))
     }
 
-    /// In a group with the button or buttons of the piece `piece`, before the
-    /// one at `index`, the group divided as `split` says.
-    static func group(_ piece: UUID, index: Int, split: LayoutSplit) -> LayoutTarget {
-        .layoutGroupTarget(LayoutGroupTarget(pieceID: piece, index: index, split: split))
+    /// In with the button or the group `piece` that `form` draws at `frame`, or
+    /// one of a bar's two rows where it `sharesBar`: the spot the core opens
+    /// there for `carried` with the pointer at `point`, having last aimed at
+    /// `last`. Nil where it goes beside them, or either is no button.
+    @MainActor static func group(
+        with piece: LayoutPiece, for carried: LayoutPiece, form: BrowserLayoutPieceForm, sharesBar: Bool,
+        drawnAt frame: CGRect, at point: CGPoint, after last: LayoutTarget?, asking core: CrestCore
+    ) -> LayoutTarget? {
+        guard carried.actions != nil, piece.actions != nil, piece.id != carried.id else { return nil }
+        let previous: LayoutGroupTarget? = if case .layoutGroupTarget(let target) = last { target } else { nil }
+        // The editor counts from the leading edge, whichever that is.
+        let aim = AimLayoutGroup(
+            piece: piece, frame: LayoutFrame(frame), form: form.layoutForm, sharesBar: sharesBar, dragged: carried,
+            pointer: CarryPoint(point), readsRightToLeft: false, previous: previous)
+        return (try? core.query(aim))?.target.map(LayoutTarget.layoutGroupTarget)
     }
 
     /// Among the buttons the address field `field` holds, at its start when

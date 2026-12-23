@@ -336,10 +336,33 @@ final class BrowserLayoutEditorSession {
     }
 
     /// Where the dragged piece would land at `point`, aimed by the layout as
-    /// it stood when the drag began.
+    /// it stood when the drag began. A group that has opened a spot for the
+    /// piece draws larger than it stood, so while the pointer is over it as it
+    /// draws now, moving into that spot keeps it, and moving over the buttons
+    /// round it aims among them.
     func target(at point: CGPoint) -> Target? {
         guard let shown, let aim else { return nil }
-        return aim.target(at: point, base: shown, dragged: drag?.piece, grab: drag?.grab ?? .center)
+        let rested = { (point: CGPoint) in
+            aim.target(
+                at: point, base: shown, dragged: self.drag?.piece, grab: self.drag?.grab ?? .center,
+                after: self.drag?.target)
+        }
+        let target = rested(point)
+        guard let drag, drag.candidate != nil, target != drag.target, let group = drag.target?.group,
+            let stood = aim.frames.placement(of: group), let open = frames.placement(of: group),
+            open.frame.contains(point)
+        else { return target }
+        if frames.room(for: drag.piece, in: open)?.contains(point) == true { return drag.target }
+        if let spot = frames.groupTarget(
+            for: drag.piece, in: stood, drawnAt: open.frame, at: point, after: drag.target)
+        {
+            return spot
+        }
+        // Past an end of the open group, as past that end where it stood.
+        return rested(
+            CGPoint(
+                x: stood.frame.minX + (point.x - open.frame.minX) / open.frame.width * stood.frame.width,
+                y: stood.frame.minY + (point.y - open.frame.minY) / open.frame.height * stood.frame.height))
     }
 
     /// Moves the dragged piece to `location`, over `target`. Only another
@@ -770,6 +793,37 @@ final class BrowserLayoutEditorSession {
         change(.reorderLayoutAction(ReorderLayoutAction(cellID: id, index: index)))
     }
 
+    /// Moves the button `id` `steps` places along its group, for a person who
+    /// drags nothing, where it has as many to go.
+    func reorder(_ id: UUID, by steps: Int) {
+        let groups = shown.map { BrowserLayoutEdit.readingOrder(of: $0).filter(\.isGroup) } ?? []
+        let buttons = groups.map(\.buttons).first { $0.contains { $0.id == id } } ?? []
+        guard let index = buttons.firstIndex(where: { $0.id == id }), buttons.indices.contains(index + steps) else {
+            return
+        }
+        reorder(id, to: index + steps)
+    }
+
+    /// Puts the button `id` of a group at `target`, in that group again or
+    /// anywhere else.
+    func move(_ id: UUID, to target: Target) {
+        change(.takeOutLayoutAction(TakeOutLayoutAction(cellID: id, id: UUID(), target: target)))
+    }
+
+    /// The group `piece` with its button `id` at `target`, to draw before the
+    /// button is let go.
+    func group(_ piece: LayoutPiece, moving id: UUID, to target: Target) -> LayoutPiece? {
+        guard let shown else { return nil }
+        let edit = LayoutEdit.takeOutLayoutAction(TakeOutLayoutAction(cellID: id, id: UUID(), target: target))
+        return BrowserLayoutEdit.place(of: piece.id, in: editing(edit, in: shown).layout)?.piece
+    }
+
+    /// Where the group `piece`'s buttons stand in it, in order, as parts of its
+    /// width and height.
+    func parts(of piece: LayoutPiece) -> [CGRect] {
+        (try? core.query(OfferLayoutSplits(piece: piece)))?.cells.map(\.rect) ?? []
+    }
+
     /// Arranges the group `piece`'s buttons as `split` says.
     func arrange(_ piece: LayoutPiece, as split: LayoutSplit) {
         change(.splitLayoutActions(SplitLayoutActions(id: piece.id, split: split)))
@@ -796,15 +850,16 @@ final class BrowserLayoutEditorSession {
 
     /// Adds a piece that is `part` where it first fits: the top bar, then the
     /// sidebar, then the other edges. A button is picked, as one that joins
-    /// another is.
+    /// another is, and so is a group, whose settings put buttons in it.
     func add(_ part: BrowserLayoutPart) {
         guard let shown else { return }
+        let id = UUID()
         let edit =
-            part.command.map { LayoutEdit.addLayoutAction(AddLayoutAction(command: $0, id: UUID())) }
-            ?? .addLayoutPiece(AddLayoutPiece(kind: part.kind, id: UUID()))
+            part.command.map { LayoutEdit.addLayoutAction(AddLayoutAction(command: $0, id: id)) }
+            ?? .addLayoutPiece(AddLayoutPiece(kind: part.kind, id: id))
         guard editing(edit, in: shown).layout == shown else {
             change(edit)
-            if let command = part.command { pick(command) }
+            if part.kind.isControl { pick(id) }
             return
         }
         message = String(localized: "There’s no room for \(String(localized: part.title)).")

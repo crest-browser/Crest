@@ -2,8 +2,9 @@ import AppKit
 import SwiftUI
 
 /// The regions and pieces of the layout editor, drawn and moved by AppKit:
-/// each region a section, each piece a cell on the grid, and the piece being
-/// carried floating over them where it would land.
+/// each region a section, each piece a cell on the grid, each button of a
+/// group a cell of its own over the group's, and what is being carried
+/// floating over them where it would land.
 ///
 /// The canvas lays every piece out itself, for the window's layout and for
 /// each draft of it while a piece is carried or sized, and moves them on Core
@@ -19,16 +20,35 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     typealias PieceCell = BrowserLayoutEditorCell<BrowserLayoutEditorPieceContent>
     typealias SectionCell = BrowserLayoutEditorCell<Color>
     typealias Placement = BrowserLayoutEditorFrames.Placement
+    typealias Tile = BrowserLayoutEditorTile
     /// Where a layout stands in the editor, a piece whose edge follows its
     /// grabber standing as long as it reaches.
     typealias Measuring = @MainActor (DeviceLayout, BrowserLayoutEditorFrames.Stretch?) -> Measure
 
-    /// Where a layout stands in the editor: its plan, its regions and its
-    /// pieces.
+    /// Where a layout stands in the editor: its plan, its regions, its pieces
+    /// and the tiles that draw them.
     struct Measure {
         let plan: BrowserLayoutPlan
         let frame: BrowserLayoutEditorFrame
         let frames: BrowserLayoutEditorFrames
+        let tiles: [BrowserLayoutEditorTile]
+
+        @MainActor init(plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame, frames: BrowserLayoutEditorFrames) {
+            self.plan = plan
+            self.frame = frame
+            self.frames = frames
+            tiles = frames.placements.flatMap {
+                BrowserLayoutEditorTile.tiles(of: $0, buttons: frames.buttons(of: $0))
+            }
+        }
+
+        /// The piece at `point`, or the button nearest it of the group there,
+        /// so a press in a group with buttons is always on one of them.
+        @MainActor func tile(at point: CGPoint) -> BrowserLayoutEditorTile? {
+            guard let id = frames.placement(at: point)?.piece.id else { return nil }
+            let tiles = tiles.filter { $0.placement.piece.id == id }
+            return tiles.filter(\.isMember).min { $0.distance(to: point) < $1.distance(to: point) } ?? tiles.first
+        }
     }
 
     /// What the canvas draws.
@@ -51,17 +71,21 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     }
 
     /// The stacking of the canvas's layers: the regions' sections, the cards
-    /// widgets share, the pieces, the piece carried, then its badge, grabbers
-    /// and caption. Set once per view, so nothing is moved between
-    /// superviews while a piece is carried.
+    /// widgets share, the pieces, the buttons over their groups, the piece
+    /// carried and its buttons, then its badge, grabbers and caption. Set once
+    /// per view, so nothing is moved between superviews while a piece is
+    /// carried.
     enum Depth {
         static let section: CGFloat = -2
         static let piece: CGFloat = 0
         /// The selected piece, whose ring reaches past it over its
         /// neighbours.
         static let selected: CGFloat = 1
+        /// A group's buttons, over the group's plate and any ring.
+        static let member: CGFloat = 2
         static let landing: CGFloat = 5
         static let carried: CGFloat = 10
+        static let carriedMember: CGFloat = 11
         static let chrome: CGFloat = 20
     }
 
@@ -84,6 +108,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// the row it stands across.
     struct Drawing: Equatable {
         let piece: LayoutPiece
+        /// Whether the piece is a button of a group.
+        let isMember: Bool
         let form: BrowserLayoutPieceForm
         let line: BrowserLayoutGrid?
         /// How many of a bar's rows it stands across, and the band it stands
@@ -97,9 +123,19 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         /// Whether the open tabs stand under the Space's title, which another
         /// piece naming the Space may hide.
         let showsSpaceTitle: Bool
-        /// The buttons carried out of or into a field or a group, which it
-        /// leaves a gap for.
+        /// The buttons carried out of or into a field, which it leaves a gap
+        /// for.
         let carried: Set<UUID>
+
+        /// Whether it looks as `other` does, though it may read or act
+        /// otherwise: a button as it joins a group or comes out of one, and a
+        /// group whatever it holds. Nothing draws again for that while
+        /// something is carried.
+        func looks(like other: Drawing) -> Bool {
+            guard piece.actions != nil, other.piece.actions != nil else { return self == other }
+            guard !piece.isGroup, !other.piece.isGroup else { return piece.isGroup == other.piece.isGroup }
+            return piece.part == other.piece.part && piece.hides == other.piece.hides && form == other.form
+        }
     }
 
     /// A press on a piece, before it moves far enough to pick the piece up.
@@ -108,11 +144,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         /// holds.
         let id: UUID
         let point: CGPoint
-        /// The button an address field holds under the press, or one of the
-        /// picked group's, which a drag lifts out rather than the piece.
+        /// The button of a group or of an address field under the press, which
+        /// a drag lifts out rather than the piece.
         var held: LayoutPiece?
-        /// The button of a group under the press, which a click picks in the
-        /// group's settings.
+        /// That button, which a click picks in the group's settings.
         var button: UUID?
     }
 
@@ -134,6 +169,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     static let handleClearance: CGFloat = 2
     /// How far a grabber's drawing reaches past its line, for its shadow.
     static let gripOutset: CGFloat = 6
+    /// How long the grip that moves a group draws, at the most, and how far
+    /// round it a press takes it.
+    static let moveGripLength: CGFloat = 24
+    static let moveGripReach: CGFloat = 4
     /// How faint the selected piece's other grabbers draw while one is held.
     static let restingGripOpacity: CGFloat = 0.35
     /// The narrowest flexible space that shows a plate; narrower, it is the
@@ -161,11 +200,11 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// them, and whether an edge followed the pointer.
     private var drawnContent: (left: CGFloat, right: CGFloat)?
     private var drewFollowing = false
-    var cells: [UUID: PieceCell] = [:]
+    var cells: [Tile.ID: PieceCell] = [:]
     /// What each cell draws, so a cell redraws only when that changes:
     /// the piece, its form, and for the Space's open tabs down a side,
     /// whether its pinned tabs and its title stand above them.
-    private var drawn: [UUID: Drawing] = [:]
+    private var drawn: [Tile.ID: Drawing] = [:]
     /// Each region's section, by its edge or corner.
     private var sections: [String: SectionCell] = [:]
     var badge: NSHostingView<BrowserLayoutEditorRemoveBadge>?
@@ -180,12 +219,17 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// Where Grow stands in the chip.
     var growFrame: CGRect?
     var isGrowHovered = false
-    /// The piece carried, or settling where it was put down.
-    var floating: UUID?
-    /// The group the carried piece would join, or the button it would make one
-    /// with, which the piece stands clear of while the pointer is over it.
-    private var joining: CGRect?
+    /// The tiles carried, or settling where they were put down, each where it
+    /// stands from the corner of the piece carried: the piece's own first,
+    /// then a group's buttons.
+    private(set) var floating: [(id: Tile.ID, frame: CGRect)] = []
+    /// The piece under the pointer, and the tile of it that lights: the piece's
+    /// own, or one button of a group.
     var hovered: UUID?
+    var hoveredTile: Tile.ID?
+    /// The grip that moves a whole group, and whether the pointer is over it.
+    var moveGrip: NSHostingView<BrowserLayoutEditorGrabber>?
+    var isMoveHovered = false
     private var press: Press?
     /// The piece whose size a grabber is dragging, and that grabber.
     var resizing: Placement?
@@ -266,8 +310,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         // The selected piece names itself in the settings column, and its
         // chip stands by it, which a tooltip would cover.
         removeAllToolTips()
-        for placement in measure?.frames.placements ?? [] where placement.piece.id != scene.selection {
-            addToolTip(drawn(placement.frame), owner: self, userData: nil)
+        for tile in measure?.tiles ?? [] where tile.isMember || tile.placement.piece.id != scene.selection {
+            addToolTip(drawn(tile.frame), owner: self, userData: nil)
         }
     }
 
@@ -276,7 +320,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// keeps them still; the session's haptic says it.
     func shake(_ ids: [UUID], contents: Bool = false) {
         guard scene?.reduceMotion == false else { return }
-        for id in ids { cells[id]?.shake(contents: contents) }
+        for tile in measure?.tiles ?? [] where ids.contains(tile.placement.piece.id) {
+            cells[tile.id]?.shake(contents: contents)
+        }
     }
 
     /// Draws the layout as the session drafts it now: the carried piece where
@@ -317,7 +363,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         placeSections(measure, along: spring)
         // A piece being sized draws again at each size it snaps to, as the
         // window would; only a carried piece's neighbours keep what they draw.
-        placePieces(
+        placeTiles(
             measure, scene: scene, painter: painter, redraws: redraws, holds: session.drag != nil, along: spring)
         placeFloating(measure, scene: scene, painter: painter)
         refreshHover()
@@ -364,6 +410,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// How far a piece's plate stands in from its cell, so two cells a
     /// gutter apart read as two plates.
     static let plateInset: CGFloat = 1
+    /// How far a group's outline stands out from its buttons' plates, so it
+    /// shows round a single one too.
+    private static let groupOutset: CGFloat = 2
     /// How far a region's section stands in from the region's edges, so two
     /// side by side stand apart.
     private static let sectionInset: CGFloat = 2
@@ -394,113 +443,124 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         return sections
     }
 
-    private func placePieces(
+    private func placeTiles(
         _ measure: Measure, scene: Scene, painter: Painter, redraws: Bool, holds: Bool, along spring: Spring?
     ) {
-        let carried = session.drag?.piece.id
+        let carried = Set(session.drag?.piece.tileIDs ?? [])
         // A preset, or the default layout, gives every piece a new identity:
         // a piece the layout holds once keeps its cell, which
         // glides to where it now stands, rather than fading out while a
         // twin fades in.
-        let placed = Set(measure.frames.placements.map(\.piece.id))
+        let placed = Set(measure.tiles.map(\.id))
+        let afloat = Set(floating.map(\.id))
         var spare = Self.spares(
-            in: cells.keys.filter { !placed.contains($0) && $0 != carried && $0 != floating },
-            parts: drawn.mapValues(\.piece.part))
-        for placement in measure.frames.placements where cells[placement.piece.id] == nil {
-            guard let old = spare.removeValue(forKey: placement.piece.part) else { continue }
-            cells[placement.piece.id] = cells.removeValue(forKey: old)
-            drawn[placement.piece.id] = drawn.removeValue(forKey: old)
+            in: cells.keys.filter { !placed.contains($0) && !carried.contains($0) && !afloat.contains($0) },
+            pieces: drawn.mapValues(\.piece))
+        for tile in measure.tiles where cells[tile.id] == nil && !tile.piece.isGroup {
+            guard let old = spare.removeValue(forKey: tile.piece.part) else { continue }
+            cells[tile.id] = cells.removeValue(forKey: old)
+            drawn[tile.id] = drawn.removeValue(forKey: old)
         }
-        var shown = Set<UUID>()
-        for placement in measure.frames.placements {
-            let id = placement.piece.id
-            shown.insert(id)
+        for tile in measure.tiles {
+            let id = tile.id
+            let piece = tile.placement.piece
             let cell = cell(
-                for: placement.piece, form: placement.form, line: placement.line, lines: placement.lines,
-                band: placement.band, in: measure.plan, painter: painter, redraws: redraws)
+                for: tile.piece, isMember: tile.isMember, form: tile.placement.form, line: tile.placement.line,
+                lines: tile.placement.lines, band: tile.placement.band, in: measure.plan, painter: painter,
+                redraws: redraws)
             // While a piece is carried or sized, what each piece draws keeps
             // its size, so nothing in it is laid out again as it moves; one
             // whose edge follows its grabber lays out every row it shows,
-            // the edge covering those past it. A group lays its buttons out
-            // over the size it has now, as one leaves it or joins it.
-            cell.holdsContent = holds && !placement.piece.isGroup
-            cell.heldHeight = stretch?.id == id ? placement.length(of: Int(placement.piece.units)) : nil
-            guard id != carried else { continue }
-            if floating == id {
+            // the edge covering those past it.
+            cell.holdsContent = holds
+            cell.heldHeight =
+                stretch?.id == piece.id && !tile.isMember ? tile.placement.length(of: Int(piece.units)) : nil
+            guard !carried.contains(id) else { continue }
+            if let landed = floating.firstIndex(where: { $0.id == id }) {
                 // Put down: it settles from where it floats into its place.
-                floating = nil
+                floating.remove(at: landed)
                 cell.elevate(false)
                 cell.lie(
-                    at: drawn(placement.frame), along: scene.reduceMotion ? nil : CrestMotion.dragReorderSpring,
+                    at: drawn(tile.frame), along: scene.reduceMotion ? nil : CrestMotion.dragReorderSpring,
                     step: step)
-                cell.layer?.zPosition = Depth.piece
             } else if cell.superview == nil {
-                cell.frame = drawn(placement.frame)
-                cell.layer?.zPosition = Depth.piece
+                cell.frame = drawn(tile.frame)
                 addSubview(cell)
                 if spring != nil { cell.enter(step: step, reducesMotion: scene.reduceMotion) }
             } else {
                 // The piece being sized stands at each size at once, as its
                 // edge follows the pointer; the others glide to make room.
-                cell.lie(at: drawn(placement.frame), along: id == resizing?.piece.id ? nil : spring, step: step)
+                cell.lie(at: drawn(tile.frame), along: piece.id == resizing?.piece.id ? nil : spring, step: step)
             }
-            tint(cell, for: placement, in: scene, animated: false)
+            tint(cell, for: tile, in: scene, animated: false)
         }
-        for (id, cell) in cells where !shown.contains(id) && id != carried {
+        for (id, cell) in cells where !placed.contains(id) && !carried.contains(id) {
             cell.leave(step: step)
             cells[id] = nil
             drawn[id] = nil
-            if floating == id { floating = nil }
+            floating.removeAll { $0.id == id }
         }
     }
 
-    /// Of `ids` leaving the canvas, those a layout holds once, by what they
-    /// are.
-    private static func spares(in ids: [UUID], parts: [UUID: BrowserLayoutPart]) -> [BrowserLayoutPart: UUID] {
-        var spares: [BrowserLayoutPart: UUID] = [:]
+    /// Of `ids` leaving the canvas, those of the pieces a layout holds once,
+    /// by what they are.
+    private static func spares(in ids: [Tile.ID], pieces: [Tile.ID: LayoutPiece]) -> [BrowserLayoutPart: Tile.ID] {
+        var spares: [BrowserLayoutPart: Tile.ID] = [:]
         for id in ids {
-            guard let part = parts[id], part.standsOnce else { continue }
-            spares[part] = id
+            guard let piece = pieces[id], !piece.isGroup, piece.part.standsOnce else { continue }
+            spares[piece.part] = id
         }
         return spares
     }
 
     /// The cell that draws `piece` as it stands in `form` where `plan`
     /// places it, on `line`'s columns across a row, made once, and drawn
-    /// again only when what it draws changes.
+    /// again only when what it draws changes: while something is carried,
+    /// only when it would look otherwise. A group first made while a button is
+    /// carried is only its plate until the button lands.
     func cell(
-        for piece: LayoutPiece, form: BrowserLayoutPieceForm, line: BrowserLayoutGrid? = nil,
+        for piece: LayoutPiece, isMember: Bool = false, form: BrowserLayoutPieceForm, line: BrowserLayoutGrid? = nil,
         lines: Int = 1, band: BrowserLayoutBand = .none, laidOut: CGSize? = nil, in plan: BrowserLayoutPlan,
         painter: Painter, redraws: Bool
     ) -> PieceCell {
+        let id = piece.tileID
         let drawing = Drawing(
-            piece: piece, form: form, line: line, lines: lines, band: band, laidOut: laidOut,
+            piece: piece, isMember: isMember, form: form, line: line, lines: lines, band: band, laidOut: laidOut,
             followsPinnedTabs: piece.kind.role.countsTabRows && plan.followsPinnedTabs(piece),
             showsSpaceTitle: piece.kind.role.countsTabRows && plan.showsSpaceTitle,
-            carried: piece.kind.holdsButtons || piece.isGroup ? session.drag?.carried(in: piece) ?? [] : [])
-        if let cell = cells[piece.id] {
-            if redraws || drawn[piece.id] != drawing {
-                cell.show(painter.piece(drawing, plan))
-                cell.round(Self.plateRadius(of: piece.kind, in: form))
-                cell.clipsContent = Self.clipsContent(of: piece)
-                drawn[piece.id] = drawing
-            }
-            return cell
-        }
-        let cell = PieceCell(content: painter.piece(drawing, plan), plateInset: Self.plateInset)
+            carried: piece.kind.holdsButtons ? session.drag?.carried(in: piece) ?? [] : [])
+        let isCarrying = session.drag != nil
+        let cell = cells[id] ?? makeCell(for: piece, form: form, id: id)
+        cell.showsContent = !piece.isGroup || piece.buttons.isEmpty
+        let known = drawn[id]
+        let draws =
+            redraws
+            || known.map { isCarrying ? !$0.looks(like: drawing) : $0 != drawing }
+                ?? (!isCarrying || cell.showsContent)
+        guard draws else { return cell }
+        cell.show(painter.piece(drawing, plan))
         cell.round(Self.plateRadius(of: piece.kind, in: form))
         cell.clipsContent = Self.clipsContent(of: piece)
-        cell.direction = layerDirection
-        cells[piece.id] = cell
-        drawn[piece.id] = drawing
+        drawn[id] = drawing
         return cell
     }
 
-    /// Whether `piece` draws nothing past its plate: any but a button new files
-    /// pile on, which draws their count over its corner, as the sidebar
-    /// draws it.
+    private func makeCell(for piece: LayoutPiece, form: BrowserLayoutPieceForm, id: Tile.ID) -> PieceCell {
+        let cell = PieceCell(
+            content: nil, plateInset: Self.plateInset, washOutset: piece.isGroup ? Self.groupOutset : 0)
+        cell.round(Self.plateRadius(of: piece.kind, in: form))
+        cell.clipsContent = Self.clipsContent(of: piece)
+        cell.centersContent = piece.actions != nil && !piece.isGroup
+        cell.direction = layerDirection
+        cells[id] = cell
+        return cell
+    }
+
+    /// Whether `piece` draws nothing past its plate: any but a group, whose
+    /// outline runs round its buttons' plates, and a button new files pile on,
+    /// which draws their count over its corner, as the sidebar draws it.
     private static func clipsContent(of piece: LayoutPiece) -> Bool {
-        !piece.buttons.contains { $0.part.command?.button?.view.carriesNewFiles == true }
+        !piece.isGroup && !piece.buttons.contains { $0.part.command?.button?.view.carriesNewFiles == true }
     }
 
     /// The corners of the plate under `kind` in `form`: round the tiles of
@@ -517,75 +577,77 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// carried down a wide side or nowhere shows itself as it starts down a
     /// sidebar, scaled down whole, as its tile shows it; anywhere else, and
     /// a command's button nowhere, it takes the shape of the place it would
-    /// land, or rests across a bar.
+    /// land, a button that of its cell in a group, or rests across a bar. A
+    /// group brings its buttons along.
     private func placeFloating(_ measure: Measure, scene: Scene, painter: Painter) {
         guard let drag = session.drag else {
             caption?.isHidden = true
-            joining = nil
             placeLanding(nil, scene: scene, painter: painter)
             return
         }
-        let joined = joinedFrame(by: drag, in: measure)
-        let clears = joined != joining
-        joining = joined
-        let placement = drag.candidate != nil ? measure.frames.placement(of: drag.piece.id) : nil
+        let piece = drag.piece
+        let landing = drag.candidate == nil ? nil : measure.tiles.first { $0.id == piece.tileID }
+        let placement = landing?.placement
         let showsSample =
-            BrowserLayoutComponentSamples.standsInBothForms(drag.piece.kind) && (placement?.form ?? .column) == .column
-        let laidOut = showsSample ? scene.samples.columnSize(of: drag.piece.kind) : nil
-        let cell = cell(
-            for: showsSample ? BrowserLayoutComponentSamples.columnPiece(like: drag.piece) : drag.piece,
-            form: showsSample ? .column : placement?.form ?? .bar, line: placement?.line, lines: placement?.lines ?? 1,
-            band: placement?.band ?? .none, laidOut: laidOut,
-            in: measure.plan, painter: painter, redraws: false)
-        cell.holdsContent = false
+            BrowserLayoutComponentSamples.standsInBothForms(piece.kind) && (placement?.form ?? .column) == .column
+        let laidOut = showsSample ? scene.samples.columnSize(of: piece.kind) : nil
         let size =
             laidOut.map(Self.fittedSize)
-            ?? Self.carriedSize(placement?.frame.size ?? restingSize(of: drag.piece, in: measure))
-        let frame = carriedFrame(size, under: session.pointer, grab: drag.grab)
-        cell.layer?.zPosition = Depth.carried
-        if cell.superview == nil {
-            // Out of the tray: it grows in under the pointer.
-            cell.frame = frame
-            addSubview(cell)
-            cell.enter(step: step, reducesMotion: scene.reduceMotion)
-        } else if floating != drag.piece.id || cell.frame.size != size || clears {
-            cell.lie(at: frame, along: scene.reduceMotion ? nil : CrestMotion.dragReorderSpring, step: step)
-        }
-        floating = drag.piece.id
-        cell.elevate(true)
+            ?? Self.carriedSize(landing?.frame.size ?? restingSize(of: piece, in: measure))
+        let form = showsSample ? .column : placement?.form ?? .bar
+        let room = CGRect(origin: .zero, size: size)
+        let members = measure.frames.buttons(
+            of: piece, form: form, in: room, lines: placement?.lines ?? 1, sharesBar: placement?.sharesBar ?? false)
+        let carried =
+            [(piece: showsSample ? BrowserLayoutComponentSamples.columnPiece(like: piece) : piece, frame: room)]
+            + members.map { (piece: $0.button, frame: $0.frame) }
+        let origin = carriedOrigin(size, under: session.pointer, grab: drag.grab)
         let problem = drag.target == nil ? nil : drag.problem
-        cell.tint(
-            color(CrestBrandTheme.flyout), border: problem == nil ? CrestLayout.hairline : 1.5,
-            borderColor: color(problem == nil ? CrestColor.subtleBorder : CrestColor.danger), animated: true)
-        cell.ring(nil)
+        for (index, part) in carried.enumerated() {
+            let isMember = index > 0
+            let cell = cell(
+                for: part.piece, isMember: isMember, form: form, line: placement?.line, lines: placement?.lines ?? 1,
+                band: placement?.band ?? .none, laidOut: laidOut, in: measure.plan, painter: painter, redraws: false)
+            cell.holdsContent = part.piece.actions != nil
+            let frame = drawn(part.frame.offsetBy(dx: origin.x, dy: origin.y))
+            let wasAfloat = floating.contains { $0.id == part.piece.tileID }
+            cell.layer?.zPosition = isMember ? Depth.carriedMember : Depth.carried
+            if cell.superview == nil {
+                // Out of the tray: it grows in under the pointer.
+                cell.frame = frame
+                addSubview(cell)
+                cell.enter(step: step, reducesMotion: scene.reduceMotion)
+            } else if !wasAfloat || cell.frame.size != frame.size {
+                cell.lie(at: frame, along: scene.reduceMotion ? nil : CrestMotion.dragReorderSpring, step: step)
+            }
+            cell.elevate(!isMember)
+            cell.tint(
+                color(isMember ? CrestColor.chromeSurface : CrestBrandTheme.flyout),
+                border: isMember ? 0 : problem == nil ? CrestLayout.hairline : 1.5,
+                borderColor: color(problem == nil ? CrestColor.subtleBorder : CrestColor.danger), animated: true)
+            cell.ring(nil)
+        }
+        floating = carried.map { ($0.piece.tileID, $0.frame) }
         placeCaption(problem?.message, painter: painter)
         placeLanding(
-            problem == nil && drag.target != nil ? landingFrame(of: drag.piece, in: measure) : nil, scene: scene,
+            problem == nil && drag.target != nil ? landingFrame(of: piece, in: measure) : nil, scene: scene,
             painter: painter)
     }
 
-    /// The group `drag` would leave its piece in, as `measure` draws it, or nil
-    /// where the piece would stand anywhere else.
-    private func joinedFrame(by drag: BrowserLayoutEditorSession.Drag, in measure: Measure) -> CGRect? {
-        guard drag.candidate != nil, case .layoutGroupTarget = drag.target else { return nil }
-        return measure.frames.placements.first { !drag.carried(in: $0.piece).isEmpty && $0.piece.isGroup }?.frame
-    }
-
-    /// Where the carried `piece` would land in `measure`: its plate, or the
-    /// gap a field or a group opens for a button carried into it.
+    /// Where the carried `piece` would land in `measure`: its plate, its spot
+    /// in a group, or the gap a field opens for it.
     private func landingFrame(of piece: LayoutPiece, in measure: Measure) -> CGRect? {
-        let id = piece.id
-        if let placement = measure.frames.placement(of: id) {
-            return placement.frame.shrunk(by: Self.plateInset)
+        if let tile = measure.tiles.first(where: { $0.id == piece.tileID }) {
+            return tile.frame.shrunk(by: Self.plateInset)
         }
-        let joined = (piece.actions?.cells ?? []).compactMap { measure.frames.button($0.id) }
-        if let first = joined.first {
-            return joined.dropFirst().reduce(first) { $0.union($1) }
+        if let group = session.drag?.target?.group.flatMap(measure.frames.placement(of:)),
+            let room = measure.frames.room(for: piece, in: group)
+        {
+            return room.shrunk(by: Self.plateInset)
         }
         for field in measure.frames.placements where field.piece.kind.holdsButtons {
-            if let button = measure.frames.heldButtons(of: field, in: measure.plan).first(where: { $0.held.id == id }) {
-                return button.frame
-            }
+            let held = measure.frames.heldButtons(of: field, in: measure.plan)
+            if let button = held.first(where: { $0.held.id == piece.id }) { return button.frame }
         }
         return nil
     }
@@ -643,23 +705,20 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     /// Keeps the carried piece under the pointer at `point`.
     func follow(_ point: CGPoint) {
-        guard let id = floating, let cell = cells[id], let drag = session.drag else { return }
-        cell.follow(to: carriedFrame(cell.frame.size, under: point, grab: drag.grab).origin)
+        guard let size = floating.first?.frame.size, let drag = session.drag else { return }
+        let origin = carriedOrigin(size, under: point, grab: drag.grab)
+        for tile in floating {
+            cells[tile.id]?.follow(to: drawn(tile.frame.offsetBy(dx: origin.x, dy: origin.y)).origin)
+        }
         positionCaption()
     }
 
-    /// Where a piece `size` large draws with the place it was picked up
-    /// from under `point`, or past the group it would join, whose buttons and
-    /// the gap among them it leaves in sight, kept whole inside the canvas.
-    private func carriedFrame(_ size: CGSize, under point: CGPoint, grab: UnitPoint) -> CGRect {
-        var origin = CGPoint(
+    /// Where the corner of a piece `size` large stands with the place it was
+    /// picked up from under `point`, the piece kept whole inside the canvas.
+    private func carriedOrigin(_ size: CGSize, under point: CGPoint, grab: UnitPoint) -> CGPoint {
+        CGPoint(
             x: min(max(point.x - grab.x * size.width, 0), max(0, bounds.width - size.width)),
             y: min(max(point.y - grab.y * size.height, 0), max(0, bounds.height - size.height)))
-        if let joining {
-            let below = joining.maxY + Self.chipGap
-            origin.y = below + size.height <= bounds.height ? below : joining.minY - Self.chipGap - size.height
-        }
-        return drawn(CGRect(origin: origin, size: size))
     }
 
     /// The size `piece` rests at across a bar, which it takes while carried
@@ -685,7 +744,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     }
 
     private func positionCaption() {
-        guard let caption, !caption.isHidden, let id = floating, let cell = cells[id] else { return }
+        guard let caption, !caption.isHidden, let id = floating.first?.id, let cell = cells[id] else { return }
         let frame = cell.frame
         caption.frame = CGRect(x: frame.midX - 200, y: frame.maxY + 8, width: 400, height: Self.captionHeight)
     }
@@ -703,7 +762,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     private func claims(_ point: CGPoint) -> Bool {
         guard let scene, scene.takesChanges, session.drag == nil else { return false }
-        if [badgeRect, chipRect, shareLine?.hitRect].contains(where: { $0?.contains(point) == true }) { return true }
+        let chrome = [badgeRect, moveRect, chipRect, shareLine?.hitRect]
+        if chrome.contains(where: { $0?.contains(point) == true }) { return true }
         if grip(at: point) != nil { return true }
         return measure?.frames.placement(at: point) != nil
     }
@@ -729,6 +789,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             placeShareLine()
             return
         }
+        if let group = movedPlacement, moveRect?.contains(point) == true {
+            press = Press(id: group.piece.id, point: point)
+            return
+        }
         if let (placement, grip) = grip(at: point) {
             // Sizing a piece picks it.
             session.selected = .piece(placement.piece.id)
@@ -746,14 +810,13 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
                 held: hit.held.part.unsized(id: hit.held.id, hides: hit.held.hides), button: hit.held.id)
             return
         }
-        guard let frames = measure?.frames, let placement = frames.placement(at: point) else { return }
-        let button = frames.buttons(of: placement).first { $0.frame.contains(point) }?.button
-        // A drag moves a group whole, and once the group is picked, takes the
-        // button under it out.
-        let taken = scene.selection == placement.piece.id && button?.part.command != nil ? button : nil
+        // A press on a button of a group is the button's: a drag takes it out,
+        // and the group's grip, or its room while it is empty, moves the group.
+        guard let tile = measure?.tile(at: point) else { return }
         press = Press(
-            id: placement.piece.id, point: point,
-            held: taken.map { $0.part.unsized(id: UUID(), cellID: $0.id, hides: $0.hides) }, button: button?.id)
+            id: tile.placement.piece.id, point: point,
+            held: tile.isMember ? tile.placement.piece.standing(tile.piece.id, as: UUID()) : nil,
+            button: tile.isMember ? tile.piece.id : nil)
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -773,6 +836,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         else { return }
         self.press = nil
         setHovered(nil)
+        setMoveHovered(false)
         session.lift(
             piece, at: point, pressedAt: press.point,
             aim: BrowserLayoutEditorTargeting(plan: measure.plan, frame: measure.frame, frames: measure.frames))
@@ -830,21 +894,23 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     override func mouseExited(with event: NSEvent) {
         guard resizing == nil else { return }
         setHovered(nil)
+        setMoveHovered(false)
     }
 
-    /// Grow, Default Size and Remove, on a secondary click.
+    /// Grow, Default Size and Remove, on a secondary click, and over a button
+    /// of a group what takes it out.
     override func menu(for event: NSEvent) -> NSMenu? {
         guard let scene, scene.takesChanges, session.drag == nil,
-            let placement = measure?.frames.placement(at: location(of: event))
+            let tile = measure?.tile(at: location(of: event))
         else { return nil }
-        return BrowserLayoutEditorPieceMenu(placement: placement, session: session)
+        return BrowserLayoutEditorPieceMenu(tile: tile, session: session)
     }
 
     func view(
         _ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?
     ) -> String {
-        guard let placement = measure?.frames.placement(at: read(point)) else { return "" }
-        return String(localized: placement.piece.title)
+        guard let tile = measure?.tile(at: read(point)) else { return "" }
+        return String(localized: tile.piece.title)
     }
 
     private func location(of event: NSEvent) -> CGPoint {
@@ -869,21 +935,26 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
 
     // MARK: - Actions - Colors
 
-    /// Tints `cell` as `placement` rests: on its plate, lifted by the
-    /// pointer, and ringed while selected. The widget deck down a side is a
-    /// card of its own, with no plate under it.
-    func tint(_ cell: PieceCell, for placement: Placement, in scene: Scene, animated: Bool) {
-        let id = placement.piece.id
+    /// Tints `cell` as `tile` rests: on its plate, lifted by the pointer, and
+    /// ringed while selected. The widget deck down a side is a card of its
+    /// own, with no plate under it, and a group is only an outline round its
+    /// buttons, lit while the carried piece would land in it.
+    func tint(_ cell: PieceCell, for tile: Tile, in scene: Scene, animated: Bool) {
+        let placement = tile.placement
         let kind = placement.piece.kind
-        let isSelected = scene.selection == id
-        let plated =
-            !(kind.role.standsAsCard && placement.form == .column)
+        let isGroup = tile.piece.isGroup
+        let isSelected = scene.selection == placement.piece.id && !tile.isMember
+        let isPlated =
+            !isGroup && !(kind.role.standsAsCard && placement.form == .column)
             && (!kind.role.isEmptyRoom || placement.frame.width >= Self.flexiblePlateWidth)
+        let isLit = isGroup ? session.drag?.target?.group == placement.piece.id : hoveredTile == tile.id
         let fill: CGColor =
-            plated ? color(hovered == id ? CrestColor.hover : CrestColor.chromeSurface) : NSColor.clear.cgColor
-        cell.tint(fill, animated: animated)
+            isLit ? color(CrestColor.hover) : isPlated ? color(CrestColor.chromeSurface) : NSColor.clear.cgColor
+        cell.tint(
+            fill, border: isGroup && !tile.piece.buttons.isEmpty ? CrestLayout.hairline : 0,
+            borderColor: color(CrestColor.subtleBorder), animated: animated)
         cell.ring(isSelected ? color(painter?.ink ?? .primary) : nil)
-        cell.layer?.zPosition = isSelected ? Depth.selected : Depth.piece
+        cell.layer?.zPosition = tile.isMember ? Depth.member : isSelected ? Depth.selected : Depth.piece
     }
 
     /// `color` as the canvas's appearance draws it.

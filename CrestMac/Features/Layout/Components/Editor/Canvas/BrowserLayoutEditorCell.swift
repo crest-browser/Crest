@@ -3,7 +3,8 @@ import SwiftUI
 
 /// One piece of the layout editor's canvas: a plate, and on it a SwiftUI view
 /// of `Content` in a hosting view of its own, which the canvas lays out on the
-/// grid and moves on Core Animation.
+/// grid and moves on Core Animation. A cell given nothing to draw is only its
+/// plate.
 ///
 /// The cell lies where its frame puts it, where its content is laid out once.
 /// A move glides the cell from where it showed, and a change of size grows or
@@ -44,6 +45,7 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
 
     private static var glideKey: String { "layout-editor-glide" }
     private static var sizeKey: String { "layout-editor-size" }
+    private static var centerKey: String { "layout-editor-center" }
     private static var fadeKey: String { "layout-editor-fade" }
     private static var tintKey: String { "layout-editor-tint" }
     private static var shakeKey: String { "layout-editor-shake" }
@@ -62,11 +64,14 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     /// The plate's fill and edge, `plateInset` in from the cell.
     private let wash = NSView()
     private let plateInset: CGFloat
+    /// How far past that the fill and its edge reach, as the outline of a
+    /// group does round the plates of its buttons.
+    private let washOutset: CGFloat
     /// The ring round the plate while the piece is selected: outside it,
     /// over everything the cell draws, so what the piece shows keeps its
     /// size and nothing in it covers the ring.
     private let ring = NSView()
-    private let host: Host
+    private var host: Host?
     /// Which way the layer's y runs against the canvas's.
     var direction: CGFloat = 1
     /// The glide under way: how far from where the cell lies it began, how
@@ -78,10 +83,21 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     /// Whether the cell is fading away, to be taken out once it has.
     private(set) var isLeaving = false
     /// Whether what the cell draws keeps the largest size it has had since
-    /// this was set, so a change of the cell's size never lays it out again
-    /// while a piece is carried or sized; the plate clips it to the cell.
+    /// this was set, or the size it has where the cell centers it, so a change
+    /// of the cell's size never lays it out again while a piece is carried or
+    /// sized; the plate clips it to the cell.
     var holdsContent = false {
         didSet { if holdsContent != oldValue { fitHost() } }
+    }
+    /// Whether what the cell draws stands in the middle of the plate whatever
+    /// their sizes, as a button's icon does, rather than against its top
+    /// leading corner.
+    var centersContent = false {
+        didSet { if centersContent != oldValue { fitHost() } }
+    }
+    /// Whether what the cell draws shows on its plate.
+    var showsContent = true {
+        didSet { host?.alphaValue = showsContent ? 1 : 0 }
     }
     /// How tall what the cell draws is laid out, against the plate's top,
     /// while its edge follows a grabber: as tall as every row it shows, the
@@ -101,10 +117,11 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
 
     // MARK: - Initializers
 
-    /// A cell drawing `content`, its plate `plateInset` in from its edges.
-    init(content: Content, plateInset: CGFloat = 0) {
-        host = Host(rootView: content)
+    /// A cell drawing `content`, or nothing yet, its plate `plateInset` in
+    /// from its edges, and the plate's fill `washOutset` past that.
+    init(content: Content?, plateInset: CGFloat = 0, washOutset: CGFloat = 0) {
         self.plateInset = plateInset
+        self.washOutset = washOutset
         super.init(frame: .zero)
         wantsLayer = true
         plate.wantsLayer = true
@@ -115,17 +132,13 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
         wash.wantsLayer = true
         wash.layer?.cornerCurve = .continuous
         plate.addSubview(wash)
-        // The cell sizes the hosting view; nothing in it measures itself or
-        // keeps out of the window's safe area.
-        host.sizingOptions = []
-        host.safeAreaRegions = []
-        plate.addSubview(host)
         ring.wantsLayer = true
         ring.layer?.cornerCurve = .continuous
         ring.layer?.borderWidth = Self.ringWidth
         ring.isHidden = true
         addSubview(ring)
         round(BrowserLayoutPlan.plateRadius)
+        if let content { show(content) }
     }
 
     @available(*, unavailable)
@@ -147,14 +160,27 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
 
     /// Draws `content` instead.
     func show(_ content: Content) {
-        host.rootView = content
+        guard host == nil else {
+            host?.rootView = content
+            return
+        }
+        let host = Host(rootView: content)
+        // The cell sizes the hosting view; nothing in it measures itself or
+        // keeps out of the window's safe area.
+        host.sizingOptions = []
+        host.safeAreaRegions = []
+        host.wantsLayer = true
+        host.alphaValue = showsContent ? 1 : 0
+        plate.addSubview(host)
+        self.host = host
+        fitHost()
     }
 
     /// Rounds the plate's corners `radius`, and the cell's, which clips
     /// what it draws, the plate's inset wider.
     func round(_ radius: CGFloat) {
         plate.layer?.cornerRadius = radius + plateInset
-        wash.layer?.cornerRadius = radius
+        wash.layer?.cornerRadius = radius + washOutset
         ring.layer?.cornerRadius = radius + Self.ringGap + Self.ringWidth
     }
 
@@ -203,7 +229,7 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     /// Where `contents`, only what it draws shakes, its plate kept still,
     /// as pins that hold their piece up do.
     func shake(contents: Bool = false) {
-        guard let layer = contents ? host.layer : layer else { return }
+        guard let layer = contents ? host?.layer : layer else { return }
         let animation = CAKeyframeAnimation(keyPath: "transform.translation.x")
         animation.values = [CGFloat.zero] + CrestBoundaryShake.swings
         animation.duration = CrestMotion.boundaryShakeTransition
@@ -308,6 +334,15 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
         layer.add(animation, forKey: Self.sizeKey)
         wash.layer?.add(animation, forKey: Self.sizeKey)
         ring.layer?.add(animation, forKey: Self.sizeKey)
+        guard centersContent, let layer = host?.layer else { return }
+        // Its middle stays the plate's as the plate grows or shrinks.
+        let centering = BrowserStagePiece.motion("position", on: layer, lasting: duration, step: step) {
+            let progress = spring.value(target: CGFloat(1), time: $0)
+            return NSValue(
+                point: CGPoint(x: offset.width / 2 * (1 - progress), y: offset.height / 2 * (1 - progress)))
+        }
+        centering.isAdditive = true
+        layer.add(centering, forKey: Self.centerKey)
     }
 
     private func fade(from start: Float, to end: Float, step: TimeInterval) {
@@ -353,23 +388,39 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
 
     /// Sizes what the cell draws to the plate, or, while it holds its
     /// content, to the larger of the plate and the size it has, against the
-    /// plate's top leading corner.
+    /// plate's top leading corner or in its middle.
     private func fitHost() {
+        fitContent()
         let bounds = plate.bounds
-        var size =
-            holdsContent
-            ? CGSize(width: max(bounds.width, host.frame.width), height: max(bounds.height, host.frame.height))
-            : bounds.size
-        if let heldHeight { size.height = max(size.height, heldHeight) }
-        let frame = CGRect(
-            x: 0, y: plate.isFlipped ? 0 : bounds.height - size.height, width: size.width, height: size.height)
-        if host.frame != frame { host.frame = frame }
-        let washFrame = bounds.shrunk(by: plateInset)
+        let edge = bounds.shrunk(by: plateInset)
+        let washFrame = edge.insetBy(dx: -washOutset, dy: -washOutset)
         if wash.frame != washFrame { wash.frame = washFrame }
         let reach = Self.ringGap + Self.ringWidth
-        let ringFrame = washFrame.offsetBy(dx: plate.frame.minX, dy: plate.frame.minY)
+        let ringFrame = edge.offsetBy(dx: plate.frame.minX, dy: plate.frame.minY)
             .insetBy(dx: -reach, dy: -reach)
         if ring.frame != ringFrame { ring.frame = ringFrame }
+    }
+
+    private func fitContent() {
+        guard let host else { return }
+        let bounds = plate.bounds
+        var size = bounds.size
+        if holdsContent {
+            // In the middle it needs no more room than it has, and elsewhere
+            // it fills whatever the plate uncovers.
+            size =
+                centersContent && !host.frame.isEmpty
+                ? host.frame.size
+                : CGSize(width: max(bounds.width, host.frame.width), height: max(bounds.height, host.frame.height))
+        }
+        if let heldHeight { size.height = max(size.height, heldHeight) }
+        let past = CGSize(width: bounds.width - size.width, height: bounds.height - size.height)
+        let origin =
+            centersContent
+            ? CGPoint(x: past.width / 2, y: past.height / 2)
+            : CGPoint(x: 0, y: plate.isFlipped ? 0 : past.height)
+        let frame = CGRect(origin: origin, size: size)
+        if host.frame != frame { host.frame = frame }
     }
 
     /// Ends every move where the cell lies.
@@ -388,5 +439,6 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
         plate.layer?.removeAnimation(forKey: Self.sizeKey)
         wash.layer?.removeAnimation(forKey: Self.sizeKey)
         ring.layer?.removeAnimation(forKey: Self.sizeKey)
+        host?.layer?.removeAnimation(forKey: Self.centerKey)
     }
 }

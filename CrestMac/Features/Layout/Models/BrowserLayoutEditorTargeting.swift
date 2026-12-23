@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// Where a dragged piece lands for a point: the tray, which takes it out, a
-/// closed edge's grip, which opens the edge, a button or a group it shares its
-/// place with, a corner, a place among the address field's buttons, or the row or the place down a column nearest
-/// it.
+/// closed edge's grip, which opens the edge, a spot in a group with another
+/// button, a corner, a place among the address field's buttons, or the row or
+/// the place down a column nearest it.
 ///
 /// A drag aims by the layout as the editor drew it when the drag began, not
 /// as it draws it with the piece where it would land: the room the pieces
@@ -53,6 +53,8 @@ struct BrowserLayoutEditorTargeting {
         let dragged: LayoutPiece?
         /// Where in the dragged piece the pointer holds it.
         let grab: UnitPoint
+        /// Where it would have landed before the pointer moved here.
+        let last: BrowserLayoutEditorSession.Target?
 
         private var plan: BrowserLayoutPlan { targeting.plan }
         private var frame: BrowserLayoutEditorFrame { targeting.frame }
@@ -63,8 +65,6 @@ struct BrowserLayoutEditorTargeting {
                 return .openEdge(zone.edge)
             }
             if let handle = handleTarget(at: point) { return handle }
-            // Over the middle of the group it came out of, it goes back.
-            if joinable(at: point).map(holdsDragged) == true { return nil }
             if let group = groupTarget(at: point) { return group }
             if let corner = cornerTarget(at: point) { return corner }
             if let field = fieldTarget(at: point) { return field }
@@ -104,32 +104,13 @@ struct BrowserLayoutEditorTargeting {
             return nil
         }
 
-        /// In a group with the button or buttons under `point`, for a button
-        /// or a group over the middle half of them along the run they stand
-        /// in. Over the quarter at either end it stays beside them, and the
-        /// core stands one too many for a group beside it too.
+        /// In with the button or buttons under `point`, at the spot the core
+        /// opens there for a button or a group: before, after, above or below
+        /// one of them. At either end of the run they stand in, and where they
+        /// are as many as a group holds, it goes beside them.
         private func groupTarget(at point: CGPoint) -> BrowserLayoutEditorSession.Target? {
-            joinable(at: point).flatMap { piece in
-                piece.actions.map { .group(piece.id, index: $0.cells.count, split: $0.split) }
-            }
-        }
-
-        /// The button or group whose middle half lies under `point`, where a
-        /// button or a group is dragged that isn't it.
-        private func joinable(at point: CGPoint) -> LayoutPiece? {
-            guard let dragged, dragged.actions != nil, let placement = frames.placement(at: point),
-                placement.piece.actions != nil, placement.piece.id != dragged.id
-            else { return nil }
-            let frame = placement.frame
-            let middle =
-                placement.form.isAcross
-                ? frame.insetBy(dx: frame.width / 4, dy: 0) : frame.insetBy(dx: 0, dy: frame.height / 4)
-            return middle.contains(point) ? placement.piece : nil
-        }
-
-        /// Whether `group` is the one the dragged button came out of.
-        private func holdsDragged(_ group: LayoutPiece) -> Bool {
-            dragged?.actions?.cells.first.map { group.includes($0.id) } == true
+            guard let dragged, let placement = frames.placement(at: point) else { return nil }
+            return frames.groupTarget(for: dragged, in: placement, drawnAt: placement.frame, at: point, after: last)
         }
 
         /// The place in a corner of its own nearest `point`.
@@ -259,11 +240,13 @@ struct BrowserLayoutEditorTargeting {
     // MARK: - Actions - Targeting
 
     /// Where `dragged` lands at `point`, held there by `grab`, in `base`, the
-    /// layout the core holds, which every move is made over.
+    /// layout the core holds, which every move is made over, where it last
+    /// aimed at `last`.
     func target(
-        at point: CGPoint, base: DeviceLayout, dragged: LayoutPiece?, grab: UnitPoint
+        at point: CGPoint, base: DeviceLayout, dragged: LayoutPiece?, grab: UnitPoint,
+        after last: BrowserLayoutEditorSession.Target?
     ) -> BrowserLayoutEditorSession.Target? {
-        let aim = Aim(targeting: self, base: base, dragged: dragged, grab: grab)
+        let aim = Aim(targeting: self, base: base, dragged: dragged, grab: grab, last: last)
         return aim.target(at: point)
     }
 }
