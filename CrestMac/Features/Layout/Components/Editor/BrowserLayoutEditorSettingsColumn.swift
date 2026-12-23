@@ -144,7 +144,10 @@ struct BrowserLayoutEditorSettingsColumn: View {
             BrowserLayoutEdit.rowsOfBar(holding: piece.id, in: shown) == LayoutEdge.maximumBarRows
         {
             option(
-                "Both Rows", note: "Stands beside the bar’s rows at its nearer end.",
+                "Both Rows",
+                note: BrowserLayoutEdit.holdsWindowButtons(inBarHolding: piece.id, in: shown)
+                    ? "Stands beside the bar’s rows, at the end across from the window’s buttons."
+                    : "Stands beside the bar’s rows at its nearer end.",
                 isOn: Binding(
                     get: { BrowserLayoutPlan.spansRows(piece) },
                     set: { session.setSpansRows(of: piece.id, $0) }))

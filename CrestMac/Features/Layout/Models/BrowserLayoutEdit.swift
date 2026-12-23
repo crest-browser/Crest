@@ -103,13 +103,23 @@ enum BrowserLayoutEdit {
     /// How many rows the bar holding the piece `id` in one of its rows
     /// has in `layout`, or nil where no bar's row holds it.
     static func rowsOfBar(holding id: UUID, in layout: DeviceLayout) -> Int? {
-        for region in layout.regions where !region.edge.isSide {
-            let rows = region.items.compactMap(BrowserLayoutPlan.row)
-            if rows.contains(where: { $0.items.contains { BrowserLayoutPlan.piece($0)?.id == id } }) {
-                return rows.count
-            }
+        bar(holding: id, in: layout).map { $0.items.compactMap(BrowserLayoutPlan.row).count }
+    }
+
+    /// Whether the bar holding the piece `id` in one of its rows starts with
+    /// the window's buttons, which keep that end from a piece that takes both
+    /// rows.
+    static func holdsWindowButtons(inBarHolding id: UUID, in layout: DeviceLayout) -> Bool {
+        bar(holding: id, in: layout).map { BrowserLayoutPlan.startsWithWindowButtons($0.items) } ?? false
+    }
+
+    private static func bar(holding id: UUID, in layout: DeviceLayout) -> LayoutRegion? {
+        layout.regions.first { region in
+            !region.edge.isSide
+                && region.items.compactMap(BrowserLayoutPlan.row).contains {
+                    $0.items.contains { BrowserLayoutPlan.piece($0)?.id == id }
+                }
         }
-        return nil
     }
 }
 
