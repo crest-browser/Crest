@@ -10,6 +10,9 @@ struct BrowserLayoutEditorSettingsColumn: View {
     static let width: CGFloat = 320
     /// The plate the header's symbol stands on.
     private static let plate: CGFloat = 40
+    /// The most lines a title takes, and how far it narrows to fit them.
+    private static let mostTitleLines = 3
+    private static let leastTitleScale: CGFloat = 0.8
     /// The room between the column's sections.
     private static let sectionSpacing: CGFloat = 20
     /// The most rows the size cells show; a larger piece takes more by its
@@ -415,12 +418,16 @@ struct BrowserLayoutEditorSettingsColumn: View {
                         .fill(CrestColor.chromeSurface)
                 }
             VStack(alignment: .leading, spacing: 2) {
+                // A group's name lists its buttons, which one line can't hold.
                 Text(title)
                     .font(.title2.weight(.bold))
+                    .lineLimit(Self.mostTitleLines)
+                    .minimumScaleFactor(Self.leastTitleScale)
+                    .fixedSize(horizontal: false, vertical: true)
                 detail
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            .lineLimit(1)
         }
     }
 
