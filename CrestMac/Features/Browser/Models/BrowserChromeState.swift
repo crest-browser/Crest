@@ -46,6 +46,14 @@ final class BrowserChromeState {
         }
     }
     @ObservationIgnored private var revealsSidebarOverFullscreenPageStorage = false
+    /// Whether the window is on its way out of full screen, until its toolbar
+    /// shows again. AppKit closes every popover a window shows as its toolbar
+    /// does, so none opens on its own before then.
+    var isLeavingFullScreen: Bool {
+        get { observed(\.isLeavingFullScreenStorage, as: \.isLeavingFullScreen) }
+        set { publish(newValue, into: \.isLeavingFullScreenStorage, as: \.isLeavingFullScreen) }
+    }
+    @ObservationIgnored private var isLeavingFullScreenStorage = false
     private(set) var commandPaletteMode: BrowserCommandPaletteMode? {
         get { observed(\.commandPaletteModeStorage, as: \.commandPaletteMode) }
         set { publish(newValue, into: \.commandPaletteModeStorage, as: \.commandPaletteMode) }

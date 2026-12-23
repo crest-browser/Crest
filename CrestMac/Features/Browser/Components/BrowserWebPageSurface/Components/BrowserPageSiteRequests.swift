@@ -27,7 +27,7 @@ struct BrowserPageSiteRequests: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let request = page.sitePermissionRequests.current {
+            if let request {
                 BrowserPagePermissionCard(request: request, page: page)
                     .padding(.bottom, CrestSpacing.small)
                     .id(request.id)
@@ -74,6 +74,12 @@ struct BrowserPageSiteRequests: View {
         }
     }
 
+    /// What the page asks here: nothing while it is in full screen in a window
+    /// of its own, where it asks instead.
+    private var request: BrowserPagePermissionController.Request? {
+        page.isInFullscreenWindow ? nil : page.sitePermissionRequests.current
+    }
+
     /// The pop-up the page had blocked, while its card shows.
     private var blockedPopup: BrowserBlockedPopupNotice? {
         page.blockedPopupState.offersCard ? page.blockedPopupNotice : nil
@@ -82,7 +88,7 @@ struct BrowserPageSiteRequests: View {
     /// What the card is about, or nil without one. A request comes before a
     /// blocked pop-up.
     private var subject: AnyHashable? {
-        if let request = page.sitePermissionRequests.current { return request.id }
+        if let request { return request.id }
         return blockedPopup == nil ? nil : page.blockedPopupState.indicationRevision
     }
 

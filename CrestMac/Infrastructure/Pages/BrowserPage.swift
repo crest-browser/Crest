@@ -117,6 +117,14 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         set { publish(newValue, into: \.isContentFullscreenStorage, as: \.isContentFullscreen) }
     }
     @ObservationIgnored private var isContentFullscreenStorage = false
+    /// Whether the document is in full screen in a window of its engine's
+    /// own, as WebKit shows it: the page's view is in that window, and its
+    /// place in Crest's window stands empty behind it.
+    var isInFullscreenWindow: Bool {
+        get { observed(\.isInFullscreenWindowStorage, as: \.isInFullscreenWindow) }
+        set { publish(newValue, into: \.isInFullscreenWindowStorage, as: \.isInFullscreenWindow) }
+    }
+    @ObservationIgnored private var isInFullscreenWindowStorage = false
     var faviconData: Data?
     var themeColor: NSColor?
     /// Documents the page committed and finished.

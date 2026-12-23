@@ -127,6 +127,11 @@ struct BrowserWebPageSurface: View {
                 BrowserPageSiteRequests(page: page, browser: browser, isPageActive: isPageActive) { requestDepth = $0 }
             }
 
+            if page.isInFullscreenWindow {
+                BrowserFullscreenWindowPermission(page: page)
+                    .pagePermissionHost(page.sitePermissionRequests)
+            }
+
             if page.isRegionCapturePresented {
                 BrowserRegionCaptureOverlay(page: page)
                     .zIndex(BrowserWebPageSurfaceMetrics.regionCaptureZIndex)
