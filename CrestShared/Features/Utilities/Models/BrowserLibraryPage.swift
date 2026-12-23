@@ -18,8 +18,7 @@ struct BrowserLibraryPage: Hashable, Identifiable, Sendable {
     /// Settings, for Crest and for each Space, in its tab.
     static let settings = BrowserLibraryPage(
         name: "settings", title: "Settings", systemImage: "gearshape", fixedKeys: .settings
-    ) {
-        browser in
+    ) { browser in
         browser.openSettings() != nil
     }
 
