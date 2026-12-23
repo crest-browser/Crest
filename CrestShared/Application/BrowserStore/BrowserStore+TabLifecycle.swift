@@ -168,9 +168,11 @@ extension BrowserStore {
         keepingShownTab: Bool
     ) -> Bool {
         guard spaceModel(matching: assignment) != nil else { return false }
+        // The tab to keep is the one shown now, whatever the window shows by
+        // the time the pages have answered.
+        let kept = keepingShownTab ? selectedTabID(in: assignment.spaceID) : nil
         let clearing = ClearedTabs(
-            workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID,
-            keepsShownTab: keepingShownTab)
+            workspaceID: family.workspaceID, spaceID: assignment.spaceID, keptTabID: kept)
         guard let ids = try? core.query(clearing).tabIDs, !ids.isEmpty else { return false }
         let tabs = ids.map {
             BrowserTabRuntimeAssignment(tabID: $0, spaceID: assignment.spaceID, profileID: assignment.profileID)
@@ -185,7 +187,7 @@ extension BrowserStore {
             let clearID = UUID()
             let clear = ClearCurrentTabs(
                 workspaceID: self.family.workspaceID, windowID: self.windowID, spaceID: assignment.spaceID,
-                clearID: clearID, keepsShownTab: keepingShownTab)
+                clearID: clearID, keptTabID: kept)
             guard self.family.perform(clear, from: self) != nil else { return false }
             self.clearUndo?.offerUndo(
                 of: BrowserTabsClearing(id: clearID, space: assignment, keepsShownTab: keepingShownTab))

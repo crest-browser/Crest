@@ -593,7 +593,7 @@ public sealed class TabLifecycleIntentTests {
 
         // Clearing the other tabs archives the split, the last tab and the
         // open folder's only tab, and the emptied folder goes.
-        device.Send(new ClearCurrentTabs(device.Workspace, window, fixture.Space, clear, KeepsShownTab: true));
+        device.Send(new ClearCurrentTabs(device.Workspace, window, fixture.Space, clear, KeptTabId: fixture.Open));
         var cleared = device.Authority.Current.KnownSpace(fixture.Space);
         Assert.Equal([fixture.Pinned, fixture.Saved, fixture.Open], cleared.Tabs.Select(tab => tab.Id));
         Assert.DoesNotContain(cleared.Folders, folder => folder.Id == fixture.OpenFolder);

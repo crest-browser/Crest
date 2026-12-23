@@ -470,6 +470,28 @@ public sealed class ClosePreparationTests {
         Assert.NotNull(host.App.Pages.Hosted(page));
     }
 
+    /// A clear keeps the tab it was asked to keep, whatever the window shows
+    /// once its pages have answered, and a tab that went keeps nothing rather
+    /// than clearing the rest.
+    [Fact]
+    public void AClearKeepsTheTabItNamesAndRefusesOneThatWent() {
+        using var host = new ClosingHost();
+        var (other, kept) = (host.OpenTab(), host.OpenTab());
+        var page = host.OpenPage(other);
+        ClearCurrentTabs Clear() => new(host.Workspace, host.Window, host.Space, Guid.NewGuid(), kept);
+
+        host.App.Send(Clear());
+        host.App.Send(new ShowTab(host.Window, host.Space, other));
+        host.Answer(page, leaves: true);
+        Assert.Contains(kept, host.TabIds);
+        Assert.DoesNotContain(other, host.TabIds);
+
+        var last = host.OpenTab();
+        host.Close(kept);
+        Assert.Equal(new UnknownTab(kept), Refusal(host.App, Clear()));
+        Assert.Contains(last, host.TabIds);
+    }
+
     /// An operation no open window asked for goes on once its pages agree,
     /// and a window that shows the tabs hears what follows.
     [Fact]

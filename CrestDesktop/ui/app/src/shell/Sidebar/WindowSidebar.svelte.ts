@@ -394,7 +394,7 @@ export class WindowSidebar {
                 windowId: this.session.windowId,
                 spaceId,
                 clearId,
-                keepsShownTab: !all,
+                keptTabId: all ? null : this.shownTabId,
             }),
         );
     }

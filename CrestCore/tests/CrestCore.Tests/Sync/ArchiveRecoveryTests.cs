@@ -26,7 +26,7 @@ public sealed class ArchiveRecoveryTests {
         var window = source.Open(space, shown);
         source.Edit(workspace => new CloseTab(workspace, window, space, earlier));
         Settle(source, receiver);
-        source.Edit(workspace => new ClearCurrentTabs(workspace, window, space, Fixed(1_813), KeepsShownTab: true));
+        source.Edit(workspace => new ClearCurrentTabs(workspace, window, space, Fixed(1_813), KeptTabId: shown));
         var records = Pending(source.Journal).ToArray();
         source.MarkUploaded();
         receiver.Merge(records);

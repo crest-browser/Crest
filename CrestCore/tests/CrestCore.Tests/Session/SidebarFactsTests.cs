@@ -105,7 +105,7 @@ public sealed class SidebarFactsTests {
             bool offered = cards.CanClearOthers;
             Guid[] before = [.. device.Authority.Current.KnownSpace(space).Tabs.Select(tab => tab.Id)];
             try {
-                device.Send(new ClearCurrentTabs(device.Workspace, window, space, Guid.NewGuid(), KeepsShownTab: true));
+                device.Send(new ClearCurrentTabs(device.Workspace, window, space, Guid.NewGuid(), KeptTabId: shown));
             } catch (Rejected refused) {
                 Assert.IsType<NoCurrentTabs>(refused.Rejection);
             }

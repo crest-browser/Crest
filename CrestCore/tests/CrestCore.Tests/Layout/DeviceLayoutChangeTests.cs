@@ -238,7 +238,7 @@ public sealed class DeviceLayoutChangeTests {
         // With no open tab left, the saved one is what the Space falls back
         // to and what another window enters it on, until its title is back.
         device.Send(new ShowTab(window, fixture.Space, fixture.Left));
-        device.Send(new ClearCurrentTabs(device.Workspace, window, fixture.Space, Guid.NewGuid(), KeepsShownTab: false));
+        device.Send(new ClearCurrentTabs(device.Workspace, window, fixture.Space, Guid.NewGuid()));
         Assert.Equal(fixture.Saved, device.Tab(window, fixture.Space));
         Assert.Equal(fixture.Saved, Entered());
         shown = Layout(device.Send(new UndoLayoutChange(shown.Revision)));

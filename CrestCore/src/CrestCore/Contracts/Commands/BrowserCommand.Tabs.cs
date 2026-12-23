@@ -87,7 +87,7 @@ public sealed partial class BrowserCommand {
         shortcuts: Everywhere(Character("k", Command | Shift)), searchTerms: "clean archive unpinned open tabs",
         tags: [CommandTag.CleanUp],
         needs: [CommandNeed.OtherTabsToClear],
-        perform: turn => ClearTabs(turn, keepsShownTab: true));
+        perform: turn => ClearTabs(turn, turn.Place.ShownTab?.Id));
 
     // Clear with Option: it archives the shown tab too.
     public static readonly BrowserCommand ClearAllTabs = new(Kinds.ClearAllTabs, name: "clearAllTabs", CommandSection.Tabs,
@@ -97,7 +97,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "clean archive unpinned open tabs every current", optionAlternate: true,
         tags: [CommandTag.CleanUp],
         needs: [CommandNeed.TabsToClear],
-        perform: turn => ClearTabs(turn, keepsShownTab: false));
+        perform: turn => ClearTabs(turn, keptTabId: null));
 
     // A pinned or saved tab that has wandered goes back to its saved address.
     // Pages report navigations without republishing the window, so the
@@ -198,11 +198,11 @@ public sealed partial class BrowserCommand {
         turn.Dismiss(new CloseTab(workspace.WorkspaceId, window.Id, space.Id, tab.Id), announces: false);
     }
 
-    /// Archives the shown Space's open tabs, all but the shown one and its
-    /// split when `keepsShownTab`, and offers to bring them back.
-    private static void ClearTabs(CommandTurn turn, bool keepsShownTab) {
+    /// Archives the shown Space's open tabs, all but `keptTabId` and its split
+    /// when it names one, and offers to bring them back.
+    private static void ClearTabs(CommandTurn turn, Guid? keptTabId) {
         if (turn.WindowId is not { } windowId || turn.Place.ShownSpace is not { } space) return;
-        var clear = new ClearCurrentTabs(turn.Place.WorkspaceId, windowId, space.Id, turn.NextId(), keepsShownTab);
+        var clear = new ClearCurrentTabs(turn.Place.WorkspaceId, windowId, space.Id, turn.NextId(), keptTabId);
         turn.Dismiss(clear with { AfterDismissal = new OfferClearUndo(space.Id, clear.ClearId) }, announces: false);
     }
 

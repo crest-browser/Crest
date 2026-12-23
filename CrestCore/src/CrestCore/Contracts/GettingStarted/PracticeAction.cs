@@ -187,7 +187,8 @@ public sealed class PracticeAction {
 
     private static SessionEdit? PerformClearOtherTabs(NativeSessionAuthority workspace, SessionTurn turn,
         Guid workspaceId, Guid windowId, SpaceState space) =>
-        new ClearCurrentTabs(workspaceId, windowId, space.Id, turn.Ids.Next(), KeepsShownTab: true).Edit(workspace, turn);
+        new ClearCurrentTabs(workspaceId, windowId, space.Id, turn.Ids.Next(), workspace.IssuingWindow(windowId)?.Tab(space.Id))
+            .Edit(workspace, turn);
 
     private static SessionEdit? PerformSplitExampleTabs(NativeSessionAuthority workspace, SessionTurn turn,
         Guid workspaceId, Guid windowId, SpaceState space) {
