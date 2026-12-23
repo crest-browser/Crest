@@ -3,20 +3,29 @@ import SwiftUI
 /// One action in the editor's tray: its icon on a plate as large as the
 /// button it makes, and its name under it. Dragged out, it becomes a button
 /// where it lands; clicked, it goes where it first fits. One the layout
-/// already holds has a check, and a click picks its button.
+/// already holds has a check, and a click picks its button. What of it scrolls
+/// under its section's title is cut away there and takes no press.
 struct BrowserLayoutEditorActionTile: View {
     // MARK: - Static Variables
 
     /// How large the icon draws.
     private static let symbolSize: CGFloat = 15
+    /// How far down the tile its plate reaches. With the plate out of sight,
+    /// what is left is no button.
+    private static let plateFoot = BrowserLayoutEditorTray.badgeReach + BrowserLayoutPlan.fieldHeight
 
     // MARK: - Variables
 
     let offer: LayoutActionOffer
     let session: BrowserLayoutEditorSession
     let editor: BrowserLayoutEditorContext?
+    /// How tall the strip at the top of the scrolling place is that the
+    /// tile's section has its title in.
+    let titleHeight: CGFloat
 
     @State private var isHovering = false
+    /// How much of the tile, from its top, is under that strip.
+    @State private var covered: CGFloat = 0
 
     private var part: BrowserLayoutPart { BrowserLayoutPart(offer.command) }
     private var isPlaced: Bool { offer.placedID != nil }
@@ -49,11 +58,22 @@ struct BrowserLayoutEditorActionTile: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, BrowserLayoutEditorTray.badgeReach)
-        .contentShape(Rectangle())
+        .modifier(BrowserLayoutEditorTitleCut(depth: covered))
         .overlay {
-            BrowserLayoutEditorTileGrip(
-                part: part, lifts: editor != nil && !isPlaced, session: session, editor: editor,
-                click: press, hoverChanged: { isHovering = $0 })
+            if covered < Self.plateFoot {
+                BrowserLayoutEditorTileGrip(
+                    part: part, lifts: editor != nil && !isPlaced, session: session, editor: editor,
+                    click: press, hoverChanged: { isHovering = $0 }
+                )
+                .padding(.top, covered)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { [titleHeight] tile in
+            min(tile.size.height, max(0, titleHeight - tile.frame(in: .scrollView).minY))
+        } action: { depth in
+            covered = depth
+            // The pointer never leaves a grip that is taken away.
+            if depth >= Self.plateFoot { isHovering = false }
         }
         .animation(CrestMotion.hover, value: isHovering)
         .accessibilityElement(children: .ignore)
@@ -72,6 +92,37 @@ struct BrowserLayoutEditorActionTile: View {
             session.pick(placed)
         } else if editor != nil {
             session.add(part)
+        }
+    }
+}
+
+/// Cuts a tile off `depth` from its top, where its section's title begins, and
+/// fades it in below the cut, as the tray fades where it scrolls on.
+private struct BrowserLayoutEditorTitleCut: ViewModifier {
+    // MARK: - Static Variables
+
+    /// The most of the tile that fades, less while less of it is cut off.
+    private static let fade: CGFloat = 12
+
+    // MARK: - Variables
+
+    let depth: CGFloat
+
+    // MARK: - Actions - Presentation
+
+    func body(content: Content) -> some View {
+        if depth > 0 {
+            content.mask(alignment: .top) {
+                VStack(spacing: 0) {
+                    Color.clear
+                        .frame(height: depth)
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                        .frame(height: min(depth, Self.fade))
+                    Color.black
+                }
+            }
+        } else {
+            content
         }
     }
 }
