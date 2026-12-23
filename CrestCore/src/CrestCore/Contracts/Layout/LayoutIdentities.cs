@@ -23,7 +23,8 @@ internal sealed class LayoutIdentities {
     #region Constructors
 
     internal LayoutIdentities(DeviceLayout shown) {
-        foreach (var piece in shown.Pieces())
+        // A group stays the piece it is, wherever it goes.
+        foreach (var piece in shown.Pieces().Where(piece => piece.Actions is not { IsGroup: true }))
             foreach (var part in piece.Parts) {
                 if (!pieces.TryGetValue(part, out var kept)) pieces[part] = kept = new();
                 kept.Enqueue(piece);

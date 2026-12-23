@@ -1,7 +1,8 @@
 namespace CrestCore.Contracts;
 
 /// A starting layout the editor offers, which replaces where every piece
-/// stands and keeps the buttons the address field holds. A preset travels as its index in
+/// stands and keeps the person's groups of buttons and those the address field
+/// holds. A preset travels as its index in
 /// `All`, so `All` is append-only.
 public sealed class LayoutPreset {
     #region Static Variables
@@ -99,10 +100,10 @@ public sealed class LayoutPreset {
 
     /// The preset's layout to replace `shown`, its sidebar on `primary`, at
     /// `revision`. Each piece and row takes the identity `shown` hands on to
-    /// it, and any other a new one, and the address field keeps the buttons
-    /// it holds.
+    /// it, and any other a new one, each group stays together, and the address
+    /// field keeps the buttons it holds.
     internal DeviceLayout Layout(LayoutEdge primary, long revision, DeviceLayout shown) {
-        var filled = regions(primary);
+        var filled = KeepingGroups(regions(primary), shown);
         var identities = new LayoutIdentities(shown);
         var layout = new DeviceLayout(DeviceLayout.CurrentSchema, revision, IsCustomized: true, IsReadOnly: false, [
             .. LayoutEdge.All.Select(edge => filled.FirstOrDefault(region => region.Edge == edge) is { } region
@@ -110,6 +111,22 @@ public sealed class LayoutPreset {
                 : new LayoutRegion(edge, 0, false, []))
         ], []);
         return HoldingButtons(layout, shown);
+    }
+
+    /// `filled` with each group of buttons `shown` holds where `filled` puts
+    /// the first of them it places, the others not placed again. A group it
+    /// places none of goes, as a button it doesn't place does.
+    private static IReadOnlyList<LayoutRegion> KeepingGroups(IReadOnlyList<LayoutRegion> filled, DeviceLayout shown) {
+        foreach (var group in shown.Pieces().Where(piece => piece.Actions is { IsGroup: true })) {
+            var placed = filled.SelectMany(region => region.Items).SelectMany(item => item.Pieces()).ToList();
+            var members = group.Parts.Select(part => placed.FirstOrDefault(piece => piece.Parts.Contains(part))).OfType<LayoutPiece>().ToList();
+            if (members.Count == 0) continue;
+            filled = [.. filled.Select(region => region with {
+                Items = LayoutItem.Revised(region.Items, piece =>
+                    piece == members[0] ? group with { Breadth = 0 } : members.Contains(piece) ? null : piece)
+            })];
+        }
+        return filled;
     }
 
     /// `layout` with its address field holding the buttons `shown`'s does, less
