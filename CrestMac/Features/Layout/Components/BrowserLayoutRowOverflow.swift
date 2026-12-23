@@ -22,7 +22,7 @@ struct BrowserLayoutRowOverflow: View {
 
     /// The folded pieces the menu has a row for.
     private var acting: [LayoutPiece] {
-        folded.filter(\.part.offersMenuRow)
+        folded.filter { context.plan.offeredInMore.contains($0.id) }
     }
 
     // MARK: - Actions - Presentation

@@ -152,11 +152,12 @@ public sealed record LayoutMeasures(double PageFloor, IReadOnlyList<LayoutSideMe
 
 /// What a layout says of its own pieces whatever window draws it: the side
 /// that is the window's sidebar, or none where no side is open, the pieces
-/// no row folds away, the bars that always show, whatever their regions say
-/// of hiding, and whether the open tabs stand under the shown Space's
+/// no row folds away, the pieces a row's More menu has a row for once the
+/// row folds them away, the bars that always show, whatever their regions
+/// say of hiding, and whether the open tabs stand under the shown Space's
 /// title, which folds its saved tabs away.
-public sealed record LayoutDescription(LayoutEdge? Sidebar, IReadOnlyList<Guid> KeptInView, IReadOnlyList<LayoutEdge> KeptShown,
-    bool ShowsSpaceTitle);
+public sealed record LayoutDescription(LayoutEdge? Sidebar, IReadOnlyList<Guid> KeptInView, IReadOnlyList<Guid> OfferedInMore,
+    IReadOnlyList<LayoutEdge> KeptShown, bool ShowsSpaceTitle);
 
 /// A run of columns or cells: how many there are, the room between two, and
 /// how far one's start stands from the next.

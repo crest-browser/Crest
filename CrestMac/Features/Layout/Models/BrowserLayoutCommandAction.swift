@@ -25,9 +25,8 @@ import SwiftUI
         origin: BrowserLayoutAnchor? = nil
     ) {
         let part = BrowserLayoutPart(command)
-        guard let actions = commands?.actions, part.offersMenuRow else {
-            // A list or popover that stands beside its button has nothing to
-            // run from a menu: the core keeps it off the More menu.
+        guard let actions = commands?.actions else {
+            // With no window to run it, the button only shows its command.
             self.init(title: String(localized: part.title), symbol: part.symbol, isEnabled: false) {}
             return
         }

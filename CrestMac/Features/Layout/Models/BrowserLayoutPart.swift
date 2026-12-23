@@ -35,12 +35,6 @@ struct BrowserLayoutPart: Hashable {
         !kind.allowsMany && (command != nil || kind != .actions)
     }
 
-    /// Whether a row's More menu has something to do for the part once the
-    /// row folds it away.
-    var offersMenuRow: Bool {
-        kind == .actions ? command?.button?.view.worksFromMenu == true : kind.role.offersMenuRow
-    }
-
     // MARK: - Initializers
 
     init(_ kind: LayoutPieceKind) {

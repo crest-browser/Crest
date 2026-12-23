@@ -44,7 +44,7 @@ public sealed class CommandButtonView {
 
     /// Whether a row's More menu runs the command once the row folds its
     /// button away. One that shows what it opens beside its button doesn't.
-    public bool WorksFromMenu { get; }
+    internal bool WorksFromMenu { get; }
 
     /// Whether new files can pile on the button, their count drawn over its
     /// corner.

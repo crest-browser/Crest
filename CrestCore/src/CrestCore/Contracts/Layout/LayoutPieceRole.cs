@@ -106,7 +106,7 @@ public sealed class LayoutPieceRole {
 
     /// Whether a row's More menu does what the piece does once the row
     /// folds it away, where its command works from a menu.
-    public bool OffersMenuRow { get; }
+    internal bool OffersMenuRow { get; }
 
     /// Makes the component a piece of the role is to the layout pass.
     internal Func<LayoutPiece, LayoutComponent> Component { get; }
