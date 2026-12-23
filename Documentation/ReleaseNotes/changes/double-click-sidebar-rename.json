@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "double-click-sidebar-rename",
+      "category": "new",
+      "message": "Double-click a tab or folder in the sidebar to rename it, and click anywhere else to keep the new name. On a saved tab, double-click the title to rename it or the icon to return to its saved URL. Thanks to Bruno Mengaldo (@brnom).",
+      "platforms": ["mac"]
+    }
+  ]
+}

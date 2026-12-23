@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Gives a sidebar rename field the keyboard's focus as it appears, and
-/// commits the edit when the field loses it.
+/// commits the edit when the field loses it, or on the Mac when a click lands
+/// outside the field, which need not take the focus from it.
 ///
 /// The field keeps its focus itself rather than the row or folder around it.
 /// A view that holds focus state is drawn again whenever focus anywhere in the
@@ -32,6 +33,7 @@ struct BrowserSidebarRenameFocus: ViewModifier {
             .onChange(of: isFocused) { _, isFocused in
                 if isFocused { focused() } else { commit() }
             }
+            .background { PlatformInlineSpaceNameDismissal(isEditing: true, finish: commit) }
     }
 }
 
