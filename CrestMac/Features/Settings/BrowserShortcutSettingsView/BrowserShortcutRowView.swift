@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A shortcut's row: what it does, the keys it had while they are not its
 /// default ones, the button that holds and takes its keys, and its menu. A
-/// row of the system's keys shows a lock in place of its controls.
+/// row of the system's keys has none of these, and shows a lock where no
+/// command can take them.
 ///
 /// Everything keeps its place whatever the row shows, and a question about the
 /// keys is asked over the row, as tall as it.
@@ -65,7 +66,8 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
         }
     }
 
-    /// The system's keys, where another row has its button, and a lock.
+    /// The system's keys, where another row has its button, and a lock on
+    /// those no command can take.
     @ViewBuilder
     private var kept: some View {
         Group {
@@ -77,11 +79,17 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
             }
         }
         .frame(width: BrowserShortcutSettingsMetrics.keysSize.width)
-        Image(systemName: "lock.fill")
-            .foregroundStyle(.secondary)
-            .frame(width: CrestLayout.pointerHitTarget)
-            .help(Text(SettingsLabel.systemKeepsKeys.text))
-            .accessibilityLabel(Text(SettingsLabel.systemKeepsKeys.text))
+        Group {
+            if row.isLocked {
+                Image(systemName: "lock.fill")
+                    .foregroundStyle(.secondary)
+                    .help(Text(SettingsLabel.systemKeepsKeys.text))
+                    .accessibilityLabel(Text(SettingsLabel.systemKeepsKeys.text))
+            } else {
+                Color.clear
+            }
+        }
+        .frame(width: CrestLayout.pointerHitTarget)
     }
 
     /// The default keys of a row that has others, and the arrow that puts them

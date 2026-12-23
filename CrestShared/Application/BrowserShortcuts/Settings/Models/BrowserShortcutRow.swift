@@ -23,7 +23,9 @@ struct BrowserShortcutRow: Identifiable, Equatable, Sendable {
     /// The command the person gave the system's keys to, for a row that lost
     /// them.
     let takenBy: BrowserCommand?
-    /// What the row gives keys to, or nil for keys nobody can change.
+    /// Whether no command may have the row's keys either.
+    let isLocked: Bool
+    /// What the row gives keys to, or nil for keys of the system's own.
     let subject: (any BrowserShortcutSubject)?
 
     /// Whether the row says which keys it had: they are not the ones it has.
@@ -43,6 +45,7 @@ struct BrowserShortcutRow: Identifiable, Equatable, Sendable {
         isCustomized = binding.isCustomized
         self.foundBy = foundBy
         takenBy = nil
+        isLocked = false
         subject = binding.command
     }
 
@@ -58,6 +61,7 @@ struct BrowserShortcutRow: Identifiable, Equatable, Sendable {
         isCustomized = numbers.isCustomized
         self.foundBy = foundBy
         takenBy = nil
+        isLocked = false
         subject = numbers.target
     }
 
@@ -73,6 +77,7 @@ struct BrowserShortcutRow: Identifiable, Equatable, Sendable {
         isCustomized = false
         foundBy = nil
         takenBy = fixed.takenBy
+        isLocked = !fixed.shortcut.givesWay
         subject = nil
     }
 

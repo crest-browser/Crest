@@ -212,7 +212,7 @@ final class BrowserShortcutStore {
             try core.send(intent)
             return BrowserShortcutAssigned()
         } catch .shortcutInUse(let refusal) {
-            return BrowserShortcutInUse(commands: refusal.commands)
+            return BrowserShortcutInUse(commands: refusal.commands, fixed: refusal.fixed)
         } catch .shortcutIsFixed(let refusal) {
             return BrowserShortcutReserved(shortcut: refusal.shortcut)
         } catch .invalidShortcut {
