@@ -48,11 +48,8 @@ final class BrowserSpaceManagerStageView: NSView {
 
     /// What the board read from its drag as it laid the cards out.
     private struct DragReading {
-        /// The order the Spaces would take, while a card is carried.
-        let order: [UUID]?
-        let carry: BrowserSpaceBoardDrag.Carry?
-        /// The primary of the group the carried card would join.
-        let joining: UUID?
+        /// Where the carried card stands and would land, while one is.
+        let aim: SpaceCardAim?
         /// How far each carried card stands from its place, toward the
         /// board's end.
         let offsets: [UUID: CGFloat]
@@ -69,7 +66,6 @@ final class BrowserSpaceManagerStageView: NSView {
     private struct ContextKey: Equatable {
         let cardSize: CGSize
         let isEditing: Bool
-        let groups: [[UUID]]
         let spaces: [ObjectIdentifier]
     }
 
@@ -340,10 +336,10 @@ final class BrowserSpaceManagerStageView: NSView {
         let stride = cardSize.width + gap
         refreshContext(cardSize: cardSize, isEditing: scene.editedID != nil)
         let reading = readDrag()
-        let order = (reading.order ?? scene.spaces.map(\.id)).filter { deck.spaces[$0] != nil }
+        let order = (reading.aim?.order ?? scene.spaces.map(\.id)).filter { deck.spaces[$0] != nil }
         let contentWidth = max(viewport.width, CGFloat(order.count + 1) * stride - gap + 2 * margin)
         resizeStrip(to: NSSize(width: contentWidth, height: viewport.height), isRightToLeft: isRightToLeft)
-        followEdges(isDragging: reading.carry != nil)
+        followEdges(isDragging: reading.aim != nil)
 
         let room = Room(viewport: viewport, cardWidth: cardSize.width, isRightToLeft: isRightToLeft)
         let reflows = lastRoom != nil && lastRoom != room
@@ -354,8 +350,7 @@ final class BrowserSpaceManagerStageView: NSView {
             lastEditedID = scene.editedID
             awaitsDeal = false
         }
-        let groups = BrowserSpaceBoardTrays(
-            groups: scene.groups, carry: reading.carry, joining: reading.joining, order: order)
+        let groups = BrowserSpaceBoardTrays(groups: scene.groups, aim: reading.aim, order: order)
         if deck.trays != groups { deck.trays = groups }
         lifted.formUnion(reading.offsets.keys)
         let editedIndex = scene.editedID.flatMap(order.firstIndex(of:))
@@ -581,8 +576,7 @@ final class BrowserSpaceManagerStageView: NSView {
     private func refreshContext(cardSize: CGSize, isEditing: Bool) {
         guard let scene, let makeContext else { return }
         let key = ContextKey(
-            cardSize: cardSize, isEditing: isEditing, groups: scene.groups,
-            spaces: scene.spaces.map(ObjectIdentifier.init))
+            cardSize: cardSize, isEditing: isEditing, spaces: scene.spaces.map(ObjectIdentifier.init))
         guard key != contextKey else { return }
         let editingChanges = contextKey.map { $0.isEditing != isEditing } ?? false
         contextKey = key
@@ -598,10 +592,11 @@ final class BrowserSpaceManagerStageView: NSView {
     /// it changes.
     private func readDrag() -> DragReading {
         withObservationTracking {
-            let carry = drag.carry
-            var offsets: [UUID: CGFloat] = [:]
-            for id in carry?.ids ?? [] { offsets[id] = drag.carriedOffset(of: id) }
-            return DragReading(order: drag.spaceOrder, carry: carry, joining: drag.joiningGroup, offsets: offsets)
+            let aim = drag.aim
+            let offset = drag.carriedOffset()
+            return DragReading(
+                aim: aim,
+                offsets: Dictionary((aim?.carried ?? []).map { ($0, offset) }, uniquingKeysWith: { first, _ in first }))
         } onChange: { [weak self] in
             Task { @MainActor in self?.needsLayout = true }
         }
@@ -690,7 +685,7 @@ final class BrowserSpaceManagerStageView: NSView {
             piece.removeFromSuperview()
             return true
         }
-        let carried = Set(drag.carry?.ids ?? [])
+        let carried = Set(drag.aim?.carried ?? [])
         let landed = lifted.filter { !carried.contains($0) && cards[$0]?.settlesAt == nil }
         if !landed.isEmpty {
             lifted.subtract(landed)

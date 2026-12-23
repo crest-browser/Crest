@@ -77,10 +77,10 @@ struct BrowserSpaceManagerStage: NSViewRepresentable {
         view.finishDismissing = { [state] in
             if !state.covers { state.finishDismissing() }
         }
-        view.makeContext = { [model, drag, groups, commandSurfaceNamespace, tabPromotionNamespace] size, isEditing in
+        view.makeContext = { [model, drag, commandSurfaceNamespace, tabPromotionNamespace] size, isEditing in
             BrowserSpaceBoardContext(
                 browser: model.browser, pages: model.pages, spaceAccess: model.spaceAccess, drag: drag,
-                actions: actions, groups: groups, cardSize: size, isEditing: isEditing, sidebar: sidebar,
+                actions: actions, cardSize: size, isEditing: isEditing, sidebar: sidebar,
                 commandSurfaceNamespace: commandSurfaceNamespace, tabPromotionNamespace: tabPromotionNamespace)
         }
         view.makeSettings = { [model] space in BrowserSpaceManagerSettings(model: model, space: space) }

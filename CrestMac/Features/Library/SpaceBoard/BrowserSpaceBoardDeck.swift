@@ -170,20 +170,23 @@ struct BrowserSpaceBoardTrays: Equatable {
     private let groups: [[UUID]]
     /// Where each Space stands in the order the board lays out.
     private let places: [UUID: Int]
-    private let carry: BrowserSpaceBoardDrag.Carry?
+    /// The primary of the group the carried card is still in, or nil.
+    private let holding: UUID?
     /// The primary of the group the carried Space would join, or nil.
     private let joining: UUID?
 
-    init(groups: [[UUID]], carry: BrowserSpaceBoardDrag.Carry?, joining: UUID?, order: [UUID]) {
+    init(groups: [[UUID]], aim: SpaceCardAim?, order: [UUID]) {
+        let carried = aim?.carried.first
         self.groups = groups.map { group in
-            guard let carry else { return group }
-            if let joining, group.first == joining { return group + [carry.liftedID] }
-            guard carry.isOut || joining != nil, carry.group?.first == group.first else { return group }
-            return group.filter { $0 != carry.liftedID }
+            guard let aim, let carried else { return group }
+            if group.first == aim.joins { return group + [carried] }
+            return aim.isOut ? group.filter { $0 != carried } : group
         }
         places = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
-        self.carry = carry
-        self.joining = joining
+        holding = carried.flatMap { carried in
+            aim?.isOut == true ? nil : groups.first { $0.contains(carried) }?.first
+        }
+        joining = aim?.joins
     }
 
     /// How many cards lie on the group's card behind `spaceID`, its own
@@ -198,7 +201,7 @@ struct BrowserSpaceBoardTrays: Equatable {
     @MainActor
     func strain(underPrimary spaceID: UUID, drag: BrowserSpaceBoardDrag) -> CGFloat {
         if joining == spaceID { return 1 }
-        return carry?.group?.first == spaceID && carry?.isOut == false ? drag.groupStrain : 0
+        return holding == spaceID ? drag.groupStrain : 0
     }
 
     /// Where the card of `spaceID` stacks while it lies in its place: each

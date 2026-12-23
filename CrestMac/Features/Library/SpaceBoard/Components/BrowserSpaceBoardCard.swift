@@ -16,11 +16,6 @@ enum BrowserSpaceBoardMetrics {
     /// tall as the Space switcher it stands in for.
     static let grabberStripHeight: CGFloat = 34
     static let grabberSize = CGSize(width: 36, height: 5)
-    /// How far past its group's last place, in places, a Sub-Space is pulled
-    /// before it comes out of the group.
-    static let groupBreakaway: CGFloat = 0.6
-    /// How much of the pull past its group a Sub-Space follows until then.
-    static let groupGive: CGFloat = 0.25
     /// How near the board's edge, in points, a carried item scrolls the
     /// board, and how far the board scrolls each frame at the edge itself.
     static let edgeScrollZone: CGFloat = 72
@@ -224,9 +219,9 @@ struct BrowserSpaceBoardCard: View {
     /// Picks the card up with the pointer at `location`.
     private func beginCarrying(at location: CGPoint) {
         context.drag.carry(
-            space.id, at: location, groups: context.groups, stride: context.stride,
-            isRightToLeft: layoutDirection == .rightToLeft, joinsGroups: context.browser.canJoinGroup(space))
-        press = context.drag.carry == nil ? .yielding : .carrying
+            space.id, in: context.browser, at: location, stride: context.stride,
+            isRightToLeft: layoutDirection == .rightToLeft)
+        press = context.drag.isDragging ? .carrying : .yielding
     }
 
     /// Lets the card go where it was carried, where it settles.
@@ -235,8 +230,8 @@ struct BrowserSpaceBoardCard: View {
         press = .idle
         guard carried else { return }
         CrestMotion.perform(.collection) {
-            guard let result = context.drag.end() else { return }
-            context.actions.commit(result.spaceID, placement: result.placement)
+            guard let aim = context.drag.end() else { return }
+            context.actions.commit(aim)
         }
     }
 }
