@@ -163,17 +163,17 @@ internal sealed class MenuTurn {
         IEnumerable<Page> AffectedPages() =>
             (putAway?.AffectedPages(workspace, pages) ?? [])
                 .Concat(pages.PagesUnloaded(scope.WorkspaceId, spaceId, tabs).Where(page => page.UnloadsWithTab is not null));
-        App.ClosePreparations.PrepareTabPages(workspace, windowId, AffectedPages, Changes, App.Issue, answer => {
+        App.ClosePreparations.PrepareTabPages(workspace, windowId, AffectedPages, Turn, answering => {
             if (MenuSpace.Unlocked(App, scope.WorkspaceId, windowId, spaceId) is not { } current
                 || tabs.Any(id => !current.Space.Tabs.Any(tab => tab.Id == id && !tab.Placement.IsDurable))
                 || putAway?.TabIds.Any(id => !current.Space.Tabs.Any(tab => tab.Id == id && tab.Placement.IsDurable)) == true
                 || guard is not null && current.Refusal(guard) is not null) return;
-            putAway?.CommitPrepared(App, answer);
+            putAway?.CommitPrepared(App, answering.Changes);
             if (tabs.Count > 0 && workspace.Current.ViewedSpace(spaceId) is { } space) {
-                App.Device.HoldUnloaded(scope.WorkspaceId, space, tabs, answer);
-                pages.UnloadTabs(scope.WorkspaceId, spaceId, tabs, new CoreTurn(App, answer));
+                App.Device.HoldUnloaded(scope.WorkspaceId, space, tabs, answering.Changes);
+                pages.UnloadTabs(scope.WorkspaceId, spaceId, tabs, answering);
             }
-            if (afterUnload is not null) answer.Publish(new PlatformActionRequested(windowId, afterUnload));
+            if (afterUnload is not null) answering.Changes.Publish(new PlatformActionRequested(windowId, afterUnload));
         });
     }
 

@@ -38,7 +38,7 @@ public abstract record DownloadIntent : TurnIntent {
         Guard(app.EngineDownloads, windowId);
         app.EngineDownloads.Before(this, turn);
         app.Downloads.Handle(this, turn.Changes);
-        app.ClosePreparations.DownloadsChanged(turn.Changes);
+        app.ClosePreparations.DownloadsChanged(turn);
     }
 
     #endregion

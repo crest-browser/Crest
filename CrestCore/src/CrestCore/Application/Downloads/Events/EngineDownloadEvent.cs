@@ -18,7 +18,7 @@ public abstract record EngineDownloadEvent(EngineDownload Download) : EngineEven
     /// A quit waiting on the downloads may go once the report leaves none live.
     internal sealed override void Run(CoreTurn turn, Engine engine) {
         turn.App.EngineDownloads.Report(this, engine, turn);
-        turn.App.ClosePreparations.DownloadsChanged(turn.Changes);
+        turn.App.ClosePreparations.DownloadsChanged(turn);
     }
 
     #endregion

@@ -17,8 +17,8 @@ public sealed record BeforeUnloadAnswered(Guid PageId, bool Proceeds) : EngineEv
             || app.Pages.Hosted(PageId) is { } page && !ReferenceEquals(page.Engine, engine))
             return;
         underway.Awaiting = null;
-        if (Proceeds) preparations.Advance(turn.Changes, turn.Issue);
-        else preparations.Finish(allowed: false, turn.Changes);
+        if (Proceeds) preparations.Advance(turn);
+        else preparations.Finish(allowed: false, turn);
         app.AfterPageReport(turn);
     }
 

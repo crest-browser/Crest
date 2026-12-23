@@ -14,11 +14,14 @@ namespace CrestCore.Application;
 /// left to ask. A quit allowed tells the device, whose windows then stay the
 /// ones the next launch reopens.
 internal sealed class ClosePreparations(Device device, Pages pages, Prompts prompts, Downloads downloads,
-    EngineDownloads engineDownloads, DataDeletions deletions, IIdSource ids) {
+    EngineDownloads engineDownloads, DataDeletions deletions) {
     #region Types
 
-    internal sealed class Preparation(Guid requestId, bool quits, IReadOnlyList<Guid> pageIds, Action<bool, ChangeFeed>? completion) {
-        public Action<bool, ChangeFeed>? Completion { get; } = completion;
+    internal sealed class Preparation(Guid requestId, bool quits, IReadOnlyList<Guid> pageIds, Action<bool, CoreTurn>? completion) {
+        /// What the close goes on to once it settles, whether it is allowed or
+        /// not, in place of `CloseReady`. It runs in the turn that settled the
+        /// close, not in the one that asked for it.
+        public Action<bool, CoreTurn>? Completion { get; } = completion;
         public Guid RequestId { get; } = requestId;
         public bool Quits { get; } = quits;
         public bool Canceled { get; set; }
@@ -75,36 +78,35 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
 
     #region Actions - Intents
 
-    /// Runs one close intent, publishing what it changed and handing the engine
-    /// commands it causes to `issue`.
-    public void Handle(CloseIntent intent, ChangeFeed changes, Action<Engine, EngineCommand> issue) => intent.Apply(this, changes, issue);
+    /// Runs one close intent.
+    public void Handle(CloseIntent intent, CoreTurn turn) => intent.Apply(this, turn);
 
     /// Begins preparing to close `pageIds`, and to quit when `quits`. A close
     /// with no page to ask is ready at once, even while another preparation is
     /// under way; any other is refused with `ClosePreparationUnderway` then.
-    internal void Start(Guid requestId, bool quits, IEnumerable<Guid> pageIds, ChangeFeed changes, Action<Engine, EngineCommand> issue,
-        Action<bool, ChangeFeed>? completion = null) {
+    internal void Start(Guid requestId, bool quits, IEnumerable<Guid> pageIds, CoreTurn turn,
+        Action<bool, CoreTurn>? completion = null) {
         var closing = pageIds.Distinct().ToList();
         if (!quits && closing.All(pageId => Asking(pageId) is null)) {
-            if (completion is not null) completion(true, changes);
-            else changes.Publish(new CloseReady(requestId, Allowed: true));
+            if (completion is not null) completion(true, turn);
+            else turn.Changes.Publish(new CloseReady(requestId, Allowed: true));
             return;
         }
         if (underway is not null) throw new Rejected(new ClosePreparationUnderway(underway.RequestId));
         underway = new(requestId, quits, closing, completion);
-        Advance(changes, issue);
+        Advance(turn);
     }
 
-    internal void CancelQuit(Guid requestId, ChangeFeed changes) {
+    internal void CancelQuit(Guid requestId, CoreTurn turn) {
         if (underway is not { Quits: true, Canceled: false } preparation || preparation.RequestId != requestId) return;
         if (preparation.Awaiting is null) {
-            Finish(allowed: false, changes);
+            Finish(allowed: false, turn);
             return;
         }
         // Keep the in-flight engine check until it answers. Its reply only
         // identifies a page and could otherwise be taken for a later quit's.
         preparation.Canceled = true;
-        changes.Publish(new CloseReady(requestId, Allowed: false));
+        turn.Changes.Publish(new CloseReady(requestId, Allowed: false));
     }
 
     #endregion
@@ -113,37 +115,37 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
 
     /// Asks about the exact tabs an intent would dismiss. An answer applies
     /// only while the issuing window and the dismissal's targets still match.
-    internal void DismissTabs(CrestApp app, SessionIntent intent, Guid windowId,
-        Func<NativeSessionAuthority, IEnumerable<Guid>> targets, ChangeFeed changes, Action<ChangeFeed, IReadOnlySet<Guid>> commit,
+    internal void DismissTabs(SessionIntent intent, Guid windowId,
+        Func<NativeSessionAuthority, IEnumerable<Guid>> targets, CoreTurn turn, Action<CoreTurn, IReadOnlySet<Guid>> commit,
         Func<NativeSessionAuthority, IReadOnlyList<Guid>, IEnumerable<Page>>? affectedPages) {
         var workspace = device.Workspace(intent.WorkspaceId);
         var tabs = targets(workspace).Distinct().ToArray();
         var tabIds = tabs.ToHashSet();
         PrepareTabPages(workspace, windowId, () => affectedPages?.Invoke(workspace, tabs) ?? pages.PagesOfTabs(workspace.WorkspaceId, tabs),
-            changes, app.Issue, answer => {
-                if (tabIds.SetEquals(targets(workspace))) commit(answer, tabIds);
+            turn, answering => {
+                if (tabIds.SetEquals(targets(workspace))) commit(answering, tabIds);
             }, validate: () => {
-                if (Device.Refusal(workspace, intent, app.Clock.Now, pages) is { } refusal) throw new Rejected(refusal);
+                if (Device.Refusal(workspace, intent, turn.Now, pages) is { } refusal) throw new Rejected(refusal);
             });
     }
 
     /// Asks precisely the live pages the operation would discard. The same
     /// pages must still require approval when the last answer comes back.
     internal void PrepareTabPages(NativeSessionAuthority workspace, Guid windowId, Func<IEnumerable<Page>> affectedPages,
-        ChangeFeed changes, Action<Engine, EngineCommand> issue, Action<ChangeFeed> commit, Action? validate = null) {
+        CoreTurn turn, Action<CoreTurn> commit, Action? validate = null) {
         var live = Dismissible(affectedPages()).ToArray();
         if (live.Length == 0) {
-            commit(changes);
+            commit(turn);
             return;
         }
         validate?.Invoke();
         var asked = live.ToHashSet();
-        Start(ids.Next(), quits: false, live.Select(item => item.Page.Id), changes, issue, (allowed, answer) => {
+        Start(turn.Ids.Next(), quits: false, live.Select(item => item.Page.Id), turn, (allowed, answering) => {
             if (!allowed || workspace.IssuingWindow(windowId) is null) return;
             try {
-                if (asked.SetEquals(Dismissible(affectedPages()))) commit(answer);
+                if (asked.SetEquals(Dismissible(affectedPages()))) commit(answering);
             } catch (Rejected error) when (error.Rejection is SaveFailed) {
-                answer.Publish(new PlatformActionRequested(windowId, new ShowRejectionNotice(error.Rejection)));
+                answering.Changes.Publish(new PlatformActionRequested(windowId, new ShowRejectionNotice(error.Rejection)));
             } catch (Rejected) {
                 // The Space or selection no longer permits the dismissal.
             }
@@ -168,7 +170,7 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
         long document = page.Documents;
         var origin = address is null ? null : new WebAddress(address).Origin;
         var siteEngine = origin is null ? null : device.ChosenEngine(page.SpaceId, origin);
-        Start(ids.Next(), quits: false, [page.Id], turn.Changes, turn.Issue, (allowed, changes) => {
+        Start(turn.Ids.Next(), quits: false, [page.Id], turn, (allowed, answering) => {
             if (!allowed || !ReferenceEquals(pages.Hosted(page.Id), page) || !ReferenceEquals(page.Engine, previous)
                 || page.Documents != document || pages.Shown(page) is null)
                 return;
@@ -176,7 +178,7 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
                 if (device.ChosenEngine(page.SpaceId, origin) != siteEngine) return;
                 device.Choose(page.SpaceId, origin, engine.Kind);
             }
-            pages.Rehost(page, engine, address, reason, new CoreTurn(turn.App, changes));
+            pages.Rehost(page, engine, address, reason, answering);
             if (fallback is not null) page.FallBackToHttp(fallback);
         });
     }
@@ -189,11 +191,11 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     internal void Return(Page page, Guid entryId, CoreTurn turn) {
         var previous = page.Engine;
         long document = page.Documents;
-        Start(ids.Next(), quits: false, [page.Id], turn.Changes, turn.Issue, (allowed, changes) => {
+        Start(turn.Ids.Next(), quits: false, [page.Id], turn, (allowed, answering) => {
             if (!allowed || !ReferenceEquals(pages.Hosted(page.Id), page) || !ReferenceEquals(page.Engine, previous)
                 || page.Documents != document || pages.Shown(page) is null)
                 return;
-            pages.Return(page, entryId, new CoreTurn(turn.App, changes));
+            pages.Return(page, entryId, answering);
         });
     }
 
@@ -208,12 +210,12 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
         var previous = page.Engine;
         long document = page.Documents;
         var owner = (page.WorkspaceId, page.SpaceId, page.TabId, page.WindowId);
-        Start(ids.Next(), quits: false, [page.Id], turn.Changes, turn.Issue, (allowed, changes) => {
+        Start(turn.Ids.Next(), quits: false, [page.Id], turn, (allowed, answering) => {
             if (!allowed || !ReferenceEquals(pages.Hosted(page.Id), page) || !ReferenceEquals(page.Engine, previous)
                 || page.Documents != document || (page.WorkspaceId, page.SpaceId, page.TabId, page.WindowId) != owner
                 || page.OpenerTabId != returningTo || page.History.CanGoBack || pages.Shown(page) is null)
                 return;
-            pages.CloseOwner(page, new CoreTurn(turn.App, changes), returningTo);
+            pages.CloseOwner(page, answering, returningTo);
         });
     }
 
@@ -222,19 +224,17 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     #region Actions - Reports
 
     /// The page the preparation waits for went, so it has nothing to answer.
-    public void Prune(ChangeFeed changes, Action<Engine, EngineCommand> issue) {
-        ArgumentNullException.ThrowIfNull(changes);
-        ArgumentNullException.ThrowIfNull(issue);
+    public void Prune(CoreTurn turn) {
         if (underway?.Awaiting is not { } pageId || Asking(pageId) is not null) return;
         underway.Awaiting = null;
         underway.Asked.Remove(pageId);
-        Advance(changes, issue);
+        Advance(turn);
     }
 
     /// A renderer that stopped cannot answer for its old document. Abort the
     /// close so an automatic recovery cannot make that document's choice.
-    internal void PageStopped(Guid pageId, ChangeFeed changes) {
-        if (underway?.Awaiting == pageId) Finish(allowed: false, changes);
+    internal void PageStopped(Guid pageId, CoreTurn turn) {
+        if (underway?.Awaiting == pageId) Finish(allowed: false, turn);
     }
 
     #endregion
@@ -247,21 +247,21 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     /// its downloads still runs would ask about it again on its own. An
     /// engine that has not reported by `DownloadStopLimit` holds the quit no
     /// longer.
-    internal void StopDownloads(CrestApp app, ChangeFeed changes) {
+    internal void StopDownloads(CoreTurn turn) {
         var preparation = underway!;
-        if (preparation.PromptId is { } prompt) changes.Publish(new PromptSettled(prompt));
+        if (preparation.PromptId is { } prompt) turn.Changes.Publish(new PromptSettled(prompt));
         preparation.PromptId = null;
         preparation.StopsDownloads = true;
-        app.EngineDownloads.StopAll(new CoreTurn(app, changes));
-        DownloadsChanged(changes);
+        engineDownloads.StopAll(turn);
+        DownloadsChanged(turn);
         if (ReferenceEquals(underway, preparation))
-            preparation.StopLimit = app.After(DownloadStopLimit, turn => StopWaiting(preparation, turn.Changes));
+            preparation.StopLimit = turn.App.After(DownloadStopLimit, elapsed => StopWaiting(preparation, elapsed));
     }
 
     /// The engines did not report every download the quit stopped in time:
     /// the quit goes anyway, unless it went already.
-    private void StopWaiting(Preparation preparation, ChangeFeed changes) {
-        if (ReferenceEquals(underway, preparation)) Finish(allowed: true, changes);
+    private void StopWaiting(Preparation preparation, CoreTurn turn) {
+        if (ReferenceEquals(underway, preparation)) Finish(allowed: true, turn);
     }
 
     /// The downloads changed. A quit that waits on them goes once none is
@@ -270,11 +270,11 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     /// ends, since the question has nothing left to ask. A download the
     /// person cancels meanwhile ends at once, but still holds the quit until
     /// its engine reports it stopped.
-    internal void DownloadsChanged(ChangeFeed changes) {
+    internal void DownloadsChanged(CoreTurn turn) {
         if (underway is not { Quits: true } preparation || (preparation.PromptId is null && !preparation.StopsDownloads)
             || downloads.LiveCount > 0 || engineDownloads.AnyStopping)
             return;
-        Finish(allowed: true, changes);
+        Finish(allowed: true, turn);
     }
 
     #endregion
@@ -284,10 +284,10 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     /// Asks the next page that may still ask, or finishes: not allowed when a
     /// page that agreed shows another document since, and for a quit with
     /// downloads in progress, once the person answers.
-    internal void Advance(ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal void Advance(CoreTurn turn) {
         var preparation = underway!;
         if (preparation.Canceled) {
-            Finish(allowed: false, changes);
+            Finish(allowed: false, turn);
             return;
         }
         while (preparation.Pending.TryDequeue(out var pageId)) {
@@ -295,32 +295,32 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
             preparation.Awaiting = page.Id;
             preparation.Asked[page.Id] = page.Documents;
             if (device.Platform.Prompts.AnswersOnlyThroughWindows && prompts.HasBeforeUnload(page.Id))
-                changes.Publish(new ClosePageAsked(page.Id));
-            issue(page.Engine, new CheckBeforeUnload(page.Id));
+                turn.Changes.Publish(new ClosePageAsked(page.Id));
+            turn.Issue(page.Engine, new CheckBeforeUnload(page.Id));
             return;
         }
         if (!StillAgreed(preparation)) {
-            Finish(allowed: false, changes);
+            Finish(allowed: false, turn);
             return;
         }
         int live = downloads.LiveCount;
         if (preparation.Quits && live > 0) {
-            preparation.PromptId = ids.Next();
-            changes.Publish(new QuitWithDownloadsAsked(preparation.PromptId.Value, preparation.RequestId, live));
+            preparation.PromptId = turn.Ids.Next();
+            turn.Changes.Publish(new QuitWithDownloadsAsked(preparation.PromptId.Value, preparation.RequestId, live));
             return;
         }
-        Finish(allowed: true, changes);
+        Finish(allowed: true, turn);
     }
 
-    internal void Finish(bool allowed, ChangeFeed changes) {
+    internal void Finish(bool allowed, CoreTurn turn) {
         var preparation = underway!;
         underway = null;
         preparation.StopLimit?.Dispose();
         allowed = allowed && StillAgreed(preparation);
         if (preparation.Quits && allowed) device.AcceptQuit();
-        if (preparation.PromptId is { } prompt) changes.Publish(new PromptSettled(prompt));
-        if (preparation.Completion is { } completion) completion(allowed, changes);
-        else if (!preparation.Canceled) changes.Publish(new CloseReady(preparation.RequestId, allowed));
+        if (preparation.PromptId is { } prompt) turn.Changes.Publish(new PromptSettled(prompt));
+        if (preparation.Completion is { } completion) completion(allowed, turn);
+        else if (!preparation.Canceled) turn.Changes.Publish(new CloseReady(preparation.RequestId, allowed));
     }
 
     private bool StillAgreed(Preparation preparation) => preparation.Pages.All(pageId =>

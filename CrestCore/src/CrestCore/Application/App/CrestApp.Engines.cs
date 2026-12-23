@@ -97,7 +97,7 @@ public sealed partial class CrestApp {
         pages.ReconcileGroups(Issue);
         PublishEngines(changes.Publish);
         prompts.Prune(changes, Issue);
-        closePreparations.Prune(changes, Issue);
+        closePreparations.Prune(turn);
         extensions.PruneReviews(turn);
     }
 

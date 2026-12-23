@@ -10,9 +10,10 @@ public sealed record AnswerQuitWithDownloads(Guid PromptId, bool Quits) : Prompt
     #region Actions - Closing
 
     internal override void Apply(CrestApp app, ChangeFeed changes) {
+        var turn = new CoreTurn(app, changes);
         if (app.ClosePreparations.QuitPromptId != PromptId) throw new Rejected(new UnknownPrompt(PromptId));
-        if (Quits) app.ClosePreparations.StopDownloads(app, changes);
-        else app.ClosePreparations.Finish(allowed: false, changes);
+        if (Quits) app.ClosePreparations.StopDownloads(turn);
+        else app.ClosePreparations.Finish(allowed: false, turn);
     }
 
     #endregion

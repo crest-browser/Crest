@@ -261,7 +261,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         }
         if (Tab(page) is not { } tab) return;
         var (workspaceId, windowId, spaceId, document) = (page.WorkspaceId, page.WindowId, page.SpaceId, page.Documents);
-        void Close(ChangeFeed _) {
+        void Close(CoreTurn _) {
             if (!ReferenceEquals(Hosted(page.Id), page) || page.WorkspaceId != workspaceId || page.WindowId != windowId
                 || page.SpaceId != spaceId || page.TabId != tab.Id || page.Documents != document
                 || Tab(page)?.Placement != tab.Placement) return;
@@ -271,9 +271,9 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
             if (tab.Placement.IsDurable && device.Platform.Tabs.PreparesTabDismissal) {
                 // The engine already closed or asked the opener. Its Peek still has its own answer.
                 turn.Closing.PrepareTabPages(workspace, windowId, () => PeeksPutAway(workspaceId, windowId, spaceId, tab.Id),
-                    turn.Changes, turn.Issue, Close);
+                    turn, Close);
             } else {
-                Close(turn.Changes);
+                Close(turn);
             }
         } catch (Rejected) {
             // The Space is locked, or its only tab is the Start Page.

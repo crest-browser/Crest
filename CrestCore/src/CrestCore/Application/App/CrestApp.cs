@@ -115,7 +115,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         prompts = new(device, pages);
         extensions = new(device, engines, prompts);
         engineDownloads = new(downloads, device, pages);
-        closePreparations = new(device, pages, prompts, downloads, engineDownloads, dataDeletions, ids);
+        closePreparations = new(device, pages, prompts, downloads, engineDownloads, dataDeletions);
         access = new(device, grants);
         cloudTransport = new(storage, device);
         cloudSync = new(cloudTransport, clock, StoredSessionIsDisposableSeed, StoredJournalPendingUploads);
@@ -187,7 +187,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             prompts.Prune(changes, Issue);
             // A download's question whose window closed goes to another.
             engineDownloads.Reattach();
-            closePreparations.Prune(changes, Issue);
+            closePreparations.Prune(turn);
             extensions.Prune(turn);
             // Agents let go of the tabs they may no longer use.
             device.PruneAgents(changes);
