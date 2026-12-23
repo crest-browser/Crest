@@ -119,7 +119,10 @@ struct BrowserLayoutEditorSettingsColumn: View {
         let placement = session.frames.placement(of: piece.id)
         let span = placement?.span
         header(
-            symbol: piece.part.symbol, title: piece.title, detail: Text(place.holder),
+            // A group's first icon beside its name would pass for that button
+            // alone, and for Back where that is the first.
+            symbol: piece.isGroup ? piece.kind.symbol : piece.part.symbol, title: piece.title,
+            detail: Text(place.holder),
             summary: Text(piece.summary))
         // Pins may hold a size's floor up to the most it takes; the size
         // still shows, to say so.
