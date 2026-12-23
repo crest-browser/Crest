@@ -2,15 +2,27 @@ import SwiftUI
 
 /// A group drawn large in the editor's settings column: each of its buttons
 /// over its part of the room they share. A click picks one, and one dragged
-/// onto another takes its place, the others moving along.
+/// goes where the pointer is among the others, which open the spot for it as
+/// they do on the canvas.
 struct BrowserLayoutGroupPicture: View {
     // MARK: - Types
 
-    /// The button being dragged, how far, and the place it would take.
+    /// The button being dragged, how far, where it would go, and the group
+    /// with it there.
     private struct Drag: Equatable {
         let id: UUID
-        var translation: CGSize
-        var index: Int?
+        var translation: CGSize = .zero
+        var target: LayoutTarget?
+        var group: LayoutPiece?
+    }
+
+    /// A button of the group, and where it stands in the picture.
+    private struct Spot: Identifiable {
+        let button: LayoutPiece
+        let index: Int
+        let frame: CGRect
+
+        var id: UUID { button.id }
     }
 
     // MARK: - Static Variables
@@ -23,16 +35,9 @@ struct BrowserLayoutGroupPicture: View {
 
     // MARK: - Variables
 
-    let buttons: [LayoutPiece]
-    /// Where each button stands in the group, as parts of its width and
-    /// height.
-    let frames: [CGRect]
+    let piece: LayoutPiece
     let picked: UUID
-    let pick: (UUID) -> Void
-    let reorder: (UUID, Int) -> Void
-    /// Hands over what puts the carried button back, or nothing once none is
-    /// carried.
-    let carries: ((() -> Void)?) -> Void
+    let session: BrowserLayoutEditorSession
 
     @State private var drag: Drag?
     /// Whether the button was put back while the pointer still holds it, which
@@ -42,33 +47,46 @@ struct BrowserLayoutGroupPicture: View {
     @Environment(\.layoutDirection) private var direction
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var motion: Animation? { CrestMotion.dragReorder.unlessReducingMotion(reduceMotion) }
+
     // MARK: - Actions - Presentation
 
     var body: some View {
+        let stood = spots(of: piece)
+        let shown = drag?.group.map(spots(of:)) ?? stood
         ZStack(alignment: .topLeading) {
-            ForEach(Array(zip(buttons, frames).enumerated()), id: \.element.0.id) { index, cell in
-                button(cell.0, at: index, in: frame(of: cell.1))
+            if let landing = shown.first(where: { $0.id == drag?.id }), drag?.group != nil {
+                RoundedRectangle(cornerRadius: CrestRadius.control, style: .continuous)
+                    .fill(.primary.opacity(CrestOpacity.dropSlot))
+                    .frame(width: landing.frame.width, height: landing.frame.height)
+                    .offset(x: landing.frame.minX, y: landing.frame.minY)
+                    .transition(.opacity)
+            }
+            ForEach(stood) { spot in
+                // The carried one stays under the pointer as the others part.
+                button(spot, in: (spot.id == drag?.id ? nil : shown.first { $0.id == spot.id }?.frame) ?? spot.frame)
             }
         }
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
         .coordinateSpace(.named(picture))
         .frame(maxWidth: .infinity)
-        .animation(CrestMotion.dragReorder.unlessReducingMotion(reduceMotion), value: buttons.map(\.id))
-        .animation(CrestMotion.dragReorder.unlessReducingMotion(reduceMotion), value: frames)
-        .onDisappear { if drag != nil { carries(nil) } }
+        .animation(motion, value: piece)
+        .animation(motion, value: drag?.group)
+        .onDisappear { if drag != nil { session.buttonReleaser = nil } }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Buttons"))
     }
 
-    private func button(_ button: LayoutPiece, at index: Int, in frame: CGRect) -> some View {
+    private func button(_ spot: Spot, in frame: CGRect) -> some View {
+        let button = spot.button
         let isCarried = drag?.id == button.id
         return Image(systemName: button.part.symbol)
             .font(.system(size: Self.symbolSize, weight: .medium))
             .frame(width: frame.width, height: frame.height)
             .modifier(BrowserLayoutEditorHidingMark(isOn: button.hides))
             .crestInteractiveSurface(
-                isSelected: button.id == picked, isHovering: !isCarried && drag?.index == index,
-                cornerRadius: CrestRadius.control, showsRestingSurface: true
+                isSelected: button.id == picked, isHovering: false, cornerRadius: CrestRadius.control,
+                showsRestingSurface: true
             )
             .overlay {
                 if button.id == picked {
@@ -79,7 +97,7 @@ struct BrowserLayoutGroupPicture: View {
             .contentShape(.rect)
             .offset(isCarried ? offset : .zero)
             .gesture(carrying(button))
-            .onTapGesture { pick(button.id) }
+            .onTapGesture { session.pick(button.id) }
             .padding(.leading, frame.minX)
             .padding(.top, frame.minY)
             .zIndex(isCarried ? 1 : 0)
@@ -87,13 +105,13 @@ struct BrowserLayoutGroupPicture: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(button.part.title))
             .accessibilityAddTraits(button.id == picked ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction { pick(button.id) }
+            .accessibilityAction { session.pick(button.id) }
             .accessibilityActions {
-                if index > 0 {
-                    Button("Move Earlier") { reorder(button.id, index - 1) }
+                if spot.index > 0 {
+                    Button("Move Earlier") { session.reorder(button.id, to: spot.index - 1) }
                 }
-                if index < buttons.count - 1 {
-                    Button("Move Later") { reorder(button.id, index + 1) }
+                if spot.index < piece.buttons.count - 1 {
+                    Button("Move Later") { session.reorder(button.id, to: spot.index + 1) }
                 }
             }
     }
@@ -104,33 +122,54 @@ struct BrowserLayoutGroupPicture: View {
         DragGesture(minimumDistance: BrowserLayoutEditorSession.liftDistance, coordinateSpace: .named(picture))
             .onChanged { value in
                 guard !isPutBack else { return }
-                if drag == nil { carries(putBack) }
-                drag = Drag(id: button.id, translation: value.translation, index: index(at: value.location))
+                if drag == nil { session.buttonReleaser = putBack }
+                carry(button, by: value.translation, to: value.location)
             }
             .onEnded { value in
                 guard !isPutBack else {
                     isPutBack = false
                     return
                 }
-                let index = index(at: value.location)
-                drag = nil
-                carries(nil)
-                pick(button.id)
-                guard let index, buttons.firstIndex(where: { $0.id == button.id }) != index else { return }
-                reorder(button.id, index)
+                carry(button, by: value.translation, to: value.location)
+                let target = drag?.target
+                session.buttonReleaser = nil
+                session.pick(button.id)
+                withAnimation(motion) {
+                    drag = nil
+                    if let target { session.move(button.id, to: target) }
+                }
             }
+    }
+
+    /// Carries `button` as far as `translation`, to `location`, and has the
+    /// others open the spot the core gives it there. Outside the picture it
+    /// goes back where it was.
+    private func carry(_ button: LayoutPiece, by translation: CGSize, to location: CGPoint) {
+        var drag = drag ?? Drag(id: button.id)
+        drag.translation = translation
+        // The parts count from the group's leading edge, and the pointer from
+        // its left one.
+        let point = location.mirrored(in: Self.size.width, reading: direction)
+        let room = CGRect(origin: .zero, size: Self.size)
+        var target: LayoutTarget?
+        if room.contains(point), let carried = piece.standing(button.id, as: UUID()) {
+            // There is no beside here: at an end of the picture it stays where
+            // it last aimed.
+            target =
+                LayoutTarget.group(
+                    with: piece, for: carried, form: .bar, sharesBar: false, drawnAt: room, at: point,
+                    after: drag.target, asking: session.core) ?? drag.target
+        }
+        if target != drag.target {
+            drag.target = target
+            drag.group = target.flatMap { session.group(piece, moving: button.id, to: $0) }
+        }
+        self.drag = drag
     }
 
     private func putBack() {
         isPutBack = true
-        withAnimation(CrestMotion.dragReorder.unlessReducingMotion(reduceMotion)) { drag = nil }
-    }
-
-    /// The button whose part of the group `point` is over. The parts count
-    /// from the group's leading edge, and the pointer from its left one.
-    private func index(at point: CGPoint) -> Int? {
-        let point = point.mirrored(in: Self.size.width, reading: direction)
-        return frames.firstIndex { frame(of: $0).contains(point) }
+        withAnimation(motion) { drag = nil }
     }
 
     // MARK: - Actions - Measuring
@@ -140,6 +179,13 @@ struct BrowserLayoutGroupPicture: View {
     private var offset: CGSize {
         let travel = drag?.translation ?? .zero
         return direction == .rightToLeft ? CGSize(width: -travel.width, height: travel.height) : travel
+    }
+
+    /// The buttons of `group`, each where it stands in the picture.
+    private func spots(of group: LayoutPiece) -> [Spot] {
+        zip(group.buttons, session.parts(of: group)).enumerated().map { index, part in
+            Spot(button: part.0, index: index, frame: frame(of: part.1))
+        }
     }
 
     /// The room `part` of the group takes in the picture, half a gap in from

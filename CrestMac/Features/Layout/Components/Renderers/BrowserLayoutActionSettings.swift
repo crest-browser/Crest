@@ -4,7 +4,8 @@ import SwiftUI
 /// drawn large, whose buttons a drag reorders and a click picks, what the
 /// picked one does, how they share their room, the actions that may join
 /// them, and whether a button leaves its row while what it does can't run.
-/// The Site Controls, which a site asks from, always stand.
+/// The Site Controls, which a site asks from, always stand. A group that
+/// holds nothing yet says how to fill it.
 struct BrowserLayoutActionSettings: View {
     // MARK: - Static Variables
 
@@ -38,23 +39,17 @@ struct BrowserLayoutActionSettings: View {
 
     var body: some View {
         if piece.isGroup, let button {
-            let answer = try? session.core.query(OfferLayoutSplits(piece: piece))
-            let offers = answer?.splits ?? []
+            let offers = (try? session.core.query(OfferLayoutSplits(piece: piece)))?.splits ?? []
             BrowserLayoutSettingsSection(title: "Buttons") {
                 VStack(alignment: .leading, spacing: CrestSpacing.small) {
-                    if let answer {
-                        BrowserLayoutGroupPicture(
-                            buttons: piece.buttons, frames: answer.cells.map(\.rect), picked: button.id,
-                            pick: { session.pick($0) }, reorder: { session.reorder($0, to: $1) },
-                            carries: { session.buttonReleaser = $0 })
-                    }
+                    BrowserLayoutGroupPicture(piece: piece, picked: button.id, session: session)
                     buttonRow(button)
                     hiding(
                         button,
                         note: "The others fill its place while it can’t be used. It comes back once you’ve moved away.")
                 }
             }
-            if offers.count > 1 || onlyWay != nil {
+            if offers.count > 1 || (piece.buttons.count > 1 && onlyWay != nil) {
                 arrangements(offers)
             }
             joining
@@ -168,9 +163,13 @@ struct BrowserLayoutActionSettings: View {
             .menuStyle(.borderlessButton)
             .fixedSize()
             .disabled(sections.isEmpty)
-            Text("Up to four actions share one place. Another goes beside them.")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(
+                piece.isGroup && piece.buttons.isEmpty
+                    ? "Drag a button into the group, or add an action."
+                    : "Up to four actions share one place. Another goes beside them."
+            )
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
