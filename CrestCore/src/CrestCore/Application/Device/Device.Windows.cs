@@ -18,11 +18,24 @@ internal sealed partial class Device {
     private void PublishWindows(ChangeFeed changes) {
         NativeSessionAuthority[] sessions;
         lock (gate) sessions = [.. workspaces.Values];
-        foreach (var authority in sessions) {
-            var session = authority.Current;
-            lock (gate)
-                Publish(Changing(open.Values.Where(window => window.WorkspaceId == authority.WorkspaceId), _ => { }, session), changes);
-        }
+        foreach (var authority in sessions) PublishWindows(authority, authority.Current, changes);
+    }
+
+    /// Publishes every window over `workspace` that shows something else in
+    /// `session` than was last published for it.
+    private void PublishWindows(NativeSessionAuthority workspace, SessionState session, ChangeFeed changes) {
+        lock (gate)
+            Publish(Changing(open.Values.Where(window => window.WorkspaceId == workspace.WorkspaceId), _ => { }, session), changes);
+    }
+
+    /// A page's own report edited the Space that stood as `before`: when a tab
+    /// there took a page or lost it, as a Start Page does once the page behind
+    /// it starts loading, the windows over `workspace` say again what they can
+    /// do. A title or an icon, which pages report often, asks nothing of them.
+    /// Called with no lock held.
+    internal void PageEdited(NativeSessionAuthority workspace, SpaceState before, ChangeFeed changes) {
+        var session = workspace.Current;
+        if (session.ViewedSpace(before.Id)?.HoldsPagesOf(before) == false) PublishWindows(workspace, session, changes);
     }
 
     /// Keeps the affected cards selected while their explicitly unloaded pages go.

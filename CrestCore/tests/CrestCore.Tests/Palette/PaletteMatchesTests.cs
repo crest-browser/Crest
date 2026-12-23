@@ -400,6 +400,7 @@ public sealed class PaletteMatchesTests {
         Assert.Equal(new LoadPage(blank, "https://destination.example"), binding.Commands[^1]);
         Assert.Equal(start, device.Tab(window, space));
         Assert.True(device.Authority.Current.ViewedSpace(space)!.Tabs.Single(candidate => candidate.Id == start).IsStartPage);
+        Assert.Contains(BrowserCommand.DuplicateTab, device.Shown(window).UnavailableCommands);
 
         device.Report(new NavigationStarted(blank, "https://destination.example/", SameDocument: false));
 
@@ -407,6 +408,8 @@ public sealed class PaletteMatchesTests {
         Assert.False(tab.IsStartPage);
         Assert.Equal("https://destination.example/", tab.Url);
         Assert.Single(binding.Commands, command => command is LoadPage);
+        // The commands follow the page as soon as the tab has it.
+        Assert.DoesNotContain(BrowserCommand.DuplicateTab, device.Shown(window).UnavailableCommands);
     }
 
     /// The Start Page gives its tab only the address its pick loads, at the page's first start. A document the page
