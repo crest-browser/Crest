@@ -241,17 +241,26 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
     #region Actions - Showing
 
     /// The layout as a window draws it: without the groups that hold nothing,
-    /// which take no room there, and the rows of a side they leave empty.
+    /// which take no room there, the rows that hold nothing else, or an edge
+    /// that holds nothing but those. An edge a corner's own pieces stand by
+    /// stays open for them.
     internal DeviceLayout InWindow() {
-        static bool HoldsNothing(LayoutPiece piece) => piece.Actions is { Cells.Count: 0 };
-        if (!Pieces().Any(HoldsNothing)) return this;
-        var emptied = Descendants().OfType<LayoutRow>().Where(row => row.Items.Count > 0 && row.Items.All(item => item is LayoutPiece piece && HoldsNothing(piece)))
+        if (!Pieces().Any(piece => piece.HoldsNothing)) return this;
+        var layout = Revising(piece => piece.HoldsNothing ? null : piece);
+        return (layout with { Regions = [.. Regions.Select(region => layout.InWindow(region))] }).Pruned();
+    }
+
+    /// The edge `was`, which this layout has without the groups that hold
+    /// nothing, without the rows they leave empty.
+    private LayoutRegion InWindow(LayoutRegion was) {
+        var region = Region(was.Edge);
+        var emptied = was.Items.OfType<LayoutRow>().Where(row => row.Items.Count > 0 && row.Items.All(item => item is LayoutPiece { HoldsNothing: true }))
             .Select(row => row.Id).ToHashSet();
-        var layout = Revising(piece => HoldsNothing(piece) ? null : piece);
-        return layout with {
-            Regions = [.. layout.Regions.Select(region => !region.Edge.IsSide ? region
-                : region with { Items = [.. region.Items.Where(item => !emptied.Contains(item.Id))] })]
-        };
+        if (emptied.Count == 0) return region;
+        var left = region.Items.Where(item => !emptied.Contains(item.Id)).ToList();
+        if (left.Count > 0) return region with { Items = left };
+        var holdsCorner = Corners.Any(corner => corner.Items.Count > 0 && (corner.Corner.Bar == was.Edge || corner.Corner.Side == was.Edge));
+        return holdsCorner ? region : region with { Extent = 0, Items = left };
     }
 
     #endregion

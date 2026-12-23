@@ -132,6 +132,10 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
         }
     }
 
+    /// Whether the piece is a group of buttons with none in it, which only the
+    /// editor shows.
+    internal bool HoldsNothing => Actions is { Cells.Count: 0 };
+
     /// Whether the piece is or holds in its group the Site Controls, which a
     /// page's prompts ask from wherever they stand.
     internal bool IsSiteControls => Actions?.Cells.Any(cell => cell.IsSiteControls) == true;

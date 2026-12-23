@@ -41,13 +41,18 @@ internal sealed class LayoutGroupSpots(LayoutActions held, LayoutActions joining
 
     #region Actions - Offering
 
-    /// Every spot, once for each place it opens: where two ways open the same
-    /// one, the way that moves the others least, and the group's own split
-    /// before another.
+    /// Every spot, once for each place it opens, or for each side of the
+    /// others where several buttons are dragged into more than a run. Where
+    /// two ways open the same one, the way that keeps the dragged as they
+    /// stood, then the one that moves the others least, and then the group's
+    /// own split before another.
     public IReadOnlyList<LayoutGroupSpot> All() {
         if (joining.Cells.Count == 0 || total > LayoutActions.MaximumCells) return [];
         if (held.Cells.Count == 0) return [new(0, joining.IsGroup ? joining.Split : held.Split, 0.5, 0.5)];
-        return [.. Ways().GroupBy(way => (Math.Round(way.Spot.X, 3), Math.Round(way.Spot.Y, 3))).Select(ways => ways.MinBy(way => way.Travel).Spot)];
+        var bySide = joining.Cells.Count > 1 && LayoutCellArrangement.InRun(total, form, oneLine) is null;
+        double Place(double at) => bySide ? Math.Sign(Math.Round(at - 0.5, 3)) : Math.Round(at, 3);
+        return [.. Ways().GroupBy(way => (Place(way.Spot.X), Place(way.Spot.Y)))
+            .Select(ways => ways.OrderByDescending(way => way.Keeps).ThenBy(way => way.Travel).First().Spot)];
     }
 
     /// The spot nearest the point at `x` and `y`, from the group's leading
@@ -60,15 +65,18 @@ internal sealed class LayoutGroupSpots(LayoutActions held, LayoutActions joining
         return last is not null && nearest is not null && last.Distance(x, y) <= nearest.Distance(x, y) + Hold ? last : nearest;
     }
 
-    /// Each way the dragged may stand among the others, and how far those
-    /// move for it.
-    private IEnumerable<(LayoutGroupSpot Spot, double Travel)> Ways() {
+    /// Each way the dragged may stand among the others, whether it `Keeps`
+    /// them side by side or over one another as they stood, and how far the
+    /// others move for it.
+    private IEnumerable<(LayoutGroupSpot Spot, bool Keeps, double Travel)> Ways() {
+        static (int Across, int Down) Standing(IEnumerable<LayoutFrame> parts) =>
+            (parts.Select(part => part.X).Distinct().Count(), parts.Select(part => part.Y).Distinct().Count());
         foreach (var (split, grown) in Grown())
             for (var index = 0; index <= held.Cells.Count; index++)
                 if (Opens(grown, index)) {
                     var room = grown.Parts.Skip(index).Take(joining.Cells.Count).ToList();
                     yield return (new(index, split, room.Average(part => part.MidX), room.Average(part => part.MidY)),
-                        grown.Travel(standing, index, joining.Cells.Count));
+                        Standing(room) == Standing(joining.Parts), grown.Travel(standing, index, joining.Cells.Count));
                 }
     }
 
@@ -84,7 +92,7 @@ internal sealed class LayoutGroupSpots(LayoutActions held, LayoutActions joining
     /// two, what is dragged standing together wherever it can.
     private bool Opens(LayoutCellArrangement grown, int index) {
         var count = joining.Cells.Count;
-        if (grown.Continues(standing) && (count == 1 || !grown.StandsAs(LayoutCellArrangement.ThreeAcross) || oneLine)) return true;
+        if (grown.Continues(standing)) return true;
         if (!grown.StandsTogether(index, count)) return false;
         return total == LayoutActions.MaximumCells ? grown.IsStacked
             : grown.Divides(standing, index, count) && grown.Moves(standing, index, count) == 1;

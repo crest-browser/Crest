@@ -19,7 +19,7 @@ public sealed record AimLayoutGroup(LayoutPiece Piece, LayoutFrame Frame, Layout
     /// How far in from either end of the run a drop still goes beside the
     /// piece, and the most of the run that takes.
     private const double EndReach = 6;
-    private const double MostEndShare = 0.2;
+    private const double MostEndShare = 0.125;
 
     #endregion
 
