@@ -30,6 +30,7 @@ public sealed partial class BrowserCommand {
         shortcuts: Everywhere(Character("s", Command | Option)),
         searchTerms: "space manager arrange order move tabs folders between spaces board cards",
         supportedOn: platform => platform.SupportsSpaceManager, availableWhen: ShowingSpace,
+        shortTitle: "Space Manager", summary: "Lays every Space out over the window.", formerNames: ["spaceManager"],
         perform: run => {
             if (run.Window is { } window) run.CommitWindow(new PresentSpaceManager(window.Id, !window.ShowsSpaceManager));
         });
@@ -55,7 +56,7 @@ public sealed partial class BrowserCommand {
         perform: run => NumberedSelectionTarget.Space.Select(run, number),
         shortcuts: ElseOnWindows(Character(Digit(number), Control), Character(Digit(number), Option)),
         selects: NumberedSelectionTarget.Space, number: number,
-        offersInPalette: false, whenPageUsesKeys: ShortcutPreference.PreferCrest);
+        offersInPalette: false, whenPageUsesKeys: ShortcutPreference.PreferCrest, standsInLayout: false);
 
     #endregion
 }

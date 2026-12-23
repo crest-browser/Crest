@@ -10,7 +10,7 @@ public sealed partial class BrowserCommand {
 
     public static readonly BrowserCommand NewTab = new(Kinds.NewTab, name: "newTab", CommandSection.Tabs,
         title: "New Tab", symbol: "plus", shortcuts: Everywhere(Character("t", Command)), offersInPalette: false,
-        reservedFromPages: true, managesPalette: true,
+        reservedFromPages: true, managesPalette: true, summary: "Opens a new tab in this Space.",
         perform: run => run.Request(new OpenNewTabPalette()));
 
     public static readonly BrowserCommand CloseTabOrWindow = new(Kinds.CloseTabOrWindow, name: "closeTabOrWindow",
@@ -180,7 +180,8 @@ public sealed partial class BrowserCommand {
         title: "Select Tab %lld", symbol: "square.on.square",
         perform: run => NumberedSelectionTarget.Tab.Select(run, number),
         shortcuts: Everywhere(Character(Digit(number), Command)),
-        selects: NumberedSelectionTarget.Tab, number: number, offersInPalette: false, whenPageUsesKeys: ShortcutPreference.UseBoth);
+        selects: NumberedSelectionTarget.Tab, number: number, offersInPalette: false, whenPageUsesKeys: ShortcutPreference.UseBoth,
+        standsInLayout: false);
 
     /// Closes the shown tab as its section closes one, or requests
     /// `CloseHostWindow` when `TabDismissalAction` says only the window is left

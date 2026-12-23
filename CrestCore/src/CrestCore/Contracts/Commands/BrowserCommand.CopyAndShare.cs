@@ -9,7 +9,8 @@ public sealed partial class BrowserCommand {
         title: "Copy Page Link", symbol: "link", shortcuts: Everywhere(Character("c", Command | Shift)),
         searchTerms: "copy url address clipboard", whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
         availableWhen: (_, page) => page?.HasDocument ?? true,
-        formerNames: ["copyLink"],
+        shortTitle: "Copy Link", summary: "Copies the page’s link, cleaned of trackers.",
+        button: new(CommandButtonView.Plain, ShowsWithSite: true, GivesWayWhenNarrow: true), formerNames: ["copyLink"],
         perform: run => {
             if (run.CommandPage?.CopiedLink(run) is { } link) run.Request(new CopyLinkUrls([link]));
         });
@@ -47,7 +48,7 @@ public sealed partial class BrowserCommand {
         title: "Share Page", symbol: "square.and.arrow.up", menuTitle: "Share…",
         actsOnPage: true,
         availableWhen: (_, page) => page?.HasDocument ?? true,
-        formerNames: ["share"],
+        shortTitle: "Share", summary: "Shares the page’s link, cleaned of trackers.", formerNames: ["share"],
         perform: run => {
             if (run.CommandPage is { } page && page.CopiedLink(run) is { } link) run.Request(new ShareHostPage(page.Id, link));
         });

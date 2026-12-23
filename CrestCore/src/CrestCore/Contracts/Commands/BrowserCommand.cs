@@ -19,13 +19,14 @@ internal sealed record CommandPageToggle(string ActionTitle, string Symbol, bool
 /// on each platform, which platform capability offers it, the engine
 /// capability its whole feature needs, when a window and page can run it, what
 /// performing it does, who answers its keys while a focused page uses them
-/// too, and, for a numbered command, what it selects. Persisted shortcut
-/// overrides are keyed by `Name`, so a name never changes. Making a command
-/// registers it. `All` holds them by section, in the order the section's file
-/// declares them, which is the order the settings list shows, so a section
-/// keeps to one file and an index in `All` means something only within one
-/// build. Each command that `OffersInShortcuts` sits in one group of one
-/// `ShortcutMenu`, which is where the menu bar shows it.
+/// too, how it stands in a window's chrome as a button, and, for a numbered
+/// command, what it selects. Persisted shortcut overrides are keyed by `Name`,
+/// and stored layouts name their buttons by it, so a name never changes.
+/// Making a command registers it. `All` holds them by section, in the order
+/// the section's file declares them, which is the order the settings list
+/// shows, so a section keeps to one file and an index in `All` means something
+/// only within one build. Each command that `OffersInShortcuts` sits in one
+/// group of one `ShortcutMenu`, which is where the menu bar shows it.
 public sealed partial class BrowserCommand {
     #region Types
 
@@ -133,7 +134,8 @@ public sealed partial class BrowserCommand {
     /// The spelling the device store keys the person's choice for the command by.
     public string Name { get; }
 
-    /// Other names it was stored under, such as Site Controls' `pinTab`.
+    /// Other names it was stored under, such as Site Controls' `pinTab` or a
+    /// layout's `sidebarButton`.
     internal IReadOnlyList<string> FormerNames { get; }
 
     public CommandSection Section { get; }
@@ -142,6 +144,16 @@ public sealed partial class BrowserCommand {
     /// A numbered command's title carries its number.
     [Localized(Argument = nameof(Number))]
     public string Title { get; }
+
+    /// What its button's tile and settings call the command where the title
+    /// says more than a tile needs, or null where they call it by its title.
+    [Localized]
+    public string? ShortTitle { get; }
+
+    /// What the command does, in a sentence, where its title leaves something
+    /// unsaid.
+    [Localized]
+    public string? Summary { get; }
 
     /// More words a search for the command should match, beyond its title and
     /// section.
@@ -190,6 +202,11 @@ public sealed partial class BrowserCommand {
     /// one before it in its group while Option is held. Its keys are that
     /// command's with Option added, unless a person chose others.
     public bool IsOptionAlternate { get; }
+
+    /// How the command stands in a window's chrome as a button, or null for
+    /// one that never does: a numbered one, and the two halves of Reload or
+    /// Stop, which stands for both.
+    public CommandButton? Button { get; }
 
     /// Whether the command always runs before a page with focus sees its keys,
     /// whatever a person prefers. Opening, closing and switching tabs and
@@ -263,12 +280,15 @@ public sealed partial class BrowserCommand {
         bool actsOnPage = false, bool managesPalette = false, bool waitsInPaletteUntilAvailable = false,
         AdjacentDirection? recentTabDirection = null, bool runsWithoutWindow = false,
         Func<DevicePlatform, CommandPageFacts?, Page?, CommandPageToggle?>? pageToggle = null,
-        AdjacentDirection? spaceDirection = null, IReadOnlyList<string>? formerNames = null) {
+        AdjacentDirection? spaceDirection = null, IReadOnlyList<string>? formerNames = null, string? shortTitle = null,
+        string? summary = null, CommandButton? button = null, bool standsInLayout = true) {
         Kind = kind;
         Name = name;
         FormerNames = formerNames ?? [];
         Section = section;
         Title = title;
+        ShortTitle = shortTitle;
+        Summary = summary;
         SearchTerms = searchTerms;
         MenuTitle = menuTitle;
         Symbol = symbol;
@@ -280,6 +300,7 @@ public sealed partial class BrowserCommand {
         OffersInPalette = offersInPalette;
         OffersInShortcuts = offersInShortcuts;
         IsOptionAlternate = optionAlternate;
+        Button = standsInLayout ? button ?? CommandButton.Plain : null;
         IsReservedFromPages = reservedFromPages;
         DefaultPreference = reservedFromPages ? ShortcutPreference.PreferCrest : whenPageUsesKeys ?? ShortcutPreference.PreferWebsite;
         ActsOnPage = actsOnPage;

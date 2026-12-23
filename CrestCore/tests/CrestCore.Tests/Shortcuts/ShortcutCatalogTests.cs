@@ -27,15 +27,17 @@ public sealed class ShortcutCatalogTests {
         "showSiteControls", "toggleLibrary", "listExtensions"
     ];
 
-    /// The names Site Controls stored the actions on top under, and the command
-    /// each one finds.
+    /// The names Site Controls stored the actions on top under, and a layout
+    /// its buttons, and the command each one finds.
     private static readonly (string Former, string Name)[] FormerNames = [
         ("copyLink", "copyPageLink"), ("copyLinkAsMarkdown", "copyPageLinkAsMarkdown"), ("copyTitle", "copyPageTitle"),
         ("showQRCode", "showPageQRCode"), ("share", "sharePage"), ("print", "printPage"), ("pinTab", "toggleSelectedTabPinned"),
         ("saveTab", "toggleSelectedTabSaved"), ("openInPrivateWindow", "openPageInPrivateWindow"),
         ("reloadIgnoringCache", "reloadFromOrigin"), ("showTranslationControls", "toggleTranslationToolbar"),
         ("downloads", "showDownloads"), ("clearCookies", "clearSiteCookies"), ("clearCache", "clearSiteCache"),
-        ("showDeveloperToolbar", "toggleDeveloperToolbar")
+        ("showDeveloperToolbar", "toggleDeveloperToolbar"), ("reload", "reloadOrStop"), ("sidebarButton", "toggleSidebar"),
+        ("siteControls", "showSiteControls"), ("library", "toggleLibrary"), ("spaceManager", "showSpaces"),
+        ("archive", "showArchive"), ("history", "showHistory"), ("extensions", "listExtensions")
     ];
 
     private static readonly IReadOnlyList<BrowserCommand> Offered = BrowserCommand.All;
@@ -53,8 +55,8 @@ public sealed class ShortcutCatalogTests {
         "f15", "f16", "f17", "f18", "f19", "f20"
     ], ShortcutSpecialKey.All.Select(key => key.Name));
 
-    /// Every name that ever shipped, in a stored shortcut or on the row on top
-    /// of Site Controls, still finds its command.
+    /// Every name that ever shipped, in a stored shortcut, on the row on top
+    /// of Site Controls or in a layout, still finds its command.
     [Fact]
     public void EveryNameThatEverShippedStillFindsItsCommand() {
         Assert.Equal(Commands.Order(StringComparer.Ordinal), BrowserCommand.All.Select(command => command.Name).Order(StringComparer.Ordinal));

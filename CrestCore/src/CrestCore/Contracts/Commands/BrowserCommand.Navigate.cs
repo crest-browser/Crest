@@ -9,36 +9,40 @@ public sealed partial class BrowserCommand {
 
     // Windows goes back and forward with Alt and an arrow, as its browsers do.
     public static readonly BrowserCommand Back = new(Kinds.Back, name: "back", CommandSection.Navigate, title: "Back",
-        symbol: "chevron.backward",
+        symbol: "chevron.backward", summary: "Goes back to the page before.",
+        button: new(CommandButtonView.HistoryStep, FoldPriority: 11),
         shortcuts: ElseOnWindows(Character("[", Command), Special(ShortcutSpecialKey.LeftArrow, Option)),
         actsOnPage: true,
         perform: PageHistoryDirection.Back.Step);
 
     public static readonly BrowserCommand Forward = new(Kinds.Forward, name: "forward", CommandSection.Navigate,
-        title: "Forward", symbol: "chevron.forward",
+        title: "Forward", symbol: "chevron.forward", summary: "Goes forward to the page after.",
+        button: new(CommandButtonView.HistoryStep, FoldPriority: 10),
         shortcuts: ElseOnWindows(Character("]", Command), Special(ShortcutSpecialKey.RightArrow, Option)),
         actsOnPage: true,
         perform: PageHistoryDirection.Forward.Step);
 
     public static readonly BrowserCommand ReloadPage = new(Kinds.ReloadPage, name: "reloadPage", CommandSection.Navigate,
         title: "Reload Page", symbol: "arrow.clockwise", shortcuts: Everywhere(Character("r", Command)),
-        availableWhen: ShowingWebPage, actsOnPage: true,
+        availableWhen: ShowingWebPage, actsOnPage: true, standsInLayout: false,
         perform: run => {
             if (run.CommandPageId is { } pageId) run.Request(new ReloadHostPage(pageId));
         });
 
     public static readonly BrowserCommand StopLoading = new(Kinds.StopLoading, name: "stopLoading", CommandSection.Navigate,
         title: "Stop Loading", symbol: "xmark.circle", shortcuts: Everywhere(Character(".", Command)),
-        actsOnPage: true,
+        actsOnPage: true, standsInLayout: false,
         perform: run => {
             if (run.CommandPage is { Live.IsLoading: true } page) run.Request(new StopHostPage(page.Id));
         });
 
-    // One button does both, so it reads and acts as whichever the page needs.
+    // One button does both, so it reads and acts as whichever the page needs,
+    // and neither of the two stands in a layout beside it.
     public static readonly BrowserCommand ReloadOrStop = new(Kinds.ReloadOrStop, name: "reloadOrStop",
         CommandSection.Navigate, title: "Reload or Stop", symbol: "arrow.clockwise", offersInPalette: false,
         offersInShortcuts: false, supportedOn: platform => platform.SupportsLayoutEditor, availableWhen: ShowingWebPage,
-        actsOnPage: true,
+        actsOnPage: true, shortTitle: "Reload", summary: "Loads the page again, or stops it loading.",
+        button: new(CommandButtonView.Reload, FoldPriority: 3), formerNames: ["reload"],
         perform: run => (run.CommandPage is { Live.IsLoading: true } ? StopLoading : ReloadPage).Perform(run));
 
     public static readonly BrowserCommand ReloadFromOrigin = new(Kinds.ReloadFromOrigin, name: "reloadFromOrigin",

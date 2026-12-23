@@ -10,6 +10,8 @@ public sealed partial class BrowserCommand {
         CommandSection.Extensions, title: "Extensions", symbol: "puzzlepiece.extension",
         requiredCapability: EngineCapability.Extensions, offersInPalette: false, offersInShortcuts: false,
         supportedOn: platform => platform.SupportsLayoutEditor, availableWhen: ShowingSpace, actsOnPage: true,
+        summary: "Lists this Space’s extensions, to run, pin and manage them.",
+        button: new(CommandButtonView.Extensions), formerNames: ["extensions"],
         perform: run => {
             if (!run.IsShownSpaceLocked && run.CommandPageId is { } pageId) run.Request(new PresentExtensions(pageId));
         });

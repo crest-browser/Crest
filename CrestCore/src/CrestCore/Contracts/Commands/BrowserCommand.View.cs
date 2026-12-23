@@ -9,6 +9,9 @@ public sealed partial class BrowserCommand {
         CommandSection.View, title: "Show or Hide Sidebar", symbol: "sidebar.left",
         shortcuts: Everywhere(Character("s", Command)), menuTitle: "Toggle Sidebar", paletteRest: 5,
         whenPageUsesKeys: ShortcutPreference.UseBoth,
+        shortTitle: "Sidebar Button", summary: "Shows or hides the sidebar, as ⌘S does.",
+        button: new(CommandButtonView.Plain, FoldPriority: 1, TrailingSymbol: "sidebar.right", KeepsWindowCorner: true),
+        formerNames: ["sidebarButton"],
         perform: run => run.Request(new ToggleSidebar()));
 
     /// Hides every side and bar of one window until the pointer reaches its
