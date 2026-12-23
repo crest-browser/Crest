@@ -75,7 +75,7 @@ export class CrestLayerFill extends EditedFill {
     // #region Actions - Editing
 
     public commit(fill: ColorFill): void {
-        this.editor.editDragging(CrestLayerFillEdit({ layer: this.layer, fill }));
+        this.editor.editDragging(CrestLayerFillEdit({ layer: this.layer, fill }), this.layer);
     }
 
     public changeTexture(): void {
