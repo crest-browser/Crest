@@ -8,6 +8,7 @@ struct BrowserGettingStartedPracticeWindow: View {
     @Bindable var practice: BrowserGettingStartedPractice
     let showsSplit: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserShortcuts) private var shortcuts
 
     private var capabilities: BrowserInteractionCapabilities {
         BrowserInteractionCapabilities(
@@ -154,8 +155,7 @@ struct BrowserGettingStartedPracticeWindow: View {
                 HStack(spacing: 8) { moveButtons(tab) }
                 VStack(alignment: .leading, spacing: 8) { moveButtons(tab) }
             }
-            Text("⇧⌘← / → moves the focused card.")
-                .font(CrestTypography.sans(12)).foregroundStyle(.secondary)
+            keysNote([.moveSplitCardLeft, .moveSplitCardRight]) { "\($0) moves the focused card." }
         } else {
             Image(systemName: "cursorarrow")
                 .font(.system(size: 32, weight: .light)).foregroundStyle(CrestBrandPalette.sky)
@@ -165,14 +165,25 @@ struct BrowserGettingStartedPracticeWindow: View {
                 .fixedSize(horizontal: false, vertical: true)
             Button("Focus this card", systemImage: "cursorarrow.click") { practice.browser.selectTab(tab.id) }
                 .buttonStyle(.crestSecondary)
-            Text("⌃⌘← / → focuses the previous or next card.")
-                .font(CrestTypography.sans(12)).foregroundStyle(.secondary)
+            keysNote([.focusPreviousSplitCard, .focusNextSplitCard]) { "\($0) focuses the previous or next card." }
             Divider()
             Text(
                 "To focus by hovering, enable Focus Follows Mouse in Split View in Settings → General. Shortcuts can also be changed in Settings."
             )
             .font(CrestTypography.sans(12)).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// What the keys `commands` have now do together; nothing once none has
+    /// any.
+    @ViewBuilder private func keysNote(
+        _ commands: [BrowserCommand], _ note: (String) -> LocalizedStringKey
+    ) -> some View {
+        let keys = commands.compactMap { shortcuts?.shortcut(for: $0)?.displayString }
+        if !keys.isEmpty {
+            Text(note(keys.joined(separator: " / ")))
+                .font(CrestTypography.sans(12)).foregroundStyle(.secondary)
         }
     }
 

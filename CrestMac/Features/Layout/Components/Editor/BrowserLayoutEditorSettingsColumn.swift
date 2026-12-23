@@ -360,7 +360,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
             } else if staysShown {
                 "Not while a corner beside it holds its own pieces."
             } else {
-                "Goes when the Sidebar Button or ⌘S hides the sidebar."
+                "Goes when the Sidebar Button hides the sidebar."
             }
         return option(
             "Hide with Sidebar", note: note,
