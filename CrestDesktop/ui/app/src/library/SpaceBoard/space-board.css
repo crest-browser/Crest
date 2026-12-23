@@ -71,24 +71,6 @@
     font: var(--crest-type-label);
 }
 
-/* CrestButtonStyle's regular pills. */
-.space-board-bar .crest-capsule-button {
-    gap: 6px;
-    min-height: 34px;
-    padding: 0 16px;
-    color: inherit;
-    font: var(--crest-type-button-title);
-}
-
-.space-board-bar .crest-capsule-button.primary {
-    padding-inline: 18px;
-    color: white;
-}
-
-.space-board-bar .crest-capsule-button:disabled {
-    opacity: var(--crest-opacity-disabled-control);
-}
-
 .space-board-body {
     position: absolute;
     inset: 0;

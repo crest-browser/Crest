@@ -59,6 +59,24 @@
     --button-fill: 16%;
 }
 
+/* CrestButtonStyle's regular pills. */
+:is(.space-board-bar, .space-access) .crest-capsule-button {
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 16px;
+    color: inherit;
+    font: var(--crest-type-button-title);
+}
+
+:is(.space-board-bar, .space-access) .crest-capsule-button.primary {
+    padding-inline: 18px;
+    color: white;
+}
+
+:is(.space-board-bar, .space-access) .crest-capsule-button:disabled {
+    opacity: var(--crest-opacity-disabled-control);
+}
+
 @media (prefers-reduced-motion: reduce) {
     :is(.crest-capsule-button, .setup-button) {
         transition: none;
