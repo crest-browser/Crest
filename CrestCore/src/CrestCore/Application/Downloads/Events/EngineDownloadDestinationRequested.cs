@@ -16,7 +16,7 @@ public sealed record EngineDownloadDestinationRequested(Guid PromptId, EngineDow
 
     /// Judges the download's risk, then asks where its file goes, or first
     /// whether to go on with it when the person must confirm it.
-    internal override void Apply(EngineDownloads engineDownloads, Engine engine, EngineDownloadTurn turn) {
+    internal override void Apply(EngineDownloads engineDownloads, Engine engine, CoreTurn turn) {
         if (engineDownloads.Track(engine, Download, turn.Changes, turn.Now) is not { IsLive: true } download
             || engineDownloads.SpaceOf(Download) is not { } space) {
             turn.Issue(engine, new SettleDownloadDestination(PromptId, Path: null));

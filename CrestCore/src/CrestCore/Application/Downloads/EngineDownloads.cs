@@ -5,14 +5,6 @@ using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
-#region Types
-
-/// What one engine download report needs: where it publishes what it changed,
-/// where it hands the engine commands it causes, and the time it happens at.
-internal sealed record EngineDownloadTurn(ChangeFeed Changes, Action<Engine, EngineCommand> Issue, DateTimeOffset Now);
-
-#endregion
-
 /// The downloads engines run, in the core's download ledger. Each belongs to
 /// the Space its page lives in, or else the one Space its profile belongs to; a
 /// download no Space the person may see can hold is cancelled. The core judges
@@ -99,7 +91,7 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     #region Actions - Reports
 
     /// Applies what `engine` reported about one of its downloads.
-    public void Report(EngineDownloadEvent report, Engine engine, EngineDownloadTurn turn) => report.Apply(this, engine, turn);
+    public void Report(EngineDownloadEvent report, Engine engine, CoreTurn turn) => report.Apply(this, engine, turn);
 
     /// Asks where the file `requested` is about goes, for Space `space`. Its
     /// window describes it as the platform's own chooser, which asks the
