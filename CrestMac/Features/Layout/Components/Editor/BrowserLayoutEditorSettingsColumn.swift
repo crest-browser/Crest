@@ -429,7 +429,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
         Button {
             session.selected = nil
         } label: {
-            Label("This Layout", systemImage: "chevron.left")
+            Label("This Layout", systemImage: "chevron.backward")
                 .labelStyle(.iconOnly)
                 .font(.system(size: 15, weight: .semibold))
         }
@@ -596,7 +596,7 @@ private struct BrowserLayoutEditorRegionRow: View {
                 Spacer(minLength: CrestSpacing.small)
                 Text(readout)
                     .foregroundStyle(.secondary)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
