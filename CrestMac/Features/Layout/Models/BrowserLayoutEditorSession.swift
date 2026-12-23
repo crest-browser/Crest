@@ -402,10 +402,10 @@ final class BrowserLayoutEditorSession {
         pointerMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp]) {
             [weak self] event in
             MainActor.assumeIsolated {
-                guard let self, self.drag != nil, let point = self.point(of: event) else { return }
+                guard let self, let point = self.point(of: event) else { return }
                 if event.type == .leftMouseUp {
                     self.release(at: point, over: self.target(at: point))
-                } else {
+                } else if self.drag != nil {
                     self.move(to: point, over: self.target(at: point))
                 }
             }
@@ -436,9 +436,9 @@ final class BrowserLayoutEditorSession {
     }
 
     /// Ends the drag where it began, as Escape does. A drag cancelled with
-    /// the button still down stays cancelled until it is released.
+    /// the button still down stays cancelled until it is released, which the
+    /// session goes on listening for.
     func cancelDrag() {
-        stopFollowingPointer()
         guard let drag else { return }
         self.drag = nil
         aim = nil
