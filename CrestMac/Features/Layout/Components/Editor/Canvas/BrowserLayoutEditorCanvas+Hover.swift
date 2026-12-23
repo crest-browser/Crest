@@ -124,30 +124,42 @@ extension BrowserLayoutEditorCanvas {
             .compactMap { self.measure?.frames.placement(of: $0) }.first { $0.piece.isGroup }
     }
 
-    /// Where the group's grip draws: outside the ring round it, over its top
-    /// edge beside the remove badge, or under its bottom one where the window
-    /// ends above it. It never stands over a button.
+    /// Where the group's grip draws: on the line of the ring round it, as a
+    /// piece's grabbers do, over its top edge beside the remove badge, or its
+    /// bottom one where the window ends above it. Down a rail, whose pieces
+    /// stand too close for one between them, it runs down the edge toward the
+    /// page, below the badge. It never stands over a button.
     private var moveGripFrame: CGRect? {
         guard let group = movedPlacement else { return nil }
         let frame = group.frame
-        let thickness = BrowserLayoutEditorGrabber.hoverThickness
         let ring = Self.ring(of: group)
-        let isAbove = ring.minY - thickness >= 0
-        let room =
-            frame.width
-            - (isAbove ? BrowserLayoutEditorRemoveBadge.size - Self.badgeReach + Self.handleClearance : 0)
-        let length = min(Self.moveGripLength, room - 2 * Self.handleClearance)
+        let thickness = BrowserLayoutEditorGrabber.hoverThickness
+        let clearance = Self.handleClearance
+        let badge = BrowserLayoutEditorRemoveBadge.size - Self.badgeReach + clearance
+        if group.form.isRail {
+            let length = min(Self.moveGripLength, frame.height - badge - 2 * clearance)
+            return CGRect(
+                x: (frame.midX < width / 2 ? ring.maxX : ring.minX) - thickness / 2,
+                y: max(frame.midY - length / 2, frame.minY + badge + clearance), width: thickness, height: length)
+        }
+        let isAbove = ring.minY - thickness / 2 >= 0
+        let room = frame.width - (isAbove ? badge : 0)
+        let length = min(Self.moveGripLength, room - 2 * clearance)
         return CGRect(
-            x: min(frame.midX - length / 2, frame.minX + room - Self.handleClearance - length),
-            y: isAbove ? ring.minY - thickness : ring.maxY, width: length, height: thickness)
+            x: min(frame.midX - length / 2, frame.minX + room - clearance - length),
+            y: (isAbove ? ring.minY : ring.maxY) - thickness / 2, width: length, height: thickness)
     }
 
     /// Where a press takes the group's grip: round it, and as far as the group's
     /// edge, so the pointer reaches it without leaving the group.
     var moveRect: CGRect? {
-        guard let group = movedPlacement?.frame, let grip = moveGripFrame else { return nil }
-        let reach = grip.insetBy(dx: -Self.moveGripReach, dy: -Self.moveGripReach)
-        let (top, bottom) = grip.midY < group.midY ? (reach.minY, group.minY) : (group.maxY, reach.maxY)
+        guard let group = movedPlacement, let grip = moveGripFrame else { return nil }
+        let (frame, reach) = (group.frame, grip.insetBy(dx: -Self.moveGripReach, dy: -Self.moveGripReach))
+        if group.form.isRail {
+            let (start, end) = grip.midX < frame.midX ? (reach.minX, frame.minX) : (frame.maxX, reach.maxX)
+            return CGRect(x: start, y: reach.minY, width: end - start, height: reach.height)
+        }
+        let (top, bottom) = grip.midY < frame.midY ? (reach.minY, frame.minY) : (frame.maxY, reach.maxY)
         return CGRect(x: reach.minX, y: top, width: reach.width, height: bottom - top)
     }
 
@@ -163,7 +175,8 @@ extension BrowserLayoutEditorCanvas {
             return
         }
         let content = BrowserLayoutEditorGrabber(
-            isVertical: false, length: frame.width, isHovered: isMoveHovered, isHeld: false)
+            isVertical: frame.height > frame.width, length: max(frame.width, frame.height), isHovered: isMoveHovered,
+            isHeld: false)
         let grip = moveGrip ?? host(content)
         moveGrip = grip
         grip.rootView = content
