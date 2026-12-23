@@ -16,28 +16,6 @@ struct BrowserNewPasswordPresentation: Identifiable, Equatable {
     let assignment: BrowserSpaceRuntimeAssignment
 }
 
-/// The order Settings lists a Space's saved passwords in.
-struct BrowserPasswordSortOrder: Hashable, Identifiable, Sendable {
-    static let name = BrowserPasswordSortOrder(id: "name", title: "Name") { $0.precedesInSettings($1) }
-    static let site = BrowserPasswordSortOrder(id: "site", title: "Website") {
-        $0.origin.host.localizedStandardCompare($1.origin.host) == .orderedAscending
-    }
-    static let lastUsed = BrowserPasswordSortOrder(id: "lastUsed", title: "Last Used") {
-        ($0.lastUsedAt ?? .distantPast) > ($1.lastUsedAt ?? .distantPast)
-    }
-    static let changed = BrowserPasswordSortOrder(id: "changed", title: "Last Changed") {
-        ($0.passwordChangedAt ?? $0.updatedAt) > ($1.passwordChangedAt ?? $1.updatedAt)
-    }
-    static let all = [name, site, lastUsed, changed]
-
-    let id: String
-    let title: LocalizedStringResource
-    let precedes: @Sendable (CredentialDescriptor, CredentialDescriptor) -> Bool
-
-    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
-    func hash(into hasher: inout Hasher) { hasher.combine(id) }
-}
-
 /// Shared Space password preferences and manager, configured by each platform's layout.
 /// `header` heads the pane where Autofill shows it, with its Space picker and
 /// the choice of what to show.
@@ -74,7 +52,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
     @State private var selectedCredentialIDs: Set<UUID> = []
     @State private var confirmsSelectionDeletion = false
     @State private var confirmsUnreadableRemoval = false
-    @State private var sortOrder = BrowserPasswordSortOrder.name
+    @State private var sortOrder = PasswordSort.byName
     /// The concern the list shows only the logins with, or nil for all.
     @State private var concernFilter: PasswordConcern?
     /// Whether the list shows only the logins that make one-time codes.
@@ -116,6 +94,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
                 accessController: spaceAccess
             )
         }
+        .task(id: listRequest) { await credentials.list(listRequest) }
         .onChange(of: credentialLoadRequest, initial: true) { previous, request in
             if previous.assignment != request.assignment
                 || !request.canRevealSpaceData
@@ -284,7 +263,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
                 }
 
                 if layout.showsSavedPasswords {
-                    let descriptors = filteredDescriptors
+                    let descriptors = shownDescriptors
                     let totalCount = credentials.descriptors.count
                     Section {
                         listBar(space: space)
@@ -309,7 +288,9 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
                         Text("Saved passwords")
                     } footer: {
                         if totalCount > 0 {
-                            Text(passwordCountLabel(visibleCount: descriptors.count, totalCount: totalCount))
+                            // While the passwords load, none is hidden by a search or filter.
+                            let visibleCount = credentials.isLoading ? totalCount : descriptors.count
+                            Text(passwordCountLabel(visibleCount: visibleCount, totalCount: totalCount))
                                 .crestFormFootnote()
                         }
                     }
@@ -348,7 +329,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
                 .accessibilityIdentifier("saved-password-search")
             Menu {
                 Picker("Sort By", selection: $sortOrder) {
-                    ForEach(BrowserPasswordSortOrder.all) { order in
+                    ForEach(PasswordSort.all, id: \.self) { order in
                         Text(order.title).tag(order)
                     }
                 }
@@ -550,8 +531,9 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
         } else if descriptors.isEmpty {
             // Passwords that can't be read have their own row, so the Space
             // isn't called empty above it.
-            if !searchText.isEmpty || credentials.unreadableCount == 0 {
-                Text(searchText.isEmpty ? "No saved passwords" : "No matches")
+            let isSearch = !credentials.answeredRequest.search.isEmpty
+            if isSearch || credentials.unreadableCount == 0 {
+                Text(isSearch ? "No matches" : "No saved passwords")
                     .foregroundStyle(.secondary)
             }
         } else {
@@ -605,13 +587,14 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
         return browser.spaceModel(selectedSpaceID)
     }
 
-    private var filteredDescriptors: [CredentialDescriptor] {
-        credentials.descriptors(matching: searchText)
-            .filter { descriptor in
-                concernFilter.map { credentials.health[descriptor.id]?.concerns.contains($0) == true } ?? true
-            }
-            .filter { !showsOnlyCodes || credentials.extras[$0.id]?.hasCode == true }
-            .sorted(by: sortOrder.precedes)
+    private var listRequest: BrowserPasswordListRequest {
+        BrowserPasswordListRequest(search: searchText, sort: sortOrder, concern: concernFilter)
+    }
+
+    /// The logins the list shows: those the core answered, or of them only
+    /// the ones that make codes.
+    private var shownDescriptors: [CredentialDescriptor] {
+        credentials.listedDescriptors.filter { !showsOnlyCodes || credentials.extras[$0.id]?.hasCode == true }
     }
 
     /// The Spaces a selection can move to: every other one this window may open.

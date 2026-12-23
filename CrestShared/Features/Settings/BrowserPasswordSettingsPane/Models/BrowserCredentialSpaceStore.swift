@@ -1,5 +1,15 @@
 import SwiftUI
 
+// MARK: - Types
+
+/// What the list of saved passwords is asked to show, and in what order.
+struct BrowserPasswordListRequest: Equatable {
+    var search = ""
+    var sort = PasswordSort.byName
+    /// The concern the list shows only the logins with, or nil for all.
+    var concern: PasswordConcern?
+}
+
 /// The Space-scoped credential work both shells were doing twice.
 ///
 /// Reading a Space's Keychain descriptors, deleting one, turning iCloud
@@ -21,6 +31,14 @@ final class BrowserCredentialSpaceStore {
     /// The notes of the logins that keep some, read so a search finds them.
     /// They never show here; the editor shows them after authentication.
     @ObservationIgnored private var notes: [UUID: String] = [:]
+    /// What the list was asked to show, and the request `listedIDs` answers,
+    /// which is an earlier one while the core works out the latest.
+    @ObservationIgnored private var request = BrowserPasswordListRequest()
+    private(set) var answeredRequest = BrowserPasswordListRequest()
+    private var listedIDs: [UUID] = []
+    /// Counts the questions about the list, so only the latest one's answer
+    /// is kept.
+    @ObservationIgnored private var listQuestion = 0
     /// How many of the Space's saved passwords no longer read back, which
     /// `descriptors` leaves out.
     private(set) var unreadableCount = 0
@@ -47,16 +65,35 @@ final class BrowserCredentialSpaceStore {
         self.browser = browser
     }
 
-    /// The descriptors that match a query, over the fields both shells
-    /// searched and the logins' notes.
-    func descriptors(matching query: String) -> [CredentialDescriptor] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let matches = Set(descriptors.matching(query).map(\.id))
-        return descriptors.filter {
-            matches.contains($0.id)
-                || !trimmed.isEmpty && notes[$0.id]?.localizedCaseInsensitiveContains(trimmed) == true
-                || !trimmed.isEmpty && $0.sites.contains { $0.description.localizedCaseInsensitiveContains(trimmed) }
-        }
+    /// The logins the core last answered that the list shows, in its order.
+    var listedDescriptors: [CredentialDescriptor] {
+        let known = Dictionary(descriptors.map { ($0.id, $0) }) { first, _ in first }
+        return listedIDs.compactMap { known[$0] }
+    }
+
+    /// Shows what `request` asks for.
+    func list(_ request: BrowserPasswordListRequest) async {
+        self.request = request
+        await orderList()
+    }
+
+    /// Has the core search and order the logins. Their notes cross only for
+    /// the question. An answer that comes after another question, or after the
+    /// list was cleared, is dropped.
+    private func orderList() async {
+        listQuestion += 1
+        let question = listQuestion
+        let request = self.request
+        let query = PasswordListOrder(
+            entries: descriptors.map {
+                ListedPassword($0, notes: notes[$0.id], concerns: health[$0.id]?.concerns ?? [])
+            },
+            search: request.search, sort: request.sort, concern: request.concern)
+        let core = browser.core
+        let answer = await Task.detached(priority: .userInitiated) { try? core.query(query) }.value
+        guard question == listQuestion, let answer else { return }
+        listedIDs = answer.ids
+        answeredRequest = request
     }
 
     func isDeleting(_ descriptor: CredentialDescriptor) -> Bool {
@@ -93,6 +130,7 @@ final class BrowserCredentialSpaceStore {
             extras = inventory.extras
             await readNotes(in: spaceID, accessController: accessController)
             await checkHealth(in: spaceID, accessController: accessController)
+            await orderList()
         } catch {
             guard !Task.isCancelled,
                 unlockedSpace(spaceID, accessController: accessController) != nil
@@ -151,6 +189,8 @@ final class BrowserCredentialSpaceStore {
         health = [:]
         extras = [:]
         notes = [:]
+        listedIDs = []
+        listQuestion += 1
         unreadableCount = 0
         deletingCredentialIDs = []
         errorMessage = nil
