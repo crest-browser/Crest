@@ -34,6 +34,11 @@ internal sealed class DownloadRules {
     /// saved, which the Mac's download panel and Windows' Save dialog then ask.
     internal bool AsksWhereToSave { get; }
 
+    /// Whether a finished download is announced only in the windows that show
+    /// a Space of its profile. True on Windows, where a notice belongs to its
+    /// window; the Apple apps announce it once for the whole app.
+    internal bool AnnouncesInWindowsOnItsSpace { get; }
+
     #endregion
 
     #region Constructors
@@ -45,13 +50,15 @@ internal sealed class DownloadRules {
         bool requiresDestinationFilename,
         bool answersDestinationsAcrossSpaces,
         bool requiresOwningWindowToCancelWhenPrompted,
-        bool asksWhereToSave) {
+        bool asksWhereToSave,
+        bool announcesInWindowsOnItsSpace) {
         ByteSizeStyle = byteSizeStyle;
         Marking = marking;
         RequiresDestinationFilename = requiresDestinationFilename;
         AnswersDestinationsAcrossSpaces = answersDestinationsAcrossSpaces;
         RequiresOwningWindowToCancelWhenPrompted = requiresOwningWindowToCancelWhenPrompted;
         AsksWhereToSave = asksWhereToSave;
+        AnnouncesInWindowsOnItsSpace = announcesInWindowsOnItsSpace;
     }
 
     #endregion

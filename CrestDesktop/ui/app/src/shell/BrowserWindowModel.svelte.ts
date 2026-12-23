@@ -18,6 +18,7 @@ import type { TabPictures } from "../switcher/TabPictures";
 import { ReleasePages } from "../updates/ReleasePages";
 import { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import { WindowClipboard } from "../WindowClipboard";
+import { WindowNotices } from "../WindowNotices";
 import { ClearUndo } from "./ClearUndo";
 import { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
@@ -238,18 +239,6 @@ export class BrowserWindowModel implements CardHost {
         return this.projection.spaces;
     }
 
-    /** The visible profile whose completed files can be named in a notice. */
-    public get downloadNoticeProfileId(): string | null {
-        const shown = this.projection.space;
-        if (!shown || this.isPrivate) return null;
-        const spaces = [...this.session.state.workspaces.values()]
-            .filter((workspace) => !workspace.kind.isPrivate)
-            .flatMap((workspace) => [...workspace.spaces.values()]);
-        return spaces.some((space) => space.profileId === shown.profileId && this.projection.isLocked(space))
-            ? null
-            : shown.profileId;
-    }
-
     /** Downloads from the core read model, which drive the flights. */
     public get liveDownloads(): Session["core"]["state"]["downloads"] {
         return this.session.state.downloads;
@@ -292,6 +281,17 @@ export class BrowserWindowModel implements CardHost {
         const projection = new WindowSpaceState(source, opened, contents, spaceQuestions, processFailures);
         this.pagePlacement = new WindowPagePlacement(projection);
         new WindowPictureInPicture(projection);
+        // What says a file finished goes once the window leaves the file's Space, or that Space locks.
+        const namedProfileId = $derived.by(() => {
+            const profileId = projection.space?.profileId;
+            return profileId && !downloads.isLocked(profileId) ? profileId : null;
+        });
+        $effect(() => {
+            const profileId = namedProfileId;
+            return () => {
+                if (profileId) WindowNotices.shared.dismiss(profileId);
+            };
+        });
         const pageZoom = new PageZoom(opened, {
             get livePageIds() {
                 const pageId = windowPeek.commandPageId;

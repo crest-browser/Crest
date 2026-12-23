@@ -76,7 +76,8 @@ public sealed class DevicePlatform {
             requiresDestinationFilename: false,
             answersDestinationsAcrossSpaces: false,
             requiresOwningWindowToCancelWhenPrompted: false,
-            asksWhereToSave: true),
+            asksWhereToSave: true,
+            announcesInWindowsOnItsSpace: false),
         extensionReviews: new ExtensionReviewRules(
             keepsEnded: false,
             listsAcrossSpaces: false,
@@ -197,7 +198,8 @@ public sealed class DevicePlatform {
             requiresDestinationFilename: false,
             answersDestinationsAcrossSpaces: false,
             requiresOwningWindowToCancelWhenPrompted: false,
-            asksWhereToSave: false),
+            asksWhereToSave: false,
+            announcesInWindowsOnItsSpace: false),
         extensionReviews: new ExtensionReviewRules(
             keepsEnded: false,
             listsAcrossSpaces: false,
@@ -315,7 +317,8 @@ public sealed class DevicePlatform {
             requiresDestinationFilename: true,
             answersDestinationsAcrossSpaces: true,
             requiresOwningWindowToCancelWhenPrompted: true,
-            asksWhereToSave: true),
+            asksWhereToSave: true,
+            announcesInWindowsOnItsSpace: true),
         extensionReviews: new ExtensionReviewRules(
             keepsEnded: true,
             listsAcrossSpaces: true,

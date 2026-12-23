@@ -252,6 +252,25 @@ internal sealed partial class Device {
             && window.OnScreen(session).Contains(tabId)).Select(window => window.Id)];
     }
 
+    /// The open windows that show a Space of profile `profileId`.
+    internal Guid[] WindowsShowingProfile(Guid profileId) {
+        // The sessions are read outside the device lock, as the windows' rules read them.
+        (Guid Id, Guid SpaceId, NativeSessionAuthority? Workspace)[] shown;
+        lock (gate)
+            shown = [.. open.Values.Select(window => (window.Id, window.ShownSpaceId, workspaces.GetValueOrDefault(window.WorkspaceId)))];
+        return [.. shown.Where(window => window.Workspace?.Current.ViewedSpace(window.SpaceId)?.ProfileId == profileId)
+            .Select(window => window.Id)];
+    }
+
+    /// Whether a notice may name a file saved with profile `profileId`: a
+    /// Space that is not private browses with it, and none that is locked.
+    internal bool MayNameFilesOf(Guid profileId) {
+        NativeSessionAuthority[] attached;
+        lock (gate) attached = [.. workspaces.Values];
+        return attached.Any(workspace => !workspace.Kind.IsPrivate
+            && workspace.Current.Spaces.Any(space => space.ProfileId == profileId)) && LockedSpace(profileId) is null;
+    }
+
     /// Whether a window over the workspace shows `tabId` of `spaceId` on
     /// screen: the Space is the one it shows, and it shows the tab or another
     /// member of the tab's split.

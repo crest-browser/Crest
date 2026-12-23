@@ -6,12 +6,16 @@ namespace CrestCore.Application;
 /// The downloads area: this run's download ledger and the changes each
 /// download intent publishes. An event that does not apply to a record's
 /// phase publishes nothing. Nothing here is persisted or synced. Each record
-/// is published as its row shows it on this device.
+/// is published as its row shows it on this device. A download that finishes is
+/// announced as it does, once.
 public sealed class Downloads {
     #region Variables
 
     private readonly DownloadLedger ledger = new();
+    private readonly Device device;
     private readonly DevicePlatform platform;
+    /// When this run began. A download from before it is not news.
+    private readonly DateTimeOffset began;
 
     /// This run's downloads.
     internal DownloadLedger Ledger => ledger;
@@ -20,7 +24,11 @@ public sealed class Downloads {
 
     #region Constructors
 
-    internal Downloads(DevicePlatform platform) => this.platform = platform;
+    internal Downloads(Device device, DateTimeOffset began) {
+        this.device = device;
+        platform = device.Platform;
+        this.began = began;
+    }
 
     #endregion
 
@@ -37,6 +45,20 @@ public sealed class Downloads {
     /// The change that gives a read model `download` at `position`.
     internal DownloadUpdated Published(DownloadState download, int position) =>
         new(DownloadRowPresentation.Of(download, platform), position);
+
+    /// Publishes `download`, which just finished, and has it announced: by the
+    /// app, or on a platform whose notices belong to a window, by each window
+    /// that shows a Space of its profile. A file of a private or locked Space
+    /// is never named.
+    internal void Finished(DownloadState? download, ChangeFeed changes) {
+        Updated(download, changes);
+        if (download is null || download.CreatedAt < began || !device.MayNameFilesOf(download.ProfileId)) return;
+        var announcement = new AnnounceFinishedDownload(download.Id, DownloadDestination.Reaches(download));
+        IEnumerable<Guid?> windows = platform.Downloads.AnnouncesInWindowsOnItsSpace
+            ? device.WindowsShowingProfile(download.ProfileId).Select(window => (Guid?)window)
+            : [null];
+        foreach (var window in windows) changes.Publish(new PlatformActionRequested(window, announcement));
+    }
 
     /// Publishes the downloads the ledger let go, when there are any.
     internal static void Removed(IReadOnlyList<Guid> downloadIds, ChangeFeed changes) {

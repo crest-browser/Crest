@@ -81,12 +81,14 @@ export class Downloads {
     /**
      * Says the download `downloadId` finished, by its name, with Open when
      * `offersOpen`. A Space locked since the notice showed keeps its file.
+     * The notice is keyed by the download's profile, for the window to put
+     * away once it may no longer name that profile's files.
      */
     public announceFinished(downloadId: string, offersOpen: boolean): void {
         const download = this.session.core.state.downloads.find((candidate) => candidate.id === downloadId);
         if (!download) return;
         WindowNotices.shared.post({
-            key: downloadId,
+            key: download.profileId,
             message: WindowChromeLabel.downloadFinished.text.replace("{0}", () => download.filename),
             symbol: "checkmark.circle.fill",
             action: offersOpen
@@ -100,8 +102,9 @@ export class Downloads {
         });
     }
 
-    /** Whether any Space browsing with the profile `profileId` is locked, which keeps its files from being opened. */
-    private isLocked(profileId: string): boolean {
+    /** Whether any Space browsing with the profile `profileId` is locked, which keeps its files from being named or opened. */
+    public isLocked(profileId: string): boolean {
+        void this.session.coreVersion;
         const { core } = this.session;
         return [...core.state.workspaces.values()]
             .filter((workspace) => !workspace.kind.isPrivate)

@@ -140,6 +140,35 @@ public sealed class EngineDownloadTests {
         Assert.Equal(DownloadRiskReason.ExecutableOrInstaller, Assert.Single(insecure.Reasons));
     }
 
+    /// A finished download is announced once, only while no Space of its
+    /// profile is private or locked, and never when it is from an earlier run.
+    /// Where a notice belongs to its window, the windows on that Space say it.
+    [Fact]
+    public void AFinishedDownloadIsAnnouncedOnceAndNeverForALockedPrivateOrRestoredFile() {
+        var fixture = SessionFixtures.SavedSession();
+        foreach (var (platform, kind, locks, restored) in new (DevicePlatform, WorkspaceKind, bool, bool)[] {
+            (DevicePlatform.Desktop, WorkspaceKind.Persistent, false, false), (DevicePlatform.Windows, WorkspaceKind.Persistent, false, false),
+            (DevicePlatform.Desktop, WorkspaceKind.Persistent, true, false), (DevicePlatform.Windows, WorkspaceKind.Persistent, true, false),
+            (DevicePlatform.Desktop, WorkspaceKind.Private, false, false), (DevicePlatform.Windows, WorkspaceKind.Private, false, false),
+            (DevicePlatform.Desktop, WorkspaceKind.Persistent, false, true), (DevicePlatform.Windows, WorkspaceKind.Persistent, false, true)
+        }) {
+            var (app, _, _, workspace, window) = PageHost(fixture.Document["session"]!.DeepClone(), kind, platform);
+            using var disposal = app;
+            var file = Guid.NewGuid();
+            app.Send(new BeginDownload(file, ProfileOf(app, workspace, fixture.Space), "report.pdf",
+                restored ? DateTimeOffset.UnixEpoch : DateTimeOffset.UtcNow.AddMinutes(1), IsAcknowledged: restored));
+            app.Send(new SetDownloadDestination(file, "file:///downloads/report.pdf", "report.pdf"));
+            if (locks) {
+                app.Send(new SetSpaceAccess(workspace, fixture.Space, SpaceAccessPolicy.DeviceOwnerAuthentication));
+                app.Send(new LockSpace(fixture.Space));
+            }
+            PlatformActionRequested[] expected = locks || restored || kind == WorkspaceKind.Private ? []
+                : [new(platform == DevicePlatform.Windows ? window : null, new AnnounceFinishedDownload(file, OffersOpen: true))];
+            Assert.Equal(expected, app.Send(new FinishDownload(file, 100)).OfType<PlatformActionRequested>());
+            Assert.Empty(app.Send(new FinishDownload(file, 100)).OfType<PlatformActionRequested>());
+        }
+    }
+
     /// Choosing an action on a download's row, from its menu or its own
     /// button, names the Space, the download and the action, and the core does
     /// what the action does as the download stands:

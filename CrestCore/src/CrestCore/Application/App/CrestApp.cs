@@ -101,7 +101,6 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         ArgumentNullException.ThrowIfNull(ids);
         this.clock = clock;
         this.ids = ids;
-        downloads = new(configuration.Platform);
         portability = new(configuration.ImportNames, clock, ids, installedImports ?? InstalledImportFolders.For(configuration));
         dataDeletions = new(engines);
         siteDataReads = new(engines);
@@ -114,6 +113,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         }
         device = new(configuration.Platform, storage, storage?.Device ?? DeviceRecords.Empty, grants, Announce, RequestTurn,
             CloseBorrower, clock);
+        downloads = new(device, clock.Now);
         filters = new(configuration.StorageDirectory, configuration.Platform, configuration.Languages, () => device.FilterChoices,
             Announce, clock, configuration.FilterResourcesUrl);
         engines.Prefer(device.DefaultEngine);
