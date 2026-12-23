@@ -87,12 +87,14 @@ extension BrowserLayoutEditorCanvas {
     }
 
     /// Where the hovered piece's badge stands: on its top trailing corner,
+    /// far enough out to clear the icon of a group's smallest button, and
     /// kept inside the canvas.
     var badgeRect: CGRect? {
         guard let placement = hoveredPlacement, !placement.piece.kind.isRequired else { return nil }
         let size = BrowserLayoutEditorRemoveBadge.size
         return CGRect(
-            x: placement.frame.maxX - size + 6, y: max(1, placement.frame.minY - 6), width: size, height: size)
+            x: min(placement.frame.maxX - size + Self.badgeReach, width - size - 1),
+            y: max(1, placement.frame.minY - Self.badgeReach), width: size, height: size)
     }
 
     /// The grabber that takes a press at `point`, and its piece's place:

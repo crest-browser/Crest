@@ -130,6 +130,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private static let liftDistance: CGFloat = 3
     /// The room between a piece and its size chip.
     static let chipGap: CGFloat = 8
+    /// How far past its piece's corner the remove badge reaches.
+    static let badgeReach: CGFloat = 11
     /// The room between the remove badge and the grabber below it.
     static let handleClearance: CGFloat = 2
     /// How far a grabber's drawing reaches past its line, for its shadow.
@@ -845,7 +847,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     }
 
     /// How wide the layout is drawn.
-    private var width: CGFloat { measure?.frame.size.width ?? bounds.width }
+    var width: CGFloat { measure?.frame.size.width ?? bounds.width }
 
     // MARK: - Actions - Colors
 
