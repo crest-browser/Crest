@@ -39,6 +39,18 @@ struct BrowserCrestStudioContext {
                 }), default: defaults[keyPath: path])
     }
 
+    /// The number `slider` moves, read where the look holds it and moved by the
+    /// core's own edit.
+    func number(_ slider: BrowserCrestStudioLookSlider) -> CrestSettingValue<Double> {
+        CrestSettingValue(
+            Binding(
+                get: { value[keyPath: slider.path] },
+                set: { next in
+                    branding.wrappedValue = value.edited(
+                        by: .lookNumberEdit(LookNumberEdit(number: slider.number, value: next)))
+                }), default: defaults[keyPath: slider.path])
+    }
+
     func picker<Option: Hashable & BrowserSpaceHeraldicTerm>(
         _ title: LocalizedStringKey, _ path: WritableKeyPath<SpaceCrest, Option>, options: [Option]
     ) -> some View {

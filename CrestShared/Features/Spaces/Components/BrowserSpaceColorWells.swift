@@ -15,12 +15,7 @@ struct BrowserSpaceColorWells: View {
     private var texture: Binding<Double> {
         Binding(
             get: { branding.textureStrength },
-            set: { strength in
-                $branding.editorUpdate {
-                    $0.textureStrength = strength
-                    $0.hasCustomAppearance = true
-                }
-            })
+            set: { branding = branding.edited(by: .lookNumberEdit(LookNumberEdit(number: .texture, value: $0))) })
     }
 
     /// Background and Accent, and Pattern while the sidebar shows one.

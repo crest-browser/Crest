@@ -204,12 +204,10 @@ struct BrowserCrestForge: View {
 
     private var sidebarSettings: some View {
         Section {
-            BrowserCrestStudioSlider(title: "Intensity", value: context.setting(\.bannerStrength))
-            BrowserCrestStudioSlider(title: "Readability fade", value: context.setting(\.readabilityFade))
-            BrowserCrestStudioSlider(title: "Folder colors", value: context.setting(\.folderColorIntensity))
-            BrowserCrestStudioSlider(
-                title: "Texture", value: context.setting(\.textureStrength),
-                readout: .percent(zero: "None", full: "Full"))
+            ForEach(BrowserCrestStudioLookSlider.all, id: \.number) { slider in
+                BrowserCrestStudioSlider(
+                    title: slider.title, value: context.number(slider), readout: slider.readout)
+            }
             textColor
         }
     }
