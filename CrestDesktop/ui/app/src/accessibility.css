@@ -61,7 +61,11 @@
 }
 
 @media (forced-colors: none) {
-    :where(.settings-segmented button.chosen, .settings-switch.on) {
+    :where(.settings-segmented button.chosen) {
+        --keyboard-focus: var(--crest-paper);
+    }
+
+    :where(.settings-switch.on) {
         --keyboard-focus: light-dark(var(--crest-paper), var(--crest-ink));
     }
 

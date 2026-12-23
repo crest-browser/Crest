@@ -129,7 +129,7 @@
 
     .by-keys.chosen,
     .by-keys.chosen:hover {
-        background: var(--settings-accent);
+        background: var(--crest-action);
         color: white;
     }
 </style>

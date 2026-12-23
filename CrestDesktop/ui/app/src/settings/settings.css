@@ -531,7 +531,7 @@
 
 .settings-segmented button.chosen {
     color: white;
-    background: var(--settings-accent);
+    background: var(--crest-action);
     box-shadow:
         0 0 0 0.5px var(--settings-hairline),
         0 1px 2px rgb(0 0 0 / 0.12);
@@ -1880,7 +1880,7 @@ button.forge-swatch.selected {
     height: 28px;
     padding: 0 14px;
     border-radius: 14px;
-    background: var(--settings-accent);
+    background: var(--crest-action);
     color: white;
     font-weight: 600;
     transition: filter 100ms ease-in-out;

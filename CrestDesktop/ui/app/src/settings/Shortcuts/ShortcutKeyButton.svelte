@@ -69,7 +69,7 @@
 
     .keys.recording {
         outline: none;
-        background: var(--settings-accent);
+        background: var(--crest-action);
         color: white;
     }
 
