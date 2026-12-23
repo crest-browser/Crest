@@ -13,6 +13,8 @@ struct BrowserLayoutEditorActions: View {
 
     /// How tall the strip a section's title stands in is, the title at its foot.
     private nonisolated static let titleHeight: CGFloat = 28
+    /// How far a tile scrolls into that strip before it is out of sight.
+    private nonisolated static let titleFade: CGFloat = 12
 
     // MARK: - Variables
 
@@ -71,12 +73,22 @@ struct BrowserLayoutEditorActions: View {
                 Section {
                     ForEach(section.actions, id: \.command) { offer in
                         BrowserLayoutEditorActionTile(offer: offer, session: session, editor: editor)
+                            .visualEffect { tile, geometry in
+                                tile.opacity(Self.clearance(ofTileAt: geometry.frame(in: .scrollView).minY))
+                            }
                     }
                 } header: {
                     title(of: section.section)
                 }
             }
         }
+    }
+
+    /// How much of a tile shows with its top `top` down the scrolling place:
+    /// all of it below the strip its section's title stays in, and none once
+    /// it reaches the title.
+    private nonisolated static func clearance(ofTileAt top: CGFloat) -> Double {
+        min(1, max(0, (top - titleHeight + titleFade) / titleFade))
     }
 
     /// A section's title, as the components' groups have theirs.
