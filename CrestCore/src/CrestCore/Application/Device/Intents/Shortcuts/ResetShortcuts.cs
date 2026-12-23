@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record ResetShortcuts() : ShortcutIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, ShortcutTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseShortcuts(turn, _ => ShortcutOverrides.None);
 
     #endregion

@@ -13,7 +13,7 @@ namespace CrestCore.Contracts;
 public sealed record AdoptShortcuts(byte[]? Overrides) : ShortcutIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, ShortcutTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         lock (device.Gate) {
             Adopt(device);
             turn.Changes.Publish(device.Shortcuts(turn.Offered));

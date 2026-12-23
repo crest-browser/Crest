@@ -9,7 +9,7 @@ namespace CrestCore.Contracts;
 public sealed record AssignShortcut(ShortcutCommand Command, KeyCombination Keys) : ShortcutIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, ShortcutTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseShortcuts(turn, shortcuts => shortcuts.Assigning(Command, Device.Chord(Keys), turn.Offered, device.Platform));
 
     #endregion

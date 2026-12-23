@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record ChooseShortcutPreference(ShortcutCommand Command, ShortcutPreference Preference) : ShortcutIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, ShortcutTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseShortcuts(turn, shortcuts => shortcuts.Preferring(Command, Preference));
 
     #endregion
