@@ -427,7 +427,8 @@ struct BrowserLayoutPlan {
     /// Whether a page's prompts ask from `piece`, as the core places the
     /// window: a Site Controls piece of its own where it shows, else the
     /// address field, else a Site Controls piece wherever it stands. None
-    /// does before the core places the window, as in the editor.
+    /// does where the layout has neither, so each page asks for itself, nor
+    /// before the core places the window, as in the editor.
     func asksFrom(_ piece: LayoutPiece) -> Bool {
         piece.id == siteRoute
     }
