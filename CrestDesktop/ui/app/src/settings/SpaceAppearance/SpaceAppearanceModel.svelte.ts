@@ -59,9 +59,11 @@ export type LookSettings = Partial<
  * (`EditSpaceLook`), and the page draws the look and paint the core
  * publishes with the Space. A drag (a color popover's whole session, or a
  * slider's) hands the core its newest value at most once a frame, never more
- * than one at a time, and is one step to undo; a slider's own values show at
- * once while it moves. Undo is this page's history of the looks before each
- * step, put back whole (`SetSpaceBranding`), as the Mac's forge keeps it.
+ * than one at a time, and is one step to undo. While a slider moves, its thumb
+ * and the stage's texture show its value at once, and the stage's strength and
+ * fade follow with the paint the core publishes for it. Undo is this page's
+ * history of the looks before each step, put back whole (`SetSpaceBranding`),
+ * as the Mac's forge keeps it.
  */
 export class SpaceAppearanceModel extends LookEditor {
     // #region Static Variables
@@ -96,7 +98,7 @@ export class SpaceAppearanceModel extends LookEditor {
     /** The figure the look the page opened on bears, as the core says. */
     private readonly openingCharge: CrestCharge;
     private readonly space = $derived.by(() => this.spaceIn(this.session.coreVersion));
-    /** A slider drag's look, shown while it moves and until the core holds its last value. */
+    /** A slider drag's look, which `look` answers while it moves and until the core holds its last value. */
     private held = $state.raw<SpaceBranding | null>(null);
     private history = $state.raw<readonly SpaceBranding[]>([]);
     /** The look and paint as the drag running began, or null between drags. */
@@ -220,7 +222,7 @@ export class SpaceAppearanceModel extends LookEditor {
         return value >= 1 ? "Full" : `${Math.round(value * 100)}%`;
     }
 
-    /** Moves one of the look's settings, a step of a slider's drag, shown at once. */
+    /** Moves one of the look's settings, a step of a slider's drag: `look` holds it at once, and `paint` once the core has it. */
     public drag(settings: LookSettings): void {
         this.beginDrag();
         this.held = { ...this.look, ...settings, hasCustomAppearance: true };
