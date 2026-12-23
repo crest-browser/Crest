@@ -114,7 +114,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         let pasteAsPlainText = NSMenuItem(
             title: String(localized: "Paste and Match Style"), action: #selector(pasteAsPlainText(_:)),
             keyEquivalent: "v")
-        pasteAsPlainText.image = NSImage(systemSymbolName: "clipboard", accessibilityDescription: nil)
+        pasteAsPlainText.show(symbol: "clipboard")
         pasteAsPlainText.target = self
         pasteAsPlainText.keyEquivalentModifierMask = [.command, .option, .shift]
         edit.addItem(pasteAsPlainText)
@@ -297,7 +297,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
             let item = NSMenuItem(
                 title: String(localized: "Open Page in \(String(localized: engine.title))"),
                 action: #selector(movePage(_:)), keyEquivalent: "")
-            item.image = NSImage(systemSymbolName: "arrow.triangle.swap", accessibilityDescription: nil)
+            item.show(symbol: "arrow.triangle.swap")
             item.target = self
             item.representedObject = engine
             engineMoveItems.append(item)
@@ -350,7 +350,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         if !commandMenus.contains(where: { $0 === menu }) { commandMenus.append(menu) }
         let title = title ?? String(localized: command.menuTitle ?? command.title)
         let item = NSMenuItem(title: title, action: #selector(runCommand(_:)), keyEquivalent: "")
-        item.image = NSImage(systemSymbolName: command.symbol, accessibilityDescription: nil)
+        item.show(symbol: command.symbol)
         item.target = self
         item.representedObject = command
         menu.addItem(item)
@@ -361,7 +361,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         let item = NSMenuItem(
             title: String(localized: action.title), action: #selector(runApplicationAction(_:)),
             keyEquivalent: action.keyEquivalent)
-        item.image = action.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+        item.show(action.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) })
         item.target = self
         item.representedObject = action
         menu.addItem(item)

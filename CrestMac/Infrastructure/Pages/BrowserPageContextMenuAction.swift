@@ -205,7 +205,7 @@ struct BrowserPageContextMenu {
                 title: engineItem.title, action: #selector(run(_:)), keyEquivalent: engineItem.keyEquivalent)
             item.keyEquivalentModifierMask = engineItem.keyEquivalentModifierMask
             item.identifier = engineItem.identifier
-            item.image = engineItem.image
+            item.show(engineItem.image)
             item.isEnabled = engineItem.isEnabled
             item.target = self
             // The menu item keeps its row alive.
@@ -239,7 +239,7 @@ struct BrowserPageContextMenu {
             menu.removeItem(newTab)
             // An engine's row may come without an icon of its own.
             if newTab.image == nil {
-                newTab.image = NSImage(systemSymbolName: "plus.square.on.square", accessibilityDescription: nil)
+                newTab.show(symbol: "plus.square.on.square")
             }
             items.append(link.map { NewTabRow(opening: $0, with: newTab, host: host).item() } ?? newTab)
         }
@@ -252,7 +252,7 @@ struct BrowserPageContextMenu {
             }
             if spaces == nil {
                 let group = NSMenuItem(title: String(localized: "Open Link in"), action: nil, keyEquivalent: "")
-                group.image = NSImage(systemSymbolName: "square.stack.3d.up", accessibilityDescription: nil)
+                group.show(symbol: "square.stack.3d.up")
                 group.submenu = NSMenu()
                 spaces = group.submenu
                 items.append(group)
@@ -293,9 +293,9 @@ struct BrowserPageContextMenu {
         item.target = row
         // The menu item keeps its row alive.
         item.representedObject = row
-        item.image =
+        item.show(
             action.space.flatMap { BrowserSpaceSymbolArtworkRenderer.shared.menuImage(for: $0) }
-            ?? NSImage(systemSymbolName: action.symbolName, accessibilityDescription: nil)
+                ?? NSImage(systemSymbolName: action.symbolName, accessibilityDescription: nil))
         return item
     }
 }

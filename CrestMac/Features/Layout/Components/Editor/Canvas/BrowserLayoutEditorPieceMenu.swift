@@ -70,7 +70,7 @@ final class BrowserLayoutEditorPieceMenu: NSMenu {
         let item = NSMenuItem(title: title, action: isEnabled ? #selector(choose(_:)) : nil, keyEquivalent: "")
         item.target = self
         item.tag = actions.count
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        item.show(symbol: symbol)
         item.state = isOn ? .on : .off
         actions.append(action)
         addItem(item)

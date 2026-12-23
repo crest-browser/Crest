@@ -59,7 +59,7 @@ struct BrowserShortcutRowMenu {
     private func numbers(_ bindings: [ShortcutBinding]) -> NSMenuItem {
         let item = NSMenuItem(
             title: String(localized: SettingsLabel.changeOneNumber.text), action: nil, keyEquivalent: "")
-        item.image = NSImage(systemSymbolName: "number", accessibilityDescription: nil)
+        item.show(symbol: "number")
         let submenu = NSMenu()
         submenu.autoenablesItems = false
         for binding in bindings {
@@ -94,7 +94,7 @@ private final class BrowserShortcutMenuItem: NSMenuItem {
         target = self
         self.isEnabled = isEnabled
         state = isOn ? .on : .off
-        image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        show(symbol: symbol)
     }
 
     @available(*, unavailable)
