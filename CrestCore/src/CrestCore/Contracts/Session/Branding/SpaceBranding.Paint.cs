@@ -1,8 +1,7 @@
 namespace CrestCore.Contracts;
 
-/// A Space's look as every window draws it, as the Mac's `SpaceBranding+Colors` and
-/// `SpaceBranding+ColorScheme`: its wells, slots and crest entries as drawn fills, the colors its
-/// sidebar paints, and the tone its text reads in over a light and a dark window.
+/// A Space's look as every window draws it: its wells, slots and crest entries as drawn fills, the
+/// colors its sidebar paints, and the tone its text reads in over a light and a dark window.
 public sealed partial record SpaceBranding {
     #region Variables
 
@@ -19,6 +18,9 @@ public sealed partial record SpaceBranding {
         }
     }
 
+    /// The colors the sidebar's text lies over: those it paints, or Crest's indigo for a palette with none.
+    private IReadOnlyList<BrandColor> TextGround => PaintedColors is { Count: > 0 } painted ? painted : [DefaultColor];
+
     #endregion
 
     #region Actions - Text
@@ -27,9 +29,7 @@ public sealed partial record SpaceBranding {
     /// `window`, unless the text color mode keeps one.
     internal SpaceTextTone TextTone(SpaceTextTone window) {
         ArgumentNullException.ThrowIfNull(window);
-        if (TextColorMode.Forced(window) is { } forced) return forced;
-        var painted = PaintedColors;
-        return new ColorPalette(painted.Count == 0 ? [DefaultColor] : painted).TextTone(BannerStrength, ReadabilityFade, window);
+        return TextColorMode.Forced(window) ?? new ColorPalette(TextGround).TextTone(BannerStrength, ReadabilityFade, window);
     }
 
     #endregion
@@ -58,6 +58,7 @@ public sealed partial record SpaceBranding {
         Wells: [.. SpaceWell.All.Select(well => well.Fill(this).Drawn())],
         Slots: [.. Enumerable.Range(0, Colors.Colors.Count).Select(slot => SlotFill(slot).Drawn())],
         CrestEntries: [.. Enumerable.Range(0, Crest.LayerColorCount(Colors)).Select(entry => CrestEntryFill(entry).Drawn())],
+        SidebarColors: TextGround,
         Primary: PrimaryColor,
         ToneOverPrimary: PrimaryColor.TextTone,
         ToneInLightWindow: TextTone(SpaceTextTone.Dark),

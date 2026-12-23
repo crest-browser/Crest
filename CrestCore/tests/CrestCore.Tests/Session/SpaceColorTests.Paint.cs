@@ -45,7 +45,7 @@ public sealed partial class SpaceColorTests {
             CompareFills(wells, drawn, compared, Integers(row[0]!), paint.Wells, $"{name} wells");
             CompareFills(slots, drawn, compared, Integers(row[1]!), paint.Slots, $"{name} slots");
             CompareFills(entries, drawn, compared, Integers(row[2]!), paint.CrestEntries, $"{name} crest entries");
-            painted.Case().Near(Numbers(row[3]!), [.. look.PaintedColors.SelectMany(Channels)], name);
+            painted.Case().Near(Numbers(row[3]!), [.. paint.SidebarColors.SelectMany(Channels)], name);
             primary.Case().Near(Numbers(row[4]!), Channels(paint.Primary), name);
             string expected = row[5]!.GetValue<string>();
             tones.Case().Same(expected[0], ToneLetter(paint.ToneOverPrimary), $"{name} over the primary color");

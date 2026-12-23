@@ -50,14 +50,15 @@ public sealed record AngularDrawnFill(ColorFill Picked, BrandColor Middle, Space
 /// <see cref="Wells"/> are the Background, Accent and Pattern, by <see cref="SpaceWell.Slot"/>;
 /// <see cref="Slots"/> are the palette's colors with the gradients they run into, which a sidebar
 /// pattern draws; <see cref="CrestEntries"/> are the colors the crest's layer indices point into.
+/// <see cref="SidebarColors"/> are the colors the sidebar's text lies over, each color the sidebar paints.
 /// <see cref="Primary"/> is what selected tabs and the window's accent wear. The two tones are the
 /// sidebar's text over a window whose own text reads dark (light) and light (dark). <see cref="Charge"/>
 /// is the figure the crest draws: its own charge, or its heraldic symbol. <see cref="Banner"/> is how
 /// strongly the banner's layers draw under each <see cref="BannerSetting"/>, in their order.
 public sealed record SpacePaint(IReadOnlyList<DrawnFill> Wells, IReadOnlyList<DrawnFill> Slots,
-    IReadOnlyList<DrawnFill> CrestEntries, BrandColor Primary, SpaceTextTone ToneOverPrimary,
-    SpaceTextTone ToneInLightWindow, SpaceTextTone ToneInDarkWindow, CrestCharge Charge,
-    IReadOnlyList<BannerOpacity> Banner);
+    IReadOnlyList<DrawnFill> CrestEntries, IReadOnlyList<BrandColor> SidebarColors, BrandColor Primary,
+    SpaceTextTone ToneOverPrimary, SpaceTextTone ToneInLightWindow, SpaceTextTone ToneInDarkWindow,
+    CrestCharge Charge, IReadOnlyList<BannerOpacity> Banner);
 
 /// How strongly a banner's layers draw while the device is set as <see cref="Setting"/>: its
 /// colors, <see cref="Field"/>, over the window's own background, and the readability
@@ -116,7 +117,7 @@ public sealed record LookTilesAnswer(IReadOnlyList<HouseTilePaint> Houses, IRead
 public sealed record DimmedSpace(Guid SpaceId, PaintedLook Shown);
 
 /// Every Space of a workspace, in its order, as a dark window draws it with its colors
-/// dimmed as far as this device asks, as the Mac's `SpaceBranding.shown`: with no dimming, each
+/// dimmed as far as this device asks: with no dimming, each
 /// Space's look and paint as chosen.
 public sealed record DimmedSpacesAnswer(IReadOnlyList<DimmedSpace> Spaces);
 

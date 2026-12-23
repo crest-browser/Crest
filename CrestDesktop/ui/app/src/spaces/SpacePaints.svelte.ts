@@ -23,7 +23,7 @@ interface PaintedSession extends CoreConnection {
 
 /**
  * The paint each Space wears as this window draws it, as the Mac's
- * `SpaceBranding.shown`: the Space's own paint, which arrives with its
+ * `SpaceModel.shown`: the Space's own paint, which arrives with its
  * settings, or, while the window draws dark and the device dims Space colors,
  * the dimmed look and paint the core answers for the workspace
  * (`DimmedSpaces`). This object only chooses between them; every color and
