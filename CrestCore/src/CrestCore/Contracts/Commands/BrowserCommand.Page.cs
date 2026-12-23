@@ -93,6 +93,7 @@ public sealed partial class BrowserCommand {
         menuTitle: "Show Translation Toolbar", requiredCapability: EngineCapability.Translation,
         whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
         availableWhen: (_, page) => page is null || (page.HasDocument && !page.IsReaderModeActive),
+        formerNames: ["showTranslationControls"],
         perform: run => {
             if (run.ShownPage is { HasDocument: true } page && page.Supports(EngineCapability.Translation)
                 && run.PageAllows(facts => !facts.IsReaderModeActive)) {
@@ -104,6 +105,7 @@ public sealed partial class BrowserCommand {
         title: "Print Page", symbol: "printer", shortcuts: Everywhere(Character("p", Command)), menuTitle: "Print…",
         whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
         availableWhen: (_, page) => page?.HasDocument ?? true,
+        formerNames: ["print"],
         perform: run => {
             if (run.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.Print))
                 run.Request(new PrintHostPage(page.Id));

@@ -19,6 +19,7 @@ public sealed partial class BrowserCommand {
         CommandSection.Library, title: "Show Downloads", symbol: "arrow.down.circle",
         shortcuts: ElseOnWindows(Character("j", Command | Shift), Character("j", Command)),
         searchTerms: "download files transfers", paletteRest: 4, whenPageUsesKeys: ShortcutPreference.UseBoth,
+        formerNames: ["downloads"],
         perform: run => {
             if (run.SupportsEngineCapability(EngineCapability.Downloads))
                 run.Request(new ToggleUtility(UtilitySurface.Downloads));

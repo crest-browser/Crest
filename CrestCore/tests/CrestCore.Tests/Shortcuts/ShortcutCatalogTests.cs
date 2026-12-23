@@ -26,6 +26,17 @@ public sealed class ShortcutCatalogTests {
         "returnToSavedAddress", "showSpaces", "customizeLayout", "togglePageOnly"
     ];
 
+    /// The names Site Controls stored the actions on top under, and the command
+    /// each one finds.
+    private static readonly (string Former, string Name)[] FormerNames = [
+        ("copyLink", "copyPageLink"), ("copyLinkAsMarkdown", "copyPageLinkAsMarkdown"), ("copyTitle", "copyPageTitle"),
+        ("showQRCode", "showPageQRCode"), ("share", "sharePage"), ("print", "printPage"), ("pinTab", "toggleSelectedTabPinned"),
+        ("saveTab", "toggleSelectedTabSaved"), ("openInPrivateWindow", "openPageInPrivateWindow"),
+        ("reloadIgnoringCache", "reloadFromOrigin"), ("showTranslationControls", "toggleTranslationToolbar"),
+        ("downloads", "showDownloads"), ("clearCookies", "clearSiteCookies"), ("clearCache", "clearSiteCache"),
+        ("showDeveloperToolbar", "toggleDeveloperToolbar")
+    ];
+
     private static readonly IReadOnlyList<BrowserCommand> Offered = BrowserCommand.All;
 
     private static ShortcutChord Key(string character, int modifiers) => ShortcutChord.Character(character, modifiers);
@@ -41,10 +52,14 @@ public sealed class ShortcutCatalogTests {
         "f15", "f16", "f17", "f18", "f19", "f20"
     ], ShortcutSpecialKey.All.Select(key => key.Name));
 
+    /// Every name that ever shipped, in a stored shortcut or on the row on top
+    /// of Site Controls, still finds its command.
     [Fact]
-    public void EveryCommandKeepsTheNameItsOverridesArePersistedUnder() {
+    public void EveryNameThatEverShippedStillFindsItsCommand() {
         Assert.Equal(Commands.Order(StringComparer.Ordinal), BrowserCommand.All.Select(command => command.Name).Order(StringComparer.Ordinal));
+        Assert.All(Commands, name => Assert.Equal(name, BrowserCommand.Named(name)?.Name));
         Assert.Same(BrowserCommand.ShowWebInspector, BrowserCommand.Named("webInspectorInstructions"));
+        Assert.All(FormerNames, stored => Assert.Equal(stored.Name, BrowserCommand.Named(stored.Former)?.Name));
     }
 
     /// A focused page sees every other command's keys first, as in other

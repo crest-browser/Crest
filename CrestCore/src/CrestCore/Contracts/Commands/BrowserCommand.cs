@@ -123,6 +123,9 @@ public sealed partial class BrowserCommand {
     /// The spelling the device store keys the person's choice for the command by.
     public string Name { get; }
 
+    /// Other names it was stored under, such as Site Controls' `pinTab`.
+    internal IReadOnlyList<string> FormerNames { get; }
+
     public CommandSection Section { get; }
 
     /// What the settings list, the launcher and the menu bar call the command.
@@ -242,9 +245,10 @@ public sealed partial class BrowserCommand {
         bool actsOnPage = false, bool managesPalette = false, bool waitsInPaletteUntilAvailable = false,
         AdjacentDirection? recentTabDirection = null, bool runsWithoutWindow = false,
         Func<DevicePlatform, CommandPageFacts?, Page?, CommandPageToggle?>? pageToggle = null,
-        AdjacentDirection? spaceDirection = null) {
+        AdjacentDirection? spaceDirection = null, IReadOnlyList<string>? formerNames = null) {
         Kind = kind;
         Name = name;
+        FormerNames = formerNames ?? [];
         Section = section;
         Title = title;
         SearchTerms = searchTerms;
@@ -277,7 +281,10 @@ public sealed partial class BrowserCommand {
 
     #region Actions - Lookup
 
-    public static BrowserCommand? Named(string? name) => All.FirstOrDefault(command => command.Name == name);
+    /// The command stored as `name`, now or in an earlier release.
+    public static BrowserCommand? Named(string? name) => name is null ? null : All.FirstOrDefault(command => command.IsNamed(name));
+
+    private bool IsNamed(string name) => Name == name || FormerNames.Contains(name);
 
     /// The command's default on `platform`, or null when it has none there.
     public ShortcutDefault? DefaultShortcut(DevicePlatform platform) =>

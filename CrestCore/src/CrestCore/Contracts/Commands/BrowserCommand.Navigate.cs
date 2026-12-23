@@ -37,6 +37,7 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand ReloadFromOrigin = new(Kinds.ReloadFromOrigin, name: "reloadFromOrigin",
         CommandSection.Navigate, title: "Reload from Origin", symbol: "arrow.clockwise",
         shortcuts: Everywhere(Character("r", Command | Shift)), availableWhen: ShowingWebPage, actsOnPage: true,
+        formerNames: ["reloadIgnoringCache"],
         perform: run => {
             if (run.CommandPageId is { } pageId) run.Request(new ReloadHostPageFromOrigin(pageId));
         });

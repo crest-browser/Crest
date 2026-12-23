@@ -24,6 +24,7 @@ public sealed partial class BrowserCommand {
         shortcuts: Everywhere(Character("d", Command)), searchTerms: "favorite bookmark pin unpin",
         menuTitle: "Pin or Unpin Tab", availableWhen: (facts, _) => facts.ShownTab is not null,
         whenPageUsesKeys: ShortcutPreference.UseBoth,
+        formerNames: ["pinTab"],
         perform: run => {
             if (run.ShownSpace is { } space && run.ShownTab is { } tab)
                 run.TryCommit(new TogglePin(run.WorkspaceId, space.Id, tab.Id), announcesRejection: true);
@@ -35,6 +36,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "saved tabs keep bookmark unsave current", menuTitle: "Save or Unsave Tab",
         availableWhen: (facts, _) => facts.ShownTab is { IsStartPage: false },
         whenPageUsesKeys: ShortcutPreference.UseBoth,
+        formerNames: ["saveTab"],
         perform: run => {
             if (run.Workspace is not { } workspace || run.ShownSpace is not { } space
                 || run.ShownTab is not { IsStartPage: false } tab) {

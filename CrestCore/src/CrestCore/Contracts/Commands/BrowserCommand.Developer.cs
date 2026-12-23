@@ -18,6 +18,7 @@ public sealed partial class BrowserCommand {
             return new(facts.IsDeveloperModeEnabled ? "Hide Developer Toolbar" : "Show Developer Toolbar",
                 "macbook.and.iphone", facts.IsDeveloperModeEnabled, canShow);
         },
+        formerNames: ["showDeveloperToolbar"],
         perform: run => {
             if (run.ShownPage is { } page) run.Request(new ToggleDeveloperToolbar(page.Id));
         });

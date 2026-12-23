@@ -9,6 +9,7 @@ public sealed partial class BrowserCommand {
         title: "Copy Page Link", symbol: "link", shortcuts: Everywhere(Character("c", Command | Shift)),
         searchTerms: "copy url address clipboard", whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
         availableWhen: (_, page) => page?.HasDocument ?? true,
+        formerNames: ["copyLink"],
         perform: run => {
             if (run.CommandPage?.CopiedLink(run) is { } link) run.Request(new CopyLinkUrls([link]));
         });
@@ -18,6 +19,7 @@ public sealed partial class BrowserCommand {
         shortcuts: ElseOnWindows(Character("c", Command | Option | Shift), windows: null),
         searchTerms: "copy url address markdown clipboard", whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
         availableWhen: (_, page) => page?.HasDocument ?? true,
+        formerNames: ["copyLinkAsMarkdown"],
         perform: run => {
             if (run.CommandPage?.CopiedLink(run) is { } link) run.Request(new CopyLinkMarkdown(link));
         });
@@ -26,6 +28,7 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand CopyPageTitle = new(Kinds.CopyPageTitle, name: "copyPageTitle", CommandSection.CopyAndShare,
         title: "Copy Page Title", symbol: "textformat", searchTerms: "copy title name heading clipboard",
         availableWhen: ShowingWebPage, actsOnPage: true,
+        formerNames: ["copyTitle"],
         perform: run => {
             if (run.CommandPage is { Live.Title: { Length: > 0 } title }) run.Request(new CopyPlainText(title));
         });
@@ -35,6 +38,7 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand ShowPageQRCode = new(Kinds.ShowPageQRCode, name: "showPageQRCode", CommandSection.CopyAndShare,
         title: "Show QR Code", symbol: "qrcode", searchTerms: "qr code scan camera phone send link address",
         availableWhen: ShowingWebPage, actsOnPage: true,
+        formerNames: ["showQRCode"],
         perform: run => {
             if (run.CommandPage is { } page && page.CopiedLink(run) is { } link) run.Request(new ShowPageQrCode(page.Id, link));
         });
@@ -43,6 +47,7 @@ public sealed partial class BrowserCommand {
         title: "Share Page", symbol: "square.and.arrow.up", menuTitle: "Share…",
         actsOnPage: true,
         availableWhen: (_, page) => page?.HasDocument ?? true,
+        formerNames: ["share"],
         perform: run => {
             if (run.CommandPage is { } page && page.CopiedLink(run) is { } link) run.Request(new ShareHostPage(page.Id, link));
         });

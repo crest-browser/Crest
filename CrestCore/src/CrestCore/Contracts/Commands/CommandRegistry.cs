@@ -13,9 +13,10 @@ internal static class CommandRegistry {
     internal static void Add(BrowserCommand command) => Declared.Add(command);
 
     /// Every command, by section and then as its section's file declares
-    /// them, once no two share a stored name, or default keys on a platform.
+    /// them, once no two share a name, one of them former, or default keys on a
+    /// platform.
     internal static IReadOnlyList<BrowserCommand> Sealed() {
-        Distinguish("name", Declared.Select(command => (command.Name, command)));
+        Distinguish("name", Declared.SelectMany(command => command.FormerNames.Prepend(command.Name).Select(name => (name, command))));
         Distinguish("default keys", Declared.SelectMany(command => command.DefaultShortcuts.Select(shortcut =>
             ((shortcut.Platform.Name, shortcut.Keys), command))));
         return [.. CommandSection.All.SelectMany(section => Declared.Where(command => command.Section == section))];
