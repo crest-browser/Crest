@@ -357,9 +357,11 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                     MobileSidebarPointerReveal(
                         navigation: navigation,
                         sidebarWidth: layout.sidebarWidth,
-                        isAllowed: commandPaletteMode == nil && !model.showsSettings
-                            && transientBrowsing.quickWindowRequest == nil,
-                        keepsSidebarVisible: keepsSidebarVisible
+                        // The palette keeps out a sidebar it opened over, and
+                        // lets none come out under it.
+                        isAllowed: (!isCommandPaletteShown || navigation.isRegularSidebarRevealedByPointer)
+                            && !model.showsSettings && transientBrowsing.quickWindowRequest == nil,
+                        keepsSidebarVisible: keepsSidebarVisible || isCommandPaletteShown
                     )
                 )
                 .onChange(of: layout.splitsPagesAtFold, initial: true) { _, splits in

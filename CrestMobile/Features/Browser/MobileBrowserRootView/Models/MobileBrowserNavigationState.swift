@@ -193,7 +193,10 @@ final class MobileBrowserNavigationState {
         compactPagePresentationPhase = .page
     }
 
+    /// Floats the sidebar over the page for a few seconds. One a pointer
+    /// already brought out stays the pointer's, so no timer closes it.
     func showRegularSidebar() {
+        guard !isRegularSidebarRevealedByPointer else { return }
         regularSidebarPresentation = .floating
         scheduleTransientSidebarDismissal()
     }

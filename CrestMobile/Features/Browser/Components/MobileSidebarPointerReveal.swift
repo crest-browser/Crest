@@ -9,10 +9,11 @@ struct MobileSidebarPointerReveal: ViewModifier {
 
     let navigation: MobileBrowserNavigationState
     let sidebarWidth: CGFloat
-    /// Whether nothing stands over the page that the sidebar would cover.
+    /// Whether the sidebar may be out: nothing stands over the page that it
+    /// would cover.
     let isAllowed: Bool
-    /// Whether what the person is doing in the sidebar keeps it up, wherever
-    /// the pointer goes.
+    /// Whether what the person is doing in the sidebar, or in the palette over
+    /// it, keeps it up, wherever the pointer goes.
     let keepsSidebarVisible: Bool
 
     @Environment(\.scenePhase) private var scenePhase
