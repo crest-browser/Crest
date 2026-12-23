@@ -34,7 +34,7 @@ extension BrowserShortcut {
     }
 
     func displayString(locale: Locale = .current) -> String {
-        modifiers.displayString + key.displayString(locale: locale)
+        (modifiers.displayString + key.displayString(locale: locale)).asPrintedOnKeys
     }
 
     func spokenDescription(locale: Locale = .current) -> String {
