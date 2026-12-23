@@ -1391,10 +1391,6 @@
 
 /* The stage's swatches open their colors' popovers. */
 button.forge-swatch {
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
     transition:
         background 100ms ease-in-out,
         box-shadow 100ms ease-in-out;
