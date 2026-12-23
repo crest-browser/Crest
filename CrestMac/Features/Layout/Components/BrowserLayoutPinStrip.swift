@@ -29,6 +29,7 @@ struct BrowserLayoutPinStrip: View {
     /// What the editor's picture of the tiles registers, apart from the
     /// window's sidebar, so they never stand in for the window's tiles.
     @State private var pictureInteraction = BrowserSidebarInteractionState.detached()
+    @State private var reaches = BrowserLayoutAnswers<MeasureReach>(capacity: 8)
 
     private var model: BrowserRootModel { pieces.model }
 
@@ -92,9 +93,8 @@ struct BrowserLayoutPinStrip: View {
             isLocked: model.spaceAccess.isLocked(space),
             carryingTab: interaction.carriesTab(into: space), aimingTab: interaction.aimsTab(into: space),
             lines: lines)
-        let reach = try? model.browser.core.query(
-            MeasureReach(piece: piece, form: form.layoutForm, grid: grid.facts, lines: lines, cells: cells))
-        return CGFloat(reach ?? 0)
+        let query = MeasureReach(piece: piece, form: form.layoutForm, grid: grid.facts, lines: lines, cells: cells)
+        return CGFloat(reaches.answer(to: query, from: model.browser.core) ?? 0)
     }
 
     // MARK: - Actions - Presentation

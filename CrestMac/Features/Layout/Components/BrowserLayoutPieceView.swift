@@ -6,14 +6,6 @@ import SwiftUI
 /// content within the slot the piece gives it, so the piece tells no kind of
 /// component from another.
 struct BrowserLayoutPieceView: View {
-    // MARK: - Types
-
-    /// Where the core last placed the piece's buttons, and what for, so a
-    /// piece that draws again as it was asks nothing.
-    private final class Placing {
-        var last: (query: PlaceActions, places: [LayoutActionPlace])?
-    }
-
     // MARK: - Variables
 
     let piece: LayoutPiece
@@ -26,7 +18,9 @@ struct BrowserLayoutPieceView: View {
     @Environment(\.browserLayoutSpansRows) private var spansRows
     @Environment(\.browserLayoutBand) private var band
     @Environment(\.browserLayoutHiddenButtons) private var hiddenButtons
-    @State private var placing = Placing()
+    @State private var sizings = BrowserLayoutAnswers<MeasureSizing>()
+    @State private var buttonPlaces = BrowserLayoutAnswers<PlaceActions>()
+    @State private var reaches = BrowserLayoutAnswers<MeasureReach>(capacity: 8)
 
     private var model: BrowserRootModel { context.model }
     private var kind: LayoutPieceKind { piece.kind }
@@ -72,10 +66,7 @@ struct BrowserLayoutPieceView: View {
         let query = PlaceActions(
             piece: piece, facts: facts, hidden: piece.buttons.map(\.id).filter(hidden.contains),
             band: Double(band.depth))
-        if let last = placing.last, last.query == query { return last.places }
-        guard let places = (try? model.browser.core.query(query))?.places else { return [] }
-        placing.last = (query, places)
-        return places
+        return buttonPlaces.answer(to: query, from: model.browser.core)?.places ?? []
     }
 
     /// Whether the piece is a widget across a bar or down a rail with
@@ -120,9 +111,12 @@ struct BrowserLayoutPieceView: View {
     /// How the piece sizes where it draws, as its component sizes it in
     /// the core: the width and height it stands at, or those its units
     /// reach while there is room and the least it gives way to, and whether
-    /// it takes what its row or its column leaves.
+    /// it takes what its row or its column leaves. The window's placement
+    /// says so for every piece but the pinned tabs, so a resize asks nothing.
     private func sizing(by facts: LayoutSizingFacts) -> LayoutPieceSizing {
-        (try? model.browser.core.query(MeasureSizing(piece: piece, facts: facts)))
+        sizings.answer(
+            to: MeasureSizing(piece: piece, facts: facts), known: context.plan.sizing(of: piece.id, by: facts),
+            from: model.browser.core)
             ?? LayoutPieceSizing(
                 fixedWidth: nil, unitsWidth: nil, leastWidth: nil, growsAcross: false, growsDown: false,
                 fixedHeight: nil, unitsHeight: nil, leastHeight: nil)
@@ -160,9 +154,8 @@ struct BrowserLayoutPieceView: View {
     /// How far `cells` pins reach along their line, as the core measures
     /// them.
     private func reach(ofPins cells: Int) -> CGFloat {
-        let reach = try? model.browser.core.query(
-            MeasureReach(piece: piece, form: form.layoutForm, grid: grid.facts, lines: lines, cells: cells))
-        return CGFloat(reach ?? 0)
+        let query = MeasureReach(piece: piece, form: form.layoutForm, grid: grid.facts, lines: lines, cells: cells)
+        return CGFloat(reaches.answer(to: query, from: model.browser.core) ?? 0)
     }
 
     /// How many cells the pinned tabs of `space` take across a bar or a

@@ -86,9 +86,9 @@ public sealed record WindowButtonsPlacement(LayoutFrame Frame, bool Hides, Layou
 /// as no wide sidebar holds the Space's pieces for it to cover.
 public sealed record LayoutStage(LayoutFrame Page, bool ShowsAddressField, bool LibraryStandsAlone);
 
-/// How a component sizes where it stands: a piece's, or a button's the
-/// address field holds.
-public sealed record LayoutComponentSizing(Guid ComponentId, LayoutPieceSizing Sizing);
+/// How a component sizes where `Facts` say it stands: a piece's, or a
+/// button's the address field holds.
+public sealed record LayoutComponentSizing(Guid ComponentId, LayoutSizingFacts Facts, LayoutPieceSizing Sizing);
 
 /// How wide a piece of a row stands as the platform measures it: its least,
 /// its full, and whether it grows into whatever room the row leaves.

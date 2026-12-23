@@ -255,10 +255,12 @@ struct BrowserLayoutPlan {
         return plan
     }
 
-    /// How the component `id` sizes where the core stands it. The pinned tabs
-    /// have no size here, as how far they reach is each Space's own.
-    func sizing(of id: UUID) -> LayoutPieceSizing? {
-        placement?.sizings.first { $0.componentID == id }?.sizing
+    /// How the component `id` sizes where `facts` say it draws, as the core
+    /// placed the window. Nil where the core stood it any other way, as while
+    /// its side is on its way to another width, and for the pinned tabs, as
+    /// how far they reach is each Space's own.
+    func sizing(of id: UUID, by facts: LayoutSizingFacts) -> LayoutPieceSizing? {
+        placement?.sizings.first { $0.componentID == id && $0.facts == facts }?.sizing
     }
 
     /// Whether the sidebar lends the window's buttons to a top bar while it
