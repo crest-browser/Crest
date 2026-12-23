@@ -339,9 +339,14 @@ public sealed class CommandTurnTests {
         Assert.Equal(firstTab, device.Tab(window, firstSpace));
 
         Assert.Equal([new ShowSpaceForShortcut(secondSpace)],
-            PlatformActionsIn(device.Send(new PerformCommand(BrowserCommand.SelectSpace2, ContextFor(window)))));
+            PlatformActionsIn(device.Send(new PerformCommand(BrowserCommand.SelectSpace2, ContextFor(window) with { FromKeys = true }))));
         Assert.Equal(secondSpace, device.Space(window));
         Assert.Empty(device.Send(new PerformCommand(BrowserCommand.SelectSpace2, ContextFor(window))));
+
+        // Picked anywhere but on the keyboard, a Space command leaves a hidden sidebar alone.
+        Assert.Empty(PlatformActionsIn(device.Send(new PerformCommand(BrowserCommand.PreviousSpace, ContextFor(window)))));
+        Assert.Equal(firstSpace, device.Space(window));
+        device.Send(new ShowSpace(window, secondSpace));
 
         // Out-of-range Space number changes nothing.
         Assert.Empty(device.Send(new PerformCommand(BrowserCommand.SelectSpace9, ContextFor(window))));
@@ -512,7 +517,7 @@ public sealed class CommandTurnTests {
             new PerformCommand(command, ContextFor(window, page, pageFacts: article)))));
 
         var active = article with { IsReaderModeActive = true };
-        var menus = device.Query(new AppMenu(window, page, active)).Rows.OfType<MenuSubmenuRow>();
+        var menus = device.Query(new AppMenu(ContextFor(window, page, pageFacts: active))).Rows.OfType<MenuSubmenuRow>();
         foreach (var menu in new[] { ShortcutMenu.View, ShortcutMenu.Page }) {
             var items = menus.Single(row => row.Title == new MenuShortcutMenuTitle(menu)).Items;
             var toggle = Assert.Single(items.OfType<MenuToggleRow>(), row => row.Choice == choice);

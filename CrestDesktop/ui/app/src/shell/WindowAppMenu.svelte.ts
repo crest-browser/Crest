@@ -103,16 +103,13 @@ export class WindowAppMenu {
         const showing = new AbortController();
         this.showing = showing;
         this.isOpen = true;
-        const { windowId, pageId, pageFacts } = this.context.current();
         const frame = this.session.shell?.frame;
         const updates = SoftwareUpdates.shared;
         try {
             await this.presenter.showBelow(
                 button,
                 AppMenu({
-                    windowId,
-                    pageId,
-                    pageFacts,
+                    context: this.context.current(),
                     canCheckForUpdates: updates.isEnabled && !updates.phase.step.isWorking,
                     isFullScreen: frame?.fullscreen ?? false,
                     isMaximized: frame?.maximized ?? false,

@@ -78,8 +78,13 @@ extension BrowserMacShell {
             return true
         }
         // A key no page may have stays Crest's while its command has nothing
-        // to do, such as Control-Tab with one tab open.
-        if application.shortcuts.command(for: event, isEnabled: \.isReservedFromPages) != nil { return true }
+        // to do, such as Control-Tab with one tab open. Text editing keys
+        // bound to one, such as Command-Z, still edit.
+        if let command = application.shortcuts.command(for: event, isEnabled: \.isReservedFromPages),
+            !application.shortcuts.yieldsToTextEditing(command)
+        {
+            return true
+        }
         // What no Crest command claims can belong to the engine, such as an
         // extension's binding in the Space of the page in front: a key Quick
         // Window's page, a Peek, or the active tab. It goes ahead of the page,

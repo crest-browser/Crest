@@ -54,7 +54,9 @@ extension MobileBrowserRootModel {
             canSplitWithNextTab: controller.canSplitWithNextTab,
             layoutDirection: layoutDirection,
             isOffered: { [state = browser.core.state] in $0.isOffered(in: state) },
-            isAllowed: { [browser] in browser.allows($0) },
+            // Pin runs with no room for it too, since only the core's refusal
+            // tells the person why here.
+            isAllowed: { [browser] in $0 == .toggleSelectedTabPinned || browser.allows($0) },
             readerModeActionTitle: pageActions?.readerModeActionTitle ?? "Show Reader",
             canToggleReaderMode: pageActions?.readerModeState.canToggle == true,
             canToggleTranslationToolbar: usesPageToolbars && pageActions?.isAvailable == true

@@ -455,6 +455,7 @@ export class QuickWindowModel {
             folderTitles: null,
             spaceId: null,
             inFront: [CommandFront.quickWindow],
+            fromKeys: false,
         };
     }
 

@@ -99,6 +99,7 @@ struct BrowserSidebarUtilityCoordinator {
         downloadCenter.send(
             ChooseMenuEntry(
                 choice: .downloadMenuChoice(choice),
-                context: CommandContext(windowID: browser.windowID, layoutDirection: .leftToRight), surface: nil))
+                context: CommandContext(
+                    windowID: browser.windowID, layoutDirection: .leftToRight, fromKeys: false), surface: nil))
     }
 }

@@ -456,7 +456,7 @@ public sealed class MenuTests {
     [Fact]
     public void EveryEnabledMenuRowRunsWithoutARefusalAndEveryDimmedRowChangesNothing() {
         foreach (var (name, question) in MenuQuestions) Check(name, question, DevicePlatform.Desktop);
-        Check("app menu", fixture => new AppMenu(fixture.Window, fixture.Page), DevicePlatform.Windows);
+        Check("app menu", fixture => new AppMenu(fixture.Context()), DevicePlatform.Windows);
 
         void Check(string name, Func<MenuFixture, Query<MenuAnswer>> question, DevicePlatform platform) {
             var fixture = MenuFixture.Build(platform);
@@ -1023,7 +1023,7 @@ public sealed class MenuTests {
     [Fact]
     public void AppMenuFoldsTheMenuBarIntoOneMenuOnAPlatformWithoutOne() {
         using (var windows = MenuFixture.Build(DevicePlatform.Windows)) {
-            var rows = windows.Answer(new AppMenu(windows.Window, windows.Page, IsFullScreen: true, IsMaximized: true)).Rows;
+            var rows = windows.Answer(new AppMenu(windows.Context(), IsFullScreen: true, IsMaximized: true)).Rows;
             var titles = rows.Select(row => row switch {
                 MenuActionRow action => action.Title,
                 MenuSubmenuRow submenu => submenu.Title,
@@ -1049,7 +1049,7 @@ public sealed class MenuTests {
             Assert.Equal(new PerformStandardMenuAction(StandardMenuAction.Quit), quit.Action);
         }
         using (var mac = MenuFixture.Build()) {
-            Assert.Empty(mac.Answer(new AppMenu(mac.Window, mac.Page)).Rows);
+            Assert.Empty(mac.Answer(new AppMenu(mac.Context())).Rows);
             Assert.Empty(mac.Choose(new StandardMenuChoice(StandardMenuAction.Copy)));
         }
     }

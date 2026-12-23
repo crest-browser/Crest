@@ -56,12 +56,13 @@ public sealed partial class BrowserCommand {
 
     /// Commits `intent`, which moves the window to another Space. Where a
     /// Space shortcut shows a hidden sidebar for a moment, the window is asked
-    /// to once it shows another Space than before.
+    /// to once keys moved it to another Space than before.
     internal static void MoveSpace(CommandTurn turn, WindowIntent intent) {
         if (turn.Place.Window is not { } window) return;
         var before = window.ShownSpaceId;
         turn.Commit(intent);
-        if (window.ShownSpaceId is var after && after != before && turn.App.Device.Platform.Sidebar.RevealsOnSpaceShortcut)
+        if (turn.Place.Context.FromKeys && window.ShownSpaceId is var after && after != before
+            && turn.App.Device.Platform.Sidebar.RevealsOnSpaceShortcut)
             turn.Request(new ShowSpaceForShortcut(after));
     }
 

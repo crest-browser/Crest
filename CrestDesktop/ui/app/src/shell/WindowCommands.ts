@@ -135,7 +135,7 @@ export class WindowCommands {
         const pager = SpacePager.shared;
         const destination = command.spaceDirection ? pager.noteStep(command.spaceDirection) : null;
         if (destination) pager.lead(destination);
-        const accepted = await this.send(PerformCommand({ command, context }));
+        const accepted = await this.send(PerformCommand({ command, context: { ...context, fromKeys: keys !== null } }));
         if (!accepted && destination) pager.abandon(destination);
         return accepted;
     }

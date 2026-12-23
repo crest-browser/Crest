@@ -40,6 +40,7 @@ export class SidebarCommandContext implements MenuCommandContext {
             folderTitles: null,
             spaceId: null,
             inFront: null,
+            fromKeys: false,
         };
     }
 

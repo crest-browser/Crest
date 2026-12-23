@@ -103,6 +103,7 @@ export class WindowCommandContext {
             folderTitles: null,
             spaceId: null,
             inFront: this.standing(),
+            fromKeys: false,
         };
     }
 

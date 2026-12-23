@@ -4,26 +4,24 @@ namespace CrestCore.Contracts;
 
 /// The application menu of a platform without a menu bar, which its window
 /// opens from Crest's mark at its top left, or with Alt alone: the Mac's menu
-/// bar (`BrowserMacMenuBar`) folded into one menu over the
-/// window `WindowId` and the page `PageId` it shows. The application menu's
+/// bar (`BrowserMacMenuBar`) folded into one menu, read where `Context` says,
+/// as the row a person picks is run. The application menu's
 /// rows lead it, About, Check for Updates and Settings, with Quit Crest
 /// ending them as it ends the Mac's application menu, then each menu of the
 /// menu bar as a submenu in the Mac's order, with Edit after File and Window
 /// after the rest, and the platform's standard rows where the Mac keeps them:
 /// text editing and Find under Edit, full screen at the end of View. The Help
 /// menu's Getting Started ends it. `IsFullScreen` and `IsMaximized` say what
-/// the window is in, which names its rows; `PageFacts` are the page's live
-/// facts the commands read, and whether the device can check for updates now
-/// (`CanCheckForUpdates`) is the platform's to say. A platform with a menu bar
-/// answers no rows, since it lays out its own.
-public sealed record AppMenu(Guid? WindowId, Guid? PageId, CommandPageFacts? PageFacts = null, bool CanCheckForUpdates = true,
-    bool IsFullScreen = false, bool IsMaximized = false) : Query<MenuAnswer> {
+/// the window is in, which names its rows, and whether the device can check
+/// for updates now (`CanCheckForUpdates`) is the platform's to say. A platform
+/// with a menu bar answers no rows, since it lays out its own.
+public sealed record AppMenu(CommandContext Context, bool CanCheckForUpdates = true, bool IsFullScreen = false,
+    bool IsMaximized = false) : Query<MenuAnswer> {
     #region Actions - Answering
 
     internal override MenuAnswer Answer(CrestApp app) {
         if (app.Device.Platform.SupportsMenuBar) return new([]);
-        var subject = new CommandMenuSubject(new(app,
-            new CommandContext(WindowId, PageId, InterfaceLayoutDirection.LeftToRight, PageFacts)));
+        var subject = new CommandMenuSubject(new(app, Context));
         var menu = new MenuBuilder()
             .Add(AppMenuAction.About.Row(subject))
             .Add(AppMenuAction.CheckForUpdates.Row(subject, CanCheckForUpdates))

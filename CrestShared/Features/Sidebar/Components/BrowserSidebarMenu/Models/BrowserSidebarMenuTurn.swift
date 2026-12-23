@@ -50,7 +50,8 @@ struct BrowserSidebarMenuTurn {
         CommandContext(
             windowID: browser.windowID, pageID: nil, layoutDirection: host.direction, pageFacts: nil,
             selectionRevision: selectionRevision,
-            folderTitles: NewFolderTitles(folder: BrowserStore.newFolderTitle, group: BrowserStore.newGroupTitle))
+            folderTitles: NewFolderTitles(folder: BrowserStore.newFolderTitle, group: BrowserStore.newGroupTitle),
+            fromKeys: false)
     }
 
     // MARK: - Actions - Selection

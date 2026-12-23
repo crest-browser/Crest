@@ -36,6 +36,7 @@ export class SetupCommandContext implements MenuCommandContext {
             folderTitles: null,
             spaceId: null,
             inFront: null,
+            fromKeys: false,
         };
     }
 
