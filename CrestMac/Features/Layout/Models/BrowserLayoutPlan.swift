@@ -478,7 +478,7 @@ struct BrowserLayoutPlan {
     /// side on the window's right while the side it shows and hides stands
     /// there, so it points at that side, and its own symbol otherwise.
     func symbol(of part: BrowserLayoutPart) -> String {
-        primary?.edge == .trailing ? part.command?.button?.trailingSymbol ?? part.symbol : part.symbol
+        primary?.region.edge.seen == .trailing ? part.command?.button?.trailingSymbol ?? part.symbol : part.symbol
     }
 
     // MARK: - Actions - Library
