@@ -29,6 +29,9 @@ struct BrowserLayoutEditorPieceContent: View {
     /// The environment SwiftUI gave the canvas.
     let environment: EnvironmentValues
 
+    /// Whether the piece is one button. A group fits each of its own.
+    private var isButton: Bool { piece.actions != nil && !piece.isGroup }
+
     // MARK: - Actions - Presentation
 
     var body: some View {
@@ -42,8 +45,10 @@ struct BrowserLayoutEditorPieceContent: View {
                 .environment(\.browserLayoutSpansRows, form.isAcross && lines > 1)
                 .environment(\.browserLayoutBand, band)
                 .scaleEffect(scale)
-                .frame(width: proxy.size.width, height: proxy.size.height)
-                .modifier(BrowserLayoutEditorHidingMark(isOn: piece.hides && !piece.isGroup))
+                .modifier(
+                    BrowserLayoutEditorButtonFit(
+                        size: proxy.size, hides: isButton && piece.hides, scale: fit(in: proxy.size))
+                )
         }
         .allowsHitTesting(false)
         .environment(\.browserLayoutIsPicture, true)
@@ -69,6 +74,13 @@ struct BrowserLayoutEditorPieceContent: View {
         .accessibilityAction(named: Text("Move Later")) { session.step(piece, backwards: false) }
         .accessibilityAction(named: Text("Remove")) { session.remove(piece) }
         .environment(\.self, environment)
+    }
+
+    // MARK: - Actions - Measuring
+
+    /// How much smaller a button draws in a cell `size` large.
+    private func fit(in size: CGSize) -> CGFloat {
+        isButton ? BrowserLayoutEditorButtonFit.scale(of: size, hides: piece.hides) : 1
     }
 
     /// The columns a control's cell `width` wide stands on, measured from
