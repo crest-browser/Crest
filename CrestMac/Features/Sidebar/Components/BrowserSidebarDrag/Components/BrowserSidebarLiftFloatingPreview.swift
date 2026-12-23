@@ -27,10 +27,16 @@ struct BrowserSidebarLiftFloatingPreview: View {
     var loadedTabIDs: Set<UUID> = []
     @State private var stackHasGathered = false
 
+    /// Read from outside the placement layer and handed back to the art and
+    /// the words beside it, so a mirrored interface still places them at the
+    /// pointer, which counts from the window's left edge.
+    @Environment(\.layoutDirection) private var layoutDirection
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color.clear
             art
+                .environment(\.layoutDirection, layoutDirection)
                 .scaleEffect(
                     x: scale.width, y: scale.height,
                     anchor: UnitPoint(x: lift.anchorFraction.x, y: lift.anchorFraction.y)
@@ -50,10 +56,12 @@ struct BrowserSidebarLiftFloatingPreview: View {
                     .background {
                         CrestSurfaceLayer(shape: .rect(cornerRadius: BrowserSidebarMetrics.layerCornerRadius(depth: 0)))
                     }
+                    .environment(\.layoutDirection, layoutDirection)
                     .offset(x: displayPointer.x + 12, y: displayPointer.y + lift.sourceSize.height + 12)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .environment(\.layoutDirection, .leftToRight)
         // Only the shape settles. Animating the position as well would make the
         // preview lag the pointer, which is the one thing a lift must never do.
         // The window behind this is transparent and click-through; this makes
@@ -80,6 +88,7 @@ struct BrowserSidebarLiftFloatingPreview: View {
         return ZStack {
             if let part = lift.dropPart {
                 BrowserSidebarTabDropBubble(part: part)
+                    .environment(\.layoutDirection, layoutDirection)
                     .transition(
                         .scale(scale: CrestMotion.entranceScale, anchor: .top).combined(with: .opacity))
             }
@@ -154,6 +163,7 @@ struct BrowserSidebarLiftFloatingPreview: View {
         return ZStack(alignment: .topLeading) {
             ForEach(rows) { row in
                 selectionRow(row)
+                    .environment(\.layoutDirection, layoutDirection)
                     .offset(
                         x: stackHasGathered || reduceMotion ? 0 : row.frame.minX - lead.frame.minX,
                         y: stackHasGathered || reduceMotion
@@ -162,6 +172,8 @@ struct BrowserSidebarLiftFloatingPreview: View {
             }
         }
         .frame(width: rowWidth, height: lead.frame.height, alignment: .topLeading)
+        // The rows gather from where they were measured, from the left.
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     @ViewBuilder
