@@ -40,7 +40,7 @@ public sealed partial record DeviceLayout {
     /// layout stays as it is where it no longer has the target.
     internal DeviceLayout Moving(LayoutPiece piece, LayoutTarget target, LayoutEditFacts facts) {
         var own = Pieces().FirstOrDefault(placed => placed.Id == piece.Id) is { } placed
-            ? AsItStands(placed, facts) : Holder(piece.Id)?.Held.Standing() ?? piece;
+            ? AsItStands(placed, facts) : Freed(Holder(piece.Id)?.Held.Standing() ?? piece);
         return target.Receiving(own, Lifting(piece.Id, facts), facts, Standing(own, facts)) ?? this;
     }
 
@@ -55,6 +55,17 @@ public sealed partial record DeviceLayout {
     /// its line leaves it names none.
     private LayoutPiece AsItStands(LayoutPiece piece, LayoutEditFacts facts) =>
         SidePlace(piece.Id, facts) is var (place, columns) && place.Columns < columns ? piece with { Breadth = place.Columns } : piece;
+
+    /// `piece`, which stands nowhere in the layout, with no button identified
+    /// as anything in it is. A piece names its one button by its own identity
+    /// each time it is made, and a button that left that piece for a group
+    /// keeps the name; the next one is named from it, the same every time.
+    private LayoutPiece Freed(LayoutPiece piece) {
+        if (piece.Actions is not { } actions) return piece;
+        var taken = Descendants().Select(item => item.Id).Concat(Pieces().SelectMany(placed =>
+            (placed.Actions?.Cells ?? []).Select(cell => cell.Id).Concat((placed.Holds ?? []).Select(held => held.Id)))).ToHashSet();
+        return piece with { Actions = actions.Freed(taken) };
+    }
 
     /// How `piece` stands in the layout: alone down a side or in a row, with
     /// the cells it holds there, or nowhere.

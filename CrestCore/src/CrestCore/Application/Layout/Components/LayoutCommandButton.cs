@@ -68,7 +68,7 @@ internal sealed class LayoutCommandButton(LayoutPiece piece) : LayoutComponent(p
         var room = new LayoutFrame(0, 0, sizing.FixedWidth ?? 0, sizing.FixedHeight ?? 0);
         var arrangement = Arranged(shown.Count, facts);
         var frames = arrangement.Frames(room, LayoutPieceKind.GapPoints);
-        var presses = arrangement.Frames(Reach(room, facts, band), gap: 0);
+        var presses = arrangement.Presses(frames, Reach(room, facts, band), LayoutPieceKind.GapPoints);
         return new([.. shown.Select((cell, at) => new LayoutActionPlace(cell.Id, frames[at], presses[at]))]);
     }
 

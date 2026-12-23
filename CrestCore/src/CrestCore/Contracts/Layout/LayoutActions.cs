@@ -76,6 +76,16 @@ public sealed record LayoutActions(LayoutSplit Split, IReadOnlyList<LayoutAction
         return this with { Cells = cells };
     }
 
+    /// The buttons, each whose identity is among `taken` given the first one
+    /// named from it that isn't.
+    internal LayoutActions Freed(IReadOnlySet<Guid> taken) {
+        Guid Free(Guid id) {
+            while (taken.Contains(id)) id = LayoutFixedIds.Cell(id);
+            return id;
+        }
+        return this with { Cells = [.. Cells.Select(cell => cell with { Id = Free(cell.Id) })] };
+    }
+
     /// The buttons with those `chosen` leaving their row while their command
     /// can't run when `hides`, each where it may.
     internal LayoutActions Hiding(Func<LayoutActionCell, bool> chosen, bool hides) =>

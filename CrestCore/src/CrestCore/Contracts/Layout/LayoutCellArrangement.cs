@@ -92,5 +92,17 @@ internal sealed class LayoutCellArrangement {
             spot.Columns * (width + gap) - gap, spot.Rows * (height + gap) - gap))];
     }
 
+    /// Where each button takes a press while they stand in `frames`, `gap`
+    /// apart: halfway to the next button, and to the edge of `reach` on a side
+    /// where there is none.
+    public IReadOnlyList<LayoutFrame> Presses(IReadOnlyList<LayoutFrame> frames, LayoutFrame reach, double gap) =>
+        [.. spots.Zip(frames, (spot, frame) => {
+            var left = spot.Column == 0 ? reach.X : frame.X - gap / 2;
+            var top = spot.Row == 0 ? reach.Y : frame.Y - gap / 2;
+            var right = spot.Column + spot.Columns == across ? reach.X + reach.Width : frame.X + frame.Width + gap / 2;
+            var bottom = spot.Row + spot.Rows == down ? reach.Y + reach.Height : frame.Y + frame.Height + gap / 2;
+            return new LayoutFrame(left, top, right - left, bottom - top);
+        })];
+
     #endregion
 }

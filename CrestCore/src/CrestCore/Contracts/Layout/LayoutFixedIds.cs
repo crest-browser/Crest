@@ -36,7 +36,8 @@ internal static class LayoutFixedIds {
     public static Guid Compatible(LayoutPart part) => Compatible(part.Name);
 
     /// The one button of the piece of actions `piece`, whose place in the
-    /// layout is the piece's.
+    /// layout is the piece's; and, where a layout already holds `piece` as a
+    /// button, the next identity to try for another.
     public static Guid Cell(Guid piece) => Named($"cell.{piece}");
 
     /// The button that runs `command` the field `field` holds while it names

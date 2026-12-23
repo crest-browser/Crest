@@ -148,6 +148,38 @@ public sealed class DeviceLayoutChangeTests {
     }
 
     [Fact]
+    public void AButtonComesOutOfTheAddressFieldWhateverGroupsItsNeighboursStoodIn() {
+        using var app = new CrestApp();
+        var shown = Layout(app.Send(new AdoptDeviceLayout()));
+        var field = Piece(shown, LayoutPieceKind.AddressField).Id;
+        Guid Standing(BrowserCommand command) => shown.Pieces().Single(piece => piece.Parts.SequenceEqual([LayoutPart.Of(command)])).Id;
+        void Move(Guid id, LayoutTarget target) => shown = Changed(app, shown, new MoveLayoutPiece(shown.Pieces().FirstOrDefault(piece => piece.Id == id)
+            ?? shown.Holder(id)!.Value.Held.Standing(), target));
+        LayoutRowTarget Row() => new(LayoutEdge.Leading, shown.Region(LayoutEdge.Leading).Items.OfType<LayoutRow>().Last().Id, 0);
+        void TakeOut(BrowserCommand command) => shown = Changed(app, shown, new TakeOutLayoutAction(shown.Button(command)!.Value, Guid.NewGuid(), Row()));
+
+        // Back leaves the piece it shared, which Forward then stands as.
+        var piece = Standing(BrowserCommand.Back);
+        Move(Standing(BrowserCommand.Forward), new LayoutGroupTarget(piece));
+        TakeOut(BrowserCommand.Back);
+        Move(piece, new LayoutFieldTarget(field, Leads: true, Index: 0));
+        Move(piece, Row());
+        Assert.Equal(piece, Standing(BrowserCommand.Forward));
+
+        // The Site Controls go from a piece they shared to the field, and come
+        // out of it as a piece of their own, before the button they shared with.
+        Move(shown.Button(BrowserCommand.ShowSiteControls)!.Value, Row());
+        piece = Standing(BrowserCommand.ShowSiteControls);
+        Move(Standing(BrowserCommand.ReloadOrStop), new LayoutGroupTarget(piece));
+        shown = Changed(app, shown, new RemoveLayoutPiece(shown.Button(BrowserCommand.ShowSiteControls)!.Value));
+        Move(piece, new LayoutFieldTarget(field, Leads: true, Index: 0));
+        var site = shown.Button(BrowserCommand.ShowSiteControls)!.Value;
+        Move(site, Row());
+        Move(piece, Row());
+        Assert.Equal((site, piece), (Standing(BrowserCommand.ShowSiteControls), Standing(BrowserCommand.ReloadOrStop)));
+    }
+
+    [Fact]
     public void AHiddenSpaceTitleIsKeptAndLeavesNoSavedTabOutOfReach() {
         using var directory = new StorageDirectory();
         Guid space;
