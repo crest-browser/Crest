@@ -3,7 +3,7 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// An intent the downloads ledger handles.
-public abstract record DownloadIntent : Intent {
+public abstract record DownloadIntent : TurnIntent {
     #region Abstract Methods
 
     /// Runs the intent on the download ledger, publishing each download it
@@ -28,7 +28,7 @@ public abstract record DownloadIntent : Intent {
 
     /// An engine's download settles on the engine first, then the ledger
     /// records it.
-    internal sealed override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => Run(app, changes));
+    internal sealed override void Run(CoreTurn turn) => Run(turn.App, turn.Changes);
 
     /// Runs the intent in a turn already under way, on the engines and then
     /// on the ledger, for an intent that chose it there. A quit waiting on the

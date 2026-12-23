@@ -17,9 +17,9 @@ public abstract record PromptEvent(Guid PromptId) : EngineEvent {
     #region Actions - Routing
 
     /// A review a window shows forgets a question its engine withdrew.
-    internal sealed override void Route(CrestApp app, Engine engine, ChangeFeed changes) {
-        app.Prompts.Report(this, engine, changes, app.Issue);
-        app.Extensions.Unasked(changes);
+    internal sealed override void Run(CoreTurn turn, Engine engine) {
+        turn.App.Prompts.Report(this, engine, turn.Changes, turn.Issue);
+        turn.App.Extensions.Unasked(turn.Changes);
     }
 
     #endregion

@@ -27,7 +27,7 @@ internal sealed class CommandMenuSubject {
     internal CommandMenuSubject(CrestApp app, CommandContext context) {
         App = app;
         this.context = context;
-        Commands = CommandExecution.Create(app, context, new ChangeFeed());
+        Commands = CommandExecution.Create(new CoreTurn(app, new ChangeFeed()), context);
         var offered = Engines.OfferedCommands(app.RegisteredEngines(), app.Device.Platform);
         lock (app.Device.Gate) bindings = app.Device.Shortcuts(offered).Bindings.ToDictionary(binding => binding.Command);
     }

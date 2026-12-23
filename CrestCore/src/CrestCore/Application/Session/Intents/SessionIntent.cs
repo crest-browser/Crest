@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 /// Spaces' history, archive, tabs, folders and splits. The core stamps the
 /// edit with its own clock, and the session publishes what the edit changed.
 /// An intent that changes nothing publishes nothing.
-public abstract record SessionIntent(Guid WorkspaceId) : Intent {
+public abstract record SessionIntent(Guid WorkspaceId) : TurnIntent {
     #region Variables
 
     /// Whether the session the edit leaves is checked whole rather than
@@ -38,7 +38,7 @@ public abstract record SessionIntent(Guid WorkspaceId) : Intent {
 
     #region Actions - Routing
 
-    internal sealed override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => Commit(app, changes));
+    internal sealed override void Run(CoreTurn turn) => Commit(turn.App, turn.Changes);
 
     /// Commits the intent to the session of the workspace it names. An intent
     /// that asks more of the device first or afterwards adds to it.

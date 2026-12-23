@@ -122,7 +122,7 @@ public sealed partial class CrestApp {
 
     /// Opens a window and its borrowed workspace in one turn. Reloading the
     /// native frame publishes what it already owns, including its current tabs.
-    internal void OpenBorrowedWindow(Guid windowId, Guid workspaceId, Guid spaceId, Guid profileId, ChangeFeed changes) {
+    internal void OpenBorrowedWindow(Guid windowId, Guid workspaceId, Guid spaceId, Guid profileId, CoreTurn turn) {
         var existing = WindowWorkspace(windowId);
         if (existing is not null) {
             if (existing.Kind.OwnsSpaces) throw new Rejected(new WindowNotOpen(windowId));
@@ -131,8 +131,8 @@ public sealed partial class CrestApp {
         var borrowed = existing?.WorkspaceId ?? ids.Next();
         if (existing is null) device.Attach(Workspace(workspaceId).BorrowForWindow(spaceId, profileId), borrowed);
         device.Handle(new OpenWindow(windowId, borrowed, Saved: false, CopyingWindowId: null, ShowingSpaceId: spaceId,
-            ShowingTabs: [], RestoresTabs: false), DeviceTurn(changes));
-        pages.RecoverShown(changes, Issue);
+            ShowingTabs: [], RestoresTabs: false), DeviceTurn(turn.Changes));
+        pages.RecoverShown(turn.Changes, Issue);
     }
 
     /// Discards the borrowed workspace and its pages and window in one turn.
@@ -143,8 +143,8 @@ public sealed partial class CrestApp {
 
     /// Discards the workspace of a transient native frame that has gone away.
     /// The interface may already have closed it or never opened it.
-    public IReadOnlyList<Change> TransientFrameRemoved(Guid windowId) => Turn(changes => {
-        if (privateWindowWorkspaces.ContainsKey(windowId)) ClosePrivateWindowWorkspace(windowId, changes);
+    public IReadOnlyList<Change> TransientFrameRemoved(Guid windowId) => Turn(turn => {
+        if (privateWindowWorkspaces.ContainsKey(windowId)) ClosePrivateWindowWorkspace(windowId, turn.Changes);
         else CloseBorrowedWindow(windowId);
     });
 

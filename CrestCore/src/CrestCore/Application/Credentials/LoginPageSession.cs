@@ -305,13 +305,13 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
 
     internal LoginVaultStatus NeverSave(LoginPageContext context, Guid handle) {
         var status = LoginVaultStatus.StaleRevision;
-        app.Commit(changes => {
+        app.Commit(turn => {
             if (ConfirmedSave(context, handle) is not { } current) return;
             var scope = current.Scope;
             var preferences = app.Workspace(scope.WorkspaceId).Current.KnownSpace(scope.SpaceId).Settings.CredentialPreferences;
             new SetCredentialPreferences(scope.WorkspaceId, scope.SpaceId, preferences with {
                 NeverSavedSites = [.. preferences.NeverSavedSites, scope.Origin]
-            }).Commit(app, changes);
+            }).Commit(app, turn.Changes);
             ClearSubmission();
             status = LoginVaultStatus.Success;
         });

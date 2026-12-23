@@ -10,18 +10,19 @@ namespace CrestCore.Contracts;
 /// `Opening`: The opening the person chose.
 /// `Remember`: The memory bound to the picked row, when it can learn.
 public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, PalettePickTarget Target, PaletteOpening Opening,
-    RememberPalettePick? Remember) : Intent {
+    RememberPalettePick? Remember) : TurnIntent {
     #region Actions - Routing
 
     /// Checks the live source, commits once, then learns in the original Space.
-    internal override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => {
-        var context = Source(app, changes);
+    internal override void Run(CoreTurn turn) {
+        var app = turn.App;
+        var context = Source(app, turn.Changes);
         if (Remember is { } remember && (remember.Origin != Origin || remember.Text != Text || !Target.AllowsMemory(remember, context)))
             throw new Rejected(new PaletteSourceChanged(Origin.WindowId));
         Target.Apply(this, context);
-        Remember?.Record(app.Device, app.Clock.Now);
+        Remember?.Record(app.Device, turn.Now);
         app.Device.Committed(this);
-    });
+    }
 
     /// The live source. An address picked after its window changed the tab or page it ranked in still has its window
     /// and Space while they stay open and unlocked, as a source that changed. A tab, Space or archived row, a pick

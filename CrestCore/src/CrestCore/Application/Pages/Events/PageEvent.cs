@@ -26,9 +26,10 @@ public abstract record PageEvent(Guid PageId) : EngineEvent {
 
     #region Actions - Routing
 
-    internal sealed override void Route(CrestApp app, Engine engine, ChangeFeed changes) {
-        app.Pages.Report(this, engine, new PageTurn(changes, app.Issue, app.ClosePreparations));
-        app.AfterPageReport(changes);
+    internal sealed override void Run(CoreTurn turn, Engine engine) {
+        var app = turn.App;
+        app.Pages.Report(this, engine, new PageTurn(turn.Changes, turn.Issue, app.ClosePreparations));
+        app.AfterPageReport(turn);
     }
 
     #endregion

@@ -126,10 +126,10 @@ public sealed partial class CrestApp {
     /// changes: what it publishes joins the pending batch, which the host is
     /// woken for once the lock is released, and the engine commands it issues
     /// are delivered after it. The caller holds no lock.
-    internal void Commit(Action<ChangeFeed> commit) {
+    internal void Commit(Action<CoreTurn> commit) {
         lock (gate) {
             var changes = new ChangeFeed();
-            commit(changes);
+            commit(new CoreTurn(this, changes));
             foreach (var change in changes.Published) Announce(change);
         }
         WakeIfOwed();
@@ -159,7 +159,7 @@ public sealed partial class CrestApp {
     /// this returns is disposed first, as a report runs: what it publishes
     /// arrives through the next drain, and the commands it issues are
     /// delivered after it. The caller keeps the timer while it waits.
-    internal IDisposable After(TimeSpan delay, Action<ChangeFeed> elapsed) => clock.After(delay, () => Commit(elapsed));
+    internal IDisposable After(TimeSpan delay, Action<CoreTurn> elapsed) => clock.After(delay, () => Commit(elapsed));
 
     #endregion
 }

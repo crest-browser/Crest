@@ -16,9 +16,9 @@ public abstract record EngineDownloadEvent(EngineDownload Download) : EngineEven
     #region Actions - Routing
 
     /// A quit waiting on the downloads may go once the report leaves none live.
-    internal sealed override void Route(CrestApp app, Engine engine, ChangeFeed changes) {
-        app.EngineDownloads.Report(this, engine, new EngineDownloadTurn(changes, app.Issue, app.Clock.Now));
-        app.ClosePreparations.DownloadsChanged(changes);
+    internal sealed override void Run(CoreTurn turn, Engine engine) {
+        turn.App.EngineDownloads.Report(this, engine, new EngineDownloadTurn(turn.Changes, turn.Issue, turn.Now));
+        turn.App.ClosePreparations.DownloadsChanged(turn.Changes);
     }
 
     #endregion

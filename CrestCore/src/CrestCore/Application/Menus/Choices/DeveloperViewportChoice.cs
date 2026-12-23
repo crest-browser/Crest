@@ -8,7 +8,7 @@ public sealed record DeveloperViewportChoice(Guid PageId, DeveloperViewportPrese
 
     internal override void Perform(MenuTurn turn) {
         if (!turn.App.Device.Platform.SupportsDeveloperToolbar || turn.Context.PageId != PageId) return;
-        CommandExecution.Create(turn.App, turn.Context, turn.Changes).Request(new SelectDeveloperViewport(PageId, Preset));
+        CommandExecution.Create(turn.Turn, turn.Context).Request(new SelectDeveloperViewport(PageId, Preset));
     }
 
     #endregion

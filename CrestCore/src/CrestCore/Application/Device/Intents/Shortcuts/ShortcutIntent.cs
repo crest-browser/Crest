@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 /// them beside the session, never in it, and they never sync. Only the
 /// commands this device offers, those its default engine can perform, hold or
 /// lose a chord.
-public abstract record ShortcutIntent : Intent {
+public abstract record ShortcutIntent : TurnIntent {
     #region Abstract Methods
 
     /// Runs the intent on the device's shortcut choices, over the commands
@@ -19,8 +19,8 @@ public abstract record ShortcutIntent : Intent {
     #region Actions - Routing
 
     /// The bindings are read over the commands the registered engines offer.
-    internal sealed override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes =>
-        app.Device.Handle(this, new ShortcutTurn(changes, Engines.OfferedCommands(app.RegisteredEngines(), app.Device.Platform))));
+    internal sealed override void Run(CoreTurn turn) =>
+        turn.App.Device.Handle(this, new ShortcutTurn(turn.Changes, Engines.OfferedCommands(turn.App.RegisteredEngines(), turn.App.Device.Platform)));
 
     #endregion
 }

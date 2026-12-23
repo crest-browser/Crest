@@ -7,7 +7,7 @@ public sealed record DeveloperInspectorChoice(SiteControlAction Action) : MenuCh
     #region Actions - Choosing
 
     internal override void Perform(MenuTurn turn) =>
-        CommandExecution.Create(turn.App, turn.Context, turn.Changes).Perform(Action);
+        CommandExecution.Create(turn.Turn, turn.Context).Perform(Action);
 
     #endregion
 }

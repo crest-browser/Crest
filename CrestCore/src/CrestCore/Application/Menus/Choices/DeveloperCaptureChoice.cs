@@ -7,7 +7,7 @@ public sealed record DeveloperCaptureChoice(DeveloperCaptureAction Action) : Men
     #region Actions - Choosing
 
     internal override void Perform(MenuTurn turn) {
-        var run = CommandExecution.Create(turn.App, turn.Context, turn.Changes);
+        var run = CommandExecution.Create(turn.Turn, turn.Context);
         if (DeveloperCaptureMenu.PageFor(run) is { } page) run.Request(Action.RequestFor(page.Id));
     }
 

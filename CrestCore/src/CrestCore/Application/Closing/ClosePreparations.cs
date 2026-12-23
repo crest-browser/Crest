@@ -255,7 +255,7 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
         app.EngineDownloads.StopAll(changes, app.Issue);
         DownloadsChanged(changes);
         if (ReferenceEquals(underway, preparation))
-            preparation.StopLimit = app.After(DownloadStopLimit, elapsed => StopWaiting(preparation, elapsed));
+            preparation.StopLimit = app.After(DownloadStopLimit, turn => StopWaiting(preparation, turn.Changes));
     }
 
     /// The engines did not report every download the quit stopped in time:

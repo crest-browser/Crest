@@ -4,7 +4,7 @@ namespace CrestCore.Contracts;
 
 /// An intent about what one of this device's windows shows. The device owns
 /// every window and what it shows; the session never holds any of it.
-public abstract record WindowIntent : Intent {
+public abstract record WindowIntent : TurnIntent {
     #region Abstract Methods
 
     /// Runs the intent on the device's windows, publishing what it changed to
@@ -17,10 +17,11 @@ public abstract record WindowIntent : Intent {
 
     /// A window that comes to show a page whose renderer stopped while nobody
     /// saw it brings the page back.
-    internal sealed override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => {
-        app.Device.Handle(this, app.DeviceTurn(changes));
-        app.Pages.RecoverShown(changes, app.Issue);
-    });
+    internal sealed override void Run(CoreTurn turn) {
+        var app = turn.App;
+        app.Device.Handle(this, app.DeviceTurn(turn.Changes));
+        app.Pages.RecoverShown(turn.Changes, turn.Issue);
+    }
 
     #endregion
 }

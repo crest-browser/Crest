@@ -10,13 +10,13 @@ namespace CrestCore.Contracts;
 /// stands now: room for a pin can go while the menu is open. A refusal the
 /// person should hear about is published as `ShowRejectionNotice`, so no
 /// platform decides whether to announce one.
-public sealed record ChooseMenuEntry(MenuChoice Choice, CommandContext Context, SidebarMenuSurface? Surface = null) : Intent {
+public sealed record ChooseMenuEntry(MenuChoice Choice, CommandContext Context, SidebarMenuSurface? Surface = null) : TurnIntent {
     #region Actions - Routing
 
-    internal sealed override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => {
-        Choice.Perform(MenuTurn.Create(app, this, changes));
-        app.Pages.RecoverShown(changes, app.Issue);
-    });
+    internal sealed override void Run(CoreTurn turn) {
+        Choice.Perform(MenuTurn.Create(turn, this));
+        turn.App.Pages.RecoverShown(turn.Changes, turn.Issue);
+    }
 
     #endregion
 }

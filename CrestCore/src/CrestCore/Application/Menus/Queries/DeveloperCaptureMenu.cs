@@ -20,7 +20,7 @@ public sealed record DeveloperCaptureMenu(CommandContext Context, bool OffersIma
     #region Actions - Answering
 
     internal override MenuAnswer Answer(CrestApp app) {
-        var run = CommandExecution.Create(app, Context, new ChangeFeed());
+        var run = CommandExecution.Create(new CoreTurn(app, new ChangeFeed()), Context);
         return new(Rows(run, OffersImageClipboard));
     }
 

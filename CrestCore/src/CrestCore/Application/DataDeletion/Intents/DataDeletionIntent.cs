@@ -4,7 +4,7 @@ namespace CrestCore.Contracts;
 
 /// A request to erase what the engines keep for a profile, which the core asks
 /// of every registered engine, started or not. It ends with `DataDeleted`.
-public abstract record DataDeletionIntent(Guid RequestId) : Intent {
+public abstract record DataDeletionIntent(Guid RequestId) : TurnIntent {
     #region Abstract Methods
 
     /// Asks every registered engine for its part of the deletion, handing it
@@ -24,11 +24,10 @@ public abstract record DataDeletionIntent(Guid RequestId) : Intent {
 
     #region Actions - Routing
 
-    internal sealed override IReadOnlyList<Change> Route(CrestApp app) =>
-        app.Turn(changes => {
-            Guard(app.Device);
-            app.DataDeletions.Handle(this, changes, app.Issue);
-        });
+    internal sealed override void Run(CoreTurn turn) {
+        Guard(turn.App.Device);
+        turn.App.DataDeletions.Handle(this, turn.Changes, turn.Issue);
+    }
 
     #endregion
 }

@@ -170,9 +170,10 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
 
     #region Actions - Routing
 
-    internal override void Route(CrestApp app, Engine engine, ChangeFeed changes) {
-        Apply(app.Pages, engine, new PageTurn(changes, app.Issue, app.ClosePreparations));
-        app.AfterPageReport(changes);
+    internal override void Run(CoreTurn turn, Engine engine) {
+        var app = turn.App;
+        Apply(app.Pages, engine, new PageTurn(turn.Changes, turn.Issue, app.ClosePreparations));
+        app.AfterPageReport(turn);
     }
 
     #endregion

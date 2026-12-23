@@ -10,9 +10,8 @@ namespace CrestCore.Application;
 internal sealed class CommandExecution {
     #region Variables
 
-    private readonly CrestApp app;
+    private readonly CoreTurn turn;
     private readonly CommandContext context;
-    private readonly ChangeFeed changes;
     private readonly Window? window;
     private readonly NativeSessionAuthority? workspace;
     private readonly SpaceState? shownSpace;
@@ -21,8 +20,8 @@ internal sealed class CommandExecution {
     private readonly CommandPage? shownPage;
     private readonly WindowCommandFacts? windowFacts;
 
-    internal CrestApp App => app;
-    internal ChangeFeed Changes => changes;
+    internal CrestApp App => turn.App;
+    internal ChangeFeed Changes => turn.Changes;
     internal Window? Window => window;
     internal Guid? WindowId => window?.Id ?? context.WindowId;
     internal NativeSessionAuthority? Workspace => workspace;
@@ -40,12 +39,11 @@ internal sealed class CommandExecution {
 
     #region Constructors
 
-    private CommandExecution(CrestApp app, CommandContext context, ChangeFeed changes, Window? window,
-        NativeSessionAuthority? workspace, SpaceState? shownSpace, TabState? shownTab, CommandPage? commandPage,
-        CommandPage? shownPage, WindowCommandFacts? windowFacts) {
-        this.app = app;
+    private CommandExecution(CoreTurn turn, CommandContext context, Window? window, NativeSessionAuthority? workspace,
+        SpaceState? shownSpace, TabState? shownTab, CommandPage? commandPage, CommandPage? shownPage,
+        WindowCommandFacts? windowFacts) {
+        this.turn = turn;
         this.context = context;
-        this.changes = changes;
         this.window = window;
         this.workspace = workspace;
         this.shownSpace = shownSpace;
@@ -61,7 +59,8 @@ internal sealed class CommandExecution {
 
     /// Captures the window, Space, tab, and page that `context` targets inside
     /// an active `CrestApp.Turn`.
-    internal static CommandExecution Create(CrestApp app, CommandContext context, ChangeFeed changes) {
+    internal static CommandExecution Create(CoreTurn turn, CommandContext context) {
+        var app = turn.App;
         Window? window = context.WindowId is { } windowId ? app.Device.OpenWindow(windowId) : null;
         Page? explicitPage = context.PageId is { } pageId ? app.Pages.Hosted(pageId) : null;
         NativeSessionAuthority? workspace = window is not null
@@ -102,7 +101,7 @@ internal sealed class CommandExecution {
         CommandPage? shownPage = ReferenceEquals(rawShownPage, rawCommandPage)
             ? commandPage
             : rawShownPage is not null ? new(rawShownPage, context.PageFacts) : null;
-        return new(app, context, changes, window, workspace, shownSpace, shownTab, commandPage, shownPage, windowFacts);
+        return new(turn, context, window, workspace, shownSpace, shownTab, commandPage, shownPage, windowFacts);
     }
 
     #endregion
@@ -132,21 +131,21 @@ internal sealed class CommandExecution {
     /// Runs `command` if this platform and registered engines offer it and the
     /// current window and page allow it.
     internal void Perform(ShortcutCommand command) {
-        var offered = app.RegisteredEngines().Offered;
-        if (!command.IsOffered(app.Device.Platform, offered.Contains) || !Allows(command)) return;
+        var offered = App.RegisteredEngines().Offered;
+        if (!command.IsOffered(App.Device.Platform, offered.Contains) || !Allows(command)) return;
         command.Perform(this);
     }
 
     /// Site Controls uses the current page's engine and the command's window and page facts.
     internal bool Allows(SiteControlAction action) =>
         CommandPage is { } page && !page.Page.SiteControlShowsError
-        && action.IsOffered(app.Device.Platform, page.Supports)
+        && action.IsOffered(App.Device.Platform, page.Supports)
         && (action.Command is { } command ? Allows(command) : action.IsAvailable(this));
 
     /// Runs `action` if this platform and registered engines offer it.
     internal void Perform(SiteControlAction action) {
-        var offered = app.RegisteredEngines().Offered;
-        if (!action.IsOffered(app.Device.Platform, offered.Contains)) return;
+        var offered = App.RegisteredEngines().Offered;
+        if (!action.IsOffered(App.Device.Platform, offered.Contains)) return;
         action.Perform(this);
     }
 
@@ -155,37 +154,37 @@ internal sealed class CommandExecution {
     #region Actions - Committing
 
     /// Draws a fresh identity from the core's identity source.
-    internal Guid NextId() => app.Ids.Next();
+    internal Guid NextId() => turn.Ids.Next();
 
     /// Publishes `action` for the issuing window (or the application when
     /// `WindowId` is null).
-    internal void Request(PlatformAction action) => changes.Publish(new PlatformActionRequested(WindowId, action));
+    internal void Request(PlatformAction action) => Changes.Publish(new PlatformActionRequested(WindowId, action));
 
     /// Dry-runs `intent` through `Device.Refusal` and commits it when accepted;
     /// when refused and `announcesRejection` is set, publishes
     /// `ShowRejectionNotice` instead of throwing.
     internal bool TryCommit(SessionIntent intent, bool announcesRejection = false) {
         if (workspace is null) return false;
-        if (Device.Refusal(workspace, intent, app.Clock.Now, app.Pages) is { } refusal) {
+        if (Device.Refusal(workspace, intent, App.Clock.Now, App.Pages) is { } refusal) {
             if (announcesRejection) Request(new ShowRejectionNotice(refusal));
             return false;
         }
-        intent.Commit(app, changes);
+        intent.Commit(App, Changes);
         return true;
     }
 
     /// Runs a window intent inside the current turn.
-    internal void CommitWindow(WindowIntent intent) => app.Device.Handle(intent, app.DeviceTurn(changes));
+    internal void CommitWindow(WindowIntent intent) => App.Device.Handle(intent, App.DeviceTurn(Changes));
 
     /// Runs a page intent inside the current turn and updates the published
     /// engine roster if needed.
     internal void CommitPage(PageIntent intent) {
-        app.Pages.Handle(intent, new PageTurn(changes, app.Issue, app.ClosePreparations));
-        app.PublishEngines(changes.Publish);
+        App.Pages.Handle(intent, new PageTurn(Changes, turn.Issue, App.ClosePreparations));
+        App.PublishEngines(Changes.Publish);
     }
 
     /// Runs a data deletion intent inside the current turn.
-    internal void CommitDataDeletion(DataDeletionIntent intent) => app.DataDeletions.Handle(intent, changes, app.Issue);
+    internal void CommitDataDeletion(DataDeletionIntent intent) => App.DataDeletions.Handle(intent, Changes, turn.Issue);
 
     #endregion
 
@@ -199,11 +198,11 @@ internal sealed class CommandExecution {
     /// Whether the shown page's engine supports `capability`, or when no page
     /// exists, whether the default engine supports it.
     internal bool SupportsEngineCapability(EngineCapability capability) =>
-        shownPage?.Supports(capability) ?? app.Engines.Default?.Supports(capability) == true;
+        shownPage?.Supports(capability) ?? App.Engines.Default?.Supports(capability) == true;
 
     /// Cleans `url` through `LinkToCopy` and formats its Markdown through
     /// `CopiedLink.Of`.
-    internal CopiedLink MakeCopiedLink(string url, string? title) => CopiedLink.FromUrl(app, url, title);
+    internal CopiedLink MakeCopiedLink(string url, string? title) => CopiedLink.FromUrl(App, url, title);
 
     #endregion
 }

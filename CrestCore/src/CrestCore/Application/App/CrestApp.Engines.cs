@@ -82,7 +82,7 @@ public sealed partial class CrestApp {
     public void Report(Engine engine, EngineEvent report) {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(report);
-        Commit(changes => report.Route(this, engine, changes));
+        Commit(turn => report.Run(turn, engine));
     }
 
     /// A report that moved a page to another engine, or offered one that may
@@ -91,7 +91,8 @@ public sealed partial class CrestApp {
     /// that went had asked no longer waits, and an extension review whose
     /// store listing's page went before the person consented ends. The caller
     /// holds the lock.
-    internal void AfterPageReport(ChangeFeed changes) {
+    internal void AfterPageReport(CoreTurn turn) {
+        var changes = turn.Changes;
         pages.PruneQuickWindowHandoffs(new PageTurn(changes, Issue, closePreparations));
         pages.ReconcileGroups(Issue);
         PublishEngines(changes.Publish);

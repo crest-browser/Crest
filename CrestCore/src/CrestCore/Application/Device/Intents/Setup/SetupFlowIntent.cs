@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 /// `SetupFlowChanged`. One is refused with `NoSetup` while setup is not open,
 /// and one that changes what setup works on with `SetupBusy` while it reads or
 /// imports.
-public abstract record SetupFlowIntent : Intent {
+public abstract record SetupFlowIntent : TurnIntent {
     #region Abstract Methods
 
     /// Runs the intent on the setup open on the device, publishing the flow it
@@ -17,8 +17,7 @@ public abstract record SetupFlowIntent : Intent {
 
     #region Actions - Routing
 
-    internal sealed override IReadOnlyList<Change> Route(CrestApp app) =>
-        app.Turn(changes => app.Device.Handle(this, app.DeviceTurn(changes)));
+    internal sealed override void Run(CoreTurn turn) => turn.App.Device.Handle(this, turn.App.DeviceTurn(turn.Changes));
 
     #endregion
 }

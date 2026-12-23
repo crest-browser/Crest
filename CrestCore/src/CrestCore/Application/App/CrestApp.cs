@@ -151,12 +151,11 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
 
     /// Publishes the page's placement once the desktop host has moved it.
     internal IReadOnlyList<Change> CommitShownPageHandoff(Guid pageId, Guid sourceWindowId, Guid destinationWindowId) =>
-        Turn(changes => pages.ShownPageHandoff(pageId, sourceWindowId, destinationWindowId)
-            .Apply(pages, new PageTurn(changes, Issue, closePreparations)));
+        Turn(turn => pages.ShownPageHandoff(pageId, sourceWindowId, destinationWindowId)
+            .Apply(pages, new PageTurn(turn.Changes, Issue, closePreparations)));
 
-    /// Runs `apply` in one turn under the core's lock, with the feed it
-    /// publishes to, and answers the changes still pending and then those it
-    /// published. Afterwards each engine tab group follows the folder that
+    /// Runs `apply` in one turn under the core's lock, and answers the changes
+    /// still pending and then those the turn published. Afterwards each engine tab group follows the folder that
     /// shows it, the pages windows show are stamped, and one shown
     /// again or of a Space this process may not show ends its Picture in
     /// Picture; closed tabs let go of what they kept, a saved or pinned tab's
@@ -167,12 +166,12 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     /// whose page moved to another window or Space is refused to the engine
     /// that still waits for it; a download's question whose window closed
     /// goes to the window its workspace returns to.
-    internal IReadOnlyList<Change> Turn(Action<ChangeFeed> apply) {
+    internal IReadOnlyList<Change> Turn(Action<CoreTurn> apply) {
         IReadOnlyList<Change> published;
         storedSync?.RequireNoTransactionHeldHere();
         lock (gate) {
             var changes = new ChangeFeed();
-            apply(changes);
+            apply(new CoreTurn(this, changes));
             pages.PruneQuickWindowHandoffs(new PageTurn(changes, Issue, closePreparations));
             PublishEngines(changes.Publish);
             // What the folders that show the engines' tab groups hold now.
@@ -239,8 +238,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     internal IReadOnlyList<Change> ChangeFilters(Func<bool> change) {
         ArgumentNullException.ThrowIfNull(change);
         bool changed = change();
-        return Turn(changes => {
-            if (changed) changes.Publish(new FilterListsChanged(filters.States()));
+        return Turn(turn => {
+            if (changed) turn.Changes.Publish(new FilterListsChanged(filters.States()));
         });
     }
 

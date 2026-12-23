@@ -11,22 +11,21 @@ internal sealed record MenuTurnMark(IReadOnlySet<Change> Pending, int Published)
 
 #endregion
 
-/// The turn a chosen menu row runs in: the app, the changes the turn
-/// publishes, and the window and page the platform named. It commits intents
-/// of every family the way their own routes do, asks the platform for what
-/// only the platform can do, and announces a refusal the person should hear
-/// about. What a row does is the row's own; nothing here is named for one.
+/// What a chosen menu row runs in: the core's turn, and the window and page the
+/// platform named. It commits intents of every family the way their own routes
+/// do, asks the platform for what only the platform can do, and announces a
+/// refusal the person should hear about. What a row does is the row's own;
+/// nothing here is named for one.
 internal sealed class MenuTurn {
     #region Variables
 
-    /// The app the turn runs in.
-    internal CrestApp App { get; }
+    /// The core's turn the row runs in.
+    internal CoreTurn Turn { get; }
+    internal CrestApp App => Turn.App;
+    internal ChangeFeed Changes => Turn.Changes;
 
     /// The row the person chose.
     internal MenuChoice Choice { get; }
-
-    /// What the turn publishes.
-    internal ChangeFeed Changes { get; }
 
     /// The window, page and reading direction the platform named.
     internal CommandContext Context { get; }
@@ -41,12 +40,11 @@ internal sealed class MenuTurn {
 
     #region Constructors
 
-    private MenuTurn(CrestApp app, ChooseMenuEntry entry, ChangeFeed changes, Guid? windowId) {
-        App = app;
+    private MenuTurn(CoreTurn turn, ChooseMenuEntry entry, Guid? windowId) {
+        Turn = turn;
         Choice = entry.Choice;
         Context = entry.Context;
         Surface = entry.Surface;
-        Changes = changes;
         WindowId = windowId;
     }
 
@@ -56,9 +54,9 @@ internal sealed class MenuTurn {
 
     /// The turn `entry` runs its choice in, for the window its context names
     /// when it is open.
-    internal static MenuTurn Create(CrestApp app, ChooseMenuEntry entry, ChangeFeed changes) {
-        Guid? windowId = entry.Context.WindowId is { } id ? app.Device.OpenWindow(id)?.Id : null;
-        return new(app, entry, changes, windowId);
+    internal static MenuTurn Create(CoreTurn turn, ChooseMenuEntry entry) {
+        Guid? windowId = entry.Context.WindowId is { } id ? turn.App.Device.OpenWindow(id)?.Id : null;
+        return new(turn, entry, windowId);
     }
 
     #endregion
@@ -66,7 +64,7 @@ internal sealed class MenuTurn {
     #region Actions - Committing
 
     /// Runs `command` as `PerformCommand` runs it, in this turn.
-    internal void Perform(ShortcutCommand command) => CommandExecution.Create(App, Context, Changes).Perform(command);
+    internal void Perform(ShortcutCommand command) => CommandExecution.Create(Turn, Context).Perform(command);
 
     /// Commits `intent` when the session would take it, and answers whether
     /// it did. A refusal is announced when `announces`, and changes nothing.
