@@ -105,6 +105,25 @@ struct BrowserLayoutPieceContext {
         return BrowserEngineLayoutExtensions.pinCount(in: space, page: page(shownIn: space), browser: model.browser)
     }
 
+    /// What Back, Forward and Reload act on in the window.
+    @MainActor var navigationPort: BrowserSidebarNavigationPort {
+        BrowserSidebarNavigationPort(
+            pages: model.pages, browser: model.browser,
+            showHistory: { [model] in model.chrome.presentUtility(.history) })
+    }
+
+    /// How large those buttons draw.
+    var navigationMetrics: BrowserSidebarNavigationControlMetrics {
+        BrowserInteractionCapabilities().navigationControlMetrics
+    }
+
+    /// How wide the menu beside Reload stands: none unless the shown page is
+    /// a local one, whose reload offers a menu.
+    @MainActor var reloadMenuWidth: CGFloat {
+        guard !isInEditor, navigationPort.activeURL()?.isLocalDevelopmentAddress == true else { return 0 }
+        return navigationMetrics.reloadMenuControlSize.width
+    }
+
     /// The widget in front of the deck of `runtime`, which a piece of `kind`
     /// shows across a bar or down a rail, and which a private window never
     /// shows.

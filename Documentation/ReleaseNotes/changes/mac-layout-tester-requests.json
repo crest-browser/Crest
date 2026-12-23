@@ -1,0 +1,44 @@
+{
+  "entries": [
+    {
+      "id": "mac-pinned-extensions-up-to-size",
+      "category": "improved",
+      "message": "Pinned Extensions in a customized layout take only the room their Space needs, up to the size you give them, with the rest behind a button. Fixed Size keeps their whole room in every Space.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "mac-hide-space-title-anywhere",
+      "category": "improved",
+      "message": "Any customized layout can hide the Space’s title. Its menu moves to the line above the open tabs.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "mac-layout-space-icon-size",
+      "category": "improved",
+      "message": "Space icons match the size of the buttons beside them, and Icon Size makes them smaller or larger.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "mac-layout-navigation-piece",
+      "category": "new",
+      "message": "Back, Forward and Reload stand close together as one Navigation piece, and you choose which of them it shows.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "mac-update-card-narrow-sidebar",
+      "category": "fixed",
+      "message": "The update card’s buttons keep their names on one line in a narrow sidebar.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

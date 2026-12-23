@@ -29,11 +29,23 @@ public sealed partial record DeviceLayout {
 
     /// The layout with `piece` taken from wherever it stands and put at
     /// `target`, sized as it starts there: the piece as the layout holds
-    /// it, where it holds one, so a move changes nothing else of it. The
-    /// layout stays as it is where it no longer has the target.
+    /// it, where it holds one, so a move changes nothing else of it. A piece
+    /// that gathers buttons takes in those that stand elsewhere. The layout
+    /// stays as it is where it no longer has the target.
     internal DeviceLayout Moving(LayoutPiece piece, LayoutTarget target, LayoutEditFacts facts) {
         var own = Pieces().FirstOrDefault(placed => placed.Id == piece.Id) is { } placed ? AsItStands(placed, facts) : piece;
-        return target.Receiving(own, Lifting(piece.Id, facts), facts, Standing(own, facts)) ?? this;
+        return target.Receiving(own, Lifting(piece.Id, facts), facts, Standing(own, facts))?.Gathering(facts) ?? this;
+    }
+
+    /// The layout with every button a piece of it gathers standing only in
+    /// that piece, taken from wherever else it stood.
+    private DeviceLayout Gathering(LayoutEditFacts facts) {
+        if (Pieces().FirstOrDefault(piece => piece.Component.Gathered.Count > 0) is not { } gatherer) return this;
+        var gathered = gatherer.Component.Gathered;
+        return Pieces().Where(piece => piece.Id != gatherer.Id)
+            .SelectMany(piece => (piece.Holds ?? []).Select(held => (held.Id, held.Kind)).Append((piece.Id, piece.Kind)))
+            .Where(standing => gathered.Contains(standing.Kind)).ToList()
+            .Aggregate(this, (layout, standing) => layout.Lifting(standing.Id, facts));
     }
 
     /// `piece` naming the columns it takes where it stands narrower than its
@@ -108,7 +120,7 @@ public sealed partial record DeviceLayout {
         return layout.Resizing(field.Component.Holding(held, int.MaxValue));
     }
 
-    /// The field that names `id` among the buttons it holds, and that button.
+    /// The piece that names `id` among the buttons it holds, and that button.
     internal (LayoutPiece Field, LayoutHeldButton Held)? Holder(Guid id) {
         foreach (var piece in Pieces())
             if (piece.Holds?.FirstOrDefault(held => held.Id == id) is { } held)
@@ -296,6 +308,16 @@ public sealed partial record DeviceLayout {
     /// The layout with the piece `id` hiding the Space's title when `hides`.
     internal DeviceLayout HidingTitle(Guid id, bool hides) =>
         Pieces().FirstOrDefault(piece => piece.Id == id) is { } piece ? Resizing(piece with { HidesTitle = hides }) : this;
+
+    /// The layout with the piece `id` holding the room of its whole size
+    /// when `keeps`, however few pins a Space has.
+    internal DeviceLayout KeepingRoom(Guid id, bool keeps) =>
+        Pieces().FirstOrDefault(piece => piece.Id == id) is { } piece ? Resizing(piece with { KeepsRoom = keeps }) : this;
+
+    /// The layout with the piece `id` drawing its Spaces' icons at `size`.
+    internal DeviceLayout SizingIcons(Guid id, LayoutIconSize size) =>
+        Pieces().FirstOrDefault(piece => piece.Id == id) is { } piece
+            ? Resizing(piece with { IconSize = size == LayoutIconSize.Standard ? null : size }) : this;
 
     /// The layout with the edge along `edge`, closed, opened `extent` deep:
     /// a side `extent` wide, or a bar one row tall, holding nothing yet.

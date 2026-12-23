@@ -18,17 +18,28 @@ struct BrowserLayoutComponentSlot {
     /// How many rows of cells the piece's pins stand in across a bar: both
     /// of a two-row bar's where it takes them, and one anywhere else.
     let lines: Int
+    /// How many of a wide side's columns the piece takes.
+    let columns: Int
     /// Whether the piece takes both rows of a two-row bar.
     let spansRows: Bool
+
+    /// The slot of `button`, one of the buttons the piece here holds, which
+    /// fills `plate`.
+    func holding(_ button: LayoutPiece, plate: CGSize) -> Self {
+        Self(
+            piece: button, form: form, context: context, grid: grid, plate: plate, lines: lines, columns: columns,
+            spansRows: spansRows)
+    }
 }
 
-/// A piece a row folded into its More menu: its kind, the window its row
+/// A piece a row folded into its More menu: the piece, the window its row
 /// stands in, and the window's commands a button runs.
 struct BrowserLayoutFoldedPiece {
-    let kind: LayoutPieceKind
+    let piece: LayoutPiece
     let context: BrowserLayoutPieceContext
     let commands: BrowserWindowCommands?
 
+    var kind: LayoutPieceKind { piece.kind }
     var title: String { String(localized: kind.title) }
 }
 
@@ -45,9 +56,7 @@ struct BrowserLayoutComponentPicture {
 
     /// The button across a bar as a piece starts.
     @MainActor var sample: LayoutPiece {
-        LayoutPiece(
-            id: UUID(uuid: UUID_NULL), kind: kind, units: units, grows: false, breadth: 0, weight: 1, holds: nil,
-            lead: 0, startsLine: false, hidesTitle: false)
+        kind.unsized(id: UUID(uuid: UUID_NULL)).sized(units: units)
     }
 
     /// How wide the button draws across a bar.

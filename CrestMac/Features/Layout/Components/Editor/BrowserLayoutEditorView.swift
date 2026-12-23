@@ -107,7 +107,7 @@ struct BrowserLayoutEditorView: View {
     private func stage(plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame, pieces: BrowserLayoutPieceContext)
         -> some View
     {
-        let samples = samples(of: pieces)
+        let samples = self.samples()
         return ZStack(alignment: .topLeading) {
             // A click on the empty canvas lets go of what is picked.
             BrowserLayoutEditorEmptyCanvas(session: session)
@@ -136,7 +136,7 @@ struct BrowserLayoutEditorView: View {
             }
             BrowserLayoutEditorCanvasView(
                 session: session, pieces: pieces.lifted, layout: session.shown,
-                measure: measure(size: frame.size, extensionPins: pieces.extensionPins),
+                measure: measure(size: frame.size),
                 selection: session.selection, takesChanges: pieces.editor != nil, samples: samples,
                 followsEdge: session.edgeDrag != nil
             )
@@ -258,8 +258,8 @@ struct BrowserLayoutEditorView: View {
     /// Where any layout stands in the editor in a window `size` large, which
     /// the canvas asks of each draft it draws while a piece is carried or
     /// sized, with the piece whose edge follows its grabber as long as it
-    /// reaches and the pinned extensions a cell for each of `extensionPins`.
-    private func measure(size: CGSize, extensionPins: Int) -> BrowserLayoutEditorCanvas.Measuring {
+    /// reaches.
+    private func measure(size: CGSize) -> BrowserLayoutEditorCanvas.Measuring {
         let primary = model.sidebarWidth
         let session = session
         let pinnedGrid = pinnedGrid
@@ -284,16 +284,15 @@ struct BrowserLayoutEditorView: View {
                     plan: plan, frame: frame, core: model.browser.core,
                     pinnedHeight: pinnedGrid.map { Self.height(of: $0, in: layout) },
                     pinnedRows: pinnedRows, pinCount: pinnedGrid?.ids.count ?? 0, mostPins: mostPins,
-                    extensionPins: extensionPins, spaceCount: spaceCount, titleLine: titleLine, blockGap: blockGap,
+                    spaceCount: spaceCount, titleLine: titleLine, blockGap: blockGap,
                     stretch: stretch))
         }
     }
 
     /// How each component stands down a sidebar as a piece of it starts,
     /// with the shown Space's pinned tabs in as many rows as a piece of
-    /// them starts with and its pinned extensions a cell each, as `pieces`
-    /// counts them.
-    private func samples(of pieces: BrowserLayoutPieceContext) -> BrowserLayoutComponentSamples {
+    /// them starts with.
+    private func samples() -> BrowserLayoutComponentSamples {
         let grid = pinnedGrid
         let holds = BrowserLayoutComponentSamples.columnPiece(of: .pinnedTabs).units
         return BrowserLayoutComponentSamples(
@@ -303,7 +302,7 @@ struct BrowserLayoutEditorView: View {
                     BrowserPinnedTabArrangement(holds: holds, showsPlaces: true).arranging($0).height
                 },
                 pinnedRows: grid.map { (tile: $0.tileHeight, spacing: $0.tileSpacing) }, pinCount: grid?.ids.count ?? 0,
-                extensionPins: pieces.extensionPins, spaceCount: model.browser.availableSpaces.count))
+                spaceCount: model.browser.availableSpaces.count))
     }
 
     /// The shown Space's pinned tabs as the sidebar lays them out, or nil

@@ -132,9 +132,10 @@ public sealed record ShareLayoutRoom(Guid Id, Guid OtherId, LayoutShare Share) :
         layout.Weighing(Id, Share.Weight).Weighing(OtherId, Share.OtherWeight);
 }
 
-/// A new button of `Kind`, identified `Id`, held by the address field
-/// `FieldId` at its start when `Leads`, or else at its end, nearest the
-/// address, where it keeps its room.
+/// A new button of `Kind`, identified `Id`, held by the piece `FieldId`: an
+/// address field at its start when `Leads`, or else at its end, nearest the
+/// address, where it keeps its room, or a piece that gathers buttons in
+/// their own order.
 public sealed record HoldLayoutButton(Guid FieldId, LayoutPieceKind Kind, Guid Id, bool Leads) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.Moving(new LayoutPiece(Id, Kind, Units: 1, Grows: false), new LayoutFieldTarget(FieldId, Leads, Leads ? int.MaxValue : 0), facts);
@@ -154,6 +155,20 @@ public sealed record SetLayoutHeldButton(Guid Id, bool Leads, bool ShowsOnHover)
 public sealed record HideLayoutTitle(Guid Id, bool Hides) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.HidingTitle(Id, Hides);
+}
+
+/// The pinned extensions `Id` holding the room of their whole size in every
+/// Space that pins any when `Keeps`, or taking only the room the shown
+/// Space's pins need, up to that size.
+public sealed record KeepLayoutPieceRoom(Guid Id, bool Keeps) : LayoutEdit {
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.KeepingRoom(Id, Keeps);
+}
+
+/// The way between Spaces `Id` drawing their icons at `Size`.
+public sealed record SizeLayoutIcons(Guid Id, LayoutIconSize Size) : LayoutEdit {
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.SizingIcons(Id, Size);
 }
 
 /// The edge along `Edge`, closed, opened `Extent` deep: a side as wide as

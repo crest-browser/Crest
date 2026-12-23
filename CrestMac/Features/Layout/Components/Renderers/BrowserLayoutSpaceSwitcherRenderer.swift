@@ -43,7 +43,7 @@ struct BrowserLayoutSpaceSwitcherRenderer: BrowserLayoutComponentRenderer {
                         Button {
                             context.sidebar.selectSpace(space.id)
                         } label: {
-                            BrowserSpaceIdentityLabel(space: space, iconSize: BrowserLayoutPlan.railCrest)
+                            BrowserSpaceIdentityLabel(space: space, iconSize: slot.piece.crestSize)
                                 .labelStyle(.iconOnly)
                         }
                         .buttonStyle(CrestChromeButtonStyle(controlSize: cell))
@@ -85,8 +85,9 @@ struct BrowserLayoutSpaceSwitcherRenderer: BrowserLayoutComponentRenderer {
     }
 
     private var spaceStrip: some View {
-        BrowserLayoutSpaceWell(
-            browser: model.browser, metrics: context.sidebar.capabilities.spacePickerMetrics,
+        let metrics = context.sidebar.capabilities.spacePickerMetrics
+        return BrowserLayoutSpaceWell(
+            browser: model.browser, metrics: metrics.scaled(by: slot.piece.crestSize / metrics.iconSize),
             selectSpace: context.sidebar.selectSpace, piece: slot.piece, form: slot.form.layoutForm
         )
         .modifier(SpacePagerColorScheme(spaces: context.sidebar.availableSpaces, shown: model.browser.shownSpace))
@@ -104,7 +105,7 @@ struct BrowserLayoutSpaceSwitcherRenderer: BrowserLayoutComponentRenderer {
     /// How the switcher shows its Spaces, and whether it fits them to its
     /// well or keeps the size the person sets.
     static func settings(_ editing: BrowserLayoutPieceSettings) -> BrowserLayoutSpaceSwitcherSettings {
-        BrowserLayoutSpaceSwitcherSettings(appearance: editing.appearance)
+        BrowserLayoutSpaceSwitcherSettings(editing: editing)
     }
 
     /// Every Space, switching to the one chosen.

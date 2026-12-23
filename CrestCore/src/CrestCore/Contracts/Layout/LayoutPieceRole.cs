@@ -3,7 +3,7 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// What a kind of piece is to the window: the window's own buttons, a
-/// button that runs a command, the address field, the Space's pins, tabs or
+/// button that runs a command, the page's own together, the address field, the Space's pins, tabs or
 /// extensions, a way between Spaces, the widgets' deck, or empty room. Each
 /// role says how a piece of it stands among the others, as a field or a cell,
 /// how its height counts down a side, whether it holds the Space's pins, and
@@ -33,8 +33,8 @@ public sealed class LayoutPieceRole {
         offersMenuRow: true);
 
     /// The shown Space's pinned extensions, a cell each, which take the room
-    /// their pins take.
-    public static readonly LayoutPieceRole PinnedCells = new(name: "pinnedCells", component: piece => new LayoutPinnedExtensions(piece), holdsPins: true, sizesToPins: true);
+    /// their pins take, up to their size.
+    public static readonly LayoutPieceRole PinnedCells = new(name: "pinnedCells", component: piece => new LayoutPinnedExtensions(piece), sizesToPins: true);
 
     /// The shown Space's open tabs, folders and Split Views: a list of tab
     /// rows down a side, and a strip of chips across a bar.
@@ -57,9 +57,14 @@ public sealed class LayoutPieceRole {
     /// its run has left whatever its size.
     public static readonly LayoutPieceRole EmptyRoom = new(name: "emptyRoom", component: piece => new LayoutFlexibleSpace(piece), isEmptyRoom: true);
 
+    /// The page's own buttons close together: side by side across a row, and
+    /// one above another down a rail.
+    public static readonly LayoutPieceRole Navigation = new(name: "navigation", component: piece => new LayoutNavigation(piece), keepsHeight: true,
+        offersMenuRow: true);
+
     public static IReadOnlyList<LayoutPieceRole> All { get; } = [
         WindowControls, Command, AddressField, PinnedTiles, PinnedCells, TabList, SpaceSwitcher, SpaceSelector,
-        WidgetDeck, EmptyRoom
+        WidgetDeck, EmptyRoom, Navigation
     ];
 
     #endregion
@@ -85,12 +90,12 @@ public sealed class LayoutPieceRole {
     /// short.
     public bool StandsAsPins { get; }
 
-    /// Whether it holds the Space's pins, so it stands larger than its size
-    /// where they outrun it.
+    /// Whether it holds the Space's pinned tabs, so it stands larger than its
+    /// size where they outrun it.
     public bool HoldsPins { get; }
 
-    /// Whether it takes the room its pins take, a cell each, which it
-    /// measures itself, and none while it has none.
+    /// Whether it takes the room its pins take, a cell each, up to its size,
+    /// which it measures itself, and none while it has none.
     public bool SizesToPins { get; }
 
     /// Whether its rows down a wide side are tab rows, at the person's tab

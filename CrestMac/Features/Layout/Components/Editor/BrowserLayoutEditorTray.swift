@@ -403,11 +403,13 @@ struct BrowserLayoutEditorTray: View {
         let placed = session.shown.map { BrowserLayoutPlan(editing: $0) }
         return Grid(alignment: .topLeading, horizontalSpacing: Self.tileSpacing, verticalSpacing: Self.tileSpacing) {
             ForEach(Array(stride(from: 0, to: kinds.count, by: columns)), id: \.self) { start in
+                let row = kinds[start..<min(start + columns, kinds.count)]
                 GridRow {
-                    ForEach(kinds[start..<min(start + columns, kinds.count)], id: \.tag) { kind in
+                    ForEach(row, id: \.tag) { kind in
                         BrowserLayoutEditorComponentTile(
                             kind: kind, isPlaced: placed?.places(kind) ?? false, session: session,
-                            pieces: pieces, editor: editor, width: width, samples: samples
+                            pieces: pieces, editor: editor, width: width,
+                            pictureHeight: BrowserLayoutEditorComponentTile.pictureHeight(of: row), samples: samples
                         )
                         .equatable()
                     }

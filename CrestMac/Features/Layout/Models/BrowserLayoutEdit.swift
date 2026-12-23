@@ -122,7 +122,13 @@ extension LayoutPieceKind {
     func unsized(id: UUID) -> LayoutPiece {
         LayoutPiece(
             id: id, kind: self, units: 0, grows: false, breadth: 0, weight: 1, holds: nil, lead: 0, startsLine: false,
-            hidesTitle: false)
+            hidesTitle: false, keepsRoom: false, iconSize: nil)
+    }
+
+    /// The button of this kind another piece holds, as a piece of its own
+    /// draws it.
+    func button(id: UUID) -> LayoutPiece {
+        unsized(id: id).sized(units: 1)
     }
 }
 
@@ -137,6 +143,25 @@ extension LayoutPiece {
             id: id, kind: kind, units: units ?? self.units, grows: grows ?? self.grows,
             breadth: breadth ?? self.breadth,
             weight: weight, holds: holds, lead: lead ?? self.lead, startsLine: startsLine,
-            hidesTitle: hidesTitle)
+            hidesTitle: hidesTitle, keepsRoom: keepsRoom, iconSize: iconSize)
+    }
+
+    /// The buttons a piece that gathers them shows, in order: every one of
+    /// its kind's where it names none.
+    var gathered: [LayoutPieceKind] { holds?.map(\.kind) ?? kind.gathers }
+
+    /// How large the piece draws a Space's crest: level with the buttons
+    /// beside it, times the size the person gave its icons, in even points
+    /// so it centres on a whole one.
+    var crestSize: CGFloat {
+        2 * (BrowserLayoutPlan.crestSize * CGFloat(iconSize?.scale ?? 1) / 2).rounded()
+    }
+
+    /// How many columns the piece takes across a row where it is a button or
+    /// holds a few of them, as the core counts them; nil for one sized in
+    /// units.
+    @MainActor var controlColumns: Int? {
+        guard kind.isControl else { return nil }
+        return (try? CrestCore.answer(CountControlColumns(piece: self))).map { Int($0) }
     }
 }

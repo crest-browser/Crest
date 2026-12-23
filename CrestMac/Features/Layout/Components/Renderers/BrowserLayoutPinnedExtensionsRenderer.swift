@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The Space's pinned extensions, a cell each, which slide with their Space
-/// and run on the page of its shown tab. The editor draws the shown Space's
-/// own and a place in each cell of the room the piece's size keeps.
+/// The Space's pinned extensions, a cell each, as many as the piece's size
+/// takes and the rest behind a button in its last cell, which slide with
+/// their Space and run on the page of its shown tab. The editor draws the
+/// shown Space's own and a place in each other cell of the piece's size.
 struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
     // MARK: - Variables
 
@@ -47,7 +48,8 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
         if !context.sidebar.spaceAccess.isLocked(space) {
             let page = context.page(shownIn: space)
             BrowserEngineLayoutExtensions(
-                space: space, page: page, browser: model.browser, arrangement: extensionArrangement(on: grid),
+                space: space, page: page, browser: model.browser,
+                arrangement: arrangement(of: pinCount(in: space), on: grid, columns: slot.columns),
                 mayAct: mayAct(in: space, on: page))
         }
     }
@@ -57,29 +59,33 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
     /// locked.
     private func extensionReach(of space: SpaceModel) -> CGFloat {
         guard !context.sidebar.spaceAccess.isLocked(space) else { return 0 }
-        let pins = BrowserEngineLayoutExtensions.pinCount(
-            in: space, page: context.page(shownIn: space), browser: model.browser)
         let reach = try? model.browser.core.query(
-            MeasureReach(piece: piece, form: form.layoutForm, grid: grid.facts, lines: lines, cells: pins))
+            MeasureReach(
+                piece: piece, form: form.layoutForm, grid: grid.facts, lines: lines, cells: pinCount(in: space)))
         return CGFloat(reach ?? 0)
     }
 
+    /// How many extensions `space` has pinned.
+    private func pinCount(in space: SpaceModel) -> Int {
+        BrowserEngineLayoutExtensions.pinCount(in: space, page: context.page(shownIn: space), browser: model.browser)
+    }
+
     /// The editor's picture of the pinned extensions: the shown Space's own
-    /// where the window shows them, and a place in each cell of the room its
-    /// size keeps that none of them takes. Pins past what it holds grow it,
-    /// as they do in the window.
+    /// where the window shows them, and a place in each cell of the piece's
+    /// size that none of them takes.
     private var extensionPlaces: some View {
         let pins = context.extensionPins
         let room = BrowserLayoutExtensionRoom(
-            arrangement: editorExtensionArrangement, holds: Int(piece.units), pins: pins)
+            arrangement: { arrangement(of: pins, on: editorGrid($0), columns: slot.columns) }, units: Int(piece.units))
         return room {
             GeometryReader { proxy in
                 let width = proxy.size.width
-                let arrangement = editorExtensionArrangement(width)
-                let taken = (0..<pins).map {
-                    arrangement.frame(ofSlot: $0, count: pins, width: width, from: .zero).insetBy(dx: 1, dy: 1)
-                }
                 let cells = room.cells(width: width)
+                let arrangement = editorArrangement(of: pins, cells: cells, width: width)
+                let drawn = min(pins, (arrangement.shown ?? pins) + 1)
+                let taken = (0..<drawn).map {
+                    arrangement.frame(ofSlot: $0, count: drawn, width: width, from: .zero).insetBy(dx: 1, dy: 1)
+                }
                 ForEach(0..<cells, id: \.self) { index in
                     let frame = arrangement.frame(ofSlot: index, count: cells, width: width, from: .zero)
                     if !taken.contains(where: { $0.intersects(frame) }) {
@@ -107,26 +113,47 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
         .accessibilityLabel(Text(kind.title))
     }
 
-    /// How the editor stands the pinned extensions in room `width` wide.
-    /// Down a side its cell is as wide as the piece's columns, which the
-    /// piece measures from its own width.
-    private func editorExtensionArrangement(_ width: CGFloat?) -> BrowserPinnedExtensionArrangement {
-        guard form == .column, let width else { return extensionArrangement(on: grid) }
-        return extensionArrangement(on: BrowserLayoutGrid(width: width + 2 * BrowserLayoutGrid.inset, gap: grid.gap))
+    /// The columns the editor stands the pinned extensions on in room
+    /// `width` wide. Down a side its cell is as wide as the piece's columns,
+    /// which the piece measures from its own width.
+    private func editorGrid(_ width: CGFloat?) -> BrowserLayoutGrid {
+        guard form == .column, let width else { return grid }
+        return BrowserLayoutGrid(width: width + 2 * BrowserLayoutGrid.inset, gap: grid.gap)
     }
 
-    /// How the pinned extensions stand: a cell each, as the line's buttons
-    /// are, one line across a bar or a row as long as the piece's size, and
-    /// down a side as many to a row as its columns, as many rows as they
-    /// fill; down a rail, one cell under another.
-    private func extensionArrangement(on grid: BrowserLayoutGrid) -> BrowserPinnedExtensionArrangement {
+    /// How the editor stands `pins` pinned extensions in the piece's whole
+    /// size, `cells` cells in room `width` wide.
+    private func editorArrangement(of pins: Int, cells: Int, width: CGFloat) -> BrowserPinnedExtensionArrangement {
+        let grid = editorGrid(width)
+        var arrangement = arrangement(of: pins, on: grid, columns: cells / max(1, Int(piece.units)))
+        arrangement.cells = cells
+        return arrangement
+    }
+
+    /// How `pins` pinned extensions stand: a cell each, as the line's
+    /// buttons are, one line across a bar or a row, down a side as many to a
+    /// row as its `columns`, and down a rail one cell under another; as many
+    /// of them as the core fits in the piece's size, and in the room it
+    /// keeps. Where they line up shows only where a row has room to spare.
+    private func arrangement(of pins: Int, on grid: BrowserLayoutGrid, columns: Int)
+        -> BrowserPinnedExtensionArrangement
+    {
         let unit = BrowserLayoutPlan.unit
+        let fit = try? model.browser.core.query(
+            FitPinnedExtensions(piece: piece, form: form.layoutForm, columns: columns, lines: lines, pins: pins))
         return BrowserPinnedExtensionArrangement(
             tile: CGSize(width: form.isRail ? unit : grid.column, height: unit),
             spacing: form.isRail ? BrowserLayoutPlan.gutter : grid.gap, wraps: !form.isAcross,
-            holds: form.isAcross ? Int(piece.units) : 0,
-            alignment: BrowserDeviceAppearanceStore.shared.pinnedExtensionAlignment, lines: lines,
+            alignment: Self.aligns(piece, in: form)
+                ? BrowserDeviceAppearanceStore.shared.pinnedExtensionAlignment : .leading,
+            cells: fit?.cells ?? 0, shown: fit?.shown, lines: lines,
             lineSpacing: lines > 1 ? BrowserLayoutPlan.barLineSpacing : nil)
+    }
+
+    /// Whether `piece` may have more room than its pins take in `form`: down
+    /// a side its last row does, and across a bar the room it keeps.
+    private static func aligns(_ piece: LayoutPiece, in form: BrowserLayoutPieceForm) -> Bool {
+        form == .column || form.isAcross && piece.keepsRoom
     }
 
     /// Whether an action begun now in `space` may still run: asked at the
@@ -145,10 +172,15 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
 
     // MARK: - Actions - Outside a Piece
 
-    /// Where the extensions hold in the room their piece keeps: to the
-    /// middle or to a side. Down a rail there is no side to hold to.
+    /// Whether the piece keeps its whole size, then where the extensions
+    /// hold in the room it has to spare: to the middle or to a side.
     @ViewBuilder static func settings(_ editing: BrowserLayoutPieceSettings) -> some View {
-        if editing.form?.isRail != true {
+        BrowserLayoutSettingsOption(
+            title: "Fixed Size", note: "Keeps its whole size in a Space that pins fewer.",
+            isOn: Binding(
+                get: { editing.piece.keepsRoom },
+                set: { editing.session.setKeepsRoom(of: editing.piece, $0) }))
+        if let form = editing.form, aligns(editing.piece, in: form) {
             let appearance = editing.appearance
             BrowserLayoutSettingsSection(title: "Alignment") {
                 Picker(

@@ -149,7 +149,7 @@ final class BrowserLayoutEditorSession {
     /// it, so the session follows the pointer to the release itself.
     @ObservationIgnored private var pointerMonitor: Any?
     @ObservationIgnored private weak var followedWindow: NSWindow?
-    @ObservationIgnored private let core: CrestCore
+    @ObservationIgnored let core: CrestCore
     /// The window the editor lies over, which keeps its sidebar's width.
     @ObservationIgnored private weak var model: BrowserRootModel?
     /// The presets the core offers over the layout they were last asked for.
@@ -729,6 +729,16 @@ final class BrowserLayoutEditorSession {
         change(.holdLayoutButton(HoldLayoutButton(fieldID: field.id, kind: kind, id: UUID(), leads: leads)))
     }
 
+    /// Shows the button of `kind` in `piece`, which gathers it, or takes it
+    /// out.
+    func setGathers(_ kind: LayoutPieceKind, in piece: LayoutPiece, _ shows: Bool) {
+        if shows {
+            hold(kind, in: piece, leads: false)
+        } else if let held = piece.holds?.first(where: { $0.kind == kind }) {
+            remove(id: held.id)
+        }
+    }
+
     /// Stands the button `held` at its field's start when `leads`, or else
     /// at its end, floating over the address when `showsOnHover`.
     func set(_ held: LayoutHeldButton, leads: Bool, showsOnHover: Bool) {
@@ -739,6 +749,17 @@ final class BrowserLayoutEditorSession {
     /// or under it again.
     func setHidesTitle(of piece: LayoutPiece, _ hides: Bool) {
         change(.hideLayoutTitle(HideLayoutTitle(id: piece.id, hides: hides)))
+    }
+
+    /// Keeps `piece` its whole size in every Space when `keeps`, or lets it
+    /// take only the room its pins need.
+    func setKeepsRoom(of piece: LayoutPiece, _ keeps: Bool) {
+        change(.keepLayoutPieceRoom(KeepLayoutPieceRoom(id: piece.id, keeps: keeps)))
+    }
+
+    /// Draws the Space icons in `piece` as large as `size`.
+    func setIconSize(of piece: LayoutPiece, _ size: LayoutIconSize) {
+        change(.sizeLayoutIcons(SizeLayoutIcons(id: piece.id, size: size)))
     }
 
     /// Keeps `piece` at the size it now has.

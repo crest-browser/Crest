@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The room the editor draws the pinned extensions in: as many cells as the
-/// piece's size keeps, or as the shown Space's pins take where they outrun
-/// it. A line across a bar, rows down a side as wide as it is given, and one
-/// cell under another down a rail, as the window stands them.
+/// The room the editor draws the pinned extensions in: every cell of the
+/// piece's size, whatever the shown Space pins. A line across a bar, rows
+/// down a side as wide as it is given, and one cell under another down a
+/// rail, as the window stands them.
 struct BrowserLayoutExtensionRoom: Layout {
     // MARK: - Variables
 
@@ -11,19 +11,15 @@ struct BrowserLayoutExtensionRoom: Layout {
     let arrangement: (CGFloat?) -> BrowserPinnedExtensionArrangement
     /// The piece's size: its cells along a line, or its rows where its
     /// cells wrap.
-    let holds: Int
-    let pins: Int
+    let units: Int
 
     // MARK: - Actions - Geometry
 
-    /// How many cells the room has `width` wide: a line's as many as it
-    /// holds or its pins take, in each of its rows, and where they wrap,
-    /// every cell of as many rows as it holds or its pins fill.
+    /// How many cells the room has `width` wide: as many as each of its
+    /// units holds, a row's where they wrap and a line's column otherwise.
     func cells(width: CGFloat?) -> Int {
         let arrangement = arrangement(width)
-        guard arrangement.wraps else { return arrangement.columns(for: pins, width: nil) * arrangement.lines }
-        let columns = arrangement.columns(for: 1, width: width)
-        return columns * max(1, holds, (pins + columns - 1) / columns)
+        return max(1, units) * (arrangement.wraps ? arrangement.columns(for: 1, width: width) : arrangement.lines)
     }
 
     // MARK: - Actions - Layout

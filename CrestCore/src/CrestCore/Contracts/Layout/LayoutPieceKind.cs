@@ -99,13 +99,13 @@ public sealed class LayoutPieceKind {
 
     /// The extensions the Space pinned, where the engine runs extensions,
     /// which slide with their Space: a cell each, as a button stands. Its
-    /// size is how many it holds: rows of its columns down a wide side,
+    /// size is the most it takes: rows of its columns down a wide side,
     /// cells down a rail, columns across a bar or a row.
     public static readonly LayoutPieceKind PinnedExtensions = new(name: "pinnedExtensions", title: "Pinned Extensions",
         symbol: "puzzlepiece.extension",
         summary: "The extensions you pin in this Space, a cell each.",
         role: LayoutPieceRole.PinnedCells,
-        side: new(1, 1, 4, false), rail: new(1, 4, 12, false), bar: new(1, 4, 11, false), sideColumns: 1, minimumWidth: Span(1),
+        side: new(1, 2, 4, false), rail: new(1, 4, 12, false), bar: new(1, 6, 11, false), sideColumns: 1, minimumWidth: Span(1),
         foldPriority: 7, isPerSpace: true, spansBarRows: true, hidesWhenEmpty: true);
 
     public static readonly LayoutPieceKind NewTab = new(name: "newTab", title: "New Tab",
@@ -197,10 +197,18 @@ public sealed class LayoutPieceKind {
         role: LayoutPieceRole.Command, command: LayoutCommand.ListExtensions,
         controlUnits: 1, foldPriority: 2);
 
+    /// Back, Forward and Reload close together as one piece, each of which
+    /// it may leave out. A layout may stand them on their own instead.
+    public static readonly LayoutPieceKind Navigation = new(name: "navigation", title: "Navigation",
+        symbol: "chevron.left.chevron.right",
+        summary: "Back, Forward and Reload, close together.",
+        role: LayoutPieceRole.Navigation,
+        controlUnits: 2, foldPriority: 11, gathers: [Back, Forward, Reload]);
+
     public static IReadOnlyList<LayoutPieceKind> All { get; } = [
         WindowButtons, Back, Forward, Reload, SidebarButton, SiteControls, AddressField, PinnedTabs, OpenTabs, SpaceSwitcher,
         PinnedExtensions, NewTab, Library, SpaceManager, Downloads, Share, Widgets, FlexibleSpace, SpaceSelector, CopyLink,
-        Archive, History, Extensions
+        Archive, History, Extensions, Navigation
     ];
 
     /// One grid unit, in points: a button's cell, as today's sidebar draws
@@ -254,7 +262,8 @@ public sealed class LayoutPieceKind {
 
     /// How many grid units a control takes across its row, or null for a
     /// piece that sizes in units of its own: one square cell for a button,
-    /// two for the window's buttons. A control sits in a bar or a button row
+    /// two for the window's buttons and at the most for the page's own
+    /// buttons together. A control sits in a bar or a button row
     /// only.
     public int? ControlUnits { get; }
 
@@ -296,6 +305,10 @@ public sealed class LayoutPieceKind {
 
     /// Whether the piece holds buttons at its ends, as the address field does.
     public bool HoldsButtons { get; }
+
+    /// The kinds of button the piece gathers into one, in the order it
+    /// stands them, each of which it may leave out; none for any other.
+    public IReadOnlyList<LayoutPieceKind> Gathers { get; }
 
     /// Whether the piece takes no room while it has nothing to show, as the
     /// Space's pins while it has none and the widgets while none has
@@ -353,7 +366,7 @@ public sealed class LayoutPieceKind {
         int? controlUnits = null, LayoutSpan? side = null, LayoutSpan? rail = null, LayoutSpan? bar = null, int sideColumns = 0,
         double? minimumWidth = null, int foldPriority = 0, bool hasRailForm = true, bool isPerSpace = false,
         bool isConditional = false, bool holdsButtons = false, bool spansBarRows = false, bool hidesWhenEmpty = false,
-        bool keepsWindowCorner = false) {
+        bool keepsWindowCorner = false, IReadOnlyList<LayoutPieceKind>? gathers = null) {
         // A button runs a command; nothing else does.
         if (role == LayoutPieceRole.Command != command is not null)
             throw new InvalidOperationException($"{name}: a button names its command, and only a button does.");
@@ -384,6 +397,7 @@ public sealed class LayoutPieceKind {
         HoldsButtons = holdsButtons;
         HidesWhenEmpty = hidesWhenEmpty;
         KeepsWindowCorner = keepsWindowCorner;
+        Gathers = gathers ?? [];
     }
 
     #endregion

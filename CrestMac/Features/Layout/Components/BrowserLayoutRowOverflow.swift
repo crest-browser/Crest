@@ -31,7 +31,7 @@ struct BrowserLayoutRowOverflow: View {
         Menu {
             Group {
                 ForEach(acting) { piece in
-                    item(for: piece.kind)
+                    item(for: piece)
                 }
             }
             .crestMenuActionLabelStyle()
@@ -55,14 +55,13 @@ struct BrowserLayoutRowOverflow: View {
 
     // MARK: - Actions - Items
 
-    /// What the menu does for a folded piece of `kind`, as its component
-    /// says: a button runs its command, the field opens the palette, and the
+    /// What the menu does for a folded `piece`, as its component says: a button runs its command, the field opens the palette, and the
     /// Space's pins and the ways between Spaces list what they hold.
-    private func item(for kind: LayoutPieceKind) -> some View {
+    private func item(for piece: LayoutPiece) -> some View {
         BrowserLayoutComponentRegistry(
-            kind,
+            piece.kind,
             .foldedItem(
                 BrowserLayoutFoldedPiece(
-                    kind: kind, context: context, commands: windowCommands)))
+                    piece: piece, context: context, commands: windowCommands)))
     }
 }

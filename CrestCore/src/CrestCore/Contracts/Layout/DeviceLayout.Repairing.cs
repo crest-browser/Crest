@@ -61,12 +61,17 @@ public sealed partial record DeviceLayout {
         if (item is LayoutRow row) return Repaired(row, place with { InSideColumn = false, InRow = true }, placed);
         if (item is not LayoutPiece piece) return item;
         if (!piece.Kind.AllowsMany && placed.Contains(piece.Kind)) return null;
-        if (piece.Problem(place, [], []) is not null) {
+        if (piece.Component.Sparing(placed) is not { } spared) return null;
+        piece = spared;
+        // Its own kind and those of the buttons it shows.
+        List<LayoutPieceKind> kinds = [];
+        if (piece.Problem(place, kinds, []) is not null) {
             // Its options go before it does.
             piece = piece.Fitted(place);
-            if (piece.Problem(place, [], []) is not null) return null;
+            kinds = [];
+            if (piece.Problem(place, kinds, []) is not null) return null;
         }
-        placed.Add(piece.Kind);
+        placed.UnionWith(kinds);
         return piece;
     }
 

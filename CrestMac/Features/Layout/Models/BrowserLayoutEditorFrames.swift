@@ -124,6 +124,8 @@ struct BrowserLayoutEditorFrames {
         /// Its share of what the side has left beside the other blocks that
         /// grow.
         var weight = 1
+        /// How tall each piece of a row stands down a rail, in order.
+        var railHeights: [CGFloat] = []
 
         var items: [LayoutItem] { places.map(\.item) }
     }
@@ -149,9 +151,6 @@ struct BrowserLayoutEditorFrames {
     /// The most pins any Space has, which no size of the piece holds fewer
     /// than, since every Space's pins stand in it.
     private(set) var mostPins = 0
-    /// How many extensions the shown Space has pinned, which their piece
-    /// stands a cell each for, at the least as many as it holds.
-    private var extensionPins = 0
     /// How many Spaces the window switches between, which a rail's Space
     /// switcher stands a cell each for and a well wraps its rows to.
     private var spaceCount = 0
@@ -170,12 +169,11 @@ struct BrowserLayoutEditorFrames {
 
     /// What the pieces down a side stand by, with nothing placed: the core,
     /// the Space's pinned tabs `pinnedHeight` tall in rows `pinnedRows`
-    /// apart, a cell for each of `pinCount` pins and `extensionPins`
-    /// extensions, and the window's `spaceCount` Spaces, which a picture of
-    /// one piece measures itself by.
+    /// apart, a cell for each of `pinCount` pins, and the window's
+    /// `spaceCount` Spaces, which a picture of one piece measures itself by.
     init(
         core: CrestCore, pinnedHeight: CGFloat? = nil, pinnedRows: (tile: CGFloat, spacing: CGFloat)? = nil,
-        pinCount: Int = 0, extensionPins: Int = 0, spaceCount: Int = 0
+        pinCount: Int = 0, spaceCount: Int = 0
     ) {
         if let pinnedHeight { self.pinnedHeight = max(BrowserLayoutPlan.unit, pinnedHeight) }
         if let pinnedRows {
@@ -184,7 +182,6 @@ struct BrowserLayoutEditorFrames {
         }
         self.core = core
         self.pinCount = pinCount
-        self.extensionPins = extensionPins
         self.spaceCount = spaceCount
     }
 
@@ -195,18 +192,16 @@ struct BrowserLayoutEditorFrames {
     /// window shows none, with `blockGap` between the pieces down a side.
     /// The pinned tabs' rows stand `pinnedRows` apart, the tile and the
     /// room after it, and the piece `stretch` names stands as long as it
-    /// reaches. The pinned extensions' piece stands a cell for each of
-    /// `extensionPins`, at the least, and the Space switcher stands the
-    /// window's `spaceCount` Spaces.
+    /// reaches. The Space switcher stands the window's `spaceCount` Spaces.
     init(
         plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame, core: CrestCore, pinnedHeight: CGFloat? = nil,
         pinnedRows: (tile: CGFloat, spacing: CGFloat)? = nil, pinCount: Int = 0, mostPins: Int = 0,
-        extensionPins: Int = 0, spaceCount: Int = 0, titleLine: CGFloat? = nil,
+        spaceCount: Int = 0, titleLine: CGFloat? = nil,
         blockGap: CGFloat = BrowserLayoutPlan.sideInset, stretch: Stretch? = nil
     ) {
         self.init(
             core: core, pinnedHeight: pinnedHeight, pinnedRows: pinnedRows, pinCount: pinCount,
-            extensionPins: extensionPins, spaceCount: spaceCount)
+            spaceCount: spaceCount)
         self.stretch = stretch
         self.mostPins = max(pinCount, mostPins)
         self.blockGap = blockGap
@@ -327,7 +322,7 @@ struct BrowserLayoutEditorFrames {
         let facts = LayoutColumnFacts(
             columnGap: Double(gap), tabRowPitch: Double(BrowserLayoutPlan.rowPitch(of: .openTabs) ?? 0),
             pinnedHeight: Double(pinnedHeight), tileInset: Double(BrowserLayoutPlan.tileInset),
-            widgetsHeight: Double(BrowserLayoutPlan.widgetsHeight), pinCount: pinCount, extensionPins: extensionPins,
+            widgetsHeight: Double(BrowserLayoutPlan.widgetsHeight), pinCount: pinCount,
             stretchID: stretch?.id, stretchLength: Double(stretch?.length ?? 0), spaceCount: spaceCount)
         let placed = try? core?.query(
             PlaceSideBlocks(items: items, width: Double(width), inRail: inRail, facts: facts))
@@ -342,7 +337,8 @@ struct BrowserLayoutEditorFrames {
             }
             return Block(
                 places: places, isRow: block.isRow, height: CGFloat(block.height), grows: block.grows,
-                least: CGFloat(block.least), isBand: block.isBand, weight: block.weight)
+                least: CGFloat(block.least), isBand: block.isBand, weight: block.weight,
+                railHeights: block.railHeights.map { CGFloat($0) })
         }
     }
 
@@ -367,9 +363,11 @@ struct BrowserLayoutEditorFrames {
                 placeRow(row, in: cells, form: .row, grid: BrowserLayoutGrid(width: band.width))
                 return
             }
+            var y = band.minY
             for (index, piece) in BrowserLayoutPlan.pieces(in: .layoutRow(row)).enumerated() {
-                let y = band.minY + CGFloat(index) * (unit + BrowserLayoutPlan.gutter)
-                add(piece, form: .rail, frame: CGRect(x: railX, y: y, width: unit, height: unit), reach: reach)
+                let height = block.railHeights.indices.contains(index) ? block.railHeights[index] : unit
+                add(piece, form: .rail, frame: CGRect(x: railX, y: y, width: unit, height: height), reach: reach)
+                y += height + BrowserLayoutPlan.gutter
             }
             return
         }
@@ -470,8 +468,7 @@ struct BrowserLayoutEditorFrames {
         let measures =
             (try? core?.query(
                 MeasureAcross(
-                    pieces: pieces, grid: grid.facts, lines: 1, pinCount: pinCount,
-                    extensionPins: extensionPins)))?.measures ?? []
+                    pieces: pieces, grid: grid.facts, lines: 1, pinCount: pinCount)))?.measures ?? []
         let placement = try? core?.query(
             PlaceRow(
                 row: row, width: Double(rect.width), gap: Double(grid.gap), folds: false, moreWidth: 0,
@@ -491,8 +488,7 @@ struct BrowserLayoutEditorFrames {
     private func acrossWidths(of pieces: [LayoutPiece], grid: BrowserLayoutGrid, lines: Int) -> [UUID: CGFloat] {
         let measures = try? core?.query(
             MeasureAcross(
-                pieces: pieces, grid: grid.facts, lines: lines, pinCount: pinCount,
-                extensionPins: extensionPins))
+                pieces: pieces, grid: grid.facts, lines: lines, pinCount: pinCount))
         return Dictionary(
             (measures?.measures ?? []).map { ($0.componentID, CGFloat($0.full)) },
             uniquingKeysWith: { first, _ in first })
