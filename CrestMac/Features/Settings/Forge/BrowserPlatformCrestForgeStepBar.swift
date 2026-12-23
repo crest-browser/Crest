@@ -15,6 +15,9 @@ struct BrowserPlatformCrestForgeStepBar: NSViewRepresentable {
             trackingMode: .selectOne, target: context.coordinator,
             action: #selector(Coordinator.changed(_:)))
         control.segmentStyle = .automatic
+        // SwiftUI's tint, which colors every other segmented picker, stops at
+        // an AppKit control.
+        control.selectedSegmentBezelColor = NSColor(CrestBrandTheme.accent)
         control.setAccessibilityIdentifier("space-forge-steps")
         control.setAccessibilityLabel(String(localized: "Crest Studio step"))
         return control
