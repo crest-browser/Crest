@@ -101,7 +101,7 @@ internal sealed class MenuTurn {
     /// Commits a page intent in this turn, and publishes the engines it
     /// changed.
     internal void Commit(PageIntent intent) {
-        App.Pages.Handle(intent, new PageTurn(Changes, App.Issue, App.ClosePreparations));
+        App.Pages.Handle(intent, Turn);
         App.PublishEngines(Changes.Publish);
     }
 
@@ -172,7 +172,7 @@ internal sealed class MenuTurn {
             putAway?.CommitPrepared(App, answer);
             if (tabs.Count > 0 && workspace.Current.ViewedSpace(spaceId) is { } space) {
                 App.Device.HoldUnloaded(scope.WorkspaceId, space, tabs, answer);
-                pages.UnloadTabs(scope.WorkspaceId, spaceId, tabs, new PageTurn(answer, App.Issue, App.ClosePreparations));
+                pages.UnloadTabs(scope.WorkspaceId, spaceId, tabs, new CoreTurn(App, answer));
             }
             if (afterUnload is not null) answer.Publish(new PlatformActionRequested(windowId, afterUnload));
         });

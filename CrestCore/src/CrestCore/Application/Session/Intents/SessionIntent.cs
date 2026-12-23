@@ -56,7 +56,7 @@ public abstract record SessionIntent(Guid WorkspaceId) : TurnIntent {
         }
         app.ClosePreparations.DismissTabs(app, this, windowId, targets, changes, (answer, tabs) => {
             CommitToWorkspace(app);
-            app.Pages.ReleaseDismissedTabs(WorkspaceId, tabs, new PageTurn(answer, app.Issue, app.ClosePreparations));
+            app.Pages.ReleaseDismissedTabs(WorkspaceId, tabs, new CoreTurn(app, answer));
             if ((afterDismissal ?? AfterDismissal) is { } action) answer.Publish(new PlatformActionRequested(windowId, action));
         }, affectedPages);
     }

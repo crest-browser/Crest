@@ -11,14 +11,13 @@ public abstract record PageIntent : TurnIntent {
     /// Runs the intent on the pages this device hosts, publishing what it
     /// changed to the turn's `Changes` and handing the engine commands it
     /// causes to the turn's `Issue`.
-    internal abstract void Apply(Pages pages, PageTurn turn);
+    internal abstract void Apply(Pages pages, CoreTurn turn);
 
     #endregion
 
     #region Actions - Routing
 
-    internal sealed override void Run(CoreTurn turn) =>
-        turn.App.Pages.Handle(this, new PageTurn(turn.Changes, turn.Issue, turn.App.ClosePreparations));
+    internal sealed override void Run(CoreTurn turn) => turn.Pages.Handle(this, turn);
 
     #endregion
 }

@@ -41,7 +41,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     /// engine brought the page to the front. A Space that is locked, being
     /// deleted or of another profile, a window that is not open, or a tab the
     /// Space cannot take refuses the page, and the engine closes it.
-    internal void Apply(Pages pages, Engine engine, PageTurn turn) {
+    internal void Apply(Pages pages, Engine engine, CoreTurn turn) {
         // The shell handles these navigations with the initiating document.
         // An empty target for one must never adopt the address as a search.
         if (pages.Device.Platform.Prompts.HandlesExternalApplications &&
@@ -71,7 +71,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     /// whether a Space took it. A modified click goes where links open in that
     /// Space, and so does the link the person picked from the page's menu
     /// once they chose a place for links.
-    private bool Adopted(Pages pages, Engine engine, Page? source, PageTurn turn) {
+    private bool Adopted(Pages pages, Engine engine, Page? source, CoreTurn turn) {
         Guid workspaceId, windowId, spaceId;
         Guid? afterTabId;
         if (source is { TabId: { } sourceTab }) {
@@ -113,7 +113,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     /// Opens the Quick Window page the window `source` asked for becomes, in
     /// `source`'s Space and window, gives it the offered page, and answers
     /// whether the Space took it.
-    private bool AdoptedAsWindow(Pages pages, Engine engine, Page source, PageTurn turn) {
+    private bool AdoptedAsWindow(Pages pages, Engine engine, Page source, CoreTurn turn) {
         if (pages.Device.Attached(source.WorkspaceId) is not { } workspace
             || OpenerSpace(pages.Device, workspace, source) is not { } space || space.ProfileId != ProfileId)
             return false;
@@ -136,7 +136,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     /// holds no page, whose Space may not show it now, or any other address
     /// loads nothing, as the bare empty document an engine reports for a
     /// window that has no address yet does.
-    private void LoadInSource(Pages pages, Page source, PageTurn turn) {
+    private void LoadInSource(Pages pages, Page source, CoreTurn turn) {
         if (!source.Phase.HoldsEnginePage
             || new WebAddress(Url).Origin is null && !Url.StartsWith(AddressResolution.AboutBlank + "#", StringComparison.Ordinal)
             || pages.Device.Attached(source.WorkspaceId) is not { } workspace || Hostable(workspace, source.SpaceId) is null)
@@ -171,9 +171,8 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     #region Actions - Routing
 
     internal override void Run(CoreTurn turn, Engine engine) {
-        var app = turn.App;
-        Apply(app.Pages, engine, new PageTurn(turn.Changes, turn.Issue, app.ClosePreparations));
-        app.AfterPageReport(turn);
+        Apply(turn.Pages, engine, turn);
+        turn.App.AfterPageReport(turn);
     }
 
     #endregion

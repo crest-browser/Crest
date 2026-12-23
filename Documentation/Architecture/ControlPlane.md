@@ -673,8 +673,8 @@ first load go through `Navigate`, which the core resolves by the Space's
 address and search rules before it issues `LoadPage`.
 
 Each page intent and each engine report about a page carries its own logic.
-`PageIntent` declares `Apply(Pages, PageTurn)` and `PageEvent`
-`Apply(Pages, Page, PageTurn)`, where `PageTurn` holds the change feed and the
+`PageIntent` declares `Apply(Pages, CoreTurn)` and `PageEvent`
+`Apply(Pages, Page, CoreTurn)`, where `CoreTurn` holds the change feed and the
 engine commands the message causes. Every case overrides it in its own file
 under `Application/Pages/Intents` or `Events`, so a case without its logic does
 not compile. `Pages` keeps the open pages, the restore states and the rules

@@ -18,7 +18,7 @@ public sealed record ReportMemoryPressure(MemoryPressureLevel Level) : PageInten
     /// has shown no document yet stays: nothing of it could come back, and a
     /// popup waiting for its first document would lose the page that opened
     /// it. Each page unloaded closes keeping its state, which its tab keeps.
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         pages.Stamp(pages.Clock.Now, turn.Issue);
         var candidates = pages.All
             .Where(page => page.TabId is not null && page.Phase == PagePhase.Live && page.HiddenSince is not null

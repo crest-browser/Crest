@@ -37,7 +37,7 @@ public sealed record PageGroupChanged(Guid GroupId, Guid WindowId, string Title,
     #region Actions - Routing
 
     internal override void Run(CoreTurn turn, Engine engine) {
-        Apply(turn.App.Pages, engine);
+        Apply(turn.Pages, engine);
         turn.App.AfterPageReport(turn);
     }
 

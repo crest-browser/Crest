@@ -10,7 +10,7 @@ namespace CrestCore.Contracts;
 public sealed record PickMenuLink(Guid PageId, string Url) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         if (pages.Hosted(PageId) is { } page) page.MenuLink = Url;
     }
 

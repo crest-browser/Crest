@@ -93,7 +93,7 @@ public sealed partial class CrestApp {
     /// holds the lock.
     internal void AfterPageReport(CoreTurn turn) {
         var changes = turn.Changes;
-        pages.PruneQuickWindowHandoffs(new PageTurn(changes, Issue, closePreparations));
+        pages.PruneQuickWindowHandoffs(turn);
         pages.ReconcileGroups(Issue);
         PublishEngines(changes.Publish);
         prompts.Prune(changes, Issue);

@@ -112,7 +112,7 @@ public sealed partial class CrestApp {
     internal void ReleasePages(TabPagePutAway putAway) {
         if (!device.Platform.Tabs.PreparesTabDismissal) return;
         var changes = new ChangeFeed();
-        pages.PutAway(putAway, new PageTurn(changes, Issue, closePreparations));
+        pages.PutAway(putAway, new CoreTurn(this, changes));
         foreach (var released in changes.Published) Announce(released);
     }
 

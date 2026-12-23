@@ -3,15 +3,6 @@ using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
-#region Types
-
-/// What one page intent or engine report needs: where it publishes what it
-/// changed, and where it hands the engine commands it causes, which reach
-/// their engines once the core lets go of its lock.
-internal sealed record PageTurn(ChangeFeed Changes, Action<Engine, EngineCommand> Issue, ClosePreparations Closing);
-
-#endregion
-
 /// The pages this device hosts: which tab or transient request owns each, the
 /// window that hosts it, the engine that hosts it and the live state its
 /// engine reports. Never saved or synced. The platform decides when a page
@@ -95,7 +86,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     /// Runs one page intent, which publishes what it changed to the turn's
     /// `Changes` and hands the engine commands it causes to its `Issue`.
-    public void Handle(PageIntent intent, PageTurn turn) => intent.Apply(this, turn);
+    public void Handle(PageIntent intent, CoreTurn turn) => intent.Apply(this, turn);
 
     /// Applies what `engine` saw happen to one of its pages. A report about a
     /// page the core no longer knows, one another engine hosts, or one that
@@ -106,7 +97,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// for a recorded document goes to the page's tab; either waits while a
     /// transaction holds the workspace's session. A page whose renderer
     /// stopped comes back by the core's crash recovery.
-    public void Report(PageEvent report, Engine engine, PageTurn turn) => report.Apply(this, engine, turn);
+    public void Report(PageEvent report, Engine engine, CoreTurn turn) => report.Apply(this, engine, turn);
 
     #endregion
 
@@ -118,7 +109,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// allows it. An entry of the page's own engine that it no longer holds
     /// loads afresh there, as itself. A page its engine does not hold yet
     /// goes nowhere.
-    internal void Traverse(Page page, Guid entryId, PageTurn turn) {
+    internal void Traverse(Page page, Guid entryId, CoreTurn turn) {
         if (page.Phase != PagePhase.Live) return;
         if (page.History.Holds(entryId)) {
             Update(page, turn.Changes, () => page.Request(entryId));
@@ -132,7 +123,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     }
 
     /// Loads the entry `entryId` names afresh on the page's own engine.
-    private void LoadAfresh(Page page, Guid entryId, PageTurn turn) {
+    private void LoadAfresh(Page page, Guid entryId, CoreTurn turn) {
         PageHistoryEntry? entry = null;
         Update(page, turn.Changes, () => {
             entry = page.History.Load(entryId);
@@ -147,7 +138,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// and going to the entry, or loading the entry afresh when it kept none.
     /// An entry whose engine this device no longer registers loads afresh on
     /// the page's own engine.
-    internal void Return(Page page, Guid entryId, PageTurn turn) {
+    internal void Return(Page page, Guid entryId, CoreTurn turn) {
         if (page.History.Entry(entryId) is not { } entry) return;
         if (engines.Registered(page.History.EngineOf(entryId)!) is not { } engine) {
             LoadAfresh(page, entryId, turn);
@@ -163,7 +154,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// Closes the page on its engine, which hands back its history for the
     /// run the page leaves, and creates it on `engine`, which loads `address`
     /// once it has created it, then publishes the move and why it happened.
-    internal void Rehost(Page page, Engine engine, string? address, RehostReason reason, PageTurn turn) {
+    internal void Rehost(Page page, Engine engine, string? address, RehostReason reason, CoreTurn turn) {
         var from = page.Engine;
         if (page.Phase.HoldsEnginePage) turn.Issue(from, new ClosePage(page.Id, KeepsState: true));
         Update(page, turn.Changes, () => page.Rehost(engine, address, reason));
@@ -245,7 +236,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     /// Releases abandoned offers, incomplete moves, and promotions whose
     /// new tab will load the address itself. A stranded page may have popups of its own.
-    internal void PruneQuickWindowHandoffs(PageTurn turn) {
+    internal void PruneQuickWindowHandoffs(CoreTurn turn) {
         if (!device.Platform.Pages.TracksOfferedWindowHandoffs) return;
         while (open.Values.FirstOrDefault(page => page.WindowHandoff?.IsStranded(this) == true
             || page.QuickWindowPromotionDeadline <= clock.Now) is { } stranded)
@@ -260,7 +251,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// tab its Space no longer holds and a Space being deleted have nothing
     /// to close, and a locked Space, or the Start Page as its Space's only
     /// tab, keeps its tab.
-    internal void CloseOwner(Page page, PageTurn turn, Guid? returningTo = null) {
+    internal void CloseOwner(Page page, CoreTurn turn, Guid? returningTo = null) {
         if (device.Attached(page.WorkspaceId) is not { } workspace) return;
         if (page.TabId is null) {
             if (!workspace.IsDeleting(page.SpaceId) && workspace.Current.Space(page.SpaceId) is not null)
@@ -342,7 +333,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     private IEnumerable<Page> PeeksPutAway(Guid workspaceId, Guid windowId, Guid spaceId, Guid tabId) =>
         PeeksInWindow(workspaceId, windowId, spaceId).Where(page => page.UnloadsWithTab == tabId);
 
-    internal void PutAway(TabPagePutAway putAway, PageTurn turn) {
+    internal void PutAway(TabPagePutAway putAway, CoreTurn turn) {
         foreach (var page in PagesPutAway(putAway.WorkspaceId, putAway.WindowId, putAway.SpaceId, putAway.TabId).ToArray())
             new ReleasePage(page.Id, KeepsState: page.TabId is not null && putAway.KeepsState).Apply(this, turn);
     }
@@ -351,14 +342,14 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         open.Values.Where(page => page.WorkspaceId == workspaceId && page.SpaceId == spaceId
             && (page.TabId ?? page.UnloadsWithTab) is { } tabId && tabIds.Contains(tabId));
 
-    internal void UnloadTabs(Guid workspaceId, Guid spaceId, IReadOnlySet<Guid> tabIds, PageTurn turn) {
+    internal void UnloadTabs(Guid workspaceId, Guid spaceId, IReadOnlySet<Guid> tabIds, CoreTurn turn) {
         foreach (var page in PagesUnloaded(workspaceId, spaceId, tabIds).ToArray())
             new ReleasePage(page.Id, KeepsState: page.TabId is not null).Apply(this, turn);
     }
 
     /// Releases pages whose tabs left the sidebar, preserving the history
     /// and engine state of those that can be reopened from the Archive.
-    internal void ReleaseDismissedTabs(Guid workspaceId, IReadOnlySet<Guid> tabIds, PageTurn turn) {
+    internal void ReleaseDismissedTabs(Guid workspaceId, IReadOnlySet<Guid> tabIds, CoreTurn turn) {
         if (!device.Platform.Tabs.ManagesTabPageResidency) return;
         foreach (var page in open.Values.Where(page => page.WorkspaceId == workspaceId
                      && page.TabId is not null).ToArray()) {

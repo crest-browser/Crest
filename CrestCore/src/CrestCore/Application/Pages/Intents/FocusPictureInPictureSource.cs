@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 public sealed record FocusPictureInPictureSource(Guid PageId) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         var page = pages.Known(PageId);
         pages.EndPictureInPicture(page, pages.IsShown(page), turn.Issue);
     }

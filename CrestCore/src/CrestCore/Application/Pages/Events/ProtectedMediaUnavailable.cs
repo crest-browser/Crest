@@ -12,7 +12,7 @@ public sealed record ProtectedMediaUnavailable(Guid PageId, KeySystem KeySystem)
     /// An explicit site choice wins over automatic fallback and unplayable
     /// notices. A page that moved once never bounces back because the other
     /// engine also probes.
-    internal override void Apply(Pages pages, Page page, PageTurn turn) {
+    internal override void Apply(Pages pages, Page page, CoreTurn turn) {
         if (page.Phase != PagePhase.Live || pages.Shown(page) is not { } space) return;
         var address = page.DocumentAddress;
         var origin = address is null ? null : new WebAddress(address).Origin;

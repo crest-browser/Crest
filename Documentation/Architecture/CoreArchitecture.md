@@ -293,7 +293,7 @@ it uses the platform's WebKit.
 
 ```csharp
 public sealed record ProtectedMediaUnavailable(Guid PageId, KeySystem KeySystem) : PageEvent(PageId) {
-    internal override void Apply(Pages pages, Page page, PageTurn turn) {
+    internal override void Apply(Pages pages, Page page, CoreTurn turn) {
         if (page.Phase != PagePhase.Live || pages.Shown(page) is not { } space || page.MovedFor(RehostReason.ProtectedMedia)
             || pages.Engines.PlayingProtectedMedia(page.Engine) is not { } fallback
             || page.DocumentAddress is not { } address || new WebAddress(address).Origin is not { } origin

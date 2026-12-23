@@ -179,7 +179,7 @@ internal sealed class CommandExecution {
     /// Runs a page intent inside the current turn and updates the published
     /// engine roster if needed.
     internal void CommitPage(PageIntent intent) {
-        App.Pages.Handle(intent, new PageTurn(Changes, turn.Issue, App.ClosePreparations));
+        App.Pages.Handle(intent, turn);
         App.PublishEngines(Changes.Publish);
     }
 

@@ -14,7 +14,7 @@ namespace CrestCore.Contracts;
 public sealed record StepHistory(Guid PageId, int Offset) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         var page = pages.Known(PageId);
         if (Offset < 0 && page.Live.Failure is { } failure) {
             pages.Update(page, turn.Changes, page.LeaveFailure);

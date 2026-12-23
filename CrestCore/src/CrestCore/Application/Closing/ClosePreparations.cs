@@ -162,7 +162,7 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     /// decision must finish first, and a canceled or stale move changes no
     /// site preference. A page that moved, closed or lost access while the
     /// question was open never moves from this answer.
-    internal void Move(Page page, Engine engine, string? address, RehostReason reason, bool remembersSite, PageTurn turn,
+    internal void Move(Page page, Engine engine, string? address, RehostReason reason, bool remembersSite, CoreTurn turn,
         AddressResolution? fallback = null) {
         var previous = page.Engine;
         long document = page.Documents;
@@ -176,7 +176,7 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
                 if (device.ChosenEngine(page.SpaceId, origin) != siteEngine) return;
                 device.Choose(page.SpaceId, origin, engine.Kind);
             }
-            pages.Rehost(page, engine, address, reason, new PageTurn(changes, turn.Issue, this));
+            pages.Rehost(page, engine, address, reason, new CoreTurn(turn.App, changes));
             if (fallback is not null) page.FallBackToHttp(fallback);
         });
     }
@@ -186,14 +186,14 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     /// finishes first. A canceled answer leaves the page where it is, and a
     /// page that moved, closed or showed another document while the question
     /// was open does not go.
-    internal void Return(Page page, Guid entryId, PageTurn turn) {
+    internal void Return(Page page, Guid entryId, CoreTurn turn) {
         var previous = page.Engine;
         long document = page.Documents;
         Start(ids.Next(), quits: false, [page.Id], turn.Changes, turn.Issue, (allowed, changes) => {
             if (!allowed || !ReferenceEquals(pages.Hosted(page.Id), page) || !ReferenceEquals(page.Engine, previous)
                 || page.Documents != document || pages.Shown(page) is null)
                 return;
-            pages.Return(page, entryId, new PageTurn(changes, turn.Issue, this));
+            pages.Return(page, entryId, new CoreTurn(turn.App, changes));
         });
     }
 
@@ -204,7 +204,7 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     /// an entry to go back to, or lost the tab that opened it, as its tab saved
     /// or pinned does, while the question was open does not close; one that
     /// did not, closes what owns it, returning its window to `returningTo`.
-    internal void CloseOwner(Page page, Guid returningTo, PageTurn turn) {
+    internal void CloseOwner(Page page, Guid returningTo, CoreTurn turn) {
         var previous = page.Engine;
         long document = page.Documents;
         var owner = (page.WorkspaceId, page.SpaceId, page.TabId, page.WindowId);
@@ -213,7 +213,7 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
                 || page.Documents != document || (page.WorkspaceId, page.SpaceId, page.TabId, page.WindowId) != owner
                 || page.OpenerTabId != returningTo || page.History.CanGoBack || pages.Shown(page) is null)
                 return;
-            pages.CloseOwner(page, new PageTurn(changes, turn.Issue, this), returningTo);
+            pages.CloseOwner(page, new CoreTurn(turn.App, changes), returningTo);
         });
     }
 

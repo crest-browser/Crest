@@ -152,7 +152,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     /// Publishes the page's placement once the desktop host has moved it.
     internal IReadOnlyList<Change> CommitShownPageHandoff(Guid pageId, Guid sourceWindowId, Guid destinationWindowId) =>
         Turn(turn => pages.ShownPageHandoff(pageId, sourceWindowId, destinationWindowId)
-            .Apply(pages, new PageTurn(turn.Changes, Issue, closePreparations)));
+            .Apply(pages, turn));
 
     /// Runs `apply` in one turn under the core's lock, and answers the changes
     /// still pending and then those the turn published. Afterwards each engine tab group follows the folder that
@@ -171,8 +171,9 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         storedSync?.RequireNoTransactionHeldHere();
         lock (gate) {
             var changes = new ChangeFeed();
-            apply(new CoreTurn(this, changes));
-            pages.PruneQuickWindowHandoffs(new PageTurn(changes, Issue, closePreparations));
+            var turn = new CoreTurn(this, changes);
+            apply(turn);
+            pages.PruneQuickWindowHandoffs(turn);
             PublishEngines(changes.Publish);
             // What the folders that show the engines' tab groups hold now.
             pages.ReconcileGroups(Issue);
