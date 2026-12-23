@@ -57,6 +57,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     enum Depth {
         static let section: CGFloat = -2
         static let piece: CGFloat = 0
+        /// The selected piece, whose ring reaches past it over its
+        /// neighbours.
+        static let selected: CGFloat = 1
         static let landing: CGFloat = 5
         static let carried: CGFloat = 10
         static let chrome: CGFloat = 20
@@ -860,6 +863,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             plated ? color(hovered == id ? CrestColor.hover : CrestColor.chromeSurface) : NSColor.clear.cgColor
         cell.tint(fill, animated: animated)
         cell.ring(isSelected ? color(painter?.ink ?? .primary) : nil)
+        cell.layer?.zPosition = isSelected ? Depth.selected : Depth.piece
     }
 
     /// `color` as the canvas's appearance draws it.
