@@ -119,12 +119,19 @@ internal static class DeviceLayoutDocument {
             // damaged.
             if (customized && layout.Pieces().Any()) layout = layout.Repaired();
             if (customized && layout.Problem() is not null) throw new DamagedLayoutException();
+            layout = layout.Raising(piece => piece.Component.MayKeepRoom && !SaysWhetherItKeepsRoom(piece.Id, records));
             return (value, new(layout, new(kept, records)));
         } catch (Exception error) when (error is DamagedLayoutException or JsonException or ArgumentException or InvalidOperationException
             or FormatException or OverflowException) {
             return (null, StoredDeviceLayout.None);
         }
     }
+
+    /// Whether the stored piece `id` says if it keeps its room, as every one
+    /// does since its size became the most it takes. An earlier build stood
+    /// pins past that size, and says nothing.
+    private static bool SaysWhetherItKeepsRoom(Guid id, Dictionary<Guid, string> records) =>
+        records.TryGetValue(id, out var record) && Parse(record)?.ContainsKey(KeepsRoomKey) == true;
 
     private static List<LayoutRegion> Regions(JsonObject value, HashSet<Guid> identities, Dictionary<Guid, string> kept,
         Dictionary<Guid, string> records) {
@@ -339,7 +346,7 @@ internal static class DeviceLayoutDocument {
         else node.Remove(StartsLineKey);
         if (piece.HidesTitle) node[HidesTitleKey] = true;
         else node.Remove(HidesTitleKey);
-        if (piece.KeepsRoom) node[KeepsRoomKey] = true;
+        if (piece.Component.MayKeepRoom) node[KeepsRoomKey] = piece.KeepsRoom;
         else node.Remove(KeepsRoomKey);
         if (piece.IconSize is { } iconSize) node[IconSizeKey] = iconSize.Name;
         else node.Remove(IconSizeKey);

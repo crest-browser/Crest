@@ -363,4 +363,35 @@ public sealed partial class BrowserContractsTests {
             Assert.Equal(LayoutIconSize.Large, Piece(kept, LayoutPieceKind.SpaceSwitcher).IconSize);
         }
     }
+
+    [Fact]
+    public void PinnedExtensionsSavedBeforeTheirSizeWasTheMostTheyTookStandNoSmallerThanNewOnes() {
+        using var directory = new StorageDirectory();
+        int Relaunched(int? sized = null) {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            var shown = Layout(app.Send(new AdoptDeviceLayout()));
+            var pins = Piece(shown, LayoutPieceKind.PinnedExtensions);
+            if (sized is { } units) Changed(app, shown, new SizeLayoutPiece(pins.Id, units, Grows: false, Breadth: 0, Lead: 0));
+            return pins.Units;
+        }
+        // An earlier build's layout doesn't say whether its pins keep their room.
+        void StoreEarlier(int units) {
+            var stored = JsonNode.Parse(StoredLayout(directory))!.AsObject();
+            var pins = stored["regions"]!.AsArray().SelectMany(region => region!["items"]!.AsArray())
+                .Single(item => (string?)item!["kind"] == "pinnedExtensions")!.AsObject();
+            pins["units"] = units;
+            pins.Remove("keepsRoom");
+            StoreLayout(directory, stored.ToJsonString());
+        }
+        var starts = Relaunched(sized: 1);
+        Assert.True(starts > 1);
+
+        // A size chosen since stays, however small.
+        Assert.Equal(1, Relaunched());
+        StoreEarlier(units: 1);
+        Assert.Equal(starts, Relaunched());
+        StoreEarlier(units: starts + 1);
+        Assert.Equal(starts + 1, Relaunched());
+    }
 }
