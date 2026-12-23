@@ -115,9 +115,9 @@
     }
 }
 
-.sidebar-row:focus-within .row-close,
-.row-close:focus-visible,
-.split-header:focus-within .split-header-actions {
+/* A row the keyboard reached, which a press leaves out, so its buttons go with the pointer. */
+.sidebar-row:is(:focus-visible, :has(:focus-visible)) .row-close,
+.split-header:is(:focus-visible, :has(:focus-visible)) .split-header-actions {
     opacity: 1;
     pointer-events: auto;
 }

@@ -2367,16 +2367,16 @@ button.settings-icon-button:hover {
     inset-inline-end: calc(var(--crest-space-extraSmall) + var(--crest-sidebar-pointer-target));
 }
 
-.folder-row:is(:hover, :focus-within) > :is(.folder-actions, .folder-close-all) {
+.folder-row:is(:hover, :focus-visible, :has(:focus-visible)) > :is(.folder-actions, .folder-close-all) {
     opacity: 1;
     pointer-events: auto;
 }
 
-.folder-row:has(.folder-actions):is(:hover, :focus-within) > .folder-count {
+.folder-row:has(.folder-actions):is(:hover, :focus-visible, :has(:focus-visible)) > .folder-count {
     opacity: 0;
 }
 
-.folder-row:has(.folder-actions):is(:hover, :focus-within) > .row-title {
+.folder-row:has(.folder-actions):is(:hover, :focus-visible, :has(:focus-visible)) > .row-title {
     padding-inline-end: calc(
         var(--folder-trailing-width, var(--crest-sidebar-pointer-target)) - var(--folder-count-width, 0px)
     );
@@ -2517,9 +2517,7 @@ button.settings-icon-button:hover {
     transition: opacity var(--crest-row-surface-duration) var(--crest-row-surface-easing);
 }
 
-.tab-row:hover .row-close,
-.tab-row:focus-within .row-close,
-.tab-row.selected .row-close {
+.tab-row:is(:hover, .selected) .row-close {
     opacity: 1;
     pointer-events: auto;
 }
