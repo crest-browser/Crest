@@ -244,7 +244,7 @@ final class BrowserSpaceManagerStageView: NSView {
         finishTimer = nil
         edgeScrollTimer?.invalidate()
         edgeScrollTimer = nil
-        drag.rows.sidebarReorderState.removeSidebarViewport(for: deck.dropViewportID)
+        drag.rows.sidebarReorderState.geometry.removeSidebarViewport(for: deck.dropViewportID)
     }
 
     // MARK: - Actions - Content

@@ -328,7 +328,8 @@ private struct BrowserSidebarTabRowContainerHitTargets: ViewModifier {
                 }
                 .onChange(of: assignment) { oldAssignment, newAssignment in
                     if let disabledTabID {
-                        state.setRowSelectionDisabled(false, for: .tab(disabledTabID), in: oldAssignment, owner: owner)
+                        state.geometry.setRowSelectionDisabled(
+                            false, for: .tab(disabledTabID), in: oldAssignment, owner: owner)
                         self.disabledTabID = nil
                     }
                     updateDisabledSelection(tabID: tabID, assignment: newAssignment, enabled: isSelectionEnabled)
@@ -359,16 +360,16 @@ private struct BrowserSidebarTabRowContainerHitTargets: ViewModifier {
             clearDisabledSelection(for: tabID, in: assignment)
         } else {
             if let existing = disabledTabID, existing != tabID {
-                state.setRowSelectionDisabled(false, for: .tab(existing), in: assignment, owner: owner)
+                state.geometry.setRowSelectionDisabled(false, for: .tab(existing), in: assignment, owner: owner)
             }
             disabledTabID = tabID
-            state.setRowSelectionDisabled(true, for: .tab(tabID), in: assignment, owner: owner)
+            state.geometry.setRowSelectionDisabled(true, for: .tab(tabID), in: assignment, owner: owner)
         }
     }
 
     private func clearDisabledSelection(for tabID: UUID, in assignment: BrowserSpaceRuntimeAssignment) {
         guard disabledTabID != nil else { return }
         disabledTabID = nil
-        state.setRowSelectionDisabled(false, for: .tab(tabID), in: assignment, owner: owner)
+        state.geometry.setRowSelectionDisabled(false, for: .tab(tabID), in: assignment, owner: owner)
     }
 }

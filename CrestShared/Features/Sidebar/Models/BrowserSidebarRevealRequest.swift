@@ -51,13 +51,13 @@ struct BrowserSidebarRevealRequest: Equatable {
         else { return nil }
         let assignment = BrowserSpaceRuntimeAssignment(space: space)
         func frame(_ item: BrowserSidebarReorderItemID) -> CGRect? {
-            reorder.registeredFrame(of: item, in: assignment, scrollRegionID: scrollRegionID)
+            reorder.geometry.frame(ofRow: item, in: assignment, scrollRegionID: scrollRegionID)
         }
         let enclosing = space.folderChain(from: tab.folderID)
         let collapsed = enclosing.lastIndex(where: \.isCollapsed)
         let rowID = collapsed.map { enclosing[$0].id } ?? tabID
         guard let estimate = Self.placement(of: rowID, in: space, showsSavedTabs: showsSavedTabs) else { return nil }
-        guard let viewport = reorder.scrollRegionFrame(for: scrollRegionID) else { return .estimated(estimate) }
+        guard let viewport = reorder.geometry.scrollRegions[scrollRegionID] else { return .estimated(estimate) }
         if let row = frame(.tab(tabID)) ?? tab.splitGroupID.flatMap({ frame(.splitGroup($0)) }) {
             return .placed(row, viewport: viewport)
         }

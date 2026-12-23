@@ -30,7 +30,7 @@ struct BrowserLayoutStripRegion: ViewModifier {
     // MARK: - Actions - Presentation
 
     func body(content: Content) -> some View {
-        let state = reorder.state
+        let geometry = reorder.state.geometry
         let isActive = isActive
         content
             .environment(
@@ -41,29 +41,29 @@ struct BrowserLayoutStripRegion: ViewModifier {
             )
             .onChange(of: isActive ? edge : nil, initial: true) { _, edge in
                 guard let edge else {
-                    state.removeHolder(id)
+                    geometry.removeHolder(id)
                     return
                 }
-                state.register(holder: id, edge: edge)
+                geometry.register(holder: id, edge: edge)
             }
             .onGeometryChange(for: CGRect?.self) { proxy in
                 isActive ? proxy.frame(in: BrowserSidebarReorderSpace.globalSpace) : nil
             } action: { frame in
                 guard let frame else {
-                    state.removeScrollRegion(for: id)
+                    geometry.removeScrollRegion(for: id)
                     return
                 }
-                state.register(scrollRegionFrame: frame, for: id)
+                geometry.register(scrollRegionFrame: frame, for: id)
             }
             // The chips scroll under a lift that holds them still.
             .onScrollGeometryChange(for: CGPoint.self) {
                 $0.contentOffset
             } action: { old, new in
-                state.scrollableContentDidMove(in: id, by: CGSize(width: old.x - new.x, height: old.y - new.y))
+                geometry.scrollableContentDidMove(in: id, by: CGSize(width: old.x - new.x, height: old.y - new.y))
             }
             .onDisappear {
-                state.removeScrollRegion(for: id)
-                state.removeHolder(id)
+                geometry.removeScrollRegion(for: id)
+                geometry.removeHolder(id)
             }
     }
 }

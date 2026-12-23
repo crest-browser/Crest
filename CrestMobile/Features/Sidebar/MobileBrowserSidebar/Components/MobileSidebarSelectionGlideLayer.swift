@@ -81,9 +81,9 @@ struct MobileSidebarSelectionGlideLayer: View {
     private func rowPose(of tab: TabStateModel) -> BrowserSidebarSelectionGlide.Pose? {
         let regionID = glide.scrollRegionID
         guard
-            let row = reorderState.registeredFrame(
-                of: .tab(tab.id), in: context.assignment, scrollRegionID: regionID),
-            let viewport = reorderState.scrollRegionFrame(for: regionID),
+            let row = reorderState.geometry.frame(
+                ofRow: .tab(tab.id), in: context.assignment, scrollRegionID: regionID),
+            let viewport = reorderState.geometry.scrollRegions[regionID],
             row.intersection(viewport).height > row.height / 2
         else { return nil }
         let appearance = BrowserDeviceAppearanceStore.shared.tabs

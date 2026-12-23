@@ -132,7 +132,7 @@ private struct BrowserSidebarReorderZoneGeometryObserver: View {
             } action: { zone in
                 measuredZone = zone
                 guard let zone else {
-                    state.removeZone(for: identity)
+                    state.geometry.removeZone(for: identity)
                     return
                 }
                 register(zone)
@@ -141,12 +141,12 @@ private struct BrowserSidebarReorderZoneGeometryObserver: View {
                 if let measuredZone { register(measuredZone) }
             }
             .onDisappear {
-                state.removeZone(for: identity)
+                state.geometry.removeZone(for: identity)
             }
     }
 
     private func register(_ zone: BrowserSidebarReorderZone) {
-        state.register(
+        state.geometry.register(
             zone: zone,
             for: identity,
             sidebarViewportID: sidebarViewportID,

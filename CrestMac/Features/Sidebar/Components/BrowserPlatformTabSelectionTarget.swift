@@ -29,10 +29,10 @@ struct BrowserPlatformTabSelectionTarget: ViewModifier {
             } action: { frame in
                 guard let state else { return }
                 guard let itemID, let frame, !frame.isEmpty else {
-                    state.removeSelectionTarget(for: identity)
+                    state.geometry.removeSelectionTarget(for: identity)
                     return
                 }
-                state.register(
+                state.geometry.register(
                     selectionTarget: itemID,
                     in: assignment,
                     frame: frame,
@@ -43,7 +43,7 @@ struct BrowserPlatformTabSelectionTarget: ViewModifier {
                 )
             }
             .onDisappear {
-                state?.removeSelectionTarget(for: identity)
+                state?.geometry.removeSelectionTarget(for: identity)
             }
     }
 }

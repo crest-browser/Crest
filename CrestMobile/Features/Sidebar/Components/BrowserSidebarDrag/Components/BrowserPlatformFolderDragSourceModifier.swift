@@ -38,7 +38,7 @@ struct BrowserPlatformFolderDragSourceModifier: ViewModifier {
                             ?? BrowserFolderDragPreviewLayout.height,
                         rows: reorder.browser.spaceModel(spaceID).map {
                             BrowserFolderDragPreviewRow.resolve(
-                                reorder.state.folderPreviewRows(for: item),
+                                reorder.state.geometry.folderPreviewRows(for: item),
                                 in: $0, rootFolderID: folder.id)
                         } ?? [],
                         profileID: profileID

@@ -20,7 +20,7 @@ struct BrowserSidebarReorderContainerModifier: ViewModifier {
     /// its item identity but is a different view on either side of the move, and
     /// the departing one leaves after the arriving one has measured itself —
     /// so removal has to name which view is leaving. See
-    /// `BrowserSidebarReorderState.RegisteredRow`.
+    /// `BrowserSidebarReorderGeometry.RegisteredRow`.
     @State private var identity = UUID()
 
     private var state: BrowserSidebarReorderState { reorder.state }
@@ -79,7 +79,7 @@ struct BrowserSidebarReorderContainerModifier: ViewModifier {
                 // its layout slot closes. Removing the view would cancel the drag.
                 .frame(
                     height: isLifted && state.isLayoutActive && !section.usesGridOrdering
-                        ? state.frame(ofRow: item.id, in: item.spaceAssignment)?.height : nil,
+                        ? state.geometry.frame(ofRow: item.id, in: item.spaceAssignment)?.height : nil,
                     alignment: .top
                 )
                 .frame(minHeight: state.landingHeight(for: item), alignment: .top)
@@ -235,7 +235,7 @@ private struct BrowserSidebarReorderRowGeometryObserver: ViewModifier {
         // Registering it would re-sort the section under the drag and
         // corrupt the slot indices, so keep the frame it lifted from.
         guard !isLifted else { return }
-        let globalRow = state.register(
+        let globalRow = state.geometry.register(
             row: row,
             owner: identity,
             scrollRegionID: scrollRegionID,
@@ -246,7 +246,7 @@ private struct BrowserSidebarReorderRowGeometryObserver: ViewModifier {
     }
 
     private func removeRow(_ id: BrowserSidebarReorderItemID) {
-        state.removeRow(id, owner: identity)
+        state.geometry.removeRow(id, owner: identity)
         selectionStage?.rowDidMove?(id)
     }
 }

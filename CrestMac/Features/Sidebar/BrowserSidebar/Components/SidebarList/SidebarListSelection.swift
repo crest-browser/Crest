@@ -705,8 +705,8 @@ final class SidebarListSelection {
     /// tile.
     private func tileFrame(of rowID: BrowserSidebarReorderItemID) -> CGRect? {
         guard let list, let configuration = list.configuration, !list.viewportFrame.isEmpty,
-            let tile = configuration.interaction.sidebarReorderState.registeredFrame(
-                of: rowID, in: configuration.context.assignment, scrollRegionID: nil), !tile.isEmpty
+            let tile = configuration.interaction.sidebarReorderState.geometry.frame(
+                ofRow: rowID, in: configuration.context.assignment, scrollRegionID: nil), !tile.isEmpty
         else { return nil }
         // SwiftUI draws each edge of the tile, and places the list, on the
         // pixel nearest it.

@@ -198,7 +198,7 @@ struct BrowserSpaceBoardCard: View {
                 switch press {
                 case .idle:
                     let start = value.startLocation
-                    let pressesRow = rows.restingRows(in: assignment).contains { $0.frame.contains(start) }
+                    let pressesRow = rows.geometry.restingRows(in: assignment).contains { $0.frame.contains(start) }
                     press = drag.isDragging || pressesRow ? .yielding : .waiting
                 case .waiting:
                     guard !drag.isDragging else {

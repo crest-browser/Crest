@@ -75,7 +75,7 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
                     profileID: profileID
                 )
             )
-            state.register(
+            state.geometry.register(
                 row: BrowserSidebarReorderRow(
                     id: item.id,
                     space: item.spaceAssignment,
@@ -85,7 +85,7 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
                 owner: UUID()
             )
             neighbourID = .tab(UUID())
-            state.register(
+            state.geometry.register(
                 row: BrowserSidebarReorderRow(
                     id: neighbourID,
                     space: item.spaceAssignment,
@@ -94,7 +94,7 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
                 ),
                 owner: UUID()
             )
-            state.register(
+            state.geometry.register(
                 zone: BrowserSidebarReorderZone(
                     target: .section(section),
                     frame: draggedFrame.union(neighbourFrame)

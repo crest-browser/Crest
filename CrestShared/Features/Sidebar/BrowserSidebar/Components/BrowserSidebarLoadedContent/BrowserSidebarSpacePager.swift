@@ -40,10 +40,11 @@ struct BrowserSidebarSpacePager<Page: View>: View {
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
             } action: { frame in
-                context.sidebarInteraction.sidebarReorderState.register(sidebarViewport: frame, for: dropViewportID)
+                context.sidebarInteraction.sidebarReorderState.geometry.register(
+                    sidebarViewport: frame, for: dropViewportID)
             }
             .onDisappear {
-                context.sidebarInteraction.sidebarReorderState.removeSidebarViewport(for: dropViewportID)
+                context.sidebarInteraction.sidebarReorderState.geometry.removeSidebarViewport(for: dropViewportID)
             }
             .onChange(of: pagesKey, initial: true) { _, key in
                 pages.key = key

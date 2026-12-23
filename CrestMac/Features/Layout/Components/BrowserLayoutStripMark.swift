@@ -23,12 +23,12 @@ struct BrowserLayoutStripMark: ViewModifier {
             } action: { frame in
                 guard let holder else { return }
                 guard let frame else {
-                    holder.state.removeMark(key)
+                    holder.state.geometry.removeMark(key)
                     return
                 }
-                holder.state.register(mark: holder.mark(key, at: frame), scrollRegionID: holder.id)
+                holder.state.geometry.register(mark: holder.mark(key, at: frame), scrollRegionID: holder.id)
             }
-            .onDisappear { holder?.state.removeMark(key) }
+            .onDisappear { holder?.state.geometry.removeMark(key) }
             .offset(offset)
             .animation(CrestMotion.dragReorder.unlessReducingMotion(reduceMotion), value: offset)
     }

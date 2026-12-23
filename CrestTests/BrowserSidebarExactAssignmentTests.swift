@@ -51,30 +51,30 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
         let owner = UUID()
         let item = BrowserSelectionItemID.tab(UUID())
         let viewport = CGRect(x: 0, y: 60, width: 230, height: 100)
-        state.register(sidebarViewport: viewport, for: sidebar)
-        state.register(scrollRegionFrame: viewport, for: scroll)
-        state.register(scrollContentOrigin: CGPoint(x: 0, y: 60), for: scroll)
-        state.register(
+        state.geometry.register(sidebarViewport: viewport, for: sidebar)
+        state.geometry.register(scrollRegionFrame: viewport, for: scroll)
+        state.geometry.register(scrollContentOrigin: CGPoint(x: 0, y: 60), for: scroll)
+        state.geometry.register(
             selectionTarget: item, in: space, frame: CGRect(x: 0, y: 20, width: 230, height: 36),
             for: UUID(), sidebarViewportID: sidebar, scrollRegionID: scroll, isContentRelative: true)
         let control = BrowserSidebarReorderGeometry.SelectionControl(
             space: space, frame: CGRect(x: 202, y: 24, width: 28, height: 28),
             sidebarViewportID: sidebar, scrollRegionID: scroll, isContentRelative: true)
-        state.updateSelectionControl(control, for: owner)
+        state.geometry.updateSelectionControl(control, for: owner)
 
-        XCTAssertTrue(state.containsSelectionControl(at: CGPoint(x: 216, y: 98), in: space))
-        XCTAssertFalse(state.containsSelectionControl(at: CGPoint(x: 216, y: 98), in: other))
-        XCTAssertFalse(state.containsSelectionControl(at: CGPoint(x: 60, y: 98), in: space))
-        XCTAssertEqual(state.selectionItem(at: CGPoint(x: 60, y: 98), in: space), item)
+        XCTAssertTrue(state.geometry.containsSelectionControl(at: CGPoint(x: 216, y: 98), in: space))
+        XCTAssertFalse(state.geometry.containsSelectionControl(at: CGPoint(x: 216, y: 98), in: other))
+        XCTAssertFalse(state.geometry.containsSelectionControl(at: CGPoint(x: 60, y: 98), in: space))
+        XCTAssertEqual(state.geometry.selectionItem(at: CGPoint(x: 60, y: 98), in: space), item)
 
-        state.register(scrollContentOrigin: CGPoint(x: 0, y: 20), for: scroll)
-        XCTAssertFalse(state.containsSelectionControl(at: CGPoint(x: 216, y: 98), in: space))
-        XCTAssertFalse(state.containsSelectionControl(at: CGPoint(x: 216, y: 58), in: space))
-        XCTAssertTrue(state.containsSelectionControl(at: CGPoint(x: 216, y: 65), in: space))
+        state.geometry.register(scrollContentOrigin: CGPoint(x: 0, y: 20), for: scroll)
+        XCTAssertFalse(state.geometry.containsSelectionControl(at: CGPoint(x: 216, y: 98), in: space))
+        XCTAssertFalse(state.geometry.containsSelectionControl(at: CGPoint(x: 216, y: 58), in: space))
+        XCTAssertTrue(state.geometry.containsSelectionControl(at: CGPoint(x: 216, y: 65), in: space))
 
-        state.updateSelectionControl(nil, for: owner)
-        XCTAssertFalse(state.containsSelectionControl(at: CGPoint(x: 216, y: 65), in: space))
-        XCTAssertEqual(state.selectionItem(at: CGPoint(x: 216, y: 65), in: space), item)
+        state.geometry.updateSelectionControl(nil, for: owner)
+        XCTAssertFalse(state.geometry.containsSelectionControl(at: CGPoint(x: 216, y: 65), in: space))
+        XCTAssertEqual(state.geometry.selectionItem(at: CGPoint(x: 216, y: 65), in: space), item)
     }
 
     func testRepeatedPressTargetsTheCurrentCloseButtonWithoutBreakingRowDoubleClicks() throws {
@@ -110,19 +110,19 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
         }
 
         let state = interaction.sidebarReorderState
-        state.updateSelectionControl(control, for: owner)
+        state.geometry.updateSelectionControl(control, for: owner)
         XCTAssertNotNil(monitor.handle(try mouse(.leftMouseDown, 1)))
         XCTAssertNotNil(monitor.handle(try mouse(.leftMouseUp, 1)))
 
         // The next row gets the press before its button appears. Releasing
         // away from that button cancels the close.
-        state.updateSelectionControl(nil, for: owner)
-        state.register(
+        state.geometry.updateSelectionControl(nil, for: owner)
+        state.geometry.register(
             row: BrowserSidebarReorderRow(
                 id: .tab(id), space: assignment, section: .tabs(placement: .current, folderID: nil), frame: frame),
             owner: UUID(), scrollRegionID: nil, isContentRelative: true)
         XCTAssertNil(monitor.handle(try mouse(.leftMouseDown, 2)))
-        state.updateSelectionControl(control, for: owner)
+        state.geometry.updateSelectionControl(control, for: owner)
         XCTAssertNil(monitor.handle(try mouse(.leftMouseUp, 2, x: 50)))
         XCTAssertTrue(space.tabs.contains(id))
 
@@ -130,7 +130,7 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
         XCTAssertNil(monitor.handle(try mouse(.leftMouseUp, 3)))
         XCTAssertFalse(space.tabs.contains(id))
 
-        state.updateSelectionControl(nil, for: owner)
+        state.geometry.updateSelectionControl(nil, for: owner)
         XCTAssertEqual(monitor.handle(try mouse(.leftMouseDown, 1))?.clickCount, 1)
         XCTAssertEqual(monitor.handle(try mouse(.leftMouseDown, 2))?.clickCount, 2)
     }
@@ -266,10 +266,10 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
         // Moving an unfiled saved tab into a folder must keep auxiliary-click hit-testing intact.
         browser.moveTab(unfiledSavedTabID, to: .saved, folderID: folderID, before: nil)
         pump(12)
-        let movedFrame = try XCTUnwrap(state.frame(ofRow: .tab(unfiledSavedTabID), in: assignment))
+        let movedFrame = try XCTUnwrap(state.geometry.frame(ofRow: .tab(unfiledSavedTabID), in: assignment))
         let movedMid = CGPoint(x: movedFrame.midX, y: movedFrame.midY)
-        XCTAssertEqual(state.auxiliaryClickTabID(at: movedMid, in: assignment), unfiledSavedTabID)
-        XCTAssertEqual(state.selectionItem(at: movedMid, in: assignment), .tab(unfiledSavedTabID))
+        XCTAssertEqual(state.geometry.auxiliaryClickTabID(at: movedMid, in: assignment), unfiledSavedTabID)
+        XCTAssertEqual(state.geometry.selectionItem(at: movedMid, in: assignment), .tab(unfiledSavedTabID))
 
         // Running the middle-click action unloads the moved saved tab inside the folder.
         let movedTab = try XCTUnwrap(liveSpace.tabs.model(unfiledSavedTabID))
@@ -281,36 +281,37 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
         // Expanding a collapsed folder resolves its tabs for auxiliary clicks.
         browser.setFolderCollapsed(collapsedFolderID, matching: assignment, isCollapsed: false)
         pump(12)
-        let expandedFrame = try XCTUnwrap(state.frame(ofRow: .tab(collapsedFolderTabID), in: assignment))
+        let expandedFrame = try XCTUnwrap(state.geometry.frame(ofRow: .tab(collapsedFolderTabID), in: assignment))
         XCTAssertEqual(
-            state.auxiliaryClickTabID(at: CGPoint(x: expandedFrame.midX, y: expandedFrame.midY), in: assignment),
+            state.geometry.auxiliaryClickTabID(
+                at: CGPoint(x: expandedFrame.midX, y: expandedFrame.midY), in: assignment),
             collapsedFolderTabID)
 
         // Collapsing a folder with a subfolder keeps its loaded tab hit-testable.
         browser.setFolderCollapsed(folderID, matching: assignment, isCollapsed: true)
         pump(12)
-        let keptFrame = try XCTUnwrap(state.frame(ofRow: .tab(folderTabID), in: assignment))
+        let keptFrame = try XCTUnwrap(state.geometry.frame(ofRow: .tab(folderTabID), in: assignment))
         XCTAssertEqual(
-            state.auxiliaryClickTabID(at: CGPoint(x: keptFrame.midX, y: keptFrame.midY), in: assignment),
+            state.geometry.auxiliaryClickTabID(at: CGPoint(x: keptFrame.midX, y: keptFrame.midY), in: assignment),
             folderTabID)
 
         // Departing owner clearing selection-disabled must not unmask a surviving owner.
         let ownerA = UUID()
         let ownerB = UUID()
-        state.setRowSelectionDisabled(true, for: .tab(folderTabID), in: assignment, owner: ownerA)
-        state.setRowSelectionDisabled(true, for: .tab(folderTabID), in: assignment, owner: ownerB)
-        state.setRowSelectionDisabled(false, for: .tab(folderTabID), in: assignment, owner: ownerA)
-        XCTAssertNil(state.selectionItem(at: CGPoint(x: keptFrame.midX, y: keptFrame.midY), in: assignment))
-        state.setRowSelectionDisabled(false, for: .tab(folderTabID), in: assignment, owner: ownerB)
+        state.geometry.setRowSelectionDisabled(true, for: .tab(folderTabID), in: assignment, owner: ownerA)
+        state.geometry.setRowSelectionDisabled(true, for: .tab(folderTabID), in: assignment, owner: ownerB)
+        state.geometry.setRowSelectionDisabled(false, for: .tab(folderTabID), in: assignment, owner: ownerA)
+        XCTAssertNil(state.geometry.selectionItem(at: CGPoint(x: keptFrame.midX, y: keptFrame.midY), in: assignment))
+        state.geometry.setRowSelectionDisabled(false, for: .tab(folderTabID), in: assignment, owner: ownerB)
         XCTAssertEqual(
-            state.selectionItem(at: CGPoint(x: keptFrame.midX, y: keptFrame.midY), in: assignment),
+            state.geometry.selectionItem(at: CGPoint(x: keptFrame.midX, y: keptFrame.midY), in: assignment),
             .tab(folderTabID))
 
         // Non-content-relative rows (e.g. pinned tiles or folder preview cards) must not double-match.
         let externalTabID = UUID()
         let externalOwner = UUID()
         let externalFrame = CGRect(x: 300, y: 120, width: 220, height: 36)
-        state.register(
+        state.geometry.register(
             row: BrowserSidebarReorderRow(
                 id: .tab(externalTabID), space: assignment,
                 section: .tabs(placement: .saved, folderID: collapsedFolderID), frame: externalFrame),
@@ -319,8 +320,9 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
             isContentRelative: false
         )
         XCTAssertNil(
-            state.auxiliaryClickTabID(at: CGPoint(x: externalFrame.midX, y: externalFrame.midY), in: assignment))
-        state.removeRow(.tab(externalTabID), owner: externalOwner)
+            state.geometry.auxiliaryClickTabID(
+                at: CGPoint(x: externalFrame.midX, y: externalFrame.midY), in: assignment))
+        state.geometry.removeRow(.tab(externalTabID), owner: externalOwner)
     }
 
     private func makeContext(sourceIsProtected: Bool = false) -> (

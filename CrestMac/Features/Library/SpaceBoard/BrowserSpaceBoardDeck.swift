@@ -108,8 +108,8 @@ struct BrowserSpaceBoardViewportProbe: View {
         Color.clear
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
-            } action: { [reorder = drag.rows.sidebarReorderState] frame in
-                reorder.register(sidebarViewport: frame, for: id)
+            } action: { [geometry = drag.rows.sidebarReorderState.geometry] frame in
+                geometry.register(sidebarViewport: frame, for: id)
                 drag.viewport = frame
             }
             .accessibilityHidden(true)

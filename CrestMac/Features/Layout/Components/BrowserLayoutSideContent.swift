@@ -146,7 +146,7 @@ struct BrowserLayoutSideContent: View {
         // sidebar list stands, whose narrow rows float their parts inward.
         .onChange(of: shown.holdsOpenTabs && !context.isInEditor ? side.region.edge : nil, initial: true) { _, edge in
             guard let edge else { return }
-            model.sidebarInteraction.sidebarReorderState.register(holder: nil, edge: edge)
+            model.sidebarInteraction.sidebarReorderState.geometry.register(holder: nil, edge: edge)
         }
         .environment(\.spacePagerPresentation, spacePagerPresentation)
         .environment(\.spaceSidebarBands, sidebarBands)

@@ -161,9 +161,9 @@ struct BrowserTabSelectionMonitor: View {
                     if let browser, let state = sidebarInteraction?.sidebarReorderState, let spaceAccess,
                         let assignment, assignment == closeSeries, isWithinReach,
                         browser.presentedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil,
-                        state.containsSelectionControl(at: press.point, in: assignment),
-                        state.containsSelectionControl(at: point, in: assignment),
-                        state.auxiliaryClickTabID(at: point, in: assignment) == press.tabID
+                        state.geometry.containsSelectionControl(at: press.point, in: assignment),
+                        state.geometry.containsSelectionControl(at: point, in: assignment),
+                        state.geometry.auxiliaryClickTabID(at: point, in: assignment) == press.tabID
                     {
                         browser.closeTab(press.tabID, matching: assignment)
                     }
@@ -193,9 +193,9 @@ struct BrowserTabSelectionMonitor: View {
                 let repeats = event.clickCount > 1 && closeSeries == assignment
                 closeSeries = nil
                 if !event.modifierFlags.contains(.control) {
-                    let overButton = state.containsSelectionControl(at: point, in: assignment)
+                    let overButton = state.geometry.containsSelectionControl(at: point, in: assignment)
                     if event.clickCount > 1, repeats || overButton,
-                        let tabID = state.auxiliaryClickTabID(at: point, in: assignment)
+                        let tabID = state.geometry.auxiliaryClickTabID(at: point, in: assignment)
                     {
                         closeSeries = assignment
                         repeatedClose = (tabID, point)
@@ -234,7 +234,7 @@ struct BrowserTabSelectionMonitor: View {
                 return event
             }
             guard let window,
-                let id = sidebarInteraction.sidebarReorderState.selectionItem(
+                let id = sidebarInteraction.sidebarReorderState.geometry.selectionItem(
                     at: point(of: event), in: assignment)
             else {
                 selection.clear()
@@ -273,7 +273,8 @@ struct BrowserTabSelectionMonitor: View {
             _ event: NSEvent, interaction: BrowserSidebarInteractionState, assignment: BrowserSpaceRuntimeAssignment
         ) {
             guard event.buttonNumber == 2 else { return }
-            let hitTabID = interaction.sidebarReorderState.auxiliaryClickTabID(at: point(of: event), in: assignment)
+            let hitTabID = interaction.sidebarReorderState.geometry.auxiliaryClickTabID(
+                at: point(of: event), in: assignment)
             if event.type == .otherMouseDown {
                 pressedAuxiliaryTabID = hitTabID
             } else if let pressedID = pressedAuxiliaryTabID {

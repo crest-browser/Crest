@@ -108,7 +108,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: BrowserSidebarReorderSpace.globalSpace)
         } action: {
-            model.sidebarInteraction.sidebarReorderState.register(bounds: $0)
+            model.sidebarInteraction.sidebarReorderState.geometry.register(bounds: $0)
         }
         // Notices stand in the top trailing corner of the page, below the
         // bars along its top, and over a fullscreen page too, so one posted
