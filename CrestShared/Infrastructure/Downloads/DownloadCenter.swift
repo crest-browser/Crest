@@ -91,6 +91,18 @@ final class BrowserDownloadCenter: NSObject {
         core.state.downloadRows.first { $0.download.id == itemID }
     }
 
+    /// What the file of the download `itemID` is, or a plain document for a
+    /// download the core has no row of.
+    func fileKind(of itemID: UUID) -> DownloadFileKind {
+        row(itemID)?.fileKind ?? .document
+    }
+
+    /// What a file named `filename` is, for a download the core has not
+    /// recorded yet.
+    func fileKind(named filename: String) -> DownloadFileKind {
+        (try? core.query(FileKindOfName(filename: filename))) ?? .document
+    }
+
     /// Sends one download intent. A refused intent changes nothing; the rule
     /// it broke is logged, since it means an engine reported something the
     /// core cannot record.
@@ -191,7 +203,7 @@ final class BrowserDownloadCenter: NSObject {
             presentFeedback(
                 BrowserDownloadFeedbackEvent(
                     id: itemID, profileID: assignment.profileID, spaceID: assignment.spaceID,
-                    filename: assessment.sanitizedFilename, source: feedbackSource))
+                    fileKind: fileKind(of: itemID), source: feedbackSource))
         }
         await finishSavingData(
             data, itemID: itemID, verdict: verdict, originatingURL: originatingURL,

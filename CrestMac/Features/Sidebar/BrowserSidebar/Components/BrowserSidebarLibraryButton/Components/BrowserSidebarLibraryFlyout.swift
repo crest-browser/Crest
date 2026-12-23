@@ -87,7 +87,7 @@ struct BrowserSidebarLibraryFlyout: View {
             ForEach(growsUp ? downloads.listed.reversed() : downloads.listed, id: \.download.id) { row in
                 let file = row.download
                 BrowserSidebarLibraryFlyoutRow(
-                    row: row, isPiled: downloads.stacked.contains { $0.id == file.id },
+                    row: row, isPiled: downloads.stacked.contains { $0.download.id == file.id },
                     isCarried: presentation.carriedID == file.id,
                     hand: downloads.hand(for: file, presentation: presentation)
                 )

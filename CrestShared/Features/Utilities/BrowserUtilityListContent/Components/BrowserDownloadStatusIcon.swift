@@ -1,14 +1,16 @@
 import SwiftUI
 
 struct BrowserDownloadStatusIcon: View {
-    let item: DownloadState
+    let row: DownloadRowPresentation
+
+    private var item: DownloadState { row.download }
 
     var body: some View {
         if let symbol = item.phase.symbol {
             Image(systemName: symbol).foregroundStyle(symbolStyle)
         } else if item.phase.isTransferring {
             ZStack {
-                Image(systemName: DownloadFileKind(filename: item.filename).symbol)
+                Image(systemName: row.fileKind.symbol)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 Circle().stroke(.secondary.opacity(CrestOpacity.progressTrack), lineWidth: 2)
@@ -29,7 +31,7 @@ struct BrowserDownloadStatusIcon: View {
         } else if item.phase.isLive {
             ProgressView().controlSize(.small)
         } else {
-            Image(systemName: DownloadFileKind(filename: item.filename).symbol)
+            Image(systemName: row.fileKind.symbol)
         }
     }
 
@@ -67,7 +69,7 @@ struct BrowserDownloadFeedbackLayer: View {
                         event.source.pointInGlobal
                     ) {
                         BrowserDownloadFeedbackIcon(
-                            filename: event.filename,
+                            fileKind: event.fileKind,
                             source: CGPoint(
                                 x: event.source.pointInGlobal.x - rootFrame.minX,
                                 y: event.source.pointInGlobal.y - rootFrame.minY
@@ -109,7 +111,7 @@ private struct BrowserDownloadFeedbackIcon: View {
     /// The corner of the tile the download flies on, a quarter of its side.
     private static let tileCornerRadius: CGFloat = 9
 
-    let filename: String
+    let fileKind: DownloadFileKind
     let source: CGPoint
     let destination: CGPoint
     let presentation: BrowserDownloadFeedbackPresentation
@@ -132,7 +134,7 @@ private struct BrowserDownloadFeedbackIcon: View {
 
     private var icon: some View {
         ZStack(alignment: .bottomTrailing) {
-            Image(systemName: DownloadFileKind(filename: filename).symbol)
+            Image(systemName: fileKind.symbol)
                 .font(.system(size: 21, weight: .medium))
                 .symbolRenderingMode(.hierarchical)
 
@@ -163,11 +165,10 @@ private struct BrowserDownloadFeedbackIcon: View {
 
 #if DEBUG
     #Preview("Download states") {
-        HStack(spacing: 20) {
-            BrowserDownloadStatusIcon(item: BrowserUtilityListPreviewFixture.preparingDownload)
-            BrowserDownloadStatusIcon(item: BrowserUtilityListPreviewFixture.activeDownload)
-            BrowserDownloadStatusIcon(item: BrowserUtilityListPreviewFixture.finishedDownload)
-            BrowserDownloadStatusIcon(item: BrowserUtilityListPreviewFixture.failedDownload)
+        let core = CrestCore()
+        core.addShowcaseDownloads(profileID: BrowserUtilityListPreviewFixture.assignment.profileID)
+        return HStack(spacing: 20) {
+            ForEach(core.state.downloadRows, id: \.download.id) { BrowserDownloadStatusIcon(row: $0) }
         }.padding()
     }
 #endif

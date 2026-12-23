@@ -111,7 +111,7 @@ private struct BrowserUtilityDownloadTile: View {
                     label
                 }
                 .buttonStyle(BrowserUtilityGridTile.tileStyle)
-                .browserDownloadFilePickUp(download, style: .tile) {
+                .browserDownloadFilePickUp(row, style: .tile) {
                     actions.openDownload(download.id, primaryDestination, assignment)
                 }
                 .accessibilityLabel(Text(verbatim: row.accessibilityLabel))
@@ -133,7 +133,7 @@ private struct BrowserUtilityDownloadTile: View {
 
     private var label: some View {
         BrowserUtilityGridTileLabel(title: download.filename, subtitle: Text(verbatim: row.tileSubtitle)) {
-            BrowserDownloadThumbnail(download: download, style: .tile)
+            BrowserDownloadThumbnail(row: row, style: .tile)
                 .browserLibraryBadge(.download(row), size: BrowserLibraryBadge.tileSize, staysInside: true)
                 .browserDownloadPickUpPicture()
         } badge: {

@@ -197,7 +197,7 @@ private struct BrowserUtilityDownloadRow: View {
                     }
                     .buttonStyle(.plain)
                     .frame(maxWidth: .infinity)
-                    .browserDownloadFilePickUp(download, style: .row) {
+                    .browserDownloadFilePickUp(row, style: .row) {
                         actions.openDownload(download.id, primaryDestination, assignment)
                     }
                 } else {
@@ -219,7 +219,7 @@ private struct BrowserUtilityDownloadRow: View {
     private var label: some View {
         BrowserDownloadRowLabel(
             row: row,
-            picture: BrowserDownloadThumbnail(download: download, style: .row).browserDownloadPickUpPicture()
+            picture: BrowserDownloadThumbnail(row: row, style: .row).browserDownloadPickUpPicture()
                 .browserLibraryBadge(.download(row))
                 // A little larger than a page's icon, the picture stands
                 // centred in the same column, so every row's title lines up.

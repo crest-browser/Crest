@@ -22,7 +22,7 @@ struct BrowserSidebarLibraryButton: View {
     let isOpen: Bool
     let newDownloads: [DownloadState]
     /// The finished files nobody has looked at, newest first.
-    let stacked: [DownloadState]
+    let stacked: [DownloadRowPresentation]
     /// Whether the button has downloads to list when the pointer rests on it.
     let listsDownloads: Bool
     let toggle: () -> Void
@@ -50,7 +50,7 @@ struct BrowserSidebarLibraryButton: View {
     // MARK: - Initializers
 
     init(
-        isOpen: Bool, newDownloads: [DownloadState], stacked: [DownloadState], listsDownloads: Bool,
+        isOpen: Bool, newDownloads: [DownloadState], stacked: [DownloadRowPresentation], listsDownloads: Bool,
         toggle: @escaping () -> Void,
         open: @escaping (BrowserUtilitySurface) -> Void, topHand: BrowserDownloadFilePickUp.Hand,
         recordFrame: @escaping (CGRect) -> Void, flyout: BrowserSidebarLibraryFlyoutPresentation
@@ -91,7 +91,7 @@ struct BrowserSidebarLibraryButton: View {
                 ? utility.toggleLibrary
                 : { utility.surface == surface ? utility.dismiss(surface) : utility.present(surface) },
             open: utility.present,
-            topHand: stacked.first.map { corner.hand(for: $0, presentation: flyout) }
+            topHand: stacked.first.map { corner.hand(for: $0.download, presentation: flyout) }
                 ?? BrowserDownloadFilePickUp.Hand(),
             recordFrame: carriesDownloads ? utility.recordTriggerFrame : { _ in },
             flyout: flyout
@@ -139,7 +139,7 @@ struct BrowserSidebarLibraryButton: View {
     /// the button, so it can rise into the list.
     @ViewBuilder
     private var face: some View {
-        if let top = stacked.first, let fileURL = top.finishedFileURL {
+        if let top = stacked.first, let fileURL = top.download.finishedFileURL {
             Button(action: topHand.open) {
                 // Holds the button's size, which the icon gives it.
                 Image(systemName: symbol)
@@ -150,15 +150,15 @@ struct BrowserSidebarLibraryButton: View {
                     let size = BrowserSidebarLibraryStack.pileSize
                     BrowserDownloadFilePickUp(
                         fileURL: fileURL,
-                        picture: BrowserDownloadThumbnail(download: top, style: .pile),
+                        picture: BrowserDownloadThumbnail(row: top, style: .pile),
                         pictureFrame: CGRect(
                             x: (proxy.size.width - size) / 2, y: (proxy.size.height - size) / 2, width: size,
                             height: size),
                         hand: topHand)
                 }
             }
-            .help(Text(verbatim: top.filename))
-            .accessibilityLabel(Text("Open \(top.filename)"))
+            .help(Text(verbatim: top.download.filename))
+            .accessibilityLabel(Text("Open \(top.download.filename)"))
         } else {
             Button(String(localized: surface.title), systemImage: symbol, action: toggle)
                 .symbolVariant(isOpen ? .fill : .none)

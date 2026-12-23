@@ -43,7 +43,7 @@ struct BrowserSidebarLibraryFlyoutRow: View {
             .coordinateSpace(.named(Self.space))
             .overlay {
                 BrowserDownloadFilePickUp(
-                    fileURL: fileURL, picture: BrowserDownloadThumbnail(download: file, style: Self.pictureStyle),
+                    fileURL: fileURL, picture: BrowserDownloadThumbnail(row: row, style: Self.pictureStyle),
                     pictureFrame: pictureFrame, hand: pressing)
             }
             .crestHoverSurface(cornerRadius: BrowserSidebarLibraryFlyout.rowCornerRadius, isPressed: isPressed)
@@ -62,7 +62,7 @@ struct BrowserSidebarLibraryFlyoutRow: View {
                 Color.clear
                     .frame(width: Self.pictureStyle.iconSize, height: Self.pictureStyle.iconSize)
             } else {
-                BrowserDownloadThumbnail(download: file, style: Self.pictureStyle)
+                BrowserDownloadThumbnail(row: row, style: Self.pictureStyle)
                     .crestElevation(.control)
                     .opacity(isCarried ? 0 : 1)
             }

@@ -190,7 +190,8 @@ extension MobileBrowserPage: WKNavigationDelegate {
             downloadCenter.presentFeedback(
                 BrowserDownloadFeedbackEvent(
                     id: UUID(), profileID: profileID, spaceID: spaceID,
-                    filename: download.originalRequest?.url?.lastPathComponent.nilIfEmpty ?? "download",
+                    fileKind: downloadCenter.fileKind(
+                        named: download.originalRequest?.url?.lastPathComponent ?? ""),
                     source: feedbackSource))
         }
         webKitPage.startDownload(
