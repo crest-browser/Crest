@@ -239,6 +239,9 @@
         }
       }
     },
+    "%@ focuses the previous or next card." : {
+
+    },
     "%@ folder" : {
       "localizations" : {
         "ar" : {
@@ -278,36 +281,6 @@
         }
       }
     },
-    "%@ is assigned to %@. Replacing it will clear the shortcut from that command." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ is assigned to %2$@. Replacing it will clear the shortcut from that command."
-          }
-        }
-      }
-    },
-    "%@ is assigned to %@. Replacing it will clear the shortcut from those commands." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ is assigned to %2$@. Replacing it will clear the shortcut from those commands."
-          }
-        }
-      }
-    },
-    "%@ is reserved by Crest for %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ is reserved by Crest for %2$@."
-          }
-        }
-      }
-    },
     "%@ is using Crest" : {
 
     },
@@ -315,6 +288,9 @@
       "comment" : "The bar on a page an agent uses."
     },
     "%@ Keeps the Group" : {
+
+    },
+    "%@ moves the focused card." : {
 
     },
     "%@ new downloads" : {
@@ -1279,13 +1255,7 @@
     "^[%lld Space](inflect: true) · ^[%lld tab](inflect: true)" : {
 
     },
-    "⇧⌘← / → moves the focused card." : {
-
-    },
     "×" : {
-
-    },
-    "⌃⌘← / → focuses the previous or next card." : {
 
     },
     "1 Day" : {
@@ -1555,6 +1525,9 @@
 
     },
     "Add folder" : {
+
+    },
+    "Add Keys" : {
 
     },
     "Add languages in System Settings › General › Language & Region." : {
@@ -1950,6 +1923,12 @@
     "Already saved" : {
 
     },
+    "Also" : {
+
+    },
+    "Also found as “%@”" : {
+
+    },
     "Also hides cookie notices and other annoyances. A few sites may not work." : {
 
     },
@@ -1957,6 +1936,9 @@
       "comment" : "Screen sharing picker option to include the shared tab's sound."
     },
     "Also show" : {
+
+    },
+    "alt" : {
 
     },
     "Always" : {
@@ -2052,6 +2034,9 @@
 
     },
     "Apartment, suite, etc." : {
+
+    },
+    "apostrophe" : {
 
     },
     "App icon" : {
@@ -2480,16 +2465,6 @@
         }
       }
     },
-    "Away from saved location — double-click to return" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "بعيد عن الموقع المحفوظ — انقر نقرًا مزدوجًا للعودة"
-          }
-        }
-      }
-    },
     "Azure" : {
 
     },
@@ -2499,16 +2474,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "رجوع"
-          }
-        }
-      }
-    },
-    "Back (⌘[)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "رجوع (⌘[)"
           }
         }
       }
@@ -2540,6 +2505,15 @@
       }
     },
     "Background tab activity" : {
+
+    },
+    "backslash" : {
+
+    },
+    "backspace" : {
+
+    },
+    "Backspace" : {
 
     },
     "Badge" : {
@@ -3043,7 +3017,13 @@
     "Change Icon…" : {
 
     },
+    "Change One Number" : {
+
+    },
     "Change Password on Website" : {
+
+    },
+    "Changed" : {
 
     },
     "changed %@" : {
@@ -3277,9 +3257,6 @@
     "Choose an emoji" : {
 
     },
-    "Choose another shortcut." : {
-
-    },
     "Choose at least one Space to import." : {
 
     },
@@ -3375,6 +3352,12 @@
 
     },
     "clean tidy archive unpinned open tabs every current" : {
+
+    },
+    "Clean Up" : {
+
+    },
+    "cleanup clear" : {
 
     },
     "Clear" : {
@@ -3564,16 +3547,6 @@
         }
       }
     },
-    "Close Peek (Esc or ⌘W)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إغلاق Peek ‏(Esc أو ⌘W)"
-          }
-        }
-      }
-    },
     "Close Private Tabs" : {
       "localizations" : {
         "ar" : {
@@ -3590,16 +3563,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إغلاق النافذة السريعة"
-          }
-        }
-      }
-    },
-    "Close Quick Window (Esc or ⌘W)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إغلاق النافذة السريعة ‏(Esc أو ⌘W)"
           }
         }
       }
@@ -3788,6 +3751,9 @@
     "Comfortable" : {
 
     },
+    "comma" : {
+
+    },
     "command" : {
       "localizations" : {
         "ar" : {
@@ -3797,6 +3763,9 @@
           }
         }
       }
+    },
+    "Command" : {
+
     },
     "Command (⌘)" : {
 
@@ -3938,6 +3907,9 @@
         }
       }
     },
+    "Content blocking is off." : {
+
+    },
     "Continue" : {
 
     },
@@ -3950,6 +3922,9 @@
           }
         }
       }
+    },
+    "Control" : {
+
     },
     "Control your browsing data" : {
 
@@ -4628,6 +4603,9 @@
 
     },
     "Crest lost track of an iCloud download it was applying." : {
+
+    },
+    "Crest Menu" : {
 
     },
     "Crest needs at least one Space." : {
@@ -5554,6 +5532,9 @@
         }
       }
     },
+    "Down Arrow" : {
+
+    },
     "Download" : {
       "localizations" : {
         "ar" : {
@@ -6060,6 +6041,9 @@
         }
       }
     },
+    "End" : {
+
+    },
     "Engine" : {
 
     },
@@ -6067,6 +6051,12 @@
 
     },
     "Engines" : {
+
+    },
+    "enter" : {
+
+    },
+    "Enter" : {
 
     },
     "Enter a name for this search engine." : {
@@ -6085,6 +6075,12 @@
 
     },
     "Enter Full Screen" : {
+
+    },
+    "Enter or Exit Full Screen" : {
+
+    },
+    "equals" : {
 
     },
     "Error code" : {
@@ -6110,6 +6106,9 @@
         }
       }
     },
+    "Esc" : {
+
+    },
     "escape" : {
       "localizations" : {
         "ar" : {
@@ -6126,7 +6125,13 @@
     "Every accepted credential will be stored only in this Space’s Keychain inventory." : {
 
     },
+    "Every Action Has Keys" : {
+
+    },
     "Every Crest command will return to its default shortcut." : {
+
+    },
+    "Every layout keeps Crest’s menu." : {
 
     },
     "Every layout keeps one, so it can’t be removed." : {
@@ -6151,6 +6156,9 @@
 
     },
     "Everyday" : {
+
+    },
+    "Everything Crest can do, in one menu." : {
 
     },
     "Everything in its Space" : {
@@ -6508,6 +6516,9 @@
     "Find an emblem" : {
 
     },
+    "Find by Keys" : {
+
+    },
     "Find in Page" : {
       "localizations" : {
         "ar" : {
@@ -6522,6 +6533,9 @@
 
     },
     "Find Previous" : {
+
+    },
+    "Find something in the page first." : {
 
     },
     "Find…" : {
@@ -6542,6 +6556,9 @@
           }
         }
       }
+    },
+    "Finish customizing the layout first." : {
+
     },
     "Finish setting up passkeys in System Settings, then check again." : {
 
@@ -6786,16 +6803,6 @@
         }
       }
     },
-    "Forward (⌘])" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تقدم (⌘])"
-          }
-        }
-      }
-    },
     "Forward (Arrow)" : {
       "localizations" : {
         "ar" : {
@@ -6815,6 +6822,9 @@
           }
         }
       }
+    },
+    "Forward Delete" : {
+
     },
     "Four" : {
       "extractionState" : "manual"
@@ -6911,8 +6921,14 @@
     "Go to Sharing Tab" : {
       "comment" : "Shows the tab whose page shares this tab."
     },
+    "Go to the Next Part of the Window" : {
+
+    },
     "Go to the other tab" : {
       "comment" : "Tooltip on a sharing bar's message that shows the tab at the other end."
+    },
+    "Go to the Previous Part of the Window" : {
+
     },
     "Goes back to the page before." : {
 
@@ -6920,7 +6936,7 @@
     "Goes forward to the page after." : {
 
     },
-    "Goes when the Sidebar Button or ⌘S hides the sidebar." : {
+    "Goes when the Sidebar Button hides the sidebar." : {
 
     },
     "Gold" : {
@@ -6936,7 +6952,7 @@
         }
       }
     },
-    "Gradient angle" : {
+    "grave accent" : {
 
     },
     "Gray" : {
@@ -7117,6 +7133,9 @@
           }
         }
       }
+    },
+    "Hide Reader first." : {
+
     },
     "hide remove ads annoyance picker filter" : {
 
@@ -7580,6 +7599,9 @@
     "In %@" : {
 
     },
+    "In a rail they stand one above another." : {
+
+    },
     "In one of a bar’s two rows they stand side by side." : {
 
     },
@@ -7803,6 +7825,9 @@
     "Keeps the Group" : {
 
     },
+    "Kept for %@" : {
+
+    },
     "Key" : {
       "localizations" : {
         "ar" : {
@@ -7832,6 +7857,18 @@
           }
         }
       }
+    },
+    "keypad minus" : {
+
+    },
+    "keypad plus" : {
+
+    },
+    "keypad zero" : {
+
+    },
+    "Keys for %@" : {
+
     },
     "Keywords" : {
 
@@ -8012,6 +8049,12 @@
           }
         }
       }
+    },
+    "Left Arrow" : {
+
+    },
+    "left bracket" : {
+
     },
     "Left Sidebar" : {
 
@@ -8231,6 +8274,9 @@
     "Look for Other Browsers" : {
 
     },
+    "look interface" : {
+
+    },
     "Looks through other browsers’ data on this Mac" : {
 
     },
@@ -8439,6 +8485,9 @@
 
     },
     "Mint" : {
+
+    },
+    "minus" : {
 
     },
     "Mir" : {
@@ -8867,16 +8916,6 @@
         }
       }
     },
-    "New Tab (⌘T)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "علامة تبويب جديدة (⌘T)"
-          }
-        }
-      }
-    },
     "New tabs" : {
 
     },
@@ -8967,6 +9006,9 @@
     "Nightly" : {
 
     },
+    "No Action Uses These Keys" : {
+
+    },
     "No Actions Found" : {
 
     },
@@ -8992,6 +9034,9 @@
           }
         }
       }
+    },
+    "No Changed Shortcuts" : {
+
     },
     "No Crest passwords are saved for this site in this Space." : {
       "localizations" : {
@@ -9032,6 +9077,12 @@
     "No extension actions for this page" : {
 
     },
+    "No extension opens here." : {
+
+    },
+    "No folder is open." : {
+
+    },
     "No History" : {
       "localizations" : {
         "ar" : {
@@ -9064,6 +9115,9 @@
           }
         }
       }
+    },
+    "No Keys" : {
+
     },
     "No Later Pages" : {
 
@@ -9123,6 +9177,12 @@
 
     },
     "No saved permissions" : {
+
+    },
+    "No Shortcuts" : {
+
+    },
+    "No Shortcuts Set by the System" : {
 
     },
     "No sidebar, tabs in a row" : {
@@ -9258,6 +9318,9 @@
     "Nothing in this Space matches “%@”." : {
 
     },
+    "Nothing is hidden on this site." : {
+
+    },
     "Notifications" : {
 
     },
@@ -9271,6 +9334,18 @@
 
     },
     "Now Playing, %@" : {
+
+    },
+    "Num -" : {
+
+    },
+    "Num +" : {
+
+    },
+    "Num 0" : {
+
+    },
+    "Numbers Differ" : {
 
     },
     "Oak" : {
@@ -9363,6 +9438,9 @@
     "On Hover" : {
 
     },
+    "On or Off" : {
+
+    },
     "On this page" : {
 
     },
@@ -9438,7 +9516,19 @@
     "Open a New Tab" : {
 
     },
+    "Open a page first." : {
+
+    },
     "Open a regular window to do this." : {
+
+    },
+    "Open a Space first." : {
+
+    },
+    "Open a tab first." : {
+
+    },
+    "Open a window first." : {
 
     },
     "Open another app?" : {
@@ -9688,6 +9778,9 @@
     "Open tabs cleared" : {
 
     },
+    "Open the App Menu" : {
+
+    },
     "Open the edge before putting pieces in it." : {
 
     },
@@ -9850,6 +9943,9 @@
         }
       }
     },
+    "Option" : {
+
+    },
     "Option (⌥)" : {
 
     },
@@ -9891,7 +9987,13 @@
     "Organisation" : {
 
     },
+    "organize sort" : {
+
+    },
     "Organize with folders" : {
+
+    },
+    "Organizing" : {
 
     },
     "Original page" : {
@@ -9966,6 +10068,9 @@
         }
       }
     },
+    "Page Down" : {
+
+    },
     "Page Only" : {
 
     },
@@ -9987,6 +10092,9 @@
           }
         }
       }
+    },
+    "Page Up" : {
+
     },
     "Page Zoom" : {
       "localizations" : {
@@ -10276,6 +10384,9 @@
 
     },
     "Performance" : {
+
+    },
+    "period" : {
 
     },
     "Permanently delete older records?" : {
@@ -10579,6 +10690,9 @@
     "Plum" : {
 
     },
+    "plus" : {
+
+    },
     "Podcasts & Shows" : {
 
     },
@@ -10684,10 +10798,22 @@
     "Press %@ Again to %@" : {
 
     },
+    "Press a combination to see what it does" : {
+
+    },
+    "Press a Number" : {
+
+    },
+    "Press Keys" : {
+
+    },
     "Press Tab to %@" : {
 
     },
     "Press Tab, enter your query, then press Return." : {
+
+    },
+    "Press the Keys to Find" : {
 
     },
     "Preview" : {
@@ -10861,6 +10987,9 @@
           }
         }
       }
+    },
+    "private tracking" : {
+
     },
     "Private windows" : {
 
@@ -11104,6 +11233,9 @@
     "Reader" : {
 
     },
+    "Reader isn’t available for this page." : {
+
+    },
     "Reader Mode" : {
       "localizations" : {
         "ar" : {
@@ -11270,16 +11402,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إعادة تحميل"
-          }
-        }
-      }
-    },
-    "Reload (⌘R)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إعادة تحميل ‏(⌘R)"
           }
         }
       }
@@ -11491,6 +11613,9 @@
         }
       }
     },
+    "Remove Group" : {
+
+    },
     "Remove Passwords Crest Can’t Read?" : {
 
     },
@@ -11611,10 +11736,13 @@
         }
       }
     },
+    "Repeat While Held" : {
+
+    },
     "Repeats" : {
 
     },
-    "Replace Existing Shortcut" : {
+    "Replace" : {
 
     },
     "Replace iCloud with This Device" : {
@@ -11938,6 +12066,9 @@
         }
       }
     },
+    "Return" : {
+
+    },
     "Return this website to the default engine" : {
 
     },
@@ -12038,6 +12169,12 @@
           }
         }
       }
+    },
+    "Right Arrow" : {
+
+    },
+    "right bracket" : {
+
     },
     "Right Sidebar" : {
 
@@ -12803,6 +12940,9 @@
         }
       }
     },
+    "Select Space 1–9" : {
+
+    },
     "Select Tab %lld" : {
       "localizations" : {
         "ar" : {
@@ -12812,6 +12952,9 @@
           }
         }
       }
+    },
+    "Select Tab 1–9" : {
+
     },
     "Select this Space, or drop a tab to move it here" : {
       "localizations" : {
@@ -12867,6 +13010,9 @@
           }
         }
       }
+    },
+    "semicolon" : {
+
     },
     "Send notifications?" : {
 
@@ -12924,6 +13070,9 @@
       }
     },
     "Services" : {
+
+    },
+    "Set by the System" : {
 
     },
     "Set Up Code" : {
@@ -13116,9 +13265,6 @@
     "Shortcut Actions" : {
 
     },
-    "Shortcut Already in Use" : {
-
-    },
     "Shortcut for %@" : {
 
     },
@@ -13307,6 +13453,9 @@
     "Show selected tab" : {
 
     },
+    "Show Shortcuts" : {
+
+    },
     "Show sidebar" : {
 
     },
@@ -13381,7 +13530,7 @@
     "Shows its options" : {
 
     },
-    "Shows or hides the sidebar, as ⌘S does." : {
+    "Shows or hides the sidebar." : {
 
     },
     "Shows the connection" : {
@@ -13521,6 +13670,9 @@
 
     },
     "Sky" : {
+
+    },
+    "slash" : {
 
     },
     "Slate" : {
@@ -14031,6 +14183,9 @@
     "Stands beside the bar’s rows at its nearer end." : {
 
     },
+    "Stands beside the bar’s rows, at the end across from the window’s buttons." : {
+
+    },
     "Star" : {
       "localizations" : {
         "ar" : {
@@ -14385,6 +14540,9 @@
       }
     },
     "Switch to tabs opened from links" : {
+
+    },
+    "switch toggle turn enable disable" : {
 
     },
     "Switching" : {
@@ -14863,6 +15021,9 @@
         }
       }
     },
+    "The others fill its place while it can’t be used. It comes back once you’ve moved away." : {
+
+    },
     "The page could not be exported." : {
 
     },
@@ -14881,10 +15042,19 @@
     "The page couldn’t be saved as a web archive." : {
 
     },
+    "The page doesn’t zoom any further." : {
+
+    },
     "The page export is too large." : {
 
     },
     "The page export timed out." : {
+
+    },
+    "The page is shown at a device’s size." : {
+
+    },
+    "The page isn’t loading." : {
 
     },
     "The page moved on before Crest could fill it. Choose the field again." : {
@@ -15011,6 +15181,9 @@
     "The split changed. Select the whole group again." : {
 
     },
+    "The system keeps these keys" : {
+
+    },
     "The tabs you pin in this Space, as tiles." : {
 
     },
@@ -15046,16 +15219,37 @@
     "There are more records than sync keeps." : {
 
     },
+    "There are no tabs to clear." : {
+
+    },
     "There is no loaded page to export." : {
 
     },
     "There isn’t enough disk space to save the file." : {
 
     },
+    "There’s no other Space." : {
+
+    },
+    "There’s no other tab." : {
+
+    },
     "There’s no QR code there." : {
 
     },
+    "There’s no recent tab to go to." : {
+
+    },
     "There’s no room for %@." : {
+
+    },
+    "There’s no tab to split with." : {
+
+    },
+    "There’s nothing to go back to." : {
+
+    },
+    "There’s nothing to go forward to." : {
 
     },
     "These credentials are valid and will be imported. Review the security limitation before continuing." : {
@@ -15194,6 +15388,12 @@
     "This device only" : {
 
     },
+    "This doesn’t work in a private window." : {
+
+    },
+    "This doesn’t work in a Quick Window." : {
+
+    },
     "This download was blocked because it came over an insecure connection." : {
 
     },
@@ -15320,6 +15520,9 @@
     "This media file couldn’t be played." : {
 
     },
+    "This page can’t be captured." : {
+
+    },
     "This page cannot be exported." : {
 
     },
@@ -15366,6 +15569,9 @@
         }
       }
     },
+    "This page isn’t on a website." : {
+
+    },
     "This page stopped responding" : {
       "localizations" : {
         "ar" : {
@@ -15385,6 +15591,9 @@
           }
         }
       }
+    },
+    "This page’s engine can’t do this." : {
+
     },
     "This password file contains malformed CSV quoting or columns." : {
 
@@ -15528,11 +15737,26 @@
     "This Space blocks nothing" : {
 
     },
+    "This Space has no closed tabs." : {
+
+    },
     "This Space’s saved passwords changed during review. No passwords were imported; choose the file again to refresh conflicts." : {
 
     },
     "This Tab" : {
       "comment" : "Screen sharing picker note on the tab of the page that asks."
+    },
+    "This tab has no saved address." : {
+
+    },
+    "This tab is at its saved address." : {
+
+    },
+    "This tab is at that end of its split." : {
+
+    },
+    "This tab isn’t in a split." : {
+
     },
     "This tab needs a newer Crest" : {
 
@@ -15658,6 +15882,9 @@
 
     },
     "Too many agents are using Crest right now." : {
+
+    },
+    "Tooltip" : {
 
     },
     "Top" : {
@@ -15867,6 +16094,9 @@
         }
       }
     },
+    "Try Other Keys" : {
+
+    },
     "Try Passwords Again" : {
       "localizations" : {
         "ar" : {
@@ -15992,9 +16222,6 @@
 
     },
     "Type a space after a word to search it." : {
-
-    },
-    "Type Shortcut" : {
 
     },
     "Type yt or $yt and a space to search YouTube." : {
@@ -16256,6 +16483,9 @@
         }
       }
     },
+    "Up Arrow" : {
+
+    },
     "Up to %lld" : {
 
     },
@@ -16407,6 +16637,12 @@
 
     },
     "Use a function key, or a key with Command, Option, Control, or Shift." : {
+
+    },
+    "Use a number from 1 to 9 with Command, Option, Control, or Shift." : {
+
+    },
+    "Use a number from 1 to 9 with Ctrl, Alt, or Shift." : {
 
     },
     "Use a public search engine host, not a local or numeric address." : {
@@ -16693,6 +16929,9 @@
     "Warnings" : {
 
     },
+    "Was" : {
+
+    },
     "Water bottle" : {
 
     },
@@ -16877,6 +17116,9 @@
         }
       }
     },
+    "Win" : {
+
+    },
     "Window" : {
 
     },
@@ -16893,6 +17135,9 @@
 
     },
     "Window, tabs, zoom and motion" : {
+
+    },
+    "windows" : {
 
     },
     "Windows" : {
