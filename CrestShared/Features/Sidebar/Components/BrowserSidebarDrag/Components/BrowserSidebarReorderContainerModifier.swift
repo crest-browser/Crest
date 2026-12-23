@@ -61,8 +61,9 @@ struct BrowserSidebarReorderContainerModifier: ViewModifier {
     func body(content: Content) -> some View {
         if usesVirtualRowGeometry {
             // Virtual tab runs manage drag displacement, gaps, and collapsed
-            // lift height at the run level; skipping `state.layout` here avoids
-            // invalidating every mounted tab row each time the drag gap moves.
+            // lift height at the run level; reading none of them from
+            // `state.picture` here keeps every mounted tab row from redrawing
+            // each time the lift's target moves.
             let landingRevealID = isEnabled ? state.landing.revealID(for: item) : nil
             content
                 .frame(minHeight: state.landing.height(for: item), alignment: .top)
