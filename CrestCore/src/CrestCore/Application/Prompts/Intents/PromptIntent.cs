@@ -9,10 +9,10 @@ public abstract record PromptIntent(Guid PromptId) : TurnIntent {
     #region Abstract Methods
 
     /// Answers the prompt in the area of the app that asked it, publishing
-    /// what the answer changed to `changes`. Refused with `UnknownPrompt` for
+    /// what the answer changed. Refused with `UnknownPrompt` for
     /// a prompt that no longer waits, and `PromptAnswerMismatch` for an answer
     /// to another kind of question.
-    internal abstract void Apply(CrestApp app, ChangeFeed changes);
+    internal abstract void Apply(CoreTurn turn);
 
     #endregion
 
@@ -24,7 +24,7 @@ public abstract record PromptIntent(Guid PromptId) : TurnIntent {
     /// answer itself, after its window check, and never runs it here.
     internal sealed override void Run(CoreTurn turn) {
         if (turn.App.Device.Platform.Prompts.AnswersOnlyThroughWindows) throw new Rejected(new PromptAnswerNeedsWindow(PromptId));
-        Apply(turn.App, turn.Changes);
+        Apply(turn);
     }
 
     #endregion

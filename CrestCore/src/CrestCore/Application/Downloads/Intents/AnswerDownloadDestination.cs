@@ -9,9 +9,9 @@ public sealed record AnswerDownloadDestination(Guid PromptId, [property: Sensiti
     #region Actions - Downloads
 
     /// A file going somewhere names the record's file.
-    internal override void Apply(CrestApp app, ChangeFeed changes) {
-        var prompt = app.EngineDownloads.Prompt(PromptId);
-        prompt.Question.Answer(this, prompt, new CoreTurn(app, changes));
+    internal override void Apply(CoreTurn turn) {
+        var prompt = turn.App.EngineDownloads.Prompt(PromptId);
+        prompt.Question.Answer(this, prompt, turn);
     }
 
     #endregion

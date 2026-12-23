@@ -243,7 +243,7 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
             return;
         }
         var declining = new SettleExtensionInstall(promptId, Accepted: false, WithholdsSiteAccess: false);
-        if (!prompts.Raised(install.Engine, promptId, pageId: null, question, declining, turn.Issue,
+        if (!prompts.Raised(install.Engine, promptId, pageId: null, question, declining, turn,
                 context => ConsentSurface(install, question, context), owner: install.Owner)) return;
         install.Ask(promptId, question, Copies(install).SpaceIds);
         turn.Changes.Publish(new ExtensionInstallAsked(promptId, install.Id, question));
@@ -257,7 +257,7 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// comes.
     internal void Answer(AnswerExtensionInstall answer, CoreTurn turn) {
         prompts.Answer<ExtensionInstallQuestion>(answer.PromptId,
-            new SettleExtensionInstall(answer.PromptId, answer.Accepted, answer.WithholdsSiteAccess), turn.Changes, turn.Issue);
+            new SettleExtensionInstall(answer.PromptId, answer.Accepted, answer.WithholdsSiteAccess), turn);
         if (installs.Values.FirstOrDefault(install => install.AskingPromptId == answer.PromptId) is not { } asking) return;
         asking.Answer(answer.Accepted, answer.WithholdsSiteAccess, Chosen(asking, answer.CopySpaceIds));
         turn.Changes.Publish(new ExtensionInstallChanged(asking.State));

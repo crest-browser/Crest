@@ -184,7 +184,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             pages.PruneRestoreStates();
             pages.PruneOpeners(changes);
             // What a page that went had asked no longer waits.
-            prompts.Prune(changes, Issue);
+            prompts.Prune(turn);
             // A download's question whose window closed goes to another.
             engineDownloads.Reattach();
             closePreparations.Prune(turn);

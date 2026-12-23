@@ -19,7 +19,7 @@ public sealed record AnswerWindowPrompt(Guid WindowId, PromptIntent Answer) : Tu
         var window = PromptWindow.Of(app, WindowId);
         if (!CanAnswer(app, window))
             throw new Rejected(new PromptNotInWindow(Answer.PromptId, WindowId));
-        Answer.Apply(app, turn.Changes);
+        Answer.Apply(turn);
     }
 
     /// Whether `window` may answer the waiting question. A destination's

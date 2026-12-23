@@ -9,11 +9,10 @@ namespace CrestCore.Contracts;
 public sealed record AnswerQuitWithDownloads(Guid PromptId, bool Quits) : PromptIntent(PromptId) {
     #region Actions - Closing
 
-    internal override void Apply(CrestApp app, ChangeFeed changes) {
-        var turn = new CoreTurn(app, changes);
-        if (app.ClosePreparations.QuitPromptId != PromptId) throw new Rejected(new UnknownPrompt(PromptId));
-        if (Quits) app.ClosePreparations.StopDownloads(turn);
-        else app.ClosePreparations.Finish(allowed: false, turn);
+    internal override void Apply(CoreTurn turn) {
+        if (turn.Closing.QuitPromptId != PromptId) throw new Rejected(new UnknownPrompt(PromptId));
+        if (Quits) turn.Closing.StopDownloads(turn);
+        else turn.Closing.Finish(allowed: false, turn);
     }
 
     #endregion

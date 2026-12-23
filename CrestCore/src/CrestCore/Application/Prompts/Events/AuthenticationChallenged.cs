@@ -7,10 +7,10 @@ namespace CrestCore.Contracts;
 public sealed record AuthenticationChallenged(Guid PromptId, Guid PageId, AuthenticationQuestion Question) : PromptEvent(PromptId) {
     #region Actions - Prompts
 
-    internal override void Apply(Prompts prompts, Engine engine, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Apply(Prompts prompts, Engine engine, CoreTurn turn) {
         var decline = new SettleAuthentication(PromptId, Credential: null);
-        if (prompts.Raised(engine, PromptId, PageId, Question, decline, issue, SignIn))
-            changes.Publish(new AuthenticationAsked(PromptId, PageId, Question));
+        if (prompts.Raised(engine, PromptId, PageId, Question, decline, turn, SignIn))
+            turn.Changes.Publish(new AuthenticationAsked(PromptId, PageId, Question));
     }
 
     #endregion

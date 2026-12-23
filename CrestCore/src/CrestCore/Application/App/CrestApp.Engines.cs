@@ -48,7 +48,7 @@ public sealed partial class CrestApp {
             PublishEngines(Announce);
             if (device.Platform.Prompts.RefusesStrandedPagePrompts) {
                 var changes = new ChangeFeed();
-                prompts.Prune(changes, Issue);
+                prompts.Prune(new CoreTurn(this, changes));
                 foreach (var change in changes.Published) Announce(change);
             }
         }
@@ -96,7 +96,7 @@ public sealed partial class CrestApp {
         pages.PruneQuickWindowHandoffs(turn);
         pages.ReconcileGroups(Issue);
         PublishEngines(changes.Publish);
-        prompts.Prune(changes, Issue);
+        prompts.Prune(turn);
         closePreparations.Prune(turn);
         extensions.PruneReviews(turn);
     }
