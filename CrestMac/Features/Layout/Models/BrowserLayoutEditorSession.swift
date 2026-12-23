@@ -119,7 +119,9 @@ final class BrowserLayoutEditorSession {
     /// moving on doesn't drag it again until it is let go.
     @ObservationIgnored private var cancelledEdge: LayoutEdge?
     /// What the editor has picked: a piece, a side or bar, or a corner.
-    var selected: Selection?
+    var selected: Selection? {
+        didSet { if selected != oldValue { button = nil } }
+    }
     /// The piece picked, by a click or the keyboard, which the arrow keys
     /// move and Delete takes out.
     var selection: UUID? {
@@ -129,8 +131,8 @@ final class BrowserLayoutEditorSession {
         }
         set { selected = newValue.map(Selection.piece) }
     }
-    /// The button picked in a group, whose own settings the column shows
-    /// among the group's.
+    /// The button picked in the picked group, whose own settings the column
+    /// shows among the group's and Delete takes out. Another pick lets it go.
     private(set) var button: UUID?
     /// Whether the editor asks before the layout goes back to the default.
     var confirmsReset = false
@@ -757,18 +759,26 @@ final class BrowserLayoutEditorSession {
     }
 
     /// Takes the picked piece out where the core lets it go, and picks the
-    /// one after it.
+    /// one after it: the button picked in a group, which only holds its buttons
+    /// together, or the group itself where none of them is.
     func removeSelection() {
         guard let selection, let shown, let place = BrowserLayoutEdit.place(of: selection, in: shown),
             !place.piece.kind.isRequired
         else { return }
-        let edit = LayoutEdit.removeLayoutPiece(RemoveLayoutPiece(id: selection))
+        let buttons = place.piece.isGroup ? place.piece.buttons : []
+        let picked = buttons.firstIndex { $0.id == button }
+        let edit = LayoutEdit.removeLayoutPiece(RemoveLayoutPiece(id: picked.map { buttons[$0].id } ?? selection))
         if let problem = editing(edit, in: shown).problem {
             message = String(localized: problem.message)
             return
         }
-        selectNext()
-        if self.selection == selection { self.selection = nil }
+        if let picked {
+            // The last button leaves its group picked, empty.
+            pick(buttons.count > 1 ? buttons[(picked + 1) % buttons.count].id : selection)
+        } else {
+            selectNext()
+            if self.selection == selection { self.selection = nil }
+        }
         change(edit)
     }
 
