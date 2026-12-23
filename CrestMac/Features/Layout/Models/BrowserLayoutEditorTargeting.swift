@@ -117,7 +117,7 @@ struct BrowserLayoutEditorTargeting {
         private func cornerTarget(at point: CGPoint) -> BrowserLayoutEditorSession.Target? {
             for corner in frame.handledCorners where frame.owners[corner] == .own {
                 guard frame.rect(of: corner).contains(point) else { continue }
-                return .corner(corner, index: index(in: BrowserLayoutPlan.row(of: plan.corner(corner)), at: point.x))
+                return .corner(corner, index: index(in: BrowserLayoutPlan.row(of: plan.corner(corner)), at: point))
             }
             return nil
         }
@@ -160,7 +160,7 @@ struct BrowserLayoutEditorTargeting {
             }
             let nearest = rows.min { distance(from: point.y, to: $0.1) < distance(from: point.y, to: $1.1) }
             guard let row = nearest?.0 else { return nil }
-            return .row(region.edge, rowID: row.id, index: index(in: row, at: point.x))
+            return .row(region.edge, rowID: row.id, index: index(in: row, at: point))
         }
 
         private func distance(from y: CGFloat, to rect: CGRect) -> CGFloat {
@@ -174,7 +174,7 @@ struct BrowserLayoutEditorTargeting {
             for item in region.items {
                 guard let row = BrowserLayoutPlan.row(item), let rect = frames.rows[row.id], takesRow(rect, at: point)
                 else { continue }
-                return .row(region.edge, rowID: row.id, index: index(in: row, at: point.x))
+                return .row(region.edge, rowID: row.id, index: index(in: row, at: point))
             }
             let side = frame.rect(of: region.edge)
             let grid = BrowserLayoutGrid(width: side.width)
@@ -213,16 +213,16 @@ struct BrowserLayoutEditorTargeting {
             return lines
         }
 
-        /// The place in `row` before the first piece whose middle lies past `x`,
-        /// counted among the pieces left once the dragged one is lifted out.
-        private func index(in row: LayoutRow, at x: CGFloat) -> Int {
-            var index = 0
-            for item in row.items.filter({ !isDragged($0) }) {
-                guard let piece = BrowserLayoutPlan.piece(item), let rect = frames.pieces[piece.id], x > rect.midX
-                else { continue }
-                index += 1
-            }
-            return index
+        /// The place in `row` before the first piece whose middle lies past
+        /// `point` along it, across a bar or a side and down a rail, counted
+        /// among the pieces left once the dragged one is lifted out.
+        private func index(in row: LayoutRow, at point: CGPoint) -> Int {
+            row.items.filter { item in
+                guard !isDragged(item), let id = BrowserLayoutPlan.piece(item)?.id,
+                    let placement = frames.placement(of: id)
+                else { return false }
+                return placement.form.isAcross ? point.x > placement.frame.midX : point.y > placement.frame.midY
+            }.count
         }
 
         private func isDragged(_ item: LayoutItem) -> Bool {
