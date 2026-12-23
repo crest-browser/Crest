@@ -335,6 +335,22 @@ struct BrowserLayoutEditorFrames {
             .flatMap { buttons(of: $0).first { $0.button.id == id }?.frame }
     }
 
+    /// The button of `group` drawn next to its button `id` across it where
+    /// `isAcross`, or down it, toward its start when `backwards`; nil at its
+    /// end that way.
+    func button(beside id: UUID, in group: Placement, backwards: Bool, isAcross: Bool) -> UUID? {
+        let buttons = buttons(of: group)
+        guard let stood = buttons.first(where: { $0.button.id == id })?.frame else { return nil }
+        let beside = buttons.compactMap { button, frame -> (id: UUID, distance: CGFloat)? in
+            let (first, last) = backwards ? (frame, stood) : (stood, frame)
+            let gap = isAcross ? last.minX - first.maxX : last.minY - first.maxY
+            // Less than none where one stands level with the other.
+            guard button.id != id, gap > -0.5 else { return nil }
+            return (button.id, gap + abs(isAcross ? frame.midY - stood.midY : frame.midX - stood.midX))
+        }
+        return beside.min { $0.distance < $1.distance }?.id
+    }
+
     /// How tall the buttons `piece` is stand together across a row on
     /// `grid`, one of a bar's two rows where it `sharesBar`, or down a rail.
     func height(

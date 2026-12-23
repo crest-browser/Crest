@@ -45,6 +45,9 @@ final class BrowserLayoutEditorSession {
         /// Where in the piece it was picked up, which stays under the
         /// pointer as the piece takes the shape of where it would land.
         let grab: UnitPoint
+        /// Whether the button was picked in its group as the drag began, and
+        /// is again where it is put down.
+        let isPicked: Bool
         var target: Target?
         /// The layout with the piece where it would land, when the core
         /// keeps it.
@@ -131,9 +134,17 @@ final class BrowserLayoutEditorSession {
         }
         set { selected = newValue.map(Selection.piece) }
     }
-    /// The button picked in the picked group, whose own settings the column
-    /// shows among the group's and Delete takes out. Another pick lets it go.
+    /// What was picked by its own identity: the picked piece, or a button it
+    /// is or holds, whose own settings the column shows among a group's.
+    /// Another pick lets it go.
     private(set) var button: UUID?
+    /// The button picked in the picked group, which the canvas rings, the
+    /// arrow keys move and Delete takes out; nil while the piece itself is
+    /// picked, as any but a group is.
+    var pickedButton: UUID? {
+        guard let selection, let shown else { return nil }
+        return BrowserLayoutEdit.place(of: selection, in: shown).flatMap { pickedButton(in: $0.piece) }
+    }
     /// Whether the editor asks before the layout goes back to the default.
     var confirmsReset = false
     /// What the tray's actions are narrowed to: what is searched for, of the
@@ -306,6 +317,7 @@ final class BrowserLayoutEditorSession {
         guard let shown, shown.revision != revision else { return }
         revision = shown.revision
         cancelGesture()
+        followButton()
     }
 
     // MARK: - Actions - Dragging
@@ -319,6 +331,7 @@ final class BrowserLayoutEditorSession {
         guard cancelledPress != press, drag?.piece.id != piece.id, let revision else { return }
         cancelledPress = nil
         message = nil
+        let picked = pickedButton
         selection = nil
         sizing = nil
         self.aim = aim
@@ -339,8 +352,8 @@ final class BrowserLayoutEditorSession {
         // A button lifted out of a group starts where it stood in it.
         let place = taken.flatMap { group?.place(of: $0) }
         drag = Drag(
-            piece: piece, cell: taken, revision: revision, press: press, grab: grab ?? .center, target: place,
-            candidate: place == nil ? nil : shown)
+            piece: piece, cell: taken, revision: revision, press: press, grab: grab ?? .center,
+            isPicked: taken != nil && taken == picked, target: place, candidate: place == nil ? nil : shown)
         followPointer()
         drafter?()
     }
@@ -414,6 +427,7 @@ final class BrowserLayoutEditorSession {
         } else if let problem = drag.problem {
             message = String(localized: problem.message)
         }
+        pickAgain(drag)
         // The core keeps the change at once, so the canvas settles the piece
         // where it now stands.
         drafter?()
@@ -492,6 +506,7 @@ final class BrowserLayoutEditorSession {
         self.drag = nil
         aim = nil
         cancelledPress = drag.press
+        pickAgain(drag)
         drafter?()
     }
 
@@ -728,11 +743,17 @@ final class BrowserLayoutEditorSession {
 
     /// Moves the picked piece one place along the run it stands in, toward
     /// its start when `backwards`, when the run lies across and `isAcross`
-    /// says so, or down and it doesn't.
+    /// says so, or down and it doesn't. A button picked in a group moves to
+    /// the place of the one next to it that way, and never leaves the group.
     func stepSelection(backwards: Bool, isAcross: Bool) {
-        guard let selection, let shown, let place = BrowserLayoutEdit.place(of: selection, in: shown),
-            place.isAcross == isAcross
-        else { return }
+        guard let selection, let shown, let place = BrowserLayoutEdit.place(of: selection, in: shown) else { return }
+        if let picked = pickedButton(in: place.piece) {
+            let next = frames.placement(of: selection)
+                .flatMap { frames.button(beside: picked, in: $0, backwards: backwards, isAcross: isAcross) }
+            if let index = place.piece.buttons.firstIndex(where: { $0.id == next }) { reorder(picked, to: index) }
+            return
+        }
+        guard place.isAcross == isAcross else { return }
         step(place, backwards: backwards)
     }
 
@@ -796,6 +817,32 @@ final class BrowserLayoutEditorSession {
         guard let shown else { return }
         selection = BrowserLayoutEdit.readingOrder(of: shown).first { $0.includes(id) }?.id
         button = id
+    }
+
+    /// The button picked in `piece`, where that is the picked group.
+    func pickedButton(in piece: LayoutPiece) -> UUID? {
+        guard piece.isGroup, piece.id == selection else { return nil }
+        return piece.buttons.first { $0.id == button }?.id
+    }
+
+    /// Picks the button `drag` carried again, where it was picked and the
+    /// layout still holds it.
+    private func pickAgain(_ drag: Drag) {
+        guard drag.isPicked, let cell = drag.cell, let shown, BrowserLayoutEdit.holds(cell, in: shown) else { return }
+        pick(cell)
+    }
+
+    /// Keeps the button picked in a group picked wherever a change to the
+    /// layout moved it. Once the layout no longer holds it nothing is picked,
+    /// so Delete never takes the group in its place.
+    private func followButton() {
+        guard let selection, let button, button != selection, let shown else { return }
+        let pieces = BrowserLayoutEdit.readingOrder(of: shown)
+        let holder = pieces.first { $0.includes(button) }
+        // A field keeps its settings open, whatever it holds.
+        guard holder?.id != selection, pieces.first(where: { $0.id == selection })?.kind.holdsButtons != true
+        else { return }
+        if holder == nil { selected = nil } else { pick(button) }
     }
 
     /// Picks the button that runs `command`, once the layout holds it.
@@ -1060,6 +1107,7 @@ final class BrowserLayoutEditorSession {
             _ = try core.send(intent)
             revision = core.state.deviceLayout?.revision
             message = nil
+            followButton()
             // The canvas stands everything where it now is at once, which the
             // settings column reads.
             drafter?()
