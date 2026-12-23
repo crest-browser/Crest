@@ -50,7 +50,7 @@ public sealed class DeviceLayoutChangeTests {
             using var disposal = relaunched;
             var kept = Layout(relaunched.Send(new AdoptDeviceLayout()));
             Assert.True(kept.IsCustomized);
-            Assert.Null(kept.Problem());
+            Assert.Null(kept.Problem(WindowButtonsRule.Leading));
             Assert.True(kept.Region(LayoutEdge.Leading).AutoHides);
             Assert.Equal(Piece(made, LayoutPieceKind.OpenTabs).Id, Piece(kept, LayoutPieceKind.OpenTabs).Id);
             Assert.Contains(kept.Pieces(), piece => piece.Kind == LayoutPieceKind.Widgets);

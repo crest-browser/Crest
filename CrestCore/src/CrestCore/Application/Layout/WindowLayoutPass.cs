@@ -264,9 +264,9 @@ internal sealed partial class WindowLayoutPass {
         if (lent.Count == 0) return none;
         var dropped = side with { Items = [head with { Items = [.. head.Items.Skip(lent.Count)] }, .. side.Items.Skip(1)] };
         IReadOnlyList<LayoutPiece> lends = [.. lent.OfType<LayoutPiece>()];
-        if (side.Edge == LayoutEdge.Leading && !row.StartsWithWindowButtons) return new(dropped, topRegion, lends, lends);
+        if (side.Edge == LayoutEdge.Leading && !row.StartsWithWindowLead) return new(dropped, topRegion, lends, lends);
         if (facts.SidebarShown) return none with { Lends = lends };
-        var own = row.Items.TakeWhile(item => item.IsWindowButtons).Count();
+        var own = row.Items.TakeWhile(item => item.LeadsWindow).Count();
         var lentRow = row with { Items = [.. row.Items.Take(own), .. lent, .. row.Items.Skip(own)] };
         var index = topRegion.Items.ToList().IndexOf(row);
         return new(dropped, topRegion with { Items = [.. topRegion.Items.Select((item, at) => at == index ? lentRow : item)] }, [],

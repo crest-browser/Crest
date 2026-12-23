@@ -9,7 +9,7 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand ListExtensions = new(Kinds.ListExtensions, name: "listExtensions",
         CommandSection.Extensions, title: "Extensions", symbol: "puzzlepiece.extension",
         requiredCapability: EngineCapability.Extensions, offersInPalette: false, offersInShortcuts: false,
-        supportedOn: platform => platform.SupportsLayoutEditor, availableWhen: ShowingSpace, actsOnPage: true,
+        supportedOn: platform => platform.DrawsWindowLayout, availableWhen: ShowingSpace, actsOnPage: true,
         summary: "Lists this Space’s extensions, to run, pin and manage them.",
         button: new(CommandButtonView.Extensions), formerNames: ["extensions"],
         perform: run => {

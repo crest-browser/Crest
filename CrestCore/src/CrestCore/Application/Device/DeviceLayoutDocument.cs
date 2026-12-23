@@ -102,12 +102,14 @@ internal static class DeviceLayoutDocument {
     #region Actions - Reading
 
     /// The layout `document` holds and its items, or none when there is no
-    /// document or it is damaged.
-    public static StoredDeviceLayout Read(string? document) => document is null ? StoredDeviceLayout.None : Decode(document).Stored;
+    /// document or it is damaged. `buttons` say how the platform stands the
+    /// window's, which its rules are.
+    public static StoredDeviceLayout Read(string? document, WindowButtonsRule buttons) =>
+        document is null ? StoredDeviceLayout.None : Decode(document, buttons).Stored;
 
     /// `document` read once: its tree, when it is one this build may save
     /// over, and what it holds. A damaged document has no tree.
-    private static (JsonObject? Value, StoredDeviceLayout Stored) Decode(string document) {
+    private static (JsonObject? Value, StoredDeviceLayout Stored) Decode(string document, WindowButtonsRule buttons) {
         try {
             // A later shape is known from its envelope alone, however its
             // body reads, and is never read further.
@@ -131,8 +133,8 @@ internal static class DeviceLayoutDocument {
             // A layout made under another build's rules is brought up to this
             // one's; one that holds nothing, or nothing can bring there, is
             // damaged.
-            if (customized && layout.Pieces().Any()) layout = layout.Repaired();
-            if (customized && layout.Problem() is not null) throw new DamagedLayoutException();
+            if (customized && layout.Pieces().Any()) layout = layout.Repaired(buttons);
+            if (customized && layout.Problem(buttons) is not null) throw new DamagedLayoutException();
             return (value, new(layout, new(kept, records)));
         } catch (Exception error) when (error is DamagedLayoutException or JsonException or ArgumentException or InvalidOperationException
             or FormatException or OverflowException) {
@@ -299,14 +301,14 @@ internal static class DeviceLayoutDocument {
     /// that follows today's settings changes only the schema, revision and
     /// flag. A damaged document is kept whole under `replaced`. A layout whose
     /// revision no reader keeps writes nothing new: `kept`, or null to leave
-    /// the store as it is.
-    public static string? Write(DeviceLayout layout, DeviceLayoutItems items, string? kept) {
+    /// the store as it is. `buttons` say how the platform stands the window's.
+    public static string? Write(DeviceLayout layout, DeviceLayoutItems items, string? kept, WindowButtonsRule buttons) {
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(items);
         if (layout.Revision is < 0 or > DeviceLayout.MaximumRevision) return kept;
         JsonObject document = [];
         if (kept is not null) {
-            var (value, stored) = Decode(kept);
+            var (value, stored) = Decode(kept, buttons);
             if (stored.Layout is { IsReadOnly: true }) return kept;
             document = value ?? new JsonObject { [ReplacedKey] = kept };
         }

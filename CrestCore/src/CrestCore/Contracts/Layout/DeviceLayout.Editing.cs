@@ -110,7 +110,7 @@ public sealed partial record DeviceLayout {
         var group = Group(id);
         var taken = group ?? Pieces().FirstOrDefault(piece => piece.Id == id);
         var layout = group?.Without(id) is { } rest ? Resizing(rest) : Lifting(taken?.Id ?? id, facts);
-        if (taken?.HeldSiteControls is not { } held || layout.Problem() != LayoutProblem.MissingSiteRoute) return layout;
+        if (taken?.HeldSiteControls is not { } held || layout.AsksForSite) return layout;
         var shown = layout.Regions.Where(region => !region.IsRail).SelectMany(region => region.Items)
             .Concat(layout.Corners.SelectMany(corner => corner.Items));
         var field = shown.SelectMany(item => item.Pieces())
@@ -232,7 +232,7 @@ public sealed partial record DeviceLayout {
     private LayoutPiece? SideWindowButtons(LayoutEdge edge) {
         var region = Region(edge);
         if (region.Extent <= 0) return null;
-        return region.Items.FirstOrDefault() is LayoutRow { StartsWithWindowButtons: true, Items: [LayoutPiece piece, ..] } ? piece : null;
+        return region.Items.FirstOrDefault() is LayoutRow { StartsWithWindowLead: true, Items: [LayoutPiece piece, ..] } ? piece : null;
     }
 
     /// The layout with `items` in the bar along `edge`'s row nearest the
@@ -248,7 +248,7 @@ public sealed partial record DeviceLayout {
             var (found, at) = edge == LayoutEdge.Top ? rows[0] : rows[^1];
             var row = (LayoutRow)found;
             List<LayoutItem> all = atStart ? [.. items, .. row.Items] : [.. row.Items, .. items];
-            var joined = all.Where(item => item.IsWindowButtons).Concat(all.Where(item => !item.IsWindowButtons)).ToList();
+            var joined = all.Where(item => item.LeadsWindow).Concat(all.Where(item => !item.LeadsWindow)).ToList();
             var regionItems = region.Items.ToList();
             regionItems[at] = row with { Items = joined };
             return region with { Items = regionItems };
@@ -439,7 +439,7 @@ public sealed partial record DeviceLayout {
             static bool Spanning(LayoutItem item) => item is LayoutPiece { SpansBarRows: true };
             var first = items[0];
             // The window's buttons keep the first row's start.
-            var at = towardStart && !rows[0].StartsWithWindowButtons
+            var at = towardStart && !rows[0].StartsWithWindowLead
                 ? first.TakeWhile(Spanning).Count()
                 : first.Count - Enumerable.Reverse(first).TakeWhile(Spanning).Count();
             items[0].Insert(at, sized);

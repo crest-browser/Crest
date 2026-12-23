@@ -48,12 +48,12 @@ public sealed class DeviceLayoutTests {
             using var disposal = app;
             var compatible = Layout(app.Send(new AdoptDeviceLayout()));
             Assert.False(compatible.IsCustomized);
-            Assert.Null(compatible.Problem());
+            Assert.Null(compatible.Problem(WindowButtonsRule.Leading));
             Assert.Empty(compatible.Region(LayoutEdge.Top).Items);
 
             var onTop = Layout(app.Send(new ChooseAddressBarPlacement(AddressBarPlacement.Top)));
             Assert.Single(onTop.Region(LayoutEdge.Top).Items);
-            Assert.Null(onTop.Problem());
+            Assert.Null(onTop.Problem(WindowButtonsRule.Leading));
 
             var spacer = new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.FlexibleSpace, 1, true);
             // Down the side, the pinned tabs take two columns and the open tabs a larger share.
@@ -67,7 +67,7 @@ public sealed class DeviceLayoutTests {
             ];
             var holding = WithPiece(sized, LayoutPieceKind.AddressField, piece => piece with { Holds = holds });
             // A button the field holds is placed: the layout may not place it again.
-            Assert.Equal(LayoutProblem.RepeatedPiece, holding.Problem());
+            Assert.Equal(LayoutProblem.RepeatedPiece, holding.Problem(WindowButtonsRule.Leading));
             var placedBack = holding.Pieces().Single(piece => piece.Parts.Contains(LayoutPart.Of(BrowserCommand.Back)));
             holding = WithPiece(holding, LayoutPieceKind.Actions, piece =>
                 piece.Id == placedBack.Id ? LayoutPiece.Running(piece.Id, BrowserCommand.ShowDownloads) : piece);
@@ -100,7 +100,7 @@ public sealed class DeviceLayoutTests {
             var todays = Layout(app.Send(new AdoptDeviceLayout()));
             var preset = Layout(app.Send(new ApplyLayoutPreset(LayoutPreset.TopBar, todays.Revision)));
             foreach (var layout in new[] { todays, preset }) {
-                Assert.Null(layout.Problem());
+                Assert.Null(layout.Problem(WindowButtonsRule.Leading));
                 // With the address bar on top, the buttons stay in the window's left
                 // corner: at the head of a sidebar there, or else at the top bar's start.
                 var holder = layout.Region(onRight ? LayoutEdge.Top : LayoutEdge.Leading);
@@ -112,22 +112,24 @@ public sealed class DeviceLayoutTests {
     }
 
     [Fact]
-    public void EveryPresetIsALayoutTheDeviceKeepsOnEitherSide() {
-        using var app = new CrestApp();
-        foreach (var onRight in new[] { false, true }) {
-            app.Send(new SetAppearanceSwitch(AppearanceSwitch.SidebarOnRight, onRight));
-            foreach (var preset in LayoutPreset.All) {
-                var shown = Layout(app.Send(new AdoptDeviceLayout()));
-                var applied = Layout(app.Send(new ApplyLayoutPreset(preset, shown.Revision)));
-                Assert.True(applied.IsCustomized);
-                Assert.Null(applied.Problem());
-                var kinds = applied.Pieces().Select(piece => piece.Kind).ToList();
-                Assert.All(LayoutPieceKind.All.Where(kind => kind.IsRequired), kind => Assert.Contains(kind, kinds));
-                // A piece the preset places again stays the same piece, so a
-                // window moves it rather than making it again.
-                var before = shown.Pieces().GroupBy(piece => piece.Parts.Single()).ToDictionary(group => group.Key, group => group.First().Id);
-                Assert.All(applied.Pieces().Where(piece => before.ContainsKey(piece.Parts.Single())).GroupBy(piece => piece.Parts.Single()),
-                    group => Assert.Equal(before[group.Key], group.First().Id));
+    public void EveryPresetIsALayoutTheDeviceKeepsOnEitherSideOnEveryPlatform() {
+        foreach (var platform in DevicePlatform.All) {
+            using var app = new CrestApp(new AppConfiguration(null, platform));
+            foreach (var onRight in new[] { false, true }) {
+                app.Send(new SetAppearanceSwitch(AppearanceSwitch.SidebarOnRight, onRight));
+                foreach (var preset in LayoutPreset.All) {
+                    var shown = Layout(app.Send(new AdoptDeviceLayout()));
+                    var applied = Layout(app.Send(new ApplyLayoutPreset(preset, shown.Revision)));
+                    Assert.True(applied.IsCustomized);
+                    Assert.Null(applied.Problem(platform.WindowButtons));
+                    var kinds = applied.Pieces().Select(piece => piece.Kind).ToList();
+                    Assert.All(DeviceLayout.Required(platform.WindowButtons), kind => Assert.Contains(kind, kinds));
+                    // A piece the preset places again stays the same piece, so a
+                    // window moves it rather than making it again.
+                    var before = shown.Pieces().GroupBy(piece => piece.Parts.Single()).ToDictionary(group => group.Key, group => group.First().Id);
+                    Assert.All(applied.Pieces().Where(piece => before.ContainsKey(piece.Parts.Single())).GroupBy(piece => piece.Parts.Single()),
+                        group => Assert.Equal(before[group.Key], group.First().Id));
+                }
             }
         }
     }
@@ -255,23 +257,23 @@ public sealed class DeviceLayoutTests {
         var later = Guid.NewGuid();
 
         // A later build adds a piece this build does not know, an edge and a member.
-        var document = JsonNode.Parse(DeviceLayoutDocument.Write(shown, DeviceLayoutItems.None, kept: null)!)!.AsObject();
+        var document = JsonNode.Parse(DeviceLayoutDocument.Write(shown, DeviceLayoutItems.None, kept: null, WindowButtonsRule.Leading)!)!.AsObject();
         var leading = document["regions"]!.AsArray().First(region => (string?)region!["edge"] == "leading")!;
         leading["items"]!.AsArray().Add(new JsonObject { ["id"] = later.ToString(), ["kind"] = "weather", ["city"] = "Lisbon" });
         document["regions"]!.AsArray().Add(new JsonObject { ["edge"] = "notch", ["items"] = new JsonArray() });
         document["theme"] = "dusk";
         var written = document.ToJsonString();
 
-        var read = DeviceLayoutDocument.Read(written).Layout!;
+        var read = DeviceLayoutDocument.Read(written, WindowButtonsRule.Leading).Layout!;
         // A region marked to hide with the sidebar keeps the mark.
         var marked = shown with {
             Regions = [.. shown.Regions.Select(region => region.Edge == LayoutEdge.Top ? region with { HidesWithSidebar = true } : region)]
         };
-        Assert.True(DeviceLayoutDocument.Read(DeviceLayoutDocument.Write(marked, DeviceLayoutItems.None, kept: null)!).Layout!
+        Assert.True(DeviceLayoutDocument.Read(DeviceLayoutDocument.Write(marked, DeviceLayoutItems.None, kept: null, WindowButtonsRule.Leading)!, WindowButtonsRule.Leading).Layout!
             .Region(LayoutEdge.Top).HidesWithSidebar);
         var kept = Assert.Single(read.Region(LayoutEdge.Leading).Items.OfType<LayoutKeptItem>());
         Assert.Equal(later, kept.Id);
-        Assert.Null(read.Problem());
+        Assert.Null(read.Problem(WindowButtonsRule.Leading));
 
         // A kept item cannot stand ahead of the window buttons either.
         var side = read.Region(LayoutEdge.Leading);
@@ -280,7 +282,7 @@ public sealed class DeviceLayoutTests {
                 ? region with { Items = [kept, .. side.Items.Where(item => item.Id != later)] }
                 : region)]
         };
-        Assert.Equal(LayoutProblem.WindowButtonsPlace, first.Problem());
+        Assert.Equal(LayoutProblem.WindowButtonsPlace, first.Problem(WindowButtonsRule.Leading));
 
         // Saving a moved layout over it gives back what this build did not read.
         var moved = read with {
@@ -288,11 +290,11 @@ public sealed class DeviceLayoutTests {
                 ? region with { Items = [side.Items[0], kept, .. side.Items.Skip(1).Where(item => item.Id != later)] }
                 : region)]
         };
-        var rewritten = DeviceLayoutDocument.Write(moved, DeviceLayoutDocument.Read(written).Items, written);
+        var rewritten = DeviceLayoutDocument.Write(moved, DeviceLayoutDocument.Read(written, WindowButtonsRule.Leading).Items, written, WindowButtonsRule.Leading);
         Assert.Contains("Lisbon", rewritten, StringComparison.Ordinal);
         Assert.Contains("notch", rewritten, StringComparison.Ordinal);
         Assert.Contains("dusk", rewritten, StringComparison.Ordinal);
-        Assert.Equal(later, DeviceLayoutDocument.Read(rewritten).Layout!.Region(LayoutEdge.Leading).Items[1].Id);
+        Assert.Equal(later, DeviceLayoutDocument.Read(rewritten, WindowButtonsRule.Leading).Layout!.Region(LayoutEdge.Leading).Items[1].Id);
 
         using var directory = new StorageDirectory();
         {
@@ -355,7 +357,7 @@ public sealed class DeviceLayoutTests {
         top[^1]!["row"]!.AsArray()[0]!["glow"] = true;
         document["regions"]!.AsArray().Add(new JsonObject { ["edge"] = "notch", ["items"] = new JsonArray() });
         StoreLayout(directory, document.ToJsonString());
-        var back = DeviceLayoutDocument.Read(StoredLayout(directory)).Layout!.Pieces().First(piece => piece.Parts.Contains(LayoutPart.Of(BrowserCommand.Back))).Id;
+        var back = DeviceLayoutDocument.Read(StoredLayout(directory), WindowButtonsRule.Leading).Layout!.Pieces().First(piece => piece.Parts.Contains(LayoutPart.Of(BrowserCommand.Back))).Id;
         return (weather, back);
     }
 
@@ -392,7 +394,7 @@ public sealed class DeviceLayoutTests {
             app.Send(new ReviseDeviceLayout(WithLeading(shown, region => region with { Extent = 300 }), shown.Revision));
         }
         AssertLaterBuildKept(StoredLayout(directory), weather);
-        Assert.Equal(300, DeviceLayoutDocument.Read(StoredLayout(directory)).Layout!.Region(LayoutEdge.Leading).Extent);
+        Assert.Equal(300, DeviceLayoutDocument.Read(StoredLayout(directory), WindowButtonsRule.Leading).Layout!.Region(LayoutEdge.Leading).Extent);
     }
 
     [Fact]
@@ -435,7 +437,7 @@ public sealed class DeviceLayoutTests {
             var shown = Layout(app.Send(new AdoptDeviceLayout()));
             // The later command keeps its button in its group, as one this build can't name.
             Assert.True(shown.IsCustomized);
-            Assert.Null(shown.Problem());
+            Assert.Null(shown.Problem(WindowButtonsRule.Leading));
             var placed = ((LayoutRow)shown.Region(LayoutEdge.Top).Items[^1]).Items;
             var cell = placed.OfType<LayoutPiece>().Single(piece => piece.Actions is not null).Actions!.Cells[0];
             Assert.Null(cell.Command);
@@ -471,7 +473,7 @@ public sealed class DeviceLayoutTests {
             var left = Layout(app.Send(new ReviseDeviceLayout(without, shown.Revision)));
             AwaitStored(app, directory, stored => !stored.Contains("Lisbon", StringComparison.Ordinal));
             var given = Layout(app.Send(new ReviseDeviceLayout(shown, left.Revision)));
-            AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored).Layout!.Revision == given.Revision);
+            AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored, WindowButtonsRule.Leading).Layout!.Revision == given.Revision);
             AssertLaterBuildKept(StoredLayout(directory), weather);
 
             // An item this device never held, or a piece that takes a kept
@@ -494,7 +496,7 @@ public sealed class DeviceLayoutTests {
             // A reset leaves the saved edges in place, so they can be taken back.
             var reset = Layout(app.Send(new ResetDeviceLayout(current.Revision)));
             Assert.False(reset.IsCustomized);
-            AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored).Layout!.Revision == reset.Revision);
+            AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored, WindowButtonsRule.Leading).Layout!.Revision == reset.Revision);
             AssertLaterBuildKept(StoredLayout(directory), weather);
         }
         {
@@ -502,7 +504,7 @@ public sealed class DeviceLayoutTests {
             using var disposal = relaunched;
             var reset = Layout(relaunched.Send(new AdoptDeviceLayout()));
             Assert.False(reset.IsCustomized);
-            var restored = DeviceLayoutDocument.Read(StoredLayout(directory)).Layout! with { IsCustomized = true };
+            var restored = DeviceLayoutDocument.Read(StoredLayout(directory), WindowButtonsRule.Leading).Layout! with { IsCustomized = true };
             relaunched.Send(new ReviseDeviceLayout(restored, reset.Revision));
         }
         AssertLaterBuildKept(StoredLayout(directory), weather);
@@ -554,20 +556,20 @@ public sealed class DeviceLayoutTests {
                 var shown = Layout(relaunched.Send(new AdoptDeviceLayout()));
                 Assert.False(shown.IsCustomized);
                 Assert.False(shown.IsReadOnly);
-                Assert.Null(shown.Problem());
+                Assert.Null(shown.Problem(WindowButtonsRule.Leading));
                 relaunched.Send(new ReviseDeviceLayout(shown, shown.Revision));
             }
             var stored = JsonNode.Parse(StoredLayout(directory))!.AsObject();
             Assert.Equal(document, (string?)stored["replaced"]);
-            Assert.True(DeviceLayoutDocument.Read(stored.ToJsonString()).Layout!.IsCustomized);
+            Assert.True(DeviceLayoutDocument.Read(stored.ToJsonString(), WindowButtonsRule.Leading).Layout!.IsCustomized);
         }
 
         // A later shape is read no further than its schema and revision.
         var later = """{"schema":7,"revision":9,"customized":true,"regions":"elsewhere"}""";
-        var future = DeviceLayoutDocument.Read(later).Layout!;
+        var future = DeviceLayoutDocument.Read(later, WindowButtonsRule.Leading).Layout!;
         Assert.True(future.IsReadOnly);
         Assert.Equal(9, future.Revision);
-        Assert.Empty(DeviceLayoutDocument.Read(later).Items.Kept);
+        Assert.Empty(DeviceLayoutDocument.Read(later, WindowButtonsRule.Leading).Items.Kept);
     }
 
     [Fact]
@@ -619,7 +621,7 @@ public sealed class DeviceLayoutTests {
             var left = Layout(app.Send(new ReviseDeviceLayout(without, shown.Revision)));
             AwaitStored(app, directory, stored => !stored.Contains("\"hint\"", StringComparison.Ordinal));
             var undone = Layout(app.Send(new ReviseDeviceLayout(shown, left.Revision)));
-            AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored).Layout!.Revision == undone.Revision);
+            AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored, WindowButtonsRule.Leading).Layout!.Revision == undone.Revision);
             AssertLaterBuildKept(StoredLayout(directory), weather);
         }
         {
@@ -665,8 +667,8 @@ public sealed class DeviceLayoutTests {
                     relaunched.Send(new ReviseDeviceLayout(shown, shown.Revision))).Rejection);
             }
             Assert.Equal(document, StoredLayout(directory));
-            Assert.Equal(document, DeviceLayoutDocument.Write(DeviceLayout.Compatible(DeviceAppearance.Default, 9) with { IsCustomized = true },
-                DeviceLayoutItems.None, document));
+            Assert.Equal(document, DeviceLayoutDocument.Write(DeviceLayout.Compatible(DeviceAppearance.Default, 9, WindowButtonsRule.Leading) with { IsCustomized = true },
+                DeviceLayoutItems.None, document, WindowButtonsRule.Leading));
         }
     }
 
@@ -694,8 +696,8 @@ public sealed class DeviceLayoutTests {
         Assert.Equal(9_007_199_254_740_991, reopened.Revision);
         // A revision past the last is never written, over a document or none.
         var past = reopened with { Revision = DeviceLayout.MaximumRevision + 1 };
-        Assert.Null(DeviceLayoutDocument.Write(past, DeviceLayoutItems.None, null));
-        Assert.Equal(StoredLayout(directory), DeviceLayoutDocument.Write(past, DeviceLayoutItems.None, StoredLayout(directory)));
+        Assert.Null(DeviceLayoutDocument.Write(past, DeviceLayoutItems.None, null, WindowButtonsRule.Leading));
+        Assert.Equal(StoredLayout(directory), DeviceLayoutDocument.Write(past, DeviceLayoutItems.None, StoredLayout(directory), WindowButtonsRule.Leading));
     }
 
     [Fact]
@@ -714,7 +716,7 @@ public sealed class DeviceLayoutTests {
         var share = Layout(app.Send(new ReviseDeviceLayout(retyped, shown.Revision)));
         AwaitStored(app, directory, stored => !stored.Contains("\"hint\"", StringComparison.Ordinal));
         var restored = Layout(app.Send(new ReviseDeviceLayout(shown, share.Revision)));
-        AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored).Layout!.Revision == restored.Revision);
+        AwaitStored(app, directory, stored => DeviceLayoutDocument.Read(stored, WindowButtonsRule.Leading).Layout!.Revision == restored.Revision);
         AssertLaterBuildKept(StoredLayout(directory), weather);
     }
 

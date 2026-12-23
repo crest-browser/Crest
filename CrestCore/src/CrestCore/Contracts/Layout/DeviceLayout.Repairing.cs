@@ -9,20 +9,23 @@ namespace CrestCore.Contracts;
 public sealed partial record DeviceLayout {
     #region Actions - Repairing
 
-    /// This layout as this build's rules allow it, or as it is where it
-    /// breaks none: every edge there, each side at the nearest width it may
-    /// keep, each piece at the nearest size where it stands, what may stand
-    /// only once standing once, and every piece a layout keeps placed.
-    internal DeviceLayout Repaired() {
-        if (Problem() is null) return this;
+    /// This layout as this build's rules allow it where `buttons` say how the
+    /// platform stands the window's, or as it is where it breaks none: every
+    /// edge there, each side at the nearest width it may keep, each piece at
+    /// the nearest size where it stands, what may stand only once standing
+    /// once, no piece the platform doesn't offer, and every piece a layout
+    /// keeps placed.
+    internal DeviceLayout Repaired(WindowButtonsRule buttons) {
+        if (Problem(buttons) is null) return this;
         HashSet<LayoutPart> placed = [];
-        var layout = this with { Regions = [.. LayoutEdge.All.Select(edge => Repaired(Region(edge), placed))] };
-        layout = layout with { Corners = [.. Corners.Select(corner => layout.Repaired(corner, placed))] };
-        foreach (var kind in LayoutPieceKind.All.Where(kind => kind.IsRequired && !placed.Contains(new(kind))))
-            layout = layout.Placing(new LayoutPiece(Guid.NewGuid(), kind, Units: 0, Grows: false));
-        layout = layout.LeadingWithWindowButtons();
-        if (layout.Problem() == LayoutProblem.MissingSiteRoute)
-            layout = layout.Placing(LayoutPiece.Running(Guid.NewGuid(), BrowserCommand.ShowSiteControls));
+        var offered = Revising(piece => buttons.Offers(piece.Kind) ? piece : null);
+        var layout = this with { Regions = [.. LayoutEdge.All.Select(edge => Repaired(offered.Region(edge), placed))] };
+        layout = layout with { Corners = [.. offered.Corners.Select(corner => layout.Repaired(corner, placed))] };
+        foreach (var kind in Required(buttons).Where(kind => !placed.Contains(new(kind))))
+            layout = layout.Placing(new LayoutPiece(Guid.NewGuid(), kind, Units: 0, Grows: false), buttons);
+        layout = layout.LeadingWithWindowButtons(buttons);
+        if (layout.Problem(buttons) == LayoutProblem.MissingSiteRoute)
+            layout = layout.Placing(LayoutPiece.Running(Guid.NewGuid(), BrowserCommand.ShowSiteControls), buttons);
         return layout.Pruned();
     }
 
@@ -80,20 +83,20 @@ public sealed partial record DeviceLayout {
     }
 
     /// The layout with the new `piece` where it first fits.
-    private DeviceLayout Placing(LayoutPiece piece) {
-        var problem = Problem();
+    private DeviceLayout Placing(LayoutPiece piece, WindowButtonsRule buttons) {
+        var problem = Problem(buttons);
         return Places(piece).Select(target => Moving(piece, target, LayoutEditFacts.Designed))
-            .FirstOrDefault(candidate => candidate != this && candidate.Problem() != problem) ?? this;
+            .FirstOrDefault(candidate => candidate != this && candidate.Problem(buttons) != problem) ?? this;
     }
 
     /// The layout with the window's buttons first on the window's top edge:
     /// at the start of the top bar, or else of the sidebar's first row.
-    private DeviceLayout LeadingWithWindowButtons() {
-        if (Problem() != LayoutProblem.WindowButtonsPlace
-            || Pieces().FirstOrDefault(piece => piece.Kind == LayoutPieceKind.WindowButtons) is not { } buttons) return this;
-        var without = Removing(buttons.Id).Layout;
+    private DeviceLayout LeadingWithWindowButtons(WindowButtonsRule buttons) {
+        if (Problem(buttons) != LayoutProblem.WindowButtonsPlace
+            || Pieces().FirstOrDefault(piece => piece.Kind == buttons.Lead) is not { } lead) return this;
+        var without = Removing(lead.Id).Layout;
         LayoutEdge[] edges = Region(LayoutEdge.Top).IsOpen ? [LayoutEdge.Top] : [LayoutEdge.Leading, LayoutEdge.Trailing, LayoutEdge.Top];
-        return edges.Select(edge => without.Leading(buttons, edge)).FirstOrDefault(candidate => candidate.Problem() is null) ?? this;
+        return edges.Select(edge => without.Leading(lead, edge)).FirstOrDefault(candidate => candidate.Problem(buttons) is null) ?? this;
     }
 
     /// The layout with `piece` first in the first row along `edge`, or in a

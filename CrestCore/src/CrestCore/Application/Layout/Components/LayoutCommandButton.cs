@@ -7,7 +7,8 @@ namespace CrestCore.Application;
 /// its split says, taller where buttons stand over one another. It folds into
 /// the row's More menu whole, as late as the last of its commands does, where
 /// any of them works from a menu. One whose command a later build added keeps
-/// its cell and offers nothing.
+/// its cell and offers nothing. Crest's menu is one too, whose piece names no
+/// command.
 internal sealed class LayoutCommandButton(LayoutPiece piece) : LayoutComponent(piece) {
     #region Variables
 
@@ -24,7 +25,7 @@ internal sealed class LayoutCommandButton(LayoutPiece piece) : LayoutComponent(p
 
     public override bool OffersMenuRow => Buttons.Any(button => button.View.WorksFromMenu);
 
-    public override bool KeepsWindowCorner => Buttons.Any(button => button.KeepsWindowCorner);
+    public override bool KeepsWindowCorner => base.KeepsWindowCorner || Buttons.Any(button => button.KeepsWindowCorner);
 
     public override bool MaySpanBarRows => Piece.Actions?.IsGroup == true;
 

@@ -254,7 +254,7 @@ public sealed class DeviceStoreTests {
             app.Send(new CloseWorkspace(memoryWorkspace));
         }
         using var connection = SqliteConnection.Open(directory.File, Sqlite.OpenReadOnly);
-        var stored = connection.ReadDevice().Windows.Select(record => record.Id).ToHashSet();
+        var stored = connection.ReadDevice(WindowButtonsRule.Leading).Windows.Select(record => record.Id).ToHashSet();
         Assert.Equal(Device.MaximumSavedWindows, stored.Count);
         Assert.Contains(windows[0], stored);
         Assert.DoesNotContain(windows[1], stored);
@@ -276,12 +276,12 @@ public sealed class DeviceStoreTests {
         Assert.Equal(second, Shown(app.Send(new ShowSpace(window, second))).ShownSpaceId);
         Assert.Equal(revision, app.Workspace(workspace).Revision);
         var pending = Assert.NotNull(app.Query(new PendingSave()).Revision);
-        Assert.NotEqual(second, holder.ReadDevice().Windows.Single(record => record.Id == window).ShownSpaceId);
+        Assert.NotEqual(second, holder.ReadDevice(WindowButtonsRule.Leading).Windows.Single(record => record.Id == window).ShownSpaceId);
         holder.Execute("ROLLBACK");
 
         _ = DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision >= pending));
         Assert.Null(app.Query(new PendingSave()).Revision);
-        Assert.Equal(second, holder.ReadDevice().Windows.Single(record => record.Id == window).ShownSpaceId);
+        Assert.Equal(second, holder.ReadDevice(WindowButtonsRule.Leading).Windows.Single(record => record.Id == window).ShownSpaceId);
     }
 
     [Fact]

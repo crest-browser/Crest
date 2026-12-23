@@ -69,8 +69,9 @@ public abstract record LayoutItem(Guid Id) {
     /// This item and every item it holds, in order.
     internal virtual IEnumerable<LayoutItem> Descendants() => [this];
 
-    /// Whether the item is the window's own buttons.
-    internal bool IsWindowButtons => this is LayoutPiece { Kind: var kind } && kind == LayoutPieceKind.WindowButtons;
+    /// Whether the item is what starts the window's top edge: the window's
+    /// own buttons, or Crest's menu where the layout holds none of those.
+    internal bool LeadsWindow => this is LayoutPiece { Kind.KeepsWindowCorner: true };
 
     #endregion
 }
@@ -322,8 +323,8 @@ public sealed record LayoutRow(Guid Id, IReadOnlyList<LayoutItem> Items) : Layou
     /// The row with `item` after its last.
     internal LayoutRow With(LayoutItem item) => this with { Items = [.. Items, item] };
 
-    /// Whether the row starts with the window's buttons.
-    internal bool StartsWithWindowButtons => Items.FirstOrDefault()?.IsWindowButtons == true;
+    /// Whether the row starts with what starts the window's top edge.
+    internal bool StartsWithWindowLead => Items.FirstOrDefault()?.LeadsWindow == true;
 
     /// Whether the row holds anything but empty room.
     internal bool HoldsPieces => Items.Any(item => item is not LayoutPiece { Kind.Role.IsEmptyRoom: true });

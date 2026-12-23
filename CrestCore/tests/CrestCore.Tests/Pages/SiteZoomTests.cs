@@ -104,7 +104,7 @@ public sealed class SiteZoomTests {
             app.Send(new CloseWorkspace(privateWorkspace));
         }
         using var connection = SqliteConnection.Open(directory.File, Sqlite.OpenReadOnly);
-        var choices = connection.ReadDevice().SiteZoom;
+        var choices = connection.ReadDevice(WindowButtonsRule.Leading).SiteZoom;
         Assert.DoesNotContain(choices, choice => choice.ProfileId == privateProfile);
         Assert.Equal(2, choices.Count);
         Assert.Contains(choices, choice => choice.Factor == 1.25);
@@ -139,7 +139,7 @@ public sealed class SiteZoomTests {
             Assert.Contains(app.Workspace(workspace).Current.Spaces, space => space.Id == leaving);
         }
         using (var connection = SqliteConnection.Open(directory.File, Sqlite.OpenReadOnly))
-            Assert.Equal(0.9, Assert.Single(connection.ReadDevice().SiteZoom, choice => choice.ProfileId == profile).Factor);
+            Assert.Equal(0.9, Assert.Single(connection.ReadDevice(WindowButtonsRule.Leading).SiteZoom, choice => choice.ProfileId == profile).Factor);
         {
             var (app, workspace, _) = DeviceApp(directory);
             using var disposal = app;
@@ -156,7 +156,7 @@ public sealed class SiteZoomTests {
             Assert.DoesNotContain(app.Workspace(workspace).Current.Spaces, space => space.Id == leaving);
         }
         using var finalConnection = SqliteConnection.Open(directory.File, Sqlite.OpenReadOnly);
-        var choice = Assert.Single(finalConnection.ReadDevice().SiteZoom);
+        var choice = Assert.Single(finalConnection.ReadDevice(WindowButtonsRule.Leading).SiteZoom);
         Assert.NotEqual(profile, choice.ProfileId);
         Assert.Equal(1.25, choice.Factor);
     }
@@ -213,7 +213,7 @@ public sealed class SiteZoomTests {
             Assert.Equal(1.5, app.Query(new SavedSiteZoom(successorPage, "https://example.com/")).Factor);
         }
         using var connection = SqliteConnection.Open(directory.File, Sqlite.OpenReadOnly);
-        Assert.Equal(new[] { 0.9, 1.5 }, connection.ReadDevice().SiteZoom.Select(choice => choice.Factor).Order());
+        Assert.Equal(new[] { 0.9, 1.5 }, connection.ReadDevice(WindowButtonsRule.Leading).SiteZoom.Select(choice => choice.Factor).Order());
     }
 
     [Fact]

@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 /// The device class a rule answers for: desktop is the Mac, mobile is iPhone
@@ -39,6 +41,8 @@ public sealed class DevicePlatform {
         supportsCollapsibleToolbar: false,
         supportsSpaceManager: true,
         supportsLayoutEditor: true,
+        drawsWindowLayout: true,
+        windowButtons: WindowButtonsRule.Leading,
         supportsShortcutCustomization: true,
         supportsCloudSync: true,
         supportsAutofill: true,
@@ -158,6 +162,8 @@ public sealed class DevicePlatform {
         supportsCollapsibleToolbar: true,
         supportsSpaceManager: false,
         supportsLayoutEditor: false,
+        drawsWindowLayout: false,
+        windowButtons: WindowButtonsRule.Leading,
         supportsShortcutCustomization: false,
         supportsCloudSync: true,
         supportsAutofill: true,
@@ -274,6 +280,8 @@ public sealed class DevicePlatform {
         supportsCollapsibleToolbar: false,
         supportsSpaceManager: true,
         supportsLayoutEditor: false,
+        drawsWindowLayout: false,
+        windowButtons: WindowButtonsRule.Caption,
         supportsShortcutCustomization: true,
         supportsCloudSync: false,
         supportsAutofill: false,
@@ -460,6 +468,14 @@ public sealed class DevicePlatform {
     /// the chrome the device layout describes.
     internal bool SupportsLayoutEditor { get; }
 
+    /// Whether the platform draws a window's chrome as the device layout
+    /// describes it, so what only a layout stands somewhere can show there.
+    internal bool DrawsWindowLayout { get; }
+
+    /// Where the platform's windows stand their own buttons, and what that
+    /// asks of the device layout.
+    internal WindowButtonsRule WindowButtons { get; }
+
     /// Whether a person can rebind keyboard shortcuts on the platform, in Settings.
     internal bool SupportsShortcutCustomization { get; }
 
@@ -577,6 +593,8 @@ public sealed class DevicePlatform {
         bool supportsHomeScreenShortcuts, bool supportsCollapsibleToolbar,
         bool supportsSpaceManager,
         bool supportsLayoutEditor,
+        bool drawsWindowLayout,
+        WindowButtonsRule windowButtons,
         bool supportsShortcutCustomization, bool supportsCloudSync, bool supportsAutofill, bool supportsFeatureFlags,
         bool listsSpacesInSettings, bool supportsStartingOnNewTab,
         bool supportsQuitConfirmation,
@@ -626,6 +644,8 @@ public sealed class DevicePlatform {
         SupportsCollapsibleToolbar = supportsCollapsibleToolbar;
         SupportsSpaceManager = supportsSpaceManager;
         SupportsLayoutEditor = supportsLayoutEditor;
+        DrawsWindowLayout = drawsWindowLayout;
+        WindowButtons = windowButtons;
         SupportsShortcutCustomization = supportsShortcutCustomization;
         SupportsCloudSync = supportsCloudSync;
         SupportsAutofill = supportsAutofill;

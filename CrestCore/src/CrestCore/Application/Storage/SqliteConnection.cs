@@ -175,9 +175,10 @@ internal sealed partial class SqliteConnection : IDisposable {
     }
 
     /// Everything the device store holds. A row whose identities or names do
-    /// not read is left out.
-    public DeviceRecords ReadDevice() {
-        var layout = DeviceLayoutDocument.Read(KeptLayout());
+    /// not read is left out. `buttons` say how the platform stands a window's,
+    /// which the rules of the layout it keeps are.
+    public DeviceRecords ReadDevice(WindowButtonsRule buttons) {
+        var layout = DeviceLayoutDocument.Read(KeptLayout(), buttons);
         return new(ReadWindows(), ReadReopening(), ReadSitePermissions(), ReadSiteEngines(), ReadShortcuts(),
         ReadLinks(), ReadSetupDraft(), ReadSetupCompleted(), ReadAdoptions(), ReadTabGroups(), ReadDefaultEngine()) {
             PaletteMemories = ReadPaletteMemories(),
@@ -561,9 +562,10 @@ internal sealed partial class SqliteConnection : IDisposable {
 
     /// Writes `records` over what the device store holds, rewriting only the
     /// parts that differ from `written`, which the store holds now; with null,
-    /// every part. The caller runs it inside a transaction.
-    public void WriteDevice(DeviceRecords records, DeviceRecords? written) {
-        foreach (var part in DevicePart.All) part.Write(this, records, written);
+    /// every part. `buttons` say how the platform stands a window's. The
+    /// caller runs it inside a transaction.
+    public void WriteDevice(DeviceRecords records, DeviceRecords? written, WindowButtonsRule buttons) {
+        foreach (var part in DevicePart.All) part.Write(this, records, written, buttons);
     }
 
     internal void WritePages(PagePreferences pages) {
@@ -759,9 +761,10 @@ internal sealed partial class SqliteConnection : IDisposable {
     /// How this device lays out a window's chrome, over the document the store
     /// holds, so what a later build added to it stays. A device that keeps no
     /// layout of its own writes none. Each item this build does not know is
-    /// written as `items` holds it.
-    internal void WriteLayout(DeviceLayout? layout, DeviceLayoutItems items) {
-        if (layout is null || DeviceLayoutDocument.Write(layout, items, KeptLayout()) is not { } document) return;
+    /// written as `items` holds it. `buttons` say how the platform stands a
+    /// window's.
+    internal void WriteLayout(DeviceLayout? layout, DeviceLayoutItems items, WindowButtonsRule buttons) {
+        if (layout is null || DeviceLayoutDocument.Write(layout, items, KeptLayout(), buttons) is not { } document) return;
         Execute("DELETE FROM device_layout");
         Insert("INSERT INTO device_layout(id, document) VALUES(0,?)", statement => Bind(statement, 1, document));
     }

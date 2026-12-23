@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 #region Types
@@ -43,14 +45,6 @@ public sealed record LayoutRegion(LayoutEdge Edge, double Extent, bool AutoHides
         return null;
     }
 
-    /// Whether the window buttons stand where they may: first in this
-    /// region's first row, which a bar must be the top one and a side must be
-    /// wide for.
-    internal bool StartsWithWindowButtons() {
-        if (Edge.IsSide ? Extent < LayoutEdge.WideMinimumWidth : Edge != LayoutEdge.Top) return false;
-        return Items.FirstOrDefault() is LayoutRow { StartsWithWindowButtons: true };
-    }
-
     /// The region without a side's empty rows of buttons, and a bar's
     /// extent its rows. A bar keeps a row it holds nothing in, and a side
     /// its width while it holds nothing, as room to drop pieces in, until a
@@ -94,11 +88,6 @@ public sealed record LayoutCornerRegion(LayoutCorner Corner, LayoutCornerOwner O
             if (item.Problem(place, parts, identities) is { } problem) return problem;
         return null;
     }
-
-    /// Whether the window buttons stand first in this corner, a top one of
-    /// its own.
-    internal bool StartsWithWindowButtons() =>
-        Owner.HoldsPieces && Corner.Bar == LayoutEdge.Top && Items.FirstOrDefault()?.IsWindowButtons == true;
 
     #endregion
 
@@ -193,9 +182,10 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
 
     #region Actions - Checking
 
-    /// The first rule this layout breaks, or null when it may be kept. The
-    /// whole layout is checked, not only what changed.
-    public LayoutProblem? Problem() {
+    /// The first rule this layout breaks where `buttons` say how the
+    /// platform stands the window's, or null when it may be kept. The whole
+    /// layout is checked, not only what changed.
+    internal LayoutProblem? Problem(WindowButtonsRule buttons) {
         if (EdgeProblem() is { } missing) return missing;
         List<LayoutPart> parts = [];
         HashSet<Guid> identities = [];
@@ -203,25 +193,24 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
             if (region.Problem(parts, identities) is { } problem) return problem;
         foreach (var corner in Corners)
             if (corner.Problem(this, parts, identities) is { } problem) return problem;
+        if (parts.Any(part => !buttons.Offers(part.Kind))) return LayoutProblem.NoForm;
         if (parts.GroupBy(part => part).Any(group => !group.Key.Kind.AllowsMany && group.Count() > 1)) return LayoutProblem.RepeatedPiece;
-        if (LayoutPieceKind.All.FirstOrDefault(kind => kind.IsRequired && !parts.Contains(new(kind))) is { } left) return left.Missing;
-        static bool Asks(IReadOnlyList<LayoutItem> items, bool inRail) =>
-            items.SelectMany(item => item.Pieces()).Any(piece => piece.Component.AsksForSite(inRail));
-        if (!Regions.Any(region => Asks(region.Items, region.IsRail)) && !Corners.Any(corner => Asks(corner.Items, inRail: false)))
-            return LayoutProblem.MissingSiteRoute;
-        if (!Regions.Any(region => region.StartsWithWindowButtons() && ReachesWindowTop(region))
-            && !Corners.Any(corner => corner.StartsWithWindowButtons()))
-            return LayoutProblem.WindowButtonsPlace;
-        return null;
+        if (Required(buttons).FirstOrDefault(kind => !parts.Contains(new(kind))) is { } left) return left.Missing;
+        return AsksForSite ? buttons.Problem(this) : LayoutProblem.MissingSiteRoute;
     }
 
-    /// Whether `region` reaches the window's top: a bar does, and so does a
-    /// side that holds its top corner, or gives it to a top bar that holds
-    /// nothing.
-    private bool ReachesWindowTop(LayoutRegion region) {
-        if (!region.Edge.IsSide) return true;
-        var corner = Corner(LayoutCorner.All.First(corner => corner.Side == region.Edge && corner.Bar == LayoutEdge.Top));
-        return !corner.Owner.TakesFromSide || (!corner.Owner.HoldsPieces && !Region(LayoutEdge.Top).IsOpen);
+    /// The kinds every layout keeps where `buttons` say how the platform
+    /// stands the window's.
+    internal static IEnumerable<LayoutPieceKind> Required(WindowButtonsRule buttons) =>
+        LayoutPieceKind.All.Where(kind => kind.IsRequired && buttons.Offers(kind));
+
+    /// Whether a page's prompts have a place to ask from.
+    private bool AsksForSite {
+        get {
+            static bool Asks(IReadOnlyList<LayoutItem> items, bool inRail) =>
+                items.SelectMany(item => item.Pieces()).Any(piece => piece.Component.AsksForSite(inRail));
+            return Regions.Any(region => Asks(region.Items, region.IsRail)) || Corners.Any(corner => Asks(corner.Items, inRail: false));
+        }
     }
 
     /// `MissingEdge` unless the layout holds each edge exactly once and each
@@ -290,18 +279,19 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
     #region Actions - Compatibility
 
     /// The layout today's settings describe, at `revision`: today's chrome
-    /// (`LayoutPreset.Today`), the sidebar on its side and the address field
-    /// in it or across the top. Its pieces keep the same identities each
-    /// time, so an editor's changes stay attached to them.
-    public static DeviceLayout Compatible(DeviceAppearance appearance, long revision) {
+    /// (`LayoutPreset.Today`) where `buttons` say how the platform stands the
+    /// window's, the sidebar on its side and the address field in it or
+    /// across the top. Its pieces keep the same identities each time, so an
+    /// editor's changes stay attached to them.
+    internal static DeviceLayout Compatible(DeviceAppearance appearance, long revision, WindowButtonsRule buttons) {
         ArgumentNullException.ThrowIfNull(appearance);
         var primary = appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
-        var today = LayoutPreset.Today(primary, fieldOnTop: appearance.AddressBarPlacement.ShowsBarInPageCards);
+        var today = LayoutPreset.Today(primary, fieldOnTop: appearance.AddressBarPlacement.ShowsBarInPageCards, buttons);
         return new(CurrentSchema, revision, IsCustomized: false, IsReadOnly: false, [
             .. LayoutEdge.All.Select(edge => today.FirstOrDefault(region => region.Edge == edge) is { } region
                 ? region with { Items = [.. region.Items.Select((item, index) => Compatible(item, region, index))] }
                 : new LayoutRegion(edge, 0, false, []))
-        ], []);
+        ], buttons.Corners(today));
     }
 
     /// `item`, standing `index` places into `region` of today's chrome, with

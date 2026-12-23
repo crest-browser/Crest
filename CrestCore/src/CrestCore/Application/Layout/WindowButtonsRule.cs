@@ -1,0 +1,44 @@
+using CrestCore.Contracts;
+
+namespace CrestCore.Application;
+
+/// Where a platform's windows stand their own close, minimize and zoom
+/// buttons, and what that asks of a layout: which kinds of piece it may
+/// hold, which of them leads the window's top edge, and where that piece may
+/// stand. A platform names its rule (`DevicePlatform.WindowButtons`), so
+/// nothing else asks which platform it lays out for.
+internal abstract class WindowButtonsRule {
+    #region Static Variables
+
+    /// The Mac's rule: the buttons are a piece of the layout.
+    public static readonly WindowButtonsRule Leading = new LeadingWindowButtons();
+
+    /// Windows' rule: the buttons keep the window's top right corner,
+    /// outside the layout.
+    public static readonly WindowButtonsRule Caption = new CaptionWindowButtons();
+
+    #endregion
+
+    #region Abstract Methods
+
+    /// The kind of piece that starts the window's top edge in every layout
+    /// Crest makes.
+    public abstract LayoutPieceKind Lead { get; }
+
+    /// Whether the sidebar's own button stands at its foot in today's chrome,
+    /// as it does where the window's buttons aren't beside it at the head.
+    public abstract bool TogglesSidebarAtFoot { get; }
+
+    /// Whether a layout may hold a piece of `kind`.
+    public abstract bool Offers(LayoutPieceKind kind);
+
+    /// The rule `layout` breaks in where it stands the window's buttons, or
+    /// null. Every other rule of the layout has held by now.
+    public abstract LayoutProblem? Problem(DeviceLayout layout);
+
+    /// The corners `regions`, a layout Crest makes, give away from their
+    /// sides.
+    public abstract IReadOnlyList<LayoutCornerRegion> Corners(IReadOnlyList<LayoutRegion> regions);
+
+    #endregion
+}

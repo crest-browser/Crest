@@ -217,7 +217,7 @@ internal sealed class DevicePart {
     public static readonly DevicePart Layout = new(
         ["CREATE TABLE IF NOT EXISTS device_layout (id INTEGER PRIMARY KEY CHECK (id = 0), document TEXT NOT NULL)"],
         (records, other) => Equals(records.Layout, other.Layout),
-        (store, records, _) => store.WriteLayout(records.Layout, records.LayoutItems));
+        (store, records, _, buttons) => store.WriteLayout(records.Layout, records.LayoutItems, buttons));
 
     public static IReadOnlyList<DevicePart> All { get; } = [
         Windows, Reopening, SitePermissions, SiteEngines, DefaultEngine, Shortcuts, Links, SetupDraft, SetupCompleted, Adoptions,
@@ -235,14 +235,19 @@ internal sealed class DevicePart {
     public IReadOnlyList<string> Tables { get; }
 
     private readonly Func<DeviceRecords, DeviceRecords, bool> same;
-    private readonly Action<SqliteConnection, DeviceRecords, DeviceRecords?> write;
+    private readonly Action<SqliteConnection, DeviceRecords, DeviceRecords?, WindowButtonsRule> write;
 
     #endregion
 
     #region Constructors
 
     private DevicePart(IReadOnlyList<string> tables, Func<DeviceRecords, DeviceRecords, bool> same,
-        Action<SqliteConnection, DeviceRecords, DeviceRecords?> write) {
+        Action<SqliteConnection, DeviceRecords, DeviceRecords?> write)
+        : this(tables, same, (store, records, written, _) => write(store, records, written)) { }
+
+    /// A part whose rules follow how the platform stands a window's buttons.
+    private DevicePart(IReadOnlyList<string> tables, Func<DeviceRecords, DeviceRecords, bool> same,
+        Action<SqliteConnection, DeviceRecords, DeviceRecords?, WindowButtonsRule> write) {
         Tables = tables;
         this.same = same;
         this.write = write;
@@ -256,9 +261,10 @@ internal sealed class DevicePart {
     public bool Same(DeviceRecords records, DeviceRecords other) => same(records, other);
 
     /// Writes this part of `records` to `store` unless `written`, which the
-    /// store holds now, already holds the same; with null, always.
-    public void Write(SqliteConnection store, DeviceRecords records, DeviceRecords? written) {
-        if (written is null || !same(records, written)) write(store, records, written);
+    /// store holds now, already holds the same; with null, always. `buttons`
+    /// say how the platform stands a window's.
+    public void Write(SqliteConnection store, DeviceRecords records, DeviceRecords? written, WindowButtonsRule buttons) {
+        if (written is null || !same(records, written)) write(store, records, written, buttons);
     }
 
     #endregion

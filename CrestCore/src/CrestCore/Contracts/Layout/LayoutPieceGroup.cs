@@ -3,8 +3,8 @@ namespace CrestCore.Contracts;
 /// A group of the pieces a person places, as the layout editor's tray lists
 /// them: what the page shows, the tabs, the Spaces and the extras. Each lists
 /// its members in the order the tray shows them. No group lists the actions,
-/// which `OfferLayoutActions` offers by command, nor the window's buttons,
-/// which every layout keeps where the window does.
+/// which `OfferLayoutActions` offers by command, nor the window's buttons and
+/// Crest's menu, which every layout that may hold them keeps.
 public sealed class LayoutPieceGroup {
     #region Static Variables
 

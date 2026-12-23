@@ -85,6 +85,9 @@ internal sealed partial class SessionStorage : IDisposable {
     #region Variables
 
     private readonly SqliteConnection connection;
+    /// How the platform stands a window's buttons, which the rules of the
+    /// layout the device keeps are.
+    private readonly WindowButtonsRule buttons;
     private readonly Action<Change> announce;
     private readonly Thread worker;
     /// Guards what is unwritten, the revisions handed out and the worker's
@@ -163,8 +166,10 @@ internal sealed partial class SessionStorage : IDisposable {
     #region Constructors
 
     private SessionStorage(string directory, SqliteConnection connection, Dictionary<string, byte[]> parts, SessionState? session,
-        NativeSyncJournal? journal, DeviceRecords? device, CloudTransportRecord? cloudTransport, Action<Change> announce) {
+        NativeSyncJournal? journal, DeviceRecords? device, CloudTransportRecord? cloudTransport, WindowButtonsRule buttons,
+        Action<Change> announce) {
         Directory = directory;
+        this.buttons = buttons;
         this.connection = connection;
         writtenHashes = new(parts.Count, StringComparer.Ordinal);
         writtenReceipts = new(StringComparer.Ordinal);
@@ -183,9 +188,10 @@ internal sealed partial class SessionStorage : IDisposable {
     /// answers what it held in `loaded`. An existing file is validated
     /// read-only first, because a writable connection may replay or truncate a
     /// damaged WAL that recovery still needs. Throws `Rejected` naming why the
-    /// file cannot be used.
-    public static SessionStorage Open(string directory, Action<Change> announce, out StoredSession loaded) {
+    /// file cannot be used. `buttons` say how the platform stands a window's.
+    public static SessionStorage Open(string directory, WindowButtonsRule buttons, Action<Change> announce, out StoredSession loaded) {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        ArgumentNullException.ThrowIfNull(buttons);
         ArgumentNullException.ThrowIfNull(announce);
         string path = Path.Combine(directory, FileName);
         if (File.Exists(path + RestoreMarkerSuffix)) throw new Rejected(new StorageRestoreInterrupted());
@@ -220,8 +226,8 @@ internal sealed partial class SessionStorage : IDisposable {
                     parts = ReadAll(connection);
                     loaded = validated is { } prior && SameParts(prior.Parts, parts) ? prior.Session : StoredSession.Decode(parts);
                 }
-                return new(directory, connection, parts, loaded.Session, loaded.Journal, ReadDevice(connection), ReadCloudTransport(connection),
-                    announce);
+                return new(directory, connection, parts, loaded.Session, loaded.Journal, ReadDevice(connection, buttons),
+                    ReadCloudTransport(connection), buttons, announce);
             } catch {
                 connection.Dispose();
                 throw;
@@ -275,9 +281,9 @@ internal sealed partial class SessionStorage : IDisposable {
 
     /// The device store, or null when it cannot be read: the session never
     /// depends on it, and the next write rewrites every part of it.
-    private static DeviceRecords? ReadDevice(SqliteConnection source) {
+    private static DeviceRecords? ReadDevice(SqliteConnection source, WindowButtonsRule buttons) {
         try {
-            return source.ReadDevice();
+            return source.ReadDevice(buttons);
         } catch (StorageException) {
             return null;
         }
@@ -422,7 +428,7 @@ internal sealed partial class SessionStorage : IDisposable {
         Saved? saved;
         lock (writing) {
             RequireOpen();
-            connection.InTransaction(() => connection.WriteDevice(records, writtenDevice));
+            connection.InTransaction(() => connection.WriteDevice(records, writtenDevice, buttons));
             writtenDevice = records;
             lock (queue) {
                 pendingDevice = null;
@@ -612,7 +618,7 @@ internal sealed partial class SessionStorage : IDisposable {
             connection.InTransaction(() => {
                 foreach (var put in puts) connection.Write(put.Name, put.Data);
                 foreach (var part in removals) connection.Remove(part);
-                if (device is not null) connection.WriteDevice(device, writtenDevice);
+                if (device is not null) connection.WriteDevice(device, writtenDevice, buttons);
             });
             foreach (var put in puts) RecordWritten(put);
             foreach (var part in removals) RemoveWritten(part);

@@ -107,7 +107,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         var grants = new SpaceAccessAuthority();
         StoredSession? loaded = null;
         if (configuration.StorageDirectory is { } directory) {
-            storage = SessionStorage.Open(directory, Announce, out loaded);
+            storage = SessionStorage.Open(directory, configuration.Platform.WindowButtons, Announce, out loaded);
         }
         device = new(configuration.Platform, storage, storage?.Device ?? DeviceRecords.Empty, grants, Announce, RequestTurn,
             CloseBorrower, clock);

@@ -57,10 +57,12 @@ public sealed class LayoutProblem {
     public static readonly LayoutProblem MissingWidgets = new(name: "missingWidgets",
         message: "Every layout keeps Widgets, so a waiting update always has somewhere to show.");
 
+    public static readonly LayoutProblem MissingAppMenu = new(name: "missingAppMenu", message: "Every layout keeps Crest’s menu.");
+
     public static IReadOnlyList<LayoutProblem> All { get; } = [
         MissingEdge, RepeatedPiece, RepeatedIdentity, MissingOpenTabs, MissingWindowButtons, MissingSiteRoute, WindowButtonsPlace,
         ControlOutsideRow, BarHoldsRows, NestedRow, ClosedEdgeHoldsPieces, SizeOutOfRange, SideWidth, TooManyRows, NoForm,
-        TooManyPieces, UnknownKeptItem, CornerPlace, MissingWidgets
+        TooManyPieces, UnknownKeptItem, CornerPlace, MissingWidgets, MissingAppMenu
     ];
 
     #endregion

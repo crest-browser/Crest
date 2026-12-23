@@ -114,7 +114,7 @@ public sealed partial class BrowserCommand {
     // Shows what the page's site may do and what it keeps.
     public static readonly BrowserCommand ShowSiteControls = new(Kinds.ShowSiteControls, name: "showSiteControls",
         CommandSection.Page, title: "Site Controls", symbol: "slider.horizontal.3", offersInPalette: false,
-        offersInShortcuts: false, supportedOn: platform => platform.SupportsLayoutEditor, availableWhen: ShowingWebPage,
+        offersInShortcuts: false, supportedOn: platform => platform.DrawsWindowLayout, availableWhen: ShowingWebPage,
         actsOnPage: true, summary: "The site’s permissions, identity and passwords.",
         button: new(CommandButtonView.SiteControls, FoldPriority: 0, ShowsWithSite: true), formerNames: ["siteControls"],
         perform: run => {

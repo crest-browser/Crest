@@ -24,7 +24,7 @@ public sealed record LayoutSpan(int Minimum, int Standard, int Maximum, bool Gro
 /// side and in a bar, whether every layout must keep it, what the editor says
 /// is true of it, and in which order a row that runs out of room folds it
 /// into its overflow menu. Every button that runs a command is one kind, and
-/// the command says the rest. A control is a fixed-size button that sits in a
+/// the command says the rest; the button that opens Crest's menu runs none. A control is a fixed-size button that sits in a
 /// bar or in a button row of a side. The device store spells a kind as its
 /// `Name`, so a name never changes, and a kind travels as its index in `All`,
 /// which means something only within one build.
@@ -121,9 +121,19 @@ public sealed class LayoutPieceKind {
         role: LayoutPieceRole.Command,
         controlUnits: 1, foldPriority: CommandButton.Plain.FoldPriority);
 
+    /// The button that opens Crest's menu where the platform has no menu bar
+    /// to hold it, as on Windows, where every layout keeps it once. The
+    /// platform's rule for its window buttons says whether a layout may hold
+    /// it (`WindowButtonsRule.Offers`).
+    public static readonly LayoutPieceKind AppMenu = new(name: "appMenu", title: "Crest Menu",
+        symbol: "line.3.horizontal",
+        summary: "Everything Crest can do, in one menu.",
+        role: LayoutPieceRole.Command,
+        missing: LayoutProblem.MissingAppMenu, controlUnits: 1, foldPriority: 0, keepsWindowCorner: true);
+
     public static IReadOnlyList<LayoutPieceKind> All { get; } = [
         WindowButtons, AddressField, PinnedTabs, OpenTabs, SpaceSwitcher, PinnedExtensions, Widgets, FlexibleSpace, SpaceSelector,
-        Actions
+        Actions, AppMenu
     ];
 
     /// One grid unit, in points: a button's cell, as today's sidebar draws
@@ -164,7 +174,7 @@ public sealed class LayoutPieceKind {
     [Localized]
     public string Summary { get; }
 
-    /// Whether every layout keeps exactly one.
+    /// Whether every layout keeps exactly one, where the platform offers it.
     public bool IsRequired => Missing is not null;
 
     /// The rule a layout without the piece breaks, or null for a piece a
@@ -231,8 +241,8 @@ public sealed class LayoutPieceKind {
     public bool SpansBarRows { get; }
 
     /// Whether the piece keeps its place in the window's corner as the
-    /// sidebar that leads with it comes and goes, as the window's buttons do:
-    /// a top bar holds it there while the sidebar hides.
+    /// sidebar that leads with it comes and goes, as the window's buttons and
+    /// Crest's menu do: a top bar holds it there while the sidebar hides.
     internal bool KeepsWindowCorner { get; }
 
     /// What the piece is to the window, which says how it stands among the

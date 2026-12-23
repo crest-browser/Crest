@@ -111,7 +111,7 @@ internal sealed partial class Device {
         ArgumentNullException.ThrowIfNull(preset);
         lock (gate) {
             var primary = appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
-            ReviseLayout(changes, preset.Layout(primary, expected, ShownLayout()), expected);
+            ReviseLayout(changes, preset.Layout(primary, expected, ShownLayout(), Platform.WindowButtons), expected);
         }
     }
 
@@ -123,7 +123,7 @@ internal sealed partial class Device {
                 var primary = appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
                 var shown = ShownLayout();
                 return new([.. LayoutPreset.All.Select(preset => {
-                    var layout = preset.Layout(primary, shown.Revision, shown).NamingHolds(appearance.Address.ShowsCopyUrlButton);
+                    var layout = preset.Layout(primary, shown.Revision, shown, Platform.WindowButtons).NamingHolds(appearance.Address.ShowsCopyUrlButton);
                     return new LayoutPresetOffer(preset, layout, layout.ArrangesAlike(shown));
                 })]);
             }
@@ -136,7 +136,7 @@ internal sealed partial class Device {
     /// takes changes at all, and at which revision, is the save's to say.
     internal LayoutProblem? CheckLayout(DeviceLayout candidate) {
         ArgumentNullException.ThrowIfNull(candidate);
-        lock (gate) return candidate.EdgeProblem() ?? KeptItemProblem(candidate) ?? candidate.Pruned().Problem();
+        lock (gate) return candidate.EdgeProblem() ?? KeptItemProblem(candidate) ?? candidate.Pruned().Problem(Platform.WindowButtons);
     }
 
     /// Returns the layout to the default, the sidebar staying on its side,
@@ -191,14 +191,14 @@ internal sealed partial class Device {
     private DeviceLayout ShownLayout() {
         var shown = keptLayout is { IsCustomized: true, IsReadOnly: false } customized
             ? customized
-            : DeviceLayout.Compatible(appearance, keptLayout?.Revision ?? 0) with { IsReadOnly = keptLayout?.IsReadOnly ?? false };
+            : DeviceLayout.Compatible(appearance, keptLayout?.Revision ?? 0, Platform.WindowButtons) with { IsReadOnly = keptLayout?.IsReadOnly ?? false };
         return shown.NamingHolds(appearance.Address.ShowsCopyUrlButton);
     }
 
     /// The layout `described` settings describe, its fields naming the
     /// buttons they hold.
-    private static DeviceLayout Described(DeviceAppearance described) =>
-        DeviceLayout.Compatible(described, 0).NamingHolds(described.Address.ShowsCopyUrlButton);
+    private DeviceLayout Described(DeviceAppearance described) =>
+        DeviceLayout.Compatible(described, 0, Platform.WindowButtons).NamingHolds(described.Address.ShowsCopyUrlButton);
 
     /// A layout that follows today's settings, at `revision`.
     private static DeviceLayout Following(long revision) =>
@@ -225,7 +225,7 @@ internal sealed partial class Device {
             IsCustomized = true,
             IsReadOnly = false
         };
-        if (revised.Problem() is { } problem) throw new Rejected(new LayoutRefused(problem));
+        if (revised.Problem(Platform.WindowButtons) is { } problem) throw new Rejected(new LayoutRefused(problem));
         return shown.IsCustomized && revised with { Revision = shown.Revision } == shown ? null : revised;
     }
 
