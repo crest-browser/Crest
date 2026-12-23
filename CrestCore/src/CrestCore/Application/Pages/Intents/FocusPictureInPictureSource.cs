@@ -8,7 +8,7 @@ public sealed record FocusPictureInPictureSource(Guid PageId) : PageIntent {
 
     internal override void Apply(Pages pages, CoreTurn turn) {
         var page = pages.Known(PageId);
-        pages.EndPictureInPicture(page, pages.IsShown(page), turn.Issue);
+        pages.EndPictureInPicture(page, pages.IsShown(page), turn);
     }
 
     #endregion

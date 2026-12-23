@@ -20,7 +20,7 @@ public abstract record WindowIntent : TurnIntent {
     internal sealed override void Run(CoreTurn turn) {
         var app = turn.App;
         app.Device.Handle(this, turn);
-        app.Pages.RecoverShown(turn.Changes, turn.Issue);
+        app.Pages.RecoverShown(turn);
     }
 
     #endregion

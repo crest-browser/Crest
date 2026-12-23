@@ -12,7 +12,7 @@ public sealed record PerformCommand(BrowserCommand Command, CommandContext Conte
 
     internal sealed override void Run(CoreTurn turn) {
         new CommandTurn(turn, Context).Perform(new CommandCall(Command));
-        turn.App.Pages.RecoverShown(turn.Changes, turn.Issue);
+        turn.App.Pages.RecoverShown(turn);
     }
 
     #endregion

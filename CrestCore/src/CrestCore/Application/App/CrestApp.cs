@@ -180,11 +180,11 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             pages.PruneQuickWindowHandoffs(turn);
             PublishEngines(changes.Publish);
             // What the folders that show the engines' tab groups hold now.
-            pages.ReconcileGroups(Issue);
+            pages.ReconcileGroups(turn);
             // Which pages windows show now, ending the Picture in Picture of
             // one shown again or of a locked Space, what closed tabs no longer
             // keep, and the openers of tabs saved or pinned since.
-            pages.Stamp(clock.Now, Issue);
+            pages.Stamp(turn);
             pages.PruneRestoreStates();
             pages.PruneOpeners(changes);
             // What a page that went had asked no longer waits.

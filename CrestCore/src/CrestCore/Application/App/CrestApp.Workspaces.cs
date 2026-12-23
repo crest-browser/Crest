@@ -70,7 +70,7 @@ public sealed partial class CrestApp {
         foreach (var borrower in device.Borrowers(session)) Close(borrower);
         session.Close();
         var dropped = new ChangeFeed();
-        pages.Drop(workspaceId, dropped, Issue);
+        pages.Drop(workspaceId, new CoreTurn(this, dropped));
         PublishEngines(dropped.Publish);
         foreach (var change in dropped.Published) Announce(change);
         device.Detach(workspaceId);
@@ -130,7 +130,7 @@ public sealed partial class CrestApp {
         if (existing is null) device.Attach(Workspace(workspaceId).BorrowForWindow(spaceId, profileId), borrowed);
         device.Handle(new OpenWindow(windowId, borrowed, Saved: false, CopyingWindowId: null, ShowingSpaceId: spaceId,
             ShowingTabs: [], RestoresTabs: false), turn);
-        pages.RecoverShown(turn.Changes, Issue);
+        pages.RecoverShown(turn);
     }
 
     /// Discards the borrowed workspace and its pages and window in one turn.

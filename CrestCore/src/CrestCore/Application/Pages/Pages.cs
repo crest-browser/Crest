@@ -202,13 +202,11 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// closes what it still holds afterwards, keeping nothing. What its Quick
     /// Window or Peek pages showed when their owners unloaded them is
     /// forgotten too.
-    public void Drop(Guid workspaceId, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
-        ArgumentNullException.ThrowIfNull(changes);
-        ArgumentNullException.ThrowIfNull(issue);
+    internal void Drop(Guid workspaceId, CoreTurn turn) {
         foreach (var page in open.Values.Where(page => page.WorkspaceId == workspaceId).ToArray()) {
             open.Remove(page.Id);
-            changes.Publish(new PageRemoved(page.Id));
-            if (page.Phase.HoldsEnginePage) issue(page.Engine, new ClosePage(page.Id, KeepsState: false));
+            turn.Changes.Publish(new PageRemoved(page.Id));
+            if (page.Phase.HoldsEnginePage) turn.Issue(page.Engine, new ClosePage(page.Id, KeepsState: false));
         }
         foreach (var remembered in unloaded.Values.Where(remembered => remembered.WorkspaceId == workspaceId).ToArray())
             unloaded.Remove(remembered.Id);
@@ -365,13 +363,11 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// Brings back each page whose renderer stopped while nobody saw it and
     /// that a window now shows, or shows its failure once the recovery budget
     /// is spent.
-    public void RecoverShown(ChangeFeed changes, Action<Engine, EngineCommand> issue) {
-        ArgumentNullException.ThrowIfNull(changes);
-        ArgumentNullException.ThrowIfNull(issue);
+    internal void RecoverShown(CoreTurn turn) {
         foreach (var page in open.Values.Where(page => page.RecoversWhenShown && page.Phase == PagePhase.Live && IsShown(page))) {
             var recovers = false;
-            Update(page, changes, () => recovers = page.Recover());
-            if (recovers) issue(page.Engine, new RecoverPage(page.Id));
+            Update(page, turn.Changes, () => recovers = page.Recover());
+            if (recovers) turn.Issue(page.Engine, new RecoverPage(page.Id));
         }
     }
 
@@ -406,18 +402,17 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     #region Actions - Residency
 
     /// Stamps each tab's page with whether a window shows it now, and ends the
-    /// Picture in Picture of every page that may not keep one, which `issue`
-    /// asks its engine for; see `EndPictureInPicture`.
-    public void Stamp(DateTimeOffset now, Action<Engine, EngineCommand> issue) {
-        ArgumentNullException.ThrowIfNull(issue);
+    /// Picture in Picture of every page that may not keep one; see
+    /// `EndPictureInPicture`.
+    internal void Stamp(CoreTurn turn) {
         var shown = new Dictionary<Guid, IReadOnlySet<Guid>>();
         foreach (var page in open.Values) {
             var shownAgain = false;
             if (page.TabId is { } tabId) {
                 if (!shown.TryGetValue(page.WorkspaceId, out var tabs)) shown[page.WorkspaceId] = tabs = device.OnScreenTabs(page.WorkspaceId);
-                shownAgain = page.Seen(tabs.Contains(tabId), now);
+                shownAgain = page.Seen(tabs.Contains(tabId), turn.Now);
             }
-            EndPictureInPicture(page, shownAgain, issue);
+            EndPictureInPicture(page, shownAgain, turn);
         }
     }
 
@@ -429,11 +424,11 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// deleted or one that is gone keeps no video on screen, whether a tab, a
     /// Quick Window or a Peek owns the page, so one that floats while its
     /// Space is locked is asked to end each time the core looks.
-    internal void EndPictureInPicture(Page page, bool shownAgain, Action<Engine, EngineCommand> issue) {
+    internal void EndPictureInPicture(Page page, bool shownAgain, CoreTurn turn) {
         if (!page.ShowsPictureInPicture) return;
         if (Shown(page) is null || shownAgain && (device.PersistentPreferences()
             ?? device.Attached(page.WorkspaceId)?.Current.AppPreferences ?? AppPreferences.Default).RedocksVideoOnFocus)
-            issue(page.Engine, new ExitPictureInPicture(page.Id));
+            turn.Issue(page.Engine, new ExitPictureInPicture(page.Id));
     }
 
     /// The tabs of `workspaceId` whose page is loaded in some window: one
@@ -482,9 +477,9 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     /// Asks the engine to close the page. A tab's page closed keeping its
     /// state hands back what brings it back, which the tab keeps.
-    internal void Close(Page page, bool keepsState, Action<Engine, EngineCommand> issue) {
+    internal void Close(Page page, bool keepsState, CoreTurn turn) {
         if (keepsState && page.TabId is { } tabId) Kept.KeepClosing(page, tabId);
-        issue(page.Engine, new ClosePage(page.Id, keepsState));
+        turn.Issue(page.Engine, new ClosePage(page.Id, keepsState));
     }
 
     /// The page `pageId` names closed on `engine`, handing back `state`. When
@@ -551,13 +546,11 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     internal void Follow(PageGroup group) => groups[group.Id] = group;
 
     /// Asks the engines for what the folders that show their tab groups hold
-    /// now, which `issue` hands them, stops following a group whose folder or
-    /// Space went, and has the device store keep the persistent session's; see
-    /// `PageGroup.Reconcile`.
-    public void ReconcileGroups(Action<Engine, EngineCommand> issue) {
-        ArgumentNullException.ThrowIfNull(issue);
+    /// now, stops following a group whose folder or Space went, and has the
+    /// device store keep the persistent session's; see `PageGroup.Reconcile`.
+    internal void ReconcileGroups(CoreTurn turn) {
         foreach (var group in groups.Values.ToArray())
-            if (!group.Reconcile(this, issue)) groups.Remove(group.Id);
+            if (!group.Reconcile(turn)) groups.Remove(group.Id);
         device.KeepTabGroups([.. groups.Values.Select(group => group.Record()).OfType<TabGroupRecord>()]);
     }
 

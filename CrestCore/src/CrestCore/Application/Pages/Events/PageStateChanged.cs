@@ -17,7 +17,7 @@ public sealed record PageStateChanged(Guid PageId, PageSnapshot Snapshot) : Page
         var now = pages.Clock.Now;
         if (page.Retitle(now) is var (url, title, visit) && (page.TabId is not null || visit))
             pages.Edit(page, new TitleRecord(page.Id, page.SpaceId, now, page.TabId, url, title, visit), turn.Changes);
-        pages.EndPictureInPicture(page, shownAgain: false, turn.Issue);
+        pages.EndPictureInPicture(page, shownAgain: false, turn);
     }
 
     #endregion

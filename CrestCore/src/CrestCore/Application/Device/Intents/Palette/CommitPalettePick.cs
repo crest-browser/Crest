@@ -50,8 +50,9 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
     internal void ShowTab(Guid tabId, PaletteCommitContext context) {
         if (!context.Space.Tabs.Any(tab => tab.Id == tabId)) throw new Rejected(new UnknownTab(tabId));
         var app = context.App;
-        new ShowTab(Origin.WindowId, Origin.SpaceId, tabId).Apply(app.Device, new CoreTurn(app, context.Changes));
-        app.Pages.RecoverShown(context.Changes, app.Issue);
+        var turn = new CoreTurn(app, context.Changes);
+        new ShowTab(Origin.WindowId, Origin.SpaceId, tabId).Apply(app.Device, turn);
+        app.Pages.RecoverShown(turn);
     }
 
     /// Restores a tab through the session's archive operation.
@@ -62,8 +63,9 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
     internal void ShowSpace(Guid spaceId, PaletteCommitContext context) {
         if (Device.Available(context.Workspace.Current, spaceId) is null) throw new Rejected(new UnknownSpace(spaceId));
         var app = context.App;
-        new ShowSpace(Origin.WindowId, spaceId).Apply(app.Device, new CoreTurn(app, context.Changes));
-        app.Pages.RecoverShown(context.Changes, app.Issue);
+        var turn = new CoreTurn(app, context.Changes);
+        new ShowSpace(Origin.WindowId, spaceId).Apply(app.Device, turn);
+        app.Pages.RecoverShown(turn);
     }
 
     #endregion

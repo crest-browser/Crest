@@ -19,7 +19,7 @@ public sealed record ReportMemoryPressure(MemoryPressureLevel Level) : PageInten
     /// popup waiting for its first document would lose the page that opened
     /// it. Each page unloaded closes keeping its state, which its tab keeps.
     internal override void Apply(Pages pages, CoreTurn turn) {
-        pages.Stamp(pages.Clock.Now, turn.Issue);
+        pages.Stamp(turn);
         var candidates = pages.All
             .Where(page => page.TabId is not null && page.Phase == PagePhase.Live && page.HiddenSince is not null
                 && page.Live.Url is not null && page.Engine.Supports(EngineCapability.PageResidency) && !page.RunsMedia
@@ -31,7 +31,7 @@ public sealed record ReportMemoryPressure(MemoryPressureLevel Level) : PageInten
             pages.Device.PageUnloaded(page.WorkspaceId, page.TabId!.Value);
             turn.Changes.Publish(new PageRemoved(page.Id));
             turn.Changes.Publish(new PageUnloaded(page.Id, page.WorkspaceId, page.TabId!.Value));
-            pages.Close(page, keepsState: true, turn.Issue);
+            pages.Close(page, keepsState: true, turn);
         }
     }
 

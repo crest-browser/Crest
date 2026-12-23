@@ -23,7 +23,7 @@ public sealed record PictureInPictureReturned(Guid PageId) : PageEvent(PageId) {
         // The engine returned the video itself, so the page coming back on
         // screen asks it for nothing more.
         page.Seen(isShown: true, pages.Clock.Now);
-        pages.RecoverShown(turn.Changes, turn.Issue);
+        pages.RecoverShown(turn);
         turn.Changes.Publish(new WindowBroughtForward(windowId));
     }
 

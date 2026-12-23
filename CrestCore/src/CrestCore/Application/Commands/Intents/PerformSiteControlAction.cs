@@ -15,7 +15,7 @@ public sealed record PerformSiteControlAction(SiteControlAction Action, CommandC
             throw new Rejected(new UnknownPage(target.PageId));
         var command = new CommandTurn(turn, Context);
         if (Target is null || command.Place.Allows(Action)) command.Perform(Action);
-        app.Pages.RecoverShown(turn.Changes, turn.Issue);
+        app.Pages.RecoverShown(turn);
     }
 
     #endregion
