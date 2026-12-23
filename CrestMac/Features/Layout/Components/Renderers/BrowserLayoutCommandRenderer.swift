@@ -96,14 +96,14 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         if context.isInEditor {
             controlPicture(glyphSize: nil)
         } else {
-            historyControl(command == .forward ? .forward : .back, help: action(for: command).help)
+            historyControl(command == .forward ? .forward : .back)
         }
     }
 
     /// Reload, or Stop while the page loads, with a local page's menu beside
     /// it. The editor draws its glyph as large as the button does.
     func reload(_ command: BrowserCommand) -> some View {
-        live(command, glyphSize: metrics.reloadSymbolPointSize) { reloadControl(help: action(for: command).help) }
+        live(command, glyphSize: metrics.reloadSymbolPointSize) { reloadControl }
     }
 
     /// The page's Site Controls, which the editor draws as it stands in for
@@ -149,8 +149,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     func extensions(_ command: BrowserCommand) -> some View {
         live(command) {
             BrowserLayoutExtensionsButton(
-                context: context, form: form, plate: plate, pressReach: slot.pressReach(),
-                help: action(for: command).help)
+                context: context, form: form, plate: plate, pressReach: slot.pressReach())
         }
     }
 
@@ -161,7 +160,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     private func actionButton(_ command: BrowserCommand, origin: BrowserLayoutAnchor? = nil) -> some View {
         let action = action(for: command, origin: origin)
         return BrowserLayoutGlyphButton(
-            title: action.title, help: action.help, symbol: action.symbol, slot: slot, isSelected: action.isOn,
+            title: action.title, command: action.command, symbol: action.symbol, slot: slot, isSelected: action.isOn,
             action: action.perform
         )
         .symbolVariant(action.isOn ? .fill : .none)
@@ -182,9 +181,9 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         BrowserInteractionCapabilities().navigationControlMetrics
     }
 
-    private func historyControl(_ direction: BrowserSidebarNavigationControl, help: String) -> some View {
+    private func historyControl(_ direction: BrowserSidebarNavigationControl) -> some View {
         BrowserSidebarNavigationHistoryControl(
-            direction: direction, port: navigationPort, metrics: metrics, help: help
+            direction: direction, port: navigationPort, metrics: metrics
         )
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate, pressReach: slot.pressReach()))
@@ -197,7 +196,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
             && navigationPort.activeURL()?.isLocalDevelopmentAddress == true
     }
 
-    private func reloadControl(help: String) -> some View {
+    private var reloadControl: some View {
         let port = navigationPort
         return BrowserReloadControl(
             isLoading: port.isLoading(),
@@ -215,8 +214,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
                 width: metrics.reloadMenuControlSize.width,
                 height: min(metrics.reloadMenuControlSize.height, plate.height)),
             pressReach: slot.pressReach(),
-            symbolPointSize: metrics.reloadSymbolPointSize,
-            help: help
+            symbolPointSize: metrics.reloadSymbolPointSize
         )
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
@@ -269,15 +267,13 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     /// it opens shows. New files pile on it, and its pointer lists them, where
     /// the core says they do: on Downloads where the layout places it.
     private func library(of surface: BrowserUtilitySurface, action: BrowserLayoutCommandAction) -> some View {
-        var button = BrowserSidebarLibraryButton(
+        BrowserSidebarLibraryButton(
             context: context.sidebar, flyout: context.libraryFlyout, surface: surface,
-            carriesDownloads: context.plan.carriesNewFiles(slot.piece), form: form)
-        button.help = action.help
-        return
-            button
-            .labelStyle(.iconOnly)
-            .buttonStyle(
-                CrestChromeButtonStyle(controlSize: plate, isSelected: action.isOn, pressReach: slot.pressReach()))
+            carriesDownloads: context.plan.carriesNewFiles(slot.piece), form: form, action: action
+        )
+        .labelStyle(.iconOnly)
+        .buttonStyle(
+            CrestChromeButtonStyle(controlSize: plate, isSelected: action.isOn, pressReach: slot.pressReach()))
     }
 
     // MARK: - Actions - Outside a Piece

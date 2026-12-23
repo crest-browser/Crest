@@ -39,7 +39,7 @@ struct BrowserSidebarTabLabelContent: View {
                     .modifier(BrowserSidebarFaviconPrimaryClickModifier(action: faviconPrimaryClick))
                 #endif
                 if tab.placement == .saved, tab.isAwayFromSavedAddress, let restoreSavedLocation {
-                    BrowserTabSavedLocationIndicator(restore: restoreSavedLocation)
+                    BrowserTabSavedLocationIndicator(isShown: isSelected, restore: restoreSavedLocation)
                         .browserTabResidency(isLoaded: isLoaded)
                 }
             }

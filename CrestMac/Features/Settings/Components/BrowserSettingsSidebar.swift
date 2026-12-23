@@ -94,7 +94,8 @@ struct BrowserSettingsSidebar: View {
             Section {
                 if showsSpaces {
                     SettingsSidebarOverWindowRow(
-                        title: spaces, symbol: "rectangle.split.3x1.fill", help: "Open the Space manager",
+                        title: spaces, symbol: "rectangle.split.3x1.fill", command: .showSpaces,
+                        help: "Open the Space manager",
                         identifier: "settings-\(destination.name)"
                     ) {
                         window.presentSpaceManager(true)
@@ -102,7 +103,8 @@ struct BrowserSettingsSidebar: View {
                 }
                 if showsLayout, let layoutCommands {
                     SettingsSidebarOverWindowRow(
-                        title: layout, symbol: "rectangle.3.group.fill", help: "Customize the window’s layout",
+                        title: layout, symbol: "rectangle.3.group.fill", command: .customizeLayout,
+                        help: "Customize the window’s layout",
                         identifier: "settings-layout"
                     ) {
                         layoutCommands.actions.perform(.customizeLayout)
@@ -140,6 +142,7 @@ private struct SettingsSidebarOverWindowRow: View {
 
     let title: String
     let symbol: String
+    let command: BrowserCommand
     let help: LocalizedStringResource
     let identifier: String
     let action: () -> Void
@@ -167,7 +170,7 @@ private struct SettingsSidebarOverWindowRow: View {
         }
         .buttonStyle(.plain)
         .modifier(SettingsSidebarOverWindowHoverModifier())
-        .help(Text(help))
+        .commandHelp(command, titled: String(localized: help))
         .accessibilityIdentifier(identifier)
     }
 }

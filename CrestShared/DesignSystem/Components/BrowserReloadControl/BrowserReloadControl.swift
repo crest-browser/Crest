@@ -23,9 +23,6 @@ struct BrowserReloadControl: View {
     /// menu's meeting where they do.
     var pressReach = EdgeInsets()
     var symbolPointSize = BrowserChromeSymbolLabel.defaultPointSize
-    /// What the button says as the pointer rests on it where its shell names
-    /// the keys the person set, or nil for its name and first keys.
-    var help: String?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var reloadPulse = 0
@@ -58,7 +55,9 @@ struct BrowserReloadControl: View {
             )
             .accessibilityLabel(isLoading ? "Stop" : "Reload")
             .accessibilityIdentifier("reload-control")
-            .help(help.map { Text(verbatim: $0) } ?? (isLoading ? Text("Stop") : Text("Reload (⌘R)")))
+            .commandHelp(
+                isLoading ? .stopLoading : .reloadPage,
+                titled: isLoading ? String(localized: "Stop") : String(localized: "Reload"))
 
             if isDeveloperMode {
                 Menu {

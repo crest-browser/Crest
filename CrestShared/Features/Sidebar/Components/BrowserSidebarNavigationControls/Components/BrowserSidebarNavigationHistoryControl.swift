@@ -5,9 +5,6 @@ struct BrowserSidebarNavigationHistoryControl: View {
     let direction: BrowserSidebarNavigationControl
     let port: BrowserSidebarNavigationPort
     let metrics: BrowserSidebarNavigationControlMetrics
-    /// What the button says as the pointer rests on it where its shell names
-    /// the keys the person set, or nil for its name and first keys.
-    var help: String?
 
     var body: some View {
         Button(action: navigate) {
@@ -17,7 +14,7 @@ struct BrowserSidebarNavigationHistoryControl: View {
         .accessibilityLabel(Text(direction.accessibilityLabel))
         .accessibilityIdentifier(direction.accessibilityIdentifier)
         .disabled(!direction.isAvailable(port))
-        .help(help.map { Text(verbatim: $0) } ?? Text(direction.tooltip))
+        .commandHelp(direction.command)
         .modifier(
             BrowserPlatformNavigationHistoryMenuModifier(
                 items: { direction.history(port) },

@@ -27,8 +27,6 @@ final class SiteControlsModel {
     struct ActionItem: Identifiable {
         let action: SiteControlAction
         let state: SiteControlActionState
-        /// The keys the action's command runs by here.
-        let shortcut: BrowserShortcut?
 
         var id: String { action.name }
         var isOn: Bool { state.isOn }
@@ -38,13 +36,6 @@ final class SiteControlsModel {
         }
 
         var symbol: String { (state.isOn ? action.onSymbol : nil) ?? action.symbol }
-
-        /// The help a tile shows: the action's title, and its keys.
-        var help: String {
-            let title = String(localized: title)
-            guard let shortcut else { return title }
-            return "\(title) (\(shortcut.displayString))"
-        }
     }
 
     /// An action the person drags within Site Controls, from the row on top
@@ -230,7 +221,7 @@ final class SiteControlsModel {
     func item(_ action: SiteControlAction) -> ActionItem {
         var state = platform.state(of: action)
         if let placement = action.onWhileTabIs { state.isOn = platform.tab?.placement == placement }
-        return ActionItem(action: action, state: state, shortcut: action.command.flatMap { platform.shortcut(for: $0) })
+        return ActionItem(action: action, state: state)
     }
 
     /// Runs `action`, putting Site Controls away first unless the action

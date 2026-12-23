@@ -53,6 +53,10 @@ struct MobileSplitCardContent: View {
                     goBack: page.returnFromNavigationFailure,
                     proceed: page.proceedAfterCertificateFailure
                 )
+                // The menu bar's keys act on the focused card alone.
+                .transformEnvironment(\.commandKeysActHere) { [isFocused = requestFocus == nil] actHere in
+                    if !isFocused { actHere = false }
+                }
                 .modifier(MobileSplitCardFocusTapModifier(requestFocus: requestFocus))
             } else {
                 unloadedSurface

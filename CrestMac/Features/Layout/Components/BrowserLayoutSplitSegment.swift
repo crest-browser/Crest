@@ -19,6 +19,9 @@ struct BrowserLayoutSplitSegment: View {
 
     @Environment(\.browserLayoutSelection) private var selection
     @State private var isHovering = false
+    /// Whether the pointer is on the Close button, whose tooltip then shows
+    /// alone.
+    @State private var isHoveringClose = false
     /// What the segment's menu is changing of its tab, in a popover.
     @State private var editedField: BrowserLayoutChipEdits.Field?
     /// Where the segment stands, which its popovers open from.
@@ -56,8 +59,10 @@ struct BrowserLayoutSplitSegment: View {
         .buttonStyle(.plain)
         .overlay(alignment: isTitled ? .trailing : .center) {
             if showsClose {
-                BrowserLayoutChipClose(size: 16, close: close)
-                    .padding(.trailing, isTitled ? 3 : 0)
+                BrowserLayoutChipClose(
+                    size: 16, closesShownTab: isFocused, isHovering: $isHoveringClose, close: close
+                )
+                .padding(.trailing, isTitled ? 3 : 0)
             }
         }
         .modifier(
@@ -65,7 +70,7 @@ struct BrowserLayoutSplitSegment: View {
                 space: space, selectionTabIDs: selectionTabIDs, isSelected: isFocused, isHovering: isHovering)
         )
         .onHover { isHovering = $0 }
-        .help(Text(verbatim: title))
+        .help(Text(verbatim: isHoveringClose ? "" : title))
         .background { BrowserLayoutAnchorHost(anchor: opening) }
         .modifier(
             BrowserLayoutChipEditor(

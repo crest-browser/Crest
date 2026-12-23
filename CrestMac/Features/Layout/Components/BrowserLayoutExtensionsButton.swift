@@ -12,8 +12,6 @@ struct BrowserLayoutExtensionsButton: View {
     let plate: CGSize
     /// How far past it the button's presses reach.
     let pressReach: EdgeInsets
-    /// What it says as the pointer rests on it.
-    let help: String
 
     /// Where the button stands in the window, which its list grows out of.
     @State private var frame = CGRect.zero
@@ -34,7 +32,7 @@ struct BrowserLayoutExtensionsButton: View {
             CrestChromeButtonStyle(
                 controlSize: plate, isSelected: presentation.phase.isListed, pressReach: pressReach)
         )
-        .help(Text(verbatim: help))
+        .commandHelp(command)
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: { frame in

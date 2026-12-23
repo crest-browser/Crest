@@ -93,11 +93,17 @@ struct CrestSpaceIconPicker<Space: BrowserSpaceIdentifying, SegmentContent: View
         .accessibilityLabel(Text(verbatim: identity.name))
         .accessibilityValue(Text(accessibilityValue))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .help(identity.name)
+        .commandHelp(numberedSelection(of: space), titled: identity.name)
         .id(space.id)
         .anchorPreference(key: CrestSpaceIconFramePreference.self, value: .bounds) { anchor in
             selectionPresentation == nil ? [:] : [space.id: anchor]
         }
+    }
+
+    /// The command that shows `space` by its number, as the core counts the
+    /// window's Spaces in their order; nil past the last number.
+    private func numberedSelection(of space: Space) -> BrowserCommand? {
+        spaces.firstIndex { $0.id == space.id }.flatMap { .selecting(.space, number: $0 + 1) }
     }
 
     private func accessibilityValue(

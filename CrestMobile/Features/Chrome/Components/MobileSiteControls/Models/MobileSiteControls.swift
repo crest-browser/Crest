@@ -116,8 +116,6 @@ final class MobileSiteControls: SiteControlsPlatform {
         afterDismissal { commands.perform(command) }
     }
 
-    func shortcut(for command: BrowserCommand) -> BrowserShortcut? { nil }
-
     // MARK: - Actions - Page
 
     func openPage(in space: SpaceModel) {

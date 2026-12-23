@@ -374,4 +374,25 @@ extension BrowserTabMultiSelection {
         return !(responder is NSText) && !(responder is BrowserShortcutKeyCatcherView)
             && !BrowserWebHostView.isPageContent(responder)
     }
+
+    /// Whether the selection does something of its own with `shortcut` while
+    /// it has the keyboard, as `BrowserTabSelectionMonitor` handles its keys:
+    /// Escape, Return and the keys that move through the rows with any
+    /// modifiers, Select All, and Copy, Duplicate and Delete.
+    static func takes(_ shortcut: BrowserShortcut) -> Bool {
+        movingKeys.contains(shortcut.key)
+            || shortcut.modifiers.contains(.command) && shortcut.key == .character("a")
+            || shortcut.modifiers == .command && commandKeys.contains(shortcut.key)
+    }
+
+    /// The keys the selection takes with any modifiers.
+    private static let movingKeys: Set<BrowserShortcutKey> = [
+        .special(.escape), .special(.returnKey), .special(.leftArrow), .special(.rightArrow), .special(.upArrow),
+        .special(.downArrow), .special(.home), .special(.end),
+    ]
+
+    /// The keys the selection takes with Command alone.
+    private static let commandKeys: Set<BrowserShortcutKey> = [
+        .character("c"), .character("d"), .special(.delete),
+    ]
 }

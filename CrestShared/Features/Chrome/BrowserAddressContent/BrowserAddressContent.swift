@@ -140,6 +140,7 @@ struct BrowserAddressContent: View {
                     .buttonStyle(.plain)
             }
         }
+        .modifier(BrowserAddressHelp(opensPalette: activate != nil))
         .accessibilityLabel(
             text.isEmpty ? "Address and search" : "Address, \(text)"
         )
@@ -281,6 +282,21 @@ struct BrowserAddressContent: View {
     private func selectAll() {
         guard !text.isEmpty else { return }
         selection = TextSelection(range: text.startIndex..<text.endIndex)
+    }
+}
+
+/// Names the shown address as Open Location, with its keys, where it opens the
+/// command palette as they do.
+private struct BrowserAddressHelp: ViewModifier {
+    let opensPalette: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if opensPalette {
+            content.commandHelp(.openLocation)
+        } else {
+            content
+        }
     }
 }
 

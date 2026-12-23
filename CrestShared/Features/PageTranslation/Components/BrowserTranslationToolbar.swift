@@ -93,7 +93,7 @@ struct BrowserTranslationToolbar: View {
                     .contentShape(.rect)
             }
             .buttonStyle(BrowserTranslationToolbarControlStyle())
-            .help("Dismiss Translation Bar")
+            .commandHelp(.toggleTranslationToolbar, titled: String(localized: "Dismiss Translation Bar"))
             .accessibilityLabel("Dismiss Translation Bar")
             .accessibilityIdentifier("dismiss-translation-bar")
         }

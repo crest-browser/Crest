@@ -29,7 +29,7 @@ struct BrowserWebContentView: View {
                     page: page,
                     browser: browser,
                     pagePresentation: pagePresentation,
-                    isPageActive: isQuickWindowPage || pages.commandPage === page,
+                    isPageActive: isPageActive,
                     focusRestorationGate: focusRestorationGate,
                     tabPlacement: { pages.shareTabPlacement(ofPage: $0, from: page) },
                     offersPage: { pages.offersToShare($0, from: page) },
@@ -63,7 +63,13 @@ struct BrowserWebContentView: View {
                 isReaderActive: page.readerModeState.isActive
             )
         )
+        .transformEnvironment(\.commandKeysActHere) { [isPageActive] actHere in
+            if !isPageActive { actHere = false }
+        }
     }
+
+    /// Whether the window's page commands act on this page.
+    private var isPageActive: Bool { isQuickWindowPage || pages.commandPage === page }
 
     /// Shows the tab at the other end of the page's tab sharing, as clicking
     /// it in the sidebar does, when Crest knows it.

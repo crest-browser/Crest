@@ -8,14 +8,14 @@ import Foundation
 struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
     // MARK: - Variables
 
-    static let archive = BrowserUtilitySurface(core: .archive)
-    static let history = BrowserUtilitySurface(core: .history)
-    static let downloads = BrowserUtilitySurface(core: .downloads)
+    static let archive = BrowserUtilitySurface(core: .archive, command: .showArchive)
+    static let history = BrowserUtilitySurface(core: .history, command: .showHistory)
+    static let downloads = BrowserUtilitySurface(core: .downloads, command: .showDownloads)
 
     /// Everything the Space keeps on one timeline: its archive, its history
     /// and its downloads.
     static let library = BrowserUtilitySurface(
-        core: .library,
+        core: .library, command: .toggleLibrary,
         sources: [archive, history, downloads]
     )
 
@@ -30,6 +30,9 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
 
     /// The core's surface, which answers what the list shows.
     let core: UtilitySurface
+
+    /// The command that shows the surface, or puts it away while it shows.
+    let command: BrowserCommand
 
     /// The other surfaces whose items this one lists, besides any of its own.
     private let sources: [BrowserUtilitySurface]
@@ -50,8 +53,9 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
 
     // MARK: - Initializers
 
-    private init(core: UtilitySurface, sources: [BrowserUtilitySurface] = []) {
+    private init(core: UtilitySurface, command: BrowserCommand, sources: [BrowserUtilitySurface] = []) {
         self.core = core
+        self.command = command
         self.sources = sources
     }
 

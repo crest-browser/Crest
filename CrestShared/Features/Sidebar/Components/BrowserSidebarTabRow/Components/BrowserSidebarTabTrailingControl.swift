@@ -136,6 +136,9 @@ private struct BrowserSidebarTabCloseButton: View {
         )
         .disabled(!configuration.canClose || !configuration.isAvailableForDisplay)
         .allowsHitTesting(isVisible)
+        .commandHelp(
+            configuration.isSelected ? .closeTabOrWindow : nil, titled: String(localized: "Close Tab")
+        )
         .accessibilityLabel("Close \(configuration.tab.shownTitle(in: configuration.isLoaded ? core?.state : nil))")
         #if os(macOS)
             .modifier(

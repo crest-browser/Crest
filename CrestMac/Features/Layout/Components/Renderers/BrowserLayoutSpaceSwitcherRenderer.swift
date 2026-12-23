@@ -39,7 +39,7 @@ struct BrowserLayoutSpaceSwitcherRenderer: BrowserLayoutComponentRenderer {
         return ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: spacing) {
-                    ForEach(spaces) { space in
+                    ForEach(Array(spaces.enumerated()), id: \.element.id) { index, space in
                         Button {
                             context.sidebar.selectSpace(space.id)
                         } label: {
@@ -49,7 +49,7 @@ struct BrowserLayoutSpaceSwitcherRenderer: BrowserLayoutComponentRenderer {
                             .labelStyle(.iconOnly)
                         }
                         .buttonStyle(CrestChromeButtonStyle(controlSize: cell))
-                        .help(Text(verbatim: space.settings.name))
+                        .commandHelp(.selecting(.space, number: index + 1), titled: space.settings.name)
                         .accessibilityAddTraits(space.id == model.browser.selectedSpaceID ? .isSelected : [])
                         .id(space.id)
                     }

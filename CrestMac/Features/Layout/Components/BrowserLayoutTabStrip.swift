@@ -271,7 +271,7 @@ struct BrowserLayoutTabStrip: View {
                 CrestChromeButtonStyle(
                     controlSize: CGSize(width: BrowserLayoutGrid.plateHeight, height: BrowserLayoutGrid.plateHeight))
             )
-            .help(Text("New Tab"))
+            .commandHelp(.newTab)
     }
 
     /// Opens the layout editor, in a window that has one.
@@ -294,7 +294,7 @@ struct BrowserLayoutTabStrip: View {
         }
         .buttonStyle(CrestChromeButtonStyle(controlSize: nil))
         .foregroundStyle(.secondary)
-        .help(Text("New Tab"))
+        .commandHelp(.newTab)
     }
 
     // MARK: - Actions - Fitting

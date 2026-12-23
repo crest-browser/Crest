@@ -41,8 +41,9 @@ struct BrowserSidebarLibraryButton: View {
     var carriesDownloads = true
     /// How the button stands, which its list of downloads leaves it by.
     var form = BrowserLayoutPieceForm.row
-    /// What the button says as the pointer rests on it, or nil for its name.
-    var help: String?
+    /// What the button runs in the window, which its tooltip names with its
+    /// keys, or nil for the button's own name alone.
+    var action: BrowserLayoutCommandAction?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The layout editor's picture of the button lists nothing.
@@ -76,7 +77,7 @@ struct BrowserSidebarLibraryButton: View {
     init(
         context: BrowserSidebarContext, flyout: BrowserSidebarLibraryFlyoutPresentation,
         surface: BrowserUtilitySurface = .library, carriesDownloads: Bool = true,
-        form: BrowserLayoutPieceForm = .row
+        form: BrowserLayoutPieceForm = .row, action: BrowserLayoutCommandAction? = nil
     ) {
         let space = context.browser.shownSpace
         let downloadCenter = context.pageAccess.downloadCenter
@@ -101,6 +102,7 @@ struct BrowserSidebarLibraryButton: View {
         self.surface = surface
         self.carriesDownloads = carriesDownloads
         self.form = form
+        self.action = action
     }
 
     // MARK: - Actions - Drawing
@@ -165,7 +167,7 @@ struct BrowserSidebarLibraryButton: View {
             Button(String(localized: surface.title), systemImage: symbol, action: toggle)
                 .symbolVariant(isOpen ? .fill : .none)
                 .symbolEffect(.bounce, value: reduceMotion || !carriesDownloads ? nil : downloadFeedback?.arrivalCount)
-                .help(Text(verbatim: help ?? String(localized: surface.title)))
+                .commandHelp(action?.command, titled: action?.title ?? String(localized: surface.title))
                 .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
         }
     }

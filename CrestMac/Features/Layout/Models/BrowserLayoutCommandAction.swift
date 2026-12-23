@@ -8,9 +8,10 @@ import SwiftUI
 @MainActor struct BrowserLayoutCommandAction {
     // MARK: - Variables
 
+    /// The command a press runs now, whose keys the button's tooltip shows,
+    /// or nil with no window to run it.
+    let command: BrowserCommand?
     let title: String
-    /// The title, with the keys the person runs the command by now.
-    let help: String
     let symbol: String
     let isEnabled: Bool
     /// Whether what the command shows is showing, which its button marks.
@@ -30,7 +31,7 @@ import SwiftUI
         guard let commands else {
             // With no window to run it, the button only shows its command.
             let title = String(localized: part.title)
-            self.init(title: title, help: title, symbol: part.symbol, isEnabled: false) {}
+            self.init(command: nil, title: title, symbol: part.symbol, isEnabled: false) {}
             return
         }
         // Reload is named and drawn as the one of its two it runs now, Stop
@@ -40,7 +41,7 @@ import SwiftUI
         let running = Self.running(command, in: actions)
         let title = actions.currentTitle(of: running)
         self.init(
-            title: title, help: commands.help(for: running, titled: title),
+            command: running, title: title,
             symbol: running == command ? context.plan.symbol(of: part) : running.symbol,
             isEnabled: Self.isReady(command, in: context, for: actions), isOn: actions.isOn(running) == true
         ) {
@@ -54,11 +55,11 @@ import SwiftUI
     }
 
     private init(
-        title: String, help: String, symbol: String, isEnabled: Bool = true, isOn: Bool = false,
+        command: BrowserCommand?, title: String, symbol: String, isEnabled: Bool = true, isOn: Bool = false,
         perform: @escaping () -> Void
     ) {
+        self.command = command
         self.title = title
-        self.help = help
         self.symbol = symbol
         self.isEnabled = isEnabled
         self.isOn = isOn

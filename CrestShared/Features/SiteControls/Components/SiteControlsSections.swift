@@ -15,7 +15,8 @@ struct SiteControlsBlockingTile: View {
             title: "Ads and trackers", symbol: blocks ? "checkmark.shield" : "shield.slash", isOn: blocks,
             state: state(blocking),
             isEnabled: blocking != nil && model.platform.canRun(.toggleContentBlocking),
-            identifier: "site-control-blocking", isWide: true, more: { model.open(.blocking) },
+            identifier: "site-control-blocking", command: .toggleContentBlocking, isWide: true,
+            more: { model.open(.blocking) },
             toggle: { model.platform.run(.toggleContentBlocking) })
     }
 
@@ -45,7 +46,7 @@ struct SiteControlsPageToggles: View {
             SiteControlsToggleTile(
                 title: "Reader", symbol: "doc.plaintext", isOn: readerIsOn,
                 state: readerIsOn ? "On" : "Off", isEnabled: model.platform.canRun(.toggleReaderMode),
-                identifier: "site-control-reader"
+                identifier: "site-control-reader", command: .toggleReaderMode
             ) { model.platform.run(.toggleReaderMode) }
             SiteControlsToggleTile(
                 title: "Translate", symbol: "translate", isOn: translation.isTranslated,
@@ -78,6 +79,8 @@ private struct SiteControlsToggleTile: View {
     let state: LocalizedStringResource
     let isEnabled: Bool
     let identifier: String
+    /// The command that toggles the same, whose keys the tooltip shows.
+    var command: BrowserCommand?
     /// Whether the tile is as wide as Site Controls, which stands its symbol
     /// beside its title even where tiles stack.
     var isWide = false
@@ -146,7 +149,15 @@ private struct SiteControlsToggleTile: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func toggleButton(@ViewBuilder label: () -> some View) -> some View {
+    @ViewBuilder private func toggleButton(@ViewBuilder label: () -> some View) -> some View {
+        if let command {
+            plainToggleButton(label: label).commandHelp(command, titled: String(localized: title))
+        } else {
+            plainToggleButton(label: label)
+        }
+    }
+
+    private func plainToggleButton(@ViewBuilder label: () -> some View) -> some View {
         Button(action: toggle) {
             label()
                 .contentShape(.rect)
@@ -238,7 +249,7 @@ struct SiteControlsZoomRow: View {
                         .contentShape(.capsule)
                 }
                 .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: (metrics.chipHeight - 2) / 2))
-                .help("Actual Size")
+                .commandHelp(.actualSize)
                 .accessibilityLabel(Text("Page zoom \(model.zoomLabel)"))
                 .accessibilityHint("Returns the page to its actual size")
                 stepperButton("plus", label: "Zoom In", command: .zoomIn)
@@ -263,6 +274,7 @@ struct SiteControlsZoomRow: View {
         }
         .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: (metrics.chipHeight - 2) / 2))
         .disabled(!model.platform.canRun(command))
+        .commandHelp(command, titled: String(localized: label))
         .accessibilityLabel(Text(label))
     }
 }

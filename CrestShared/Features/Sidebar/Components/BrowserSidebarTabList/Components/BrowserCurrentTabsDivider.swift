@@ -165,6 +165,7 @@ struct BrowserCurrentTabsDivider: View {
         .fixedSize()
         .opacity(showsClearButton ? 1 : 0)
         .disabled(!canClear || !showsClearButton)
+        .commandHelp(clearsAll ? .clearAllTabs : .clearOtherTabs)
         .accessibilityHidden(!showsClearButton)
         .accessibilityLabel(clearsAll ? "Clear All Tabs" : "Clear Other Tabs")
         .accessibilityHint(clearsAll ? "Moves all open tabs to Archive" : "Moves the other open tabs to Archive")

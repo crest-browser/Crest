@@ -97,6 +97,8 @@ struct BrowserSpaceBoardCard: View {
             }
         )
         .environment(\.sidebarSpaceActsAsShown, true)
+        // Keys act on the Space the window shows, whichever card they are on.
+        .environment(\.commandKeysActHere, space.id == context.sidebar.browser.selectedSpaceID)
         .environment(\.browserInteractionCapabilities, sidebar.capabilities)
         .environment(context.sidebar.sidebarInteraction)
         .modifier(BrowserSpaceBoardWindowScheme())

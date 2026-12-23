@@ -40,6 +40,9 @@ struct BrowserLayoutTabChip: View {
 
     @Environment(\.browserLayoutSelection) private var selection
     @State private var isHovering = false
+    /// Whether the pointer is on the Close button, whose tooltip then shows
+    /// alone.
+    @State private var isHoveringClose = false
     @State private var showsFolder = false
     /// Whether a folder's chip asks before deleting the folder, which takes
     /// what it holds along.
@@ -69,8 +72,11 @@ struct BrowserLayoutTabChip: View {
         .accessibilityLabel(Text(verbatim: title))
         .overlay(alignment: isTitled ? .trailing : .center) {
             if showsClose {
-                BrowserLayoutChipClose(size: 18) { close(row.id) }
-                    .padding(.trailing, isTitled ? 4 : 0)
+                BrowserLayoutChipClose(
+                    size: 18, closesShownTab: model.browser.selectedTabID(in: space.id) == row.id,
+                    isHovering: $isHoveringClose
+                ) { close(row.id) }
+                .padding(.trailing, isTitled ? 4 : 0)
             }
         }
         .accessibilityValue(folderValue)
@@ -91,7 +97,7 @@ struct BrowserLayoutTabChip: View {
                     .accessibilityHidden(true)
             }
         }
-        .help(Text(verbatim: title))
+        .help(Text(verbatim: isHoveringClose ? "" : title))
         .background { BrowserLayoutAnchorHost(anchor: opening) }
         .crestPopover(isPresented: $showsFolder, arrowEdge: opening.openingEdge) {
             BrowserLayoutFolderList(model: model, space: space, folderID: row.id) { showsFolder = false }

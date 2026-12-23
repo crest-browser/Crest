@@ -61,13 +61,14 @@ final class CrestTooltipPresenter: NSObject {
         let target = window.convertToScreen(anchor.convert(anchor.bounds, to: nil))
         let bounds = Self.room(around: window)
         let margin = CrestTooltipBubble.margin
-        let measured = CrestTooltipBubble(tooltip: anchor.tooltip, growsFrom: .top)
+        let tooltip = anchor.shownTooltip
+        let measured = CrestTooltipBubble(tooltip: tooltip, growsFrom: .top)
         let fitted = NSHostingController(rootView: measured.environment(\.locale, anchor.locale))
             .sizeThatFits(in: CGSize(width: Self.maximumWidth + 2 * margin, height: .greatestFiniteMagnitude))
         let size = CGSize(width: ceil(fitted.width) - 2 * margin, height: ceil(fitted.height) - 2 * margin)
         let frame = Self.place(size, beside: target, pointer: NSEvent.mouseLocation, in: bounds)
         let isBelow = frame.midY < target.midY
-        let shown = CrestTooltipBubble(tooltip: anchor.tooltip, growsFrom: isBelow ? .top : .bottom)
+        let shown = CrestTooltipBubble(tooltip: tooltip, growsFrom: isBelow ? .top : .bottom)
         let content = NSHostingView(rootView: shown.environment(\.locale, anchor.locale))
         content.sizingOptions = []
         let panel = CrestTooltipPanel(showing: content, in: frame.insetBy(dx: -margin, dy: -margin))

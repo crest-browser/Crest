@@ -6,8 +6,8 @@ struct BrowserLayoutGlyphButton: View {
     // MARK: - Variables
 
     let title: String
-    /// What the button says as the pointer rests on it.
-    let help: String
+    /// The command the button runs, whose keys its tooltip shows.
+    let command: BrowserCommand?
     let symbol: String
     /// The slot the button stands in, whose form and plate it draws in.
     let slot: BrowserLayoutComponentSlot
@@ -30,6 +30,6 @@ struct BrowserLayoutGlyphButton: View {
                 CrestChromeButtonStyle(
                     controlSize: slot.plate, isSelected: isSelected, pressReach: slot.pressReach())
             )
-            .help(Text(verbatim: help))
+            .commandHelp(command, titled: title)
     }
 }

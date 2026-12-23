@@ -7,6 +7,8 @@ struct CrestPlatformCommandTooltip: ViewModifier {
     // MARK: - Variables
 
     let tooltip: CrestTooltip
+    /// The command whose keys the tooltip shows, or nil when it shows none.
+    let command: BrowserCommand?
 
     @Environment(\.locale) private var locale
     @State private var isHovering = false
@@ -18,7 +20,7 @@ struct CrestPlatformCommandTooltip: ViewModifier {
         content
             .background {
                 // Only the control under the pointer brings a view of its own.
-                if isHovering { CrestTooltipAnchor(tooltip: tooltip, locale: locale) }
+                if isHovering { CrestTooltipAnchor(tooltip: tooltip, command: command, locale: locale) }
             }
             .onHover { isHovering = $0 }
             .accessibilityHint(Text(verbatim: hint), isEnabled: !hint.isEmpty)
@@ -29,6 +31,7 @@ struct CrestPlatformCommandTooltip: ViewModifier {
 /// the control's place and window, and leaves when the control does.
 private struct CrestTooltipAnchor: NSViewRepresentable {
     let tooltip: CrestTooltip
+    let command: BrowserCommand?
     let locale: Locale
 
     func makeNSView(context: Context) -> CrestTooltipAnchorView {
@@ -37,6 +40,10 @@ private struct CrestTooltipAnchor: NSViewRepresentable {
 
     func updateNSView(_ view: CrestTooltipAnchorView, context: Context) {
         view.tooltip = tooltip
+        view.keysRun = { [command, commands = context.environment.browserWindowCommands] in
+            guard let command, let commands else { return true }
+            return commands.keysRun(command)
+        }
         view.locale = locale
     }
 
@@ -53,6 +60,15 @@ final class CrestTooltipAnchorView: NSView {
     /// while the pointer rested on it is named as it is.
     var tooltip: CrestTooltip
     var locale: Locale
+    /// Whether the keys the tooltip shows would do what the control does,
+    /// asked as it shows, since the palette, a Peek or the sidebar's selection
+    /// can take them in the meantime.
+    var keysRun: @MainActor () -> Bool = { true }
+
+    /// What the tooltip says now.
+    var shownTooltip: CrestTooltip {
+        keysRun() ? tooltip : CrestTooltip(title: tooltip.title, reason: tooltip.reason, caps: [])
+    }
 
     /// The view SwiftUI draws the control in, with everything over it there.
     private var host: NSView? {

@@ -36,7 +36,7 @@ struct BrowserFindBar: View {
             BrowserFindMatchStatus(state: port.matchState(), matches: port.matches(), metrics: metrics)
 
             control(
-                .previousMatch,
+                .previousMatch, command: .findPrevious,
                 systemImage: "chevron.up",
                 isEnabled: !query.isEmpty
             ) {
@@ -44,7 +44,7 @@ struct BrowserFindBar: View {
             }
 
             control(
-                .nextMatch,
+                .nextMatch, command: .findNext,
                 systemImage: "chevron.down",
                 isEnabled: !query.isEmpty
             ) {
@@ -113,11 +113,13 @@ struct BrowserFindBar: View {
             .accessibilityIdentifier("find-field")
     }
 
-    /// One of the bar's three glyph controls, claiming a hit target only where
+    /// One of the bar's three glyph controls, named with the keys of `command`
+    /// where one does the same, and claiming a hit target only where
     /// the shell's profile asks for one.
     @ViewBuilder
     private func control(
         _ label: FindLabel,
+        command: BrowserCommand? = nil,
         systemImage: String,
         isEnabled: Bool = true,
         action: @escaping () -> Void
@@ -125,13 +127,16 @@ struct BrowserFindBar: View {
         let button = Button(String(localized: label.text), systemImage: systemImage, action: action)
             .disabled(!isEnabled)
 
-        if let controlSize = metrics.controlSize {
-            button
-                .frame(width: controlSize.width, height: controlSize.height)
-                .contentShape(.rect)
-        } else {
-            button
+        Group {
+            if let controlSize = metrics.controlSize {
+                button
+                    .frame(width: controlSize.width, height: controlSize.height)
+                    .contentShape(.rect)
+            } else {
+                button
+            }
         }
+        .commandHelp(command, titled: String(localized: label.text))
     }
 
     private var metrics: BrowserFindBarMetrics {

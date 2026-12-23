@@ -55,9 +55,7 @@ struct SiteControlsActionsPage: View {
         return SiteControlsRow(title: Text(item.title), symbol: item.symbol) {
             model.run(action)
         } trailing: {
-            if let shortcut = item.shortcut {
-                SiteControlsRowValue(value: shortcut.displayString)
-            }
+            CrestCommandKeys(command: action.command)
         }
         .disabled(!item.state.isAvailable)
         .accessibilityIdentifier(

@@ -12,7 +12,6 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
     let configuration: BrowserSiteControlConfiguration
     /// The commands of the window that shows the page.
     let actions: BrowserCommandActions
-    private let shortcuts: BrowserShortcutStore?
     private let close: @MainActor () -> Void
 
     var page: BrowserPlatformPage { configuration.page }
@@ -53,11 +52,10 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
 
     init(
         configuration: BrowserSiteControlConfiguration, actions: BrowserCommandActions,
-        shortcuts: BrowserShortcutStore?, dismiss: @escaping @MainActor () -> Void
+        dismiss: @escaping @MainActor () -> Void
     ) {
         self.configuration = configuration
         self.actions = actions
-        self.shortcuts = shortcuts
         close = dismiss
     }
 
@@ -89,10 +87,6 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
             await Task.yield()
             actions.perform(command)
         }
-    }
-
-    func shortcut(for command: BrowserCommand) -> BrowserShortcut? {
-        shortcuts.map { $0.shortcut(for: command) } ?? command.defaultShortcut
     }
 
     // MARK: - Actions - Page

@@ -6,12 +6,16 @@ extension View {
     /// a second line, such as why the control is off now, and the keys the
     /// person runs the command by, as they are now.
     ///
+    /// `command` is nil while its keys would do something else than this
+    /// control, such as Close Tab's on a tab the window doesn't show; the
+    /// tooltip then has only the title.
+    ///
     /// Apply it outside `disabled`, so a control that is off can say why. On
     /// the Mac it takes the place of `help`, so a control never wears both.
     /// Assistive technology hears the reason and the keys after the control's
     /// own label, which already says the title.
     func commandHelp(
-        _ command: BrowserCommand, titled title: String? = nil, reason: String? = nil
+        _ command: BrowserCommand?, titled title: String? = nil, reason: String? = nil
     ) -> some View {
         modifier(CrestCommandHelp(command: command, title: title, reason: reason))
     }
@@ -39,21 +43,24 @@ struct CrestTooltip: Equatable {
 private struct CrestCommandHelp: ViewModifier {
     // MARK: - Variables
 
-    let command: BrowserCommand
+    let command: BrowserCommand?
     let title: String?
     let reason: String?
 
     @Environment(\.browserShortcuts) private var shortcuts
+    @Environment(\.commandKeysActHere) private var keysActHere
     @Environment(\.locale) private var locale
 
     // MARK: - Actions - Drawing
 
     func body(content: Content) -> some View {
+        let keyed = keysActHere ? command : nil
         content.modifier(
             CrestPlatformCommandTooltip(
                 tooltip: CrestTooltip(
-                    title: title ?? command.title(locale: locale), reason: reason,
-                    caps: shortcuts?.keyCaps(for: command) ?? [])))
+                    title: title ?? command?.title(locale: locale) ?? "", reason: reason,
+                    caps: keyed.flatMap { shortcuts?.keyCaps(for: $0) } ?? []),
+                command: keyed))
     }
 }
 
@@ -63,4 +70,10 @@ extension EnvironmentValues {
     /// The keys the person set for every command, which tooltips show; nil
     /// where nothing runs commands by keys.
     @Entry var browserShortcuts: BrowserShortcutStore?
+
+    /// Whether the keys of a command, pressed now, act on what the controls
+    /// here do. Not on a card of a Space or a page the window's commands leave
+    /// alone, nor where no keyboard is attached; the controls there show no
+    /// keys.
+    @Entry var commandKeysActHere = true
 }

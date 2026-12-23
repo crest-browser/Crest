@@ -54,6 +54,7 @@ struct BrowserDeveloperToolbar: View {
             BrowserDeveloperToolbarButton(
                 label: "Copy Link",
                 systemImage: "link",
+                command: .copyPageLink,
                 action: page.copyDeveloperPageLink
             )
             BrowserDeveloperToolbarDivider()

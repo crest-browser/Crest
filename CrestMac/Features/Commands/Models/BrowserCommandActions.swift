@@ -8,14 +8,24 @@ import SwiftUI
 struct BrowserWindowCommands {
     let actions: BrowserCommandActions
     let shortcuts: BrowserShortcutStore?
+    /// Whether the view is part of a Peek, which Close Tab's keys close.
+    var isInPeek = false
 
-    // MARK: - Actions - Naming
+    // MARK: - Actions - Keys
 
-    /// What a button that runs `command`, called `title`, says as the pointer
-    /// rests on it: its name, and the keys the person runs it by now.
-    @MainActor func help(for command: BrowserCommand, titled title: String) -> String {
-        guard let shortcut = shortcuts?.shortcut(for: command) else { return title }
-        return "\(title) (\(shortcut.displayString))"
+    /// Whether `command`'s keys, pressed now, would do what a control that
+    /// runs it here does. The sidebar's selection takes some keys while it has
+    /// the keyboard, and Close Tab closes what stands in front of the shown
+    /// tab before the tab.
+    @MainActor func keysRun(_ command: BrowserCommand) -> Bool {
+        if let shortcut = shortcuts?.shortcut(for: command), actions.sidebarSelectionTakes(shortcut) { return false }
+        return command != .closeTabOrWindow || isInPeek || actions.closesShownTab
+    }
+
+    /// The keys the row of an AppKit menu that runs `command` shows: those the
+    /// person set, while they do what the row does.
+    @MainActor func menuKeys(of command: BrowserCommand) -> BrowserShortcut? {
+        keysRun(command) ? shortcuts?.shortcut(for: command) : nil
     }
 }
 
@@ -267,6 +277,22 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         NSApp.keyWindow?.performClose(nil)
     }
 
+    /// Whether Close Tab, run now, closes the shown tab, with nothing in front
+    /// of it to close first and the window left to show others.
+    var closesShownTab: Bool {
+        guard !chrome.isCommandPalettePresented, pages.peekPage == nil, closingSidebarSelection == nil,
+            let tab = browser.shownTab, let space = browser.shownSpace
+        else { return false }
+        return !browser.closingLeavesOnlyTheWindow(tab.id, in: space.id)
+    }
+
+    /// Whether the sidebar's selection has this window's keyboard and does
+    /// something of its own with `shortcut`, before any command.
+    func sidebarSelectionTakes(_ shortcut: BrowserShortcut) -> Bool {
+        BrowserTabMultiSelection.takes(shortcut)
+            && browser.tabMultiSelection.hasKeyboard(in: pages.presentationWindow)
+    }
+
     /// Closes the palette when it is open, or else the selected tab the way
     /// the core closes it, or the window when the core says only the window
     /// is left to close.
@@ -305,17 +331,23 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         }
     }
 
-    /// Closes the tabs selected in the sidebar together, as the selection's
-    /// Archive does, while the selection has this window's keyboard; answers
-    /// whether it did. A Quick Window in front, a page or a field with the
-    /// keyboard, and a selection of the shown tab alone leave the close to
-    /// the shown tab.
-    private func closeSidebarSelection() -> Bool {
+    /// The tabs selected in the sidebar, while the selection has this window's
+    /// keyboard and Close Tab closes them. A Quick Window in front, a page or a
+    /// field with the keyboard, and a selection of the shown tab alone leave
+    /// the close to the shown tab.
+    private var closingSidebarSelection: BrowserCapturedSelection? {
         let selection = browser.tabMultiSelection
         guard let window = pages.presentationWindow, window.isKeyWindow, selection.hasKeyboard(in: window),
             let item = selection.focusedItem, let request = BrowserSidebarSelection.capture(for: item, in: browser),
             request.rootItems != browser.shownTab.map({ [BrowserSelectionItemID.tab($0.id)] })
-        else { return false }
+        else { return nil }
+        return request
+    }
+
+    /// Closes the tabs selected in the sidebar together, as the selection's
+    /// Archive does, where Close Tab closes them; answers whether it did.
+    private func closeSidebarSelection() -> Bool {
+        guard let request = closingSidebarSelection else { return false }
         BrowserTabBatchActions(browser: browser, spaceAccess: spaceAccess).perform(
             browser.closing(request), for: request)
         return true

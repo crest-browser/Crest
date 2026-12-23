@@ -143,7 +143,7 @@ struct BrowserSiteControlButton: View {
     private func prepare(opening destination: SiteControlsPage?) {
         guard model == nil, let commands else { return }
         let controls = BrowserMacSiteControls(
-            configuration: configuration, actions: commands.actions, shortcuts: commands.shortcuts
+            configuration: configuration, actions: commands.actions
         ) { [binding = presentationBinding] in binding.wrappedValue = false }
         model = SiteControlsModel(platform: controls, page: destination)
     }

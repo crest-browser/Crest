@@ -119,6 +119,11 @@ struct MobileBrowserCommand {
         showDownloads,
     ]
 
+    /// The commands the menu runs itself, which the table leaves out.
+    private static let menuOwnKinds: Set<BrowserCommand.Kinds> = [
+        .newWindow, .newTab, .newPrivateWindow, .openLocation, .selectNumbered,
+    ]
+
     // MARK: - Variables
 
     /// The core's command this runs.
@@ -154,5 +159,11 @@ struct MobileBrowserCommand {
     /// What `command` does on the platform, or nil for one it has no answer for.
     static func of(_ command: BrowserCommand) -> MobileBrowserCommand? {
         all.first { $0.command == command }
+    }
+
+    /// Whether the hardware-keyboard menu binds `command`'s keys, so a control
+    /// that runs it can show them.
+    static func bindsKeys(of command: BrowserCommand) -> Bool {
+        of(command) != nil || menuOwnKinds.contains(command.kind)
     }
 }
