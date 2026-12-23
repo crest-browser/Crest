@@ -123,7 +123,7 @@ internal sealed class MenuTurn {
     }
 
     /// Commits an extension intent in this turn.
-    internal void Commit(ExtensionIntent intent) => App.Extensions.Handle(intent, Changes, App.Issue);
+    internal void Commit(ExtensionIntent intent) => App.Extensions.Handle(intent, Turn);
 
     /// Commits an agent intent in this turn.
     internal void Commit(AgentIntent intent) => App.Device.Handle(intent, Turn);

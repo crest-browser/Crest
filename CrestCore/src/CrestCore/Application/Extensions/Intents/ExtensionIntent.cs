@@ -8,15 +8,14 @@ namespace CrestCore.Contracts;
 public abstract record ExtensionIntent : TurnIntent {
     #region Abstract Methods
 
-    /// Runs the intent in the app's extensions, publishing what it changed to
-    /// `changes` and handing the engine commands it causes to `issue`.
-    internal abstract void Apply(Extensions extensions, ChangeFeed changes, Action<Engine, EngineCommand> issue);
+    /// Runs the intent in the app's extensions.
+    internal abstract void Apply(Extensions extensions, CoreTurn turn);
 
     #endregion
 
     #region Actions - Routing
 
-    internal sealed override void Run(CoreTurn turn) => turn.App.Extensions.Handle(this, turn.Changes, turn.Issue);
+    internal sealed override void Run(CoreTurn turn) => turn.App.Extensions.Handle(this, turn);
 
     #endregion
 }

@@ -188,7 +188,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             // A download's question whose window closed goes to another.
             engineDownloads.Reattach();
             closePreparations.Prune(changes, Issue);
-            extensions.Prune(changes, Issue);
+            extensions.Prune(turn);
             // Agents let go of the tabs they may no longer use.
             device.PruneAgents(changes);
             // What the turn asked, or settled, for a read model that starts later.

@@ -8,16 +8,15 @@ namespace CrestCore.Contracts;
 public abstract record ExtensionEvent : EngineEvent {
     #region Abstract Methods
 
-    /// Applies what `engine` reported to the app's extensions, publishing what
-    /// it changed to `changes` and handing the commands it causes to `issue`.
-    internal abstract void Apply(Extensions extensions, Engine engine, ChangeFeed changes, Action<Engine, EngineCommand> issue);
+    /// Applies what `engine` reported to the app's extensions.
+    internal abstract void Apply(Extensions extensions, Engine engine, CoreTurn turn);
 
     #endregion
 
     #region Actions - Routing
 
     internal sealed override void Run(CoreTurn turn, Engine engine) =>
-        turn.App.Extensions.Report(this, engine, turn.Changes, turn.Issue);
+        turn.App.Extensions.Report(this, engine, turn);
 
     #endregion
 }

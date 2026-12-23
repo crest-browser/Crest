@@ -98,7 +98,7 @@ public sealed partial class CrestApp {
         PublishEngines(changes.Publish);
         prompts.Prune(changes, Issue);
         closePreparations.Prune(changes, Issue);
-        extensions.PruneReviews(changes, Issue);
+        extensions.PruneReviews(turn);
     }
 
     /// Answers what an engine asks about one of its pages while the engine

@@ -18,7 +18,7 @@ public sealed record CancelExtensionReview(Guid WindowId, Guid InstallId) : Turn
         if (app.Extensions.Acknowledge(InstallId, window, turn.Changes)) return;
         if (app.Extensions.Running(InstallId) is not { } install) return;
         if (install.Owner is not { } owner || !window.Lists(owner)) throw new Rejected(new ExtensionReviewNotInWindow(InstallId, WindowId));
-        app.Extensions.Cancel(InstallId, turn.Changes, turn.Issue);
+        app.Extensions.Cancel(InstallId, turn);
     }
 
     #endregion
