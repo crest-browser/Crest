@@ -210,8 +210,7 @@ public sealed class ShortcutStoreTests {
         app.Send(new ReassignShortcut(BrowserCommand.ShowDownloads, newTab));
         Assert.Equal([BrowserCommand.ShowDownloads], Assert.IsType<ShortcutInUse>(Assert.Throws<Rejected>(() =>
             app.Send(new ResetShortcut(BrowserCommand.NewTab))).Rejection).Commands);
-        var question = Assert.IsType<SettingsConfirmedCommit>(app.Query(new CheckShortcutReset(BrowserCommand.NewTab)));
-        var reclaimed = Bindings(app.Send(question.Intent));
+        var reclaimed = Bindings(app.Send(new ReclaimShortcut(BrowserCommand.NewTab)));
         Assert.Equal(newTab, reclaimed[BrowserCommand.NewTab].Keys);
         Assert.Null(reclaimed[BrowserCommand.ShowDownloads].Keys);
 

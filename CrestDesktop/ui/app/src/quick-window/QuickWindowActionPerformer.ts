@@ -184,8 +184,6 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public confirmSeparateSpace(_action: Actions.ConfirmSeparateSpace): void {}
 
-    public confirmShortcut(_action: Actions.ConfirmShortcut): void {}
-
     public findNextInPage(_action: Actions.FindNextInPage): void {}
 
     public findPreviousInPage(_action: Actions.FindPreviousInPage): void {}

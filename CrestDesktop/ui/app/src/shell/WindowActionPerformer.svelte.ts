@@ -30,8 +30,6 @@ import type { HostPages } from "./HostPages";
 import type { HostWindow } from "./HostWindow";
 import type { PageDocuments } from "./PageDocuments";
 import type { PageZoom } from "./PageZoom.svelte";
-import { IntentQuestion } from "./questions/IntentQuestion";
-import { WindowQuestions } from "./questions/WindowQuestions.svelte";
 import type { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import { AcceptedSiteAction } from "./SiteControl/AcceptedSiteAction";
@@ -469,12 +467,6 @@ export class WindowActionPerformer implements PlatformActionPerformer {
 
     public confirmDeleteSpace(action: Actions.ConfirmDeleteSpace): void {
         this.parts.spaces.confirmDeletion(action);
-    }
-
-    /** Asks before a shortcut's keys are taken from the commands that hold them. */
-    public confirmShortcut(action: Actions.ConfirmShortcut): void {
-        const question = action.question;
-        WindowQuestions.of(this.session)?.ask(new IntentQuestion(this.session, question, question.intent));
     }
 
     public confirmDeleteSpaceWithSubSpaces(action: Actions.ConfirmDeleteSpaceWithSubSpaces): void {

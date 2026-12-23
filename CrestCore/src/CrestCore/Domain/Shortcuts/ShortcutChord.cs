@@ -70,12 +70,15 @@ public sealed record ShortcutChord {
         return new(character.Normalize(NormalizationForm.FormC), false, modifiers);
     }
 
-    /// The chord `keys` spell when a person may bind it: a character of usable
-    /// length or a special key this build knows, held with at least one
-    /// supported modifier unless it is a function key. Null for keys that can
-    /// never be a shortcut.
-    public static ShortcutChord? Usable(KeyCombination keys) {
+    /// The chord `keys` spell when a person may bind it on `platform`: a
+    /// character of usable length or a special key this build knows, held with
+    /// at least one supported modifier unless it is a function key, and without
+    /// the Windows key, whose shortcuts are the system's. Null for keys that
+    /// can never be a shortcut.
+    public static ShortcutChord? Usable(KeyCombination keys, DevicePlatform platform) {
         ArgumentNullException.ThrowIfNull(keys);
+        ArgumentNullException.ThrowIfNull(platform);
+        if (!platform.HasCommandKey && keys.Modifiers.HasFlag(ShortcutModifiers.Control)) return null;
         if (keys.IsSpecialKey ? ShortcutSpecialKey.Named(keys.Key) is null : keys.Key.Length is 0 or > MaximumCharacterLength) return null;
         var chord = Of(keys);
         return chord.IsValid ? chord : null;

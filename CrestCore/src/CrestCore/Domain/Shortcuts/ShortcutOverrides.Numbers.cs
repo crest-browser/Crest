@@ -41,7 +41,7 @@ public sealed partial class ShortcutOverrides {
         IReadOnlyList<BrowserCommand> offered, DevicePlatform platform) {
         var chords = Members(target, offered).ToDictionary(member => member, member => {
             var keys = member.NumberKeys(modifiers);
-            return ShortcutChord.Usable(keys) ?? throw new Rejected(new InvalidShortcut(keys));
+            return ShortcutChord.Usable(keys, platform) ?? throw new Rejected(new InvalidShortcut(keys));
         });
         var revised = Releasing(target, chords.Values, takesKeys, offered, platform);
         foreach (var (member, chord) in chords) revised = revised.Setting(member, chord, platform);

@@ -1,6 +1,7 @@
 import { MediaQuery } from "svelte/reactivity";
 
 import { BrowserBoot } from "./BrowserBoot";
+import { CommandKeys } from "./keys/CommandKeys.svelte";
 import { type SessionLaunch, SessionRecoveryModel } from "./recovery/SessionRecoveryModel.svelte";
 import { SessionStartupFailure } from "./recovery/SessionStartupFailure";
 import type { Session } from "./Session";
@@ -91,6 +92,7 @@ export class AppModel implements SessionLaunch {
         this.launcher.holdLaunch(session.setup.current?.entry ?? null);
         this.recovery = null;
         this.session = session;
+        CommandKeys.shared.follow(session);
         void session.catalogs.catch((error: unknown) => this.failed(error));
     }
 

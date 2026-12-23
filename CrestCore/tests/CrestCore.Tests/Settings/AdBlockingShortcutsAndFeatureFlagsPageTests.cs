@@ -100,37 +100,18 @@ public sealed class AdBlockingShortcutsAndFeatureFlagsPageTests {
         Assert.Empty(SettingsPage(mobile, SettingsDestination.Shortcuts).Sections);
     }
 
+    /// The Windows key's shortcuts are the system's, and ⌃ is a key like any other on a Mac.
     [Fact]
-    public void CheckingShortcutAssignmentReturnsImmediateCommitConfirmationOrWarning() {
+    public void AShortcutNeverHoldsTheWindowsKey() {
+        var keys = new KeyCombination("4", IsSpecialKey: false, ShortcutModifiers.Command | ShortcutModifiers.Control);
         using var windows = SettingsDevice(DevicePlatform.Windows);
-
-        // Free chord returns an immediate AssignShortcut commit.
-        var freeKeys = new KeyCombination("r", IsSpecialKey: false, ShortcutModifiers.Option | ShortcutModifiers.Shift);
-        var accepted = Assert.IsType<ShortcutAssignmentAccepted>(
-            windows.Query(new CheckShortcutAssignment(BrowserCommand.ReloadPage, freeKeys)));
-        var assign = Assert.IsType<SettingsImmediateCommit>(accepted.Commit);
-        Assert.Equal(new AssignShortcut(BrowserCommand.ReloadPage, freeKeys), assign.Intent);
-
-        // Chord held by another command returns a confirmed ReassignShortcut commit.
-        var newTabKeys = new KeyCombination("t", IsSpecialKey: false, ShortcutModifiers.Command);
-        var conflict = Assert.IsType<ShortcutAssignmentAccepted>(
-            windows.Query(new CheckShortcutAssignment(BrowserCommand.ReloadPage, newTabKeys)));
-        var confirm = Assert.IsType<SettingsConfirmedCommit>(conflict.Commit);
-        Assert.Equal(new ReassignShortcut(BrowserCommand.ReloadPage, newTabKeys), confirm.Intent);
-        Assert.Equal(new SettingsLabelText(SettingsLabel.ShortcutAlreadyInUse), confirm.Title);
-        Assert.Equal(new SettingsLabelText(SettingsLabel.ReplaceExistingShortcut), confirm.ConfirmTitle);
-
-        // Unusable chord (or Windows key on Windows) returns the platform's warning.
-        var winKey = new KeyCombination("r", IsSpecialKey: false, ShortcutModifiers.Control);
-        var rejectedWindows = Assert.IsType<ShortcutAssignmentRejected>(
-            windows.Query(new CheckShortcutAssignment(BrowserCommand.ReloadPage, winKey)));
-        Assert.Equal(new SettingsLabelText(SettingsLabel.InvalidShortcutWithCtrl), rejectedWindows.Message);
+        Assert.Equal(new InvalidShortcut(keys), Assert.Throws<Rejected>(() =>
+            windows.Send(new AssignShortcut(BrowserCommand.ReloadPage, keys))).Rejection);
+        Assert.IsType<InvalidShortcut>(Assert.Throws<Rejected>(() =>
+            windows.Send(new AssignNumberedShortcuts(NumberedSelectionTarget.Tab, keys.Modifiers, TakesKeys: true))).Rejection);
 
         using var mac = SettingsDevice(DevicePlatform.Desktop);
-        var plainKey = new KeyCombination("r", IsSpecialKey: false, ShortcutModifiers.None);
-        var rejectedMac = Assert.IsType<ShortcutAssignmentRejected>(
-            mac.Query(new CheckShortcutAssignment(BrowserCommand.ReloadPage, plainKey)));
-        Assert.Equal(new SettingsLabelText(SettingsLabel.InvalidShortcutWithCommand), rejectedMac.Message);
+        mac.Send(new ReassignShortcut(BrowserCommand.ReloadPage, keys));
     }
 
     #endregion

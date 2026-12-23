@@ -43,7 +43,7 @@ import SearchProvidersSurface from "./SearchProvidersSurface.svelte";
 import type { SettingsCommits } from "./SettingsCommits";
 import { SettingsControlView } from "./SettingsControlView";
 import type { SettingsPageModel } from "./SettingsPageModel.svelte";
-import ShortcutsSurface from "./ShortcutsSurface.svelte";
+import ShortcutsSurface from "./Shortcuts/ShortcutsSurface.svelte";
 import { SoftwareUpdatesFootnote } from "./SoftwareUpdatesFootnote";
 import SoftwareUpdatesSurface from "./SoftwareUpdatesSurface.svelte";
 import { SpaceDownloadFolder } from "./SpaceDownloadFolder";

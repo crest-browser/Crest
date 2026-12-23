@@ -126,9 +126,6 @@ public sealed record MenuEngineTitle(EngineKind Engine) : MenuTitle;
 /// A title naming one of the menu bar's `ShortcutMenu`s.
 public sealed record MenuShortcutMenuTitle(ShortcutMenu Menu) : MenuTitle;
 
-/// A title naming who answers a command's keys while a page uses them too.
-public sealed record MenuShortcutPreferenceTitle(ShortcutPreference Preference) : MenuTitle;
-
 /// A title naming the choice that returns a site permission to Ask, such as
 /// "Default (Block)" for automatic pop-ups.
 [LocalizedSource(nameof(SitePermission.AskChoiceTitle))]
