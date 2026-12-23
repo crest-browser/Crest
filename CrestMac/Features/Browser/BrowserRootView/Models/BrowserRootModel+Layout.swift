@@ -44,4 +44,13 @@ extension BrowserRootModel {
     func showsUtilityPane(in plan: BrowserLayoutPlan) -> Bool {
         plan.libraryStandsAlone || sidebarPresentation != .collapsed
     }
+
+    /// Tells the core the sizes the window's layout has now, at the width its
+    /// sidebar settled at, which decide how many pinned tabs fit. The core
+    /// follows a changed layout itself.
+    func reportRoom() {
+        _ = try? browser.core.send(
+            ReportWindowRoom(
+                windowID: browser.windowID, facts: .current(sidebarWidth: sidebarWidthTransaction.persistedWidth)))
+    }
 }

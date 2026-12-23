@@ -211,6 +211,7 @@ final class BrowserSidebarReorderInputSession {
             return
         }
         liftSessionToken = nil
+        reorder.shakeFullPins()
         let presentation = state.prepareLanding()
         // Commit once while the native release event still supplies tear-off coordinates.
         var transaction = Transaction(animation: nil)

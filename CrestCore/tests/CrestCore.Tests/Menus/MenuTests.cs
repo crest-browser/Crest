@@ -804,17 +804,15 @@ public sealed class MenuTests {
     }
 
     /// A surface leaves out what it cannot carry out: one that picks no items
-    /// offers no selection rows, and a window without room for another pinned
-    /// tab says so instead of pinning.
+    /// offers no selection rows.
     [Fact]
     public void ASurfaceIsOfferedOnlyTheRowsItCanCarryOut() {
         using var fixture = MenuFixture.Build();
-        var chip = new SidebarMenuSurface(SelectsItems: false, PinnedRoom: 0);
+        var chip = new SidebarMenuSurface(SelectsItems: false);
         var tab = Actions<TabMenuChoice, TabMenuAction>(fixture.Answer(new TabContextMenu(fixture.Workspace, fixture.Window,
             fixture.Space, fixture.Shown, InterfaceLayoutDirection.LeftToRight, Surface: chip)), choice => choice.Action);
-        TabMenuAction[] absent = [TabMenuAction.Pin, TabMenuAction.AddToSelection, TabMenuAction.SelectAllTabs];
+        TabMenuAction[] absent = [TabMenuAction.AddToSelection, TabMenuAction.SelectAllTabs];
         Assert.DoesNotContain(tab, absent.Contains);
-        Assert.Contains(TabMenuAction.PinnedTabsFull, tab);
         Assert.Contains(TabMenuAction.Close, tab);
 
         var folder = Actions<FolderMenuChoice, FolderMenuAction>(fixture.Answer(new FolderContextMenu(fixture.Workspace,
@@ -822,31 +820,6 @@ public sealed class MenuTests {
         FolderMenuAction[] absentFromFolder = [FolderMenuAction.AddToSelection, FolderMenuAction.SelectAllItems];
         Assert.DoesNotContain(folder, absentFromFolder.Contains);
         Assert.Contains(FolderMenuAction.DeleteFolder, folder);
-
-        var pin = Choosable(fixture.Answer(new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space,
-            [fixture.Shown, fixture.Filed], [], new SidebarMenuSurface(PinnedRoom: 1))).Rows).Single(row =>
-                row.Choice is SelectionMenuChoice choice && choice.Action == SelectionMenuAction.Pin);
-        Assert.False(pin.IsEnabled);
-    }
-
-    /// A pin chosen from a menu that was open while its window's last room
-    /// went pins nothing, for one tab as for a selection.
-    [Fact]
-    public void APinChosenAfterTheRoomWentPinsNothing() {
-        using var fixture = MenuFixture.Build();
-        var one = new TabMenuChoice(fixture.Workspace, fixture.Space, fixture.Shown, TabMenuAction.Pin);
-        var several = SelectionRow(fixture, [fixture.Shown, fixture.Filed], [], SelectionMenuAction.Pin);
-        void Choose(MenuChoice choice, int room) =>
-            fixture.Device.Send(new ChooseMenuEntry(choice, fixture.Context(), new SidebarMenuSurface(PinnedRoom: room)));
-        int Pins() => fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs.Count(tab => tab.Placement == TabPlacement.Pinned);
-
-        int before = Pins();
-        Choose(one, room: 0);
-        Choose(several, room: 1);
-        Assert.Equal(before, Pins());
-
-        Choose(several, room: 2);
-        Assert.Equal(before + 2, Pins());
     }
 
     /// A platform that asks its pages itself closes nothing until they agree:

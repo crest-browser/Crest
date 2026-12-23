@@ -29,10 +29,6 @@ final class BrowserStore {
     @ObservationIgnored let passwords: BrowserPasswords
     @ObservationIgnored let linkPreferences: BrowserLinkPreferenceStore
     @ObservationIgnored weak var interactionObserver: (any BrowserStoreInteractionObserving)?
-    /// How many pins the window's layout has room for in the Space it
-    /// shows, or nil where it has room for as many as a Space holds. The
-    /// window's shell answers it from its layout.
-    @ObservationIgnored var pinnedTabsRoom: (@MainActor () -> Int?)?
     @ObservationIgnored weak var tabLinkProvider: (any BrowserTabLinkProviding)?
     @ObservationIgnored weak var tabCopying: (any BrowserTabCopying)?
     /// What offers to take back a clear of a Space's open tabs from this
@@ -118,7 +114,8 @@ final class BrowserStore {
         localSyncErrorDescription = nil
         lastWindow = WindowState(
             id: opening.id, workspaceID: UUID(), shownSpaceID: UUID(), shownTabs: [], splitColumnShares: [], cards: [],
-            unavailableCommands: [], showsSpaceManager: false, cameForTab: false)
+            unavailableCommands: [], showsSpaceManager: false, cameForTab: false,
+            pinnedRoom: TabPlacement.pinnedCapacity)
         lastSelectionScope = BrowserSelectionScope(spaceID: lastWindow.shownSpace, space: nil)
         let workspace = family.register(self)
         do {

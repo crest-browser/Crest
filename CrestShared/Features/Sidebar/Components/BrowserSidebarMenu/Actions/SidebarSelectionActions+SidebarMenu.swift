@@ -36,10 +36,12 @@ extension ReselectSidebarItems {
 }
 
 extension ShowRejectionNotice {
-    /// Says in the selection's message why the core refused a row. A link's
+    /// Says in the selection's message why the core refused a row, and shakes
+    /// pinned tabs that have no room for what it would pin. A link's
     /// refused route is announced on its own, wherever it came from.
     @MainActor func perform(on turn: BrowserSidebarMenuTurn) {
         guard rejection.linkRouteUnavailable == nil else { return }
         turn.browser.tabMultiSelection.message = rejection.placementExplanation
+        turn.browser.shakePins(refusing: rejection)
     }
 }

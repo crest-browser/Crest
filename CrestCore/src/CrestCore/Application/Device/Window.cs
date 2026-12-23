@@ -123,9 +123,10 @@ internal sealed class Window {
     /// What the window shows over `session`, as the platform reads it: what
     /// it chose to show, the cards its content shows for the tab it shows in
     /// each Space, or will show on entering one, and the commands it cannot
-    /// run now. A window over a private workspace keeps nothing, which its
+    /// run now, and what is left of the `pinCapacity` places its layout has for
+    /// pinned tabs. A window over a private workspace keeps nothing, which its
     /// commands read.
-    public WindowState State(SessionState session, bool isPrivate) {
+    public WindowState State(SessionState session, bool isPrivate, int pinCapacity) {
         ArgumentNullException.ThrowIfNull(session);
         IReadOnlyList<ShownCards> cards = [.. session.Spaces.OrderBy(candidate => candidate.Id).Select(session.Viewed)
             .Select(candidate => Entered(candidate) is { } tabId ? Published(candidate, tabId) : null)
@@ -135,7 +136,8 @@ internal sealed class Window {
             [.. tabs.OrderBy(entry => entry.Key).Select(entry => new ShownTab(entry.Key, entry.Value))],
             [.. shares.OrderBy(entry => entry.Key).Select(entry => new SplitColumnShares(entry.Key, entry.Value))],
             cards, [.. BrowserCommand.All.Where(command => !command.IsAvailable(facts))], ShowsSpaceManager,
-            cameFor is not null && cameFor == Tab(ShownSpaceId));
+            cameFor is not null && cameFor == Tab(ShownSpaceId),
+            new PinRoom(session.ViewedSpace(ShownSpaceId)?.Tabs.Count(tab => tab.IsPinned) ?? 0, pinCapacity).Left);
     }
 
     /// What the window shows over `session`, as commands judge availability.

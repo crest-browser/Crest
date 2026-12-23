@@ -152,6 +152,12 @@ private struct BrowserRootChromeObserver: ViewModifier {
                 model.restoreSidebarWidth(CGFloat(width))
                 persistSidebarWidth(width)
             }
+            .onChange(of: BrowserLayoutGrid.spacedGap) {
+                model.reportRoom()
+            }
+            .onChange(of: LayoutPinRows.current, initial: true) {
+                model.reportRoom()
+            }
             .onChange(of: model.chrome.columnVisibility) {
                 model.columnVisibilityChanged(reduceMotion: reduceMotion)
             }

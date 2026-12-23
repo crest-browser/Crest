@@ -53,4 +53,11 @@ struct BrowserSidebarReorderContext {
     func commit(_ drop: BrowserSidebarReorderDrop) -> BrowserSidebarDropReceipt? {
         BrowserSidebarDropCommit(browser: browser).commit(drop)
     }
+
+    /// Shakes the pinned tabs that have no room for the lift released over
+    /// them, which the core refused as it aimed there.
+    func shakeFullPins() {
+        guard let landing = state.picture.resolvedTarget?.insertion else { return }
+        browser.shakePins(refusing: state.picture.carry?.refusal, in: browser.spaceModel(landing.spaceID))
+    }
 }

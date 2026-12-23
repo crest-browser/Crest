@@ -44,6 +44,11 @@ internal sealed class TabMenuSubject {
     /// none when it draws the tab on its own.
     internal IReadOnlyList<Guid> SplitMembers => Scope.Space.SplitRowContaining(Tab.Id)?.Members ?? [];
 
+    /// Whether another tab may be pinned beside those of the Space, in the
+    /// window that asked.
+    internal bool HasRoomToPin =>
+        Scope.App.Device.RoomForPins(WorkspaceId, WindowId, Scope.Space.Tabs.Count(tab => tab.IsPinned)).Holds(1);
+
     /// The tab as a selection of itself, as the intents that act on picks
     /// take it.
     internal TabSelection Selection => new([Tab.Id], [], [Tab.Id]);

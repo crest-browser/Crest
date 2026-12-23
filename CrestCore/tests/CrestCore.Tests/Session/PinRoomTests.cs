@@ -26,13 +26,18 @@ public sealed class PinRoomTests {
 
     /// Sizes the layout's Pinned Tabs as one row, or lets them grow with what
     /// the Space pins.
-    private static void SizePins(TestDevice device, bool grows) {
+    private static IReadOnlyList<Change> SizePins(TestDevice device, bool grows) {
         var shown = Layout(device.Send(new AdoptDeviceLayout()));
         var pins = shown.Pieces().Single(piece => piece.Kind == LayoutPieceKind.PinnedTabs);
-        device.Send(new ChangeDeviceLayout(new SizeLayoutPiece(pins.Id, Units: 1, grows, pins.Breadth, pins.Lead), Sizes, shown.Revision));
+        return device.Send(new ChangeDeviceLayout(new SizeLayoutPiece(pins.Id, Units: 1, grows, pins.Breadth, pins.Lead), Sizes, shown.Revision));
     }
 
-    private static void AssertFull(int capacity, Rejection? refusal) => Assert.Equal(capacity, Assert.IsType<PinnedTabsFull>(refusal).Capacity);
+    private static void AssertFull(int capacity, Rejection? refusal) =>
+        Assert.Equal(new PinnedTabsFull(capacity, InLayout: capacity < TabPlacement.PinnedCapacity), refusal);
+
+    /// How many more pins the last of `changes` that tells of `window` says fit.
+    private static int RoomTold(IReadOnlyList<Change> changes, Guid window) =>
+        changes.OfType<WindowChanged>().Last(change => change.Window.Id == window).Window.PinnedRoom;
 
     #endregion
 
@@ -43,6 +48,7 @@ public sealed class PinRoomTests {
         var window = device.Open(f.Space, (f.Space, f.Open));
         var unreported = device.Open(f.Space, (f.Space, f.Open));
         SizePins(device, grows: false);
+        Assert.Equal(Room - 1, RoomTold(device.Send(new ReportWindowRoom(window, Sizes)), window));
         Assert.Empty(device.Send(new ReportWindowRoom(window, Sizes)));
         Rejection? Refusal(SessionIntent intent) => device.Query(new CanSend(intent)).Refusal;
         TogglePin Toggling(Guid? asking) => new(device.Workspace, f.Space, f.Last, asking);
@@ -56,12 +62,15 @@ public sealed class PinRoomTests {
 
         CommandContext Asking(Guid asking) => new(asking, PageId: null, InterfaceLayoutDirection.LeftToRight);
         MenuActionRow PinRow(Guid asking) => device.Query(new TabContextMenu(device.Workspace, asking, f.Space, f.Last, InterfaceLayoutDirection.LeftToRight))
-            .Rows.OfType<MenuActionRow>().Single(row => row.Choice is TabMenuChoice choice && choice.Action == TabMenuAction.Pin);
+            .Rows.OfType<MenuActionRow>().Single(row => row.Choice is TabMenuChoice choice && (choice.Action == TabMenuAction.Pin || choice.Action == TabMenuAction.PinnedTabsFull));
+        TabMenuAction PinAction(Guid asking) => Assert.IsType<TabMenuChoice>(PinRow(asking).Choice).Action;
 
         // The Space pins one tab. A selection is refused whole when only part of it fits.
         AssertFull(Room, Refusal(Filing(window, f.Saved, f.Open, f.Last, f.Filed)));
         device.Send(Filing(window, f.Saved, f.Open));
-        device.Send(Moving(f.Filed, null, window));
+        Assert.Equal(TabMenuAction.Pin, PinAction(window));
+        var offered = PinRow(window).Choice;
+        Assert.Equal(0, RoomTold(device.Send(Moving(f.Filed, null, window)), window));
         foreach (var showing in new[] { window, unreported }) device.Send(new ShowTab(showing, f.Space, f.Last));
         var full = device.Authority.Current;
 
@@ -71,7 +80,9 @@ public sealed class PinRoomTests {
             .OfType<PlatformActionRequested>());
         AssertFull(Room, Assert.IsType<ShowRejectionNotice>(notice.Action).Rejection);
         Assert.False(PinRow(window).IsEnabled);
-        device.Send(new ChooseMenuEntry(PinRow(window).Choice, Asking(window)));
+        Assert.Equal(TabMenuAction.PinnedTabsFull, PinAction(window));
+        // The row a menu showed before the room went pins nothing either.
+        foreach (var chosen in new[] { offered, PinRow(window).Choice }) device.Send(new ChooseMenuEntry(chosen, Asking(window)));
         Assert.Same(full, device.Authority.Current);
 
         // Only the Space's own limit holds for the others.
@@ -79,6 +90,7 @@ public sealed class PinRoomTests {
             Filing(unreported, f.Last), Opening(unreported), Dropping(unreported) })
             Assert.Null(Refusal(pinning));
         Assert.True(PinRow(unreported).IsEnabled);
+        Assert.Equal(TabMenuAction.Pin, PinAction(unreported));
 
         // Pins beyond the room stay, move among themselves and leave.
         device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabPinned, Asking(unreported)));
@@ -118,6 +130,23 @@ public sealed class PinRoomTests {
     }
 
     [Fact]
+    public void ADropIntoAnotherSpaceTheWindowPresentsTakesTheRoomOfItsLayout() {
+        var f = new BatchSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Other, (f.Other, f.Resident));
+        SizePins(device, grows: false);
+        device.Send(new ReportWindowRoom(window, Sizes));
+        foreach (var tab in new[] { f.Saved, f.Open, f.Filed }) device.Send(new TogglePin(device.Workspace, f.Space, tab, window));
+        device.Send(new PresentSpaceManager(window, Shows: true));
+        FileTabsInSpace Dropping(TabPlacement placement) => new(device.Workspace, window, f.Other, Picking(f.Resident), f.Space, placement,
+            FolderId: null, BeforeTabId: null, BeforeFolderId: null);
+        AssertFull(Room, device.Query(new CanSend(Dropping(TabPlacement.Pinned))).Refusal);
+        Assert.Null(device.Query(new CanSend(Dropping(TabPlacement.Current))).Refusal);
+        device.Send(new TogglePin(device.Workspace, f.Space, f.Filed, window));
+        Assert.Null(device.Query(new CanSend(Dropping(TabPlacement.Pinned))).Refusal);
+    }
+
+    [Fact]
     public void AChangedLayoutChangesTheRoomWithoutANewReport() {
         var f = new BatchSpace();
         using var device = new TestDevice(f.Session);
@@ -128,9 +157,9 @@ public sealed class PinRoomTests {
         foreach (var tab in new[] { f.Saved, f.Open, f.Filed }) device.Send(Pinning(tab));
         Assert.Null(device.Query(new CanSend(Pinning(f.Last))).Refusal);
 
-        SizePins(device, grows: false);
+        Assert.Equal(0, RoomTold(SizePins(device, grows: false), window));
         AssertFull(Room, device.Query(new CanSend(Pinning(f.Last))).Refusal);
-        SizePins(device, grows: true);
+        Assert.Equal(TabPlacement.PinnedCapacity - Room, RoomTold(SizePins(device, grows: true), window));
         Assert.Null(device.Query(new CanSend(Pinning(f.Last))).Refusal);
         SizePins(device, grows: false);
         AssertFull(Room, device.Query(new CanSend(Pinning(f.Last))).Refusal);

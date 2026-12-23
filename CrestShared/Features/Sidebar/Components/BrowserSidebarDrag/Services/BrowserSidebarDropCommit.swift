@@ -36,21 +36,17 @@ struct BrowserSidebarDropCommit {
         if let id = place.receivingSpaceID, receiving == nil || !browser.presentsSpace(id) { return nil }
         let destination = place.followedSpaceID.flatMap { browser.spaceModel($0) }
         if place.followedSpaceID != nil, destination == nil { return nil }
-        // Pinned Tabs with no room for the tabs the lift would pin there
-        // shakes and takes none.
-        if let pinnedID = place.pinnedSpaceID(liftedIn: space.id), let pinning = browser.spaceModel(pinnedID) {
-            let pins = plan.selection.tabIDs.filter { pinning.shownTab($0)?.placement != .pinned }.count
-            if browser.refusesPin(adding: pins, in: pinning) { return nil }
-        }
         let intent = PlaceSidebarLift(
             workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: space.id,
             selection: plan.selection, destination: place)
         let sources = BrowserTabCopySources(space)
+        let landed = receiving ?? destination ?? space
         let changes: [Change]
         do {
             changes = try browser.family.commit(intent, from: browser)
         } catch {
             browser.tabMultiSelection.message = error.placementExplanation
+            browser.shakePins(refusing: error, in: landed)
             return nil
         }
         let copies = changes.compactMap(\.tabCopied).filter { $0.workspaceID == browser.family.workspaceID }
@@ -58,7 +54,6 @@ struct BrowserSidebarDropCommit {
         if plan.selectionRevision == browser.tabMultiSelection.interactionRevision {
             reselect(after: drop, leavesSpace: receiving != nil || destination != nil, copies: copies)
         }
-        let landed = receiving ?? destination ?? space
         return BrowserSidebarDropReceipt(
             assignment: BrowserSpaceRuntimeAssignment(space: landed),
             rows: landedRows(for: item, at: place, in: landed, copies: copies)

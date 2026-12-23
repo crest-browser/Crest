@@ -100,7 +100,11 @@ final class BrowserRootModel {
     var chromeOwnsFocus: Bool {
         !isWindowFocused || isAddressEditing || chrome.isCommandPalettePresented
     }
-    var sidebarWidthTransaction: BrowserSidebarWidthTransaction
+    var sidebarWidthTransaction: BrowserSidebarWidthTransaction {
+        didSet {
+            if oldValue.persistedWidth != sidebarWidthTransaction.persistedWidth { reportRoom() }
+        }
+    }
     /// How many times a drag met the sidebar's floor; each shakes the
     /// sidebar once.
     var sidebarFloorHits = 0
@@ -145,12 +149,6 @@ final class BrowserRootModel {
         registerForNotices()
         browser.clearUndo = self
         layoutSwipe.connect(chrome.spacePagerPresentation) { [weak browser] in browser?.shownSpace?.id }
-        // The window's layout says how many pins it has room for.
-        browser.pinnedTabsRoom = { [weak self] in
-            guard let self, let layout = browser.core.state.deviceLayout else { return nil }
-            return try? browser.core.query(
-                CountPinsHeld(layout: layout, facts: .current(sidebarWidth: sidebarWidth)))
-        }
     }
 
     private func registerForNotices() {

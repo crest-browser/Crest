@@ -100,13 +100,20 @@ final class WindowStateModel: ObservedModel, Identifiable {
         set { publish(newValue, into: \.cameForTabStorage, as: \.cameForTab) }
     }
     @ObservationIgnored private var cameForTabStorage: Bool
+    /// How many more tabs may be pinned in the Space the window shows, as its
+    /// layout has room for them: none or less while its pinned tabs are full.
+    private(set) var pinnedRoom: Int {
+        get { observed(\.pinnedRoomStorage, as: \.pinnedRoom) }
+        set { publish(newValue, into: \.pinnedRoomStorage, as: \.pinnedRoom) }
+    }
+    @ObservationIgnored private var pinnedRoomStorage: Int
 
     var value: WindowState {
         WindowState(
             id: id, workspaceID: workspaceID, shownSpaceID: shownSpaceID, shownTabs: shownTabs,
             splitColumnShares: splitColumnShares, cards: cards,
             unavailableCommands: BrowserCommand.all.filter(unavailableCommands.members.contains),
-            showsSpaceManager: showsSpaceManager, cameForTab: cameForTab)
+            showsSpaceManager: showsSpaceManager, cameForTab: cameForTab, pinnedRoom: pinnedRoom)
     }
 
     // MARK: - Initializers
@@ -122,6 +129,7 @@ final class WindowStateModel: ObservedModel, Identifiable {
         unavailableCommands = ObservedSet(Set(value.unavailableCommands))
         showsSpaceManagerStorage = value.showsSpaceManager
         cameForTabStorage = value.cameForTab
+        pinnedRoomStorage = value.pinnedRoom
     }
 
     // MARK: - Actions - Reading
@@ -172,6 +180,7 @@ final class WindowStateModel: ObservedModel, Identifiable {
         shownTabIDs.replace(with: Set(value.shownTabs.compactMap(\.tabID)))
         unavailableCommands.replace(with: Set(value.unavailableCommands))
         showsSpaceManager = value.showsSpaceManager
+        pinnedRoom = value.pinnedRoom
         // Store the whole record before announcing any scoped presentation.
         // A reader notified of one Space can already read the others' values.
         for (spaceID, presentation) in spacePresentations {

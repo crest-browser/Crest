@@ -8,12 +8,12 @@ public sealed partial class TabMenuAction {
     #region Static Variables
 
     public static readonly TabMenuAction Pin = Moving(name: "pin", MenuLabel.PinTab, symbol: "pin", TabPlacement.Pinned,
-        offers: subject => subject.Tab.Placement != TabPlacement.Pinned && subject.Surface.HasRoom(1));
+        offers: subject => subject.Tab.Placement != TabPlacement.Pinned && subject.HasRoomToPin);
 
-    /// Takes Pin's place, dimmed, while the window has no room for another
-    /// pinned tab.
+    /// Takes Pin's place, dimmed, while the Space, or the window's layout, has
+    /// no room for another pinned tab.
     public static readonly TabMenuAction PinnedTabsFull = new(name: "pinnedTabsFull", MenuLabel.PinnedTabsIsFull, symbol: "pin",
-        offers: subject => subject.Tab.Placement != TabPlacement.Pinned && !subject.Surface.HasRoom(1), allows: _ => false,
+        offers: subject => subject.Tab.Placement != TabPlacement.Pinned && !subject.HasRoomToPin, allows: _ => false,
         perform: (_, _) => { });
 
     /// Moves a pinned tab to the open tabs, as Pin or Unpin Tab does.

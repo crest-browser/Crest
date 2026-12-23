@@ -34,9 +34,7 @@ public sealed partial class SelectionMenuAction {
         TabPlacement.Current, offers: subject => HoldsTabsAlone(subject) && subject.AllIn(TabPlacement.Pinned));
 
     public static readonly SelectionMenuAction Pin = Filing(name: "pin", MenuLabel.PinTabs, symbol: "pin", TabPlacement.Pinned,
-        offers: subject => HoldsTabsAlone(subject) && !subject.AllIn(TabPlacement.Pinned),
-        enables: subject => subject.Surface.HasRoom(
-            subject.Selected.Members.Count(member => member.Placement != TabPlacement.Pinned)));
+        offers: subject => HoldsTabsAlone(subject) && !subject.AllIn(TabPlacement.Pinned));
 
     public static readonly SelectionMenuAction Unsave = Filing(name: "unsave", MenuLabel.UnsaveTabs, symbol: "bookmark.slash",
         TabPlacement.Current,

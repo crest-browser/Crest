@@ -544,7 +544,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// tabs have no room for it, so the command to pin it says so.
     var pinsAreFullForShownTab: Bool {
         guard let tab = browser.shownTab, tab.placement != .pinned else { return false }
-        return browser.pinnedTabsAreFull()
+        return browser.windowModel.map { $0.pinnedRoom < 1 } == true
     }
 
     /// Pins or unpins the tab this window shows, and tells the person why

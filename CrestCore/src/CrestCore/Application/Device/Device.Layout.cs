@@ -42,11 +42,10 @@ internal sealed partial class Device {
 
     /// Runs one layout intent, publishing what it changed: the layout, then
     /// each window that would enter a Space on another tab, now that the
-    /// Space's title came or went.
+    /// Space's title came or went, or has another room for pinned tabs.
     public void Handle(DeviceLayoutIntent intent, CoreTurn turn) {
-        var showedTitle = Layout.ShowsSpaceTitle;
         intent.Apply(this, turn);
-        if (Layout.ShowsSpaceTitle != showedTitle) PublishWindows(turn.Changes);
+        PublishWindows(turn.Changes);
     }
 
     /// Keeps `candidate` as the person's layout when the device holds

@@ -137,12 +137,6 @@ struct PinnedTabGridContent: View {
         value.tabScale = tabScale
         value.tileHeight = BrowserSidebarDensity(tabScale).pinHeight(touch: capabilities.supportsTouch)
         value.tileSpacing = BrowserSidebarDensity.current.pinSpacing
-        // A piece with no room for another pin opens no place for a tab
-        // carried from elsewhere; dropped there, it is refused.
-        let carriesPin = value.liftedID.map(ids.contains) ?? false
-        if value.insertionIndex != nil, !carriesPin, browser?.pinnedTabsAreFull(in: grid.context?.space) == true {
-            value.insertionIndex = nil
-        }
         return arrangement.arranging(value)
     }
 

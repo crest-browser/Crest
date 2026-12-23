@@ -38,16 +38,16 @@ struct BrowserSidebarMenuHost {
 
     /// What the core leaves out or dims because this surface can't do it.
     var surface: SidebarMenuSurface {
-        SidebarMenuSurface(
-            selectsItems: allowsMultiSelection, pinnedRoom: context.browser.pinnedTabsRoom(in: context.space))
+        SidebarMenuSurface(selectsItems: allowsMultiSelection, pinnedRoom: nil)
     }
 
     /// The menu of `subject`, or of the window's selection while it holds it.
-    /// The core's answer is a value, so the menu observes the session and the
-    /// pages it was made from.
+    /// The core's answer is a value, so the menu observes the session, the
+    /// window's room for pins and the pages it was made from.
     func rows(for subject: BrowserSidebarMenuSubject) -> [MenuRow] {
         let browser = context.browser
         _ = browser.sessionRevision
+        _ = browser.windowModel?.pinnedRoom
         _ = context.pageAccess.residencyRevision()
         guard allowsMultiSelection, browser.selectedSpaceID == assignment.spaceID,
             let item = subject.item, let picks = BrowserSidebarSelection.picks(for: item, in: browser)

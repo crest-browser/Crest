@@ -124,12 +124,15 @@ internal sealed partial class Device {
     /// window last reported. One that reported none, or is not open, has room
     /// for every pin a Space may hold.
     internal PinRoom RoomForPins(Guid workspaceId, Guid? windowId, int held) {
-        lock (gate) {
-            var sizes = windowId is { } id && open.TryGetValue(id, out var window) && window.WorkspaceId == workspaceId
-                ? window.RoomFacts : null;
-            return new(held, sizes is null ? TabPlacement.PinnedCapacity : ShownLayout().PinsHeld(sizes));
-        }
+        lock (gate)
+            return new(held, windowId is { } id && open.TryGetValue(id, out var window) && window.WorkspaceId == workspaceId
+                ? PinCapacity(window) : TabPlacement.PinnedCapacity);
     }
+
+    /// How many pinned tabs the layout has places for in `window`, at the
+    /// sizes it last reported. The caller holds the device lock.
+    private int PinCapacity(Window window) =>
+        window.RoomFacts is { } sizes ? ShownLayout().PinsHeld(sizes) : TabPlacement.PinnedCapacity;
 
     /// Whether this is the only full browsing window. The Getting Started
     /// guide uses a window in its practice workspace for the in-tab exercise.

@@ -106,16 +106,13 @@ public sealed partial class SelectionMenuAction {
 
 
     /// A row that commits the intent `intent` makes and then has the window
-    /// select what `reselection` leaves, enabled when `enables` holds and the
-    /// session would take the intent. It does nothing once `enables` no longer
-    /// holds.
+    /// select what `reselection` leaves, enabled when the session would take the
+    /// intent.
     private static SelectionMenuAction Committing(string name, MenuLabel label, string symbol,
         Func<SelectionMenuSubject, SessionIntent> intent, SidebarReselection reselection,
-        Func<SelectionMenuSubject, bool> offers, bool isDestructive = false, bool hasShortcut = false,
-        Func<SelectionMenuSubject, bool>? enables = null) =>
-        new(name, label, symbol, offers, subject => enables?.Invoke(subject) != false && subject.Scope.Allows(intent(subject)),
+        Func<SelectionMenuSubject, bool> offers, bool isDestructive = false, bool hasShortcut = false) =>
+        new(name, label, symbol, offers, subject => subject.Scope.Allows(intent(subject)),
             (subject, turn) => {
-                if (enables?.Invoke(subject) == false) return;
                 var before = turn.Mark();
                 if (turn.TryCommit(intent(subject), announces: true)) reselection.Apply(turn, subject, before);
             },
@@ -124,10 +121,10 @@ public sealed partial class SelectionMenuAction {
     /// A row that files the picks at the top level of `placement`'s section,
     /// keeping them selected.
     private static SelectionMenuAction Filing(string name, MenuLabel label, string symbol, TabPlacement placement,
-        Func<SelectionMenuSubject, bool> offers, Func<SelectionMenuSubject, bool>? enables = null) => Committing(name, label, symbol,
+        Func<SelectionMenuSubject, bool> offers) => Committing(name, label, symbol,
         subject => new FileTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Selection, placement,
             FolderId: null, BeforeTabId: null, BeforeFolderId: null, LeavesSplits: false),
-        SidebarReselection.Items, offers, enables: enables);
+        SidebarReselection.Items, offers);
 
     /// A row that files the picks into a new folder of `kind` at the top
     /// level of `placement`'s section, keeps them selected, opens the saved

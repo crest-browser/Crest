@@ -5,36 +5,26 @@ import Foundation
 extension BrowserStore {
     /// Pins a tab of the Space this window shows, or returns a pinned one to
     /// the open tabs, as the core places each. Answers whether it moved, and
-    /// throws the rule that refused it, such as a full pinned section.
+    /// throws the rule that refused it, such as full pinned tabs, which shake.
     @discardableResult
     func togglePin(_ id: UUID) throws(Rejection) -> Bool {
         guard let space = shownSpace else { return false }
-        if space.shownTab(id)?.placement != .pinned, refusesPin() { return false }
-        try family.commit(
-            TogglePin(workspaceID: family.workspaceID, spaceID: space.id, tabID: id, windowID: windowID), from: self)
+        do throws(Rejection) {
+            try family.commit(
+                TogglePin(workspaceID: family.workspaceID, spaceID: space.id, tabID: id, windowID: windowID),
+                from: self)
+        } catch {
+            shakePins(refusing: error, in: space)
+            throw error
+        }
         return true
     }
 
-    /// Whether the window's pinned tabs have no room for `count` more in
-    /// `space`, or the Space it shows, as its layout holds them.
-    func pinnedTabsAreFull(adding count: Int = 1, in space: SpaceModel? = nil) -> Bool {
-        guard count > 0, let space = space ?? shownSpace, let room = pinnedTabsRoom(in: space) else { return false }
-        return count > room
-    }
-
-    /// How many more pins `space` has room for in the window's layout, or nil
-    /// where the layout sets no limit.
-    func pinnedTabsRoom(in space: SpaceModel) -> Int? {
-        pinnedTabsRoom?().map { $0 - space.shownPins.count }
-    }
-
-    /// Refuses `count` more pins in `space`, or the Space the window shows,
-    /// where the window has no room for them, shaking the pins it has, as a
-    /// full piece does. Answers whether it refused.
-    func refusesPin(adding count: Int = 1, in space: SpaceModel? = nil) -> Bool {
-        guard pinnedTabsAreFull(adding: count, in: space) else { return false }
-        tabMultiSelection.shake(pins: (space ?? shownSpace)?.shownPins.map(\.id) ?? [])
-        return true
+    /// Shakes the pins of `space`, or of the Space the window shows, where
+    /// `refusal` says they have no room for one more, as a full piece does.
+    func shakePins(refusing refusal: Rejection?, in space: SpaceModel? = nil) {
+        guard refusal?.pinnedTabsFull != nil, let space = space ?? shownSpace else { return }
+        tabMultiSelection.shake(pins: space.shownPins.map(\.id))
     }
 
     @discardableResult
@@ -90,8 +80,6 @@ extension BrowserStore {
         folderID: UUID?,
         before destinationTabID: UUID?
     ) -> Bool {
-        let isPinned = source == destination && spaceModel(matching: source)?.shownTab(id)?.placement == .pinned
-        if placement == .pinned, !isPinned, destination.spaceID == shownSpace?.id, refusesPin() { return false }
         if source == destination, let placement {
             // The core takes a tab out of its split for a section that keeps none.
             return moveSessionTab(id, in: source.spaceID, to: placement, folderID: folderID, before: destinationTabID)

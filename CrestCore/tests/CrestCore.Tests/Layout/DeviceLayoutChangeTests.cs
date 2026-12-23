@@ -265,20 +265,6 @@ public sealed class DeviceLayoutChangeTests {
     }
 
     [Fact]
-    public void TodaysLayoutHoldsEveryPinAndACustomizedOneAsManyAsItsPiece() {
-        using var directory = new StorageDirectory();
-        var (app, _, _) = DeviceApp(directory);
-        using var disposal = app;
-        var shown = Layout(app.Send(new AdoptDeviceLayout()));
-        Assert.Equal(TabPlacement.PinnedCapacity, app.Query(new CountPinsHeld(shown, LayoutFacts)));
-        var pins = Piece(shown, LayoutPieceKind.PinnedTabs);
-        var customized = Changed(app, shown, new SizeLayoutPiece(pins.Id, Units: 1, Grows: false, pins.Breadth, pins.Lead));
-        Assert.Equal(4, app.Query(new CountPinsHeld(customized, LayoutFacts)));
-        var growing = Changed(app, customized, new SizeLayoutPiece(pins.Id, Units: 1, Grows: true, pins.Breadth, pins.Lead));
-        Assert.Equal(TabPlacement.PinnedCapacity, app.Query(new CountPinsHeld(growing, LayoutFacts)));
-    }
-
-    [Fact]
     public void TheSidebarIsTheSideWithTheOpenTabsEvenInOneOfItsRows() {
         using var app = new CrestCore.Application.CrestApp();
         var adopted = Layout(app.Send(new AdoptDeviceLayout()));

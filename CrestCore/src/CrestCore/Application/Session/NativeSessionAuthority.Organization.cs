@@ -57,7 +57,7 @@ public sealed partial class NativeSessionAuthority {
     internal void RequirePinRoom(Guid? windowId, int held, BrowserTabCollection edited) {
         int more = edited.PinnedCount - held;
         if (more <= 0 || device?.RoomForPins(workspaceId, windowId, held) is not { } room || room.Holds(more)) return;
-        throw new Rejected(new PinnedTabsFull(room.Capacity));
+        throw new Rejected(new PinnedTabsFull(room.Capacity, InLayout: true));
     }
 
     #endregion
