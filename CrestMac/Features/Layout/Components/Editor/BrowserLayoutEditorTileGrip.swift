@@ -4,7 +4,7 @@ import SwiftUI
 /// The pointer over a tile of the editor's tray, taken in AppKit, as the
 /// canvas takes it over a piece: a press that moves picks a new piece of what
 /// the tile shows up into the editor, where the session follows it to the
-/// release, and a click does what the tile says.
+/// release, and a click let go over the tile does what the tile says.
 struct BrowserLayoutEditorTileGrip: NSViewRepresentable {
     // MARK: - Types
 
@@ -70,7 +70,7 @@ struct BrowserLayoutEditorTileGrip: NSViewRepresentable {
 
         override func mouseUp(with event: NSEvent) {
             defer { press = nil }
-            guard press != nil else { return }
+            guard press != nil, bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
             click?()
         }
     }

@@ -42,7 +42,7 @@ import SwiftUI
         self.init(
             title: title, help: commands.help(for: running, titled: title),
             symbol: running == command ? context.plan.symbol(of: part) : running.symbol,
-            isEnabled: actions.canPerform(running), isOn: actions.isOn(running) == true
+            isEnabled: Self.isReady(command, in: context, for: actions), isOn: actions.isOn(running) == true
         ) {
             // The share sheet comes out of the button where it stands.
             if command == .sharePage {

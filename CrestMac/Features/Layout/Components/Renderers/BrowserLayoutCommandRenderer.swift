@@ -47,7 +47,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
             button()
                 .disabled(
                     windowCommands.map { !BrowserLayoutCommandAction.isReady(command, in: context, for: $0.actions) }
-                        ?? false)
+                        ?? true)
         }
     }
 
@@ -87,9 +87,14 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         }
     }
 
-    /// Back or Forward, with the page's history behind it.
-    func historyStep(_ command: BrowserCommand) -> some View {
-        live(command) { historyControl(command == .forward ? .forward : .back, help: action(for: command).help) }
+    /// Back or Forward, with the page's history behind it. The control dims
+    /// its own glyph, so the menu still opens where there is no page to go to.
+    @ViewBuilder func historyStep(_ command: BrowserCommand) -> some View {
+        if context.isInEditor {
+            controlPicture(glyphSize: nil)
+        } else {
+            historyControl(command == .forward ? .forward : .back, help: action(for: command).help)
+        }
     }
 
     /// Reload, or Stop while the page loads, with a local page's menu beside
@@ -155,12 +160,17 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
             action: action.perform
         )
         .symbolVariant(action.isOn ? .fill : .none)
-        .disabled(!action.isEnabled)
     }
 
+    /// Works the page the page commands act on: a Peek open over the shown
+    /// tab, or else the tab, which the pool brings back when its page went.
     private var navigationPort: BrowserSidebarNavigationPort {
-        BrowserSidebarNavigationPort(
-            pages: model.pages, browser: model.browser, showHistory: { model.chrome.presentUtility(.history) })
+        let pages = model.pages
+        let showHistory = { model.chrome.presentUtility(.history) }
+        guard pages.peekPage == nil else {
+            return BrowserSidebarNavigationPort(page: { pages.peekPage }, showHistory: showHistory)
+        }
+        return BrowserSidebarNavigationPort(pages: pages, browser: model.browser, showHistory: showHistory)
     }
 
     private var metrics: BrowserSidebarNavigationControlMetrics {
@@ -175,7 +185,8 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
     }
 
-    /// Whether the shown page is a local one, whose reload offers a menu.
+    /// Whether the page Reload acts on is a local one, whose reload offers a
+    /// menu.
     private var isDeveloperMode: Bool {
         navigationPort.activeURL()?.isLocalDevelopmentAddress == true
     }

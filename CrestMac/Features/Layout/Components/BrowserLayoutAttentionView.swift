@@ -49,6 +49,17 @@ final class BrowserLayoutAttentionView: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+    /// AppKit says nothing of a pointer that rested here before the run did,
+    /// only of its leaving, so the view looks for one, unless another window
+    /// lies between.
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        guard !holdsPointer, containsPointer, let window,
+            NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) == window.windowNumber
+        else { return }
+        holdsPointer = true
+    }
+
     override func mouseEntered(with event: NSEvent) {
         if event.trackingArea === rest { holdsPointer = true }
     }
