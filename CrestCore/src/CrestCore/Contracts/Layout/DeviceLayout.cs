@@ -242,20 +242,27 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
 
     /// The layout as a window draws it: without the groups that hold nothing,
     /// which take no room there, the rows that hold nothing else, or an edge
-    /// that holds nothing but those. An edge a corner's own pieces stand by
-    /// stays open for them.
+    /// that holds nothing but those. A corner of its own that holds nothing
+    /// else goes back to its side. An edge a corner's own pieces stand by stays
+    /// open for them.
     internal DeviceLayout InWindow() {
         if (!Pieces().Any(piece => piece.HoldsNothing)) return this;
         var layout = Revising(piece => piece.HoldsNothing ? null : piece);
-        return (layout with { Regions = [.. Regions.Select(region => layout.InWindow(region))] }).Pruned();
+        return (layout with {
+            Regions = [.. Regions.Select(region => layout.InWindow(region))],
+            Corners = [.. layout.Corners.Where(corner => !HoldsOnlyEmptyGroups(Corner(corner.Corner).Items))]
+        }).Pruned();
     }
+
+    /// Whether `items` are groups that hold nothing, and at least one.
+    private static bool HoldsOnlyEmptyGroups(IReadOnlyList<LayoutItem> items) =>
+        items.Count > 0 && items.All(item => item is LayoutPiece { HoldsNothing: true });
 
     /// The edge `was`, which this layout has without the groups that hold
     /// nothing, without the rows they leave empty.
     private LayoutRegion InWindow(LayoutRegion was) {
         var region = Region(was.Edge);
-        var emptied = was.Items.OfType<LayoutRow>().Where(row => row.Items.Count > 0 && row.Items.All(item => item is LayoutPiece { HoldsNothing: true }))
-            .Select(row => row.Id).ToHashSet();
+        var emptied = was.Items.OfType<LayoutRow>().Where(row => HoldsOnlyEmptyGroups(row.Items)).Select(row => row.Id).ToHashSet();
         if (emptied.Count == 0) return region;
         var left = region.Items.Where(item => !emptied.Contains(item.Id)).ToList();
         if (left.Count > 0) return region with { Items = left };
