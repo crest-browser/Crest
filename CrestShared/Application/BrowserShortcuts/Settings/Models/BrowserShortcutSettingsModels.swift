@@ -1,8 +1,8 @@
 struct BrowserShortcutCommandGroup: Equatable, Identifiable, Sendable {
-    let section: ShortcutSection
+    let section: CommandSection
     let commands: [BrowserCommand]
 
-    var id: ShortcutSection { section }
+    var id: CommandSection { section }
 }
 
 struct BrowserShortcutPendingConflict: Equatable, Sendable {

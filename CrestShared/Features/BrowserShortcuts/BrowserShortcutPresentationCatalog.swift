@@ -139,7 +139,7 @@ extension ShortcutModifiers {
     }
 }
 
-extension ShortcutSection {
+extension CommandSection {
     /// The title in `locale`, for text composed around it.
     func title(locale: Locale = .current) -> String {
         BrowserShortcutLocalization.string(self.title, locale: locale)

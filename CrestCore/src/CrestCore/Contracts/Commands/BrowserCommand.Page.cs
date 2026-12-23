@@ -1,0 +1,113 @@
+using static CrestCore.Contracts.ShortcutModifiers;
+
+namespace CrestCore.Contracts;
+
+public sealed partial class BrowserCommand {
+    #region Static Variables
+
+    public static readonly BrowserCommand FindInPage = new(Kinds.FindInPage, name: "findInPage", CommandSection.Page,
+        title: "Find in Page", symbol: "text.magnifyingglass", shortcuts: Everywhere(Character("f", Command)),
+        whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
+        availableWhen: (_, page) => page is null || page.CanSearchUtility || page.HasDocument,
+        perform: run => {
+            if (run.PageAllows(facts => facts.CanSearchUtility, defaultWhenAbsent: false)) {
+                run.Request(new PresentFindInPage(run.CommandPageId));
+                return;
+            }
+            if (run.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.Find))
+                run.Request(new PresentFindInPage(page.Id));
+        });
+
+    // The Mac steps through matches from its menus, and Windows with F3, as its
+    // browsers do; iPad has neither. The Mac's came after people could
+    // customize, so they yield to keys someone already chose.
+    public static readonly BrowserCommand FindNext = new(Kinds.FindNext, name: "findNext", CommandSection.Page,
+        title: "Find Next", symbol: "chevron.down", searchTerms: "next match search again",
+        shortcuts: [
+            new(DevicePlatform.Desktop, Character("g", Command), YieldsToOverrides: true),
+            new(DevicePlatform.Windows, Special(ShortcutSpecialKey.F3, ShortcutModifiers.None), YieldsToOverrides: false)
+        ],
+        availableWhen: (facts, page) => ShowingWebPage(facts, page) && (page?.CanFindAgain ?? true),
+        actsOnPage: true, waitsInPaletteUntilAvailable: true,
+        perform: run => {
+            if (run.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.Find)
+                && run.PageAllows(facts => facts.CanFindAgain)) {
+                run.Request(new FindNextInPage(page.Id));
+            }
+        });
+
+    public static readonly BrowserCommand FindPrevious = new(Kinds.FindPrevious, name: "findPrevious", CommandSection.Page,
+        title: "Find Previous", symbol: "chevron.up", searchTerms: "previous match search again back",
+        shortcuts: [
+            new(DevicePlatform.Desktop, Character("g", Command | Shift), YieldsToOverrides: true),
+            new(DevicePlatform.Windows, Special(ShortcutSpecialKey.F3, Shift), YieldsToOverrides: false)
+        ],
+        availableWhen: (facts, page) => ShowingWebPage(facts, page) && (page?.CanFindAgain ?? true),
+        actsOnPage: true, waitsInPaletteUntilAvailable: true,
+        perform: run => {
+            if (run.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.Find)
+                && run.PageAllows(facts => facts.CanFindAgain)) {
+                run.Request(new FindPreviousInPage(page.Id));
+            }
+        });
+
+    // Windows keyboards type + with Shift, so Windows zooms in on Ctrl and =, as its browsers do.
+    public static readonly BrowserCommand ZoomIn = new(Kinds.ZoomIn, name: "zoomIn", CommandSection.Page, title: "Zoom In",
+        symbol: "plus.magnifyingglass", shortcuts: ElseOnWindows(Character("+", Command), Character("=", Command)),
+        actsOnPage: true,
+        availableWhen: (_, page) => page is null || (page.HasDocument && !page.HasDeveloperViewport),
+        perform: PageZoomStep.In.Apply);
+
+    public static readonly BrowserCommand ZoomOut = new(Kinds.ZoomOut, name: "zoomOut", CommandSection.Page,
+        title: "Zoom Out", symbol: "minus.magnifyingglass", shortcuts: Everywhere(Character("-", Command)),
+        actsOnPage: true,
+        availableWhen: (_, page) => page is null || (page.HasDocument && !page.HasDeveloperViewport),
+        perform: PageZoomStep.Out.Apply);
+
+    public static readonly BrowserCommand ActualSize = new(Kinds.ActualSize, name: "actualSize", CommandSection.Page,
+        title: "Actual Size", symbol: "1.magnifyingglass", shortcuts: Everywhere(Character("0", Command)),
+        searchTerms: "reset zoom zero", actsOnPage: true,
+        availableWhen: (_, page) => page is null || (page.HasDocument && !page.HasDeveloperViewport),
+        perform: PageZoomStep.Reset.Apply);
+
+    public static readonly BrowserCommand ToggleReaderMode = new(Kinds.ToggleReaderMode, name: "toggleReaderMode",
+        CommandSection.Page, title: "Show or Hide Reader", symbol: "doc.plaintext", searchTerms: "reader reading mode",
+        requiredCapability: EngineCapability.Reader, actsOnPage: true,
+        availableWhen: (_, page) => page?.CanToggleReaderMode ?? true,
+        pageToggle: (platform, page, _) => {
+            if (!platform.Pages.RequiresReaderFacts) return null;
+            var state = ReaderModeState.Of(page);
+            return new(state.ActionTitle, state.Symbol, state.IsActive, page?.CanToggleReaderMode == true);
+        },
+        perform: run => {
+            if (run.ShownPage is { HasDocument: true } page && page.Supports(EngineCapability.Reader)
+                && run.PageAllows(facts => facts.CanToggleReaderMode,
+                    defaultWhenAbsent: !run.App.Device.Platform.Pages.RequiresReaderFacts)) {
+                run.Request(new ToggleReaderMode(page.Id));
+            }
+        });
+
+    public static readonly BrowserCommand ToggleTranslationToolbar = new(Kinds.ToggleTranslationToolbar,
+        name: "toggleTranslationToolbar", CommandSection.Page, title: "Show or Hide Translation Toolbar", symbol: "translate",
+        shortcuts: Everywhere(Character("l", Command | Shift)), searchTerms: "translate translation language toolbar show hide",
+        menuTitle: "Show Translation Toolbar", requiredCapability: EngineCapability.Translation,
+        whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
+        availableWhen: (_, page) => page is null || (page.HasDocument && !page.IsReaderModeActive),
+        perform: run => {
+            if (run.ShownPage is { HasDocument: true } page && page.Supports(EngineCapability.Translation)
+                && run.PageAllows(facts => !facts.IsReaderModeActive)) {
+                run.Request(new ToggleTranslationToolbar());
+            }
+        });
+
+    public static readonly BrowserCommand PrintPage = new(Kinds.PrintPage, name: "printPage", CommandSection.Page,
+        title: "Print Page", symbol: "printer", shortcuts: Everywhere(Character("p", Command)), menuTitle: "Print…",
+        whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
+        availableWhen: (_, page) => page?.HasDocument ?? true,
+        perform: run => {
+            if (run.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.Print))
+                run.Request(new PrintHostPage(page.Id));
+        });
+
+    #endregion
+}

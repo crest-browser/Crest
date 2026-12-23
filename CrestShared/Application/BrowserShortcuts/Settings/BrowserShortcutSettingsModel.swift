@@ -85,11 +85,11 @@ final class BrowserShortcutSettingsModel {
                 ) ? command : nil
             }
         }
-        var bySection: [ShortcutSection: [BrowserCommand]] = [:]
+        var bySection: [CommandSection: [BrowserCommand]] = [:]
         for command in matches {
             bySection[command.section, default: []].append(command)
         }
-        let groups = ShortcutSection.all.compactMap { section -> BrowserShortcutCommandGroup? in
+        let groups = CommandSection.all.compactMap { section -> BrowserShortcutCommandGroup? in
             guard let commands = bySection[section], !commands.isEmpty else { return nil }
             return BrowserShortcutCommandGroup(section: section, commands: commands)
         }

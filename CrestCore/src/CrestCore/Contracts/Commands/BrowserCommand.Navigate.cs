@@ -1,0 +1,60 @@
+using CrestCore.Application;
+
+using static CrestCore.Contracts.ShortcutModifiers;
+
+namespace CrestCore.Contracts;
+
+public sealed partial class BrowserCommand {
+    #region Static Variables
+
+    // Windows goes back and forward with Alt and an arrow, as its browsers do.
+    public static readonly BrowserCommand Back = new(Kinds.Back, name: "back", CommandSection.Navigate, title: "Back",
+        symbol: "chevron.backward",
+        shortcuts: ElseOnWindows(Character("[", Command), Special(ShortcutSpecialKey.LeftArrow, Option)),
+        actsOnPage: true,
+        perform: PageHistoryDirection.Back.Step);
+
+    public static readonly BrowserCommand Forward = new(Kinds.Forward, name: "forward", CommandSection.Navigate,
+        title: "Forward", symbol: "chevron.forward",
+        shortcuts: ElseOnWindows(Character("]", Command), Special(ShortcutSpecialKey.RightArrow, Option)),
+        actsOnPage: true,
+        perform: PageHistoryDirection.Forward.Step);
+
+    public static readonly BrowserCommand ReloadPage = new(Kinds.ReloadPage, name: "reloadPage", CommandSection.Navigate,
+        title: "Reload Page", symbol: "arrow.clockwise", shortcuts: Everywhere(Character("r", Command)),
+        availableWhen: ShowingWebPage, actsOnPage: true,
+        perform: run => {
+            if (run.CommandPageId is { } pageId) run.Request(new ReloadHostPage(pageId));
+        });
+
+    public static readonly BrowserCommand StopLoading = new(Kinds.StopLoading, name: "stopLoading", CommandSection.Navigate,
+        title: "Stop Loading", symbol: "xmark.circle", shortcuts: Everywhere(Character(".", Command)),
+        actsOnPage: true,
+        perform: run => {
+            if (run.CommandPage is { Live.IsLoading: true } page) run.Request(new StopHostPage(page.Id));
+        });
+
+    public static readonly BrowserCommand ReloadFromOrigin = new(Kinds.ReloadFromOrigin, name: "reloadFromOrigin",
+        CommandSection.Navigate, title: "Reload from Origin", symbol: "arrow.clockwise",
+        shortcuts: Everywhere(Character("r", Command | Shift)), availableWhen: ShowingWebPage, actsOnPage: true,
+        perform: run => {
+            if (run.CommandPageId is { } pageId) run.Request(new ReloadHostPageFromOrigin(pageId));
+        });
+
+    public static readonly BrowserCommand OpenLocation = new(Kinds.OpenLocation, name: "openLocation",
+        CommandSection.Navigate, title: "Open Location", symbol: "magnifyingglass",
+        shortcuts: Everywhere(Character("l", Command)), searchTerms: "change current tab url address focus",
+        offersInPalette: false, whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true, managesPalette: true,
+        runsWithoutWindow: true,
+        perform: run => run.Request(new OpenLocationPalette(run.ShownTab?.Url ?? run.CommandPage?.Live.Url)));
+
+    public static readonly BrowserCommand OpenFile = new(Kinds.OpenFile, name: "openFile", CommandSection.Navigate,
+        title: "Open File", symbol: "folder", searchTerms: "open local file document html pdf archive webarchive mhtml",
+        menuTitle: "Open File…", availableWhen: ShowingSpace,
+        perform: run => {
+            if (run.ShownSpace is not null && run.SupportsEngineCapability(EngineCapability.LocalFiles))
+                run.Request(new OpenLocalFile());
+        });
+
+    #endregion
+}

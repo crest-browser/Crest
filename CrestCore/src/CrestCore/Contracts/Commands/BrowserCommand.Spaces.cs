@@ -1,5 +1,3 @@
-using CrestCore.Application;
-
 using static CrestCore.Contracts.ShortcutModifiers;
 
 namespace CrestCore.Contracts;
@@ -8,7 +6,7 @@ public sealed partial class BrowserCommand {
     #region Static Variables
 
     public static readonly BrowserCommand PreviousSpace = new(Kinds.PreviousSpace, name: "previousSpace",
-        ShortcutSection.Spaces, title: "Previous Space", symbol: "chevron.up",
+        CommandSection.Spaces, title: "Previous Space", symbol: "chevron.up",
         shortcuts: Everywhere(Special(ShortcutSpecialKey.LeftArrow, Command | Option)),
         searchTerms: "switch cycle spaces left right arrow", whenPageUsesKeys: ShortcutPreference.PreferCrest,
         spaceDirection: AdjacentDirection.Previous,
@@ -16,7 +14,7 @@ public sealed partial class BrowserCommand {
             if (run.WindowId is { } windowId) run.CommitWindow(new ShowAdjacentSpace(windowId, AdjacentDirection.Previous));
         });
 
-    public static readonly BrowserCommand NextSpace = new(Kinds.NextSpace, name: "nextSpace", ShortcutSection.Spaces,
+    public static readonly BrowserCommand NextSpace = new(Kinds.NextSpace, name: "nextSpace", CommandSection.Spaces,
         title: "Next Space", symbol: "chevron.down",
         shortcuts: Everywhere(Special(ShortcutSpecialKey.RightArrow, Command | Option)),
         searchTerms: "switch cycle spaces left right arrow", whenPageUsesKeys: ShortcutPreference.PreferCrest,
@@ -27,7 +25,7 @@ public sealed partial class BrowserCommand {
 
     /// Lays every Space out as a card over the window, or takes them away
     /// while they show.
-    public static readonly BrowserCommand ShowSpaces = new(Kinds.ShowSpaces, name: "showSpaces", ShortcutSection.Spaces,
+    public static readonly BrowserCommand ShowSpaces = new(Kinds.ShowSpaces, name: "showSpaces", CommandSection.Spaces,
         title: "Show Spaces", symbol: "rectangle.split.3x1",
         shortcuts: Everywhere(Character("s", Command | Option)),
         searchTerms: "space manager arrange order move tabs folders between spaces board cards",
@@ -53,7 +51,7 @@ public sealed partial class BrowserCommand {
     /// ⌃1–⌃9 select the Nth Space; on Windows, whose Windows key and a number
     /// opens a taskbar app, Alt+1–Alt+9.
     private static BrowserCommand SelectingSpace(string name, int number) => new(Kinds.SelectNumbered, name,
-        ShortcutSection.Spaces, title: "Select Space %lld", symbol: "rectangle.3.group",
+        CommandSection.Spaces, title: "Select Space %lld", symbol: "rectangle.3.group",
         perform: run => NumberedSelectionTarget.Space.Select(run, number),
         shortcuts: ElseOnWindows(Character(Digit(number), Control), Character(Digit(number), Option)),
         selects: NumberedSelectionTarget.Space, number: number,

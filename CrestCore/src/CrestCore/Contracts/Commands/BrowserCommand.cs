@@ -119,7 +119,7 @@ public sealed partial class BrowserCommand {
     /// The spelling the device store keys the person's choice for the command by.
     public string Name { get; }
 
-    public ShortcutSection Section { get; }
+    public CommandSection Section { get; }
 
     /// What the settings list, the launcher and the menu bar call the command.
     /// A numbered command's title carries its number.
@@ -242,7 +242,7 @@ public sealed partial class BrowserCommand {
         ];
     }
 
-    private BrowserCommand(Kinds kind, string name, ShortcutSection section, string title, string symbol,
+    private BrowserCommand(Kinds kind, string name, CommandSection section, string title, string symbol,
         Action<CommandExecution> perform,
         IReadOnlyList<ShortcutDefault>? shortcuts = null, string? searchTerms = null, string? menuTitle = null,
         EngineCapability? requiredCapability = null, NumberedSelectionTarget? selects = null, int? number = null,

@@ -1,6 +1,7 @@
 import {
     type BrowserCommand,
     CheckShortcutAssignment,
+    CommandSection,
     type KeyCombination,
     ResetShortcuts,
     SettingsConfirmedCommit,
@@ -11,7 +12,6 @@ import {
     type ShortcutBinding,
     ShortcutRowMenu,
     type ShortcutsChanged,
-    ShortcutSection,
     TextFormat,
     UnassignShortcut,
     visitShortcutAssignment,
@@ -28,8 +28,8 @@ import type { SettingsCommits } from "./SettingsCommits";
 // #region Types
 
 /** One section of keyboard commands currently shown under Shortcuts. */
-export interface ShortcutSectionGroup {
-    readonly section: ShortcutSection;
+export interface CommandSectionGroup {
+    readonly section: CommandSection;
     readonly bindings: readonly ShortcutBinding[];
 }
 
@@ -88,10 +88,10 @@ export class ShortcutsModel implements ShortcutAssignmentVisitor<void> {
     }
 
     /** Command groups matching the current search filter, in catalog section order. */
-    public get groups(): readonly ShortcutSectionGroup[] {
+    public get groups(): readonly CommandSectionGroup[] {
         const bindings = this.filteredBindings;
-        const result: ShortcutSectionGroup[] = [];
-        for (const section of ShortcutSection.all) {
+        const result: CommandSectionGroup[] = [];
+        for (const section of CommandSection.all) {
             const rows = bindings.filter((binding) => binding.command.section === section);
             if (rows.length > 0) result.push({ section, bindings: rows });
         }
