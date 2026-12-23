@@ -44,7 +44,8 @@ final class BrowserShortcutSettingsModel {
     private(set) var question: BrowserShortcutQuestion?
 
     /// What the search found. It stays until the person looks for something
-    /// else, so a row whose keys they change does not leave from under them.
+    /// else or leaves the page, so a row whose keys they change does not leave
+    /// from under them.
     @ObservationIgnored private var found: (search: Search, matches: ShortcutMatches)?
 
     var hasCustomizations: Bool { shortcuts.hasCustomizations }
@@ -96,15 +97,12 @@ final class BrowserShortcutSettingsModel {
 
     // MARK: - Actions - Searching
 
-    /// Looks everything up again for a page that shows once more.
-    func appear() {
-        found = nil
-    }
-
-    /// Leaves nothing waiting on a page that is no longer shown.
+    /// Leaves nothing waiting on a page that is no longer shown, and has what
+    /// it lists right for when it shows once more.
     func disappear() {
         stopAsking()
-        if keySearch?.holders == nil { keySearch = nil }
+        endKeySearch()
+        lookAgain()
     }
 
     /// Waits for a combination to look for, or goes back to searching by words.
@@ -121,7 +119,7 @@ final class BrowserShortcutSettingsModel {
     /// Finds who holds `shortcut`.
     func search(for shortcut: BrowserShortcut) {
         let holders = shortcuts.holders(of: shortcut)
-        keySearch = BrowserShortcutKeySearch(holders: holders)
+        keySearch = BrowserShortcutKeySearch(shortcut: shortcut, holders: holders)
         let titles = groups.flatMap(\.rows).map { String(localized: $0.title) }
         let answer = titles.isEmpty ? [String(localized: Self.nobodyHasKeys)] : titles
         announce([holders.caps.spokenDescription()] + answer)
@@ -130,6 +128,13 @@ final class BrowserShortcutSettingsModel {
     /// Ends the wait for a combination, keeping the one already found.
     func endKeySearch() {
         if keySearch?.holders == nil { keySearch = nil }
+    }
+
+    /// Looks up again what the person looks for, so a row that no longer
+    /// answers to it leaves.
+    private func lookAgain() {
+        found = nil
+        if let shortcut = keySearch?.shortcut { keySearch?.holders = shortcuts.holders(of: shortcut) }
     }
 
     // MARK: - Actions - Recording
@@ -192,7 +197,7 @@ final class BrowserShortcutSettingsModel {
     func resetAll() {
         stopAsking()
         shortcuts.resetAll()
-        found = nil
+        lookAgain()
     }
 
     /// Asks the core for `request`, whose row then asks what the core left to
@@ -261,5 +266,6 @@ final class BrowserShortcutSettingsModel {
 
 /// A search by pressing keys: waiting for them, or who holds those pressed.
 struct BrowserShortcutKeySearch: Equatable, Sendable {
+    var shortcut: BrowserShortcut?
     var holders: ShortcutHolders?
 }

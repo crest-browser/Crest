@@ -55,7 +55,6 @@ private struct BrowserShortcutSettingsContent: View {
         } message: {
             Text(BrowserShortcutSettingsPresentation.resetAllDetail)
         }
-        .onAppear { model.appear() }
         .onDisappear { model.disappear() }
     }
 }
