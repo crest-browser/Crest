@@ -6,6 +6,7 @@
     import KeyCaps from "../../keys/KeyCaps.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { TabIconImages } from "../../TabIconImages";
+    import { TabIconPresentation } from "../../TabIconPresentation.svelte";
     import type { PaletteInteraction } from "../PaletteInteraction.svelte";
     import { GlyphReplacement } from "./GlyphReplacement";
     import type { PaletteListView } from "./PaletteListView";
@@ -70,7 +71,7 @@
                 />
             {:else}
                 <SymbolIcon
-                    name={tab?.symbol ?? row.symbol}
+                    name={tab ? TabIconPresentation.symbolOf(tab) : row.symbol}
                     size={intent ? glyphs.paletteIntent.size : glyphs.paletteResult.size}
                 />
             {/if}
