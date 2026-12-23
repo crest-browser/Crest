@@ -174,15 +174,13 @@ struct BrowserLayoutTabChip: View {
     }
 
     /// A folder's heading across a bar, on its band, in its colour as it reads
-    /// there: its artwork, where its kind shows one, and its name in small
-    /// capitals. It ends in how many tabs it holds, where the person has its
-    /// kind say so, unless it stands open. A chip with no room for the name
+    /// there: its artwork, a group's as well as a folder's, and its name in
+    /// small capitals. It ends in how many tabs it holds, where the person has
+    /// its kind say so, unless it stands open. A chip with no room for the name
     /// shows the artwork alone.
     private var folderHeading: some View {
         HStack(spacing: 6) {
-            if !isTitled || folder?.kind.showsArtwork != false {
-                folderArtwork
-            }
+            folderArtwork
             if isTitled {
                 Text(verbatim: title)
                     .font(.system(size: Self.headingSize, weight: .heavy))
@@ -318,8 +316,7 @@ struct BrowserLayoutTabChip: View {
         let name = (folder.shownTitle.uppercased() as NSString).size(withAttributes: [
             .font: NSFont.systemFont(ofSize: headingSize, weight: .heavy), .kern: headingTracking,
         ])
-        let artwork = folder.kind.showsArtwork ? artworkWidth + 6 : 0
-        let start = 8 + artwork + name.width.rounded(.up)
+        let start = 8 + artworkWidth + 6 + name.width.rounded(.up)
         let end = leadsBand ? headingBandEnd : 8
         guard !isOpen, showsCount(of: folder) else { return start + end }
         let count = (String(space.tabIDs(inFolder: folder.id).count) as NSString).size(withAttributes: [

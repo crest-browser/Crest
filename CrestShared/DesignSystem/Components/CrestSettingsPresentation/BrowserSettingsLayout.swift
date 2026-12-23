@@ -6,9 +6,9 @@ enum BrowserSettingsLayout {
     static let sidebarIconSize: CGFloat = 24
     static let maximumReadableContentWidth: CGFloat = 700
     /// The width of a settings page's one column of grouped rows.
-    static let formColumnWidth: CGFloat = 640
+    static let formColumnWidth = CGFloat(DesignLayout.settingsFormWidth.points)
     /// The least space kept between the column and the page's edges.
-    static let formMinimumInset: CGFloat = 12
+    static let formMinimumInset = CGFloat(DesignLayout.settingsFormInset.points)
 
     /// The margin that centres the settings column in a page of the given
     /// width, and keeps at least the minimum on each side of a narrow one.

@@ -323,26 +323,6 @@
     "%@ of %@" : {
 
     },
-    "%@ of %@ · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ of %2$@ · %3$@"
-          }
-        }
-      }
-    },
-    "%@ of %@, %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ of %2$@, %3$@"
-          }
-        }
-      }
-    },
     "%@ Options" : {
 
     },
@@ -1833,6 +1813,9 @@
 
     },
     "A Mac can read the browsers installed on it. Bring their Spaces and tabs into Crest there, and iCloud brings them here." : {
+
+    },
+    "A new version of Crest is ready to download." : {
 
     },
     "A newer version of Crest arranged this layout, so it can’t be changed here." : {
@@ -4990,9 +4973,6 @@
     "Crest couldn’t remove the passwords it can’t read." : {
 
     },
-    "Crest couldn’t retain access to this folder." : {
-
-    },
     "Crest couldn’t route this link. Click the link again to retry." : {
 
     },
@@ -5255,6 +5235,9 @@
 
     },
     "Crest was updated and relaunched successfully." : {
+
+    },
+    "Crest was updated successfully." : {
 
     },
     "Crest will download all synced Spaces and browser content and merge them with this device. Newer changes and synced deletions will be applied. Content found only on this device will be kept unless it was explicitly deleted on another device." : {
@@ -15730,6 +15713,9 @@
     "This extension will be installed in %@. Select any additional Spaces below." : {
 
     },
+    "This extension's side panel is unavailable on this page." : {
+
+    },
     "This file does not contain any HTTP or HTTPS bookmarks Crest can import." : {
       "localizations" : {
         "ar" : {
@@ -16215,6 +16201,9 @@
       }
     },
     "Trackers" : {
+
+    },
+    "Trail map" : {
 
     },
     "Transformations" : {
@@ -17179,6 +17168,9 @@
     "Waiting to upload" : {
 
     },
+    "Walking shoes" : {
+
+    },
     "Wants to download multiple files automatically" : {
 
     },
@@ -17204,6 +17196,9 @@
 
     },
     "Warnings" : {
+
+    },
+    "Water bottle" : {
 
     },
     "Waves" : {

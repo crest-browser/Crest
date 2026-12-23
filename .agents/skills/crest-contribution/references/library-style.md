@@ -220,7 +220,7 @@ A `.svelte` file is markup, style and bindings. Its `<script>` holds only variab
 - No rules in markup. `{#if}` asks an object a question the object answers (`{#if row.showsCloseButton}`); it does not compute the answer from parts.
 - One component per file, named in PascalCase for what it draws. Repeated markup inside a component is a snippet.
 - The class a component is built on lives beside it, in its own file named after the class. Name it for what it models. Where that is the component's own name, add `Model`, as the Mac does (`SiteControlsModel`); never `Controller`, `Manager` or `Helper`.
-- Styles are scoped to the component and use the design tokens (`@crest/design`), never a literal colour, radius or duration.
+- Styles are scoped to the component and use the CSS variables `DesignStylesheet` writes from the core's Design sets, never a literal colour, radius or duration. Script reads the same sets from `@crest/contracts`, and springs, timings and glyph sizes from `@crest/design`.
 
 ### Fixed sets and unions
 

@@ -180,8 +180,12 @@ Windows Hello, it follows the platform.
   system and page surfaces come from `ShellTransport`; the interface assumes
   no operating system. The shell is C++ in the Chromium overlay and is an
   engine input; the interface bundle is not.
-- **Reuse the interface's design system.** Colours, radii and springs come
-  from `@crest/design`, the tokens `CrestShared/DesignSystem` names; flyouts
+- **Reuse the interface's design system.** Sizes, colours, radii, spacing
+  and opacities are the core's Design sets (`CrestCore/Contracts/Design`):
+  script reads the generated ones in `@crest/contracts` (`DesignRadius`,
+  `DesignSpacing`), and styles use the CSS variables `DesignStylesheet`
+  writes from them. `@crest/design` derives the rest from those sets: the
+  springs and timings in `motion`, `glyphs` and `entranceScale`. Flyouts
   wear the `--prompt-*` surface tokens; motion goes through the classes
   in `app/src/animation` (`Presence` for what comes and goes, `LayoutMotion`
   and `SpringAnimation` for what moves), and something that grows in place

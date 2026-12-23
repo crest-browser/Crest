@@ -721,9 +721,9 @@ public sealed class MenuTests {
     /// The sidebar's own selection rows show only where the platform's menus
     /// select, Stop Sharing only where it shares tabs, splitting where the
     /// platform splits, extension side panels only where the platform hosts
-    /// them, a compact header's settings only on a compact shell, the menu bar
-    /// only where there is one, and a finished file goes only where the
-    /// platform takes files; a gated row sent anyway changes nothing.
+    /// them, a compact header's settings only on a compact shell, and a
+    /// finished file goes only where the platform takes files; a gated row sent
+    /// anyway changes nothing.
     [Fact]
     public void RowsACapabilityGatesAreAbsentOnAPlatformWithoutIt() {
         IReadOnlyList<TabMenuAction> TabActions(MenuFixture fixture) => Actions<TabMenuChoice, TabMenuAction>(fixture.Answer(
