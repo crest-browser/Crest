@@ -394,8 +394,7 @@ final class BrowserLayoutEditorSession {
     /// it: all the way where it `opened` just now, and otherwise only ever
     /// less, as the pointer nears it, until it is there.
     private func followSpot(opened: Bool) {
-        let group = drag?.target?.group.flatMap(frames.placement(of:))
-        guard let drag, let group, let room = frames.room(for: drag.piece, in: group) else {
+        guard drag?.target?.group != nil, let room = frames.landing else {
             lead = .zero
             return
         }

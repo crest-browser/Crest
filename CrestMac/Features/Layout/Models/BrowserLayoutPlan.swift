@@ -32,8 +32,6 @@ struct BrowserLayoutPlan {
     /// bar's row has as much room above it as below, and as deep as a rail
     /// is wide.
     nonisolated static let titleBarHeight = CGFloat(LayoutEdge.unitDepth)
-    /// The room above and below a row's fields in its band.
-    nonisolated static var rowInset: CGFloat { (rowHeight - fieldHeight) / 2 }
     /// The room between two rows' fields in a bar, which sets their cells a
     /// side's inset apart.
     nonisolated static var rowGap: CGFloat { sideInset - (fieldHeight - unit) }

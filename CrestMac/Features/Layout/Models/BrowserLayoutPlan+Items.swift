@@ -54,15 +54,12 @@ extension BrowserLayoutPlan {
     /// columns it takes.
     struct Line: Identifiable {
         /// An item of the line: the first of the side's columns it stands
-        /// over, counting from zero, and how many it takes, and, where the
-        /// core stood it, how tall it stands and whether it grows.
+        /// over, counting from zero, and how many it takes.
         struct Place: Identifiable {
             let item: LayoutItem
             let id: UUID
             let first: Int
             let columns: Int
-            var height: CGFloat = 0
-            var grows = false
         }
 
         let places: [Place]

@@ -12,11 +12,6 @@ extension BrowserLayoutPlan {
         return LayoutCornerRegion(corner: corner, owner: placed?.owner ?? .side, items: placed?.row?.items ?? [])
     }
 
-    /// The corners of its own the window draws, each with its pieces.
-    @MainActor var ownCorners: [LayoutCornerRegion] {
-        LayoutCorner.all.map(corner).filter(\.owner.holdsPieces)
-    }
-
     /// The open side along `edge`, if any.
     func side(along edge: LayoutEdge) -> Side? {
         [primary, secondary].compactMap { $0 }.first { $0.region.edge == edge }

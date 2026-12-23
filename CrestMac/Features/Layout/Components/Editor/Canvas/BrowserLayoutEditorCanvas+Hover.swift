@@ -367,7 +367,7 @@ extension BrowserLayoutEditorCanvas {
             // Clear of the grabber on the bar's inner edge.
             let center = CGPoint(x: frame.midX, y: frame.midY)
             let bar = measure.flatMap { measure in
-                [measure.frame.top, measure.frame.bottom].first { $0.contains(center) }
+                [LayoutEdge.top, .bottom].map(measure.frame.rect(of:)).first { $0.contains(center) }
             }
             let clearance = BrowserLayoutEditorGrabber.hoverThickness / 2 + gap
             let y =

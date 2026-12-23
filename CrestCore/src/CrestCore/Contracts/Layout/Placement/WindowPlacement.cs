@@ -94,9 +94,6 @@ public sealed record LayoutComponentSizing(Guid ComponentId, LayoutSizingFacts F
 /// its full, and whether it grows into whatever room the row leaves.
 public sealed record LayoutMeasure(Guid ComponentId, double Least, double Full, bool Grows);
 
-/// How wide each of a row's pieces stands across it.
-public sealed record LayoutAcrossMeasures(IReadOnlyList<LayoutMeasure> Measures);
-
 /// Where a piece stands along its row: how far from the row's start, how
 /// wide, and whether it shows, folded into the row's More menu, or has
 /// nothing to show and takes no room.
