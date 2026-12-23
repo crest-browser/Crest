@@ -98,8 +98,8 @@ public sealed partial class FolderMenuAction {
         symbol: "rectangle.stack.badge.minus",
         (subject, _) => new DeleteFolder(subject.WorkspaceId, subject.SpaceId, subject.Folder.Id), Of(FolderKind.Group));
 
-    /// Adds the folder to the sidebar's selection, where the platform's menus
-    /// and the surface that shows this one select.
+    /// Adds the folder to the sidebar's selection, where the surface that
+    /// shows the menu selects.
     public static readonly FolderMenuAction AddToSelection = Requesting(name: "addToSelection", MenuLabel.AddToSelection,
         symbol: "plus.circle", subject => new AddFolderToSidebarSelection(subject.SpaceId, subject.Folder.Id), offers: Selects);
 
@@ -111,8 +111,7 @@ public sealed partial class FolderMenuAction {
     #region Actions - Organizing
 
     /// Whether the menu picks items for the sidebar's selection.
-    private static bool Selects(FolderMenuSubject subject) =>
-        subject.Scope.Platform.SupportsMenuSelectionActions && subject.Surface.SelectsItems;
+    private static bool Selects(FolderMenuSubject subject) => subject.Surface.SelectsItems;
 
     /// Archives `tabs`, the subject's tabs as picks.
     private static CloseTabs Archiving(FolderMenuSubject subject, TabSelection tabs) =>

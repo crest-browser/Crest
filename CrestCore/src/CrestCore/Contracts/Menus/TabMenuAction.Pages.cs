@@ -61,8 +61,8 @@ public sealed partial class TabMenuAction {
         subject => new DeleteTab(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Tab.Id),
         offers: subject => subject.Tab.Placement.IsDurable);
 
-    /// Adds the tab to the sidebar's selection, where the platform's menus
-    /// and the surface that shows this one select.
+    /// Adds the tab to the sidebar's selection, where the surface that shows
+    /// the menu selects.
     public static readonly TabMenuAction AddToSelection = Requesting(name: "addToSelection", MenuLabel.AddToSelection,
         symbol: "plus.circle", subject => new AddTabToSidebarSelection(subject.SpaceId, subject.Tab.Id), offers: Selects);
 
@@ -79,8 +79,7 @@ public sealed partial class TabMenuAction {
         new(subject.WorkspaceId, subject.WindowId, subject.SpaceId, [subject.Tab.Id]);
 
     /// Whether the menu picks items for the sidebar's selection.
-    private static bool Selects(TabMenuSubject subject) =>
-        subject.Scope.Platform.SupportsMenuSelectionActions && subject.Surface.SelectsItems;
+    private static bool Selects(TabMenuSubject subject) => subject.Surface.SelectsItems;
 
     #endregion
 

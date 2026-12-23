@@ -30,7 +30,6 @@ public sealed class DevicePlatform {
         supportsTabTidying: true,
         offersSplitInSiteControls: true,
         supportsMenuBar: true,
-        supportsMenuSelectionActions: true,
         supportsCompactHeaderActions: false,
         supportsDeveloperTools: true,
         supportsDeveloperToolbar: true,
@@ -152,7 +151,6 @@ public sealed class DevicePlatform {
         supportsTabTidying: true,
         offersSplitInSiteControls: false,
         supportsMenuBar: false,
-        supportsMenuSelectionActions: true,
         supportsCompactHeaderActions: true,
         supportsDeveloperTools: false,
         supportsDeveloperToolbar: false,
@@ -271,7 +269,6 @@ public sealed class DevicePlatform {
         supportsTabTidying: false,
         offersSplitInSiteControls: true,
         supportsMenuBar: false,
-        supportsMenuSelectionActions: true,
         supportsCompactHeaderActions: false,
         supportsDeveloperTools: true,
         supportsDeveloperToolbar: true,
@@ -435,9 +432,6 @@ public sealed class DevicePlatform {
     /// Whether the platform has an application menu bar.
     internal bool SupportsMenuBar { get; }
 
-    /// Whether context menus include explicit sidebar multi-selection actions.
-    internal bool SupportsMenuSelectionActions { get; }
-
     /// Whether the Space header menu carries compact actions such as New
     /// Window, Close Private Tabs, and Settings.
     internal bool SupportsCompactHeaderActions { get; }
@@ -591,7 +585,7 @@ public sealed class DevicePlatform {
         bool supportsBlankWindows, bool supportsTaskbarIntegration,
         bool supportsTabSharing,
         bool supportsTabTidying, bool offersSplitInSiteControls,
-        bool supportsMenuBar, bool supportsMenuSelectionActions, bool supportsCompactHeaderActions, bool supportsDeveloperTools,
+        bool supportsMenuBar, bool supportsCompactHeaderActions, bool supportsDeveloperTools,
         bool supportsDeveloperToolbar, bool supportsPageCapture, bool supportsHardReload, bool supportsMultipleEngines,
         bool supportsHomeScreenShortcuts, bool supportsCollapsibleToolbar,
         bool supportsSpaceManager,
@@ -636,7 +630,6 @@ public sealed class DevicePlatform {
         SupportsTabTidying = supportsTabTidying;
         OffersSplitInSiteControls = offersSplitInSiteControls;
         SupportsMenuBar = supportsMenuBar;
-        SupportsMenuSelectionActions = supportsMenuSelectionActions;
         SupportsCompactHeaderActions = supportsCompactHeaderActions;
         SupportsDeveloperTools = supportsDeveloperTools;
         SupportsDeveloperToolbar = supportsDeveloperToolbar;
