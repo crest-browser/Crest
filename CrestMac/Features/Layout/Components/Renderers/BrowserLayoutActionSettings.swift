@@ -35,7 +35,8 @@ struct BrowserLayoutActionSettings: View {
                     if let current = offers.first(where: \.isCurrent) {
                         BrowserLayoutGroupPicture(
                             buttons: piece.buttons, frames: current.cells.map(\.rect), picked: button.id,
-                            pick: { session.pick($0) }, reorder: { session.reorder($0, to: $1) })
+                            pick: { session.pick($0) }, reorder: { session.reorder($0, to: $1) },
+                            carries: { session.buttonReleaser = $0 })
                     }
                     buttonRow(button)
                 }

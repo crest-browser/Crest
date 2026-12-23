@@ -160,6 +160,8 @@ final class BrowserLayoutEditorSession {
     /// Has the canvas let go of a piece's grabber, or the line between two,
     /// answering whether it held one.
     @ObservationIgnored var gripReleaser: (() -> Bool)?
+    /// Puts back the button carried in a group's picture, while one is.
+    @ObservationIgnored var buttonReleaser: (() -> Void)?
     /// The layout as the editor drew it when the drag began, which the drag
     /// aims by, so the room the pieces make for it never moves its aim.
     @ObservationIgnored private var aim: BrowserLayoutEditorTargeting?
@@ -237,11 +239,12 @@ final class BrowserLayoutEditorSession {
         drafter = nil
         shaker = nil
         gripReleaser = nil
+        buttonReleaser = nil
     }
 
     /// Puts back whatever the pointer is dragging, as Escape does: a piece, an
-    /// edge of the window or a piece's grabber, which it then lets go of until
-    /// its button is up. Answers whether it held anything.
+    /// edge of the window, a button in a group's picture or a piece's grabber,
+    /// which it then lets go of until its button is up. Answers whether it held anything.
     @discardableResult
     func cancelGesture() -> Bool {
         if drag != nil {
@@ -250,6 +253,11 @@ final class BrowserLayoutEditorSession {
         }
         if edgeDrag != nil {
             cancelEdge()
+            return true
+        }
+        if let buttonReleaser {
+            self.buttonReleaser = nil
+            buttonReleaser()
             return true
         }
         let held = gripReleaser?() ?? false

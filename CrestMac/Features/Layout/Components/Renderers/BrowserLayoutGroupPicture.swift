@@ -30,8 +30,14 @@ struct BrowserLayoutGroupPicture: View {
     let picked: UUID
     let pick: (UUID) -> Void
     let reorder: (UUID, Int) -> Void
+    /// Hands over what puts the carried button back, or nothing once none is
+    /// carried.
+    let carries: ((() -> Void)?) -> Void
 
     @State private var drag: Drag?
+    /// Whether the button was put back while the pointer still holds it, which
+    /// then moves nothing until it lets go.
+    @State private var isPutBack = false
     @Namespace private var picture
     @Environment(\.layoutDirection) private var direction
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -49,6 +55,7 @@ struct BrowserLayoutGroupPicture: View {
         .frame(maxWidth: .infinity)
         .animation(CrestMotion.dragReorder.unlessReducingMotion(reduceMotion), value: buttons.map(\.id))
         .animation(CrestMotion.dragReorder.unlessReducingMotion(reduceMotion), value: frames)
+        .onDisappear { if drag != nil { carries(nil) } }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Buttons"))
     }
@@ -90,15 +97,27 @@ struct BrowserLayoutGroupPicture: View {
     private func carrying(_ button: LayoutPiece) -> some Gesture {
         DragGesture(minimumDistance: Self.liftDistance, coordinateSpace: .named(picture))
             .onChanged { value in
+                guard !isPutBack else { return }
+                if drag == nil { carries(putBack) }
                 drag = Drag(id: button.id, translation: value.translation, index: index(at: value.location))
             }
             .onEnded { value in
+                guard !isPutBack else {
+                    isPutBack = false
+                    return
+                }
                 let index = index(at: value.location)
                 drag = nil
+                carries(nil)
                 pick(button.id)
                 guard let index, buttons.firstIndex(where: { $0.id == button.id }) != index else { return }
                 reorder(button.id, index)
             }
+    }
+
+    private func putBack() {
+        isPutBack = true
+        withAnimation(CrestMotion.dragReorder.unlessReducingMotion(reduceMotion)) { drag = nil }
     }
 
     /// The button whose part of the group `point` is over. The parts count
