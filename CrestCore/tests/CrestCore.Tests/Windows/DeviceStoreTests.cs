@@ -144,6 +144,48 @@ public sealed class DeviceStoreTests {
             change => change is PageOpened { Page.TabId: var tab } && tab == saved);
     }
 
+    /// A window entering a Space shows a Start Page in place of a tab with no
+    /// page, so it says when it came for the tab instead: one opened there,
+    /// moved there and followed, or picked there. Going to the Space itself,
+    /// or showing another tab once there, ends that.
+    [Fact]
+    public void AWindowSaysWhenItCameToASpaceForTheTabItShowsThere() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.All, IsDefault: true), new RecordingEngine().Run);
+        var workspace = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Persistent, app.Query(new FirstInstallSession()))));
+        var window = Guid.NewGuid();
+        var home = Shown(app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true))).ShownSpaceId;
+        var space = Guid.NewGuid();
+        app.Send(new CreateSpace(workspace, window, space));
+        app.Send(new ShowSpace(window, home));
+        Guid linked = Guid.NewGuid(), moved = Guid.NewGuid();
+
+        void Comes(Guid tab, IReadOnlyList<Change> changes) {
+            Assert.DoesNotContain(changes, change => change is PageOpened);
+            var arrived = Shown(changes);
+            Assert.Equal((space, tab, true), (arrived.ShownSpaceId, ShownTab(arrived, space), arrived.CameForTab));
+            Assert.Empty(arrived.Cards.Single(cards => cards.SpaceId == space).HeldUnloadedTabIds);
+        }
+
+        Comes(linked, app.Send(new OpenTab(workspace, window, space, linked, new TabContent("https://linked.test/", null, null),
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside)));
+        Assert.False(Shown(app.Send(new ShowSpace(window, home))).CameForTab);
+        var returned = Shown(app.Send(new ShowSpace(window, space)));
+        Assert.Equal((linked, false), (ShownTab(returned, space), returned.CameForTab));
+
+        // The tab the window left there is what it comes back for when a person picks it.
+        app.Send(new ShowSpace(window, home));
+        Comes(linked, app.Send(new ShowTab(window, space, linked)));
+
+        // A tab whose page the person had put away opens where it is followed to.
+        app.Send(new OpenTab(workspace, window, home, moved, new TabContent("https://moved.test/", null, null),
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
+        app.Send(new ShowSpace(window, space));
+        Assert.Contains(moved, Shown(app.Send(new ShowSpace(window, home))).Cards.Single(cards => cards.SpaceId == home).HeldUnloadedTabIds);
+        Comes(moved, app.Send(new MoveTabToSpace(workspace, window, home, moved, space, null, null, null)));
+        Assert.False(Shown(app.Send(new ShowTab(window, space, linked))).CameForTab);
+    }
+
     /// The core refuses a locked Space's Start Page, so nothing would release
     /// a tab held on entering it, and its card would stay empty once unlocked.
     [Fact]

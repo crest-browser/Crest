@@ -55,12 +55,6 @@ struct BrowserSidebarDropCommit {
         }
         let copies = changes.compactMap(\.tabCopied).filter { $0.workspaceID == browser.family.workspaceID }
         browser.prepareAcceptedCopies(copies, from: sources)
-        // The window followed the lift when the core moved it to its Space.
-        if let destination, browser.selectedSpaceID == destination.id {
-            browser.pendingMovedTabActivation = browser.selectedTabID(in: destination.id).map {
-                BrowserTabRuntimeAssignment(tabID: $0, spaceID: destination.id, profileID: destination.profileID)
-            }
-        }
         if plan.selectionRevision == browser.tabMultiSelection.interactionRevision {
             reselect(after: drop, leavesSpace: receiving != nil || destination != nil, copies: copies)
         }

@@ -52,6 +52,10 @@ internal sealed class Window {
     /// Whether the window keeps its record in the device store.
     public bool Saved { get; }
     public Guid ShownSpaceId { get; private set; }
+    /// The tab the window moved to the Space it shows to show, while it has
+    /// shown no other there; null when it went to the Space itself. Kept in
+    /// memory only.
+    private Guid? cameFor;
     /// Whether the window lays every Space it can show out over its pages, as
     /// the Space manager does. Kept in memory only.
     public bool ShowsSpaceManager { get; private set; }
@@ -130,7 +134,8 @@ internal sealed class Window {
         return new(Id, WorkspaceId, ShownSpaceId,
             [.. tabs.OrderBy(entry => entry.Key).Select(entry => new ShownTab(entry.Key, entry.Value))],
             [.. shares.OrderBy(entry => entry.Key).Select(entry => new SplitColumnShares(entry.Key, entry.Value))],
-            cards, [.. BrowserCommand.All.Where(command => !command.IsAvailable(facts))], ShowsSpaceManager);
+            cards, [.. BrowserCommand.All.Where(command => !command.IsAvailable(facts))], ShowsSpaceManager,
+            cameFor is not null && cameFor == Tab(ShownSpaceId));
     }
 
     /// What the window shows over `session`, as commands judge availability.
@@ -190,7 +195,7 @@ internal sealed class Window {
     /// A copy a command reads while the device keeps editing the window.
     public Window Snapshot() => new(Id, WorkspaceId, Saved, ShownSpaceId, new(tabs), new(shares),
         recent.ToDictionary(entry => entry.Key, entry => new List<Guid>(entry.Value)), [.. unseen], [.. departed],
-        new(openers), new(unvisited), new(used)) { ShowsSpaceManager = ShowsSpaceManager, RoomFacts = RoomFacts, uses = uses };
+        new(openers), new(unvisited), new(used)) { ShowsSpaceManager = ShowsSpaceManager, RoomFacts = RoomFacts, uses = uses, cameFor = cameFor };
 
     #endregion
 
@@ -302,6 +307,7 @@ internal sealed class Window {
     /// the Space's Start Page.
     public void ShowSpace(SpaceState space, IReadOnlySet<Guid>? ready = null) {
         bool arrives = ShownSpaceId != space.Id;
+        if (arrives) cameFor = null;
         ShownSpaceId = space.Id;
         Present(space.Id, Entering(space), arrives);
         if (ready is not null && Tab(space.Id) is { } shown && !ready.Contains(shown))
@@ -343,6 +349,7 @@ internal sealed class Window {
     /// shows nothing in `spaceId` and leaves the window where it is.
     public void ShowTab(Guid spaceId, Guid? tabId, bool moves) {
         bool arrives = moves && ShownSpaceId != spaceId;
+        if (arrives) cameFor = tabId;
         if (moves && tabId is { } activated) {
             ShownSpaceId = spaceId;
             heldUnloaded.Remove(activated);
@@ -485,6 +492,10 @@ internal sealed class Window {
         foreach (var (spaceId, tabId) in followUp.Dismissed)
             if (recent.TryGetValue(spaceId, out var history)) history.Remove(tabId);
         bool arrives = followUp.SpaceId is { } destination && destination != ShownSpaceId;
+        if (arrives) {
+            cameFor = followUp.ComesForTab;
+            if (cameFor is { } wanted) heldUnloaded.Remove(wanted);
+        }
         if (followUp.SpaceId is { } space) ShownSpaceId = space;
         foreach (var (spaceId, tabId) in followUp.Tabs) {
             if (tabId is { } shown) departed.Remove((spaceId, shown));
@@ -592,6 +603,7 @@ internal sealed class Window {
     /// with it. A tab the window goes back to as another closes counts too.
     private void Present(Guid spaceId, Guid? tabId, bool arrives = false) {
         bool counts = arrives || Tab(spaceId) != tabId;
+        if (spaceId == ShownSpaceId && tabId != cameFor) cameFor = null;
         tabs[spaceId] = tabId;
         Remember(spaceId, counts);
     }

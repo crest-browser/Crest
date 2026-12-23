@@ -65,17 +65,9 @@ struct BrowserLinkDestinationHost {
             canOpenLink(from: source), let browser, let spaceAccess,
             browser.unlockedSpace(matching: destination, accessController: spaceAccess) != nil
         else { return false }
-        guard
-            let tabID = browser.openSessionTab(
-                .page(url), in: destination.spaceID,
-                insertingAfter: destination.spaceID == source.spaceID ? source.tabID : nil, opening: opening)
-        else { return false }
-        if destination.spaceID != source.spaceID {
-            // Space entry must show this explicit opening, even before its page is resident.
-            browser.pendingMovedTabActivation = BrowserTabRuntimeAssignment(
-                tabID: tabID, spaceID: destination.spaceID, profileID: destination.profileID)
-        }
-        return true
+        return browser.openSessionTab(
+            .page(url), in: destination.spaceID,
+            insertingAfter: destination.spaceID == source.spaceID ? source.tabID : nil, opening: opening) != nil
     }
 }
 

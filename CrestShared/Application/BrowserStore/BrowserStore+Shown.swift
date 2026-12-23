@@ -39,6 +39,14 @@ extension BrowserStore {
         return BrowserTabRuntimeAssignment(tabID: tab.id, spaceID: space.id, profileID: space.profileID)
     }
 
+    /// Whether this window went to the Space it shows for the tab it shows
+    /// there, as for a link sent to that Space or a tab it followed. That tab
+    /// opens, while a Space entered for itself shows a Start Page in place of
+    /// a tab with no page.
+    var cameForTab: Bool {
+        windowModel?.cameForTab == true
+    }
+
     // MARK: - Actions - Reading
 
     /// Whether this window lays every Space it can show out over its pages,

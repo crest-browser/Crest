@@ -449,7 +449,7 @@ internal sealed class NativeWorkspaceImport {
         if (affectedIndex >= 0) followUp.ShowSpace(repaired.Spaces[places[affectedIndex]].Id);
         foreach (var (si, ti) in shown) {
             var space = repaired.Spaces[places[si]];
-            followUp.ShowTab(space.Id, space.Tabs[ti].Id);
+            followUp.Remember(space.Id, space.Tabs[ti].Id);
         }
         var (importedTabs, copies) = Placed(before, repaired, places);
         return new(repaired, importedTabs, copies);

@@ -93,13 +93,20 @@ final class WindowStateModel: ObservedModel, Identifiable {
         set { publish(newValue, into: \.showsSpaceManagerStorage, as: \.showsSpaceManager) }
     }
     @ObservationIgnored private var showsSpaceManagerStorage: Bool
+    /// Whether the window went to the Space it shows for the tab it shows
+    /// there, which then opens, rather than for the Space itself.
+    private(set) var cameForTab: Bool {
+        get { observed(\.cameForTabStorage, as: \.cameForTab) }
+        set { publish(newValue, into: \.cameForTabStorage, as: \.cameForTab) }
+    }
+    @ObservationIgnored private var cameForTabStorage: Bool
 
     var value: WindowState {
         WindowState(
             id: id, workspaceID: workspaceID, shownSpaceID: shownSpaceID, shownTabs: shownTabs,
             splitColumnShares: splitColumnShares, cards: cards,
             unavailableCommands: BrowserCommand.all.filter(unavailableCommands.members.contains),
-            showsSpaceManager: showsSpaceManager)
+            showsSpaceManager: showsSpaceManager, cameForTab: cameForTab)
     }
 
     // MARK: - Initializers
@@ -114,6 +121,7 @@ final class WindowStateModel: ObservedModel, Identifiable {
         shownTabIDs = ObservedSet(Set(value.shownTabs.compactMap(\.tabID)))
         unavailableCommands = ObservedSet(Set(value.unavailableCommands))
         showsSpaceManagerStorage = value.showsSpaceManager
+        cameForTabStorage = value.cameForTab
     }
 
     // MARK: - Actions - Reading
@@ -155,6 +163,8 @@ final class WindowStateModel: ObservedModel, Identifiable {
     func update(_ value: WindowState) {
         precondition(value.id == id, "A WindowStateModel takes only its own WindowState's values.")
         workspaceID = value.workspaceID
+        // Said before the Space, so whoever hears the window arrive knows why.
+        cameForTab = value.cameForTab
         shownSpaceID = value.shownSpaceID
         shownTabs = value.shownTabs
         splitColumnShares = value.splitColumnShares

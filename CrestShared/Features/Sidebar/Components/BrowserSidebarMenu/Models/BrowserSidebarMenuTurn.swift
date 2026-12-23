@@ -1,8 +1,8 @@
 import Foundation
 
 /// One row the person chose from a sidebar menu, run by the core. The window
-/// then does what only it can: prepares the pages of copies, follows a tab to
-/// another Space, and performs the actions the core asks of the platform.
+/// then does what only it can: prepares the pages of copies and performs the
+/// actions the core asks of the platform.
 @MainActor
 struct BrowserSidebarMenuTurn {
     // MARK: - Variables
@@ -32,7 +32,6 @@ struct BrowserSidebarMenuTurn {
     func run(agreedTabIDs: [UUID]? = nil) -> Bool {
         guard let space = browser.spaceModel(matching: host.assignment) else { return false }
         let sources = BrowserTabCopySources(space)
-        let shownSpaceID = browser.selectedSpaceID
         guard
             let sent = browser.family.perform(
                 ChooseMenuEntry(
@@ -41,7 +40,6 @@ struct BrowserSidebarMenuTurn {
         else { return false }
         browser.prepareAcceptedCopies(
             sent.changes.compactMap(\.tabCopied).filter { $0.workspaceID == browser.family.workspaceID }, from: sources)
-        if browser.selectedSpaceID != shownSpaceID { followToShownSpace() }
         for requested in sent.changes.compactMap(\.platformActionRequested) { requested.action.perform(on: self) }
         return sent.changed
     }
@@ -52,14 +50,6 @@ struct BrowserSidebarMenuTurn {
             selectionRevision: selectionRevision,
             folderTitles: NewFolderTitles(folder: BrowserStore.newFolderTitle, group: BrowserStore.newGroupTitle),
             agreedTabIDs: agreedTabIDs)
-    }
-
-    /// The core had the window follow what moved, so the tab it shows there
-    /// opens in its new profile.
-    private func followToShownSpace() {
-        guard let space = browser.shownSpace, let tabID = browser.selectedTabID(in: space.id) else { return }
-        browser.pendingMovedTabActivation = BrowserTabRuntimeAssignment(
-            tabID: tabID, spaceID: space.id, profileID: space.profileID)
     }
 
     // MARK: - Actions - Selection

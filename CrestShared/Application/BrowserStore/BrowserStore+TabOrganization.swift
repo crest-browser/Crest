@@ -106,15 +106,6 @@ extension BrowserStore {
         )
     }
 
-    /// A followed move explicitly opens one tab in its new profile. Ordinary
-    /// Space entry must still leave remembered unloaded tabs alone.
-    @discardableResult
-    func consumeMovedTabActivation() -> Bool {
-        guard let activation = pendingMovedTabActivation else { return false }
-        pendingMovedTabActivation = nil
-        return shownTabAssignment == activation
-    }
-
     private func moveTabBetweenSpaces(
         _ id: UUID,
         from sourceSpaceID: UUID,
@@ -123,22 +114,13 @@ extension BrowserStore {
         folderID: UUID? = nil,
         before destinationTabID: UUID? = nil
     ) -> Bool {
-        guard spaceModel(sourceSpaceID) != nil, let destination = spaceModel(destinationSpaceID) else { return false }
-        guard
-            family.perform(
-                MoveTabToSpace(
-                    workspaceID: family.workspaceID, windowID: windowID, spaceID: sourceSpaceID,
-                    tabID: id, destinationSpaceID: destinationSpaceID, placement: placement,
-                    folderID: folderID, beforeTabID: destinationTabID),
-                from: self) != nil
-        else { return false }
-        // The core follows the tab when the person's link preferences say so,
-        // and this window then shows it in its new Space.
-        if selectedSpaceID == destinationSpaceID, selectedTabID(in: destinationSpaceID) == id {
-            pendingMovedTabActivation = BrowserTabRuntimeAssignment(
-                tabID: id, spaceID: destinationSpaceID, profileID: destination.profileID)
-        }
-        return true
+        guard spaceModel(sourceSpaceID) != nil, spaceModel(destinationSpaceID) != nil else { return false }
+        return family.perform(
+            MoveTabToSpace(
+                workspaceID: family.workspaceID, windowID: windowID, spaceID: sourceSpaceID,
+                tabID: id, destinationSpaceID: destinationSpaceID, placement: placement,
+                folderID: folderID, beforeTabID: destinationTabID),
+            from: self) != nil
     }
 
     /// Copies a tab among the open tabs, under an identity the core gives it,

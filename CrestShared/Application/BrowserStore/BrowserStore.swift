@@ -28,7 +28,6 @@ final class BrowserStore {
     /// The passwords, addresses and payment cards this window saves and fills.
     @ObservationIgnored let passwords: BrowserPasswords
     @ObservationIgnored let linkPreferences: BrowserLinkPreferenceStore
-    @ObservationIgnored var pendingMovedTabActivation: BrowserTabRuntimeAssignment?
     @ObservationIgnored weak var interactionObserver: (any BrowserStoreInteractionObserving)?
     /// How many pins the window's layout has room for in the Space it
     /// shows, or nil where it has room for as many as a Space holds. The
@@ -119,7 +118,7 @@ final class BrowserStore {
         localSyncErrorDescription = nil
         lastWindow = WindowState(
             id: opening.id, workspaceID: UUID(), shownSpaceID: UUID(), shownTabs: [], splitColumnShares: [], cards: [],
-            unavailableCommands: [], showsSpaceManager: false)
+            unavailableCommands: [], showsSpaceManager: false, cameForTab: false)
         lastSelectionScope = BrowserSelectionScope(spaceID: lastWindow.shownSpace, space: nil)
         let workspace = family.register(self)
         do {
@@ -373,19 +372,11 @@ extension BrowserStore {
     /// shows, each time `sessionRevision` moves; the window's root view calls
     /// it. The core's device has already moved or repaired this window. A
     /// window that now shows another Space, or its Space under another
-    /// profile or policy, drops its multi-selection, and forgets a moved tab
-    /// it was to show that it no longer shows.
+    /// profile or policy, drops its multi-selection.
     func followSession() {
         let scope = selectionScope
         if scope != lastSelectionScope {
             tabMultiSelection.clear()
-        }
-        if let activation = pendingMovedTabActivation,
-            selectedSpaceID != activation.spaceID
-                || selectedTabID(in: activation.spaceID) != activation.tabID
-                || scope.profileID != activation.profileID
-        {
-            pendingMovedTabActivation = nil
         }
         lastSelectionScope = scope
     }
