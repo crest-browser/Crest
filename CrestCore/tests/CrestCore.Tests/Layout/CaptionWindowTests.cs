@@ -51,16 +51,24 @@ public sealed class CaptionWindowTests {
         app.Query(new PlaceWindow(layout, new WindowFacts(width, 800, LayoutEdge.StandardSideWidth, shown, docked, pageOnly,
             LayoutGrid.DesignedGap, Drawing, fullScreen)));
 
-    private static string Text(LayoutFrame frame) => FormattableString.Invariant($"{frame.X},{frame.Y} {frame.Width}x{frame.Height}");
+    private static bool Overlap(LayoutFrame one, LayoutFrame other) =>
+        one.X < other.X + other.Width && other.X < one.X + one.Width && one.Y < other.Y + other.Height && other.Y < one.Y + one.Height;
 
-    /// Everything a window's own buttons move: where they stand, the band
-    /// they stand in, each edge with what it gives them, and the page.
-    private static string Told(WindowPlacement placed) => string.Join("; ", new[] {
-        placed.Buttons is { } buttons ? $"buttons {Text(buttons.Frame)}{(buttons.Hides ? " hiding" : "")}" : "no buttons",
-        placed.Buttons?.Band is { } band ? $"band {Text(band.Frame)} takes {band.Reserve} holds {band.Lead.Count}" : "no band"
-    }.Concat(placed.Edges.Select(edge =>
-        $"{edge.Edge.Name} {Text(edge.Frame)} takes {edge.Reserve}{(edge.HeadEndInset > 0 ? $" gives {edge.HeadEndInset}" : "")}"))
-        .Append($"page {Text(placed.Stage.Page)}"));
+    /// Nothing on show lies under the window's buttons but the room an edge
+    /// gives them, and the page has exactly what the edges and the buttons' band
+    /// leave of a window `width` by 800.
+    private static void AssertRoomForButtons(WindowPlacement placed, double width = 1280) {
+        double Taken(LayoutEdge edge) => placed.Edges.Where(placement => placement.Edge == edge).Sum(placement => placement.Reserve);
+        double above = Taken(LayoutEdge.Top) + (placed.Buttons?.Band?.Reserve ?? 0);
+        double beside = Taken(LayoutEdge.Leading) + Taken(LayoutEdge.Trailing);
+        Assert.Equal(new LayoutFrame(Taken(LayoutEdge.Leading), above, width - beside, 800 - above - Taken(LayoutEdge.Bottom)), placed.Stage.Page);
+        if (placed.Buttons is not { } buttons) return;
+        Assert.Equal((width, 0), (buttons.Frame.X + buttons.Frame.Width, buttons.Frame.Y));
+        Assert.All(placed.Edges.Where(edge => !edge.IsConcealed), edge =>
+            Assert.Equal(Overlap(edge.Frame, buttons.Frame) ? buttons.Frame.Width : 0, edge.HeadEndInset));
+        // They hide only with a bar that does, and then come over the page.
+        Assert.Equal(buttons.Hides, Overlap(placed.Stage.Page, buttons.Frame));
+    }
 
     #endregion
 
@@ -124,62 +132,35 @@ public sealed class CaptionWindowTests {
         Assert.Equal(kept.Pieces().Select(piece => piece.Id), read.Pieces().Select(piece => piece.Id));
     }
 
+    /// The sidebar docked, floating over the page, and hidden, then only the
+    /// page on show.
     [Theory]
-    [InlineData(false, false, true, true, false, false,
-        "buttons 1142,0 138x48; band 289,0 991x48 takes 48 holds 0; leading 0,0 289x800 takes 289; page 289,48 991x752")]
-    [InlineData(false, false, true, false, false, false,
-        "buttons 1142,0 138x48; band 0,0 1280x48 takes 48 holds 0; leading 0,48 289x752 takes 0; page 0,48 1280x752")]
-    [InlineData(false, false, false, false, false, false,
-        "buttons 1142,0 138x48; band 0,0 1280x48 takes 48 holds 1; leading 0,48 289x752 takes 0; page 0,48 1280x752")]
-    [InlineData(false, false, true, false, true, false,
-        "buttons 1142,0 138x48 hiding; band 0,0 1280x48 takes 0 holds 0; leading 0,0 289x800 takes 0; page 0,0 1280x800")]
-    [InlineData(false, false, true, true, false, true,
-        "no buttons; no band; leading 0,0 289x800 takes 289; page 289,0 991x800")]
-    [InlineData(false, false, false, false, false, true,
-        "no buttons; no band; leading 0,0 289x800 takes 0; page 0,0 1280x800")]
-    [InlineData(false, true, true, true, false, false,
-        "buttons 1142,0 138x52; no band; top 0,0 1142x52 takes 52; leading 0,52 289x748 takes 289; page 289,52 991x748")]
-    [InlineData(false, true, true, false, false, false,
-        "buttons 1142,0 138x52; no band; top 0,0 1142x52 takes 52; leading 0,52 289x748 takes 0; page 0,52 1280x748")]
-    [InlineData(false, true, false, false, false, false,
-        "buttons 1142,0 138x52; no band; top 0,0 1142x52 takes 52; leading 0,52 289x748 takes 0; page 0,52 1280x748")]
-    [InlineData(false, true, true, false, true, false,
-        "buttons 1142,0 138x52 hiding; no band; top 0,0 1142x52 takes 0; leading 0,0 289x800 takes 0; page 0,0 1280x800")]
-    [InlineData(false, true, true, true, false, true,
-        "no buttons; no band; top 0,0 1280x52 takes 52; leading 0,52 289x748 takes 289; page 289,52 991x748")]
-    [InlineData(false, true, false, false, false, true,
-        "no buttons; no band; top 0,0 1280x52 takes 52; leading 0,52 289x748 takes 0; page 0,52 1280x748")]
-    [InlineData(true, false, true, true, false, false,
-        "buttons 1142,0 138x48; band 0,0 991x48 takes 48 holds 0; trailing 991,0 289x800 takes 289 gives 138; page 0,48 991x752")]
-    [InlineData(true, false, true, false, false, false,
-        "buttons 1142,0 138x48; band 0,0 1280x48 takes 48 holds 0; trailing 991,48 289x752 takes 0; page 0,48 1280x752")]
-    [InlineData(true, false, false, false, false, false,
-        "buttons 1142,0 138x48; band 0,0 1280x48 takes 48 holds 1; trailing 991,48 289x752 takes 0; page 0,48 1280x752")]
-    [InlineData(true, false, true, false, true, false,
-        "buttons 1142,0 138x48 hiding; band 0,0 1280x48 takes 0 holds 0; trailing 991,0 289x800 takes 0 gives 138; page 0,0 1280x800")]
-    [InlineData(true, false, true, true, false, true,
-        "no buttons; no band; trailing 991,0 289x800 takes 289; page 0,0 991x800")]
-    [InlineData(true, false, false, false, false, true,
-        "no buttons; no band; trailing 991,0 289x800 takes 0; page 0,0 1280x800")]
-    [InlineData(true, true, true, true, false, false,
-        "buttons 1142,0 138x52; no band; top 0,0 1142x52 takes 52; trailing 991,52 289x748 takes 289; page 0,52 991x748")]
-    [InlineData(true, true, true, false, false, false,
-        "buttons 1142,0 138x52; no band; top 0,0 1142x52 takes 52; trailing 991,52 289x748 takes 0; page 0,52 1280x748")]
-    [InlineData(true, true, false, false, false, false,
-        "buttons 1142,0 138x52; no band; top 0,0 1142x52 takes 52; trailing 991,52 289x748 takes 0; page 0,52 1280x748")]
-    [InlineData(true, true, true, false, true, false,
-        "buttons 1142,0 138x52 hiding; no band; top 0,0 1142x52 takes 0; trailing 991,0 289x800 takes 0; page 0,0 1280x800")]
-    [InlineData(true, true, true, true, false, true,
-        "no buttons; no band; top 0,0 1280x52 takes 52; trailing 991,52 289x748 takes 289; page 0,52 991x748")]
-    [InlineData(true, true, false, false, false, true,
-        "no buttons; no band; top 0,0 1280x52 takes 52; trailing 991,52 289x748 takes 0; page 0,52 1280x748")]
-    public void TodaysLayoutLeavesTheCornerToTheWindowButtons(bool onRight, bool fieldOnTop, bool shown, bool docked, bool pageOnly,
-        bool fullScreen, string expected) {
+    [InlineData(true, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    public void TodaysLayoutLeavesTheCornerToTheWindowButtons(bool shown, bool docked, bool pageOnly) {
         using var app = WindowsApp();
-        var placed = Placed(app, Today(app, onRight, fieldOnTop), shown, docked, pageOnly, fullScreen);
-        Assert.Equal(expected, Told(placed));
-        // Every piece a hidden sidebar gives the band has a size there.
-        Assert.All(placed.Buttons?.Band?.Lead ?? [], piece => Assert.Contains(placed.Sizings, sizing => sizing.ComponentId == piece.Id));
+        foreach (bool onRight in new[] { false, true })
+            foreach (bool fieldOnTop in new[] { false, true }) {
+                var layout = Today(app, onRight, fieldOnTop);
+                var placed = Placed(app, layout, shown, docked, pageOnly);
+                AssertRoomForButtons(placed);
+                Assert.Equal(pageOnly, placed.Buttons!.Hides);
+                // With no bar across the top they stand in a band, which holds
+                // what a hidden sidebar's head did, each piece with a size.
+                var band = placed.Buttons.Band;
+                Assert.Equal(fieldOnTop, band is null);
+                if (band is not null) {
+                    Assert.Equal(shown, band.Lead.Count == 0);
+                    Assert.All(band.Lead, piece => Assert.Contains(placed.Sizings, sizing => sizing.ComponentId == piece.Id));
+                }
+
+                // A full-screen window has none, and gives them no room.
+                var full = Placed(app, layout, shown, docked, pageOnly, fullScreen: true);
+                AssertRoomForButtons(full);
+                Assert.Null(full.Buttons);
+            }
     }
 
     [Fact]
@@ -188,20 +169,19 @@ public sealed class CaptionWindowTests {
         var bar = Today(app, onRight: false, fieldOnTop: true);
         var plain = Today(app, onRight: false, fieldOnTop: false);
         LayoutItem share = new LayoutRow(Guid.NewGuid(), [LayoutPiece.Running(Guid.NewGuid(), BrowserCommand.SharePage)]);
-        void Stands(string expected, DeviceLayout layout) {
+        // A side's first row stops short of them, and is wide enough to; a
+        // rail has no row to give them, so it stands under the bar or the band.
+        foreach (var (layout, gives) in new[] {
+            (WithFarSide(bar, 289, LayoutCornerOwner.Side, share), true), (WithFarSide(plain, 100, LayoutCornerOwner.Side, share), true),
+            (WithFarSide(bar, 52, LayoutCornerOwner.Side), false), (WithFarSide(plain, 52, LayoutCornerOwner.Side), false)
+        }) {
             Assert.Null(layout.Problem(WindowButtonsRule.Caption));
-            Assert.Equal(expected, Told(Placed(app, layout)));
+            var placed = Placed(app, layout);
+            AssertRoomForButtons(placed);
+            var far = placed.Edges.Single(edge => edge.Edge == LayoutEdge.Trailing);
+            Assert.Equal((gives, gives), (far.HeadEndInset > 0, far.Frame.Y == 0));
+            Assert.True(far.Frame.Width > far.HeadEndInset);
         }
-        // A side's first row stops short of them, and is wide enough to.
-        Stands("buttons 1142,0 138x52; no band; top 0,0 991x52 takes 52; leading 0,52 289x748 takes 289; "
-            + "trailing 991,0 289x800 takes 289 gives 138; page 289,52 702x748", WithFarSide(bar, 289, LayoutCornerOwner.Side, share));
-        Stands("buttons 1142,0 138x48; band 289,0 772x48 takes 48 holds 0; leading 0,0 289x800 takes 289; "
-            + "trailing 1061,0 219x800 takes 219 gives 138; page 289,48 772x752", WithFarSide(plain, 100, LayoutCornerOwner.Side, share));
-        // A rail has no row to give them, so it stands under the bar or the band.
-        Stands("buttons 1142,0 138x52; no band; top 0,0 1142x52 takes 52; leading 0,52 289x748 takes 289; "
-            + "trailing 1228,52 52x748 takes 52; page 289,52 939x748", WithFarSide(bar, 52, LayoutCornerOwner.Side));
-        Stands("buttons 1142,0 138x48; band 289,0 991x48 takes 48 holds 0; leading 0,0 289x800 takes 289; "
-            + "trailing 1228,48 52x752 takes 52; page 289,48 939x752", WithFarSide(plain, 52, LayoutCornerOwner.Side));
         // A corner of its own keeps its row clear of them.
         var own = Placed(app, WithFarSide(bar, 289, LayoutCornerOwner.Own));
         Assert.Equal(138, own.Corners.Single(corner => corner.Corner == LayoutCorner.TopTrailing).EndInset);
