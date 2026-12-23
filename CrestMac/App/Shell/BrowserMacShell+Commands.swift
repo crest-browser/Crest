@@ -45,7 +45,7 @@ extension BrowserMacShell {
         if BrowserTabSelectionMonitor.SelectionView.takesKey(event) { return true }
         guard let windows, let application, event.type == .keyDown,
             NSApp.modalWindow == nil, NSApp.keyWindow?.attachedSheet == nil,
-            (NSApp.keyWindow?.firstResponder as? ShortcutRecorderButton)?.isRecording != true,
+            !(NSApp.keyWindow?.firstResponder is BrowserShortcutKeyCatcherView),
             let shortcut = BrowserShortcut(event: event), shortcut.isValid
         else { return false }
         if shortcut == FixedShortcut.quit.shortcut {

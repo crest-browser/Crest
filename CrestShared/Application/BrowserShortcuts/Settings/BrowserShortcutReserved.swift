@@ -1,3 +1,5 @@
+import Foundation
+
 /// The platform keeps the shortcut for something of its own, so no command can
 /// have it.
 struct BrowserShortcutReserved: BrowserShortcutAssignmentResult {
@@ -8,9 +10,9 @@ struct BrowserShortcutReserved: BrowserShortcutAssignmentResult {
     // MARK: - Actions - Settings
 
     @MainActor
-    func apply(
-        to model: BrowserShortcutSettingsModel, recording shortcut: BrowserShortcut, for command: BrowserCommand
-    ) {
-        model.validationIssue = .reservedByCrest(shortcut: shortcut, holder: self.shortcut)
+    func question(about request: BrowserShortcutRequest, caps: [KeyCap]) -> BrowserShortcutQuestion? {
+        BrowserShortcutQuestion(
+            request: request, caps: caps, message: String(localized: "Kept for \(String(localized: shortcut.title))"),
+            answer: .tryOtherKeys)
     }
 }

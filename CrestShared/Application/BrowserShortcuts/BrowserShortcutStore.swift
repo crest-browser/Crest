@@ -22,11 +22,11 @@ final class BrowserShortcutStore {
         core.state.shortcutsAreCustomized
     }
 
-    /// The commands this device offers, in the order the settings list them.
-    var offeredCommands: [BrowserCommand] {
-        let bindings = core.state.shortcuts
-        return BrowserCommand.all.filter { bindings[$0] != nil }
-    }
+    /// Every command this device offers, with its keys and how they behave.
+    var bindings: [ShortcutBinding] { core.state.shortcutBindings }
+
+    /// The keys this device keeps for something of its own.
+    var fixedShortcuts: [FixedShortcutBinding] { core.state.fixedShortcuts }
 
     // MARK: - Initializers
 
@@ -75,19 +75,19 @@ final class BrowserShortcutStore {
         core.state.shortcuts[command]?.caps ?? []
     }
 
-    func isCustomized(_ command: BrowserCommand) -> Bool {
-        core.state.shortcuts[command]?.isCustomized == true
+    func binding(for command: BrowserCommand) -> ShortcutBinding? {
+        core.state.shortcuts[command]
+    }
+
+    /// The keys of every number of `target` as one, or nil where this device
+    /// offers none of them.
+    func numberedShortcuts(for target: NumberedSelectionTarget) -> NumberedShortcuts? {
+        core.state.numberedShortcuts.first { $0.target == target }
     }
 
     /// Who answers `command`'s keys while a focused page uses them too.
     func preference(for command: BrowserCommand) -> ShortcutPreference {
         core.state.shortcuts[command]?.preference ?? command.defaultPreference
-    }
-
-    /// Whether a person may choose who answers `command`'s keys: a command
-    /// reserved from pages, or one bound to text editing keys, cannot.
-    func choosesPreference(_ command: BrowserCommand) -> Bool {
-        core.state.shortcuts[command]?.choosesPreference == true
     }
 
     /// Whether `command` is bound to keys a focused text field edits with, so
@@ -96,11 +96,16 @@ final class BrowserShortcutStore {
         core.state.shortcuts[command]?.yieldsToTextEditing == true
     }
 
-    /// The offered commands `search` finds by their names or their keys, as the
-    /// core searches them, in the order the settings list them.
-    func commands(matching search: String) -> [BrowserCommand] {
-        guard !search.isEmpty else { return offeredCommands }
-        return (try? core.query(FindShortcuts(text: search, filter: .everything)))?.matches.map(\.command) ?? []
+    /// What `search` finds among what `filter` lists, by names or by keys, as
+    /// the core searches them, in the order the settings list them.
+    func shortcuts(matching search: String, in filter: ShortcutFilter) -> ShortcutMatches {
+        (try? core.query(FindShortcuts(text: search, filter: filter))) ?? ShortcutMatches(matches: [], fixed: [])
+    }
+
+    /// Who answers to `shortcut` now, and how its keys are written.
+    func holders(of shortcut: BrowserShortcut) -> ShortcutHolders {
+        (try? core.query(FindShortcutHolders(keys: shortcut.keys)))
+            ?? ShortcutHolders(caps: [], commands: [], fixed: nil)
     }
 
     /// Whether holding `command`'s keys keeps running it.
@@ -143,6 +148,11 @@ final class BrowserShortcutStore {
         _ = answer(ChooseShortcutPreference(command: command, preference: preference))
     }
 
+    /// Whether holding `command`'s keys keeps running it, from now on.
+    func choose(repeatsWhileHeld repeats: Bool, for command: BrowserCommand) {
+        _ = answer(ChooseShortcutRepeat(command: command, repeatsWhileHeld: repeats))
+    }
+
     func clearShortcut(for command: BrowserCommand) {
         _ = answer(UnassignShortcut(command: command))
     }
@@ -156,8 +166,28 @@ final class BrowserShortcutStore {
 
     /// Puts `command` back on its defaults, taking its default keys from every
     /// command that holds them.
-    func reclaim(_ command: BrowserCommand) {
-        _ = answer(ReclaimShortcut(command: command))
+    func reclaim(_ command: BrowserCommand) -> any BrowserShortcutAssignmentResult {
+        answer(ReclaimShortcut(command: command))
+    }
+
+    /// Holds every number of `target` with `modifiers`, taking those keys from
+    /// the commands that hold them only when `takesKeys`.
+    func assign(
+        _ modifiers: ShortcutModifiers, toNumbersOf target: NumberedSelectionTarget, takingKeys takesKeys: Bool
+    ) -> any BrowserShortcutAssignmentResult {
+        answer(AssignNumberedShortcuts(target: target, modifiers: modifiers, takesKeys: takesKeys))
+    }
+
+    func clearNumbers(of target: NumberedSelectionTarget) {
+        _ = answer(UnassignNumberedShortcuts(target: target))
+    }
+
+    /// Puts every number of `target` back on its defaults, taking those keys
+    /// from the commands that hold them only when `takesKeys`.
+    func resetNumbers(
+        of target: NumberedSelectionTarget, takingKeys takesKeys: Bool
+    ) -> any BrowserShortcutAssignmentResult {
+        answer(ResetNumberedShortcuts(target: target, takesKeys: takesKeys))
     }
 
     func resetAll() {

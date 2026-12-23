@@ -18,24 +18,19 @@ struct BrowserShortcutSettingsView: View {
 }
 
 private struct BrowserShortcutSettingsContent: View {
-    @Environment(\.locale) private var locale
     @Bindable var model: BrowserShortcutSettingsModel
     @State private var showsResetConfirmation = false
 
     var body: some View {
-        VStack(
-            alignment: .leading,
-            spacing: BrowserShortcutSettingsMetrics.contentSpacing
-        ) {
-            BrowserShortcutSettingsControls(
-                searchText: $model.searchText,
-                canReset: model.hasCrestCustomizations,
-                requestReset: { showsResetConfirmation = true }
-            )
+        VStack(alignment: .leading, spacing: CrestSpacing.medium) {
+            BrowserShortcutSettingsControls(model: model, requestReset: { showsResetConfirmation = true })
 
-            if let issue = model.validationIssue {
-                BrowserShortcutValidationBanner(issue: issue)
+            CrestFillingSegmentedPicker(
+                title: "Show Shortcuts", choices: ShortcutFilter.all, selection: $model.filter
+            ) { filter in
+                String(localized: filter.title)
             }
+            .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.filter)
 
             BrowserShortcutList(model: model)
 
@@ -44,32 +39,9 @@ private struct BrowserShortcutSettingsContent: View {
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: BrowserSettingsLayout.formColumnWidth, maxHeight: .infinity, alignment: .topLeading)
-        .padding(.vertical, 20)
+        .padding(.vertical, CrestSpacing.extraLarge)
         .padding(.horizontal, BrowserSettingsLayout.formMinimumInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .alert(
-            BrowserShortcutSettingsPresentation.shortcutAlreadyInUse,
-            isPresented: $model.isPresentingConflict
-        ) {
-            Button(
-                BrowserShortcutSettingsPresentation.replaceExistingShortcut,
-                action: model.replacePendingConflict
-            )
-            Button(
-                BrowserShortcutSettingsPresentation.cancel,
-                role: .cancel,
-                action: model.cancelPendingConflict
-            )
-        } message: {
-            Text(
-                model.pendingConflict?.messageResource(locale: locale)
-                    ?? BrowserShortcutLocalization.resource(
-                        BrowserShortcutSettingsPresentation
-                            .chooseAnotherShortcut,
-                        locale: locale
-                    )
-            )
-        }
         .confirmationDialog(
             BrowserShortcutSettingsPresentation.resetAllPrompt,
             isPresented: $showsResetConfirmation,
@@ -78,29 +50,20 @@ private struct BrowserShortcutSettingsContent: View {
             Button(
                 BrowserShortcutSettingsPresentation.resetCrestShortcuts,
                 role: .destructive,
-                action: model.resetAllCrestShortcuts
+                action: model.resetAll
             )
         } message: {
             Text(BrowserShortcutSettingsPresentation.resetAllDetail)
         }
-        .onDisappear { model.cancelPendingConflict() }
+        .onAppear { model.appear() }
+        .onDisappear { model.disappear() }
     }
 }
 
-private struct BrowserShortcutValidationBanner: View {
-    @Environment(\.locale) private var locale
-
-    let issue: BrowserShortcutValidationIssue
-
-    var body: some View {
-        Label(
-            issue.messageResource(locale: locale),
-            systemImage: "exclamationmark.triangle.fill"
-        )
-        .font(.footnote)
-        .foregroundStyle(CrestColor.warning)
-        .accessibilityIdentifier(
-            BrowserShortcutSettingsAccessibilityID.validationMessage
-        )
+#if DEBUG
+    #Preview("Shortcuts") {
+        BrowserShortcutSettingsView(shortcuts: BrowserShortcutStore())
+            .frame(width: 720, height: 640)
+            .background(CrestBrandTheme.canvas)
     }
-}
+#endif

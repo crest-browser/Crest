@@ -364,14 +364,14 @@ extension BrowserTabMultiSelection {
     // MARK: - Actions - Keyboard
 
     /// Whether the keys pressed in `window` act on the selection: it is
-    /// engaged, and neither a page, a text field nor a shortcut recorder there
-    /// has the keyboard. Any other view holding the keyboard, such as one a
+    /// engaged, and neither a page, a text field nor a shortcut waiting for its keys
+    /// there has the keyboard. Any other view holding the keyboard, such as one a
     /// card, a button or a menu in the sidebar left it on, leaves the keys to
     /// the selection.
     func hasKeyboard(in window: NSWindow?) -> Bool {
         guard isEngaged, let window else { return false }
         let responder = window.firstResponder
-        return !(responder is NSText) && !(responder is ShortcutRecorderButton)
+        return !(responder is NSText) && !(responder is BrowserShortcutKeyCatcherView)
             && !BrowserWebHostView.isPageContent(responder)
     }
 }

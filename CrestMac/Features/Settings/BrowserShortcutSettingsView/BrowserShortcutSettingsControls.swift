@@ -1,98 +1,82 @@
-import AppKit
 import SwiftUI
 
+/// Looks for a shortcut by words or by pressing its keys, and puts every one
+/// back.
 struct BrowserShortcutSettingsControls: View {
-    @Binding var searchText: String
+    // MARK: - Variables
 
-    let canReset: Bool
+    @Bindable var model: BrowserShortcutSettingsModel
     let requestReset: () -> Void
 
+    // MARK: - Actions - Drawing
+
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 16) {
-                search.frame(minWidth: 200)
-                actions
+        HStack(spacing: CrestSpacing.small) {
+            // One takes the other's place, and both are as tall.
+            if let search = model.keySearch {
+                BrowserShortcutKeySearchField(model: model, search: search)
+            } else {
+                CrestSearchField(
+                    LocalizedStringKey(BrowserShortcutSettingsPresentation.searchPrompt.key), text: $model.searchText
+                )
+                .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.search)
             }
-            VStack(alignment: .leading, spacing: 12) {
-                search
-                actions
+
+            Button(action: model.toggleKeySearch) {
+                Label("Find by Keys", systemImage: "keyboard")
             }
-        }
-    }
+            .buttonStyle(
+                CrestChromeButtonStyle(
+                    controlSize: BrowserShortcutSettingsMetrics.findByKeysSize, showsRestingFill: true,
+                    isSelected: model.keySearch != nil)
+            )
+            .help("Press a combination to see what it does")
+            .accessibilityAddTraits(model.keySearch == nil ? [] : .isSelected)
+            .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.findByKeys)
 
-    private var search: some View {
-        BrowserShortcutSearchField(
-            text: $searchText,
-            placeholder: BrowserShortcutSettingsPresentation.searchPrompt,
-            identifier: BrowserShortcutSettingsAccessibilityID.search
-        )
-        .frame(maxWidth: .infinity)
-    }
-
-    private var actions: some View {
-        HStack(spacing: 12) {
             Button(BrowserShortcutSettingsPresentation.resetCrest, action: requestReset)
-                .disabled(!canReset)
+                .disabled(!model.hasCustomizations)
+                .fixedSize()
                 .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.resetAll)
         }
-        .fixedSize()
-    }
-
-}
-
-private struct BrowserShortcutSearchField: NSViewRepresentable {
-    @Environment(\.locale) private var locale
-
-    @Binding var text: String
-
-    let placeholder: LocalizedStringResource
-    let identifier: String
-
-    func makeCoordinator() -> BrowserShortcutSearchFieldCoordinator {
-        BrowserShortcutSearchFieldCoordinator(text: $text)
-    }
-
-    func makeNSView(context: Context) -> NSSearchField {
-        let field = NSSearchField()
-        field.controlSize = .regular
-        field.placeholderString = BrowserShortcutLocalization.string(
-            placeholder,
-            locale: locale
-        )
-        field.sendsSearchStringImmediately = true
-        field.sendsWholeSearchString = false
-        field.delegate = context.coordinator
-        field.identifier = NSUserInterfaceItemIdentifier(identifier)
-        return field
-    }
-
-    func updateNSView(_ field: NSSearchField, context: Context) {
-        if field.stringValue != text {
-            field.stringValue = text
-        }
-        field.placeholderString = BrowserShortcutLocalization.string(
-            placeholder,
-            locale: locale
-        )
-        context.coordinator.text = $text
     }
 }
 
-@MainActor
-private final class BrowserShortcutSearchFieldCoordinator:
-    NSObject,
-    NSSearchFieldDelegate
-{
-    var text: Binding<String>
+/// Stands where the search field does while the person looks for a
+/// combination: it waits for the keys, then shows them.
+private struct BrowserShortcutKeySearchField: View {
+    // MARK: - Variables
 
-    init(text: Binding<String>) {
-        self.text = text
-    }
+    let model: BrowserShortcutSettingsModel
+    let search: BrowserShortcutKeySearch
 
-    func controlTextDidChange(_ notification: Notification) {
-        guard let field = notification.object as? NSSearchField else {
-            return
+    // MARK: - Actions - Drawing
+
+    var body: some View {
+        HStack(spacing: CrestSpacing.small) {
+            Image(systemName: "keyboard")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            if let holders = search.holders {
+                CrestKeyCaps(caps: holders.caps)
+            } else {
+                Text("Press the Keys to Find")
+                    .foregroundStyle(.secondary)
+                    .background {
+                        BrowserShortcutKeyCatcher(
+                            receive: { shortcut in shortcut.map(model.search) },
+                            clear: nil,
+                            end: model.endKeySearch)
+                    }
+            }
+            Spacer(minLength: 0)
+            Button(action: model.toggleKeySearch) {
+                Label("Clear Search", systemImage: "xmark.circle.fill")
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(CrestChromeButtonStyle.circle(diameter: CrestFieldMetrics.clearControlDiameter))
         }
-        text.wrappedValue = field.stringValue
+        .crestFieldSurface(isFocused: search.holders == nil, minHeight: CrestFieldMetrics.pointerSearchHeight)
     }
 }

@@ -184,6 +184,18 @@ final class CoreState {
         set { publish(newValue, into: \.shortcutsStorage, as: \.shortcuts) }
     }
     @ObservationIgnored private var shortcutsStorage: [BrowserCommand: ShortcutBinding] = [:]
+    /// The numbered commands' bindings, one for all the numbers of each target.
+    var numberedShortcuts: [NumberedShortcuts] {
+        get { observed(\.numberedShortcutsStorage, as: \.numberedShortcuts) }
+        set { publish(newValue, into: \.numberedShortcutsStorage, as: \.numberedShortcuts) }
+    }
+    @ObservationIgnored private var numberedShortcutsStorage: [NumberedShortcuts] = []
+    /// The keys this device keeps for something of its own.
+    var fixedShortcuts: [FixedShortcutBinding] {
+        get { observed(\.fixedShortcutsStorage, as: \.fixedShortcuts) }
+        set { publish(newValue, into: \.fixedShortcutsStorage, as: \.fixedShortcuts) }
+    }
+    @ObservationIgnored private var fixedShortcutsStorage: [FixedShortcutBinding] = []
     /// Whether the person changed any shortcut, including one this device
     /// does not offer.
     var shortcutsAreCustomized: Bool {
