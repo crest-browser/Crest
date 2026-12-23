@@ -39,12 +39,14 @@ public sealed record LayoutEdgeParts(
 ///
 /// `Frame` is where it stands, a bar's where its own rows do, and where one
 /// that hides comes out; `Reserve` is how much of the window it takes from
-/// the page, nothing while it hides or floats. `Form` is how its pieces
-/// stand in it, a side too narrow for its rows drawing as a rail, on the
-/// columns of `Grid`. `StartInset` and `EndInset` are how far it stops short
-/// of the window's edges along its own length, for what holds the corners
-/// there, and `LeadWidth` how far in from the window's edge the pieces in
-/// `Lead` reach. `Parts` are its items as it draws them.
+/// the page, nothing while it floats or is away. A sidebar the window docks
+/// while it shows its page only takes its width, though `Hides` and
+/// `IsConcealed` still say it hides. `Form` is how its pieces stand in it, a
+/// side too narrow for its rows drawing as a rail, on the columns of `Grid`.
+/// `StartInset` and `EndInset` are how far it stops short of the window's
+/// edges along its own length, for what holds the corners there, and
+/// `LeadWidth` how far in from the window's edge the pieces in `Lead` reach.
+/// `Parts` are its items as it draws them.
 public sealed record LayoutEdgePlacement(
     LayoutEdge Edge, IReadOnlyList<LayoutRow> Rows, IReadOnlyList<LayoutPiece> Lead, IReadOnlyList<LayoutPiece> Lends, bool Hides,
     bool IsConcealed, LayoutFrame Frame, double Reserve, LayoutForm Form, LayoutGridFacts Grid, double StartInset, double EndInset,
