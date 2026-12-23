@@ -21,7 +21,7 @@ public sealed class SplitGroupMenuAction {
     /// Ends the split, keeping its tabs.
     public static readonly SplitGroupMenuAction SeparateAllTabs = Committing(name: "separateAllTabs", MenuLabel.SeparateAllTabs,
         symbol: "rectangle.split.2x1.slash", subject => new DissolveSplit(subject.WorkspaceId, subject.SpaceId, subject.GroupId),
-        offers: _ => true);
+        offers: _ => true, BrowserCommand.SeparateSplitTabs);
 
     /// Archives the tabs of a split of the open tabs, once their pages agree
     /// to go.
@@ -48,6 +48,9 @@ public sealed class SplitGroupMenuAction {
     /// Whether choosing the row destroys what it acts on.
     public bool IsDestructive { get; }
 
+    /// The command that does the same to the split a window shows, or null.
+    private readonly BrowserCommand? command;
+
     /// Whether the split's menu holds the row.
     private readonly Func<SplitGroupMenuSubject, bool> offers;
 
@@ -62,7 +65,8 @@ public sealed class SplitGroupMenuAction {
     #region Constructors
 
     private SplitGroupMenuAction(string name, MenuLabel label, string symbol, Func<SplitGroupMenuSubject, bool> offers,
-        Func<SplitGroupMenuSubject, bool> allows, Action<SplitGroupMenuSubject, CommandTurn> perform, bool isDestructive) {
+        Func<SplitGroupMenuSubject, bool> allows, Action<SplitGroupMenuSubject, CommandTurn> perform, bool isDestructive,
+        BrowserCommand? command = null) {
         Name = name;
         Label = label;
         Symbol = symbol;
@@ -70,6 +74,7 @@ public sealed class SplitGroupMenuAction {
         this.offers = offers;
         this.allows = allows;
         this.perform = perform;
+        this.command = command;
     }
 
     #endregion
@@ -85,7 +90,8 @@ public sealed class SplitGroupMenuAction {
     /// The row for `subject`, or null when its menu does not hold it.
     internal MenuRow? Row(SplitGroupMenuSubject subject) => offers(subject)
         ? new MenuActionRow(Label.Plain(), new SymbolMenuIcon(Symbol),
-            new SplitGroupMenuChoice(subject.WorkspaceId, subject.SpaceId, subject.GroupId, this), allows(subject), IsDestructive)
+            new SplitGroupMenuChoice(subject.WorkspaceId, subject.SpaceId, subject.GroupId, this), allows(subject), IsDestructive,
+            subject.Scope.Keys(command, subject.Members))
         : null;
 
     /// Does what choosing the row asks, when `subject`'s menu still holds it
@@ -106,9 +112,10 @@ public sealed class SplitGroupMenuAction {
     /// A row that commits the intent `intent` makes, enabled while the
     /// session would take it.
     private static SplitGroupMenuAction Committing(string name, MenuLabel label, string symbol,
-        Func<SplitGroupMenuSubject, SessionIntent> intent, Func<SplitGroupMenuSubject, bool> offers) =>
+        Func<SplitGroupMenuSubject, SessionIntent> intent, Func<SplitGroupMenuSubject, bool> offers,
+        BrowserCommand command) =>
         new(name, label, symbol, offers, subject => subject.Scope.Allows(intent(subject)),
-            (subject, turn) => turn.TryCommit(intent(subject), announces: false), isDestructive: false);
+            (subject, turn) => turn.TryCommit(intent(subject), announces: false), isDestructive: false, command);
 
     /// Archives the split's tabs.
     private static CloseTabs Closing(SplitGroupMenuSubject subject) =>

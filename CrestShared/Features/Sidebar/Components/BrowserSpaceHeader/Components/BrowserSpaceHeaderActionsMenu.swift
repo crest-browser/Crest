@@ -54,10 +54,12 @@ struct BrowserSpaceHeaderActionsMenu: View {
     @ViewBuilder
     private var items: some View {
         Button(BrowserCommand.newTab, action: actions.openNewTab)
+            .menuKeys(of: .newTab)
             .disabled(!capabilities.opensNewTabs)
 
         if let openNewWindow = actions.openNewWindow, supportsMultipleWindows {
             Button(BrowserCommand.newWindow, action: openNewWindow)
+                .menuKeys(of: .newWindow)
                 .accessibilityIdentifier("new-browser-window")
         }
 
@@ -71,6 +73,7 @@ struct BrowserSpaceHeaderActionsMenu: View {
             Button(BrowserCommand.collapseAllFolders) {
                 withAnimation(CrestMotion.disclosure.unlessReducingMotion(reduceMotion), collapseAllFolders)
             }
+            .menuKeys(of: .collapseAllFolders)
             .disabled(!actions.canCollapseAllFolders())
             .accessibilityIdentifier("collapse-all-folders")
         }
@@ -84,6 +87,7 @@ struct BrowserSpaceHeaderActionsMenu: View {
         }
 
         Button(BrowserCommand.showHistory, action: actions.showHistory)
+            .menuKeys(of: .showHistory)
 
         if let showPasswords = actions.showPasswords {
             if isPrivateBrowsing {
@@ -115,7 +119,9 @@ struct BrowserSpaceHeaderActionsMenu: View {
         }
 
         Button(BrowserCommand.clearOtherTabs, action: actions.clearOtherTabs)
+            .menuKeys(of: .clearOtherTabs)
         Button(BrowserCommand.clearAllTabs, action: actions.clearAllTabs)
+            .menuKeys(of: .clearAllTabs)
     }
 
     @ViewBuilder

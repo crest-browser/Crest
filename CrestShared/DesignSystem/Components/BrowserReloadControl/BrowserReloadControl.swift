@@ -66,12 +66,14 @@ struct BrowserReloadControl: View {
                         Button("Reload", systemImage: "arrow.clockwise") {
                             performAnimatedReload(reload)
                         }
+                        .menuKeys(of: .reloadPage)
                         Button(
                             "Reload (Ignore Cache)",
                             systemImage: "arrow.trianglehead.2.clockwise.rotate.90"
                         ) {
                             performAnimatedReload(reloadFromOrigin)
                         }
+                        .menuKeys(of: .reloadFromOrigin)
                         Divider()
                         Button(
                             "Clear Cookies and Reload",

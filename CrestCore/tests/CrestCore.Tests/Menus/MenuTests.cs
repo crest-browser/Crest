@@ -236,6 +236,22 @@ public sealed class MenuTests {
         Assert.Contains(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Third);
     }
 
+    /// A tab's menu shows the keys of a command only on the tab they act on,
+    /// as the person set them.
+    [Fact]
+    public void OnlyTheShownTabsMenuShowsTheKeysThatActOnIt() {
+        using var fixture = MenuFixture.Build();
+        KeyCombination? Keys(Guid tabId, MenuLabel label) => fixture.Device
+            .Query(new TabContextMenu(fixture.Workspace, fixture.Window, fixture.Space, tabId, InterfaceLayoutDirection.LeftToRight)).Rows
+            .OfType<MenuActionRow>().Single(row => row.Title == label.Plain()).Keys;
+        var pin = new KeyCombination("j", IsSpecialKey: false, ShortcutModifiers.Command | ShortcutModifiers.Option);
+        fixture.Device.Send(new AssignShortcut(BrowserCommand.ToggleSelectedTabPinned, pin));
+        var shown = fixture.Device.Tab(fixture.Window, fixture.Space)!.Value;
+        Assert.Equal(pin, Keys(shown, MenuLabel.PinTab));
+        Assert.Null(Keys(fixture.Filed, MenuLabel.PinTab));
+        Assert.Null(Keys(shown, MenuLabel.RenameTab));
+    }
+
     [Theory]
     [InlineData(true, true)]
     [InlineData(true, false)]
