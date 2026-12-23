@@ -1917,6 +1917,7 @@ button.settings-icon-button:hover {
     border-radius: var(--sidebar-layer-radius);
     corner-shape: squircle;
     background: var(--field);
+    color: var(--fg);
 }
 
 /* The moving selection passes between a tile's surface and its icon. */
@@ -2428,7 +2429,8 @@ button.settings-icon-button:hover {
 }
 
 /* CrestPaperSheet lets the resting surface show through the selected paper. */
-.paper-selection :is(.tab-row.selected, .library-view-segment.selected) {
+.paper-selection
+    :is(.tab-row.selected, .library-view-segment.selected, .pinned-tile.selected:not([data-selection-arriving])) {
     --fg: var(--crest-ink);
     --fg-secondary: color-mix(in srgb, var(--crest-ink) calc(var(--crest-space-secondary-opacity) * 100%), transparent);
 }
