@@ -533,7 +533,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             carried: piece.kind.holdsButtons ? session.drag?.carried(in: piece) ?? [] : [])
         let isCarrying = session.drag != nil
         let cell = cells[id] ?? makeCell(for: piece, form: form, id: id)
-        cell.showsContent = !piece.isGroup || piece.buttons.isEmpty
+        let isEmptyGroup = piece.isGroup && piece.buttons.isEmpty
+        cell.showsContent = !piece.isGroup || isEmptyGroup
+        cell.outline(isEmptyGroup ? color(painter.ink.opacity(CrestOpacity.border)) : nil)
         let known = drawn[id]
         let draws =
             redraws
@@ -552,7 +554,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             content: nil, plateInset: Self.plateInset, washOutset: piece.isGroup ? Self.groupOutset : 0)
         cell.round(Self.plateRadius(of: piece.kind, in: form))
         cell.clipsContent = Self.clipsContent(of: piece)
-        cell.centersContent = piece.actions != nil && !piece.isGroup
+        cell.centersContent = piece.actions != nil
         cell.direction = layerDirection
         cells[id] = cell
         return cell
