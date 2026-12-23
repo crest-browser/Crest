@@ -402,6 +402,7 @@ export const symbols: Readonly<Partial<Record<string, LucideIcon>>> = {
     "minus.rectangle": SquareMinus,
     "arrow.left.square": SquareArrowLeft,
     "arrow.right.square": SquareArrowRight,
+    "arrow.forward.square": SquareArrowRight,
     "plus.square.fill.on.square.fill": CopyPlus,
     // A drop the core refuses.
     nosign: Ban,
