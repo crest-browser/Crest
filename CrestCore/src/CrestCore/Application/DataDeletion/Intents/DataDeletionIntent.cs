@@ -15,9 +15,14 @@ public abstract record DataDeletionIntent(Guid RequestId) : TurnIntent {
 
     #region Actions - Access
 
-    /// Refuses the deletion before any engine is asked, as one that would
-    /// erase a locked Space's data. A deletion no lock guards refuses nothing.
-    internal virtual void Guard(Device device) { }
+    /// What refuses the deletion before any engine is asked, as one that would
+    /// erase a locked Space's data, or null for one no lock guards.
+    internal virtual Rejection? Refusal(Device device) => null;
+
+    /// Throws what refuses the deletion.
+    internal void Guard(Device device) {
+        if (Refusal(device) is { } refusal) throw new Rejected(refusal);
+    }
 
     #endregion
 

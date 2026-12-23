@@ -29,7 +29,7 @@ public sealed record DeleteSiteData(Guid RequestId, Guid ProfileId, bool Ephemer
     #region Actions - Access
 
     /// Refused with `SpaceLocked` while a locked Space holds the profile.
-    internal override void Guard(Device device) => device.RefuseLockedProfile(ProfileId);
+    internal override Rejection? Refusal(Device device) => device.ProfileRefusal(ProfileId);
 
     #endregion
 }

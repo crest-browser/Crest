@@ -25,7 +25,7 @@ public sealed record DeleteBrowsingData(Guid RequestId, Guid ProfileId, bool Eph
     #region Actions - Access
 
     /// Refused with `SpaceLocked` while a locked Space holds the profile.
-    internal override void Guard(Device device) => device.RefuseLockedProfile(ProfileId);
+    internal override Rejection? Refusal(Device device) => device.ProfileRefusal(ProfileId);
 
     #endregion
 }

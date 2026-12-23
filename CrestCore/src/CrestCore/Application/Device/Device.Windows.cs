@@ -290,8 +290,12 @@ internal sealed partial class Device {
     /// `profileId`: what the profile's engines keep is the grant's to reveal
     /// or erase, as the Space's own records are.
     internal void RefuseLockedProfile(Guid profileId) {
-        if (LockedSpace(profileId) is { } spaceId) throw new Rejected(new SpaceLocked(spaceId));
+        if (ProfileRefusal(profileId) is { } refusal) throw new Rejected(refusal);
     }
+
+    /// `SpaceLocked` for the locked Space that holds profile `profileId`, or
+    /// null when none does.
+    internal SpaceLocked? ProfileRefusal(Guid profileId) => LockedSpace(profileId) is { } spaceId ? new(spaceId) : null;
 
     /// The locked Space that holds profile `profileId`, or nil when none does.
     internal Guid? LockedSpace(Guid profileId) {
