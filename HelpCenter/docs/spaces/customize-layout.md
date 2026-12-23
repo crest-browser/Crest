@@ -26,7 +26,7 @@ Click a piece to see its settings beside the list. With the keyboard, **Tab** pi
 
 ### Leave out the address field
 
-You can take the address field out like any other piece. The buttons it holds go with it, and you can add each of them back on its own. **Command-L** and **Command-T** then open the command palette in the middle of the window, and a site that asks for permission asks at the top right of its page, unless **Site Controls** stands somewhere else in the layout.
+You can take the address field out like any other piece. The buttons it holds go with it, and you can add each of them back on its own. **Command-L** and **Command-T** then open the command palette in the middle of the window, and a site that asks for permission asks at the top right of its page, unless **Site Controls** stands somewhere else in the layout. When Crest blocks a pop-up, you can allow it from the same place.
 
 ## Size sides, bars and pieces
 

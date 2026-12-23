@@ -290,6 +290,12 @@ final class BrowserChromeState {
         siteControlsRequest = BrowserSiteControlsRequest(page: ObjectIdentifier(page), destination: destination)
     }
 
+    /// Whether a command asked for the Site Controls of `page` and they
+    /// haven't opened yet.
+    func asksForSiteControls(of page: BrowserPage) -> Bool {
+        siteControlsRequest?.page == ObjectIdentifier(page)
+    }
+
     /// The page of Site Controls asked for `page`, which only its Site
     /// Controls take, once; nil when none was asked for it.
     func takeSiteControlsRequest(for page: BrowserPage) -> SiteControlsPage? {

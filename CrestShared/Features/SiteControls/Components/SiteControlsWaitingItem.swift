@@ -28,7 +28,7 @@ struct SiteControlsWaitingItem: View {
             let accessibilityLabel: Text
             var accessibilityHint: Text?
             var identifier: String?
-            let action: @MainActor () -> Void
+            var action: @MainActor () -> Void
         }
 
         /// What waits on the person for `model`'s page, the most urgent
@@ -37,7 +37,7 @@ struct SiteControlsWaitingItem: View {
             if let request = model.page.sitePermissionRequests.current {
                 self.init(permission: request, page: model.page) { model.answer(request, allows: $0) }
             } else if let notice = model.page.blockedPopupNotice {
-                self.init(popup: notice, model: model)
+                self.init(popup: notice, page: model.page)
             } else if let developerMode = model.platform.developerMode {
                 self.init(developerMode: developerMode)
             } else {
@@ -87,20 +87,24 @@ struct SiteControlsWaitingItem: View {
             identifier = "site-permission-request"
         }
 
-        private init(popup notice: BrowserBlockedPopupNotice, model: SiteControlsModel) {
+        /// The pop-up `page` had blocked, and allowing its site's from now on.
+        init(popup notice: BrowserBlockedPopupNotice, page: BrowserPlatformPage) {
             let words = try? CrestCore.answer(PopupPresentation(status: notice.status, origin: notice.origin))
             symbol = words?.symbol ?? notice.status.panelSymbol
-            title = Text(verbatim: words?.title ?? String(localized: notice.status.heading))
-            detail = Text(verbatim: words?.guidance ?? notice.guidance)
+            let heading = words?.title ?? String(localized: notice.status.heading)
+            let guidance = words?.guidance ?? notice.guidance
+            title = Text(verbatim: heading)
+            detail = Text(verbatim: guidance)
+            announcement = "\(heading) \(guidance)"
             if let words, let title = words.allowTitle, let label = words.allowAccessibilityTitle {
-                let document = model.page.blockedPopupState.documentIdentifier
-                let space = model.page.spaceID
+                let document = page.blockedPopupState.documentIdentifier
+                let space = page.spaceID
                 primary = Button(
                     title: title, accessibilityLabel: Text(verbatim: label),
                     accessibilityHint: words.allowHint.map { Text(verbatim: $0) },
                     identifier: "allow-blocked-automatic-popups"
                 ) {
-                    model.page.allowAutomaticPopupsForBlockedSite(
+                    page.allowAutomaticPopupsForBlockedSite(
                         shownFor: notice.origin, document: document, space: space)
                 }
             }

@@ -92,8 +92,9 @@ struct BrowserSplitPageSurface: View {
                     isCoveredByChrome: { isCoveredByChrome($0) },
                     onFocusRequest: { if isSelectedSpace { model.focusSplitCard(member.id) } },
                     // The layout's Site Controls serve the focused card; every
-                    // other card holds its own requests.
-                    anchorsPermissionRequests: !isFocused
+                    // other card holds its own requests. Where the layout has
+                    // no place to ask, each page asks for itself instead.
+                    anchorsPermissionRequests: !isFocused && !model.windowPlan.pagesAskForThemselves
                 )
             },
             panel: isSelectedSpace && model.extensionSidePanel.panel != nil

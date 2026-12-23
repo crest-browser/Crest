@@ -96,7 +96,7 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
                         // and goes with the pointer off the sidebar's side.
                         BrowserSurfaceHoverTracker(
                             isRevealedByPointer: isRevealedByPointer,
-                            isResizing: isResizing,
+                            isHeld: isResizing,
                             exitMargin: presentation.exitMargin,
                             exitEdge: pageEdge,
                             hidingEdge: presentation.exitMargin > 0

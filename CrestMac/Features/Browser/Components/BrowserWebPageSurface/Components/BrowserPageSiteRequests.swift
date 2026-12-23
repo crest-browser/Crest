@@ -8,9 +8,9 @@ extension EnvironmentValues {
 }
 
 /// What a page shows for its site in a window whose layout has neither an
-/// address field nor Site Controls: the site's requests, as a card in the
-/// page's top trailing corner, and the page's Site Controls, which open from
-/// that corner when a command asks for them.
+/// address field nor Site Controls: the site's requests and the pop-ups it had
+/// blocked, as a card in the page's top trailing corner, and the page's Site
+/// Controls, which open from that corner when a command asks for them.
 struct BrowserPageSiteRequests: View {
     // MARK: - Variables
 
@@ -32,6 +32,13 @@ struct BrowserPageSiteRequests: View {
                     .padding(.bottom, CrestSpacing.small)
                     .id(request.id)
                     .transition(.move(edge: .top).combined(with: .opacity))
+            } else if let blockedPopup {
+                BrowserPageSiteCard(content: SiteControlsWaitingItem.Content(popup: blockedPopup, page: page)) {
+                    page.closeBlockedPopupCard()
+                }
+                .padding(.bottom, CrestSpacing.small)
+                .id(page.blockedPopupState.indicationRevision)
+                .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
         .onGeometryChange(for: CGFloat.self) {
@@ -43,7 +50,7 @@ struct BrowserPageSiteRequests: View {
         .padding(.top, BrowserRootMetrics.noticeInset)
         .padding(.horizontal, BrowserRootMetrics.noticeInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-        .animation(motion, value: page.sitePermissionRequests.current?.id)
+        .animation(motion, value: subject)
         .background(alignment: .topTrailing) { siteControls }
         // A page kept ready in another Space asks nobody.
         .pagePermissionHost(presentation == .hidden ? nil : page.sitePermissionRequests)
@@ -67,9 +74,21 @@ struct BrowserPageSiteRequests: View {
         }
     }
 
-    /// A request arriving presents; the last one answered dismisses.
+    /// The pop-up the page had blocked, while its card shows.
+    private var blockedPopup: BrowserBlockedPopupNotice? {
+        page.blockedPopupState.offersCard ? page.blockedPopupNotice : nil
+    }
+
+    /// What the card is about, or nil without one. A request comes before a
+    /// blocked pop-up.
+    private var subject: AnyHashable? {
+        if let request = page.sitePermissionRequests.current { return request.id }
+        return blockedPopup == nil ? nil : page.blockedPopupState.indicationRevision
+    }
+
+    /// A card arriving presents; the last one answered dismisses.
     private var motion: Animation? {
-        (page.sitePermissionRequests.current == nil ? CrestMotion.dismissal : CrestMotion.feedbackPresentation)
+        (subject == nil ? CrestMotion.dismissal : CrestMotion.feedbackPresentation)
             .unlessReducingMotion(reduceMotion)
     }
 }
