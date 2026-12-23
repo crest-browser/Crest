@@ -9,10 +9,10 @@ using Xunit.Abstractions;
 
 namespace CrestCore.Tests.Session;
 
-/// Every device draws a Space's colors from the same rules, and the Mac's Swift is their
-/// specification. `space-colors.json` holds what the Mac's own colour files answer, run with the swift
-/// interpreter by the colour-goldens generator, for inputs its `recipe` describes; the inputs are
-/// rebuilt here from that recipe, so the file holds only answers. Continuous values must agree within
+/// The core owns the rules every device draws a Space's colors by. `space-colors.json` is a frozen
+/// record of what the Mac's own colour files answered before the rules moved here, for inputs its
+/// `recipe` describes, so a Space made then looks the same now; it stays until no color is worked out
+/// in Swift. The inputs are rebuilt here from that recipe, so the file holds only answers. Continuous values must agree within
 /// 1e-9 and categorical ones exactly. The hue of a color with no chroma to speak of is the noise of
 /// `atan2`, which no rule reads, so it is not compared.
 public sealed partial class SpaceColorTests(ITestOutputHelper output) {

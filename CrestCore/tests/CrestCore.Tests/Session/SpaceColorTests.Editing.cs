@@ -10,7 +10,7 @@ using Xunit;
 namespace CrestCore.Tests.Session;
 
 /// Space editing rules, palettes, crest layers, patterns, finishes, look choices, tile
-/// paints and shuffle match the Mac's Swift rules in the golden fixture, and apply end-to-end
+/// paints and shuffle match the golden fixture's record, and apply end-to-end
 /// through <see cref="EditSpaceLook"/>.
 public sealed partial class SpaceColorTests {
     #region Actions - Tests
@@ -330,7 +330,7 @@ public sealed partial class SpaceColorTests {
         }
     }
 
-    /// Crest Studio's galleries offer the Mac's parts in its order (`BrowserCrestForgeChoices.swift`), each
+    /// Crest Studio's galleries offer their parts in this order, each
     /// followed by a part the crest wears that is none of them, and a sidebar drawn as one gradient wears Solid.
     [Fact]
     public void LookChoicesOfferTheMacsPartsInItsOrder() {

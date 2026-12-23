@@ -8,11 +8,11 @@ using Xunit;
 
 namespace CrestCore.Tests.Session;
 
-/// A Space's paint, as every device draws it, matches the Mac's: the fixture holds what the
-/// Mac's `SpaceBranding+Fill`, `+Colors` and `+ColorScheme` answer for every golden look, each fill it
+/// A Space's paint, as every device draws it, matches the record: the fixture holds what the
+/// Mac's `SpaceBranding+Fill`, `+Colors` and `+ColorScheme` answered for every golden look, each fill it
 /// names with the colour halfway along it and the dense stops or sweep the desktop's `space-fills.ts`
-/// draws it with, what setting each well does to a look, and which page colors the Mac takes as
-/// distinctive. The looks come from `GoldenLooks`, which the generator compiles too.
+/// draws it with, what setting each well does to a look, and which page colors it took as
+/// distinctive. The looks come from `GoldenLooks`.
 public sealed partial class SpaceColorTests {
     #region Static Variables
 
@@ -107,7 +107,7 @@ public sealed partial class SpaceColorTests {
         Report(setting);
     }
 
-    /// Whether the Mac takes each input color, declared by a page as its theme, as distinctive enough to
+    /// Whether the record takes each input color, declared by a page as its theme, as distinctive enough to
     /// stand for its tab.
     [Fact]
     public void DistinctivePageColorsMatchTheMac() {
@@ -205,7 +205,7 @@ public sealed partial class SpaceColorTests {
 
     #region Actions - Reading
 
-    /// The sum of every number a look holds, as the generator sums the looks it hands the Mac.
+    /// The sum of every number a look holds, as the record summed the looks it was made for.
     private static double Sum(SpaceBranding look) => Sum(look.Colors.Colors) + Sum(look.ColorGradients) + look.GradientAngle
         + look.BannerStrength + look.ReadabilityFade + look.TextureStrength + (look.SymbolColor is { } symbol ? Sum([symbol]) : 0)
         + (look.SymbolGradient is { } gradient ? Sum(gradient) : 0) + Sum(look.Crest.Palette?.Colors ?? [])

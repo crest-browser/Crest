@@ -129,8 +129,8 @@ public sealed partial class SpaceColorTests {
 
     /// Every golden look, set on a Space as a person sets it, and asked for through
     /// <see cref="DimmedSpaces"/> with the device dimming Space colors each amount the recipe names: its
-    /// wells, slots and crest entries, its primary color and its three tones, against the Mac's
-    /// `appearing(in: .dark, dimming:)` of the look as the Space keeps it.
+    /// wells, slots and crest entries, its primary color and its three tones, against what the
+    /// Mac's `appearing(in: .dark, dimming:)` answered for the look as the Space keeps it.
     [Fact]
     public void DimmedSpacesMatchTheMac() {
         RuleTally dimmed = new("dimmed spaces");
@@ -207,7 +207,7 @@ public sealed partial class SpaceColorTests {
 
     #region Actions - Comparing
 
-    /// Compares an icon color with the Mac's, null or its 8-bit channels exactly and its channels
+    /// Compares an icon color with the recorded one, null or its 8-bit channels exactly and its channels
     /// within the tolerance.
     private static void CompareAccent(RuleTally tally, JsonNode? expected, TabIconAccent? actual, string where) {
         tally.Same(expected is null, actual is null, $"{where} presence");
@@ -241,8 +241,8 @@ public sealed partial class SpaceColorTests {
 
     #region Actions - Drawing
 
-    /// The favicon `design` describes, `width` by `height`, drawn as the generator draws it for
-    /// the Mac: the background, then each layer where its disc, rectangle or checks cover the pixel,
+    /// The favicon `design` describes, `width` by `height`, drawn as it was for the
+    /// record: the background, then each layer where its disc, rectangle or checks cover the pixel,
     /// every channel random for a noise design, and each channel jittered by up to `noise` either way,
     /// from a 32-bit linear congruential generator seeded by `seed` and the icon's index.
     private static byte[] Icon(JsonNode design, int width, int height, uint seed, int index) {
