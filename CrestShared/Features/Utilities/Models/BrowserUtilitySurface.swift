@@ -32,6 +32,7 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
     let core: UtilitySurface
 
     /// The command that shows the surface, or puts it away while it shows.
+    /// The Library's puts it away whichever of its views it shows.
     let command: BrowserCommand
 
     /// The other surfaces whose items this one lists, besides any of its own.
