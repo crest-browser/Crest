@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A button's own settings in the editor's column, and a group's: the group
-/// drawn large, whose buttons a drag reorders and a click picks, what the
-/// picked one does, how they share their room, the actions that may join
+/// drawn large, whose buttons a drag reorders and a click picks, once one is
+/// picked what it does, how they share their room, the actions that may join
 /// them, and whether a button leaves its row while what it does can't run.
 /// The Site Controls, which a site asks from, always stand. A group that
 /// holds nothing yet says how to fill it.
@@ -29,24 +29,28 @@ struct BrowserLayoutActionSettings: View {
         return nil
     }
 
-    /// The button the settings are of: the one picked in a group, or its
-    /// first, and a plain button itself.
+    /// The button the settings are of: the one picked in a group, or none while
+    /// the group itself is, and a plain button itself.
     private var button: LayoutPiece? {
-        piece.buttons.first { $0.id == session.button } ?? piece.buttons.first
+        piece.isGroup ? piece.buttons.first { $0.id == session.button } : piece.buttons.first
     }
 
     // MARK: - Actions - Presentation
 
     var body: some View {
-        if piece.isGroup, let button {
+        if piece.isGroup, !piece.buttons.isEmpty {
             let offers = (try? session.core.query(OfferLayoutSplits(piece: piece)))?.splits ?? []
             BrowserLayoutSettingsSection(title: "Buttons") {
                 VStack(alignment: .leading, spacing: CrestSpacing.small) {
-                    BrowserLayoutGroupPicture(piece: piece, picked: button.id, session: session)
-                    buttonRow(button)
-                    hiding(
-                        button,
-                        note: "The others fill its place while it can’t be used. It comes back once you’ve moved away.")
+                    BrowserLayoutGroupPicture(piece: piece, picked: button?.id, session: session)
+                    if let button {
+                        buttonRow(button)
+                        hiding(
+                            button,
+                            note:
+                                "The others fill its place while it can’t be used. It comes back once you’ve moved away."
+                        )
+                    }
                 }
             }
             if offers.count > 1 || (piece.buttons.count > 1 && onlyWay != nil) {

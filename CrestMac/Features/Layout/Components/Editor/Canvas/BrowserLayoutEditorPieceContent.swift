@@ -5,7 +5,7 @@ import SwiftUI
 /// control rather than acting. The cell draws the plate under it, and the
 /// canvas takes every press over it, so the piece answers the pointer as
 /// one. A group's buttons draw on cells of their own, so the group itself
-/// draws only where a first one goes.
+/// draws only the plus where a first one goes, which its cell outlines.
 struct BrowserLayoutEditorPieceContent: View {
     // MARK: - Variables
 

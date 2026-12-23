@@ -67,6 +67,11 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     /// How far past that the fill and its edge reach, as the outline of a
     /// group does round the plates of its buttons.
     private let washOutset: CGFloat
+    /// The dashed outline round a group that holds nothing, which the cell
+    /// draws itself, so it grows and shrinks with the plate.
+    private let outline = CAShapeLayer()
+    /// The corners the plate is rounded to.
+    private var plateRadius: CGFloat = 0
     /// The ring round the plate while the piece is selected: outside it,
     /// over everything the cell draws, so what the piece shows keeps its
     /// size and nothing in it covers the ring.
@@ -90,8 +95,8 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
         didSet { if holdsContent != oldValue { fitHost() } }
     }
     /// Whether what the cell draws stands in the middle of the plate whatever
-    /// their sizes, as a button's icon does, rather than against its top
-    /// leading corner.
+    /// their sizes, as a button's icon and an empty group's plus do, rather
+    /// than against its top leading corner.
     var centersContent = false {
         didSet { if centersContent != oldValue { fitHost() } }
     }
@@ -132,6 +137,10 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
         wash.wantsLayer = true
         wash.layer?.cornerCurve = .continuous
         plate.addSubview(wash)
+        outline.fillColor = nil
+        outline.lineWidth = BrowserPinnedTabPlace.outline.lineWidth
+        outline.lineDashPattern = BrowserPinnedTabPlace.outline.dash.map { NSNumber(value: Double($0)) }
+        wash.layer?.addSublayer(outline)
         ring.wantsLayer = true
         ring.layer?.cornerCurve = .continuous
         ring.layer?.borderWidth = Self.ringWidth
@@ -149,6 +158,11 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         fitHost()
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        outline.contentsScale = window?.backingScaleFactor ?? outline.contentsScale
     }
 
     // MARK: - Actions - Input
@@ -179,6 +193,8 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     /// Rounds the plate's corners `radius`, and the cell's, which clips
     /// what it draws, the plate's inset wider.
     func round(_ radius: CGFloat) {
+        plateRadius = radius
+        outline.path = outlinePath(in: wash.bounds.size)
         plate.layer?.cornerRadius = radius + plateInset
         wash.layer?.cornerRadius = radius + washOutset
         ring.layer?.cornerRadius = radius + Self.ringGap + Self.ringWidth
@@ -191,6 +207,15 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
         ring.layer?.borderColor = color
         CATransaction.commit()
         ring.isHidden = color == nil
+    }
+
+    /// Outlines the plate in dashes of `color`, or takes the outline away for
+    /// nil.
+    func outline(_ color: CGColor?) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        outline.strokeColor = color
+        CATransaction.commit()
     }
 
     /// Tints the plate `color`, edged `border` wide in `borderColor`, fading
@@ -334,6 +359,16 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
         layer.add(animation, forKey: Self.sizeKey)
         wash.layer?.add(animation, forKey: Self.sizeKey)
         ring.layer?.add(animation, forKey: Self.sizeKey)
+        if outline.strokeColor != nil {
+            let settled = wash.bounds.size
+            let tracing = BrowserStagePiece.motion("path", on: outline, lasting: duration, step: step) {
+                let left = 1 - spring.value(target: CGFloat(1), time: $0)
+                return outlinePath(
+                    in: CGSize(
+                        width: settled.width + offset.width * left, height: settled.height + offset.height * left))
+            }
+            outline.add(tracing, forKey: Self.sizeKey)
+        }
         guard centersContent, let layer = host?.layer else { return }
         // Its middle stays the plate's as the plate grows or shrinks.
         let centering = BrowserStagePiece.motion("position", on: layer, lasting: duration, step: step) {
@@ -394,11 +429,24 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
         let bounds = plate.bounds
         let edge = bounds.shrunk(by: plateInset)
         let washFrame = edge.insetBy(dx: -washOutset, dy: -washOutset)
-        if wash.frame != washFrame { wash.frame = washFrame }
+        if wash.frame != washFrame {
+            wash.frame = washFrame
+            outline.path = outlinePath(in: washFrame.size)
+        }
         let reach = Self.ringGap + Self.ringWidth
         let ringFrame = edge.offsetBy(dx: plate.frame.minX, dy: plate.frame.minY)
             .insetBy(dx: -reach, dy: -reach)
         if ring.frame != ringFrame { ring.frame = ringFrame }
+    }
+
+    /// The dashed outline just inside the plate's edge, where the plate's fill
+    /// is `size` large.
+    private func outlinePath(in size: CGSize) -> CGPath {
+        let inset = washOutset + outline.lineWidth / 2
+        let rect = CGRect(
+            x: inset, y: inset, width: max(0, size.width - 2 * inset), height: max(0, size.height - 2 * inset))
+        return RoundedRectangle(cornerRadius: max(0, plateRadius - outline.lineWidth / 2), style: .continuous)
+            .path(in: rect).cgPath
     }
 
     private func fitContent() {
@@ -439,6 +487,7 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
         plate.layer?.removeAnimation(forKey: Self.sizeKey)
         wash.layer?.removeAnimation(forKey: Self.sizeKey)
         ring.layer?.removeAnimation(forKey: Self.sizeKey)
+        outline.removeAnimation(forKey: Self.sizeKey)
         host?.layer?.removeAnimation(forKey: Self.centerKey)
     }
 }

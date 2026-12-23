@@ -42,6 +42,13 @@ struct BrowserLayoutEditorCornerHandle: View {
         return session.shown?.corners.contains { $0.corner == corner && $0.owner.holdsPieces } == false
     }
 
+    // MARK: - Actions - Measuring
+
+    /// Where the joint standing at `center` takes the pointer.
+    static func hitRect(at center: CGPoint) -> CGRect {
+        CGRect(origin: center, size: .zero).insetBy(dx: -reach / 2, dy: -reach / 2)
+    }
+
     // MARK: - Actions - Presentation
 
     var body: some View {

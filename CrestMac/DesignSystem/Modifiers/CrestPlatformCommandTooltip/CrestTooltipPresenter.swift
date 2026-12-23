@@ -66,9 +66,15 @@ final class CrestTooltipPresenter: NSObject {
         let fitted = NSHostingController(rootView: measured.environment(\.locale, anchor.locale))
             .sizeThatFits(in: CGSize(width: Self.maximumWidth + 2 * margin, height: .greatestFiniteMagnitude))
         let size = CGSize(width: ceil(fitted.width) - 2 * margin, height: ceil(fitted.height) - 2 * margin)
-        let frame = Self.place(size, beside: target, pointer: NSEvent.mouseLocation, in: bounds)
-        let isBelow = frame.midY < target.midY
-        let shown = CrestTooltipBubble(tooltip: tooltip, growsFrom: isBelow ? .top : .bottom)
+        let crowd = anchor.crowd?.frame(in: window)
+        let opensBeside = crowd != nil && anchor.crowd?.axis == .horizontal
+        let place =
+            opensBeside
+            ? Self.place(size, beside: target, past: crowd ?? target, in: bounds)
+            : Self.place(
+                size, under: target, past: crowd ?? target, pointer: NSEvent.mouseLocation, in: bounds)
+        let frame = place.frame
+        let shown = CrestTooltipBubble(tooltip: tooltip, growsFrom: place.growsFrom)
         let content = NSHostingView(rootView: shown.environment(\.locale, anchor.locale))
         content.sizingOptions = []
         let panel = CrestTooltipPanel(showing: content, in: frame.insetBy(dx: -margin, dy: -margin))
@@ -109,15 +115,30 @@ final class CrestTooltipPresenter: NSObject {
     }
 
     /// A tooltip of `size` centered under `target`, or under the pointer for a
-    /// control wider than the tooltip, or over it where the room ends below.
+    /// control wider than the tooltip, below all of `crowd`, or over it where
+    /// the room ends below, and the edge it grows from.
     private static func place(
-        _ size: CGSize, beside target: CGRect, pointer: CGPoint, in room: CGRect
-    ) -> CGRect {
+        _ size: CGSize, under target: CGRect, past crowd: CGRect, pointer: CGPoint, in room: CGRect
+    ) -> (frame: CGRect, growsFrom: UnitPoint) {
         let center = target.width > size.width ? pointer.x : target.midX
-        let below = target.minY - gap - size.height
-        let y = below >= room.minY ? below : min(target.maxY + gap, room.maxY - size.height)
+        let below = crowd.minY - gap - size.height
+        let y = below >= room.minY ? below : min(crowd.maxY + gap, room.maxY - size.height)
         let x = max(room.minX, min(center - size.width / 2, room.maxX - size.width))
-        return CGRect(origin: CGPoint(x: x.rounded(), y: y.rounded()), size: size)
+        return (CGRect(origin: CGPoint(x: x.rounded(), y: y.rounded()), size: size), y == below ? .top : .bottom)
+    }
+
+    /// A tooltip of `size` level with the middle of `target`, past the side of
+    /// `crowd` that has more of the room, and the edge it grows from.
+    private static func place(
+        _ size: CGSize, beside target: CGRect, past crowd: CGRect, in room: CGRect
+    ) -> (frame: CGRect, growsFrom: UnitPoint) {
+        let isRight = room.maxX - crowd.maxX >= crowd.minX - room.minX
+        let x = isRight ? crowd.maxX + gap : crowd.minX - gap - size.width
+        let y = max(room.minY, min(target.midY - size.height / 2, room.maxY - size.height))
+        return (
+            CGRect(origin: CGPoint(x: x.rounded(), y: y.rounded()), size: size),
+            UnitPoint(x: isRight ? 0 : 1, y: 0.5)
+        )
     }
 
     // MARK: - Actions - Observation

@@ -45,6 +45,7 @@ private struct CrestTooltipAnchor: NSViewRepresentable {
             return commands.keysRun(command)
         }
         view.locale = locale
+        view.crowd = context.environment.tooltipCrowd
     }
 
     static func dismantleNSView(_ view: CrestTooltipAnchorView, coordinator: ()) {
@@ -60,6 +61,9 @@ final class CrestTooltipAnchorView: NSView {
     /// while the pointer rested on it is named as it is.
     var tooltip: CrestTooltip
     var locale: Locale
+    /// The controls the tooltip opens past with this one, if it stands among
+    /// any.
+    var crowd: CrestTooltipCrowd?
     /// Whether the keys the tooltip shows would do what the control does,
     /// asked as it shows, since the palette, a Peek or the sidebar's selection
     /// can take them in the meantime.

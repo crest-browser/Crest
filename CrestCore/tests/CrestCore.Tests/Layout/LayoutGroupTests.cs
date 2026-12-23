@@ -139,6 +139,13 @@ public sealed class LayoutGroupTests {
                 LayoutGrid.DesignedGap, Drawing);
             Assert.Equal(before.Pieces().Select(piece => piece.Id), shown.InWindow().Pieces().Select(piece => piece.Id));
             Assert.Equivalent(app.Query(new PlaceWindow(before, facts)), app.Query(new PlaceWindow(shown, facts)));
+            // Nor a corner made its own to hold only one, which its side keeps.
+            var bar = Changed(app, shown, new MoveLayoutPiece(shown.Pieces().Single(piece => piece.Parts.Contains(LayoutPart.Of(BrowserCommand.Back))),
+                new LayoutOpenEdgeTarget(LayoutEdge.Bottom)));
+            shown = Changed(app, bar, new MoveLayoutPiece(bar.Pieces().Single(piece => piece.Id == group),
+                new LayoutCornerTarget(LayoutCorner.BottomLeading, 0)));
+            Assert.Equal(LayoutCornerOwner.Own, shown.Corner(LayoutCorner.BottomLeading).Owner);
+            Assert.Equivalent(app.Query(new PlaceWindow(bar, facts)), app.Query(new PlaceWindow(shown, facts)));
             // Its buttons come and go, and the last one leaves it standing.
             shown = Changed(app, shown, new JoinLayoutAction(group, BrowserCommand.SharePage, Guid.NewGuid()));
             shown = Changed(app, shown, new RemoveLayoutPiece(Held(group).Cells.Single().Id));

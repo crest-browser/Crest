@@ -114,7 +114,9 @@ struct BrowserLayoutEditorComponentTile: View {
                 kind: part.kind, size: samples.columnSize(of: part.kind),
                 room: CGSize(width: width, height: Self.columnHeight), pieces: pieces)
         } else {
-            BrowserLayoutEditorGroupMark()
+            BrowserPinnedTabPlace(cornerRadius: BrowserLayoutPlan.plateRadius)
+                .overlay { BrowserLayoutEditorGroupMark() }
+                .padding(BrowserLayoutEditorCanvas.plateInset)
                 .frame(width: BrowserLayoutGrid.standard.span(1), height: BrowserLayoutPlan.fieldHeight)
         }
     }

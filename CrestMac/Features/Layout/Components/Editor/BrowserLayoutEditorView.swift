@@ -201,18 +201,14 @@ struct BrowserLayoutEditorView: View {
         return ZStack(alignment: .topLeading) {
             ForEach(edges, id: \.tag) { edge in
                 if let region = plan.region(along: edge) ?? session.shown?.regions.first(where: { $0.edge == edge }) {
-                    let rect = frame.rect(of: edge)
                     // A piece picked down the side sizes its columns from its
                     // own trailing edge, a few points in, so the side's
                     // steps aside.
-                    let stepsAside = edge.isSide && sizesColumns(within: rect)
+                    let stepsAside = edge.isSide && sizesColumns(within: frame.rect(of: edge))
                     BrowserLayoutEditorRegionHandle(
                         session: session, region: region, depth: depth(of: edge, in: plan)
                     )
-                    .position(
-                        x: edge.isSide ? (edge == .leading ? rect.maxX : rect.minX) : rect.midX,
-                        y: edge.isSide ? rect.midY : (edge == .top ? rect.maxY : rect.minY)
-                    )
+                    .position(frame.handle(along: edge))
                     .opacity(stepsAside ? 0 : 1)
                     .allowsHitTesting(!stepsAside)
                 }

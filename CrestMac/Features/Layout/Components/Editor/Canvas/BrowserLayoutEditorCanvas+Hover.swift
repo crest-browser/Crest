@@ -22,7 +22,7 @@ extension BrowserLayoutEditorCanvas {
             placeChip()
             return
         }
-        setMoveHovered(moveRect?.contains(point) == true)
+        setMoveHovered(moveGripPlace?.hitRect.contains(point) == true)
         if isMoveHovered {
             setShareHovered(false)
             setHovered(movedPlacement?.piece.id)
@@ -103,11 +103,14 @@ extension BrowserLayoutEditorCanvas {
         hovered.flatMap { measure?.frames.placement(of: $0) }
     }
 
-    /// Where the hovered piece's badge stands: on its top trailing corner,
-    /// far enough out to clear the icon of a group's smallest button, and
-    /// kept inside the canvas.
-    var badgeRect: CGRect? {
-        guard let placement = hoveredPlacement, !placement.piece.kind.isRequired else { return nil }
+    /// Where the hovered piece's badge stands.
+    var badgeRect: CGRect? { hoveredPlacement.flatMap(badgeRect(of:)) }
+
+    /// Where the badge of the piece at `placement` stands while the pointer is
+    /// on it: on its top trailing corner, far enough out to clear the icon of a
+    /// group's smallest button, and kept inside the canvas.
+    private func badgeRect(of placement: Placement) -> CGRect? {
+        guard !placement.piece.kind.isRequired else { return nil }
         let size = BrowserLayoutEditorRemoveBadge.size
         return CGRect(
             x: min(placement.frame.maxX - size + Self.badgeReach, width - size - 1),
@@ -124,43 +127,24 @@ extension BrowserLayoutEditorCanvas {
             .compactMap { self.measure?.frames.placement(of: $0) }.first { $0.piece.isGroup }
     }
 
-    /// Where the group's grip draws: on the line of the ring round it, as a
-    /// piece's grabbers do, over its top edge beside the remove badge, or its
-    /// bottom one where the window ends above it. Down a rail, whose pieces
-    /// stand too close for one between them, it runs down the edge toward the
-    /// page, below the badge. It never stands over a button.
-    private var moveGripFrame: CGRect? {
-        guard let group = movedPlacement else { return nil }
-        let frame = group.frame
+    /// Where that group's grip stands.
+    var moveGripPlace: BrowserLayoutEditorGroupGrip? {
+        guard let group = movedPlacement, let measure else { return nil }
+        let frame = measure.frame
+        let handles =
+            LayoutEdge.all.filter { measure.plan.region(along: $0) != nil }.map {
+                BrowserLayoutEditorRegionHandle.hitRect(along: $0, at: frame.handle(along: $0))
+            }
+            + frame.handledCorners.map { BrowserLayoutEditorCornerHandle.hitRect(at: frame.handle(of: $0)) }
+        let badge = badgeRect(of: group).map { [$0] } ?? []
         let ring = Self.ring(of: group)
-        let thickness = BrowserLayoutEditorGrabber.hoverThickness
-        let clearance = Self.handleClearance
-        let badge = BrowserLayoutEditorRemoveBadge.size - Self.badgeReach + clearance
-        if group.form.isRail {
-            let length = min(Self.moveGripLength, frame.height - badge - 2 * clearance)
-            return CGRect(
-                x: (frame.midX < width / 2 ? ring.maxX : ring.minX) - thickness / 2,
-                y: max(frame.midY - length / 2, frame.minY + badge + clearance), width: thickness, height: length)
-        }
-        let isAbove = ring.minY - thickness / 2 >= 0
-        let room = frame.width - (isAbove ? badge : 0)
-        let length = min(Self.moveGripLength, room - 2 * clearance)
-        return CGRect(
-            x: min(frame.midX - length / 2, frame.minX + room - clearance - length),
-            y: (isAbove ? ring.minY : ring.maxY) - thickness / 2, width: length, height: thickness)
-    }
-
-    /// Where a press takes the group's grip: round it, and as far as the group's
-    /// edge, so the pointer reaches it without leaving the group.
-    var moveRect: CGRect? {
-        guard let group = movedPlacement, let grip = moveGripFrame else { return nil }
-        let (frame, reach) = (group.frame, grip.insetBy(dx: -Self.moveGripReach, dy: -Self.moveGripReach))
-        if group.form.isRail {
-            let (start, end) = grip.midX < frame.midX ? (reach.minX, frame.minX) : (frame.maxX, reach.maxX)
-            return CGRect(x: start, y: reach.minY, width: end - start, height: reach.height)
-        }
-        let (top, bottom) = grip.midY < frame.midY ? (reach.minY, frame.minY) : (frame.maxY, reach.maxY)
-        return CGRect(x: reach.minX, y: top, width: reach.width, height: bottom - top)
+        let radius = Self.ringRadius(of: group)
+        let pieces =
+            measure.frames.placements.filter { $0.piece.id != group.piece.id }.map {
+                $0.frame.shrunk(by: Self.plateInset)
+            } + Self.grips(of: group).map { $0.hitRect(of: group, around: ring, radius: radius) }
+        return BrowserLayoutEditorGroupGrip(
+            of: group, ring: ring, on: frame.size, handles: handles + badge, pieces: pieces)
     }
 
     func setMoveHovered(_ isHovered: Bool) {
@@ -170,7 +154,7 @@ extension BrowserLayoutEditorCanvas {
     }
 
     private func placeMoveGrip() {
-        guard let frame = moveGripFrame else {
+        guard let frame = moveGripPlace?.frame else {
             moveGrip?.isHidden = true
             return
         }
@@ -378,7 +362,7 @@ extension BrowserLayoutEditorCanvas {
     override func resetCursorRects() {
         if let line = shareLine { addCursorRect(drawn(line.hitRect), cursor: line.cursor) }
         if let rect = growRect { addCursorRect(drawn(rect), cursor: .pointingHand) }
-        if let rect = moveRect { addCursorRect(drawn(rect), cursor: .openHand) }
+        if let grip = moveGripPlace { addCursorRect(drawn(grip.hitRect), cursor: .openHand) }
         // The corner's last, so it wins where it meets an edge's.
         for placement in [hoveredPlacement, grabbedPlacement].compactMap({ $0 }) {
             let ring = Self.ring(of: placement)

@@ -29,6 +29,10 @@ struct BrowserLayoutEditorTile {
     /// Whether the tile is a button of a group.
     var isMember: Bool { piece.id != placement.piece.id }
 
+    /// Whether the tile is a group whose buttons stand over it on tiles of
+    /// their own.
+    var holdsButtons: Bool { piece.isGroup && !piece.buttons.isEmpty }
+
     // MARK: - Actions - Making
 
     /// The tiles of the piece at `placement`: a group's plate, then each of

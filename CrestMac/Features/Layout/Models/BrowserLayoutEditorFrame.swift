@@ -120,6 +120,15 @@ struct BrowserLayoutEditorFrame {
             width: isLeading ? leftWidth : rightWidth, height: isTop ? topHeight : bottomHeight)
     }
 
+    /// Where the handle of the region along `edge` stands: in the middle of the
+    /// region's inner edge.
+    func handle(along edge: LayoutEdge) -> CGPoint {
+        let rect = rect(of: edge)
+        return edge.isSide
+            ? CGPoint(x: edge == .leading ? rect.maxX : rect.minX, y: rect.midY)
+            : CGPoint(x: rect.midX, y: edge == .top ? rect.maxY : rect.minY)
+    }
+
     /// Where `corner`'s handle stands: the inner tip of the corner, where
     /// the side's inner edge meets the bar's.
     func handle(of corner: LayoutCorner) -> CGPoint {
