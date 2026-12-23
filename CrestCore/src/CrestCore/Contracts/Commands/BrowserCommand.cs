@@ -20,17 +20,20 @@ internal sealed record CommandPageToggle(string ActionTitle, string Symbol, bool
 /// capability its whole feature needs, when a window and page can run it, what
 /// performing it does, who answers its keys while a focused page uses them
 /// too, and, for a numbered command, what it selects. Persisted shortcut
-/// overrides are keyed by `Name`, so a name never changes. `All` is
-/// append-only, and its order is the order the settings list shows within a
-/// section. Each command sits in one group of one `ShortcutMenu`, which is
-/// where the menu bar shows it.
+/// overrides are keyed by `Name`, so a name never changes. Making a command
+/// registers it. `All` holds them by section, in the order the section's file
+/// declares them, which is the order the settings list shows, so a section
+/// keeps to one file and an index in `All` means something only within one
+/// build. Each command sits in one group of one `ShortcutMenu`, which is where
+/// the menu bar shows it.
 public sealed partial class BrowserCommand {
     #region Types
 
     /// Each platform performs a command with its own code until it adopts
     /// `PerformCommand`, so platform code can still dispatch on the kind.
     /// Every numbered command selects what the core's numbered-selection rule
-    /// says, so they share one kind.
+    /// says, so they share one kind. The palette offers two commands that match
+    /// a search equally in the order of their kinds.
     public enum Kinds {
         NewWindow,
         NewBlankWindow,
@@ -58,6 +61,8 @@ public sealed partial class BrowserCommand {
         NextSpace,
         ToggleReaderMode,
         ToggleContentBlocking,
+        BlockElement,
+        ShowBlockedElements,
         FindInPage,
         ZoomIn,
         ZoomOut,
@@ -90,8 +95,6 @@ public sealed partial class BrowserCommand {
         ClearSiteCookies,
         ClearSiteCache,
         ToggleSelectedTabSaved,
-        BlockElement,
-        ShowBlockedElements,
         OpenNextExtension,
         ClearAllTabs,
         CollapseAllFolders,
@@ -108,6 +111,7 @@ public sealed partial class BrowserCommand {
 
     #region Static Variables
 
+    /// Every command, by section and then as its section's file declares them.
     public static IReadOnlyList<BrowserCommand> All { get; }
 
     #endregion
@@ -223,24 +227,9 @@ public sealed partial class BrowserCommand {
 
     #region Constructors
 
-    /// Builds `All` after every partial file's static command fields have
-    /// initialized, preserving the append-only catalog order across sections.
-    static BrowserCommand() {
-        All = [
-            NewWindow, NewBlankWindow, NewTab, NewQuickWindow, NewPrivateWindow, CloseTabOrWindow, CloseWindow, OpenLocation,
-            Back, Forward, ReloadPage, StopLoading, ReloadFromOrigin, ToggleSelectedTabPinned, DuplicateTab, ReopenClosedTab,
-            ClearOtherTabs, ArchiveTab, PreviousTab, NextTab, MostRecentTab, SelectTab1, SelectTab2, SelectTab3, SelectTab4,
-            SelectTab5, SelectTab6, SelectTab7, SelectTab8, SelectTab9, PreviousSpace, NextSpace, SelectSpace1, SelectSpace2,
-            SelectSpace3, SelectSpace4, SelectSpace5, SelectSpace6, SelectSpace7, SelectSpace8, SelectSpace9, ToggleReaderMode,
-            ToggleContentBlocking, BlockElement, ShowBlockedElements, FindInPage, ZoomIn, ZoomOut, ActualSize, CopyPageLink,
-            CopyPageLinkAsMarkdown, SharePage, ExportPDF, SaveWebArchive, PrintPage, ToggleSidebar, ShowHistory, ShowArchive,
-            ShowDownloads, ShowWebInspector, SplitWithNextTab, FocusNextSplitCard, FocusPreviousSplitCard, RemoveTabFromSplit,
-            SeparateSplitTabs, MoveSplitCardLeft, MoveSplitCardRight, ToggleDeveloperToolbar, ToggleTranslationToolbar, OpenFile,
-            FindNext, FindPrevious, CapturePage, MostRecentTabBackward, ClearSiteCookies, ClearSiteCache, ToggleSelectedTabSaved,
-            OpenNextExtension, ClearAllTabs, CollapseAllFolders, CopyPageTitle, ShowPageQRCode, OpenPageInPrivateWindow,
-            ReturnToSavedAddress, ShowSpaces, CustomizeLayout, TogglePageOnly
-        ];
-    }
+    /// Runs after every partial file's static fields, which registered every
+    /// command.
+    static BrowserCommand() => All = CommandRegistry.Sealed();
 
     private BrowserCommand(Kinds kind, string name, CommandSection section, string title, string symbol,
         Action<CommandExecution> perform,
@@ -281,6 +270,7 @@ public sealed partial class BrowserCommand {
         this.availableWhen = availableWhen ?? ((_, _) => true);
         this.pageToggle = pageToggle;
         this.perform = perform;
+        CommandRegistry.Add(this);
     }
 
     #endregion

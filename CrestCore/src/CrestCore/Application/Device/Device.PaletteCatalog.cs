@@ -27,10 +27,13 @@ internal sealed partial class Device {
     #region Actions - Palette catalog
 
     /// Returns the catalogs, rebuilding them when the engine capabilities change.
+    /// Commands stand in the order of their kinds, which decides between two
+    /// that match a search equally: New Window leads Open Page in Private
+    /// Window, and Clear Other Tabs leads what clears a site's data.
     internal PaletteCatalog PaletteCatalog(CrestApp app) {
         var engines = app.RegisteredEngines();
         if (paletteCatalog is { } catalog && catalog.Offered.SequenceEqual(engines.Offered)) return catalog;
-        var commands = Engines.OfferedCommands(engines, Platform).Where(command => command.OffersInPalette);
+        var commands = Engines.OfferedCommands(engines, Platform).Where(command => command.OffersInPalette).OrderBy(command => command.Kind);
         var settings = new SettingsCatalog().Answer(app).Offered
             .Where(destination => Platform.Palette.OffersExpandedAppearanceSettings || destination != SettingsDestination.MoreCustomization);
         return paletteCatalog = new(engines.Offered,
