@@ -31,13 +31,24 @@ extension SpaceBranding {
 }
 
 extension LookPaint: Hashable {
-    /// Looks differ first by their colors, pattern and strengths; equality
-    /// settles the rest.
     func hash(into hasher: inout Hasher) {
-        hasher.combine(look.colors.colors)
-        hasher.combine(look.bannerPattern)
-        hasher.combine(look.bannerStrength)
-        hasher.combine(look.readabilityFade)
-        hasher.combine(look.gradientAngle)
+        hasher.combine(look)
+    }
+}
+
+extension SpaceBranding: Hashable {
+    /// Looks differ first by their colors, pattern, strengths and the parts of
+    /// their crest; equality settles the rest.
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(colors.colors)
+        hasher.combine(bannerPattern)
+        hasher.combine(bannerStrength)
+        hasher.combine(readabilityFade)
+        hasher.combine(gradientAngle)
+        hasher.combine(crest.symbol)
+        hasher.combine(crest.backplate)
+        hasher.combine(crest.fieldDivision)
+        hasher.combine(crest.ordinary)
+        hasher.combine(crest.trim)
     }
 }

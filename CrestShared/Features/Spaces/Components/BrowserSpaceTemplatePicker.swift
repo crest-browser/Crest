@@ -87,7 +87,7 @@ private struct BrowserSpaceTemplateArtwork: View, Equatable {
                         .strokeBorder(CrestBrandTheme.line, lineWidth: CrestLayout.hairline)
                 }
             BrowserSpaceCrestIcon(
-                branding: house.look, size: BrowserSpaceTemplatePickerMetrics.crestSize, rasterizesLayers: false
+                look: house.look.painted, size: BrowserSpaceTemplatePickerMetrics.crestSize, rasterizesLayers: false
             )
             .equatable()
         }

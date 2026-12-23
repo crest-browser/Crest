@@ -96,9 +96,9 @@ struct BrowserPlatformAppIconSettingsSection: View {
 
     /// The custom icon's banners in one well, top to bottom, each its own
     /// color.
-    private var customFill: Binding<CrestColorFill> {
+    private var customFill: Binding<ColorFill> {
         Binding(
-            get: { CrestColorFill(customIcon.colors) },
+            get: { ColorFill(colors: customIcon.colors, kind: .linear, degrees: 90) },
             set: { wear(BrowserMacCustomAppIcon(colors: $0.colors)) }
         )
     }
@@ -118,7 +118,7 @@ struct BrowserPlatformAppIconSettingsSection: View {
             .buttonStyle(CrestChromeButtonStyle())
             .help("Shuffle")
             .accessibilityIdentifier("app-icon-custom-shuffle")
-            CrestColorWell(title: "Colors", fill: customFill, arrangement: .separate, preview: iconPreview)
+            CrestColorWell(title: "Colors", fill: customFill, drawn: nil, preview: iconPreview)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("app-icon-custom-colors")
@@ -159,7 +159,7 @@ struct BrowserPlatformAppIconSettingsSection: View {
 
     /// The custom icon in `fill`'s colors, as the Dock would show it, drawn
     /// at the size the popover shows it.
-    private func iconPreview(_ fill: CrestColorFill) -> Image {
+    private func iconPreview(_ fill: ColorFill) -> Image {
         Image(
             nsImage: BrowserMacCustomAppIcon(colors: fill.colors).image(
                 for: iconColorScheme, side: CrestColorPopoverMetrics.previewHeight))

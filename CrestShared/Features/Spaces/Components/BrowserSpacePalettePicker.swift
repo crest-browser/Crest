@@ -5,6 +5,11 @@ import SwiftUI
 /// keeps the icon. Setup's Space page and a Space's appearance in Settings
 /// both show them under the Space's colors.
 struct BrowserSpacePalettePicker: View {
+    // MARK: - Static Variables
+
+    /// The presets as the core paints them, which never change.
+    private static let tiles = (try? CrestCore.answer(LookTiles()))?.palettes ?? []
+
     // MARK: - Variables
 
     /// The look of the Space the picker colors.
@@ -23,19 +28,20 @@ struct BrowserSpacePalettePicker: View {
     }
 
     private var grid: some View {
-        let worn = SpacePalette.worn(by: branding)
+        let worn = branding.choices.wornPalette
         return LazyVGrid(
             columns: [GridItem(.adaptive(minimum: BrowserSpacePalettePickerMetrics.column), spacing: 6)], spacing: 6
         ) {
-            ForEach(SpacePalette.all, id: \.self) { palette in
+            ForEach(Self.tiles, id: \.palette) { tile in
+                let palette = tile.palette
                 CrestSelectableCard(
                     isSelected: palette == worn, accessibilityLabel: Text(palette.title),
                     density: .compact, tint: nil
                 ) {
-                    branding = palette.applying(to: branding)
+                    branding = branding.edited(by: .paletteEdit(PaletteEdit(palette: palette)))
                 } content: {
                     VStack(spacing: CrestSpacing.extraSmall) {
-                        swatch(palette)
+                        swatch(tile)
                         Text(palette.title)
                             .font(.caption2)
                             .lineLimit(1)
@@ -51,12 +57,12 @@ struct BrowserSpacePalettePicker: View {
 
     /// A short sidebar in the palette's Background, its Accent a dot where a
     /// Space's icon sits.
-    private func swatch(_ palette: SpacePalette) -> some View {
+    private func swatch(_ tile: PaletteTilePaint) -> some View {
         RoundedRectangle(cornerRadius: BrowserSpacePalettePickerMetrics.cornerRadius, style: .continuous)
-            .fill(palette.backgroundFill.style)
+            .fill(tile.background.style)
             .overlay(alignment: .leading) {
                 Circle()
-                    .fill(palette.accentFill.style)
+                    .fill(tile.accent.style)
                     .frame(
                         width: BrowserSpacePalettePickerMetrics.accentDot,
                         height: BrowserSpacePalettePickerMetrics.accentDot

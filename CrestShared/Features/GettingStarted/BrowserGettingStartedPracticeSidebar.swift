@@ -10,7 +10,7 @@ struct BrowserGettingStartedPracticeSidebar: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: CrestSpacing.medium) {
                 HStack(spacing: 9) {
-                    BrowserSpaceCrestIcon(branding: space.settings.look, size: 30)
+                    BrowserSpaceCrestIcon(look: space.chosen, size: 30)
                     VStack(alignment: .leading, spacing: CrestSpacing.extraExtraSmall) {
                         Text("Practice").font(CrestTypography.sans(14, weight: .semibold))
                         Text("Your example Space").font(CrestTypography.sans(10)).foregroundStyle(.secondary)

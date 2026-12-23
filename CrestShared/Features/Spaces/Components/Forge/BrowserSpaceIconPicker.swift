@@ -123,7 +123,7 @@ struct BrowserSpaceIconPicker: View {
             branding = house.wearingCrest(on: branding)
         } artwork: {
             BrowserSpaceCrestIcon(
-                branding: worn, size: BrowserCrestForgeMetrics.tileCrestSize, rasterizesLayers: false
+                look: worn.painted, size: BrowserCrestForgeMetrics.tileCrestSize, rasterizesLayers: false
             )
             .equatable()
         }

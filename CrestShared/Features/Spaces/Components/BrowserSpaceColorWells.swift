@@ -25,7 +25,7 @@ struct BrowserSpaceColorWells: View {
 
     /// Background and Accent, and Pattern while the sidebar shows one.
     private var roles: [SpaceWell] {
-        branding.showsPattern ? SpaceWell.all : [.background, .accent]
+        branding.choices.showsPattern ? SpaceWell.all : [.background, .accent]
     }
 
     // MARK: - Actions - Drawing
@@ -45,8 +45,9 @@ struct BrowserSpaceColorWells: View {
             CrestColorWell(
                 title: role.title,
                 fill: Binding(
-                    get: { branding.wellFill(role) },
-                    set: { fill in $branding.editorUpdate { $0.setWellFill(fill, of: role) } }),
+                    get: { branding.paint.fill(of: role).picked },
+                    set: { branding = branding.edited(by: .wellFillEdit(WellFillEdit(well: role, fill: $0))) }),
+                drawn: branding.paint.fill(of: role),
                 texture: role == .background ? texture : nil)
         }
         .accessibilityElement(children: .contain)

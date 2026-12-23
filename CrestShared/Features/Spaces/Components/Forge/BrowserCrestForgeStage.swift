@@ -167,11 +167,8 @@ struct BrowserCrestForgeStage: View {
         ) {
             CrestColorPopover(
                 fill: Binding(
-                    get: { branding.forgeFill(of: layer) },
-                    set: { fill in
-                        branding.setForgeFill(fill, of: layer)
-                        branding = branding.normalized()
-                    })
+                    get: { branding.forgeFill(of: layer).picked },
+                    set: { branding.setForgeFill($0, of: layer) })
             )
             .presentationCompactAdaptation(.popover)
         }
@@ -183,7 +180,7 @@ struct BrowserCrestForgeStage: View {
 private struct BrowserCrestForgeSwatch: View {
     let title: LocalizedStringResource
     /// What the part wears: one color, or a gradient.
-    let fill: CrestColorFill
+    let fill: DrawnFill
     var isDrawn = true
     var hint: LocalizedStringResource? = nil
     let isOpen: Bool
@@ -216,9 +213,9 @@ private struct BrowserCrestForgeSwatch: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
-        .help(hint.map { Text($0) } ?? Text(fill.colors[0].title))
+        .help(hint.map { Text($0) } ?? Text(fill.picked.colors[0].title))
         .accessibilityLabel(Text(title))
-        .accessibilityValue(fill.isGradient ? Text("Gradient") : Text(fill.colors[0].title))
+        .accessibilityValue(fill.picked.isGradient ? Text("Gradient") : Text(fill.picked.colors[0].title))
         .accessibilityHint(hint.map { Text($0) } ?? Text(""))
     }
 }

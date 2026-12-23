@@ -24,10 +24,10 @@ struct BrowserCrestStudioHeraldicEmblemControls: View {
                     }
                 } artwork: {
                     BrowserSpaceCrestIcon(
-                        branding: context.preview {
+                        look: context.preview {
                             $0.crest.symbol = choice
                             $0.crest.charge = nil
-                        }, size: 52, rasterizesLayers: false
+                        }.painted, size: 52, rasterizesLayers: false
                     )
                     .equatable()
                 }

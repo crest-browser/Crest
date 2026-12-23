@@ -17,10 +17,7 @@ struct BrowserSpaceIdentityIcon: View {
         Group {
             switch BrowserSpaceIdentityArtwork(identity) {
             case .crest:
-                BrowserSpaceCrestIcon(
-                    branding: identity.branding,
-                    size: size
-                )
+                BrowserSpaceCrestIcon(look: identity.look, size: size)
             case .symbol(let systemImage):
                 if let emoji = BrowserIconSymbol.emoji(from: systemImage) {
                     Text(emoji)
@@ -29,7 +26,7 @@ struct BrowserSpaceIdentityIcon: View {
                 } else {
                     Image(systemName: systemImage)
                         .font(.system(size: size * 0.56, weight: .semibold))
-                        .foregroundStyle(identity.branding.accentFill.style)
+                        .foregroundStyle(identity.paint.fill(of: .accent).style)
                         .frame(width: size, height: size)
                 }
             }

@@ -40,23 +40,23 @@ struct CrestColorPopover: View {
 
     // MARK: - Variables
 
-    @Binding var fill: CrestColorFill
+    @Binding var fill: ColorFill
     /// How strongly grain lies over the colors, for a well whose colors are
     /// a surface's, such as a Space's background; nil for one without.
     var texture: Binding<Double>?
     /// The popover's copy of the fill, which its controls change.
-    @State private var draft: CrestColorFill
+    @State private var draft: FillDraft
     @State private var selection = 0
-    @State private var stops = CrestColorStops()
     /// Whether moving one color shifts the rest with it, keeping the
     /// gradient's shape. Every popover opens linked.
     @State private var isLinked = true
-    /// Whether the colors blend into a fill whose shape the popover offers,
-    /// minus, plus and the gradient's direction, or stand apart as a fixed set.
-    private let arrangement: CrestColorWell.Arrangement
+    /// Whether the colors stand apart as a fixed set, rather than blend into a
+    /// fill whose shape the popover offers, minus, plus and the gradient's
+    /// direction.
+    private let keepsColorsApart: Bool
     /// What the colors make, drawn from the popover's copy as it changes,
     /// above the wheel; nil for none.
-    private let preview: ((CrestColorFill) -> Image)?
+    private let preview: ((ColorFill) -> Image)?
     /// The pending hand-over of the copy to the well's fill.
     @State private var commit: Task<Void, Never>?
     /// How long the copy waits to reach the well's fill: `commitInterval`
@@ -70,14 +70,14 @@ struct CrestColorPopover: View {
     // MARK: - Initializers
 
     init(
-        fill: Binding<CrestColorFill>, texture: Binding<Double>? = nil,
-        arrangement: CrestColorWell.Arrangement = .blended, preview: ((CrestColorFill) -> Image)? = nil
+        fill: Binding<ColorFill>, texture: Binding<Double>? = nil,
+        keepsColorsApart: Bool = false, preview: ((ColorFill) -> Image)? = nil
     ) {
         _fill = fill
         self.texture = texture
-        self.arrangement = arrangement
+        self.keepsColorsApart = keepsColorsApart
         self.preview = preview
-        _draft = State(initialValue: fill.wrappedValue)
+        _draft = State(initialValue: FillDraft(fill.wrappedValue))
     }
 
     // MARK: - Actions - Naming
@@ -118,21 +118,15 @@ struct CrestColorPopover: View {
         // The popover takes its new size in one step rather than animating
         // its frame against the content, so nothing in it moves as it grows.
         .modifier(CrestPlatformInstantPopoverResizing())
-        .animation(CrestMotion.selection.unlessReducingMotion(reduceMotion), value: draft.isGradient)
-        .onAppear {
-            stops.adopt(draft)
-            // Every gradient runs straight; one of another kind takes a line.
-            if draft.isGradient, draft.kind != .linear { draft.kind = .linear }
-        }
-        .onChange(of: draft) { _, _ in scheduleCommit() }
+        .animation(CrestMotion.selection.unlessReducingMotion(reduceMotion), value: draft.fill.isGradient)
+        .onAppear { draft.straighten() }
+        .onChange(of: draft.fill) { _, _ in scheduleCommit() }
         .onChange(of: fill) { _, outside in
-            guard commit == nil, outside != draft else { return }
-            draft = outside
-            stops.adopt(outside)
-            stops.releaseShape()
+            guard commit == nil, outside != draft.fill else { return }
+            draft.apply(.followFill(FollowFill(fill: outside)))
         }
-        .onChange(of: draft.colors.count) { _, count in selection = min(selection, count - 1) }
-        .onChange(of: isLinked) { _, _ in stops.releaseShape() }
+        .onChange(of: draft.fill.colors.count) { _, count in selection = min(selection, count - 1) }
+        .onChange(of: isLinked) { _, _ in draft.shape = nil }
         .onDisappear(perform: commitNow)
     }
 
@@ -141,7 +135,7 @@ struct CrestColorPopover: View {
     /// brightness, the texture where the well has one, and the spectrum.
     @ViewBuilder private var colorControls: some View {
         if let preview {
-            preview(draft)
+            preview(draft.fill)
                 .resizable()
                 .scaledToFit()
                 .frame(height: CrestColorPopoverMetrics.previewHeight)
@@ -153,7 +147,7 @@ struct CrestColorPopover: View {
             // Where the screen leaves the popover less room than it asks
             // for, as on a phone, the wheel gives up the difference and
             // everything under it keeps its size.
-            CrestColorWheel(fill: $draft, selection: $selection, stops: $stops, isLinked: isLinked)
+            CrestColorWheel(draft: $draft, selection: $selection, isLinked: isLinked)
                 .frame(
                     minHeight: CrestColorPopoverMetrics.smallestWheelHeight,
                     idealHeight: CrestColorPopoverMetrics.wheelHeight,
@@ -163,7 +157,8 @@ struct CrestColorPopover: View {
         brightness
         if let texture {
             CrestColorSlider(
-                title: "Texture", value: texture, track: [draft.colors[0], draft.colors[0]], thumb: draft.colors[0],
+                title: "Texture", value: texture, track: [draft.fill.colors[0], draft.fill.colors[0]],
+                thumb: draft.fill.colors[0],
                 showsGrain: true)
         }
         spectrum
@@ -171,11 +166,11 @@ struct CrestColorPopover: View {
 
     /// The chosen color as the wheel reads it.
     private var chosen: CrestColorWheelPoint {
-        CrestColorWheelPoint(draft.colors[chosenIndex])
+        CrestColorWheelPoint(draft.fill.colors[chosenIndex])
     }
 
     private var chosenIndex: Int {
-        min(selection, draft.colors.count - 1)
+        min(selection, draft.fill.colors.count - 1)
     }
 
     /// The chosen color's brightness, from black to white, over a track of
@@ -199,16 +194,16 @@ struct CrestColorPopover: View {
     /// Colors that stand apart keep their count and have no direction.
     private var controls: some View {
         ZStack {
-            if !arrangement.keepsColorsApart {
-                CrestColorCountControls(fill: $draft, selection: $selection, stops: $stops)
+            if !keepsColorsApart {
+                CrestColorCountControls(draft: $draft, selection: $selection)
             }
             HStack {
-                if draft.isGradient, !arrangement.keepsColorsApart {
-                    CrestAngleKnob(degrees: $draft.degrees, diameter: CrestColorPopoverMetrics.control.height)
+                if draft.fill.isGradient, !keepsColorsApart {
+                    CrestAngleKnob(degrees: $draft.fill.degrees, diameter: CrestColorPopoverMetrics.control.height)
                         .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
                 }
                 Spacer(minLength: 0)
-                if draft.isGradient {
+                if draft.fill.isGradient {
                     CrestColorLinkToggle(isLinked: $isLinked)
                         .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
                 }
@@ -241,15 +236,15 @@ struct CrestColorPopover: View {
     /// of its own.
     private var exactColor: some View {
         HStack(spacing: CrestSpacing.small) {
-            CrestColorHexField(color: draft.colors[chosenIndex], isEditing: $editsCode) { color in
-                stops.set(color, at: chosenIndex, in: &draft)
+            CrestColorHexField(color: draft.fill.colors[chosenIndex], isEditing: $editsCode) { color in
+                draft.move(color, at: chosenIndex, linked: false)
             }
             Spacer(minLength: 0)
             ColorPicker(
                 "More Colors",
                 selection: Binding(
-                    get: { draft.colors[chosenIndex].color },
-                    set: { stops.set(BrandColor(color: $0), at: chosenIndex, in: &draft) }),
+                    get: { draft.fill.colors[chosenIndex].color },
+                    set: { draft.move(BrandColor(color: $0), at: chosenIndex, linked: false) }),
                 supportsOpacity: false
             )
             .labelsHidden()
@@ -262,11 +257,11 @@ struct CrestColorPopover: View {
         HStack(spacing: 0) {
             ForEach(hues, id: \.0) { color, name in
                 CrestSelectableCard(
-                    isSelected: draft.colors[chosenIndex].matches(color),
+                    isSelected: draft.fill.colors[chosenIndex].matches(color),
                     accessibilityLabel: Text(name), density: .swatch, tint: nil
                 ) {
                     withAnimation(CrestMotion.colorPop.unlessReducingMotion(reduceMotion)) {
-                        stops.move(color, at: chosenIndex, in: &draft, linked: isLinked)
+                        draft.move(color, at: chosenIndex, linked: isLinked)
                     }
                 } content: {
                     Circle()
@@ -287,7 +282,7 @@ struct CrestColorPopover: View {
     /// Gives the chosen handle `point`'s color, which makes it the person's,
     /// moving the rest with it while linked.
     private func set(_ point: CrestColorWheelPoint) {
-        stops.move(point.color, at: chosenIndex, in: &draft, linked: isLinked)
+        draft.move(point.color, at: chosenIndex, linked: isLinked)
     }
 
     /// Hands the copy to the well's fill once the pace has passed, with
@@ -308,7 +303,7 @@ struct CrestColorPopover: View {
                 ? min(pace + late, CrestColorPopoverMetrics.slowestCommitInterval)
                 : max(pace - CrestColorPopoverMetrics.paceStep, CrestColorPopoverMetrics.commitInterval)
             commit = nil
-            if fill != draft { fill = draft }
+            if fill != draft.fill { fill = draft.fill }
         }
     }
 
@@ -316,7 +311,7 @@ struct CrestColorPopover: View {
     private func commitNow() {
         commit?.cancel()
         commit = nil
-        if fill != draft { fill = draft }
+        if fill != draft.fill { fill = draft.fill }
     }
 }
 
@@ -372,7 +367,7 @@ enum CrestColorPopoverMetrics {
 
 #if DEBUG
     #Preview("Color popover") {
-        @Previewable @State var fill = CrestColorFill([.indigo, .sky, .sand], kind: .linear, degrees: 90)
+        @Previewable @State var fill = ColorFill(colors: [.indigo, .sky, .sand], kind: .linear, degrees: 90)
         CrestColorPopover(fill: $fill)
     }
 #endif

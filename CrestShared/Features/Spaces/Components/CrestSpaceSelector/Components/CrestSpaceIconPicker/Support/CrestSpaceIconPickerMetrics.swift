@@ -250,7 +250,7 @@ struct CrestSpaceIconPickerTone: Equatable, Sendable {
         func contrast(_ color: BrandColor) -> Double {
             backgrounds.map { color.color.contrastRatio(over: $0, environment: environment) }.min() ?? 0
         }
-        guard space.branding.accentFill.colors.contains(where: { contrast($0) < Self.minimumSymbolContrast })
+        guard space.paint.fill(of: .accent).picked.colors.contains(where: { contrast($0) < Self.minimumSymbolContrast })
         else { return nil }
 
         let slate = CrestBrandPalette.slateComponents.brandColor

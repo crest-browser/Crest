@@ -218,10 +218,11 @@ struct BrowserCrestForge: View {
         let isWorn =
             branding.themeMode == .gradient
             ? pattern == .solid : branding.bannerPattern == pattern
+        let wearing = SpaceLookEdit.bannerPatternEdit(BannerPatternEdit(pattern: pattern))
         return BrowserCrestStudioChoice(title: pattern.title, selected: isWorn) {
-            context.branding.editorUpdate { $0.wearPattern(pattern) }
+            branding = branding.edited(by: wearing)
         } artwork: {
-            BrowserSpaceBannerBackground(look: context.preview { $0.wearPattern(pattern) }.painted)
+            BrowserSpaceBannerBackground(look: context.preview { $0 = $0.edited(by: wearing) }.painted)
                 .frame(width: 56, height: 48)
                 .clipShape(.rect(cornerRadius: CrestRadius.compact))
         }
@@ -272,10 +273,10 @@ struct BrowserCrestForge: View {
 
     /// Gives a crest with colors of its own the Space's back.
     @ViewBuilder private var spaceColorsRow: some View {
-        if !branding.crestFollowsSpace {
+        if !branding.choices.crestFollowsSpace {
             LabeledContent("The crest has colors of its own.") {
                 Button("Use Space Colors") {
-                    context.branding.editorUpdate { $0.followSpaceColors() }
+                    branding = branding.edited(by: .followSpaceColorsEdit(FollowSpaceColorsEdit()))
                 }
             }
         }
@@ -363,7 +364,7 @@ struct BrowserCrestForge: View {
     }
 
     private func crest(_ look: SpaceBranding) -> some View {
-        BrowserSpaceCrestIcon(branding: look, size: BrowserCrestForgeMetrics.tileCrestSize, rasterizesLayers: false)
+        BrowserSpaceCrestIcon(look: look.painted, size: BrowserCrestForgeMetrics.tileCrestSize, rasterizesLayers: false)
             .equatable()
     }
 
@@ -380,47 +381,9 @@ struct BrowserCrestForge: View {
         branding = previous
     }
 
+    /// A new crest and colors from the parts More Customization offers.
     private func shuffle() {
-        branding = Self.shuffled(branding)
-    }
-
-    // MARK: - Looks
-
-    /// A new crest and colors, every part chosen afresh from the ones More
-    /// Customization offers: a dark tincture for the Background, a light one
-    /// for the Accent, sometimes running on into the colors the harmony adds,
-    /// and the crest in the Space's colors.
-    static func shuffled(_ branding: SpaceBranding) -> SpaceBranding {
-        let tinctures = Tincture.all.map(\.color)
-        guard let dark = tinctures.filter({ $0.luminance < 0.3 }).randomElement(),
-            let light = tinctures.filter({ $0.luminance > 0.42 }).randomElement()
-        else { return branding }
-        let chance = { (odds: Double) in Double.random(in: 0..<1) < odds }
-        let run = { (color: BrandColor) in
-            chance(0.5)
-                ? CrestColorFill(
-                    [color, CrestColorHarmony.run(beside: color)[0]], degrees: Double(Int.random(in: 0..<8) * 45))
-                : CrestColorFill(color)
-        }
-
-        var look = branding
-        look.iconStyle = .layeredCrest
-        var crest = look.crest
-        crest.backplate = CrestBackplate.offered.randomElement() ?? .shield
-        crest.fieldDivision = chance(0.5) ? .plain : CrestFieldDivision.offered.filter { $0 != .plain }.randomElement()!
-        crest.ordinary = chance(0.5) ? .none : CrestOrdinary.offered.filter { $0 != .none }.randomElement()!
-        crest.symbol = CrestSymbol.selectable.randomElement() ?? .dragon
-        crest.charge = nil
-        crest.chargeLayout = chance(0.75) ? .single : [.paired, .trio].randomElement()!
-        crest.trim = CrestTrim.offered.randomElement() ?? .none
-        crest = (BrowserCrestFinishChoice.all.randomElement() ?? .shadow).applying(to: crest)
-        look.crest = crest
-        look.followSpaceColors()
-        look.wearPattern(.solid)
-        look.backgroundFill = run(dark)
-        look.accentFill = run(light)
-        look.hasCustomAppearance = true
-        return look.normalized()
+        branding = branding.edited(by: .shuffleEdit(ShuffleEdit(seed: Int(Int32.random(in: 0...Int32.max)))))
     }
 }
 

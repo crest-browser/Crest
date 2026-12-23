@@ -7,21 +7,13 @@ struct BrowserSpaceBannerBackground: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
 
-    private var branding: SpaceBranding { look.look }
-
     var body: some View {
         let opacity = look.paint.bannerOpacity(reducesTransparency: reduceTransparency, contrast: contrast)
         GeometryReader { geometry in
             ZStack {
                 CrestColor.windowBackground
-                BrowserSpaceThemeField(
-                    themeMode: branding.themeMode,
-                    bannerPattern: branding.bannerPattern,
-                    sidebarFill: resolvedFill,
-                    fills: resolvedFills,
-                    size: geometry.size
-                )
-                .opacity(opacity.field)
+                BrowserSpaceThemeField(look: look, size: geometry.size)
+                    .opacity(opacity.field)
 
                 // The readability fade darkens the colors under light text and
                 // lightens them under dark text.
@@ -30,30 +22,15 @@ struct BrowserSpaceBannerBackground: View {
                         .opacity(opacity.veil)
                 }
 
-                if branding.textureStrength > 0 {
+                if look.look.textureStrength > 0 {
                     CrestTextureGrain(reducesTransparency: reduceTransparency)
-                        .opacity(branding.textureStrength * CrestGrainMetrics.fullOpacity)
+                        .opacity(look.look.textureStrength * CrestGrainMetrics.fullOpacity)
                 }
             }
             .clipped()
             .drawingGroup(opaque: true)
         }
         .accessibilityHidden(true)
-    }
-
-    /// The sidebar's colors as its gradient runs them.
-    private var resolvedFill: CrestColorFill {
-        CrestColorFill(
-            branding.colors.isEmpty ? [SpaceBranding.fallbackColor] : Array(branding.colors),
-            kind: CrestGradientKind(branding.gradientKind), degrees: branding.gradientAngle)
-    }
-
-    /// The palette's colors as a banner fills them, each running into its
-    /// own gradient where it has one.
-    private var resolvedFills: [AnyShapeStyle] {
-        branding.colors.isEmpty
-            ? [AnyShapeStyle(SpaceBranding.fallbackColor.color)]
-            : branding.colors.indices.map { branding.slotFill($0).style }
     }
 
     /// Palette samples under the same base and readability layers as the banner.
