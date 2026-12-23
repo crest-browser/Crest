@@ -40,7 +40,7 @@ public sealed record CatchUp(Guid? PrivateWorkspaceId = null) : Query<CaughtUp> 
         lock (app.Gate) pages = [
             .. app.Pages.All.Select(page => (Change)new PageOpened(page.State)),
             .. app.Pages.All.Select(page => page.WindowHandoff?.Notice).OfType<OfferedWindowAdopted>(),
-            .. app.MediaSessions.Published is { Sessions.Count: > 0 } media ? [media] : Array.Empty<Change>(),
+            .. app.MediaSessions.Current() is { Sessions.Count: > 0 } media ? [media] : Array.Empty<Change>(),
         ];
         Change[] privateWorkspace = PrivateWorkspaceId is { } id && app.Device.Attached(id) is { Kind.IsPrivate: true } workspace
             ? [workspace.Opened()]

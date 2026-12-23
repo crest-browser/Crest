@@ -138,9 +138,10 @@ public sealed class MediaSessionTests {
         Assert.Equal(page, Session(app.Query(new CatchUp()).Changes).PageId);
     }
 
-    /// A lock turned on elsewhere arrives in a merge, outside any turn.
+    /// A lock turned on elsewhere arrives in a merge, outside any turn, and
+    /// nothing hears of the sessions again even while the merge still saves.
     [Fact]
-    public void ASpaceACloudMergeLocksTakesItsSessions() {
+    public async Task ASpaceACloudMergeLocksTakesItsSessionsInTheSameBatch() {
         var session = OneSpaceSession();
         var space = SpaceId(session["spaces"]![0]!);
         using var files = new StorageDirectory();
@@ -156,12 +157,27 @@ public sealed class MediaSessionTests {
 
         device.Sync.Flush();
         var record = new JournalUnderTest(device.Sync.Snapshot).Record(SyncRecordKind.Space, space)!;
-        app.Send(new MergeSyncRecords([Cloud(Edited(record, 10_000, Fixed(9_003), value => {
+        var locking = new MergeSyncRecords([Cloud(Edited(record, 10_000, Fixed(9_003), value => {
             value["accessPolicy"] = "deviceOwnerAuthentication";
             value["accessPolicyModifiedAt"] = 1_800_000_000;
-        }))]));
-        Assert.True(device.Session.IsLocked(device.Session.Current.Spaces[0]));
-        Assert.Empty(Assert.Single(Media(app.Drain())).Sessions);
+        }))]);
+        Task merging;
+        using (var holding = SqliteConnection.Open(files.File, Sqlite.OpenReadWrite)) {
+            // The file stays locked, so the merge waits to save once it published the lock.
+            holding.Execute("BEGIN IMMEDIATE");
+            merging = Task.Run(() => app.Send(locking));
+            Assert.True(SpinWait.SpinUntil(() => device.Session.IsLocked(device.Session.Current.Spaces[0]), TimeSpan.FromSeconds(10)),
+                "The merge never locked the Space.");
+            Assert.DoesNotContain(app.Query(new CatchUp()).Changes, change => change is MediaSessionsChanged);
+            var batch = app.Drain();
+            Assert.Contains(batch, change => change is SpaceAvailabilityChanged { IsLocked: true });
+            Assert.Empty(Assert.Single(Media(batch)).Sessions);
+            Assert.False(merging.IsCompleted, "The merge saved before the batch was drained.");
+            holding.Execute("COMMIT");
+        }
+
+        await merging;
+        Assert.Empty(Media(app.Drain()));
     }
 
     [Theory]

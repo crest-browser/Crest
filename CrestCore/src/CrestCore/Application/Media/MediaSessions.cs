@@ -14,7 +14,7 @@ internal sealed class MediaSessions(Device device, Pages pages) {
     private ulong ordinals;
 
     /// The sessions as the core last published them.
-    internal MediaSessionsChanged Published { get; private set; } = new([], NowPlayingPageId: null);
+    private MediaSessionsChanged published = new([], NowPlayingPageId: null);
 
     #endregion
 
@@ -41,12 +41,15 @@ internal sealed class MediaSessions(Device device, Pages pages) {
     /// The caller holds the lock.
     internal void Publish(Action<Change> publish) {
         var current = Current();
-        if (current.Equals(Published)) return;
-        Published = current;
+        if (current.Equals(published)) return;
+        published = current;
         publish(current);
     }
 
-    private MediaSessionsChanged Current() {
+    /// The sessions a person may see now, which may be fewer than the core last
+    /// published while a cloud merge that locked a Space still saves. The
+    /// caller holds the lock.
+    internal MediaSessionsChanged Current() {
         Page[] shown = [.. pages.All.Where(IsVisible).OrderBy(page => page.Media!.Ordinal).TakeLast(MediaSessionOrder.MaximumSessions)];
         Page? owner = null;
         foreach (var page in shown)
