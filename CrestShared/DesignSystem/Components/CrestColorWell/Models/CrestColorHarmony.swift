@@ -86,55 +86,6 @@ struct CrestColorHarmony {
         return tied || increasing.score >= decreasing.score ? increasing.colors : decreasing.colors
     }
 
-    /// The color Crest adds after a person placed `first` and `second`: their
-    /// turn of the wheel carried on, a little less far when their colors
-    /// contrast, and their step of lightness carried on too.
-    static func third(after first: BrandColor, _ second: BrandColor) -> BrandColor {
-        let a = CrestPerceptualColor(first)
-        let b = CrestPerceptualColor(second)
-        let metrics = CrestColorHarmonyMetrics.self
-        let firstIsGray = a.chroma < metrics.achromaticChroma
-        let secondIsGray = b.chroma < metrics.achromaticChroma
-        if firstIsGray, secondIsGray {
-            let step = b.lightness - a.lightness
-            let isDark = CrestColorHarmony(reading: b, isAchromatic: true, isTinted: false).isDark
-            let lightness =
-                abs(step) > metrics.flatStep
-                ? b.lightness + step / 2 : b.lightness + (isDark ? 1 : -1) * metrics.thirdStep
-            return CrestPerceptualColor(
-                lightness: min(max(lightness, metrics.darkestGray), metrics.lightestGray), chroma: 0, hue: b.hue
-            ).color
-        }
-        if secondIsGray {
-            return run(beside: first)[0]
-        }
-        let harmony = CrestColorHarmony(reading: b, isAchromatic: false, isTinted: b.chroma < metrics.tintedChroma)
-        let turn = firstIsGray ? metrics.hueStep : Self.shorterTurn(from: a.degrees, to: b.degrees)
-        let sign: Double = turn >= 0 ? 1 : -1
-        let width = abs(turn) <= metrics.contrastingTurn ? min(max(abs(turn), 30), metrics.hueStep) : 30
-        let lightnessStep = min(max(abs(b.lightness - a.lightness) / 2, 0.04), 0.10)
-        var first: Placed?
-        for way in [sign, -sign] {
-            let placed = harmony.place(
-                from: b.lightness, reference: (a.chroma + b.chroma) / 2, degrees: b.degrees + way * width,
-                direction: b.lightness >= a.lightness ? 1 : -1, step: lightnessStep, mayFlip: false)
-            if !placed.perceptual.isMuddy { return placed.color }
-            first = first ?? placed
-        }
-        return first?.color ?? second
-    }
-
-    /// The shade of `color` that stands just off it: its hue and chroma a
-    /// step lighter, or a step darker from a near-white color. A Space's
-    /// Pattern takes it from the Space's Background, so a crest's field
-    /// reads against the sidebar it sits on.
-    static func shade(of color: BrandColor) -> BrandColor {
-        let base = CrestPerceptualColor(color)
-        let metrics = CrestColorHarmonyMetrics.self
-        let step = base.lightness < metrics.nearWhite ? metrics.shadeStep : -metrics.shadeStep
-        return CrestPerceptualColor(lightness: base.lightness + step, chroma: base.chroma, hue: base.hue).color
-    }
-
     // MARK: - Actions - Placing
 
     /// A color Crest placed, with the way its lightness went.
@@ -223,17 +174,9 @@ struct CrestColorHarmony {
         let contrast = CrestPerceptualColor.contrast(isDark ? 1 : 0, CrestPerceptualColor.luminance(of: color))
         return contrast >= textFloor
     }
-
-    /// The signed shorter turn from one hue to another, in degrees.
-    private static func shorterTurn(from start: Double, to end: Double) -> Double {
-        let turn = (end - start).truncatingRemainder(dividingBy: 360)
-        return turn > 180 ? turn - 360 : (turn <= -180 ? turn + 360 : turn)
-    }
 }
 
 enum CrestColorHarmonyMetrics {
-    /// How far a shade steps from the color it stands off.
-    static let shadeStep = 0.10
     /// Below this chroma a color has no hue to speak of.
     static let achromaticChroma = 0.012
     /// Below this chroma a color is a tinted neutral.
@@ -278,9 +221,4 @@ enum CrestColorHarmonyMetrics {
     static let tintedMost = 0.06
     /// Scores this close are a tie, which turns the hue upward.
     static let tie = 0.05
-    /// Two placed colors farther apart than this contrast, and the third
-    /// turns only 30°.
-    static let contrastingTurn = 120.0
-    /// Two grays this close in lightness have no trend to carry on.
-    static let flatStep = 0.02
 }

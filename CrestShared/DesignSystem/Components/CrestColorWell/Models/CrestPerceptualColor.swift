@@ -100,73 +100,6 @@ struct CrestPerceptualColor: Equatable, Sendable {
         (max(first, second) + 0.05) / (min(first, second) + 0.05)
     }
 
-    // MARK: - Actions - Blending
-
-    /// The stops a gradient of `colors` draws, evenly spaced, with stops
-    /// between any two neighbors whose hues stand far apart: a straight blend
-    /// of far hues passes through gray, so those neighbors turn around the
-    /// wheel in small steps instead, the short way unless that way crosses
-    /// mud and the long way doesn't.
-    static func blendingStops(_ colors: [BrandColor]) -> [(color: BrandColor, location: Double)] {
-        guard colors.count > 1 else { return colors.map { ($0, 0) } }
-        let metrics = CrestPerceptualColorMetrics.self
-        let span = 1 / Double(colors.count - 1)
-        var stops = [(color: colors[0], location: 0.0)]
-        for (index, pair) in zip(colors, colors.dropFirst()).enumerated() {
-            let (a, b) = (CrestPerceptualColor(pair.0), CrestPerceptualColor(pair.1))
-            var turn = shorterTurn(from: a.degrees, to: b.degrees)
-            if a.chroma >= metrics.blendChroma, b.chroma >= metrics.blendChroma, abs(turn) > metrics.blendTurn {
-                let other = turn > 0 ? turn - 360 : turn + 360
-                if crossesMud(a, b, turn: turn), !crossesMud(a, b, turn: other) { turn = other }
-                let steps = Int((abs(turn) / metrics.blendStep).rounded(.up))
-                for step in 1..<steps {
-                    let fraction = Double(step) / Double(steps)
-                    let lightness = a.lightness + (b.lightness - a.lightness) * fraction
-                    let hue = (a.degrees + turn * fraction) / 360
-                    let chroma = min(
-                        a.chroma + (b.chroma - a.chroma) * fraction,
-                        maximumChroma(lightness: lightness, hue: hue))
-                    let between = CrestPerceptualColor(lightness: lightness, chroma: chroma, hue: hue).color
-                    stops.append((between, (Double(index) + fraction) * span))
-                }
-            }
-            stops.append((pair.1, Double(index + 1) * span))
-        }
-        return stops
-    }
-
-    /// Whether turning from `a` to `b` by `turn` degrees passes through mud.
-    private static func crossesMud(_ a: CrestPerceptualColor, _ b: CrestPerceptualColor, turn: Double) -> Bool {
-        let samples = CrestPerceptualColorMetrics.mudSamples
-        return (1..<samples).contains { sample in
-            let fraction = Double(sample) / Double(samples)
-            return CrestPerceptualColor(
-                lightness: a.lightness + (b.lightness - a.lightness) * fraction,
-                chroma: a.chroma + (b.chroma - a.chroma) * fraction,
-                hue: (a.degrees + turn * fraction) / 360
-            ).isMuddy
-        }
-    }
-
-    /// The signed shorter turn from one hue to another, in degrees.
-    private static func shorterTurn(from start: Double, to end: Double) -> Double {
-        let turn = (end - start).truncatingRemainder(dividingBy: 360)
-        return turn > 180 ? turn - 360 : (turn <= -180 ? turn + 360 : turn)
-    }
-
-    // MARK: - Actions - Mixing
-
-    /// The color `amount` of the way from `start` to `end`, mixed in OKLab,
-    /// so the colors between change evenly to the eye.
-    static func mix(_ start: BrandColor, _ end: BrandColor, by amount: Double) -> BrandColor {
-        let (startL, startA, startB) = oklab(red: start.red, green: start.green, blue: start.blue)
-        let (endL, endA, endB) = oklab(red: end.red, green: end.green, blue: end.blue)
-        let lightness = startL + (endL - startL) * amount
-        let a = startA + (endA - startA) * amount
-        let b = startB + (endB - startB) * amount
-        return clamped(lightness, hypot(a, b), atan2(b, a) / (2 * .pi))
-    }
-
     // MARK: - Actions - Converting
 
     /// The OKLab coordinates of an sRGB color.
@@ -236,13 +169,6 @@ enum CrestPerceptualColorMetrics {
     static let mudDepth = 0.20
     /// The least chroma a color needs to read as mud rather than gray.
     static let mudChroma = 0.03
-    /// Neighbors in a gradient this vivid or more, and more than this many
-    /// degrees apart, blend around the wheel in steps of at most this many.
-    static let blendChroma = 0.04
-    static let blendTurn = 60.0
-    static let blendStep = 30.0
-    /// How many points along a turn are checked for mud.
-    static let mudSamples = 12
     /// How far past 0 or 1 a linear channel may stray and still count as in
     /// sRGB, for rounding.
     static let gamutTolerance = 0.0001
