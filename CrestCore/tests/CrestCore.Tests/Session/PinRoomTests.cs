@@ -54,23 +54,34 @@ public sealed class PinRoomTests {
             new TabContent("https://pinned.example/", View: null, Title: null), TabPlacement.Pinned, AfterTabId: null, Shows: false, TabOpening.Beside);
         DropIntoList Dropping(Guid asking) => new(device.Workspace, asking, f.Space, Picking(f.Last), TabPlacement.Pinned, null, null, null);
 
+        CommandContext Asking(Guid asking) => new(asking, PageId: null, InterfaceLayoutDirection.LeftToRight);
+        MenuActionRow PinRow(Guid asking) => device.Query(new TabContextMenu(device.Workspace, asking, f.Space, f.Last, InterfaceLayoutDirection.LeftToRight))
+            .Rows.OfType<MenuActionRow>().Single(row => row.Choice is TabMenuChoice choice && choice.Action == TabMenuAction.Pin);
+
         // The Space pins one tab. A selection is refused whole when only part of it fits.
         AssertFull(Room, Refusal(Filing(window, f.Saved, f.Open, f.Last, f.Filed)));
         device.Send(Filing(window, f.Saved, f.Open));
         device.Send(Moving(f.Filed, null, window));
+        foreach (var showing in new[] { window, unreported }) device.Send(new ShowTab(showing, f.Space, f.Last));
         var full = device.Authority.Current;
 
         foreach (var pinning in new SessionIntent[] { Toggling(window), Moving(f.Last, null, window), Filing(window, f.Last), Opening(window), Dropping(window) })
             AssertFull(Room, Assert.Throws<Rejected>(() => device.Send(pinning)).Rejection);
+        var notice = Assert.Single(device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabPinned, Asking(window)))
+            .OfType<PlatformActionRequested>());
+        AssertFull(Room, Assert.IsType<ShowRejectionNotice>(notice.Action).Rejection);
+        Assert.False(PinRow(window).IsEnabled);
+        device.Send(new ChooseMenuEntry(PinRow(window).Choice, Asking(window)));
         Assert.Same(full, device.Authority.Current);
 
         // Only the Space's own limit holds for the others.
         foreach (var pinning in new SessionIntent[] { Toggling(null), Moving(f.Last, null, null), Toggling(unreported), Moving(f.Last, null, unreported),
             Filing(unreported, f.Last), Opening(unreported), Dropping(unreported) })
             Assert.Null(Refusal(pinning));
+        Assert.True(PinRow(unreported).IsEnabled);
 
         // Pins beyond the room stay, move among themselves and leave.
-        device.Send(Toggling(null));
+        device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabPinned, Asking(unreported)));
         device.Send(Moving(f.Last, f.Pinned, window));
         device.Send(Filing(window, f.Saved, f.Open));
         Assert.Equal(Room + 1, device.Authority.Current.Spaces[0].Tabs.Count(tab => tab.IsPinned));

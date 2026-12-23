@@ -27,7 +27,7 @@ public sealed partial class BrowserCommand {
         formerNames: ["pinTab"],
         perform: run => {
             if (run.ShownSpace is { } space && run.ShownTab is { } tab)
-                run.TryCommit(new TogglePin(run.WorkspaceId, space.Id, tab.Id), announcesRejection: true);
+                run.TryCommit(new TogglePin(run.WorkspaceId, space.Id, tab.Id, run.WindowId), announcesRejection: true);
         });
 
     // It came after people could customize, so it waits for the keys a person chooses.

@@ -121,7 +121,7 @@ public sealed partial class TabMenuAction {
         Func<TabMenuSubject, bool> offers, Func<TabMenuSubject, bool>? enables = null) =>
         Committing(name, label, symbol,
             (subject, _) => new MoveTab(subject.WorkspaceId, subject.SpaceId, subject.Tab.Id, placement, FolderId: null,
-                BeforeTabId: null, LeavesSplit: false),
+                BeforeTabId: null, LeavesSplit: false, subject.WindowId),
             offers, enables);
 
     private static bool Always(TabMenuSubject subject) => true;
