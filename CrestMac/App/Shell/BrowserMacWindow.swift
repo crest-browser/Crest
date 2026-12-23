@@ -41,9 +41,11 @@ final class BrowserMacWindow: NSWindow {
 
     // MARK: - Actions - Window state
 
+    /// Both engines can request focus as a page appears. Refuse the covered
+    /// page before AppKit asks the palette's editor to resign.
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
         if let card = commandPaletteCard, card.window === self, !card.isAway,
-            let view = responder as? NSView, view.window === self, !view.isDescendant(of: card)
+            BrowserWebHostView.isPageContent(responder)
         {
             return false
         }

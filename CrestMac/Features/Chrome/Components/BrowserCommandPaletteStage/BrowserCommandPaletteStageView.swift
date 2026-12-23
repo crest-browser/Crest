@@ -94,7 +94,6 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
     /// and goes at once.
     private var spring: Spring?
     private var finishTimer: Timer?
-    private weak var startPageField: NSTextField?
 
     override var isFlipped: Bool { true }
 
@@ -148,9 +147,6 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        guard let window else { return }
-        let field = (window.firstResponder as? NSTextView)?.delegate as? NSTextField
-        startPageField = field?.delegate is BrowserPlatformCommandPaletteField.Coordinator ? field : nil
         (window as? BrowserMacWindow)?.commandPaletteCard = card
     }
 
@@ -250,8 +246,7 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
         backdrop.isAway = true
         card.isAway = true
         if let window, let responder = window.firstResponder as? NSView, responder.isDescendant(of: card) {
-            let returnsToStartPage = startPageField?.window === window && startPageField?.isEditable == true
-            window.makeFirstResponder(returnsToStartPage ? startPageField : nil)
+            window.makeFirstResponder(nil)
         }
         for piece in pieces { piece.fade(to: 0, at: time, along: spring) }
         card.move(to: cardAway, at: time, along: spring)

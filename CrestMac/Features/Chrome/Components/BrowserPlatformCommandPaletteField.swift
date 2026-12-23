@@ -21,18 +21,9 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
     let identifier: String
     let focused: Bool
 
-    func makeNSView(context: Context) -> NSTextField {
-        let field = makeField(coordinator: context.coordinator)
-        if context.environment.commandPaletteFocusesOnShow {
-            DispatchQueue.main.async { [weak coordinator = context.coordinator] in
-                _ = coordinator?.claimKeyboard()
-            }
-        }
-        return field
-    }
-
-    func makeField(coordinator: Coordinator) -> NSTextField {
-        let field = NSTextField(string: model.query)
+    func makeNSView(context: Context) -> Field {
+        let coordinator = context.coordinator
+        let field = Field(string: model.query)
         field.isBordered = false
         field.drawsBackground = false
         field.font = .preferredFont(forTextStyle: presentation.input.platformTextStyle)
@@ -63,32 +54,51 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
         return field
     }
 
-    func updateNSView(_ field: NSTextField, context: Context) {
+    func updateNSView(_ field: Field, context: Context) {
         let canFocus = context.environment.isEnabled && context.environment.spaceContentIsInteractive
         field.isEditable = canFocus
         field.isSelectable = canFocus
         if !canFocus, let editor = field.currentEditor(), field.window?.firstResponder === editor {
             field.window?.makeFirstResponder(nil)
         }
-        if !focused || !canFocus { context.coordinator.didRequestFocus = false }
         if field.currentEditor() == nil, field.stringValue != model.query {
             field.stringValue = model.query
         }
         context.coordinator.refreshSuffix()
-        if focused, canFocus, !context.coordinator.didRequestFocus {
-            context.coordinator.didRequestFocus = true
-            DispatchQueue.main.async { [weak field, weak coordinator = context.coordinator] in
-                guard let field, let coordinator, coordinator.field === field else { return }
-                coordinator.takeKeyboard()
-            }
-        }
+        field.wantsKeyboard = canFocus && (context.environment.commandPaletteFocusesOnShow || focused)
     }
 
-    static func dismantleNSView(_ field: NSTextField, coordinator: Coordinator) {
+    static func dismantleNSView(_ field: Field, coordinator: Coordinator) {
+        field.wantsKeyboard = false
         coordinator.dismantle(field)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model, presentation: presentation) }
+
+    /// An eligible field takes the keyboard when it joins its window, even
+    /// when SwiftUI hasn't moved focus yet, as with Full Keyboard Access.
+    final class Field: NSTextField {
+        var wantsKeyboard = false {
+            didSet {
+                if wantsKeyboard != oldValue { takeKeyboardIfNeeded() }
+            }
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            takeKeyboardIfNeeded()
+        }
+
+        private func takeKeyboardIfNeeded() {
+            guard wantsKeyboard, let window else { return }
+            if currentEditor() == nil || window.firstResponder !== currentEditor() {
+                guard window.makeFirstResponder(self) else { return }
+                currentEditor()?.selectAll(nil)
+            }
+            guard let editor = currentEditor(), window.firstResponder === editor else { return }
+            BrowserCommandPaletteTypeahead.handOver(in: window)
+        }
+    }
 
     @MainActor
     final class Coordinator: NSObject, NSTextFieldDelegate {
@@ -105,7 +115,6 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
             suffixLabelStorage = label
             return label
         }
-        var didRequestFocus = false
         /// Watches the modifier keys and modified Returns while the field edits.
         private var keyMonitor: Any?
 
@@ -113,23 +122,6 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
             self.model = model
             self.presentation = presentation
             super.init()
-        }
-
-        func claimKeyboard() -> Bool {
-            guard let field, field.isEditable, let window = field.window else { return false }
-            if let editor = field.currentEditor(), window.firstResponder === editor { return true }
-            guard window.makeFirstResponder(field) else { return false }
-            field.currentEditor()?.selectAll(nil)
-            return true
-        }
-
-        /// Gives the field the keyboard with its text selected, so typing
-        /// replaces it, then hands it the keys typed while the palette was on
-        /// its way. A field that already has the keyboard keeps its
-        /// selection, so nothing typed is selected and replaced.
-        func takeKeyboard() {
-            guard claimKeyboard(), let window = field?.window else { return }
-            BrowserCommandPaletteTypeahead.handOver(in: window)
         }
 
         func controlTextDidBeginEditing(_ notification: Notification) {
@@ -190,7 +182,6 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
             detachSuffix()
             if field.delegate === self { field.delegate = nil }
             if self.field === field { self.field = nil }
-            didRequestFocus = false
         }
 
         private func detachSuffix() {
@@ -331,7 +322,9 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
                     refreshSuffix()
                     return true
                 }
-                return false
+                guard presentation.closesOnExit else { return false }
+                model.dismiss()
+                return true
             default:
                 return false
             }
