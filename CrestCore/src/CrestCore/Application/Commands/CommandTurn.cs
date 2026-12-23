@@ -50,7 +50,11 @@ internal sealed class CommandTurn {
 
     /// The turn the row `entry` chose runs in, where its context says.
     internal CommandTurn(CoreTurn turn, ChooseMenuEntry entry)
-        : this(turn, new CommandCaller(entry.Choice, entry.Surface), new(turn.App, entry.Context)) { }
+        : this(turn, new CommandCaller(entry), new(turn.App, entry.Context)) { }
+
+    /// The turn the row `run` holds goes on in, once its tabs' pages agreed.
+    internal CommandTurn(CoreTurn turn, PendingRun run)
+        : this(turn, new CommandCaller(run.Entry, run.AskedTabIds), new(turn.App, run.Entry.Context)) { }
 
     #endregion
 
@@ -103,13 +107,13 @@ internal sealed class CommandTurn {
 
     /// Lets go of the tabs `intent` dismisses, once their pages agree. Where
     /// the platform asks its pages itself, a command named outright has their
-    /// answer already. A menu's row has the platform ask them first, and the
-    /// turn that chooses the row again commits only when the pages that
-    /// agreed are still the ones that would go. A row that closes no tab has
+    /// answer already. A menu's row has the platform ask them first and waits
+    /// as a `PendingRun`, and the turn that continues it commits only when the
+    /// tabs that were asked about are still the ones that would go. A row that closes no tab has
     /// the platform put the pages away. A refusal is announced when
     /// `announces`, before any page is asked.
     internal void Dismiss(SessionIntent intent, bool announces) {
-        if (App.Device.Platform.Tabs.PreparesTabDismissal || Caller.Choice is not { } choice) {
+        if (App.Device.Platform.Tabs.PreparesTabDismissal || Caller.Entry is not { } entry) {
             TryCommit(intent, announces);
             return;
         }
@@ -118,10 +122,12 @@ internal sealed class CommandTurn {
             || intent.Dismissal(workspace) is not { } dismissal) return;
         if (dismissal.Closing.Count == 0) {
             Request(new UnloadHostTabs(dismissal.Unloading));
-        } else if (Place.Context.AgreedTabIds is { } agreed) {
-            if (agreed.ToHashSet().SetEquals(dismissal.Closing)) TryCommit(intent, announces);
+        } else if (Caller.AgreedTabIds is { } agreed) {
+            if (agreed.SetEquals(dismissal.Closing)) TryCommit(intent, announces);
         } else {
-            Request(new PrepareTabDismissal(dismissal.SpaceId, dismissal.Closing, choice));
+            var run = new PendingRun(NextId(), entry, dismissal.Closing.ToHashSet());
+            App.PendingRuns.Hold(run);
+            Request(new PrepareTabDismissal(dismissal.SpaceId, dismissal.Closing, run.Id));
         }
     }
 

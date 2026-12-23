@@ -711,8 +711,7 @@ public sealed class MenuTests {
         using (var fixture = MenuFixture.Build()) {
             var delete = SelectionRow(fixture, [fixture.Shown, fixture.Pinned], [], SelectionMenuAction.Delete);
             var asked = Assert.IsType<PrepareTabDismissal>(Assert.Single(PlatformActionsIn(fixture.Choose(delete, revision))));
-            var deleted = fixture.Device.Send(new ChooseMenuEntry(asked.Choice,
-                fixture.Context(revision) with { AgreedTabIds = asked.TabIds }));
+            var deleted = fixture.Device.Send(new ContinueRun(asked.RunId));
             Assert.Equal([new ClearSidebarSelection(fixture.Space, revision)], PlatformActionsIn(deleted));
             Assert.DoesNotContain(fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs,
                 tab => tab.Id == fixture.Shown || tab.Id == fixture.Pinned);
@@ -824,14 +823,12 @@ public sealed class MenuTests {
     }
 
     /// A platform that asks its pages itself closes nothing until they agree:
-    /// a closing row names the tabs to ask, closes them when it is chosen
-    /// again with exactly those, and closes nothing once others would go. A
-    /// page put away keeps its tab, and is the platform's to unload.
+    /// a closing row names the tabs to ask and the run that closes them, once
+    /// and only while they are the ones that would go. A page put away keeps
+    /// its tab, and is the platform's to unload.
     [Fact]
     public void ClosingRowsWaitForThePagesAPlatformAsksItself() {
         using var fixture = MenuFixture.Build();
-        IReadOnlyList<Change> Agree(MenuChoice choice, params Guid[] tabIds) =>
-            fixture.Device.Send(new ChooseMenuEntry(choice, fixture.Context() with { AgreedTabIds = tabIds }));
         bool Holds(Guid tabId) => fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs.Any(tab => tab.Id == tabId);
 
         MenuChoice[] closing = [
@@ -843,18 +840,33 @@ public sealed class MenuTests {
         ];
         foreach (var choice in closing) {
             var asked = Assert.IsType<PrepareTabDismissal>(Assert.Single(PlatformActionsIn(fixture.Choose(choice))));
-            Assert.Equal(choice, asked.Choice);
             Assert.All(asked.TabIds, tabId => Assert.True(Holds(tabId)));
-            Assert.Empty(Agree(choice, fixture.Pinned));
+            Assert.Empty(fixture.Device.Send(new ContinueRun(Guid.NewGuid())));
             Assert.All(asked.TabIds, tabId => Assert.True(Holds(tabId)));
-            Agree(choice, [.. asked.TabIds]);
+            fixture.Device.Send(new ContinueRun(asked.RunId));
             Assert.All(asked.TabIds, tabId => Assert.False(Holds(tabId)));
+            Assert.Empty(fixture.Device.Send(new ContinueRun(asked.RunId)));
         }
         fixture.Device.ShowPage(fixture.Window, fixture.Space, fixture.Pinned, PageSnapshot.Blank with { Url = "https://pinned.example/" });
         var unloading = Assert.IsType<UnloadHostTabs>(Assert.Single(PlatformActionsIn(fixture.Choose(new TabMenuChoice(
             fixture.Workspace, fixture.Space, fixture.Pinned, TabMenuAction.PutPageAway)))));
         Assert.Equal([fixture.Pinned], unloading.TabIds);
         Assert.True(Holds(fixture.Pinned));
+    }
+
+    /// A folder that took another tab while its pages were asked closes none:
+    /// that tab's page never agreed.
+    [Fact]
+    public void AClosingRowClosesNothingOnceOtherTabsWouldGo() {
+        using var fixture = MenuFixture.Build();
+        var (workspace, space, folder) = (fixture.Workspace, fixture.Space, fixture.Folder);
+        var asked = Assert.IsType<PrepareTabDismissal>(Assert.Single(PlatformActionsIn(
+            fixture.Choose(new FolderMenuChoice(workspace, space, folder, FolderMenuAction.ArchiveTabs)))));
+        fixture.Choose(new TabToFolderChoice(workspace, space, fixture.Shown, folder));
+
+        Assert.Empty(fixture.Device.Send(new ContinueRun(asked.RunId)));
+        var tabs = fixture.Device.Authority.Current.Space(space)!.Tabs.Select(tab => tab.Id).ToHashSet();
+        Assert.Superset(new HashSet<Guid>(asked.TabIds) { fixture.Shown }, tabs);
     }
 
     /// A saved folder's header button unloads its loaded tabs together and

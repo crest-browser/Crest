@@ -453,7 +453,6 @@ export class QuickWindowModel {
             },
             selectionRevision: null,
             folderTitles: null,
-            agreedTabIds: null,
             spaceId: null,
             inFront: [CommandFront.quickWindow],
         };

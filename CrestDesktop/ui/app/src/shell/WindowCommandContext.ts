@@ -101,7 +101,6 @@ export class WindowCommandContext {
             pageFacts: this.facts(pageId, readerPageId),
             selectionRevision: this.sidebar.selection.revision,
             folderTitles: null,
-            agreedTabIds: null,
             spaceId: null,
             inFront: this.standing(),
         };

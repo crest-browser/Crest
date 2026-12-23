@@ -36,10 +36,10 @@ extension UnloadHostTabs {
 }
 
 extension PrepareTabDismissal {
-    /// Asks the tabs' pages whether they may go, and chooses the row again
-    /// once they agree.
+    /// Asks the tabs' pages whether they may go, and has the core go on with
+    /// the row once they agree.
     @MainActor func perform(on turn: BrowserSidebarMenuTurn) {
         let closing = tabIDs.map { BrowserTabRuntimeAssignment(tabID: $0, in: turn.host.assignment) }
-        turn.browser.performPageDismissal(of: closing) { turn.run(agreedTabIDs: tabIDs) }
+        turn.browser.performPageDismissal(of: closing) { turn.continueRun(runID) }
     }
 }

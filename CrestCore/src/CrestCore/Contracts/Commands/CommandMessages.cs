@@ -9,11 +9,10 @@ public sealed record NewFolderTitles(string Folder, string Group);
 /// The window, page, reading direction, and transient presentation facts a
 /// platform passes when asking the core to perform a command, a Site Controls
 /// action, or a menu choice. `FolderTitles` names what a menu row makes; the
-/// core names it in English without them. `AgreedTabIds` are the tabs whose
-/// pages the platform asked and which may all go, when it chooses a row again
-/// after `PrepareTabDismissal`. `SpaceId` names the Space it is asked in, for
-/// one other than the window shows; a Space that is gone is no Space, never
-/// another. `InFront` names what stands in front of the tab, in any order.
+/// core names it in English without them. `SpaceId` names the Space it is
+/// asked in, for one other than the window shows; a Space that is gone is no
+/// Space, never another. `InFront` names what stands in front of the tab, in
+/// any order.
 public sealed record CommandContext(
     Guid? WindowId,
     Guid? PageId,
@@ -21,7 +20,6 @@ public sealed record CommandContext(
     CommandPageFacts? PageFacts = null,
     int? SelectionRevision = null,
     NewFolderTitles? FolderTitles = null,
-    IReadOnlyList<Guid>? AgreedTabIds = null,
     Guid? SpaceId = null,
     IReadOnlyList<CommandFront>? InFront = null);
 

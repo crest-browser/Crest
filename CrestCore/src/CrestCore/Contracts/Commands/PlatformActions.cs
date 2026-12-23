@@ -231,9 +231,9 @@ public sealed record StopHostTabSharing(Guid TabId) : PlatformAction;
 public sealed record UnloadHostTabs(IReadOnlyList<Guid> TabIds, ClearSidebarSelection? AfterUnload = null) : PlatformAction;
 
 /// Asks the pages of `TabIds` in `SpaceId` whether they may go, on a platform
-/// that asks them itself, and once all agree chooses `Choice` again with
-/// `TabIds` as the context's `AgreedTabIds`, which closes them.
-public sealed record PrepareTabDismissal(Guid SpaceId, IReadOnlyList<Guid> TabIds, MenuChoice Choice) : PlatformAction;
+/// that asks them itself, and once all agree continues the run `RunId`, which
+/// closes them.
+public sealed record PrepareTabDismissal(Guid SpaceId, IReadOnlyList<Guid> TabIds, Guid RunId) : PlatformAction;
 
 /// Returns `TabId` in `SpaceId` to its saved address and shows it, on a
 /// platform that hosts its pages itself.
