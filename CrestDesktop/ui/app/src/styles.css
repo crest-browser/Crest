@@ -2101,6 +2101,10 @@ button.settings-icon-button:hover {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    /* A row brought into view stops clear of the button below, as the Mac's reveal leaves room for it. */
+    scroll-padding-bottom: calc(
+        var(--crest-sidebar-pointer-target) + var(--crest-space-extraExtraSmall) + var(--crest-space-extraSmall)
+    );
     display: flex;
     flex-direction: column;
     gap: 2px;
