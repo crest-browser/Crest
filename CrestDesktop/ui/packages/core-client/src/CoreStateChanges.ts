@@ -390,7 +390,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.downloadDestinationPrompts.delete(change.promptId);
     }
 
-    /** Inserts or replaces a download in the core's ordered list. */
+    /** Inserts or replaces a download in the core's ordered list, and keeps what its row shows. */
     public downloadUpdated(change: DownloadUpdated): void {
         const updated = change.row.download;
         const index = this.state.downloads.findIndex((download) => download.id === updated.id);
@@ -398,12 +398,14 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         if (index >= 0) downloads[index] = updated;
         else downloads.splice(Math.min(Math.max(change.position, 0), downloads.length), 0, updated);
         this.state.downloads = downloads;
+        this.state.downloadRows.set(updated.id, change.row);
     }
 
     /** Removes finished or cleared downloads by identifier. */
     public downloadsRemoved(change: DownloadsRemoved): void {
         const removed = new Set(change.downloadIds);
         this.state.downloads = this.state.downloads.filter((download) => !removed.has(download.id));
+        for (const id of removed) this.state.downloadRows.delete(id);
     }
 
     /** Records a pending risky-download approval prompt. */

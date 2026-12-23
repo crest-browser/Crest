@@ -45,7 +45,7 @@
             <span class="library-flyout-title">{LibraryText.openLibrary}</span>
         </button>
     {/if}
-    {#each corner.rows as row (row.id)}
+    {#each corner.rows as row (row.download.id)}
         <LibraryFlyoutRow {row} {corner} />
     {/each}
 </div>

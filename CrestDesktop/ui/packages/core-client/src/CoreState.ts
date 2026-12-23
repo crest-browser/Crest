@@ -6,6 +6,7 @@ import {
     type DeviceAppearance,
     type DownloadApprovalAsked,
     type DownloadDestinationAsked,
+    type DownloadRowPresentation,
     type DownloadState,
     type EngineRoster,
     type ExtensionInstallAsked,
@@ -94,6 +95,8 @@ export class CoreState {
     public prompts = new Map<string, PagePrompt>();
     /** Every profile's downloads, in the core's order, newest first. */
     public downloads: readonly DownloadState[] = [];
+    /** What each download's row shows, by download, as the core last published it. */
+    public downloadRows = new Map<string, DownloadRowPresentation>();
     /** The risky downloads that wait on the person's approval, by prompt, in the order asked. */
     public downloadApprovalPrompts = new Map<string, DownloadApprovalAsked>();
     /** The downloads that wait for a place for their file, by prompt, in the order asked. */
