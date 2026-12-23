@@ -20,6 +20,7 @@ import type { HeldModifiers } from "../HeldModifiers.svelte";
 import type { WindowQuestions } from "../questions/WindowQuestions.svelte";
 import type { WindowContents } from "../WindowContents.svelte";
 import { SidebarElements } from "./SidebarElements";
+import type { SidebarInput } from "./SidebarInput.svelte";
 import { SidebarItem } from "./SidebarItem";
 import { SidebarLiftReach } from "./SidebarLiftReach";
 import { SidebarMultiSelection } from "./SidebarMultiSelection.svelte";
@@ -109,6 +110,9 @@ export class WindowSidebar {
 
     /** The sidebar's element while it is on screen, whose rows say what can be selected. */
     public element = $state<HTMLElement | null>(null);
+
+    /** The keys and presses of the sidebar while it is mounted. */
+    public input: SidebarInput | null = null;
 
     /** The tab being renamed in place, or null. */
     public renamedTab = $state<string | null>(null);

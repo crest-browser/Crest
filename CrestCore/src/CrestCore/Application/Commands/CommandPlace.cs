@@ -31,6 +31,9 @@ internal sealed class CommandPlace {
     /// act on the tab's page underneath it.
     internal CommandPage? ShownPage { get; }
 
+    /// What stands in front of the tab, front to back.
+    internal IReadOnlyList<CommandFront> InFront { get; }
+
     /// What the window can say about its commands, while it is open.
     private readonly WindowCommandFacts? windowFacts;
 
@@ -47,6 +50,7 @@ internal sealed class CommandPlace {
     internal CommandPlace(CrestApp app, CommandContext context) {
         App = app;
         Context = context;
+        InFront = context.InFront is { Count: > 0 } standing ? [.. CommandFront.All.Where(standing.Contains)] : [];
         Window = context.WindowId is { } windowId ? app.Device.OpenWindow(windowId) : null;
         var named = context.PageId is { } pageId ? app.Pages.Hosted(pageId) : null;
         Workspace = (Window?.WorkspaceId ?? named?.WorkspaceId) is { } workspaceId ? app.Device.Attached(workspaceId) : null;
@@ -55,14 +59,14 @@ internal sealed class CommandPlace {
             Guid spaceId;
             Guid? tabId;
             lock (app.Device.Gate) {
-                spaceId = Window.ShownSpaceId;
+                spaceId = context.SpaceId ?? Window.ShownSpaceId;
                 tabId = Window.Tab(spaceId);
             }
-            windowFacts = app.Device.CommandFacts(Window, Workspace, app.Pages);
+            windowFacts = app.Device.CommandFacts(Window, Workspace, app.Pages, spaceId);
             ShownSpace = Device.Available(session, spaceId);
             ShownTab = tabId is { } shownId ? ShownSpace?.Tabs.FirstOrDefault(tab => tab.Id == shownId) : null;
         } else if (named is not null && Workspace is not null) {
-            ShownSpace = Device.Available(Workspace.Current, named.SpaceId);
+            ShownSpace = Device.Available(Workspace.Current, context.SpaceId ?? named.SpaceId);
         }
         var tabPage = Window is not null && ShownTab is not null
             ? app.Pages.PageShowing(WorkspaceId, Window.Id, ShownTab.Id)
@@ -80,9 +84,10 @@ internal sealed class CommandPlace {
     /// Whether the window and page as they stand allow `command` to run.
     internal bool Allows(BrowserCommand command) => Obstacle(command) is null;
 
-    /// Why `command` would do nothing here: the first thing it needs that is
-    /// missing, or null while it can run.
+    /// Why `command` would do nothing here: what stands in front keeps it from
+    /// running, or the first thing it needs is missing. Null while it can run.
     internal Rejection? Obstacle(BrowserCommand command) {
+        if (InFront.Select(front => front.Obstacle(command)).OfType<Rejection>().FirstOrDefault() is { } covered) return covered;
         if (Conditions(command) is not { } conditions) return command.RunsWithoutWindow ? null : new NoWindowOpen();
         return command.Missing(conditions)?.Obstacle(conditions);
     }

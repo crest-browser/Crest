@@ -11,7 +11,9 @@ public sealed record NewFolderTitles(string Folder, string Group);
 /// action, or a menu choice. `FolderTitles` names what a menu row makes; the
 /// core names it in English without them. `AgreedTabIds` are the tabs whose
 /// pages the platform asked and which may all go, when it chooses a row again
-/// after `PrepareTabDismissal`.
+/// after `PrepareTabDismissal`. `SpaceId` names the Space it is asked in, for
+/// one other than the window shows; a Space that is gone is no Space, never
+/// another. `InFront` names what stands in front of the tab, in any order.
 public sealed record CommandContext(
     Guid? WindowId,
     Guid? PageId,
@@ -19,7 +21,9 @@ public sealed record CommandContext(
     CommandPageFacts? PageFacts = null,
     int? SelectionRevision = null,
     NewFolderTitles? FolderTitles = null,
-    IReadOnlyList<Guid>? AgreedTabIds = null);
+    IReadOnlyList<Guid>? AgreedTabIds = null,
+    Guid? SpaceId = null,
+    IReadOnlyList<CommandFront>? InFront = null);
 
 /// Live page and chrome facts owned by the host window that the core does not
 /// store itself, used to judge availability and step page zoom when a command
@@ -30,7 +34,6 @@ public sealed record CommandPageFacts(
     bool CanToggleReaderMode = false,
     bool IsReaderModeActive = false,
     bool CanFindAgain = false,
-    bool CanSearchUtility = false,
     bool HasDeveloperViewport = false,
     bool IsDeveloperModeEnabled = false,
     bool CanCapture = false,

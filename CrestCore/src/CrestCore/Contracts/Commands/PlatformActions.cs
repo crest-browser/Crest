@@ -32,6 +32,12 @@ public sealed record OpenNewTabPalette() : PlatformAction;
 /// Opens the location palette, optionally prefilled with `InitialAddress`.
 public sealed record OpenLocationPalette(string? InitialAddress) : PlatformAction;
 
+/// Puts the open command palette away, as Escape does.
+public sealed record DismissPalette() : PlatformAction;
+
+/// Closes the Peek shown over the tab, as Escape does.
+public sealed record ClosePeek() : PlatformAction;
+
 /// Toggles visibility of the window's sidebar.
 public sealed record ToggleSidebar() : PlatformAction;
 
@@ -130,8 +136,8 @@ public sealed record ReloadHostPageFromOrigin(Guid PageId) : PlatformAction;
 /// Stops loading the host page identified by `PageId`.
 public sealed record StopHostPage(Guid PageId) : PlatformAction;
 
-/// Focuses utility search when available, or presents Find in Page for
-/// `PageId`, matching `BrowserCommandActions.presentFind()` on macOS.
+/// Focuses the Library's search while it is in front, or presents Find in
+/// Page for `PageId`.
 public sealed record PresentFindInPage(Guid? PageId) : PlatformAction;
 
 /// Advances to the next Find match on `PageId`, matching
@@ -343,6 +349,10 @@ public sealed record SelectAllSidebarItems(Guid SpaceId, IReadOnlyList<TabPlacem
 /// Clears the sidebar selection in `SpaceId` when the selection revision
 /// matches `ExpectedRevision`, or unconditionally when null.
 public sealed record ClearSidebarSelection(Guid SpaceId, int? ExpectedRevision) : PlatformAction;
+
+/// Closes what is selected in the sidebar together, as the selection's own
+/// Archive does, while the selection still has the keyboard.
+public sealed record CloseSidebarSelection() : PlatformAction;
 
 /// Adds `TabId` to the sidebar selection in `SpaceId`.
 public sealed record AddTabToSidebarSelection(Guid SpaceId, Guid TabId) : PlatformAction;

@@ -4,6 +4,7 @@ import {
     type AddressLines,
     AssignOfferedWindow,
     type CommandContext,
+    CommandFront,
     CompleteOfferedWindow,
     InterfaceLayoutDirection,
     messageOfRejection,
@@ -445,7 +446,6 @@ export class QuickWindowModel {
                 canToggleReaderMode: reader.canToggle,
                 isReaderModeActive: reader.isActive,
                 canFindAgain: false,
-                canSearchUtility: false,
                 ...DeveloperTools.of(this.session).facts(pageId),
                 canOpenNextExtension: this.extensionPopups.canOpen(pageId),
                 canAddToHomeScreen: false,
@@ -454,6 +454,8 @@ export class QuickWindowModel {
             selectionRevision: null,
             folderTitles: null,
             agreedTabIds: null,
+            spaceId: null,
+            inFront: [CommandFront.quickWindow],
         };
     }
 

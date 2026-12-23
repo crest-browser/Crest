@@ -39,6 +39,8 @@ export class SidebarCommandContext implements MenuCommandContext {
             selectionRevision: this.sidebar.selection.revision,
             folderTitles: null,
             agreedTabIds: null,
+            spaceId: null,
+            inFront: null,
         };
     }
 

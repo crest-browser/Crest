@@ -64,6 +64,20 @@ export class SidebarInput {
         return shown ? SidebarItem.tab(shown) : null;
     }
 
+    /** What Close closes while the selection has the keyboard and holds more than the shown tab, or null. */
+    private get closable(): string[] | null {
+        if (!this.hasKeyboard()) return null;
+        const selection = this.sidebar.selection;
+        const item = this.selectionItemAt(document.activeElement) ?? selection.current.focused;
+        const picks = item ? selection.pickedWith(item) : null;
+        return picks?.length === 1 && picks[0] === this.active ? null : picks;
+    }
+
+    /** Whether the selection stands in front of the tab, so Close closes it first. */
+    public get standsInFront(): boolean {
+        return this.closable !== null;
+    }
+
     // #endregion
 
     // #region Constructors
@@ -214,6 +228,7 @@ export class SidebarInput {
     // #region Actions - Keys
 
     private listen(): () => void {
+        this.sidebar.input = this;
         const keydown = (event: KeyboardEvent): void => {
             if (event.defaultPrevented) return;
             if (
@@ -239,16 +254,14 @@ export class SidebarInput {
         };
         const command = (event: Event): void => {
             if (!(event instanceof SidebarCommand) || event.defaultPrevented) return;
-            const taken =
-                (event.command === BrowserCommand.closeTabOrWindow && this.takeClose()) ||
-                (event.keys !== null && this.takeKey(event.keys));
-            if (taken) event.preventDefault();
+            if (event.keys !== null && this.takeKey(event.keys)) event.preventDefault();
         };
         window.addEventListener("keydown", keydown, true);
         window.addEventListener("pointerdown", pointer, true);
         window.addEventListener(SidebarCommand.eventName, command);
         document.addEventListener("focusin", focus);
         return () => {
+            if (this.sidebar.input === this) this.sidebar.input = null;
             window.removeEventListener("keydown", keydown, true);
             window.removeEventListener("pointerdown", pointer, true);
             window.removeEventListener(SidebarCommand.eventName, command);
@@ -337,15 +350,10 @@ export class SidebarInput {
         return item !== undefined && this.sidebar.selection.position(item) >= 0 ? item : undefined;
     }
 
-    private takeClose(): boolean {
-        if (!this.hasKeyboard()) return false;
-        const selection = this.sidebar.selection;
-        const item = this.selectionItemAt(document.activeElement) ?? selection.current.focused;
-        if (!item) return false;
-        const picks = selection.pickedWith(item);
-        if (!picks || (picks.length === 1 && picks[0] === this.active)) return false;
-        void this.menus.actOnSelection(picks, SelectionMenuAction.archive);
-        return true;
+    /** Closes what is selected together, as the selection's own Archive does, while it stands in front. */
+    public closeSelection(): void {
+        const picks = this.closable;
+        if (picks) void this.menus.actOnSelection(picks, SelectionMenuAction.archive);
     }
 
     private batch(item: string, action: SelectionMenuAction): boolean {

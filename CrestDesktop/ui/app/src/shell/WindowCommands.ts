@@ -28,8 +28,8 @@ import type { WindowPeek } from "./WindowPeek.svelte";
  * commits what it changes and asks the window for what only the window can
  * do. The window keeps only what is its own and the core never sees: the
  * sidebar selection takes the keys it answers first, the held-key recent-tab
- * switcher takes its presses, Close puts away the palette or a Peek in front
- * before the tab, and any other command puts the palette away before it runs.
+ * switcher takes its presses, and a command puts the palette away before it
+ * runs. It says what stands in front of the tab, which Close closes first.
  */
 export class WindowCommands {
     // #region Static Variables
@@ -136,14 +136,14 @@ export class WindowCommands {
             this.palette.dismiss();
             return false;
         }
-        if (this.putsAwayWhatIsInFront(command, fromPalette)) return false;
+        const context = !fromPalette && this.palette.isOpen ? this.context.behindPalette() : this.context.current();
         if (!fromPalette && !command.managesPalette) this.palette.dismiss();
         const windowBefore = this.session.state.windows.get(this.session.windowId);
         const spaceBefore = windowBefore?.shownSpaceId;
         const pager = SpacePager.shared;
         const destination = command.spaceDirection ? pager.noteStep(command.spaceDirection) : null;
         if (destination) pager.lead(destination);
-        const accepted = await this.send(PerformCommand({ command, context: this.context.current() }));
+        const accepted = await this.send(PerformCommand({ command, context }));
         if (!accepted && destination) pager.abandon(destination);
         const windowAfter = this.session.state.windows.get(this.session.windowId);
         const spaceAfter = windowAfter?.shownSpaceId;
@@ -164,20 +164,6 @@ export class WindowCommands {
 
     private isSpaceShortcut(command: BrowserCommand): boolean {
         return command.selects === NumberedSelectionTarget.space || command.spaceDirection !== null;
-    }
-
-    /**
-     * Close puts away what stands in front of the tab first, as the Mac's
-     * closeTabOrWindow does: an open palette, then a Peek over the tab. Neither
-     * is the core's, so the core's rule for the tab comes after.
-     */
-    private putsAwayWhatIsInFront(command: BrowserCommand, fromPalette: boolean): boolean {
-        if (command !== BrowserCommand.closeTabOrWindow) return false;
-        if (!fromPalette && this.palette.isOpen) {
-            this.palette.dismiss();
-            return true;
-        }
-        return this.peek.closeFromKeyboard();
     }
 
     /** The keys `command` is bound to, which the sidebar selection answers before any command. */

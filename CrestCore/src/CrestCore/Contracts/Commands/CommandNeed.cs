@@ -89,7 +89,7 @@ internal sealed class CommandNeed {
     /// A page with a document, or the Library's search in front, which finds
     /// among its own rows.
     internal static readonly CommandNeed Findable = AtPlace(
-        place => place.Context.PageFacts?.CanSearchUtility == true
+        place => place.InFront.Contains(CommandFront.LibrarySearch)
             || place.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.Find),
         place => place.CommandPage is { HasDocument: true } page
             ? new EngineLacksCapability(page.Engine.Kind, EngineCapability.Find) : new NoPageShown());

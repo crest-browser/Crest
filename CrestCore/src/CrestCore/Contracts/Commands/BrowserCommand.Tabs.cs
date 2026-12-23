@@ -180,10 +180,15 @@ public sealed partial class BrowserCommand {
         selects: NumberedSelectionTarget.Tab, number: number, offersInPalette: false, whenPageUsesKeys: ShortcutPreference.UseBoth,
         standsInLayout: false);
 
-    /// Closes the shown tab as its section closes one, or requests
-    /// `CloseHostWindow` when `TabDismissalAction` says only the window is left
-    /// or no Space or tab is shown.
+    /// Closes the first thing in front of the tab that closes, or else the
+    /// shown tab as its section closes one, or requests `CloseHostWindow` when
+    /// `TabDismissalAction` says only the window is left or no Space or tab is
+    /// shown.
     private static void CloseShownTabOrWindow(CommandTurn turn) {
+        if (turn.Place.InFront.Select(front => front.Closing).OfType<PlatformAction>().FirstOrDefault() is { } closing) {
+            turn.Request(closing);
+            return;
+        }
         if (turn.Place.Window is not { } window || turn.Place.Workspace is not { } workspace || turn.Place.ShownSpace is not { } space
             || turn.Place.ShownTab is not { } tab
             || TabDismissalAction.Of(tab.Placement, tab.IsStartPage, space.Tabs.Count).ClosesWindow) {

@@ -135,6 +135,14 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.window.requestClose();
     }
 
+    public dismissPalette(_action: Actions.DismissPalette): void {
+        this.parts.palette.dismiss();
+    }
+
+    public closePeek(_action: Actions.ClosePeek): void {
+        this.parts.peek.closeFromKeyboard();
+    }
+
     public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {
         this.parts.palette.toggleNewTab();
     }
@@ -492,6 +500,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
 
     public clearSidebarSelection(action: Actions.ClearSidebarSelection): void {
         this.parts.sidebar.clearSelection(action.spaceId, action.expectedRevision);
+    }
+
+    public closeSidebarSelection(_action: Actions.CloseSidebarSelection): void {
+        this.parts.sidebar.input?.closeSelection();
     }
 
     public addTabToSidebarSelection(action: Actions.AddTabToSidebarSelection): void {

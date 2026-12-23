@@ -198,6 +198,12 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public openLocalFile(_action: Actions.OpenLocalFile): void {}
 
+    public dismissPalette(_action: Actions.DismissPalette): void {}
+
+    public closePeek(_action: Actions.ClosePeek): void {}
+
+    public closeSidebarSelection(_action: Actions.CloseSidebarSelection): void {}
+
     public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {}
 
     public openSpaceAppearance(_action: Actions.OpenSpaceAppearance): void {}

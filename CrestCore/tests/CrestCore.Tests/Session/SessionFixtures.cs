@@ -155,8 +155,8 @@ internal static class SessionFixtures {
     internal static Guid[] Tabs(NativeSessionAuthority core, int space = 0) => [.. core.Current.Spaces[space].Tabs.Select(tab => tab.Id)];
 
     internal static CommandContext ContextFor(Guid? windowId, Guid? pageId = null,
-        InterfaceLayoutDirection? layout = null, CommandPageFacts? pageFacts = null) =>
-        new(windowId, pageId, layout ?? InterfaceLayoutDirection.LeftToRight, pageFacts);
+        InterfaceLayoutDirection? layout = null, CommandPageFacts? pageFacts = null, params CommandFront[] inFront) =>
+        new(windowId, pageId, layout ?? InterfaceLayoutDirection.LeftToRight, pageFacts, InFront: inFront);
 }
 
 /// Compares what two windows show, the Space and the tab in each Space,
