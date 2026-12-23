@@ -23,7 +23,8 @@ public sealed class ShortcutCatalogTests {
         "toggleTranslationToolbar", "openFile", "findNext", "findPrevious", "capturePage",
         "mostRecentTabBackward", "clearSiteCookies", "clearSiteCache", "toggleSelectedTabSaved", "openNextExtension",
         "clearAllTabs", "collapseAllFolders", "copyPageTitle", "showPageQRCode", "openPageInPrivateWindow",
-        "returnToSavedAddress", "showSpaces", "customizeLayout", "togglePageOnly"
+        "returnToSavedAddress", "showSpaces", "customizeLayout", "togglePageOnly", "reloadOrStop",
+        "showSiteControls", "toggleLibrary", "listExtensions"
     ];
 
     /// The names Site Controls stored the actions on top under, and the command

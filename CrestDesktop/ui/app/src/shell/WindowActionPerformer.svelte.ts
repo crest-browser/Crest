@@ -151,6 +151,13 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     /** Page Only hides the Mac layout's sides and bars; the core offers it nowhere else. */
     public togglePageOnly(_action: Actions.TogglePageOnly): void {}
 
+    /** The buttons of the Mac's layout ask for these three; the core offers them nowhere else. */
+    public toggleLibrary(_action: Actions.ToggleLibrary): void {}
+
+    public presentSiteControls(_action: Actions.PresentSiteControls): void {}
+
+    public presentExtensions(_action: Actions.PresentExtensions): void {}
+
     public toggleUtility(action: Actions.ToggleUtility): void {
         this.parts.utilities.toggle(action.surface);
     }

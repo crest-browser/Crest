@@ -196,6 +196,12 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public togglePageOnly(_action: Actions.TogglePageOnly): void {}
 
+    public toggleLibrary(_action: Actions.ToggleLibrary): void {}
+
+    public presentSiteControls(_action: Actions.PresentSiteControls): void {}
+
+    public presentExtensions(_action: Actions.PresentExtensions): void {}
+
     public toggleUtility(_action: Actions.ToggleUtility): void {}
 
     public prepareTabDismissal(_action: Actions.PrepareTabDismissal): void {}

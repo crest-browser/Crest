@@ -170,6 +170,12 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         return browser.spaceModel(matching: assignment)
     }
 
+    /// What Reload or Stop does now: stops the page the page commands act on
+    /// while it loads, and otherwise loads it again.
+    var reloadOrStopCommand: BrowserCommand {
+        canPerform(.stopLoading) ? .stopLoading : .reloadPage
+    }
+
     /// Whether the page the page commands act on has a search to find again.
     var canFindAgain: Bool {
         commandPageSupports(.find) && commandPage?.canFindAgain == true
@@ -436,6 +442,12 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     func copyPageTitle() {
         guard let title = commandPage?.live.title, !title.isEmpty else { return }
         chrome.copy(title)
+    }
+
+    /// Opens the Site Controls of the page the page commands act on.
+    func showSiteControls() {
+        guard let page = commandPage else { return }
+        chrome.requestSiteControls(for: page)
     }
 
     /// Opens the Site Controls of the page the page commands act on, on its

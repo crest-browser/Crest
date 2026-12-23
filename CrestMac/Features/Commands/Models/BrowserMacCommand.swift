@@ -40,6 +40,8 @@ struct BrowserMacCommand {
     static let stopLoading = BrowserMacCommand(
         .stopLoading, isAvailable: { $0.commandPage?.live.isLoading == true },
         run: { $0.commandPage?.stopLoading() })
+    static let reloadOrStop = BrowserMacCommand(
+        .reloadOrStop, title: { $0.reloadOrStopCommand.title }, run: { $0.perform($0.reloadOrStopCommand) })
     static let reloadFromOrigin = BrowserMacCommand(.reloadFromOrigin) { $0.reload(.fromOrigin) }
     static let toggleSelectedTabPinned = BrowserMacCommand(
         .toggleSelectedTabPinned, isAvailable: { !$0.pinsAreFullForShownTab },
@@ -119,6 +121,9 @@ struct BrowserMacCommand {
     static let showPageQRCode = BrowserMacCommand(
         .showPageQRCode, isAvailable: { $0.commandPage?.linkToCopy != nil },
         run: { $0.showPageQRCode() })
+    static let showSiteControls = BrowserMacCommand(
+        .showSiteControls, isAvailable: { $0.commandPage?.live.displayURL != nil },
+        run: { $0.showSiteControls() })
     static let openPageInPrivateWindow = BrowserMacCommand(
         .openPageInPrivateWindow,
         isAvailable: { $0.hasCommandPage && !$0.browser.isPrivateBrowsing && $0.windows != nil },
@@ -159,6 +164,9 @@ struct BrowserMacCommand {
         .customizeLayout, isOn: { $0.chrome.layoutEditor != nil },
         withoutWindow: .always { $0.actionsBringingBrowserWindowForward()?.toggleLayoutEditor() },
         run: { $0.toggleLayoutEditor() })
+    static let toggleLibrary = BrowserMacCommand(
+        .toggleLibrary, isOn: { $0.chrome.utilityPresentation.surface != nil },
+        run: { $0.chrome.utilityPresentation.toggleLibrary() })
     static let showArchive = BrowserMacCommand(
         .showArchive, isOn: { $0.showsUtility(.archive) }, run: { $0.chrome.toggleUtility(.archive) })
     static let showDownloads = BrowserMacCommand(
@@ -185,6 +193,8 @@ struct BrowserMacCommand {
     static let openNextExtension = BrowserMacCommand(
         .openNextExtension, isAvailable: { $0.canOpenNextExtension },
         withoutWindow: .opensNextExtensionOverKeyPopup, run: { $0.openNextExtension() })
+    static let listExtensions = BrowserMacCommand(
+        .listExtensions, isAvailable: { $0.canListExtensions }, run: { $0.listExtensions() })
     /// ⌘1–⌘9 and ⌃1–⌃9: the stop or Space the core says the number leads to now.
     static let selectNumbered = BrowserMacCommand(
         .selectNumbered, isAvailable: { actions, command in actions.numberedSelections[command] != nil },
@@ -197,8 +207,8 @@ struct BrowserMacCommand {
     static let all = [
         newWindow, newBlankWindow, newTab, openLocation, openFile, newQuickWindow, newPrivateWindow, closeTabOrWindow,
         closeWindow,
-        back, forward, reloadPage, stopLoading, reloadFromOrigin, toggleSelectedTabPinned, toggleSelectedTabSaved,
-        returnToSavedAddress, duplicateTab,
+        back, forward, reloadPage, stopLoading, reloadOrStop, reloadFromOrigin, toggleSelectedTabPinned,
+        toggleSelectedTabSaved, returnToSavedAddress, duplicateTab,
         reopenClosedTab,
         clearOtherTabs, clearAllTabs, archiveTab, previousTab, nextTab, mostRecentTab, mostRecentTabBackward,
         splitWithNextTab, focusNextSplitCard,
@@ -208,12 +218,14 @@ struct BrowserMacCommand {
         findInPage, findNext, findPrevious, zoomIn, zoomOut,
         actualSize,
         copyPageLink,
-        copyPageLinkAsMarkdown, copyPageTitle, showPageQRCode, openPageInPrivateWindow,
+        copyPageLinkAsMarkdown, copyPageTitle, showPageQRCode, showSiteControls,
+        openPageInPrivateWindow,
         sharePage, exportPDF, saveWebArchive, printPage, capturePage, clearSiteCookies, clearSiteCache,
-        toggleSidebar, togglePageOnly, collapseAllFolders, showHistory, showArchive, showDownloads,
+        toggleSidebar, togglePageOnly, collapseAllFolders, toggleLibrary, showHistory, showArchive,
+        showDownloads,
         showWebInspector,
-        toggleTranslationToolbar, toggleDeveloperToolbar, openNextExtension, selectNumbered, showSpaces,
-        customizeLayout,
+        toggleTranslationToolbar, toggleDeveloperToolbar, openNextExtension, listExtensions, selectNumbered,
+        showSpaces, customizeLayout,
     ]
 
     /// Each command by the kind it runs, which the menu bar looks up for every

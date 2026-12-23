@@ -112,16 +112,16 @@ struct BrowserSiteControlButton: View {
         return max(screen.visibleFrame.height - BrowserSiteControlMetrics.popoverScreenAllowance, 0)
     }
 
-    /// Opens Site Controls on the page a command asked for, when it asked for
-    /// this control's page.
+    /// Opens Site Controls where a command asked, when it asked for this
+    /// control's page.
     private func takeRequest() {
         guard let chrome = commands?.actions.chrome,
-            let destination = chrome.takeSiteControlsRequest(for: configuration.page)
+            let request = chrome.takeSiteControlsRequest(for: configuration.page)
         else { return }
         if let model {
-            model.open(destination)
+            if let destination = request.destination { model.open(destination) } else { model.showRoot() }
         } else {
-            prepare(opening: destination)
+            prepare(opening: request.destination)
         }
         presentationBinding.wrappedValue = true
     }

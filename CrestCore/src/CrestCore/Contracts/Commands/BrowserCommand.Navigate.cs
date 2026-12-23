@@ -34,6 +34,13 @@ public sealed partial class BrowserCommand {
             if (run.CommandPage is { Live.IsLoading: true } page) run.Request(new StopHostPage(page.Id));
         });
 
+    // One button does both, so it reads and acts as whichever the page needs.
+    public static readonly BrowserCommand ReloadOrStop = new(Kinds.ReloadOrStop, name: "reloadOrStop",
+        CommandSection.Navigate, title: "Reload or Stop", symbol: "arrow.clockwise", offersInPalette: false,
+        offersInShortcuts: false, supportedOn: platform => platform.SupportsLayoutEditor, availableWhen: ShowingWebPage,
+        actsOnPage: true,
+        perform: run => (run.CommandPage is { Live.IsLoading: true } ? StopLoading : ReloadPage).Perform(run));
+
     public static readonly BrowserCommand ReloadFromOrigin = new(Kinds.ReloadFromOrigin, name: "reloadFromOrigin",
         CommandSection.Navigate, title: "Reload from Origin", symbol: "arrow.clockwise",
         shortcuts: Everywhere(Character("r", Command | Shift)), availableWhen: ShowingWebPage, actsOnPage: true,

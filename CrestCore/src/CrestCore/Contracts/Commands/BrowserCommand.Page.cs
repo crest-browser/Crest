@@ -111,5 +111,14 @@ public sealed partial class BrowserCommand {
                 run.Request(new PrintHostPage(page.Id));
         });
 
+    // Shows what the page's site may do and what it keeps.
+    public static readonly BrowserCommand ShowSiteControls = new(Kinds.ShowSiteControls, name: "showSiteControls",
+        CommandSection.Page, title: "Site Controls", symbol: "slider.horizontal.3", offersInPalette: false,
+        offersInShortcuts: false, supportedOn: platform => platform.SupportsLayoutEditor, availableWhen: ShowingWebPage,
+        actsOnPage: true,
+        perform: run => {
+            if (run.CommandPageId is { } pageId) run.Request(new PresentSiteControls(pageId));
+        });
+
     #endregion
 }

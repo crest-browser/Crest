@@ -45,6 +45,9 @@ public sealed record TogglePageOnly() : PlatformAction;
 /// Opens the `Surface` utility list, or closes it when it is already shown.
 public sealed record ToggleUtility(UtilitySurface Surface) : PlatformAction;
 
+/// Opens the Library, or closes whichever of its lists is open.
+public sealed record ToggleLibrary() : PlatformAction;
+
 /// Opens the `Surface` utility list on its own, and leaves it open when it
 /// already shows, as a row of the Library button's menu does.
 public sealed record PresentUtility(UtilitySurface Surface) : PlatformAction;
@@ -194,6 +197,12 @@ public sealed record TogglePageCapture(Guid PageId) : PlatformAction;
 
 /// Shows the QR code for `PageId` encoding its Super Copy `Link`.
 public sealed record ShowPageQrCode(Guid PageId, CopiedLink Link) : PlatformAction;
+
+/// Opens the Site Controls of `PageId`.
+public sealed record PresentSiteControls(Guid PageId) : PlatformAction;
+
+/// Lists the extensions of the Space `PageId` is in.
+public sealed record PresentExtensions(Guid PageId) : PlatformAction;
 
 /// Presents Add to Home Screen for `PageId` on platforms that support it.
 public sealed record AddPageToHomeScreen(Guid PageId) : PlatformAction;

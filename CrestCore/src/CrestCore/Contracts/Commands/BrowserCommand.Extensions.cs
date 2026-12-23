@@ -5,6 +5,15 @@ namespace CrestCore.Contracts;
 public sealed partial class BrowserCommand {
     #region Static Variables
 
+    // Lists every extension of the shown Space.
+    public static readonly BrowserCommand ListExtensions = new(Kinds.ListExtensions, name: "listExtensions",
+        CommandSection.Extensions, title: "Extensions", symbol: "puzzlepiece.extension",
+        requiredCapability: EngineCapability.Extensions, offersInPalette: false, offersInShortcuts: false,
+        supportedOn: platform => platform.SupportsLayoutEditor, availableWhen: ShowingSpace, actsOnPage: true,
+        perform: run => {
+            if (!run.IsShownSpaceLocked && run.CommandPageId is { } pageId) run.Request(new PresentExtensions(pageId));
+        });
+
     // Each press opens the next extension's popup, the pinned ones from left to
     // right and then the others, and the press after the last closes it. It
     // came after people could customize, so it yields to keys someone chose.

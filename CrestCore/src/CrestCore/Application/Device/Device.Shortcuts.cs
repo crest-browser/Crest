@@ -45,7 +45,7 @@ internal sealed partial class Device {
 
     /// Every offered command's binding. The caller holds the device lock.
     internal ShortcutsChanged Shortcuts(IReadOnlyList<BrowserCommand> offered) =>
-        new(shortcuts.Bindings(offered, platform), shortcuts.IsCustomized);
+        new(shortcuts.Bindings([.. offered.Where(command => command.OffersInShortcuts)], platform), shortcuts.IsCustomized);
 
     /// The binding for one `command` over `offered`, or null when `command` is
     /// not offered. Takes the device lock.

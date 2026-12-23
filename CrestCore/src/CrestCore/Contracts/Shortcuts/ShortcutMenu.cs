@@ -2,8 +2,8 @@ namespace CrestCore.Contracts;
 
 /// A menu of the menu bar that holds Crest's commands: its title and its
 /// commands in groups, first to last, which a platform separates. Every
-/// command sits in exactly one group, so each has a menu item, and a platform
-/// whose shortcuts run through its menus runs every chord. Menus are listed in
+/// command that can hold keys sits in exactly one group, so each has a menu
+/// item, and a platform whose shortcuts run through its menus runs every chord. Menus are listed in
 /// the order the menu bar shows them; a platform adds its own standard menus
 /// and items around them, such as the application menu, text editing, window
 /// management and help. `All` is append-only.

@@ -5,6 +5,12 @@ namespace CrestCore.Contracts;
 public sealed partial class BrowserCommand {
     #region Static Variables
 
+    // Closes whichever of the Library's lists is open, not only its own.
+    public static readonly BrowserCommand ToggleLibrary = new(Kinds.ToggleLibrary, name: "toggleLibrary",
+        CommandSection.Library, title: "Library", symbol: "books.vertical", offersInPalette: false,
+        offersInShortcuts: false, supportedOn: platform => platform.SupportsLayoutEditor,
+        perform: run => run.Request(new ToggleLibrary()));
+
     // Ctrl+Y is Redo on Windows, which shows history on Ctrl+H.
     public static readonly BrowserCommand ShowHistory = new(Kinds.ShowHistory, name: "showHistory", CommandSection.Library,
         title: "Show History", symbol: "clock.arrow.circlepath", shortcuts: ElseOnWindows(Character("y", Command), Character("h", Command)),

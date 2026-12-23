@@ -24,8 +24,8 @@ internal sealed record CommandPageToggle(string ActionTitle, string Symbol, bool
 /// registers it. `All` holds them by section, in the order the section's file
 /// declares them, which is the order the settings list shows, so a section
 /// keeps to one file and an index in `All` means something only within one
-/// build. Each command sits in one group of one `ShortcutMenu`, which is where
-/// the menu bar shows it.
+/// build. Each command that `OffersInShortcuts` sits in one group of one
+/// `ShortcutMenu`, which is where the menu bar shows it.
 public sealed partial class BrowserCommand {
     #region Types
 
@@ -104,7 +104,11 @@ public sealed partial class BrowserCommand {
         ReturnToSavedAddress,
         ShowSpaces,
         CustomizeLayout,
-        TogglePageOnly
+        TogglePageOnly,
+        ReloadOrStop,
+        ShowSiteControls,
+        ToggleLibrary,
+        ListExtensions
     }
 
     #endregion
@@ -170,6 +174,11 @@ public sealed partial class BrowserCommand {
     /// something anyone searches for by name, and the palette lists the tabs
     /// themselves.
     public bool OffersInPalette { get; }
+
+    /// Whether the shortcut settings list the command, so a person can give it
+    /// keys. What only a button of the layout runs leaves it out, and out of
+    /// the menu bar and the palette with it.
+    internal bool OffersInShortcuts { get; }
 
     /// Whether a menu that folds alternates shows the command in place of the
     /// one before it in its group while Option is held. Its keys are that
@@ -238,7 +247,7 @@ public sealed partial class BrowserCommand {
         Action<CommandExecution> perform,
         IReadOnlyList<ShortcutDefault>? shortcuts = null, string? searchTerms = null, string? menuTitle = null,
         EngineCapability? requiredCapability = null, NumberedSelectionTarget? selects = null, int? number = null,
-        int? paletteRest = null, bool offersInPalette = true,
+        int? paletteRest = null, bool offersInPalette = true, bool offersInShortcuts = true,
         Func<DevicePlatform, bool>? supportedOn = null,
         Func<WindowCommandFacts, CommandPageFacts?, bool>? availableWhen = null,
         bool reservedFromPages = false, ShortcutPreference? whenPageUsesKeys = null, bool optionAlternate = false,
@@ -260,6 +269,7 @@ public sealed partial class BrowserCommand {
         DefaultShortcuts = shortcuts ?? [];
         PaletteRest = paletteRest;
         OffersInPalette = offersInPalette;
+        OffersInShortcuts = offersInShortcuts;
         IsOptionAlternate = optionAlternate;
         IsReservedFromPages = reservedFromPages;
         DefaultPreference = reservedFromPages ? ShortcutPreference.PreferCrest : whenPageUsesKeys ?? ShortcutPreference.PreferWebsite;

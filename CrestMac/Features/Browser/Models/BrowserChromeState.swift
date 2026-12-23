@@ -4,11 +4,12 @@ import SwiftUI
 
 // MARK: - Types
 
-/// A page of Site Controls a command asked to show for one page.
+/// Site Controls a command asked to show for one page.
 struct BrowserSiteControlsRequest: Equatable {
     /// The page whose Site Controls open.
     let page: ObjectIdentifier
-    let destination: SiteControlsPage
+    /// The page of Site Controls they open on, or nil for their root.
+    let destination: SiteControlsPage?
     /// Tells two requests for the same page apart, so asking again opens it
     /// again.
     let id = UUID()
@@ -266,17 +267,18 @@ final class BrowserChromeState {
 
     // MARK: - Actions - Site Controls
 
-    /// Asks the Site Controls of `page` to open on `destination`.
-    func requestSiteControls(_ destination: SiteControlsPage, for page: BrowserPage) {
+    /// Asks the Site Controls of `page` to open on `destination`, or on their
+    /// root.
+    func requestSiteControls(_ destination: SiteControlsPage? = nil, for page: BrowserPage) {
         siteControlsRequest = BrowserSiteControlsRequest(page: ObjectIdentifier(page), destination: destination)
     }
 
-    /// The page of Site Controls asked for `page`, which only its Site
-    /// Controls take, once; nil when none was asked for it.
-    func takeSiteControlsRequest(for page: BrowserPage) -> SiteControlsPage? {
+    /// What a command asked of the Site Controls of `page`, which only they
+    /// take, once; nil when nothing was asked of them.
+    func takeSiteControlsRequest(for page: BrowserPage) -> BrowserSiteControlsRequest? {
         guard let request = siteControlsRequest, request.page == ObjectIdentifier(page) else { return nil }
         siteControlsRequest = nil
-        return request.destination
+        return request
     }
 
     // MARK: - Actions - Notices
