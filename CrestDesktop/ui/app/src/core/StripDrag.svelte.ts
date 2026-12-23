@@ -204,9 +204,9 @@ export class StripDrag<Press extends StripPress> implements PointerDragSource {
 
     /** Takes a press on `press`, or one that carries nothing for null. */
     public begin(event: PointerEvent & { currentTarget: HTMLElement }, press: Press | null): void {
-        // Any other press leaves the one that is held alone.
-        if (!PointerDrag.takes(event)) return;
-        // An item let go still waits to land.
+        // Any other press leaves the one that is held alone, and one let go until the core says where it lands.
+        if (!PointerDrag.takes(event) || this.pointer.isLifted) return;
+        // An item that landed waits for the strip to follow, and nothing lifts until it does.
         this.pressed = this.carry ? null : press;
         this.pointer.begin(event);
     }
