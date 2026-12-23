@@ -2,7 +2,8 @@ import Foundation
 
 extension PlatformAction {
     /// Performs an action a sidebar menu's row asks of the window. No row of
-    /// these menus asks for any other.
+    /// these menus asks for any other, so one that does stops a debug build
+    /// rather than showing a row that does nothing.
     @MainActor func perform(on turn: BrowserSidebarMenuTurn) {
         switch self {
         case .addFolderToSidebarSelection(let action): action.perform(on: turn)
@@ -26,7 +27,7 @@ extension PlatformAction {
         case .showRejectionNotice(let action): action.perform(on: turn)
         case .stopHostTabSharing(let action): action.perform(on: turn)
         case .unloadHostTabs(let action): action.perform(on: turn)
-        default: break
+        default: assertionFailure("No sidebar menu performs \(self).")
         }
     }
 }
