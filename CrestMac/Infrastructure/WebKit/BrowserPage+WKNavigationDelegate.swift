@@ -7,6 +7,7 @@ import WebKit
 
 extension BrowserPage: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation?) {
+        webKitEnginePage?.engine.navigationDidStart(navigation)
         invalidateFindDocument()
         translation.reset()
         linkHover?.beginNavigation()
@@ -37,6 +38,7 @@ extension BrowserPage: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
         guard isCurrentNavigation(navigation) else { return }
+        let replacesStoppedHistory = webKitEnginePage?.engine.clearHistoryTraversal() == true
         invalidateFindDocument()
         if let reload = webKitAdapter?.webKitPage.engine.reloadAfterRestoreIfNeeded() {
             activeNavigation = reload
@@ -53,6 +55,7 @@ extension BrowserPage: WKNavigationDelegate {
         // return to history keeps the entries the person may go forward to.
         navigationHistory.documentDidCommit(in: webView.backForwardList)
         refreshNavigationState()
+        if replacesStoppedHistory { navigationReporter?.reportHistory() }
         webKitAdapter?.webKitPage.resetAutomaticDownloads()
         Task { [weak self] in
             guard let self, let passkeyAccess = self.passkeyAccess,
@@ -220,6 +223,7 @@ extension BrowserPage: WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webKitEnginePage?.engine.clearHistoryTraversal()
         webKitAdapter?.webKitPage.engine.cancelPendingRestoreReload()
         faviconSession?.invalidate()
         invalidateFindDocument()
@@ -301,8 +305,10 @@ extension BrowserPage: WKNavigationDelegate {
         didFailProvisionalNavigation navigation: WKNavigation?,
         withError error: any Error
     ) {
+        guard webKitEnginePage?.engine.isSupersededStoppedNavigation(navigation) != true else { return }
         webKitAdapter?.webKitPage.engine.cancelPendingRestoreReload()
-        if isCurrentNavigation(navigation) {
+        let isCurrent = isCurrentNavigation(navigation)
+        if isCurrent {
             linkHover?.didFailNavigation()
             linkDrag?.didFinishNavigation()
         }
@@ -312,5 +318,6 @@ extension BrowserPage: WKNavigationDelegate {
             replacedDocument: false,
             navigation: navigation
         )
+        if isCurrent { webKitEnginePage?.engine.provisionalNavigationFailed(navigation, error: error) }
     }
 }

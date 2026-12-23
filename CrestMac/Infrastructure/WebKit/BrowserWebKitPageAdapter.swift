@@ -194,6 +194,7 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
     }
 
     func detach(from page: BrowserPage) {
+        webKit.clearHistoryTraversal()
         enginePage.close()
         webView.linkHover = nil
         webView.linkDrag = nil

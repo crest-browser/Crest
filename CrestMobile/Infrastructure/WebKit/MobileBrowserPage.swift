@@ -528,6 +528,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     }
 
     private func tearDownWebView() {
+        webKitPage.engine.clearHistoryTraversal()
         enginePage.close()
         faviconSession.stop()
         sitePermissionSession.resetMediaGrants()
