@@ -78,12 +78,13 @@ struct BrowserSettingsSidebar: View {
     /// the mark at each one's end says: the Space manager, where the Spaces
     /// are arranged and each one's settings open beside its card, and the
     /// layout editor, where a window that has one arranges its chrome. A
-    /// search shows each while its name matches.
+    /// search shows each while its name or its words in the core match.
     @ViewBuilder
     private var overWindowSection: some View {
-        let spaces = String(localized: "Spaces")
+        let destination = SettingsDestination.spaces
+        let spaces = String(localized: destination.title)
         let layout = String(localized: "Layout")
-        let showsSpaces = matches(spaces)
+        let showsSpaces = matches(spaces) || destination.matchesSearchQuery(navigation.query, locale: locale)
         let layoutCommands = windowCommands.flatMap { $0.actions.canPerform(.customizeLayout) ? $0 : nil }
         let showsLayout =
             layoutCommands != nil
@@ -94,7 +95,7 @@ struct BrowserSettingsSidebar: View {
                 if showsSpaces {
                     SettingsSidebarOverWindowRow(
                         title: spaces, symbol: "rectangle.split.3x1.fill", help: "Open the Space manager",
-                        identifier: "settings-spaces"
+                        identifier: "settings-\(destination.name)"
                     ) {
                         window.presentSpaceManager(true)
                     }
