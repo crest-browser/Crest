@@ -26,21 +26,6 @@ public sealed class SpaceBannerPattern {
     /// The opacity of each tiled cell overlaid on the base fill.
     public const double TileOpacity = 0.35;
 
-    /// The minimum banner strength applied when reduced transparency is enabled.
-    public const double ReducedTransparencyMinimumStrength = 0.85;
-
-    /// The minimum readability fade applied when reduced transparency is enabled.
-    public const double ReducedTransparencyMinimumFade = 0.42;
-
-    /// The fraction of the configured readability fade applied as the banner veil.
-    public const double ReadabilityFadeFactor = 0.55;
-
-    /// The additional readability fade added when increased contrast is enabled.
-    public const double IncreasedContrastFadeBonus = 0.1;
-
-    /// The maximum readability veil opacity over a banner.
-    public const double MaximumReadabilityFade = 0.7;
-
     /// How strongly full texture grain lies over a banner.
     public const double FullGrainOpacity = 0.38;
 

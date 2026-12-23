@@ -17,10 +17,6 @@ public sealed record ColorFill(IReadOnlyList<BrandColor> Colors, SpaceGradientKi
     /// How many colors an angular fill is drawn with round its middle, one a wedge.
     public const int SweepSamples = 96;
 
-    /// How many OKLab steps fill each span between two blending stops, so a renderer that blends
-    /// neighbors in sRGB draws the perceptual gradient.
-    private const int DenseSteps = 6;
-
     /// Where a fill of one color runs, should it become a gradient: top to bottom.
     private const double DownDegrees = 90;
 
@@ -103,44 +99,6 @@ public sealed record ColorFill(IReadOnlyList<BrandColor> Colors, SpaceGradientKi
     /// The fill as every platform draws it: its one color, or its kind's gradient.
     internal DrawnFill Drawn() =>
         IsGradient ? Kind.Drawing(this) : new SolidDrawnFill(this, Colors[0], Colors[0].TextTone, FillLabel.Color);
-
-    /// The fill's color `fraction` of the way along it, for a mark that wears one color.
-    internal BrandColor ColorAt(double fraction) => IsGradient ? Along(DenseStops(Colors), fraction) : Colors[0];
-
-    /// The stops a renderer that blends neighbors in sRGB draws for this fill.
-    internal IReadOnlyList<DrawnStop> DenseStops() => DenseStops(Colors);
-
-    /// The colors an angular fill wears round its middle, one at the middle of each of
-    /// `SweepSamples` equal wedges, turning from its first color back to it.
-    internal IReadOnlyList<BrandColor> Sweep() {
-        var loop = DenseStops([.. Colors, Colors[0]]);
-        return [.. Enumerable.Range(0, SweepSamples).Select(wedge => Along(loop, (wedge + 0.5) / SweepSamples))];
-    }
-
-    /// The blending stops of `colors`, each span between two filled with `DenseSteps` stops mixed in
-    /// OKLab.
-    private static List<DrawnStop> DenseStops(IReadOnlyList<BrandColor> colors) {
-        var coarse = PerceptualColor.BlendingStops(colors);
-        List<DrawnStop> stops = [new(coarse[0].Color, coarse[0].Location)];
-        for (int index = 1; index < coarse.Count; index++) {
-            var (from, to) = (coarse[index - 1], coarse[index]);
-            for (int step = 1; step <= DenseSteps; step++) {
-                double amount = (double)step / DenseSteps;
-                stops.Add(new(PerceptualColor.Mix(from.Color, to.Color, amount), from.Location + ((to.Location - from.Location) * amount)));
-            }
-        }
-        return stops;
-    }
-
-    /// The color at `fraction` along `stops`, mixed in OKLab between the two either side of it, or the
-    /// first color before the second stop or past the last.
-    private static BrandColor Along(List<DrawnStop> stops, double fraction) {
-        int after = stops.FindIndex(stop => stop.Location >= fraction);
-        if (after <= 0) return stops[0].Color;
-        var (from, to) = (stops[after - 1], stops[after]);
-        double span = to.Location - from.Location;
-        return PerceptualColor.Mix(from.Color, to.Color, span > 0 ? (fraction - from.Location) / span : 0);
-    }
 
     #endregion
 

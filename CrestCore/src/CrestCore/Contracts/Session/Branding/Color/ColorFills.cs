@@ -24,21 +24,23 @@ public abstract record DrawnFill(ColorFill Picked, BrandColor Middle, SpaceTextT
 public sealed record SolidDrawnFill(ColorFill Picked, BrandColor Middle, SpaceTextTone TextTone, FillLabel Label)
     : DrawnFill(Picked, Middle, TextTone, Label);
 
-/// A gradient along a line toward <see cref="Degrees"/>, 0 left to right and 90 top to bottom,
-/// through <see cref="Stops"/>, which a renderer that blends neighbors in sRGB draws as the perceptual
-/// gradient.
+/// A gradient along a line toward <see cref="Degrees"/>, 0 left to right and 90 top to bottom.
+/// A renderer that blends neighbors perceptually draws <see cref="Bends"/>, and one that blends them in
+/// sRGB draws the same gradient through <see cref="Stops"/>.
 public sealed record LinearDrawnFill(ColorFill Picked, BrandColor Middle, SpaceTextTone TextTone, FillLabel Label,
-    IReadOnlyList<DrawnStop> Stops, double Degrees) : DrawnFill(Picked, Middle, TextTone, Label);
+    IReadOnlyList<DrawnStop> Bends, IReadOnlyList<DrawnStop> Stops, double Degrees) : DrawnFill(Picked, Middle, TextTone, Label);
 
-/// A gradient out from the middle through <see cref="Stops"/>, which a renderer that blends
-/// neighbors in sRGB draws as the perceptual gradient.
+/// A gradient out from the middle, with the <see cref="Bends"/> and <see cref="Stops"/> of a
+/// <see cref="LinearDrawnFill"/>.
 public sealed record RadialDrawnFill(ColorFill Picked, BrandColor Middle, SpaceTextTone TextTone, FillLabel Label,
-    IReadOnlyList<DrawnStop> Stops) : DrawnFill(Picked, Middle, TextTone, Label);
+    IReadOnlyList<DrawnStop> Bends, IReadOnlyList<DrawnStop> Stops) : DrawnFill(Picked, Middle, TextTone, Label);
 
-/// A gradient round the middle from <see cref="Degrees"/> back to its first color, as
-/// <see cref="ColorFill.SweepSamples"/> colors, one at the middle of each equal wedge.
+/// A gradient round the middle from <see cref="Degrees"/> back to its first color. A renderer
+/// that blends neighbors perceptually draws <see cref="Bends"/>, and one that cannot turn a gradient
+/// draws <see cref="Sweep"/>, <see cref="ColorFill.SweepSamples"/> colors, one at the middle of each
+/// equal wedge.
 public sealed record AngularDrawnFill(ColorFill Picked, BrandColor Middle, SpaceTextTone TextTone, FillLabel Label,
-    IReadOnlyList<BrandColor> Sweep, double Degrees) : DrawnFill(Picked, Middle, TextTone, Label);
+    IReadOnlyList<DrawnStop> Bends, IReadOnlyList<BrandColor> Sweep, double Degrees) : DrawnFill(Picked, Middle, TextTone, Label);
 
 #endregion
 
@@ -50,10 +52,21 @@ public sealed record AngularDrawnFill(ColorFill Picked, BrandColor Middle, Space
 /// pattern draws; <see cref="CrestEntries"/> are the colors the crest's layer indices point into.
 /// <see cref="Primary"/> is what selected tabs and the window's accent wear. The two tones are the
 /// sidebar's text over a window whose own text reads dark (light) and light (dark). <see cref="Charge"/>
-/// is the figure the crest draws: its own charge, or its heraldic symbol.
+/// is the figure the crest draws: its own charge, or its heraldic symbol. <see cref="Banner"/> is how
+/// strongly the banner's layers draw under each <see cref="BannerSetting"/>, in their order.
 public sealed record SpacePaint(IReadOnlyList<DrawnFill> Wells, IReadOnlyList<DrawnFill> Slots,
     IReadOnlyList<DrawnFill> CrestEntries, BrandColor Primary, SpaceTextTone ToneOverPrimary,
-    SpaceTextTone ToneInLightWindow, SpaceTextTone ToneInDarkWindow, CrestCharge Charge);
+    SpaceTextTone ToneInLightWindow, SpaceTextTone ToneInDarkWindow, CrestCharge Charge,
+    IReadOnlyList<BannerOpacity> Banner);
+
+/// How strongly a banner's layers draw while the device is set as <see cref="Setting"/>: its
+/// colors, <see cref="Field"/>, over the window's own background, and the readability
+/// <see cref="Veil"/> over them, black under light text and white under dark. A look's grain is not
+/// here, since each platform draws grain its own way.
+public sealed record BannerOpacity(BannerSetting Setting, double Field, double Veil);
+
+/// A look and everything drawing it needs.
+public sealed record PaintedLook(SpaceBranding Look, SpacePaint Paint);
 
 /// One color layer of a crest as the Studio's stage shows it: its drawn fill, whether the
 /// look draws it, the step that enables it, its caption and its hint.
@@ -86,12 +99,13 @@ public sealed record LookChoicesAnswer(SpaceHouse? WornHouse, SpacePalette? Worn
 /// What every house and palette tile draws, in picker order.
 public sealed record LookTilesAnswer(IReadOnlyList<HouseTilePaint> Houses, IReadOnlyList<PaletteTilePaint> Palettes);
 
-/// One Space of a workspace as a dark window that dims Space colors draws it.
-public sealed record DimmedSpace(Guid SpaceId, SpacePaint Paint);
+/// One Space of a workspace as a dark window that dims Space colors draws it: its look with
+/// its colors dimmed and its readability fade eased out as far, and that look's paint.
+public sealed record DimmedSpace(Guid SpaceId, PaintedLook Shown);
 
 /// Every Space of a workspace, in its order, as a dark window draws it with its colors
 /// dimmed as far as this device asks, as the Mac's `SpaceBranding.shown`: with no dimming, each
-/// Space's paint as chosen.
+/// Space's look and paint as chosen.
 public sealed record DimmedSpacesAnswer(IReadOnlyList<DimmedSpace> Spaces);
 
 /// The room setup's window sits in, as the Mac's `BrowserSetupPaperRoom`: the look's

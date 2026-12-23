@@ -145,7 +145,7 @@ public sealed partial class SpaceColorTests {
             for (int index = 0; index < looks.Count; index++) {
                 var (name, look) = looks[index];
                 app.Send(new SetSpaceBranding(workspace, space, look));
-                var paint = app.Query(new DimmedSpaces(workspace)).Spaces.Single(dimmedSpace => dimmedSpace.SpaceId == space).Paint;
+                var paint = app.Query(new DimmedSpaces(workspace)).Spaces.Single(dimmedSpace => dimmedSpace.SpaceId == space).Shown.Paint;
                 var row = rows[(index * amounts.Length) + amount]!.AsArray();
                 string where = $"{name} dimmed {amounts[amount]}";
                 CompareDimmedFills(dimmed.Case(), Integers(row[0]!), paint.Wells, $"{where} wells");
@@ -168,7 +168,7 @@ public sealed partial class SpaceColorTests {
         using var app = new CrestApp();
         var workspace = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Private, null)));
         var before = app.Query(new DimmedSpaces(workspace)).Spaces[0];
-        Assert.Equal(app.Workspace(workspace).Current.Spaces[0].Settings.Paint.Primary, before.Paint.Primary);
+        Assert.Equal(app.Workspace(workspace).Current.Spaces[0].Settings.Paint.Primary, before.Shown.Paint.Primary);
 
         var changes = app.Send(new SetAppearanceNumber(AppearanceNumber.DarkSpaceDimming, 0.6));
 
@@ -176,8 +176,9 @@ public sealed partial class SpaceColorTests {
         var after = app.Query(new DimmedSpaces(workspace)).Spaces[0];
         Assert.Equal(before.SpaceId, after.SpaceId);
         var look = app.Workspace(workspace).Current.Spaces[0].Settings.Look;
-        Assert.Equal(look.Appearing(0.6).PrimaryColor, after.Paint.Primary);
-        Assert.NotEqual(before.Paint.Primary, after.Paint.Primary);
+        Assert.Equal(look.Appearing(0.6).PrimaryColor, after.Shown.Paint.Primary);
+        Assert.NotEqual(before.Shown.Paint.Primary, after.Shown.Paint.Primary);
+        Assert.Equal(look.ReadabilityFade * 0.4, after.Shown.Look.ReadabilityFade, Tolerance);
     }
 
     /// Changing a Space's look publishes a change the dimmed-Spaces question declares, and the answer
@@ -195,8 +196,8 @@ public sealed partial class SpaceColorTests {
 
         Assert.Contains(Assert.Single(changes.OfType<SpaceSettingsChanged>()).GetType(), DeclaredRefreshes());
         var after = app.Query(new DimmedSpaces(workspace)).Spaces.Single(dimmedSpace => dimmedSpace.SpaceId == space);
-        Assert.Equal(SpaceBranding.Normalized(look).Appearing(0.35).PrimaryColor, after.Paint.Primary);
-        Assert.NotEqual(before.Paint.Primary, after.Paint.Primary);
+        Assert.Equal(SpaceBranding.Normalized(look).Appearing(0.35).PrimaryColor, after.Shown.Paint.Primary);
+        Assert.NotEqual(before.Shown.Paint.Primary, after.Shown.Paint.Primary);
     }
 
     #endregion

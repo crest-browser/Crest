@@ -4,6 +4,7 @@ import {
     DesignBrandPalette,
     DesignLayout,
     type DeviceAppearance,
+    type SpacePaint,
     type SpaceState,
 } from "@crest/contracts";
 import { DesignColor } from "@crest/design";
@@ -115,6 +116,11 @@ export class LookAndFeelPreview {
     /** The session's Space paints, which the banner draws with. */
     public get paints(): Session["paints"] {
         return this.session.paints;
+    }
+
+    /** The Space's paint as the preview's banner draws it: dimmed as the window dims, under the chosen look's own fade. */
+    public get bannerPaint(): SpacePaint {
+        return { ...this.paints.of(this.space), banner: this.space.settings.paint.banner };
     }
 
     /** The classes the preview's window wears: its Space's tone, its selection style and its treatments. */

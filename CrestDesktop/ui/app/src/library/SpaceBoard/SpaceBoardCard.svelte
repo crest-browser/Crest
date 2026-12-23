@@ -69,7 +69,6 @@
                                 <BannerLayers
                                     branding={board.session.paints.lookOf(space)}
                                     paint={board.session.paints.of(space)}
-                                    fade={board.session.paints.fadeOf(space)}
                                     width={board.trayWidth(members)}
                                     height={board.cardHeight + 2 * SpaceBoardMetrics.groupTrayPadding}
                                 />
@@ -98,7 +97,6 @@
                             <BannerLayers
                                 branding={board.session.paints.lookOf(space)}
                                 paint={board.session.paints.of(space)}
-                                fade={board.session.paints.fadeOf(space)}
                                 width={board.cardWidth}
                                 height={board.cardHeight}
                             />

@@ -62,7 +62,11 @@ public sealed partial record SpaceBranding {
         ToneOverPrimary: PrimaryColor.TextTone,
         ToneInLightWindow: TextTone(SpaceTextTone.Dark),
         ToneInDarkWindow: TextTone(SpaceTextTone.Light),
-        Charge: Crest.ResolvedCharge);
+        Charge: Crest.ResolvedCharge,
+        Banner: [.. BannerSetting.All.Select(setting => setting.Over(this))]);
+
+    /// This look with its paint.
+    internal PaintedLook Painted() => new(this, Paint());
 
     #endregion
 }

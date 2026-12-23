@@ -50,8 +50,10 @@ public sealed record ColorPalette(IReadOnlyList<BrandColor> Colors) {
             >= WeakestContrast(SpaceTextTone.Dark, ground, strength, overlay) ? SpaceTextTone.Light : SpaceTextTone.Dark;
     }
 
-    /// How strongly a readability fade of `readabilityFade` lies over the sidebar's colors.
-    internal static double FadeOverlay(double readabilityFade) => Math.Min(readabilityFade * FadeOverlayShare, MostFadeOverlay);
+    /// How strongly a readability fade of `readabilityFade` lies over the sidebar's colors, with `bonus`
+    /// more where the device asks for it.
+    internal static double FadeOverlay(double readabilityFade, double bonus = 0) =>
+        Math.Min((readabilityFade * FadeOverlayShare) + bonus, MostFadeOverlay);
 
     /// The weakest APCA contrast `text` has over any of the colors, each drawn at `strength` over a
     /// window of `ground` gray and faded by `overlay` toward the text's own fade level, or 0 for no

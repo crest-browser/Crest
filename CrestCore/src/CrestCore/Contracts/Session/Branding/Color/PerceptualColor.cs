@@ -127,21 +127,21 @@ internal readonly record struct PerceptualColor {
     /// between any two vivid neighbors whose hues stand far apart: a straight blend of far hues passes
     /// through gray, so those neighbors turn round the wheel in small steps instead, the short way
     /// unless that way crosses mud and the long way does not.
-    internal static IReadOnlyList<(BrandColor Color, double Location)> BlendingStops(IReadOnlyList<BrandColor> colors) {
+    internal static IReadOnlyList<DrawnStop> BlendingStops(IReadOnlyList<BrandColor> colors) {
         ArgumentNullException.ThrowIfNull(colors);
-        if (colors.Count < 2) return [.. colors.Select(color => (color, 0.0))];
+        if (colors.Count < 2) return [.. colors.Select(color => new DrawnStop(color, 0))];
         double span = 1.0 / (colors.Count - 1);
-        List<(BrandColor Color, double Location)> stops = [(colors[0], 0)];
+        List<DrawnStop> stops = [new(colors[0], 0)];
         for (int index = 0; index < colors.Count - 1; index++) {
             new PerceptualColor(colors[index]).AddTurningStops(new PerceptualColor(colors[index + 1]), index, span, stops);
-            stops.Add((colors[index + 1], (index + 1) * span));
+            stops.Add(new(colors[index + 1], (index + 1) * span));
         }
         return stops;
     }
 
     /// Adds to `stops` the stops between this color and `end` when both are vivid and far apart in
     /// hue.
-    private void AddTurningStops(PerceptualColor end, int index, double span, List<(BrandColor Color, double Location)> stops) {
+    private void AddTurningStops(PerceptualColor end, int index, double span, List<DrawnStop> stops) {
         double turn = ShorterTurn(Degrees, end.Degrees);
         if (Chroma < BlendChroma || end.Chroma < BlendChroma || Math.Abs(turn) <= BlendTurn) return;
         double longWay = turn > 0 ? turn - 360 : turn + 360;
@@ -152,7 +152,7 @@ internal readonly record struct PerceptualColor {
             double lightness = Lightness + (end.Lightness - Lightness) * fraction;
             double hue = (Degrees + turn * fraction) / 360;
             double chroma = Math.Min(Chroma + (end.Chroma - Chroma) * fraction, MaximumChroma(lightness, hue));
-            stops.Add((new PerceptualColor(lightness, chroma, hue).Color, (index + fraction) * span));
+            stops.Add(new(new PerceptualColor(lightness, chroma, hue).Color, (index + fraction) * span));
         }
     }
 

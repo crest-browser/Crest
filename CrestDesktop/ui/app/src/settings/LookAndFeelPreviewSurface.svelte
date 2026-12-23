@@ -80,7 +80,7 @@
             <div class="look-preview-banner">
                 <BannerLayers
                     branding={preview.paints.lookOf(space)}
-                    paint={preview.paints.of(space)}
+                    paint={preview.bannerPaint}
                     width={preview.cropWidth}
                     height={preview.cropHeight}
                 />

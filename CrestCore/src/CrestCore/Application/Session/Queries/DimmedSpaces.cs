@@ -18,7 +18,7 @@ public sealed record DimmedSpaces(Guid WorkspaceId) : Query<DimmedSpacesAnswer> 
     internal override DimmedSpacesAnswer Answer(CrestApp app) {
         double dimming = app.Device.Appearance.DarkSpaceDimming;
         return new([.. app.Device.Workspace(WorkspaceId).Current.Spaces
-            .Select(space => new DimmedSpace(space.Id, space.Settings.Look.Appearing(dimming).Paint()))]);
+            .Select(space => new DimmedSpace(space.Id, space.Settings.Look.Appearing(dimming).Painted()))]);
     }
 
     #endregion

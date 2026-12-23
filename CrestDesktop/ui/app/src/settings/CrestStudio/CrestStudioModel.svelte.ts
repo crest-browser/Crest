@@ -6,6 +6,7 @@ import {
     CrestStudioStep,
     type CrestSymbol,
     type LookChoicesAnswer,
+    type PaintedLook,
     type SpaceBranding,
     type SpaceCrest,
     SpaceIconStyle,
@@ -13,7 +14,7 @@ import {
 } from "@crest/contracts";
 
 import type { Choice } from "../controls";
-import type { PaintedLook, SpaceAppearanceModel } from "../SpaceAppearance/SpaceAppearanceModel.svelte";
+import type { SpaceAppearanceModel } from "../SpaceAppearance/SpaceAppearanceModel.svelte";
 import type { CrestChoice } from "./CrestChoice";
 import { CrestFinishTile } from "./CrestFinishTile";
 import { CrestPartChoice } from "./CrestPartChoice";

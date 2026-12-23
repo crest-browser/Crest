@@ -287,7 +287,7 @@ public sealed partial class SpaceColorTests(ITestOutputHelper output) {
     private static void CompareStops(RuleTally tally, IReadOnlyList<BrandColor> colors, double[] turning, string where) {
         double span = 1.0 / (colors.Count - 1);
         var blended = PerceptualColor.BlendingStops(colors);
-        bool IsOwn((BrandColor Color, double Location) stop) =>
+        bool IsOwn(DrawnStop stop) =>
             Enumerable.Range(0, colors.Count).Any(index => stop.Location == index * span && stop.Color == colors[index]);
         tally.Case().Same(colors.Count, blended.Count(IsOwn), $"{where} own stops");
         tally.Near(turning, [.. blended.Where(stop => !IsOwn(stop)).SelectMany(stop => Channels(stop.Color).Append(stop.Location))], where);

@@ -10,6 +10,7 @@ import {
     EditSpaceLook,
     FollowSpaceColorsEdit,
     type LookChoices,
+    type PaintedLook,
     SetSpaceBranding,
     SetSpaceIdentity,
     ShuffleEdit,
@@ -34,12 +35,6 @@ import { PatternTile } from "./PatternTile.svelte";
 import { SpaceWellFill } from "./SpaceWellFill";
 
 // #region Types
-
-/** A look and what drawing it needs. */
-export interface PaintedLook {
-    readonly look: SpaceBranding;
-    readonly paint: SpacePaint;
-}
 
 /** The fill whose color popover is open, under the swatch that opened it. */
 export interface OpenedWell {

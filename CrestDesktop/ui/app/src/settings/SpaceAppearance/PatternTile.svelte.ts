@@ -1,8 +1,8 @@
-import { BannerPatternEdit, EditedLook, LookPaint, type SpaceBannerPattern } from "@crest/contracts";
+import { BannerPatternEdit, EditedLook, LookPaint, type PaintedLook, type SpaceBannerPattern } from "@crest/contracts";
 
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { CoreConnection } from "../../Session";
-import type { PaintedLook, SpaceAppearanceModel } from "./SpaceAppearanceModel.svelte";
+import type { SpaceAppearanceModel } from "./SpaceAppearanceModel.svelte";
 
 /**
  * A sidebar pattern's tile, as the Mac's forge draws it: the look the

@@ -66,6 +66,21 @@ public sealed partial class SpaceColorTests {
         Report(wells, slots, entries, drawn, painted, primary, tones, dimmed);
     }
 
+    /// How strongly a faint and a strong look's banner draws under each accessibility setting: reduced
+    /// transparency keeps a faint one nearly solid under more of a veil, increased contrast adds to the
+    /// veil, and no veil passes the most there is.
+    [Fact]
+    public void ABannersOpacityFollowsTheAccessibilitySettings() {
+        var faint = SpaceBranding.Neutral with { BannerStrength = 0.4, ReadabilityFade = 0.2 };
+        var strong = SpaceBranding.Neutral with { BannerStrength = 0.95, ReadabilityFade = 1 };
+
+        AssertBanner(faint, (BannerSetting.Standard, 0.4, 0.11), (BannerSetting.ReducedTransparency, 0.85, 0.231),
+            (BannerSetting.IncreasedContrast, 0.4, 0.21), (BannerSetting.Both, 0.85, 0.331));
+        AssertBanner(strong, (BannerSetting.Standard, 0.95, 0.55), (BannerSetting.ReducedTransparency, 0.95, 0.55),
+            (BannerSetting.IncreasedContrast, 0.95, 0.65), (BannerSetting.Both, 0.95, 0.65));
+        Assert.Equal(0.7, BannerSetting.IncreasedContrast.Over(strong with { ReadabilityFade = 1.2 }).Veil, Tolerance);
+    }
+
     /// Setting each well of the golden looks the recipe names to one of its fills: the palette, the
     /// gradients its colors run into, the sidebar's mode and pattern, and whether the icon keeps a color
     /// of its own.
@@ -124,6 +139,16 @@ public sealed partial class SpaceColorTests {
     #endregion
 
     #region Actions - Comparing
+
+    /// Asserts that `look`'s paint carries exactly these banner opacities, in this order.
+    private static void AssertBanner(SpaceBranding look, params (BannerSetting Setting, double Field, double Veil)[] expected) {
+        var banner = look.Paint().Banner;
+        Assert.Equal(expected.Select(opacity => opacity.Setting), banner.Select(opacity => opacity.Setting));
+        foreach (var (opacity, (_, field, veil)) in banner.Zip(expected)) {
+            Assert.Equal(field, opacity.Field, Tolerance);
+            Assert.Equal(veil, opacity.Veil, Tolerance);
+        }
+    }
 
     /// Compares each fill a look draws with the row for it in the fixture's `table`, and the first time
     /// a row is named, how the fill draws.
