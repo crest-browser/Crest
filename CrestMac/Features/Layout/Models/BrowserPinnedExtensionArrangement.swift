@@ -78,18 +78,6 @@ struct BrowserPinnedExtensionArrangement: Equatable {
             y: origin.y + CGFloat(row) * (tile.height + rowSpacing), width: tile.width, height: tile.height)
     }
 
-    /// The slot among the first `tiles` of `count` that a tile whose top
-    /// leading corner is at `corner` lands in: the one whose own corner is
-    /// nearest.
-    func slot(at corner: CGPoint, among tiles: Int, of count: Int, width: CGFloat, from origin: CGPoint) -> Int {
-        guard tiles > 0 else { return 0 }
-        func distance(to slot: Int) -> CGFloat {
-            let other = frame(ofSlot: slot, count: count, width: width, from: origin).origin
-            return hypot(corner.x - other.x, corner.y - other.y)
-        }
-        return (0..<tiles).min { distance(to: $0) < distance(to: $1) } ?? 0
-    }
-
     private func span(_ tiles: Int, of length: CGFloat) -> CGFloat {
         CGFloat(tiles) * length + CGFloat(max(0, tiles - 1)) * spacing
     }
