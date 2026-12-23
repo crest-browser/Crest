@@ -19,6 +19,8 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityReduceTransparency) var reduceTransparency
     @Environment(\.layoutDirection) var layoutDirection
+    @Environment(\.browserShortcuts) private var shortcuts
+    @Environment(\.commandKeysActHere) private var showsCommandKeys
     @Environment(\.mobileOpenInPrivateBrowsing) var openInPrivateBrowsing
     /// This browser's window, which holds keys typed for its new tabs.
     @Environment(\.mobileWindowAnchor) var windowAnchor
@@ -75,6 +77,9 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
             initialValue: Double(model.sidebarWidth)
         )
     }
+
+    /// The keys the palette's rows show, or nil where they show none.
+    private var shownShortcuts: BrowserShortcutStore? { showsCommandKeys ? shortcuts : nil }
 
     var body: some View {
         // One reading of the window's commands serves the scene's menu, both
@@ -230,7 +235,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                         addressFocusRequest: addressFocusRequest,
                         isCommandPalettePresented:
                             commandPaletteMode != nil,
-                        commands: commandContext.paletteRegistry,
+                        commands: commandContext.paletteRegistry(shortcuts: shownShortcuts),
                         isCompact: true,
                         obscuresSystemSafeAreas:
                             presentation.usesEdgeToEdgeWebViewport(
@@ -335,7 +340,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                         adjoinsSidebar:
                             navigation.regularSidebarIsDocked
                             && layout.reservesSidebarWidth,
-                        commands: commandContext.paletteRegistry
+                        commands: commandContext.paletteRegistry(shortcuts: shownShortcuts)
                     )
                     // A Quick Window has the page's place, so the page under
                     // it gives up the keyboard.
@@ -392,7 +397,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                     space: browser.shownSpace,
                     selectedTabID: browser.shownTab?.id,
                     didCommit: model.paletteDidCommit,
-                    commands: commandContext.paletteRegistry,
+                    commands: commandContext.paletteRegistry(shortcuts: shownShortcuts),
                     isSourceAvailable: model.isPaletteSourceAvailable,
                     dismiss: dismissCommandPalette,
                     morphNamespace: compactChromeNamespace,

@@ -68,8 +68,8 @@ struct MobileBrowserSidebarBottomChrome: View {
             MobileSpaceUtilityButtonLabel(
                 title: sidebarToggleTitle, systemImage: sidebarOnRight ? "sidebar.right" : "sidebar.left")
         }
-        .help(sidebarToggleTitle)
-        .accessibilityLabel(sidebarToggleTitle)
+        .commandHelp(.toggleSidebar, titled: String(localized: sidebarToggleTitle))
+        .accessibilityLabel(Text(sidebarToggleTitle))
         .accessibilityIdentifier(BrowserMobileAccessibilityID.sidebarToggle)
     }
 
@@ -80,7 +80,7 @@ struct MobileBrowserSidebarBottomChrome: View {
             MobileSpaceUtilityButtonLabel(title: "New Tab", systemImage: "plus")
         }
         .foregroundStyle(.primary)
-        .help("New Tab")
+        .commandHelp(.newTab)
         .accessibilityLabel("New Tab")
         .accessibilityIdentifier(BrowserMobileAccessibilityID.sidebarNewTab)
     }
@@ -167,7 +167,7 @@ struct MobileBrowserSidebarBottomChrome: View {
         configuration.reservesBottomChromeInset && !configuration.showsBottomSpaceSwitcher
     }
 
-    private var sidebarToggleTitle: LocalizedStringKey {
+    private var sidebarToggleTitle: LocalizedStringResource {
         if configuration.sidebarToggleUndocks {
             return "Undock Sidebar"
         }

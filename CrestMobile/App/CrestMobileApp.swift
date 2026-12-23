@@ -235,6 +235,7 @@ private final class BrowserMobileApplication {
             sidebarWidgets
         )
         .environment(\.filterListUpdater, filterLists)
+        .modifier(MobileCommandKeys(shortcuts: shortcuts))
         .task {
             self.browser.family.configureSpaceDataCleanup(self.pageStoreRegistry, from: self.browser)
             self.filterLists.start()

@@ -18,11 +18,13 @@ extension MobileBrowserCommandContext {
         )
     }
 
-    /// iPadOS does not let a reader rebind these yet, so the launcher shows the
-    /// command names without chords.
+    /// The palette's commands and actions in this window, each with the keys
+    /// the menu bar binds in `shortcuts`, or without any where it is nil, as
+    /// with no keyboard attached.
     @MainActor
-    var paletteRegistry: BrowserCommandPaletteCommandRegistry {
+    func paletteRegistry(shortcuts: BrowserShortcutStore?) -> BrowserCommandPaletteCommandRegistry {
         BrowserCommandPaletteCommandRegistry(
+            keyCaps: { MobileBrowserCommand.bindsKeys(of: $0) ? shortcuts?.keyCaps(for: $0) ?? [] : [] },
             perform: { perform($0) },
             openSettings: {
                 openSettings($0)

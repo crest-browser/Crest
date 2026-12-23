@@ -100,12 +100,6 @@ final class BrowserCommandPaletteTypeahead {
 
     // MARK: - Actions
 
-    /// Starts the system's watch for hardware keyboards, which reports one
-    /// only a moment after the app first asks.
-    static func watchForKeyboards() {
-        _ = GCKeyboard.coalesced
-    }
-
     /// Holds what is typed into `anchor`'s window from now on, as a new tab's
     /// palette opens there, keeping what it already holds. Without a
     /// hardware keyboard nothing can be typed before the field has the

@@ -143,7 +143,7 @@ struct MobileBrowserWindowScene: View {
 
     private func activateWindow() {
         model.activateWindow()
-        BrowserCommandPaletteTypeahead.watchForKeyboards()
+        MobileHardwareKeyboard.shared.watch()
         sidebarWidgets.activateHost(
             id: model.windowState.id,
             capabilities: [.mediaSessions]
