@@ -560,6 +560,8 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public downloadStarted(): void {}
     public elementsUnblocked(): void {}
     public enginePreferencesChanged(): void {}
+    /** The window still keeps its pages' media sessions itself. */
+    public mediaSessionsChanged(): void {}
     public navigationRecorded(): void {}
     public offeredPageAdopted(): void {}
     public pageRehosted(): void {}

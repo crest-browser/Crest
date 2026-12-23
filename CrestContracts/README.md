@@ -265,7 +265,13 @@ The standalone `MediaSessionReport` query decides what one sequenced page
 media-session report does (ignored, retired, withdrawn or published, with its
 ordinal, sibling supersession, identity-window eviction and dismissal clearing)
 and `MediaSessionOrder` orders at most 64 published sessions and names the Now
-Playing owner; neither carries metadata or artwork. The `OpenTab` intent names `AfterTabId`, a tab the new
+Playing owner; neither carries metadata or artwork. The core also keeps each
+page's media session itself: `PageState.MediaDocument` names the document the
+page last committed, `ReportMediaSession` passes on what the engine reports of
+it, all but the artwork, `HideMediaSession` hides its card until it plays again,
+and `MediaSessionsChanged` publishes the sessions of the tabs a person may see
+now with the Now Playing owner, never one of a locked Space, a private window
+or a page no tab owns. The `OpenTab` intent names `AfterTabId`, a tab the new
 tab opens after and outside the split of, instead of an explicit index.
 
 This branch's contract is experimental. Do not advertise external ABI stability

@@ -100,7 +100,8 @@ internal sealed class Page {
                 WithCertificate: SiteConnection(origin: SiteControlOrigin, hasCertificate: true),
                 IsErrorPage: SiteControlShowsError, ListingExtensionId: SiteControlListingExtensionId)
                 : null;
-            return new(Id, WorkspaceId, SpaceId, TabId, Engine.Kind, Phase, live, SiteControlDocument: siteControl, WindowId: WindowId);
+            return new(Id, WorkspaceId, SpaceId, TabId, Engine.Kind, Phase, live, SiteControlDocument: siteControl, WindowId: WindowId,
+                MediaDocument: Media?.Document);
         }
     }
 
@@ -254,6 +255,10 @@ internal sealed class Page {
     /// it was recorded, and how often its visit took a later title.
     private (string Title, DateTimeOffset At, int VisitTitles)? record;
 
+    /// What the document on screen plays, once the page committed one. A
+    /// document leaving for another, or whose renderer stopped, plays nothing.
+    internal MediaSession? Media { get; private set; }
+
     /// How many documents the page has shown, so a question it answered can
     /// tell whether that document is still the one it shows.
     public long Documents { get; private set; }
@@ -363,6 +368,7 @@ internal sealed class Page {
     /// `load` once created, as `entry` when it names one.
     private void Arrive(Engine engine, string? address, string? load, Guid? entry) {
         Documents++;
+        Media = null;
         Engine = engine;
         Phase = PagePhase.Opening;
         rehostedAddress = load;
@@ -423,6 +429,7 @@ internal sealed class Page {
     /// `url`: the one the person or Crest asked for, or one the page started
     /// itself, which takes its place.
     public void Begin(string url) {
+        Media?.End();
         if (requested is { } request) requested = Answers(url, request.Url) ? request with { Began = true } : null;
     }
 
@@ -443,6 +450,7 @@ internal sealed class Page {
             httpFallback = null;
             stoppedUnseen = null;
             Documents++;
+            Media = new($"{Id:N}.{Documents}");
             if (PublishesSiteControlDocument) {
                 siteControlRevision++;
                 SiteControlShowsError = false;
@@ -658,6 +666,7 @@ internal sealed class Page {
     /// it comes back once it is shown.
     public bool Crash(bool isShown, string domain, long code) {
         Documents++;
+        Media?.End();
         if (isShown) return Stopped(domain, code);
         stoppedUnseen = (domain, code);
         CancelLoad();

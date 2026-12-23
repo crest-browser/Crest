@@ -77,6 +77,13 @@ final class CoreState {
         set { publish(newValue, into: \.agentSessionsStorage, as: \.agentSessions) }
     }
     @ObservationIgnored private var agentSessionsStorage: [AgentSessionState] = []
+    /// What the tabs a person may see now play, and the page whose session
+    /// owns the system's Now Playing.
+    var mediaSessions: MediaSessionsChanged {
+        get { observed(\.mediaSessionsStorage, as: \.mediaSessions) }
+        set { publish(newValue, into: \.mediaSessionsStorage, as: \.mediaSessions) }
+    }
+    @ObservationIgnored private var mediaSessionsStorage = MediaSessionsChanged(sessions: [], nowPlayingPageID: nil)
     /// How this device shows pages: the zoom a page starts at, what a page
     /// out of sight keeps doing, and whether pages may draw faster than 60
     /// frames a second.

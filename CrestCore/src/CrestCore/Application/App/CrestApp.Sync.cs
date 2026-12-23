@@ -20,6 +20,8 @@ public sealed partial class CrestApp {
         try {
             return session.Handle(intent, clock.Now, ids, gate);
         } finally {
+            // A merge may lock a Space, or take one away.
+            lock (gate) mediaSessions.Publish(Announce);
             WakeIfOwed();
             WakeForRequestedTurn();
         }

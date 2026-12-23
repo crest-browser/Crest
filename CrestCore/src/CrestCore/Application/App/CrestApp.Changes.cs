@@ -130,6 +130,7 @@ public sealed partial class CrestApp {
         lock (gate) {
             var changes = new ChangeFeed();
             commit(new CoreTurn(this, changes));
+            mediaSessions.Publish(changes.Publish);
             foreach (var change in changes.Published) Announce(change);
         }
         WakeIfOwed();

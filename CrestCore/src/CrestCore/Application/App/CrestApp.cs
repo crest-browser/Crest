@@ -27,6 +27,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     private readonly Device device;
     /// The pages this device hosts, and the engines that host them.
     private readonly Pages pages;
+    /// What the pages' documents play.
+    private readonly MediaSessions mediaSessions;
     /// The questions the pages and engines ask the person.
     private readonly Prompts prompts;
     /// The extensions of the person's Spaces, and the installs under way.
@@ -63,6 +65,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     internal Device Device => device;
     internal FilterLibrary Filters => filters;
     internal Pages Pages => pages;
+    internal MediaSessions MediaSessions => mediaSessions;
     internal Prompts Prompts => prompts;
     internal Extensions Extensions => extensions;
     internal EngineDownloads EngineDownloads => engineDownloads;
@@ -112,6 +115,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             Announce, clock, configuration.FilterResourcesUrl);
         engines.Prefer(device.DefaultEngine);
         pages = new(device, engines, clock, ids);
+        mediaSessions = new(device, pages);
         prompts = new(device, pages);
         extensions = new(device, engines, prompts);
         engineDownloads = new(downloads, device, pages);
@@ -191,6 +195,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             extensions.Prune(turn);
             // Agents let go of the tabs they may no longer use.
             device.PruneAgents(changes);
+            // A Space that locked takes its media sessions with it.
+            mediaSessions.Publish(changes.Publish);
             // What the turn asked, or settled, for a read model that starts later.
             foreach (var change in changes.Published) asked.Follow(change);
             published = [.. TakePending(), .. changes.Published];
