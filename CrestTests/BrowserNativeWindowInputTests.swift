@@ -100,6 +100,32 @@ final class BrowserNativeWindowInputTests: XCTestCase {
         XCTAssertTrue(window.isMovable)
     }
 
+    func testAnOpenCommandPaletteKeepsTheKeyboardUntilItLeaves() throws {
+        let window = BrowserMacWindowKind.browser.makeWindow(identifiedBy: UUID())
+        defer { window.close() }
+        let content = try XCTUnwrap(window.contentView)
+        let outside = NSTextField(frame: NSRect(x: 0, y: 0, width: 120, height: 22))
+        content.addSubview(outside)
+        XCTAssertTrue(window.makeFirstResponder(outside))
+        let field = NSTextField(string: "")
+        let stage = BrowserCommandPaletteStageView<BrowserPaletteFieldProbe>()
+        stage.frame = content.bounds
+        content.addSubview(stage)
+
+        stage.show(BrowserPaletteFieldProbe(field: field), scrim: nil, fromBelow: false, along: nil)
+        stage.layoutSubtreeIfNeeded()
+        XCTAssertTrue(field.isDescendant(of: stage))
+        XCTAssertTrue(window.makeFirstResponder(field))
+        XCTAssertFalse(window.makeFirstResponder(outside))
+        XCTAssertNotNil(field.currentEditor())
+        XCTAssertTrue(window.firstResponder === field.currentEditor())
+
+        stage.show(nil, scrim: nil, fromBelow: false, along: nil)
+        XCTAssertNil(field.currentEditor())
+        XCTAssertTrue(window.makeFirstResponder(outside))
+        XCTAssertTrue(window.firstResponder === outside.currentEditor())
+    }
+
     private func controlAreas(in view: NSView) -> [BrowserWindowTitleBarControlAreaView] {
         if let area = view as? BrowserWindowTitleBarControlAreaView { return [area] }
         return view.subviews.flatMap(controlAreas(in:))
@@ -122,4 +148,11 @@ final class BrowserNativeWindowInputTests: XCTestCase {
         window.isReleasedWhenClosed = false
         return window
     }
+}
+
+private struct BrowserPaletteFieldProbe: NSViewRepresentable {
+    let field: NSTextField
+
+    func makeNSView(context: Context) -> NSTextField { field }
+    func updateNSView(_ field: NSTextField, context: Context) {}
 }

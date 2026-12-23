@@ -22,7 +22,13 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
     let focused: Bool
 
     func makeNSView(context: Context) -> NSTextField {
-        makeField(coordinator: context.coordinator)
+        let field = makeField(coordinator: context.coordinator)
+        if context.environment.commandPaletteFocusesOnShow {
+            DispatchQueue.main.async { [weak coordinator = context.coordinator] in
+                _ = coordinator?.claimKeyboard()
+            }
+        }
+        return field
     }
 
     func makeField(coordinator: Coordinator) -> NSTextField {
@@ -109,16 +115,20 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
             super.init()
         }
 
+        func claimKeyboard() -> Bool {
+            guard let field, field.isEditable, let window = field.window else { return false }
+            if let editor = field.currentEditor(), window.firstResponder === editor { return true }
+            guard window.makeFirstResponder(field) else { return false }
+            field.currentEditor()?.selectAll(nil)
+            return true
+        }
+
         /// Gives the field the keyboard with its text selected, so typing
         /// replaces it, then hands it the keys typed while the palette was on
-        /// its way. A field SwiftUI's focus already gave the keyboard keeps
-        /// its selection, so nothing typed is selected and replaced.
+        /// its way. A field that already has the keyboard keeps its
+        /// selection, so nothing typed is selected and replaced.
         func takeKeyboard() {
-            guard let field, field.isEditable, let window = field.window else { return }
-            if field.currentEditor() == nil || window.firstResponder !== field.currentEditor() {
-                window.makeFirstResponder(field)
-                field.currentEditor()?.selectAll(nil)
-            }
+            guard claimKeyboard(), let window = field?.window else { return }
             BrowserCommandPaletteTypeahead.handOver(in: window)
         }
 

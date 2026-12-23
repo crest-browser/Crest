@@ -18,6 +18,7 @@ final class BrowserMacWindow: NSWindow {
     /// tabs, came after its focused page last took a key, so Edit › Undo takes
     /// it back before a page that keeps its own; see `BrowserMacWindowUndo`.
     var undoLeadsPage = false
+    weak var commandPaletteCard: BrowserStagePiece?
     private var frameBeforeZoom: NSRect?
     private(set) var wasZoomedBeforeFullScreen = false
 
@@ -39,6 +40,15 @@ final class BrowserMacWindow: NSWindow {
     }
 
     // MARK: - Actions - Window state
+
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        if let card = commandPaletteCard, card.window === self, !card.isAway,
+            let view = responder as? NSView, view.window === self, !view.isDescendant(of: card)
+        {
+            return false
+        }
+        return super.makeFirstResponder(responder)
+    }
 
     override func zoom(_ sender: Any?) {
         if !isZoomed, !styleMask.contains(.fullScreen) { frameBeforeZoom = frame }
