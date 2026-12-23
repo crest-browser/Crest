@@ -191,9 +191,10 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     }
 
     /// Whether the page Reload acts on is a local one, whose reload offers a
-    /// menu, where its column has room for one.
+    /// menu. A group's cell narrower than a button has no room for one.
     private var isDeveloperMode: Bool {
-        plate.width >= BrowserLayoutPlan.unit && navigationPort.activeURL()?.isLocalDevelopmentAddress == true
+        (form.isHeld || plate.width >= BrowserLayoutPlan.unit)
+            && navigationPort.activeURL()?.isLocalDevelopmentAddress == true
     }
 
     private func reloadControl(help: String) -> some View {

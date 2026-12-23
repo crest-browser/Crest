@@ -113,11 +113,11 @@ public sealed record JoinLayoutAction(Guid PieceId, BrowserCommand Command, Guid
         layout.Moving(LayoutPiece.Running(Id, Command), new LayoutGroupTarget(PieceId), facts);
 }
 
-/// The button `CellId` taken out of its group and put at `Target`, a piece of
-/// its own identified `Id` wherever it doesn't join another group. The buttons
-/// left take the group's room as their split arranges them, and one left alone
-/// is a plain button.
-public sealed record TakeOutLayoutAction(Guid CellId, Guid Id, LayoutTarget Target) : LayoutEdit {
+/// The button `CellId` taken out of its group and put at `Target`, or beside
+/// the group where none is named, a piece of its own identified `Id` wherever
+/// it doesn't join another group. The buttons left take the group's room as
+/// their split arranges them, and one left alone is a plain button.
+public sealed record TakeOutLayoutAction(Guid CellId, Guid Id, LayoutTarget? Target) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.TakingOut(CellId, Id, Target, facts);
 }

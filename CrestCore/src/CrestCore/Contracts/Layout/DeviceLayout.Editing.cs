@@ -151,14 +151,15 @@ public sealed partial record DeviceLayout {
     #region Actions - Grouping
 
     /// The layout with the button `cell` taken out of its group and put at
-    /// `target` as a piece of its own, `id`. One that stands on its own moves
-    /// as the piece it is.
-    internal DeviceLayout TakingOut(Guid cell, Guid id, LayoutTarget target, LayoutEditFacts facts) {
+    /// `target`, or beside the group where none is named, as a piece of its
+    /// own, `id`. One that stands on its own moves as the piece it is.
+    internal DeviceLayout TakingOut(Guid cell, Guid id, LayoutTarget? target, LayoutEditFacts facts) {
         if (Group(cell) is not { Actions: { } actions } group) return this;
-        if (group.Without(cell) is not { } rest) return Moving(group, target, facts);
-        if (target.Returns(group.Id)) return Reordering(cell, int.MaxValue);
+        if (group.Without(cell) is not { } rest) return target is null ? this : Moving(group, target, facts);
+        if (target?.Returns(group.Id) == true) return Reordering(cell, int.MaxValue);
         var taken = LayoutPiece.Running(id, actions.Cells.First(held => held.Id == cell));
-        return target.Receiving(taken, Resizing(rest), facts, Standing(taken, facts)) ?? this;
+        var left = Resizing(rest);
+        return (target ?? left.Beside(group.Id))?.Receiving(taken, left, facts, Standing(taken, facts)) ?? this;
     }
 
     /// The layout with the button `cell` at `index` among the others of its

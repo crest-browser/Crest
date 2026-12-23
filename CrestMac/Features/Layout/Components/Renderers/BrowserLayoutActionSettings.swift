@@ -77,7 +77,7 @@ struct BrowserLayoutActionSettings: View {
                     Button("Move Later", systemImage: "arrow.forward") { session.reorder(button.id, to: index + 1) }
                         .disabled(index == piece.buttons.count - 1)
                     Button("Take Out of Group", systemImage: "arrow.up.forward.square") {
-                        session.takeOut(button.id, of: piece)
+                        session.takeOut(button.id)
                     }
                     Button("Remove from Layout", systemImage: "minus.circle", role: .destructive) {
                         session.remove(id: button.id)

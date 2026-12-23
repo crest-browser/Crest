@@ -762,13 +762,10 @@ final class BrowserLayoutEditorSession {
         change(.splitLayoutActions(SplitLayoutActions(id: piece.id, split: split)))
     }
 
-    /// Takes the button `id` out of the group `piece`, to a place of its own
-    /// just after it.
-    func takeOut(_ id: UUID, of piece: LayoutPiece) {
-        guard let shown, let place = BrowserLayoutEdit.place(of: piece.id, in: shown) else { return }
-        change(
-            .takeOutLayoutAction(
-                TakeOutLayoutAction(cellID: id, id: UUID(), target: place.target(place.index + 1))))
+    /// Takes the button `id` out of its group, to a place of its own beside
+    /// it.
+    func takeOut(_ id: UUID) {
+        change(.takeOutLayoutAction(TakeOutLayoutAction(cellID: id, id: UUID(), target: nil)))
     }
 
     // MARK: - Actions - Changes
