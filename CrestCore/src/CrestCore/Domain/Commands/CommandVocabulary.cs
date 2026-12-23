@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using CrestCore.Contracts;
 
 namespace CrestCore.Domain;
@@ -65,11 +67,17 @@ internal sealed class CommandVocabulary {
         List<CommandMatch> found = [];
         foreach (var binding in bindings) {
             var command = this[binding.Command];
-            if (command.Score(query) is not null) found.Add(new(binding.Command, query.WordOutside(command.Title, command.Detail)));
+            if (Names(query, command)) found.Add(new(binding.Command, query.WordOutside(command.Title, command.Detail)));
             else if (query.NamesKeys(KeyCap.Written(binding.Caps, platform), Spoken(binding))) found.Add(new(binding.Command, FoundBy: null));
         }
         return found;
     }
+
+    /// Whether `query` names `command`. One letter or digit means a key here,
+    /// so it names only the command of that number, such as Select Tab 3.
+    private static bool Names(PaletteQuery query, SearchedCommand command) => query.IsOneKey
+        ? query.Text == command.Command.Number?.ToString(CultureInfo.InvariantCulture)
+        : command.Score(query) is not null;
 
     /// `binding`'s keys as they are read.
     private string Spoken(ShortcutBinding binding) => binding.Caps.Count == 0 ? unassigned

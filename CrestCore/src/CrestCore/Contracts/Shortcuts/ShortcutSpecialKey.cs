@@ -3,8 +3,7 @@ using System.Globalization;
 namespace CrestCore.Contracts;
 
 /// A key a shortcut can use that types no character, or that one other key
-/// types too, with how the Mac and iPad
-/// show and read it, and how Windows does.
+/// types too, with how the Mac and iPad show and read it, and how Windows does.
 ///
 /// The device store and the shortcut choices earlier releases kept spell a key
 /// as its `Name`, so a name never changes. `All` is append-only.

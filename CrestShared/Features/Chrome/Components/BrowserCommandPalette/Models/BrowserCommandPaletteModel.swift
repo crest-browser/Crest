@@ -765,7 +765,7 @@ final class BrowserCommandPaletteModel {
     }
 
     private func install(_ result: Result<PaletteFrame, Rejection>, of rank: PaletteRank) {
-        let mergesSuggestions = rank.question.match.remote != nil
+        let mergesSuggestions = rank.question.remote != nil
         guard rank.revision == sequence, !mergesSuggestions || isCurrent else { return }
         switch result {
         case .success(let answer):

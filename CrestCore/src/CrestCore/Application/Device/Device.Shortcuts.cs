@@ -56,9 +56,9 @@ internal sealed partial class Device {
         lock (gate) return Shortcuts(offered).Bindings.FirstOrDefault(binding => binding.Command == command);
     }
 
-    /// What pressing `keys` for `command` does: an immediate assign commit, a confirmation commit when another
-    /// offered command holds them, or a validation warning when the keys cannot
-    /// be bound on this platform.
+    /// What pressing `keys` for `command` does: an immediate assign commit, a
+    /// confirmation commit when another offered command holds them, or a
+    /// validation warning when the keys cannot be bound on this platform.
     internal ShortcutAssignment CheckShortcutAssignment(BrowserCommand command, KeyCombination keys,
         IReadOnlyList<BrowserCommand> offered) {
         ArgumentNullException.ThrowIfNull(command);

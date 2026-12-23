@@ -6,11 +6,12 @@ import type { WindowCommands } from "./WindowCommands";
 
 /**
  * The few keys a window answers itself rather than through one of the core's
- * commands, with the keys the core lists for each (`FixedShortcut`): Ctrl+, opens Settings, as Windows' apps open theirs, and a page
- * that uses the keys keeps them; Esc closes a Peek, which the window holds
- * while one shows, before the Peek's page or any other has it; and Alt
- * pressed and let go on its own, which the shell hears itself and names
- * `showAppMenu`, opens the window's application menu, as Windows apps do.
+ * commands, with the keys the core lists for each (`FixedShortcut`): Ctrl+,
+ * opens Settings, as Windows' apps open theirs, and a page that uses the keys
+ * keeps them; Esc closes a Peek, which the window holds while one shows,
+ * before the Peek's page or any other has it; and Alt pressed and let go on
+ * its own, which the shell hears itself and names `showAppMenu`, opens the
+ * window's application menu, as Windows apps do.
  */
 export class InterfaceShortcut {
     // #region Static Variables

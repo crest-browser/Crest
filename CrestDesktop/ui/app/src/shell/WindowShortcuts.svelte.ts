@@ -134,11 +134,12 @@ export class WindowShortcuts {
     }
 
     /**
-     * The shell's binding of `keys` to `binding`'s command, or none for keys Windows has no
-     * code for or that hold the Windows key, which are the system's. The keys
-     * that step through recent tabs reach the interface, or a page, before the
-     * shell takes them: Chromium drops the key-ups that follow a key-down the
-     * browser takes from a document, and the switcher needs the release.
+     * The shell's binding of `keys` to `binding`'s command, or none for keys
+     * Windows has no code for or that hold the Windows key, which are the
+     * system's. The keys that step through recent tabs reach the interface, or
+     * a page, before the shell takes them: Chromium drops the key-ups that
+     * follow a key-down the browser takes from a document, and the switcher
+     * needs the release.
      */
     private static boundKey(binding: ShortcutBinding, keys: ShortcutKeys): ShellShortcut[] {
         if (keys.code === null || keys.belongToSystem) return [];
@@ -225,8 +226,9 @@ export class WindowShortcuts {
         this.ran(bound.command);
     }
 
-    /** Whether holding the keys of what the table names `name` keeps running it. */
+    /** Whether holding the keys of what the table names `name` keeps running it, as the window's own keys always do. */
     private repeats(name: string): boolean {
+        if (InterfaceShortcut.named(name)) return true;
         return this.bindings.some((binding) => binding.command.name === name && binding.repeatsWhileHeld);
     }
 

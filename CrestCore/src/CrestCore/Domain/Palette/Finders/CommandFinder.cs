@@ -2,9 +2,9 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Domain;
 
-/// The commands the platform offers in the palette that what was typed names, once two letters are typed or the person narrowed the
-/// palette to them, and the few it offers before anything is typed, in the
-/// order each command says.
+/// The commands the platform offers in the palette that what was typed names,
+/// once two letters are typed or the person narrowed the palette to them, and
+/// the few it offers before anything is typed, in the order each command says.
 internal sealed class CommandFinder : PaletteFinder {
     #region Actions - Finding
 

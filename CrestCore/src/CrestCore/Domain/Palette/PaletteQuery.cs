@@ -42,6 +42,9 @@ public sealed class PaletteQuery {
     /// which may name a place, such as a tab or a site, rather than a search.
     public bool IsName { get; }
 
+    /// One letter or digit alone, which among shortcuts means the key it types.
+    internal bool IsOneKey => terms is [{ Length: 1 } term] && !IsBoundary(term[0]);
+
     private readonly Rune[][] terms;
 
     #endregion
@@ -143,14 +146,14 @@ public sealed class PaletteQuery {
         List<Rune> initials = [];
         Rune? previous = null;
         foreach (var rune in title.EnumerateRunes()) {
-            if (!IsBoundary(rune) && (previous is not { } before || IsBoundary(before))) initials.Add(Folded(rune));
+            if (!IsBoundary(rune) && (previous is not { } before || IsBoundary(before))) initials.Add(rune);
             previous = rune;
         }
-        if (initials.Count >= term.Length && term.Select((rune, index) => initials[index] == rune).All(matches => matches))
+        if (initials.Count >= term.Length && term.Select((rune, index) => IsSameLetter(initials[index], rune)).All(matches => matches))
             return InitialsPoints;
         int found = 0;
         foreach (var rune in title.EnumerateRunes())
-            if (found < term.Length && Folded(rune) == term[found]) found++;
+            if (found < term.Length && IsSameLetter(rune, term[found])) found++;
         return found == term.Length ? SubsequencePoints : null;
     }
 
@@ -227,7 +230,9 @@ public sealed class PaletteQuery {
     /// Whether `rune` is the folded `letter`, whatever accent either has.
     private static bool IsSameLetter(Rune rune, Rune letter) {
         var folded = Folded(rune);
-        return folded == letter || WithoutAccent(folded) == WithoutAccent(letter);
+        if (folded == letter) return true;
+        if (folded.IsAscii && letter.IsAscii) return false;
+        return WithoutAccent(folded) == WithoutAccent(letter);
     }
 
     private static Rune WithoutAccent(Rune folded) {
