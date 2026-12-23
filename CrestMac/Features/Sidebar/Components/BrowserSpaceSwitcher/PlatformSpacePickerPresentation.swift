@@ -78,13 +78,35 @@ final class SpacePickerPresentationView: NSView {
 
     override func layout() {
         super.layout()
-        if let clipView, lastViewportWidth != clipView.bounds.width {
-            lastViewportWidth = clipView.bounds.width
-            needsInitialPosition = true
-            if let snapshot = lastSnapshot, snapshot.phase == .idle {
-                receive(snapshot)
-            }
+        keepSelectionInView()
+    }
+
+    /// The Spaces keep their width as the lane they scroll in narrows, so only
+    /// the lane says that it did.
+    @objc private func viewportDidResize(_ notification: Notification) {
+        keepSelectionInView()
+    }
+
+    /// Centers the shown Space again once the lane has another width.
+    private func keepSelectionInView() {
+        guard let clipView, lastViewportWidth != clipView.bounds.width else { return }
+        lastViewportWidth = clipView.bounds.width
+        needsInitialPosition = true
+        if let snapshot = lastSnapshot, snapshot.phase == .idle {
+            receive(snapshot)
         }
+    }
+
+    private func follow(_ clipView: NSClipView?) {
+        guard self.clipView !== clipView else { return }
+        if let previous = self.clipView {
+            NotificationCenter.default.removeObserver(self, name: NSView.frameDidChangeNotification, object: previous)
+        }
+        self.clipView = clipView
+        guard let clipView else { return }
+        clipView.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(viewportDidResize), name: NSView.frameDidChangeNotification, object: clipView)
     }
 
     func update(
@@ -135,7 +157,7 @@ final class SpacePickerPresentationView: NSView {
             connectionScheduled = false
             guard window != nil, let scrollView = enclosingScrollView else { return }
             if clipView !== scrollView.contentView { needsInitialPosition = true }
-            clipView = scrollView.contentView
+            follow(scrollView.contentView)
             if !isObserving {
                 isObserving = true
                 presentation?.observe(owner: self) { [weak self] in self?.receive($0) }
@@ -382,7 +404,7 @@ final class SpacePickerPresentationView: NSView {
         presentation?.removeObserver(owner: self)
         isObserving = false
         clipView?.layer?.removeAnimation(forKey: "spaceTransition.bounds.origin")
-        clipView = nil
+        follow(nil)
         scrollSegment = nil
         activeTransition = nil
         highlight.removeAllAnimations()
