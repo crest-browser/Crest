@@ -99,6 +99,8 @@ struct BrowserLayoutEditorTray: View {
         }
         .frame(width: room.width, height: room.height, alignment: .topLeading)
         .background { BrowserLayoutEditorTrayWash(session: session) }
+        // The brand's blue rather than the Mac's own, as in Settings.
+        .tint(CrestBrandTheme.accent)
         // Picking something turns to its settings, and clicking the empty
         // canvas turns back.
         .onChange(of: session.selected) { _, selected in
