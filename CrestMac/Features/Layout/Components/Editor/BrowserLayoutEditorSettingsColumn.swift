@@ -162,7 +162,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
                 session.remove(piece)
                 session.selected = nil
             } label: {
-                Label("Remove from Layout", systemImage: "minus.circle")
+                Label(piece.isGroup ? "Remove Group" : "Remove from Layout", systemImage: "minus.circle")
             }
             .buttonStyle(.crestDestructive(tint: CrestColor.danger))
             .fixedSize()

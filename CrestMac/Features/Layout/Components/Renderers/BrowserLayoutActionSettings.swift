@@ -39,17 +39,31 @@ struct BrowserLayoutActionSettings: View {
                             carries: { session.buttonReleaser = $0 })
                     }
                     buttonRow(button)
+                    hiding(
+                        button,
+                        note: "The others fill its place while it can’t be used. It comes back once you’ve moved away.")
                 }
             }
             if offers.count > 1 {
                 arrangements(offers)
             }
+            joining
+        } else {
+            joining
+            if let button {
+                hiding(
+                    button, note: "It leaves its place while it can’t be used, and comes back once you’ve moved away.")
+            }
         }
-        joining
-        if let button, button.part.command?.button?.view.mayHide == true {
+    }
+
+    /// Whether `button` leaves its row while it can't be used, for one that
+    /// may.
+    @ViewBuilder
+    private func hiding(_ button: LayoutPiece, note: LocalizedStringResource) -> some View {
+        if button.part.command?.button?.view.mayHide == true {
             BrowserLayoutSettingsOption(
-                title: Self.title,
-                note: "It leaves its place while it can’t be used, and comes back once you’ve moved away.",
+                title: Self.title, note: note,
                 isOn: Binding(
                     get: { button.hides },
                     set: { session.setHides(button.id, $0) }))
