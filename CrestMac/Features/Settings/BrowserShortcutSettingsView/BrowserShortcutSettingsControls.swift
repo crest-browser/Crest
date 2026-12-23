@@ -27,17 +27,23 @@ struct BrowserShortcutSettingsControls: View {
             }
             .buttonStyle(
                 CrestChromeButtonStyle(
-                    controlSize: BrowserShortcutSettingsMetrics.findByKeysSize, showsRestingFill: true,
-                    isSelected: model.keySearch != nil)
+                    controlSize: BrowserShortcutSettingsMetrics.findByKeysSize,
+                    showsRestingFill: model.keySearch == nil, isSelected: model.keySearch != nil,
+                    tint: model.keySearch == nil ? nil : CrestBrandTheme.accentText)
             )
             .help(Text(SettingsLabel.findByKeysHelp.text))
             .accessibilityAddTraits(model.keySearch == nil ? [] : .isSelected)
             .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.findByKeys)
 
-            Button(SettingsLabel.resetAllEllipsis.text, action: requestReset)
-                .disabled(!model.hasCustomizations)
-                .fixedSize()
-                .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.resetAll)
+            Button(action: requestReset) {
+                Text(SettingsLabel.resetAllEllipsis.text)
+                    .padding(.horizontal, CrestSpacing.medium)
+                    .frame(height: BrowserShortcutSettingsMetrics.findByKeysSize.height)
+            }
+            .buttonStyle(CrestChromeButtonStyle(controlSize: nil, showsRestingFill: true))
+            .disabled(!model.hasCustomizations)
+            .fixedSize()
+            .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.resetAll)
         }
     }
 }
@@ -56,7 +62,7 @@ private struct BrowserShortcutKeySearchField: View {
 
     var body: some View {
         HStack(spacing: CrestSpacing.small) {
-            Image(systemName: "keyboard")
+            Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             if let holders = search.holders {
