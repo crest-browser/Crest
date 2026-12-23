@@ -9,6 +9,7 @@ import {
     LookTiles,
     NativeView,
     OpenWindow,
+    ReportLayoutDirection,
     RestoreSearchCatalog,
     SiteContentBlockingChanged,
     WindowChromeLabel,
@@ -21,6 +22,7 @@ import type { BootHost } from "./BootHost";
 import { AnswerRefreshCheck } from "./core/AnswerRefreshCheck";
 import { HeldAnswer } from "./core/HeldAnswer.svelte";
 import { OpenedWorkspace } from "./core/OpenedWorkspace";
+import { ReadingDirection } from "./core/ReadingDirection";
 import { type HeldLaunch, Session, type SessionCatalogs } from "./Session";
 import { SettingsDestinations } from "./settings/SettingsDestinations";
 import { FaviconColorReader } from "./shell/Sidebar/FaviconColorReader";
@@ -83,6 +85,8 @@ export class BrowserBoot {
         const core = await host.startCore(this.configuration);
         const openedWorkspaceId = await this.openWorkspace(host, core);
         const appearance = await this.adoptAppearance(core);
+        // The default ← and → keys go the way the window reads.
+        await core.send(ReportLayoutDirection({ direction: ReadingDirection.current }));
         if (host.restoresSearchCatalog) await this.restoreSearchCatalog(core);
         await this.catchUp(host, core);
         if (!(await host.presentsWindow(core, openedWorkspaceId))) return null;

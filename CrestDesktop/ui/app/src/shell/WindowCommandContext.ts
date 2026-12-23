@@ -1,5 +1,6 @@
-import { type CommandContext, CommandFront, type CommandPageFacts, InterfaceLayoutDirection } from "@crest/contracts";
+import { type CommandContext, CommandFront, type CommandPageFacts } from "@crest/contracts";
 
+import { ReadingDirection } from "../core/ReadingDirection";
 import type { Session } from "../Session";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import { DeveloperTools } from "./DeveloperTools/DeveloperTools";
@@ -32,13 +33,6 @@ export class WindowCommandContext {
     private readonly zoom: PageZoom;
     private readonly reader: WindowReaderMode;
     private readonly extensionPopups: WindowExtensionPopups;
-
-    /** Which way the window reads, as its document's direction says. */
-    private get layoutDirection(): InterfaceLayoutDirection {
-        return document.documentElement.matches(":dir(rtl)")
-            ? InterfaceLayoutDirection.rightToLeft
-            : InterfaceLayoutDirection.leftToRight;
-    }
 
     // #endregion
 
@@ -97,7 +91,7 @@ export class WindowCommandContext {
         return {
             windowId: this.session.windowId,
             pageId,
-            layoutDirection: this.layoutDirection,
+            layoutDirection: ReadingDirection.current,
             pageFacts: this.facts(pageId, readerPageId),
             selectionRevision: this.sidebar.selection.revision,
             folderTitles: null,

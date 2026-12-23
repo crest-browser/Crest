@@ -7,7 +7,7 @@ public sealed record UnassignNumberedShortcuts(NumberedSelectionTarget Target) :
     #region Actions - Device
 
     internal override void Apply(Device device, CoreTurn turn) =>
-        device.ReviseShortcuts(turn, shortcuts => shortcuts.UnassigningNumbers(Target, turn.Offered, device.Platform));
+        device.ReviseShortcuts(turn, (shortcuts, catalog) => shortcuts.UnassigningNumbers(Target, catalog));
 
     #endregion
 }

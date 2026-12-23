@@ -194,6 +194,11 @@ public sealed partial class BrowserCommand {
     /// such as the keypad's for zooming. They give way to a person's choice.
     public IReadOnlyList<ShortcutDefault> AlternateShortcuts { get; }
 
+    /// Whether the command names a side of the screen rather than what comes
+    /// before or after, so its arrow points to that side whichever way the
+    /// interface reads.
+    internal bool NamesSide { get; }
+
     /// The two commands this one is a button for: the one it runs on a page at
     /// rest, then the one it runs on a page still loading. It has no keys of
     /// its own, so it shows theirs. Empty for every other command.
@@ -310,7 +315,7 @@ public sealed partial class BrowserCommand {
         AdjacentDirection? spaceDirection = null, IReadOnlyList<string>? formerNames = null, string? shortTitle = null,
         string? summary = null, CommandButton? button = null, bool standsInLayout = true, bool repeatsWhileHeld = false,
         IReadOnlyList<ShortcutDefault>? alternates = null, IReadOnlyList<BrowserCommand>? standsFor = null,
-        IReadOnlyList<CommandTag>? tags = null) {
+        IReadOnlyList<CommandTag>? tags = null, bool namesSide = false) {
         Kind = kind;
         Name = name;
         FormerNames = formerNames ?? [];
@@ -326,6 +331,7 @@ public sealed partial class BrowserCommand {
         Number = number;
         DefaultShortcuts = shortcuts ?? [];
         AlternateShortcuts = alternates ?? [];
+        NamesSide = namesSide;
         StandsFor = standsFor ?? [];
         RepeatsWhileHeld = repeatsWhileHeld;
         PaletteRest = paletteRest;
@@ -360,7 +366,8 @@ public sealed partial class BrowserCommand {
 
     private bool IsNamed(string name) => Name == name || FormerNames.Contains(name);
 
-    /// The command's default on `platform`, or null when it has none there.
+    /// The command's default on `platform`, as the catalog writes it, or null
+    /// when it has none there.
     public ShortcutDefault? DefaultShortcut(DevicePlatform platform) =>
         DefaultShortcuts.FirstOrDefault(shortcut => shortcut.Platform == platform);
 

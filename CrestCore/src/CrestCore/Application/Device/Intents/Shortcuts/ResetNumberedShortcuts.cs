@@ -9,8 +9,8 @@ namespace CrestCore.Contracts;
 public sealed record ResetNumberedShortcuts(NumberedSelectionTarget Target, bool TakesKeys) : ShortcutIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, CoreTurn turn) => device.ReviseShortcuts(turn, shortcuts =>
-        shortcuts.ResettingNumbers(Target, TakesKeys, turn.Offered, device.Platform));
+    internal override void Apply(Device device, CoreTurn turn) => device.ReviseShortcuts(turn, (shortcuts, catalog) =>
+        shortcuts.ResettingNumbers(Target, TakesKeys, catalog));
 
     #endregion
 }

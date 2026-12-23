@@ -63,6 +63,19 @@ final class BrowserShortcutStore {
         }
     }
 
+    // MARK: - Actions - Reading direction
+
+    /// Tells the core which way the interface reads, which says what stands
+    /// where ← and → point.
+    func report(_ direction: InterfaceLayoutDirection) {
+        do {
+            try core.send(ReportLayoutDirection(direction: direction))
+        } catch {
+            Self.log.error(
+                "The core could not note the reading direction: \(DiagnosticLog.describe(error))")
+        }
+    }
+
     // MARK: - Actions - Bindings
 
     func shortcut(for command: BrowserCommand) -> BrowserShortcut? {

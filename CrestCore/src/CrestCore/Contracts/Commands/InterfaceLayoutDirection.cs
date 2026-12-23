@@ -10,11 +10,13 @@ public sealed class InterfaceLayoutDirection {
 
     /// Left-to-right layout: moving left steps toward the head (`-1`), and
     /// moving right steps toward the tail (`+1`).
-    public static readonly InterfaceLayoutDirection LeftToRight = new(name: "leftToRight", leftOffset: -1, rightOffset: 1);
+    public static readonly InterfaceLayoutDirection LeftToRight = new(name: "leftToRight", leftOffset: -1, rightOffset: 1,
+        turnsArrows: false);
 
     /// Right-to-left layout: the head card draws on the right, so moving left
     /// steps toward the tail (`+1`) and moving right steps toward the head (`-1`).
-    public static readonly InterfaceLayoutDirection RightToLeft = new(name: "rightToLeft", leftOffset: 1, rightOffset: -1);
+    public static readonly InterfaceLayoutDirection RightToLeft = new(name: "rightToLeft", leftOffset: 1, rightOffset: -1,
+        turnsArrows: true);
 
     public static IReadOnlyList<InterfaceLayoutDirection> All { get; } = [LeftToRight, RightToLeft];
 
@@ -30,14 +32,18 @@ public sealed class InterfaceLayoutDirection {
     /// The member-order offset that moves a split card to the person's right.
     public int RightOffset { get; }
 
+    /// Whether what comes next stands on the left, so ← goes to it.
+    internal bool TurnsArrows { get; }
+
     #endregion
 
     #region Constructors
 
-    private InterfaceLayoutDirection(string name, int leftOffset, int rightOffset) {
+    private InterfaceLayoutDirection(string name, int leftOffset, int rightOffset, bool turnsArrows) {
         Name = name;
         LeftOffset = leftOffset;
         RightOffset = rightOffset;
+        TurnsArrows = turnsArrows;
     }
 
     #endregion

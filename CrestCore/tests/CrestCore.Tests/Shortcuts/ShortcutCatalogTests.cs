@@ -42,6 +42,9 @@ public sealed class ShortcutCatalogTests {
 
     private static readonly IReadOnlyList<BrowserCommand> Offered = BrowserCommand.All;
 
+    private static ShortcutCatalog Catalog(DevicePlatform platform, InterfaceLayoutDirection? direction = null) =>
+        new(Offered, platform, direction ?? InterfaceLayoutDirection.LeftToRight);
+
     private static ShortcutChord Key(string character, int modifiers) => ShortcutChord.Character(character, modifiers);
 
     private static ShortcutChord? Default(string command, DevicePlatform platform) =>
@@ -97,15 +100,15 @@ public sealed class ShortcutCatalogTests {
     [InlineData("showDownloads", "findInPage", "f", ShortcutChord.Command)]
     public void AStoredChordStillRunsItsCommandWhenANewDefaultUsesIt(string owner, string displaced, string key, int modifiers) {
         var overrides = ShortcutOverrides.Restore([new(owner, Key(key, modifiers)), new("showHistory", null)]);
-        var bindings = overrides.Bindings(Offered, DevicePlatform.Desktop).ToDictionary(binding => binding.Command.Name);
+        var bindings = overrides.Bindings(Catalog(DevicePlatform.Desktop)).ToDictionary(binding => binding.Command.Name);
         Assert.Equal(Key(key, modifiers).Keys, bindings[owner].Keys);
         Assert.Null(bindings[displaced].Keys);
         Assert.Equal(owner, bindings[displaced].DefaultTakenBy?.Name);
         Assert.False(bindings[displaced].IsCustomized);
         Assert.Null(bindings["showHistory"].Keys);
         Assert.True(bindings["showHistory"].IsCustomized);
-        Assert.Equal(Key(key, modifiers), overrides.Resetting(BrowserCommand.Named(owner)!, Offered, DevicePlatform.Desktop)
-            .Effective(BrowserCommand.Named(displaced)!, Offered, DevicePlatform.Desktop));
+        Assert.Equal(Key(key, modifiers), overrides.Resetting(BrowserCommand.Named(owner)!, Catalog(DevicePlatform.Desktop))
+            .Effective(BrowserCommand.Named(displaced)!, Catalog(DevicePlatform.Desktop)));
     }
 
     /// A second chord runs its command only while the command holds its own
@@ -115,11 +118,27 @@ public sealed class ShortcutCatalogTests {
         var keypad = new KeyCombination("keypadPlus", IsSpecialKey: true, ShortcutModifiers.Command);
         var shifted = Key("=", ShortcutChord.Command | ShortcutChord.Shift);
         IEnumerable<KeyCombination> ZoomInAlso(params KeyValuePair<string, ShortcutChord?>[] chosen) =>
-            ShortcutOverrides.Restore(chosen).Bindings(Offered, DevicePlatform.Windows)
+            ShortcutOverrides.Restore(chosen).Bindings(Catalog(DevicePlatform.Windows))
                 .Single(binding => binding.Command == BrowserCommand.ZoomIn).Alternates.Select(alternate => alternate.Keys);
         Assert.Equal([shifted.Keys, keypad], ZoomInAlso());
         Assert.Equal([keypad], ZoomInAlso(new KeyValuePair<string, ShortcutChord?>("zoomOut", shifted)));
         Assert.Empty(ZoomInAlso(new KeyValuePair<string, ShortcutChord?>("zoomIn", Key("j", ShortcutChord.Command))));
         Assert.Empty(ZoomInAlso(new KeyValuePair<string, ShortcutChord?>("zoomIn", null)));
+    }
+
+    /// An arrow goes the way it points: where the next Space or card stands on
+    /// the left, the left arrow goes to it, while a command that names a side
+    /// keeps its arrow and a chord a person chose stays as they pressed it.
+    [Fact]
+    public void ArrowsTradePlacesInAnInterfaceThatReadsRightToLeft() {
+        var chosen = ShortcutChord.Special("rightArrow", ShortcutChord.Command | ShortcutChord.Control | ShortcutChord.Shift);
+        var bindings = ShortcutOverrides.Restore([new("nextSpace", chosen)])
+            .Bindings(Catalog(DevicePlatform.Mobile, InterfaceLayoutDirection.RightToLeft)).ToDictionary(binding => binding.Command);
+        Assert.Equal("leftArrow", bindings[BrowserCommand.FocusNextSplitCard].Keys?.Key);
+        Assert.Equal("rightArrow", bindings[BrowserCommand.FocusPreviousSplitCard].Keys?.Key);
+        Assert.Equal("rightArrow", bindings[BrowserCommand.PreviousSpace].Keys?.Key);
+        Assert.Equal("rightArrow", Assert.Single(bindings[BrowserCommand.Back].Alternates).Keys.Key);
+        Assert.Equal("leftArrow", bindings[BrowserCommand.MoveSplitCardLeft].Keys?.Key);
+        Assert.Equal(chosen.Keys, bindings[BrowserCommand.NextSpace].Keys);
     }
 }

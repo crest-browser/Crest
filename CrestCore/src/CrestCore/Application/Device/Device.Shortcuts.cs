@@ -11,6 +11,8 @@ internal sealed partial class Device {
 
     private ShortcutOverrides shortcuts = ShortcutOverrides.None;
     internal ShortcutOverrides ShortcutOverrides { get => shortcuts; set => shortcuts = value; }
+    /// Which way the platform says its interface reads.
+    private InterfaceLayoutDirection layoutDirection = InterfaceLayoutDirection.LeftToRight;
 
     #endregion
 
@@ -21,17 +23,37 @@ internal sealed partial class Device {
 
     /// Keeps the overrides `revise` makes of the device's own, and publishes
     /// the bindings over the offered commands when any of them changed.
-    internal void ReviseShortcuts(CoreTurn turn, Func<ShortcutOverrides, ShortcutOverrides> revise) {
+    internal void ReviseShortcuts(CoreTurn turn, Func<ShortcutOverrides, ShortcutCatalog, ShortcutOverrides> revise) {
         lock (gate) {
-            var revised = revise(shortcuts);
+            var revised = revise(shortcuts, ShortcutCatalog(turn.Offered));
             if (revised.SameAs(shortcuts)) return;
             var before = Shortcuts(turn.Offered);
             shortcuts = revised;
             storage?.EnqueueDevice(Records());
-            var after = Shortcuts(turn.Offered);
-            if (after.IsCustomized != before.IsCustomized || !after.Bindings.SequenceEqual(before.Bindings)) turn.Changes.Publish(after);
+            PublishShortcuts(turn, before);
         }
     }
+
+    /// Reads the default keys for an interface that reads `direction`, and
+    /// publishes the bindings when that changed any of them.
+    internal void ReadShortcuts(CoreTurn turn, InterfaceLayoutDirection direction) {
+        lock (gate) {
+            var before = Shortcuts(turn.Offered);
+            layoutDirection = direction;
+            PublishShortcuts(turn, before);
+        }
+    }
+
+    /// Publishes the bindings when any differs from `before`. The caller holds
+    /// the device lock.
+    private void PublishShortcuts(CoreTurn turn, ShortcutsChanged before) {
+        var after = Shortcuts(turn.Offered);
+        if (after.IsCustomized != before.IsCustomized || !after.Bindings.SequenceEqual(before.Bindings)) turn.Changes.Publish(after);
+    }
+
+    /// What the choices are read over while this device offers `offered`. The
+    /// caller holds the device lock.
+    internal ShortcutCatalog ShortcutCatalog(IReadOnlyList<BrowserCommand> offered) => new(offered, platform, layoutDirection);
 
     /// The bindings over `offered` when the commands this device offers
     /// changed from `before`, or null when no binding differs.
@@ -46,9 +68,11 @@ internal sealed partial class Device {
     /// Every offered command's binding, in `offered` order: the first of two
     /// that hold the same keys runs, as when an earlier release stored one
     /// chord for both. The caller holds the device lock.
-    internal ShortcutsChanged Shortcuts(IReadOnlyList<BrowserCommand> offered) =>
-        new(shortcuts.Bindings([.. offered.Where(command => command.OffersInShortcuts)], platform), shortcuts.Numbered(offered, platform),
-            shortcuts.Fixed(offered, platform), shortcuts.IsCustomized);
+    internal ShortcutsChanged Shortcuts(IReadOnlyList<BrowserCommand> offered) {
+        var catalog = ShortcutCatalog(offered);
+        return new(shortcuts.Bindings(ShortcutCatalog([.. offered.Where(command => command.OffersInShortcuts)])), shortcuts.Numbered(catalog),
+            shortcuts.Fixed(catalog), shortcuts.IsCustomized);
+    }
 
     /// Who answers to `keys` over `offered`. Takes the device lock.
     internal ShortcutHolders ShortcutHolders(KeyCombination keys, IReadOnlyList<BrowserCommand> offered) {

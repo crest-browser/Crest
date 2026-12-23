@@ -9,7 +9,7 @@ public sealed record ResetShortcuts() : ShortcutIntent {
     #region Actions - Device
 
     internal override void Apply(Device device, CoreTurn turn) =>
-        device.ReviseShortcuts(turn, _ => ShortcutOverrides.None);
+        device.ReviseShortcuts(turn, (_, _) => ShortcutOverrides.None);
 
     #endregion
 }

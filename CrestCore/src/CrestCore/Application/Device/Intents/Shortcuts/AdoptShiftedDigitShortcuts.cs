@@ -24,7 +24,7 @@ public sealed record AdoptShiftedDigitShortcuts(IReadOnlyList<ShiftedDigit> Digi
     /// caller holds the device lock.
     private void Adopt(Device device, CoreTurn turn) {
         if (device.Storage is not { } target || device.Adopted.Contains(DeviceAdoption.ShiftedDigitShortcuts)) return;
-        var renamed = device.ShortcutOverrides.ReadingShiftedDigits(Digits, turn.Offered, device.Platform);
+        var renamed = device.ShortcutOverrides.ReadingShiftedDigits(Digits, device.ShortcutCatalog(turn.Offered));
         var carried = device.Records().Adopting(DeviceAdoption.ShiftedDigitShortcuts) with { Shortcuts = renamed };
         try {
             target.SaveDevice(carried);

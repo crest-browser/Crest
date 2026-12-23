@@ -8,8 +8,8 @@ namespace CrestCore.Domain;
 /// them repeats it. A choice for a command this build does not know is carried
 /// through, and one equal to the command's default is never kept.
 ///
-/// `offered` is the ordered set of commands this device shows anywhere; only
-/// they can hold or lose a chord. A chord the person gave a command always
+/// They are read over a `ShortcutCatalog`: the commands this device shows, and
+/// the keys Crest gives them here. A chord the person gave a command always
 /// beats a default, so a default added later never takes keys they chose; it
 /// comes back once they give the chord up. Values are immutable: every change
 /// answers a new one.
@@ -79,79 +79,70 @@ public sealed partial class ShortcutOverrides {
 
     #region Actions - Resolution
 
-    /// Each offered command's keys and how they behave now, in `offered` order.
-    public IReadOnlyList<ShortcutBinding> Bindings(IReadOnlyList<BrowserCommand> offered, DevicePlatform platform) =>
-        [.. offered.Select(command => Binding(command, offered, platform))];
+    /// Each offered command's keys and how they behave now, in `catalog`'s order.
+    public IReadOnlyList<ShortcutBinding> Bindings(ShortcutCatalog catalog) =>
+        [.. catalog.Offered.Select(command => Binding(command, catalog))];
 
     /// A command bound to text editing keys leaves them to the page and the
     /// field, whatever it prefers, so it has no preference to choose.
-    private ShortcutBinding Binding(BrowserCommand command, IReadOnlyList<BrowserCommand> offered, DevicePlatform platform) {
-        var chord = Effective(command, offered, platform);
+    private ShortcutBinding Binding(BrowserCommand command, ShortcutCatalog catalog) {
+        var chord = Effective(command, catalog);
         bool editsText = chord?.EditsText == true;
         bool chooses = !command.IsReservedFromPages && !editsText;
         var preference = editsText ? ShortcutPreference.PreferWebsite
             : chooses ? preferences.GetValueOrDefault(command.Name) ?? command.DefaultPreference : command.DefaultPreference;
-        return new(command, chord?.Keys, Caps(chord, platform), Alternates(command, chord, offered, platform),
-            Caps(Default(command, platform), platform), chords.ContainsKey(command.Name) ? null : Taker(command, offered, platform),
+        return new(command, chord?.Keys, catalog.Caps(chord), Alternates(command, chord, catalog),
+            catalog.Caps(catalog.Default(command)), chords.ContainsKey(command.Name) ? null : Taker(command, catalog),
             IsCustomizing(command), preference, chooses, editsText, repeats.GetValueOrDefault(command.Name, command.RepeatsWhileHeld));
     }
 
     /// The other chords `command` answers to while `chord`, the one it holds,
     /// is its default: those no other offered command holds.
-    private IReadOnlyList<ShortcutAlternate> Alternates(BrowserCommand command, ShortcutChord? chord, IReadOnlyList<BrowserCommand> offered,
-        DevicePlatform platform) => chord is null || chord != Default(command, platform) ? [] : [
-        .. command.AlternateShortcuts.Where(alternate => alternate.Platform == platform
-            && Holders(ShortcutChord.Of(alternate.Keys), command, offered, platform).Count == 0)
-            .Select(alternate => new ShortcutAlternate(alternate.Keys, KeyCap.Of(alternate.Keys, platform)))
-    ];
-
-    private static IReadOnlyList<KeyCap> Caps(ShortcutChord? chord, DevicePlatform platform) =>
-        chord is null ? [] : KeyCap.Of(chord.Keys, platform);
+    private IReadOnlyList<ShortcutAlternate> Alternates(BrowserCommand command, ShortcutChord? chord, ShortcutCatalog catalog) =>
+        chord is null || chord != catalog.Default(command) ? [] : [
+            .. catalog.Alternates(command).Where(alternate => Holders(alternate, command, catalog).Count == 0)
+                .Select(alternate => new ShortcutAlternate(alternate.Keys, catalog.Caps(alternate)))
+        ];
 
     /// The chord `command` answers to now: the person's own, or its default
     /// unless the person gave that to another command.
-    public ShortcutChord? Effective(BrowserCommand command, IReadOnlyList<BrowserCommand> offered, DevicePlatform platform) {
+    public ShortcutChord? Effective(BrowserCommand command, ShortcutCatalog catalog) {
         ArgumentNullException.ThrowIfNull(command);
-        ArgumentNullException.ThrowIfNull(offered);
+        ArgumentNullException.ThrowIfNull(catalog);
         if (chords.TryGetValue(command.Name, out var custom)) return custom;
-        return Taker(command, offered, platform) is null ? Default(command, platform) : null;
+        return Taker(command, catalog) is null ? catalog.Default(command) : null;
     }
 
     /// The other offered commands that answer to `command`'s default chord now.
-    public IReadOnlyList<BrowserCommand> DefaultHolders(BrowserCommand command, IReadOnlyList<BrowserCommand> offered,
-        DevicePlatform platform) => Default(command, platform) is { } chord ? Holders(chord, command, offered, platform) : [];
+    public IReadOnlyList<BrowserCommand> DefaultHolders(BrowserCommand command, ShortcutCatalog catalog) =>
+        catalog.Default(command) is { } chord ? Holders(chord, command, catalog) : [];
 
     /// The other offered command the person gave `command`'s default chord to,
     /// or null while the default is free.
-    private BrowserCommand? Taker(BrowserCommand command, IReadOnlyList<BrowserCommand> offered, DevicePlatform platform) =>
-        Default(command, platform) is not { } chord ? null : offered.FirstOrDefault(other =>
+    private BrowserCommand? Taker(BrowserCommand command, ShortcutCatalog catalog) =>
+        catalog.Default(command) is not { } chord ? null : catalog.Offered.FirstOrDefault(other =>
             other != command && chords.TryGetValue(other.Name, out var taken) && taken == chord);
-
-    /// The chord Crest gives `command` on `platform`, if any.
-    internal static ShortcutChord? Default(BrowserCommand command, DevicePlatform platform) =>
-        command.DefaultShortcut(platform) is { } fallback ? ShortcutChord.Of(fallback.Keys) : null;
 
     /// Whether the person made any choice for `command`.
     private bool IsCustomizing(BrowserCommand command) =>
         chords.ContainsKey(command.Name) || preferences.ContainsKey(command.Name) || repeats.ContainsKey(command.Name);
 
     /// The other offered commands that answer to `chord` now.
-    public IReadOnlyList<BrowserCommand> Holders(ShortcutChord chord, BrowserCommand command, IReadOnlyList<BrowserCommand> offered,
-        DevicePlatform platform) =>
-        [.. offered.Where(other => other != command && Effective(other, offered, platform) == chord)];
+    public IReadOnlyList<BrowserCommand> Holders(ShortcutChord chord, BrowserCommand command, ShortcutCatalog catalog) =>
+        [.. catalog.Offered.Where(other => other != command && Effective(other, catalog) == chord)];
 
     #endregion
 
     #region Actions - Fixed keys
 
-    /// The keys `platform` keeps for itself, each as it stands now: without
+    /// The keys the platform keeps for itself, each as it stands now: without
     /// any where it gives them to an offered command that holds them.
-    public IReadOnlyList<FixedShortcutBinding> Fixed(IReadOnlyList<BrowserCommand> offered, DevicePlatform platform) => [
-        .. FixedShortcut.All.Select(shortcut => (Shortcut: shortcut, Keys: shortcut.Keys(platform))).Where(kept => kept.Keys is not null)
+    public IReadOnlyList<FixedShortcutBinding> Fixed(ShortcutCatalog catalog) => [
+        .. FixedShortcut.All.Select(shortcut => (Shortcut: shortcut, Keys: shortcut.Keys(catalog.Platform))).Where(kept => kept.Keys is not null)
             .Select(kept => {
                 var taker = kept.Shortcut.GivesWay
-                    ? offered.FirstOrDefault(command => Effective(command, offered, platform) == ShortcutChord.Of(kept.Keys!)) : null;
-                return new FixedShortcutBinding(kept.Shortcut, taker is null ? KeyCap.Of(kept.Keys!, platform) : [], taker);
+                    ? catalog.Offered.FirstOrDefault(command => Effective(command, catalog) == ShortcutChord.Of(kept.Keys!)) : null;
+                return new FixedShortcutBinding(kept.Shortcut, taker is null ? KeyCap.Of(kept.Keys!, catalog.Platform) : [], taker);
             })
     ];
 
@@ -161,31 +152,28 @@ public sealed partial class ShortcutOverrides {
 
     /// `command` answering to `chord`. Throws `Rejected` with `ShortcutInUse`
     /// naming every other offered command that answers to it.
-    public ShortcutOverrides Assigning(BrowserCommand command, ShortcutChord chord, IReadOnlyList<BrowserCommand> offered,
-        DevicePlatform platform) {
-        var holders = Holders(chord, command, offered, platform);
+    public ShortcutOverrides Assigning(BrowserCommand command, ShortcutChord chord, ShortcutCatalog catalog) {
+        var holders = Holders(chord, command, catalog);
         if (holders.Count > 0) throw new Rejected(new ShortcutInUse(holders));
-        return Setting(command, chord, platform);
+        return Setting(command, chord, catalog);
     }
 
     /// `command` answering to `chord`, which every other offered command that
     /// answered to it gives up.
-    public ShortcutOverrides Reassigning(BrowserCommand command, ShortcutChord chord, IReadOnlyList<BrowserCommand> offered,
-        DevicePlatform platform) {
+    public ShortcutOverrides Reassigning(BrowserCommand command, ShortcutChord chord, ShortcutCatalog catalog) {
         var revised = this;
-        foreach (var holder in Holders(chord, command, offered, platform)) revised = revised.Setting(holder, null, platform);
-        return revised.Setting(command, chord, platform);
+        foreach (var holder in Holders(chord, command, catalog)) revised = revised.Setting(holder, null, catalog);
+        return revised.Setting(command, chord, catalog);
     }
 
     /// `command` answering to no chord.
-    public ShortcutOverrides Unassigning(BrowserCommand command, DevicePlatform platform) => Setting(command, null, platform);
+    public ShortcutOverrides Unassigning(BrowserCommand command, ShortcutCatalog catalog) => Setting(command, null, catalog);
 
     /// The choices with each chord that holds Shift and the symbol one of
     /// `digits` types under it named by that digit instead, as the catalog
     /// names ⇧⌘2. A chord whose digit the person gave another offered command
     /// keeps its symbol, so nothing they chose loses its keys.
-    public ShortcutOverrides ReadingShiftedDigits(IReadOnlyList<ShiftedDigit> digits, IReadOnlyList<BrowserCommand> offered,
-        DevicePlatform platform) {
+    public ShortcutOverrides ReadingShiftedDigits(IReadOnlyList<ShiftedDigit> digits, ShortcutCatalog catalog) {
         ArgumentNullException.ThrowIfNull(digits);
         var revised = this;
         foreach (var (name, chord) in chords) {
@@ -196,25 +184,25 @@ public sealed partial class ShortcutOverrides {
                 revised = revised.Replacing(name, renamed);
                 continue;
             }
-            var candidate = revised.Setting(command, renamed, platform);
-            if (candidate.Holders(renamed, command, offered, platform).Count == 0) revised = candidate;
+            var candidate = revised.Setting(command, renamed, catalog);
+            if (candidate.Holders(renamed, command, catalog).Count == 0) revised = candidate;
         }
         return revised;
     }
 
     /// `command` back on its defaults. Throws `Rejected` with `ShortcutInUse`
     /// naming every other offered command that answers to its default chord.
-    public ShortcutOverrides Resetting(BrowserCommand command, IReadOnlyList<BrowserCommand> offered, DevicePlatform platform) {
-        var holders = DefaultHolders(command, offered, platform);
+    public ShortcutOverrides Resetting(BrowserCommand command, ShortcutCatalog catalog) {
+        var holders = DefaultHolders(command, catalog);
         if (holders.Count > 0) throw new Rejected(new ShortcutInUse(holders));
         return Forgetting(command);
     }
 
     /// `command` back on its defaults, its chord with them, which every other
     /// offered command that answered to it gives up.
-    public ShortcutOverrides Reclaiming(BrowserCommand command, IReadOnlyList<BrowserCommand> offered, DevicePlatform platform) {
+    public ShortcutOverrides Reclaiming(BrowserCommand command, ShortcutCatalog catalog) {
         var revised = this;
-        foreach (var holder in DefaultHolders(command, offered, platform)) revised = revised.Setting(holder, null, platform);
+        foreach (var holder in DefaultHolders(command, catalog)) revised = revised.Setting(holder, null, catalog);
         return revised.Forgetting(command);
     }
 
@@ -260,10 +248,10 @@ public sealed partial class ShortcutOverrides {
 
     /// The choices with `chord` for `command`; one equal to its default is
     /// no choice at all.
-    private ShortcutOverrides Setting(BrowserCommand command, ShortcutChord? chord, DevicePlatform platform) {
+    private ShortcutOverrides Setting(BrowserCommand command, ShortcutChord? chord, ShortcutCatalog catalog) {
         ArgumentNullException.ThrowIfNull(command);
-        ArgumentNullException.ThrowIfNull(platform);
-        return new(With(chords, command, chord, Default(command, platform)), preferences, repeats);
+        ArgumentNullException.ThrowIfNull(catalog);
+        return new(With(chords, command, chord, catalog.Default(command)), preferences, repeats);
     }
 
     #endregion

@@ -10,8 +10,8 @@ public sealed record AssignNumberedShortcuts(NumberedSelectionTarget Target, Sho
     : ShortcutIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, CoreTurn turn) => device.ReviseShortcuts(turn, shortcuts =>
-        shortcuts.AssigningNumbers(Target, Modifiers, TakesKeys, turn.Offered, device.Platform));
+    internal override void Apply(Device device, CoreTurn turn) => device.ReviseShortcuts(turn, (shortcuts, catalog) =>
+        shortcuts.AssigningNumbers(Target, Modifiers, TakesKeys, catalog));
 
     #endregion
 }

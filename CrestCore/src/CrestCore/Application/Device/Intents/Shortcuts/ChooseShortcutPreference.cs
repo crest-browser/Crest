@@ -8,7 +8,7 @@ public sealed record ChooseShortcutPreference(BrowserCommand Command, ShortcutPr
     #region Actions - Device
 
     internal override void Apply(Device device, CoreTurn turn) =>
-        device.ReviseShortcuts(turn, shortcuts => shortcuts.Preferring(Command, Preference));
+        device.ReviseShortcuts(turn, (shortcuts, _) => shortcuts.Preferring(Command, Preference));
 
     #endregion
 }

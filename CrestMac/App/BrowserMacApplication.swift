@@ -293,6 +293,7 @@ final class BrowserMacApplication {
         self.spaceSettingsPresentation = spaceSettingsPresentation
         let shortcuts = BrowserShortcutStore(core: core, legacyOverrides: legacyDevice.shortcuts)
         if let layout = BrowserShortcutKeyboardLayout.current { shortcuts.adoptShiftedDigits(layout.shiftedDigits) }
+        shortcuts.report(CrestPlatformLayout.readsRightToLeft ? .rightToLeft : .leftToRight)
         self.shortcuts = shortcuts
         catalogWords = BrowserCatalogWords(core: core)
         self.passkeyAccess = passkeyAccess

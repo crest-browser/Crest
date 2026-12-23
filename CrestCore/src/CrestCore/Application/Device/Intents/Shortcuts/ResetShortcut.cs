@@ -11,7 +11,7 @@ public sealed record ResetShortcut(BrowserCommand Command) : ShortcutIntent {
     #region Actions - Device
 
     internal override void Apply(Device device, CoreTurn turn) =>
-        device.ReviseShortcuts(turn, shortcuts => shortcuts.Resetting(Command, turn.Offered, device.Platform));
+        device.ReviseShortcuts(turn, (shortcuts, catalog) => shortcuts.Resetting(Command, catalog));
 
     #endregion
 }

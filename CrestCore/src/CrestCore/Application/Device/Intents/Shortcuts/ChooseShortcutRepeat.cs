@@ -8,7 +8,7 @@ public sealed record ChooseShortcutRepeat(BrowserCommand Command, bool RepeatsWh
     #region Actions - Device
 
     internal override void Apply(Device device, CoreTurn turn) =>
-        device.ReviseShortcuts(turn, shortcuts => shortcuts.Repeating(Command, RepeatsWhileHeld));
+        device.ReviseShortcuts(turn, (shortcuts, _) => shortcuts.Repeating(Command, RepeatsWhileHeld));
 
     #endregion
 }

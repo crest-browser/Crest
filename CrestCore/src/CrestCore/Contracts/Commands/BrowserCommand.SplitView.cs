@@ -48,14 +48,14 @@ public sealed partial class BrowserCommand {
         CommandSection.SplitView, title: "Move Split Card Left", symbol: "arrow.left.square",
         shortcuts: Everywhere(Special(ShortcutSpecialKey.LeftArrow, Command | Shift)),
         searchTerms: "split view cards move reorder rearrange left right arrow",
-        needs: [CommandNeed.Split, CommandNeed.SplitRoomLeft], repeatsWhileHeld: true,
+        needs: [CommandNeed.Split, CommandNeed.SplitRoomLeft], namesSide: true, repeatsWhileHeld: true,
         perform: turn => ShownSplit.Of(turn.Place)?.Move(turn.Place.LayoutDirection.LeftOffset, turn));
 
     public static readonly BrowserCommand MoveSplitCardRight = new(Kinds.MoveSplitCardRight, name: "moveSplitCardRight",
         CommandSection.SplitView, title: "Move Split Card Right", symbol: "arrow.right.square",
         shortcuts: Everywhere(Special(ShortcutSpecialKey.RightArrow, Command | Shift)),
         searchTerms: "split view cards move reorder rearrange left right arrow",
-        needs: [CommandNeed.Split, CommandNeed.SplitRoomRight], repeatsWhileHeld: true,
+        needs: [CommandNeed.Split, CommandNeed.SplitRoomRight], namesSide: true, repeatsWhileHeld: true,
         perform: turn => ShownSplit.Of(turn.Place)?.Move(turn.Place.LayoutDirection.RightOffset, turn));
 
     public static readonly BrowserCommand RemoveTabFromSplit = new(Kinds.RemoveTabFromSplit, name: "removeTabFromSplit",

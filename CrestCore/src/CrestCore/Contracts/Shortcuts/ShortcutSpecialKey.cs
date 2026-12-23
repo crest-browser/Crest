@@ -11,8 +11,10 @@ public sealed class ShortcutSpecialKey {
     #region Static Variables
 
     public static readonly ShortcutSpecialKey Tab = new(name: "tab", glyph: "⇥", KeyName.Tab);
-    public static readonly ShortcutSpecialKey LeftArrow = new(name: "leftArrow", glyph: "←", KeyName.LeftArrow);
-    public static readonly ShortcutSpecialKey RightArrow = new(name: "rightArrow", glyph: "→", KeyName.RightArrow);
+    public static readonly ShortcutSpecialKey LeftArrow = new(name: "leftArrow", glyph: "←", KeyName.LeftArrow,
+        turned: () => RightArrow!);
+    public static readonly ShortcutSpecialKey RightArrow = new(name: "rightArrow", glyph: "→", KeyName.RightArrow,
+        turned: () => LeftArrow);
     public static readonly ShortcutSpecialKey UpArrow = new(name: "upArrow", glyph: "↑", KeyName.UpArrow);
     public static readonly ShortcutSpecialKey DownArrow = new(name: "downArrow", glyph: "↓", KeyName.DownArrow);
     public static readonly ShortcutSpecialKey Escape = new(name: "escape", glyph: "⎋", KeyName.Escape);
@@ -82,16 +84,24 @@ public sealed class ShortcutSpecialKey {
     /// types nothing into a text field, so it can stand alone.
     public bool StandsAlone => FunctionKeyNumber is not null;
 
+    /// The arrow that points the other way across the screen, or null for any
+    /// key but ← and →.
+    internal ShortcutSpecialKey? Turned => turned?.Invoke();
+
+    private readonly Func<ShortcutSpecialKey>? turned;
+
     #endregion
 
     #region Constructors
 
-    private ShortcutSpecialKey(string name, string? glyph, KeyName? called, KeyName? onWindows = null, int? functionKeyNumber = null) {
+    private ShortcutSpecialKey(string name, string? glyph, KeyName? called, KeyName? onWindows = null, int? functionKeyNumber = null,
+        Func<ShortcutSpecialKey>? turned = null) {
         Name = name;
         Glyph = glyph;
         AppleName = called;
         WindowsName = onWindows ?? called;
         FunctionKeyNumber = functionKeyNumber;
+        this.turned = turned;
     }
 
     private static ShortcutSpecialKey FunctionKey(int number) {

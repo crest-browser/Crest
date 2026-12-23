@@ -6,7 +6,6 @@ import {
     type CommandContext,
     CommandFront,
     CompleteOfferedWindow,
-    InterfaceLayoutDirection,
     messageOfRejection,
     MovePage,
     MovePageToWindow,
@@ -39,6 +38,7 @@ import {
 
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { Browsing } from "../core/Browsing";
+import { ReadingDirection } from "../core/ReadingDirection";
 import type { Session } from "../Session";
 import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
@@ -437,9 +437,7 @@ export class QuickWindowModel {
         return {
             windowId: this.session.shellWindowId,
             pageId,
-            layoutDirection: document.documentElement.matches(":dir(rtl)")
-                ? InterfaceLayoutDirection.rightToLeft
-                : InterfaceLayoutDirection.leftToRight,
+            layoutDirection: ReadingDirection.current,
             pageFacts: {
                 hasDocument,
                 currentZoom: pageId ? this.zoom.factor(pageId) : null,

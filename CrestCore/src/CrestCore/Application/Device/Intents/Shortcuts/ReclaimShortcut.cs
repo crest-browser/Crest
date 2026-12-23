@@ -10,7 +10,7 @@ public sealed record ReclaimShortcut(BrowserCommand Command) : ShortcutIntent {
     #region Actions - Device
 
     internal override void Apply(Device device, CoreTurn turn) =>
-        device.ReviseShortcuts(turn, shortcuts => shortcuts.Reclaiming(Command, turn.Offered, device.Platform));
+        device.ReviseShortcuts(turn, (shortcuts, catalog) => shortcuts.Reclaiming(Command, catalog));
 
     #endregion
 }

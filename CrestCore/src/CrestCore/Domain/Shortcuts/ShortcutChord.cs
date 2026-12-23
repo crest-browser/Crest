@@ -39,6 +39,11 @@ public sealed record ShortcutChord {
     /// The chord as the platform reads it.
     public KeyCombination Keys => new(Key, IsSpecial, (ShortcutModifiers)Modifiers);
 
+    /// The chord with the arrow that points the other way across the screen,
+    /// or this one when its key is neither ← nor →.
+    internal ShortcutChord Turned =>
+        IsSpecial && ShortcutSpecialKey.Named(Key)?.Turned is { } turned ? new(turned.Name, true, Modifiers) : this;
+
     /// Whether the chord is one a focused text field answers itself: Undo,
     /// Redo, Cut, Copy, Paste or Select All. A command bound to one never goes
     /// ahead of the page or the field, and runs only when the field has nothing

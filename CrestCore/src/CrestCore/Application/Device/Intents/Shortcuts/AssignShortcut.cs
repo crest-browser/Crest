@@ -10,7 +10,7 @@ public sealed record AssignShortcut(BrowserCommand Command, KeyCombination Keys)
     #region Actions - Device
 
     internal override void Apply(Device device, CoreTurn turn) =>
-        device.ReviseShortcuts(turn, shortcuts => shortcuts.Assigning(Command, device.Chord(Keys), turn.Offered, device.Platform));
+        device.ReviseShortcuts(turn, (shortcuts, catalog) => shortcuts.Assigning(Command, device.Chord(Keys), catalog));
 
     #endregion
 }
