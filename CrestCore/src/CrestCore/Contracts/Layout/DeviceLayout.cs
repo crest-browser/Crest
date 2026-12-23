@@ -179,7 +179,7 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
     internal bool KeepsInView(LayoutPiece piece) =>
         piece.Kind.IsRequired || piece.IsSiteControls || (piece.Kind.HoldsButtons && !Pieces().Any(held => held.IsSiteControls));
 
-    /// The piece or held button that runs `command`, or null where the layout
+    /// The piece, button of a group or held button that runs `command`, or null where the layout
     /// places it nowhere.
     internal Guid? Button(BrowserCommand command) =>
         Pieces().SelectMany(piece => piece.Buttons).Where(button => button.Command == command).Select(button => (Guid?)button.Id).FirstOrDefault();

@@ -69,7 +69,7 @@ internal sealed partial class WindowLayoutPass {
         IReadOnlyList<LayoutEdgePlacement> edges = [.. bars, .. sides];
         IReadOnlyList<LayoutCornerPlacement> corners = [.. LayoutCorner.All.Select(Corner).OfType<LayoutCornerPlacement>()];
         var route = SiteRoute();
-        return new(edges, route?.Id, route?.Component.AskingSiteControls, LibraryEdge, LibrarySearch, NewFilesCarrier, corners, Stage,
+        return new(edges, route?.AskingId, route?.Component.AskingSiteControls, LibraryEdge, LibrarySearch, NewFilesCarrier, corners, Stage,
             barGrid.Facts, measuring.Measures(), Sizings(edges, corners, route));
     }
 

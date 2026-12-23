@@ -10,6 +10,7 @@ extension LayoutTarget {
         func layoutCornerHandleTarget(_ value: LayoutCornerHandleTarget) -> LayoutEdge? { nil }
         func layoutCornerTarget(_ value: LayoutCornerTarget) -> LayoutEdge? { nil }
         func layoutFieldTarget(_ value: LayoutFieldTarget) -> LayoutEdge? { nil }
+        func layoutGroupTarget(_ value: LayoutGroupTarget) -> LayoutEdge? { nil }
         func layoutLineTarget(_ value: LayoutLineTarget) -> LayoutEdge? { value.edge }
         func layoutNewRowTarget(_ value: LayoutNewRowTarget) -> LayoutEdge? { value.edge }
         func layoutOpenEdgeTarget(_ value: LayoutOpenEdgeTarget) -> LayoutEdge? { value.edge }
@@ -24,6 +25,7 @@ extension LayoutTarget {
         func layoutCornerHandleTarget(_ value: LayoutCornerHandleTarget) -> LayoutCorner? { value.corner }
         func layoutCornerTarget(_ value: LayoutCornerTarget) -> LayoutCorner? { value.corner }
         func layoutFieldTarget(_ value: LayoutFieldTarget) -> LayoutCorner? { nil }
+        func layoutGroupTarget(_ value: LayoutGroupTarget) -> LayoutCorner? { nil }
         func layoutLineTarget(_ value: LayoutLineTarget) -> LayoutCorner? { nil }
         func layoutNewRowTarget(_ value: LayoutNewRowTarget) -> LayoutCorner? { nil }
         func layoutOpenEdgeTarget(_ value: LayoutOpenEdgeTarget) -> LayoutCorner? { nil }
@@ -38,8 +40,8 @@ extension LayoutTarget {
 
     // MARK: - Variables
 
-    /// The edge the target lies along, or nil for the tray, a corner and the
-    /// address field.
+    /// The edge the target lies along, or nil for the tray, a corner, a group
+    /// and the address field.
     @MainActor var edge: LayoutEdge? { visit(with: EdgeReader()) }
 
     /// The corner the target is, in it or on its handle, or nil for any

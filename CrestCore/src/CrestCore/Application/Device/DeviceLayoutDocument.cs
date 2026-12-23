@@ -10,9 +10,9 @@ namespace CrestCore.Application;
 
 /// What the device store held for each layout item when the device read it,
 /// by identity: `Kept`, every item this build does not know, and `Records`,
-/// every row and piece it does, as stored, with whatever a later build added
-/// to them. The device holds both while it runs, so an item a save left out
-/// and a later save gives back is written as it was.
+/// every row, piece and button of a piece it does, as stored, with whatever a
+/// later build added to them. The device holds both while it runs, so an item
+/// a save left out and a later save gives back is written as it was.
 internal sealed record DeviceLayoutItems(IReadOnlyDictionary<Guid, string> Kept, IReadOnlyDictionary<Guid, string> Records) {
     public static DeviceLayoutItems None { get; } = new(new Dictionary<Guid, string>(), new Dictionary<Guid, string>());
 }
@@ -37,13 +37,14 @@ internal sealed record StoredDeviceLayout(DeviceLayout? Layout, DeviceLayoutItem
 ///
 /// An item whose kind this build does not know is read as a kept item, and
 /// so is a piece of actions this build can't read whole: one that splits its
-/// buttons, holds more of them than this build does, or gives a command a
-/// value. A button whose command this build does not know keeps its piece
-/// where it stands, and its command's name. Earlier builds made each button a
-/// kind of piece of its own, under a name its command still answers to; one is
-/// read as the action it runs, and written as one.
+/// buttons as no split this build has does, holds more of them than a piece
+/// may, or gives a command a value. A button whose command this build does not
+/// know keeps its place in its piece, and its command's name wherever a person
+/// moves it. Earlier builds made each button a kind of piece of its own, under
+/// a name its command still answers to; one is read as the action it runs, and
+/// written as one.
 ///
-/// Each stored edge, row and piece a save keeps holds what a later build
+/// Each stored edge, row, piece and button a save keeps holds what a later build
 /// added to it, and so does one a save left out and a later one gives back.
 /// An edge this build does not know stays as the store held it. A layout that
 /// follows today's settings leaves the stored edges alone, so a reset can be
@@ -226,6 +227,7 @@ internal static class DeviceLayoutDocument {
         if (weight is < 1 or > LayoutPiece.MaximumWeight) throw new DamagedLayoutException();
         var holds = item[HoldsKey] is null ? null : Held(item[HoldsKey], identities);
         records[id] = item.ToJsonString();
+        VisitCells(item, (cellId, cell) => records.TryAdd(cellId, cell.ToJsonString()));
         return new LayoutPiece(id, kind, (int)units, grows, (int)breadth, (int)weight, holds, (int)lead, startsLine, hidesTitle, keepsRoom,
             limitsPins, iconSize, actions);
     }
@@ -235,8 +237,9 @@ internal static class DeviceLayoutDocument {
     /// read them whole.
     private static LayoutActions? Actions(Guid id, JsonObject item) {
         if (Text(item[KindKey]) != LayoutPieceKind.Actions.Name)
-            return Button(item) is { } command ? new([new(LayoutFixedIds.Cell(id), command, Hides: false)]) : null;
-        if (item[SplitKey] is not null || item[CellsKey] is not JsonArray { Count: > 0 and <= LayoutActions.MaximumCells } stored) return null;
+            return Button(item) is { } command ? LayoutActions.Alone(new(LayoutFixedIds.Cell(id), command, Hides: false)) : null;
+        var split = item[SplitKey] is null ? LayoutSplit.Columns : LayoutSplit.Named(Text(item[SplitKey]));
+        if (split is null || item[CellsKey] is not JsonArray { Count: > 0 and <= LayoutActions.MaximumCells } stored) return null;
         List<LayoutActionCell> cells = [];
         foreach (var node in stored) {
             if (node is not JsonObject cell || !Guid.TryParse(Text(cell[IdKey]), out var cellId) || Text(cell[CommandKey]) is null
@@ -246,7 +249,7 @@ internal static class DeviceLayoutDocument {
             if (command is not null && cell[ArgumentKey] is not null) return null;
             cells.Add(new(cellId, command, hides));
         }
-        return new(cells);
+        return new(split, cells);
     }
 
     /// The command a stored button runs, an earlier build's own piece or one
@@ -402,27 +405,28 @@ internal static class DeviceLayoutDocument {
         else node.Remove(IconSizeKey);
         node[WeightKey] = piece.Weight;
         HeldNodes(node, piece.Holds);
-        if (piece.Actions is { } actions) CellNodes(node, actions);
+        if (piece.Actions is { } actions) ActionNodes(node, actions, storedItems, held);
         return node;
     }
 
     /// Whether `was` is what the store held for `piece`: a piece of its kind,
-    /// or of actions, one that runs the same, as an earlier build may have
-    /// kept it.
+    /// or of actions, one that ran any of the same, as an earlier build may
+    /// have kept it, or a group a button has since joined or left.
     private static bool IsStored(LayoutPiece piece, JsonObject was) => piece.Actions is { } actions
         ? Actions(piece.Id, was) is { } stored && stored.Cells.Select(cell => (cell.Id, cell.Command))
-            .SequenceEqual(actions.Cells.Select(cell => (cell.Id, cell.Command)))
+            .Intersect(actions.Cells.Select(cell => (cell.Id, cell.Command))).Any()
         : Text(was[KindKey]) == piece.Kind.Name;
 
-    /// Writes the buttons a piece of actions runs into its `node`, each over
-    /// the stored one of the same identity. One whose command this build does
-    /// not know keeps what the store holds for it.
-    private static void CellNodes(JsonObject node, LayoutActions actions) {
-        var stored = node[CellsKey] is JsonArray was ? was.OfType<JsonObject>().ToList() : [];
+    /// Writes the buttons a piece of actions runs, and how a group's divide it,
+    /// into its `node`, each over the stored one of the same identity, whatever
+    /// piece held it. One whose command this build does not know keeps what the
+    /// store holds for it.
+    private static void ActionNodes(JsonObject node, LayoutActions actions, Dictionary<Guid, JsonObject> storedItems, DeviceLayoutItems held) {
+        if (actions.IsGroup || actions.Split != LayoutSplit.Columns) node[SplitKey] = actions.Split.Name;
+        else node.Remove(SplitKey);
         JsonArray nodes = [];
         foreach (var cell in actions.Cells) {
-            var match = stored.FirstOrDefault(button => Guid.TryParse(Text(button[IdKey]), out var id) && id == cell.Id);
-            var button = match is null ? [] : (JsonObject)match.DeepClone();
+            var button = Stored(cell.Id, storedItems, held, was => Text(was[CommandKey]) is not null && Runs(was) == cell.Command);
             button[IdKey] = cell.Id.ToString();
             if (cell.Command is { } command) button[CommandKey] = command.Name;
             HidesNode(button, cell.Hides);
@@ -527,14 +531,24 @@ internal static class DeviceLayoutDocument {
         _ => 0
     };
 
-    /// Calls `visit` with every item `node` holds, rows' items too, by identity.
+    /// Calls `visit` with every item `node` holds, rows' items and the buttons
+    /// pieces run too, by identity.
     private static void Visit(JsonNode? node, Action<Guid, JsonObject> visit) {
         if (node is not JsonArray array) return;
         foreach (var entry in array) {
             if (entry is not JsonObject item || !Guid.TryParse(Text(item[IdKey]), out var id)) continue;
             visit(id, item);
+            VisitCells(item, visit);
             Visit(item[RowKey], visit);
         }
+    }
+
+    /// Calls `visit` with every button the stored piece `item` runs, by
+    /// identity, where it is a piece of actions.
+    private static void VisitCells(JsonObject item, Action<Guid, JsonObject> visit) {
+        if (Text(item[KindKey]) != LayoutPieceKind.Actions.Name || item[CellsKey] is not JsonArray cells) return;
+        foreach (var cell in cells.OfType<JsonObject>())
+            if (Guid.TryParse(Text(cell[IdKey]), out var id)) visit(id, cell);
     }
 
     /// `document` as a JSON object, every member and string of it read, or

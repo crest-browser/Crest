@@ -122,7 +122,7 @@ internal sealed class LayoutRowFit {
         var over = widths.Values.Sum() - room;
         if (over <= Tolerance) return;
         var gives = widths.ToDictionary(pair => pair.Key, pair =>
-            entries[pair.Key].Component.Kind.ControlUnits is null ? Math.Max(0, pair.Value - LayoutPieceKind.UnitPoints) : 0);
+            entries[pair.Key].Component.Kind.IsControl ? 0 : Math.Max(0, pair.Value - LayoutPieceKind.UnitPoints));
         var total = gives.Values.Sum();
         if (total > 0) {
             var ratio = Math.Min(1, over / total);

@@ -176,7 +176,7 @@ public sealed class LayoutPieceKind {
 
     /// How many grid units a control takes across its row, or null for a
     /// piece that sizes in units of its own: one square cell for a button,
-    /// two for the window's buttons. A control sits in a bar or a button row
+    /// which a group of them widens, and two for the window's buttons. A control sits in a bar or a button row
     /// only.
     public int? ControlUnits { get; }
 
@@ -226,7 +226,8 @@ public sealed class LayoutPieceKind {
 
     /// Whether the piece has a form that takes both rows of a two-row bar:
     /// the widgets' card, and the pins' cells in two rows, as they may stand
-    /// in more than one row down a side.
+    /// in more than one row down a side. A group of actions has one too, and
+    /// a plain button none, so a piece of actions answers for itself.
     public bool SpansBarRows { get; }
 
     /// Whether the piece keeps its place in the window's corner as the

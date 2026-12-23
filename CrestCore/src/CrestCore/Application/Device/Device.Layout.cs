@@ -253,12 +253,12 @@ internal sealed partial class Device {
 
     /// The first rule `candidate`'s kept items break: one the device does not
     /// hold, a piece or row that takes a kept item's identity, or a button of a
-    /// later build's command in a piece the device holds nothing for.
+    /// later build's command the device holds nothing for.
     private LayoutProblem? KeptItemProblem(DeviceLayout candidate) {
         foreach (var item in candidate.Descendants())
             if (item is LayoutKeptItem != keptLayoutItems.Kept.ContainsKey(item.Id)
-                || (item is LayoutPiece { Actions: { } actions } && actions.Cells.Any(cell => cell.Command is null)
-                    && !keptLayoutItems.Records.ContainsKey(item.Id)))
+                || (item is LayoutPiece { Actions: { } actions }
+                    && actions.Cells.Any(cell => cell.Command is null && !keptLayoutItems.Records.ContainsKey(cell.Id))))
                 return LayoutProblem.UnknownKeptItem;
         return null;
     }

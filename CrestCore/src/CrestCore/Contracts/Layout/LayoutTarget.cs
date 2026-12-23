@@ -4,8 +4,8 @@ namespace CrestCore.Contracts;
 
 /// Where a piece lands in a layout: down a side's column, beside what stands
 /// on a line there, into a row, in a new row of a bar, on an edge that is
-/// closed, in a corner or on its handle, among the buttons the address field
-/// holds, or in the tray, which takes it out. Each target puts a piece in its
+/// closed, in a corner or on its handle, in a group with another button, among
+/// the buttons the address field holds, or in the tray, which takes it out. Each target puts a piece in its
 /// place itself, so an editor names one and the layout does the rest.
 [ContractUnion(HasVisitor = true)]
 public abstract record LayoutTarget {
@@ -19,6 +19,9 @@ public abstract record LayoutTarget {
     #endregion
 
     #region Actions - Placing
+
+    /// Whether a button taken out of the group `group` goes back into it here.
+    internal virtual bool Returns(Guid group) => false;
 
     /// `piece` sized as it starts in a row, from how it `stood` before.
     private protected static LayoutPiece InRow(LayoutPiece piece, LayoutEditFacts facts, LayoutStanding stood) =>
@@ -157,6 +160,24 @@ public sealed record LayoutCornerHandleTarget(LayoutCorner Corner) : LayoutTarge
         var own = layout.Giving(Corner, LayoutCornerOwner.Own);
         return new LayoutCornerTarget(Corner, own.Corner(Corner).Items.Count).Receiving(piece, own, facts, stood);
     }
+
+    #endregion
+}
+
+/// In a group with the button or buttons of the piece `PieceId`, after them.
+/// Only actions go in, and no more than a group holds: anything else, and a
+/// button too many, lands beside the piece.
+public sealed record LayoutGroupTarget(Guid PieceId) : LayoutTarget {
+    #region Actions - Placing
+
+    internal override DeviceLayout? Receiving(LayoutPiece piece, DeviceLayout layout, LayoutEditFacts facts, LayoutStanding stood) {
+        if (layout.Pieces().FirstOrDefault(placed => placed.Id == PieceId) is not { } group) return null;
+        return piece.Actions is { } joining && group.Actions?.Joined(joining) is { } joined
+            ? layout.Resizing(group.Grouping(joined))
+            : layout.Beside(PieceId)?.Receiving(piece, layout, facts, stood);
+    }
+
+    internal override bool Returns(Guid group) => group == PieceId;
 
     #endregion
 }

@@ -62,7 +62,14 @@ public sealed partial record DeviceLayout {
     private static LayoutItem? Repaired(LayoutItem item, LayoutPlace place, HashSet<LayoutPart> placed) {
         if (item is LayoutRow row) return Repaired(row, place with { InSideColumn = false, InRow = true }, placed);
         if (item is not LayoutPiece piece) return item;
-        if (!piece.Kind.AllowsMany && piece.Parts.Any(placed.Contains)) return null;
+        if (piece.Actions is { } actions) {
+            // A group goes on without the buttons that stand elsewhere.
+            HashSet<LayoutPart> own = [];
+            var fresh = actions.Keeping(cell => cell.Command is not { } command
+                || (!placed.Contains(LayoutPart.Of(command)) && own.Add(LayoutPart.Of(command))));
+            if (fresh is null) return null;
+            piece = piece.Grouping(fresh);
+        } else if (!piece.Kind.AllowsMany && piece.Parts.Any(placed.Contains)) return null;
         if (piece.Problem(place, [], []) is not null) {
             // Its options go before it does.
             piece = piece.Fitted(place);

@@ -47,7 +47,9 @@ struct BrowserLayoutPart: Hashable {
         LayoutPiece(
             id: id, kind: kind, units: 0, grows: false, breadth: 0, weight: 1, holds: nil, lead: 0, startsLine: false,
             hidesTitle: false, keepsRoom: false, limitsPins: false, iconSize: nil,
-            actions: command.map { LayoutActions(cells: [LayoutActionCell(id: cellID, command: $0, hides: hides)]) })
+            actions: command.map {
+                LayoutActions(split: .columns, cells: [LayoutActionCell(id: cellID, command: $0, hides: hides)])
+            })
     }
 }
 

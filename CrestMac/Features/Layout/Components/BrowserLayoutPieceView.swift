@@ -87,7 +87,7 @@ struct BrowserLayoutPieceView: View {
     private func sizing(reachingPins pinReach: CGFloat?) -> LayoutPieceSizing {
         let facts = LayoutSizingFacts(
             form: form.layoutForm, isHeld: form.isHeld, grid: grid.facts,
-            spansRows: spansRows, inEditor: context.isInEditor, pinReach: pinReach.map { Double($0) },
+            spansRows: spansRows, sharesBar: false, inEditor: context.isInEditor, pinReach: pinReach.map { Double($0) },
             drawing: BrowserLayoutPlan.drawingFacts(spaceCount: context.sidebar.availableSpaces.count))
         return (try? model.browser.core.query(MeasureSizing(piece: piece, facts: facts)))
             ?? LayoutPieceSizing(

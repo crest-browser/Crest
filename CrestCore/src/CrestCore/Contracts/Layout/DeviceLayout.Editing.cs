@@ -91,17 +91,15 @@ public sealed partial record DeviceLayout {
         return (Revising(piece => piece.Id == id ? null : piece), Pieces().FirstOrDefault(piece => piece.Id == id));
     }
 
-    /// The layout without the piece or held button `id`. The last Site
-    /// Controls standing on their own go to the end of an address field
-    /// that shows a site's requests, as today's field holds them, so a
+    /// The layout without the piece, held button or button of a group `id`.
+    /// The last Site Controls that were no field's go to the end of an address
+    /// field that shows a site's requests, as today's field holds them, so a
     /// page's prompts keep a place to ask.
     internal DeviceLayout Without(Guid id, LayoutEditFacts facts) {
-        var standsAlone = Holder(id) is null;
-        var taken = Pieces().FirstOrDefault(piece => piece.Id == id);
-        var layout = Lifting(id, facts);
-        if (!standsAlone || taken is not { IsSiteControls: true } || taken.Held(leads: false) is not { } held
-            || layout.Problem() != LayoutProblem.MissingSiteRoute)
-            return layout;
+        var group = Group(id);
+        var taken = group ?? Pieces().FirstOrDefault(piece => piece.Id == id);
+        var layout = group?.Without(id) is { } rest ? Resizing(rest) : Lifting(taken?.Id ?? id, facts);
+        if (taken?.HeldSiteControls is not { } held || layout.Problem() != LayoutProblem.MissingSiteRoute) return layout;
         var shown = layout.Regions.Where(region => !region.IsRail).SelectMany(region => region.Items)
             .Concat(layout.Corners.SelectMany(corner => corner.Items));
         var field = shown.SelectMany(item => item.Pieces())
@@ -116,6 +114,9 @@ public sealed partial record DeviceLayout {
                 return (piece, held);
         return null;
     }
+
+    /// The piece that holds the button `cell`, on its own or among others.
+    private LayoutPiece? Group(Guid cell) => Pieces().FirstOrDefault(piece => piece.Actions?.Cells.Any(held => held.Id == cell) == true);
 
     /// The places a new piece is tried, in order: the end of the top bar's
     /// last row, the sidebar's first row and column, then every other edge.
@@ -132,6 +133,52 @@ public sealed partial record DeviceLayout {
             if (edge.IsSide) yield return new LayoutColumnTarget(edge, region.Items.Count, Column: null);
             if (!edge.IsSide && rows.Count < LayoutEdge.MaximumBarRows) yield return new LayoutNewRowTarget(edge, region.Items.Count);
         }
+    }
+
+    #endregion
+
+    #region Actions - Grouping
+
+    /// The layout with the button `cell` taken out of its group and put at
+    /// `target` as a piece of its own, `id`. One that stands on its own moves
+    /// as the piece it is.
+    internal DeviceLayout TakingOut(Guid cell, Guid id, LayoutTarget target, LayoutEditFacts facts) {
+        if (Group(cell) is not { Actions: { } actions } group) return this;
+        if (group.Without(cell) is not { } rest) return Moving(group, target, facts);
+        if (target.Returns(group.Id)) return Reordering(cell, int.MaxValue);
+        var taken = LayoutPiece.Running(id, actions.Cells.First(held => held.Id == cell));
+        return target.Receiving(taken, Resizing(rest), facts, Standing(taken, facts)) ?? this;
+    }
+
+    /// The layout with the button `cell` at `index` among the others of its
+    /// group.
+    internal DeviceLayout Reordering(Guid cell, int index) =>
+        Group(cell) is { Actions: { } actions } group ? Resizing(group.Grouping(actions.Reordering(cell, index))) : this;
+
+    /// The layout with the buttons of the piece `id` dividing it as `split`
+    /// says.
+    internal DeviceLayout Splitting(Guid id, LayoutSplit split) =>
+        Pieces().FirstOrDefault(piece => piece.Id == id) is { Actions: { } actions } piece
+            ? Resizing(piece.Grouping(actions with { Split = split })) : this;
+
+    /// Just after the piece `id` in its row or its corner, or past the pieces
+    /// that take both rows of its bar there where it is one, so they keep the
+    /// row's end; null where it stands in neither.
+    internal LayoutTarget? Beside(Guid id) {
+        static bool Spans(LayoutItem item) => item is LayoutPiece { SpansBarRows: true };
+        int? After(IReadOnlyList<LayoutItem> items) {
+            var at = items.ToList().FindIndex(item => item.Id == id);
+            if (at < 0) return null;
+            if (!Spans(items[at])) return at + 1;
+            var leading = items.TakeWhile(Spans).Count();
+            return at < leading ? leading : items.Count - items.Reverse().TakeWhile(Spans).Count();
+        }
+        foreach (var region in Regions)
+            foreach (var row in region.Items.OfType<LayoutRow>())
+                if (After(row.Items) is { } index) return new LayoutRowTarget(region.Edge, row.Id, index);
+        foreach (var corner in Corners)
+            if (After(corner.Items) is { } index) return new LayoutCornerTarget(corner.Corner, index);
+        return null;
     }
 
     #endregion
@@ -291,13 +338,13 @@ public sealed partial record DeviceLayout {
     internal DeviceLayout SettingHeld(Guid id, bool leads, bool showsOnHover) =>
         Holder(id) is var (field, _) ? Resizing(field.Component.Setting(id, leads, showsOnHover)) : this;
 
-    /// The layout with the button `id`, standing or held, leaving its row
-    /// while its command can't run when `hides`, where it may.
+    /// The layout with the button `id`, standing, in a group or held, leaving
+    /// its row while its command can't run when `hides`, where it may; given a
+    /// group, each of its buttons.
     internal DeviceLayout HidingAction(Guid id, bool hides) {
         if (Holder(id) is var (field, _)) return Resizing(field.Component.Hiding(id, hides));
-        return Pieces().FirstOrDefault(piece => piece.Id == id) is { Actions: { } actions } piece
-            ? Resizing(piece with { Actions = (actions with { Cells = [.. actions.Cells.Select(cell => cell with { Hides = hides })] }).Fitted() })
-            : this;
+        return (Group(id) ?? Pieces().FirstOrDefault(piece => piece.Id == id)) is { Actions: { } actions } piece
+            ? Resizing(piece with { Actions = actions.Hiding(cell => piece.Id == id || cell.Id == id, hides) }) : this;
     }
 
     /// The layout with the piece `id` hiding the Space's title when `hides`.

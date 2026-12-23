@@ -153,11 +153,12 @@ public sealed record LayoutMeasures(double PageFloor, IReadOnlyList<LayoutSideMe
 /// What a layout says of its own pieces whatever window draws it: the side
 /// that is the window's sidebar, or none where no side is open, the pieces
 /// no row folds away, the pieces a row's More menu has a row for once the
-/// row folds them away, the bars that always show, whatever their regions
+/// row folds them away, the pieces that may take both rows of a two-row bar,
+/// the bars that always show, whatever their regions
 /// say of hiding, and whether the open tabs stand under the shown Space's
 /// title, which folds its saved tabs away.
 public sealed record LayoutDescription(LayoutEdge? Sidebar, IReadOnlyList<Guid> KeptInView, IReadOnlyList<Guid> OfferedInMore,
-    IReadOnlyList<LayoutEdge> KeptShown, bool ShowsSpaceTitle);
+    IReadOnlyList<Guid> MaySpanRows, IReadOnlyList<LayoutEdge> KeptShown, bool ShowsSpaceTitle);
 
 /// A run of columns or cells: how many there are, the room between two, and
 /// how far one's start stands from the next.
@@ -200,12 +201,14 @@ public sealed record LayoutSteps(double Pitch, double Gap, double Margin);
 
 /// What a platform knows of where a piece draws that sizing it needs: how
 /// it stands there, and whether as a button the address field holds; the
-/// columns it stands on; whether it takes both rows of a two-row bar;
-/// whether the editor draws it; how far its pins reach along a bar, a row or
+/// columns it stands on; whether it takes both rows of a two-row bar, or
+/// `SharesBar`, standing in one of a bar's two rows, where only one row of
+/// buttons fits; whether the editor draws it; how far its pins reach along a bar, a row or
 /// a rail, where it holds the pinned tabs; and how the platform draws a
 /// layout's pieces.
 public sealed record LayoutSizingFacts(
-    LayoutForm Form, bool IsHeld, LayoutGridFacts Grid, bool SpansRows, bool InEditor, double? PinReach, LayoutDrawingFacts Drawing);
+    LayoutForm Form, bool IsHeld, LayoutGridFacts Grid, bool SpansRows, bool SharesBar, bool InEditor, double? PinReach,
+    LayoutDrawingFacts Drawing);
 
 /// How a piece sizes where it draws: the width it stands at, or nothing
 /// where its row decides; the width its units reach while its row has room,
@@ -215,6 +218,22 @@ public sealed record LayoutSizingFacts(
 public sealed record LayoutPieceSizing(
     double? FixedWidth, double? UnitsWidth, double? LeastWidth, bool GrowsAcross, bool GrowsDown, double? FixedHeight,
     double? UnitsHeight, double? LeastHeight);
+
+/// Where one button of a piece of actions stands: `Frame`, where it draws,
+/// and `Press`, where it takes a press. Both are measured from the piece's
+/// top and its leading side, which a press reaches past.
+public sealed record LayoutActionPlace(Guid CellId, LayoutFrame Frame, LayoutFrame Press);
+
+/// Where the buttons a piece of actions shows stand, in reading order.
+public sealed record LayoutActionPlaces(IReadOnlyList<LayoutActionPlace> Places);
+
+/// A split a person may choose for the buttons a piece holds: where each
+/// stands in a square one point wide, for a picture of it, and whether the
+/// buttons stand that way now.
+public sealed record LayoutSplitOffer(LayoutSplit Split, IReadOnlyList<LayoutFrame> Cells, bool IsCurrent);
+
+/// The splits a person may choose from, in order; none for a plain button.
+public sealed record LayoutSplitOffers(IReadOnlyList<LayoutSplitOffer> Splits);
 
 #endregion
 

@@ -19,8 +19,8 @@ public sealed record LayoutActionSection(CommandSection Section, IReadOnlyList<L
     #endregion
 }
 
-/// A button that runs `Command`, and the piece or held button of the layout
-/// that already does, or null where a person may still place it.
+/// A button that runs `Command`, and the piece, button of a group or held
+/// button of the layout that already does, or null where a person may still place it.
 public sealed record LayoutActionOffer(BrowserCommand Command, Guid? PlacedId);
 
 /// What the device's layout history holds: whether there is a change to

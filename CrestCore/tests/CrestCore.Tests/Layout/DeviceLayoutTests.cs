@@ -402,7 +402,7 @@ public sealed class DeviceLayoutTests {
         JsonObject Actions(params JsonNode[] cells) =>
             new() { ["id"] = Guid.NewGuid().ToString(), ["kind"] = "actions", ["units"] = 1, ["cells"] = new JsonArray(cells) };
         JsonObject Cell(string command) => new() { ["id"] = Guid.NewGuid().ToString(), ["command"] = command };
-        var (later, split, valued) = (Actions(Cell("foldTime")), Actions(Cell("printPage"), Cell("exportPDF")), Actions(Cell("printPage")));
+        var (later, split, valued) = (Actions(Cell("foldTime"), Cell("reopenClosedTab")), Actions(Cell("printPage"), Cell("exportPDF")), Actions(Cell("printPage")));
         later["cells"]![0]!["argument"] = "noon";
         later["cells"]![0]!["hides"] = true;
         split["split"] = "stacked";
@@ -433,19 +433,22 @@ public sealed class DeviceLayoutTests {
             var (app, _, _) = DeviceApp(directory);
             using var disposal = app;
             var shown = Layout(app.Send(new AdoptDeviceLayout()));
-            // The later command keeps its button in the row, as one this build can't name.
+            // The later command keeps its button in its group, as one this build can't name.
             Assert.True(shown.IsCustomized);
             Assert.Null(shown.Problem());
             var placed = ((LayoutRow)shown.Region(LayoutEdge.Top).Items[^1]).Items;
-            var cell = Assert.Single(placed.OfType<LayoutPiece>().SelectMany(piece => piece.Actions?.Cells ?? []));
+            var cell = placed.OfType<LayoutPiece>().Single(piece => piece.Actions is not null).Actions!.Cells[0];
             Assert.Null(cell.Command);
             Assert.True(cell.Hides);
             Assert.Equal([(string)split["id"]!, (string)valued["id"]!], placed.OfType<LayoutKeptItem>().Select(item => item.Id.ToString()));
-            app.Send(new ReviseDeviceLayout(WithLeading(shown, region => region with { Extent = 300 }), shown.Revision));
+            // Taken out of its group, it is still what the store held.
+            var beside = new LayoutRowTarget(LayoutEdge.Top, shown.Region(LayoutEdge.Top).Items[^1].Id, placed.Count);
+            app.Send(new ChangeDeviceLayout(new TakeOutLayoutAction(cell.Id, Guid.NewGuid(), beside), LayoutEditFacts.Designed, shown.Revision));
         }
         var saved = JsonNode.Parse(StoredLayout(directory))!["regions"]!.AsArray();
         var kept = saved.First(region => (string?)region!["edge"] == "top")!["items"]!.AsArray()[^1]!["row"]!.AsArray();
-        Assert.True(JsonNode.DeepEquals(later["cells"], kept.Single(piece => (string?)piece!["id"] == (string?)later["id"])!["cells"]));
+        Assert.True(JsonNode.DeepEquals(later["cells"]![0], kept[^1]!["cells"]!.AsArray().Single()));
+        Assert.True(JsonNode.DeepEquals(later["cells"]![1], kept.Single(piece => (string?)piece!["id"] == (string?)later["id"])!["cells"]!.AsArray().Single()));
         Assert.True(JsonNode.DeepEquals(split, kept.Single(piece => (string?)piece!["id"] == (string?)split["id"])));
         Assert.True(JsonNode.DeepEquals(valued, kept.Single(piece => (string?)piece!["id"] == (string?)valued["id"])));
         Assert.Contains(held.ToJsonString(), StoredLayout(directory), StringComparison.Ordinal);

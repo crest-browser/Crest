@@ -74,7 +74,7 @@ internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, int colu
 
     private LayoutColumnBlock Block(IReadOnlyList<Place> line, LayoutColumnFacts facts) {
         if (line[0].Item is LayoutRow row) {
-            var count = Math.Max(1, row.Pieces().Count());
+            var count = Math.Max(1, row.Pieces().Sum(piece => piece.Component.RailCells));
             var height = inRail ? LayoutPieceKind.Span(count) : LayoutPieceKind.RowPoints;
             return new([new(row.Id, line[0].First, line[0].Columns, height, Grows: false)], IsRow: true, height, height, Grows: false,
                 IsBand(line), Weight: 1);

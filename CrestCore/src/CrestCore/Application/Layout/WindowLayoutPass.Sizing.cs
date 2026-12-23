@@ -12,8 +12,9 @@ internal sealed partial class WindowLayoutPass {
     private IReadOnlyList<LayoutComponentSizing> Sizings(
         IReadOnlyList<LayoutEdgePlacement> edges, IReadOnlyList<LayoutCornerPlacement> corners, LayoutPiece? route) {
         List<LayoutComponentSizing> sizings = [];
-        void Stand(IEnumerable<LayoutPiece> pieces, LayoutForm form, LayoutGridFacts grid, bool spansRows = false) {
-            var where = new LayoutSizingFacts(form, IsHeld: false, grid, spansRows, InEditor: false, PinReach: null, facts.Drawing);
+        void Stand(IEnumerable<LayoutPiece> pieces, LayoutForm form, LayoutGridFacts grid, bool spansRows = false,
+            bool sharesBar = false) {
+            var where = new LayoutSizingFacts(form, IsHeld: false, grid, spansRows, sharesBar, InEditor: false, PinReach: null, facts.Drawing);
             foreach (var piece in pieces) {
                 if (!piece.Kind.Role.StandsAsPins) sizings.Add(new(piece.Id, piece.Component.Sizing(where)));
                 if (form.IsRail) continue;
@@ -23,10 +24,11 @@ internal sealed partial class WindowLayoutPass {
             }
         }
         foreach (var edge in edges) {
-            Stand(edge.Lead, edge.Form, edge.Grid);
+            var sharesBar = !edge.Edge.IsSide && edge.Rows.Count > 1;
+            Stand(edge.Lead, edge.Form, edge.Grid, sharesBar: sharesBar);
             Stand([.. edge.Parts.Leading.Concat(edge.Parts.Trailing).SelectMany(item => item.Pieces())], edge.Form, edge.Grid, spansRows: true);
             foreach (var item in edge.Parts.Head.Concat(edge.Parts.Body).Concat(edge.Parts.Foot))
-                Stand(item.Pieces(), item is LayoutRow && !edge.Form.IsRail ? LayoutForm.Row : edge.Form, edge.Grid);
+                Stand(item.Pieces(), item is LayoutRow && !edge.Form.IsRail ? LayoutForm.Row : edge.Form, edge.Grid, sharesBar: sharesBar);
         }
         foreach (var row in corners.Select(corner => corner.Row).OfType<LayoutRow>()) Stand(row.Pieces(), LayoutForm.Row, barGrid.Facts);
         return sizings;

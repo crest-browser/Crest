@@ -81,7 +81,7 @@ public abstract record LayoutItem(Guid Id) {
 /// pieces narrower than the side stand beside one another, or zero for the
 /// width it is left; along a bar, it is the rows it takes down, zero for its
 /// own row or both rows of a two-row bar for a piece with that form; `Weight` is its share of the room beside the other
-/// pieces that grow with it. `Holds` is the buttons a piece that holds them
+/// pieces that grow with it. A piece of actions counts its `Units` in its row's columns. `Holds` is the buttons a piece that holds them
 /// carries, the address field's, in order; null leaves it today's: the Site
 /// Controls at its end, unless they stand on their own. `Lead` is how many
 /// of a wide side's columns it leaves empty before it in its line, so it
@@ -121,14 +121,24 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
         Actions is null ? [new(Kind)] : Actions.Cells.Select(cell => cell.Command).OfType<BrowserCommand>().Select(LayoutPart.Of);
 
     /// Every button the piece is or holds that this build can run, by the
-    /// identity a window finds it by.
-    internal IEnumerable<(Guid Id, BrowserCommand Command)> Buttons =>
-        [.. Parts.Select(part => part.Command).OfType<BrowserCommand>().Select(command => (Id, command)),
-            .. (Holds ?? []).Select(held => (held.Id, held.Command))];
+    /// identity a window finds it by: the piece's own for a plain button, and
+    /// each button's in a group.
+    internal IEnumerable<(Guid Id, BrowserCommand Command)> Buttons {
+        get {
+            foreach (var cell in Actions?.Cells ?? [])
+                if (cell.Command is { } command) yield return (ButtonId(cell), command);
+            foreach (var held in Holds ?? []) yield return (held.Id, held.Command);
+        }
+    }
 
-    /// Whether the piece is the Site Controls, which a page's prompts ask
-    /// from wherever they stand.
-    internal bool IsSiteControls => Parts.Any(part => part.Command?.Button?.View.AsksForSite == true);
+    /// Whether the piece is or holds in its group the Site Controls, which a
+    /// page's prompts ask from wherever they stand.
+    internal bool IsSiteControls => Actions?.Cells.Any(cell => cell.IsSiteControls) == true;
+
+    /// What a page's prompts ask from where they ask from this piece: its
+    /// Site Controls where it stands with others in a group, or else the
+    /// piece itself.
+    internal Guid AskingId => Actions?.Cells.FirstOrDefault(cell => cell.IsSiteControls) is { } asking ? ButtonId(asking) : Id;
 
     #endregion
 
@@ -136,12 +146,40 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
 
     /// A button that runs `command`, standing on its own.
     internal static LayoutPiece Running(Guid id, BrowserCommand command, bool hides = false) =>
-        new(id, LayoutPieceKind.Actions, Units: 1, Grows: false, Actions: new([new(LayoutFixedIds.Cell(id), command, hides)]));
+        Running(id, new LayoutActionCell(LayoutFixedIds.Cell(id), command, hides));
+
+    /// The button `cell` standing on its own.
+    internal static LayoutPiece Running(Guid id, LayoutActionCell cell) =>
+        new(id, LayoutPieceKind.Actions, Units: 1, Grows: false, Actions: LayoutActions.Alone(cell));
 
     /// The piece as a button an address field holds, at its start when
-    /// `leads`, where it keeps its room; null for one a field can't hold.
+    /// `leads`, where it keeps its room; null for one a field can't hold, as
+    /// it holds plain buttons only.
     internal LayoutHeldButton? Held(bool leads) =>
         Actions is { Cells: [{ Command: { } command } cell] } ? new(Id, command, leads, ShowsOnHover: false, cell.Hides) : null;
+
+    /// The Site Controls the piece is or holds in its group, as an address
+    /// field holds them at its end; null for a piece without them.
+    internal LayoutHeldButton? HeldSiteControls => Actions?.Cells.FirstOrDefault(cell => cell.IsSiteControls) is { } site
+        ? Running(ButtonId(site), site).Held(leads: false) : null;
+
+    /// The identity a window finds the piece's button `cell` by.
+    private Guid ButtonId(LayoutActionCell cell) => Actions is { IsGroup: true } ? cell.Id : Id;
+
+    #endregion
+
+    #region Actions - Grouping
+
+    /// The piece holding `actions` instead: at the size it has while they
+    /// divide it as they did, or else at the size they start at, and in both
+    /// of a bar's rows only as a group.
+    internal LayoutPiece Grouping(LayoutActions actions) {
+        var grouped = this with { Actions = actions, Breadth = actions.IsGroup ? Breadth : 0 };
+        return actions.Arrangement == Actions?.Arrangement ? grouped : grouped with { Units = actions.Arrangement.LeastColumns };
+    }
+
+    /// The piece without its button `id`, or null where it was the last.
+    internal LayoutPiece? Without(Guid id) => Actions?.Keeping(cell => cell.Id != id) is { } kept ? Grouping(kept) : null;
 
     #endregion
 
@@ -172,7 +210,7 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
     /// side's columns as it narrows to or more, or both rows of a bar.
     private bool BreadthFits(LayoutPlace place) {
         if (place.InSideColumn) return Kind.SideColumns > 0 && Breadth >= Kind.SideColumns && Breadth <= MaximumBreadth;
-        return place.InRow && !place.Edge.IsSide && Kind.SpansBarRows && Breadth == LayoutEdge.MaximumBarRows;
+        return place.InRow && !place.Edge.IsSide && Component.MaySpanBarRows && Breadth == LayoutEdge.MaximumBarRows;
     }
 
     /// Whether the piece's `Lead` fits where it stands: down a wide side's
@@ -188,7 +226,7 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
     internal LayoutPiece Fitted(LayoutPlace place) {
         var span = !place.InSideColumn ? Kind.Bar : place.InRail ? Kind.Rail : Kind.Side;
         var fitted = this with {
-            Units = Kind.IsControl || span is null ? 1 : Math.Clamp(Units, span.Minimum, span.Maximum),
+            Units = Kind.IsControl || span is null ? Component.FixedUnits : Math.Clamp(Units, span.Minimum, span.Maximum),
             Grows = Grows && !Kind.IsControl && span?.Grows == true,
             Weight = Math.Clamp(Weight, 1, MaximumWeight),
             Breadth = Breadth != 0 && !BreadthFits(place) ? 0 : Breadth,
@@ -219,7 +257,7 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
     internal LayoutComponent Component => LayoutComponent.Of(this);
 
     /// Whether the piece takes both rows of a two-row bar.
-    internal bool SpansBarRows => Kind.SpansBarRows && Breadth == LayoutEdge.MaximumBarRows;
+    internal bool SpansBarRows => Component.MaySpanBarRows && Breadth == LayoutEdge.MaximumBarRows;
 
     internal override LayoutItem Identified(LayoutIdentities identities) =>
         identities.Piece(this) is { } shown ? this with { Id = shown.Id, Actions = shown.Actions } : this;
