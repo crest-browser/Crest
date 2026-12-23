@@ -171,7 +171,7 @@ internal sealed class EditedPieces(LayoutDrawingFacts drawing, LayoutColumnFacts
     }
 
     private LayoutPieceSizing Sizing(LayoutPiece piece, Place place) => piece.Component.Sizing(new(place.Form, IsHeld: false, place.Grid,
-        SpansRows: place.Lines > 1, place.SharesBar, InEditor: true, PinReach: null, drawing));
+        SpansRows: place.Lines > 1, place.SharesBar, place.InSide, InEditor: true, PinReach: null, drawing));
 
     #endregion
 }

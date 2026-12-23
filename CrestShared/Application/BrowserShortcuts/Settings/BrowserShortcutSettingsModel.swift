@@ -1,6 +1,6 @@
+import Accessibility
 import Foundation
 import Observation
-import SwiftUI
 
 /// The shortcut settings: what a person looks for, the row that waits for
 /// keys, and the row that asks before it takes them from another. The core
